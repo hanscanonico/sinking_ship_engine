@@ -68,11 +68,7 @@ fn main() {
         roughness: 0.9,
         ..Default::default()
     });
-    let mut items = vec![DrawItem {
-        mesh: ground,
-        material: grey,
-        transform: Mat4::IDENTITY,
-    }];
+    let mut items = vec![DrawItem::new(ground, grey, Mat4::IDENTITY)];
     // Lay the parts out on a grid, each set on the ground by its own bounds.
     let roots: Vec<String> = gpu.root_names().iter().map(|s| s.to_string()).collect();
     let cols = (roots.len() as f32).sqrt().ceil() as usize;

@@ -35,6 +35,8 @@ pub struct SkinnedItem {
     pub material: MaterialHandle,
     pub transform: Mat4,
     pub palette_offset: u32,
+    /// `LAYER_*` bits, as `DrawItem::layers`.
+    pub layers: u32,
 }
 
 pub(crate) struct SkinGpu {

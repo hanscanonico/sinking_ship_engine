@@ -458,6 +458,7 @@ impl GpuFigure {
                 material: *material,
                 transform,
                 palette_offset,
+                layers: shoal_render::LAYER_OPEN_AIR,
             });
         }
     }

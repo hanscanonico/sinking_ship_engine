@@ -55,33 +55,33 @@ fn main() {
         * Mat4::from_rotation_z(0.04)
         * Mat4::from_rotation_x(0.03);
     let mut items = vec![
-        DrawItem {
-            mesh: hull,
-            material: hull_mat,
-            transform: pose * Mat4::from_translation(Vec3::new(0.0, 2.5, 0.0)),
-        },
-        DrawItem {
-            mesh: boot,
-            material: red,
-            transform: pose * Mat4::from_translation(Vec3::new(0.0, -0.5, 0.0)),
-        },
-        DrawItem {
-            mesh: deckm,
-            material: deck,
-            transform: pose * Mat4::from_translation(Vec3::new(0.0, 7.1, 0.0)),
-        },
-        DrawItem {
-            mesh: house,
-            material: white,
-            transform: pose * Mat4::from_translation(Vec3::new(5.0, 10.2, 0.0)),
-        },
+        DrawItem::new(
+            hull,
+            hull_mat,
+            pose * Mat4::from_translation(Vec3::new(0.0, 2.5, 0.0)),
+        ),
+        DrawItem::new(
+            boot,
+            red,
+            pose * Mat4::from_translation(Vec3::new(0.0, -0.5, 0.0)),
+        ),
+        DrawItem::new(
+            deckm,
+            deck,
+            pose * Mat4::from_translation(Vec3::new(0.0, 7.1, 0.0)),
+        ),
+        DrawItem::new(
+            house,
+            white,
+            pose * Mat4::from_translation(Vec3::new(5.0, 10.2, 0.0)),
+        ),
     ];
     for k in 0..3 {
-        items.push(DrawItem {
-            mesh: fun,
-            material: funnel,
-            transform: pose * Mat4::from_translation(Vec3::new(-10.0 + k as f32 * 15.0, 19.0, 0.0)),
-        });
+        items.push(DrawItem::new(
+            fun,
+            funnel,
+            pose * Mat4::from_translation(Vec3::new(-10.0 + k as f32 * 15.0, 19.0, 0.0)),
+        ));
     }
 
     for (name, cam) in [

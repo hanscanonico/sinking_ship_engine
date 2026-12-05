@@ -61,6 +61,8 @@ pub struct LocalLight {
     /// The emitter's radius (a bulb's globe), metres: softens highlights and close falloff.
     pub radius: f32,
     pub shadow: Option<LightShadow>,
+    /// `LAYER_*` bits it lights (a ship's lamp: `LAYER_INSIDE`).
+    pub layers: u32,
 }
 
 /// Candela of an isotropic source of `lumens` (a bare bulb; also HDRP's spot convention).
@@ -550,7 +552,12 @@ impl LightsGpu {
                 pos_range: l.position.extend(l.range).into(),
                 color: (l.color * l.intensity).extend(kind).into(),
                 dir: l.direction.normalize_or_zero().extend(dir_w).into(),
-                params: [inner, l.radius, slot.map(|s| s as f32).unwrap_or(-1.0), 0.0],
+                params: [
+                    inner,
+                    l.radius,
+                    slot.map(|s| s as f32).unwrap_or(-1.0),
+                    l.layers as f32,
+                ],
             });
             spheres.push(view.transform_point3(l.position).extend(l.range));
         }

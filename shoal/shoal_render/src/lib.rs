@@ -88,12 +88,36 @@ impl Default for MaterialDesc {
     }
 }
 
+/// Rendering layers (bit masks), as HDRP's: what stands in the open air, and what is inside
+/// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
+pub const LAYER_OPEN_AIR: u32 = 1;
+pub const LAYER_INSIDE: u32 = 2;
+
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawItem {
     pub mesh: MeshHandle,
     pub material: MaterialHandle,
     pub transform: Mat4,
+    /// `LAYER_*` bits: which lights reach it, and whether the sky does.
+    pub layers: u32,
+}
+
+impl DrawItem {
+    /// An item in the open air.
+    pub fn new(mesh: MeshHandle, material: MaterialHandle, transform: Mat4) -> Self {
+        Self {
+            mesh,
+            material,
+            transform,
+            layers: LAYER_OPEN_AIR,
+        }
+    }
+
+    pub fn with_layers(mut self, layers: u32) -> Self {
+        self.layers = layers;
+        self
+    }
 }
 
 /// What a frame cost, for the HUD and benchmarks.
@@ -1342,10 +1366,13 @@ impl Renderer {
             .zip(&masks)
             .map(|(&i, &m)| {
                 (m != 0).then(|| {
-                    let t = &items[i as usize].transform;
+                    let it = &items[i as usize];
+                    let mut normal = it.transform.inverse().transpose().to_cols_array_2d();
+                    // Column 3 of an affine normal matrix is (0, 0, 0, 1): free for the layers.
+                    normal[3][1] = it.layers as f32;
                     InstanceU {
-                        model: t.to_cols_array_2d(),
-                        normal: t.inverse().transpose().to_cols_array_2d(),
+                        model: it.transform.to_cols_array_2d(),
+                        normal,
                     }
                 })
             })
@@ -1420,6 +1447,7 @@ impl Renderer {
         for it in &sk {
             let mut normal = [[0.0f32; 4]; 4];
             normal[3][0] = it.palette_offset as f32;
+            normal[3][1] = it.layers as f32;
             self.instance_scratch.push(InstanceU {
                 model: it.transform.to_cols_array_2d(),
                 normal,
@@ -1530,7 +1558,12 @@ impl Renderer {
             camera_pos: cam.position.extend(self.time).into(),
             sun_dir: sun.extend(light.sun_angular_radius).into(),
             sun_color: light.sun_color.extend(1.0).into(),
-            sky_params: [light.haze, light.sky_intensity, light.ground_albedo, 0.0],
+            sky_params: [
+                light.haze,
+                light.sky_intensity,
+                light.ground_albedo,
+                light.inside_sky,
+            ],
             fog: [
                 light.fog_density,
                 light.fog_height_falloff,

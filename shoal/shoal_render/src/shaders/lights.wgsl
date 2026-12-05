@@ -5,7 +5,7 @@ struct LocalLightU {
     pos_range: vec4<f32>,   // world position, range (m)
     color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
     dir: vec4<f32>,         // spot axis (world), w = cos outer angle
-    params: vec4<f32>,      // x = cos inner angle, y = source radius (m), z = shadow slot (-1 none)
+    params: vec4<f32>,      // x = cos inner angle, y = source radius (m), z = shadow slot (-1 none), w = layers
 };
 struct ShadowSlotU {
     rot0: vec4<f32>,        // world -> light frame rotation rows, w of rot0 = near
@@ -69,7 +69,7 @@ fn point_shadow(slot: u32, to_frag_world: vec3<f32>) -> f32 {
 
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
-    v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32,
+    v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
 ) -> vec3<f32> {
     let tx = min(u32(frag_xy.x / lgrid.tile.x), lgrid.grid.x - 1u);
     let ty = min(u32(frag_xy.y / lgrid.tile.y), lgrid.grid.y - 1u);
@@ -84,6 +84,7 @@ fn local_light_radiance(
     var col = vec3<f32>(0.0);
     for (var k = 0u; k < count; k = k + 1u) {
         let li = local_lights[cluster_items[base + 1u + k]];
+        if ((u32(li.params.w) & layers) == 0u) { continue; }
         let to_light = li.pos_range.xyz - world;
         let d2 = dot(to_light, to_light);
         let r = li.pos_range.w;

@@ -50,11 +50,7 @@ fn main() {
         roughness: 0.8,
         ..Default::default()
     });
-    let items = vec![DrawItem {
-        mesh: ground,
-        material: deck,
-        transform: Mat4::IDENTITY,
-    }];
+    let items = vec![DrawItem::new(ground, deck, Mat4::IDENTITY)];
     let clips = ["Idle", "Walk", "Run", "Windup", "Shove", "Brace", "Stagger"];
     let mut skinned = Vec::new();
     let mut palette = Vec::new();

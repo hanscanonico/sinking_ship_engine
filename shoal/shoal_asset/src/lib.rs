@@ -499,11 +499,7 @@ impl GpuModel {
     pub fn draw_root(&self, root: &str, transform: Mat4, out: &mut Vec<DrawItem>) {
         for (i, &(mesh, material, local)) in self.parts.iter().enumerate() {
             if self.roots[i] == root {
-                out.push(DrawItem {
-                    mesh,
-                    material,
-                    transform: transform * local,
-                });
+                out.push(DrawItem::new(mesh, material, transform * local));
             }
         }
     }
@@ -511,11 +507,7 @@ impl GpuModel {
     /// Draw items placing the whole model at `transform`.
     pub fn draw(&self, transform: Mat4, out: &mut Vec<DrawItem>) {
         for &(mesh, material, local) in &self.parts {
-            out.push(DrawItem {
-                mesh,
-                material,
-                transform: transform * local,
-            });
+            out.push(DrawItem::new(mesh, material, transform * local));
         }
     }
 }

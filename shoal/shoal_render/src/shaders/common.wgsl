@@ -7,7 +7,7 @@ struct Globals {
     camera_pos: vec4<f32>,      // xyz, w = time in seconds
     sun_dir: vec4<f32>,         // xyz towards the sun, w = sun angular radius (rad)
     sun_color: vec4<f32>,       // rgb radiance scale of the sun, w = exposure
-    sky_params: vec4<f32>,      // x = turbidity-ish haze, y = sky intensity, z = ground albedo, w = unused
+    sky_params: vec4<f32>,      // x = turbidity-ish haze, y = sky intensity, z = ground albedo, w = how much sky reaches LAYER_INSIDE
     fog: vec4<f32>,             // x = density, y = height falloff, z = fog base height, w = max opacity
     sh: array<vec4<f32>, 9>,    // diffuse irradiance as 9 RGB spherical-harmonic coefficients
     cascade_vp: array<mat4x4<f32>, 4>,

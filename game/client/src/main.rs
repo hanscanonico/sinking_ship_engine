@@ -42,33 +42,17 @@ impl Game for Viewer {
             * Mat4::from_rotation_x(0.03);
         let at = |y: f32, x: f32| pose * Mat4::from_translation(Vec3::new(x, y, 0.0));
         self.items = vec![
-            DrawItem {
-                mesh: hull,
-                material: hull_mat,
-                transform: at(2.5, 0.0),
-            },
-            DrawItem {
-                mesh: boot,
-                material: red,
-                transform: at(-0.5, 0.0),
-            },
-            DrawItem {
-                mesh: deckm,
-                material: deck,
-                transform: at(7.1, 0.0),
-            },
-            DrawItem {
-                mesh: house,
-                material: white,
-                transform: at(10.2, 5.0),
-            },
+            DrawItem::new(hull, hull_mat, at(2.5, 0.0)),
+            DrawItem::new(boot, red, at(-0.5, 0.0)),
+            DrawItem::new(deckm, deck, at(7.1, 0.0)),
+            DrawItem::new(house, white, at(10.2, 5.0)),
         ];
         for k in 0..3 {
-            self.items.push(DrawItem {
-                mesh: fun,
-                material: funnel,
-                transform: at(19.0, -10.0 + k as f32 * 15.0),
-            });
+            self.items.push(DrawItem::new(
+                fun,
+                funnel,
+                at(19.0, -10.0 + k as f32 * 15.0),
+            ));
         }
     }
 

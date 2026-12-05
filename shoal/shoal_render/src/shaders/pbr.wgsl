@@ -35,6 +35,7 @@ struct VsOut {
     @location(2) tangent: vec4<f32>,
     @location(3) uv: vec2<f32>,
     @location(4) view_z: f32,
+    @location(5) @interpolate(flat) layers: u32,
 };
 
 @vertex
@@ -48,6 +49,7 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = v.uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.view_z = -(g.view * world).z;
+    o.layers = u32(inst.normal[3].y);
     return o;
 }
 
@@ -146,7 +148,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
         col += (kd + spec) * g.sun_color.rgb * nl * sh;
     }
-    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough);
+    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough, i.layers);
     // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
     // blurred towards irradiance as roughness grows.
     let irr = sh_irradiance(n);
@@ -154,7 +156,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let spec_env = mix(sky_radiance(r), irr / PI, smoothstep(0.1, 0.8, rough));
     // Horizon occlusion: reflections pointing into the surface see nothing.
     let horizon = clamp(1.0 + dot(r, normalize(i.normal)), 0.0, 1.0);
-    col += (diffuse_col * irr / PI + spec_env * env_brdf(f0, rough, nv) * horizon * horizon) * ao;
+    // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
+    let sky = select(1.0, g.sky_params.w, (i.layers & 2u) != 0u);
+    col += (diffuse_col * irr / PI + spec_env * env_brdf(f0, rough, nv) * horizon * horizon) * ao * sky;
     col += mat.emissive.rgb;
 
     col = apply_fog(col, i.world);

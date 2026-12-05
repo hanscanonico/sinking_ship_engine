@@ -46,11 +46,11 @@ fn main() {
     let (w, h, d) = (8.0f32, 3.0f32, 6.0f32);
     let mut items = Vec::new();
     let panel = |mat, pos: Vec3, rot: Quat, sx: f32, sz: f32, items: &mut Vec<DrawItem>| {
-        items.push(DrawItem {
-            mesh: plane,
-            material: mat,
-            transform: Mat4::from_scale_rotation_translation(Vec3::new(sx, 1.0, sz), rot, pos),
-        });
+        items.push(DrawItem::new(
+            plane,
+            mat,
+            Mat4::from_scale_rotation_translation(Vec3::new(sx, 1.0, sz), rot, pos),
+        ));
     };
     let half = std::f32::consts::FRAC_PI_2;
     panel(floor, Vec3::ZERO, Quat::IDENTITY, w, d, &mut items);
@@ -87,10 +87,12 @@ fn main() {
         &mut items,
     );
     // Furniture: a table, chairs, a cabinet.
-    let block = |mat, pos: Vec3, size: Vec3| DrawItem {
-        mesh: cube,
-        material: mat,
-        transform: Mat4::from_scale_rotation_translation(size, Quat::IDENTITY, pos),
+    let block = |mat, pos: Vec3, size: Vec3| {
+        DrawItem::new(
+            cube,
+            mat,
+            Mat4::from_scale_rotation_translation(size, Quat::IDENTITY, pos),
+        )
     };
     items.push(block(
         wood,
@@ -139,32 +141,30 @@ fn main() {
                 frame: Quat::IDENTITY,
                 version: 0,
             }),
+            layers: LAYER_INSIDE,
         });
-        items.push(DrawItem {
-            mesh: globe,
-            material: glow,
-            transform: Mat4::from_translation(pos),
-        });
+        items.push(DrawItem::new(globe, glow, Mat4::from_translation(pos)));
     }
     r.set_lights(&lamps);
-    let light = Lighting::from_sun_elevation(-12.0, 60.0);
+    // Everything of the cabin is inside: the sky barely reaches it, the lamps do.
+    for it in &mut items {
+        it.layers = LAYER_INSIDE;
+    }
 
+    let night = Lighting::from_sun_elevation(-12.0, 60.0);
+    let day = Lighting::from_sun_elevation(35.0, 100.0);
+    let inside = (Vec3::new(3.4, 1.6, 2.6), Vec3::new(-0.5, 0.8, -1.2));
+    let outside = (Vec3::new(1.0, 2.2, 12.0), Vec3::new(0.0, 1.2, 0.0));
     let shots = [
-        (
-            "captures/lamps_inside.png",
-            Vec3::new(3.4, 1.6, 2.6),
-            Vec3::new(-0.5, 0.8, -1.2),
-        ),
-        (
-            "captures/lamps_outside.png",
-            Vec3::new(1.0, 2.2, 12.0),
-            Vec3::new(0.0, 1.2, 0.0),
-        ),
+        ("captures/lamps_inside.png", inside, &night),
+        ("captures/lamps_outside.png", outside, &night),
+        ("captures/lamps_day_inside.png", inside, &day),
+        ("captures/lamps_day_outside.png", outside, &day),
     ];
-    for (out, eye, at) in shots {
+    for (out, (eye, at), light) in shots {
         let cam = Camera::look_at(eye, at);
         let t = std::time::Instant::now();
-        let (cw, ch, px, stats) = r.capture(&items, &cam, &light);
+        let (cw, ch, px, stats) = r.capture(&items, &cam, light);
         image::save_buffer(out, &px, cw, ch, image::ExtendedColorType::Rgba8).unwrap();
         println!(
             "{out}: {:?} exposure {:?} in {:?}",

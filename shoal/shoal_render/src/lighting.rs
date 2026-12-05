@@ -31,6 +31,8 @@ pub struct Lighting {
     pub haze: f32,
     /// Scales the analytic sky to luminance (nits).
     pub sky_intensity: f32,
+    /// How much of the sky reaches what is on `LAYER_INSIDE` (Unity: EyeReflection.Sky).
+    pub inside_sky: f32,
     /// How much of the sky the ground/sea below the horizon sends back.
     pub ground_albedo: f32,
     pub fog_density: f32,
@@ -66,6 +68,7 @@ impl Lighting {
             fog_height_falloff: 0.06,
             fog_base_height: 0.0,
             fog_max_opacity: 0.9,
+            inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,
         }

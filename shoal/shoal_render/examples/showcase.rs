@@ -85,11 +85,7 @@ fn main() {
         ..Default::default()
     });
 
-    let mut items = vec![DrawItem {
-        mesh: ground,
-        material: deck,
-        transform: Mat4::IDENTITY,
-    }];
+    let mut items = vec![DrawItem::new(ground, deck, Mat4::IDENTITY)];
     // A 7x5 grid: metallic down the rows, roughness along.
     let mut mats = Vec::new();
     for row in 0..5 {
@@ -105,23 +101,23 @@ fn main() {
                 ..Default::default()
             });
             mats.push(m);
-            items.push(DrawItem {
-                mesh: sphere,
-                material: m,
-                transform: Mat4::from_translation(Vec3::new(
+            items.push(DrawItem::new(
+                sphere,
+                m,
+                Mat4::from_translation(Vec3::new(
                     col as f32 - 3.0,
                     0.45 + row as f32 * 1.0,
                     -2.0 - row as f32 * 0.4,
                 )),
-            });
+            ));
         }
     }
     for k in 0..12 {
         let a = k as f32 * 0.9;
-        items.push(DrawItem {
-            mesh: crate_mesh,
-            material: if k % 3 == 0 { painted } else { white },
-            transform: Mat4::from_rotation_translation(
+        items.push(DrawItem::new(
+            crate_mesh,
+            if k % 3 == 0 { painted } else { white },
+            Mat4::from_rotation_translation(
                 Quat::from_rotation_y(a),
                 Vec3::new(
                     -8.0 + (k % 4) as f32 * 1.3,
@@ -129,14 +125,14 @@ fn main() {
                     2.0 + (k % 2) as f32,
                 ),
             ),
-        });
+        ));
     }
     for k in 0..6 {
-        items.push(DrawItem {
-            mesh: pillar,
-            material: white,
-            transform: Mat4::from_translation(Vec3::new(6.0, 3.0, -6.0 + k as f32 * 4.0)),
-        });
+        items.push(DrawItem::new(
+            pillar,
+            white,
+            Mat4::from_translation(Vec3::new(6.0, 3.0, -6.0 + k as f32 * 4.0)),
+        ));
     }
 
     let cam = Camera::look_at(Vec3::new(2.5, 3.2, 8.0), Vec3::new(0.0, 1.5, -2.0));
