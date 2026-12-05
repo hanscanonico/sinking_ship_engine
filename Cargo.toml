@@ -10,6 +10,7 @@ members = [
     "game/sim",
     "game/bots",
     "game/client",
+    "game/sound",
 ]
 
 [workspace.package]

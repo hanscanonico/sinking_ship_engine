@@ -1,0 +1,12 @@
+[package]
+name = "sound"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Last One Dry as heard: the Unity game's MatchAudio, SoundBank, AmbienceMix, MusicPlayer and UiSounds on shoal_audio."
+
+[dependencies]
+shoal_audio = { path = "../../shoal/shoal_audio" }
+glam.workspace = true
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
