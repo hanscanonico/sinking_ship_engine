@@ -6,12 +6,14 @@ pub mod camera;
 pub mod gpu;
 pub mod lighting;
 pub mod mesh;
+pub mod ocean;
 mod targets;
 
 pub use camera::Camera;
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use mesh::{MeshData, Vertex};
+pub use ocean::OceanSettings;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -203,9 +205,14 @@ pub struct Renderer {
     default_normal: TextureHandle,
 
     sh_cache: Option<(Vec<f32>, [Vec4; 9])>,
+    ocean_gpu: ocean::OceanGpu,
+    /// The open sea, drawn when set.
+    pub ocean: Option<OceanSettings>,
+    /// Seconds, for waves and other animated shading.
+    pub time: f32,
 }
 
-fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule {
+pub(crate) fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule {
     let src = format!("{}\n{}", include_str!("shaders/common.wgsl"), body);
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
@@ -213,7 +220,7 @@ fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule 
     })
 }
 
-fn uniform_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn uniform_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: vis,
@@ -653,6 +660,7 @@ impl Renderer {
             &post,
         );
 
+        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout);
         let mut r = Self {
             ctx,
             surface_config,
@@ -696,6 +704,9 @@ impl Renderer {
             default_white: TextureHandle(0),
             default_normal: TextureHandle(0),
             sh_cache: None,
+            ocean_gpu,
+            ocean: None,
+            time: 0.0,
         };
         r.default_white = r.add_texture_rgba8(1, 1, &[255, 255, 255, 255], false);
         r.default_normal = r.add_texture_rgba8(1, 1, &[128, 128, 255, 255], false);
@@ -1078,7 +1089,7 @@ impl Renderer {
             view_proj: vp.to_cols_array_2d(),
             inv_view_proj: vp.inverse().to_cols_array_2d(),
             view: view.to_cols_array_2d(),
-            camera_pos: cam.position.extend(self.frame as f32 / 60.0).into(),
+            camera_pos: cam.position.extend(self.time).into(),
             sun_dir: sun.extend(light.sun_angular_radius).into(),
             sun_color: light.sun_color.extend(light.exposure).into(),
             sky_params: [light.haze, light.sky_intensity, light.ground_albedo, 0.0],
@@ -1197,6 +1208,9 @@ impl Renderer {
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += self.mesh_triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+            }
+            if self.ocean.is_some() {
+                self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
             }
             pass.set_pipeline(&self.sky_pipeline);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);

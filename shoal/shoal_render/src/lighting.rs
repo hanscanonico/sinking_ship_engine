@@ -46,7 +46,7 @@ impl Lighting {
             sky_intensity: 1.0,
             ground_albedo: 0.25,
             exposure: 0.62,
-            fog_density: 0.0025,
+            fog_density: 0.0011,
             fog_height_falloff: 0.06,
             fog_base_height: 0.0,
             fog_max_opacity: 0.9,

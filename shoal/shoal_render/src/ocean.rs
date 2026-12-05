@@ -1,0 +1,320 @@
+//! The open sea: Gerstner wave set made from a wind, and the camera-centred grid it displaces.
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Vec2, Vec3};
+
+pub const MAX_WAVES: usize = 12;
+const GRAVITY: f32 = 9.81;
+
+/// How the sea looks. Purely visual: the match's water levels come from the sim.
+#[derive(Clone, Debug)]
+pub struct OceanSettings {
+    pub sea_level: f32,
+    /// Direction the wind blows towards, in XZ.
+    pub wind_dir: Vec2,
+    /// Height of the largest waves, metres (crest to mean level).
+    pub swell_amplitude: f32,
+    /// Longest wavelength, metres.
+    pub swell_wavelength: f32,
+    /// 0..1, how sharp the crests are.
+    pub choppiness: f32,
+    pub deep_color: Vec3,
+    pub scatter_color: Vec3,
+    pub foam: f32,
+    pub roughness: f32,
+    /// Wave height fades out between these distances from the camera (anti-aliasing).
+    pub fade_start: f32,
+    pub fade_end: f32,
+}
+
+impl Default for OceanSettings {
+    fn default() -> Self {
+        Self {
+            sea_level: 0.0,
+            wind_dir: Vec2::new(1.0, 0.35).normalize(),
+            swell_amplitude: 0.55,
+            swell_wavelength: 48.0,
+            choppiness: 0.55,
+            deep_color: Vec3::new(0.008, 0.035, 0.05),
+            scatter_color: Vec3::new(0.05, 0.32, 0.30),
+            foam: 0.6,
+            roughness: 0.08,
+            fade_start: 400.0,
+            fade_end: 2500.0,
+        }
+    }
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+pub(crate) struct WaveU {
+    dir_k: [f32; 4],
+    amp_q_phase: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+pub(crate) struct OceanU {
+    waves: [WaveU; MAX_WAVES],
+    deep: [f32; 4],
+    shallow: [f32; 4],
+    params: [f32; 4],
+}
+
+/// One Gerstner wave, as the shader sums it.
+#[derive(Clone, Copy, Debug)]
+pub struct Wave {
+    pub dir: Vec2,
+    pub k: f32,
+    pub omega: f32,
+    pub amplitude: f32,
+    pub steepness: f32,
+    pub phase: f32,
+}
+
+impl OceanSettings {
+    /// A fixed, deterministic spread of waves round the wind: wavelengths halve every two waves,
+    /// amplitudes fall with wavelength, directions fan out up to about 45 degrees.
+    pub fn waves(&self) -> Vec<Wave> {
+        let wind = self.wind_dir.normalize_or(Vec2::X);
+        // A fixed hash, so the same settings always give the same sea.
+        let rand = |i: usize, salt: u32| -> f32 {
+            let mut x = (i as u32).wrapping_mul(0x9E37_79B9) ^ salt.wrapping_mul(0x85EB_CA6B);
+            x ^= x >> 16;
+            x = x.wrapping_mul(0x7FEB_352D);
+            x ^= x >> 15;
+            x = x.wrapping_mul(0x846C_A68B);
+            x ^= x >> 16;
+            x as f32 / u32::MAX as f32
+        };
+        (0..MAX_WAVES)
+            .map(|i| {
+                // Wavelengths fall by an irrational-ish ratio with jitter, so no two waves line up.
+                let jitter = 0.85 + 0.3 * rand(i, 1);
+                let wavelength = self.swell_wavelength * 0.71f32.powf(i as f32) * jitter;
+                let k = std::f32::consts::TAU / wavelength;
+                let amplitude =
+                    self.swell_amplitude * (wavelength / self.swell_wavelength).powf(1.15);
+                // Long swell follows the wind; shorter waves spread wider round it.
+                let spread = 0.25 + 0.9 * (i as f32 / MAX_WAVES as f32);
+                let angle = (rand(i, 2) * 2.0 - 1.0) * spread;
+                let dir = Vec2::from_angle(angle).rotate(wind);
+                // Steepness kept so the sum of Q*k*A stays below 1 (no loops in the surface).
+                let steepness = (self.choppiness / (k * amplitude * MAX_WAVES as f32)).min(1.0);
+                Wave {
+                    dir,
+                    k,
+                    omega: (GRAVITY * k).sqrt(),
+                    amplitude,
+                    steepness,
+                    phase: rand(i, 3) * std::f32::consts::TAU,
+                }
+            })
+            .collect()
+    }
+
+    /// Height of the visual sea at `xz` and time `t` (approximate: ignores the horizontal
+    /// Gerstner shift), for floating cameras and spray.
+    pub fn height_at(&self, xz: Vec2, t: f32) -> f32 {
+        self.sea_level
+            + self
+                .waves()
+                .iter()
+                .map(|w| w.amplitude * (w.k * w.dir.dot(xz) - w.omega * t + w.phase).sin())
+                .sum::<f32>()
+    }
+
+    pub(crate) fn uniform(&self) -> OceanU {
+        let mut waves = [WaveU::default(); MAX_WAVES];
+        let list = self.waves();
+        for (u, w) in waves.iter_mut().zip(&list) {
+            u.dir_k = [w.dir.x, w.dir.y, w.k, w.omega];
+            u.amp_q_phase = [w.amplitude, w.steepness, w.phase, 0.0];
+        }
+        OceanU {
+            waves,
+            deep: self.deep_color.extend(list.len() as f32).into(),
+            shallow: self.scatter_color.extend(self.foam).into(),
+            params: [
+                self.sea_level,
+                self.fade_start,
+                self.fade_end,
+                self.roughness,
+            ],
+        }
+    }
+}
+
+/// A polar grid round the origin: dense near the centre, rings growing geometrically to `radius`.
+pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>) {
+    let mut radii = vec![0.0f32];
+    let mut r = 0.25f32;
+    while r < radius {
+        radii.push(r);
+        r *= 1.035;
+        r += 0.02;
+    }
+    radii.push(radius);
+    let mut verts = vec![[0.0, 0.0]];
+    for &ri in &radii[1..] {
+        for s in 0..segments {
+            let a = s as f32 / segments as f32 * std::f32::consts::TAU;
+            verts.push([ri * a.cos(), ri * a.sin()]);
+        }
+    }
+    let mut idx = Vec::new();
+    // Centre fan.
+    for s in 0..segments {
+        let a = 1 + s;
+        let b = 1 + (s + 1) % segments;
+        idx.extend_from_slice(&[0, b, a]);
+    }
+    for ring in 0..(radii.len() as u32 - 2) {
+        let base = 1 + ring * segments;
+        let next = base + segments;
+        for s in 0..segments {
+            let s1 = (s + 1) % segments;
+            let (a, b, c, d) = (base + s, base + s1, next + s, next + s1);
+            idx.extend_from_slice(&[a, b, c, b, d, c]);
+        }
+    }
+    (verts, idx)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waves_never_loop() {
+        let o = OceanSettings {
+            choppiness: 1.0,
+            ..Default::default()
+        };
+        let sum: f32 = o
+            .waves()
+            .iter()
+            .map(|w| w.steepness * w.k * w.amplitude)
+            .sum();
+        assert!(sum <= 1.0 + 1e-4, "sum of Q*k*A = {sum}");
+    }
+
+    #[test]
+    fn grid_faces_up() {
+        let (v, idx) = polar_grid(100.0, 32);
+        for t in idx.chunks(3) {
+            let p: Vec<Vec3> = t
+                .iter()
+                .map(|&i| Vec3::new(v[i as usize][0], 0.0, v[i as usize][1]))
+                .collect();
+            let n = (p[1] - p[0]).cross(p[2] - p[0]);
+            assert!(n.y >= 0.0, "a sea triangle faces down");
+        }
+    }
+}
+
+/// The sea's GPU side: pipeline, grid and uniform.
+pub(crate) struct OceanGpu {
+    pipeline: wgpu::RenderPipeline,
+    vertices: wgpu::Buffer,
+    indices: wgpu::Buffer,
+    index_count: u32,
+    uniform: wgpu::Buffer,
+    bind_group: wgpu::BindGroup,
+}
+
+impl OceanGpu {
+    pub fn new(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Self {
+        use wgpu::util::DeviceExt;
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("ocean"),
+            entries: &[crate::uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
+        });
+        let uniform = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("ocean"),
+            size: std::mem::size_of::<OceanU>() as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ocean"),
+            layout: &layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: uniform.as_entire_binding(),
+            }],
+        });
+        let module = crate::shader(device, "ocean", include_str!("shaders/ocean.wgsl"));
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ocean"),
+            bind_group_layouts: &[Some(frame_layout), Some(&layout)],
+            immediate_size: 0,
+        });
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ocean"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(wgpu::VertexBufferLayout {
+                    array_stride: 8,
+                    step_mode: wgpu::VertexStepMode::Vertex,
+                    attributes: &wgpu::vertex_attr_array![0 => Float32x2],
+                })],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(crate::HDR_FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let (verts, idx) = polar_grid(8000.0, 256);
+        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ocean grid"),
+            contents: bytemuck::cast_slice(&verts),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("ocean grid"),
+            contents: bytemuck::cast_slice(&idx),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        Self {
+            pipeline,
+            vertices,
+            indices,
+            index_count: idx.len() as u32,
+            uniform,
+            bind_group,
+        }
+    }
+
+    pub fn write(&self, queue: &wgpu::Queue, settings: &OceanSettings) {
+        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&settings.uniform()));
+    }
+
+    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) {
+        pass.set_pipeline(&self.pipeline);
+        pass.set_bind_group(0, frame, &[]);
+        pass.set_bind_group(1, &self.bind_group, &[]);
+        pass.set_vertex_buffer(0, self.vertices.slice(..));
+        pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
+        pass.draw_indexed(0..self.index_count, 0, 0..1);
+    }
+}
