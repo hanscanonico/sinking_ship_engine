@@ -2,6 +2,9 @@
 
 #![allow(dead_code)]
 
+pub mod flooding;
+pub mod golden_text;
+
 use std::path::PathBuf;
 
 /// The crate's folder.
