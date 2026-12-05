@@ -26,11 +26,25 @@ a whole match.
    hash of their sources and the bake recipe, so an unchanged texture is never redone.
 4. **Parallel on the CPU, single-threaded on the GPU.** Baking and loading use every core
    (`std::thread::scope`); upload stays on the render thread.
-5. **Figures**: meshes and materials bake like models; skins and animation clips are left for
-   extension chunks (`EXT_SKIN`, `EXT_ANIMATIONS`) in the model file.
+5. **Figures**: meshes and materials bake like models, and any glTF with a skin also carries
+   its figure in extension chunks of the model file, each with its own version: `SKIN` (the
+   skeleton, and every skinned part in the `shoal_render::SkinnedVertex` layout), `ANIM` (every
+   clip's keys exactly as glTF stores them) and `MRPH` (morph target deltas, sparse: only the
+   vertices a target moves). `bake::load_figures` gives back the `Figure` that `load_figure`
+   reads, bit for bit, with BC textures shared with the models (`FigureLibrary::upload`).
+   Clips are not resampled: the exporter already samples every moving channel at 30 Hz and
+   writes a still one as two keys, so resampling would only grow them.
+6. **The art's run-time hooks** travel with the materials (model file version 2): a material
+   the exporter marks `extras.tint` is tinted at run time by `FigureLook.Tint(slot)` with its
+   own name as the slot, and the skin slot lists the skin sets it may be swapped to
+   (`MaterialLook`). The model file and the texture file have separate versions, so a model
+   format change does not rebake any texture.
 
 ## Consequences
 
 - All 30 models and figures: bake 17 s once (20 threads), then 30 ms to load from the cache
   (CPU side), 209 MiB on disk against 99 MiB of sources (BC7 is 1 byte per texel, JPEG less).
+- Figures: the 7 load as animated figures in 25-35 ms together (10-24 ms each alone) against
+  0.17-0.5 s each through `load_figure` (plus its CPU mips at upload). Their skinned parts
+  are stored beside the static ones, which adds 47 MiB to the cache (256 MiB in all).
 - The cache is a build product; nothing prunes texture files no model references any more.

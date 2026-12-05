@@ -1,4 +1,6 @@
-//! Bake glTF models into the asset cache.
+//! Bake glTF models and skinned figures into the asset cache. A glTF with a skin (everything
+//! under `assets/figures`) is baked as a figure too: skeleton, clips, skinned parts and morph
+//! targets, read back by `shoal_asset::bake::load_figures`.
 //!
 //! ```sh
 //! cargo run --release -p shoal_asset --bin bake -- assets
@@ -131,6 +133,25 @@ fn main() -> ExitCode {
                 m.textures,
                 mb(m.source_bytes),
                 mb(m.cache_bytes)
+            );
+        }
+    }
+    let figures: Vec<_> = report
+        .models
+        .iter()
+        .filter(|m| m.figure.joints > 0)
+        .collect();
+    if !figures.is_empty() {
+        println!("\nfigures baked (skeleton, clips, skinned parts and morphs in the model file):");
+        for m in figures {
+            let f = m.figure;
+            println!(
+                "  {:<12} {:>3} joints  {:>3} clips  {:>3} skinned parts  {:>3} morph targets",
+                m.source.file_name().unwrap_or_default().to_string_lossy(),
+                f.joints,
+                f.clips,
+                f.skinned_parts,
+                f.morph_targets
             );
         }
     }
