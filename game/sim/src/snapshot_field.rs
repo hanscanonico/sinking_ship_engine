@@ -11,8 +11,7 @@
 //! Dictionary and takes a field's value as a Variant; here a row is a Row, and Quanta and its
 //! undoing are one function for each shape a value has: a number, a vector, a list of amounts.
 //!
-//! Ported from the C# `SnapshotField.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `SnapshotField.cs`.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
@@ -143,57 +142,85 @@ impl SnapshotField {
 
     /// The finest a field of a kind is told apart; 0 for one kept exactly.
     pub fn quantum(kind: Kind) -> f64 {
-        todo!()
+        match kind {
+            Kind::Length | Kind::Lengths => Self::LENGTH_QUANTUM,
+            Kind::Speeds => Self::SPEED_QUANTUM,
+            Kind::Angle => Self::ANGLE_QUANTUM,
+            Kind::Degrees => Self::DEGREES_QUANTUM,
+            Kind::Amount | Kind::Amounts => Self::AMOUNT_QUANTUM,
+            _ => 0.0,
+        }
     }
 
     /// Whether a field of a kind is kept at a quantum, as whole quanta (Quanta), rather than exactly.
     pub fn quantized(kind: Kind) -> bool {
-        todo!()
+        Self::quantum(kind) > 0.0
     }
 
     /// How many quanta a field of a quantized kind comes to: 1 for a number, 3 for a vector, -1 for a list of amounts, whose own length says.
     pub fn quanta_count(kind: Kind) -> i32 {
-        todo!()
+        match kind {
+            Kind::Lengths | Kind::Speeds => 3,
+            Kind::Amounts => -1,
+            _ => 1,
+        }
     }
 
     /// A number, a field of a quantized kind, as whole quanta — what the digest folds in and the wire carries.
     pub fn quanta(kind: Kind, value: f64) -> Vec<i64> {
-        todo!()
+        let unit = Self::quantum(kind);
+        vec![SimMath::round_to_long(value / unit)]
     }
 
     /// A vector, a field of a quantized kind, as whole quanta: its x, y and z.
     pub fn quanta_vec3(kind: Kind, value: Vec3) -> Vec<i64> {
-        todo!()
+        let unit = Self::quantum(kind);
+        vec![
+            SimMath::round_to_long(value.x / unit),
+            SimMath::round_to_long(value.y / unit),
+            SimMath::round_to_long(value.z / unit),
+        ]
     }
 
     /// A list of amounts, a field of a quantized kind, as whole quanta: each amount.
     pub fn quanta_double(kind: Kind, value: &[f64]) -> Vec<i64> {
-        todo!()
+        let unit = Self::quantum(kind);
+        value
+            .iter()
+            .map(|amount| SimMath::round_to_long(amount / unit))
+            .collect()
     }
 
     /// The number of a quantized kind that whole quanta make: Quanta, undone.
     pub fn from_quanta(kind: Kind, whole: &[i64]) -> f64 {
-        todo!()
+        let unit = Self::quantum(kind);
+        whole[0] as f64 * unit
     }
 
     /// The vector of a quantized kind that whole quanta make: Quanta, undone.
     pub fn vector_from_quanta(kind: Kind, whole: &[i64]) -> Vec3 {
-        todo!()
+        let unit = Self::quantum(kind);
+        Vec3::new(
+            whole[0] as f64 * unit,
+            whole[1] as f64 * unit,
+            whole[2] as f64 * unit,
+        )
     }
 
     /// The amounts of a quantized kind that whole quanta make: Quanta, undone.
     pub fn amounts_from_quanta(kind: Kind, whole: &[i64]) -> Vec<f64> {
-        todo!()
+        let unit = Self::quantum(kind);
+        whole.iter().map(|quanta| *quanta as f64 * unit).collect()
     }
 
     /// The snapshot key of a row: its Key, else its variable's name.
     pub fn key_of(row: &Row) -> String {
-        todo!()
+        row.key.unwrap_or(row.name).to_string()
     }
 
     /// Whether the digest folds in a row's field.
     pub fn digested(row: &Row) -> bool {
-        todo!()
+        row.digest
     }
 }
 
@@ -223,4 +250,88 @@ pub enum SnapValue {
     Name(String),
     /// Records (C# `List<Dictionary<string, object>>`), each shared.
     Records(Arc<Vec<Arc<Snapshot>>>),
+}
+
+impl SnapValue {
+    /// The value as C#'s `(int)` cast of a boxed field: panics where it is not one, as C#
+    /// throws.
+    pub fn as_i32(&self) -> i32 {
+        match self {
+            SnapValue::Int(value) => *value,
+            other => panic!("snapshot field is not an int: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(long)` cast.
+    pub fn as_i64(&self) -> i64 {
+        match self {
+            SnapValue::Long(value) => *value,
+            other => panic!("snapshot field is not a long: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(bool)` cast.
+    pub fn as_bool(&self) -> bool {
+        match self {
+            SnapValue::Bool(value) => *value,
+            other => panic!("snapshot field is not a bool: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(double)` cast.
+    pub fn as_f64(&self) -> f64 {
+        match self {
+            SnapValue::Double(value) => *value,
+            other => panic!("snapshot field is not a double: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(Vec3)` cast.
+    pub fn as_vec3(&self) -> Vec3 {
+        match self {
+            SnapValue::Vec3(value) => *value,
+            other => panic!("snapshot field is not a Vec3: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(double[])` cast: the shared array itself.
+    pub fn as_amounts(&self) -> &Arc<Vec<f64>> {
+        match self {
+            SnapValue::Amounts(value) => value,
+            other => panic!("snapshot field is not amounts: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(List<int>)` cast.
+    pub fn as_ints(&self) -> &Arc<Vec<i32>> {
+        match self {
+            SnapValue::Ints(value) => value,
+            other => panic!("snapshot field is not ints: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(string)` cast.
+    pub fn as_name(&self) -> &str {
+        match self {
+            SnapValue::Name(value) => value,
+            other => panic!("snapshot field is not a name: {other:?}"),
+        }
+    }
+
+    /// The value as C#'s `(List<Dictionary<string, object>>)` cast.
+    pub fn as_records(&self) -> &Arc<Vec<Arc<Snapshot>>> {
+        match self {
+            SnapValue::Records(value) => value,
+            other => panic!("snapshot field is not records: {other:?}"),
+        }
+    }
+}
+
+/// A record's field by its key, as C#'s `record[key]`: panics where it has none, as C#
+/// throws a KeyNotFoundException.
+pub fn field<'a>(record: &'a Snapshot, key: &str) -> &'a SnapValue {
+    match record.get(key) {
+        Some(value) => value,
+        None => panic!("snapshot has no field {key:?}"),
+    }
 }

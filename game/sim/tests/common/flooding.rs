@@ -4,7 +4,8 @@
 use std::sync::Arc;
 
 use sim::data::{DataFiles, JsonValue, SinkingLoaders};
-use sim::sinking::{IcebergHit, SeaPhysics, ShipStructure};
+use sim::sinking::{IcebergHit, SeaPhysics, ShipStructure, SinkFailures};
+use sim::Vec3;
 
 use super::{data_root, manifest_dir};
 
@@ -52,6 +53,36 @@ pub fn structure(name: &str) -> ShipStructure {
     let ship = ship(name);
     let value = ship.field("structure").unwrap_or_else(|| panic!("{name}"));
     SinkingLoaders::read_ship_structure(value, &format!("ships/{name}.json.structure")).expect(name)
+}
+
+/// Her structure as the Godot game steps her (C#'s `TestData.StructureAsGodotSteps`): her
+/// walls' panels among her openings, held as 32-bit floats, and the walls themselves no height.
+pub fn structure_as_godot_steps(name: &str) -> ShipStructure {
+    let mut made = structure(name);
+    for mut panel in SinkFailures::panels(&made) {
+        assert!(
+            panel.can_fail(),
+            "{} would not be compiled as an opening of hers",
+            panel.name
+        );
+        panel.centre = as_floats(panel.centre);
+        panel.size = as_floats(panel.size);
+        made.openings.push(panel);
+    }
+
+    for wall in &mut made.walls {
+        wall.top = wall.bottom;
+    }
+
+    made
+}
+
+fn as_floats(value: Vec3) -> Vec3 {
+    Vec3::new(
+        f64::from(value.x as f32),
+        f64::from(value.y as f32),
+        f64::from(value.z as f32),
+    )
 }
 
 /// A fixture ship's structure.

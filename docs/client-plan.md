@@ -27,13 +27,16 @@ touch no Unity API at all. It ports like the sim, body for body, into two crates
   `MaterialHandle` (from the baked art, ADR 0003).
 - **Layers:** Unity's rendering layers map to `LAYER_OPEN_AIR`, `LAYER_INSIDE`; the sea's
   excluder copies become `LAYER_NO_SEA` on the indoor builder's items (ADR 0004), so no
-  excluder meshes are made; `MeshBuilder::excluder` stays only as a flag.
+  excluder meshes are made and `MeshBuilder` has no excluder at all.
+- **Meshes:** `MeshBuilder::to_chunks` cuts her into stretches; each stretch is uploaded with
+  `Renderer::add_mesh_parts`, one vertex and index buffer with a handle per paint.
 - **Lights:** a Unity `Light` becomes a `LocalLight` in candela (ADR 0002) with a
   `LightShadow` frame from her pose; the HDRP volume becomes `Lighting`; `EyeReflection`
   becomes `RoomProbe`.
-- **Threads:** `DrawingWork`/`DrawingAhead`/`FittingsAhead` and `Shared<T>` built on worker
-  threads; they use `shoal_jobs` through a `&JobPool` passed in (the drawing crate takes it
-  as a generic `Fn(usize)` spreader so it stays engine-free).
+- **Threads:** `DrawingWork`/`DrawingAhead`/`FittingsAhead` run their parts as
+  `shoal_jobs::Task`s (detached work read when done, across frames) in `game/client`; the
+  pure work they run lives in `game/drawing`, which takes any inner fan-out as a generic
+  `Fn(usize)` spreader so it stays engine-free.
 - **Tests:** a C# EditMode test of a pure file is ported with it; one of glue is rewritten
   as a headless `capture` check in `game/client` when it guarded a look.
 
