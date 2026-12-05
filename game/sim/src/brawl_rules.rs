@@ -2,13 +2,14 @@
 //! Data/rules/brawl.json. Durations are converted to ticks once per match by Ticks; nothing
 //! here is read as a clock.
 //!
-//! Ported from the C# `BrawlRules.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `BrawlRules.cs`.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::rules_loaders::RulesLoaders;
+use crate::sim_math::SimMath;
 use crate::surfaces::Surfaces;
+use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -314,69 +315,356 @@ impl BrawlRules {
 
     /// A copy of the rules, for a match or a test to change without changing the loaded ones.
     pub fn copy(&self) -> Arc<BrawlRules> {
-        todo!()
+        Arc::new(self.clone())
     }
 
     /// The fastest these rules move anything across her deck — a walk, a vault, a shove's knockback, quick or charged, a crate's: what the online prediction takes another body or a crate to come at, at most (ContactWatch, R7). No bonus gives a speed as fast (BonusKind.Problems).
     pub fn fastest_speed(&self) -> f64 {
-        todo!()
+        SimMath::max(
+            SimMath::max(self.walk_speed, self.vault_speed),
+            SimMath::max(
+                self.charged_knockback,
+                SimMath::max(self.knockback, self.crate_knockback),
+            ),
+        )
     }
 
     /// Whether a deck tilted so pulls a body standing idle on it harder than slide_friction holds it back. A grip angle must be one where it does, or a body past it would hold all the same — theirs (Problems), and any a bonus gives (BonusKind.Problems).
     pub fn pulls_at(&self, slope_deg: f64) -> bool {
-        todo!()
+        self.idle_slide(slope_deg) > 0.0
     }
 
     /// How fast a deck tilted so speeds up a body sliding idle on it, in m/s²: its pull less slide_friction (Movement), none where slide_friction holds it.
     pub fn idle_slide(&self, slope_deg: f64) -> f64 {
-        todo!()
+        SimMath::max(
+            (self.gravity * SimMath::sin(SimMath::deg_to_rad(slope_deg))) - self.slide_friction,
+            0.0,
+        )
     }
 
     /// The slope a body holding to an angle on a dry deck — a grip angle or a stand limit, its seat's — holds to with water so deep over its floor (#620): its friction, the angle's tangent, times wet_grip for its wet soles, less the share of its weight the water carries, depth over body_height. Dry, the angle itself.
     pub fn wet_angle(&self, angle_deg: f64, depth: f64) -> f64 {
-        todo!()
+        if depth <= 0.0 {
+            return angle_deg;
+        }
+
+        let buoyed = SimMath::clamp(depth / self.body_height, 0.0, 1.0);
+        SimMath::rad_to_deg(SimMath::atan(
+            SimMath::tan(SimMath::deg_to_rad(angle_deg)) * self.wet_grip * (1.0 - buoyed),
+        ))
     }
 
     /// How far over its feet a swimmer's head is reckoned, for whether it is in trapped air (Q22): halfway from the waterline it floats at, swim_depth, to the top of its head — of a body so tall, so a crawler's as much lower as it is (SwimDepthOf).
     pub fn head_height(&self) -> f64 {
-        todo!()
+        self.head_height_height(self.body_height)
     }
 
     pub fn head_height_height(&self, height: f64) -> f64 {
-        todo!()
+        self.shrunk((self.swim_depth + self.body_height) * 0.5, height)
     }
 
     /// How far under the water a swimmer so tall floats: swim_depth standing, and a crawler as low for its height — its head rides above the water in a space too low to stand in.
     pub fn swim_depth_of(&self) -> f64 {
-        todo!()
+        self.swim_depth_of_height(self.body_height)
     }
 
     pub fn swim_depth_of_height(&self, height: f64) -> f64 {
-        todo!()
+        self.shrunk(self.swim_depth, height)
+    }
+
+    /// A length of a standing body's, for a body so tall: as much shorter as it is.
+    fn shrunk(&self, length: f64, height: f64) -> f64 {
+        if height >= self.body_height {
+            return length;
+        }
+
+        length * height / self.body_height
     }
 
     /// How tall a body with its feet at a point is: crawl_height in a crawl space, where the headroom over its floor is less than body_height — crawling follows from where a body is, never from a button (D3) — and body_height anywhere else.
-    pub fn height_at(&self, surfaces: &mut Surfaces, feet: Vec3) -> f64 {
-        todo!()
+    pub fn height_at(&self, surfaces: &Surfaces, feet: Vec3) -> f64 {
+        self.height_on(surfaces, feet, surfaces.landing(feet, Surfaces::NONE))
     }
 
     /// HeightAt for a body whose landing — surfaces.Landing(feet) — is ground, found already: the same answer without asking for it twice.
     pub fn height_on(&self, surfaces: &Surfaces, feet: Vec3, ground: i32) -> f64 {
-        todo!()
+        if self.headroom_on(surfaces, feet, ground) < self.body_height {
+            return self.crawl_height;
+        }
+
+        self.body_height
     }
 
     /// The headroom over a body with its feet at a point, as the surfaces have her: from its floor — the deck or stair under it; a blocker's top or a crate's lid stands on one (Surfaces.Footing) and is no floor of its own, so a swimmer over a boiler is in its room's water — up to the lowest underside more than step_height over its feet (Surfaces.Ceiling). Infinite with nothing over it, or nothing under.
-    pub fn headroom(&self, surfaces: &mut Surfaces, feet: Vec3) -> f64 {
-        todo!()
+    pub fn headroom(&self, surfaces: &Surfaces, feet: Vec3) -> f64 {
+        self.headroom_on(surfaces, feet, surfaces.landing(feet, Surfaces::NONE))
     }
 
     /// Headroom for a body whose landing — surfaces.Landing(feet) — is ground, found already.
-    pub fn headroom_on(&self, surfaces: &mut Surfaces, feet: Vec3, ground: i32) -> f64 {
-        todo!()
+    pub fn headroom_on(&self, surfaces: &Surfaces, feet: Vec3, ground: i32) -> f64 {
+        let mut ground = ground;
+        if ground != Surfaces::NONE {
+            ground = surfaces.footing(ground);
+        }
+
+        if ground == Surfaces::NONE {
+            return f64::INFINITY;
+        }
+
+        surfaces.ceiling(feet, self.step_height) - surfaces.height_at(ground, feet)
     }
 
     /// Every reason these numbers cannot run a match; empty when they can. The Godot game reads each field by its name; here each is written beside it.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        let positive = [
+            ("walk_speed", self.walk_speed),
+            ("ground_accel", self.ground_accel),
+            ("ground_friction", self.ground_friction),
+            ("body_radius", self.body_radius),
+            ("body_give", self.body_give),
+            ("body_height", self.body_height),
+            ("gravity", self.gravity),
+            ("body_impact_speed", self.body_impact_speed),
+            ("shove_windup", self.shove_windup),
+            ("shove_active", self.shove_active),
+            ("shove_reach", self.shove_reach),
+            ("grab_reach", self.grab_reach),
+            ("knockback", self.knockback),
+            ("stagger", self.stagger),
+            ("stagger_guard", self.stagger_guard),
+            ("stagger_friction", self.stagger_friction),
+            ("slide_friction", self.slide_friction),
+            ("vault_speed", self.vault_speed),
+            ("railing_height", self.railing_height),
+            ("step_height", self.step_height),
+            ("brace_drain", self.brace_drain),
+            ("charge_threshold", self.charge_threshold),
+            ("charge_walk", self.charge_walk),
+            ("stamina_max", self.stamina_max),
+            ("stamina_regen", self.stamina_regen),
+            ("jump_height", self.jump_height),
+            ("crawl_height", self.crawl_height),
+            ("crawl_speed", self.crawl_speed),
+            ("swim_speed", self.swim_speed),
+            ("swim_depth", self.swim_depth),
+            ("dunk_drag", self.dunk_drag),
+            ("dunk_depth", self.dunk_depth),
+            ("float_speed", self.float_speed),
+            ("wade_depth", self.wade_depth),
+            ("stand_depth", self.stand_depth),
+            ("wade_speed", self.wade_speed),
+            ("wade_speed_deep", self.wade_speed_deep),
+            ("current_reach", self.current_reach),
+            ("topple_hv", self.topple_hv),
+            ("pour_topple", self.pour_topple),
+            ("blast_time", self.blast_time),
+            ("blast_reach", self.blast_reach),
+            ("blast_speed", self.blast_speed),
+            ("blast_full_air", self.blast_full_air),
+            ("breath_meter", self.breath_meter),
+            ("breath_regen", self.breath_regen),
+            ("cold_meter", self.cold_meter),
+            ("cold_regen", self.cold_regen),
+            ("pocket_cold_rate", self.pocket_cold_rate),
+            ("climb_reach", self.climb_reach),
+            ("climb_time", self.climb_time),
+            ("ladder_speed", self.ladder_speed),
+            ("body_mass", self.body_mass),
+            ("crate_impact_speed", self.crate_impact_speed),
+            ("crate_knockback", self.crate_knockback),
+            ("railing_hp", self.railing_hp),
+            ("railing_break_speed", self.railing_break_speed),
+            ("crate_draft", self.crate_draft),
+            ("crate_lift_depth", self.crate_lift_depth),
+            ("crate_float_drag", self.crate_float_drag),
+            ("crate_float_pull", self.crate_float_pull),
+            ("crate_adrift_depth", self.crate_adrift_depth),
+            ("crate_aground_slack", self.crate_aground_slack),
+            ("struck_knockback", self.struck_knockback),
+            ("struck_stagger", self.struck_stagger),
+        ];
+        for (field, value) in positive {
+            if value <= 0.0 {
+                found.push(format!("brawl rules: {field} must be positive"));
+            }
+        }
+
+        let not_negative = [
+            ("shove_recovery", self.shove_recovery),
+            ("recoil", self.recoil),
+            ("vault_lift", self.vault_lift),
+            ("fall_stagger_per_m", self.fall_stagger_per_m),
+            ("charge_cost", self.charge_cost),
+            ("stamina_regen_delay", self.stamina_regen_delay),
+            ("hitstop", self.hitstop),
+            ("hitstop_braced", self.hitstop_braced),
+            ("jump_cost", self.jump_cost),
+            ("climb_penalty", self.climb_penalty),
+            ("credit_window", self.credit_window),
+            ("vault_damage", self.vault_damage),
+            ("crate_damage", self.crate_damage),
+            ("current_least_flow", self.current_least_flow),
+            ("current_least", self.current_least),
+        ];
+        for (field, value) in not_negative {
+            if value < 0.0 {
+                found.push(format!("brawl rules: {field} must not be negative"));
+            }
+        }
+
+        let cones = [
+            ("shove_cone_deg", self.shove_cone_deg),
+            ("autoaim_cone_deg", self.autoaim_cone_deg),
+            ("grab_cone_deg", self.grab_cone_deg),
+            ("brace_arc_deg", self.brace_arc_deg),
+        ];
+        for (field, value) in cones {
+            if value < 0.0 || value > 180.0 {
+                found.push(format!("brawl rules: {field} must be within 0…180"));
+            }
+        }
+
+        if self.restagger_mult < 1.0 {
+            found.push("brawl rules: restagger_mult must be at least 1".to_string());
+        }
+
+        if self.grip_angle_deg <= 0.0 || self.grip_angle_deg >= 90.0 {
+            found.push("brawl rules: grip_angle_deg must be within 0…90".to_string());
+        } else if !self.pulls_at(self.grip_angle_deg) {
+            found.push(
+                "brawl rules: slide_friction must be below the pull at the grip angle".to_string(),
+            );
+        }
+
+        if self.stand_limit_deg <= self.grip_angle_deg || self.brace_holds_to < self.stand_limit_deg
+        {
+            found.push(
+                "brawl rules: the grip angle, stand limit and brace's hold must rise".to_string(),
+            );
+        } else if self.brace_holds_to >= 90.0 {
+            found.push("brawl rules: brace_holds_to must be under 90".to_string());
+        }
+
+        let mut must = |broken: bool, problem: &str| {
+            if broken {
+                found.push(format!("brawl rules: {problem}"));
+            }
+        };
+        must(
+            self.step_height >= self.body_height,
+            "step_height must be below body_height",
+        );
+        must(
+            self.crawl_height >= self.body_height,
+            "crawl_height must be below body_height",
+        );
+        must(
+            self.brace_reduction < 0.0 || self.brace_reduction > 1.0,
+            "brace_reduction must be within 0…1",
+        );
+        for (field, value) in [
+            ("air_control", self.air_control),
+            ("body_restitution", self.body_restitution),
+            ("crate_restitution", self.crate_restitution),
+            ("crate_brace_reduction", self.crate_brace_reduction),
+            ("current_wade_share", self.current_wade_share),
+            ("wet_grip", self.wet_grip),
+        ] {
+            must(
+                value < 0.0 || value > 1.0,
+                &format!("{field} must be within 0…1"),
+            );
+        }
+
+        // A railing must hold a jumper, so a perch keeps its defence: only the seat that took
+        // High jump, by its kind's jump (BonusKind), gives that up.
+        must(
+            self.jump_height >= self.railing_height,
+            "jump_height must be below railing_height",
+        );
+
+        // Compared in ticks, as the sim counts them: a threshold that rounds onto the windup
+        // would make every held tap a charge.
+        let threshold_ticks = Ticks::from_seconds(self.charge_threshold);
+        must(
+            threshold_ticks <= Ticks::from_seconds(self.shove_windup),
+            "charge_threshold must be more ticks than shove_windup",
+        );
+        must(
+            Ticks::from_seconds(self.charge_full) <= threshold_ticks,
+            "charge_full must be more ticks than charge_threshold",
+        );
+        must(
+            self.charged_knockback < self.knockback,
+            "charged_knockback must be at least knockback",
+        );
+        must(
+            self.hitstop_charged < self.hitstop,
+            "hitstop_charged must be at least hitstop",
+        );
+        must(
+            self.charge_walk > self.walk_speed,
+            "charge_walk must not exceed walk_speed",
+        );
+        must(
+            self.charge_cost > self.stamina_max,
+            "charge_cost must not exceed stamina_max",
+        );
+        must(
+            self.jump_cost > self.stamina_max,
+            "jump_cost must not exceed stamina_max",
+        );
+
+        // A swimmer's head rides above the sea, and wading is shallower than swimming.
+        must(
+            self.swim_depth >= self.body_height,
+            "swim_depth must be below body_height",
+        );
+        must(
+            self.wade_depth >= self.swim_depth,
+            "wade_depth must be below swim_depth",
+        );
+        must(
+            self.stand_depth > self.wade_depth,
+            "stand_depth must not exceed wade_depth",
+        );
+        must(
+            self.pocket_cold_rate > 1.0,
+            "pocket_cold_rate must not exceed the open water's 1",
+        );
+        must(
+            self.stagger_guard <= self.stagger,
+            "stagger_guard must be more than stagger",
+        );
+        must(
+            self.wade_speed > self.walk_speed,
+            "wade_speed must not exceed walk_speed",
+        );
+        must(
+            self.wade_speed_deep > self.wade_speed,
+            "wade_speed_deep must not exceed wade_speed",
+        );
+        must(
+            self.crawl_speed > self.walk_speed,
+            "crawl_speed must not exceed walk_speed",
+        );
+        must(
+            self.crate_float_drag > 1.0,
+            "crate_float_drag must not exceed 1",
+        );
+        must(
+            self.crate_float_pull > 1.0,
+            "crate_float_pull must not exceed 1",
+        );
+        must(
+            self.crate_adrift_depth <= self.crate_lift_depth,
+            "crate_adrift_depth must be more than crate_lift_depth",
+        );
+        must(
+            self.crate_aground_slack >= self.crate_lift_depth,
+            "crate_aground_slack must be less than crate_lift_depth",
+        );
+        found
     }
 }

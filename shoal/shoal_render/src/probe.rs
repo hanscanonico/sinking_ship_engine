@@ -71,6 +71,7 @@ pub(crate) struct ProbeGpu {
     raw_mip_groups: Vec<wgpu::BindGroup>,
     raw_all_group: wgpu::BindGroup,
     pub depth_view: wgpu::TextureView,
+    pub mask_view: wgpu::TextureView,
     pub cube_view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     pub uniform: wgpu::Buffer,
@@ -141,6 +142,23 @@ impl ProbeGpu {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: crate::DEPTH_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&Default::default());
+        let mask_view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("probe sea mask"),
+                size: wgpu::Extent3d {
+                    width: PROBE_SIZE,
+                    height: PROBE_SIZE,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: crate::SEA_MASK_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
@@ -258,6 +276,7 @@ impl ProbeGpu {
             raw_mip_groups,
             raw_all_group,
             depth_view,
+            mask_view,
             sampler,
             uniform,
             filter_params,

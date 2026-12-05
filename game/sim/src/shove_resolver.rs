@@ -2,11 +2,11 @@
 //! hand it positions from any moment (SH13 rewinds them for lag compensation) without the rule
 //! changing. Whether a blocker stands between two bodies it asks the ship's Surfaces.
 //!
-//! Ported from the C# `ShoveResolver.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShoveResolver.cs`.
 
 use crate::brawl_rules::BrawlRules;
-use crate::snapshot_field::Snapshot;
+use crate::sim_math::SimMath;
+use crate::snapshot_field::{SnapValue, Snapshot};
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -23,7 +23,12 @@ pub struct Candidate {
 
 impl Candidate {
     pub fn new(body_seat: i32, body_pos: Vec3, body_radius: f64, body_height: f64) -> Self {
-        todo!()
+        Candidate {
+            seat: body_seat,
+            pos: body_pos,
+            radius: body_radius,
+            height: body_height,
+        }
     }
 }
 
@@ -44,7 +49,12 @@ impl Attempt {
         shover_radius: f64,
         shove_direction: Vec2,
     ) -> Self {
-        todo!()
+        Attempt {
+            seat: shover_seat,
+            origin: shover_pos,
+            radius: shover_radius,
+            direction: shove_direction,
+        }
     }
 }
 
@@ -59,7 +69,11 @@ pub struct Hit {
 
 impl Hit {
     pub fn new(shover_seat: i32, target_seat: i32, shove_direction: Vec2) -> Self {
-        todo!()
+        Hit {
+            shover: shover_seat,
+            target: target_seat,
+            direction: shove_direction,
+        }
     }
 }
 
@@ -76,10 +90,33 @@ impl ShoveResolver {
         surfaces: &Surfaces,
         step: f64,
     ) -> Vec<Hit> {
-        todo!()
+        let mut hits = Vec::new();
+        for attempt in attempts {
+            for candidate in candidates {
+                if candidate.seat == attempt.seat {
+                    continue;
+                }
+
+                if Self::lands(
+                    attempt.origin,
+                    attempt.radius,
+                    attempt.direction,
+                    candidate,
+                    reach,
+                    cone_deg,
+                    surfaces,
+                    step,
+                ) {
+                    hits.push(Hit::new(attempt.seat, candidate.seat, attempt.direction));
+                }
+            }
+        }
+
+        hits
     }
 
     /// True when a target is within reach beyond both bodies' edges, inside the half-angle coneDeg of a direction, level enough with the shover to touch, and no blocker stands between them.
+    #[allow(clippy::too_many_arguments)]
     pub fn lands(
         origin: Vec3,
         radius: f64,
@@ -87,10 +124,28 @@ impl ShoveResolver {
         target: &Candidate,
         reach: f64,
         cone_deg: f64,
-        surfaces: &mut Surfaces,
+        surfaces: &Surfaces,
         step: f64,
     ) -> bool {
-        todo!()
+        if SimMath::abs(target.pos.y - origin.y) >= target.height {
+            return false;
+        }
+
+        let offset = Vec2::new(target.pos.x - origin.x, target.pos.z - origin.z);
+        let gap = offset.length() - radius - target.radius;
+        if gap > reach {
+            return false;
+        }
+
+        if surfaces.blocked(origin, target.pos, target.height, step) {
+            return false;
+        }
+
+        if offset.is_zero_approx() {
+            return true;
+        }
+
+        SimMath::abs(direction.angle_to(offset)) <= SimMath::deg_to_rad(cone_deg)
     }
 
     /// The facing a shove starting now should take: toward the nearest candidate a shove could reach inside the half-angle coneDeg of a facing, or the facing unchanged when there is none. Ties go to the lower seat.
@@ -103,7 +158,43 @@ impl ShoveResolver {
         surfaces: &Surfaces,
         step: f64,
     ) -> f64 {
-        todo!()
+        let direction = Vec2::from_angle(facing);
+        let mut best_gap = f64::INFINITY;
+        let mut best_facing = facing;
+        for candidate in candidates {
+            if candidate.seat == shover.seat {
+                continue;
+            }
+
+            if !Self::lands(
+                shover.pos,
+                shover.radius,
+                direction,
+                candidate,
+                reach,
+                cone_deg,
+                surfaces,
+                step,
+            ) {
+                continue;
+            }
+
+            let offset = Vec2::new(
+                candidate.pos.x - shover.pos.x,
+                candidate.pos.z - shover.pos.z,
+            );
+            if offset.is_zero_approx() {
+                continue;
+            }
+
+            let gap = offset.length();
+            if gap < best_gap {
+                best_gap = gap;
+                best_facing = offset.angle();
+            }
+        }
+
+        best_facing
     }
 
     /// Whether a shove a seat threw now, in a snapshot, would land on anyone: bent and resolved as the sim does both, against the bodies the snapshot holds. The one answer the first-person crosshair asks (D13).
@@ -113,6 +204,66 @@ impl ShoveResolver {
         rules: &Arc<BrawlRules>,
         surfaces: &Surfaces,
     ) -> bool {
-        todo!()
+        let mut candidates = Vec::new();
+        let mut shover: Option<Candidate> = None;
+        let mut facing = 0.0;
+        let Some(SnapValue::Records(seats)) = snapshot.get("seats") else {
+            panic!("a snapshot's seats are records");
+        };
+        for entry in seats.iter() {
+            if matches!(entry.get("out"), Some(SnapValue::Bool(true))) {
+                continue;
+            }
+
+            let Some(SnapValue::Vec3(pos)) = entry.get("pos") else {
+                panic!("a seat's pos is a point");
+            };
+            let Some(SnapValue::Int(entry_seat)) = entry.get("seat") else {
+                panic!("a seat's seat is an int");
+            };
+            let candidate = Candidate::new(
+                *entry_seat,
+                *pos,
+                rules.body_radius,
+                rules.height_at(surfaces, *pos),
+            );
+            candidates.push(candidate.clone());
+            if *entry_seat == seat {
+                shover = Some(candidate);
+                let Some(SnapValue::Double(seat_facing)) = entry.get("facing") else {
+                    panic!("a seat's facing is a number");
+                };
+                facing = *seat_facing;
+            }
+        }
+
+        let Some(shover) = shover else {
+            return false;
+        };
+
+        let bent = Self::autoaim(
+            &shover,
+            facing,
+            &candidates,
+            rules.shove_reach,
+            rules.autoaim_cone_deg,
+            surfaces,
+            rules.step_height,
+        );
+        let attempts = [Attempt::new(
+            seat,
+            shover.pos,
+            shover.radius,
+            Vec2::from_angle(bent),
+        )];
+        let hits = Self::resolve(
+            &attempts,
+            &candidates,
+            rules.shove_reach,
+            rules.shove_cone_deg,
+            surfaces,
+            rules.step_height,
+        );
+        !hits.is_empty()
     }
 }

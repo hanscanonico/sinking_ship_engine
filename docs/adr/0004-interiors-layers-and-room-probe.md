@@ -25,7 +25,13 @@ map at all, so indoors (sky × 0.0003) every metal was black.
    roughness levels. It lights only `LAYER_INSIDE` specular, box-projected onto the room
    with a 0.25 m fade, as Unity's did. The game decides when to refresh (Unity: on entering
    a room, then every 4 s).
-3. Diffuse ambient indoors stays near zero, as in Unity: lamps and their cube shadows carry
+3. **The sea's excluder** (HDRP's water exclusion in Unity): `LAYER_NO_SEA` marks her
+   inside, open wells included. The depth prepass writes an R8 mask from the nearest
+   surface's bit and the ocean discards where it is set, so the sea's surface never cuts
+   across her rooms and holds. No stencil: the depth buffer stays Depth32Float for
+   reverse-Z. It is a bit of its own, not `LAYER_INSIDE`, because an open well is under the
+   sky yet holds the sea off (Unity's `Cover`).
+4. Diffuse ambient indoors stays near zero, as in Unity: lamps and their cube shadows carry
    the room.
 
 ## Consequences
@@ -34,5 +40,7 @@ map at all, so indoors (sky × 0.0003) every metal was black.
   when the eye enters a room or is done on a loading beat; never every frame.
 - The cube is the world mirrored in Z (right-handed capture views); `probe_reflection`
   undoes it on lookup.
+- A probe captured below her waterline is not masked: its faces would show the sea's
+  surface across the room. Probes are for rooms the eye stands in, above water in play.
 - Open decks still mirror only the analytic sky; a sky cube map is a later step if the
   sea's reflections in her paint need it.

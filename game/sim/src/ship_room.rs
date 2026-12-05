@@ -4,10 +4,10 @@
 //! on it (#311). The walls are blockers and stop bodies as blockers do, and the water inside is
 //! its cells' own, each at its level (D7).
 //!
-//! Ported from the C# `ShipRoom.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipRoom.cs`.
 
 use crate::rect2::Rect2;
+use crate::sim_math::SimMath;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -24,15 +24,19 @@ pub struct Door {
 
 impl Door {
     pub fn new(gap_from: Vec2, gap_to: Vec2, out_of_room: Vec2) -> Self {
-        todo!()
+        Door {
+            from: gap_from,
+            to: gap_to,
+            outward: out_of_room,
+        }
     }
 
     pub fn width(&self) -> f64 {
-        todo!()
+        self.from.distance_to(self.to)
     }
 
     pub fn middle(&self) -> Vec2 {
-        todo!()
+        (self.from + self.to) * 0.5
     }
 }
 
@@ -63,16 +67,59 @@ impl Default for ShipRoom {
 impl ShipRoom {
     /// A room as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRoom {
-        todo!()
+        self.clone()
     }
 
     /// Whether feet at a point stand in this room: inside its area, within a step of its floor.
     pub fn holds(&self, ship_point: Vec3, step: f64) -> bool {
-        todo!()
+        let end = self.area.end();
+        SimMath::abs(ship_point.y - self.floor_height) <= step
+            && ship_point.x >= self.area.position.x
+            && ship_point.x <= end.x
+            && ship_point.z >= self.area.position.y
+            && ship_point.z <= end.y
     }
 
     /// Every gap in the walls along this room's four sides for a body so tall standing on its floor — what stands where, the surfaces answer.
     pub fn doors(&self, surfaces: &mut Surfaces, body_height: f64, step: f64) -> Vec<Door> {
-        todo!()
+        let mut found = Vec::new();
+        let low = self.area.position;
+        let high = self.area.end();
+        let sides = [
+            (Vec2::new(low.x, low.y), Vec2::new(high.x, low.y), Vec2::UP),
+            (
+                Vec2::new(high.x, low.y),
+                Vec2::new(high.x, high.y),
+                Vec2::RIGHT,
+            ),
+            (
+                Vec2::new(high.x, high.y),
+                Vec2::new(low.x, high.y),
+                Vec2::DOWN,
+            ),
+            (
+                Vec2::new(low.x, high.y),
+                Vec2::new(low.x, low.y),
+                Vec2::LEFT,
+            ),
+        ];
+        for (start, end, outward) in sides {
+            let along = (end - start).normalized();
+            let stretches = surfaces.clear_stretches(
+                Vec3::new(start.x, self.floor_height, start.y),
+                Vec3::new(end.x, self.floor_height, end.y),
+                body_height,
+                step,
+            );
+            for stretch in stretches {
+                found.push(Door::new(
+                    start + (along * stretch.x),
+                    start + (along * stretch.y),
+                    outward,
+                ));
+            }
+        }
+
+        found
     }
 }

@@ -11,6 +11,8 @@ struct Ocean {
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
 };
 @group(1) @binding(0) var<uniform> ocean: Ocean;
+// 1 where the nearest surface is her inside (LAYER_NO_SEA): the sea is not drawn there.
+@group(1) @binding(1) var sea_mask: texture_2d<f32>;
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
@@ -78,6 +80,9 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
 
 @fragment
 fn fs(i: VsOut) -> @location(0) vec4<f32> {
+    // Not over her inside. A room probe's capture is not masked (its mask is not bound
+    // here): a probe below her waterline mirrors the sea's surface across the room.
+    if (!capturing() && textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5) { discard; }
     // Re-evaluate the normal per pixel near the camera for crisp ripples.
     let dist = distance(i.world.xz, g.camera_pos.xz);
     let fade = 1.0 - smoothstep(ocean.params.y, ocean.params.z, dist);

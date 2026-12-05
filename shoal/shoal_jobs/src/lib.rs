@@ -16,6 +16,8 @@
 //! assert_eq!(plans[5], 11);
 //! ```
 //!
+//! [`Task`] is the other half: work begun on a thread of its own that runs across frames.
+//!
 //! Std only: no scheduler crates.
 
 #![warn(missing_docs)]
@@ -23,6 +25,8 @@
 mod par;
 mod pool;
 mod scope;
+mod task;
 
 pub use pool::JobPool;
 pub use scope::Scope;
+pub use task::Task;

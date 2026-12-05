@@ -131,9 +131,11 @@ fn shadow_factor(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
 
 // Depth prepass: only alpha-tested materials need the fragment stage.
 @fragment
-fn fs_depth(i: VsOut) {
+fn fs_depth(i: VsOut) -> @location(0) vec4<f32> {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
     if (mat.emissive.w > 0.0 && a < mat.emissive.w) { discard; }
+    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA).
+    return vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
 }
 
 @fragment

@@ -6,10 +6,10 @@
 //! tier. The kinds there are, by name, are a PropKinds: the Godot game's PropKind.named and
 //! PropKind.names, which keep what they load in a static.
 //!
-//! Ported from the C# `PropKind.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `PropKind.cs`.
 
 use crate::brawl_rules::BrawlRules;
+use crate::sim_math::SimMath;
 use std::sync::Arc;
 
 /// What a kind of prop is (#273), the same for every prop of the kind: whether a Grab press may take it and what holding it costs — its holder's rules read it (SeatRules) — whether it is solid, how it meets bodies and the water while it lies loose, and what it does in the sea. What is about one prop's form — where it starts, its size, mass and grip — is its layout entry's (ShipProp). One file per kind, Data/props/NAME.json, as the bot tiers are one per tier. The kinds there are, by name, are a PropKinds: the Godot game's PropKind.named and PropKind.names, which keep what they load in a static.
@@ -72,16 +72,57 @@ impl PropKind {
 
     /// How deep the water over the underside of one of this kind lifts it: its draft, or for cargo's the rules' crate_lift_depth.
     pub fn lift(&self, rules: &Arc<BrawlRules>) -> f64 {
-        todo!()
+        if self.draft > 0.0 {
+            self.draft
+        } else {
+            rules.crate_lift_depth
+        }
     }
 
     /// How deep the underside of one of this kind so tall rides under the water afloat: its draft, or cargo's — the rules' crate_draft, or half its height.
     pub fn ride(&self, rules: &Arc<BrawlRules>, tall: f64) -> f64 {
-        todo!()
+        if self.draft > 0.0 {
+            self.draft
+        } else {
+            SimMath::min(rules.crate_draft, tall * 0.5)
+        }
     }
 
     /// Every reason this kind cannot be played; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        if self.radius < 0.0 || self.height < 0.0 || (self.radius == 0.0) != (self.height == 0.0) {
+            found.push(
+                "prop kind: a size is a radius and a height, both positive or both 0".to_string(),
+            );
+        }
+
+        if self.holdable && self.carry_walk <= 0.0 {
+            found.push("prop kind: one that can be held needs a positive carry_walk".to_string());
+        }
+
+        if self.afloat && (self.sea_cold_rate <= 0.0 || self.sea_cold_rate > 1.0) {
+            found.push(
+                "prop kind: sea_cold_rate must be above 0 and at most 1: the cold still ends"
+                    .to_string(),
+            );
+        }
+
+        if self.afloat && !self.holdable {
+            found.push("prop kind: only one that can be held keeps its holder afloat".to_string());
+        }
+
+        if self.draft < 0.0 || (self.height > 0.0 && self.draft > self.height) {
+            found
+                .push("prop kind: a draft is 0 or more, and no deeper than its height".to_string());
+        }
+
+        if !self.solid && (self.lid || self.gives_way || self.harmless) {
+            found.push(
+                "prop kind: only a solid one has a lid, gives way or is harmless".to_string(),
+            );
+        }
+
+        found
     }
 }

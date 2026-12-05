@@ -94,6 +94,12 @@ impl Default for MaterialDesc {
 /// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
 pub const LAYER_OPEN_AIR: u32 = 1;
 pub const LAYER_INSIDE: u32 = 2;
+/// The sea is not drawn where this is the nearest surface: her inside, open wells included
+/// (Unity: the sea's excluder, HDRP's water exclusion), so the sea's surface does not cut
+/// through her rooms and holds.
+pub const LAYER_NO_SEA: u32 = 4;
+/// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
+pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
@@ -184,6 +190,9 @@ struct PostU {
 pub(crate) struct GpuMesh {
     pub(crate) vertices: wgpu::Buffer,
     pub(crate) indices: wgpu::Buffer,
+    /// A part of a mesh whose parts share their buffers ([`Renderer::add_mesh_parts`]): where
+    /// its indices start in them.
+    pub(crate) first_index: u32,
     pub(crate) index_count: u32,
 }
 
@@ -584,7 +593,7 @@ impl Renderer {
                 module: &pbr_module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[],
+                targets: &[Some(SEA_MASK_FORMAT.into())],
             }),
             multiview_mask: None,
             cache: None,
@@ -928,7 +937,7 @@ impl Renderer {
             &post,
         );
 
-        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout);
+        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout, &targets.sea_mask_view);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
             ctx,
@@ -1168,6 +1177,8 @@ impl Renderer {
             surface.configure(device, config);
         }
         self.targets = Targets::new(device, width, height);
+        self.ocean_gpu
+            .set_sea_mask(device, &self.targets.sea_mask_view);
         self.bloom = BloomChain::new(
             device,
             &self.bloom_layout,
@@ -1740,7 +1751,13 @@ impl Renderer {
                     label: Some("probe face"),
                 });
             self.encode_shadows(&mut enc, &lf.faces, &prep, 1, &mut stats);
-            self.encode_depth(&mut enc, &prep, &self.probe_gpu.depth_view, &mut stats);
+            self.encode_depth(
+                &mut enc,
+                &prep,
+                &self.probe_gpu.depth_view,
+                &self.probe_gpu.mask_view,
+                &mut stats,
+            );
             self.encode_lit(
                 &mut enc,
                 &prep,
@@ -1799,7 +1816,11 @@ impl Renderer {
                     let m = &self.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1826,7 +1847,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
             }
             if !skin_batches.is_empty() {
@@ -1840,7 +1865,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1853,6 +1882,7 @@ impl Renderer {
         enc: &mut wgpu::CommandEncoder,
         prep: &Prepared,
         depth_view: &wgpu::TextureView,
+        mask_view: &wgpu::TextureView,
         stats: &mut FrameStats,
     ) {
         let (batches, skin_batches) = (&prep.main, &prep.skin);
@@ -1860,7 +1890,15 @@ impl Renderer {
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("depth prepass"),
-                color_attachments: &[],
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: mask_view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -1882,7 +1920,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
             }
             if !skin_batches.is_empty() {
@@ -1894,7 +1936,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1945,7 +1991,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += self.mesh_triangles[b.mesh.0 as usize] as u64 * b.count as u64;
@@ -1959,7 +2009,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                     stats.instances += b.count;
                     stats.triangles +=
@@ -2014,7 +2068,13 @@ impl Renderer {
             });
 
         self.encode_shadows(&mut enc, &lf.faces, &prep, CASCADES, &mut stats);
-        self.encode_depth(&mut enc, &prep, &self.targets.depth_view, &mut stats);
+        self.encode_depth(
+            &mut enc,
+            &prep,
+            &self.targets.depth_view,
+            &self.targets.sea_mask_view,
+            &mut stats,
+        );
         self.ssao_gpu
             .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
 
