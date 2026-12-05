@@ -6,6 +6,7 @@ mod common;
 mod box_barge;
 mod cell_map;
 mod false_head;
+mod flood_bake;
 mod flood_invariants;
 mod girder;
 mod hydrostatics;
