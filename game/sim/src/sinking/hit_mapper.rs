@@ -239,11 +239,7 @@ fn opening(cell_name: &str, reach: &[f64; 6], area: f64, run: f64) -> ShipOpenin
             (reach[1] + reach[4]) * 0.5,
             (reach[2] + reach[5]) * 0.5,
         ),
-        size: Vec3::new(
-            reach[3] - reach[0],
-            reach[4] - reach[1] + (area / run),
-            0.0,
-        ),
+        size: Vec3::new(reach[3] - reach[0], reach[4] - reach[1] + (area / run), 0.0),
         area,
         ..Default::default()
     }
