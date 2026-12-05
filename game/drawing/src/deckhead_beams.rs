@@ -120,10 +120,7 @@ pub fn width(make: Make) -> f64 {
 /// else on the metre.
 fn frames(kind: RoomKind, room: &ShipRoom) -> (f64, f64) {
     match kind {
-        RoomKind::Hold => (
-            room.area.position.x + FRAME_SPACING * 0.5,
-            FRAME_SPACING,
-        ),
+        RoomKind::Hold => (room.area.position.x + FRAME_SPACING * 0.5, FRAME_SPACING),
         RoomKind::Tank | RoomKind::Shaft | RoomKind::Steering | RoomKind::Locker => (
             room.area.position.x + LOWER_SPACING * 0.5,
             LOWER_SPACING * 2.0,
@@ -443,8 +440,36 @@ fn hanging(mesh: &mut MeshBuilder, paint: usize, area: Rect2, low: f64, high: f6
     let d = axes::point_of(area.position.x, low, area.end().y);
     let rise = GVec3::Y * (high - low) as f32;
     mesh.quad(paint, a, b, c, d, GVec3::NEG_Y);
-    mesh.quad(paint, a, b, b + rise, a + rise, axes::point_of(0.0, 0.0, -1.0));
-    mesh.quad(paint, d, c, c + rise, d + rise, axes::point_of(0.0, 0.0, 1.0));
-    mesh.quad(paint, a, d, d + rise, a + rise, axes::point_of(-1.0, 0.0, 0.0));
-    mesh.quad(paint, b, c, c + rise, b + rise, axes::point_of(1.0, 0.0, 0.0));
+    mesh.quad(
+        paint,
+        a,
+        b,
+        b + rise,
+        a + rise,
+        axes::point_of(0.0, 0.0, -1.0),
+    );
+    mesh.quad(
+        paint,
+        d,
+        c,
+        c + rise,
+        d + rise,
+        axes::point_of(0.0, 0.0, 1.0),
+    );
+    mesh.quad(
+        paint,
+        a,
+        d,
+        d + rise,
+        a + rise,
+        axes::point_of(-1.0, 0.0, 0.0),
+    );
+    mesh.quad(
+        paint,
+        b,
+        c,
+        c + rise,
+        b + rise,
+        axes::point_of(1.0, 0.0, 0.0),
+    );
 }

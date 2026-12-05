@@ -13,6 +13,7 @@ pub mod cover;
 pub mod deckhead_beams;
 pub mod drawn_apart;
 pub mod eaves;
+pub mod house_trim;
 pub mod hull_drawing;
 pub mod hull_shape;
 pub mod mesh_builder;

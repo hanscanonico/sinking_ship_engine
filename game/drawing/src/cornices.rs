@@ -117,16 +117,23 @@ pub fn of(
                     point.y + DROP + 0.05 + ship_drawing::DECK_THICKNESS as f64,
                 )
             };
-            along(near, &side, apart, &indices.platforms, mine, |from, to, under| {
-                let up = under - room.floor_height;
-                runs.push(Run {
-                    from: side.at(from, up, 0.0),
-                    to: side.at(to, up, 0.0),
-                    inward: -side.outward,
-                    paint,
-                    room: index,
-                });
-            });
+            along(
+                near,
+                &side,
+                apart,
+                &indices.platforms,
+                mine,
+                |from, to, under| {
+                    let up = under - room.floor_height;
+                    runs.push(Run {
+                        from: side.at(from, up, 0.0),
+                        to: side.at(to, up, 0.0),
+                        inward: -side.outward,
+                        paint,
+                        room: index,
+                    });
+                },
+            );
         }
     }
     runs
@@ -163,9 +170,7 @@ fn along(
                     apart.platforms.contains(&platform_indices[at])
                 });
                 let deckhead = over.height - ship_drawing::DECK_THICKNESS as f64;
-                if !over.slab
-                    && !drawn_apart
-                    && mine(Vec3::new(at.x, deckhead - DROP - 0.05, at.z))
+                if !over.slab && !drawn_apart && mine(Vec3::new(at.x, deckhead - DROP - 0.05, at.z))
                 {
                     under = deckhead;
                     let top = under - side.floor;
