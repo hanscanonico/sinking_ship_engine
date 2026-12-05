@@ -52,12 +52,48 @@ impl Renderer {
         self.meshes.push(GpuMesh {
             vertices: vb,
             indices: ib,
+            first_index: 0,
             index_count: indices.len() as u32,
         });
         self.mesh_triangles.push(indices.len() as u32 / 3);
         self.mesh_bounds
             .push(crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos)));
         MeshHandle(self.meshes.len() as u32 - 1)
+    }
+
+    /// Upload one set of corners and several index lists over them, a mesh handle to each —
+    /// a stretch of a ship with a list per paint: the parts share one vertex buffer and one
+    /// index buffer, each drawn from its own range and culled by the corners it uses.
+    pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
+        let device = &self.ctx.device;
+        let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("part vertices"),
+            contents: bytemuck::cast_slice(vertices),
+            usage: wgpu::BufferUsages::VERTEX,
+        });
+        let all: Vec<u32> = parts.iter().flat_map(|p| p.iter().copied()).collect();
+        let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some("part indices"),
+            contents: bytemuck::cast_slice(&all),
+            usage: wgpu::BufferUsages::INDEX,
+        });
+        let mut first = 0u32;
+        let mut handles = Vec::with_capacity(parts.len());
+        for part in parts {
+            self.meshes.push(GpuMesh {
+                vertices: vb.clone(),
+                indices: ib.clone(),
+                first_index: first,
+                index_count: part.len() as u32,
+            });
+            first += part.len() as u32;
+            self.mesh_triangles.push(part.len() as u32 / 3);
+            self.mesh_bounds.push(crate::cull::mesh_sphere(
+                part.iter().map(|&i| vertices[i as usize].pos),
+            ));
+            handles.push(MeshHandle(self.meshes.len() as u32 - 1));
+        }
+        handles
     }
 
     /// Upload an RGBA8 texture with its mip chain made beforehand: `mips[0]` is
