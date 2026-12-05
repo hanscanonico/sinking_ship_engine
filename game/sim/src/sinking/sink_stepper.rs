@@ -60,6 +60,12 @@ pub type GiveToHook = dyn Fn(i32, f64, &mut FloodState, &mut [f64]) + Send + Syn
 /// answer.
 pub type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
 
+/// What a test's override of SinkStepper.SolveTogether answers in the base's place, given the
+/// held cells, the state, the heads, the sea and the step's seconds (FloodOverCapacityTests'
+/// NeverCloses).
+pub type SolveTogetherHook =
+    dyn Fn(&[i32], &FloodState, &mut [f64], f64, f64) -> bool + Send + Sync;
+
 /// The one physics of the sinking (§5b.1, D7, D13): state in, state out — a FloodState and a step of simulated seconds give the next FloodState, from her structure, what the hit did to it and the sea's constants. Only the bake calls it; nothing else moves water. SH26 builds its flooding and heave: water moves between cells, and between a cell and the sea, through every opening that is open, under water on both sides (an orifice), over a bottom edge (a weir) or falling through a hole in a floor; each transfer is capped at what levels its two sides, the openings swept in a fixed order that turns round every step, so nothing sloshes (R22); a cell too stiff for the step — a full one, whose only surface is the thin one over its ceiling, or one whose openings would empty or fill it many times over within it — has its head solved for the step instead, one backward step of its level, so the push of the water behind a chain of full cells passes straight through it whatever the step's length, and where that solve does not close the cells go back to the capped sweep; the sea is an account, so water is never made or lost, and no cell gives more than it holds. With the attitude stage on (SH27) she heaves, pitches and rolls under her water's weight (ShipMotion), each cell's water level with the world (TiltedBox) and every opening's corners turned into world heights each step; without it she settles level to where her lift is her weight, or goes down once no height of the sea holds her. She chooses her own step (Advance). With the air stage on (SH29) a cell whose air is trapped (SinkAir) pushes back on the water coming in by its pocket's pressure, and its head is always solved for the step, as a stiff cell's is. With the failures stage on (SH31) what can give way is shut until it does, and each step ends failing what it brought to a threshold (SinkFailures). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; heights along the world's up from her origin, as the sea's (Hydrostatics.Sea). The Godot game's extension (SinkNative), every branch on it, _turn_natively and the boxes' following of the turn (TiltedBox.Turning) are not here: this is the path they stood in for. The class is open, as the Godot game's is, to the test that puts a solve of its own in SolveTogether's place.
 #[derive(Clone, Debug)]
 pub struct SinkStepper {
@@ -118,6 +124,9 @@ pub struct SinkStepper {
     /// Transfer makes of the base's answer (FloodInvariantsTests' Uphill). `None` in the sim.
     pub give_to_hook: Option<Hook<GiveToHook>>,
     pub transfer_hook: Option<Hook<TransferHook>>,
+    /// What a test's override of SolveTogether answers instead of the base
+    /// (FloodOverCapacityTests' NeverCloses). `None` in the sim.
+    pub solve_together_hook: Option<Hook<SolveTogetherHook>>,
     /// What gives way, with the failures stage on; and how far each opening's failure has opened it in the step begun (FloodState.Opened).
     failures: Option<Shared<SinkFailures>>,
     opened: Vec<f64>,
@@ -345,6 +354,7 @@ impl SinkStepper {
             held_cells: Vec::new(),
             give_to_hook: None,
             transfer_hook: None,
+            solve_together_hook: None,
             failures,
             solves: 0,
             solving: 0,
@@ -705,6 +715,10 @@ impl SinkStepper {
         sea: f64,
         seconds: f64,
     ) -> bool {
+        if let Some(hook) = &self.solve_together_hook {
+            return (hook.0)(held, state, heads, sea, seconds);
+        }
+
         self.solves += 1;
         self.solving = self.solves;
         let mut solved = self.newton(held, state, heads, sea, seconds);
