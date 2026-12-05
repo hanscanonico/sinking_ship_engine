@@ -14,7 +14,7 @@ use sim::shared::Shared;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::{
     Attitude, FloodState, GirderStrength, HullGirder, LevelHull, OpeningFlow, SeaPhysics,
-    ShipMotion, ShipStructure, TiltedBox,
+    ShipMotion, ShipStructure, ShippedWater, TiltedBox,
 };
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -192,6 +192,7 @@ struct Asked {
     motion: Option<Shared<ShipMotion>>,
     aground: Option<ShipMotion>,
     girder: Option<HullGirder>,
+    shipped: Option<ShippedWater>,
 }
 
 impl Asked {
@@ -205,6 +206,7 @@ impl Asked {
             motion: None,
             aground: None,
             girder: None,
+            shipped: None,
         }
     }
 
@@ -255,8 +257,27 @@ impl Asked {
                         number(words[27]),
                     );
                 }
-                // ShippedWater is not ported yet.
-                "into" | "shipped" => {}
+                "into" => {
+                    let rotation = self.rotation(words[3]);
+                    self.shipping_line(
+                        &line,
+                        words[2].parse().expect("a cell"),
+                        &rotation,
+                        &numbers(&words, 4, 3),
+                        words[7] == "1",
+                        &numbers(&words, 8, 2),
+                    );
+                }
+                "shipped" => {
+                    let rotation = self.rotation(words[3]);
+                    self.shipped_line(
+                        &line,
+                        words[2].parse().expect("a cell"),
+                        &rotation,
+                        words[4] == "1",
+                        &numbers(&words, 5, 6),
+                    );
+                }
                 _ => panic!("an unknown line: {line}"),
             }
         }
@@ -300,6 +321,7 @@ impl Asked {
         self.girder = Some(HullGirder::new(&self.structure, &self.sea, motion.clone()));
         self.motion = Some(motion);
         self.hull = Some(hull);
+        self.shipped = Some(ShippedWater::new(&self.structure, 1.0, &self.sea));
     }
 
     fn level(&self, line: &str, given: &[f64]) {
@@ -472,6 +494,69 @@ impl Asked {
     }
 
     /// Her cells' boxes, turned level.
+    fn shipping_line(
+        &mut self,
+        line: &str,
+        cell: i32,
+        rotation: &[f64],
+        given: &[f64],
+        ships: bool,
+        highest: &[f64],
+    ) {
+        let shipped = self.shipped.as_mut().expect("her ship line first");
+        shipped.begin(rotation, given[0]);
+        same(
+            ShippedWater::into(shipped, cell, given[1]),
+            given[2],
+            &format!("{line}: into"),
+        );
+        assert_eq!(shipped.ships(cell, given[1]), ships, "{line}: ships");
+        same(
+            shipped.highest(cell),
+            highest[0],
+            &format!("{line}: highest"),
+        );
+        same(shipped.highest(0), highest[1], &format!("{line}: no well"));
+        same(
+            ShippedWater::into(shipped, 0, given[1]),
+            0.0,
+            &format!("{line}: no well"),
+        );
+    }
+
+    fn shipped_line(
+        &mut self,
+        line: &str,
+        cell: usize,
+        rotation: &[f64],
+        held: bool,
+        given: &[f64],
+    ) {
+        let up = Attitude::up(rotation);
+        let mut boxes = self.boxes();
+        for held_box in &mut boxes {
+            held_box.turn(up[0], up[1], up[2]);
+        }
+
+        let mut state = FloodState {
+            rotation: rotation.to_vec(),
+            sea: given[0],
+            water: vec![0.0; boxes.len()],
+            ..FloodState::default()
+        };
+        state.water[cell] = boxes[cell].capacity() * 0.25;
+        let mut heads = vec![0.0; boxes.len()];
+        heads[cell] = given[2];
+        let mut holds = vec![0u8; boxes.len()];
+        holds[cell] = u8::from(held);
+        let shipped = self.shipped.as_mut().expect("her ship line first");
+        shipped.begin(rotation, given[0]);
+        shipped.ship(&mut state, &mut heads, &holds, &mut boxes, given[1]);
+        same(state.water[cell], given[3], &format!("{line}: water"));
+        same(state.sea_given, given[4], &format!("{line}: sea given"));
+        same(heads[cell], given[5], &format!("{line}: head"));
+    }
+
     fn boxes(&self) -> Vec<TiltedBox> {
         self.structure
             .cells
