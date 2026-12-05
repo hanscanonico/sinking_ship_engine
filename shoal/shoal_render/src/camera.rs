@@ -88,6 +88,12 @@ pub fn cascade_matrix(cam: &Camera, aspect: f32, n: f32, f: f32, sun_dir: Vec3, 
         .iter()
         .map(|c| (*c - centre).length())
         .fold(0.0f32, f32::max);
+    sphere_shadow_matrix(centre, radius, sun_dir, size)
+}
+
+/// Light view-projection over the sphere `centre`, `radius`, snapped to texels, reaching
+/// up the light to catch tall casters.
+pub fn sphere_shadow_matrix(centre: Vec3, radius: f32, sun_dir: Vec3, size: u32) -> Mat4 {
     let radius = (radius * 16.0).ceil() / 16.0;
     let l = sun_dir.normalize();
     let up = if l.y.abs() > 0.99 { Vec3::X } else { Vec3::Y };

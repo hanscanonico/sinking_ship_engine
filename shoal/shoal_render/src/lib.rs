@@ -11,6 +11,7 @@ mod lights;
 pub mod mesh;
 pub mod ocean;
 mod overlay;
+mod probe;
 mod skinned;
 mod ssao;
 mod targets;
@@ -24,6 +25,7 @@ pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
 pub use overlay::OverlayTarget;
+pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use ssao::SsaoSettings;
 pub use upload::BcFormat;
@@ -92,6 +94,12 @@ impl Default for MaterialDesc {
 /// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
 pub const LAYER_OPEN_AIR: u32 = 1;
 pub const LAYER_INSIDE: u32 = 2;
+/// The sea is not drawn where this is the nearest surface: her inside, open wells included
+/// (Unity: the sea's excluder, HDRP's water exclusion), so the sea's surface does not cut
+/// through her rooms and holds.
+pub const LAYER_NO_SEA: u32 = 4;
+/// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
+pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
@@ -194,6 +202,17 @@ struct GpuTexture {
     view: wgpu::TextureView,
 }
 
+/// What the globals are written from: a frame's camera, or a probe face's.
+struct GlobalsSetup {
+    view: Mat4,
+    proj: Mat4,
+    position: Vec3,
+    cascades: [Mat4; CASCADES],
+    splits: [f32; CASCADES],
+    size: (u32, u32),
+    capture: bool,
+}
+
 struct Prepared {
     main: Vec<Batch>,
     shadow: Vec<Vec<Batch>>,
@@ -255,6 +274,7 @@ pub struct Renderer {
     pub exposure: Exposure,
     exposure_gpu: exposure::ExposureGpu,
     lights_gpu: lights::LightsGpu,
+    probe_gpu: probe::ProbeGpu,
     point_shadow_pipeline: wgpu::RenderPipeline,
     tile_clear_pipeline: wgpu::RenderPipeline,
     last_frame: Option<std::time::Instant>,
@@ -463,6 +483,9 @@ impl Renderer {
                     },
                     count: None,
                 },
+                texture_entry(12, wgpu::TextureViewDimension::Cube),
+                uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
+                sampler_entry(14, wgpu::SamplerBindingType::Filtering),
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -567,7 +590,7 @@ impl Renderer {
                 module: &pbr_module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[],
+                targets: &[Some(SEA_MASK_FORMAT.into())],
             }),
             multiview_mask: None,
             cache: None,
@@ -885,6 +908,8 @@ impl Renderer {
         let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
         let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
         let lights_gpu = lights::LightsGpu::new(device, &instances);
+        let probe_gpu = probe::ProbeGpu::new(device);
+        probe_gpu.write(&ctx.queue, false);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -896,6 +921,7 @@ impl Renderer {
             &linear_clamp,
             &exposure_gpu.state,
             &lights_gpu,
+            &probe_gpu,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -908,7 +934,7 @@ impl Renderer {
             &post,
         );
 
-        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout);
+        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout, &targets.sea_mask_view);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
             ctx,
@@ -944,6 +970,7 @@ impl Renderer {
             exposure: Exposure::default(),
             exposure_gpu,
             lights_gpu,
+            probe_gpu,
             point_shadow_pipeline,
             tile_clear_pipeline,
             last_frame: None,
@@ -1005,6 +1032,7 @@ impl Renderer {
         ao_sampler: &wgpu::Sampler,
         exposure_state: &wgpu::Buffer,
         lights: &lights::LightsGpu,
+        probe: &probe::ProbeGpu,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -1057,6 +1085,18 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 11,
                     resource: wgpu::BindingResource::TextureView(&lights.atlas_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 12,
+                    resource: wgpu::BindingResource::TextureView(&probe.cube_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 13,
+                    resource: probe.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 14,
+                    resource: wgpu::BindingResource::Sampler(&probe.sampler),
                 },
             ],
         })
@@ -1134,6 +1174,8 @@ impl Renderer {
             surface.configure(device, config);
         }
         self.targets = Targets::new(device, width, height);
+        self.ocean_gpu
+            .set_sea_mask(device, &self.targets.sea_mask_view);
         self.bloom = BloomChain::new(
             device,
             &self.bloom_layout,
@@ -1170,6 +1212,7 @@ impl Renderer {
             &self.linear_clamp,
             &self.exposure_gpu.state,
             &self.lights_gpu,
+            &self.probe_gpu,
         );
     }
 
@@ -1502,6 +1545,7 @@ impl Renderer {
                 &self.linear_clamp,
                 &self.exposure_gpu.state,
                 &self.lights_gpu,
+                &self.probe_gpu,
             );
             self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
                 device,
@@ -1551,35 +1595,59 @@ impl Renderer {
     }
 
     fn write_globals(&mut self, cam: &Camera, light: &Lighting) {
-        self.sun_casts = light.sun_color.max_element() > 1e-3;
         let aspect = self.width as f32 / self.height as f32;
-        let view = cam.view();
-        let proj = cam.proj(aspect);
-        let vp = proj * view;
-        self.view_proj = vp;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
         let sun = light.sun_dir.normalize();
-        let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
+        let mut mats = [Mat4::IDENTITY; CASCADES];
         let mut near = cam.near;
         for (i, &far) in splits.iter().enumerate() {
-            let m = camera::cascade_matrix(cam, aspect, near, far, sun, SHADOW_SIZE);
+            mats[i] = camera::cascade_matrix(cam, aspect, near, far, sun, SHADOW_SIZE);
+            near = far;
+        }
+        let view = cam.view();
+        let proj = cam.proj(aspect);
+        self.write_globals_raw(
+            &GlobalsSetup {
+                view,
+                proj,
+                position: cam.position,
+                cascades: mats,
+                splits: [splits[0], splits[1], splits[2], splits[3]],
+                size: (self.width, self.height),
+                capture: false,
+            },
+            light,
+        );
+    }
+
+    fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
+        self.sun_casts = light.sun_color.max_element() > 1e-3;
+        let vp = setup.proj * setup.view;
+        self.view_proj = vp;
+        let sun = light.sun_dir.normalize();
+        let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
+        for (i, m) in setup.cascades.iter().enumerate() {
             cascade_vp[i] = m.to_cols_array_2d();
-            self.cascade_mats[i] = m;
+            self.cascade_mats[i] = *m;
             self.ctx.queue.write_buffer(
                 &self.shadow_uniforms[i],
                 0,
                 bytemuck::bytes_of(&m.to_cols_array_2d()),
             );
-            near = far;
         }
         let sh = self.sky_sh(light);
+        let (w, h) = setup.size;
         let g = GlobalsU {
             view_proj: vp.to_cols_array_2d(),
             inv_view_proj: vp.inverse().to_cols_array_2d(),
-            view: view.to_cols_array_2d(),
-            camera_pos: cam.position.extend(self.time).into(),
+            view: setup.view.to_cols_array_2d(),
+            camera_pos: setup.position.extend(self.time).into(),
             sun_dir: sun.extend(light.sun_angular_radius).into(),
-            sun_color: light.sun_color.extend(1.0).into(),
+            // w: 1 for a frame, 0 while a room probe is captured.
+            sun_color: light
+                .sun_color
+                .extend(if setup.capture { 0.0 } else { 1.0 })
+                .into(),
             sky_params: [
                 light.haze,
                 light.sky_intensity,
@@ -1594,14 +1662,9 @@ impl Renderer {
             ],
             sh: sh.map(|v| v.into()),
             cascade_vp,
-            cascade_splits: [splits[0], splits[1], splits[2], splits[3]],
+            cascade_splits: setup.splits,
             shadow_params: [1.0 / SHADOW_SIZE as f32, 0.02, CASCADES as f32, 0.0],
-            screen: [
-                self.width as f32,
-                self.height as f32,
-                1.0 / self.width as f32,
-                1.0 / self.height as f32,
-            ],
+            screen: [w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32],
         };
         self.ctx
             .queue
@@ -1619,6 +1682,97 @@ impl Renderer {
         if let Some(o) = &self.ocean {
             self.ocean_gpu.write(&self.ctx.queue, o);
         }
+    }
+
+    /// Mirror `probe`'s room in what is inside (`LAYER_INSIDE`), or nothing with `None`.
+    /// The probe shows black until [`Renderer::refresh_room_probe`] captures it.
+    pub fn set_room_probe(&mut self, probe: Option<RoomProbe>) {
+        self.probe_gpu.probe = probe;
+        self.probe_gpu.write(&self.ctx.queue, false);
+    }
+
+    /// Capture the room probe from `items` under `light`: six faces through the shadow,
+    /// depth and lit passes, then its roughness mips. Unity rendered it as the eye came into
+    /// a room and every four seconds after; the game decides when.
+    pub fn refresh_room_probe(&mut self, items: &[DrawItem], light: &Lighting) {
+        let Some(p) = self.probe_gpu.probe else {
+            return;
+        };
+        // One sun cascade over the room and what stands round it.
+        let half = (p.box_max - p.box_min) * 0.5;
+        let radius = (half.length() + 6.0).max(8.0);
+        let sun_m = camera::sphere_shadow_matrix(
+            (p.box_min + p.box_max) * 0.5,
+            radius,
+            light.sun_dir.normalize(),
+            SHADOW_SIZE,
+        );
+        let proj = glam::camera::rh::proj::directx::perspective_infinite_reverse(
+            std::f32::consts::FRAC_PI_2,
+            1.0,
+            0.05,
+        );
+        // Off while capturing, so the probe does not mirror its own old image.
+        self.probe_gpu.write(&self.ctx.queue, false);
+        for (face, (fwd, up)) in probe::FACES.iter().enumerate() {
+            let view = glam::camera::rh::view::look_to_mat4(p.capture, *fwd, *up);
+            self.write_globals_raw(
+                &GlobalsSetup {
+                    view,
+                    proj,
+                    position: p.capture,
+                    cascades: [sun_m; CASCADES],
+                    splits: [1.0e9; CASCADES],
+                    size: (PROBE_SIZE, PROBE_SIZE),
+                    capture: true,
+                },
+                light,
+            );
+            let mut stats = FrameStats::default();
+            let vp = self.view_proj;
+            let lf = self.lights_gpu.prepare(
+                &self.ctx.queue,
+                p.capture,
+                &view,
+                &vp,
+                std::f32::consts::FRAC_PI_2,
+                1.0,
+                PROBE_SIZE,
+                PROBE_SIZE,
+            );
+            let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+            let mut enc = self
+                .ctx
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("probe face"),
+                });
+            self.encode_shadows(&mut enc, &lf.faces, &prep, 1, &mut stats);
+            self.encode_depth(
+                &mut enc,
+                &prep,
+                &self.probe_gpu.depth_view,
+                &self.probe_gpu.mask_view,
+                &mut stats,
+            );
+            self.encode_lit(
+                &mut enc,
+                &prep,
+                self.probe_gpu.face_view(face),
+                &self.probe_gpu.depth_view,
+                &mut stats,
+            );
+            self.ctx.queue.submit([enc.finish()]);
+        }
+        let mut enc = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("probe filter"),
+            });
+        self.probe_gpu.filter(&self.ctx.queue, &mut enc);
+        self.ctx.queue.submit([enc.finish()]);
+        self.probe_gpu.write(&self.ctx.queue, true);
     }
 
     /// Point-light cube faces due this frame and the sun's first `cascades` cascades.
@@ -1713,6 +1867,7 @@ impl Renderer {
         enc: &mut wgpu::CommandEncoder,
         prep: &Prepared,
         depth_view: &wgpu::TextureView,
+        mask_view: &wgpu::TextureView,
         stats: &mut FrameStats,
     ) {
         let (batches, skin_batches) = (&prep.main, &prep.skin);
@@ -1720,7 +1875,15 @@ impl Renderer {
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("depth prepass"),
-                color_attachments: &[],
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: mask_view,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: depth_view,
                     depth_ops: Some(wgpu::Operations {
@@ -1874,7 +2037,13 @@ impl Renderer {
             });
 
         self.encode_shadows(&mut enc, &lf.faces, &prep, CASCADES, &mut stats);
-        self.encode_depth(&mut enc, &prep, &self.targets.depth_view, &mut stats);
+        self.encode_depth(
+            &mut enc,
+            &prep,
+            &self.targets.depth_view,
+            &self.targets.sea_mask_view,
+            &mut stats,
+        );
         self.ssao_gpu
             .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
 

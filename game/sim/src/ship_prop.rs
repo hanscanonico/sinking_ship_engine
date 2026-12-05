@@ -56,7 +56,7 @@ impl Default for ShipProp {
 impl ShipProp {
     /// Its kind; null when there is no such kind.
     pub fn prop_kind(&self) -> Option<Arc<PropKind>> {
-        todo!()
+        self.kinds.as_ref()?.named(&self.kind)
     }
 
     /// Every reason this prop cannot be loaded; empty when it can.
