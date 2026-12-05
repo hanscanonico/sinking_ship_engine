@@ -74,14 +74,14 @@ fn to_rgba8(img: &gltf::image::Data) -> Result<Image, AssetError> {
         Format::R8G8B8A8 => img.pixels.clone(),
         Format::R8G8B8 => {
             let mut v = Vec::with_capacity(px * 4);
-            for c in img.pixels.chunks_exact(3) {
+            for c in img.pixels.as_chunks::<3>().0 {
                 v.extend_from_slice(&[c[0], c[1], c[2], 255]);
             }
             v
         }
         Format::R8G8 => {
             let mut v = Vec::with_capacity(px * 4);
-            for c in img.pixels.chunks_exact(2) {
+            for c in img.pixels.as_chunks::<2>().0 {
                 v.extend_from_slice(&[c[0], c[1], 0, 255]);
             }
             v
@@ -306,7 +306,7 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
 /// Per-face normals for meshes that come without any.
 fn flat_normals(m: &mut MeshData) {
     let mut acc = vec![Vec3::ZERO; m.vertices.len()];
-    for t in m.indices.chunks_exact(3) {
+    for t in m.indices.as_chunks::<3>().0 {
         let p: [Vec3; 3] = [0, 1, 2].map(|k| Vec3::from(m.vertices[t[k] as usize].pos));
         let n = (p[1] - p[0]).cross(p[2] - p[0]);
         for &i in t {
