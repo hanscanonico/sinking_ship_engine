@@ -6,3 +6,4 @@ license.workspace = true
 description = "Archetype ECS with parallel queries scheduled on shoal_jobs."
 
 [dependencies]
+shoal_jobs = { path = "../shoal_jobs" }
