@@ -6,6 +6,7 @@ members = [
     "shoal/shoal_asset",
     "shoal/shoal_render",
     "shoal/shoal_app",
+    "shoal/shoal_audio",
     "game/sim",
     "game/bots",
     "game/client",

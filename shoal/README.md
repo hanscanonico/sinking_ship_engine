@@ -45,3 +45,26 @@ cmds.apply(&mut world);                        // same order whatever the thread
 - Aliasing (`(&mut A, &A)`, `(&mut A, &mut A)`, `(Option<&mut A>, &A)`, …) panics when the query is created.
 - Determinism: archetypes iterate in creation order, rows in arrival order (spawn order; despawn is an ordered remove that keeps the others' order), freed ids are reused LIFO, parallel chunks depend only on the grain, and parallel `Commands` are concatenated in chunk order.
 - Benchmark: `cargo run -p shoal_ecs --release --example pos_vel` (100k Position/Velocity, serial vs parallel).
+
+## shoal_audio
+
+Sounds, a mixer on the audio callback, buses, 3D voices; output through `cpal` (WASAPI on Windows) or a silent backend.
+
+```rust
+let mut audio = AudioEngine::new(EngineConfig::default()); // a device; silent with none, or SHOAL_AUDIO=silent
+let thud = audio.load("assets/audio/brawl/impact_0.wav")?;  // decoded once, resampled to the device rate
+audio.set_listener(Listener { position, forward, up });
+let v = audio.play(&thud, VoiceParams::on(Bus::Sfx).pitch(0.9).priority(120)
+    .at(Spatial::new(at, 4.0, 40.0)));                       // full within 4 m, silent past 40 m
+audio.set_listener_lowpass(Some(500.0));                     // under water: every positional voice muffled
+audio.set_bus_volume(Bus::Music, 0.5, 1.5);                  // ramps over 1.5 s
+audio.stop(v, 0.2);
+audio.update();                                              // once a frame: frees the clips of ended voices
+```
+
+- `Clip`: WAV (`hound`) and Ogg Vorbis (`lewton`) decoded to f32 at load, cubic-resampled to the mixer's rate.
+- Voices: gain (ramped), pitch, pan, loop, start offset, fade in, stop with a fade-out, a per-voice one-pole low-pass, a priority. Buses `Master`, `Music`, `Sfx`, `Ambience`, `Ui`. When every voice is busy a new one replaces the lowest-priority voice of no higher priority (one fading out first, then the oldest), or is refused.
+- 3D: a listener (position, forward, up); a positional voice is full within `near`, falls off as `near / d`, fades to silence over the last eighth before `far`, pans by constant power (unity at the centre) and goes through the listener-wide low-pass.
+- The callback never allocates, frees or locks: commands come through a bounded `std::sync::mpsc::sync_channel` drained with `try_recv` into voice slots allocated up front, and an ended voice sends its `Clip` back so the buffer is freed on the game's thread. `tests/no_alloc.rs` holds it to zero allocations and frees with a counting allocator. Gains, fades and filters update every 128 frames and ramp linearly in between.
+- `mixer(config)` gives the `Controller`/`Mixer` pair without a device: `Mixer::render` pulls samples directly, which is how the mixer is tested.
+- Examples: `cargo run -p shoal_audio --example play -- assets/audio/brawl/impact_0.wav`, `--example orbit` (a loop circling the listener, under water for a second), `--release --example bench` (µs per 10 ms buffer with 1–256 voices).
