@@ -6,3 +6,10 @@ license.workspace = true
 description = "wgpu renderer: PBR, HDR, cascaded shadows, IBL, SSAO, bloom, fog, GPU instancing."
 
 [dependencies]
+wgpu.workspace = true
+glam.workspace = true
+bytemuck.workspace = true
+pollster.workspace = true
+
+[dev-dependencies]
+image.workspace = true
