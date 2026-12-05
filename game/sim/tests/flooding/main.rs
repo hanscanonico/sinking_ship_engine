@@ -3,8 +3,13 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod box_barge;
 mod cell_map;
+mod girder;
 mod hydrostatics;
 mod linear_system;
 mod sections;
+mod sink_stepper_golden;
+mod sinking_physics;
+mod stability;
 mod tilted_box;
