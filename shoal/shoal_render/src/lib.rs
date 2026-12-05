@@ -1621,47 +1621,18 @@ impl Renderer {
         }
     }
 
-    fn encode(
-        &mut self,
-        items: &[DrawItem],
-        cam: &Camera,
-        light: &Lighting,
-        output: &wgpu::TextureView,
-    ) -> (wgpu::CommandBuffer, FrameStats) {
-        self.write_globals(cam, light);
-        self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
-        let now = std::time::Instant::now();
-        let dt = self
-            .last_frame
-            .map(|t| (now - t).as_secs_f32().min(0.25))
-            .unwrap_or(1.0 / 60.0);
-        self.last_frame = Some(now);
-        let mut stats = FrameStats::default();
-        let aspect = self.width as f32 / self.height as f32;
-        let lf = self.lights_gpu.prepare(
-            &self.ctx.queue,
-            cam.position,
-            &cam.view(),
-            &self.view_proj,
-            cam.fov_y,
-            aspect,
-            self.width,
-            self.height,
-        );
-        stats.lights = lf.lights;
-        stats.shadowed_lights = lf.shadowed;
-        stats.shadow_faces_drawn = lf.faces.len() as u32;
-        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
-        let (batches, skin_batches) = (&prep.main, &prep.skin);
-        let mut enc = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
-            });
-
-        self.lights_gpu.build_clusters(&mut enc);
-        if !lf.faces.is_empty() {
+    /// Point-light cube faces due this frame and the sun's first `cascades` cascades.
+    fn encode_shadows(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        faces: &[lights::FaceJob],
+        prep: &Prepared,
+        cascades: usize,
+        stats: &mut FrameStats,
+    ) {
+        let skin_batches = &prep.skin;
+        self.lights_gpu.build_clusters(enc);
+        if !faces.is_empty() {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("point shadows"),
                 color_attachments: &[],
@@ -1675,7 +1646,7 @@ impl Renderer {
                 }),
                 ..Default::default()
             });
-            for (k, job) in lf.faces.iter().enumerate() {
+            for (k, job) in faces.iter().enumerate() {
                 let (x, y, size) = lights::face_rect(job.slot, job.face);
                 pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
                 pass.set_scissor_rect(x, y, size, size);
@@ -1695,7 +1666,7 @@ impl Renderer {
         }
 
         // Shadow cascades.
-        for c in 0..CASCADES {
+        for c in 0..cascades {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("shadow"),
                 color_attachments: &[],
@@ -1734,14 +1705,24 @@ impl Renderer {
                 }
             }
         }
+    }
 
+    /// Opaque depth: for SSAO, and so the lit pass has no overdraw.
+    fn encode_depth(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        depth_view: &wgpu::TextureView,
+        stats: &mut FrameStats,
+    ) {
+        let (batches, skin_batches) = (&prep.main, &prep.skin);
         // Depth prepass: opaque depth for SSAO, and no overdraw in the lit pass.
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("depth prepass"),
                 color_attachments: &[],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.targets.depth_view,
+                    view: depth_view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Clear(0.0),
                         store: wgpu::StoreOp::Store,
@@ -1778,15 +1759,24 @@ impl Renderer {
                 }
             }
         }
-        self.ssao_gpu
-            .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
+    }
 
+    /// The lit pass over the prepass depth: opaque geometry, the ocean, then the sky.
+    fn encode_lit(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        color_view: &wgpu::TextureView,
+        depth_view: &wgpu::TextureView,
+        stats: &mut FrameStats,
+    ) {
+        let (batches, skin_batches) = (&prep.main, &prep.skin);
         // Opaque geometry, then the sky where nothing was drawn.
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("main"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &self.targets.hdr_view,
+                    view: color_view,
                     resolve_target: None,
                     depth_slice: None,
                     ops: wgpu::Operations {
@@ -1795,7 +1785,7 @@ impl Renderer {
                     },
                 })],
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.targets.depth_view,
+                    view: depth_view,
                     depth_ops: Some(wgpu::Operations {
                         load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
@@ -1843,6 +1833,58 @@ impl Renderer {
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.draw(0..3, 0..1);
         }
+    }
+
+    fn encode(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+        output: &wgpu::TextureView,
+    ) -> (wgpu::CommandBuffer, FrameStats) {
+        self.write_globals(cam, light);
+        self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
+        let now = std::time::Instant::now();
+        let dt = self
+            .last_frame
+            .map(|t| (now - t).as_secs_f32().min(0.25))
+            .unwrap_or(1.0 / 60.0);
+        self.last_frame = Some(now);
+        let mut stats = FrameStats::default();
+        let aspect = self.width as f32 / self.height as f32;
+        let lf = self.lights_gpu.prepare(
+            &self.ctx.queue,
+            cam.position,
+            &cam.view(),
+            &self.view_proj,
+            cam.fov_y,
+            aspect,
+            self.width,
+            self.height,
+        );
+        stats.lights = lf.lights;
+        stats.shadowed_lights = lf.shadowed;
+        stats.shadow_faces_drawn = lf.faces.len() as u32;
+        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+        let mut enc = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame"),
+            });
+
+        self.encode_shadows(&mut enc, &lf.faces, &prep, CASCADES, &mut stats);
+        self.encode_depth(&mut enc, &prep, &self.targets.depth_view, &mut stats);
+        self.ssao_gpu
+            .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
+
+        self.encode_lit(
+            &mut enc,
+            &prep,
+            &self.targets.hdr_view,
+            &self.targets.depth_view,
+            &mut stats,
+        );
 
         self.exposure_gpu
             .meter(&self.ctx.queue, &mut enc, &self.exposure, dt);
