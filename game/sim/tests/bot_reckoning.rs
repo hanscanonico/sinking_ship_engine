@@ -210,7 +210,6 @@ fn a_walk_held_by_a_railing_is_reckoned_on_the_side_it_came_from() {
 /// round it; held by it at rest, pressing round its end; and seen in front of its end, pressing
 /// on along it.
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_held_by_a_railing_is_reckoned_where_the_sim_holds_it() {
     let rules = deck::rules();
     let graph = graph_of(railed_floor());

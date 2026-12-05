@@ -196,13 +196,13 @@ fn placed_at_places_her_and_her_pieces_as_pose_at_does() {
 }
 
 #[test]
-#[ignore = "needs BotInputSource's brain and MatchRunner with bots (P5)"]
+#[ignore = "not yet ported: needs ShapeWarmer's warm-up of a whole match (P3b)"]
 fn a_warmed_match_plays_as_a_cold_one() {
     unimplemented!("ShapeStockTests.AWarmedMatchPlaysAsAColdOne: bots play the breaking match");
 }
 
 #[test]
-#[ignore = "needs BotInputSource's brain and MatchRunner with bots (P5)"]
+#[ignore = "not yet ported: needs ShapeWarmer's warm-up of a whole match (P3b)"]
 fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {
     unimplemented!(
         "ShapeStockTests.AMatchWarmedInTwoPartsPlaysAsAColdOneAndAWholeOne: bots play the breaking match"

@@ -119,7 +119,6 @@ fn every_old_void_has_a_way_up_to_the_main_deck() {
 }
 
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_crawls_out_of_the_double_bottom_and_none_goes_into_it_flooded() {
     // Out from under her tank top on hands and knees, up through a manhole, and on up through
     // her stokehold to her main deck.
@@ -228,7 +227,6 @@ fn walk_stair(layout: &Arc<ShipLayout>, from: Vec3, to: Vec3, beyond: f64) -> (b
 /// coming up, it steps off a ladder's 45° pitch onto the deck at its head, or onto a bulkhead's
 /// top flush with that deck.
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_walks_down_every_stair_into_her_old_voids_and_back_up() {
     let layout = Arc::new(deck::layout("steamer"));
     let step = deck::rules().step_height;
@@ -270,7 +268,6 @@ fn every_old_void_of_the_trawler_has_a_way_up_to_the_working_deck() {
 }
 
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_crawls_out_of_the_trawlers_double_bottom_and_none_goes_into_it_flooded() {
     // Out from under the fish hold's floor on hands and knees, up through a manhole, and on up
     // through her engine room and galley to her working deck.
@@ -319,7 +316,6 @@ fn a_body_crawls_out_of_the_trawlers_double_bottom_and_none_goes_into_it_flooded
 /// From its forward end, where the engine room's manhole comes down, past that stair's side
 /// clear of the double bottom's wall and up it or the steering gear's, on up to her working deck.
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_crawls_out_of_the_engine_room_double_bottom_from_its_forward_end() {
     let layout = Arc::new(trawler());
     let graph = graph_of(&layout);
@@ -345,7 +341,6 @@ fn a_body_crawls_out_of_the_engine_room_double_bottom_from_its_forward_end() {
 
 /// From between the feet of its two stairs.
 #[test]
-#[ignore = "needs Faces (P3b): MatchSim::create builds one"]
 fn a_body_walks_up_out_of_either_side_passage() {
     let layout = Arc::new(trawler());
     let graph = graph_of(&layout);

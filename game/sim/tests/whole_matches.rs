@@ -9,7 +9,6 @@ use common::whole_matches;
 
 /// C#'s DeterminismTests.GoldenForEveryPlatform.
 #[test]
-#[ignore = "needs Faces (P3b): BotFloors::new builds one"]
 fn golden_for_every_platform() {
     let (runner, text) = whole_matches::golden_1701_8();
     check_golden("golden_1701_8", &text);
@@ -18,7 +17,6 @@ fn golden_for_every_platform() {
 
 /// C#'s BattleRoyaleDigestsTests.BattleRoyaleDigestsAreUnchanged.
 #[test]
-#[ignore = "needs Faces (P3b): BotFloors::new builds one"]
 fn battle_royale_digests_are_unchanged() {
     check_golden("battle_royale", &whole_matches::battle_royale());
 }
@@ -26,7 +24,6 @@ fn battle_royale_digests_are_unchanged() {
 /// C#'s SurvivalTranscriptTests: its goal said first, who was in at the plunge, and the
 /// transcript for this platform.
 #[test]
-#[ignore = "needs Faces (P3b): BotFloors::new builds one"]
 fn the_survival_transcript() {
     let told = whole_matches::survival_1_8();
     let lines: Vec<&str> = told.split('\n').collect();
