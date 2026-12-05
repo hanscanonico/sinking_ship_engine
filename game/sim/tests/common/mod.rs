@@ -3,6 +3,8 @@
 #![allow(dead_code)]
 
 pub mod deck;
+pub mod flooding;
+pub mod golden_text;
 pub mod sinking;
 
 use std::path::PathBuf;
