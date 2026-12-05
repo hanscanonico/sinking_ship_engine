@@ -19,11 +19,10 @@ use crate::match_rules::MatchRules;
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
 use crate::seed_streams::SeedStreams;
-use crate::sim_math::SimMath;
-use crate::ticks::Ticks;
 use crate::shape_stock::ShapeStock;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
+use crate::sim_math::SimMath;
 use crate::sink_scenario::SinkScenario;
 use crate::sink_schedule;
 use crate::sink_schedule::SinkSchedule;
@@ -31,6 +30,7 @@ use crate::sinking::must_sink;
 use crate::sinking::must_sink::MustSink;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::sink_timeline::SinkTimeline;
+use crate::ticks::Ticks;
 use std::sync::Arc;
 use std::sync::{Mutex, OnceLock};
 
@@ -231,8 +231,7 @@ impl MatchConfig {
     pub fn grid(&self) -> Arc<IndexRules> {
         Arc::clone(self.grid.get_or_init(|| {
             Arc::new(
-                IndexRules::load_default(&self.data_root)
-                    .unwrap_or_else(|error| panic!("{error}")),
+                IndexRules::load_default(&self.data_root).unwrap_or_else(|error| panic!("{error}")),
             )
         }))
     }
@@ -288,7 +287,9 @@ impl MatchConfig {
         }
 
         self.bake_some(1i64 << 62);
-        self.choosing.get().and_then(|choosing| choosing.borrow().choice())
+        self.choosing
+            .get()
+            .and_then(|choosing| choosing.borrow().choice())
     }
 
     /// Runs the must-sink rule's bakes on by up to so many steps, one after another, so a scene can spread them across frames; whether they are over — at once for a match with nothing to bake.
@@ -415,9 +416,8 @@ impl MatchConfig {
 
         found.extend(self.scenario.problems());
         if self.scenario.hit.is_some() && self.ship.structure.is_none() {
-            found.push(
-                "match: the sinking's iceberg hit needs a ship with a structure".to_string(),
-            );
+            found
+                .push("match: the sinking's iceberg hit needs a ship with a structure".to_string());
         }
 
         found

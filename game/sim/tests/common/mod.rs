@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod sinking;
+
 use std::path::PathBuf;
 
 /// The crate's folder.
