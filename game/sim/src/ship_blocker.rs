@@ -2,8 +2,7 @@
 //! box or cylinder between two heights, in ship space. Bodies are pushed out of it in the deck
 //! plane, and a shove does not pass through it.
 //!
-//! Ported from the C# `ShipBlocker.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipBlocker.cs`.
 
 use crate::rect2::Rect2;
 use crate::vec2::Vec2;
@@ -68,6 +67,6 @@ impl Default for ShipBlocker {
 impl ShipBlocker {
     /// A blocker as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipBlocker {
-        todo!()
+        self.clone()
     }
 }

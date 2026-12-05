@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+pub mod deck;
 pub mod sinking;
 
 use std::path::PathBuf;

@@ -1,8 +1,7 @@
 //! A railing span along one platform's edge, in ship space (D6). A gap in a railing is simply
 //! where no span runs.
 //!
-//! Ported from the C# `ShipRailing.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipRailing.cs`.
 
 use crate::vec2::Vec2;
 
@@ -30,6 +29,6 @@ impl Default for ShipRailing {
 impl ShipRailing {
     /// A railing as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRailing {
-        todo!()
+        self.clone()
     }
 }

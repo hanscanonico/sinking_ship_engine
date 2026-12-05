@@ -116,6 +116,23 @@ fn main() {
         Vec3::new(2.8, 0.5, -2.2),
         Vec3::new(0.6, 1.0, 0.6),
     ));
+    // A mirror on the back wall, and a polished brass rail along it.
+    let mirror = r.add_material(&MaterialDesc {
+        base_color: Vec4::new(0.95, 0.95, 0.95, 1.0),
+        metallic: 1.0,
+        roughness: 0.03,
+        ..Default::default()
+    });
+    items.push(block(
+        mirror,
+        Vec3::new(0.3, 1.5, -2.98),
+        Vec3::new(1.6, 1.0, 0.02),
+    ));
+    items.push(block(
+        brass,
+        Vec3::new(0.0, 0.95, -2.9),
+        Vec3::new(7.0, 0.05, 0.05),
+    ));
     items.push(block(
         wood,
         Vec3::new(1.5, 0.45, 0.8),
@@ -150,6 +167,15 @@ fn main() {
     for it in &mut items {
         it.layers = LAYER_INSIDE;
     }
+    let probe = !std::env::args().any(|a| a == "--no-probe");
+    if probe {
+        r.set_room_probe(Some(RoomProbe {
+            capture: Vec3::new(0.0, 1.6, 0.0),
+            box_min: Vec3::new(-w / 2.0, 0.0, -d / 2.0),
+            box_max: Vec3::new(w / 2.0, h, d / 2.0),
+            blend: 0.25,
+        }));
+    }
 
     let night = Lighting::from_sun_elevation(-12.0, 60.0);
     let day = Lighting::from_sun_elevation(35.0, 100.0);
@@ -157,11 +183,21 @@ fn main() {
     let outside = (Vec3::new(1.0, 2.2, 12.0), Vec3::new(0.0, 1.2, 0.0));
     let shots = [
         ("captures/lamps_inside.png", inside, &night),
+        (
+            "captures/lamps_mirror.png",
+            (Vec3::new(-3.0, 1.6, -0.6), Vec3::new(0.7, 1.4, -3.0)),
+            &night,
+        ),
         ("captures/lamps_outside.png", outside, &night),
         ("captures/lamps_day_inside.png", inside, &day),
         ("captures/lamps_day_outside.png", outside, &day),
     ];
     for (out, (eye, at), light) in shots {
+        if probe {
+            let t = std::time::Instant::now();
+            r.refresh_room_probe(&items, light);
+            println!("probe captured in {:?}", t.elapsed());
+        }
         let cam = Camera::look_at(eye, at);
         let t = std::time::Instant::now();
         let (cw, ch, px, stats) = r.capture(&items, &cam, light);
