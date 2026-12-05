@@ -1,0 +1,208 @@
+//! Reads the parts of a ship's layout from their exported JSON (`Data/ShipLoaders.cs`): one
+//! function a class, each taking the object and where it is, reading every field the class
+//! has in the Godot game and refusing any other (DataReader); the layout itself, whole, with
+//! her rooms, her props and her structure.
+
+use std::sync::Arc;
+
+use crate::data::data_exception::DataError;
+use crate::data::data_reader::DataReader;
+use crate::data::json_value::JsonValue;
+use crate::data::sinking_loaders::SinkingLoaders;
+use crate::prop_kind::PropKind;
+use crate::prop_kinds::PropKinds;
+use crate::ship_blocker::{BlockerShape, ShipBlocker};
+use crate::ship_bonus_spot::ShipBonusSpot;
+use crate::ship_ladder::ShipLadder;
+use crate::ship_layout::ShipLayout;
+use crate::ship_platform::ShipPlatform;
+use crate::ship_prop::ShipProp;
+use crate::ship_railing::ShipRailing;
+use crate::ship_ramp::{RampAxis, ShipRamp};
+use crate::ship_room::ShipRoom;
+
+/// The ship's loaders (C# `ShipLoaders`).
+pub struct ShipLoaders;
+
+impl ShipLoaders {
+    pub fn read_ship_platform(value: &JsonValue, where_: &str) -> Result<ShipPlatform, DataError> {
+        let mut reader = DataReader::new(value, "ShipPlatform", where_)?;
+        let platform = ShipPlatform {
+            name: reader.read_string("name")?,
+            area: reader.read_rect2("area")?,
+            height: reader.read_double("height")?,
+            slab: reader.read_bool("slab")?,
+            fitted: reader.read_bool("fitted")?,
+        };
+        reader.end()?;
+        Ok(platform)
+    }
+
+    pub fn read_ship_ramp(value: &JsonValue, where_: &str) -> Result<ShipRamp, DataError> {
+        let mut reader = DataReader::new(value, "ShipRamp", where_)?;
+        let ramp = ShipRamp {
+            area: reader.read_rect2("area")?,
+            axis: if reader.read_enum("axis", 2)? == 0 {
+                RampAxis::X
+            } else {
+                RampAxis::Z
+            },
+            start_height: reader.read_double("start_height")?,
+            end_height: reader.read_double("end_height")?,
+            fitted: reader.read_bool("fitted")?,
+        };
+        reader.end()?;
+        Ok(ramp)
+    }
+
+    pub fn read_ship_blocker(value: &JsonValue, where_: &str) -> Result<ShipBlocker, DataError> {
+        let mut reader = DataReader::new(value, "ShipBlocker", where_)?;
+        let blocker = ShipBlocker {
+            shape: if reader.read_enum("shape", 2)? == 0 {
+                BlockerShape::Box
+            } else {
+                BlockerShape::Cylinder
+            },
+            area: reader.read_rect2("area")?,
+            centre: reader.read_vec2("centre")?,
+            radius: reader.read_double("radius")?,
+            bottom: reader.read_double("bottom")?,
+            top: reader.read_double("top")?,
+            fitted: reader.read_bool("fitted")?,
+            name: reader.read_string("name")?,
+        };
+        reader.end()?;
+        Ok(blocker)
+    }
+
+    pub fn read_ship_railing(value: &JsonValue, where_: &str) -> Result<ShipRailing, DataError> {
+        let mut reader = DataReader::new(value, "ShipRailing", where_)?;
+        let railing = ShipRailing {
+            platform: reader.read_int("platform")?,
+            from: reader.read_vec2("from")?,
+            to: reader.read_vec2("to")?,
+        };
+        reader.end()?;
+        Ok(railing)
+    }
+
+    pub fn read_ship_ladder(value: &JsonValue, where_: &str) -> Result<ShipLadder, DataError> {
+        let mut reader = DataReader::new(value, "ShipLadder", where_)?;
+        let ladder = ShipLadder {
+            platform: reader.read_int("platform")?,
+            from: reader.read_vec2("from")?,
+            to: reader.read_vec2("to")?,
+        };
+        reader.end()?;
+        Ok(ladder)
+    }
+
+    pub fn read_ship_bonus_spot(
+        value: &JsonValue,
+        where_: &str,
+    ) -> Result<ShipBonusSpot, DataError> {
+        let mut reader = DataReader::new(value, "ShipBonusSpot", where_)?;
+        let spot = ShipBonusSpot {
+            point: reader.read_vec3("point")?,
+            room: reader.read_int("room")?,
+        };
+        reader.end()?;
+        Ok(spot)
+    }
+
+    /// A ship's layout, whole: every part of her, her rooms, her props — each handed the
+    /// kinds there are (ShipProp.Kinds), when given — and her structure, `None` on a ship the
+    /// physics does not float.
+    /// C# defaults: kinds = null.
+    pub fn read_ship_layout(
+        value: &JsonValue,
+        where_: &str,
+        kinds: Option<&Arc<PropKinds>>,
+    ) -> Result<ShipLayout, DataError> {
+        let mut reader = DataReader::new(value, "ShipLayout", where_)?;
+        let mut layout = ShipLayout {
+            freeboard: reader.read_double("freeboard")?,
+            deck_thickness: reader.read_double("deck_thickness")?,
+            platforms: reader.read_list("platforms", Self::read_ship_platform)?,
+            ramps: reader.read_list("ramps", Self::read_ship_ramp)?,
+            blockers: reader.read_list("blockers", Self::read_ship_blocker)?,
+            railings: reader.read_list("railings", Self::read_ship_railing)?,
+            ladders: reader.read_list("ladders", Self::read_ship_ladder)?,
+            spawns: reader.read_vec3_array("spawns")?,
+            min_seats: reader.read_int("min_seats")?,
+            max_seats: reader.read_int("max_seats")?,
+            ..ShipLayout::default()
+        };
+        layout.props = reader.read_list("props", Self::read_ship_prop)?;
+        for prop in &mut layout.props {
+            prop.kinds = kinds.cloned();
+        }
+
+        layout.rooms = reader.read_list("rooms", Self::read_ship_room)?;
+        layout.bonus_spots = reader.read_list("bonus_spots", Self::read_ship_bonus_spot)?;
+        layout.dressed = reader.read_bool("dressed")?;
+        layout.white_above = reader.read_double("white_above")?;
+        if let Some(structure) = reader.read_object("structure")? {
+            layout.structure = Some(Arc::new(SinkingLoaders::read_ship_structure(
+                structure,
+                &reader.at("structure"),
+            )?));
+        }
+
+        reader.end()?;
+        Ok(layout)
+    }
+
+    pub fn read_ship_room(value: &JsonValue, where_: &str) -> Result<ShipRoom, DataError> {
+        let mut reader = DataReader::new(value, "ShipRoom", where_)?;
+        let room = ShipRoom {
+            name: reader.read_string("name")?,
+            area: reader.read_rect2("area")?,
+            floor_height: reader.read_double("floor_height")?,
+            crawl_space: reader.read_bool("crawl_space")?,
+        };
+        reader.end()?;
+        Ok(room)
+    }
+
+    pub fn read_ship_prop(value: &JsonValue, where_: &str) -> Result<ShipProp, DataError> {
+        let mut reader = DataReader::new(value, "ShipProp", where_)?;
+        let made = ShipProp {
+            kind: reader.read_string("kind")?,
+            railing: reader.read_int("railing")?,
+            pos: reader.read_vec3("pos")?,
+            facing_deg: reader.read_double("facing_deg")?,
+            radius: reader.read_double("radius")?,
+            height: reader.read_double("height")?,
+            mass: reader.read_double("mass")?,
+            grip_angle_deg: reader.read_double("grip_angle_deg")?,
+            friction: reader.read_double("friction")?,
+            ..ShipProp::default()
+        };
+        reader.end()?;
+        Ok(made)
+    }
+
+    pub fn read_prop_kind(value: &JsonValue, where_: &str) -> Result<PropKind, DataError> {
+        let mut reader = DataReader::new(value, "PropKind", where_)?;
+        let made = PropKind {
+            holdable: reader.read_bool("holdable")?,
+            solid: reader.read_bool("solid")?,
+            lid: reader.read_bool("lid")?,
+            radius: reader.read_double("radius")?,
+            height: reader.read_double("height")?,
+            draft: reader.read_double("draft")?,
+            floats_aboard: reader.read_bool("floats_aboard")?,
+            gives_way: reader.read_bool("gives_way")?,
+            harmless: reader.read_bool("harmless")?,
+            carry_walk: reader.read_double("carry_walk")?,
+            carry_brace: reader.read_bool("carry_brace")?,
+            carry_charge: reader.read_bool("carry_charge")?,
+            loose_on_charge: reader.read_bool("loose_on_charge")?,
+            afloat: reader.read_bool("afloat")?,
+            sea_cold_rate: reader.read_double("sea_cold_rate")?,
+        };
+        reader.end()?;
+        Ok(made)
+    }
+}

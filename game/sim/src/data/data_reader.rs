@@ -270,6 +270,32 @@ impl<'a> DataReader<'a> {
         Ok(found)
     }
 
+    /// A field holding an array of resources, each read by its class's loader, none of them
+    /// null: the sim's lists of parts hold no `None` (docs/sim-architecture.md, nullable),
+    /// so a null is refused here, where C#'s `ReadObjects` keeps it for the class's
+    /// `Problems()` to tell. No exported file holds one.
+    pub fn read_list<T>(
+        &mut self,
+        name: &str,
+        read: impl FnMut(&'a JsonValue, &str) -> Result<T, DataError>,
+    ) -> Result<Vec<T>, DataError> {
+        let read = self.read_objects(name, read)?;
+        let mut whole = Vec::with_capacity(read.len());
+        for (index, item) in read.into_iter().enumerate() {
+            match item {
+                Some(item) => whole.push(item),
+                None => {
+                    return Err(DataError::new(format!(
+                        "{}: is null, and the sim's lists hold none",
+                        self.at_index(name, index)
+                    )))
+                }
+            }
+        }
+
+        Ok(whole)
+    }
+
     /// A field holding an array, its items as they were read.
     pub fn items(&mut self, name: &str) -> Result<&'a Vec<JsonValue>, DataError> {
         let value = self.raw(name)?;
