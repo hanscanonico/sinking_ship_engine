@@ -10,6 +10,8 @@ mod false_head;
 mod flood_bake;
 mod flood_invariants;
 mod flood_stepper;
+mod flood_tiny_cell;
+mod flood_tiny_passage;
 mod girder;
 mod hydrostatics;
 mod linear_system;
