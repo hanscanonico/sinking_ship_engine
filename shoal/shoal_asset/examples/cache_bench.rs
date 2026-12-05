@@ -8,16 +8,23 @@
 //! The first load in the process is "cold" (fresh process; the OS file cache may still hold the
 //! files from the bake), the rest "warm". `--gltf` also times the old path, `load_gltf` on
 //! each file in turn (its mip chains, made later at upload, are not counted).
+//!
+//! Figures are timed apart as the animated [`Figure`](shoal_asset::figure::Figure) a game
+//! uses: `load_figures` (skeleton, clips, skinned parts, morphs, BC textures) against
+//! `load_figure` on the glTF with `--gltf`.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use shoal_asset::bake::{default_cache_dir, find_models, load_all, load_or_bake, BakeOptions};
+use shoal_asset::bake::{
+    default_cache_dir, find_models, load_all, load_figures, load_or_bake, BakeOptions,
+};
 
 fn main() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+    let figures: Vec<PathBuf> = find_models(&root.join("figures"));
     let mut glbs: Vec<PathBuf> = find_models(&root.join("models"));
-    glbs.extend(find_models(&root.join("figures")));
+    glbs.extend(figures.iter().cloned());
     let cache = default_cache_dir();
     let with_gltf = std::env::args().any(|a| a == "--gltf");
 
@@ -91,6 +98,51 @@ fn main() {
         warm[0] * 1000.0,
         copy * 1000.0
     );
+
+    // Figures, as the animated Figure (the bake above covered them).
+    let ms = |t: Instant| t.elapsed().as_secs_f64() * 1000.0;
+    let t = Instant::now();
+    let flib = load_figures(&figures, &cache).expect("figures");
+    let cold = ms(t);
+    let verts: usize = flib
+        .figures
+        .iter()
+        .flat_map(|f| f.figure.parts.iter().map(|p| p.vertices.len()))
+        .sum();
+    let fbytes = flib.file_bytes;
+    drop(flib);
+    let mut warm: Vec<f64> = (0..5)
+        .map(|_| {
+            let t = Instant::now();
+            drop(load_figures(&figures, &cache).expect("figures"));
+            ms(t)
+        })
+        .collect();
+    warm.sort_by(f64::total_cmp);
+    println!(
+        "figures, all {} from the cache: first {:.1} ms, warm median {:.1} ms ({} skinned vertices, {:.1} MiB read)",
+        figures.len(),
+        cold,
+        warm[warm.len() / 2],
+        verts,
+        fbytes as f64 / 1048576.0,
+    );
+    for f in &figures {
+        let name = f.file_stem().unwrap_or_default().to_string_lossy();
+        let t = Instant::now();
+        drop(load_figures(std::slice::from_ref(f), &cache).expect("figure"));
+        let cached = ms(t);
+        if with_gltf {
+            let t = Instant::now();
+            drop(shoal_asset::figure::load_figure(f).expect("load_figure"));
+            println!(
+                "  {name:<8} cache {cached:>6.1} ms   load_figure {:>7.1} ms (plus CPU mips at upload)",
+                ms(t)
+            );
+        } else {
+            println!("  {name:<8} cache {cached:>6.1} ms");
+        }
+    }
 
     if with_gltf {
         let t = Instant::now();
