@@ -13,8 +13,10 @@ it over with what was done here.
 | `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
 | `manifest.json` | — | `tools/export_assets.py` |
 
-Every source is CC0 1.0 or made for the game by its owner, with one exception: the glyphs in
-`textures/letters/` are Playfair Display's, under the SIL Open Font License 1.1 (below).
+Every source is CC0 1.0 or made for the game by its owner, with one exception: fonts. The glyphs
+in `textures/letters/` are Playfair Display's, and `fonts/` holds the UI's fonts (Playfair
+Display from the Unity repo; its italic and Inter from Google Fonts), all under the SIL Open Font
+License 1.1 (below).
 
 ## Texture sets
 
@@ -68,6 +70,18 @@ Project Authors) a room's name may need in English, French or Spanish, rasterise
 the Unity repo's `SignAuthoring.cs`. The font is under the **SIL Open Font License 1.1**, which
 lets it be bundled with the game and covers this atlas as it covers the font; its licence text
 is the Unity repo's `Assets/UI/Fonts/OFL.txt` and must ship beside it.
+
+## UI fonts
+
+The UI's fonts (`fonts/`, drawn by `shoal_ui`), each under the **SIL Open Font License 1.1**,
+which lets a font be bundled and shipped with the game but not sold by itself. Each licence's
+text is beside the fonts and must ship with them.
+
+| File | Font | Source | Licence | Used for |
+| --- | --- | --- | --- | --- |
+| `fonts/playfair_display.ttf` | Playfair Display, variable (`wght` 400–900), by The Playfair Display Project Authors, Reserved Font Name "Playfair Display" | The Unity repo's `Assets/UI/Fonts/playfair_display.ttf`, byte for byte the same as [google/fonts](https://github.com/google/fonts/tree/main/ofl/playfairdisplay) `ofl/playfairdisplay/PlayfairDisplay[wght].ttf` (sha256 `c40f2293…17d8d6`) | OFL 1.1, `fonts/OFL.txt` (the Unity repo's, the same as google/fonts') | The menus: `Menu.uss`'s `-unity-font`; bold at `wght` 700 |
+| `fonts/playfair_display_italic.ttf` | Playfair Display Italic, variable, same authors | [google/fonts](https://github.com/google/fonts/tree/main/ofl/playfairdisplay) `ofl/playfairdisplay/PlayfairDisplay-Italic[wght].ttf`, fetched 2026-12-05 | OFL 1.1, `fonts/OFL.txt` | The menu's tagline (`-unity-font-style: italic`) |
+| `fonts/inter.ttf` | Inter, variable (`opsz`, `wght` 100–900), by The Inter Project Authors | [google/fonts](https://github.com/google/fonts/tree/main/ofl/inter) `ofl/inter/Inter[opsz,wght].ttf`, fetched 2026-12-05 | OFL 1.1, `fonts/OFL-Inter.txt` | The match HUD, whose stylesheet names no font (Unity's default runtime theme draws it in a plain sans): a clean sans with clear figures |
 
 ## Models
 
