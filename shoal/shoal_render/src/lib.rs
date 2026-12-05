@@ -8,12 +8,14 @@ pub mod lighting;
 pub mod mesh;
 pub mod ocean;
 mod targets;
+mod upload;
 
 pub use camera::Camera;
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
+pub use upload::BcFormat;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -849,24 +851,7 @@ impl Renderer {
     }
 
     pub fn add_mesh(&mut self, mesh: &MeshData) -> MeshHandle {
-        let device = &self.ctx.device;
-        let vertices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vertices"),
-            contents: bytemuck::cast_slice(&mesh.vertices),
-            usage: wgpu::BufferUsages::VERTEX,
-        });
-        let indices = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("indices"),
-            contents: bytemuck::cast_slice(&mesh.indices),
-            usage: wgpu::BufferUsages::INDEX,
-        });
-        self.meshes.push(GpuMesh {
-            vertices,
-            indices,
-            index_count: mesh.indices.len() as u32,
-        });
-        self.mesh_triangles.push(mesh.indices.len() as u32 / 3);
-        MeshHandle(self.meshes.len() as u32 - 1)
+        self.add_mesh_slices(&mesh.vertices, &mesh.indices)
     }
 
     /// Upload an RGBA8 image with a full mip chain made on the CPU (gamma-correct when `srgb`).
