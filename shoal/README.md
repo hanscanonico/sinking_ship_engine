@@ -45,3 +45,11 @@ cmds.apply(&mut world);                        // same order whatever the thread
 - Aliasing (`(&mut A, &A)`, `(&mut A, &mut A)`, `(Option<&mut A>, &A)`, …) panics when the query is created.
 - Determinism: archetypes iterate in creation order, rows in arrival order (spawn order; despawn is an ordered remove that keeps the others' order), freed ids are reused LIFO, parallel chunks depend only on the grain, and parallel `Commands` are concatenated in chunk order.
 - Benchmark: `cargo run -p shoal_ecs --release --example pos_vel` (100k Position/Velocity, serial vs parallel).
+
+## shoal_ui
+
+Immediate-mode 2D UI drawn over the tonemapped frame through `Renderer::render_with` /
+`capture_with`: text (ab_glyph, GPOS kerning, wrapping, shadows, outlines) from an on-demand
+glyph atlas, rounded panels, images and nine-slices, clips and layers in one draw per image,
+and menu widgets (button, slider, toggle, list) with keyboard/pad focus. Details and the demo's
+command: [`shoal_ui/README.md`](shoal_ui/README.md).
