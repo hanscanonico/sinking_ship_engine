@@ -2,8 +2,7 @@
 //! her shell a gash can be at all is her hit zone (ShipStructure). Each band is from x to y.
 //! Ship-local metres (D6).
 //!
-//! Ported from the C# `Sinking/HitBands.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/HitBands.cs`.
 
 use crate::vec2::Vec2;
 
@@ -54,6 +53,48 @@ impl Default for HitBands {
 impl HitBands {
     /// Every reason these bands cannot be drawn from; empty when they can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        for band in [
+            self.moment,
+            self.start_x,
+            self.length,
+            self.depth,
+            self.width,
+            self.bite,
+            self.unevenness,
+        ] {
+            if band.y < band.x {
+                found.push("hit: every band must run from its least to its most".to_string());
+                break;
+            }
+        }
+
+        if self.moment.x < 0.0 {
+            found.push("hit: its moment must not come before the scenario starts".to_string());
+        }
+
+        if self.starboard < 0.0 || self.starboard > 1.0 {
+            found.push("hit: the chance of her starboard side must be within 0…1".to_string());
+        }
+
+        if self.length.x <= 0.0
+            || self.width.x <= 0.0
+            || self.bite.x <= 0.0
+            || self.unevenness.x <= 0.0
+        {
+            found.push(
+                "hit: its length, width, bite and unevenness must be more than 0".to_string(),
+            );
+        }
+
+        if self.least_run < 0.0 {
+            found.push("hit: the least run must not be negative".to_string());
+        }
+
+        if self.weakens_within < 0.0 || self.weakened_to <= 0.0 || self.weakened_to > 1.0 {
+            found.push("hit: a weakened wall keeps a share of its strength within 0…1".to_string());
+        }
+
+        found
     }
 }
