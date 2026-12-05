@@ -64,6 +64,29 @@ impl<T: fmt::Debug> fmt::Debug for Shared<T> {
     }
 }
 
+/// A test's override of a C# virtual method, kept as a narrow function the overridden
+/// method calls (docs/sim-architecture.md, "Virtual methods"): shared, so the object holding
+/// it stays `Clone`, and `Send + Sync` where `F` is.
+pub struct Hook<F: ?Sized>(pub Arc<F>);
+
+impl<F: ?Sized> Hook<F> {
+    pub fn new(function: Arc<F>) -> Self {
+        Hook(function)
+    }
+}
+
+impl<F: ?Sized> Clone for Hook<F> {
+    fn clone(&self) -> Self {
+        Hook(Arc::clone(&self.0))
+    }
+}
+
+impl<F: ?Sized> fmt::Debug for Hook<F> {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("Hook")
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::Shared;

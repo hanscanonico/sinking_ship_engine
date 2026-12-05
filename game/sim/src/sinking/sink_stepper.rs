@@ -28,7 +28,7 @@
 //!
 //! Ported from the C# `Sinking/SinkStepper.cs`.
 
-use crate::shared::Shared;
+use crate::shared::{Hook, Shared};
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
 use crate::sinking::flood_state::FloodState;
@@ -51,6 +51,14 @@ use crate::sinking::sink_openings::SinkOpenings;
 use crate::sinking::tilted_box::TiltedBox;
 use crate::vec2i::Vec2i;
 use std::sync::Arc;
+
+/// What a test's override of SinkStepper.GiveTo does after the base's: given the side, the
+/// amount, the state and the heads.
+pub type GiveToHook = dyn Fn(i32, f64, &mut FloodState, &mut [f64]) + Send + Sync;
+
+/// What a test's override of SinkStepper.Transfer answers, given the opening and the base's
+/// answer.
+pub type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
 
 /// The one physics of the sinking (§5b.1, D7, D13): state in, state out — a FloodState and a step of simulated seconds give the next FloodState, from her structure, what the hit did to it and the sea's constants. Only the bake calls it; nothing else moves water. SH26 builds its flooding and heave: water moves between cells, and between a cell and the sea, through every opening that is open, under water on both sides (an orifice), over a bottom edge (a weir) or falling through a hole in a floor; each transfer is capped at what levels its two sides, the openings swept in a fixed order that turns round every step, so nothing sloshes (R22); a cell too stiff for the step — a full one, whose only surface is the thin one over its ceiling, or one whose openings would empty or fill it many times over within it — has its head solved for the step instead, one backward step of its level, so the push of the water behind a chain of full cells passes straight through it whatever the step's length, and where that solve does not close the cells go back to the capped sweep; the sea is an account, so water is never made or lost, and no cell gives more than it holds. With the attitude stage on (SH27) she heaves, pitches and rolls under her water's weight (ShipMotion), each cell's water level with the world (TiltedBox) and every opening's corners turned into world heights each step; without it she settles level to where her lift is her weight, or goes down once no height of the sea holds her. She chooses her own step (Advance). With the air stage on (SH29) a cell whose air is trapped (SinkAir) pushes back on the water coming in by its pocket's pressure, and its head is always solved for the step, as a stiff cell's is. With the failures stage on (SH31) what can give way is shut until it does, and each step ends failing what it brought to a threshold (SinkFailures). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; heights along the world's up from her origin, as the sea's (Hydrostatics.Sea). The Godot game's extension (SinkNative), every branch on it, _turn_natively and the boxes' following of the turn (TiltedBox.Turning) are not here: this is the path they stood in for. The class is open, as the Godot game's is, to the test that puts a solve of its own in SolveTogether's place.
 #[derive(Clone, Debug)]
@@ -105,6 +113,11 @@ pub struct SinkStepper {
     watch_id: i32,
     /// The held cells of the step under way, as its sweep found them (WatchedStepper's own).
     held_cells: Vec<i32>,
+    /// Test hooks (docs/sim-architecture.md, "Virtual methods"): what a test's override of
+    /// GiveTo does after the base's (FloodInvariantsTests' Making), and what its override of
+    /// Transfer makes of the base's answer (FloodInvariantsTests' Uphill). `None` in the sim.
+    pub give_to_hook: Option<Hook<GiveToHook>>,
+    pub transfer_hook: Option<Hook<TransferHook>>,
     /// What gives way, with the failures stage on; and how far each opening's failure has opened it in the step begun (FloodState.Opened).
     failures: Option<Shared<SinkFailures>>,
     opened: Vec<f64>,
@@ -330,6 +343,8 @@ impl SinkStepper {
             watch: None,
             watch_id: 0,
             held_cells: Vec::new(),
+            give_to_hook: None,
+            transfer_hook: None,
             failures,
             solves: 0,
             solving: 0,
@@ -629,6 +644,13 @@ impl SinkStepper {
     /// Gives a side — a cell, or the sea's account — an amount in m³ of a state's water, keeping its head in heads unless the step holds it.
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
     pub fn give_to(&mut self, side: i32, amount: f64, state: &mut FloodState, heads: &mut [f64]) {
+        self.give_to_base(side, amount, state, heads);
+        if let Some(hook) = &self.give_to_hook {
+            (hook.0)(side, amount, state, heads);
+        }
+    }
+
+    fn give_to_base(&mut self, side: i32, amount: f64, state: &mut FloodState, heads: &mut [f64]) {
         if side == Self::OUTSIDE {
             state.sea_given -= amount;
             return;
@@ -725,6 +747,23 @@ impl SinkStepper {
 
     pub fn top(&self) -> f64 {
         self.hull.top()
+    }
+
+    /// Has a watch watch every step it takes (WatchedStepper; HullBreak.Split's pieces of a
+    /// watched stepper: `watched.Watch = watchedParent.Watch`), the watch giving it its number.
+    pub fn set_watch(&mut self, watch: Shared<FloodWatch>) {
+        self.watch_id = watch.borrow_mut().enlist();
+        self.watch = Some(watch);
+    }
+
+    /// Its watch, where it is watched (WatchedStepper.Watch).
+    pub fn watch(&self) -> Option<Shared<FloodWatch>> {
+        self.watch.clone()
+    }
+
+    /// Its number to its watch (FloodWatch.Enlist).
+    pub fn watch_id(&self) -> i32 {
+        self.watch_id
     }
 
     pub fn cell_name(&self, cell: i32) -> String {
@@ -826,6 +865,22 @@ impl SinkStepper {
     /// C# defaults: following = null.
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
     pub fn transfer(
+        &mut self,
+        index: i32,
+        heads: &[f64],
+        sea: f64,
+        since: f64,
+        seconds: f64,
+        following: Option<&[f64]>,
+    ) -> f64 {
+        let amount = self.transfer_base(index, heads, sea, since, seconds, following);
+        match &self.transfer_hook {
+            None => amount,
+            Some(hook) => (hook.0)(index, amount),
+        }
+    }
+
+    fn transfer_base(
         &mut self,
         index: i32,
         heads: &[f64],

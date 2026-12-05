@@ -104,6 +104,12 @@ impl SinkFailures {
         }
     }
 
+    /// Puts another air in the place of her pockets' pressures, as the Godot tests set the
+    /// failures' own `_air` (FalseHeadTests' Squeeze: C# reaches the private field by name).
+    pub fn put_air(&mut self, air: Shared<SinkAir>) {
+        self.air = air;
+    }
+
     /// What of a structure is shut and can fail after the damage, in her data's order: every opening that starts shut, can fail and the hit did not leave open; then every panel of her watertight walls (Panels). A door the ship shuts at the hit is among her openings already (Watch).
     pub fn shut(structure: &ShipStructure, damage: &HitDamage) -> Vec<ShipOpening> {
         let mut found = Vec::new();

@@ -4,8 +4,7 @@
 //! it is the bake of a SinkStepper, step for step. The pieces she breaks into are watched by
 //! the same watch (HullBreak.Split).
 //!
-//! Ported from the C# `Sinking/WatchedStepper.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/WatchedStepper.cs`.
 
 use crate::shared::Shared;
 use crate::sinking::flood_state::FloodState;
@@ -29,32 +28,35 @@ impl WatchedStepper {
         damage: Arc<HitDamage>,
         sea: Arc<SeaPhysics>,
     ) -> SinkStepper {
-        todo!()
+        let mut stepper = SinkStepper::new(structure, damage, sea);
+        stepper.set_watch(Shared::new(FloodWatch::new()));
+        stepper
     }
 
-    /// What the override adds to SinkStepper::advance, done there where the stepper has a watch: Advancing set over the step.
+    /// The override of SinkStepper::advance: Advancing set over the step. The base does it
+    /// where the stepper has a watch.
     pub fn advance(stepper: &mut SinkStepper, state: &FloodState) -> FloodState {
-        todo!()
+        stepper.advance(state)
     }
 
-    /// What the override adds to SinkStepper::step: Released begun, and the step handed to the watch (FloodWatch.Stepped).
+    /// The override of SinkStepper::step: Released begun, and the step handed to the watch (FloodWatch.Stepped). The base does it where the stepper has a watch.
     pub fn step(stepper: &mut SinkStepper, state: &FloodState, seconds: f64) -> FloodState {
-        todo!()
+        stepper.step(state, seconds)
     }
 
-    /// What the override adds to SinkStepper::release: the group let go, told to the watch.
+    /// The override of SinkStepper::release: the group let go, told to the watch. The base does it where the stepper has a watch.
     pub fn release(
         stepper: &mut SinkStepper,
         group: &[i32],
-        state: &mut FloodState,
+        state: &FloodState,
         heads: &mut [f64],
         sea: f64,
         seconds: f64,
     ) {
-        todo!()
+        stepper.release(group, state, heads, sea, seconds);
     }
 
-    /// What the override adds to SinkStepper::sweep: the held cells noted, the watch begun (FloodWatch.Begun) and the water marked before and after.
+    /// The override of SinkStepper::sweep: the held cells noted, the watch begun (FloodWatch.Begun) and the water marked before and after. The base does it where the stepper has a watch; it leaves its heads in `heads` (C# returns them).
     pub fn sweep(
         stepper: &mut SinkStepper,
         state: &FloodState,
@@ -62,7 +64,7 @@ impl WatchedStepper {
         heads: &mut [f64],
         sea: f64,
         seconds: f64,
-    ) -> Vec<f64> {
-        todo!()
+    ) {
+        stepper.sweep(state, next, heads, sea, seconds);
     }
 }
