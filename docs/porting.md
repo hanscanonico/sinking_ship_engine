@@ -43,3 +43,11 @@
 ## Done means
 
 `cargo test -p sim` green, `cargo clippy -p sim -- -D warnings` clean, the goldens for what you ported pass bit-for-bit, and a commit per coherent chunk with a present-tense imperative subject.
+
+## Found while porting the foundations
+
+- C#'s `double.NaN` has the sign bit set (`0xFFF8…`); Rust's `f64::NAN` does not. Where a NaN can be written or hashed, use the sim's `CS_NAN`.
+- C#'s `double.Epsilon` is the smallest subnormal (`f64::from_bits(1)`), not `f64::EPSILON`.
+- .NET's "R" text (`SimText::round_trip`) differs from Rust's `{}`: exponent form past 17 digits and below 1e-4, and ties between two shortest digit strings go to the even one. Never format a sim number with `format!` where C# used `SimText`.
+- The JSON reader counts error columns in UTF-16 units, as C# does.
+- C# overloads on `int` become `*_i32` functions (`SimMath::clamp_i32`). C# static classes are unit structs (`SimMath::lerp(...)`).
