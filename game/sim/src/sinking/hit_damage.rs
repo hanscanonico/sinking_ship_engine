@@ -3,8 +3,7 @@
 //! which watertight doors will jam open and which openings that start shut were left open.
 //! Match data, like the hit: never in a snapshot (D5). Ship-local metres (D6).
 //!
-//! Ported from the C# `Sinking/HitDamage.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/HitDamage.cs`.
 
 use crate::sinking::ship_opening::ShipOpening;
 use crate::vec3::Vec3;
@@ -34,6 +33,29 @@ pub struct HitDamage {
 impl HitDamage {
     /// The area the gash lets the sea in through, all its openings together, in m².
     pub fn area(&self) -> f64 {
-        todo!()
+        let mut total = 0.0;
+        for opening in &self.openings {
+            total += opening.area;
+        }
+
+        total
+    }
+}
+
+impl Default for HitDamage {
+    /// The C# field initializers: no gash, nothing weakened, a still sea with no bottom.
+    fn default() -> Self {
+        HitDamage {
+            from_x: 0.0,
+            to_x: 0.0,
+            openings: Vec::new(),
+            trace: Vec::new(),
+            weakened: Vec::new(),
+            weakened_to: 1.0,
+            jammed: Vec::new(),
+            left_open: Vec::new(),
+            wave_height: 0.0,
+            sea_depth: f64::INFINITY,
+        }
     }
 }
