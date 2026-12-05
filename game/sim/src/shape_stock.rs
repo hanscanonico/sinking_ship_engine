@@ -17,8 +17,7 @@
 //! may ask the stock for another — and the first one kept under a key is the one every asker
 //! gets, as C#'s `Take` keeps the first.
 //!
-//! Ported from the C# `ShapeStock.cs`; `share` and `deck_of` are `todo!()` until the
-//! surfaces' work package (docs/port-plan.md) fills them.
+//! Ported from the C# `ShapeStock.cs`.
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -111,7 +110,7 @@ impl ShapeStock {
 
     /// Builds a Surfaces as another, built over a layout and never honoured since, builds itself: sharing what nothing changes once it is built — its numbering, areas, grids and floors — and with its own of what a pose or a crate does (Surfaces.Honour) as the other's stood when it was built.
     pub fn share(into: &mut Surfaces, like: &Surfaces, layout: &Arc<ShipLayout>) {
-        todo!()
+        *into = Surfaces::shared_like(like, Arc::clone(layout));
     }
 
     /// The Surfaces of a ship's decks kept in a stock for the whole ship, piece 0, to share (Surfaces' like), built on a grid's rules.
@@ -120,7 +119,9 @@ impl ShapeStock {
         ship: &Arc<ShipLayout>,
         grid: &Arc<IndexRules>,
     ) -> Arc<Surfaces> {
-        todo!()
+        stock.take(&Self::key("deck", 0), || {
+            Surfaces::new(Arc::clone(ship), Some(Arc::clone(grid)), None)
+        })
     }
 
     /// Keeps shapes under a key for one reader to claim, unless something is kept there: what a ShapeWarmer builds a reader of its own (BotFloors) ahead.

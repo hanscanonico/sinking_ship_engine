@@ -5,6 +5,7 @@
 //! Ported from the C# `ShipLayout.cs`; bodies are `todo!()` until its work package
 //! (docs/port-plan.md) fills them.
 
+use crate::geometry2d::Geometry2D;
 use crate::ship_blocker::ShipBlocker;
 use crate::ship_bonus_spot::ShipBonusSpot;
 use crate::ship_ladder::ShipLadder;
@@ -13,6 +14,7 @@ use crate::ship_prop::ShipProp;
 use crate::ship_railing::ShipRailing;
 use crate::ship_ramp::ShipRamp;
 use crate::ship_room::ShipRoom;
+use crate::sim_math::SimMath;
 use crate::sinking::ship_opening::ShipOpening;
 use crate::sinking::ship_structure::ShipStructure;
 use crate::vec2::Vec2;
@@ -86,52 +88,134 @@ impl ShipLayout {
 
     /// The index of the first room holding feet at a point (ShipRoom.Holds), or -1 when it stands in none.
     pub fn room_at(&self, ship_point: Vec3, step: f64) -> i32 {
-        todo!()
+        for (index, room) in self.rooms.iter().enumerate() {
+            if room.holds(ship_point, step) {
+                return index as i32;
+            }
+        }
+
+        -1
     }
 
     /// The heights, ship space, over which an opening — a stretch of a gash — opens a place people can be: its part between the lowest floor of the rooms in its cell along it and the cell's top. A part of it wholly under every such floor opens none. An empty span (x past y) where it opens none. The breach drawn inside her and the hits report both read it (#148).
     pub fn opened_place(&self, opening: &ShipOpening) -> Vec2 {
-        todo!()
+        let none = Vec2::new(f64::INFINITY, f64::NEG_INFINITY);
+        let Some(structure) = &self.structure else {
+            return none;
+        };
+
+        let cell = structure.cell_named(&opening.joins[0]);
+        if cell < 0 {
+            return none;
+        }
+
+        let cell_box = &structure.cells[cell as usize];
+        let from_x = opening.centre.x - (opening.size.x * 0.5);
+        let to_x = opening.centre.x + (opening.size.x * 0.5);
+        let mut floor_y = f64::INFINITY;
+        for room in &self.rooms {
+            if cell_box.rooms.contains(&room.name)
+                && room.area.position.x < to_x
+                && room.area.end().x > from_x
+            {
+                floor_y = SimMath::min(floor_y, room.floor_height);
+            }
+        }
+
+        let low = SimMath::max(opening.centre.y - (opening.size.y * 0.5), floor_y);
+        let high = SimMath::min(opening.centre.y + (opening.size.y * 0.5), cell_box.high.y);
+        if low < high {
+            Vec2::new(low, high)
+        } else {
+            none
+        }
     }
 
     /// Whether an opening, a stretch of a gash, opens a place people can be (OpenedPlace).
     pub fn opens_place(&self, opening: &ShipOpening) -> bool {
-        todo!()
+        let span = self.opened_place(opening);
+        span.x < span.y
     }
 
     /// The middle of a railing, so far above its deck.
     pub fn railing_middle(&self, railing: i32, above: f64) -> Vec3 {
-        todo!()
+        let span = &self.railings[railing as usize];
+        let middle = (span.from + span.to) * 0.5;
+        Vec3::new(
+            middle.x,
+            self.platforms[span.platform as usize].height + above,
+            middle.y,
+        )
     }
 
     /// The unit normal, x/z, of a railing's span pointing off its platform: the way a lifebuoy hung on it faces (#273).
     pub fn railing_outward(&self, railing: i32) -> Vec2 {
-        todo!()
+        let span = &self.railings[railing as usize];
+        self.outward(span.platform, span.from, span.to)
+    }
+
+    /// The unit normal of an edge's stretch from a point to another pointing off a platform.
+    fn outward(&self, platform: i32, from: Vec2, to: Vec2) -> Vec2 {
+        let mut outward = (to - from).normalized().orthogonal();
+        if (self.platforms[platform as usize].area.get_center() - from).dot(outward) > 0.0 {
+            outward = -outward;
+        }
+
+        outward
     }
 
     /// The unit normal, x/z, of a ladder's stretch of edge pointing off its platform: the way it hangs outboard.
     pub fn ladder_outward(&self, ladder: &ShipLadder) -> Vec2 {
-        todo!()
+        self.outward(ladder.platform, ladder.from, ladder.to)
     }
 
     /// Where a ladder hangs at a height (D6): its two ends, x/z — from, then to. A ladder down her side lies on her shell's side there, her structure's half breadth at each end's x (ShipStructure.HalfBreadth), so it follows her flare and her bilge from its deck down into the sea, never through her plating; on its deck's edge where her shell does not reach that height, on a ship with no structure, and for a ladder not down her side.
+    ///
+    /// The half breadth is ShipStructure's by its scan, which answers as HalfBreadth does for
+    /// any x, and asks nothing of the shared structure's cache.
     pub fn ladder_at(&self, ladder: &ShipLadder, height: f64) -> Vec<Vec2> {
-        todo!()
+        let mut ends = vec![ladder.from, ladder.to];
+        let outward = self.ladder_outward(ladder);
+        let Some(structure) = &self.structure else {
+            return ends;
+        };
+
+        if SimMath::abs(outward.y) < Self::SIDE_FACING {
+            return ends;
+        }
+
+        let way = if outward.y > 0.0 { 1 } else { -1 };
+        for end in &mut ends {
+            let shell = structure.half_breadth_by_scan(end.x, height, way);
+            if shell > 0.0 {
+                *end = Vec2::new(end.x, shell * way as f64);
+            }
+        }
+
+        ends
     }
 
     /// The point of a ladder nearest a point, x/z, where it hangs at a height (LadderAt): where a swimmer there takes hold of it.
     pub fn ladder_hold(&self, ladder: &ShipLadder, point: Vec2, height: f64) -> Vec2 {
-        todo!()
+        let hangs = self.ladder_at(ladder, height);
+        Geometry2D::get_closest_point_to_segment(point, hangs[0], hangs[1])
     }
 
     /// Where a swimmer taking hold of a ladder at a hold (LadderHold) swims for to climb it and stand at a point: there — on the way it passes the hold — unless that lies short of the hold, her deck flaring out over the ladder's foot; then a reach past the hold, in toward her, at the stand's height.
     pub fn ladder_aim(&self, ladder: &ShipLadder, hold: Vec2, stand: Vec3, reach: f64) -> Vec3 {
-        todo!()
+        let inward = -self.ladder_outward(ladder);
+        let edge = Geometry2D::get_closest_point_to_segment(hold, ladder.from, ladder.to);
+        if (edge - hold).dot(inward) >= -reach {
+            return stand;
+        }
+
+        let past = hold + (inward * reach);
+        Vec3::new(past.x, stand.y, past.y)
     }
 
     /// That many seats when she takes that many, else the nearest count she does.
     pub fn seats_near(&self, seats: i32) -> i32 {
-        todo!()
+        SimMath::clamp_i32(seats, self.min_seats, self.max_seats)
     }
 
     /// Every reason this layout cannot host so many seats; empty when it can.

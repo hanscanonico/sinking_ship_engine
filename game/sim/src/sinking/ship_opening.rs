@@ -143,7 +143,18 @@ impl ShipOpening {
 
     /// The axis (0 x, 1 y, 2 z) it is flat across; -1 when it is not flat across one.
     pub fn facing(&self) -> i32 {
-        todo!()
+        let mut flat = -1;
+        for axis in 0..3 {
+            if self.size[axis] == 0.0 {
+                if flat != -1 {
+                    return -1;
+                }
+
+                flat = axis as i32;
+            }
+        }
+
+        flat
     }
 
     /// The area water passes through, in m².
