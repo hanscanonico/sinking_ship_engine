@@ -18,6 +18,18 @@ pub struct MassItem {
     pub along: Vec2,
 }
 
+impl Default for MassItem {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        MassItem {
+            name: String::new(),
+            mass: 0.0,
+            centre: Default::default(),
+            along: Default::default(),
+        }
+    }
+}
+
 impl MassItem {
     /// Godot's duplicate(): another MassItem of the same numbers, its lists its own.
     pub fn copy(&self) -> MassItem {

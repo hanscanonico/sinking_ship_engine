@@ -17,6 +17,17 @@ pub struct HullSection {
     pub outline: Vec<Vec2>,
 }
 
+impl Default for HullSection {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        HullSection {
+            x: 0.0,
+            length: 0.0,
+            outline: Default::default(),
+        }
+    }
+}
+
 impl HullSection {
     /// The z of the outline's outermost point at a height on a side — 1 for starboard, -1 for port: where her shell stands there; NaN where the outline does not reach that height.
     pub fn shell_at(&self, y: f64, side: i32) -> f64 {

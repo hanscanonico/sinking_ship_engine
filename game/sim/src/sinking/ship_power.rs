@@ -28,6 +28,21 @@ pub enum Power {
     Main = 2,
 }
 
+impl Power {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 3;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Power> {
+        match value {
+            0 => Some(Power::Dark),
+            1 => Some(Power::Emergency),
+            2 => Some(Power::Main),
+            _ => None,
+        }
+    }
+}
+
 /// Her lights and pumps (§5b.1, "Things that give way"; step 10 of the physics): her generator runs while the water over its foot is under the depth that drowns it — for good once it is not — and she lists and trims within what machinery tolerates; past either limit it stops, and runs again only once she is back recovers_deg within both (the hysteresis). While it does not run her emergency power lights the cells it names for its minutes, then nothing does. A cell's lights burn while what powers them runs and its water has not reached its lamps, lamp_drop under its ceiling's middle — once it has, they are out for good. Her pumps lift water out of their cells to the sea while the generator runs. Without a generator she is lit throughout. Heights along the world's up from her origin, as the stepper's heads; list and trim as sines read off her rotation (R21). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4).
 #[derive(Clone, Debug)]
 pub struct ShipPower {

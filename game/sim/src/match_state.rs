@@ -23,6 +23,21 @@ pub enum MatchPhase {
     Ended = 2,
 }
 
+impl MatchPhase {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 3;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<MatchPhase> {
+        match value {
+            0 => Some(MatchPhase::Countdown),
+            1 => Some(MatchPhase::Live),
+            2 => Some(MatchPhase::Ended),
+            _ => None,
+        }
+    }
+}
+
 /// Everything about a match that changes as it is played. MatchSim mutates it; ToDict() is the snapshot's state (D5).
 #[derive(Clone, Debug)]
 pub struct MatchState {

@@ -19,6 +19,17 @@ pub struct GirderStrength {
     pub weak: Vec<WeakSpot>,
 }
 
+impl Default for GirderStrength {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        GirderStrength {
+            hog: 0.0,
+            sag: 0.0,
+            weak: Default::default(),
+        }
+    }
+}
+
 impl GirderStrength {
     /// Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.
     pub fn copy(&self) -> Arc<GirderStrength> {

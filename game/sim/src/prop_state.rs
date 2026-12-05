@@ -24,6 +24,24 @@ pub enum PropBody {
     Held = 5,
 }
 
+impl PropBody {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 6;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<PropBody> {
+        match value {
+            0 => Some(PropBody::Grounded),
+            1 => Some(PropBody::Airborne),
+            2 => Some(PropBody::Lost),
+            3 => Some(PropBody::Floating),
+            4 => Some(PropBody::Hung),
+            5 => Some(PropBody::Held),
+            _ => None,
+        }
+    }
+}
+
 /// One prop of hers as the match has it (SH10, #273): a crate of cargo, a lifebuoy, … Every field is in the snapshot (D5): what the prop is — its kind, size, mass and grip — is the layout's ShipProp at the same index.
 #[derive(Clone, Debug)]
 pub struct PropState {

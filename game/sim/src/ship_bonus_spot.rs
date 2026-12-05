@@ -2,8 +2,7 @@
 //! whose floor stands under zero — where a bonus can come aboard, one in each such room. Her
 //! layout puts it there; the seed says which spot and when (BonusPlan).
 //!
-//! Ported from the C# `ShipBonusSpot.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipBonusSpot.cs`, whole.
 
 use crate::vec3::Vec3;
 
@@ -14,4 +13,14 @@ pub struct ShipBonusSpot {
     pub point: Vec3,
     /// The room it lies in, by its index in ShipLayout.Rooms. Left unset, -1, it lies in none, which ShipLayout.Problems() refuses.
     pub room: i32,
+}
+
+impl Default for ShipBonusSpot {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipBonusSpot {
+            point: Default::default(),
+            room: -1,
+        }
+    }
 }

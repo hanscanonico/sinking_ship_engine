@@ -21,6 +21,22 @@ pub enum PlayerBody {
     Out = 3,
 }
 
+impl PlayerBody {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 4;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<PlayerBody> {
+        match value {
+            0 => Some(PlayerBody::Grounded),
+            1 => Some(PlayerBody::Airborne),
+            2 => Some(PlayerBody::Swimming),
+            3 => Some(PlayerBody::Out),
+            _ => None,
+        }
+    }
+}
+
 /// Charge: the shove held past charge_threshold, until it is released.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlayerAction {
@@ -32,6 +48,23 @@ pub enum PlayerAction {
     Charge = 4,
 }
 
+impl PlayerAction {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 5;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<PlayerAction> {
+        match value {
+            0 => Some(PlayerAction::Idle),
+            1 => Some(PlayerAction::Windup),
+            2 => Some(PlayerAction::Active),
+            3 => Some(PlayerAction::Recovery),
+            4 => Some(PlayerAction::Charge),
+            _ => None,
+        }
+    }
+}
+
 /// How a seat went out. Cold: its meter ran out in the water, or the sea settled it by the cold once she was gone and every surface was under (MatchVerdict.by_the_cold). WithHer: it was inside a piece of her on the tick that piece was gone (MatchVerdict.gone_with) — dry, maybe, in a hold that kept its air all the way down. Drowned: its breath ran out with its head under the water (#861).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Cause {
@@ -40,6 +73,22 @@ pub enum Cause {
     Cold = 1,
     WithHer = 2,
     Drowned = 3,
+}
+
+impl Cause {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 4;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Cause> {
+        match value {
+            0 => Some(Cause::None),
+            1 => Some(Cause::Cold),
+            2 => Some(Cause::WithHer),
+            3 => Some(Cause::Drowned),
+            _ => None,
+        }
+    }
 }
 
 /// One seat's body and timers. Every field here is in the snapshot (D5): a field that affects the future and is missing from ToDict() is a continuation bug.

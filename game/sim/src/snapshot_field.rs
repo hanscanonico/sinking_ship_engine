@@ -37,6 +37,30 @@ pub enum Kind {
     Records = 11,
 }
 
+impl Kind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 12;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Kind> {
+        match value {
+            0 => Some(Kind::Int),
+            1 => Some(Kind::Bool),
+            2 => Some(Kind::Length),
+            3 => Some(Kind::Lengths),
+            4 => Some(Kind::Speeds),
+            5 => Some(Kind::Angle),
+            6 => Some(Kind::Degrees),
+            7 => Some(Kind::Amount),
+            8 => Some(Kind::Amounts),
+            9 => Some(Kind::Name),
+            10 => Some(Kind::Ints),
+            11 => Some(Kind::Records),
+            _ => None,
+        }
+    }
+}
+
 /// One row of a record's Fields.
 #[derive(Clone, Debug)]
 pub struct Row {

@@ -30,6 +30,33 @@ pub enum Outcome {
     BrokeInThree = 14,
 }
 
+impl Outcome {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 15;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Outcome> {
+        match value {
+            0 => Some(Outcome::Afloat),
+            1 => Some(Outcome::ByTheHead),
+            2 => Some(Outcome::ByTheStern),
+            3 => Some(Outcome::OntoHerSide),
+            4 => Some(Outcome::Capsized),
+            5 => Some(Outcome::HeavyList),
+            6 => Some(Outcome::Fast),
+            7 => Some(Outcome::PortBoatsUseless),
+            8 => Some(Outcome::StarboardBoatsUseless),
+            9 => Some(Outcome::AfloatUpsideDown),
+            10 => Some(Outcome::LightsOut),
+            11 => Some(Outcome::FunnelFell),
+            12 => Some(Outcome::Aground),
+            13 => Some(Outcome::BrokeInTwo),
+            14 => Some(Outcome::BrokeInThree),
+            _ => None,
+        }
+    }
+}
+
 /// How a sinking came out (§5b.4): labels read off a finished timeline — one sinking can carry several — and nothing else. A label drives nothing: no rule, no bot and no scene asks one (D7, D13); the tools print them and the census counts them (R24). Her leans are read as SinkSchedule reads them (LeansOf), at the states the timeline kept.
 pub struct OutcomeClassifier;
 

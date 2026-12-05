@@ -48,6 +48,18 @@ pub struct ShipRoom {
     pub crawl_space: bool,
 }
 
+impl Default for ShipRoom {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipRoom {
+            name: String::new(),
+            area: Default::default(),
+            floor_height: 0.0,
+            crawl_space: false,
+        }
+    }
+}
+
 impl ShipRoom {
     /// A room as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRoom {

@@ -41,6 +41,22 @@ pub enum TimelineEnd {
     Aground = 3,
 }
 
+impl TimelineEnd {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 4;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<TimelineEnd> {
+        match value {
+            0 => Some(TimelineEnd::Gone),
+            1 => Some(TimelineEnd::Afloat),
+            2 => Some(TimelineEnd::Capped),
+            3 => Some(TimelineEnd::Aground),
+            _ => None,
+        }
+    }
+}
+
 /// What the physics announces: a cell takes its first water, a cell is full, water first passes over a low wall or down a stair or hatch, she is gone, her main deck goes under the sea — the plunge begins, her last minutes —, a lurch is coming, she lurches (§5b.4's lurch rule), one side's lifeboats are useless (§5b.1), a cell's air is trapped, and a pocket's air is let out (SinkAir); then what gives way (SH31, SinkFailures): an opening or a wall's panel starts to leak, or gives way; a funnel creaks — the warning of its fall — and falls; her generator stops, or runs again; she is dark, nothing lighting her; a cell's water reaches its lamps; her hull creaks, its bending past stressed_share of its strength; and her hull first touches the bottom (Seabed, SH32); then a hinge starts at a weak spot, and her hull parts there (SH33, HullBreak).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
@@ -67,6 +83,40 @@ pub enum EventKind {
     Grounded = 19,
     Hinging = 20,
     Parted = 21,
+}
+
+impl EventKind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 22;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<EventKind> {
+        match value {
+            0 => Some(EventKind::Flooding),
+            1 => Some(EventKind::Full),
+            2 => Some(EventKind::Spilling),
+            3 => Some(EventKind::Gone),
+            4 => Some(EventKind::Plunging),
+            5 => Some(EventKind::Lurching),
+            6 => Some(EventKind::Lurched),
+            7 => Some(EventKind::BoatsUseless),
+            8 => Some(EventKind::Trapped),
+            9 => Some(EventKind::Vented),
+            10 => Some(EventKind::Leaking),
+            11 => Some(EventKind::GaveWay),
+            12 => Some(EventKind::FunnelStraining),
+            13 => Some(EventKind::FunnelFalling),
+            14 => Some(EventKind::PowerLost),
+            15 => Some(EventKind::PowerBack),
+            16 => Some(EventKind::LightsOut),
+            17 => Some(EventKind::Shorted),
+            18 => Some(EventKind::HullStressed),
+            19 => Some(EventKind::Grounded),
+            20 => Some(EventKind::Hinging),
+            21 => Some(EventKind::Parted),
+            _ => None,
+        }
+    }
 }
 
 /// One thing the physics did, at its second.

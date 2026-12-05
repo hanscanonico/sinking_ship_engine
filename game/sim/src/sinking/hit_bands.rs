@@ -32,6 +32,25 @@ pub struct HitBands {
     pub weakened_to: f64,
 }
 
+impl Default for HitBands {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        HitBands {
+            moment: Default::default(),
+            starboard: 0.5,
+            start_x: Default::default(),
+            length: Default::default(),
+            depth: Default::default(),
+            width: Default::default(),
+            bite: Default::default(),
+            unevenness: Default::default(),
+            least_run: 0.0,
+            weakens_within: 0.0,
+            weakened_to: 0.0,
+        }
+    }
+}
+
 impl HitBands {
     /// Every reason these bands cannot be drawn from; empty when they can.
     pub fn problems(&self) -> Vec<String> {

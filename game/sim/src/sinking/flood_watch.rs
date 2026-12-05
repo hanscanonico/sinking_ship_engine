@@ -55,6 +55,25 @@ pub enum Law {
     Released = 6,
 }
 
+impl Law {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 7;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Law> {
+        match value {
+            0 => Some(Law::Conserved),
+            1 => Some(Law::Downhill),
+            2 => Some(Law::DownhillCut),
+            3 => Some(Law::Capacity),
+            4 => Some(Law::Fed),
+            5 => Some(Law::Boyle),
+            6 => Some(Law::Released),
+            _ => None,
+        }
+    }
+}
+
 /// One breach a step found: its law, its size and its words.
 #[derive(Clone, Debug)]
 struct Breach {

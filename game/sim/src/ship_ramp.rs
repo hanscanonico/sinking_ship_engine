@@ -16,6 +16,20 @@ pub enum RampAxis {
     Z = 1,
 }
 
+impl RampAxis {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 2;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<RampAxis> {
+        match value {
+            0 => Some(RampAxis::X),
+            1 => Some(RampAxis::Z),
+            _ => None,
+        }
+    }
+}
+
 /// A standable rectangle in ship space whose height runs linearly along one axis (D6): the stairs between two platforms. Seen from the side it is a solid wedge.
 #[derive(Clone, Debug)]
 pub struct ShipRamp {
@@ -29,6 +43,19 @@ pub struct ShipRamp {
     pub end_height: f64,
     /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it (#148). No rule reads it.
     pub fitted: bool,
+}
+
+impl Default for ShipRamp {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipRamp {
+            area: Default::default(),
+            axis: Default::default(),
+            start_height: 0.0,
+            end_height: 0.0,
+            fitted: false,
+        }
+    }
 }
 
 impl ShipRamp {

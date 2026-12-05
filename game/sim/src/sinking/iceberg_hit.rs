@@ -35,6 +35,24 @@ pub struct IcebergHit {
     pub left_open: Vec<String>,
 }
 
+impl Default for IcebergHit {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        IcebergHit {
+            moment: 0.0,
+            side: 1,
+            start_x: 0.0,
+            length: 0.0,
+            depth_start: 0.0,
+            depth_end: 0.0,
+            width: 0.0,
+            bite: 0.0,
+            jammed: Default::default(),
+            left_open: Default::default(),
+        }
+    }
+}
+
 impl IcebergHit {
     /// The stream's bits that make the width's place on its log scale.
     pub const WIDTH_BITS: i32 = 32;

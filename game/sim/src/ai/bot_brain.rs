@@ -74,6 +74,30 @@ pub enum Intent {
     TakeBonus = 11,
 }
 
+impl Intent {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 12;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Intent> {
+        match value {
+            0 => Some(Intent::SeekHigh),
+            1 => Some(Intent::LineUp),
+            2 => Some(Intent::Hunt),
+            3 => Some(Intent::Guard),
+            4 => Some(Intent::Brace),
+            5 => Some(Intent::Recover),
+            6 => Some(Intent::Ride),
+            7 => Some(Intent::ClimbOut),
+            8 => Some(Intent::Flee),
+            9 => Some(Intent::SwimOut),
+            10 => Some(Intent::TakeBuoy),
+            11 => Some(Intent::TakeBonus),
+            _ => None,
+        }
+    }
+}
+
 /// What one tick's intent asks for: a walk, a look, buttons, whether open drops may be ignored — the water never is — and whether no shove may be thrown.
 #[derive(Clone, Debug)]
 pub struct Steer {

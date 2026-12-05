@@ -27,6 +27,22 @@ pub enum Pressed {
     Size = 21,
 }
 
+impl Pressed {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 4;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Pressed> {
+        match value {
+            0 => Some(Pressed::Push),
+            3 => Some(Pressed::Stiffness),
+            12 => Some(Pressed::Damping),
+            21 => Some(Pressed::Size),
+            _ => None,
+        }
+    }
+}
+
 /// The bottom under her (§5b.1, SH32): a plane the scenario's depth under the still sea, level with the world. Where the lowest points of her hull — the corners of her sections' outlines: her keel, her bilges, her deck edges, the tops of her deckhouses — reach into it, it pushes each back like a stiff spring, seabed_contacts of them holding her whole weight sunk seabed_sink into it, critically damped so she settles on it rather than bouncing; and it drags on each as it slides across it, up to seabed_friction of that push — Coulomb's friction, eased to nothing at a standstill below Eased so a step of any length settles it. The push takes weight off her lift at her lowest points, which is why a hull aground is the less stable and rolls onto her side until a side or a deck edge rests on the bottom. ShipMotion adds it to the push on her, her stiffness and her damping in its one implicit step. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; forces as volumes of sea, moments as volumes times metres, as ShipMotion's.
 #[derive(Clone, Debug)]
 pub struct Seabed {

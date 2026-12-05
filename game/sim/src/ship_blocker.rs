@@ -16,6 +16,20 @@ pub enum BlockerShape {
     Cylinder = 1,
 }
 
+impl BlockerShape {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 2;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<BlockerShape> {
+        match value {
+            0 => Some(BlockerShape::Box),
+            1 => Some(BlockerShape::Cylinder),
+            _ => None,
+        }
+    }
+}
+
 /// Something solid standing on the ship (D6) — a deckhouse, a funnel, a hatch — as an upright box or cylinder between two heights, in ship space. Bodies are pushed out of it in the deck plane, and a shove does not pass through it.
 #[derive(Clone, Debug)]
 pub struct ShipBlocker {
@@ -33,6 +47,22 @@ pub struct ShipBlocker {
     pub fitted: bool,
     /// What it is, for the art to draw it as: the gear on her open decks by its name — a capstan, an electric winch, a crane (DeckFurniture.GEAR) —, laid at a size its kind is made at, and each other part of a piece made of more than one by its kind's name and its own, a crane's "electric crane house" (DeckGear.PARTS); a hatch's coaming over no opening of her structure's, "hatch" (DeckFurniture.HATCH); empty for a wall, a house, any other hatch and all the rest, which the art reads from its shape and where it stands. No rule reads it.
     pub name: String,
+}
+
+impl Default for ShipBlocker {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipBlocker {
+            shape: Default::default(),
+            area: Default::default(),
+            centre: Default::default(),
+            radius: 0.0,
+            bottom: 0.0,
+            top: 0.0,
+            fitted: false,
+            name: String::new(),
+        }
+    }
 }
 
 impl ShipBlocker {

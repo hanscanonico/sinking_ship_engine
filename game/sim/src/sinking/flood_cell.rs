@@ -22,6 +22,25 @@ pub enum CellKind {
     OpenWell = 6,
 }
 
+impl CellKind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 7;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<CellKind> {
+        match value {
+            0 => Some(CellKind::Accommodation),
+            1 => Some(CellKind::Machinery),
+            2 => Some(CellKind::Cargo),
+            3 => Some(CellKind::Stores),
+            4 => Some(CellKind::Void),
+            5 => Some(CellKind::Bunker),
+            6 => Some(CellKind::OpenWell),
+            _ => None,
+        }
+    }
+}
+
 /// A box of the ship that holds its own water and its own air (§5b.1): part of a compartment, an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell. Ship-local metres (D6).
 #[derive(Clone, Debug)]
 pub struct FloodCell {
@@ -42,6 +61,24 @@ pub struct FloodCell {
     pub leak_area: f64,
     /// An open well's edges the sea can come over (ShippedWater) — a bulwark's top, a cut in it — each a straight stretch given by its two ends, in pairs; none for a cell the sea comes into only through its openings.
     pub shipping_edges: Vec<Vec3>,
+}
+
+impl Default for FloodCell {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        FloodCell {
+            name: String::new(),
+            low: Default::default(),
+            high: Default::default(),
+            kind: Default::default(),
+            permeability: -1.0,
+            shape: 1.0,
+            sideways: 1.0,
+            rooms: Default::default(),
+            leak_area: 0.0,
+            shipping_edges: Default::default(),
+        }
+    }
 }
 
 impl FloodCell {

@@ -79,6 +79,65 @@ pub enum EventKind {
     BonusLost = 46,
 }
 
+impl EventKind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 47;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<EventKind> {
+        match value {
+            0 => Some(EventKind::SeatOut),
+            1 => Some(EventKind::MatchEnded),
+            2 => Some(EventKind::Vaulted),
+            3 => Some(EventKind::Fell),
+            4 => Some(EventKind::Landed),
+            5 => Some(EventKind::ShoveLanded),
+            6 => Some(EventKind::ShipLurching),
+            7 => Some(EventKind::ShipLurched),
+            8 => Some(EventKind::PlatformCollapsing),
+            9 => Some(EventKind::PlatformCollapsed),
+            10 => Some(EventKind::RailingBroke),
+            11 => Some(EventKind::PlungeBegan),
+            12 => Some(EventKind::EnteredWater),
+            13 => Some(EventKind::ClimbedOut),
+            14 => Some(EventKind::KnockedBackIn),
+            15 => Some(EventKind::PropHit),
+            16 => Some(EventKind::PropLost),
+            17 => Some(EventKind::Holed),
+            18 => Some(EventKind::CellFlooding),
+            19 => Some(EventKind::CellFull),
+            20 => Some(EventKind::WaterSpilling),
+            21 => Some(EventKind::ShipGone),
+            22 => Some(EventKind::BoatsUseless),
+            23 => Some(EventKind::AirTrapped),
+            24 => Some(EventKind::AirVented),
+            25 => Some(EventKind::OpeningLeaking),
+            26 => Some(EventKind::OpeningGaveWay),
+            27 => Some(EventKind::FunnelStraining),
+            28 => Some(EventKind::FunnelFalling),
+            29 => Some(EventKind::PowerLost),
+            30 => Some(EventKind::PowerBack),
+            31 => Some(EventKind::LightsOut),
+            32 => Some(EventKind::LampsDrowned),
+            33 => Some(EventKind::HullStressed),
+            34 => Some(EventKind::KnockedDown),
+            35 => Some(EventKind::Grounded),
+            36 => Some(EventKind::HullHinging),
+            37 => Some(EventKind::HullParted),
+            38 => Some(EventKind::PropAfloat),
+            39 => Some(EventKind::Bowled),
+            40 => Some(EventKind::PropGrabbed),
+            41 => Some(EventKind::PropLetGo),
+            42 => Some(EventKind::KnockedLoose),
+            43 => Some(EventKind::BonusCame),
+            44 => Some(EventKind::BonusTaken),
+            45 => Some(EventKind::DoubleLifeSpent),
+            46 => Some(EventKind::BonusLost),
+            _ => None,
+        }
+    }
+}
+
 /// A typed hint of what happened on a tick. Presentation may announce or animate one; it never infers state from one — the snapshot is the truth (D5). Holed is the iceberg striking: where, the match's SinkSchedule says. CellFlooding, CellFull, WaterSpilling and ShipGone are the physics' (SinkTimeline): a cell takes its first water or is full, water first passes an opening over a low wall or down a stair, and she is wholly under; the physics announces PlungeBegan too, as her deck goes under, ShipLurching and ShipLurched by §5b.4's lurch rule, BoatsUseless as one side's lifeboats stand too high to lower — a label, never a rule — and AirTrapped and AirVented as a cell's air is trapped under its ceiling and a pocket's air let out; from SH31 what gives way: an opening or a wall's panel starts to leak, or gives way, a funnel creaks and falls, her generator stops or runs again, her lights go out, a cell's water drowns its lamps, her hull creaks under its bending; from SH32 Grounded as her hull first touches the bottom; and from SH33 HullHinging as a hinge starts at a weak spot of hers, HullParted as her hull parts there. KnockedDown is a rule's: a falling funnel landing on a body (Hazards, D12); PropAfloat too: a prop its cell's water lifts off its floor; Bowled: a staggered body running into another and knocking it off its feet (Movement, §6); the props' (#273): a seat grabbing one, letting go of it, and a landed shove knocking it loose; and the bonuses' (#307): one coming aboard on the plan (BonusPlan), a seat taking one, a seat's Double life spent as its cold meter ran out, and one lost to the sea (#311).
 #[derive(Clone, Debug)]
 pub struct SimEvent {

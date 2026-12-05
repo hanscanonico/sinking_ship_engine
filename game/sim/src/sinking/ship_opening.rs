@@ -29,12 +29,53 @@ pub enum OpeningKind {
     Torn = 14,
 }
 
+impl OpeningKind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 15;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<OpeningKind> {
+        match value {
+            0 => Some(OpeningKind::Door),
+            1 => Some(OpeningKind::WatertightDoor),
+            2 => Some(OpeningKind::Porthole),
+            3 => Some(OpeningKind::Window),
+            4 => Some(OpeningKind::Stairwell),
+            5 => Some(OpeningKind::Hatch),
+            6 => Some(OpeningKind::OverWall),
+            7 => Some(OpeningKind::FloorGaps),
+            8 => Some(OpeningKind::Leak),
+            9 => Some(OpeningKind::Vent),
+            10 => Some(OpeningKind::FreeingPort),
+            11 => Some(OpeningKind::Open),
+            12 => Some(OpeningKind::Gash),
+            13 => Some(OpeningKind::Panel),
+            14 => Some(OpeningKind::Torn),
+            _ => None,
+        }
+    }
+}
+
 /// C# `ShipOpening.OpeningStart`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum OpeningStart {
     #[default]
     Open = 0,
     Shut = 1,
+}
+
+impl OpeningStart {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 2;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<OpeningStart> {
+        match value {
+            0 => Some(OpeningStart::Open),
+            1 => Some(OpeningStart::Shut),
+            _ => None,
+        }
+    }
 }
 
 /// A way water or air gets from one cell to another, or to the sea or the sky (§5b.1): a doorway, a watertight door, a porthole, a window, a stairwell, a hatch, the gap over a low wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis. Ship-local metres (D6).
@@ -62,6 +103,28 @@ pub struct ShipOpening {
     pub leak_area: f64,
     /// A hinged door's: the cell it swings open into; empty for none. Water pushing it that way opens it at its leak head; against it, it holds to its collapse head.
     pub opens_toward: String,
+}
+
+impl Default for ShipOpening {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipOpening {
+            name: String::new(),
+            kind: Default::default(),
+            joins: Default::default(),
+            centre: Default::default(),
+            size: Default::default(),
+            area: 0.0,
+            starts: Default::default(),
+            flip_chance: 0.0,
+            shuts_at_hit: false,
+            shut_time: 0.0,
+            leak_head: 0.0,
+            collapse_head: 0.0,
+            leak_area: 0.0,
+            opens_toward: String::new(),
+        }
+    }
 }
 
 impl ShipOpening {

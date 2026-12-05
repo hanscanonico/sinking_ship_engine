@@ -21,6 +21,19 @@ pub struct ShipPlatform {
     pub fitted: bool,
 }
 
+impl Default for ShipPlatform {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipPlatform {
+            name: String::new(),
+            area: Default::default(),
+            height: 0.0,
+            slab: false,
+            fitted: false,
+        }
+    }
+}
+
 impl ShipPlatform {
     /// How far off an edge a railing's end may lie and still be on it.
     pub const EDGE: f64 = 0.001;

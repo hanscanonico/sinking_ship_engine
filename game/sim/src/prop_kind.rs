@@ -44,6 +44,29 @@ pub struct PropKind {
     pub sea_cold_rate: f64,
 }
 
+impl Default for PropKind {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        PropKind {
+            holdable: false,
+            solid: false,
+            lid: false,
+            radius: 0.0,
+            height: 0.0,
+            draft: 0.0,
+            floats_aboard: false,
+            gives_way: false,
+            harmless: false,
+            carry_walk: 0.0,
+            carry_brace: false,
+            carry_charge: false,
+            loose_on_charge: false,
+            afloat: false,
+            sea_cold_rate: 0.0,
+        }
+    }
+}
+
 impl PropKind {
     pub const DIRECTORY: &str = "props";
 

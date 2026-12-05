@@ -40,6 +40,29 @@ pub enum Lift {
     AbeamAbeam = 10,
 }
 
+impl Lift {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 11;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Lift> {
+        match value {
+            0 => Some(Lift::Volume),
+            1 => Some(Lift::X),
+            2 => Some(Lift::Y),
+            3 => Some(Lift::Z),
+            4 => Some(Lift::Highest),
+            5 => Some(Lift::Area),
+            6 => Some(Lift::Ahead),
+            7 => Some(Lift::Abeam),
+            8 => Some(Lift::AheadAhead),
+            9 => Some(Lift::AheadAbeam),
+            10 => Some(Lift::AbeamAbeam),
+            _ => None,
+        }
+    }
+}
+
 /// How the ship moves as a whole (§5b.1): her sinkage, trim and list together — heave, pitch and roll; she never yaws or drifts. Her lift is the sea's weight her sections push aside, cut by the sea at whatever attitude she has, acting at their centre; her weight is her own at her centre of mass, and her water's at the centre of each cell's water, level with the world — so water running to the low side of a wide cell takes its weight with it, the free-surface effect. One implicit step moves her: the push on her and how it changes as she moves — her stiffness: her lift's from her waterplane, her water's found by turning her a little each way — with her inertia, the water moving with her and her damping (ShipStructure), solved for where she is heading, so a long step settles her rather than overshooting, and a capsize carries on from where she was. In shallow water the bottom pushes back on her lowest points and drags on them as they slide (Seabed, SH32). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; forces as volumes of sea, moments as volumes times metres. The Godot game's NativeMotion, the boxes handed to it and native_off are not here: this is the path they stood in for.
 #[derive(Clone, Debug)]
 pub struct ShipMotion {

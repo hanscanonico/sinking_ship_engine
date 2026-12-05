@@ -16,6 +16,17 @@ pub struct ShipRailing {
     pub to: Vec2,
 }
 
+impl Default for ShipRailing {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipRailing {
+            platform: 0,
+            from: Default::default(),
+            to: Default::default(),
+        }
+    }
+}
+
 impl ShipRailing {
     /// A railing as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRailing {

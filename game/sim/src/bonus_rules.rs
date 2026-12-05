@@ -26,6 +26,20 @@ pub struct BonusRules {
     pub most_aboard: i32,
 }
 
+impl Default for BonusRules {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        BonusRules {
+            kinds: Default::default(),
+            odds: Default::default(),
+            first: 0.0,
+            interval: 0.0,
+            jitter: 0.0,
+            most_aboard: 0,
+        }
+    }
+}
+
 impl BonusRules {
     /// A copy of the rules, their kinds the same ones, for a test to change without changing the loaded data.
     pub fn copy(&self) -> Arc<BonusRules> {

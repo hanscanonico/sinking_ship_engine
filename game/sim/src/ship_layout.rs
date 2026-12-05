@@ -55,6 +55,31 @@ pub struct ShipLayout {
     pub structure: Option<Arc<ShipStructure>>,
 }
 
+impl Default for ShipLayout {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipLayout {
+            resource_name: String::new(),
+            freeboard: 0.0,
+            deck_thickness: 0.0,
+            platforms: Default::default(),
+            ramps: Default::default(),
+            blockers: Default::default(),
+            railings: Default::default(),
+            ladders: Default::default(),
+            spawns: Default::default(),
+            min_seats: 0,
+            max_seats: 0,
+            props: Default::default(),
+            rooms: Default::default(),
+            bonus_spots: Default::default(),
+            dressed: true,
+            white_above: f64::INFINITY,
+            structure: Default::default(),
+        }
+    }
+}
+
 impl ShipLayout {
     /// A ladder whose outward normal stands this near square to her centreline faces her side (LadderAt).
     pub const SIDE_FACING: f64 = 0.999;

@@ -44,6 +44,24 @@ pub enum Up {
     Stern = 5,
 }
 
+impl Up {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 6;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<Up> {
+        match value {
+            0 => Some(Up::Deck),
+            1 => Some(Up::Keel),
+            2 => Some(Up::Starboard),
+            3 => Some(Up::Port),
+            4 => Some(Up::Bow),
+            5 => Some(Up::Stern),
+            _ => None,
+        }
+    }
+}
+
 /// A frame as it is built: its layout and the Surfaces built over it.
 pub struct Frame {
     pub layout: Arc<ShipLayout>,

@@ -42,6 +42,28 @@ pub struct BonusKind {
     pub stack_share: f64,
 }
 
+impl Default for BonusKind {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        BonusKind {
+            resource_path: String::new(),
+            title: String::new(),
+            radius: 0.0,
+            height: 0.0,
+            mark: Vec4::new(1.0, 1.0, 1.0, 1.0),
+            icon: String::new(),
+            spare_meter: false,
+            jump_height: 0.0,
+            grip_angle_deg: 0.0,
+            stand_limit_deg: 0.0,
+            knockback_share: 1.0,
+            climb_reach: 0.0,
+            ladder_speed_mult: 1.0,
+            stack_share: 0.5,
+        }
+    }
+}
+
 impl BonusKind {
     /// A copy of the kind, for a test to change without changing the loaded data.
     pub fn copy(&self) -> Arc<BonusKind> {

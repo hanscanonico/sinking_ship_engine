@@ -53,6 +53,31 @@ pub struct SinkScenario {
     pub quick_failing: f64,
 }
 
+impl Default for SinkScenario {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        SinkScenario {
+            pivot: Default::default(),
+            starts_at: 0.0,
+            keyframes: Default::default(),
+            events: Default::default(),
+            hit: Default::default(),
+            explicit_hit: Default::default(),
+            sea_depth: 0.0,
+            wave_height: Default::default(),
+            clock: 1.0,
+            pacing: Default::default(),
+            bake_cap: 0.0,
+            sinks_within: 0.0,
+            quick_redraws: 0,
+            bakes: 0,
+            rungs: 0,
+            spare_deck: 0.0,
+            quick_failing: 1.0,
+        }
+    }
+}
+
 impl SinkScenario {
     /// A copy of the scenario, as the Godot game duplicates one: its numbers its own, its keyframes and events lists of its own of the same ones, its hit's bands, its explicit hit and its pacing the same ones.
     pub fn copy(&self) -> Arc<SinkScenario> {

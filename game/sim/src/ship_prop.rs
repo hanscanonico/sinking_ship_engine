@@ -35,6 +35,24 @@ pub struct ShipProp {
     pub friction: f64,
 }
 
+impl Default for ShipProp {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipProp {
+            kinds: Default::default(),
+            kind: "cargo".to_string(),
+            railing: -1,
+            pos: Default::default(),
+            facing_deg: 0.0,
+            radius: 0.0,
+            height: 0.0,
+            mass: 0.0,
+            grip_angle_deg: 0.0,
+            friction: 0.0,
+        }
+    }
+}
+
 impl ShipProp {
     /// Its kind; null when there is no such kind.
     pub fn prop_kind(&self) -> Option<Arc<PropKind>> {

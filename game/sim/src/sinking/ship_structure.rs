@@ -88,6 +88,34 @@ pub struct ShipStructure {
     ends: Option<Ends>,
 }
 
+impl Default for ShipStructure {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        ShipStructure {
+            waterline_y: 0.0,
+            keel_y: 0.0,
+            sections: Default::default(),
+            section_tolerance: 0.0,
+            cells: Default::default(),
+            walls: Default::default(),
+            openings: Default::default(),
+            mass: Default::default(),
+            roll_radius: 0.0,
+            pitch_radius: 0.0,
+            added_mass: 0.0,
+            heave_damping: 0.0,
+            roll_damping: 0.0,
+            pitch_damping: 0.0,
+            fittings: Default::default(),
+            strength: Default::default(),
+            hit_zone_x: Default::default(),
+            hit_zone_y: Default::default(),
+            sure_hit: Default::default(),
+            ends: Default::default(),
+        }
+    }
+}
+
 impl ShipStructure {
     /// How far inside a body's radius of her shell OffHull() leaves a climber be.
     pub const HULL_SLACK: f64 = 0.001;

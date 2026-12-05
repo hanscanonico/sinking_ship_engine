@@ -15,6 +15,22 @@ pub enum EventKind {
     Plunge = 3,
 }
 
+impl EventKind {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 4;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<EventKind> {
+        match value {
+            0 => Some(EventKind::Lurch),
+            1 => Some(EventKind::Collapse),
+            2 => Some(EventKind::RailingFail),
+            3 => Some(EventKind::Plunge),
+            _ => None,
+        }
+    }
+}
+
 /// One scheduled event of an authored sinking — a test fixture's (D7): when it happens, how long it is telegraphed, and what it does. Which side a lurch puts down and which platform gives way are its own numbers, never a rule.
 #[derive(Clone, Debug)]
 pub struct SinkEvent {
@@ -31,6 +47,21 @@ pub struct SinkEvent {
     pub platform: String,
     /// RailingFail: the railing that fails, by its index in ShipLayout.railings.
     pub railing: i32,
+}
+
+impl Default for SinkEvent {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        SinkEvent {
+            kind: Default::default(),
+            at: 0.0,
+            warning: 0.0,
+            heel_deg: 0.0,
+            duration: 0.0,
+            platform: String::new(),
+            railing: 0,
+        }
+    }
 }
 
 impl SinkEvent {
