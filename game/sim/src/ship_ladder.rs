@@ -2,8 +2,7 @@
 //! a swimmer can climb up onto it from the sea, however high the platform stands. Nothing else
 //! uses it — a body on deck never climbs down one.
 //!
-//! Ported from the C# `ShipLadder.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipLadder.cs`.
 
 use crate::vec2::Vec2;
 
@@ -31,6 +30,6 @@ impl Default for ShipLadder {
 impl ShipLadder {
     /// A ladder as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipLadder {
-        todo!()
+        self.clone()
     }
 }

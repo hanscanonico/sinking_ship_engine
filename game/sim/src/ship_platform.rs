@@ -1,10 +1,10 @@
 //! A flat, standable rectangle in ship space (D6): x toward the bow, z to starboard, at a
 //! height above the main deck.
 //!
-//! Ported from the C# `ShipPlatform.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipPlatform.cs`.
 
 use crate::rect2::Rect2;
+use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 
 /// A flat, standable rectangle in ship space (D6): x toward the bow, z to starboard, at a height above the main deck.
@@ -39,16 +39,35 @@ impl ShipPlatform {
     pub const EDGE: f64 = 0.001;
 
     pub fn contains(&self, x: f64, z: f64) -> bool {
-        todo!()
+        let end = self.area.end();
+        x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y
     }
 
     /// Whether the segment from one point to another (x/z) lies along one of this platform's four edges, to within float precision: an edge's end is its corner plus its size, which single precision does not always land exactly.
     pub fn edge_holds(&self, from: Vec2, to: Vec2) -> bool {
-        todo!()
+        let reach = self.area.grow(Self::EDGE);
+        if !reach.has_point(from) || !reach.has_point(to) {
+            return false;
+        }
+
+        let end = self.area.end();
+        for x in [self.area.position.x, end.x] {
+            if SimMath::is_equal_approx(from.x, x) && SimMath::is_equal_approx(to.x, x) {
+                return true;
+            }
+        }
+
+        for z in [self.area.position.y, end.y] {
+            if SimMath::is_equal_approx(from.y, z) && SimMath::is_equal_approx(to.y, z) {
+                return true;
+            }
+        }
+
+        false
     }
 
     /// A platform as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipPlatform {
-        todo!()
+        self.clone()
     }
 }
