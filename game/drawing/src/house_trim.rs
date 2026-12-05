@@ -1,0 +1,344 @@
+//! What a 1912 steel deckhouse shows on its outside, from her data's walls alone (#26)
+//! (Unity's `HouseTrim`): on each face of a house's wall that looks out onto the open air from
+//! a room inside, a dark steel coaming along its foot, where the wall is riveted to the deck; a
+//! teak capping along its top under the roof's edge; and between them the butt straps the
+//! plating is joined by, midway between its port lights or STRAP_PITCH apart, none across a
+//! port light or window her data sets in that face. Drawn by ShipDrawing in her body's mesh,
+//! sorted out of doors by the face it stands on; nothing of it is read for the match, and a
+//! wall her data does not have gets none.
+//!
+//! `PortFittings.Ports` and `PortFittings.Reach` (the port fittings' package) are ported here
+//! as `ports` and `PORT_REACH`, all this needs of them.
+
+use crate::axes;
+use crate::mesh_builder::MeshBuilder;
+use crate::room_walls;
+use crate::ship_drawing;
+use glam::Vec3 as GVec3;
+use sim::ship_blocker::ShipBlocker;
+use sim::ship_layout::ShipLayout;
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+use sim::sinking::ship_structure::ShipStructure;
+use sim::vec3::Vec3;
+
+/// The coaming: how high, and how far proud of its wall.
+pub const COAMING_HIGH: f32 = 0.16;
+pub const COAMING_PROUD: f32 = 0.03;
+
+/// The capping: how deep under the wall's top, and how far proud.
+pub const CAPPING_DEEP: f32 = 0.09;
+pub const CAPPING_PROUD: f32 = 0.045;
+
+/// The butt straps: how far apart, how wide, how far proud; and how far one keeps from a
+/// port's middle.
+pub const STRAP_PITCH: f32 = 1.6;
+pub const STRAP_WIDE: f32 = 0.08;
+pub const STRAP_PROUD: f32 = 0.01;
+pub const STRAP_CLEAR: f32 = 0.45;
+
+/// How far out of a face the point asked whether it looks onto the open air lies, and the
+/// least a face is long to be trimmed.
+pub const PROBE: f32 = 0.3;
+pub const SHORTEST: f32 = 0.6;
+
+/// How far off a wall's face a port light set in it may stand (Unity's `PortFittings.Reach`).
+pub const PORT_REACH: f64 = 0.26;
+
+/// A porthole's glass across (Unity's `PortFittings.Glass`, a float).
+pub const PORT_GLASS: f32 = 0.32;
+
+/// A trimmed face: the wall it is on, its plane, which way it looks, and its span along it.
+#[derive(Clone, Debug)]
+pub struct Face {
+    pub wall: ShipBlocker,
+    /// Whether the face runs along her length (x), looking to a side; else across her,
+    /// looking fore or aft.
+    pub along_x: bool,
+    /// +1 or -1: which way out of the wall the face looks along the axis across it.
+    pub side: i32,
+    pub plane: f64,
+    pub from: f64,
+    pub to: f64,
+}
+
+/// The faces of a wall that are a house's outside: the wall stands on a deck, as high as a
+/// room, with a room behind the face and the open air before it.
+pub fn faces(wall: &ShipBlocker, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Face> {
+    let mut faces = Vec::new();
+    let Some(indoors) = indoors else {
+        return faces;
+    };
+    if !room_walls::is_wall(wall)
+        || wall.top - wall.bottom < ship_drawing::GEAR_HEIGHT as f64
+        || wall.bottom < -0.01
+    {
+        return faces;
+    }
+    let area = wall.area;
+    let along_x = area.size.x >= area.size.y;
+    let from = if along_x {
+        area.position.x
+    } else {
+        area.position.y
+    };
+    let to = if along_x { area.end().x } else { area.end().y };
+    if to - from < SHORTEST as f64 {
+        return faces;
+    }
+    let middle = (from + to) * 0.5;
+    let height = wall.bottom + (wall.top - wall.bottom) * 0.5;
+    for side in [-1, 1] {
+        let (low, high) = if along_x {
+            (area.position.y, area.end().y)
+        } else {
+            (area.position.x, area.end().x)
+        };
+        let plane = if side < 0 { low } else { high };
+        let other = if side < 0 { high } else { low };
+        let before = at(along_x, middle, height, plane + side as f64 * PROBE as f64);
+        let behind = at(along_x, middle, height, other - side as f64 * PROBE as f64);
+        if !indoors(before) && indoors(behind) {
+            faces.push(Face {
+                wall: wall.clone(),
+                along_x,
+                side,
+                plane,
+                from,
+                to,
+            });
+        }
+    }
+    faces
+}
+
+/// Where along a face each butt strap stands: on a face with no port light, STRAP_PITCH
+/// apart from half a pitch in; on one with, midway between each two ports and between its
+/// ends and its outermost ports, as a house's plating is laid between its lights. None within
+/// STRAP_CLEAR of a port's middle, nor within a strap's width of an end.
+pub fn straps(face: &Face, ports: &[f64]) -> Vec<f64> {
+    let pitch = STRAP_PITCH as f64;
+    let wide = STRAP_WIDE as f64;
+    let mut tried = Vec::new();
+    let mut lights: Vec<f64> = ports
+        .iter()
+        .copied()
+        .filter(|&port| port > face.from && port < face.to)
+        .collect();
+    if lights.is_empty() {
+        let mut at = face.from + pitch * 0.5;
+        while at < face.to - wide {
+            tried.push(at);
+            at += pitch;
+        }
+    } else {
+        lights.sort_by(f64::total_cmp);
+        tried.push((face.from + lights[0]) * 0.5);
+        for index in 1..lights.len() {
+            tried.push((lights[index - 1] + lights[index]) * 0.5);
+        }
+        tried.push((lights[lights.len() - 1] + face.to) * 0.5);
+    }
+    tried
+        .into_iter()
+        .filter(|&at| {
+            at > face.from + wide
+                && at < face.to - wide
+                && ports
+                    .iter()
+                    .all(|&port| (port - at).abs() > STRAP_CLEAR as f64)
+        })
+        .collect()
+}
+
+/// Where along a face her port lights and windows (PortLights) stand in it: each one's
+/// middle, in her structure's order.
+pub fn ports_in(face: &Face, lights: &PortLights) -> Vec<f64> {
+    let clear = STRAP_CLEAR as f64;
+    lights
+        .across(if face.along_x { 2 } else { 0 })
+        .iter()
+        .filter_map(|centre| {
+            let plane = if face.along_x { centre.z } else { centre.x };
+            let at = if face.along_x { centre.x } else { centre.z };
+            ((plane - face.plane).abs() <= PORT_REACH
+                && at >= face.from - clear
+                && at <= face.to + clear
+                && centre.y > face.wall.bottom
+                && centre.y < face.wall.top)
+                .then_some(at)
+        })
+        .collect()
+}
+
+/// A porthole's run of ports (Unity's `PortFittings.Ports`): as many as its flow area holds
+/// of a port's glass, evenly along its length; an opening that faces up or down whole.
+pub fn ports(opening: &ShipOpening) -> Vec<ShipOpening> {
+    let across = opening.facing();
+    if across != 0 && across != 2 {
+        return vec![opening.clone()];
+    }
+    let along = (2 - across) as usize;
+    let glass = PORT_GLASS as f64;
+    let port = std::f64::consts::PI * glass * glass * 0.25;
+    let count = ((opening.flow_area() / port).round_ties_even() as i32).max(1);
+    let length = opening.size[along];
+    let wide = opening.size.y.min(length / count as f64);
+    (0..count)
+        .map(|index| {
+            let mut one = opening.copy();
+            let at = opening.centre[along] + length * ((index as f64 + 0.5) / count as f64 - 0.5);
+            if along == 0 {
+                one.centre = Vec3::new(at, opening.centre.y, opening.centre.z);
+                one.size = Vec3::new(wide, opening.size.y, 0.0);
+            } else {
+                one.centre = Vec3::new(opening.centre.x, opening.centre.y, at);
+                one.size = Vec3::new(0.0, opening.size.y, wide);
+            }
+            one.area = 0.0;
+            one
+        })
+        .collect()
+}
+
+/// The middles of her port lights and windows (PortsIn), in her structure's order: each of
+/// her portholes' ports apart (PortFittings.Ports), each window whole, filed by the axis
+/// across the faces they are set in (ShipOpening.Facing). Worked out once for a piece of her
+/// (ShipDrawing.BodyFrame), never changed after, so read by her body's workers at once.
+#[derive(Clone, Debug, Default)]
+pub struct PortLights {
+    across_x: Vec<Vec3>,
+    across_z: Vec<Vec3>,
+}
+
+impl PortLights {
+    pub fn new(structure: Option<&ShipStructure>) -> PortLights {
+        let mut lights = PortLights::default();
+        for opening in structure.map_or(&[][..], |s| &s.openings[..]) {
+            let porthole = opening.kind == OpeningKind::Porthole;
+            if !porthole && opening.kind != OpeningKind::Window {
+                continue;
+            }
+            // A face asks only of those across its own axis: one looking to a side (2) or
+            // fore or aft (0).
+            let across = opening.facing();
+            if across != 0 && across != 2 {
+                continue;
+            }
+            let into = if across == 0 {
+                &mut lights.across_x
+            } else {
+                &mut lights.across_z
+            };
+            if porthole {
+                into.extend(ports(opening).iter().map(|port| port.centre));
+            } else {
+                into.push(opening.centre);
+            }
+        }
+        lights
+    }
+
+    /// The middles of those set in faces across an axis (0 her length's, 2 her breadth's),
+    /// in order.
+    pub fn across(&self, axis: usize) -> &[Vec3] {
+        if axis == 0 {
+            &self.across_x
+        } else {
+            &self.across_z
+        }
+    }
+}
+
+/// Draws a wall's trim on each of its faces a house shows the open air, her port lights and
+/// windows given (PortLights), or worked out for it where none are.
+pub fn trim(
+    mesh: &mut MeshBuilder,
+    layout: &ShipLayout,
+    wall: &ShipBlocker,
+    coaming: usize,
+    capping: usize,
+    plating: usize,
+    lights: Option<&PortLights>,
+) {
+    let indoors = mesh.indoors.clone();
+    let faces = faces(
+        wall,
+        indoors.as_deref().map(|f| f as &dyn Fn(GVec3) -> bool),
+    );
+    if faces.is_empty() {
+        return;
+    }
+    let made;
+    let lights = match lights {
+        Some(lights) => lights,
+        None => {
+            made = PortLights::new(layout.structure.as_deref());
+            &made
+        }
+    };
+    let bottom = wall.bottom as f32;
+    let top = wall.top as f32;
+    let half = STRAP_WIDE as f64 * 0.5;
+    for face in &faces {
+        strip(
+            mesh,
+            coaming,
+            face,
+            face.from,
+            face.to,
+            bottom,
+            bottom + COAMING_HIGH,
+            COAMING_PROUD,
+        );
+        strip(
+            mesh,
+            capping,
+            face,
+            face.from,
+            face.to,
+            top - CAPPING_DEEP,
+            top,
+            CAPPING_PROUD,
+        );
+        for at in straps(face, &ports_in(face, lights)) {
+            strip(
+                mesh,
+                plating,
+                face,
+                at - half,
+                at + half,
+                bottom + COAMING_HIGH,
+                top - CAPPING_DEEP,
+                STRAP_PROUD,
+            );
+        }
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn strip(
+    mesh: &mut MeshBuilder,
+    paint: usize,
+    face: &Face,
+    from: f64,
+    to: f64,
+    bottom: f32,
+    top: f32,
+    proud: f32,
+) {
+    let inner = face.plane;
+    let outer = face.plane + face.side as f64 * proud as f64;
+    let a = at(face.along_x, from, bottom as f64, inner.min(outer));
+    let b = at(face.along_x, to, top as f64, inner.max(outer));
+    mesh.cuboid(paint, a.min(b), a.max(b));
+}
+
+/// A point of her ship space in the engine's axes: so far along a face, so high, at a place
+/// across it.
+fn at(along_x: bool, along: f64, height: f64, across: f64) -> GVec3 {
+    if along_x {
+        axes::point_of(along, height, across)
+    } else {
+        axes::point_of(across, height, along)
+    }
+}
