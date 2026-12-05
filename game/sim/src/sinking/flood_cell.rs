@@ -6,6 +6,7 @@
 //! (docs/port-plan.md) fills them.
 
 use crate::sinking::sea_physics::SeaPhysics;
+use crate::sinking::ship_opening::ShipOpening;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -87,21 +88,74 @@ impl FloodCell {
 
     /// The space inside the hull it holds, in m³: its box less what pokes outside.
     pub fn volume(&self) -> f64 {
-        todo!()
+        (self.high.x - self.low.x)
+            * (self.high.y - self.low.y)
+            * (self.high.z - self.low.z)
+            * self.shape
     }
 
     /// Its permeability, its kind's from the sea's constants when it states none.
-    pub fn permeability_in(&self, sea: &Arc<SeaPhysics>) -> f64 {
-        todo!()
+    pub fn permeability_in(&self, sea: &SeaPhysics) -> f64 {
+        if self.permeability >= 0.0 {
+            self.permeability
+        } else {
+            sea.permeability(self.kind)
+        }
     }
 
     /// Godot's duplicate(): another FloodCell of the same numbers, its lists its own.
     pub fn copy(&self) -> FloodCell {
-        todo!()
+        self.clone()
     }
 
     /// Every reason this cell cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        let name = &self.name;
+        if name.is_empty() || name == ShipOpening::SEA || name == ShipOpening::SKY {
+            found.push(format!(
+                "structure: a cell needs a name of its own, not {name}"
+            ));
+        }
+
+        if self.high.x <= self.low.x || self.high.y <= self.low.y || self.high.z <= self.low.z {
+            found.push(format!("structure: cell {name} has no volume"));
+        }
+
+        if self.permeability == 0.0 || self.permeability > 1.0 {
+            found.push(format!(
+                "structure: cell {name}'s permeability must be within 0…1"
+            ));
+        }
+
+        if self.shape <= 0.0 || self.shape > 1.0 {
+            found.push(format!("structure: cell {name}'s shape must be within 0…1"));
+        }
+
+        if self.sideways < 0.0 || self.sideways > 1.0 {
+            found.push(format!(
+                "structure: cell {name}'s sideways share must be within 0…1"
+            ));
+        }
+
+        if self.leak_area < 0.0 {
+            found.push(format!(
+                "structure: cell {name}'s leak area must not be negative"
+            ));
+        }
+
+        if self.shipping_edges.len() % 2 == 1 {
+            found.push(format!(
+                "structure: cell {name}'s shipping edges must come in pairs of ends"
+            ));
+        }
+
+        if !self.shipping_edges.is_empty() && self.kind != CellKind::OpenWell {
+            found.push(format!(
+                "structure: only an open well has edges the sea comes over, not {name}"
+            ));
+        }
+
+        found
     }
 }

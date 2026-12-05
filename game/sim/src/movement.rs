@@ -217,8 +217,7 @@ impl Movement {
 
     /// How tall a player is where it is now, in the frame the tick stands in (BrawlRules.HeightAt): crawl_height in a crawl space, body_height anywhere else.
     pub fn height_of(&self, player: &PlayerState) -> f64 {
-        self.rules
-            .height_at(&mut self.surfaces.borrow_mut(), player.pos)
+        self.rules.height_at(&self.surfaces.borrow(), player.pos)
     }
 
     /// A grid for bodies over the layout of a frame, of the data's cells.
@@ -1386,18 +1385,11 @@ impl Movement {
         let over = BodyWater::over_floor(&surfaces, player.pos, feet_before);
         let sea = BodyWater::height(&surfaces, &self.rules, pose_now, over);
         let bottom = self.bottom(&mut surfaces, player.pos, feet_before, sea);
-        let height = self.rules.height_at(&mut surfaces, player.pos);
+        let height = self.rules.height_at(&surfaces, player.pos);
         let from = Vec3::new(player.pos.x, feet_before, player.pos.z);
         let heading = Self::heading(player);
-        let headroom = BodyHeadroom::swimming(
-            &mut surfaces,
-            &self.rules,
-            from,
-            heading,
-            sea,
-            bottom,
-            height,
-        );
+        let headroom =
+            BodyHeadroom::swimming(&surfaces, &self.rules, from, heading, sea, bottom, height);
         let afloat = SimMath::max(sea - self.rules.swim_depth_of_height(height), bottom);
         let rest = SimMath::min(afloat, headroom);
         let mut rise = player.vel.y;
@@ -1426,7 +1418,7 @@ impl Movement {
             rise = 0.0;
         } else if rise > 0.0 {
             let under = BodyHeadroom::swimming(
-                &mut surfaces,
+                &surfaces,
                 &self.rules,
                 from,
                 Vec2::ZERO,
@@ -1536,10 +1528,6 @@ impl Movement {
             .clone();
         if stride == Vec2::ZERO {
             if let Some(structure) = structure {
-                // ShipStructure.OffHull is `&mut self` in the Rust skeleton (its HalfBreadth
-                // takes `&mut self`) while the structure is shared immutable data (`Arc`): it
-                // is asked of a copy until it reads `&self`.
-                let mut structure = (*structure).clone();
                 player.pos = structure.off_hull(before, player.pos, self.rules.body_radius);
             }
         }

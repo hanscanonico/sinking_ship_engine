@@ -1,13 +1,19 @@
-//! Last One Dry: the game, drawn by Shoal. For now a viewer of the sea and a block-out ship.
+//! Last One Dry: the game, drawn by Shoal. For now a viewer of the sea and a ship's block-out
+//! from her data.
 //!
-//! `cargo run -p last_one_dry --release [-- --frames N] [--sun DEG]`
+//! `cargo run -p last_one_dry --release [-- --ship NAME] [--frames N] [--sun DEG]`
+//! `[--shot PATH]` draws one frame off screen into a PNG and quits.
 //! Click to look around, WASD/QE to fly (Shift faster), Esc to free the mouse, F12 to quit.
 
-use glam::{Mat4, Vec3, Vec4};
+mod blockout;
+
+use glam::{Mat4, Vec3};
 use shoal_app::{AppConfig, Ctx, Game, KeyCode, MouseButton};
-use shoal_render::{Camera, DrawItem, Lighting, MaterialDesc, MeshData, OceanSettings};
+use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
+use sim::ship_layout::ShipLayout;
 
 struct Viewer {
+    layout: ShipLayout,
     camera: Camera,
     light: Lighting,
     items: Vec<DrawItem>,
@@ -20,40 +26,7 @@ impl Game for Viewer {
     fn init(&mut self, ctx: &mut Ctx) {
         let r = &mut *ctx.renderer;
         r.ocean = Some(OceanSettings::default());
-        let mat = |r: &mut shoal_render::Renderer, c: [f32; 3], rough: f32| {
-            r.add_material(&MaterialDesc {
-                base_color: Vec4::new(c[0], c[1], c[2], 1.0),
-                roughness: rough,
-                ..Default::default()
-            })
-        };
-        let hull_mat = mat(r, [0.04, 0.04, 0.045], 0.5);
-        let red = mat(r, [0.45, 0.06, 0.04], 0.55);
-        let white = mat(r, [0.82, 0.8, 0.75], 0.6);
-        let deck = mat(r, [0.45, 0.33, 0.22], 0.8);
-        let funnel = mat(r, [0.75, 0.45, 0.12], 0.5);
-        let hull = r.add_mesh(&MeshData::cuboid(Vec3::new(120.0, 9.0, 18.0)));
-        let boot = r.add_mesh(&MeshData::cuboid(Vec3::new(120.2, 3.0, 18.2)));
-        let deckm = r.add_mesh(&MeshData::cuboid(Vec3::new(119.0, 0.3, 17.0)));
-        let house = r.add_mesh(&MeshData::cuboid(Vec3::new(60.0, 6.0, 14.0)));
-        let fun = r.add_mesh(&MeshData::cuboid(Vec3::new(5.0, 12.0, 5.0)));
-        let pose = Mat4::from_translation(Vec3::new(0.0, 0.0, -60.0))
-            * Mat4::from_rotation_z(0.04)
-            * Mat4::from_rotation_x(0.03);
-        let at = |y: f32, x: f32| pose * Mat4::from_translation(Vec3::new(x, y, 0.0));
-        self.items = vec![
-            DrawItem::new(hull, hull_mat, at(2.5, 0.0)),
-            DrawItem::new(boot, red, at(-0.5, 0.0)),
-            DrawItem::new(deckm, deck, at(7.1, 0.0)),
-            DrawItem::new(house, white, at(10.2, 5.0)),
-        ];
-        for k in 0..3 {
-            self.items.push(DrawItem::new(
-                fun,
-                funnel,
-                at(19.0, -10.0 + k as f32 * 15.0),
-            ));
-        }
+        self.items = ship_items(r, &self.layout);
     }
 
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
@@ -126,6 +99,66 @@ impl Game for Viewer {
     }
 }
 
+/// The data folder, beside the workspace.
+fn data_root() -> String {
+    concat!(env!("CARGO_MANIFEST_DIR"), "/../../data").to_owned()
+}
+
+/// A ship's layout from her data, her props handed the data's kinds.
+fn load_ship(name: &str) -> ShipLayout {
+    let root = data_root();
+    let kinds = std::sync::Arc::new(
+        sim::prop_kinds::PropKinds::load(&root).unwrap_or_else(|e| panic!("prop kinds: {e}")),
+    );
+    let relative = format!("ships/{name}.json");
+    let value = sim::data::data_files::DataFiles::new(&root)
+        .file(&relative)
+        .unwrap_or_else(|e| panic!("{relative}: {e}"));
+    let mut layout =
+        sim::data::ship_loaders::ShipLoaders::read_ship_layout(&value, &relative, Some(&kinds))
+            .unwrap_or_else(|e| panic!("{e}"));
+    layout.resource_name = name.to_owned();
+    layout
+}
+
+/// Her block-out's draw items, her waterline on the sea's face.
+fn ship_items(r: &mut Renderer, layout: &ShipLayout) -> Vec<DrawItem> {
+    let t = std::time::Instant::now();
+    let built = blockout::build(layout);
+    let waterline = layout
+        .structure
+        .as_ref()
+        .map_or(layout.freeboard, |s| s.waterline_y) as f32;
+    let items = blockout::upload(
+        r,
+        &built,
+        Mat4::from_translation(Vec3::new(0.0, -waterline, 0.0)),
+    );
+    let (corners, triangles) = built.counts();
+    println!(
+        "{}: {corners} corners, {triangles} triangles, {} draw items in {:?}",
+        layout.resource_name,
+        items.len(),
+        t.elapsed()
+    );
+    items
+}
+
+/// Where the camera starts: off her starboard quarter, her whole length in view.
+fn start_camera(layout: &ShipLayout) -> Camera {
+    let (mut lo, mut hi) = (f32::MAX, f32::MIN);
+    for p in &layout.platforms {
+        lo = lo.min(p.area.position.x as f32);
+        hi = hi.max(p.area.end().x as f32);
+    }
+    let length = (hi - lo).max(10.0);
+    let mid = (lo + hi) * 0.5;
+    Camera::look_at(
+        Vec3::new(mid - length * 0.55, length * 0.18, length * 0.75),
+        Vec3::new(mid, 2.0, 0.0),
+    )
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |name: &str| {
@@ -135,8 +168,20 @@ fn main() {
     };
     let max_frames = arg("--frames").and_then(|n| n.parse().ok());
     let sun = arg("--sun").and_then(|n| n.parse().ok()).unwrap_or(20.0);
+    let layout = load_ship(arg("--ship").map_or("titanic", |s| s.as_str()));
+    if let Some(path) = arg("--shot") {
+        let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
+        r.ocean = Some(OceanSettings::default());
+        let items = ship_items(&mut r, &layout);
+        let light = Lighting::from_sun_elevation(sun, 200.0);
+        let (w, h, px, stats) = r.capture(&items, &start_camera(&layout), &light);
+        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
+        println!("{path}: {stats:?}");
+        return;
+    }
     let viewer = Viewer {
-        camera: Camera::look_at(Vec3::new(-70.0, 6.0, 40.0), Vec3::new(10.0, 4.0, -60.0)),
+        camera: start_camera(&layout),
+        layout,
         light: Lighting::default(),
         items: Vec::new(),
         sun,

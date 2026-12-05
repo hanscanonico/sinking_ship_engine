@@ -1247,7 +1247,7 @@ impl Hazards {
                     || player_pos.y
                         + self
                             .rules
-                            .height_at(&mut self.surfaces.borrow_mut(), player_pos)
+                            .height_at(&self.surfaces.borrow(), player_pos)
                         <= crate_pos.y
                 {
                     continue;
