@@ -22,7 +22,7 @@ use common::golden_text;
 use sim::sinking::piece_structure::PieceStructure;
 use sim::sinking::sea_physics::SeaPhysics;
 use sim::{
-    BrawlRules, Faces, Pieces, Rect2, RoomIndex, ShipLayout, ShipPose, Shared, Surfaces,
+    BrawlRules, Faces, Pieces, Rect2, RoomIndex, Shared, ShipLayout, ShipPose, Surfaces,
     Transform3D, Vec2, Vec3,
 };
 
@@ -127,7 +127,7 @@ fn answers_as_godots(lines: &[String], ship: &str) {
                 );
             }
             "cut" => {
-                // Held by her_cut_answers_as_godots, once PieceStructure is ported.
+                // Held by her_cut_answers_as_godots.
             }
             "room" => {
                 let point = Vec3::new(
@@ -210,7 +210,6 @@ fn at(surfaces: &Surfaces, rules: &BrawlRules, words: &[&str], line: &str) {
 }
 
 #[test]
-#[ignore = "needs PieceStructure.Cut and SpanOf (P2)"]
 fn her_cut_answers_as_godots() {
     let lines = golden_text::lines("faces");
     let sea = SeaPhysics::load_default(&deck::root()).expect("the sea");
@@ -243,11 +242,12 @@ fn cut(layout: &Arc<ShipLayout>, sea: &SeaPhysics, words: &[&str], line: &str) {
     let mut rails = Vec::new();
     let piece = Pieces::cut(
         layout,
-        &PieceStructure::cut(structure, span.x, span.y),
+        Some(&PieceStructure::cut(structure, span.x, span.y)),
         span,
         ends,
         sea.tear,
         &mut rails,
+        false,
     );
     assert_eq!(
         [

@@ -198,7 +198,7 @@ impl BotFloors {
                     if let Some(Ok(kit)) = kit.map(|kit| kit.downcast::<FrameKit>()) {
                         faces
                             .borrow_mut()
-                            .adopt(up, &shut, &kit.layout, &kit.surfaces.borrow());
+                            .adopt(up, &shut, &kit.layout, &kit.surfaces);
                         self.graphs.insert(at, kit.graph.clone());
                     }
                 }
@@ -359,10 +359,7 @@ impl BotFloors {
             let key = ShapeStock::key_up("walk", piece, Up::Deck as i32, &[]);
             let kit = self.config.shapes().claim(&key);
             if let Some(Ok(kit)) = kit.map(|kit| kit.downcast::<WalkKit>()) {
-                let adopted = self
-                    .pieces_of()
-                    .borrow_mut()
-                    .adopt(piece, &kit.faces.borrow());
+                let adopted = self.pieces_of().borrow_mut().adopt(piece, &kit.faces);
                 if adopted {
                     self.graphs
                         .insert(piece * Faces::UP_COUNT, kit.graph.clone());

@@ -210,6 +210,11 @@ impl Faces {
         }
     }
 
+    /// Her decks' own Surfaces, Surfaces(Up.Deck): asked without borrowing these faces to write.
+    pub fn deck(&self) -> Shared<Surfaces> {
+        self.deck.clone()
+    }
+
     /// The frame a match on her stands in under a pose, having stood in another (UpAfter, as her keep and her stage say).
     pub fn up_at(&self, pose: &ShipPose, current: i32) -> i32 {
         if self.turns {
@@ -251,9 +256,7 @@ impl Faces {
             }
             Some(Up::Port) => Self::columns(v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0), v(0.0, -1.0, 0.0)),
             Some(Up::Bow) => Self::columns(v(0.0, 1.0, 0.0), v(-1.0, 0.0, 0.0), v(0.0, 0.0, 1.0)),
-            Some(Up::Stern) => {
-                Self::columns(v(0.0, -1.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0))
-            }
+            Some(Up::Stern) => Self::columns(v(0.0, -1.0, 0.0), v(1.0, 0.0, 0.0), v(0.0, 0.0, 1.0)),
             _ => Basis::IDENTITY,
         }
     }
@@ -299,7 +302,7 @@ impl Faces {
 
     /// The Surfaces of a frame: her own for her decks', else her solids' and the watertight doors' leaves as far across as a pose has them (DoorLeaves.ShutIn) — built again only once a leaf has moved; without a pose, as last built. A jammed door, or one before the hit, the pose has open.
     /// C# defaults: pose = null.
-    pub fn surfaces(&mut self, up: i32, pose: Option<&ShipPose>) -> Shared<Surfaces> {
+    pub fn surfaces(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) -> Shared<Surfaces> {
         if up == Up::Deck as i32 {
             return self.deck.clone();
         }
@@ -391,7 +394,7 @@ impl Faces {
     }
 
     /// How far each watertight door is shut under a pose (DoorLeaves.ShutIn), as Surfaces() builds a frame's leaves: all open without a pose.
-    pub fn shut_of(&self, pose: Option<&ShipPose>) -> Vec<f64> {
+    pub fn shut_of(&self, pose: Option<&Arc<ShipPose>>) -> Vec<f64> {
         self.doors
             .iter()
             .map(|door| match pose {
@@ -622,4 +625,3 @@ impl Faces {
         a.len() == b.len() && a.iter().zip(b).all(|(x, y)| x == y)
     }
 }
-

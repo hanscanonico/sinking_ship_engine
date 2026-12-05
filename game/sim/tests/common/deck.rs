@@ -8,6 +8,7 @@ use sim::{BrawlRules, IndexRules, PropKinds, ShipLayout, Surfaces};
 
 use super::data_root;
 
+#[allow(unused_imports)]
 pub use super::golden_text::{near, near_all, number, numbers, same, same_all, single, words};
 
 /// The data folder, as the loaders take it.
