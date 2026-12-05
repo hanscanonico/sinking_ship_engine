@@ -1,5 +1,15 @@
 //! Assets: glTF models (meshes, PBR materials, textures) loaded into CPU form, then uploaded
 //! to the renderer once and drawn as many times as wanted.
+//!
+//! Two ways in: [`load_gltf`] parses a glTF file directly (slow: decodes PNG/JPG and leaves
+//! mips to the renderer), and [`bake`] turns glTF files into a cache of ready-to-upload
+//! buffers and block-compressed textures that [`bake::load_all`] reads back in parallel.
+
+pub mod bake;
+pub mod bc;
+mod cache;
+mod hash;
+pub mod mips;
 
 use std::path::Path;
 
@@ -50,6 +60,12 @@ pub struct Model {
 pub enum AssetError {
     Gltf(gltf::Error),
     Unsupported(String),
+    Io(String, std::io::Error),
+    Image(String),
+    /// The cache entry is missing, was made by another baker version, or a source changed.
+    Stale(String),
+    /// The cache file is damaged.
+    Corrupt(String),
 }
 
 impl std::fmt::Display for AssetError {
@@ -57,6 +73,10 @@ impl std::fmt::Display for AssetError {
         match self {
             AssetError::Gltf(e) => write!(f, "glTF: {e}"),
             AssetError::Unsupported(s) => write!(f, "unsupported: {s}"),
+            AssetError::Io(p, e) => write!(f, "{p}: {e}"),
+            AssetError::Image(s) => write!(f, "image: {s}"),
+            AssetError::Stale(s) => write!(f, "stale cache: {s}"),
+            AssetError::Corrupt(s) => write!(f, "corrupt cache: {s}"),
         }
     }
 }
@@ -67,41 +87,88 @@ impl From<gltf::Error> for AssetError {
     }
 }
 
+/// `std::fs::read` with the path in the error.
+pub(crate) fn read_file(path: &Path) -> Result<Vec<u8>, AssetError> {
+    std::fs::read(path).map_err(|e| AssetError::Io(path.display().to_string(), e))
+}
+
 fn to_rgba8(img: &gltf::image::Data) -> Result<Image, AssetError> {
+    rgba8_from(img.format, img.width, img.height, &img.pixels)
+}
+
+/// Decode a PNG/JPG the way `gltf::import` does, then widen it with [`rgba8_from`], so the
+/// baker sees exactly the pixels [`load_gltf`] would.
+pub(crate) fn decode_image(bytes: &[u8]) -> Result<Image, AssetError> {
     use gltf::image::Format;
-    let px = (img.width * img.height) as usize;
-    let rgba = match img.format {
-        Format::R8G8B8A8 => img.pixels.clone(),
+    use image::DynamicImage as D;
+    let img = image::load_from_memory(bytes).map_err(|e| AssetError::Image(e.to_string()))?;
+    let format = match &img {
+        D::ImageLuma8(_) => Format::R8,
+        D::ImageLumaA8(_) => Format::R8G8,
+        D::ImageRgb8(_) => Format::R8G8B8,
+        D::ImageRgba8(_) => Format::R8G8B8A8,
+        D::ImageLuma16(_) => Format::R16,
+        D::ImageLumaA16(_) => Format::R16G16,
+        D::ImageRgb16(_) => Format::R16G16B16,
+        D::ImageRgba16(_) => Format::R16G16B16A16,
+        other => {
+            return Err(AssetError::Unsupported(format!(
+                "image color type {:?}",
+                other.color()
+            )))
+        }
+    };
+    let (w, h) = (img.width(), img.height());
+    if format == Format::R8G8B8A8 {
+        return Ok(Image {
+            width: w,
+            height: h,
+            rgba: img.into_bytes(),
+        });
+    }
+    rgba8_from(format, w, h, img.as_bytes())
+}
+
+fn rgba8_from(
+    format: gltf::image::Format,
+    width: u32,
+    height: u32,
+    pixels: &[u8],
+) -> Result<Image, AssetError> {
+    use gltf::image::Format;
+    let px = (width * height) as usize;
+    let rgba = match format {
+        Format::R8G8B8A8 => pixels.to_vec(),
         Format::R8G8B8 => {
             let mut v = Vec::with_capacity(px * 4);
-            for c in img.pixels.as_chunks::<3>().0 {
+            for c in pixels.as_chunks::<3>().0 {
                 v.extend_from_slice(&[c[0], c[1], c[2], 255]);
             }
             v
         }
         Format::R8G8 => {
             let mut v = Vec::with_capacity(px * 4);
-            for c in img.pixels.as_chunks::<2>().0 {
+            for c in pixels.as_chunks::<2>().0 {
                 v.extend_from_slice(&[c[0], c[1], 0, 255]);
             }
             v
         }
         Format::R8 => {
             let mut v = Vec::with_capacity(px * 4);
-            for &c in &img.pixels {
+            for &c in pixels {
                 v.extend_from_slice(&[c, c, c, 255]);
             }
             v
         }
         Format::R16G16B16A16 | Format::R16G16B16 | Format::R16 | Format::R16G16 => {
-            let ch = match img.format {
+            let ch = match format {
                 Format::R16 => 1,
                 Format::R16G16 => 2,
                 Format::R16G16B16 => 3,
                 _ => 4,
             };
             let mut v = Vec::with_capacity(px * 4);
-            for p in img.pixels.chunks_exact(2 * ch) {
+            for p in pixels.chunks_exact(2 * ch) {
                 let c = |i: usize| -> u8 {
                     if i < ch {
                         p[i * 2 + 1] // big-endian high byte? PNG 16-bit is big-endian; gltf keeps it as decoded LE u16
@@ -118,8 +185,8 @@ fn to_rgba8(img: &gltf::image::Data) -> Result<Image, AssetError> {
         other => return Err(AssetError::Unsupported(format!("image format {other:?}"))),
     };
     Ok(Image {
-        width: img.width,
-        height: img.height,
+        width,
+        height,
         rgba,
     })
 }
@@ -155,6 +222,58 @@ fn make_orm(occlusion: Option<&Image>, mr: Option<&Image>) -> Image {
     }
 }
 
+/// A glTF material with the glTF image index of each map it samples.
+pub(crate) struct MaterialSource {
+    pub name: String,
+    pub desc: MaterialDesc,
+    pub base_color: Option<usize>,
+    pub normal: Option<usize>,
+    pub metallic_roughness: Option<usize>,
+    pub occlusion: Option<usize>,
+}
+
+pub(crate) fn read_materials(doc: &gltf::Document) -> Vec<MaterialSource> {
+    doc.materials()
+        .map(|m| {
+            let pbr = m.pbr_metallic_roughness();
+            let bc = pbr.base_color_factor();
+            let em = m.emissive_factor();
+            let (uv_scale, uv_offset) = pbr
+                .base_color_texture()
+                .and_then(|t| t.texture_transform())
+                .map(|t| (t.scale(), t.offset()))
+                .unwrap_or(([1.0, 1.0], [0.0, 0.0]));
+            let alpha_cutoff = match m.alpha_mode() {
+                gltf::material::AlphaMode::Mask => m.alpha_cutoff().unwrap_or(0.5),
+                _ => 0.0,
+            };
+            MaterialSource {
+                name: m.name().unwrap_or("").to_string(),
+                desc: MaterialDesc {
+                    base_color: Vec4::from(bc),
+                    metallic: pbr.metallic_factor(),
+                    roughness: pbr.roughness_factor(),
+                    emissive: Vec3::from(em) * m.emissive_strength().unwrap_or(1.0),
+                    normal_scale: m.normal_texture().map(|t| t.scale()).unwrap_or(1.0),
+                    occlusion_strength: m.occlusion_texture().map(|t| t.strength()).unwrap_or(1.0),
+                    alpha_cutoff,
+                    uv_scale,
+                    uv_offset,
+                    ..Default::default()
+                },
+                base_color: pbr
+                    .base_color_texture()
+                    .map(|t| t.texture().source().index()),
+                normal: m.normal_texture().map(|t| t.texture().source().index()),
+                metallic_roughness: pbr
+                    .metallic_roughness_texture()
+                    .map(|t| t.texture().source().index()),
+                occlusion: m.occlusion_texture().map(|t| t.texture().source().index()),
+            }
+        })
+        .collect()
+}
+
 /// Load a .glb or .gltf with every node's primitives baked to model space.
 pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     let (doc, buffers, images) = gltf::import(path.as_ref())?;
@@ -162,18 +281,8 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
 
     // Materials, with ORM images merged on the way.
     let mut materials = Vec::new();
-    for m in doc.materials() {
-        let pbr = m.pbr_metallic_roughness();
-        let bc = pbr.base_color_factor();
-        let em = m.emissive_factor();
-        let base_color = pbr
-            .base_color_texture()
-            .map(|t| t.texture().source().index());
-        let normal = m.normal_texture().map(|t| t.texture().source().index());
-        let mr = pbr
-            .metallic_roughness_texture()
-            .map(|t| t.texture().source().index());
-        let occ = m.occlusion_texture().map(|t| t.texture().source().index());
+    for m in read_materials(&doc) {
+        let (mr, occ) = (m.metallic_roughness, m.occlusion);
         let orm = if mr.is_some() || occ.is_some() {
             let img = make_orm(occ.map(|i| &out_images[i]), mr.map(|i| &out_images[i]));
             out_images.push(img);
@@ -181,35 +290,30 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
         } else {
             None
         };
-        let (uv_scale, uv_offset) = pbr
-            .base_color_texture()
-            .and_then(|t| t.texture_transform())
-            .map(|t| (t.scale(), t.offset()))
-            .unwrap_or(([1.0, 1.0], [0.0, 0.0]));
-        let alpha_cutoff = match m.alpha_mode() {
-            gltf::material::AlphaMode::Mask => m.alpha_cutoff().unwrap_or(0.5),
-            _ => 0.0,
-        };
         materials.push(ModelMaterial {
-            name: m.name().unwrap_or("").to_string(),
-            desc: MaterialDesc {
-                base_color: Vec4::from(bc),
-                metallic: pbr.metallic_factor(),
-                roughness: pbr.roughness_factor(),
-                emissive: Vec3::from(em) * m.emissive_strength().unwrap_or(1.0),
-                normal_scale: m.normal_texture().map(|t| t.scale()).unwrap_or(1.0),
-                occlusion_strength: m.occlusion_texture().map(|t| t.strength()).unwrap_or(1.0),
-                alpha_cutoff,
-                uv_scale,
-                uv_offset,
-                ..Default::default()
-            },
-            base_color,
-            normal,
+            name: m.name,
+            desc: m.desc,
+            base_color: m.base_color,
+            normal: m.normal,
             orm,
         });
     }
 
+    let (parts, bounds_min, bounds_max) = read_parts(&doc, &buffers)?;
+    Ok(Model {
+        parts,
+        materials,
+        images: out_images,
+        bounds_min,
+        bounds_max,
+    })
+}
+
+/// Every triangle primitive of the default scene, in model space, with the model's bounds.
+pub(crate) fn read_parts(
+    doc: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+) -> Result<(Vec<ModelPart>, Vec3, Vec3), AssetError> {
     let mut parts = Vec::new();
     let mut bmin = Vec3::splat(f32::MAX);
     let mut bmax = Vec3::splat(f32::MIN);
@@ -294,13 +398,7 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
         bmin = Vec3::ZERO;
         bmax = Vec3::ZERO;
     }
-    Ok(Model {
-        parts,
-        materials,
-        images: out_images,
-        bounds_min: bmin,
-        bounds_max: bmax,
-    })
+    Ok((parts, bmin, bmax))
 }
 
 /// Per-face normals for meshes that come without any.

@@ -8,7 +8,8 @@ description = "glTF loading, texture decoding and the baked asset cache that mak
 [dependencies]
 gltf.workspace = true
 glam.workspace = true
-shoal_render = { path = "../shoal_render" }
-
-[dev-dependencies]
+bytemuck.workspace = true
 image.workspace = true
+# Pure-Rust CPU port of Intel's ISPC texture compressor: BC7 and BC5 encoding, no C toolchain.
+block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
+shoal_render = { path = "../shoal_render" }
