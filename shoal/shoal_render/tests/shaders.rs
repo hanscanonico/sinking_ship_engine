@@ -53,4 +53,8 @@ fn shaders_validate() {
     check("shadow", include_str!("../src/shaders/shadow.wgsl"));
     check("tonemap", include_str!("../src/shaders/tonemap.wgsl"));
     check("bloom", include_str!("../src/shaders/bloom.wgsl"));
+    check(
+        "probe filter",
+        include_str!("../src/shaders/probe_filter.wgsl"),
+    );
 }
