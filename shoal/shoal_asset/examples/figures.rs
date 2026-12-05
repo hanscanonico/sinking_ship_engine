@@ -1,12 +1,19 @@
 //! Capture figures playing different clips:
 //! `cargo run --release -p shoal_asset --example figures -- assets/figures/person.glb out.png [t]`
+//!
+//! `--cache` loads the figure from the baked cache (`target/asset-cache`, baked first when
+//! stale) and uploads its BC textures, instead of parsing the glTF.
+
+use std::time::Instant;
 
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_asset::figure::{load_figure, GpuFigure};
+use shoal_asset::bake::default_cache_dir;
+use shoal_asset::figure::{load_figure, load_figure_cached, GpuFigure};
 use shoal_render::*;
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
+    let cached = std::env::args().any(|a| a == "--cache");
+    let args: Vec<String> = std::env::args().filter(|a| a != "--cache").collect();
     let path = args
         .get(1)
         .map(String::as_str)
@@ -16,7 +23,35 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| "captures/figures.png".into());
     let t: f32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(0.4);
-    let fig = load_figure(path).expect("load figure");
+    let t0 = Instant::now();
+    let (lib, owned) = if cached {
+        let lib = load_figure_cached(path, &default_cache_dir()).expect("load baked figure");
+        (Some(lib), None)
+    } else {
+        (None, Some(load_figure(path).expect("load figure")))
+    };
+    let fig = match (&lib, &owned) {
+        (Some(lib), _) => &lib.figures[0].figure,
+        (_, Some(f)) => f,
+        _ => unreachable!(),
+    };
+    println!(
+        "loaded {path} {} in {:.1} ms",
+        if cached {
+            "from the cache"
+        } else {
+            "from glTF"
+        },
+        t0.elapsed().as_secs_f64() * 1000.0
+    );
+    println!("morph targets: {:?}", fig.morph_names());
+    println!(
+        "tinted slots: {:?}",
+        fig.materials
+            .iter()
+            .filter_map(|m| m.look.tint_slot.as_deref())
+            .collect::<Vec<_>>()
+    );
     println!(
         "{} parts: {:?}",
         fig.parts.len(),
@@ -43,7 +78,10 @@ fn main() {
         "HairSlick",
         "Moustache",
     ];
-    let gpu = GpuFigure::upload(&fig, &mut r, |n| keep.contains(&n));
+    let gpu = match &lib {
+        Some(lib) => lib.upload(&mut r, |_, n| keep.contains(&n)).remove(0),
+        None => GpuFigure::upload(fig, &mut r, |n| keep.contains(&n)),
+    };
     let ground = r.add_mesh(&MeshData::plane(60.0, 1.0));
     let deck = r.add_material(&MaterialDesc {
         base_color: Vec4::new(0.35, 0.27, 0.2, 1.0),
