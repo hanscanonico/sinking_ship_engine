@@ -47,6 +47,48 @@ pub struct ModelMaterial {
     pub normal: Option<usize>,
     /// Built here: R occlusion, G roughness, B metallic (glTF keeps occlusion apart).
     pub orm: Option<usize>,
+    /// The art's run-time colour hooks, read from the material's glTF `extras`.
+    pub look: MaterialLook,
+}
+
+/// What the exporter (`tools/gltf_art.py`) notes in a material's `extras` for the game to do
+/// at run time: the Unity port's `FigureLook` tints a slot and swaps a skin.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct MaterialLook {
+    /// The slot to tint, when the material is tinted: its base colour is multiplied by
+    /// `FigureLook.Tint(slot)`. The slot is the material's name ("Boots.Leather"; Tint reads
+    /// the word after the dot, "Leather", and the one before it for a shirt's set).
+    pub tint_slot: Option<String>,
+    /// For a skin slot: the texture sets (`assets/textures/<set>`) it may be swapped to, in
+    /// `FigureLook.Skin`'s order (young, middle, old; then a woman's the same).
+    pub skins: Vec<String>,
+}
+
+impl MaterialLook {
+    /// Read the hooks out of a glTF material's `extras` (absent or foreign extras give none).
+    pub(crate) fn from_gltf(m: &gltf::Material) -> Self {
+        let Some(raw) = m.extras() else {
+            return Self::default();
+        };
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(raw.get()) else {
+            return Self::default();
+        };
+        Self {
+            tint_slot: v
+                .get("tint")
+                .is_some()
+                .then(|| m.name().unwrap_or("").to_string()),
+            skins: v
+                .get("skins")
+                .and_then(|s| s.as_array())
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|x| x.as_str().map(str::to_string))
+                        .collect()
+                })
+                .unwrap_or_default(),
+        }
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -232,6 +274,7 @@ pub(crate) struct MaterialSource {
     pub normal: Option<usize>,
     pub metallic_roughness: Option<usize>,
     pub occlusion: Option<usize>,
+    pub look: MaterialLook,
 }
 
 pub(crate) fn read_materials(doc: &gltf::Document) -> Vec<MaterialSource> {
@@ -271,6 +314,7 @@ pub(crate) fn read_materials(doc: &gltf::Document) -> Vec<MaterialSource> {
                     .metallic_roughness_texture()
                     .map(|t| t.texture().source().index()),
                 occlusion: m.occlusion_texture().map(|t| t.texture().source().index()),
+                look: MaterialLook::from_gltf(&m),
             }
         })
         .collect()
@@ -300,6 +344,7 @@ pub(crate) fn materials_and_images(
             base_color: m.base_color,
             normal: m.normal,
             orm,
+            look: m.look,
         });
     }
     Ok((materials, out_images))

@@ -8,6 +8,35 @@ struct Instance {
 @group(0) @binding(2) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(3) var shadow_sampler: sampler_comparison;
 @group(0) @binding(4) var ssao_tex: texture_2d<f32>;
+struct ProbeU {
+    box_min: vec4<f32>,   // w = 1 when a probe is set and captured
+    box_max: vec4<f32>,   // w = mip count
+    capture: vec4<f32>,   // xyz where it was captured from, w = fade distance (m)
+};
+@group(0) @binding(12) var probe_tex: texture_cube<f32>;
+@group(0) @binding(13) var<uniform> probe: ProbeU;
+@group(0) @binding(14) var probe_sampler: sampler;
+
+// The room probe along reflection `r` from `world`, projected onto its box (rgb), and its
+// weight (a): 0 outside the box or with no probe, rising to 1 within the fade distance.
+fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
+    if (probe.box_min.w < 0.5 || capturing()) { return vec4<f32>(0.0); }
+    let lo = world - probe.box_min.xyz;
+    let hi = probe.box_max.xyz - world;
+    let edge = min(min(min(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
+    if (edge <= 0.0) { return vec4<f32>(0.0); }
+    let w = clamp(edge / probe.capture.w, 0.0, 1.0);
+    let rs = select(r, vec3<f32>(1e-5), abs(r) < vec3<f32>(1e-5));
+    let t_hi = (probe.box_max.xyz - world) / rs;
+    let t_lo = (probe.box_min.xyz - world) / rs;
+    let tf = max(t_hi, t_lo);
+    let t = min(min(tf.x, tf.y), tf.z);
+    let d = world + r * t - probe.capture.xyz;
+    // The capture is the world mirrored in Z (probe.rs, FACES).
+    let lod = rough * (probe.box_max.w - 1.0);
+    let c = textureSampleLevel(probe_tex, probe_sampler, vec3<f32>(d.x, d.y, -d.z), lod).rgb;
+    return vec4<f32>(c, w);
+}
 @group(0) @binding(5) var ssao_sampler: sampler;
 
 struct Material {
@@ -113,7 +142,12 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base = base_s * mat.base_color;
     if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
-    let ssao = textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r;
+    // A probe face has no SSAO of its own: the texture holds the last frame's.
+    let ssao = select(
+        textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r,
+        1.0,
+        capturing(),
+    );
     let ao = mix(1.0, orm.r, mat.params.w) * ssao;
     let rough = clamp(orm.g * mat.params.y, 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
@@ -157,10 +191,17 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // Horizon occlusion: reflections pointing into the surface see nothing.
     let horizon = clamp(1.0 + dot(r, normalize(i.normal)), 0.0, 1.0);
     // Inside a ship the sky barely reaches (Unity's Inside rendering layer).
-    let sky = select(1.0, g.sky_params.w, (i.layers & 2u) != 0u);
-    col += (diffuse_col * irr / PI + spec_env * env_brdf(f0, rough, nv) * horizon * horizon) * ao * sky;
+    let inside = (i.layers & 2u) != 0u;
+    let sky = select(1.0, g.sky_params.w, inside);
+    var env = spec_env * sky;
+    // Inside, the room probe mirrors the room (Unity's EyeReflection), fading out at its box.
+    if (inside) {
+        let pr = probe_reflection(i.world, r, rough);
+        env = mix(env, pr.rgb, pr.a);
+    }
+    col += (diffuse_col * irr / PI * sky + env * env_brdf(f0, rough, nv) * horizon * horizon) * ao;
     col += mat.emissive.rgb;
 
     col = apply_fog(col, i.world);
-    return vec4<f32>(col * pre_exposure(), 1.0);
+    return hdr_out(col);
 }

@@ -6,7 +6,7 @@ struct Globals {
     view: mat4x4<f32>,
     camera_pos: vec4<f32>,      // xyz, w = time in seconds
     sun_dir: vec4<f32>,         // xyz towards the sun, w = sun angular radius (rad)
-    sun_color: vec4<f32>,       // rgb radiance scale of the sun, w = exposure
+    sun_color: vec4<f32>,       // rgb radiance scale of the sun, w = 1 (0 while capturing a room probe)
     sky_params: vec4<f32>,      // x = turbidity-ish haze, y = sky intensity, z = ground albedo, w = how much sky reaches LAYER_INSIDE
     fog: vec4<f32>,             // x = density, y = height falloff, z = fog base height, w = max opacity
     sh: array<vec4<f32>, 9>,    // diffuse irradiance as 9 RGB spherical-harmonic coefficients
@@ -22,7 +22,19 @@ struct Globals {
 
 // What every pass writing the HDR target multiplies its luminance by.
 fn pre_exposure() -> f32 {
-    return exposure_state[0];
+    // A room probe stores absolute luminance; the frame that samples it pre-exposes it.
+    return select(exposure_state[0], 1.0, capturing());
+}
+
+// Whether this pass captures a room probe rather than drawing a frame.
+fn capturing() -> bool {
+    return g.sun_color.w < 0.5;
+}
+
+// What an HDR writer outputs: pre-exposed and kept inside half-float range (a sun disc
+// caught in a probe would otherwise overflow it).
+fn hdr_out(c: vec3<f32>) -> vec4<f32> {
+    return vec4<f32>(min(c * pre_exposure(), vec3<f32>(60000.0)), 1.0);
 }
 
 const PI: f32 = 3.14159265359;

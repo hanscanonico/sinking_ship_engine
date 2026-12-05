@@ -1931,6 +1931,7 @@ dependencies = [
  "glam",
  "gltf",
  "image",
+ "serde_json",
  "shoal_render",
 ]
 
