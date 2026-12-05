@@ -26,8 +26,7 @@
 //! cell from its data wherever it makes a grid; here the match's index rules are handed in as
 //! it is made (MatchConfig.Grid).
 //!
-//! Ported from the C# `Movement.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Movement.cs`.
 
 use crate::brawl_rules::BrawlRules;
 use crate::currents::Currents;
@@ -41,8 +40,10 @@ use crate::seat_rules::SeatRules;
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
+use crate::sim_math::SimMath;
 use crate::spatial_index::SpatialIndex;
 use crate::surfaces::Surfaces;
+use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
@@ -151,7 +152,8 @@ impl Movement {
 
     /// The speed a jump so high leaves the ground at, gravity pulling fall down the frame it rises in: the take-off whose apex, stepped tick by tick as Forces and Move step it, is that height — v² − g·dt·v − 2·g·h = 0.
     pub fn take_off(fall: f64, height: f64) -> f64 {
-        todo!()
+        let drop = fall * Ticks::SECONDS_PER_TICK;
+        (drop + SimMath::sqrt((drop * drop) + (8.0 * fall * height))) * 0.5
     }
 
     /// Whether a player may leave the ground in a jump under a pose: on its feet, gravity pulling down the frame, and standing — a crawler never jumps.
