@@ -6,3 +6,6 @@ license.workspace = true
 description = "Window, input, the fixed-step game loop and frame timing."
 
 [dependencies]
+wgpu.workspace = true
+winit.workspace = true
+pollster.workspace = true

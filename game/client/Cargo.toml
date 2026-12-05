@@ -6,3 +6,4 @@ license.workspace = true
 description = "Last One Dry: the game, drawn by Shoal."
 
 [dependencies]
+shoal_app = { path = "../../shoal/shoal_app" }

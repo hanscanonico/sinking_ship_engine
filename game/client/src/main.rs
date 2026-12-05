@@ -1,5 +1,9 @@
 //! Last One Dry: the game, drawn by Shoal.
 
 fn main() {
-    println!("Last One Dry — Shoal engine (scaffold)");
+    let frames = std::env::args()
+        .skip_while(|a| a != "--frames")
+        .nth(1)
+        .and_then(|n| n.parse().ok());
+    shoal_app::run("Last One Dry", frames);
 }
