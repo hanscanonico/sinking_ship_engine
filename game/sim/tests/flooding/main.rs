@@ -3,6 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod air;
 mod box_barge;
 mod cell_map;
 mod false_head;
