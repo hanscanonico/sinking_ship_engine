@@ -15,11 +15,14 @@
 //! and [`load_or_bake`] rebakes what is stale. [`AssetLibrary::upload`] is the single-threaded
 //! GPU half: a memcpy per buffer and per texture level.
 //!
-//! **Skinned figures** bake like models (bind-pose meshes, materials). Skins and animation
-//! clips are the next step: write them as extension chunks ([`EXT_SKIN`], [`EXT_ANIMATIONS`])
-//! in `bake_model` and read them back with [`BakedModel::extension`]. Per-vertex joints and
-//! weights would go in their own array parallel to each part's vertices, so the static
-//! [`Vertex`] layout stays as it is.
+//! **Skinned figures** (any glTF with a skin) bake like models (bind-pose meshes, materials)
+//! and carry their figure in extension chunks of the same file: [`EXT_SKIN`] (skeleton and
+//! every skinned part in the [`SkinnedVertex`] layout), [`EXT_ANIMATIONS`] (every clip's keys
+//! as stored) and [`EXT_MORPHS`] (morph target deltas). [`load_figures`] and
+//! [`load_or_bake_figures`] read them back as the [`Figure`] that `load_figure` gives, with
+//! the textures shared with every other model; [`FigureLibrary::upload`] puts them on the GPU.
+//!
+//! [`SkinnedVertex`]: shoal_render::SkinnedVertex
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -31,16 +34,20 @@ use shoal_render::{BcFormat, MaterialDesc, MaterialHandle, Renderer, TextureHand
 
 use crate::bc::{self, Quality, TexFormat};
 use crate::cache::{self, Blob, SourceStamp};
+use crate::figure::{Figure, GpuFigure};
 use crate::hash::{combine, hash_bytes, par_map, threads};
 use crate::mips::{mip_chain, MipKind};
 use crate::{
     decode_image, make_orm, read_file, read_materials, read_parts, AssetError, GpuModel, Image,
+    MaterialLook, ModelMaterial,
 };
 
-/// Extension chunk reserved for a figure's skin (joints, inverse binds, per-vertex weights).
+/// Extension chunk of a figure's skeleton and skinned parts.
 pub const EXT_SKIN: u32 = u32::from_le_bytes(*b"SKIN");
-/// Extension chunk reserved for a figure's animation clips.
+/// Extension chunk of a figure's animation clips.
 pub const EXT_ANIMATIONS: u32 = u32::from_le_bytes(*b"ANIM");
+/// Extension chunk of a figure's morph targets (only when some part has any).
+pub const EXT_MORPHS: u32 = u32::from_le_bytes(*b"MRPH");
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct BakeOptions {
@@ -61,7 +68,7 @@ impl Default for BakeOptions {
 impl BakeOptions {
     /// Everything besides the sources that decides the output; part of every key.
     fn recipe(&self) -> u64 {
-        let h = combine(cache::VERSION as u64, self.compress as u64);
+        let h = combine(cache::TEX_VERSION as u64, self.compress as u64);
         combine(h, self.quality.tag())
     }
 }
@@ -122,6 +129,7 @@ pub struct BakedMaterial {
     pub base_color: Option<usize>,
     pub normal: Option<usize>,
     pub orm: Option<usize>,
+    pub look: MaterialLook,
 }
 
 #[derive(Clone, Debug)]
@@ -488,6 +496,152 @@ pub fn load_or_bake(
 }
 
 // ---------------------------------------------------------------------------------------------
+// Figures
+
+/// A figure read from the cache: the [`Figure`] `load_figure` gives, but with no decoded
+/// images. Its materials' texture indices point into `textures`, whose keys find the
+/// GPU-ready files in [`FigureLibrary::textures`].
+#[derive(Clone, Debug)]
+pub struct BakedFigure {
+    pub figure: Figure,
+    pub textures: Vec<TextureRef>,
+}
+
+impl BakedFigure {
+    /// Decode the figure chunks of a baked model (copies the vertex arrays out of the file).
+    pub fn from_baked(model: &BakedModel) -> Result<Self, AssetError> {
+        let (skeleton, clips, parts) = cache::read_figure_chunks(model)?
+            .ok_or_else(|| AssetError::Unsupported("no skin: not a figure".into()))?;
+        let materials = model
+            .materials
+            .iter()
+            .map(|m| ModelMaterial {
+                name: m.name.clone(),
+                desc: m.desc.clone(),
+                base_color: m.base_color,
+                normal: m.normal,
+                orm: m.orm,
+                look: m.look.clone(),
+            })
+            .collect();
+        Ok(Self {
+            figure: Figure {
+                skeleton,
+                clips,
+                parts,
+                materials,
+                images: Vec::new(),
+            },
+            textures: model.textures.clone(),
+        })
+    }
+}
+
+/// Figures and the textures they share, loaded from the cache.
+#[derive(Debug, Default)]
+pub struct FigureLibrary {
+    /// In the order the glTF paths were given.
+    pub figures: Vec<BakedFigure>,
+    pub textures: HashMap<u64, BakedTexture>,
+    /// Bytes read from the cache.
+    pub file_bytes: usize,
+}
+
+impl FigureLibrary {
+    /// Upload the parts `keep(figure index, part name)` accepts, with only the textures and
+    /// materials those parts use (each texture once over every figure), on this thread.
+    pub fn upload(&self, r: &mut Renderer, keep: impl Fn(usize, &str) -> bool) -> Vec<GpuFigure> {
+        let mut handles: HashMap<u64, TextureHandle> = HashMap::new();
+        let mut out = Vec::with_capacity(self.figures.len());
+        for (i, f) in self.figures.iter().enumerate() {
+            for p in f.figure.parts.iter().filter(|p| keep(i, &p.name)) {
+                let Some(m) = p.material.map(|m| &f.figure.materials[m]) else {
+                    continue;
+                };
+                for t in [m.base_color, m.normal, m.orm].into_iter().flatten() {
+                    let key = f.textures[t].key;
+                    if let std::collections::hash_map::Entry::Vacant(e) = handles.entry(key) {
+                        e.insert(upload_texture(&self.textures[&key], r));
+                    }
+                }
+            }
+            out.push(GpuFigure::upload_baked(f, &handles, r, |n| keep(i, n)));
+        }
+        out
+    }
+}
+
+/// Load every figure in `glbs` and the textures they use, on all cores; a glTF without a skin
+/// is [`AssetError::Unsupported`].
+pub fn load_figures(glbs: &[PathBuf], cache_dir: &Path) -> Result<FigureLibrary, AssetError> {
+    let lib = load_all(glbs, cache_dir)?;
+    let file_bytes = lib.file_bytes();
+    let figures = par_map(&lib.models, BakedFigure::from_baked)
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok(FigureLibrary {
+        figures,
+        textures: lib.textures,
+        file_bytes,
+    })
+}
+
+/// [`load_figures`], baking first whatever is missing, stale or damaged.
+pub fn load_or_bake_figures(
+    glbs: &[PathBuf],
+    cache_dir: &Path,
+    options: BakeOptions,
+) -> Result<(FigureLibrary, Option<BakeReport>), AssetError> {
+    match load_figures(glbs, cache_dir) {
+        Ok(lib) => Ok((lib, None)),
+        Err(AssetError::Stale(_) | AssetError::Corrupt(_)) => {
+            let report = bake_all(glbs, cache_dir, options)?;
+            Ok((load_figures(glbs, cache_dir)?, Some(report)))
+        }
+        Err(e) => Err(e),
+    }
+}
+
+impl GpuFigure {
+    /// Upload a baked figure's parts that `keep` accepts, whose textures are already on the
+    /// GPU (`textures` by key; [`FigureLibrary::upload`] does both). Only the materials those
+    /// parts use are made.
+    pub fn upload_baked(
+        fig: &BakedFigure,
+        textures: &HashMap<u64, TextureHandle>,
+        r: &mut Renderer,
+        keep: impl Fn(&str) -> bool,
+    ) -> Self {
+        let f = &fig.figure;
+        let mut materials: Vec<Option<MaterialHandle>> = vec![None; f.materials.len()];
+        let mut fallback = None;
+        let mut parts = Vec::new();
+        for p in f.parts.iter().filter(|p| keep(&p.name)) {
+            let material = match p.material {
+                Some(i) => match materials[i] {
+                    Some(h) => h,
+                    None => {
+                        let m = &f.materials[i];
+                        let tex = |t: Option<usize>| t.map(|t| textures[&fig.textures[t].key]);
+                        let mut d = m.desc.clone();
+                        d.base_color_tex = tex(m.base_color);
+                        d.normal_tex = tex(m.normal);
+                        d.orm_tex = tex(m.orm);
+                        let h = r.add_material(&d);
+                        materials[i] = Some(h);
+                        h
+                    }
+                },
+                None => *fallback.get_or_insert_with(|| r.add_material(&MaterialDesc::default())),
+            };
+            let mesh = r.add_skinned_mesh(&p.vertices, &p.indices);
+            parts.push((p.name.clone(), mesh, material));
+        }
+        Self { parts }
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
 // Baking
 
 #[derive(Clone, Debug)]
@@ -505,6 +659,18 @@ pub struct ModelReport {
     pub vertices: usize,
     pub triangles: usize,
     pub textures: usize,
+    /// What the figure chunks hold (all zero for a model without a skin, or up to date).
+    pub figure: FigureStats,
+}
+
+/// A baked figure's size, for reports.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct FigureStats {
+    pub joints: usize,
+    pub clips: usize,
+    pub skinned_parts: usize,
+    /// Over every part (the body's nine faces and the moustache's count apart).
+    pub morph_targets: usize,
 }
 
 #[derive(Clone, Debug)]
@@ -682,6 +848,7 @@ fn plan(
             base_color: tex(TexRole::BaseColor, [m.base_color, None]),
             normal: tex(TexRole::Normal, [m.normal, None]),
             orm: tex(TexRole::Orm, [m.occlusion, m.metallic_roughness]),
+            look: m.look.clone(),
         })
         .collect();
 
@@ -784,8 +951,21 @@ fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, Asse
             )
         })
         .collect();
-    // Extension point: a figure's skin and clips become (EXT_SKIN, bytes), (EXT_ANIMATIONS,
-    // bytes) here once the renderer can draw them.
+    // A skinned glTF is a figure: its skeleton, clips and skinned parts go in chunks.
+    let mut figure = FigureStats::default();
+    let chunks = if scan.doc.skins().next().is_some() {
+        let (skeleton, clips, fparts) = crate::figure::read_figure(&scan.doc, &scan.buffers)?;
+        figure = FigureStats {
+            joints: skeleton.joint_nodes.len(),
+            clips: clips.len(),
+            skinned_parts: fparts.len(),
+            morph_targets: fparts.iter().map(|p| p.morphs.len()).sum(),
+        };
+        cache::write_figure_chunks(&skeleton, &clips, &fparts)
+    } else {
+        Vec::new()
+    };
+    let extensions: Vec<(u32, &[u8])> = chunks.iter().map(|(t, b)| (*t, b.as_slice())).collect();
     let bytes = cache::write_model(&cache::ModelOut {
         recipe,
         key: plan.key,
@@ -794,10 +974,11 @@ fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, Asse
         textures: &plan.textures,
         materials: &plan.materials,
         parts: &out,
-        extensions: &[],
+        extensions: &extensions,
     });
     write_atomic(&plan.cache_path, &bytes)?;
     Ok(ModelReport {
+        figure,
         source: scan.glb.clone(),
         cache_file: plan.cache_path.clone(),
         up_to_date: false,
@@ -945,6 +1126,7 @@ pub fn bake_all(
                 vertices: 0,
                 triangles: 0,
                 textures: p.textures.len(),
+                figure: FigureStats::default(),
             },
         });
     }

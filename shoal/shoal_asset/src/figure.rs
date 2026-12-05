@@ -1,4 +1,9 @@
 //! Skinned figures: a skeleton, its animation clips, and the meshes it moves.
+//!
+//! Two ways in, giving the same [`Figure`]: [`load_figure`] parses the glTF (about a second a
+//! figure: it decodes every image), and [`load_figure_cached`] /
+//! [`crate::bake::load_or_bake_figures`] read the baked cache, whose textures are mip-mapped
+//! and block-compressed already ([`GpuFigure::upload_baked`]).
 
 use std::path::Path;
 
@@ -40,7 +45,7 @@ impl Trs {
 }
 
 /// Every node of the figure's file (joints and their non-joint ancestors), parents first.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Skeleton {
     pub names: Vec<String>,
     pub parents: Vec<Option<usize>>,
@@ -57,7 +62,7 @@ pub enum Channel {
     Scale,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     pub node: usize,
     pub channel: Channel,
@@ -66,11 +71,27 @@ pub struct Track {
     pub step: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Clip {
     pub name: String,
     pub duration: f32,
     pub tracks: Vec<Track>,
+}
+
+/// A morph target (a Blender shape key) of one part: how far it moves each vertex it moves,
+/// at weight 1. Sparse: vertices it leaves alone are not listed.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MorphTarget {
+    /// From the mesh's `extras.targetNames` (the faces of `FigureLook.Faces`: "JawWide", ...).
+    pub name: String,
+    /// The mesh's default weight for it (`mesh.weights`; 0 for every figure so far).
+    pub default_weight: f32,
+    /// Indices into the part's vertices, ascending.
+    pub vertices: Vec<u32>,
+    /// Position deltas, parallel to `vertices`.
+    pub positions: Vec<[f32; 3]>,
+    /// Normal deltas, parallel to `vertices`; empty when the target has none.
+    pub normals: Vec<[f32; 3]>,
 }
 
 /// One skinned mesh of a figure, by the name of the node that holds it.
@@ -80,6 +101,9 @@ pub struct FigurePart {
     pub vertices: Vec<SkinnedVertex>,
     pub indices: Vec<u32>,
     pub material: Option<usize>,
+    /// The part's face shapes, in the mesh's target order; empty for most parts (the body and
+    /// the moustache carry the nine faces).
+    pub morphs: Vec<MorphTarget>,
 }
 
 #[derive(Clone, Debug)]
@@ -87,6 +111,8 @@ pub struct Figure {
     pub skeleton: Skeleton,
     pub clips: Vec<Clip>,
     pub parts: Vec<FigurePart>,
+    /// From [`load_figure`], the texture indices point into `images`. From the cache, `images`
+    /// is empty and they point into the baked texture list ([`crate::bake::BakedFigure::textures`]).
     pub materials: Vec<ModelMaterial>,
     pub images: Vec<Image>,
 }
@@ -184,13 +210,54 @@ impl Figure {
     pub fn clip(&self, name: &str) -> Option<&Clip> {
         self.clips.iter().find(|c| c.name == name)
     }
+
+    /// The distinct morph target names over every part, in first-seen order.
+    pub fn morph_names(&self) -> Vec<&str> {
+        let mut v: Vec<&str> = Vec::new();
+        for m in self.parts.iter().flat_map(|p| &p.morphs) {
+            if !v.contains(&m.name.as_str()) {
+                v.push(&m.name);
+            }
+        }
+        v
+    }
 }
 
 /// Load a skinned figure: its first skin, every node it needs, all animations and every mesh
 /// bound to that skin.
 pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
     let (doc, buffers, images) = gltf::import(path.as_ref())?;
-    let model_like = crate::materials_and_images(&doc, &images)?;
+    let (materials, images) = crate::materials_and_images(&doc, &images)?;
+    let (skeleton, clips, parts) = read_figure(&doc, &buffers)?;
+    Ok(Figure {
+        skeleton,
+        clips,
+        parts,
+        materials,
+        images,
+    })
+}
+
+/// Load a figure from the baked cache under `cache_dir`, baking it first (default options)
+/// when it is missing or stale: the figure and its GPU-ready textures.
+pub fn load_figure_cached(
+    path: impl AsRef<Path>,
+    cache_dir: &Path,
+) -> Result<crate::bake::FigureLibrary, AssetError> {
+    crate::bake::load_or_bake_figures(
+        &[path.as_ref().to_path_buf()],
+        cache_dir,
+        crate::bake::BakeOptions::default(),
+    )
+    .map(|(lib, _)| lib)
+}
+
+/// The skeleton, clips and skinned parts of a parsed glTF (its first skin): what
+/// [`load_figure`] reads and what the baker writes.
+pub(crate) fn read_figure(
+    doc: &gltf::Document,
+    buffers: &[gltf::buffer::Data],
+) -> Result<(Skeleton, Vec<Clip>, Vec<FigurePart>), AssetError> {
     let skin = doc
         .skins()
         .next()
@@ -338,6 +405,7 @@ pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
                 .read_indices()
                 .map(|i| i.into_u32().collect())
                 .unwrap_or_else(|| (0..pos.len() as u32).collect());
+            let morphs = read_morphs(&mesh, &reader, pos.len());
             let vertices = (0..pos.len())
                 .map(|i| SkinnedVertex {
                     base: Vertex {
@@ -358,16 +426,65 @@ pub fn load_figure(path: impl AsRef<Path>) -> Result<Figure, AssetError> {
                 vertices,
                 indices,
                 material: prim.material().index(),
+                morphs,
             });
         }
     }
-    Ok(Figure {
-        skeleton,
-        clips,
-        parts,
-        materials: model_like.0,
-        images: model_like.1,
-    })
+    Ok((skeleton, clips, parts))
+}
+
+/// A primitive's morph targets, sparse: a vertex is kept when any bit of its deltas is set.
+fn read_morphs<'a, 's, F>(
+    mesh: &gltf::Mesh,
+    reader: &gltf::mesh::Reader<'a, 's, F>,
+    vertex_count: usize,
+) -> Vec<MorphTarget>
+where
+    F: Clone + Fn(gltf::Buffer<'a>) -> Option<&'s [u8]>,
+{
+    let names: Vec<String> = mesh
+        .extras()
+        .as_ref()
+        .and_then(|raw| serde_json::from_str::<serde_json::Value>(raw.get()).ok())
+        .and_then(|v| {
+            v.get("targetNames")?.as_array().map(|a| {
+                a.iter()
+                    .map(|x| x.as_str().unwrap_or("").to_string())
+                    .collect()
+            })
+        })
+        .unwrap_or_default();
+    let weights = mesh.weights().unwrap_or(&[]);
+    reader
+        .read_morph_targets()
+        .enumerate()
+        .map(|(i, (pos, nrm, _tangents))| {
+            let pos: Vec<[f32; 3]> = pos.map(|p| p.collect()).unwrap_or_default();
+            let nrm: Vec<[f32; 3]> = nrm.map(|n| n.collect()).unwrap_or_default();
+            let moved =
+                |d: Option<&[f32; 3]>| d.is_some_and(|d| d.iter().any(|x| x.to_bits() != 0));
+            let mut t = MorphTarget {
+                name: names
+                    .get(i)
+                    .cloned()
+                    .unwrap_or_else(|| format!("target{i}")),
+                default_weight: weights.get(i).copied().unwrap_or(0.0),
+                vertices: Vec::new(),
+                positions: Vec::new(),
+                normals: Vec::new(),
+            };
+            for v in 0..vertex_count {
+                if moved(pos.get(v)) || moved(nrm.get(v)) {
+                    t.vertices.push(v as u32);
+                    t.positions.push(pos.get(v).copied().unwrap_or([0.0; 3]));
+                    if !nrm.is_empty() {
+                        t.normals.push(nrm.get(v).copied().unwrap_or([0.0; 3]));
+                    }
+                }
+            }
+            t
+        })
+        .collect()
 }
 
 #[cfg(test)]
