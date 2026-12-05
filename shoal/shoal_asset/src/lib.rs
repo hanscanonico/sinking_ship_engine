@@ -19,6 +19,8 @@ pub struct Image {
 /// One primitive of one node, with its transform inside the model.
 #[derive(Clone, Debug)]
 pub struct ModelPart {
+    /// The top-level node this part hangs under: the name a game places the model by.
+    pub root_name: String,
     pub node_name: String,
     pub mesh: MeshData,
     pub material: Option<usize>,
@@ -179,6 +181,11 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
         } else {
             None
         };
+        let (uv_scale, uv_offset) = pbr
+            .base_color_texture()
+            .and_then(|t| t.texture_transform())
+            .map(|t| (t.scale(), t.offset()))
+            .unwrap_or(([1.0, 1.0], [0.0, 0.0]));
         let alpha_cutoff = match m.alpha_mode() {
             gltf::material::AlphaMode::Mask => m.alpha_cutoff().unwrap_or(0.5),
             _ => 0.0,
@@ -193,6 +200,8 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
                 normal_scale: m.normal_texture().map(|t| t.scale()).unwrap_or(1.0),
                 occlusion_strength: m.occlusion_texture().map(|t| t.strength()).unwrap_or(1.0),
                 alpha_cutoff,
+                uv_scale,
+                uv_offset,
                 ..Default::default()
             },
             base_color,
@@ -208,12 +217,21 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
         .default_scene()
         .or_else(|| doc.scenes().next())
         .ok_or_else(|| AssetError::Unsupported("no scene".into()))?;
-    let mut stack: Vec<(gltf::Node, Mat4)> = scene.nodes().map(|n| (n, Mat4::IDENTITY)).collect();
-    while let Some((node, parent)) = stack.pop() {
+    let mut stack: Vec<(gltf::Node, Mat4, String)> = scene
+        .nodes()
+        .map(|n| {
+            (
+                n.clone(),
+                Mat4::IDENTITY,
+                n.name().unwrap_or("").to_string(),
+            )
+        })
+        .collect();
+    while let Some((node, parent, root)) = stack.pop() {
         let local = Mat4::from_cols_array_2d(&node.transform().matrix());
         let world = parent * local;
         for child in node.children() {
-            stack.push((child, world));
+            stack.push((child, world, root.clone()));
         }
         let Some(mesh) = node.mesh() else { continue };
         for prim in mesh.primitives() {
@@ -264,6 +282,7 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
                 bmax = bmax.max(p);
             }
             parts.push(ModelPart {
+                root_name: root.clone(),
                 node_name: node.name().unwrap_or("").to_string(),
                 mesh: md,
                 material: prim.material().index(),
@@ -303,6 +322,8 @@ fn flat_normals(m: &mut MeshData) {
 #[derive(Clone, Debug)]
 pub struct GpuModel {
     pub parts: Vec<(MeshHandle, MaterialHandle, Mat4)>,
+    /// Root node name of each part, parallel to `parts`.
+    pub roots: Vec<String>,
     pub bounds_min: Vec3,
     pub bounds_max: Vec3,
 }
@@ -342,8 +363,33 @@ impl GpuModel {
             .collect();
         Self {
             parts,
+            roots: model.parts.iter().map(|p| p.root_name.clone()).collect(),
             bounds_min: model.bounds_min,
             bounds_max: model.bounds_max,
+        }
+    }
+
+    /// The distinct top-level names in this model, in file order.
+    pub fn root_names(&self) -> Vec<&str> {
+        let mut v: Vec<&str> = Vec::new();
+        for r in &self.roots {
+            if !v.contains(&r.as_str()) {
+                v.push(r);
+            }
+        }
+        v
+    }
+
+    /// Draw only the parts under top-level node `root`, placed at `transform`.
+    pub fn draw_root(&self, root: &str, transform: Mat4, out: &mut Vec<DrawItem>) {
+        for (i, &(mesh, material, local)) in self.parts.iter().enumerate() {
+            if self.roots[i] == root {
+                out.push(DrawItem {
+                    mesh,
+                    material,
+                    transform: transform * local,
+                });
+            }
         }
     }
 

@@ -9,3 +9,6 @@ description = "glTF loading, texture decoding and the baked asset cache that mak
 gltf.workspace = true
 glam.workspace = true
 shoal_render = { path = "../shoal_render" }
+
+[dev-dependencies]
+image.workspace = true
