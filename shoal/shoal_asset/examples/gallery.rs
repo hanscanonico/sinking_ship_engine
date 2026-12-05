@@ -1,28 +1,66 @@
 //! Capture a gallery of one model file's parts in a row:
 //! `cargo run --release -p shoal_asset --example gallery -- assets/models/furniture.glb out.png`
+//!
+//! Add `--baked` to load through the asset cache (baking it first if needed) and upload BC7/BC5
+//! textures; without it the glTF is parsed directly.
 
 use glam::{Mat4, Vec3};
+use shoal_asset::bake::{default_cache_dir, load_or_bake, BakeOptions};
 use shoal_asset::{load_gltf, GpuModel};
 use shoal_render::*;
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
+    let baked = std::env::args().any(|a| a == "--baked");
+    let args: Vec<String> = std::env::args().filter(|a| !a.starts_with("--")).collect();
     let path = args.get(1).expect("model path");
     let out = args
         .get(2)
         .cloned()
         .unwrap_or_else(|| "captures/gallery.png".into());
     let t = std::time::Instant::now();
-    let model = load_gltf(path).expect("load");
+    let (model, lib) = if baked {
+        let glbs = [std::path::PathBuf::from(path)];
+        let (lib, _) =
+            load_or_bake(&glbs, &default_cache_dir(), BakeOptions::default()).expect("bake");
+        (None, Some(lib))
+    } else {
+        (Some(load_gltf(path).expect("load")), None)
+    };
     let load = t.elapsed();
     let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
-    let gpu = GpuModel::upload(&model, &mut r);
+    let t = std::time::Instant::now();
+    let gpu = match (&model, &lib) {
+        (Some(m), _) => GpuModel::upload(m, &mut r),
+        (_, Some(l)) => l.upload(&mut r).remove(0),
+        _ => unreachable!(),
+    };
+    let upload = t.elapsed();
+    // (root, placement, vertices) of every part, from whichever source was loaded.
+    let parts: Vec<(&str, Mat4, &[Vertex])> = match (&model, &lib) {
+        (Some(m), _) => m
+            .parts
+            .iter()
+            .map(|p| {
+                (
+                    p.root_name.as_str(),
+                    p.transform,
+                    p.mesh.vertices.as_slice(),
+                )
+            })
+            .collect(),
+        (_, Some(l)) => {
+            let m = &l.models[0];
+            m.parts
+                .iter()
+                .map(|p| (p.root_name.as_str(), p.transform, m.vertices(p)))
+                .collect()
+        }
+        _ => unreachable!(),
+    };
     println!(
-        "{path}: {} parts, {} materials, {} images, load {load:?}, upload {:?}",
-        model.parts.len(),
-        model.materials.len(),
-        model.images.len(),
-        t.elapsed() - load
+        "{path}: {} parts, load {load:?}, upload {upload:?}, BC textures: {}",
+        parts.len(),
+        baked && r.supports_bc(),
     );
     let ground = r.add_mesh(&MeshData::plane(400.0, 1.0));
     let grey = r.add_material(&MaterialDesc {
@@ -42,16 +80,11 @@ fn main() {
     let mut z = 0.0f32;
     let mut row_depth = 0.0f32;
     for (i, root) in roots.iter().enumerate() {
-        let parts: Vec<_> = model
-            .parts
-            .iter()
-            .filter(|p| &p.root_name == root)
-            .collect();
         let mut lo = Vec3::splat(f32::MAX);
         let mut hi = Vec3::splat(f32::MIN);
-        for p in &parts {
-            for v in &p.mesh.vertices {
-                let q = p.transform.transform_point3(Vec3::from(v.pos));
+        for (_, transform, vertices) in parts.iter().filter(|p| p.0 == root) {
+            for v in *vertices {
+                let q = transform.transform_point3(Vec3::from(v.pos));
                 lo = lo.min(q);
                 hi = hi.max(q);
             }
