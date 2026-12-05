@@ -4,11 +4,11 @@
 //! InnerWater, which bursts the air out on the water there (D13). Ship space; nothing here is
 //! match state (D5).
 //!
-//! Ported from the C# `AirVents.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `AirVents.cs`.
 
 use crate::aabb::Aabb;
 use crate::ship_pose::ShipPose;
+use crate::sim_math::SimMath;
 use crate::sinking::ship_opening::ShipOpening;
 use crate::sinking::ship_structure::ShipStructure;
 use crate::transform3d::Transform3D;
@@ -33,7 +33,35 @@ impl AirVents {
         passages: Vec<ShipOpening>,
         failing: Vec<ShipOpening>,
     ) -> Self {
-        todo!()
+        let passing = passages.len();
+        let mut openings = passages;
+        openings.extend(failing);
+        let mut touching: Vec<Vec<i32>> = vec![Vec::new(); structure.cells.len()];
+        let mut sides = Vec::new();
+        let mut spans = Vec::new();
+        let mut shut = Vec::new();
+        for (index, opening) in openings.iter().enumerate() {
+            shut.push(u8::from(index >= passing));
+            spans.push(Aabb::new(
+                opening.centre - (opening.size * 0.5),
+                opening.size,
+            ));
+            for place in &opening.joins {
+                let cell = structure.cell_named(place);
+                sides.push(cell);
+                if cell != -1 && !touching[cell as usize].contains(&(index as i32)) {
+                    touching[cell as usize].push(index as i32);
+                }
+            }
+        }
+
+        AirVents {
+            openings,
+            sides,
+            spans,
+            shut,
+            touching,
+        }
     }
 
     /// Of some openings, those of the piece a structure is whose stretch is a span (SinkSchedule.SpanOf): every cell they join its, their middle on it — the ways out of a piece of her once she breaks, as ShipPieces draws its water.
@@ -42,26 +70,71 @@ impl AirVents {
         structure: &Arc<ShipStructure>,
         span: Vec2,
     ) -> Vec<ShipOpening> {
-        todo!()
+        let mut found = Vec::new();
+        for opening in openings {
+            let mut ours = opening.centre.x >= span.x && opening.centre.x <= span.y;
+            for place in &opening.joins {
+                if place != ShipOpening::SEA && place != ShipOpening::SKY {
+                    ours = ours && structure.cell_named(place) != -1;
+                }
+            }
+
+            if ours {
+                found.push(opening.clone());
+            }
+        }
+
+        found
     }
 
     /// The openings, by index, as WayOut names them: the passages', then the failing.
     pub fn openings(&self) -> &[ShipOpening] {
-        todo!()
+        &self.openings
     }
 
     /// The way a cell's air goes out under a pose — its piece's: the index of the opening of the cell, not shut — or given way — whose top stands highest in the world, the first of those as high; -1 for none.
     pub fn way_out(&self, cell: i32, pose: &Arc<ShipPose>) -> i32 {
-        todo!()
+        if cell < 0 || cell >= self.touching.len() as i32 {
+            return -1;
+        }
+
+        let mut best = -1;
+        let mut highest = f64::NEG_INFINITY;
+        for &index in &self.touching[cell as usize] {
+            let passage = &self.openings[index as usize].name;
+            let shut = self.shut[index as usize] == 1
+                || pose.doors_shut.get(passage).copied().unwrap_or(0.0) >= 1.0;
+            if shut && pose.opened.get(passage).copied().unwrap_or(0) < 2 {
+                continue;
+            }
+
+            let top = Self::top_of(pose.transform, self.spans[index as usize]);
+            if top > highest {
+                best = index;
+                highest = top;
+            }
+        }
+
+        best
     }
 
     /// The side of an opening across it from a cell: a cell, or -1 for the sea or the sky.
     pub fn beyond(&self, index: i32, cell: i32) -> i32 {
-        todo!()
+        let at = (index * 2) as usize;
+        if self.sides[at] == cell {
+            self.sides[at + 1]
+        } else {
+            self.sides[at]
+        }
     }
 
     /// The world height the highest corner of a box stands at on a ship at a transform: its middle's and how far its half extents reach up.
     pub fn top_of(ship: Transform3D, box_: Aabb) -> f64 {
-        todo!()
+        let basis = ship.basis;
+        let half = box_.size * 0.5;
+        let spread = (SimMath::abs(basis.x().y) * half.x)
+            + (SimMath::abs(basis.y().y) * half.y)
+            + (SimMath::abs(basis.z().y) * half.z);
+        (ship * box_.get_center()).y + spread
     }
 }
