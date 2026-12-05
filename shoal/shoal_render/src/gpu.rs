@@ -40,6 +40,8 @@ impl GpuContext {
         };
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("shoal"),
+            // Baked textures are BC7/BC5 when the GPU takes them (every desktop GPU does).
+            required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
             required_limits: wgpu::Limits {
                 max_storage_buffer_binding_size: 256 << 20,
                 ..wgpu::Limits::default()

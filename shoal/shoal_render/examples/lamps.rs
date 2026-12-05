@@ -45,7 +45,7 @@ fn main() {
     // An 8 x 3 x 6 m cabin, open on the +Z side.
     let (w, h, d) = (8.0f32, 3.0f32, 6.0f32);
     let mut items = Vec::new();
-    let mut panel = |mat, pos: Vec3, rot: Quat, sx: f32, sz: f32, items: &mut Vec<DrawItem>| {
+    let panel = |mat, pos: Vec3, rot: Quat, sx: f32, sz: f32, items: &mut Vec<DrawItem>| {
         items.push(DrawItem {
             mesh: plane,
             material: mat,

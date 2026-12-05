@@ -120,8 +120,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (!front) { n = -n; }
     let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
     let b = cross(n, t) * i.tangent.w;
-    var tn = textureSample(t_normal, s_mat, i.uv).xyz * 2.0 - 1.0;
-    tn = vec3<f32>(tn.xy * mat.params.z, tn.z);
+    // Z rebuilt from XY, so two-channel (BC5) normal maps work as well as RGB ones.
+    let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
+    let tn = vec3<f32>(nxy * mat.params.z, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
 
     let v = normalize(g.camera_pos.xyz - i.world);
