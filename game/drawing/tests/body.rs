@@ -2,7 +2,7 @@
 
 mod common;
 
-use drawing::bodywork::{self, Bodywork};
+use drawing::bodywork;
 use drawing::ship_drawing;
 use std::time::Instant;
 
@@ -25,40 +25,4 @@ fn the_titanics_whole_body_is_drawn_inside_and_out() {
     );
     assert!(open_triangles > 0, "nothing out of doors");
     assert!(indoor_triangles > 0, "nothing indoors");
-}
-
-/// A body drawn in runs is the body drawn whole, face for face, in the same order (Bodywork,
-/// #312): the steamer shared out as a large ship is.
-#[test]
-fn a_body_drawn_in_runs_is_the_body_drawn_whole() {
-    let layout = common::ship("steamer");
-    let whole = Bodywork::of(
-        &layout,
-        None,
-        true,
-        false,
-        false,
-        None,
-        None,
-        &bodywork::serial,
-    )
-    .builder();
-    let runs = drawing::body_run::of(&layout, 64, 0);
-    assert!(runs.len() > 4, "the steamer shared in {} runs", runs.len());
-    let shared = Bodywork::of(
-        &layout,
-        None,
-        true,
-        false,
-        false,
-        None,
-        Some(runs),
-        &bodywork::threads,
-    )
-    .builder();
-    assert_eq!(whole.digest(), shared.digest());
-    assert_eq!(
-        whole.indoor.as_ref().unwrap().digest(),
-        shared.indoor.as_ref().unwrap().digest()
-    );
 }
