@@ -7,6 +7,11 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod axes;
+pub mod boat_fittings;
+pub mod door_fittings;
+pub mod lamp_fittings;
+pub mod mast_fittings;
+pub mod vent_fittings;
 pub mod cell_shapes;
 pub mod cornices;
 pub mod cover;

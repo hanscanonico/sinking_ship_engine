@@ -364,6 +364,21 @@ pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
     b.cross(a)
 }
 
+/// A way of her plan (x along her, y across to starboard) as a level way of her ship space:
+/// the families' `Way`.
+pub fn way(plan: sim::vec2::Vec2) -> Vec3 {
+    Vec3::new(plan.x as f32, 0.0, plan.y as f32)
+}
+
+/// A part turned to stand out of its face the way given, its up the way given squared to it
+/// (Unity's `Quaternion.LookRotation(-outward, up)` as a part's turn), unscaled.
+pub fn facing(at: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
+    let outward = outward.normalize();
+    let across = up.cross(outward).normalize();
+    let up = outward.cross(across);
+    stand(at, across, outward, up)
+}
+
 /// The fittings of a layout of hers: what each family set down into them.
 pub struct Fittings<'a> {
     kit: &'a dyn Kit,
