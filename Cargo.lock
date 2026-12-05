@@ -1963,6 +1963,7 @@ dependencies = [
  "glam",
  "image",
  "pollster",
+ "shoal_jobs",
  "wgpu",
 ]
 

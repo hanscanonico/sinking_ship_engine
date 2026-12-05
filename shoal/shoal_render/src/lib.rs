@@ -258,6 +258,7 @@ pub struct Renderer {
     point_shadow_pipeline: wgpu::RenderPipeline,
     tile_clear_pipeline: wgpu::RenderPipeline,
     last_frame: Option<std::time::Instant>,
+    bench_target: Option<(u32, u32, wgpu::TextureView)>,
     shadow_pipeline: wgpu::RenderPipeline,
     tonemap_pipeline: wgpu::RenderPipeline,
     tonemap_layout: wgpu::BindGroupLayout,
@@ -270,6 +271,10 @@ pub struct Renderer {
     meshes: Vec<GpuMesh>,
     mesh_triangles: Vec<u32>,
     mesh_bounds: Vec<Vec4>,
+    /// The pool culling and batching run on.
+    jobs: std::sync::Arc<shoal_jobs::JobPool>,
+    /// Whether the sun gives any light: below the horizon its cascades are skipped.
+    sun_casts: bool,
     /// Last frame's cascade view-projections, for culling shadow casters.
     cascade_mats: [Mat4; CASCADES],
     view_proj: Mat4,
@@ -942,6 +947,7 @@ impl Renderer {
             point_shadow_pipeline,
             tile_clear_pipeline,
             last_frame: None,
+            bench_target: None,
             shadow_pipeline,
             tonemap_pipeline,
             tonemap_layout,
@@ -953,6 +959,10 @@ impl Renderer {
             meshes: Vec::new(),
             mesh_triangles: Vec::new(),
             mesh_bounds: Vec::new(),
+            jobs: std::sync::Arc::new(shoal_jobs::JobPool::new(
+                std::thread::available_parallelism().map_or(4, |n| n.get()),
+            )),
+            sun_casts: true,
             cascade_mats: [Mat4::IDENTITY; CASCADES],
             view_proj: Mat4::IDENTITY,
             materials: Vec::new(),
@@ -1325,6 +1335,12 @@ impl Renderer {
         self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
     }
 
+    /// Run culling and batching on `pool` (by default the renderer owns one sized to the
+    /// machine), so a game can share one pool between its systems.
+    pub fn set_job_pool(&mut self, pool: std::sync::Arc<shoal_jobs::JobPool>) {
+        self.jobs = pool;
+    }
+
     /// Sort the items into batches and fill the instance buffer.
     fn prepare_instances(
         &mut self,
@@ -1332,109 +1348,114 @@ impl Renderer {
         faces: &[lights::FaceJob],
         stats: &mut FrameStats,
     ) -> Prepared {
-        let mut order: Vec<u32> = (0..items.len() as u32).collect();
-        order.sort_unstable_by_key(|&i| {
-            let it = &items[i as usize];
-            (it.material, it.mesh)
-        });
-        // Which passes see each item: bit 0 the camera, bit 1 + c shadow cascade c.
+        // One parallel pass over the items: bounding sphere, which passes see it (bit 0 the
+        // camera, bit 1 + c shadow cascade c) and its instance data.
         let cam_f = cull::Frustum::new(&self.view_proj, true);
-        let cascade_f: Vec<cull::Frustum> = self
-            .cascade_mats
-            .iter()
-            .map(|m| cull::Frustum::new(m, false))
-            .collect();
-        let masks: Vec<u8> = order
-            .iter()
-            .map(|&i| {
-                let it = &items[i as usize];
-                let s = cull::world_sphere(self.mesh_bounds[it.mesh.0 as usize], &it.transform);
-                let mut m = cam_f.sees(s) as u8;
-                if self.materials[it.material.0 as usize].casts_shadow {
-                    for (c, f) in cascade_f.iter().enumerate() {
-                        if f.sees(s) {
-                            m |= 2 << c;
-                        }
+        let cascade_f: Vec<cull::Frustum> = if self.sun_casts {
+            self.cascade_mats
+                .iter()
+                .map(|m| cull::Frustum::new(m, false))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let casts: Vec<bool> = self.materials.iter().map(|m| m.casts_shadow).collect();
+        let bounds = &self.mesh_bounds;
+        struct Seen {
+            sphere: Vec4,
+            mask: u8,
+            casts: bool,
+            inst: InstanceU,
+        }
+        let seen: Vec<Seen> = self.jobs.par_map(items, 256, |it| {
+            let sphere = cull::world_sphere(bounds[it.mesh.0 as usize], &it.transform);
+            let casts = casts[it.material.0 as usize];
+            let mut mask = cam_f.sees(sphere) as u8;
+            if casts {
+                for (c, f) in cascade_f.iter().enumerate() {
+                    if f.sees(sphere) {
+                        mask |= 2 << c;
                     }
                 }
-                m
-            })
-            .collect();
-        stats.culled = masks.iter().filter(|m| *m & 1 == 0).count() as u32;
-        let instances: Vec<Option<InstanceU>> = order
+            }
+            let mut normal = it.transform.inverse().transpose().to_cols_array_2d();
+            // Column 3 of an affine normal matrix is (0, 0, 0, 1): free for the layers.
+            normal[3][1] = it.layers as f32;
+            Seen {
+                sphere,
+                mask,
+                casts,
+                inst: InstanceU {
+                    model: it.transform.to_cols_array_2d(),
+                    normal,
+                },
+            }
+        });
+        stats.culled = seen.iter().filter(|v| v.mask & 1 == 0).count() as u32;
+        // Batch order: by material then mesh, the item index breaking ties.
+        let mut keys: Vec<u128> = items
             .iter()
-            .zip(&masks)
-            .map(|(&i, &m)| {
-                (m != 0).then(|| {
-                    let it = &items[i as usize];
-                    let mut normal = it.transform.inverse().transpose().to_cols_array_2d();
-                    // Column 3 of an affine normal matrix is (0, 0, 0, 1): free for the layers.
-                    normal[3][1] = it.layers as f32;
-                    InstanceU {
-                        model: it.transform.to_cols_array_2d(),
-                        normal,
-                    }
-                })
+            .enumerate()
+            .map(|(i, it)| {
+                ((it.material.0 as u128) << 64) | ((it.mesh.0 as u128) << 32) | i as u128
             })
             .collect();
+        keys.sort_unstable();
+        let order: Vec<u32> = keys.iter().map(|k| *k as u32).collect();
         self.instance_scratch.clear();
+        let push = |scratch: &mut Vec<InstanceU>, batches: &mut Vec<Batch>, i: u32| {
+            let it = &items[i as usize];
+            scratch.push(seen[i as usize].inst);
+            let n = scratch.len() as u32 - 1;
+            match batches.last_mut() {
+                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                _ => batches.push(Batch {
+                    mesh: it.mesh,
+                    material: it.material,
+                    start: n,
+                    count: 1,
+                }),
+            }
+        };
         let mut passes: Vec<Vec<Batch>> = Vec::with_capacity(1 + CASCADES);
         for pass in 0..1 + CASCADES {
             let bit = 1u8 << pass;
             let mut batches: Vec<Batch> = Vec::new();
-            for (k, &i) in order.iter().enumerate() {
-                if masks[k] & bit == 0 {
-                    continue;
-                }
-                let it = &items[i as usize];
-                self.instance_scratch.push(instances[k].expect("visible"));
-                let n = self.instance_scratch.len() as u32 - 1;
-                match batches.last_mut() {
-                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
-                    _ => batches.push(Batch {
-                        mesh: it.mesh,
-                        material: it.material,
-                        start: n,
-                        count: 1,
-                    }),
-                }
-                if pass > 0 {
-                    stats.shadow_instances += 1;
+            for &i in &order {
+                if seen[i as usize].mask & bit != 0 {
+                    push(&mut self.instance_scratch, &mut batches, i);
+                    if pass > 0 {
+                        stats.shadow_instances += 1;
+                    }
                 }
             }
             passes.push(batches);
         }
         let main = passes.remove(0);
         let shadow = passes;
-        // Cube faces being redrawn this frame: what casts within the light's reach.
-        let mut face_batches = Vec::with_capacity(faces.len());
-        for job in faces {
+        // Cube faces being redrawn this frame: what casts within the light's reach, found
+        // for every face at once over the casters only.
+        let casters: Vec<u32> = order
+            .iter()
+            .copied()
+            .filter(|&i| seen[i as usize].casts)
+            .collect();
+        let face_items: Vec<Vec<u32>> = self.jobs.par_map(faces, 1, |job| {
             let f = cull::Frustum::new(&job.view_proj, true);
+            casters
+                .iter()
+                .copied()
+                .filter(|&i| {
+                    let s = seen[i as usize].sphere;
+                    (s.truncate() - job.light_pos).length() <= job.range + s.w && f.sees(s)
+                })
+                .collect()
+        });
+        let mut face_batches = Vec::with_capacity(faces.len());
+        for list in face_items {
             let mut batches: Vec<Batch> = Vec::new();
-            for &i in &order {
-                let it = &items[i as usize];
-                if !self.materials[it.material.0 as usize].casts_shadow {
-                    continue;
-                }
-                let s = cull::world_sphere(self.mesh_bounds[it.mesh.0 as usize], &it.transform);
-                if (s.truncate() - job.light_pos).length() > job.range + s.w || !f.sees(s) {
-                    continue;
-                }
-                let t = &it.transform;
-                self.instance_scratch.push(InstanceU {
-                    model: t.to_cols_array_2d(),
-                    normal: t.inverse().transpose().to_cols_array_2d(),
-                });
-                let n = self.instance_scratch.len() as u32 - 1;
-                match batches.last_mut() {
-                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
-                    _ => batches.push(Batch {
-                        mesh: it.mesh,
-                        material: it.material,
-                        start: n,
-                        count: 1,
-                    }),
-                }
+            for i in list {
+                push(&mut self.instance_scratch, &mut batches, i);
             }
             face_batches.push(batches);
         }
@@ -1530,6 +1551,7 @@ impl Renderer {
     }
 
     fn write_globals(&mut self, cam: &Camera, light: &Lighting) {
+        self.sun_casts = light.sun_color.max_element() > 1e-3;
         let aspect = self.width as f32 / self.height as f32;
         let view = cam.view();
         let proj = cam.proj(aspect);
@@ -1955,6 +1977,45 @@ impl Renderer {
             Err(_) => vec![0.0; 4],
         };
         (v[0], v[1])
+    }
+
+    /// Draw a frame into an offscreen target and wait for the GPU, for benchmarks: returns
+    /// the stats, the CPU time spent recording, and the wall time until the GPU finished.
+    pub fn bench_frame(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+    ) -> (FrameStats, std::time::Duration, std::time::Duration) {
+        if self.bench_target.as_ref().map(|(w, h, _)| (*w, *h)) != Some((self.width, self.height)) {
+            let tex = self.ctx.device.create_texture(&wgpu::TextureDescriptor {
+                label: Some("bench target"),
+                size: wgpu::Extent3d {
+                    width: self.width,
+                    height: self.height,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: self.output_format,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            });
+            self.bench_target = Some((
+                self.width,
+                self.height,
+                tex.create_view(&Default::default()),
+            ));
+        }
+        let view = self.bench_target.as_ref().expect("bench target").2.clone();
+        let t0 = std::time::Instant::now();
+        let (cmd, stats) = self.encode(items, cam, light, &view);
+        let cpu = t0.elapsed();
+        self.ctx.queue.submit([cmd]);
+        let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
+        (stats, cpu, t0.elapsed())
     }
 
     /// Draw a frame offscreen and read it back as tightly packed RGBA8 (sRGB).
