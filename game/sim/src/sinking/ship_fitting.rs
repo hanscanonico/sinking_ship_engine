@@ -1,0 +1,67 @@
+//! Something the ship carries that the sinking acts on (§5b.2): from SH27 her lifeboats — which
+//! side they hang on, where along her, and the list past which those on the high side cannot be
+//! swung out and lowered (15° on old davits, 20° under modern rules). That is a label and a
+//! sight, never a rule (§5b.1). From SH31 the fittings the physics can fail (§5b.1, "Things
+//! that give way"): a funnel, whose stays hold it until she lists or trims past what they take
+//! or the sea reaches its foot; her generator, which lights her while its foot is dry enough
+//! and she stands within what machinery tolerates, then her emergency power for its minutes;
+//! and her pumps, which lift water out of their cell while the generator runs. Ship-local
+//! metres (D6).
+//!
+//! Ported from the C# `Sinking/ShipFitting.cs`; bodies are `todo!()` until its work package
+//! (docs/port-plan.md) fills them.
+
+use crate::vec3::Vec3;
+
+/// C# `ShipFitting.FittingKind`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
+pub enum FittingKind {
+    #[default]
+    Lifeboat = 0,
+    Funnel = 1,
+    Generator = 2,
+    Pump = 3,
+}
+
+/// Something the ship carries that the sinking acts on (§5b.2): from SH27 her lifeboats — which side they hang on, where along her, and the list past which those on the high side cannot be swung out and lowered (15° on old davits, 20° under modern rules). That is a label and a sight, never a rule (§5b.1). From SH31 the fittings the physics can fail (§5b.1, "Things that give way"): a funnel, whose stays hold it until she lists or trims past what they take or the sea reaches its foot; her generator, which lights her while its foot is dry enough and she stands within what machinery tolerates, then her emergency power for its minutes; and her pumps, which lift water out of their cell while the generator runs. Ship-local metres (D6).
+#[derive(Clone, Debug)]
+pub struct ShipFitting {
+    pub kind: FittingKind,
+    pub name: String,
+    /// 1 for her starboard side (+z), -1 for her port side.
+    pub side: i32,
+    pub x: f64,
+    /// LIFEBOAT: the list, in degrees, past which the high side's boats are useless. FUNNEL: the list past which its stays let it go; GENERATOR: past which it stops.
+    pub list_limit_deg: f64,
+    /// FUNNEL, GENERATOR: the trim, in degrees, past which the same.
+    pub trim_limit_deg: f64,
+    /// FUNNEL, GENERATOR: where its foot stands.
+    pub base: Vec3,
+    /// FUNNEL: how tall it stands over its foot and how wide round it is, its radius, in metres; the seconds it takes to come down once its stays let it go; and the platforms, by name, too light to take it — a roof it lands on gives way under it.
+    pub height: f64,
+    pub radius: f64,
+    pub fall_time: f64,
+    pub crushes: Vec<String>,
+    /// GENERATOR: the water this deep over its foot drowns it, in metres, for good; the degrees under its limits she must come back to before it runs again; the minutes its emergency power lasts once it stops; and the cells, by name, that power lights.
+    pub drowns_at: f64,
+    pub recovers_deg: f64,
+    pub emergency_minutes: f64,
+    pub emergency_cells: Vec<String>,
+    /// GENERATOR: the cells, by name, whose boilers raise its steam: it stops for good once none of them aboard stays dry — DrownsAt of water over its floor's middle — and runs as its own limits say when none is named.
+    pub boiler_cells: Vec<String>,
+    /// GENERATOR, PUMP: the cell it stands in, by name. PUMP: the water it lifts out of it to the sea, in m³ a second, while the generator runs.
+    pub cell: String,
+    pub rate: f64,
+}
+
+impl ShipFitting {
+    /// Godot's duplicate(): another ShipFitting of the same numbers, its lists its own.
+    pub fn copy(&self) -> ShipFitting {
+        todo!()
+    }
+
+    /// Every reason this fitting cannot be read; empty when it can.
+    pub fn problems(&self) -> Vec<String> {
+        todo!()
+    }
+}

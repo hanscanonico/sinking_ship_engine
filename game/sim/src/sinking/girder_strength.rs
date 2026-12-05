@@ -1,0 +1,32 @@
+//! How much bending her hull carries along her length (§5b.2): the moment, in N·m, at which a
+//! station gives way hogging — the middle up, the ends down — and sagging — the middle down.
+//! The bending her flooding loads put on her is measured against it every step (HullGirder);
+//! from SH33 a weak spot past its share of it starts a hinge (HullBreak). Est. for every ship
+//! (5b.1: a 30 m trawler holds about 66 MN·m).
+//!
+//! Ported from the C# `Sinking/GirderStrength.cs`; bodies are `todo!()` until its work package
+//! (docs/port-plan.md) fills them.
+
+use crate::sinking::weak_spot::WeakSpot;
+use std::sync::Arc;
+
+/// How much bending her hull carries along her length (§5b.2): the moment, in N·m, at which a station gives way hogging — the middle up, the ends down — and sagging — the middle down. The bending her flooding loads put on her is measured against it every step (HullGirder); from SH33 a weak spot past its share of it starts a hinge (HullBreak). Est. for every ship (5b.1: a 30 m trawler holds about 66 MN·m).
+#[derive(Clone, Debug)]
+pub struct GirderStrength {
+    pub hog: f64,
+    pub sag: f64,
+    /// Where along her she can break (WeakSpot), aft to fore: none for a hull that cannot.
+    pub weak: Vec<WeakSpot>,
+}
+
+impl GirderStrength {
+    /// Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.
+    pub fn copy(&self) -> Arc<GirderStrength> {
+        todo!()
+    }
+
+    /// Every reason this strength cannot be read; empty when it can.
+    pub fn problems(&self) -> Vec<String> {
+        todo!()
+    }
+}

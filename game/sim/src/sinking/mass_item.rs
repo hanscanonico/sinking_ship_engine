@@ -1,0 +1,31 @@
+//! A share of the ship's weight (§5b.2): how heavy, where its centre is, and the stretch of
+//! hull it bears on. Ship-local metres (D6).
+//!
+//! Ported from the C# `Sinking/MassItem.cs`; bodies are `todo!()` until its work package
+//! (docs/port-plan.md) fills them.
+
+use crate::vec2::Vec2;
+use crate::vec3::Vec3;
+
+/// A share of the ship's weight (§5b.2): how heavy, where its centre is, and the stretch of hull it bears on. Ship-local metres (D6).
+#[derive(Clone, Debug)]
+pub struct MassItem {
+    pub name: String,
+    /// In kilograms.
+    pub mass: f64,
+    pub centre: Vec3,
+    /// The x it bears on the hull from and to.
+    pub along: Vec2,
+}
+
+impl MassItem {
+    /// Godot's duplicate(): another MassItem of the same numbers, its lists its own.
+    pub fn copy(&self) -> MassItem {
+        todo!()
+    }
+
+    /// Every reason this item cannot be read; empty when it can.
+    pub fn problems(&self) -> Vec<String> {
+        todo!()
+    }
+}
