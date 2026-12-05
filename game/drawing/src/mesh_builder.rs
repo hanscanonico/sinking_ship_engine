@@ -34,7 +34,7 @@ pub type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + 
 
 /// One corner as Shoal's `Vertex` lays it out (position, normal, tangent, uv).
 #[repr(C)]
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct DrawVertex {
     pub pos: [f32; 3],
     pub normal: [f32; 3],

@@ -5,7 +5,7 @@
 //! Ported from the C# `Sinking/FloodState.cs`.
 
 /// The sinking physics' state at one moment (§5b.1): what SinkStepper takes in and gives back — never changed once given. Match data like the timeline it is baked into, never in a snapshot (D5). Ship-local metres.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FloodState {
     /// Physics seconds since the hit, and the steps taken to get here.
     pub seconds: f64,

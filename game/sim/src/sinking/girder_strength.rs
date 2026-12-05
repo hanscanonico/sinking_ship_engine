@@ -32,18 +32,23 @@ impl Default for GirderStrength {
 impl GirderStrength {
     /// Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.
     pub fn copy(&self) -> Arc<GirderStrength> {
-        Arc::new(self.clone())
+        Arc::new(GirderStrength {
+            hog: self.hog,
+            sag: self.sag,
+            weak: self.weak.clone(),
+        })
     }
 
     /// Every reason this strength cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        let mut found = Vec::new();
+        let mut found: Vec<String> = Vec::new();
         if self.hog <= 0.0 || self.sag <= 0.0 {
             found.push("structure: her strength must be positive hogging and sagging".to_string());
         }
 
         let mut aft = f64::NEG_INFINITY;
         for spot in &self.weak {
+            // C#'s null spot cannot be here: a loader refuses a null item.
             if spot.name.is_empty() || spot.share <= 0.0 || spot.share > 1.0 {
                 found.push(
                     "structure: a weak spot needs a name and a share of her strength within 0…1"
