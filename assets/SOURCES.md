@@ -1,0 +1,129 @@
+# Art sources
+
+Everything under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
+`Assets/Art`), re-exported for this engine (ADR 0001, decision 7) and nothing new: no texture,
+model or move was painted, modelled, keyed or generated for this repo. Its register,
+`Assets/Art/SOURCES.md` there, is the record of where each piece came from; this file carries
+it over with what was done here.
+
+| Here | From the Unity repo | Made by |
+| --- | --- | --- |
+| `textures/SET/` | `Assets/Art/Textures/SET/`, `Assets/Art/Figures/{person,woman}/Textures/` (as `figure_SET`), `Assets/Art/Figures/HandsGlow.png` (`figure_hands_glow`), `Assets/Art/Signs/letters.png` (`letters`) | `tools/convert_textures.py`: base colour and normal copied byte for byte (both already sRGB and OpenGL +Y, glTF's convention); HDRP's mask map (R metallic, G occlusion, B detail mask, A smoothness) repacked as glTF's ORM (R occlusion, G roughness = 1 − smoothness, B metallic) |
+| `models/NAME.glb` | `Assets/Art/Models/NAME/Source~/NAME.blend` | `tools/export_gltf.py` in Blender 4.5, headless: the same meshes Unity's `NAME.fbx` held, each `PART.FINISH` in its part's space |
+| `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
+| `manifest.json` | — | `tools/export_assets.py` |
+
+Every source is CC0 1.0 or made for the game by its owner, with one exception: the glyphs in
+`textures/letters/` are Playfair Display's, under the SIL Open Font License 1.1 (below).
+
+## Texture sets
+
+Scanned, photo-sourced PBR materials from [Poly Haven](https://polyhaven.com), all CC0, fetched
+2026-11-28 (unless said) as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm` and packed by the
+Unity repo's `tools/fetch_textures.py`, whose table is the record of what was done to each.
+Tile sizes are the Unity paints' (`SceneAuthoring.cs`), kept in each material here
+(`extras.tile_metres`, `KHR_texture_transform`).
+
+| Set | Source | Author | Licence | Packed | Used on |
+| --- | --- | --- | --- | --- | --- |
+| `deck_planks` | [wooden_planks](https://polyhaven.com/a/wooden_planks) | Dario Barresi, Charlotte Baglioni | CC0 | 2048 | Weather decks' planking, laid fore and aft, 1.4 m to a tile |
+| `painted_plate` | [blue_metal_plate](https://polyhaven.com/a/blue_metal_plate) | Rob Tuytel | CC0 | 2048, turned a quarter, base colour as luminance | Her shell, deckhouse walls, deckheads, funnel, engine and boiler rooms' walls: riveted plate under a tinted paint, 2.5 m to a tile |
+| `painted_iron` | [green_metal_rust](https://polyhaven.com/a/green_metal_rust) | Rob Tuytel | CC0 | 1024, base colour as luminance | Railings (white), ladders, masts, stair stringers and deck gear (dark); the models' `Iron` and `White` finishes |
+| `matchboard` | [white_planks_clean](https://polyhaven.com/a/white_planks_clean) | Rob Tuytel | CC0 | 2048 | Walls and deckheads of cabins, saloons, corridors and public rooms painted white; under a pine tint, third class's berths |
+| `cabin_floor` | [plank_flooring_04](https://polyhaven.com/a/plank_flooring_04) | Dimitrios Savva | CC0 | 2048, turned a quarter | Floors of the rooms people live in |
+| `worn_steel` | [metal_plate_02](https://polyhaven.com/a/metal_plate_02) | Rob Tuytel | CC0 | 2048 | Tanks, lockers, stores and voids |
+| `hold_planks` | [weathered_brown_planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | CC0 | 2048 | Holds' floors and lining, stair treads, crates; the models' `Tread` |
+| `chequer_plate` | [metal_plate](https://polyhaven.com/a/metal_plate) | Rob Tuytel | CC0 | 1024 | Engine room and stokehold floors, 0.5 m to a tile; the models' `Plate` |
+| `joinery` | [rosewood_veneer1](https://polyhaven.com/a/rosewood_veneer1) | Jenelle van Heerden | CC0 | 2048 | Cabin doors, casings, stairs' timber, 2.4 m to a tile; the models' `Wood` |
+| `macro` | [rusty_metal_sheet](https://polyhaven.com/a/rusty_metal_sheet) (roughness only) | Amal Kumar | CC0 | 512, blurred to slow blotches, an HDRP detail map (`detail_hdrp.png`) | Laid 13.7 m to a tile over large surfaces against tiling, and 0.06 m to a tile as bare metal's tarnish |
+| `waterline_rust` | [rusty_metal_04](https://polyhaven.com/a/rusty_metal_04) (diffuse only) | Amal Kumar | CC0 | 1024, with an alpha keeping its rust to patches in a band | The decal along her waterline |
+| `canvas` | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance | Boat covers, falls; under other tints linen, baize, leather, tarpaulin |
+| `damask` | [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance (fetched 2026-12-01) | A laid table's white damask, 0.28 m to a tile |
+| `ice` | [snow_02](https://polyhaven.com/a/snow_02) | Rob Tuytel | CC0 | 2048, its dirt taken out, colour damped (fetched 2026-11-29) | The iceberg and growlers, under a pale blue tint, 3 m to a tile |
+| `panelling` | [wooden_panels](https://polyhaven.com/a/wooden_panels) | Dimitrios Savva | CC0 | 2048, base colour as luminance (fetched 2026-11-30) | Mahogany and oak panelling, 2.1 m to a tile |
+| `wall_tile` | [long_white_tiles](https://polyhaven.com/a/long_white_tiles) | Jenelle van Heerden, Sergej Majboroda | CC0 | 2048, turned a quarter (fetched 2026-11-30) | Glazed tile, 1.27 m to a tile; the models' `Faience` and `Celadon` |
+| `floor_tile` | [checkered_pavement_tiles](https://polyhaven.com/a/checkered_pavement_tiles) | Amal Kumar | CC0 | 2048 (fetched 2026-11-30) | A bath's chequered floor, 2 m to a tile |
+| `quarry_tile` | [terracotta_floor_tiles](https://polyhaven.com/a/terracotta_floor_tiles) | Dimitrios Savva | CC0 | 2048 (fetched 2026-11-30) | Red quarry tile, 2.08 m to a tile |
+| `carpet` | [dirty_carpet](https://polyhaven.com/a/dirty_carpet) | Rohit Seervi | CC0 | 1024, base colour as luminance (fetched 2026-11-30) | Deep red carpet, 0.6 m to a tile |
+| `tweed` | [poly_wool_herringbone](https://polyhaven.com/a/poly_wool_herringbone) | (not recorded in the Unity register; see the page) | CC0 | 1024, base colour as luminance | Caps, braces, skirts, hats, bowlers, waistcoats; the models' `Upholstery` and `Serge` |
+
+### Not a scan
+
+Arithmetic, worked out by the Unity repo's `tools/fetch_textures.py` or its editor code, and no
+picture of anything — the project's own, released with it:
+
+- `smoke/base_color.png`, `smoke/trail.png` — a puff of funnel smoke from sine waves (`PUFF`),
+  and the same puff in sixteen frames as it ages (`TRAIL_SIDE`).
+- `drop/base_color.png` — a drop of white water, a soft round disc.
+- `ripples/normal.png`, `ripples/detail_hdrp.png` — the slopes of twelve tiling sine waves (`RIPPLES`).
+- `froth/base_color.png` — the frayed lip of water running across a floor (`FROTH`).
+- `figure_hands_glow/emissive.png` — where a person's hands lie on its skin's map, from its own
+  weights (Unity's `FigureAuthoring.HandsGlow`).
+
+### Fonts
+
+`letters/base_color.png` is no scan: the glyphs of
+[Playfair Display](https://github.com/clauseggers/Playfair-Display) (The Playfair Display
+Project Authors) a room's name may need in English, French or Spanish, rasterised and packed by
+the Unity repo's `SignAuthoring.cs`. The font is under the **SIL Open Font License 1.1**, which
+lets it be bundled with the game and covers this atlas as it covers the font; its licence text
+is the Unity repo's `Assets/UI/Fonts/OFL.txt` and must ship beside it.
+
+## Models
+
+Made for the game in Blender 4.5 by the Unity repo's `tools/models/` scripts, with no asset
+library, generator or store asset behind them; nothing here has a licence but the project's
+own. A model carries no texture of its own: each mesh `PART.FINISH` is drawn in the finish its
+name ends on (`tools/gltf_art.py`, `MODEL_FINISHES`, the Unity port's materials), the sets above
+among them.
+
+| Model | Parts | Made | Placed in the Unity port by |
+| --- | --- | --- | --- |
+| `lamps` | `bulkhead_light`, `deckhead_light` | 2026-11-28 | `LampPlaces`, `LampFittings` |
+| `doors` | `steel_leaf`, `steel_hinge`, `steel_frame_corner`, `steel_frame_bar`, `steel_sill`, `wt_leaf`, `wood_leaf`, `wood_frame_bar`, `wood_frame_block`, `wood_lining`, `wood_sill`, `wood_transom` | 2026-11-28 | `DoorFittings`, `StructureView` |
+| `stairs` | `stair_tread`, `stair_plate_tread`, `stair_riser`, `stair_stringer`, `stair_stanchion`, `stair_rail` | 2026-11-28 | `StairFittings` |
+| `ports` | `porthole_outer`, `porthole_inner`, `window_frame`, `porthole_outer_broken`, `porthole_inner_broken`, `window_broken` | 2026-11-30 | `PortFittings`, `BrokenGlass` |
+| `masts` | `mast_crosstree`, `masthead_light`, `mast_cleat` | 2026-11-28 | `MastFittings` |
+| `boats` | `stowed_boat`, `boat_davit` | 2026-11-28 | `BoatFittings`, `HungBoats` |
+| `propeller` | `propeller` | 2026-11-29 | `SternGear` |
+| `vents` | `cowl_vent`, `mushroom_vent` | 2026-11-28 | `VentFittings` |
+| `anchors` | `stowed_anchor` | 2026-11-29 | `HullGear` |
+| `furniture` | `table_cloth`, `table_leg`, `card_table`, `writing_desk`, `mess_table`, `bench_seat`, `bench_end`, `settee`, `armchair`, `counter_bay`, `range_bay`, `stores_crate`, `apparatus`, `berth` | 2026-11-30 | `FurnitureFittings` |
+| `gear` | `capstan_bed`, `capstan_barrel`, `gear_bedplate`, `steam_cylinder`, `windlass_case`, `winch_frame`, `wildcat`, `electric_winch`, `crane_pedestal`, `crane_house`, `crane_jib`, `crutch_post`, `crutch_head`, `docking_wheel` | 2026-11-30 | `GearFittings` |
+| `deck` | `skylight_bay`, `skylight_end`, `locker_bay`, `deck_bench`, `hatch_cover`, `hatch_cleat`, `towing_post`, `skylight_casing` | 2026-12-01 | `DeckFittings` |
+| `mooring` | `mooring_bitts`, `rope_coil`, `deck_pipe`, `chain_cable` | 2026-11-30 | `MooringFittings` |
+| `rigging` | `rig_rope`, `rig_wire`, `derrick_boom`, `hook_block`, `gooseneck_band`, `aerial_spreader` | 2026-11-30 | `RigFittings` |
+| `sails` | `yard`, `furled_sail`, `mast_top`, `deadeyes`, `channel` | 2026-12-01 | `SailRig` |
+| `machinery` | `engine_bay`, `engine_controls`, `aux_machine`, `condenser`, `boiler_shell`, `boiler_front`, `boiler_uptake`, `side_pipe`, `pipe_flange`, `pipe_bracket`, `gauge_board`, `fire_buckets`, `coal_face`, `stoking_tools`, `lp_turbine`, `steam_pipe`, `steam_flange`, `steam_bend`, `steam_valve`, `steam_clip`, `hanger_rod`, `floor_grating` | 2026-12-01 | `MachineryFittings`, `SteamLines`, `EngineGratings` |
+| `holds` | `hold_frame`, `hold_stringer`, `cargo_rack`, `shaft_run`, `plummer_block`, `shaft_coupling`, `steering_engine`, `chain_bin`, `tank_body`, `lane_line`, `lashing_point`, `stiffener`, `hose_box`, `notice_plate` | 2026-12-01 | `HoldFittings`, `LowerFittings`, `VehicleFittings` |
+| `cabins` | `washstand`, `locker`, `curtains`, `coat`, `luggage_rack`, `picture`, `folded_berth`, `berth_chain`, `berth_post` | 2026-11-30 | `CabinFittings` |
+| `corridors` | `handrail`, `handrail_bracket`, `sign_plate`, `lifebelt` | 2026-11-30 | `CorridorFittings` |
+| `props` | `cargo_crate`, `dining_table`, `dining_chair` | 2026-12-01 | `PropModels` |
+| `service` | `pool_side`, `pool_rim`, `pool_water`, `pool_ladder`, `tile_course`, `moorish_dado`, `niche`, `frieze`, `bath_lantern`, `court_line`, `gallery_fascia`, `pan_rack`, `dresser`, `wall_bars`, `plaque`, `pigeonholes`, `mail_sack`, `wheel_stand`, `chart_case`, `voice_pipe` | 2026-12-01 | `ServiceFittings` |
+| `public` | `pilaster_base`, `pilaster_shaft`, `capital`, `sconce`, `wall_mirror`, `bookcase`, `wall_clock`, `clock_panel`, `sideboard`, `serving_hatch`, `fire_buckets`, `notice_board`, `hanging_basket`, `chandelier`, `dome` | 2026-12-01 | `PublicFittings` |
+| `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge`, `growler_a`, `growler_b`, `growler_c` — the Godot game's own models, made in Blender for it | 2026-11-29 | `Iceberg`, `IcebergPlanner` |
+
+`manifest.json` lists every part of every file (`meshes`), its triangles, box and materials.
+
+## People
+
+The seven figures (`person`, `woman`, `stout`, `slight`, `broad`, `fuller`, `slender`) are
+MakeHuman's, put together in Blender by the Unity repo's `tools/figures/`, and moved by a CC0
+library's clips and the game's own keyed takes. Each source was read for its licence on
+2026-11-28 before it was used. Nothing is Mixamo's, a store's or a generator's.
+
+| What | Source | Licence, as read | Used for |
+| --- | --- | --- | --- |
+| MPFB 2.0.18 (MakeHuman Plugin For Blender), the tool | [extensions.blender.org/add-ons/mpfb](https://extensions.blender.org/add-ons/mpfb/), `add-on-mpfb-v2.0.18.zip`, sha256 `c075b3e9…28a2dad` | Code GPL-3.0-or-later; a tool run in Blender, no part of the game. Of what it makes, [static.makehumancommunity.org/about/license.html](http://static.makehumancommunity.org/about/license.html): "All core assets are shared under Creative Commons, CC0 … You do not need to pay anything, include any copyright notices nor give attribution." | The base mesh shaped by MakeHuman's targets, the `game_engine` rig and its weights, its T-pose, the nine face blend shapes |
+| MakeHuman system assets | [makehuman_system_assets](http://static.makehumancommunity.org/assets/assetpacks/makehuman_system_assets.html), `makehuman_system_assets_cc0.zip`, sha256 `b542127a…28a0107` | CC0: "This asset was explicitly released as CC0 in september 2020." (Data Collection AB, Joel Palmius, Jonas Hauquier) | Skins `young_`, `middleage_`, `old_caucasian_male` and `_female` (`figure_skin_*`); eyes `low-poly` `brown`; `eyebrow001`; `eyelashes01`; hair `short01`, `short02`, `short04`, `ponytail01`; clothes `male_casualsuit01`, `male_casualsuit05`, `male_elegantsuit01`, `female_elegantsuit01`; `shoes03`, `shoes04` (`figure_*` sets) |
+| Universal Animation Library, Standard, v3.0 (2026-06-16), by Quaternius | [quaternius.itch.io/universal-animation-library](https://quaternius.itch.io/universal-animation-library), `UAL1_Standard.fbx`, sha256 `21b32d91…f1dcc2` | CC0 1.0 Universal (its `License.txt`) | `Walk_Loop`, `Jog_Fwd_Loop`, `Jump_Start`, `Jump_Loop`, `Jump_Land`, `Swim_Idle_Loop`, `Swim_Fwd_Loop`: the figures' `Walk`, `Run`, `Jump`, `Fall`, `Land`, `Tread`, `Swim`, retargeted onto each rig by `tools/export_gltf.py` (Unity's humanoid rig did it at run time) |
+| The game's own takes | the Unity repo's `tools/figures/moves.py`, keyed on the person's rig | the project's own | `Idle`, `Stagger`, `Windup`, `Shove`, `Brace`, `Crawl`, `Climb`: the person's as keyed, retargeted onto the six other figures |
+
+Made in the Unity repo, by `tools/figures/` and nothing new: the body cut to what shows; clothes
+sorted into parts with textures written again about a grey so the seat's tint is its colour
+(`extras.tint` on those materials); a flat cap, braces, a 1912 walking skirt, a hat and a
+moustache modelled or cut from the pack's own; the men's clothes cut to 1912 by `tailor.py`;
+every mesh again at a third of its faces (`_LOD1`).
+
+Not verified beyond what is quoted: that MakeHuman's own textures were themselves made from
+sources its authors had the right to release; the project's statement is taken as it stands.
