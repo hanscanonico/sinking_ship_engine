@@ -7,6 +7,8 @@ struct Instance {
 @group(0) @binding(1) var<storage, read> instances: array<Instance>;
 @group(0) @binding(2) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(3) var shadow_sampler: sampler_comparison;
+@group(0) @binding(4) var ssao_tex: texture_2d<f32>;
+@group(0) @binding(5) var ssao_sampler: sampler;
 
 struct Material {
     base_color: vec4<f32>,
@@ -27,7 +29,7 @@ struct VsIn {
     @location(3) uv: vec2<f32>,
 };
 struct VsOut {
-    @builtin(position) clip: vec4<f32>,
+    @builtin(position) @invariant clip: vec4<f32>,
     @location(0) world: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) tangent: vec4<f32>,
@@ -96,13 +98,21 @@ fn shadow_factor(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
     return sum / 16.0;
 }
 
+// Depth prepass: only alpha-tested materials need the fragment stage.
+@fragment
+fn fs_depth(i: VsOut) {
+    let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
+    if (mat.emissive.w > 0.0 && a < mat.emissive.w) { discard; }
+}
+
 @fragment
 fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base_s = textureSample(t_base, s_mat, i.uv);
     let base = base_s * mat.base_color;
     if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
-    let ao = mix(1.0, orm.r, mat.params.w);
+    let ssao = textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r;
+    let ao = mix(1.0, orm.r, mat.params.w) * ssao;
     let rough = clamp(orm.g * mat.params.y, 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
 

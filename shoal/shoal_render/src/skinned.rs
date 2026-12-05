@@ -39,6 +39,7 @@ pub struct SkinnedItem {
 
 pub(crate) struct SkinGpu {
     pub pbr: wgpu::RenderPipeline,
+    pub depth: wgpu::RenderPipeline,
     pub shadow: wgpu::RenderPipeline,
     pub palette_layout: wgpu::BindGroupLayout,
     pub palette: wgpu::Buffer,
@@ -76,8 +77,8 @@ impl SkinGpu {
             ],
             immediate_size: 0,
         });
-        let pbr = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr skinned"),
+        let depth = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("pbr skinned depth"),
             layout: Some(&pl),
             vertex: wgpu::VertexState {
                 module: &module,
@@ -93,6 +94,36 @@ impl SkinGpu {
                 format: crate::DEPTH_FORMAT,
                 depth_write_enabled: Some(true),
                 depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs_depth"),
+                compilation_options: Default::default(),
+                targets: &[],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let pbr = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("pbr skinned"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs_skinned"),
+                compilation_options: Default::default(),
+                buffers: &[Some(SkinnedVertex::LAYOUT)],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: crate::DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
@@ -149,6 +180,7 @@ impl SkinGpu {
             Self::make_palette(device, &palette_layout, palette_capacity);
         Self {
             pbr,
+            depth,
             shadow,
             palette_layout,
             palette,

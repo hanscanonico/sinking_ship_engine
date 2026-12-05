@@ -1,0 +1,94 @@
+//! Bounding spheres and frustum tests for culling draw items per pass.
+
+use glam::{Mat4, Vec3, Vec4};
+
+/// A bounding sphere: xyz centre, w radius.
+pub(crate) fn mesh_sphere(positions: impl Iterator<Item = [f32; 3]>) -> Vec4 {
+    let pts: Vec<Vec3> = positions.map(Vec3::from).collect();
+    if pts.is_empty() {
+        return Vec4::ZERO;
+    }
+    let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+    for p in &pts {
+        lo = lo.min(*p);
+        hi = hi.max(*p);
+    }
+    let c = (lo + hi) * 0.5;
+    let r = pts
+        .iter()
+        .map(|p| (*p - c).length_squared())
+        .fold(0.0, f32::max)
+        .sqrt();
+    c.extend(r)
+}
+
+/// The sphere moved by `m` (radius grown by the largest axis scale).
+pub(crate) fn world_sphere(local: Vec4, m: &Mat4) -> Vec4 {
+    let c = m.transform_point3(local.truncate());
+    let s = m
+        .x_axis
+        .truncate()
+        .length_squared()
+        .max(m.y_axis.truncate().length_squared())
+        .max(m.z_axis.truncate().length_squared())
+        .sqrt();
+    c.extend(local.w * s)
+}
+
+/// Clip planes of a D3D-style (0..w depth) view-projection, normals pointing inwards.
+/// `depth_near`: also test the plane where z = w (the near plane under reverse-Z).
+/// Side planes only otherwise: shadow casters may sit anywhere along the light.
+#[derive(Clone, Debug)]
+pub(crate) struct Frustum {
+    planes: [Vec4; 5],
+    count: usize,
+}
+
+impl Frustum {
+    pub fn new(vp: &Mat4, depth_near: bool) -> Self {
+        let (r0, r1, r2, r3) = (vp.row(0), vp.row(1), vp.row(2), vp.row(3));
+        let norm = |p: Vec4| p / p.truncate().length().max(1e-20);
+        let mut planes = [r3 + r0, r3 - r0, r3 + r1, r3 - r1, r3 - r2].map(norm);
+        let count = if depth_near { 5 } else { 4 };
+        if !depth_near {
+            planes[4] = Vec4::ZERO;
+        }
+        Self { planes, count }
+    }
+
+    pub fn sees(&self, s: Vec4) -> bool {
+        let c = s.truncate().extend(1.0);
+        self.planes[..self.count].iter().all(|p| p.dot(c) >= -s.w)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::Camera;
+
+    #[test]
+    fn camera_frustum_keeps_what_is_in_front() {
+        let cam = Camera::look_at(Vec3::new(0.0, 0.0, 10.0), Vec3::ZERO);
+        let f = Frustum::new(&(cam.proj(1.0) * cam.view()), true);
+        assert!(f.sees(Vec4::new(0.0, 0.0, 0.0, 1.0)));
+        assert!(f.sees(Vec4::new(0.0, 0.0, -5000.0, 1.0)), "no far plane");
+        assert!(!f.sees(Vec4::new(0.0, 0.0, 20.0, 1.0)), "behind the camera");
+        assert!(!f.sees(Vec4::new(100.0, 0.0, 0.0, 1.0)), "far to the side");
+        assert!(
+            f.sees(Vec4::new(100.0, 0.0, 0.0, 99.0)),
+            "big enough to reach in"
+        );
+    }
+
+    #[test]
+    fn world_sphere_scales_radius() {
+        let m = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.0, 3.0, 1.0),
+            glam::Quat::IDENTITY,
+            Vec3::X,
+        );
+        let s = world_sphere(Vec4::new(0.0, 1.0, 0.0, 2.0), &m);
+        assert!((s - Vec4::new(1.0, 3.0, 0.0, 6.0)).length() < 1e-5);
+    }
+}

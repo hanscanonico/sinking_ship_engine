@@ -3,11 +3,13 @@
 //! material and mesh.
 
 pub mod camera;
+mod cull;
 pub mod gpu;
 pub mod lighting;
 pub mod mesh;
 pub mod ocean;
 mod skinned;
+mod ssao;
 mod targets;
 
 pub use camera::Camera;
@@ -16,6 +18,7 @@ pub use lighting::Lighting;
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
+pub use ssao::SsaoSettings;
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -91,6 +94,10 @@ pub struct FrameStats {
     pub draw_calls: u32,
     pub instances: u32,
     pub triangles: u64,
+    /// Items drawn into any shadow cascade (an item in two cascades counts twice).
+    pub shadow_instances: u32,
+    /// Items culled from the camera view.
+    pub culled: u32,
 }
 
 #[repr(C)]
@@ -151,6 +158,12 @@ struct GpuTexture {
     view: wgpu::TextureView,
 }
 
+struct Prepared {
+    main: Vec<Batch>,
+    shadow: Vec<Vec<Batch>>,
+    skin: Vec<SkinBatch>,
+}
+
 struct SkinBatch {
     mesh: SkinnedMeshHandle,
     material: MaterialHandle,
@@ -197,6 +210,10 @@ pub struct Renderer {
 
     pbr_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
+    pbr_depth_pipeline: wgpu::RenderPipeline,
+    ssao_gpu: ssao::Ssao,
+    /// Ambient occlusion settings, read every frame.
+    pub ssao: SsaoSettings,
     shadow_pipeline: wgpu::RenderPipeline,
     tonemap_pipeline: wgpu::RenderPipeline,
     tonemap_layout: wgpu::BindGroupLayout,
@@ -208,6 +225,10 @@ pub struct Renderer {
 
     meshes: Vec<GpuMesh>,
     mesh_triangles: Vec<u32>,
+    mesh_bounds: Vec<Vec4>,
+    /// Last frame's cascade view-projections, for culling shadow casters.
+    cascade_mats: [Mat4; CASCADES],
+    view_proj: Mat4,
     materials: Vec<GpuMaterial>,
     textures: Vec<GpuTexture>,
     default_white: TextureHandle,
@@ -256,7 +277,10 @@ pub(crate) fn storage_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::Bind
     }
 }
 
-fn texture_entry(binding: u32, dim: wgpu::TextureViewDimension) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn texture_entry(
+    binding: u32,
+    dim: wgpu::TextureViewDimension,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -269,7 +293,10 @@ fn texture_entry(binding: u32, dim: wgpu::TextureViewDimension) -> wgpu::BindGro
     }
 }
 
-fn sampler_entry(binding: u32, ty: wgpu::SamplerBindingType) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn sampler_entry(
+    binding: u32,
+    ty: wgpu::SamplerBindingType,
+) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: wgpu::ShaderStages::FRAGMENT,
@@ -352,6 +379,8 @@ impl Renderer {
                     count: None,
                 },
                 sampler_entry(3, wgpu::SamplerBindingType::Comparison),
+                texture_entry(4, wgpu::TextureViewDimension::D2),
+                sampler_entry(5, wgpu::SamplerBindingType::Filtering),
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -416,8 +445,8 @@ impl Renderer {
             },
             depth_stencil: Some(wgpu::DepthStencilState {
                 format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
                 stencil: Default::default(),
                 bias: Default::default(),
             }),
@@ -427,6 +456,36 @@ impl Renderer {
                 entry_point: Some("fs"),
                 compilation_options: Default::default(),
                 targets: &[Some(HDR_FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+        let pbr_depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("pbr depth"),
+            layout: Some(&pbr_layout),
+            vertex: wgpu::VertexState {
+                module: &pbr_module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(Vertex::LAYOUT)],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: Some(wgpu::Face::Back),
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Greater),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &pbr_module,
+                entry_point: Some("fs_depth"),
+                compilation_options: Default::default(),
+                targets: &[],
             }),
             multiview_mask: None,
             cache: None,
@@ -651,6 +710,7 @@ impl Renderer {
             height,
         );
 
+        let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -658,6 +718,8 @@ impl Renderer {
             &instances,
             &shadow_array_view,
             &shadow_sampler,
+            &ssao_gpu.ao_view,
+            &linear_clamp,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -700,6 +762,9 @@ impl Renderer {
             linear_clamp,
             pbr_pipeline,
             sky_pipeline,
+            pbr_depth_pipeline,
+            ssao_gpu,
+            ssao: SsaoSettings::default(),
             shadow_pipeline,
             tonemap_pipeline,
             tonemap_layout,
@@ -710,6 +775,9 @@ impl Renderer {
             bloom_layout,
             meshes: Vec::new(),
             mesh_triangles: Vec::new(),
+            mesh_bounds: Vec::new(),
+            cascade_mats: [Mat4::IDENTITY; CASCADES],
+            view_proj: Mat4::IDENTITY,
             materials: Vec::new(),
             textures: Vec::new(),
             default_white: TextureHandle(0),
@@ -738,6 +806,7 @@ impl Renderer {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn make_frame_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -745,6 +814,8 @@ impl Renderer {
         instances: &wgpu::Buffer,
         shadow_view: &wgpu::TextureView,
         shadow_sampler: &wgpu::Sampler,
+        ao_view: &wgpu::TextureView,
+        ao_sampler: &wgpu::Sampler,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -765,6 +836,14 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(shadow_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(ao_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: wgpu::BindingResource::Sampler(ao_sampler),
                 },
             ],
         })
@@ -858,6 +937,23 @@ impl Renderer {
             &self.linear_clamp,
             &self.post,
         );
+        self.ssao_gpu.resize(
+            device,
+            &self.globals,
+            &self.targets.depth_view,
+            width,
+            height,
+        );
+        self.frame_bind_group = Self::make_frame_bind_group(
+            device,
+            &self.frame_layout,
+            &self.globals,
+            &self.instances,
+            &self.shadow_array_view,
+            &self.shadow_sampler,
+            &self.ssao_gpu.ao_view,
+            &self.linear_clamp,
+        );
     }
 
     pub fn add_mesh(&mut self, mesh: &MeshData) -> MeshHandle {
@@ -878,6 +974,8 @@ impl Renderer {
             index_count: mesh.indices.len() as u32,
         });
         self.mesh_triangles.push(mesh.indices.len() as u32 / 3);
+        self.mesh_bounds
+            .push(cull::mesh_sphere(mesh.vertices.iter().map(|v| v.pos)));
         MeshHandle(self.meshes.len() as u32 - 1)
     }
 
@@ -1020,32 +1118,79 @@ impl Renderer {
     }
 
     /// Sort the items into batches and fill the instance buffer.
-    fn prepare_instances(&mut self, items: &[DrawItem]) -> (Vec<Batch>, Vec<SkinBatch>) {
+    fn prepare_instances(&mut self, items: &[DrawItem], stats: &mut FrameStats) -> Prepared {
         let mut order: Vec<u32> = (0..items.len() as u32).collect();
         order.sort_unstable_by_key(|&i| {
             let it = &items[i as usize];
             (it.material, it.mesh)
         });
+        // Which passes see each item: bit 0 the camera, bit 1 + c shadow cascade c.
+        let cam_f = cull::Frustum::new(&self.view_proj, true);
+        let cascade_f: Vec<cull::Frustum> = self
+            .cascade_mats
+            .iter()
+            .map(|m| cull::Frustum::new(m, false))
+            .collect();
+        let masks: Vec<u8> = order
+            .iter()
+            .map(|&i| {
+                let it = &items[i as usize];
+                let s = cull::world_sphere(self.mesh_bounds[it.mesh.0 as usize], &it.transform);
+                let mut m = cam_f.sees(s) as u8;
+                if self.materials[it.material.0 as usize].casts_shadow {
+                    for (c, f) in cascade_f.iter().enumerate() {
+                        if f.sees(s) {
+                            m |= 2 << c;
+                        }
+                    }
+                }
+                m
+            })
+            .collect();
+        stats.culled = masks.iter().filter(|m| *m & 1 == 0).count() as u32;
+        let instances: Vec<Option<InstanceU>> = order
+            .iter()
+            .zip(&masks)
+            .map(|(&i, &m)| {
+                (m != 0).then(|| {
+                    let t = &items[i as usize].transform;
+                    InstanceU {
+                        model: t.to_cols_array_2d(),
+                        normal: t.inverse().transpose().to_cols_array_2d(),
+                    }
+                })
+            })
+            .collect();
         self.instance_scratch.clear();
-        let mut batches: Vec<Batch> = Vec::new();
-        for &i in &order {
-            let it = &items[i as usize];
-            let normal = it.transform.inverse().transpose();
-            self.instance_scratch.push(InstanceU {
-                model: it.transform.to_cols_array_2d(),
-                normal: normal.to_cols_array_2d(),
-            });
-            let n = self.instance_scratch.len() as u32 - 1;
-            match batches.last_mut() {
-                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
-                _ => batches.push(Batch {
-                    mesh: it.mesh,
-                    material: it.material,
-                    start: n,
-                    count: 1,
-                }),
+        let mut passes: Vec<Vec<Batch>> = Vec::with_capacity(1 + CASCADES);
+        for pass in 0..1 + CASCADES {
+            let bit = 1u8 << pass;
+            let mut batches: Vec<Batch> = Vec::new();
+            for (k, &i) in order.iter().enumerate() {
+                if masks[k] & bit == 0 {
+                    continue;
+                }
+                let it = &items[i as usize];
+                self.instance_scratch.push(instances[k].expect("visible"));
+                let n = self.instance_scratch.len() as u32 - 1;
+                match batches.last_mut() {
+                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                    _ => batches.push(Batch {
+                        mesh: it.mesh,
+                        material: it.material,
+                        start: n,
+                        count: 1,
+                    }),
+                }
+                if pass > 0 {
+                    stats.shadow_instances += 1;
+                }
             }
+            passes.push(batches);
         }
+        let main = passes.remove(0);
+        let shadow = passes;
+
         // Skinned items follow, batched the same way; the palette offset rides in the
         // normal matrix's unused fourth column.
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
@@ -1083,6 +1228,8 @@ impl Renderer {
                 &self.instances,
                 &self.shadow_array_view,
                 &self.shadow_sampler,
+                &self.ssao_gpu.ao_view,
+                &self.linear_clamp,
             );
             self.shadow_bind_groups = Self::make_shadow_bind_groups(
                 device,
@@ -1098,7 +1245,11 @@ impl Renderer {
                 bytemuck::cast_slice(&self.instance_scratch),
             );
         }
-        (batches, skin_batches)
+        Prepared {
+            main,
+            shadow,
+            skin: skin_batches,
+        }
     }
 
     fn sky_sh(&mut self, light: &Lighting) -> [Vec4; 9] {
@@ -1125,6 +1276,7 @@ impl Renderer {
         let view = cam.view();
         let proj = cam.proj(aspect);
         let vp = proj * view;
+        self.view_proj = vp;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
         let sun = light.sun_dir.normalize();
         let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
@@ -1132,6 +1284,7 @@ impl Renderer {
         for (i, &far) in splits.iter().enumerate() {
             let m = camera::cascade_matrix(cam, aspect, near, far, sun, SHADOW_SIZE);
             cascade_vp[i] = m.to_cols_array_2d();
+            self.cascade_mats[i] = m;
             self.ctx.queue.write_buffer(
                 &self.shadow_uniforms[i],
                 0,
@@ -1189,9 +1342,10 @@ impl Renderer {
         light: &Lighting,
         output: &wgpu::TextureView,
     ) -> (wgpu::CommandBuffer, FrameStats) {
-        let (batches, skin_batches) = self.prepare_instances(items);
         self.write_globals(cam, light);
         let mut stats = FrameStats::default();
+        let prep = self.prepare_instances(items, &mut stats);
+        let (batches, skin_batches) = (&prep.main, &prep.skin);
         let mut enc = self
             .ctx
             .device
@@ -1216,10 +1370,7 @@ impl Renderer {
             });
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
-            for b in &batches {
-                if !self.materials[b.material.0 as usize].casts_shadow {
-                    continue;
-                }
+            for b in &prep.shadow[c] {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -1230,7 +1381,7 @@ impl Renderer {
                 pass.set_pipeline(&self.skin.shadow);
                 pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
                 pass.set_bind_group(1, &self.skin.palette_group, &[]);
-                for b in &skin_batches {
+                for b in skin_batches {
                     if !self.materials[b.material.0 as usize].casts_shadow {
                         continue;
                     }
@@ -1242,6 +1393,52 @@ impl Renderer {
                 }
             }
         }
+
+        // Depth prepass: opaque depth for SSAO, and no overdraw in the lit pass.
+        {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("depth prepass"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.targets.depth_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(0.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            pass.set_pipeline(&self.pbr_depth_pipeline);
+            pass.set_bind_group(0, &self.frame_bind_group, &[]);
+            let mut bound: Option<MaterialHandle> = None;
+            for b in batches {
+                if bound != Some(b.material) {
+                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    bound = Some(b.material);
+                }
+                let m = &self.meshes[b.mesh.0 as usize];
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                stats.draw_calls += 1;
+            }
+            if !skin_batches.is_empty() {
+                pass.set_pipeline(&self.skin.depth);
+                pass.set_bind_group(0, &self.frame_bind_group, &[]);
+                pass.set_bind_group(2, &self.skin.palette_group, &[]);
+                for b in skin_batches {
+                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    let m = &self.skin.meshes[b.mesh.0 as usize];
+                    pass.set_vertex_buffer(0, m.vertices.slice(..));
+                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    stats.draw_calls += 1;
+                }
+            }
+        }
+        self.ssao_gpu
+            .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
 
         // Opaque geometry, then the sky where nothing was drawn.
         {
@@ -1259,7 +1456,7 @@ impl Renderer {
                 depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                     view: &self.targets.depth_view,
                     depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
+                        load: wgpu::LoadOp::Load,
                         store: wgpu::StoreOp::Store,
                     }),
                     stencil_ops: None,
@@ -1269,7 +1466,7 @@ impl Renderer {
             pass.set_pipeline(&self.pbr_pipeline);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             let mut bound: Option<MaterialHandle> = None;
-            for b in &batches {
+            for b in batches {
                 if bound != Some(b.material) {
                     pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
                     bound = Some(b.material);
@@ -1286,7 +1483,7 @@ impl Renderer {
                 pass.set_pipeline(&self.skin.pbr);
                 pass.set_bind_group(0, &self.frame_bind_group, &[]);
                 pass.set_bind_group(2, &self.skin.palette_group, &[]);
-                for b in &skin_batches {
+                for b in skin_batches {
                     pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));

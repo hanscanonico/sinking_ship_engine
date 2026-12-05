@@ -74,6 +74,7 @@ fn main() {
         centre,
     );
     let light = Lighting::from_sun_elevation(40.0, 120.0);
+    r.ssao.enabled = std::env::var("NO_SSAO").is_err();
     let (w, h, px, stats) = r.capture(&items, &cam, &light);
     image::save_buffer(&out, &px, w, h, image::ExtendedColorType::Rgba8).unwrap();
     println!("wrote {out}: {} parts shown, {stats:?}", roots.len());
