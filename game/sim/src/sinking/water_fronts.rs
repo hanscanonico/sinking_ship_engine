@@ -112,7 +112,7 @@ impl WaterFronts {
     }
 
     /// Sets on a pose where the fronts stand so many seconds after the hit (ShipPose.Spreading, ShipPose.Reaches): nothing where no cell is spreading then.
-    pub fn pose(&self, pose: &Arc<ShipPose>, seconds: f64) {
+    pub fn pose(&self, pose: &mut ShipPose, seconds: f64) {
         todo!()
     }
 
