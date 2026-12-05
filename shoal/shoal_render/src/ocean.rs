@@ -188,15 +188,23 @@ pub(crate) struct OceanGpu {
     indices: wgpu::Buffer,
     index_count: u32,
     uniform: wgpu::Buffer,
+    layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
 }
 
 impl OceanGpu {
-    pub fn new(device: &wgpu::Device, frame_layout: &wgpu::BindGroupLayout) -> Self {
+    pub fn new(
+        device: &wgpu::Device,
+        frame_layout: &wgpu::BindGroupLayout,
+        sea_mask: &wgpu::TextureView,
+    ) -> Self {
         use wgpu::util::DeviceExt;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("ocean"),
-            entries: &[crate::uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT)],
+            entries: &[
+                crate::uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
+                crate::texture_entry(1, wgpu::TextureViewDimension::D2),
+            ],
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ocean"),
@@ -204,14 +212,7 @@ impl OceanGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("ocean"),
-            layout: &layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: uniform.as_entire_binding(),
-            }],
-        });
+        let bind_group = Self::group(device, &layout, &uniform, sea_mask);
         let module = crate::shader(device, "ocean", include_str!("shaders/ocean.wgsl"));
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ocean"),
@@ -269,12 +270,40 @@ impl OceanGpu {
             indices,
             index_count: idx.len() as u32,
             uniform,
+            layout,
             bind_group,
         }
     }
 
     pub fn write(&self, queue: &wgpu::Queue, settings: &OceanSettings) {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&settings.uniform()));
+    }
+
+    fn group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        uniform: &wgpu::Buffer,
+        sea_mask: &wgpu::TextureView,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ocean"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(sea_mask),
+                },
+            ],
+        })
+    }
+
+    /// Rebind the sea mask after the screen targets were rebuilt.
+    pub fn set_sea_mask(&mut self, device: &wgpu::Device, sea_mask: &wgpu::TextureView) {
+        self.bind_group = Self::group(device, &self.layout, &self.uniform, sea_mask);
     }
 
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) {

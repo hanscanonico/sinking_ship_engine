@@ -6,6 +6,8 @@ use wgpu::util::DeviceExt;
 pub(crate) struct Targets {
     pub hdr_view: wgpu::TextureView,
     pub depth_view: wgpu::TextureView,
+    /// 1 where the nearest surface keeps the sea off (`LAYER_NO_SEA`).
+    pub sea_mask_view: wgpu::TextureView,
 }
 
 impl Targets {
@@ -33,6 +35,7 @@ impl Targets {
         Self {
             hdr_view: make("hdr", HDR_FORMAT, rt),
             depth_view: make("depth", DEPTH_FORMAT, rt),
+            sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
         }
     }
 }
