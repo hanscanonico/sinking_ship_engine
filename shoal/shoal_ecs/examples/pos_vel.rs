@@ -83,11 +83,6 @@ fn main() {
         t.elapsed().as_secs_f64() * 1e3
     );
 
-    let serial_iter = time(|| {
-        for (p, v) in world.query::<(&mut Position, &Velocity)>().iter() {
-            integrate(p, v);
-        }
-    });
     let serial = time(|| {
         world
             .query::<(&mut Position, &Velocity)>()
@@ -99,8 +94,7 @@ fn main() {
             .for_each(|_, (p, v)| steer(p, v))
     });
     println!(
-        "\nserial: iter() {:.1} us, for_each {:.1} us (integrate); for_each {:.1} us (steer)",
-        us(serial_iter),
+        "\nserial for_each: {:.1} us (integrate), {:.1} us (steer)",
         us(serial),
         us(serial_heavy)
     );
