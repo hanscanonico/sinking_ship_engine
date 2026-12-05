@@ -3,5 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod hydrostatics;
 mod linear_system;
+mod sections;
 mod tilted_box;

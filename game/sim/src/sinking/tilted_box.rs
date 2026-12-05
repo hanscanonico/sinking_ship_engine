@@ -588,7 +588,7 @@ impl TiltedBox {
 
 /// C#'s `Array.Sort` of a few doubles: an insertion sort (what it does under 16 items), so
 /// stable, with NaN first and -0 as 0.
-fn sort_doubles(values: &mut [f64]) {
+pub(crate) fn sort_doubles(values: &mut [f64]) {
     values.sort_by(|a, b| match a.partial_cmp(b) {
         Some(order) => order,
         None if a.is_nan() && b.is_nan() => Ordering::Equal,
