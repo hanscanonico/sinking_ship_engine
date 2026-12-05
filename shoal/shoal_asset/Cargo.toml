@@ -9,6 +9,8 @@ description = "glTF loading, texture decoding and the baked asset cache that mak
 gltf.workspace = true
 glam.workspace = true
 bytemuck.workspace = true
+# glTF `extras` (material tint slots, morph target names) come as raw JSON.
+serde_json = "1"
 image.workspace = true
 # Pure-Rust CPU port of Intel's ISPC texture compressor: BC7 and BC5 encoding, no C toolchain.
 block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }

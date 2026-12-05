@@ -20,5 +20,5 @@ fn fs(i: SkyOut) -> @location(0) vec4<f32> {
     let dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
     var col = sky_radiance(dir);
     if (dir.y > -0.01) { col += sun_disk(dir); }
-    return vec4<f32>(col * pre_exposure(), 1.0);
+    return hdr_out(col);
 }
