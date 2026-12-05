@@ -1,0 +1,223 @@
+//! What each room of a layout is (Unity's `RoomKinds`), by the Godot game's rule
+//! (RoomDressing.kind_of): by its name when that says, else by the machinery standing in it,
+//! else by its shape and where it stands. The one answer: whatever dresses a room by its kind
+//! asks here.
+
+use crate::room_kind::RoomKind;
+use crate::room_walls;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_layout::ShipLayout;
+use sim::ship_room::ShipRoom;
+
+/// A room narrower than this is a passage or a cuddy.
+pub const CORRIDOR: f64 = 1.8;
+
+/// A room below her main deck this big or bigger is a hold.
+pub const HOLD_AREA: f64 = 40.0;
+
+/// A room over her main deck this big or bigger is a saloon.
+pub const SALOON_AREA: f64 = 15.0;
+
+/// A box on a room's floor taller than this is machinery, not furniture.
+pub const FURNITURE_HEIGHT: f64 = 1.2;
+
+/// How near its floor a box stands to stand on it.
+pub const ON_FLOOR: f64 = 0.05;
+
+/// RoomDressing.NAMED in its order: the first word a room's name holds, any case, says what
+/// it is — "officer" and "engineer" read as nothing, so officers' quarters are no office
+/// and an engineers' mess no engine room. Her own kinds come first, the engine and boiler
+/// rooms, her baths and her court last.
+const WORDS: &[(&str, RoomKind)] = &[
+    ("dining", RoomKind::Dining),
+    ("staircase", RoomKind::Staircase),
+    ("deck corridor", RoomKind::FirstCorridor),
+    ("berths", RoomKind::Berths),
+    ("quarters", RoomKind::Berths),
+    ("cabins", RoomKind::Berths),
+    ("stateroom", RoomKind::Cabin),
+    ("printer's room", RoomKind::Service),
+    ("'s room", RoomKind::Cabin),
+    ("s' room", RoomKind::Cabin),
+    ("third-class room", RoomKind::Cabin),
+    ("hospital", RoomKind::Berths),
+    ("'s mess", RoomKind::Saloon),
+    ("s' mess", RoomKind::Saloon),
+    ("sitting room", RoomKind::Saloon),
+    ("lavatory", RoomKind::Service),
+    ("pantry", RoomKind::Service),
+    ("servery", RoomKind::Service),
+    ("cloak room", RoomKind::Service),
+    ("darkroom", RoomKind::Service),
+    ("marconi room", RoomKind::Service),
+    ("silent room", RoomKind::Service),
+    ("chart room", RoomKind::Service),
+    ("navigating room", RoomKind::Service),
+    ("vestibule", RoomKind::Passage),
+    ("tank room", RoomKind::Tank),
+    ("machinery room", RoomKind::Tank),
+    ("galley", RoomKind::Service),
+    ("gymnasium", RoomKind::Service),
+    ("office", RoomKind::Service),
+    ("shop", RoomKind::Service),
+    ("surgery", RoomKind::Service),
+    ("lamp room", RoomKind::Service),
+    ("linen room", RoomKind::Service),
+    ("drying room", RoomKind::Service),
+    ("potato", RoomKind::Service),
+    ("ash place", RoomKind::Service),
+    ("instrument room", RoomKind::Service),
+    ("wardrobe room", RoomKind::Service),
+    ("bake", RoomKind::Service),
+    ("bread room", RoomKind::Service),
+    ("vegetable", RoomKind::Service),
+    ("larder", RoomKind::Service),
+    ("knives", RoomKind::Service),
+    ("cold store", RoomKind::Service),
+    ("wash place", RoomKind::Service),
+    ("w.c.", RoomKind::Service),
+    ("t.r.s.", RoomKind::Service),
+    ("room marked l", RoomKind::Service),
+    ("café", RoomKind::Public),
+    ("restaurant", RoomKind::Public),
+    ("lounge", RoomKind::Public),
+    ("smoking", RoomKind::Public),
+    ("reading", RoomKind::Public),
+    ("reception", RoomKind::Public),
+    ("entrance", RoomKind::Public),
+    ("general room", RoomKind::Public),
+    ("open space", RoomKind::Public),
+    ("library", RoomKind::Public),
+    ("double bottom", RoomKind::Tank),
+    ("side passage", RoomKind::Tank),
+    ("peak tank", RoomKind::Tank),
+    ("passage", RoomKind::Passage),
+    ("ladder", RoomKind::Passage),
+    ("stair", RoomKind::Passage),
+    ("landing", RoomKind::Passage),
+    ("shaft tunnel", RoomKind::Shaft),
+    ("steering gear", RoomKind::Steering),
+    ("chain locker", RoomKind::Locker),
+    ("car deck", RoomKind::Vehicle),
+    ("store", RoomKind::Hold),
+    ("bunker", RoomKind::Hold),
+    ("coal", RoomKind::Hold),
+    ("coke", RoomKind::Hold),
+    ("engine", RoomKind::Engine),
+    ("stokehold", RoomKind::Engine),
+    ("dynamo", RoomKind::Engine),
+    ("hold", RoomKind::Hold),
+    ("baggage", RoomKind::Hold),
+    ("mail room", RoomKind::Hold),
+    ("wheelhouse", RoomKind::Helm),
+    ("corridor", RoomKind::Passage),
+    ("road", RoomKind::Passage),
+    ("bar", RoomKind::Saloon),
+    ("saloon", RoomKind::Saloon),
+    ("boiler", RoomKind::Boiler),
+    ("bath", RoomKind::Bath),
+    ("court", RoomKind::Squash),
+];
+
+/// Every room of a layout's kind, in her rooms' order. A narrow room is a passage when
+/// doorways, given, counts two or more for it (by its index), else a cuddy; with none given,
+/// a passage.
+pub fn of(
+    layout: &ShipLayout,
+    mut doorways: Option<&mut dyn FnMut(usize) -> i32>,
+) -> Vec<RoomKind> {
+    let machinery: Vec<&ShipBlocker> = layout
+        .blockers
+        .iter()
+        .filter(|b| {
+            b.shape == BlockerShape::Box
+                && !room_walls::is_wall(b)
+                && b.top - b.bottom > FURNITURE_HEIGHT
+        })
+        .collect();
+
+    let mut top_floor = f64::NEG_INFINITY;
+    let mut wheelhouse = false;
+    for room in &layout.rooms {
+        top_floor = top_floor.max(room.floor_height);
+        wheelhouse = wheelhouse || room.name.to_lowercase().contains("wheelhouse");
+    }
+
+    (0..layout.rooms.len())
+        .map(|index| {
+            kind_of(
+                index,
+                &layout.rooms[index],
+                &machinery,
+                top_floor,
+                wheelhouse,
+                &mut doorways,
+            )
+        })
+        .collect()
+}
+
+/// The kind a room's name alone says, or None where it says none.
+pub fn named(name: &str) -> Option<RoomKind> {
+    let named = name
+        .to_lowercase()
+        .replace("officer", "")
+        .replace("engineer", "");
+    WORDS
+        .iter()
+        .find(|(word, _)| named.contains(word))
+        .map(|&(_, kind)| kind)
+}
+
+fn kind_of(
+    index: usize,
+    room: &ShipRoom,
+    machinery: &[&ShipBlocker],
+    top_floor: f64,
+    wheelhouse: bool,
+    doorways: &mut Option<&mut dyn FnMut(usize) -> i32>,
+) -> RoomKind {
+    if let Some(kind) = named(&room.name) {
+        return kind;
+    }
+
+    for blocker in machinery {
+        if (blocker.bottom - room.floor_height).abs() < ON_FLOOR
+            && room.area.has_point(blocker.area.get_center())
+        {
+            return RoomKind::Engine;
+        }
+    }
+
+    let size = room.area.size;
+    if size.x.min(size.y) < CORRIDOR {
+        let passage = match doorways {
+            Some(count) => count(index) >= 2,
+            None => true,
+        };
+        return if passage {
+            RoomKind::Passage
+        } else {
+            RoomKind::Cuddy
+        };
+    }
+
+    let area = size.x * size.y;
+    if room.floor_height >= top_floor && area < SALOON_AREA && !wheelhouse {
+        return RoomKind::Helm;
+    }
+
+    if room.floor_height < 0.0 {
+        return if area >= HOLD_AREA {
+            RoomKind::Hold
+        } else {
+            RoomKind::Steerage
+        };
+    }
+
+    if area >= SALOON_AREA {
+        RoomKind::Saloon
+    } else {
+        RoomKind::Cabin
+    }
+}
