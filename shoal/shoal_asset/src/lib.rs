@@ -1,6 +1,8 @@
 //! Assets: glTF models (meshes, PBR materials, textures) loaded into CPU form, then uploaded
 //! to the renderer once and drawn as many times as wanted.
 
+pub mod figure;
+
 use std::path::Path;
 
 use glam::{Mat4, Vec3, Vec4};
@@ -155,9 +157,11 @@ fn make_orm(occlusion: Option<&Image>, mr: Option<&Image>) -> Image {
     }
 }
 
-/// Load a .glb or .gltf with every node's primitives baked to model space.
-pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
-    let (doc, buffers, images) = gltf::import(path.as_ref())?;
+/// Every material of a document, with the images they use (ORM maps merged in).
+pub(crate) fn materials_and_images(
+    doc: &gltf::Document,
+    images: &[gltf::image::Data],
+) -> Result<(Vec<ModelMaterial>, Vec<Image>), AssetError> {
     let mut out_images: Vec<Image> = images.iter().map(to_rgba8).collect::<Result<_, _>>()?;
 
     // Materials, with ORM images merged on the way.
@@ -209,6 +213,13 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
             orm,
         });
     }
+    Ok((materials, out_images))
+}
+
+/// Load a .glb or .gltf with every node's primitives baked to model space.
+pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
+    let (doc, buffers, images) = gltf::import(path.as_ref())?;
+    let (materials, out_images) = materials_and_images(&doc, &images)?;
 
     let mut parts = Vec::new();
     let mut bmin = Vec3::splat(f32::MAX);
@@ -318,6 +329,31 @@ fn flat_normals(m: &mut MeshData) {
     }
 }
 
+/// Upload images (sRGB where used as base colour) and the materials that use them.
+pub(crate) fn upload_materials(
+    mats: &[ModelMaterial],
+    images: &[Image],
+    r: &mut Renderer,
+) -> Vec<MaterialHandle> {
+    let srgb: Vec<bool> = (0..images.len())
+        .map(|i| mats.iter().any(|m| m.base_color == Some(i)))
+        .collect();
+    let textures: Vec<_> = images
+        .iter()
+        .enumerate()
+        .map(|(i, img)| r.add_texture_rgba8(img.width, img.height, &img.rgba, srgb[i]))
+        .collect();
+    mats.iter()
+        .map(|m| {
+            let mut d = m.desc.clone();
+            d.base_color_tex = m.base_color.map(|i| textures[i]);
+            d.normal_tex = m.normal.map(|i| textures[i]);
+            d.orm_tex = m.orm.map(|i| textures[i]);
+            r.add_material(&d)
+        })
+        .collect()
+}
+
 /// A model living on the GPU: each part's mesh and material handles.
 #[derive(Clone, Debug)]
 pub struct GpuModel {
@@ -331,26 +367,7 @@ pub struct GpuModel {
 impl GpuModel {
     /// Upload every part, image and material of `model`.
     pub fn upload(model: &Model, r: &mut Renderer) -> Self {
-        let srgb: Vec<bool> = (0..model.images.len())
-            .map(|i| model.materials.iter().any(|m| m.base_color == Some(i)))
-            .collect();
-        let textures: Vec<_> = model
-            .images
-            .iter()
-            .enumerate()
-            .map(|(i, img)| r.add_texture_rgba8(img.width, img.height, &img.rgba, srgb[i]))
-            .collect();
-        let materials: Vec<MaterialHandle> = model
-            .materials
-            .iter()
-            .map(|m| {
-                let mut d = m.desc.clone();
-                d.base_color_tex = m.base_color.map(|i| textures[i]);
-                d.normal_tex = m.normal.map(|i| textures[i]);
-                d.orm_tex = m.orm.map(|i| textures[i]);
-                r.add_material(&d)
-            })
-            .collect();
+        let materials = upload_materials(&model.materials, &model.images, r);
         let fallback = r.add_material(&MaterialDesc::default());
         let parts = model
             .parts

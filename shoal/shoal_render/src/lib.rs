@@ -7,6 +7,7 @@ pub mod gpu;
 pub mod lighting;
 pub mod mesh;
 pub mod ocean;
+mod skinned;
 mod targets;
 
 pub use camera::Camera;
@@ -14,6 +15,7 @@ pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
+pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -134,10 +136,10 @@ struct PostU {
     frame: f32,
 }
 
-struct GpuMesh {
-    vertices: wgpu::Buffer,
-    indices: wgpu::Buffer,
-    index_count: u32,
+pub(crate) struct GpuMesh {
+    pub(crate) vertices: wgpu::Buffer,
+    pub(crate) indices: wgpu::Buffer,
+    pub(crate) index_count: u32,
 }
 
 struct GpuMaterial {
@@ -147,6 +149,13 @@ struct GpuMaterial {
 
 struct GpuTexture {
     view: wgpu::TextureView,
+}
+
+struct SkinBatch {
+    mesh: SkinnedMeshHandle,
+    material: MaterialHandle,
+    start: u32,
+    count: u32,
 }
 
 struct Batch {
@@ -206,6 +215,7 @@ pub struct Renderer {
 
     sh_cache: Option<(Vec<f32>, [Vec4; 9])>,
     ocean_gpu: ocean::OceanGpu,
+    skin: skinned::SkinGpu,
     /// The open sea, drawn when set.
     pub ocean: Option<OceanSettings>,
     /// Seconds, for waves and other animated shading.
@@ -233,7 +243,7 @@ pub(crate) fn uniform_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::Bind
     }
 }
 
-fn storage_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
+pub(crate) fn storage_entry(binding: u32, vis: wgpu::ShaderStages) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
         binding,
         visibility: vis,
@@ -661,6 +671,7 @@ impl Renderer {
         );
 
         let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout);
+        let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
             ctx,
             surface_config,
@@ -705,6 +716,7 @@ impl Renderer {
             default_normal: TextureHandle(0),
             sh_cache: None,
             ocean_gpu,
+            skin,
             ocean: None,
             time: 0.0,
         };
@@ -989,8 +1001,26 @@ impl Renderer {
         MaterialHandle(self.materials.len() as u32 - 1)
     }
 
+    pub fn add_skinned_mesh(
+        &mut self,
+        vertices: &[SkinnedVertex],
+        indices: &[u32],
+    ) -> SkinnedMeshHandle {
+        self.skin.add_mesh(&self.ctx.device, vertices, indices)
+    }
+
+    /// Skinned draws for the next frame only, with the joint palette their offsets index.
+    pub fn set_skinned(&mut self, items: &[SkinnedItem], palette: &[Mat4]) {
+        self.skin.pending.clear();
+        self.skin.pending.extend_from_slice(items);
+        self.skin.pending_palette.clear();
+        self.skin
+            .pending_palette
+            .extend(palette.iter().map(|m| m.to_cols_array_2d()));
+    }
+
     /// Sort the items into batches and fill the instance buffer.
-    fn prepare_instances(&mut self, items: &[DrawItem]) -> Vec<Batch> {
+    fn prepare_instances(&mut self, items: &[DrawItem]) -> (Vec<Batch>, Vec<SkinBatch>) {
         let mut order: Vec<u32> = (0..items.len() as u32).collect();
         order.sort_unstable_by_key(|&i| {
             let it = &items[i as usize];
@@ -1016,6 +1046,31 @@ impl Renderer {
                 }),
             }
         }
+        // Skinned items follow, batched the same way; the palette offset rides in the
+        // normal matrix's unused fourth column.
+        let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
+        sk.sort_by_key(|it| (it.material, it.mesh));
+        let mut skin_batches: Vec<SkinBatch> = Vec::new();
+        for it in &sk {
+            let mut normal = [[0.0f32; 4]; 4];
+            normal[3][0] = it.palette_offset as f32;
+            self.instance_scratch.push(InstanceU {
+                model: it.transform.to_cols_array_2d(),
+                normal,
+            });
+            let n = self.instance_scratch.len() as u32 - 1;
+            match skin_batches.last_mut() {
+                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                _ => skin_batches.push(SkinBatch {
+                    mesh: it.mesh,
+                    material: it.material,
+                    start: n,
+                    count: 1,
+                }),
+            }
+        }
+        self.skin.pending = sk;
+        self.skin.upload_palette(&self.ctx.device, &self.ctx.queue);
         let needed = self.instance_scratch.len().max(1) as u64;
         if needed > self.instance_capacity {
             self.instance_capacity = needed.next_power_of_two();
@@ -1043,7 +1098,7 @@ impl Renderer {
                 bytemuck::cast_slice(&self.instance_scratch),
             );
         }
-        batches
+        (batches, skin_batches)
     }
 
     fn sky_sh(&mut self, light: &Lighting) -> [Vec4; 9] {
@@ -1134,7 +1189,7 @@ impl Renderer {
         light: &Lighting,
         output: &wgpu::TextureView,
     ) -> (wgpu::CommandBuffer, FrameStats) {
-        let batches = self.prepare_instances(items);
+        let (batches, skin_batches) = self.prepare_instances(items);
         self.write_globals(cam, light);
         let mut stats = FrameStats::default();
         let mut enc = self
@@ -1170,6 +1225,21 @@ impl Renderer {
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
                 stats.draw_calls += 1;
+            }
+            if !skin_batches.is_empty() {
+                pass.set_pipeline(&self.skin.shadow);
+                pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
+                pass.set_bind_group(1, &self.skin.palette_group, &[]);
+                for b in &skin_batches {
+                    if !self.materials[b.material.0 as usize].casts_shadow {
+                        continue;
+                    }
+                    let m = &self.skin.meshes[b.mesh.0 as usize];
+                    pass.set_vertex_buffer(0, m.vertices.slice(..));
+                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    stats.draw_calls += 1;
+                }
             }
         }
 
@@ -1211,6 +1281,22 @@ impl Renderer {
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += self.mesh_triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+            }
+            if !skin_batches.is_empty() {
+                pass.set_pipeline(&self.skin.pbr);
+                pass.set_bind_group(0, &self.frame_bind_group, &[]);
+                pass.set_bind_group(2, &self.skin.palette_group, &[]);
+                for b in &skin_batches {
+                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    let m = &self.skin.meshes[b.mesh.0 as usize];
+                    pass.set_vertex_buffer(0, m.vertices.slice(..));
+                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    stats.draw_calls += 1;
+                    stats.instances += b.count;
+                    stats.triangles +=
+                        self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+                }
             }
             if self.ocean.is_some() {
                 self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
@@ -1283,6 +1369,8 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
         self.frame += 1;
+        self.skin.pending.clear();
+        self.skin.pending_palette.clear();
         (enc.finish(), stats)
     }
 
