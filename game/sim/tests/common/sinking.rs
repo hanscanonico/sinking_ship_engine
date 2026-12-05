@@ -3,14 +3,18 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};
+use sim::ship_blocker::BlockerShape;
 use sim::sink_event::EventKind;
+use sim::sinking::must_sink::{Choice, MustSink};
 use sim::sinking::{HitBands, IcebergHit, SeaPhysics};
 use sim::{BrawlRules, Fleet, MatchConfig, MatchRules, PropKinds, ShipLayout, SinkEvent};
-use sim::{SinkKeyframe, SinkScenario};
+use sim::{IndexRules, Rect2, SeedStreams, SinkKeyframe, SinkScenario, SinkSchedule, Surfaces};
+use sim::{Vec2, Vec3};
 
 /// The Data folder, as a path the loaders take.
 pub fn root() -> String {
@@ -195,4 +199,100 @@ pub fn config(
         Arc::new(sinking.unwrap_or_else(calm)),
         0,
     )
+}
+
+/// The spatial indexes' cells as the Data folder has them.
+pub fn grid() -> Arc<IndexRules> {
+    Arc::new(IndexRules::load_default(&root()).unwrap_or_else(|error| panic!("{error}")))
+}
+
+/// SimFixtures.match_hit: the steamer's match hit on a seed in her open sea, as the must-sink
+/// rule chooses it; worked out once per seed for every test of the binary.
+pub fn match_hit(seed: i64) -> Arc<Choice> {
+    static MATCH_HITS: OnceLock<Mutex<HashMap<i64, Arc<Choice>>>> = OnceLock::new();
+    let hits = MATCH_HITS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut hits = hits.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(hits.entry(seed).or_insert_with(|| {
+        MustSink::choose(
+            &Arc::new(super::flooding::structure("steamer")),
+            &Arc::new(scenario("steamer_open_sea")),
+            &SeedStreams::derive(seed, "sink"),
+            &Arc::new(sea()),
+        )
+    }))
+}
+
+/// TestData.MatchSchedule: a layout's schedule as a match builds it — on her structure, the
+/// Data folder's sea, a choice when given, her funnels' falls placed — calm unless a sinking
+/// is (C#'s default seed is 1).
+pub fn match_schedule(
+    layout: &Arc<ShipLayout>,
+    sinking: Option<SinkScenario>,
+    seed: i64,
+    chosen: Option<Arc<Choice>>,
+) -> SinkSchedule {
+    let mut schedule = SinkSchedule::new(
+        Arc::new(sinking.unwrap_or_else(calm)),
+        layout.freeboard,
+        Some(SeedStreams::derive(seed, "sink")),
+        layout.structure.clone(),
+        None,
+        chosen,
+        Some(root()),
+    );
+    schedule.place_falls(layout, rules().railing_height, &grid());
+    schedule
+}
+
+/// SimFixtures.platform_named: the index of a layout's platform by its name.
+pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
+    layout
+        .platforms
+        .iter()
+        .position(|platform| platform.name == platform_name)
+        .map_or(Surfaces::NONE, |index| index as i32)
+}
+
+/// TestData.SurfacePoints: the corners of every surface of a layout — each platform's and
+/// blocker's top, each ramp's end edges — at their heights.
+pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
+    let mut feet = Vec::new();
+    let mut heights = Vec::new();
+    for platform in &layout.platforms {
+        feet.push(platform.area);
+        heights.push(platform.height);
+    }
+
+    for blocker in &layout.blockers {
+        let reach = Vec2::new(blocker.radius, blocker.radius).held();
+        let corner = (blocker.centre - reach).held();
+        feet.push(if blocker.shape == BlockerShape::Box {
+            blocker.area
+        } else {
+            Rect2::new(corner, reach * 2.0)
+        });
+        heights.push(blocker.top);
+    }
+
+    let mut points = Vec::new();
+    for (area, &height) in feet.iter().zip(&heights) {
+        for corner in [
+            area.position,
+            area.end(),
+            Vec2::new(area.position.x, area.end().y),
+            Vec2::new(area.end().x, area.position.y),
+        ] {
+            points.push(Vec3::new(corner.x, height, corner.y).held());
+        }
+    }
+
+    for ramp in &layout.ramps {
+        for end in 0..2 {
+            for corner in ramp.end_edge(end) {
+                points.push(Vec3::new(corner.x, ramp.end_point(end).y, corner.y).held());
+            }
+        }
+    }
+
+    points
 }
