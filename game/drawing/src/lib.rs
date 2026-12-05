@@ -12,6 +12,7 @@ pub mod bodywork;
 pub mod cell_shapes;
 pub mod cornices;
 pub mod cover;
+pub mod deck_lids;
 pub mod deckhead_beams;
 pub mod drawn_apart;
 pub mod eaves;
@@ -34,6 +35,7 @@ pub mod sail_rig;
 pub mod shell_lining;
 pub mod ship_drawing;
 pub mod stair_fittings;
+pub mod waist_lids;
 
 pub use mesh_builder::{Chunk, DrawVertex, MeshBuilder};
 pub use paint::{Finish, Lining, ShipPaint};

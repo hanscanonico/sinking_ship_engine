@@ -24,7 +24,7 @@ use sim::vec3::Vec3;
 use std::sync::Arc;
 
 /// How a room's beams are made.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Make {
     None,
     Steel,
