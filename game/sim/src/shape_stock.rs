@@ -151,6 +151,16 @@ impl ShapeStock {
         self.stock().made.contains_key(key)
     }
 
+    /// The shape kept under a key as it is kept, still kept; `None` when none is: C#'s
+    /// `Take<object>`, which hands back a shape of any type (what a test reads).
+    pub fn kept(&self, key: &str) -> Option<Stocked> {
+        if let Some(into) = self.taken_in_by() {
+            return into.kept(key);
+        }
+
+        self.stock().made.get(key).cloned()
+    }
+
     /// A stock of its own holding every shape this one holds, for a warmer to build into on another thread while this one is asked on its own (ShapeWarmer.Rest): this one takes in what it builds there afterwards (TakeIn).
     pub fn aside(&self) -> Arc<ShapeStock> {
         if let Some(into) = self.taken_in_by() {

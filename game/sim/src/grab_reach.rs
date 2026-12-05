@@ -27,6 +27,24 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
+/// An entry of the props a press reads (C#'s `IReadOnlyList<PropState?>`): the match's own,
+/// every one there, or a snapshot's (PropState.SomeOf), only the holdable ones there.
+pub trait PropSlot {
+    fn prop(&self) -> Option<&PropState>;
+}
+
+impl PropSlot for PropState {
+    fn prop(&self) -> Option<&PropState> {
+        Some(self)
+    }
+}
+
+impl PropSlot for Option<PropState> {
+    fn prop(&self) -> Option<&PropState> {
+        self.as_ref()
+    }
+}
+
 /// What one Grab press does (Press): one of these at most; -1 for each it does not do.
 #[derive(Clone, Debug)]
 pub struct Pressed {
@@ -90,7 +108,7 @@ impl GrabReach {
         height: f64,
         held: i32,
         aboard: &[BonusState],
-        props: &[Option<PropState>],
+        props: &[impl PropSlot],
         surfaces: &Surfaces,
     ) -> Pressed {
         let mut made = Pressed {
@@ -170,7 +188,7 @@ impl GrabReach {
         player: &PlayerState,
         up: i32,
         height: f64,
-        props: &[Option<PropState>],
+        props: &[impl PropSlot],
         layout: &Arc<ShipLayout>,
         rules: &Arc<BrawlRules>,
         surfaces: &Surfaces,
@@ -192,7 +210,7 @@ impl GrabReach {
         };
         for &index in indices {
             let candidate = props[index as usize]
-                .as_ref()
+                .prop()
                 .expect("a holdable prop asked of");
             if candidate.holder == player.seat {
                 return -1;
