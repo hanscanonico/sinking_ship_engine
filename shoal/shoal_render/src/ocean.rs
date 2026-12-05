@@ -181,38 +181,6 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
     (verts, idx)
 }
 
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn waves_never_loop() {
-        let o = OceanSettings {
-            choppiness: 1.0,
-            ..Default::default()
-        };
-        let sum: f32 = o
-            .waves()
-            .iter()
-            .map(|w| w.steepness * w.k * w.amplitude)
-            .sum();
-        assert!(sum <= 1.0 + 1e-4, "sum of Q*k*A = {sum}");
-    }
-
-    #[test]
-    fn grid_faces_up() {
-        let (v, idx) = polar_grid(100.0, 32);
-        for t in idx.chunks(3) {
-            let p: Vec<Vec3> = t
-                .iter()
-                .map(|&i| Vec3::new(v[i as usize][0], 0.0, v[i as usize][1]))
-                .collect();
-            let n = (p[1] - p[0]).cross(p[2] - p[0]);
-            assert!(n.y >= 0.0, "a sea triangle faces down");
-        }
-    }
-}
-
 /// The sea's GPU side: pipeline, grid and uniform.
 pub(crate) struct OceanGpu {
     pipeline: wgpu::RenderPipeline,
@@ -316,5 +284,37 @@ impl OceanGpu {
         pass.set_vertex_buffer(0, self.vertices.slice(..));
         pass.set_index_buffer(self.indices.slice(..), wgpu::IndexFormat::Uint32);
         pass.draw_indexed(0..self.index_count, 0, 0..1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn waves_never_loop() {
+        let o = OceanSettings {
+            choppiness: 1.0,
+            ..Default::default()
+        };
+        let sum: f32 = o
+            .waves()
+            .iter()
+            .map(|w| w.steepness * w.k * w.amplitude)
+            .sum();
+        assert!(sum <= 1.0 + 1e-4, "sum of Q*k*A = {sum}");
+    }
+
+    #[test]
+    fn grid_faces_up() {
+        let (v, idx) = polar_grid(100.0, 32);
+        for t in idx.chunks(3) {
+            let p: Vec<Vec3> = t
+                .iter()
+                .map(|&i| Vec3::new(v[i as usize][0], 0.0, v[i as usize][1]))
+                .collect();
+            let n = (p[1] - p[0]).cross(p[2] - p[0]);
+            assert!(n.y >= 0.0, "a sea triangle faces down");
+        }
     }
 }

@@ -1122,6 +1122,9 @@ impl Renderer {
         self.ctx
             .queue
             .write_buffer(&self.post, 0, bytemuck::bytes_of(&p));
+        if let Some(o) = &self.ocean {
+            self.ocean_gpu.write(&self.ctx.queue, o);
+        }
     }
 
     fn encode(
