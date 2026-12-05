@@ -5,8 +5,7 @@
 //! events — survives only as a test fixture (tests/fixtures/sinking/): a scenario with neither
 //! a hit's bands nor an explicit hit plays its keyframes.
 //!
-//! Ported from the C# `SinkScenario.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `SinkScenario.cs`.
 
 use crate::sim_rng::SimRng;
 use crate::sink_event::SinkEvent;
@@ -81,31 +80,101 @@ impl Default for SinkScenario {
 impl SinkScenario {
     /// A copy of the scenario, as the Godot game duplicates one: its numbers its own, its keyframes and events lists of its own of the same ones, its hit's bands, its explicit hit and its pacing the same ones.
     pub fn copy(&self) -> Arc<SinkScenario> {
-        todo!()
+        Arc::new(self.clone())
     }
 
     /// How the sinking is paced (Q20): its own pacing, or the shared one, read from the Data folder at a path.
     pub fn paced(&self, data_root: &str) -> Arc<SinkPacing> {
-        todo!()
+        match &self.pacing {
+            Some(pacing) => pacing.clone(),
+            None => Arc::new(
+                SinkPacing::load_default(data_root).unwrap_or_else(|error| panic!("{error}")),
+            ),
+        }
     }
 
     /// Whether a match's sea is drawn: a band of waves, not a still sea.
     pub fn has_waves(&self) -> bool {
-        todo!()
+        self.wave_height != Vec2::ZERO
     }
 
     /// The sea's wave height for a match, drawn from the sinking stream when it has waves — nothing drawn, and 0, for a still sea.
     pub fn draw_wave_height(&self, sink_stream: &mut SimRng) -> f64 {
-        todo!()
+        if !self.has_waves() {
+            return 0.0;
+        }
+
+        sink_stream.randf_range(self.wave_height.x, self.wave_height.y)
     }
 
     /// Whether the physics plays this scenario, rather than its keyframes.
     pub fn is_physical(&self) -> bool {
-        todo!()
+        self.hit.is_some() || self.explicit_hit.is_some()
     }
 
     /// Every reason this scenario cannot run; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found: Vec<String> = Vec::new();
+        if self.starts_at < 0.0 {
+            found.push("sinking: starts_at must not be negative".to_string());
+        }
+
+        if !self.is_physical() && self.keyframes.is_empty() {
+            found.push("sinking: no keyframes and no hit".to_string());
+        }
+
+        // A loaded list never holds a null keyframe or event (sim-architecture.md), so the
+        // C#'s "an empty keyframe" and "an empty event" cannot arise.
+        let mut previous = f64::NEG_INFINITY;
+        for keyframe in &self.keyframes {
+            if keyframe.at < 0.0 || keyframe.at <= previous {
+                found.push("sinking: keyframe times must start at 0 or later and rise".to_string());
+            }
+
+            previous = keyframe.at;
+        }
+
+        for sink_event in &self.events {
+            found.extend(sink_event.problems());
+        }
+
+        if let Some(hit) = &self.hit {
+            found.extend(hit.problems());
+        }
+
+        if self.sea_depth < 0.0 {
+            found.push("sinking: the sea's depth must not be negative".to_string());
+        } else if self.is_physical() && self.sea_depth == 0.0 {
+            found.push("sinking: the physics needs a sea deeper than 0".to_string());
+        }
+
+        if self.wave_height.x < 0.0 || self.wave_height.y < self.wave_height.x {
+            found.push("sinking: the waves' band must run up from 0 or more".to_string());
+        }
+
+        if self.is_physical() && (self.clock <= 0.0 || self.bake_cap <= 0.0) {
+            found.push("sinking: the physics needs a clock and a bake's cap".to_string());
+        }
+
+        if let Some(pacing) = &self.pacing {
+            found.extend(pacing.problems());
+        }
+
+        if self.sinks_within < 0.0 {
+            found.push("sinking: the bound she sinks within must not be negative".to_string());
+        }
+
+        if self.quick_redraws < 0 || self.bakes < 0 || self.rungs < 0 || self.spare_deck < 0.0 {
+            found.push("sinking: the must-sink rule's bounds must not be negative".to_string());
+        }
+
+        if self.quick_failing <= 0.0 || self.quick_failing > 1.0 {
+            found.push(
+                "sinking: the quick check's share of a failure's head must be within 0…1"
+                    .to_string(),
+            );
+        }
+
+        found
     }
 }

@@ -2,12 +2,21 @@
 //! its kind and the spot it lies at. It never moves: it lies at its spot until it is taken, or
 //! lost to the sea (#311). Every field is in the snapshot (D5).
 //!
-//! Ported from the C# `BonusState.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `BonusState.cs`.
 
 use crate::snapshot_field;
+use crate::snapshot_field::field;
+use crate::snapshot_field::Kind;
+use crate::snapshot_field::Row;
+use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
-use crate::snapshot_field::SnapshotField;
+
+/// What ToDict() carries, one row per key in its order (SnapshotField).
+pub(crate) static BONUS_FIELDS: [Row; 3] = [
+    Row::new("planned", Kind::Int),
+    Row::new("kind", Kind::Int),
+    Row::new("spot", Kind::Int),
+];
 
 /// A bonus aboard (#307), as the match has it: which of the plan's bonuses it is (BonusPlan), its kind and the spot it lies at. It never moves: it lies at its spot until it is taken, or lost to the sea (#311). Every field is in the snapshot (D5).
 #[derive(Clone, Debug)]
@@ -24,19 +33,31 @@ impl BonusState {
     /// What ToDict() carries, one row per key in its order (SnapshotField).
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
-        todo!()
+        &BONUS_FIELDS
     }
 
     /// C# defaults: planIndex = -1, kindIndex = 0, spotIndex = 0.
     pub fn new(plan_index: i32, kind_index: i32, spot_index: i32) -> Self {
-        todo!()
+        BonusState {
+            planned: plan_index,
+            kind: kind_index,
+            spot: spot_index,
+        }
     }
 
     pub fn from_dict(entry: &Snapshot) -> BonusState {
-        todo!()
+        BonusState::new(
+            field(entry, "planned").as_i32(),
+            field(entry, "kind").as_i32(),
+            field(entry, "spot").as_i32(),
+        )
     }
 
     pub fn to_dict(&self) -> Snapshot {
-        todo!()
+        let mut entry = Snapshot::with_capacity(3);
+        entry.insert("planned".into(), SnapValue::Int(self.planned));
+        entry.insert("kind".into(), SnapValue::Int(self.kind));
+        entry.insert("spot".into(), SnapValue::Int(self.spot));
+        entry
     }
 }

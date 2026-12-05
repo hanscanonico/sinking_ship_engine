@@ -2,9 +2,9 @@
 //! match through here: one frame per seat in seat order, the sim steps, the frames go to the
 //! log, the snapshot goes to the digest and to every source.
 //!
-//! Ported from the C# `MatchRunner.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `MatchRunner.cs`.
 
+use crate::input_frame::InputFrame;
 use crate::input_log::InputLog;
 use crate::input_source::InputSource;
 use crate::match_sim::MatchSim;
@@ -26,23 +26,80 @@ pub struct MatchRunner {
 impl MatchRunner {
     /// sources holds one source per seat, indexed by seat id.
     pub fn new(match_sim: MatchSim, sources: Vec<Box<dyn InputSource>>) -> Self {
-        todo!()
+        if sources.len() as i32 != match_sim.config.seats {
+            panic!("one input source per seat");
+        }
+
+        let mut sim = match_sim;
+        let input_log = InputLog::new(Some(&sim.config), sim.state.tick);
+        let snapshot = sim.snapshot();
+        let mut digest = SnapshotDigest::new();
+        digest.add(&snapshot, sim.is_over());
+        let mut runner = MatchRunner {
+            sim,
+            input_log,
+            digest,
+            snapshot,
+            sources,
+        };
+        runner.show();
+        runner
+    }
+
+    /// Starts this runner again where its sim now stands, as C#'s `new MatchRunner(sim,
+    /// sources)` over the same sim and sources does (ReplayTimeline.Seek): a log and digest from
+    /// here, the snapshot taken and shown anew.
+    pub(crate) fn restart(&mut self) {
+        self.input_log = InputLog::new(Some(&self.sim.config), self.sim.state.tick);
+        self.snapshot = self.sim.snapshot();
+        self.digest = SnapshotDigest::new();
+        self.digest.add(&self.snapshot, self.sim.is_over());
+        self.show();
     }
 
     pub fn is_over(&self) -> bool {
-        todo!()
+        self.sim.is_over()
     }
 
     pub fn tick(&self) -> i32 {
-        todo!()
+        self.sim.state.tick
     }
 
     pub fn step(&mut self) -> Vec<SimEvent> {
-        todo!()
+        if self.sim.is_over() {
+            return Vec::new();
+        }
+
+        let tick_now = self.sim.state.tick;
+        let mut frames: Vec<Option<InputFrame>> = Vec::with_capacity(self.sources.len());
+        for source in &mut self.sources {
+            frames.push(source.next_frame(tick_now));
+        }
+
+        self.input_log.record(tick_now, &frames);
+        let events = self.sim.step(&frames);
+        self.snapshot = self.sim.snapshot();
+        self.digest.add(&self.snapshot, self.sim.is_over());
+        self.show();
+        events
     }
 
     /// Steps until the match ends or so many more ticks have run; returns every event, in order.
     pub fn run(&mut self, max_ticks: i32) -> Vec<SimEvent> {
-        todo!()
+        let mut events = Vec::new();
+        let stop = self.sim.state.tick + max_ticks;
+        while !self.sim.is_over() && self.sim.state.tick < stop {
+            events.extend(self.step());
+        }
+
+        events
+    }
+
+    /// Shows every source the latest snapshot and the pose it stands in.
+    fn show(&mut self) {
+        let pose = self.sim.pose();
+        for source in &mut self.sources {
+            source.observe(&self.snapshot, &pose);
+        }
     }
 }
