@@ -1,0 +1,124 @@
+// Local lights for the PBR pass: clustered point and spot lights in candela, with cube
+// shadows from the atlas for the ones given a slot.
+
+struct LocalLightU {
+    pos_range: vec4<f32>,   // world position, range (m)
+    color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
+    dir: vec4<f32>,         // spot axis (world), w = cos outer angle
+    params: vec4<f32>,      // x = cos inner angle, y = source radius (m), z = shadow slot (-1 none)
+};
+struct ShadowSlotU {
+    rot0: vec4<f32>,        // world -> light frame rotation rows, w of rot0 = near
+    rot1: vec4<f32>,        // w = far (the light's range)
+    rot2: vec4<f32>,        // w = tan of the half field of view of a face (guard band included)
+};
+struct LightGrid {
+    grid: vec4<u32>,        // tiles x, tiles y, slices, max lights per cluster
+    depth: vec4<f32>,       // near, far, slices / log(far / near), atlas tiles per row
+    tile: vec4<f32>,        // tile size in pixels x, y, atlas texel size, -
+};
+@group(0) @binding(7) var<storage, read> local_lights: array<LocalLightU>;
+@group(0) @binding(8) var<storage, read> cluster_items: array<u32>;
+@group(0) @binding(9) var<storage, read> shadow_slots: array<ShadowSlotU>;
+@group(0) @binding(10) var<uniform> lgrid: LightGrid;
+@group(0) @binding(11) var point_atlas: texture_depth_2d;
+
+// Cube face (forward, up) in the light's own frame; face k of slot s is tile 6s + k.
+fn face_axes(f: u32) -> mat2x3<f32> {
+    switch f {
+        case 0u: { return mat2x3<f32>(vec3<f32>(1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0)); }
+        case 1u: { return mat2x3<f32>(vec3<f32>(-1.0, 0.0, 0.0), vec3<f32>(0.0, 1.0, 0.0)); }
+        case 2u: { return mat2x3<f32>(vec3<f32>(0.0, 1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0)); }
+        case 3u: { return mat2x3<f32>(vec3<f32>(0.0, -1.0, 0.0), vec3<f32>(0.0, 0.0, 1.0)); }
+        case 4u: { return mat2x3<f32>(vec3<f32>(0.0, 0.0, 1.0), vec3<f32>(0.0, 1.0, 0.0)); }
+        default: { return mat2x3<f32>(vec3<f32>(0.0, 0.0, -1.0), vec3<f32>(0.0, 1.0, 0.0)); }
+    }
+}
+
+fn point_shadow(slot: u32, to_frag_world: vec3<f32>) -> f32 {
+    let s = shadow_slots[slot];
+    let d = vec3<f32>(dot(s.rot0.xyz, to_frag_world), dot(s.rot1.xyz, to_frag_world), dot(s.rot2.xyz, to_frag_world));
+    let a = abs(d);
+    var face = 0u;
+    if (a.x >= a.y && a.x >= a.z) { face = select(1u, 0u, d.x > 0.0); }
+    else if (a.y >= a.z) { face = select(3u, 2u, d.y > 0.0); }
+    else { face = select(5u, 4u, d.z > 0.0); }
+    let ax = face_axes(face);
+    let fw = ax[0];
+    let up = ax[1];
+    let rt = cross(fw, up);
+    let dist = dot(d, fw);
+    let tanh = s.rot2.w;
+    let ndc = vec2<f32>(dot(d, rt), dot(d, up)) / (dist * tanh);
+    let near = s.rot0.w;
+    let far = s.rot1.w;
+    let depth = far / (far - near) - near * far / ((far - near) * dist);
+    let tile = slot * 6u + face;
+    let per_row = u32(lgrid.depth.w);
+    let tile_xy = vec2<f32>(f32(tile % per_row), f32(tile / per_row));
+    let uv = (tile_xy + vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)) / lgrid.depth.w;
+    let ts = lgrid.tile.z;
+    var sum = 0.0;
+    for (var y = -0.5; y <= 0.5; y = y + 1.0) {
+        for (var x = -0.5; x <= 0.5; x = x + 1.0) {
+            sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + vec2<f32>(x, y) * ts, depth);
+        }
+    }
+    return sum * 0.25;
+}
+
+fn local_light_radiance(
+    frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
+    v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32,
+) -> vec3<f32> {
+    let tx = min(u32(frag_xy.x / lgrid.tile.x), lgrid.grid.x - 1u);
+    let ty = min(u32(frag_xy.y / lgrid.tile.y), lgrid.grid.y - 1u);
+    var sl = 0u;
+    if (view_z > lgrid.depth.x) {
+        sl = min(u32(log(view_z / lgrid.depth.x) * lgrid.depth.z), lgrid.grid.z - 1u);
+    }
+    let cluster = (sl * lgrid.grid.y + ty) * lgrid.grid.x + tx;
+    let base = cluster * (lgrid.grid.w + 1u);
+    let count = cluster_items[base];
+    let nv = max(dot(n, v), 1e-4);
+    var col = vec3<f32>(0.0);
+    for (var k = 0u; k < count; k = k + 1u) {
+        let li = local_lights[cluster_items[base + 1u + k]];
+        let to_light = li.pos_range.xyz - world;
+        let d2 = dot(to_light, to_light);
+        let r = li.pos_range.w;
+        if (d2 >= r * r) { continue; }
+        let l = to_light * inverseSqrt(max(d2, 1e-8));
+        let nl = dot(n, l);
+        if (nl <= 0.0) { continue; }
+        // Windowed inverse square (Karis), no nearer than the bulb's own radius.
+        let src = li.params.y;
+        let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
+        var atten = w * w / max(d2, src * src);
+        if (li.color.w > 0.5) {
+            let cd = dot(-l, li.dir.xyz);
+            atten *= smoothstep(li.dir.w, li.params.x, cd);
+        }
+        if (atten <= 0.0) { continue; }
+        if (li.params.z >= 0.0) {
+            // Offset along the surface normal by ~1.5 shadow texels at this distance.
+            let dist = sqrt(d2);
+            let s = shadow_slots[u32(li.params.z)];
+            let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
+            let p = world + geo_n * texel * 1.5;
+            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz);
+        }
+        // GGX with the source's size widening the lobe (Karis' sphere-light normalisation).
+        let h = normalize(v + l);
+        let nh = max(dot(n, h), 0.0);
+        let vh = max(dot(v, h), 0.0);
+        let a = rough * rough;
+        let a_src = clamp(a + src / (2.0 * sqrt(d2)), 0.0, 1.0);
+        let norm = (a / a_src) * (a / a_src);
+        let f = f_schlick(f0, vh);
+        let spec = d_ggx(nh, a_src) * norm * v_smith(nv, nl, a) * f;
+        let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
+        col += (kd + spec) * li.color.rgb * atten * nl;
+    }
+    return col;
+}

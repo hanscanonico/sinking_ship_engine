@@ -1,0 +1,696 @@
+//! Local lights: clustered point and spot lights in photometric units (ADR 0002), with cube
+//! shadows cached in an atlas.
+//!
+//! A shadowed light renders its six faces in its own frame (`LightShadow::frame`), so a lamp
+//! that rides with the geometry around it — a ship's lamp in her rooms — keeps its shadow
+//! however she moves; it is drawn again only when its `version` changes.
+
+use std::collections::HashMap;
+
+use bytemuck::{Pod, Zeroable};
+use glam::{Mat4, Quat, Vec3, Vec4};
+
+use crate::cull::Frustum;
+
+pub const MAX_LIGHTS: usize = 1024;
+pub const MAX_PER_CLUSTER: u32 = 96;
+pub const CLUSTERS: (u32, u32, u32) = (16, 9, 24);
+pub const CLUSTER_NEAR: f32 = 0.5;
+pub const CLUSTER_FAR: f32 = 400.0;
+pub const ATLAS_SIZE: u32 = 4096;
+pub const FACE_SIZE: u32 = 256;
+const PER_ROW: u32 = ATLAS_SIZE / FACE_SIZE;
+/// Shadow slots (six faces each) the atlas holds.
+pub const SHADOW_SLOTS: usize = ((PER_ROW * PER_ROW) / 6) as usize;
+/// A face's half field of view, widened so PCF taps at its edge stay in its tile.
+pub(crate) const FACE_TAN: f32 = 1.0 + 3.0 / FACE_SIZE as f32;
+pub(crate) const SHADOW_NEAR: f32 = 0.05;
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LightKind {
+    Point,
+    /// Cone half-angles as cosines: full intensity inside `inner_cos`, none outside `outer_cos`.
+    Spot {
+        inner_cos: f32,
+        outer_cos: f32,
+    },
+}
+
+/// A cube shadow the light keeps, drawn in `frame` (the rotation of whatever it is fixed to).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LightShadow {
+    pub frame: Quat,
+    /// Bump when what is around the light changes in its frame; the shadow is redrawn.
+    pub version: u64,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LocalLight {
+    /// Stable identity: the shadow cache follows it.
+    pub id: u64,
+    pub kind: LightKind,
+    pub position: Vec3,
+    /// Spot axis (unused for points).
+    pub direction: Vec3,
+    /// Linear RGB, brightest channel ~1 (see `kelvin`).
+    pub color: Vec3,
+    /// Luminous intensity, candela.
+    pub intensity: f32,
+    /// Where its light is cut off, metres.
+    pub range: f32,
+    /// The emitter's radius (a bulb's globe), metres: softens highlights and close falloff.
+    pub radius: f32,
+    pub shadow: Option<LightShadow>,
+}
+
+/// Candela of an isotropic source of `lumens` (a bare bulb; also HDRP's spot convention).
+pub fn lumens_to_candela(lumens: f32) -> f32 {
+    lumens / (4.0 * std::f32::consts::PI)
+}
+
+/// Linear RGB of a black body at `kelvin`, brightest channel 1 (Tanner Helland's fit).
+pub fn kelvin(kelvin: f32) -> Vec3 {
+    let t = kelvin.clamp(1000.0, 40000.0) / 100.0;
+    let r = if t <= 66.0 {
+        255.0
+    } else {
+        329.698_73 * (t - 60.0).powf(-0.133_204_76)
+    };
+    let g = if t <= 66.0 {
+        99.470_8 * t.ln() - 161.119_57
+    } else {
+        288.122_16 * (t - 60.0).powf(-0.075_514_85)
+    };
+    let b = if t >= 66.0 {
+        255.0
+    } else if t <= 19.0 {
+        0.0
+    } else {
+        138.517_73 * (t - 10.0).ln() - 305.044_8
+    };
+    let srgb = Vec3::new(r, g, b).clamp(Vec3::ZERO, Vec3::splat(255.0)) / 255.0;
+    let lin = srgb.map(|c| {
+        if c <= 0.04045 {
+            c / 12.92
+        } else {
+            ((c + 0.055) / 1.055).powf(2.4)
+        }
+    });
+    lin / lin.max_element().max(1e-6)
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+pub(crate) struct LocalLightU {
+    pos_range: [f32; 4],
+    color: [f32; 4],
+    dir: [f32; 4],
+    params: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+struct ShadowSlotU {
+    rot0: [f32; 4],
+    rot1: [f32; 4],
+    rot2: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct ClusterParamsU {
+    grid: [u32; 4],
+    depth: [f32; 4],
+    proj: [f32; 4],
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable)]
+struct LightGridU {
+    grid: [u32; 4],
+    depth: [f32; 4],
+    tile: [f32; 4],
+}
+
+/// Face k's (forward, up) in the light's frame: the table `lights.wgsl` samples with.
+pub(crate) const FACES: [(Vec3, Vec3); 6] = [
+    (Vec3::X, Vec3::Y),
+    (Vec3::NEG_X, Vec3::Y),
+    (Vec3::Y, Vec3::Z),
+    (Vec3::NEG_Y, Vec3::Z),
+    (Vec3::Z, Vec3::Y),
+    (Vec3::NEG_Z, Vec3::Y),
+];
+
+/// The view-projection that draws face `face` of a light at `pos` in `frame`.
+pub(crate) fn face_matrix(pos: Vec3, frame: Quat, face: usize, range: f32) -> Mat4 {
+    let (f, u) = FACES[face];
+    let view = glam::camera::rh::view::look_to_mat4(pos, frame * f, frame * u);
+    let fov = 2.0 * FACE_TAN.atan();
+    let proj = glam::camera::rh::proj::directx::perspective(
+        fov,
+        1.0,
+        SHADOW_NEAR,
+        range.max(SHADOW_NEAR * 2.0),
+    );
+    proj * view
+}
+
+/// Atlas rectangle (x, y, size) of face `face` of slot `slot`, in texels.
+pub(crate) fn face_rect(slot: usize, face: usize) -> (u32, u32, u32) {
+    let tile = slot as u32 * 6 + face as u32;
+    (
+        (tile % PER_ROW) * FACE_SIZE,
+        (tile / PER_ROW) * FACE_SIZE,
+        FACE_SIZE,
+    )
+}
+
+#[derive(Clone, Copy, Debug)]
+struct SlotState {
+    id: u64,
+    version: u64,
+    frame: Quat,
+    range: f32,
+    drawn: bool,
+    last_used: u64,
+}
+
+/// A face to draw into the atlas this frame.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct FaceJob {
+    pub slot: usize,
+    pub face: usize,
+    pub view_proj: Mat4,
+    pub light_pos: Vec3,
+    pub range: f32,
+}
+
+/// What the renderer should do with lights this frame.
+pub(crate) struct LightFrame {
+    pub faces: Vec<FaceJob>,
+    pub lights: u32,
+    pub shadowed: u32,
+}
+
+pub(crate) struct LightsGpu {
+    pub lights_buf: wgpu::Buffer,
+    pub clusters_buf: wgpu::Buffer,
+    pub slots_buf: wgpu::Buffer,
+    pub grid_buf: wgpu::Buffer,
+    spheres_buf: wgpu::Buffer,
+    cluster_params: wgpu::Buffer,
+    cluster_group: wgpu::BindGroup,
+    cluster_pipeline: wgpu::ComputePipeline,
+    pub atlas_view: wgpu::TextureView,
+    pub face_uniforms: wgpu::Buffer,
+    pub face_group: wgpu::BindGroup,
+    pub face_layout: wgpu::BindGroupLayout,
+    slots: Vec<Option<SlotState>>,
+    pub lights: Vec<LocalLight>,
+    frame_no: u64,
+    /// Faces drawn into the atlas at most per frame (six per light).
+    pub face_budget: usize,
+    /// How many lights at most keep shadows (nearest the eye first).
+    pub max_shadowed: usize,
+    /// Lights farther than this from the eye cast no shadow.
+    pub shadow_distance: f32,
+}
+
+pub(crate) const FACE_UNIFORM_STRIDE: u64 = 256;
+pub(crate) const MAX_FACES_PER_FRAME: usize = 72;
+
+impl LightsGpu {
+    pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer) -> Self {
+        let storage = |label, size: u64, extra: wgpu::BufferUsages| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST | extra,
+                mapped_at_creation: false,
+            })
+        };
+        let clusters = (CLUSTERS.0 * CLUSTERS.1 * CLUSTERS.2) as u64;
+        let lights_buf = storage(
+            "local lights",
+            (MAX_LIGHTS * 64) as u64,
+            wgpu::BufferUsages::empty(),
+        );
+        let spheres_buf = storage(
+            "light spheres",
+            (MAX_LIGHTS * 16) as u64,
+            wgpu::BufferUsages::empty(),
+        );
+        let clusters_buf = storage(
+            "light clusters",
+            clusters * (MAX_PER_CLUSTER as u64 + 1) * 4,
+            wgpu::BufferUsages::empty(),
+        );
+        let slots_buf = storage(
+            "shadow slots",
+            (SHADOW_SLOTS * 48) as u64,
+            wgpu::BufferUsages::empty(),
+        );
+        let uniform = |label, size| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let grid_buf = uniform("light grid", std::mem::size_of::<LightGridU>() as u64);
+        let cluster_params = uniform(
+            "cluster params",
+            std::mem::size_of::<ClusterParamsU>() as u64,
+        );
+
+        let cs = wgpu::ShaderStages::COMPUTE;
+        let buf_entry = |binding, read_only| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: cs,
+            ty: wgpu::BindingType::Buffer {
+                ty: wgpu::BufferBindingType::Storage { read_only },
+                has_dynamic_offset: false,
+                min_binding_size: None,
+            },
+            count: None,
+        };
+        let cl_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("clusters"),
+            entries: &[
+                crate::uniform_entry(0, cs),
+                buf_entry(1, true),
+                buf_entry(2, false),
+            ],
+        });
+        let cluster_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("clusters"),
+            layout: &cl_layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: cluster_params.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: spheres_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: clusters_buf.as_entire_binding(),
+                },
+            ],
+        });
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("clusters"),
+            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/clusters.wgsl").into()),
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("clusters"),
+            bind_group_layouts: &[Some(&cl_layout)],
+            immediate_size: 0,
+        });
+        let cluster_pipeline = device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+            label: Some("clusters"),
+            layout: Some(&pl),
+            module: &module,
+            entry_point: Some("build"),
+            compilation_options: Default::default(),
+            cache: None,
+        });
+
+        let atlas = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("point shadow atlas"),
+            size: wgpu::Extent3d {
+                width: ATLAS_SIZE,
+                height: ATLAS_SIZE,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: wgpu::TextureFormat::Depth32Float,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        let atlas_view = atlas.create_view(&Default::default());
+
+        // Face draws: the shadow shader with a dynamic-offset matrix per face.
+        let face_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("point shadow face"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(64),
+                    },
+                    count: None,
+                },
+                crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
+            ],
+        });
+        let face_uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("point shadow faces"),
+            size: FACE_UNIFORM_STRIDE * MAX_FACES_PER_FRAME as u64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let face_group = Self::make_face_group(device, &face_layout, &face_uniforms, instances);
+        Self {
+            lights_buf,
+            clusters_buf,
+            slots_buf,
+            grid_buf,
+            spheres_buf,
+            cluster_params,
+            cluster_group,
+            cluster_pipeline,
+            atlas_view,
+            face_uniforms,
+            face_group,
+            face_layout,
+            slots: vec![None; SHADOW_SLOTS],
+            lights: Vec::new(),
+            frame_no: 0,
+            face_budget: 36,
+            max_shadowed: 32,
+            shadow_distance: 14.0,
+        }
+    }
+
+    pub fn make_face_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        face_uniforms: &wgpu::Buffer,
+        instances: &wgpu::Buffer,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("point shadow face"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: face_uniforms,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(64),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: instances.as_entire_binding(),
+                },
+            ],
+        })
+    }
+
+    /// Choose this frame's lights and shadow slots, upload them, and say which atlas faces
+    /// to draw. `view`/`view_proj` are the camera's; `fov_y`/`aspect` its projection.
+    #[allow(clippy::too_many_arguments)]
+    pub fn prepare(
+        &mut self,
+        queue: &wgpu::Queue,
+        cam_pos: Vec3,
+        view: &Mat4,
+        view_proj: &Mat4,
+        fov_y: f32,
+        aspect: f32,
+        width: u32,
+        height: u32,
+    ) -> LightFrame {
+        self.frame_no += 1;
+        let frustum = Frustum::new(view_proj, true);
+        let mut visible: Vec<(f32, usize)> = self
+            .lights
+            .iter()
+            .enumerate()
+            .filter(|(_, l)| l.intensity > 0.0 && frustum.sees(l.position.extend(l.range)))
+            .map(|(i, l)| ((l.position - cam_pos).length_squared(), i))
+            .collect();
+        visible.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        visible.truncate(MAX_LIGHTS);
+
+        // Shadow slots: the nearest shadowed lights within reach keep or get one.
+        let reach2 = self.shadow_distance * self.shadow_distance;
+        let wanted: Vec<usize> = visible
+            .iter()
+            .filter(|(d2, i)| *d2 <= reach2 && self.lights[*i].shadow.is_some())
+            .map(|(_, i)| *i)
+            .take(self.max_shadowed.min(SHADOW_SLOTS))
+            .collect();
+        let by_id: HashMap<u64, usize> = self
+            .slots
+            .iter()
+            .enumerate()
+            .filter_map(|(s, st)| st.map(|st| (st.id, s)))
+            .collect();
+        let mut slot_of: HashMap<usize, usize> = HashMap::new();
+        let mut needs_slot = Vec::new();
+        for &i in &wanted {
+            match by_id.get(&self.lights[i].id) {
+                Some(&s) => {
+                    slot_of.insert(i, s);
+                }
+                None => needs_slot.push(i),
+            }
+        }
+        let in_use: std::collections::HashSet<usize> = slot_of.values().copied().collect();
+        // Free slots first, then the ones unused longest.
+        let mut spare: Vec<usize> = (0..SHADOW_SLOTS).filter(|s| !in_use.contains(s)).collect();
+        spare.sort_by_key(|&s| {
+            (
+                self.slots[s].is_some(),
+                self.slots[s].map(|st| st.last_used).unwrap_or(0),
+                s,
+            )
+        });
+        for (i, s) in needs_slot.into_iter().zip(spare) {
+            let l = &self.lights[i];
+            let sh = l.shadow.expect("shadowed");
+            self.slots[s] = Some(SlotState {
+                id: l.id,
+                version: sh.version,
+                frame: sh.frame,
+                range: l.range,
+                drawn: false,
+                last_used: self.frame_no,
+            });
+            slot_of.insert(i, s);
+        }
+        // Which slots must be (re)drawn, nearest first, within the face budget.
+        let mut faces = Vec::new();
+        let budget = self.face_budget.min(MAX_FACES_PER_FRAME) / 6;
+        let mut drawn_now = 0;
+        for &i in &wanted {
+            let Some(&s) = slot_of.get(&i) else { continue };
+            let l = self.lights[i];
+            let sh = l.shadow.expect("shadowed");
+            let st = self.slots[s].as_mut().expect("slot");
+            st.last_used = self.frame_no;
+            let stale = !st.drawn
+                || st.version != sh.version
+                || st.frame != sh.frame
+                || st.range != l.range;
+            if stale && drawn_now < budget {
+                drawn_now += 1;
+                *st = SlotState {
+                    id: l.id,
+                    version: sh.version,
+                    frame: sh.frame,
+                    range: l.range,
+                    drawn: true,
+                    last_used: self.frame_no,
+                };
+                for face in 0..6 {
+                    faces.push(FaceJob {
+                        slot: s,
+                        face,
+                        view_proj: face_matrix(l.position, sh.frame, face, l.range),
+                        light_pos: l.position,
+                        range: l.range,
+                    });
+                }
+            }
+        }
+
+        // Upload the lights, their view-space spheres and the slots.
+        let mut gpu = Vec::with_capacity(visible.len());
+        let mut spheres = Vec::with_capacity(visible.len());
+        let mut slot_data = vec![ShadowSlotU::default(); SHADOW_SLOTS];
+        let mut shadowed = 0;
+        for &(_, i) in &visible {
+            let l = &self.lights[i];
+            let slot = slot_of
+                .get(&i)
+                .filter(|&&s| self.slots[s].map(|st| st.drawn).unwrap_or(false))
+                .copied();
+            if let Some(s) = slot {
+                shadowed += 1;
+                let rot = Mat4::from_quat(l.shadow.expect("shadowed").frame.inverse());
+                let (r0, r1, r2) = (rot.row(0), rot.row(1), rot.row(2));
+                slot_data[s] = ShadowSlotU {
+                    rot0: [r0.x, r0.y, r0.z, SHADOW_NEAR],
+                    rot1: [r1.x, r1.y, r1.z, l.range.max(SHADOW_NEAR * 2.0)],
+                    rot2: [r2.x, r2.y, r2.z, FACE_TAN],
+                };
+            }
+            let (kind, dir_w, inner) = match l.kind {
+                LightKind::Point => (0.0, -2.0, 1.0),
+                LightKind::Spot {
+                    inner_cos,
+                    outer_cos,
+                } => (1.0, outer_cos, inner_cos),
+            };
+            gpu.push(LocalLightU {
+                pos_range: l.position.extend(l.range).into(),
+                color: (l.color * l.intensity).extend(kind).into(),
+                dir: l.direction.normalize_or_zero().extend(dir_w).into(),
+                params: [inner, l.radius, slot.map(|s| s as f32).unwrap_or(-1.0), 0.0],
+            });
+            spheres.push(view.transform_point3(l.position).extend(l.range));
+        }
+        if !gpu.is_empty() {
+            queue.write_buffer(&self.lights_buf, 0, bytemuck::cast_slice(&gpu));
+            queue.write_buffer(
+                &self.spheres_buf,
+                0,
+                bytemuck::cast_slice::<Vec4, u8>(&spheres),
+            );
+        }
+        queue.write_buffer(&self.slots_buf, 0, bytemuck::cast_slice(&slot_data));
+        let ty = (fov_y * 0.5).tan();
+        queue.write_buffer(
+            &self.cluster_params,
+            0,
+            bytemuck::bytes_of(&ClusterParamsU {
+                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, gpu.len() as u32],
+                depth: [
+                    CLUSTER_NEAR,
+                    CLUSTER_FAR,
+                    (CLUSTER_FAR / CLUSTER_NEAR).ln(),
+                    MAX_PER_CLUSTER as f32,
+                ],
+                proj: [ty * aspect, ty, 0.0, 0.0],
+            }),
+        );
+        queue.write_buffer(
+            &self.grid_buf,
+            0,
+            bytemuck::bytes_of(&LightGridU {
+                grid: [CLUSTERS.0, CLUSTERS.1, CLUSTERS.2, MAX_PER_CLUSTER],
+                depth: [
+                    CLUSTER_NEAR,
+                    CLUSTER_FAR,
+                    CLUSTERS.2 as f32 / (CLUSTER_FAR / CLUSTER_NEAR).ln(),
+                    PER_ROW as f32,
+                ],
+                tile: [
+                    (width as f32 / CLUSTERS.0 as f32).ceil(),
+                    (height as f32 / CLUSTERS.1 as f32).ceil(),
+                    1.0 / ATLAS_SIZE as f32,
+                    0.0,
+                ],
+            }),
+        );
+        for (k, f) in faces.iter().enumerate() {
+            queue.write_buffer(
+                &self.face_uniforms,
+                k as u64 * FACE_UNIFORM_STRIDE,
+                bytemuck::bytes_of(&f.view_proj.to_cols_array_2d()),
+            );
+        }
+        LightFrame {
+            faces,
+            lights: gpu.len() as u32,
+            shadowed,
+        }
+    }
+
+    pub fn build_clusters(&self, enc: &mut wgpu::CommandEncoder) {
+        let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+            label: Some("light clusters"),
+            timestamp_writes: None,
+        });
+        pass.set_pipeline(&self.cluster_pipeline);
+        pass.set_bind_group(0, &self.cluster_group, &[]);
+        pass.dispatch_workgroups(
+            CLUSTERS.0.div_ceil(4),
+            CLUSTERS.1.div_ceil(4),
+            CLUSTERS.2.div_ceil(4),
+        );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn warm_bulb_is_orange_and_daylight_is_white() {
+        let warm = kelvin(2900.0);
+        assert!(warm.x == 1.0 && warm.y < 0.6 && warm.z < warm.y, "{warm:?}");
+        let day = kelvin(6500.0);
+        assert!(day.min_element() > 0.9, "{day:?}");
+    }
+
+    #[test]
+    fn faces_cover_every_direction_once() {
+        // Each direction's major axis picks one face, whose forward it lies within.
+        for d in [
+            Vec3::X,
+            Vec3::NEG_Y,
+            Vec3::new(0.3, 0.2, -0.9),
+            Vec3::new(-0.6, 0.7, 0.1),
+        ] {
+            let a = d.abs();
+            let face = if a.x >= a.y && a.x >= a.z {
+                if d.x > 0.0 {
+                    0
+                } else {
+                    1
+                }
+            } else if a.y >= a.z {
+                if d.y > 0.0 {
+                    2
+                } else {
+                    3
+                }
+            } else if d.z > 0.0 {
+                4
+            } else {
+                5
+            };
+            let m = face_matrix(Vec3::ZERO, Quat::IDENTITY, face, 10.0);
+            let c = m * (d * 3.0).extend(1.0);
+            let ndc = c.truncate() / c.w;
+            assert!(
+                ndc.x.abs() <= 1.0 && ndc.y.abs() <= 1.0 && (0.0..=1.0).contains(&ndc.z),
+                "{d:?} {ndc:?}"
+            );
+            // The shader's own projection of the same direction agrees.
+            let (f, u) = FACES[face];
+            let r = f.cross(u);
+            let dist = (d * 3.0).dot(f);
+            let sx = (d * 3.0).dot(r) / (dist * FACE_TAN);
+            let sy = (d * 3.0).dot(u) / (dist * FACE_TAN);
+            assert!(
+                (sx - ndc.x).abs() < 1e-4 && (sy - ndc.y).abs() < 1e-4,
+                "{d:?}"
+            );
+            let (n, fr) = (SHADOW_NEAR, 10.0);
+            let depth = fr / (fr - n) - n * fr / ((fr - n) * dist);
+            assert!((depth - ndc.z).abs() < 1e-4);
+        }
+    }
+
+    #[test]
+    fn slots_fit_the_atlas() {
+        let (x, y, s) = face_rect(SHADOW_SLOTS - 1, 5);
+        assert!(x + s <= ATLAS_SIZE && y + s <= ATLAS_SIZE);
+    }
+}

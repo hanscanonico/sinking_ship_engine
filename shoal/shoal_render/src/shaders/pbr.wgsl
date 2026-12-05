@@ -145,6 +145,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
         col += (kd + spec) * g.sun_color.rgb * nl * sh;
     }
+    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough);
     // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
     // blurred towards irradiance as roughness grows.
     let irr = sh_irradiance(n);

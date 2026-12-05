@@ -7,6 +7,7 @@ mod cull;
 mod exposure;
 pub mod gpu;
 pub mod lighting;
+mod lights;
 pub mod mesh;
 pub mod ocean;
 mod skinned;
@@ -17,6 +18,7 @@ pub use camera::Camera;
 pub use exposure::{ev100_to_exposure, Exposure};
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
+pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
@@ -100,6 +102,10 @@ pub struct FrameStats {
     pub shadow_instances: u32,
     /// Items culled from the camera view.
     pub culled: u32,
+    /// Local lights sent to the GPU, how many of them had a shadow, and cube faces drawn.
+    pub lights: u32,
+    pub shadowed_lights: u32,
+    pub shadow_faces_drawn: u32,
 }
 
 #[repr(C)]
@@ -163,6 +169,7 @@ struct GpuTexture {
 struct Prepared {
     main: Vec<Batch>,
     shadow: Vec<Vec<Batch>>,
+    faces: Vec<Vec<Batch>>,
     skin: Vec<SkinBatch>,
 }
 
@@ -219,6 +226,9 @@ pub struct Renderer {
     /// The camera's exposure (ADR 0002).
     pub exposure: Exposure,
     exposure_gpu: exposure::ExposureGpu,
+    lights_gpu: lights::LightsGpu,
+    point_shadow_pipeline: wgpu::RenderPipeline,
+    tile_clear_pipeline: wgpu::RenderPipeline,
     last_frame: Option<std::time::Instant>,
     shadow_pipeline: wgpu::RenderPipeline,
     tonemap_pipeline: wgpu::RenderPipeline,
@@ -247,6 +257,15 @@ pub struct Renderer {
     pub ocean: Option<OceanSettings>,
     /// Seconds, for waves and other animated shading.
     pub time: f32,
+}
+
+/// The forward PBR shader with its local-light functions.
+pub(crate) fn pbr_source() -> String {
+    format!(
+        "{}\n{}",
+        include_str!("shaders/pbr.wgsl"),
+        include_str!("shaders/lights.wgsl")
+    )
 }
 
 pub(crate) fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule {
@@ -397,6 +416,20 @@ impl Renderer {
                     },
                     count: None,
                 },
+                storage_entry(7, wgpu::ShaderStages::FRAGMENT),
+                storage_entry(8, wgpu::ShaderStages::FRAGMENT),
+                storage_entry(9, wgpu::ShaderStages::FRAGMENT),
+                uniform_entry(10, wgpu::ShaderStages::FRAGMENT),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 11,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -440,7 +473,7 @@ impl Renderer {
         });
 
         // Pipelines.
-        let pbr_module = shader(device, "pbr", include_str!("shaders/pbr.wgsl"));
+        let pbr_module = shader(device, "pbr", &pbr_source());
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr"),
             bind_group_layouts: &[Some(&frame_layout), Some(&material_layout)],
@@ -574,6 +607,96 @@ impl Renderer {
                     slope_scale: 2.0,
                     clamp: 0.0,
                 },
+            }),
+            multisample: Default::default(),
+            fragment: None,
+            multiview_mask: None,
+            cache: None,
+        });
+
+        // Cube faces of local lights, drawn into tiles of the atlas.
+        let face_layout_tmp = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("point shadow face"),
+            entries: &[
+                wgpu::BindGroupLayoutEntry {
+                    binding: 0,
+                    visibility: wgpu::ShaderStages::VERTEX,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(64),
+                    },
+                    count: None,
+                },
+                storage_entry(1, wgpu::ShaderStages::VERTEX),
+            ],
+        });
+        let point_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("point shadow"),
+            bind_group_layouts: &[Some(&face_layout_tmp)],
+            immediate_size: 0,
+        });
+        let point_shadow_pipeline =
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("point shadow"),
+                layout: Some(&point_pl),
+                vertex: wgpu::VertexState {
+                    module: &shadow_module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(Vertex::LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: wgpu::TextureFormat::Depth32Float,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: wgpu::DepthBiasState {
+                        constant: 4,
+                        slope_scale: 2.5,
+                        clamp: 0.0,
+                    },
+                }),
+                multisample: Default::default(),
+                fragment: None,
+                multiview_mask: None,
+                cache: None,
+            });
+        let clear_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("tile clear"),
+            source: wgpu::ShaderSource::Wgsl(
+                "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+                    let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
+                    return vec4<f32>(uv * 2.0 - 1.0, 1.0, 1.0);
+                }"
+                .into(),
+            ),
+        });
+        let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("tile clear"),
+            bind_group_layouts: &[],
+            immediate_size: 0,
+        });
+        let tile_clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("tile clear"),
+            layout: Some(&clear_pl),
+            vertex: wgpu::VertexState {
+                module: &clear_module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            primitive: Default::default(),
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: wgpu::TextureFormat::Depth32Float,
+                depth_write_enabled: Some(true),
+                depth_compare: Some(wgpu::CompareFunction::Always),
+                stencil: Default::default(),
+                bias: Default::default(),
             }),
             multisample: Default::default(),
             fragment: None,
@@ -728,6 +851,7 @@ impl Renderer {
 
         let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
         let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
+        let lights_gpu = lights::LightsGpu::new(device, &instances);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -738,6 +862,7 @@ impl Renderer {
             &ssao_gpu.ao_view,
             &linear_clamp,
             &exposure_gpu.state,
+            &lights_gpu,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -785,6 +910,9 @@ impl Renderer {
             ssao: SsaoSettings::default(),
             exposure: Exposure::default(),
             exposure_gpu,
+            lights_gpu,
+            point_shadow_pipeline,
+            tile_clear_pipeline,
             last_frame: None,
             shadow_pipeline,
             tonemap_pipeline,
@@ -838,6 +966,7 @@ impl Renderer {
         ao_view: &wgpu::TextureView,
         ao_sampler: &wgpu::Sampler,
         exposure_state: &wgpu::Buffer,
+        lights: &lights::LightsGpu,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -870,6 +999,26 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 6,
                     resource: exposure_state.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 7,
+                    resource: lights.lights_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 8,
+                    resource: lights.clusters_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 9,
+                    resource: lights.slots_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 10,
+                    resource: lights.grid_buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 11,
+                    resource: wgpu::BindingResource::TextureView(&lights.atlas_view),
                 },
             ],
         })
@@ -982,6 +1131,7 @@ impl Renderer {
             &self.ssao_gpu.ao_view,
             &self.linear_clamp,
             &self.exposure_gpu.state,
+            &self.lights_gpu,
         );
     }
 
@@ -1147,8 +1297,32 @@ impl Renderer {
             .extend(palette.iter().map(|m| m.to_cols_array_2d()));
     }
 
+    /// Local lights, kept until replaced by the next call.
+    pub fn set_lights(&mut self, lights: &[LocalLight]) {
+        self.lights_gpu.lights.clear();
+        self.lights_gpu.lights.extend_from_slice(lights);
+    }
+
+    /// How many lights keep cube shadows (nearest first), how far from the eye they still
+    /// do, and how many atlas faces may be drawn per frame (six per light).
+    pub fn set_light_shadow_limits(
+        &mut self,
+        max_shadowed: usize,
+        distance: f32,
+        faces_per_frame: usize,
+    ) {
+        self.lights_gpu.max_shadowed = max_shadowed.min(lights::SHADOW_SLOTS);
+        self.lights_gpu.shadow_distance = distance;
+        self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
+    }
+
     /// Sort the items into batches and fill the instance buffer.
-    fn prepare_instances(&mut self, items: &[DrawItem], stats: &mut FrameStats) -> Prepared {
+    fn prepare_instances(
+        &mut self,
+        items: &[DrawItem],
+        faces: &[lights::FaceJob],
+        stats: &mut FrameStats,
+    ) -> Prepared {
         let mut order: Vec<u32> = (0..items.len() as u32).collect();
         order.sort_unstable_by_key(|&i| {
             let it = &items[i as usize];
@@ -1220,6 +1394,38 @@ impl Renderer {
         }
         let main = passes.remove(0);
         let shadow = passes;
+        // Cube faces being redrawn this frame: what casts within the light's reach.
+        let mut face_batches = Vec::with_capacity(faces.len());
+        for job in faces {
+            let f = cull::Frustum::new(&job.view_proj, true);
+            let mut batches: Vec<Batch> = Vec::new();
+            for &i in &order {
+                let it = &items[i as usize];
+                if !self.materials[it.material.0 as usize].casts_shadow {
+                    continue;
+                }
+                let s = cull::world_sphere(self.mesh_bounds[it.mesh.0 as usize], &it.transform);
+                if (s.truncate() - job.light_pos).length() > job.range + s.w || !f.sees(s) {
+                    continue;
+                }
+                let t = &it.transform;
+                self.instance_scratch.push(InstanceU {
+                    model: t.to_cols_array_2d(),
+                    normal: t.inverse().transpose().to_cols_array_2d(),
+                });
+                let n = self.instance_scratch.len() as u32 - 1;
+                match batches.last_mut() {
+                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                    _ => batches.push(Batch {
+                        mesh: it.mesh,
+                        material: it.material,
+                        start: n,
+                        count: 1,
+                    }),
+                }
+            }
+            face_batches.push(batches);
+        }
 
         // Skinned items follow, batched the same way; the palette offset rides in the
         // normal matrix's unused fourth column.
@@ -1261,6 +1467,13 @@ impl Renderer {
                 &self.ssao_gpu.ao_view,
                 &self.linear_clamp,
                 &self.exposure_gpu.state,
+                &self.lights_gpu,
+            );
+            self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
+                device,
+                &self.lights_gpu.face_layout,
+                &self.lights_gpu.face_uniforms,
+                &self.instances,
             );
             self.shadow_bind_groups = Self::make_shadow_bind_groups(
                 device,
@@ -1279,6 +1492,7 @@ impl Renderer {
         Prepared {
             main,
             shadow,
+            faces: face_batches,
             skin: skin_batches,
         }
     }
@@ -1383,7 +1597,21 @@ impl Renderer {
             .unwrap_or(1.0 / 60.0);
         self.last_frame = Some(now);
         let mut stats = FrameStats::default();
-        let prep = self.prepare_instances(items, &mut stats);
+        let aspect = self.width as f32 / self.height as f32;
+        let lf = self.lights_gpu.prepare(
+            &self.ctx.queue,
+            cam.position,
+            &cam.view(),
+            &self.view_proj,
+            cam.fov_y,
+            aspect,
+            self.width,
+            self.height,
+        );
+        stats.lights = lf.lights;
+        stats.shadowed_lights = lf.shadowed;
+        stats.shadow_faces_drawn = lf.faces.len() as u32;
+        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
         let (batches, skin_batches) = (&prep.main, &prep.skin);
         let mut enc = self
             .ctx
@@ -1391,6 +1619,40 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame"),
             });
+
+        self.lights_gpu.build_clusters(&mut enc);
+        if !lf.faces.is_empty() {
+            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("point shadows"),
+                color_attachments: &[],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: &self.lights_gpu.atlas_view,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: None,
+                }),
+                ..Default::default()
+            });
+            for (k, job) in lf.faces.iter().enumerate() {
+                let (x, y, size) = lights::face_rect(job.slot, job.face);
+                pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
+                pass.set_scissor_rect(x, y, size, size);
+                pass.set_pipeline(&self.tile_clear_pipeline);
+                pass.draw(0..3, 0..1);
+                pass.set_pipeline(&self.point_shadow_pipeline);
+                let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
+                pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
+                for b in &prep.faces[k] {
+                    let m = &self.meshes[b.mesh.0 as usize];
+                    pass.set_vertex_buffer(0, m.vertices.slice(..));
+                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    stats.draw_calls += 1;
+                }
+            }
+        }
 
         // Shadow cascades.
         for c in 0..CASCADES {

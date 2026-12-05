@@ -64,7 +64,7 @@ impl SkinGpu {
         });
         let src = format!(
             "{}\n{}",
-            include_str!("shaders/pbr.wgsl"),
+            crate::pbr_source(),
             include_str!("shaders/skin_pbr.wgsl")
         );
         let module = crate::shader(device, "pbr skinned", &src);

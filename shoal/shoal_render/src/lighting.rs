@@ -8,6 +8,17 @@ pub const SUN_LUX: f32 = 100_000.0;
 /// before the switch to physical units (a clear zenith of several thousand nits).
 pub const SKY_NITS: f32 = SUN_LUX / 7.5;
 
+/// How much of the day sky's luminance is left with the sun `elevation_deg` above the
+/// horizon: all of it above, then about a decade per 1.8 degrees below (some 3 nits at the
+/// end of civil twilight, -6 degrees), down to starlight.
+pub fn twilight(elevation_deg: f32) -> f32 {
+    if elevation_deg >= 0.0 {
+        1.0
+    } else {
+        10f32.powf(0.55 * elevation_deg).max(1e-7)
+    }
+}
+
 /// Everything about the light of a scene that is not a mesh.
 #[derive(Clone, Debug)]
 pub struct Lighting {
@@ -49,7 +60,7 @@ impl Lighting {
             sun_color: tint * (SUN_LUX * smoothstep(-0.08, 0.15, dir.y)),
             sun_angular_radius: 0.0047 * 1.6,
             haze: 0.35,
-            sky_intensity: SKY_NITS,
+            sky_intensity: SKY_NITS * twilight(elevation_deg),
             ground_albedo: 0.25,
             fog_density: 0.0011,
             fog_height_falloff: 0.06,
