@@ -4,6 +4,10 @@
 //! what it makes into draw items.
 
 pub mod axes;
+pub mod cover;
 pub mod mesh_builder;
+pub mod mesh_share;
+pub mod paint;
 
 pub use mesh_builder::{Chunk, DrawVertex, MeshBuilder};
+pub use paint::{Finish, Lining, ShipPaint};
