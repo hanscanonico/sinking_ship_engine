@@ -4,8 +4,7 @@
 //! from SH33 a weak spot past its share of it starts a hinge (HullBreak). Est. for every ship
 //! (5b.1: a 30 m trawler holds about 66 MN·m).
 //!
-//! Ported from the C# `Sinking/GirderStrength.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/GirderStrength.cs`.
 
 use crate::sinking::weak_spot::WeakSpot;
 use std::sync::Arc;
@@ -33,11 +32,35 @@ impl Default for GirderStrength {
 impl GirderStrength {
     /// Godot's duplicate(): another GirderStrength of the same numbers, its lists its own.
     pub fn copy(&self) -> Arc<GirderStrength> {
-        todo!()
+        Arc::new(GirderStrength {
+            hog: self.hog,
+            sag: self.sag,
+            weak: self.weak.clone(),
+        })
     }
 
     /// Every reason this strength cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found: Vec<String> = Vec::new();
+        if self.hog <= 0.0 || self.sag <= 0.0 {
+            found.push("structure: her strength must be positive hogging and sagging".to_string());
+        }
+
+        let mut aft = f64::NEG_INFINITY;
+        for spot in &self.weak {
+            // C#'s null spot cannot be here: a loader refuses a null item.
+            if spot.name.is_empty() || spot.share <= 0.0 || spot.share > 1.0 {
+                found.push(
+                    "structure: a weak spot needs a name and a share of her strength within 0…1"
+                        .to_string(),
+                );
+            } else if spot.x <= aft {
+                found.push("structure: her weak spots must run aft to fore".to_string());
+            } else {
+                aft = spot.x;
+            }
+        }
+
+        found
     }
 }
