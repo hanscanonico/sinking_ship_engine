@@ -9,10 +9,10 @@
 //! rooms beside its deck, turn about — the floor first, as rooms that lead round a wall lead
 //! back to it as well.
 //!
-//! Ported from the C# `Ai/BotHeadway.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Ai/BotHeadway.cs`.
 
 use crate::brawl_rules::BrawlRules;
+use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -31,21 +31,47 @@ impl BotHeadway {
     pub const BEEN: i32 = 2;
 
     pub fn new(rules: Arc<BrawlRules>) -> Self {
-        todo!()
+        BotHeadway {
+            radius: rules.body_radius,
+            been_at: Vec::new(),
+            since: 0,
+            rounds: 0,
+        }
     }
 
     /// One think: the bot stands at a point as its view of a tick shows it, walking when it has meant to walk since its view could show it.
     pub fn saw(&mut self, at: Vec3, walking: bool, tick: i32) {
-        todo!()
+        if !walking {
+            self.been_at.clear();
+        } else if !self.comes_on(at) {
+            return;
+        }
+
+        if self.been_at.len() as i32 == Self::BEEN {
+            self.been_at.remove(0);
+        }
+
+        self.been_at.push(at);
+        self.since = tick;
+        self.rounds = 0;
     }
 
     /// How many ticks, at a tick, it has walked without headway.
     pub fn stalled_for(&self, tick: i32) -> i32 {
-        todo!()
+        tick - self.since
     }
 
     /// It goes round from a tick, with time for that to get it somewhere: whether through the rooms beside its deck this time, having gone by the floor the last.
     pub fn goes_round(&mut self, tick: i32) -> bool {
-        todo!()
+        self.since = tick;
+        self.rounds += 1;
+        self.rounds % 2 == 0
+    }
+
+    /// Whether a point is a body's radius or more from every place the bot was last seen at.
+    fn comes_on(&self, at: Vec3) -> bool {
+        self.been_at
+            .iter()
+            .all(|place| Vec2::new(at.x - place.x, at.z - place.z).length() >= self.radius)
     }
 }

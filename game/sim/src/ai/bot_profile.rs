@@ -1,16 +1,35 @@
 //! A bot's difficulty (D10) — this and nothing else: §7's knobs, the weights its intents are
 //! scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
 //!
-//! Ported from the C# `Ai/BotProfile.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Ai/BotProfile.cs`.
 
 use crate::bonus_kind::BonusKind;
 use crate::data::bot_loaders::BotLoaders;
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::prop_kinds::json_names;
+use crate::sim_math::SimMath;
 use std::path::Path;
 use std::sync::Arc;
+
+/// The knobs `get` and `set` reach by name (C#'s two switches), each a field of the same name.
+macro_rules! knob_fields {
+    ($($name:literal => $field:ident),* $(,)?) => {
+        fn knob(&self, field: &str) -> Option<f64> {
+            match field {
+                $($name => Some(self.$field),)*
+                _ => None,
+            }
+        }
+
+        fn knob_mut(&mut self, field: &str) -> Option<&mut f64> {
+            match field {
+                $($name => Some(&mut self.$field),)*
+                _ => None,
+            }
+        }
+    };
+}
 
 /// A bot's difficulty (D10) — this and nothing else: §7's knobs, the weights its intents are scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
 #[derive(Clone, Debug)]
@@ -239,7 +258,15 @@ impl BotProfile {
 
     /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water, liveS seconds after the match went live: SparMarginM with every deck dry as it goes live, down to none once SparUntil are under or SparForS has gone by, whichever is nearer.
     pub fn spar_margin(&self, under: f64, live_s: f64) -> f64 {
-        todo!()
+        if under >= self.spar_until || live_s >= self.spar_for_s {
+            return 0.0;
+        }
+
+        self.spar_margin_m
+            * SimMath::min(
+                1.0 - (under / self.spar_until),
+                1.0 - (live_s / self.spar_for_s),
+            )
     }
 
     /// A tier's profile, `bots/TIER.json` under the Data folder; `None` where there is no
@@ -271,36 +298,173 @@ impl BotProfile {
 
     /// A profile as this one is, its own.
     pub fn copy(&self) -> Arc<BotProfile> {
-        todo!()
+        Arc::new(self.clone())
     }
 
     /// This profile as a bot plays it on a ship whose decks' walk graph has so many zones: itself, or past BigShipZones a copy thinking every BigShipThinkPeriod.
-    pub fn for_ship(&self, zones: i32) -> Arc<BotProfile> {
-        todo!()
+    pub fn for_ship(self: &Arc<Self>, zones: i32) -> Arc<BotProfile> {
+        if self.big_ship_zones <= 0 || zones <= self.big_ship_zones {
+            return Arc::clone(self);
+        }
+
+        let mut big = (**self).clone();
+        big.think_period = self.big_ship_think_period;
+        Arc::new(big)
     }
 
     /// Its bonus range on a hull so many metres long (ShipStructure.Length): BonusRangeM on one no longer than BonusRangeHullM — the steamer's, which the ranges were weighed on — and in proportion to her length on a longer one, so that a bot on the Titanic goes as far through her, for her size, as one on the steamer does (#340).
     pub fn bonus_range(&self, hull_length: f64) -> f64 {
-        todo!()
+        self.bonus_range_m * SimMath::max(1.0, hull_length / self.bonus_range_hull_m)
     }
 
     /// What a bonus of a kind is worth to the tier, nothing for one its table leaves out. The Godot game keeps each file's resource once, so the kind a match's bonus rules name is the very one the profile's table does; here each file read is a kind of its own, and one read from the same file (BonusKind.ResourcePath) is that kind too.
     pub fn worth_of(&self, kind: &Arc<BonusKind>) -> f64 {
-        todo!()
+        for (worth, value) in &self.bonus_worth {
+            if Arc::ptr_eq(worth, kind) {
+                return *value;
+            }
+        }
+
+        if !kind.resource_path.is_empty() {
+            for (worth, value) in &self.bonus_worth {
+                if worth.resource_path == kind.resource_path {
+                    return *value;
+                }
+            }
+        }
+
+        0.0
     }
 
     /// A knob of Shares or NonNegative by its name, as the Godot game's get().
     pub fn get(&self, field: &str) -> f64 {
-        todo!()
+        match self.knob(field) {
+            Some(value) => value,
+            None => panic!("{field} is no knob of a bot's"),
+        }
     }
 
     /// Sets a knob of Shares or NonNegative by its name, as the Godot game's set().
     pub fn set(&mut self, field: &str, value: f64) {
-        todo!()
+        match self.knob_mut(field) {
+            Some(knob) => *knob = value,
+            None => panic!("{field} is no knob of a bot's"),
+        }
     }
 
     /// Every reason this profile cannot play; empty when it can. The Godot game reads each knob by its name; here Get does, a name it does not know refused where Godot's says it is no knob.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        if self.reaction_ticks < 0 {
+            found.push("bot: reaction_ticks must not be negative".to_string());
+        }
+
+        if self.think_period < 1 {
+            found.push("bot: think_period must be at least 1".to_string());
+        }
+
+        if self.big_ship_zones < 0 {
+            found.push("bot: big_ship_zones must not be negative".to_string());
+        }
+
+        if self.big_ship_zones > 0 && self.big_ship_think_period < 1 {
+            found.push("bot: big_ship_think_period must be at least 1".to_string());
+        }
+
+        if self.turn_rate_deg <= 0.0 {
+            found.push("bot: turn_rate_deg must be positive".to_string());
+        }
+
+        if self.crowd_seats < 1 {
+            found.push("bot: crowd_seats must be at least 1".to_string());
+        }
+
+        if self.hunt_at_seats < 0 {
+            found.push("bot: hunt_at_seats must not be negative".to_string());
+        }
+
+        if self.bonus_range_m <= 0.0 {
+            found.push("bot: bonus_range_m must be positive".to_string());
+        }
+
+        if self.bonus_range_hull_m <= 0.0 {
+            found.push("bot: bonus_range_hull_m must be positive".to_string());
+        }
+
+        if self.bonus_margin_m < self.climb_margin_m {
+            found.push("bot: bonus_margin_m must be at least climb_margin_m".to_string());
+        }
+
+        // A loader refuses a kind there is not (null in C#), so only a negative worth is left.
+        if self.bonus_worth.iter().any(|(_, worth)| *worth < 0.0) {
+            found.push("bot: bonus_worth must be of kinds there are, none negative".to_string());
+        }
+
+        for &field in Self::SHARES.iter().chain(Self::NON_NEGATIVE) {
+            let share = Self::SHARES.contains(&field);
+            let value = self.get(field);
+            if value < 0.0 {
+                let must = if share {
+                    "be within 0…1"
+                } else {
+                    "not be negative"
+                };
+                found.push(format!("bot: {field} must {must}"));
+            } else if share && value > 1.0 {
+                found.push(format!("bot: {field} must be within 0…1"));
+            }
+        }
+
+        found
+    }
+
+    knob_fields! {
+        "brace_read" => brace_read,
+        "charge_read" => charge_read,
+        "lineup_weight" => lineup_weight,
+        "hunt_weight" => hunt_weight,
+        "wander_weight" => wander_weight,
+        "king_of_hill_bias" => king_of_hill_bias,
+        "heedless_lapses" => heedless_lapses,
+        "crowd_taper" => crowd_taper,
+        "exposure_weight" => exposure_weight,
+        "braced_exposure" => braced_exposure,
+        "crowd_aversion" => crowd_aversion,
+        "late_margin_share" => late_margin_share,
+        "spar_until" => spar_until,
+        "refuge_from" => refuge_from,
+        "perch_lead" => perch_lead,
+        "survival_hunt_scale" => survival_hunt_scale,
+        "buoy_from" => buoy_from,
+        "bonus_walk_share" => bonus_walk_share,
+        "aim_error_deg" => aim_error_deg,
+        "edge_margin_m" => edge_margin_m,
+        "late_hunt_gain" => late_hunt_gain,
+        "spar_margin_m" => spar_margin_m,
+        "spar_for_s" => spar_for_s,
+        "spar_patience_s" => spar_patience_s,
+        "spar_release_s" => spar_release_s,
+        "search_forget_s" => search_forget_s,
+        "mistake_rate" => mistake_rate,
+        "mistake_seconds" => mistake_seconds,
+        "climb_margin_m" => climb_margin_m,
+        "refuge_window_s" => refuge_window_s,
+        "refuge_rise_s" => refuge_rise_s,
+        "refuge_keep_m" => refuge_keep_m,
+        "refuge_margin_m" => refuge_margin_m,
+        "guard_range_m" => guard_range_m,
+        "ride_margin_m" => ride_margin_m,
+        "detour_after_s" => detour_after_s,
+        "narrow_stair_m" => narrow_stair_m,
+        "hysteresis" => hysteresis,
+        "eye_height_m" => eye_height_m,
+        "hearing_m" => hearing_m,
+        "memory_seconds" => memory_seconds,
+        "dark_sight_m" => dark_sight_m,
+        "buoy_weight" => buoy_weight,
+        "buoy_range_m" => buoy_range_m,
+        "bonus_weight" => bonus_weight,
+        "bonus_range_m" => bonus_range_m,
+        "bonus_margin_m" => bonus_margin_m
     }
 }
