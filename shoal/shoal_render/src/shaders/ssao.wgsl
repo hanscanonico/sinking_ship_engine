@@ -57,7 +57,7 @@ fn fs_ao(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     // Interleaved gradient noise rotates the spiral per pixel; the blur removes the pattern.
     let ign = fract(52.9829189 * fract(dot(fc.xy, vec2<f32>(0.06711056, 0.00583715))));
     let rot = ign * 6.2831853;
-    let count = 12;
+    let count = 16;
     var sum = 0.0;
     for (var i = 0; i < count; i = i + 1) {
         let t = (f32(i) + 0.5) / f32(count);
@@ -74,23 +74,34 @@ fn fs_ao(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(ao, 0.0, 0.0, 1.0);
 }
 
-@fragment
-fn fs_blur(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+// Separable depth-aware blur, 9 taps a pass at half resolution, Gaussian in screen space and
+// cut off across depth discontinuities.
+fn blur(fc: vec4<f32>, dir: vec2<i32>) -> vec4<f32> {
     let px = vec2<i32>(fc.xy);
     let zc = textureLoad(depth_tex, clamp_px(px * 2), 0);
     if (zc <= 0.0) { return vec4<f32>(1.0); }
     var sum = 0.0;
     var wsum = 0.0;
     let half = vec2<i32>(p.b.xy) - 1;
-    for (var y = -2; y <= 1; y = y + 1) {
-        for (var x = -2; x <= 1; x = x + 1) {
-            let q = clamp(px + vec2<i32>(x, y), vec2<i32>(0), half);
-            let zq = textureLoad(depth_tex, clamp_px(q * 2), 0);
-            // Reverse-Z depth is ~1/z: the relative difference is the same in either.
-            let w = max(0.0, 1.0 - abs(zq - zc) / (0.03 * zc)) + 1e-4;
-            sum += textureLoad(ao_in, q, 0).r * w;
-            wsum += w;
-        }
+    for (var k = -4; k <= 4; k = k + 1) {
+        let q = clamp(px + dir * k, vec2<i32>(0), half);
+        let zq = textureLoad(depth_tex, clamp_px(q * 2), 0);
+        // Reverse-Z depth is ~1/z: the relative difference is the same in either.
+        let wd = max(0.0, 1.0 - abs(zq - zc) / (0.03 * zc));
+        let wg = exp(-f32(k * k) / 8.0);
+        let w = wd * wg + 1e-5;
+        sum += textureLoad(ao_in, q, 0).r * w;
+        wsum += w;
     }
     return vec4<f32>(sum / wsum, 0.0, 0.0, 1.0);
+}
+
+@fragment
+fn fs_blur_h(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+    return blur(fc, vec2<i32>(1, 0));
+}
+
+@fragment
+fn fs_blur_v(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
+    return blur(fc, vec2<i32>(0, 1));
 }

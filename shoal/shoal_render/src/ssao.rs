@@ -34,15 +34,28 @@ struct SsaoU {
 
 pub(crate) const AO_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
+struct Targets {
+    raw: wgpu::TextureView,
+    tmp: wgpu::TextureView,
+    ao: wgpu::TextureView,
+    ao_group: wgpu::BindGroup,
+    blur_h_group: wgpu::BindGroup,
+    blur_v_group: wgpu::BindGroup,
+    half: (u32, u32),
+}
+
 pub(crate) struct Ssao {
     layout: wgpu::BindGroupLayout,
     ao_pipeline: wgpu::RenderPipeline,
-    blur_pipeline: wgpu::RenderPipeline,
+    blur_h: wgpu::RenderPipeline,
+    blur_v: wgpu::RenderPipeline,
     params: wgpu::Buffer,
     raw_view: wgpu::TextureView,
+    tmp_view: wgpu::TextureView,
     pub ao_view: wgpu::TextureView,
     ao_group: wgpu::BindGroup,
-    blur_group: wgpu::BindGroup,
+    blur_h_group: wgpu::BindGroup,
+    blur_v_group: wgpu::BindGroup,
     half: (u32, u32),
     full: (u32, u32),
 }
@@ -124,30 +137,32 @@ impl Ssao {
             })
         };
         let ao_pipeline = pipe("fs_ao");
-        let blur_pipeline = pipe("fs_blur");
+        let blur_h = pipe("fs_blur_h");
+        let blur_v = pipe("fs_blur_v");
         let params = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("ssao params"),
             size: std::mem::size_of::<SsaoU>() as u64,
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let (raw_view, ao_view, ao_group, blur_group, half) =
-            Self::targets(device, &layout, globals, &params, depth_view, w, h);
+        let t = Self::targets(device, &layout, globals, &params, depth_view, w, h);
         Self {
             layout,
             ao_pipeline,
-            blur_pipeline,
+            blur_h,
+            blur_v,
             params,
-            raw_view,
-            ao_view,
-            ao_group,
-            blur_group,
-            half,
+            raw_view: t.raw,
+            tmp_view: t.tmp,
+            ao_view: t.ao,
+            ao_group: t.ao_group,
+            blur_h_group: t.blur_h_group,
+            blur_v_group: t.blur_v_group,
+            half: t.half,
             full: (w, h),
         }
     }
 
-    #[allow(clippy::type_complexity)]
     fn targets(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -156,15 +171,10 @@ impl Ssao {
         depth_view: &wgpu::TextureView,
         w: u32,
         h: u32,
-    ) -> (
-        wgpu::TextureView,
-        wgpu::TextureView,
-        wgpu::BindGroup,
-        wgpu::BindGroup,
-        (u32, u32),
-    ) {
+    ) -> Targets {
         let half = (w.div_ceil(2).max(1), h.div_ceil(2).max(1));
         let raw = half_target(device, "ssao raw", half.0, half.1);
+        let tmp = half_target(device, "ssao blur", half.0, half.1);
         let ao = half_target(device, "ssao", half.0, half.1);
         let group = |input: &wgpu::TextureView| {
             device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -192,9 +202,15 @@ impl Ssao {
         };
         // The AO pass never reads binding 3; give it the final target so no view is both
         // read and written in one pass.
-        let ao_group = group(&ao);
-        let blur_group = group(&raw);
-        (raw, ao, ao_group, blur_group, half)
+        Targets {
+            ao_group: group(&ao),
+            blur_h_group: group(&raw),
+            blur_v_group: group(&tmp),
+            raw,
+            tmp,
+            ao,
+            half,
+        }
     }
 
     pub fn resize(
@@ -205,7 +221,7 @@ impl Ssao {
         w: u32,
         h: u32,
     ) {
-        let (raw, ao, g1, g2, half) = Self::targets(
+        let t = Self::targets(
             device,
             &self.layout,
             globals,
@@ -214,11 +230,13 @@ impl Ssao {
             w,
             h,
         );
-        self.raw_view = raw;
-        self.ao_view = ao;
-        self.ao_group = g1;
-        self.blur_group = g2;
-        self.half = half;
+        self.raw_view = t.raw;
+        self.tmp_view = t.tmp;
+        self.ao_view = t.ao;
+        self.ao_group = t.ao_group;
+        self.blur_h_group = t.blur_h_group;
+        self.blur_v_group = t.blur_v_group;
+        self.half = t.half;
         self.full = (w, h);
     }
 
@@ -274,8 +292,9 @@ impl Ssao {
         );
         pass(
             enc,
-            &self.ao_view,
-            Some((&self.blur_pipeline, &self.blur_group)),
+            &self.tmp_view,
+            Some((&self.blur_h, &self.blur_h_group)),
         );
+        pass(enc, &self.ao_view, Some((&self.blur_v, &self.blur_v_group)));
     }
 }
