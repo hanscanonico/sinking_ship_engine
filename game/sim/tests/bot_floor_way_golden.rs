@@ -115,11 +115,7 @@ fn told(ship: &str) -> Vec<String> {
         }
 
         let surface = under(from);
-        let mut words = format!(
-            "way {ship} {at} {} {} {surface}",
-            point(from),
-            point(to)
-        );
+        let mut words = format!("way {ship} {at} {} {} {surface}", point(from), point(to));
         if surface != Surfaces::NONE {
             let mut way = BotFloorWay::new(graph.clone(), Arc::clone(&rules), 1);
             let keep = [surface];
