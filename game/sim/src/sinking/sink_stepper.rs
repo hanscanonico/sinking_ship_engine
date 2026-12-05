@@ -820,6 +820,19 @@ impl SinkStepper {
         self.failures.clone()
     }
 
+    /// Its watch (C#'s WatchedStepper.Watch), or none for a stepper not watched.
+    pub fn watch(&self) -> Option<Shared<FloodWatch>> {
+        self.watch.clone()
+    }
+
+    /// Hands every step it takes from now on to a watch, which gives it a number of its own
+    /// (FloodWatch.Enlist): what WatchedStepper's constructor and a break's pieces (HullBreak,
+    /// which share their parent's watch) do.
+    pub fn set_watch(&mut self, watch: Shared<FloodWatch>) {
+        self.watch_id = watch.borrow_mut().enlist();
+        self.watch = Some(watch);
+    }
+
     /// Whether a state's hull rests on the bottom (Seabed); never without the attitude stage.
     pub fn grounded(&self, state: &FloodState) -> bool {
         match &self.motion {
