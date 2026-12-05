@@ -10,6 +10,7 @@ pub mod lighting;
 mod lights;
 pub mod mesh;
 pub mod ocean;
+mod overlay;
 mod skinned;
 mod ssao;
 mod targets;
@@ -22,6 +23,7 @@ pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
 pub use ocean::OceanSettings;
+pub use overlay::OverlayTarget;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use ssao::SsaoSettings;
 pub use upload::BcFormat;
@@ -1863,6 +1865,17 @@ impl Renderer {
         cam: &Camera,
         light: &Lighting,
     ) -> Option<FrameStats> {
+        self.render_with(items, cam, light, |_| {})
+    }
+
+    /// [`Renderer::render`], with `overlay` drawing over the tonemapped frame before it is shown.
+    pub fn render_with(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+        overlay: impl FnOnce(&mut OverlayTarget),
+    ) -> Option<FrameStats> {
         let surface = self
             .ctx
             .surface
@@ -1883,7 +1896,8 @@ impl Renderer {
             ..Default::default()
         });
         let (cmd, stats) = self.encode(items, cam, light, &view);
-        self.ctx.queue.submit([cmd]);
+        let over = self.overlay_commands(&view, overlay);
+        self.ctx.queue.submit([cmd, over]);
         self.ctx.queue.present(frame);
         Some(stats)
     }
@@ -1917,6 +1931,17 @@ impl Renderer {
         cam: &Camera,
         light: &Lighting,
     ) -> (u32, u32, Vec<u8>, FrameStats) {
+        self.capture_with(items, cam, light, |_| {})
+    }
+
+    /// [`Renderer::capture`], with `overlay` drawing over the tonemapped frame before readback.
+    pub fn capture_with(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+        overlay: impl FnOnce(&mut OverlayTarget),
+    ) -> (u32, u32, Vec<u8>, FrameStats) {
         let (w, h) = (self.width, self.height);
         let device = &self.ctx.device;
         let tex = device.create_texture(&wgpu::TextureDescriptor {
@@ -1942,6 +1967,7 @@ impl Renderer {
             self.ctx.queue.submit([cmd]);
         }
         let (cmd, stats) = self.encode(items, cam, light, &view);
+        let over = self.overlay_commands(&view, overlay);
         let row = (w * 4).div_ceil(256) * 256;
         let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("readback"),
@@ -1971,7 +1997,7 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.ctx.queue.submit([cmd, enc.finish()]);
+        self.ctx.queue.submit([cmd, over, enc.finish()]);
         let slice = buf.slice(..);
         slice.map_async(wgpu::MapMode::Read, |r| r.expect("map"));
         self.ctx

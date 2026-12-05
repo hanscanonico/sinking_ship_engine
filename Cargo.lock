@@ -1967,6 +1967,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "shoal_ui"
+version = "0.1.0"
+dependencies = [
+ "ab_glyph",
+ "bytemuck",
+ "glam",
+ "image",
+ "naga",
+ "shoal_render",
+ "ttf-parser",
+ "wgpu",
+]
+
+[[package]]
 name = "sim"
 version = "0.1.0"
 dependencies = [

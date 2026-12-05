@@ -68,3 +68,11 @@ audio.update();                                              // once a frame: fr
 - The callback never allocates, frees or locks: commands come through a bounded `std::sync::mpsc::sync_channel` drained with `try_recv` into voice slots allocated up front, and an ended voice sends its `Clip` back so the buffer is freed on the game's thread. `tests/no_alloc.rs` holds it to zero allocations and frees with a counting allocator. Gains, fades and filters update every 128 frames and ramp linearly in between.
 - `mixer(config)` gives the `Controller`/`Mixer` pair without a device: `Mixer::render` pulls samples directly, which is how the mixer is tested.
 - Examples: `cargo run -p shoal_audio --example play -- assets/audio/brawl/impact_0.wav`, `--example orbit` (a loop circling the listener, under water for a second), `--release --example bench` (µs per 10 ms buffer with 1–256 voices).
+
+## shoal_ui
+
+Immediate-mode 2D UI drawn over the tonemapped frame through `Renderer::render_with` /
+`capture_with`: text (ab_glyph, GPOS kerning, wrapping, shadows, outlines) from an on-demand
+glyph atlas, rounded panels, images and nine-slices, clips and layers in one draw per image,
+and menu widgets (button, slider, toggle, list) with keyboard/pad focus. Details and the demo's
+command: [`shoal_ui/README.md`](shoal_ui/README.md).
