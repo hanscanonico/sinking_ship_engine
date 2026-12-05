@@ -227,6 +227,14 @@ impl MatchConfig {
         }))
     }
 
+    /// Gives the config a sea of its own before anything asks for it: what C# does by changing
+    /// the one `Sea()` hands out (a test turning capsized_movement off). Panics once asked.
+    pub fn give_sea(&self, sea: SeaPhysics) {
+        if self.sea.set(Arc::new(sea)).is_err() {
+            panic!("a config's sea is given before it is first asked for");
+        }
+    }
+
     /// The spatial index's cells of its Data folder, read on first asking.
     pub fn grid(&self) -> Arc<IndexRules> {
         Arc::clone(self.grid.get_or_init(|| {
