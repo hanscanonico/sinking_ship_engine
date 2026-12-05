@@ -1,0 +1,49 @@
+{
+  "class": "WreckHull",
+  "name": "lusitania",
+  "length": 140.0,
+  "beam": 26.5,
+  "depth": 17.0,
+  "draught": 10.0,
+  "centre_height": 9.85,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "bunkers_s",
+      "low": [-10, -8.5, 10.25],
+      "high": [34, 3, 13.25],
+      "kind": 5,
+      "permeability": 0.5,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "hole_bunkers_s",
+      "kind": 12,
+      "joins": ["bunkers_s", "sea"],
+      "centre": [12, -3, 13.25],
+      "size": [4.47, 4.47, 0],
+      "area": 20.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [],
+  "boat_limit_deg": 15.0,
+  "sea_depth": "inf",
+  "roll_damping": 0.08,
+  "sealed": [],
+  "notes": "Lusitania, torpedoed on 7 May 1915. Beam 26.5 m (source). Box length 140 m: her 240 m overall at a block coefficient near 0.58 (est.), at a 10 m draught (est.). Depth 17 m (est.). Weight 9.85 m over her keel: GM 1.0 m (est.). Her starboard coal bunkers alongside two boiler rooms, 44 m long and 3 m deep inboard of her side, from 1.5 m to 13 m over her keel, half full of coal (est.: bunker permeability 0.5), opened by a 20 m² hole 3 m under her waterline (est.: a torpedo and the boiler explosion after it)."
+}

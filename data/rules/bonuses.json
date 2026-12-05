@@ -1,0 +1,9 @@
+{
+  "class": "BonusRules",
+  "kinds": [{"external": "bonuses/double_life.json"}, {"external": "bonuses/high_jump.json"}, {"external": "bonuses/steady.json"}, {"external": "bonuses/strong_arms.json"}, {"external": "bonuses/sure_footing.json"}],
+  "odds": [1.0, 1.0, 1.0, 1.0, 1.0],
+  "first": 20.0,
+  "interval": 45.0,
+  "jitter": 15.0,
+  "most_aboard": 2
+}

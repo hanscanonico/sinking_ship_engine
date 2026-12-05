@@ -1,0 +1,71 @@
+{
+  "class": "WreckHull",
+  "name": "costa_concordia",
+  "length": 195.0,
+  "beam": 35.5,
+  "depth": 14.0,
+  "draught": 8.2,
+  "centre_height": 14.0,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "engine_rooms",
+      "low": [-40, -8.2, -17.75],
+      "high": [13, 5.8, 17.75],
+      "kind": 1,
+      "permeability": 0.85,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": ["engine rooms"],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "hole_engine_rooms",
+      "kind": 12,
+      "joins": ["engine_rooms", "sea"],
+      "centre": [-13.5, -4, -17.75],
+      "size": [7.07, 7.07, 0],
+      "area": 50.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [
+    {
+      "class": "ShipFitting",
+      "kind": 2,
+      "name": "generator",
+      "side": 1,
+      "x": 0.0,
+      "list_limit_deg": 25.0,
+      "trim_limit_deg": 12.0,
+      "base": [-13.5, -6.7, 0],
+      "height": 0.0,
+      "radius": 0.0,
+      "fall_time": 0.0,
+      "crushes": [],
+      "drowns_at": 1.0,
+      "recovers_deg": 3.0,
+      "emergency_minutes": 0.0,
+      "emergency_cells": [],
+      "boiler_cells": [],
+      "cell": "engine_rooms",
+      "rate": 0.0
+    }
+  ],
+  "boat_limit_deg": 20.0,
+  "sea_depth": 30.0,
+  "roll_damping": 0.08,
+  "sealed": [],
+  "notes": "Costa Concordia, aground off Giglio on 13 January 2012. Beam 35.5 m and draught 8.2 m (source). Box length 195 m: her 290 m overall at a block coefficient near 0.67 (est.). Depth 14 m to her bulkhead deck (est.). Weight 14.0 m over her keel: GM about 2.9 m (est.: a cruise ship's weight rides high in her superstructure). The rock opened a gash about 53 m long on her port side (source) into five compartments, her engine rooms and their switchboards among them: here one space 53 m long, the full beam, from her keel to her bulkhead deck, machinery's permeability, opened by 50 m² 4 m under her waterline (est.: the gash's area was never published). Her generators stand on the tank top 1.5 m over her keel and drown under 1 m of water (est.); her emergency generator failed to carry the load, so no emergency power (est.). Blackout within 5 minutes (her inquiry: the lights failed within minutes of the impact). Lifeboats useless on the high side past 20° (modern rules). On a flat bottom 30 m down (SH32): the ledge she came to rest on sloped, which this bottom does not (est.)."
+}

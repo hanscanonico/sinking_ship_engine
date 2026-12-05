@@ -1,0 +1,53 @@
+{
+  "class": "ShipLayout",
+  "freeboard": 3.0,
+  "deck_thickness": 0.0,
+  "platforms": [
+    {
+      "class": "ShipPlatform",
+      "name": "",
+      "area": [-15, -4, 30, 8],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    }
+  ],
+  "ramps": [],
+  "blockers": [],
+  "railings": [
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [-15, -4],
+      "to": [2, -4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [4, -4],
+      "to": [15, -4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [-15, 4],
+      "to": [2, 4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [4, 4],
+      "to": [15, 4]
+    }
+  ],
+  "ladders": [],
+  "spawns": [[-10.5, 0, -2], [-3.5, 0, -2], [3.5, 0, -2], [10.5, 0, -2], [-10.5, 0, 2], [-3.5, 0, 2], [3.5, 0, 2], [10.5, 0, 2]],
+  "min_seats": 1,
+  "max_seats": 8,
+  "props": [],
+  "rooms": [],
+  "bonus_spots": [],
+  "dressed": true,
+  "white_above": "inf",
+  "structure": null
+}

@@ -1,0 +1,13 @@
+{
+  "class": "IcebergHit",
+  "moment": 20.0,
+  "side": 1,
+  "start_x": -19.0,
+  "length": 38.0,
+  "depth_start": 1.2,
+  "depth_end": 1.2,
+  "width": 0.15,
+  "bite": 1.5,
+  "jammed": ["wtd_hold"],
+  "left_open": ["port_aft_cabins_s3"]
+}

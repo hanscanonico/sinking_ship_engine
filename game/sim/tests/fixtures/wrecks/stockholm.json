@@ -1,0 +1,49 @@
+{
+  "class": "WreckHull",
+  "name": "stockholm",
+  "length": 96.0,
+  "beam": 21.0,
+  "depth": 12.0,
+  "draught": 7.6,
+  "centre_height": 7.44,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "bow",
+      "low": [38, -7.6, -10.5],
+      "high": [48, 4.4, 10.5],
+      "kind": 0,
+      "permeability": 0.95,
+      "shape": 0.35,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "hole_bow",
+      "kind": 12,
+      "joins": ["bow", "sea"],
+      "centre": [48, -2, 0],
+      "size": [0, 3.16, 3.16],
+      "area": 10.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [],
+  "boat_limit_deg": 15.0,
+  "sea_depth": "inf",
+  "roll_damping": 0.08,
+  "sealed": [],
+  "notes": "Stockholm, after the collision of 25 July 1956. Beam 21 m (source). Box length 96 m: her 160 m overall at a block coefficient near 0.6 (est.), at a 7.6 m draught (est.). Depth 12 m (est.). Weight 7.44 m over her keel: GM 1.2 m (est.). Her bow forward of her collision wall, 10 m of it (est.), crushed open to the sea through 10 m² (est.); the fine bow holds 0.35 of its box (est.)."
+}

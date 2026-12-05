@@ -1,0 +1,69 @@
+{
+  "class": "SinkScenario",
+  "pivot": [0, 0, 0],
+  "starts_at": 5.0,
+  "keyframes": [
+    {
+      "class": "SinkKeyframe",
+      "at": 0.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 0.0,
+      "phase": ""
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 20.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 45.0,
+      "phase": ""
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 40.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 45.0,
+      "phase": ""
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 60.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 90.0,
+      "phase": ""
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 80.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 90.0,
+      "phase": ""
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 100.0,
+      "sink": -6.0,
+      "trim_deg": 0.0,
+      "heel_deg": 180.0,
+      "phase": ""
+    }
+  ],
+  "events": [],
+  "hit": null,
+  "explicit_hit": null,
+  "sea_depth": 200.0,
+  "wave_height": [0, 0],
+  "clock": 1.0,
+  "pacing": null,
+  "bake_cap": 0.0,
+  "sinks_within": 0.0,
+  "quick_redraws": 0,
+  "bakes": 0,
+  "rungs": 0,
+  "spare_deck": 0.0,
+  "quick_failing": 1.0
+}

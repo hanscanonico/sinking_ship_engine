@@ -1,0 +1,79 @@
+{
+  "class": "WreckHull",
+  "name": "herald",
+  "length": 110.0,
+  "beam": 22.7,
+  "depth": 11.0,
+  "draught": 5.7,
+  "centre_height": 8.9,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "car_deck",
+      "low": [-50, -0.2, -11.35],
+      "high": [50, 4.8, 11.35],
+      "kind": 0,
+      "permeability": 0.9,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    },
+    {
+      "class": "FloodCell",
+      "name": "below",
+      "low": [-50, -5.7, -11.35],
+      "high": [50, -0.2, 11.35],
+      "kind": 0,
+      "permeability": 0.85,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "bow_doors",
+      "kind": 12,
+      "joins": ["car_deck", "sea"],
+      "centre": [50, 0.5, 0],
+      "size": [0, 6, 6],
+      "area": 36.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    },
+    {
+      "class": "ShipOpening",
+      "name": "stairs",
+      "kind": 4,
+      "joins": ["below", "car_deck"],
+      "centre": [0, -0.2, 0],
+      "size": [5, 0, 4],
+      "area": 20.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [],
+  "boat_limit_deg": 15.0,
+  "sea_depth": 15.0,
+  "roll_damping": 0.5,
+  "sealed": [],
+  "notes": "Herald of Free Enterprise (capsized 6 March 1987): beam 22.7 m (source); a box 110 m long at a 5.7 m draught, 11 m deep to her vehicle deck's ceiling (est.), weight 8.9 m over her keel (GM 1.5 m, est.). Her vehicle deck from 0.2 m under her waterline — her bow wave over the sill of her open bow doors at 18 knots (est.) — to 4.8 m over it, open at her bow through 6 x 6 m (est.); her hull under it open to it through a 20 m2 stair (est.). On a bottom 15 m down (est.: she lay on a sandbank in about 10 m). Roll damping 0.5 of critical (est.)."
+}

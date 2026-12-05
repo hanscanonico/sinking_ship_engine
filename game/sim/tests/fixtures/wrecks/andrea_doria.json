@@ -1,0 +1,49 @@
+{
+  "class": "WreckHull",
+  "name": "andrea_doria",
+  "length": 120.0,
+  "beam": 27.4,
+  "depth": 15.0,
+  "draught": 9.0,
+  "centre_height": 10.85,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "deep_tanks_s",
+      "low": [-5, -7.5, 9.2],
+      "high": [25, 0.5, 13.7],
+      "kind": 0,
+      "permeability": 0.95,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "hole_deep_tanks_s",
+      "kind": 12,
+      "joins": ["deep_tanks_s", "sea"],
+      "centre": [10, -4, 13.7],
+      "size": [2.83, 2.83, 0],
+      "area": 8.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [],
+  "boat_limit_deg": 15.0,
+  "sea_depth": "inf",
+  "roll_damping": 0.08,
+  "sealed": [],
+  "notes": "Andrea Doria, struck by Stockholm on 25 July 1956. Beam 27.4 m (source). Box length 120 m: her 212 m overall at a block coefficient near 0.57 (est.), so the box displaces about 30 000 t at a 9.0 m draught (est.: she was light at the end of her voyage). Depth 15 m to her bulkhead deck (est.). Weight 10.85 m over her keel: GM 0.6 m (est.: the research reports her low on stability with her fuel tanks empty). Her starboard deep tanks, empty, 30 m long and 4.5 m deep inboard of her side, from 1.5 m to 9.5 m over her keel (est.), opened to the sea by an 8 m² hole 5 m under her waterline (est.: Stockholm's bow went 9 m into her). Only the tanks: what listed her past 30° over the hours, the water spreading through her decks, is not modelled here. Lifeboats useless on the high side past 15° (her davits' rating, research)."
+}

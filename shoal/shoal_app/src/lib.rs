@@ -40,7 +40,10 @@ impl Gpu {
         }))
         .expect("no GPU adapter");
         let ai = adapter.get_info();
-        let info = GpuInfo { name: ai.name.clone(), backend: format!("{:?}", ai.backend) };
+        let info = GpuInfo {
+            name: ai.name.clone(),
+            backend: format!("{:?}", ai.backend),
+        };
         let (device, queue) =
             pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
                 .expect("device");
@@ -49,7 +52,15 @@ impl Gpu {
             .get_default_config(&adapter, size.width.max(1), size.height.max(1))
             .expect("surface config");
         surface.configure(&device, &config);
-        (Self { surface, device, queue, config }, info)
+        (
+            Self {
+                surface,
+                device,
+                queue,
+                config,
+            },
+            info,
+        )
     }
 
     fn resize(&mut self, w: u32, h: u32) {
@@ -63,13 +74,16 @@ impl Gpu {
 
     fn frame(&mut self, clear: [f64; 4]) {
         let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
+            wgpu::CurrentSurfaceTexture::Success(f)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             _ => {
                 self.surface.configure(&self.device, &self.config);
                 return;
             }
         };
-        let view = frame.texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let view = frame
+            .texture
+            .create_view(&wgpu::TextureViewDescriptor::default());
         let mut enc = self.device.create_command_encoder(&Default::default());
         {
             let _pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -150,6 +164,11 @@ impl ApplicationHandler for App {
 /// Open a window and run until it is closed, or for `frames` frames when given (smoke tests).
 pub fn run(title: &str, frames: Option<u32>) {
     let el = EventLoop::new().expect("event loop");
-    let mut app = App { title: title.into(), window: None, gpu: None, frames_left: frames };
+    let mut app = App {
+        title: title.into(),
+        window: None,
+        gpu: None,
+        frames_left: frames,
+    };
     el.run_app(&mut app).expect("run");
 }

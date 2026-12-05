@@ -1,0 +1,79 @@
+{
+  "class": "WreckHull",
+  "name": "estonia",
+  "length": 110.0,
+  "beam": 22.0,
+  "depth": 13.0,
+  "draught": 6.3,
+  "centre_height": 8.6,
+  "cells": [
+    {
+      "class": "FloodCell",
+      "name": "car_deck",
+      "low": [-55, -0.3, -11],
+      "high": [55, 6.5, 11],
+      "kind": 0,
+      "permeability": 0.9,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.0,
+      "shipping_edges": []
+    },
+    {
+      "class": "FloodCell",
+      "name": "below",
+      "low": [-55, -6.3, -11],
+      "high": [55, -0.3, 11],
+      "kind": 0,
+      "permeability": 0.9,
+      "shape": 1.0,
+      "sideways": 1.0,
+      "rooms": [],
+      "leak_area": 0.005,
+      "shipping_edges": []
+    }
+  ],
+  "openings": [
+    {
+      "class": "ShipOpening",
+      "name": "stern_opening",
+      "kind": 12,
+      "joins": ["car_deck", "sea"],
+      "centre": [-55, 1, 0],
+      "size": [0, 4, 8],
+      "area": 32.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    },
+    {
+      "class": "ShipOpening",
+      "name": "stair",
+      "kind": 5,
+      "joins": ["below", "car_deck"],
+      "centre": [0, -0.3, 0],
+      "size": [2, 0, 1],
+      "area": 2.0,
+      "starts": 0,
+      "flip_chance": 0.0,
+      "shuts_at_hit": false,
+      "shut_time": 0.0,
+      "leak_head": 0.0,
+      "collapse_head": 0.0,
+      "leak_area": 0.0,
+      "opens_toward": ""
+    }
+  ],
+  "fittings": [],
+  "boat_limit_deg": 15.0,
+  "sea_depth": "inf",
+  "roll_damping": 2.0,
+  "sealed": [],
+  "notes": "Estonia-like (Estonia, sank 28 September 1994): the Sewol-like box (est.) — 110 m long, beam 22 m, 13 m deep, at a 6.3 m draught — but her weight 8.6 m over her keel (GM 0.95 m, est.), her hull under the car deck open to it through a 2 m2 stair and breathing through its air pipe to her upper deck, and her roll damped at 2.0 of critical (est.: she lay over for over half an hour before she went, research), so the water coming down into her lower hull pushes its air out of the pipe as she rolls. Her bow visor's opening stands as an 8 x 4 m opening at her car deck's end, from 0.3 m under her waterline (est.). Band est.: she rolls slowly, vents, and is gone soon after she is over."
+}

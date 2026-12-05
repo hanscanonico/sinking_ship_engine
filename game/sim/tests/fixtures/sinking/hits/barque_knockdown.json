@@ -1,0 +1,13 @@
+{
+  "class": "IcebergHit",
+  "moment": 20.0,
+  "side": 1,
+  "start_x": -6.0,
+  "length": 8.0,
+  "depth_start": 1.5,
+  "depth_end": 1.5,
+  "width": 0.05,
+  "bite": 0.5,
+  "jammed": [],
+  "left_open": ["companionway_aft_p", "companionway_aft_s", "companionway_fore_p", "companionway_fore_s", "main_hatch"]
+}

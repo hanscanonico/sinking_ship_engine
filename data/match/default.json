@@ -1,0 +1,13 @@
+{
+  "class": "MatchRules",
+  "seats": 8,
+  "humans": 1,
+  "bot_tier": "normal",
+  "countdown": 3.0,
+  "rules": {"external": "rules/brawl.json"},
+  "ship": {"external": "ships/steamer.json"},
+  "sinking": {"external": "sinking/steamer_open_sea.json"},
+  "fast_clock": 2.0,
+  "goal": 0,
+  "bonus_rules": {"external": "rules/bonuses.json"}
+}

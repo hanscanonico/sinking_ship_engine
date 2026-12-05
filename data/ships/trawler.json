@@ -1,0 +1,3778 @@
+{
+  "class": "ShipLayout",
+  "freeboard": 1.2,
+  "deck_thickness": 0.2,
+  "platforms": [
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [-3, -2.4, 10, 4.8],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "aft deck",
+      "area": [-14.4, -3.3, 4.4, 6.6],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [-10, -3.55, 3, 7.1],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [-4.3, -3.55, 1.3, 7.1],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [-7, -3.55, 2.7, 0.85],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [-7, -1.6, 2.7, 3.2],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [-7, 2.7, 2.7, 0.85],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [7, 0.65, 4, 2.25],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "forecastle",
+      "area": [7, -2.9, 4, 5.8],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "forecastle",
+      "area": [11, -2.1, 1.5, 4.2],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "deckhouse roof",
+      "area": [-10.125, -3.65, 3.125, 7.3],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "deckhouse roof",
+      "area": [-4.2, -3.65, 1.3, 7.3],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "deckhouse roof",
+      "area": [-7, -3.65, 2.8, 3.1],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "deckhouse roof",
+      "area": [-7, 0.55, 2.8, 3.1],
+      "height": 2.3,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-10.5, -0.1, 7.5, 2.9],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-3, -2.4, 10, 1.1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [-3, -3.75, 10, 0.52],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [-3, 3.23, 10, 0.52],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [4.6, -3.23, 2.4, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [4.6, 2.4, 2.4, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [0.2, -3.23, 2.1, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [0.2, 2.4, 2.1, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [-3, -3.23, 0.9, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "working deck",
+      "area": [-3, 2.4, 0.9, 0.83],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [7, -2.9, 4, 0.9],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [7, -2, 0.95, 2.65],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "main deck",
+      "area": [10.05, -2, 0.95, 2.65],
+      "height": 0.0,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-10.5, -2.8, 7.5, 1.8],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-10.5, -1, 3.1, 0.9],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-5.8, -1, 2.8, 0.9],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-3, 1.3, 10, 1.1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-0.1, -1.3, 7.1, 1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-3, 0.3, 6.5, 1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-3, -0.3, 10, 0.6],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [5.1, 0.3, 1.9, 1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-3, -1.3, 1.3, 1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "double bottom",
+      "area": [-12, -1.35, 9, 2.7],
+      "height": -3.5,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "double bottom",
+      "area": [-3, -1.45, 10, 2.9],
+      "height": -3.5,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-13.9, 0.4, 3.4, 1.7],
+      "height": -2.2,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-13.9, -2.1, 3.4, 0.95],
+      "height": -2.2,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-13.9, -1.15, 2, 1.55],
+      "height": -2.2,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-11, -1.15, 0.5, 1.55],
+      "height": -2.2,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "fore stores",
+      "area": [7.1, -1.55, 3.1, 3.1],
+      "height": -2.2,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "side passage",
+      "area": [-3, -3.28, 8.5, 0.98],
+      "height": -1.875,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "side passage",
+      "area": [-3, 2.3, 8.5, 0.98],
+      "height": -1.875,
+      "slab": false,
+      "fitted": true
+    }
+  ],
+  "ramps": [
+    {
+      "class": "ShipRamp",
+      "area": [4.2, -2.4, 2.8, 0.85],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": 2.3,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [4.2, 1.3, 2.8, 1.1],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": 2.3,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-12.9, -3, 2.8, 1.1],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": 2.3,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-12.9, 1.9, 2.8, 1.1],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": 2.3,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-7, -2.7, 2.7, 1.1],
+      "axis": 0,
+      "start_height": -2.2,
+      "end_height": 0.0,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-7, 1.6, 2.7, 1.1],
+      "axis": 0,
+      "start_height": -2.2,
+      "end_height": 0.0,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-7, -0.55, 2.8, 1.1],
+      "axis": 0,
+      "start_height": 2.3,
+      "end_height": 0.0,
+      "fitted": false
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-7.4, -1, 1.6, 0.9],
+      "axis": 0,
+      "start_height": -3.5,
+      "end_height": -2.2,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-1.7, -1.3, 1.6, 1],
+      "axis": 0,
+      "start_height": -2.2,
+      "end_height": -3.5,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [3.5, 0.3, 1.6, 1],
+      "axis": 0,
+      "start_height": -2.2,
+      "end_height": -3.5,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-11.9, -1.15, 0.9, 1.55],
+      "axis": 1,
+      "start_height": -2.2,
+      "end_height": -3.5,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [7.95, -2, 1.05, 2.65],
+      "axis": 1,
+      "start_height": 0.0,
+      "end_height": -2.2,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [9, -2, 1.05, 2.65],
+      "axis": 1,
+      "start_height": 0.0,
+      "end_height": -2.2,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-2.1, -3.23, 2.3, 0.83],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": -1.875,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [2.3, -3.23, 2.3, 0.83],
+      "axis": 0,
+      "start_height": -1.875,
+      "end_height": 0.0,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [-2.1, 2.4, 2.3, 0.83],
+      "axis": 0,
+      "start_height": 0.0,
+      "end_height": -1.875,
+      "fitted": true
+    },
+    {
+      "class": "ShipRamp",
+      "area": [2.3, 2.4, 2.3, 0.83],
+      "axis": 0,
+      "start_height": -1.875,
+      "end_height": 0.0,
+      "fitted": true
+    }
+  ],
+  "blockers": [
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.6, -2.9, 0.2, 3.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.6, 2, 0.2, 0.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.6, 0.9, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -0.1,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.6, -2.9, 7.7, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.6, 2.7, 7.7, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -2.4, 10.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 2.2, 10.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -2.9, 0.2, 2.35],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 0.55, 0.2, 2.35],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -0.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -0.1,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -2.5, 0.2, 5],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10, -0.9, 2.2, 1.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": -0.7,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, -3.65, 0.2, 3.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, 0.55, 0.2, 3.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, -0.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.1,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, -0.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -3.65, 0.2, 4.3],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 1.75, 0.2, 1.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 0.65, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.1,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 0.65, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, -3.65, 7.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.1, 3.45, 7.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-8.1, -1.9, 0.2, 3.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-4.1, -1.9, 0.2, 3.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-8.1, -1.9, 1.55, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-5.45, -1.9, 1.55, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-6.55, -1.9, 1.1, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 2.6,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-8.1, 1.7, 1.55, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-5.45, 1.7, 1.55, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-6.55, 1.7, 1.1, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 2.6,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-8.1, -1.9, 4.2, 3.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 4.3,
+      "top": 4.4,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -3.75, 0.2, 2.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -0.45, 0.2, 4.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -1.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.1,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -1.55, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -3, 4.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, 2.8, 4.2, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [10.9, -3, 0.2, 6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 2.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [1, -0.9, 2, 1.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.6,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.6, -0.5, 1, 1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.5,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 1,
+      "area": [0, 0, 0, 0],
+      "centre": [-9.3, 0],
+      "radius": 0.3,
+      "bottom": 2.3,
+      "top": 6.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 1,
+      "area": [0, 0, 0, 0],
+      "centre": [9.8, 0],
+      "radius": 0.15,
+      "bottom": 2.3,
+      "top": 9.5,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12, -1.45, 9, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12, 1.25, 9, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3, -1.55, 10, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3, 1.35, 10, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12.1, -1.45, 0.2, 2.9],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -1.55, 0.2, 3.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.9, -1.55, 0.2, 3.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.5,
+      "top": -2.2,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-14, -2.2, 0.2, 4.4],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-14, -2.2, 3.6, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-14, 2, 3.6, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.8, -0.6, 0.8, 1.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": -0.95,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [10.1, -1.65, 0.2, 3.3],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7, 1.45, 3.3, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7, -1.65, 0.95, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7.85, -1.65, 2.3, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": -0.5566,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [10.05, -1.65, 0.25, 0.2],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.2,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3, -3.33, 8.6, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, -3.23, 0.2, 0.83],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.4, -3.23, 0.2, 0.83],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3, 3.23, 8.6, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-3.1, 2.4, 0.2, 0.83],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.4, 2.4, 0.2, 0.83],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -1.875,
+      "top": 0.0,
+      "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7.8, 1.2, 2.4, 0.6],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.75,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [7.8, 1.9, 2.4, 0.35],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 0.45,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [4.6261, -2.5, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.7101,
+      "top": 2.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.4174, -2.5, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.65,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.2087, -2.5, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5, -1.55, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.4786,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6, -1.55, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5, 1.2, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.4786,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6, 1.2, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [4.6261, 2.4, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.7101,
+      "top": 2.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [5.4174, 2.4, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.65,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [6.2087, 2.4, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 2.3,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-11.6826, -3.1, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.65,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.8913, -3.1, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12.1, -1.9, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.4786,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-11.1, -1.9, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-12.1, 1.8, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.4786,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-11.1, 1.8, 1, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 0.0,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-11.6826, 3, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 2.65,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-10.8913, 3, 0.7913, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": 1.71,
+      "top": 3.3,
+      "fitted": false,
+      "name": ""
+    }
+  ],
+  "railings": [
+    {
+      "class": "ShipRailing",
+      "platform": 16,
+      "from": [-3, -3.75],
+      "to": [0.5, -3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 16,
+      "from": [0.5, -3.75],
+      "to": [4, -3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 16,
+      "from": [4, -3.75],
+      "to": [7, -3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 17,
+      "from": [-3, 3.75],
+      "to": [0.5, 3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 17,
+      "from": [0.5, 3.75],
+      "to": [4, 3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 17,
+      "from": [4, 3.75],
+      "to": [7, 3.75]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-14.4, -3.3],
+      "to": [-12.4, -3.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-12.4, -3.3],
+      "to": [-10, -3.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-14.4, 3.3],
+      "to": [-12.4, 3.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-12.4, 3.3],
+      "to": [-10, 3.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-14.4, -3.3],
+      "to": [-14.4, 0.2]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 1,
+      "from": [-14.4, 0.2],
+      "to": [-14.4, 3.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [7, -2.9],
+      "to": [9, -2.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [9, -2.9],
+      "to": [11, -2.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [7, 2.9],
+      "to": [9, 2.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [9, 2.9],
+      "to": [11, 2.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [11, -2.9],
+      "to": [11, -2.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 8,
+      "from": [11, 2.1],
+      "to": [11, 2.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 9,
+      "from": [11, -2.1],
+      "to": [12.5, -2.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 9,
+      "from": [11, 2.1],
+      "to": [12.5, 2.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 9,
+      "from": [12.5, -2.1],
+      "to": [12.5, -0.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 9,
+      "from": [12.5, -0.1],
+      "to": [12.5, 2.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, -3.65],
+      "to": [-7, -3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 12,
+      "from": [-7, -3.65],
+      "to": [-4.2, -3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-4.2, -3.65],
+      "to": [-2.9, -3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, 3.65],
+      "to": [-7, 3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 13,
+      "from": [-7, 3.65],
+      "to": [-4.2, 3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-4.2, 3.65],
+      "to": [-2.9, 3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-2.9, -3.65],
+      "to": [-2.9, -1.15]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-2.9, -1.15],
+      "to": [-2.9, 1.35]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-2.9, 1.35],
+      "to": [-2.9, 3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, -3.65],
+      "to": [-10.125, -3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, -1.9],
+      "to": [-10.125, 0.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, 0.1],
+      "to": [-10.125, 1.9]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 10,
+      "from": [-10.125, 3],
+      "to": [-10.125, 3.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 2,
+      "from": [-7, -2.7],
+      "to": [-7, -1.6]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 4,
+      "from": [-7, -2.7],
+      "to": [-4.3, -2.7]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 5,
+      "from": [-7, -1.6],
+      "to": [-4.3, -1.6]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 2,
+      "from": [-7, 1.6],
+      "to": [-7, 2.7]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 6,
+      "from": [-7, 2.7],
+      "to": [-4.3, 2.7]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 5,
+      "from": [-7, 1.6],
+      "to": [-4.3, 1.6]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 12,
+      "from": [-7, -0.55],
+      "to": [-4.2, -0.55]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 13,
+      "from": [-7, 0.55],
+      "to": [-4.2, 0.55]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 11,
+      "from": [-4.2, -0.55],
+      "to": [-4.2, 0.55]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 28,
+      "from": [-7.4, -1],
+      "to": [-7.4, -0.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 27,
+      "from": [-7.4, -1],
+      "to": [-5.8, -1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 14,
+      "from": [-7.4, -0.1],
+      "to": [-5.8, -0.1]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 40,
+      "from": [-11.9, -1.15],
+      "to": [-11.9, 0.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 41,
+      "from": [-11, -1.15],
+      "to": [-11, 0.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 38,
+      "from": [-11.9, 0.4],
+      "to": [-11, 0.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 31,
+      "from": [-0.1, -1.3],
+      "to": [-0.1, -0.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 15,
+      "from": [-1.7, -1.3],
+      "to": [-0.1, -1.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 33,
+      "from": [-1.7, -0.3],
+      "to": [-0.1, -0.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 34,
+      "from": [5.1, 0.3],
+      "to": [5.1, 1.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 33,
+      "from": [3.5, 0.3],
+      "to": [5.1, 0.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 30,
+      "from": [3.5, 1.3],
+      "to": [5.1, 1.3]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 20,
+      "from": [0.2, -3.23],
+      "to": [0.2, -2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [-2.1, -2.4],
+      "to": [0.2, -2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 20,
+      "from": [2.3, -3.23],
+      "to": [2.3, -2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [2.3, -2.4],
+      "to": [4.6, -2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 21,
+      "from": [0.2, 2.4],
+      "to": [0.2, 3.23]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [-2.1, 2.4],
+      "to": [0.2, 2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 21,
+      "from": [2.3, 2.4],
+      "to": [2.3, 3.23]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 0,
+      "from": [2.3, 2.4],
+      "to": [4.6, 2.4]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 25,
+      "from": [7.95, -2],
+      "to": [7.95, 0.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 26,
+      "from": [10.05, -2],
+      "to": [10.05, 0.65]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 7,
+      "from": [7.95, 0.65],
+      "to": [10.05, 0.65]
+    }
+  ],
+  "ladders": [
+    {
+      "class": "ShipLadder",
+      "platform": 16,
+      "from": [1, -3.75],
+      "to": [2, -3.75]
+    },
+    {
+      "class": "ShipLadder",
+      "platform": 17,
+      "from": [1, 3.75],
+      "to": [2, 3.75]
+    }
+  ],
+  "spawns": [[-2, 0, -1.5], [-2, 0, 1.5], [0, 0, 0], [2, 0, -1.8], [2, 0, 1.8], [5, 0, 0], [9, 2.3, -1], [-11.5, 0, 0]],
+  "min_seats": 1,
+  "max_seats": 8,
+  "props": [
+    {
+      "class": "ShipProp",
+      "kind": "cargo",
+      "railing": -1,
+      "pos": [0.2, 0, -1.65],
+      "facing_deg": 0.0,
+      "radius": 0.45,
+      "height": 0.8,
+      "mass": 200.0,
+      "grip_angle_deg": 8.0,
+      "friction": 2.5
+    },
+    {
+      "class": "ShipProp",
+      "kind": "cargo",
+      "railing": -1,
+      "pos": [0.2, 0, 1.65],
+      "facing_deg": 0.0,
+      "radius": 0.45,
+      "height": 0.8,
+      "mass": 200.0,
+      "grip_angle_deg": 8.0,
+      "friction": 2.5
+    },
+    {
+      "class": "ShipProp",
+      "kind": "lifebuoy",
+      "railing": 13,
+      "pos": [9.5, 2.3, -2.9],
+      "facing_deg": 0.0,
+      "radius": 0.33,
+      "height": 0.075,
+      "mass": 2.5,
+      "grip_angle_deg": 20.0,
+      "friction": 3.0
+    },
+    {
+      "class": "ShipProp",
+      "kind": "lifebuoy",
+      "railing": 26,
+      "pos": [-6.3, 2.3, 3.65],
+      "facing_deg": 0.0,
+      "radius": 0.33,
+      "height": 0.075,
+      "mass": 2.5,
+      "grip_angle_deg": 20.0,
+      "friction": 3.0
+    }
+  ],
+  "rooms": [
+    {
+      "class": "ShipRoom",
+      "name": "engine room",
+      "area": [-10.5, -2.8, 7.5, 5.6],
+      "floor_height": -2.2,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "fish hold",
+      "area": [-3, -2.3, 10, 4.6],
+      "floor_height": -2.2,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "galley",
+      "area": [-10, -3.55, 7, 7.1],
+      "floor_height": 0.0,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "wheelhouse",
+      "area": [-8, -1.8, 4, 3.6],
+      "floor_height": 2.3,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "crew mess",
+      "area": [7, -2.9, 4, 5.8],
+      "floor_height": 0.0,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "engine room double bottom",
+      "area": [-12, -1.35, 9, 2.7],
+      "floor_height": -3.5,
+      "crawl_space": true
+    },
+    {
+      "class": "ShipRoom",
+      "name": "fish hold double bottom",
+      "area": [-3, -1.45, 10, 2.9],
+      "floor_height": -3.5,
+      "crawl_space": true
+    },
+    {
+      "class": "ShipRoom",
+      "name": "steering gear",
+      "area": [-13.9, -2.1, 3.4, 4.2],
+      "floor_height": -2.2,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "port side passage",
+      "area": [-3, -3.28, 8.5, 0.88],
+      "floor_height": -1.875,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "starboard side passage",
+      "area": [-3, 2.4, 8.5, 0.88],
+      "floor_height": -1.875,
+      "crawl_space": false
+    },
+    {
+      "class": "ShipRoom",
+      "name": "fore stores",
+      "area": [7, -1.55, 3.2, 3.1],
+      "floor_height": -2.2,
+      "crawl_space": false
+    }
+  ],
+  "bonus_spots": [
+    {
+      "class": "ShipBonusSpot",
+      "point": [-6.75, -2.2, 0.3],
+      "room": 0
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [2, -2.2, 0],
+      "room": 1
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-7.75, -3.5, 0.1],
+      "room": 5
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [2, -3.5, 0],
+      "room": 6
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [-12.3, -2.2, 0],
+      "room": 7
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [1.25, -1.875, -2.84],
+      "room": 8
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [1.25, -1.875, 2.84],
+      "room": 9
+    },
+    {
+      "class": "ShipBonusSpot",
+      "point": [7.55, -2.2, 0],
+      "room": 10
+    }
+  ],
+  "dressed": false,
+  "white_above": "inf",
+  "structure": {
+    "class": "ShipStructure",
+    "waterline_y": -1.2,
+    "keel_y": -4.2,
+    "sections": [
+      {
+        "class": "HullSection",
+        "x": -14.1833,
+        "length": 1.6333,
+        "outline": [[0, -3.3399], [1.1417, -3.3399], [2.3355, -2.0824], [3.201, -1.1031], [3.3933, -0.7432], [3.434, -0.3739], [3.4477, 0], [-3.4477, 0], [-3.434, -0.3739], [-3.3933, -0.7432], [-3.201, -1.1031], [-2.3355, -2.0824], [-1.1417, -3.3399]]
+      },
+      {
+        "class": "HullSection",
+        "x": -12.55,
+        "length": 1.6333,
+        "outline": [[0, -4.1993], [0.2626, -4.1729], [0.5238, -4.0941], [0.7926, -3.9637], [1.0705, -3.7835], [1.3587, -3.5557], [1.6571, -3.2832], [1.9641, -2.9694], [2.2767, -2.6182], [2.5901, -2.2342], [2.8981, -1.822], [3.1933, -1.387], [3.4672, -0.9344], [3.5471, -0.4702], [3.5695, 0], [-3.5695, 0], [-3.5471, -0.4702], [-3.4672, -0.9344], [-3.1933, -1.387], [-2.8981, -1.822], [-2.5901, -2.2342], [-2.2767, -2.6182], [-1.9641, -2.9694], [-1.6571, -3.2832], [-1.3587, -3.5557], [-1.0705, -3.7835], [-0.7926, -3.9637], [-0.5238, -4.0941], [-0.2626, -4.1729]]
+      },
+      {
+        "class": "HullSection",
+        "x": -10.9167,
+        "length": 1.6333,
+        "outline": [[0, -4.2], [0.3399, -4.1736], [0.6789, -4.0947], [1.0159, -3.9643], [1.3495, -3.7841], [1.6778, -3.5562], [1.9987, -3.2837], [2.309, -2.9698], [2.6054, -2.6187], [2.8837, -2.2345], [3.1392, -1.8223], [3.367, -1.3872], [3.5619, -0.9346], [3.6371, -0.4703], [3.6601, 0], [-3.6601, 0], [-3.6371, -0.4703], [-3.5619, -0.9346], [-3.367, -1.3872], [-3.1392, -1.8223], [-2.8837, -2.2345], [-2.6054, -2.6187], [-2.309, -2.9698], [-1.9987, -3.2837], [-1.6778, -3.5562], [-1.3495, -3.7841], [-1.0159, -3.9643], [-0.6789, -4.0947], [-0.3399, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -9.6,
+        "length": 1.0,
+        "outline": [[0, -4.2], [0.3846, -4.1736], [0.7659, -4.0947], [1.1404, -3.9643], [1.5047, -3.7841], [1.8553, -3.5562], [2.1885, -3.2837], [2.5007, -2.9698], [2.788, -2.6187], [3.0467, -2.2345], [3.2731, -1.8223], [3.4635, -1.3872], [3.6145, -0.9346], [3.6871, -0.4703], [3.7104, 0], [3.65, 0], [3.65, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.7104, 0], [-3.6871, -0.4703], [-3.6145, -0.9346], [-3.4635, -1.3872], [-3.2731, -1.8223], [-3.0467, -2.2345], [-2.788, -2.6187], [-2.5007, -2.9698], [-2.1885, -3.2837], [-1.8553, -3.5562], [-1.5047, -3.7841], [-1.1404, -3.9643], [-0.7659, -4.0947], [-0.3846, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -8.6,
+        "length": 1.0,
+        "outline": [[0, -4.2], [0.4065, -4.1736], [0.8085, -4.0947], [1.2014, -3.9643], [1.5807, -3.7841], [1.9422, -3.5562], [2.2814, -3.2837], [2.5945, -2.9698], [2.8774, -2.6187], [3.1266, -2.2345], [3.3387, -1.8223], [3.5108, -1.3872], [3.6403, -0.9346], [3.7115, -0.4703], [3.735, 0], [3.65, 0], [3.65, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.735, 0], [-3.7115, -0.4703], [-3.6403, -0.9346], [-3.5108, -1.3872], [-3.3387, -1.8223], [-3.1266, -2.2345], [-2.8774, -2.6187], [-2.5945, -2.9698], [-2.2814, -3.2837], [-1.9422, -3.5562], [-1.5807, -3.7841], [-1.2014, -3.9643], [-0.8085, -4.0947], [-0.4065, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -7.4,
+        "length": 1.4,
+        "outline": [[0, -4.2], [0.419, -4.1736], [0.8328, -4.0947], [1.2362, -3.9643], [1.6242, -3.7841], [1.9918, -3.5562], [2.3345, -3.2837], [2.6481, -2.9698], [2.9285, -2.6187], [3.1722, -2.2345], [3.3761, -1.8223], [3.5378, -1.3872], [3.655, -0.9346], [3.7255, -0.4703], [3.7491, 0], [3.65, 0], [3.65, 2.3], [1.9, 2.3], [1.9, 4.4], [-1.9, 4.4], [-1.9, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.7491, 0], [-3.7255, -0.4703], [-3.655, -0.9346], [-3.5378, -1.3872], [-3.3761, -1.8223], [-3.1722, -2.2345], [-2.9285, -2.6187], [-2.6481, -2.9698], [-2.3345, -3.2837], [-1.9918, -3.5562], [-1.6242, -3.7841], [-1.2362, -3.9643], [-0.8328, -4.0947], [-0.419, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -6.0,
+        "length": 1.4,
+        "outline": [[0, -4.2], [0.4199, -4.1736], [0.8345, -4.0947], [1.2385, -3.9643], [1.6271, -3.7841], [1.9951, -3.5562], [2.3381, -3.2837], [2.6517, -2.9698], [2.9319, -2.6187], [3.1752, -2.2345], [3.3786, -1.8223], [3.5396, -1.3872], [3.656, -0.9346], [3.7264, -0.4703], [3.75, 0], [3.65, 0], [3.65, 2.3], [1.9, 2.3], [1.9, 4.4], [-1.9, 4.4], [-1.9, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.75, 0], [-3.7264, -0.4703], [-3.656, -0.9346], [-3.5396, -1.3872], [-3.3786, -1.8223], [-3.1752, -2.2345], [-2.9319, -2.6187], [-2.6517, -2.9698], [-2.3381, -3.2837], [-1.9951, -3.5562], [-1.6271, -3.7841], [-1.2385, -3.9643], [-0.8345, -4.0947], [-0.4199, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -4.6,
+        "length": 1.4,
+        "outline": [[0, -4.2], [0.4199, -4.1736], [0.8345, -4.0947], [1.2385, -3.9643], [1.6271, -3.7841], [1.9951, -3.5562], [2.3381, -3.2837], [2.6517, -2.9698], [2.9319, -2.6187], [3.1752, -2.2345], [3.3786, -1.8223], [3.5396, -1.3872], [3.656, -0.9346], [3.7264, -0.4703], [3.75, 0], [3.65, 0], [3.65, 2.3], [1.9, 2.3], [1.9, 4.4], [-1.9, 4.4], [-1.9, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.75, 0], [-3.7264, -0.4703], [-3.656, -0.9346], [-3.5396, -1.3872], [-3.3786, -1.8223], [-3.1752, -2.2345], [-2.9319, -2.6187], [-2.6517, -2.9698], [-2.3381, -3.2837], [-1.9951, -3.5562], [-1.6271, -3.7841], [-1.2385, -3.9643], [-0.8345, -4.0947], [-0.4199, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -3.45,
+        "length": 0.9,
+        "outline": [[0, -4.2], [0.4199, -4.1736], [0.8345, -4.0947], [1.2385, -3.9643], [1.6271, -3.7841], [1.9951, -3.5562], [2.3381, -3.2837], [2.6517, -2.9698], [2.9319, -2.6187], [3.1752, -2.2345], [3.3786, -1.8223], [3.5396, -1.3872], [3.656, -0.9346], [3.7264, -0.4703], [3.75, 0], [3.65, 0], [3.65, 2.3], [-3.65, 2.3], [-3.65, 0], [-3.75, 0], [-3.7264, -0.4703], [-3.656, -0.9346], [-3.5396, -1.3872], [-3.3786, -1.8223], [-3.1752, -2.2345], [-2.9319, -2.6187], [-2.6517, -2.9698], [-2.3381, -3.2837], [-1.9951, -3.5562], [-1.6271, -3.7841], [-1.2385, -3.9643], [-0.8345, -4.0947], [-0.4199, -4.1736]]
+      },
+      {
+        "class": "HullSection",
+        "x": -2.1667,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.467, -4.1673], [0.9271, -4.0696], [1.3734, -3.9082], [1.7992, -3.685], [2.1979, -3.403], [2.5634, -3.0655], [2.8896, -2.677], [3.1709, -2.2421], [3.4022, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.4022, -1.7666], [-3.1709, -2.2421], [-2.8896, -2.677], [-2.5634, -3.0655], [-2.1979, -3.403], [-1.7992, -3.685], [-1.3734, -3.9082], [-0.9271, -4.0696], [-0.467, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": -0.5,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.467, -4.1673], [0.9271, -4.0696], [1.3734, -3.9082], [1.7992, -3.685], [2.1979, -3.403], [2.5634, -3.0655], [2.8896, -2.677], [3.1709, -2.2421], [3.4022, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.4022, -1.7666], [-3.1709, -2.2421], [-2.8896, -2.677], [-2.5634, -3.0655], [-2.1979, -3.403], [-1.7992, -3.685], [-1.3734, -3.9082], [-0.9271, -4.0696], [-0.467, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": 1.1667,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.467, -4.1673], [0.9271, -4.0696], [1.3734, -3.9082], [1.7992, -3.685], [2.1979, -3.403], [2.5634, -3.0655], [2.8896, -2.677], [3.1709, -2.2421], [3.4022, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.4022, -1.7666], [-3.1709, -2.2421], [-2.8896, -2.677], [-2.5634, -3.0655], [-2.1979, -3.403], [-1.7992, -3.685], [-1.3734, -3.9082], [-0.9271, -4.0696], [-0.467, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": 2.8333,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.4542, -4.1673], [0.9069, -4.0696], [1.3536, -3.9082], [1.7871, -3.685], [2.1958, -3.403], [2.5634, -3.0655], [2.8896, -2.677], [3.1709, -2.2421], [3.4022, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.4022, -1.7666], [-3.1709, -2.2421], [-2.8896, -2.677], [-2.5634, -3.0655], [-2.1958, -3.403], [-1.7871, -3.685], [-1.3536, -3.9082], [-0.9069, -4.0696], [-0.4542, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": 4.5,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.4186, -4.1673], [0.8419, -4.0696], [1.2682, -3.9082], [1.6938, -3.685], [2.1122, -3.403], [2.5126, -3.0655], [2.8763, -2.677], [3.1709, -2.2421], [3.4022, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.4022, -1.7666], [-3.1709, -2.2421], [-2.8763, -2.677], [-2.5126, -3.0655], [-2.1122, -3.403], [-1.6938, -3.685], [-1.2682, -3.9082], [-0.8419, -4.0696], [-0.4186, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": 6.1667,
+        "length": 1.6667,
+        "outline": [[0, -4.2], [0.3603, -4.1673], [0.7323, -4.0696], [1.1155, -3.9082], [1.5083, -3.685], [1.9074, -3.403], [2.3074, -3.0655], [2.6996, -2.677], [3.072, -2.2421], [3.3848, -1.7666], [3.5783, -1.2562], [3.6949, -0.7175], [3.7474, -0.1571], [3.75, 1], [-3.75, 1], [-3.7474, -0.1571], [-3.6949, -0.7175], [-3.5783, -1.2562], [-3.3848, -1.7666], [-3.072, -2.2421], [-2.6996, -2.677], [-2.3074, -3.0655], [-1.9074, -3.403], [-1.5083, -3.685], [-1.1155, -3.9082], [-0.7323, -4.0696], [-0.3603, -4.1673]]
+      },
+      {
+        "class": "HullSection",
+        "x": 7.8,
+        "length": 1.6,
+        "outline": [[0, -4.2], [0.3156, -4.1591], [0.6554, -4.037], [1.0191, -3.8352], [1.4049, -3.5563], [1.81, -3.2037], [2.23, -2.7819], [2.6711, -2.2962], [3.1259, -1.7527], [3.5203, -1.1582], [3.7211, -0.5202], [3.75, 0.1532], [3.75, 2.3], [-3.75, 2.3], [-3.75, 0.1532], [-3.7211, -0.5202], [-3.5203, -1.1582], [-3.1259, -1.7527], [-2.6711, -2.2962], [-2.23, -2.7819], [-1.81, -3.2037], [-1.4049, -3.5563], [-1.0191, -3.8352], [-0.6554, -4.037], [-0.3156, -4.1591]]
+      },
+      {
+        "class": "HullSection",
+        "x": 9.4,
+        "length": 1.6,
+        "outline": [[0, -4.2], [0.2058, -4.1591], [0.4455, -4.037], [0.7171, -3.8352], [1.0175, -3.5563], [1.343, -3.2037], [2.0793, -2.2962], [3.0393, -1.1582], [3.4968, -0.5202], [3.7259, 0.1532], [3.7333, 2.3], [-3.7333, 2.3], [-3.7259, 0.1532], [-3.4968, -0.5202], [-3.0393, -1.1582], [-2.0793, -2.2962], [-1.343, -3.2037], [-1.0175, -3.5563], [-0.7171, -3.8352], [-0.4455, -4.037], [-0.2058, -4.1591]]
+      },
+      {
+        "class": "HullSection",
+        "x": 11.0,
+        "length": 1.6,
+        "outline": [[0, -4.2], [0.0726, -4.1591], [0.1895, -4.037], [0.5328, -3.5563], [0.7451, -3.2037], [1.2491, -2.2962], [1.6503, -1.7527], [2.1321, -1.1582], [2.684, -0.5202], [3.1478, 0.1532], [3.22, 0.8536], [3.3333, 2.3], [-3.3333, 2.3], [-3.22, 0.8536], [-3.1478, 0.1532], [-2.684, -0.5202], [-2.1321, -1.1582], [-1.6503, -1.7527], [-1.2491, -2.2962], [-0.7451, -3.2037], [-0.5328, -3.5563], [-0.1895, -4.037], [-0.0726, -4.1591]]
+      },
+      {
+        "class": "HullSection",
+        "x": 12.6,
+        "length": 1.6,
+        "outline": [[0, -3.2939], [0.1249, -2.4365], [0.2784, -2.0735], [0.4922, -1.6555], [0.7788, -1.1878], [1.1515, -0.6762], [1.6221, -0.1271], [1.9045, 0.4524], [2.0925, 1.0552], [2.2571, 1.6737], [2.4, 2.3], [-2.4, 2.3], [-2.2571, 1.6737], [-2.0925, 1.0552], [-1.9045, 0.4524], [-1.6221, -0.1271], [-1.1515, -0.6762], [-0.7788, -1.1878], [-0.4922, -1.6555], [-0.2784, -2.0735], [-0.1249, -2.4365]]
+      },
+      {
+        "class": "HullSection",
+        "x": 14.2,
+        "length": 1.6,
+        "outline": [[0, 0.5979], [0.2396, 0.9692], [0.4868, 1.3944], [0.7585, 1.9212], [0.9333, 2.3], [-0.9333, 2.3], [-0.7585, 1.9212], [-0.4868, 1.3944], [-0.2396, 0.9692]]
+      }
+    ],
+    "section_tolerance": 0.0,
+    "cells": [
+      {
+        "class": "FloodCell",
+        "name": "engine_wing_p",
+        "low": [-15, -4.2, -3.75],
+        "high": [-3, 0, -2.8],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.3686,
+        "sideways": 1.0,
+        "rooms": [],
+        "leak_area": 1.76e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "engine_room",
+        "low": [-15, -2.2, -2.8],
+        "high": [-3, 0, 2.8],
+        "kind": 1,
+        "permeability": -1.0,
+        "shape": 0.9954,
+        "sideways": 1.0,
+        "rooms": ["engine room", "steering gear"],
+        "leak_area": 0.000147,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "engine_wing_s",
+        "low": [-15, -4.2, 2.8],
+        "high": [-3, 0, 3.75],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.3686,
+        "sideways": 1.0,
+        "rooms": [],
+        "leak_area": 1.76e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "hold_wing_p",
+        "low": [-3, -4.2, -3.75],
+        "high": [7, 0, -2.4],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.5246,
+        "sideways": 1.0,
+        "rooms": ["port side passage"],
+        "leak_area": 2.97e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "fish_hold",
+        "low": [-3, -2.2, -2.4],
+        "high": [7, 0, 2.4],
+        "kind": 2,
+        "permeability": 0.9,
+        "shape": 1.0,
+        "sideways": 1.0,
+        "rooms": ["fish hold"],
+        "leak_area": 0.000106,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "hold_wing_s",
+        "low": [-3, -4.2, 2.4],
+        "high": [7, 0, 3.75],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.5246,
+        "sideways": 1.0,
+        "rooms": ["starboard side passage"],
+        "leak_area": 2.97e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "fore",
+        "low": [7, 0, -3.75],
+        "high": [15, 2.3, 3.75],
+        "kind": 0,
+        "permeability": -1.0,
+        "shape": 0.7028,
+        "sideways": 1.0,
+        "rooms": ["crew mess"],
+        "leak_area": 9.7e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "deckhouse",
+        "low": [-10.1, 0, -3.65],
+        "high": [-3, 2.3, 3.65],
+        "kind": 0,
+        "permeability": -1.0,
+        "shape": 1.0,
+        "sideways": 1.0,
+        "rooms": ["galley"],
+        "leak_area": 0.000119,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "wheelhouse",
+        "low": [-8.1, 2.3, -1.9],
+        "high": [-3.9, 4.4, 1.9],
+        "kind": 0,
+        "permeability": -1.0,
+        "shape": 1.0,
+        "sideways": 1.0,
+        "rooms": ["wheelhouse"],
+        "leak_area": 3.35e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "working_deck",
+        "low": [-3, 0, -3.75],
+        "high": [7, 1, 3.75],
+        "kind": 6,
+        "permeability": -1.0,
+        "shape": 0.9997,
+        "sideways": 1.0,
+        "rooms": [],
+        "leak_area": 7.5e-05,
+        "shipping_edges": [[-3, 1, -3.75], [7, 1, -3.75], [-3, 1, 3.75], [7, 1, 3.75]]
+      },
+      {
+        "class": "FloodCell",
+        "name": "engine_bilge",
+        "low": [-15, -4.2, -2.8],
+        "high": [-3, -2.2, 2.8],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.6803,
+        "sideways": 1.0,
+        "rooms": ["engine room double bottom"],
+        "leak_area": 9.14e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "hold_bilge",
+        "low": [-3, -4.2, -2.4],
+        "high": [7, -2.2, 2.4],
+        "kind": 4,
+        "permeability": -1.0,
+        "shape": 0.83,
+        "sideways": 1.0,
+        "rooms": ["fish hold double bottom"],
+        "leak_area": 7.97e-05,
+        "shipping_edges": []
+      },
+      {
+        "class": "FloodCell",
+        "name": "fore_stores",
+        "low": [7, -4.2, -3.75],
+        "high": [15, 0, 3.75],
+        "kind": 0,
+        "permeability": -1.0,
+        "shape": 0.3623,
+        "sideways": 1.0,
+        "rooms": ["fore stores"],
+        "leak_area": 9.13e-05,
+        "shipping_edges": []
+      }
+    ],
+    "walls": [
+      {
+        "class": "ShipWall",
+        "name": "bulkhead_aft",
+        "axis": 0,
+        "at": -3.0,
+        "span": [-3.75, 3.75],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 9.45,
+        "leak_head": 7.875,
+        "leak_area": 0.002,
+        "cells": ["engine_wing_p", "engine_room", "engine_wing_s", "hold_wing_p", "fish_hold", "hold_wing_s", "engine_bilge", "hold_bilge"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "bulkhead_fwd",
+        "axis": 0,
+        "at": 7.0,
+        "span": [-3.75, 3.75],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 9.45,
+        "leak_head": 7.875,
+        "leak_area": 0.002,
+        "cells": ["hold_wing_p", "fish_hold", "hold_wing_s", "hold_bilge", "fore_stores"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "engine_lining_p",
+        "axis": 1,
+        "at": -2.8,
+        "span": [-14.4, -3],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 6.3,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["engine_wing_p", "engine_room", "engine_bilge"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "engine_lining_s",
+        "axis": 1,
+        "at": 2.8,
+        "span": [-14.4, -3],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 6.3,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["engine_room", "engine_wing_s", "engine_bilge"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "hold_lining_p",
+        "axis": 1,
+        "at": -2.4,
+        "span": [-3, 7],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 6.3,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["hold_wing_p", "fish_hold", "hold_bilge"]
+      },
+      {
+        "class": "ShipWall",
+        "name": "hold_lining_s",
+        "axis": 1,
+        "at": 2.4,
+        "span": [-3, 7],
+        "bottom": -4.2,
+        "top": 0.0,
+        "collapse_head": 6.3,
+        "leak_head": 0.0,
+        "leak_area": 0.0,
+        "cells": ["fish_hold", "hold_wing_s", "hold_bilge"]
+      }
+    ],
+    "openings": [
+      {
+        "class": "ShipOpening",
+        "name": "wtd_engine",
+        "kind": 1,
+        "joins": ["engine_room", "fish_hold"],
+        "centre": [-3, -1.15, 0],
+        "size": [0, 2.1, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.15,
+        "shuts_at_hit": true,
+        "shut_time": 10.0,
+        "leak_head": 2.2,
+        "collapse_head": 4.0,
+        "leak_area": 0.005,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_deckhouse_sky_0",
+        "kind": 0,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-10.1, 1.2, 0],
+        "size": [0, 1.8, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_deckhouse_working_deck_0",
+        "kind": 0,
+        "joins": ["deckhouse", "working_deck"],
+        "centre": [-3, 0.65, 1.2],
+        "size": [0, 0.7, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_deckhouse_sky_1",
+        "kind": 0,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3, 1.55, 1.2],
+        "size": [0, 1.1, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_wheelhouse_sky_0",
+        "kind": 0,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-6, 3.5, -1.9],
+        "size": [1.1, 1.8, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_wheelhouse_sky_1",
+        "kind": 0,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-6, 3.5, 1.9],
+        "size": [1.1, 1.8, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_working_deck_fore_0",
+        "kind": 0,
+        "joins": ["working_deck", "fore"],
+        "centre": [7, 0.65, -1],
+        "size": [0, 0.7, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "door_fore_sky_0",
+        "kind": 0,
+        "joins": ["fore", "sky"],
+        "centre": [7, 1.55, -1],
+        "size": [0, 1.1, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "stair_engine_room_deckhouse_p",
+        "kind": 4,
+        "joins": ["engine_room", "deckhouse"],
+        "centre": [-5.65, 0, -2.15],
+        "size": [2.7, 0, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "stair_engine_room_deckhouse_s",
+        "kind": 4,
+        "joins": ["engine_room", "deckhouse"],
+        "centre": [-5.65, 0, 2.15],
+        "size": [2.7, 0, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "stair_deckhouse_wheelhouse",
+        "kind": 4,
+        "joins": ["deckhouse", "wheelhouse"],
+        "centre": [-5.6, 2.3, 0],
+        "size": [2.8, 0, 1.1],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "fish_hatch",
+        "kind": 5,
+        "joins": ["fish_hold", "working_deck"],
+        "centre": [2, 0, 0],
+        "size": [2, 0, 1.8],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.3,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 1.0,
+        "collapse_head": 3.0,
+        "leak_area": 0.01,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "manhole_engine_bilge_1",
+        "kind": 5,
+        "joins": ["engine_bilge", "engine_room"],
+        "centre": [-6.6, -2.2, -0.55],
+        "size": [1.6, 0, 0.9],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "manhole_engine_bilge_2",
+        "kind": 5,
+        "joins": ["engine_bilge", "engine_room"],
+        "centre": [-11.45, -2.2, -0.375],
+        "size": [0.9, 0, 1.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "manhole_hold_bilge_1",
+        "kind": 5,
+        "joins": ["hold_bilge", "fish_hold"],
+        "centre": [-0.9, -2.2, -0.8],
+        "size": [1.6, 0, 1],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "manhole_hold_bilge_2",
+        "kind": 5,
+        "joins": ["hold_bilge", "fish_hold"],
+        "centre": [4.3, -2.2, 0.8],
+        "size": [1.6, 0, 1],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "hatch_fore_stores",
+        "kind": 5,
+        "joins": ["fore_stores", "fore"],
+        "centre": [9, 0, -0.675],
+        "size": [2.1, 0, 2.65],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "hatch_hold_wing_p_1",
+        "kind": 5,
+        "joins": ["hold_wing_p", "working_deck"],
+        "centre": [-0.95, 0, -2.815],
+        "size": [2.3, 0, 0.83],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "hatch_hold_wing_p_2",
+        "kind": 5,
+        "joins": ["hold_wing_p", "working_deck"],
+        "centre": [3.45, 0, -2.815],
+        "size": [2.3, 0, 0.83],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "hatch_hold_wing_s_1",
+        "kind": 5,
+        "joins": ["hold_wing_s", "working_deck"],
+        "centre": [-0.95, 0, 2.815],
+        "size": [2.3, 0, 0.83],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "hatch_hold_wing_s_2",
+        "kind": 5,
+        "joins": ["hold_wing_s", "working_deck"],
+        "centre": [3.45, 0, 2.815],
+        "size": [2.3, 0, 0.83],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "skylight",
+        "kind": 9,
+        "joins": ["engine_room", "sky"],
+        "centre": [-13.1, 0, 0],
+        "size": [1, 0, 0.5],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_p1",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [-1.5, 0.1, -3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_p2",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [2.5, 0.1, -3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_p3",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [5.5, 0.1, -3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_s1",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [-1.5, 0.1, 3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_s2",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [2.5, 0.1, 3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "freeing_port_s3",
+        "kind": 10,
+        "joins": ["working_deck", "sea"],
+        "centre": [5.5, 0.1, 3.75],
+        "size": [0.5, 0.2, 0],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_engine_wing_p",
+        "kind": 8,
+        "joins": ["engine_wing_p", "engine_room"],
+        "centre": [-9, -1.1, -2.8],
+        "size": [12, 2.2, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_engine_wing_p",
+        "kind": 9,
+        "joins": ["engine_wing_p", "sky"],
+        "centre": [-12, 0, -3.275],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_engine_wing_s",
+        "kind": 8,
+        "joins": ["engine_wing_s", "engine_room"],
+        "centre": [-9, -1.1, 2.8],
+        "size": [12, 2.2, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_engine_wing_s",
+        "kind": 9,
+        "joins": ["engine_wing_s", "sky"],
+        "centre": [-12, 0, 3.275],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_hold_wing_p",
+        "kind": 8,
+        "joins": ["hold_wing_p", "fish_hold"],
+        "centre": [2, -1.1, -2.4],
+        "size": [10, 2.2, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_hold_wing_p",
+        "kind": 9,
+        "joins": ["hold_wing_p", "working_deck"],
+        "centre": [2, 0, -3.075],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "leak_hold_wing_s",
+        "kind": 8,
+        "joins": ["hold_wing_s", "fish_hold"],
+        "centre": [2, -1.1, 2.4],
+        "size": [10, 2.2, 0],
+        "area": 0.002,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "pipe_hold_wing_s",
+        "kind": 9,
+        "joins": ["hold_wing_s", "working_deck"],
+        "centre": [2, 0, 3.075],
+        "size": [0.09, 0, 0.09],
+        "area": 0.008,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "floor_engine_room",
+        "kind": 7,
+        "joins": ["engine_bilge", "engine_room"],
+        "centre": [-9, -2.2, 0],
+        "size": [12, 0, 5.6],
+        "area": 0.3,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "floor_fish_hold",
+        "kind": 7,
+        "joins": ["hold_bilge", "fish_hold"],
+        "centre": [2, -2.2, 0],
+        "size": [10, 0, 4.8],
+        "area": 0.3,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "floor_fore",
+        "kind": 7,
+        "joins": ["fore_stores", "fore"],
+        "centre": [11, 0, 0],
+        "size": [8, 0, 7.5],
+        "area": 0.05,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "open_working_deck",
+        "kind": 11,
+        "joins": ["working_deck", "sky"],
+        "centre": [2, 1, 0],
+        "size": [10, 0, 7.5],
+        "area": 0.0,
+        "starts": 0,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "port_fore_p1",
+        "kind": 2,
+        "joins": ["fore", "sea"],
+        "centre": [9, 1.2, -3.75],
+        "size": [0.32, 0.32, 0],
+        "area": 0.0804,
+        "starts": 1,
+        "flip_chance": 0.25,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 4.0,
+        "collapse_head": 8.0,
+        "leak_area": 0.0005,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "port_fore_s1",
+        "kind": 2,
+        "joins": ["fore", "sea"],
+        "centre": [9, 1.2, 3.75],
+        "size": [0.32, 0.32, 0],
+        "area": 0.0804,
+        "starts": 1,
+        "flip_chance": 0.25,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 4.0,
+        "collapse_head": 8.0,
+        "leak_area": 0.0005,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_p1",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-9.1, 1.45, -3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_p2",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-7.8, 1.45, -3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_p3",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-6.5, 1.45, -3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_p4",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-5.2, 1.45, -3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_p5",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3.9, 1.45, -3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_f1",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3, 1.45, -2.7],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_f2",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3, 1.45, -1.4],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_f3",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3, 1.45, -0.1],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_f4",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3, 1.45, 2.6],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_s1",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-9.1, 1.45, 3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_s2",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-7.8, 1.45, 3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_s3",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-6.5, 1.45, 3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_s4",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-5.2, 1.45, 3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_s5",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-3.9, 1.45, 3.65],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_a1",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-10.1, 1.45, -1.35],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_deckhouse_a2",
+        "kind": 3,
+        "joins": ["deckhouse", "sky"],
+        "centre": [-10.1, 1.45, 1.35],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_p1",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-7.225, 3.75, -1.9],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_p2",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-4.775, 3.75, -1.9],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_f1",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-3.9, 3.75, -1.3],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_f2",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-3.9, 3.75, 0],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_f3",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-3.9, 3.75, 1.3],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_s1",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-7.225, 3.75, 1.9],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_s2",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-4.775, 3.75, 1.9],
+        "size": [0.55, 0.6, 0],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_a1",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-8.1, 3.75, -1.3],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_a2",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-8.1, 3.75, 0],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_wheelhouse_a3",
+        "kind": 3,
+        "joins": ["wheelhouse", "sky"],
+        "centre": [-8.1, 3.75, 1.3],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "window_fore_a1",
+        "kind": 3,
+        "joins": ["fore", "sky"],
+        "centre": [7, 1.45, 0.525],
+        "size": [0, 0.6, 0.55],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 2.0,
+        "leak_area": 0.0,
+        "opens_toward": ""
+      }
+    ],
+    "mass": [
+      {
+        "class": "MassItem",
+        "name": "hull steel",
+        "mass": 180000.0,
+        "centre": [-0.5, -0.65, 0],
+        "along": [-15, 15]
+      },
+      {
+        "class": "MassItem",
+        "name": "engine and gearbox",
+        "mass": 35000.0,
+        "centre": [-8.9, -1.6, 0],
+        "along": [-10, -7.8]
+      },
+      {
+        "class": "MassItem",
+        "name": "fuel",
+        "mass": 25000.0,
+        "centre": [-6.5, -3.4, 0],
+        "along": [-10, -3]
+      },
+      {
+        "class": "MassItem",
+        "name": "deckhouse and wheelhouse",
+        "mass": 25000.0,
+        "centre": [-6.5, 1.8, 0],
+        "along": [-10, -3]
+      },
+      {
+        "class": "MassItem",
+        "name": "winch and fishing gear",
+        "mass": 30000.0,
+        "centre": [-1, 1.8, 0],
+        "along": [-3, 1]
+      },
+      {
+        "class": "MassItem",
+        "name": "mast and rigging",
+        "mass": 4000.0,
+        "centre": [9.8, 5.5, 0],
+        "along": [9.5, 10.1]
+      },
+      {
+        "class": "MassItem",
+        "name": "fish hold insulation and ice",
+        "mass": 15000.0,
+        "centre": [2, -1.8, 0],
+        "along": [-3, 7]
+      },
+      {
+        "class": "MassItem",
+        "name": "stores and water",
+        "mass": 10000.0,
+        "centre": [9, -1, 0],
+        "along": [7, 11]
+      },
+      {
+        "class": "MassItem",
+        "name": "ballast",
+        "mass": 61075.8,
+        "centre": [-1.8325, -3.9, 0],
+        "along": [-5.8325, 2.1675]
+      }
+    ],
+    "roll_radius": 3.0,
+    "pitch_radius": 7.5,
+    "added_mass": 1.0,
+    "heave_damping": 0.5,
+    "roll_damping": 0.08,
+    "pitch_damping": 0.5,
+    "fittings": [
+      {
+        "class": "ShipFitting",
+        "kind": 0,
+        "name": "liferaft_port",
+        "side": -1,
+        "x": -6.0,
+        "list_limit_deg": 20.0,
+        "trim_limit_deg": 0.0,
+        "base": [0, 0, 0],
+        "height": 0.0,
+        "radius": 0.0,
+        "fall_time": 0.0,
+        "crushes": [],
+        "drowns_at": 0.0,
+        "recovers_deg": 0.0,
+        "emergency_minutes": 0.0,
+        "emergency_cells": [],
+        "boiler_cells": [],
+        "cell": "",
+        "rate": 0.0
+      },
+      {
+        "class": "ShipFitting",
+        "kind": 0,
+        "name": "liferaft_starboard",
+        "side": 1,
+        "x": -6.0,
+        "list_limit_deg": 20.0,
+        "trim_limit_deg": 0.0,
+        "base": [0, 0, 0],
+        "height": 0.0,
+        "radius": 0.0,
+        "fall_time": 0.0,
+        "crushes": [],
+        "drowns_at": 0.0,
+        "recovers_deg": 0.0,
+        "emergency_minutes": 0.0,
+        "emergency_cells": [],
+        "boiler_cells": [],
+        "cell": "",
+        "rate": 0.0
+      },
+      {
+        "class": "ShipFitting",
+        "kind": 1,
+        "name": "stack",
+        "side": 1,
+        "x": -9.3,
+        "list_limit_deg": 30.0,
+        "trim_limit_deg": 15.0,
+        "base": [-9.3, 2.3, 0],
+        "height": 3.7,
+        "radius": 0.3,
+        "fall_time": 1.0,
+        "crushes": [],
+        "drowns_at": 0.0,
+        "recovers_deg": 0.0,
+        "emergency_minutes": 0.0,
+        "emergency_cells": [],
+        "boiler_cells": [],
+        "cell": "",
+        "rate": 0.0
+      },
+      {
+        "class": "ShipFitting",
+        "kind": 2,
+        "name": "generator",
+        "side": 1,
+        "x": -8.9,
+        "list_limit_deg": 25.0,
+        "trim_limit_deg": 12.0,
+        "base": [-8.9, -2.2, 1.6],
+        "height": 0.0,
+        "radius": 0.0,
+        "fall_time": 0.0,
+        "crushes": [],
+        "drowns_at": 0.8,
+        "recovers_deg": 3.0,
+        "emergency_minutes": 30.0,
+        "emergency_cells": ["deckhouse", "wheelhouse"],
+        "boiler_cells": [],
+        "cell": "engine_room",
+        "rate": 0.0
+      },
+      {
+        "class": "ShipFitting",
+        "kind": 3,
+        "name": "bilge_pump",
+        "side": 1,
+        "x": 0.0,
+        "list_limit_deg": 0.0,
+        "trim_limit_deg": 0.0,
+        "base": [0, 0, 0],
+        "height": 0.0,
+        "radius": 0.0,
+        "fall_time": 0.0,
+        "crushes": [],
+        "drowns_at": 0.0,
+        "recovers_deg": 0.0,
+        "emergency_minutes": 0.0,
+        "emergency_cells": [],
+        "boiler_cells": [],
+        "cell": "engine_room",
+        "rate": 0.03
+      }
+    ],
+    "strength": {
+      "class": "GirderStrength",
+      "hog": 66000000.0,
+      "sag": 60000000.0,
+      "weak": []
+    },
+    "hit_zone_x": [-14.5, 14.5],
+    "hit_zone_y": [-4, -0.2],
+    "sure_hit": {
+      "class": "IcebergHit",
+      "moment": 0.0,
+      "side": 1,
+      "start_x": -10.0,
+      "length": 16.0,
+      "depth_start": 1.0,
+      "depth_end": 1.0,
+      "width": 0.06,
+      "bite": 1.0,
+      "jammed": [],
+      "left_open": []
+    }
+  }
+}

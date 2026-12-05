@@ -1,0 +1,6 @@
+{
+  "class": "ReplayRules",
+  "keyframe_every": 60,
+  "keep_newest": 20,
+  "speeds": [0.25, 0.5, 1, 2, 4, 8]
+}

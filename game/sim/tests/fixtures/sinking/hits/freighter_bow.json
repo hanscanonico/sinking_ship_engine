@@ -1,0 +1,13 @@
+{
+  "class": "IcebergHit",
+  "moment": 20.0,
+  "side": 1,
+  "start_x": 64.0,
+  "length": 14.0,
+  "depth_start": 3.0,
+  "depth_end": 3.0,
+  "width": 0.05,
+  "bite": 3.0,
+  "jammed": [],
+  "left_open": []
+}

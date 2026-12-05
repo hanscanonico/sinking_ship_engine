@@ -1,0 +1,120 @@
+{
+  "class": "SinkScenario",
+  "pivot": [0, 0, 0],
+  "starts_at": 3.0,
+  "keyframes": [
+    {
+      "class": "SinkKeyframe",
+      "at": 0.0,
+      "sink": 0.0,
+      "trim_deg": 0.0,
+      "heel_deg": 0.0,
+      "phase": "Calm"
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 42.0,
+      "sink": 0.25,
+      "trim_deg": 2.0,
+      "heel_deg": 0.0,
+      "phase": "The flooding below"
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 87.0,
+      "sink": 2.1,
+      "trim_deg": 4.0,
+      "heel_deg": -1.0,
+      "phase": "By the head"
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 117.0,
+      "sink": 3.6,
+      "trim_deg": 10.0,
+      "heel_deg": -5.0,
+      "phase": "The list"
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 157.0,
+      "sink": 4.3,
+      "trim_deg": 15.0,
+      "heel_deg": 4.0,
+      "phase": "The plunge"
+    },
+    {
+      "class": "SinkKeyframe",
+      "at": 207.0,
+      "sink": 14.7,
+      "trim_deg": 28.0,
+      "heel_deg": 0.0,
+      "phase": ""
+    }
+  ],
+  "events": [
+    {
+      "class": "SinkEvent",
+      "kind": 0,
+      "at": 62.0,
+      "warning": 1.0,
+      "heel_deg": -15.0,
+      "duration": 3.0,
+      "platform": "",
+      "railing": 0
+    },
+    {
+      "class": "SinkEvent",
+      "kind": 0,
+      "at": 121.0,
+      "warning": 1.0,
+      "heel_deg": 20.0,
+      "duration": 3.0,
+      "platform": "",
+      "railing": 0
+    },
+    {
+      "class": "SinkEvent",
+      "kind": 1,
+      "at": 132.0,
+      "warning": 3.0,
+      "heel_deg": 0.0,
+      "duration": 0.0,
+      "platform": "bridge",
+      "railing": 0
+    },
+    {
+      "class": "SinkEvent",
+      "kind": 0,
+      "at": 147.0,
+      "warning": 1.0,
+      "heel_deg": -16.0,
+      "duration": 3.0,
+      "platform": "",
+      "railing": 0
+    },
+    {
+      "class": "SinkEvent",
+      "kind": 3,
+      "at": 157.0,
+      "warning": 0.0,
+      "heel_deg": 0.0,
+      "duration": 0.0,
+      "platform": "",
+      "railing": 0
+    }
+  ],
+  "hit": null,
+  "explicit_hit": null,
+  "sea_depth": 200.0,
+  "wave_height": [0, 0],
+  "clock": 1.0,
+  "pacing": null,
+  "bake_cap": 0.0,
+  "sinks_within": 0.0,
+  "quick_redraws": 0,
+  "bakes": 0,
+  "rungs": 0,
+  "spare_deck": 0.0,
+  "quick_failing": 1.0
+}

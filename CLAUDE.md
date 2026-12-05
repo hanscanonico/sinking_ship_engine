@@ -13,3 +13,19 @@
 - Engine crates (`shoal/*`) never depend on `game/*`.
 - At most one GPU process at a time; sub-agents work CPU-only in git worktrees.
 - `generate_3d` through Blender MCP spends the owner's credits: ask first.
+
+## Commands
+
+```sh
+cargo test --workspace            # everything; sim goldens included
+cargo test -p sim                 # the sim only
+cargo clippy --workspace --all-targets -- -D warnings
+cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
+```
+
+`cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
+
+## Working with sub-agents
+
+- Before porting any sim file read `docs/porting.md`. Data is in `data/`, the goldens and fixtures in `game/sim/tests/`.
+- Each agent works on its own branch in a worktree, keeps `cargo test` and clippy green for its crate, and leaves the merge to the lead session.

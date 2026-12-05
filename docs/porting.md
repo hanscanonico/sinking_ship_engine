@@ -1,0 +1,45 @@
+# Porting the sim to Rust
+
+`game/sim` is a **file-for-file translation of the Unity port's C# sim** (`../sinking_ship_unity/Packages/com.sinkingship.core/Runtime`, minus `Net/`), which is itself the Godot game's sim. Translate, do not redesign. The C# is the source of truth for behaviour; its `docs/porting.md` explains why each rule below exists — read it once.
+
+**The bar: bit-for-bit.** The C# sim works in `f64` with its own trigonometry and no fused multiply-add. Rust does the same, so every golden in `game/sim/tests/golden/` (copied from the Unity repo, unchanged) must match **exactly**, not approximately. A golden that differs is a translation bug.
+
+## Layout
+
+- One Rust module per C# file: `SinkStepper.cs` → `game/sim/src/sinking/sink_stepper.rs` (the C# `Sinking/` and `Ai/` folders become `sinking` and `ai` modules; the rest sits at the crate root). Type names stay as in C# (`SinkStepper`), members become `snake_case`.
+- Tests live beside the code (`#[cfg(test)] mod tests`) or in `game/sim/tests/*.rs` for whole-sim tests. Port the C# test that pins a file in the same PR as the file, at least its golden and its most telling cases. Tests read `data/` and `game/sim/tests/fixtures/` (paths from `env!("CARGO_MANIFEST_DIR")`).
+
+## Types
+
+| C# | Rust |
+|---|---|
+| `double` | `f64` |
+| `int` / `long` | `i32` / `i64` (keep the width: wrapping and overflow behaviour must match — use `wrapping_*` where C# is `unchecked`, which is its default) |
+| `float` | never — the sim holds none; `SimMath::round_to_single` makes a 32-bit value in doubles |
+| `Vec2`, `Vec3`, … | the sim's own `Vec2`, `Vec3` (`f64` fields), not glam |
+| `List<T>` | `Vec<T>` |
+| `Dictionary<K,V>` that is iterated | `indexmap::IndexMap` (insertion order); never `std::collections::HashMap` where order can reach state |
+| `Dictionary<K,V>` only looked up | `HashMap` is fine, but prefer `IndexMap` when unsure |
+| `HashSet<T>` | `IndexSet` or `BTreeSet`; same rule |
+| `sealed class` | `struct` (`pub` fields as in C#); shared ownership only where C# genuinely shares: `Rc`/`Arc` |
+| reference identity (`ReferenceEquals`, objects in lists by reference) | an index into the owning `Vec`, or `Arc` + `Arc::ptr_eq` |
+| `T?` (nullable) | `Option<T>` |
+| `virtual` method a test overrides | a trait or a `Box<dyn Fn>` hook — keep it narrow |
+| exception the sim throws on bad data | `Result<_, DataError>` in loaders; `panic!` for invariant violations C# asserts |
+| `static readonly` tables | `const` / `static` (immutable only — no mutable statics) |
+| `IComparer`/`Sort` | `sort_by` with a **total** order, exactly the C# comparison (`sort_by` is stable; C#'s is not, which is why C# comparisons are total — keep them total) |
+| `string` | `String` / `&str` |
+| `enum` | `enum` with the same explicit discriminants |
+
+## Determinism (enforced by `clippy.toml`)
+
+- `f64::sin`, `cos`, `tan`, `asin`, `acos`, `atan`, `atan2`, `powf`, `powi`, `exp`, `ln`, `log*`, `hypot`, `mul_add`, `round`, `cbrt`, `sinh`… are **banned** in `game/sim`: use `ExactMath` / `SimMath` exactly where C# does. Allowed from std: `sqrt`, `floor`, `ceil`, `abs`, and plain arithmetic.
+- Never write a fused multiply-add. Rust never contracts `a * b + c` on its own; don't call `mul_add`.
+- `as` casts from `f64` to an integer saturate in Rust and are undefined-ish in C#: where C# casts, the value is in range by construction; keep it so.
+- Parse numbers with Rust's `str::parse::<f64>` (correctly rounded, like .NET Core 3.0+). Golden `data_numbers.txt` proves it.
+- Write numbers in transcripts exactly as `SimText` does (port it faithfully; `SimText.Fixed` uses exact decimal expansion — implement it with integer arithmetic, no `format!("{}")` shortcuts unless proven identical).
+- No `std::time`, no threads, no global RNG inside `game/sim`. Parallelism belongs to `game/bots` and the engine, which must produce the same results as one thread.
+
+## Done means
+
+`cargo test -p sim` green, `cargo clippy -p sim -- -D warnings` clean, the goldens for what you ported pass bit-for-bit, and a commit per coherent chunk with a present-tense imperative subject.
