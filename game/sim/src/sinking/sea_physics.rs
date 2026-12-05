@@ -6,6 +6,9 @@
 //! Ported from the C# `Sinking/SeaPhysics.cs`; bodies are `todo!()` until its work package
 //! (docs/port-plan.md) fills them.
 
+use crate::data::data_exception::DataError;
+use crate::data::data_files::DataFiles;
+use crate::data::sinking_loaders::SinkingLoaders;
 use crate::sinking::flood_cell;
 
 /// The physics' constants, the same for every ship (§5b.2): the sea, the air, how much of each kind of cell water can fill, the step's limits, and the stages of the physics, each switched on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper reads them (D13).
@@ -79,13 +82,71 @@ pub struct SeaPhysics {
     pub breaking: bool,
 }
 
+impl Default for SeaPhysics {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        SeaPhysics {
+            gravity: 0.0,
+            sea_density: 0.0,
+            air_density: 0.0,
+            air_pressure: 0.0,
+            discharge: 0.0,
+            full_surface: 0.0,
+            sink_drag: 0.0,
+            gone_depth: 0.0,
+            permeability_accommodation: 0.0,
+            permeability_machinery: 0.0,
+            permeability_cargo: 0.0,
+            permeability_stores: 0.0,
+            permeability_void: 0.0,
+            permeability_bunker: 0.0,
+            permeability_open_well: 0.0,
+            shipping_discharge: 0.0,
+            wave_reach: 0.0,
+            spread_froude: 0.0,
+            steel_density: 0.0,
+            seabed_contacts: 0,
+            seabed_sink: 0.0,
+            seabed_friction: 0.0,
+            step_min: 0.0,
+            step_max: 0.0,
+            step_list_deg: 0.0,
+            step_trim_deg: 0.0,
+            step_sink: 0.0,
+            lurch_rate_deg: 0.0,
+            lurch_warning: 0.0,
+            keep_level: 0.0,
+            keep_turn_deg: 0.0,
+            keep_air: 0.0,
+            pocket_least: 0.0,
+            creak_share: 0.0,
+            fall_warning: 0.0,
+            stressed_share: 0.0,
+            lamp_drop: 0.0,
+            hinge_keeps: 0.0,
+            hinge_seconds: 0.0,
+            most_pieces: 0,
+            shortest_piece: 0.0,
+            tear: 0.0,
+            flooding: false,
+            attitude: false,
+            air: false,
+            failures: false,
+            bending: false,
+            capsized_movement: false,
+            breaking: false,
+        }
+    }
+}
+
 impl SeaPhysics {
     /// Where the numbers are, under the Data folder.
     pub const PATH: &str = "physics/sea.json";
 
-    /// The constants in the Data folder at a path.
-    pub fn load_default(data_root: &str) -> SeaPhysics {
-        todo!()
+    /// The Data folder's sea (`physics/sea.json`).
+    pub fn load_default(data_root: &str) -> Result<SeaPhysics, DataError> {
+        let value = DataFiles::new(data_root).file(Self::PATH)?;
+        SinkingLoaders::read_sea_physics(&value, Self::PATH)
     }
 
     /// The share of a cell of a kind water can fill.

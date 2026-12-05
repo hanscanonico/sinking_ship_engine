@@ -4,8 +4,11 @@
 //! cell, and a band of infinity one band — every query a scan of everything, as before the
 //! index.
 //!
-//! Ported from the C# `IndexRules.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `IndexRules.cs`, whole.
+
+use crate::data::data_exception::DataError;
+use crate::data::data_files::DataFiles;
+use crate::data::rules_loaders::RulesLoaders;
 
 /// The spatial index's cells (SpatialIndex, SH18), in metres; the numbers live in Data/sim/index.json. They change how fast the sim answers, never what it answers: no match reads them, so a match's data hash leaves them out. A side of infinity makes a grid of one cell, and a band of infinity one band — every query a scan of everything, as before the index.
 #[derive(Clone, Debug)]
@@ -20,11 +23,24 @@ pub struct IndexRules {
     pub body_cell: f64,
 }
 
+impl Default for IndexRules {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        IndexRules {
+            surface_cell: 0.0,
+            surface_band: 0.0,
+            scan_over: 0.0,
+            body_cell: 0.0,
+        }
+    }
+}
+
 impl IndexRules {
     pub const RULES_PATH: &str = "sim/index.json";
 
-    /// The rules in the Data folder at a path.
-    pub fn load_default(data_root: &str) -> IndexRules {
-        todo!()
+    /// The Data folder's grid (`sim/index.json`).
+    pub fn load_default(data_root: &str) -> Result<IndexRules, DataError> {
+        let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
+        RulesLoaders::read_index_rules(&value, Self::RULES_PATH)
     }
 }

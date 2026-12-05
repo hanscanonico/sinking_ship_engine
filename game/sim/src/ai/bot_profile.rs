@@ -5,6 +5,11 @@
 //! (docs/port-plan.md) fills them.
 
 use crate::bonus_kind::BonusKind;
+use crate::data::bot_loaders::BotLoaders;
+use crate::data::data_exception::DataError;
+use crate::data::data_files::DataFiles;
+use crate::prop_kinds::json_names;
+use std::path::Path;
 use std::sync::Arc;
 
 /// A bot's difficulty (D10) — this and nothing else: §7's knobs, the weights its intents are scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
@@ -109,6 +114,74 @@ pub struct BotProfile {
     pub dark_sight_m: f64,
 }
 
+impl Default for BotProfile {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        BotProfile {
+            difficulty: 0,
+            reaction_ticks: 0,
+            think_period: 0,
+            big_ship_zones: 0,
+            big_ship_think_period: 0,
+            aim_error_deg: 0.0,
+            turn_rate_deg: 0.0,
+            brace_read: 0.0,
+            charge_read: 0.0,
+            lineup_weight: 0.0,
+            hunt_weight: 0.0,
+            wander_weight: 0.0,
+            edge_margin_m: 0.0,
+            late_hunt_gain: 0.0,
+            late_margin_share: 0.0,
+            spar_margin_m: 0.0,
+            spar_until: 0.0,
+            spar_for_s: 0.0,
+            spar_patience_s: 0.0,
+            spar_release_s: 0.0,
+            hunt_at_seats: 0,
+            search_forget_s: 0.0,
+            king_of_hill_bias: 0.0,
+            crowd_taper: 0.0,
+            crowd_seats: 0,
+            exposure_weight: 0.0,
+            braced_exposure: 0.0,
+            crowd_aversion: 0.0,
+            minds_its_back: false,
+            detour_after_s: 0.0,
+            narrow_stair_m: 0.0,
+            mistake_rate: 0.0,
+            mistake_seconds: 0.0,
+            heedless_lapses: 0.0,
+            climb_margin_m: 0.0,
+            refuge_margin_m: 0.0,
+            refuge_window_s: 0.0,
+            refuge_rise_s: 0.0,
+            refuge_keep_m: 0.0,
+            refuge_from: 0.0,
+            perch_lead: 0.0,
+            survival_hunt_scale: 0.0,
+            guard_range_m: 0.0,
+            ride_margin_m: 0.0,
+            dodges_cargo: false,
+            buoy_from: 0.0,
+            buoy_weight: 0.0,
+            buoy_range_m: 0.0,
+            steals: false,
+            bonus_weight: 0.0,
+            bonus_range_m: 0.0,
+            bonus_range_hull_m: 0.0,
+            bonus_walk_share: 0.0,
+            bonus_margin_m: 0.0,
+            bonus_worth: Default::default(),
+            hysteresis: 0.0,
+            eye_height_m: 0.0,
+            hearing_m: 0.0,
+            memory_seconds: 0.0,
+            dark_sight_m: 0.0,
+        }
+    }
+}
+
 impl BotProfile {
     pub const DIRECTORY: &str = "bots";
 
@@ -169,14 +242,31 @@ impl BotProfile {
         todo!()
     }
 
-    /// A tier's profile, read from the Data folder at dataRoot, or null when there is none.
-    pub fn for_tier(data_root: &str, tier: &str) -> Option<BotProfile> {
-        todo!()
+    /// A tier's profile, `bots/TIER.json` under the Data folder; `None` where there is no
+    /// such file.
+    pub fn for_tier(data_root: &str, tier: &str) -> Result<Option<BotProfile>, DataError> {
+        let relative = format!("{}/{tier}.json", Self::DIRECTORY);
+        if !Path::new(data_root).join(&relative).is_file() {
+            return Ok(None);
+        }
+
+        let files = DataFiles::new(data_root);
+        let value = files.file(&relative)?;
+        BotLoaders::read_bot_profile(&value, &relative, Some(&files)).map(Some)
     }
 
-    /// Every tier there is a profile for under dataRoot, by file name, easiest first.
-    pub fn tiers(data_root: &str) -> Vec<String> {
-        todo!()
+    /// Every tier's name, easiest first, ties by name (a total order: the folder's own
+    /// order is the machine's).
+    pub fn tiers(data_root: &str) -> Result<Vec<String>, DataError> {
+        let mut found = Vec::new();
+        for name in json_names(&Path::new(data_root).join(Self::DIRECTORY)) {
+            let profile = Self::for_tier(data_root, &name)?
+                .expect("a tier listed from the folder has its file");
+            found.push((profile.difficulty, name));
+        }
+
+        found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        Ok(found.into_iter().map(|(_, name)| name).collect())
     }
 
     /// A profile as this one is, its own.

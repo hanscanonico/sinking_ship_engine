@@ -7,6 +7,9 @@
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
+use crate::data::data_exception::DataError;
+use crate::data::data_files::DataFiles;
+use crate::data::rules_loaders::RulesLoaders;
 use crate::ship_layout::ShipLayout;
 use crate::sink_scenario::SinkScenario;
 use std::sync::Arc;
@@ -17,6 +20,20 @@ pub enum MatchGoal {
     #[default]
     LastStanding = 0,
     Survival = 1,
+}
+
+impl MatchGoal {
+    /// How many values it has (C#'s `...Count` beside an enum).
+    pub const COUNT: i32 = 2;
+
+    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
+    pub fn from_i32(value: i32) -> Option<MatchGoal> {
+        match value {
+            0 => Some(MatchGoal::LastStanding),
+            1 => Some(MatchGoal::Survival),
+            _ => None,
+        }
+    }
 }
 
 /// How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and which rules, ship and sinking scenario it plays, and how bonuses come aboard — the menu's default; the seat counts a match takes are its ship's (ShipLayout).
@@ -42,6 +59,25 @@ pub struct MatchRules {
     pub data_root: String,
 }
 
+impl Default for MatchRules {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        MatchRules {
+            seats: 0,
+            humans: 0,
+            bot_tier: String::new(),
+            countdown: 0.0,
+            rules: Default::default(),
+            ship: Default::default(),
+            sinking: Default::default(),
+            fast_clock: 2.0,
+            goal: MatchGoal::LastStanding,
+            bonus_rules: Default::default(),
+            data_root: String::new(),
+        }
+    }
+}
+
 impl MatchRules {
     /// The default match, under the Data folder.
     pub const DEFAULT_PATH: &str = "match/default.json";
@@ -49,15 +85,17 @@ impl MatchRules {
     /// How many goals there are.
     pub const GOAL_COUNT: i32 = 2;
 
-    /// The match rules at a path under the Data folder at dataRoot, the default match's when none is given.
+    /// A match's rules from a file under the Data folder, each resource it names read anew
+    /// (docs/porting.md: two loads are two ships).
     /// C# defaults: relative = DefaultPath.
-    pub fn load(data_root: &str, relative: &str) -> MatchRules {
-        todo!()
+    pub fn load(data_root: &str, relative: &str) -> Result<MatchRules, DataError> {
+        let value = DataFiles::new(data_root).file(relative)?;
+        RulesLoaders::read_match_rules(&value, relative, data_root)
     }
 
-    /// A copy of the rules, what they play the same ones, for a test to change.
-    pub fn copy(&self) -> Arc<MatchRules> {
-        todo!()
+    /// The rules as these are, their own (C# `MemberwiseClone`: what they name is shared).
+    pub fn copy(&self) -> MatchRules {
+        self.clone()
     }
 
     pub fn problems(&self) -> Vec<String> {

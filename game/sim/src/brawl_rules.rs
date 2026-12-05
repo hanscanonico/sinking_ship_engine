@@ -5,6 +5,9 @@
 //! Ported from the C# `BrawlRules.cs`; bodies are `todo!()` until its work package
 //! (docs/port-plan.md) fills them.
 
+use crate::data::data_exception::DataError;
+use crate::data::data_files::DataFiles;
+use crate::data::rules_loaders::RulesLoaders;
 use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use std::sync::Arc;
@@ -194,12 +197,119 @@ pub struct BrawlRules {
     pub struck_stagger: f64,
 }
 
+impl Default for BrawlRules {
+    /// The C# field initializers; C#'s own default where there is none.
+    fn default() -> Self {
+        BrawlRules {
+            walk_speed: 0.0,
+            ground_accel: 0.0,
+            ground_friction: 0.0,
+            body_radius: 0.0,
+            body_give: 0.0,
+            body_height: 0.0,
+            gravity: 0.0,
+            body_restitution: 0.0,
+            body_impact_speed: 0.0,
+            shove_windup: 0.0,
+            shove_active: 0.0,
+            shove_recovery: 0.0,
+            shove_reach: 0.0,
+            shove_cone_deg: 0.0,
+            autoaim_cone_deg: 0.0,
+            knockback: 0.0,
+            restagger_mult: 0.0,
+            recoil: 0.0,
+            stagger: 0.0,
+            stagger_guard: 0.0,
+            hitstop: 0.0,
+            hitstop_charged: 0.0,
+            hitstop_braced: 0.0,
+            stagger_friction: 0.0,
+            grab_reach: 0.0,
+            grab_cone_deg: 0.0,
+            grip_angle_deg: 0.0,
+            slide_friction: 0.0,
+            vault_speed: 0.0,
+            vault_lift: 0.0,
+            railing_height: 0.0,
+            stand_limit_deg: 0.0,
+            brace_holds_to: 0.0,
+            wet_grip: 0.0,
+            step_height: 0.0,
+            fall_stagger_per_m: 0.0,
+            jump_height: 0.0,
+            air_control: 0.0,
+            jump_cost: 0.0,
+            crawl_height: 0.0,
+            crawl_speed: 0.0,
+            brace_reduction: 0.0,
+            brace_arc_deg: 0.0,
+            brace_drain: 0.0,
+            charge_threshold: 0.0,
+            charge_full: 0.0,
+            charged_knockback: 0.0,
+            charge_walk: 0.0,
+            charge_cost: 0.0,
+            stamina_max: 0.0,
+            stamina_regen: 0.0,
+            stamina_regen_delay: 0.0,
+            swim_speed: 0.0,
+            swim_depth: 0.0,
+            dunk_drag: 0.0,
+            dunk_depth: 0.0,
+            float_speed: 0.0,
+            wade_depth: 0.0,
+            stand_depth: 0.0,
+            wade_speed: 0.0,
+            wade_speed_deep: 0.0,
+            current_least_flow: 0.0,
+            current_reach: 0.0,
+            current_least: 0.0,
+            current_wade_share: 0.0,
+            topple_hv: 0.0,
+            pour_topple: 0.0,
+            blast_time: 0.0,
+            blast_reach: 0.0,
+            blast_speed: 0.0,
+            blast_full_air: 0.0,
+            breath_meter: 0.0,
+            breath_regen: 0.0,
+            cold_meter: 0.0,
+            cold_regen: 0.0,
+            pocket_cold_rate: 0.0,
+            climb_reach: 0.0,
+            climb_time: 0.0,
+            ladder_speed: 0.0,
+            climb_penalty: 0.0,
+            credit_window: 0.0,
+            body_mass: 0.0,
+            crate_impact_speed: 0.0,
+            crate_restitution: 0.0,
+            crate_knockback: 0.0,
+            crate_brace_reduction: 0.0,
+            railing_hp: 0.0,
+            railing_break_speed: 0.0,
+            vault_damage: 0.0,
+            crate_damage: 0.0,
+            crate_draft: 0.0,
+            crate_lift_depth: 0.0,
+            crate_float_drag: 0.0,
+            crate_float_pull: 0.0,
+            crate_adrift_depth: 0.0,
+            crate_aground_slack: 0.0,
+            struck_knockback: 0.0,
+            struck_stagger: 0.0,
+        }
+    }
+}
+
 impl BrawlRules {
     pub const RULES_PATH: &str = "rules/brawl.json";
 
     /// The rules in the Data folder at a path.
-    pub fn load_default(data_root: &str) -> BrawlRules {
-        todo!()
+    pub fn load_default(data_root: &str) -> Result<BrawlRules, DataError> {
+        let value = DataFiles::new(data_root).file(Self::RULES_PATH)?;
+        RulesLoaders::read_brawl_rules(&value, Self::RULES_PATH)
     }
 
     /// A copy of the rules, for a match or a test to change without changing the loaded ones.
