@@ -3,11 +3,11 @@
 //! its own grip on the deck. Where it is after that is the match's state (PropState), never
 //! this.
 //!
-//! Ported from the C# `ShipProp.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipProp.cs`.
 
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
+use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
@@ -61,6 +61,40 @@ impl ShipProp {
 
     /// Every reason this prop cannot be loaded; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        match self.prop_kind() {
+            None => found.push(format!(
+                "ship: a prop's kind {} is not under {}",
+                self.kind,
+                PropKinds::GODOT_DIRECTORY
+            )),
+            Some(own) => {
+                if own.radius > 0.0
+                    && !(SimMath::is_equal_approx(self.radius, own.radius)
+                        && SimMath::is_equal_approx(self.height, own.height))
+                {
+                    found.push(format!(
+                        "ship: a {} prop must be its kind's size",
+                        self.kind
+                    ));
+                } else if self.railing != -1 && !own.holdable {
+                    found.push("ship: only a prop that can be held hangs on a railing".to_string());
+                }
+            }
+        }
+
+        if self.radius <= 0.0 || self.height <= 0.0 || self.mass <= 0.0 {
+            found.push("ship: a prop must have a radius, a height and a mass".to_string());
+        }
+
+        if self.grip_angle_deg <= 0.0 || self.grip_angle_deg >= 90.0 {
+            found.push("ship: a prop's grip_angle_deg must be within 0…90".to_string());
+        }
+
+        if self.friction < 0.0 {
+            found.push("ship: a prop's friction must not be negative".to_string());
+        }
+
+        found
     }
 }
