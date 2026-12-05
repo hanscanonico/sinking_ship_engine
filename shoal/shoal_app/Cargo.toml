@@ -9,3 +9,4 @@ description = "Window, input, the fixed-step game loop and frame timing."
 wgpu.workspace = true
 winit.workspace = true
 pollster.workspace = true
+shoal_render = { path = "../shoal_render" }

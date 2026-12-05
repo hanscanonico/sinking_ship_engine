@@ -1,156 +1,217 @@
 //! Window, input, the fixed-step game loop and frame timing.
 //!
-//! For now: a window with a wgpu surface on the discrete GPU, cleared every frame.
+//! A game implements [`Game`]; [`run`] opens the window, makes the [`Renderer`] on the discrete
+//! GPU and calls the game: `tick` at a fixed rate (the sim's 30 Hz), `frame` once per display
+//! frame with how far the next tick has come, so drawing can interpolate.
+
+pub mod input;
 
 use std::sync::Arc;
+use std::time::{Duration, Instant};
 
+pub use input::Input;
+use shoal_render::{GpuContext, Renderer};
 use winit::application::ApplicationHandler;
-use winit::event::WindowEvent;
-use winit::event_loop::{ActiveEventLoop, EventLoop};
-use winit::window::{Window, WindowId};
+pub use winit::event::MouseButton;
+use winit::event::{DeviceEvent, DeviceId, WindowEvent};
+use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
+pub use winit::keyboard::KeyCode;
+use winit::window::{CursorGrabMode, Window, WindowId};
 
-/// What the app reports about the GPU it opened, for logs and benchmarks.
-#[derive(Debug, Clone)]
-pub struct GpuInfo {
-    pub name: String,
-    pub backend: String,
+/// What the loop hands the game each call.
+pub struct Ctx<'a> {
+    pub renderer: &'a mut Renderer,
+    pub input: &'a Input,
+    pub window: &'a Window,
+    /// Seconds since the app started.
+    pub time: f64,
+    exit: &'a mut bool,
+    grab: &'a mut Option<bool>,
 }
 
-struct Gpu {
-    surface: wgpu::Surface<'static>,
-    device: wgpu::Device,
-    queue: wgpu::Queue,
-    config: wgpu::SurfaceConfiguration,
-}
-
-impl Gpu {
-    fn new(window: Arc<Window>) -> (Self, GpuInfo) {
-        // DX12 on Windows (ADR 0001); WGPU_BACKEND=vulkan and the like override it.
-        let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
-        if cfg!(windows) {
-            desc.backends = wgpu::Backends::DX12;
-        }
-        let instance = wgpu::Instance::new(desc.with_env());
-        let surface = instance.create_surface(window.clone()).expect("surface");
-        let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
-            // Optimus laptops: ask for the discrete GPU, never the integrated one.
-            power_preference: wgpu::PowerPreference::HighPerformance,
-            compatible_surface: Some(&surface),
-            ..Default::default()
-        }))
-        .expect("no GPU adapter");
-        let ai = adapter.get_info();
-        let info = GpuInfo {
-            name: ai.name.clone(),
-            backend: format!("{:?}", ai.backend),
-        };
-        let (device, queue) =
-            pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
-                .expect("device");
-        let size = window.inner_size();
-        let config = surface
-            .get_default_config(&adapter, size.width.max(1), size.height.max(1))
-            .expect("surface config");
-        surface.configure(&device, &config);
-        (
-            Self {
-                surface,
-                device,
-                queue,
-                config,
-            },
-            info,
-        )
+impl Ctx<'_> {
+    pub fn exit(&mut self) {
+        *self.exit = true;
     }
-
-    fn resize(&mut self, w: u32, h: u32) {
-        if w == 0 || h == 0 {
-            return;
-        }
-        self.config.width = w;
-        self.config.height = h;
-        self.surface.configure(&self.device, &self.config);
-    }
-
-    fn frame(&mut self, clear: [f64; 4]) {
-        let frame = match self.surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(f)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
-            _ => {
-                self.surface.configure(&self.device, &self.config);
-                return;
-            }
-        };
-        let view = frame
-            .texture
-            .create_view(&wgpu::TextureViewDescriptor::default());
-        let mut enc = self.device.create_command_encoder(&Default::default());
-        {
-            let _pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("clear"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color {
-                            r: clear[0],
-                            g: clear[1],
-                            b: clear[2],
-                            a: clear[3],
-                        }),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-        }
-        self.queue.submit([enc.finish()]);
-        self.queue.present(frame);
+    /// Capture (hide and lock) the mouse for mouse-look, or give it back.
+    pub fn grab_cursor(&mut self, grab: bool) {
+        *self.grab = Some(grab);
     }
 }
 
-struct App {
-    title: String,
+pub trait Game {
+    /// Called once, with the renderer ready, before the first tick.
+    fn init(&mut self, ctx: &mut Ctx);
+    /// One fixed step of `dt` seconds.
+    fn tick(&mut self, ctx: &mut Ctx, dt: f64);
+    /// Draw. `alpha` in [0, 1) is how far time has gone from the last tick towards the next.
+    fn frame(&mut self, ctx: &mut Ctx, frame_dt: f64, alpha: f64);
+}
+
+/// How the app runs.
+#[derive(Clone, Debug)]
+pub struct AppConfig {
+    pub title: String,
+    pub width: u32,
+    pub height: u32,
+    pub tick_hz: f64,
+    /// Quit after this many frames (smoke tests and benchmarks).
+    pub max_frames: Option<u64>,
+    pub fullscreen: bool,
+}
+
+impl Default for AppConfig {
+    fn default() -> Self {
+        Self {
+            title: "Shoal".into(),
+            width: 1600,
+            height: 900,
+            tick_hz: 30.0,
+            max_frames: None,
+            fullscreen: false,
+        }
+    }
+}
+
+/// Frame-time statistics gathered over a run.
+#[derive(Clone, Debug, Default)]
+pub struct FrameTimes {
+    pub frames: Vec<f32>,
+}
+
+impl FrameTimes {
+    /// (median, p99, max) in milliseconds.
+    pub fn summary(&self) -> (f32, f32, f32) {
+        if self.frames.is_empty() {
+            return (0.0, 0.0, 0.0);
+        }
+        let mut v = self.frames.clone();
+        v.sort_by(|a, b| a.total_cmp(b));
+        let pick = |q: f32| v[((v.len() - 1) as f32 * q).round() as usize];
+        (pick(0.5), pick(0.99), *v.last().unwrap())
+    }
+}
+
+struct App<G: Game> {
+    config: AppConfig,
+    game: G,
     window: Option<Arc<Window>>,
-    gpu: Option<Gpu>,
-    frames_left: Option<u32>,
+    renderer: Option<Renderer>,
+    input: Input,
+    start: Instant,
+    last: Instant,
+    accumulator: f64,
+    frames: u64,
+    exit: bool,
+    initialised: bool,
+    times: FrameTimes,
 }
 
-impl ApplicationHandler for App {
+impl<G: Game> App<G> {
+    fn ctx_call(&mut self, f: impl FnOnce(&mut G, &mut Ctx)) {
+        let (Some(window), Some(renderer)) = (&self.window, &mut self.renderer) else {
+            return;
+        };
+        let mut grab = None;
+        let mut ctx = Ctx {
+            renderer,
+            input: &self.input,
+            window,
+            time: self.start.elapsed().as_secs_f64(),
+            exit: &mut self.exit,
+            grab: &mut grab,
+        };
+        f(&mut self.game, &mut ctx);
+        if let Some(g) = grab {
+            set_grab(window, g);
+            self.input.grabbed = g;
+        }
+    }
+
+    fn step(&mut self) {
+        let now = Instant::now();
+        let dt = (now - self.last).as_secs_f64().min(0.25);
+        self.last = now;
+        if !self.initialised {
+            self.ctx_call(|g, c| g.init(c));
+            self.initialised = true;
+        }
+        let tick = 1.0 / self.config.tick_hz;
+        self.accumulator += dt;
+        while self.accumulator >= tick {
+            self.ctx_call(|g, c| g.tick(c, tick));
+            self.input.end_tick();
+            self.accumulator -= tick;
+        }
+        let alpha = self.accumulator / tick;
+        let t0 = Instant::now();
+        self.ctx_call(|g, c| g.frame(c, dt, alpha));
+        self.input.end_frame();
+        self.frames += 1;
+        if self.frames > 5 {
+            self.times.frames.push(dt as f32 * 1000.0);
+        }
+        let _ = t0;
+    }
+}
+
+fn set_grab(window: &Window, grab: bool) {
+    if grab {
+        let _ = window
+            .set_cursor_grab(CursorGrabMode::Confined)
+            .or_else(|_| window.set_cursor_grab(CursorGrabMode::Locked));
+    } else {
+        let _ = window.set_cursor_grab(CursorGrabMode::None);
+    }
+    window.set_cursor_visible(!grab);
+}
+
+impl<G: Game> ApplicationHandler for App<G> {
     fn resumed(&mut self, el: &ActiveEventLoop) {
         if self.window.is_some() {
             return;
         }
-        let window = Arc::new(
-            el.create_window(Window::default_attributes().with_title(self.title.clone()))
-                .expect("window"),
-        );
-        let (gpu, info) = Gpu::new(window.clone());
-        println!("shoal: GPU {} ({})", info.name, info.backend);
-        self.gpu = Some(gpu);
+        let mut attrs = Window::default_attributes()
+            .with_title(self.config.title.clone())
+            .with_inner_size(winit::dpi::PhysicalSize::new(
+                self.config.width,
+                self.config.height,
+            ));
+        if self.config.fullscreen {
+            attrs = attrs.with_fullscreen(Some(winit::window::Fullscreen::Borderless(None)));
+        }
+        let window = Arc::new(el.create_window(attrs).expect("window"));
+        let size = window.inner_size();
+        let ctx = GpuContext::new(Some(window.clone().into()));
+        println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
+        self.renderer = Some(Renderer::new(ctx, size.width, size.height));
         window.request_redraw();
         self.window = Some(window);
+        self.start = Instant::now();
+        self.last = Instant::now();
+        el.set_control_flow(ControlFlow::Poll);
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, ev: WindowEvent) {
+        self.input.window_event(&ev);
         match ev {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
-                if let Some(g) = &mut self.gpu {
-                    g.resize(s.width, s.height)
+                if let Some(r) = &mut self.renderer {
+                    r.resize(s.width, s.height);
+                }
+            }
+            WindowEvent::Focused(false) => {
+                if let Some(w) = &self.window {
+                    set_grab(w, false);
+                    self.input.grabbed = false;
                 }
             }
             WindowEvent::RedrawRequested => {
-                if let Some(g) = &mut self.gpu {
-                    g.frame([0.02, 0.06, 0.10, 1.0]);
-                }
-                if let Some(n) = &mut self.frames_left {
-                    *n = n.saturating_sub(1);
-                    if *n == 0 {
-                        el.exit();
-                        return;
-                    }
+                self.step();
+                if self.exit || self.config.max_frames.is_some_and(|m| self.frames >= m) {
+                    el.exit();
+                    return;
                 }
                 if let Some(w) = &self.window {
                     w.request_redraw();
@@ -159,16 +220,52 @@ impl ApplicationHandler for App {
             _ => {}
         }
     }
+
+    fn device_event(&mut self, _el: &ActiveEventLoop, _id: DeviceId, ev: DeviceEvent) {
+        self.input.device_event(&ev);
+    }
 }
 
-/// Open a window and run until it is closed, or for `frames` frames when given (smoke tests).
-pub fn run(title: &str, frames: Option<u32>) {
+/// Run `game` until the window closes. Returns the frame times seen.
+pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
     let el = EventLoop::new().expect("event loop");
     let mut app = App {
-        title: title.into(),
+        config,
+        game,
         window: None,
-        gpu: None,
-        frames_left: frames,
+        renderer: None,
+        input: Input::default(),
+        start: Instant::now(),
+        last: Instant::now(),
+        accumulator: 0.0,
+        frames: 0,
+        exit: false,
+        initialised: false,
+        times: FrameTimes::default(),
     };
     el.run_app(&mut app).expect("run");
+    // Let the GPU finish before the device drops (avoids teardown races in drivers).
+    if let Some(r) = &app.renderer {
+        let _ = r.ctx.device.poll(wgpu::PollType::Wait {
+            submission_index: None,
+            timeout: Some(Duration::from_secs(2)),
+        });
+    }
+    app.times
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn summary_picks_quantiles() {
+        let t = FrameTimes {
+            frames: (1..=100).map(|x| x as f32).collect(),
+        };
+        let (med, p99, max) = t.summary();
+        assert!((med - 50.0).abs() <= 1.0);
+        assert!((p99 - 99.0).abs() <= 1.0);
+        assert_eq!(max, 100.0);
+    }
 }
