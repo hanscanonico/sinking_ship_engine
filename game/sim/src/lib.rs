@@ -53,6 +53,7 @@ pub mod index_rules;
 pub mod input_frame;
 pub mod input_log;
 pub mod input_source;
+pub mod match_args;
 pub mod match_choices;
 pub mod match_config;
 pub mod match_jump;

@@ -1,15 +1,62 @@
 //! One seat's body and timers. Every field here is in the snapshot (D5): a field that affects
 //! the future and is missing from ToDict() is a continuation bug.
 //!
-//! Ported from the C# `PlayerState.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `PlayerState.cs`.
 
+use crate::sim_math::SimMath;
 use crate::snapshot_field;
+use crate::snapshot_field::field;
+use crate::snapshot_field::Kind;
+use crate::snapshot_field::Row;
+use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
-use crate::snapshot_field::SnapshotField;
+use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
+use std::sync::Arc;
+
+/// What ToDict() carries, one row per key in its order (SnapshotField).
+pub(crate) static PLAYER_FIELDS: [Row; 38] = [
+    Row::new("seat", Kind::Int),
+    Row::new("piece", Kind::Int),
+    Row::new("out", Kind::Bool).undigested("derived from the body, which is digested"),
+    Row::new("place", Kind::Int),
+    Row::new("out_tick", Kind::Int),
+    Row::new("out_cause", Kind::Int),
+    Row::new("pos", Kind::Lengths),
+    Row::new("vel", Kind::Speeds),
+    Row::new("facing", Kind::Angle),
+    Row::new("surface", Kind::Int),
+    Row::new("body", Kind::Int).keyed("state"),
+    Row::new("fall_from", Kind::Length),
+    Row::new("jumped", Kind::Bool),
+    Row::new("action", Kind::Int),
+    Row::new("action_ticks", Kind::Int),
+    Row::new("shove_spent", Kind::Bool),
+    Row::new("shove_facing", Kind::Angle),
+    Row::new("charge", Kind::Int),
+    Row::new("bracing", Kind::Bool),
+    Row::new("stamina", Kind::Amount),
+    Row::new("stamina_wait", Kind::Int),
+    Row::new("exhausted", Kind::Bool),
+    Row::new("stagger_ticks", Kind::Int).keyed("stagger"),
+    Row::new("hitstop", Kind::Int),
+    Row::new("held_vel", Kind::Speeds),
+    Row::new("cold", Kind::Amount),
+    Row::new("breath", Kind::Amount),
+    Row::new("wet_ticks", Kind::Int),
+    Row::new("shoves", Kind::Int),
+    Row::new("climb_left", Kind::Int).keyed("climb"),
+    Row::new("climb_to", Kind::Lengths),
+    Row::new("last_hit_by", Kind::Int),
+    Row::new("last_hit_at", Kind::Int),
+    Row::new("last_hit_crate", Kind::Int),
+    Row::new("staggered_at", Kind::Int),
+    Row::new("bonuses", Kind::Ints),
+    Row::new("prev_buttons", Kind::Int),
+    Row::new("last_input", Kind::Ints),
+];
 
 /// Swimming: in the sea (SH5), climbing out of it while ClimbLeft counts down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -166,65 +213,215 @@ impl PlayerState {
     /// What ToDict() carries, one row per key in its order (SnapshotField).
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
-        todo!()
+        &PLAYER_FIELDS
     }
 
     /// C# defaults: seatId = 0.
     pub fn new(seat_id: i32) -> Self {
-        todo!()
+        PlayerState {
+            seat: seat_id,
+            piece: 0,
+            pos: Vec3::ZERO,
+            vel: Vec3::ZERO,
+            facing: 0.0,
+            body: PlayerBody::Grounded,
+            surface: Surfaces::NONE,
+            fall_from: 0.0,
+            jumped: false,
+            action: PlayerAction::Idle,
+            action_ticks: 0,
+            shove_spent: false,
+            shove_facing: 0.0,
+            charge: 0,
+            bracing: false,
+            stamina: 0.0,
+            stamina_wait: 0,
+            exhausted: false,
+            stagger_ticks: 0,
+            hitstop: 0,
+            held_vel: Vec3::ZERO,
+            cold: 0.0,
+            breath: 0.0,
+            wet_ticks: 0,
+            shoves: 0,
+            climb_left: 0,
+            climb_to: Vec3::ZERO,
+            last_hit_by: -1,
+            last_hit_at: -1,
+            staggered_at: -1,
+            last_hit_crate: -1,
+            bonuses: Vec::new(),
+            place: 0,
+            out_tick: -1,
+            out_cause: Cause::None,
+            prev_buttons: 0,
+            last_move: Vec2i::ZERO,
+            last_look: 0,
+            last_buttons: 0,
+        }
     }
 
     pub fn is_out(&self) -> bool {
-        todo!()
+        self.body == PlayerBody::Out
     }
 
     pub fn is_staggered(&self) -> bool {
-        todo!()
+        self.stagger_ticks > 0
     }
 
     pub fn is_charged(&self) -> bool {
-        todo!()
+        self.charge > 0
     }
 
     pub fn is_frozen(&self) -> bool {
-        todo!()
+        self.hitstop > 0
     }
 
     pub fn is_climbing(&self) -> bool {
-        todo!()
+        self.climb_left > 0
     }
 
     /// The shove or the crate that sent this body no longer counts as what moves it.
     pub fn forget_hit(&mut self) {
-        todo!()
+        self.last_hit_by = -1;
+        self.last_hit_crate = -1;
     }
 
     /// Whether this body braces against something coming at it along a direction: braced, with that inside the front arc of arcDeg either side of its facing.
     pub fn braced_against(&self, direction: Vec2, arc_deg: f64) -> bool {
-        todo!()
+        self.bracing
+            && SimMath::abs(Vec2::from_angle(self.facing).angle_to(-direction))
+                <= SimMath::deg_to_rad(arc_deg)
     }
 
     /// Freezes this body for some ticks — a longer stop already running wins — holding a velocity back until the stop ends; with no stop it moves at once.
     pub fn freeze(&mut self, velocity: Vec3, ticks: i32) {
-        todo!()
+        self.hitstop = SimMath::max_i32(self.hitstop, ticks);
+        if self.is_frozen() {
+            self.held_vel = velocity;
+            self.vel = Vec3::ZERO;
+        } else {
+            self.vel = velocity;
+        }
     }
 
     /// Takes a bonus of a kind, by its index among the bonus rules' kinds: one more of that kind beside those it has, kept in their kinds' order (Godot's bsearch for the place after the last of that kind).
     pub fn add_bonus(&mut self, kind: i32) {
-        todo!()
+        let mut at = 0;
+        while at < self.bonuses.len() && self.bonuses[at] <= kind {
+            at += 1;
+        }
+
+        self.bonuses.insert(at, kind);
     }
 
     /// Spends one of its bonuses of a kind, which it has.
     pub fn spend_bonus(&mut self, kind: i32) {
-        todo!()
+        let at = self
+            .bonuses
+            .iter()
+            .position(|bonus| *bonus == kind)
+            .expect("spends a bonus it has");
+        self.bonuses.remove(at);
     }
 
     /// The seat's entry in a snapshot, made as long as its table at once: one is made for every seat at every tick.
     pub fn to_dict(&self) -> Snapshot {
-        todo!()
+        let mut entry = Snapshot::with_capacity(PLAYER_FIELDS.len());
+        entry.insert("seat".into(), SnapValue::Int(self.seat));
+        entry.insert("piece".into(), SnapValue::Int(self.piece));
+        entry.insert("out".into(), SnapValue::Bool(self.is_out()));
+        entry.insert("place".into(), SnapValue::Int(self.place));
+        entry.insert("out_tick".into(), SnapValue::Int(self.out_tick));
+        entry.insert("out_cause".into(), SnapValue::Int(self.out_cause as i32));
+        entry.insert("pos".into(), SnapValue::Vec3(self.pos));
+        entry.insert("vel".into(), SnapValue::Vec3(self.vel));
+        entry.insert("facing".into(), SnapValue::Double(self.facing));
+        entry.insert("surface".into(), SnapValue::Int(self.surface));
+        entry.insert("state".into(), SnapValue::Int(self.body as i32));
+        entry.insert("fall_from".into(), SnapValue::Double(self.fall_from));
+        entry.insert("jumped".into(), SnapValue::Bool(self.jumped));
+        entry.insert("action".into(), SnapValue::Int(self.action as i32));
+        entry.insert("action_ticks".into(), SnapValue::Int(self.action_ticks));
+        entry.insert("shove_spent".into(), SnapValue::Bool(self.shove_spent));
+        entry.insert("shove_facing".into(), SnapValue::Double(self.shove_facing));
+        entry.insert("charge".into(), SnapValue::Int(self.charge));
+        entry.insert("bracing".into(), SnapValue::Bool(self.bracing));
+        entry.insert("stamina".into(), SnapValue::Double(self.stamina));
+        entry.insert("stamina_wait".into(), SnapValue::Int(self.stamina_wait));
+        entry.insert("exhausted".into(), SnapValue::Bool(self.exhausted));
+        entry.insert("stagger".into(), SnapValue::Int(self.stagger_ticks));
+        entry.insert("hitstop".into(), SnapValue::Int(self.hitstop));
+        entry.insert("held_vel".into(), SnapValue::Vec3(self.held_vel));
+        entry.insert("cold".into(), SnapValue::Double(self.cold));
+        entry.insert("breath".into(), SnapValue::Double(self.breath));
+        entry.insert("wet_ticks".into(), SnapValue::Int(self.wet_ticks));
+        entry.insert("shoves".into(), SnapValue::Int(self.shoves));
+        entry.insert("climb".into(), SnapValue::Int(self.climb_left));
+        entry.insert("climb_to".into(), SnapValue::Vec3(self.climb_to));
+        entry.insert("last_hit_by".into(), SnapValue::Int(self.last_hit_by));
+        entry.insert("last_hit_at".into(), SnapValue::Int(self.last_hit_at));
+        entry.insert("last_hit_crate".into(), SnapValue::Int(self.last_hit_crate));
+        entry.insert("staggered_at".into(), SnapValue::Int(self.staggered_at));
+        entry.insert(
+            "bonuses".into(),
+            SnapValue::Ints(Arc::new(self.bonuses.clone())),
+        );
+        entry.insert("prev_buttons".into(), SnapValue::Int(self.prev_buttons));
+        entry.insert(
+            "last_input".into(),
+            SnapValue::Ints(Arc::new(vec![
+                self.last_move.x,
+                self.last_move.y,
+                self.last_look,
+                self.last_buttons,
+            ])),
+        );
+        entry
     }
 
     pub fn from_dict(entry: &Snapshot) -> PlayerState {
-        todo!()
+        let int = |key: &str| field(entry, key).as_i32();
+        let mut player = PlayerState::new(int("seat"));
+        player.piece = int("piece");
+        player.place = int("place");
+        player.out_tick = int("out_tick");
+        player.out_cause = Cause::from_i32(int("out_cause")).expect("a cause");
+        player.pos = field(entry, "pos").as_vec3();
+        player.vel = field(entry, "vel").as_vec3();
+        player.facing = field(entry, "facing").as_f64();
+        player.surface = int("surface");
+        player.body = PlayerBody::from_i32(int("state")).expect("a body");
+        player.fall_from = field(entry, "fall_from").as_f64();
+        player.jumped = field(entry, "jumped").as_bool();
+        player.action = PlayerAction::from_i32(int("action")).expect("an action");
+        player.action_ticks = int("action_ticks");
+        player.shove_spent = field(entry, "shove_spent").as_bool();
+        player.shove_facing = field(entry, "shove_facing").as_f64();
+        player.charge = int("charge");
+        player.bracing = field(entry, "bracing").as_bool();
+        player.stamina = field(entry, "stamina").as_f64();
+        player.stamina_wait = int("stamina_wait");
+        player.exhausted = field(entry, "exhausted").as_bool();
+        player.stagger_ticks = int("stagger");
+        player.hitstop = int("hitstop");
+        player.held_vel = field(entry, "held_vel").as_vec3();
+        player.cold = field(entry, "cold").as_f64();
+        player.breath = field(entry, "breath").as_f64();
+        player.wet_ticks = int("wet_ticks");
+        player.shoves = int("shoves");
+        player.climb_left = int("climb");
+        player.climb_to = field(entry, "climb_to").as_vec3();
+        player.last_hit_by = int("last_hit_by");
+        player.last_hit_at = int("last_hit_at");
+        player.last_hit_crate = int("last_hit_crate");
+        player.staggered_at = int("staggered_at");
+        player.bonuses = field(entry, "bonuses").as_ints().to_vec();
+        player.prev_buttons = int("prev_buttons");
+        let last_input = field(entry, "last_input").as_ints();
+        player.last_move = Vec2i::new(last_input[0], last_input[1]);
+        player.last_look = last_input[2];
+        player.last_buttons = last_input[3];
+        player
     }
 }

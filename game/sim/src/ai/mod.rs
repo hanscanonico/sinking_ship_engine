@@ -19,6 +19,7 @@ pub mod bot_swim;
 pub mod bot_targeting;
 pub mod bot_view;
 pub mod cargo_dodge;
+mod snap;
 pub mod walk_door_leaves;
 pub mod walk_doors;
 pub mod walk_graph;
@@ -51,3 +52,20 @@ pub use walk_graph::WalkGraph;
 pub use walk_pieces::WalkPieces;
 pub use walk_search::WalkSearch;
 pub use way_through::WayThrough;
+
+/// Bots think on worker threads (docs/sim-architecture.md): every part of a bot's world and
+/// brain stays `Send`, its shared data behind `Arc`. Held at compile time.
+const _: fn() = || {
+    fn send<T: Send>() {}
+    send::<BotBrain>();
+    send::<BotInputSource>();
+    send::<BotView>();
+    send::<BotFloors>();
+    send::<BotFloorWay>();
+    send::<BotFooting>();
+    send::<BotReckoning>();
+    send::<BotSwim>();
+    send::<BotTargeting>();
+    send::<WalkGraph>();
+    send::<WalkSearch>();
+};

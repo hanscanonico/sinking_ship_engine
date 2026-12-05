@@ -5,7 +5,11 @@
 pub mod deck;
 pub mod flooding;
 pub mod golden_text;
+pub mod matches;
+pub mod sims;
 pub mod sinking;
+pub mod snapshots;
+pub mod whole_matches;
 
 use std::path::PathBuf;
 
