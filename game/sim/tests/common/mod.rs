@@ -4,6 +4,7 @@
 
 pub mod deck;
 pub mod matches;
+pub mod sims;
 pub mod snapshots;
 pub mod whole_matches;
 
