@@ -3,6 +3,7 @@
 #[path = "../common/mod.rs"]
 mod common;
 
+mod cell_map;
 mod hydrostatics;
 mod linear_system;
 mod sections;
