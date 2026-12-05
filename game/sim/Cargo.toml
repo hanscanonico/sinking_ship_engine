@@ -6,3 +6,4 @@ license.workspace = true
 description = "Deterministic 30 Hz match simulation ported from the Godot game's core/, engine-free."
 
 [dependencies]
+indexmap.workspace = true
