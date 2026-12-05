@@ -1,0 +1,218 @@
+//! What a room is (RoomKinds) and what it is lined with (RoomLining) (Unity's
+//! `RoomLiningTests`): the Godot game's RoomDressing.kind_of and its linings, and the faces
+//! drawn in them.
+
+mod common;
+
+use drawing::room_kind::RoomKind;
+use drawing::room_kinds;
+use drawing::room_lining::{self, RoomLining};
+use drawing::ShipPaint;
+use sim::ship_layout::ShipLayout;
+use sim::sinking::flood_cell::CellKind;
+use sim::vec3::Vec3;
+use std::collections::HashMap;
+use std::sync::Arc;
+
+fn kinds_by_name(layout: &ShipLayout) -> HashMap<String, RoomKind> {
+    let kinds = room_kinds::of(layout, None);
+    layout
+        .rooms
+        .iter()
+        .zip(kinds)
+        .map(|(room, kind)| (room.name.clone(), kind))
+        .collect()
+}
+
+#[test]
+fn a_rooms_name_says_what_it_is() {
+    for (name, kind) in [
+        ("first-class dining saloon", RoomKind::Dining),
+        ("grand staircase, A deck", RoomKind::Staircase),
+        ("C deck corridor", RoomKind::FirstCorridor),
+        ("officers' quarters", RoomKind::Berths),
+        ("engineers' mess", RoomKind::Saloon),
+        ("restaurant galley", RoomKind::Service),
+        ("first-class smoking room", RoomKind::Public),
+        ("Turkish bath, hot room", RoomKind::Bath),
+        ("boiler room 1", RoomKind::Boiler),
+        ("boiler room 1 double bottom", RoomKind::Tank),
+        ("Scotland Road, boiler room 1", RoomKind::Passage),
+        ("stokehold", RoomKind::Engine),
+        ("No. 1 hold, orlop", RoomKind::Hold),
+        ("chain locker", RoomKind::Locker),
+        ("squash court", RoomKind::Squash),
+        ("car deck", RoomKind::Vehicle),
+    ] {
+        assert_eq!(room_kinds::named(name), Some(kind), "{name}");
+    }
+}
+
+#[test]
+fn a_name_that_says_nothing_leaves_it_to_the_shape() {
+    assert_eq!(room_kinds::named("deckhouse cabin 1"), None);
+}
+
+#[test]
+fn the_steamers_rooms_are_what_the_godot_game_says_they_are() {
+    let kinds = kinds_by_name(&common::load_ship("steamer"));
+    let k = |name: &str| kinds[name];
+    assert_eq!(k("forward hold"), RoomKind::Hold);
+    assert_eq!(k("engine room"), RoomKind::Engine);
+    assert_eq!(k("stokehold"), RoomKind::Engine);
+    assert_eq!(k("cabin corridor"), RoomKind::Passage);
+    assert_eq!(k("saloon"), RoomKind::Saloon);
+    assert_eq!(k("wheelhouse"), RoomKind::Helm);
+    assert_eq!(
+        k("deckhouse cabin 1"),
+        RoomKind::Passage,
+        "narrower than a corridor, its doorways not counted"
+    );
+    assert_eq!(
+        k("deckhouse hall"),
+        RoomKind::Saloon,
+        "large, over her main deck"
+    );
+    assert_eq!(
+        k("aft port cabin"),
+        RoomKind::Steerage,
+        "below her main deck"
+    );
+    assert_eq!(k("stores"), RoomKind::Hold);
+    assert_eq!(k("port double bottom"), RoomKind::Tank);
+    assert_eq!(k("shaft tunnel"), RoomKind::Shaft);
+    assert_eq!(k("steering gear"), RoomKind::Steering);
+    assert_eq!(k("chain locker"), RoomKind::Locker);
+}
+
+#[test]
+fn a_narrow_room_is_a_passage_only_where_it_opens_onto_two() {
+    let mut layout = common::load_ship("steamer");
+    let corridor = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "cabin corridor")
+        .unwrap();
+    layout.rooms[corridor].name = String::new();
+    assert_eq!(
+        room_kinds::of(&layout, Some(&mut |_| 2))[corridor],
+        RoomKind::Passage
+    );
+    assert_eq!(
+        room_kinds::of(&layout, Some(&mut |_| 1))[corridor],
+        RoomKind::Cuddy
+    );
+}
+
+#[test]
+fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
+    let layout = common::load_ship("titanic");
+    let kinds = kinds_by_name(&layout);
+    let of = |name: &str| room_lining::for_room(kinds[name], name, CellKind::Accommodation);
+    let dining = of("first-class dining saloon");
+    assert_eq!(dining.wall, ShipPaint::CabinWall, "white enamel");
+    assert_eq!(
+        dining.dado,
+        Some(ShipPaint::Panelling),
+        "over a panelled dado"
+    );
+    assert_eq!(
+        dining.floor,
+        ShipPaint::Carpet,
+        "the first class's wall to wall"
+    );
+    assert_eq!(of("third-class dining saloon").floor, ShipPaint::CabinFloor);
+    assert_eq!(
+        of("first-class smoking room").wall,
+        ShipPaint::Panelling,
+        "mahogany"
+    );
+    assert_eq!(of("grand staircase, A deck").wall, ShipPaint::OakPanelling);
+    assert_eq!(of("C deck corridor").floor, ShipPaint::Carpet);
+    let bath = of("Turkish bath, hot room");
+    assert_eq!(
+        (bath.wall, bath.floor, bath.dado),
+        (ShipPaint::WallTile, ShipPaint::FloorTile, None)
+    );
+    let galley = of("galley");
+    assert_eq!(
+        (galley.wall, galley.floor),
+        (ShipPaint::WallTile, ShipPaint::QuarryTile)
+    );
+    assert_eq!(
+        of("gymnasium").floor,
+        ShipPaint::FloorTile,
+        "a chequer of linoleum tiles, not the galley's red (#279)"
+    );
+    assert_eq!(of("boiler room 1"), room_lining::MACHINERY);
+    assert_eq!(of("reciprocating engine room"), room_lining::MACHINERY);
+    assert_eq!(of("No. 1 hold, orlop"), room_lining::HOLD);
+    assert_eq!(of("boiler room 1 double bottom"), room_lining::BARE);
+    assert_eq!(of("chief officer's cabin"), room_lining::CABIN);
+}
+
+#[test]
+fn a_room_of_no_kind_of_its_own_takes_its_cells_lining() {
+    use room_lining::for_room;
+    assert_eq!(
+        for_room(RoomKind::Passage, "", CellKind::Accommodation),
+        room_lining::CABIN
+    );
+    assert_eq!(
+        for_room(RoomKind::Passage, "", CellKind::Machinery),
+        room_lining::MACHINERY
+    );
+    assert_eq!(
+        for_room(RoomKind::Cabin, "", CellKind::Cargo),
+        room_lining::BARE
+    );
+    assert_eq!(
+        for_room(RoomKind::Dining, "dining saloon", CellKind::Machinery).dado,
+        Some(ShipPaint::Panelling)
+    );
+}
+
+#[test]
+fn a_lining_paints_a_face_by_what_it_is_to_its_room() {
+    let cabin = room_lining::CABIN;
+    assert_eq!(cabin.of(true, false, false), ShipPaint::CabinFloor);
+    assert_eq!(cabin.of(false, true, false), ShipPaint::CabinWall);
+    assert_eq!(cabin.of(false, false, false), ShipPaint::CabinWall);
+    assert_eq!(cabin.of(false, false, true), ShipPaint::Panelling);
+    assert_eq!(
+        room_lining::MACHINERY.of(false, false, true),
+        ShipPaint::EngineWall,
+        "no dado, plate to the floor"
+    );
+}
+
+#[test]
+fn a_point_is_in_the_room_over_whose_floor_and_under_whose_deckhead_it_stands() {
+    let layout = common::ship("steamer");
+    let mut linings = RoomLining::new(Arc::clone(&layout), None);
+    for room in &layout.rooms {
+        let middle = room.area.get_center();
+        let found = linings.room_at(Vec3::new(middle.x, room.floor_height + 0.3, middle.y));
+        assert_ne!(found, -1, "{}", room.name);
+        assert_eq!(
+            layout.rooms[found as usize].floor_height, room.floor_height,
+            "{}",
+            room.name
+        );
+    }
+    let saloon = layout
+        .rooms
+        .iter()
+        .position(|room| room.name == "saloon")
+        .unwrap();
+    let over = layout.rooms[saloon].area.get_center();
+    assert_eq!(
+        linings.room_at(Vec3::new(
+            over.x,
+            layout.rooms[saloon].floor_height + 30.0,
+            over.y
+        )),
+        -1,
+        "high over her"
+    );
+}

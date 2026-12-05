@@ -3,11 +3,32 @@
 //! Engine-free: it depends on the sim and `glam`, never on `shoal/*`; `game/client` turns
 //! what it makes into draw items.
 
+// Ports keep the C# loops over indices that walk several arrays at once.
+#![allow(clippy::needless_range_loop)]
+
 pub mod axes;
+pub mod cell_shapes;
+pub mod cornices;
 pub mod cover;
+pub mod deckhead_beams;
+pub mod drawn_apart;
+pub mod eaves;
+pub mod house_trim;
+pub mod hull_drawing;
+pub mod hull_shape;
 pub mod mesh_builder;
 pub mod mesh_share;
+pub mod neighbourhood;
 pub mod paint;
+pub mod room_kind;
+pub mod room_kinds;
+pub mod room_lining;
+pub mod room_sides;
+pub mod room_space;
+pub mod room_walls;
+pub mod sail_rig;
+pub mod shell_lining;
+pub mod ship_drawing;
 
 pub use mesh_builder::{Chunk, DrawVertex, MeshBuilder};
 pub use paint::{Finish, Lining, ShipPaint};
