@@ -11,6 +11,7 @@ pub mod boat_fittings;
 pub mod door_fittings;
 pub mod lamp_fittings;
 pub mod mast_fittings;
+pub mod port_fittings;
 pub mod vent_fittings;
 pub mod cell_shapes;
 pub mod cornices;
