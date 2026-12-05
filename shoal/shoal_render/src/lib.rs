@@ -190,6 +190,9 @@ struct PostU {
 pub(crate) struct GpuMesh {
     pub(crate) vertices: wgpu::Buffer,
     pub(crate) indices: wgpu::Buffer,
+    /// A part of a mesh whose parts share their buffers ([`Renderer::add_mesh_parts`]): where
+    /// its indices start in them.
+    pub(crate) first_index: u32,
     pub(crate) index_count: u32,
 }
 
@@ -1813,7 +1816,11 @@ impl Renderer {
                     let m = &self.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1840,7 +1847,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
             }
             if !skin_batches.is_empty() {
@@ -1854,7 +1865,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1905,7 +1920,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
             }
             if !skin_batches.is_empty() {
@@ -1917,7 +1936,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                 }
             }
@@ -1968,7 +1991,11 @@ impl Renderer {
                 let m = &self.meshes[b.mesh.0 as usize];
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += self.mesh_triangles[b.mesh.0 as usize] as u64 * b.count as u64;
@@ -1982,7 +2009,11 @@ impl Renderer {
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(0..m.index_count, 0, b.start..b.start + b.count);
+                    pass.draw_indexed(
+                        m.first_index..m.first_index + m.index_count,
+                        0,
+                        b.start..b.start + b.count,
+                    );
                     stats.draw_calls += 1;
                     stats.instances += b.count;
                     stats.triangles +=

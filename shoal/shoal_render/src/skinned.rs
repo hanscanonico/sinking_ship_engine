@@ -236,6 +236,7 @@ impl SkinGpu {
         self.meshes.push(crate::GpuMesh {
             vertices,
             indices,
+            first_index: 0,
             index_count: idx.len() as u32,
         });
         self.triangles.push(idx.len() as u32 / 3);
