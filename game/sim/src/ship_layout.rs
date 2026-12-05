@@ -2,11 +2,10 @@
 //! on the main deck amidships. Collision never comes from a mesh; the greybox is generated from
 //! this. Nothing here assumes a size or a deck count.
 //!
-//! Ported from the C# `ShipLayout.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipLayout.cs`.
 
 use crate::geometry2d::Geometry2D;
-use crate::ship_blocker::ShipBlocker;
+use crate::ship_blocker::{BlockerShape, ShipBlocker};
 use crate::ship_bonus_spot::ShipBonusSpot;
 use crate::ship_ladder::ShipLadder;
 use crate::ship_platform::ShipPlatform;
@@ -219,7 +218,137 @@ impl ShipLayout {
     }
 
     /// Every reason this layout cannot host so many seats; empty when it can.
+    ///
+    /// C#'s checks for a missing (null) part have no counterpart: a Vec holds no nulls.
     pub fn problems(&self, seats: i32) -> Vec<String> {
-        todo!()
+        let mut found: Vec<String> = Vec::new();
+        fn add(found: &mut Vec<String>, problem: &str) {
+            found.push(format!("ship: {problem}"));
+        }
+
+        if self.freeboard <= 0.0 {
+            add(&mut found, "freeboard must be positive");
+        }
+
+        if self.platforms.is_empty() {
+            add(&mut found, "no platforms");
+        }
+
+        for platform in &self.platforms {
+            if platform.area.size.x <= 0.0 || platform.area.size.y <= 0.0 {
+                add(&mut found, "a platform has no area");
+            }
+        }
+
+        for ramp in &self.ramps {
+            if ramp.area.size.x <= 0.0 || ramp.area.size.y <= 0.0 {
+                add(&mut found, "a ramp has no area");
+            } else if SimMath::is_equal_approx(ramp.start_height, ramp.end_height) {
+                add(&mut found, "a ramp does not rise");
+            }
+        }
+
+        for blocker in &self.blockers {
+            if blocker.top <= blocker.bottom {
+                add(&mut found, "a blocker has no height");
+            } else if blocker.shape == BlockerShape::Box
+                && (blocker.area.size.x <= 0.0 || blocker.area.size.y <= 0.0)
+            {
+                add(&mut found, "a box blocker has no area");
+            } else if blocker.shape == BlockerShape::Cylinder && blocker.radius <= 0.0 {
+                add(&mut found, "a cylinder blocker has no radius");
+            }
+        }
+
+        let platforms = self.platforms.len() as i32;
+        for railing in &self.railings {
+            if railing.from.is_equal_approx(railing.to) {
+                add(&mut found, "a railing has no length");
+            } else if railing.platform < 0 || railing.platform >= platforms {
+                add(
+                    &mut found,
+                    &format!("a railing names platform {}", railing.platform),
+                );
+            } else if !self.platforms[railing.platform as usize]
+                .edge_holds(railing.from, railing.to)
+            {
+                add(
+                    &mut found,
+                    "a railing does not run along its platform's edge",
+                );
+            }
+        }
+
+        for ladder in &self.ladders {
+            if ladder.from.is_equal_approx(ladder.to) {
+                add(&mut found, "a ladder has no width");
+            } else if ladder.platform < 0 || ladder.platform >= platforms {
+                add(
+                    &mut found,
+                    &format!("a ladder names platform {}", ladder.platform),
+                );
+            } else if !self.platforms[ladder.platform as usize].edge_holds(ladder.from, ladder.to) {
+                add(
+                    &mut found,
+                    "a ladder does not run along its platform's edge",
+                );
+            }
+        }
+
+        for room in &self.rooms {
+            if room.area.size.x <= 0.0 || room.area.size.y <= 0.0 {
+                add(&mut found, "a room has no area");
+            }
+        }
+
+        let railings = self.railings.len() as i32;
+        for prop in &self.props {
+            found.extend(prop.problems());
+
+            if prop.railing < -1 || prop.railing >= railings {
+                add(
+                    &mut found,
+                    &format!("a prop hangs on railing {}", prop.railing),
+                );
+            }
+        }
+
+        let rooms = self.rooms.len() as i32;
+        for spot in &self.bonus_spots {
+            if spot.room < 0 || spot.room >= rooms {
+                add(
+                    &mut found,
+                    &format!("a bonus spot names room {}", spot.room),
+                );
+            }
+        }
+
+        if self.min_seats < 1 || self.max_seats < self.min_seats {
+            add(
+                &mut found,
+                "min_seats must be at least 1 and at most max_seats",
+            );
+        } else if seats < self.min_seats || seats > self.max_seats {
+            add(
+                &mut found,
+                &format!(
+                    "{seats} seats, where she takes {} to {}",
+                    self.min_seats, self.max_seats
+                ),
+            );
+        }
+
+        if (self.spawns.len() as i32) < seats {
+            add(
+                &mut found,
+                &format!("{} spawns for {seats} seats", self.spawns.len()),
+            );
+        }
+
+        if let Some(structure) = &self.structure {
+            found.extend(structure.problems());
+        }
+
+        found
     }
 }
