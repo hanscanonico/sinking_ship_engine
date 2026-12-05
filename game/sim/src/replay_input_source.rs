@@ -1,7 +1,6 @@
 //! Plays one seat back from an InputLog.
 //!
-//! Ported from the C# `ReplayInputSource.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ReplayInputSource.cs`.
 
 use crate::input_frame::InputFrame;
 use crate::input_log::InputLog;

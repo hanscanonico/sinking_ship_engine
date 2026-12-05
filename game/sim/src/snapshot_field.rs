@@ -11,8 +11,7 @@
 //! Dictionary and takes a field's value as a Variant; here a row is a Row, and Quanta and its
 //! undoing are one function for each shape a value has: a number, a vector, a list of amounts.
 //!
-//! Ported from the C# `SnapshotField.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `SnapshotField.cs`.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;

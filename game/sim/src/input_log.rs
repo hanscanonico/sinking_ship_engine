@@ -4,8 +4,7 @@
 //! of eight seats' frames as objects run to gigabytes. Frame() makes the frame again, field for
 //! field as it came.
 //!
-//! Ported from the C# `InputLog.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `InputLog.cs`.
 
 use crate::byte_cursor::ByteCursor;
 use crate::input_frame::InputFrame;
