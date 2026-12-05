@@ -1,0 +1,807 @@
+//! The models that dress one layout of hers — the whole ship, or a piece of her —, placed
+//! by code from that layout and nothing else (LampPlaces, DoorFittings, StairFittings,
+//! PortFittings): a part of the kit is set down at a place in her ship space (Unity's
+//! `Fittings`). Drawn only: the match reads none of it (D6).
+//!
+//! Here a part set down is pure data, a [`Placement`]: the model's part name, its place as a
+//! `glam::Mat4` in her ship space (the sim's axes), its finishes as told (`Coats`), the way
+//! it is drawn (inside her, on the layer her lamps light, or in the open air; casting a
+//! shadow or not), the cut it is drawn under, the point it was sorted indoors by (whose room
+//! `Placement::room` finds), and the family that set it down.
+//!
+//! **Client glue.** Unity gathered what was set down into meshes as it went: each part's
+//! pieces transformed into a mesh to each stretch of her (`ALONG` of her length by `DECK` of
+//! her height) and each way of drawing it (indoors or out, glass or not, casting or not),
+//! a part drawn to a size its model does not have (`Placement::stretched`) laid out on its
+//! paint again from where its corners come to lie, in metres, so no paint is stretched with
+//! it, and cut under `cut_under` and over `cut_over`. The client does that gathering from
+//! the baked models (ADR 0003), shares a stretch's mesh between her pieces (`MeshShare`), and
+//! draws what is set down apart (`Fittings::aparts`) as hidden nodes for its owner to show.
+//! The kit is read through the [`Kit`] trait, all the placing needs of it.
+//!
+//! **Axes.** Unity placed in Unity's mirrored axes; here everything is the sim's. A part is
+//! placed by the axes it was modelled along ([`stand`]): its across (Blender's +X, glTF's
+//! +X), its way out of the wall it stands on (Blender's -Y, glTF's +Z) and its up (Blender's
+//! +Z, glTF's +Y). A Unity `Vector3.Cross` of two ways is the negative of the sim's cross of
+//! the same two ways ([`cross`]).
+
+use crate::paint::Finish;
+use glam::{Mat4, Vec2, Vec3, Vec4};
+use sim::rect2::Rect2;
+use sim::ship_layout::ShipLayout;
+use std::borrow::Cow;
+use std::collections::BTreeMap;
+use std::sync::Arc;
+
+/// How far in front of a part's place the point asked whether it is indoors lies.
+pub const PROBE: f32 = 0.05;
+
+/// Her stretches: a mesh to each so far along her length and so high (Unity's `Along`, `Deck`).
+pub const ALONG: f32 = 6.0;
+pub const DECK: f32 = 2.6;
+
+/// How far off a room's floor a placement's probe may be to stand in it (`Placement::room`).
+pub const ROOM_STEP: f64 = 1.5;
+
+/// The models the placing reads: whether a model has a part (Unity's `ModelKit.Has`). The
+/// client implements it over the baked models (ADR 0003), each glTF node `PART` with its
+/// meshes `PART.FINISH`.
+pub trait Kit: Sync {
+    /// Whether any model has a part of this name.
+    fn has(&self, part: &str) -> bool;
+}
+
+/// A kit that has every part: what a plan of her fittings is worked out with when no models
+/// are loaded (and the tests).
+#[derive(Clone, Copy, Debug, Default)]
+pub struct EveryPart;
+
+impl Kit for EveryPart {
+    fn has(&self, _part: &str) -> bool {
+        true
+    }
+}
+
+/// A kit that has none: nothing is set down but what needs no model.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct NoParts;
+
+impl Kit for NoParts {
+    fn has(&self, _part: &str) -> bool {
+        false
+    }
+}
+
+/// Whether a point of her ship space is in one of her cells (Unity's `ShipDrawing.Indoors`,
+/// C1's): shared by what is set down apart, so it must be callable from any worker.
+pub type Indoors<'a> = Arc<dyn Fn(Vec3) -> bool + Send + Sync + 'a>;
+
+/// The parts big enough for their shadow to be seen: a stair's treads and stringers, a
+/// door's leaf. A rim, a hinge, a rail or a lamp's guard casts none.
+pub const CASTING: &[&str] = &[
+    "stair_tread",
+    "stair_plate_tread",
+    "stair_riser",
+    "stair_stringer",
+    "steel_leaf",
+    "wood_leaf",
+    "stowed_boat",
+    "boat_davit",
+    "cowl_vent",
+    "mushroom_vent",
+    "table_cloth",
+    "card_table",
+    "writing_desk",
+    "mess_table",
+    "bench_seat",
+    "settee",
+    "armchair",
+    "counter_bay",
+    "range_bay",
+    "stores_crate",
+    "apparatus",
+    "berth",
+    "capstan_barrel",
+    "windlass_case",
+    "winch_frame",
+    "steam_cylinder",
+    "electric_winch",
+    "crane_pedestal",
+    "crane_house",
+    "crane_jib",
+    "crutch_post",
+    "wildcat",
+    "docking_wheel",
+    "skylight_bay",
+    "locker_bay",
+    "deck_bench",
+    "hatch_cover",
+    "towing_post",
+    "engine_bay",
+    "aux_machine",
+    "condenser",
+    "boiler_shell",
+    "boiler_uptake",
+    "cargo_rack",
+    "plummer_block",
+    "steering_engine",
+    "chain_bin",
+    "tank_body",
+    "locker",
+    "washstand",
+    "folded_berth",
+    "bookcase",
+    "sideboard",
+    "wheel_stand",
+    "dresser",
+];
+
+/// Whether a part casts a shadow (`CASTING`).
+pub fn casts(part: &str) -> bool {
+    CASTING.contains(&part)
+}
+
+/// Which way a part is drawn: inside her, on the layer her lamps light (and kept out of the
+/// sea, `LAYER_NO_SEA`), or in the open air.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum Layer {
+    OpenAir,
+    Inside,
+}
+
+impl Layer {
+    pub fn of(inside: bool) -> Layer {
+        if inside {
+            Layer::Inside
+        } else {
+            Layer::OpenAir
+        }
+    }
+}
+
+/// A part's finishes as told (Unity's `Fittings.Add` arguments): but its meshes of one
+/// finish; with its paint — what the model has in White, Wood or Tread — in another finish if
+/// given, and its covering — what it has in Upholstery — in another if given: a smoking
+/// room's leather; and its pane — what it has in Dark — in another if given: a porthole's
+/// daylight; and any finish recoated in another, as told: a hatch's canvas tarred, a mess
+/// table's cloth scrubbed deal; or only its meshes of one finish.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Coats {
+    pub but: Option<Finish>,
+    pub painted: Option<Finish>,
+    pub covered: Option<Finish>,
+    pub glazed: Option<Finish>,
+    pub recoated: Vec<(Finish, Finish)>,
+    pub only: Option<Finish>,
+}
+
+impl Coats {
+    pub fn but(finish: Finish) -> Coats {
+        Coats {
+            but: Some(finish),
+            ..Coats::default()
+        }
+    }
+
+    pub fn painted(finish: Finish) -> Coats {
+        Coats {
+            painted: Some(finish),
+            ..Coats::default()
+        }
+    }
+
+    pub fn only(finish: Finish) -> Coats {
+        Coats {
+            only: Some(finish),
+            ..Coats::default()
+        }
+    }
+
+    pub fn recoated(pairs: &[(Finish, Finish)]) -> Coats {
+        Coats {
+            recoated: pairs.to_vec(),
+            ..Coats::default()
+        }
+    }
+
+    /// What a mesh of the model in a finish is drawn in, or None where it is not drawn.
+    pub fn finish_of(&self, model: Finish) -> Option<Finish> {
+        if Some(model) == self.but || self.only.is_some_and(|only| only != model) {
+            return None;
+        }
+        let mut finish = match (self.painted, self.covered, self.glazed) {
+            (Some(painted), _, _)
+                if matches!(model, Finish::White | Finish::Wood | Finish::Tread) =>
+            {
+                painted
+            }
+            (_, Some(covered), _) if model == Finish::Upholstery => covered,
+            (_, _, Some(glazed)) if model == Finish::Dark => glazed,
+            _ => model,
+        };
+        for &(from, to) in &self.recoated {
+            if model == from {
+                finish = to;
+            }
+        }
+        Some(finish)
+    }
+
+    /// Whether the mesh is drawn as glass, casting no shadow and kept with the glass.
+    pub fn is_glass(finish: Finish) -> bool {
+        finish == Finish::Glass || finish == Finish::Shard
+    }
+}
+
+/// A part set down for good.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Placement {
+    /// The model's part (glTF node `PART`).
+    pub part: Cow<'static, str>,
+    /// Its place in her ship space: the part's own space to hers.
+    pub place: Mat4,
+    /// Whether it is inside her (`Layer::Inside`) or in the open air.
+    pub inside: bool,
+    /// Whether it casts a shadow (`CASTING`); its glass never does.
+    pub casts: bool,
+    pub coats: Coats,
+    /// Cut off under the first height and over the second, in her ship space (NaN for no cut):
+    /// a stair's stringer ends on the floor it stands on and at the deck it reaches.
+    pub cut_under: f32,
+    pub cut_over: f32,
+    /// The point it was sorted indoors or out by: its place where told outright.
+    pub probe: Vec3,
+    /// The family that set it down (`ShipFittings`), or "" outside one.
+    pub family: &'static str,
+}
+
+impl Placement {
+    pub fn layer(&self) -> Layer {
+        Layer::of(self.inside)
+    }
+
+    /// Where its pivot lies in her ship space.
+    pub fn at(&self) -> Vec3 {
+        self.place.w_axis.truncate()
+    }
+
+    /// Its scale along each of its own axes.
+    pub fn scale(&self) -> Vec3 {
+        Vec3::new(
+            self.place.x_axis.truncate().length(),
+            self.place.y_axis.truncate().length(),
+            self.place.z_axis.truncate().length(),
+        )
+    }
+
+    /// Whether it is drawn mirrored: its triangles wound the other way.
+    pub fn mirrored(&self) -> bool {
+        self.place.determinant() < 0.0
+    }
+
+    /// Whether it is drawn to a size its model does not have, or cut: its faces laid out on
+    /// their paint again (Unity's `Fittings.Stretched`).
+    pub fn stretched(&self) -> bool {
+        let scale = self.scale();
+        let largest = scale.max_element();
+        let smallest = scale.min_element();
+        !self.cut_under.is_nan() || !self.cut_over.is_nan() || largest > smallest * 1.001
+    }
+
+    /// The stretch of her it is gathered with: so many `ALONG` along her length, `DECK` up.
+    pub fn stretch(&self) -> (i32, i32) {
+        let at = self.at();
+        ((at.x / ALONG).floor() as i32, (at.y / DECK).floor() as i32)
+    }
+
+    /// The room of hers it stands in (`ShipLayout::room_at` of its probe), or -1.
+    pub fn room(&self, layout: &ShipLayout) -> i32 {
+        layout.room_at(crate::axes::to_sim(self.probe), ROOM_STEP)
+    }
+}
+
+/// A flat quad of a finish's own picture, its corners in her ship space in order round it,
+/// each with its place on that picture, facing the way given: a sign's letter (Unity's
+/// `Fittings.AddQuad`). Gathered with the rest, indoors or out as told, casting no shadow; the
+/// client winds it so it faces `normal`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Quad {
+    pub corners: [Vec3; 4],
+    pub places: [Vec2; 4],
+    pub normal: Vec3,
+    pub inside: bool,
+    pub finish: Finish,
+    pub family: &'static str,
+}
+
+/// A line of lettering to be set in quads by C1's `Lettering.Line` with the kit's letters:
+/// its words, the middle of the line, the way along it and the way its face looks, its
+/// letters' height (em), and its finish.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Sign {
+    pub words: String,
+    pub centre: Vec3,
+    pub across: Vec3,
+    pub normal: Vec3,
+    pub em: f32,
+    pub inside: bool,
+    pub finish: Finish,
+    pub family: &'static str,
+}
+
+/// A pane of hers that shows the day from inside her (Finish::Daylight): where its glass is,
+/// the way into her room from it, and how wide and high its glass is (Unity's
+/// `WindowDaylight.Pane`, C3's).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Pane {
+    pub at: Vec3,
+    pub inward: Vec3,
+    pub wide: f32,
+    pub high: f32,
+}
+
+/// A place for a part by the axes it was modelled along (tools/models/kit.py), each a way in
+/// her ship space: its across (Blender's +X), its way out of the wall it stands on (-Y) and
+/// its up (+Z), scaled along each. The three need not be a turn of the model's own: a part
+/// set down mirrored is drawn mirrored.
+pub fn stand_scaled(at: Vec3, across: Vec3, outward: Vec3, up: Vec3, scale: Vec3) -> Mat4 {
+    // glTF's axes are Blender's (x, z, -y): across, up, outward.
+    Mat4::from_cols(
+        (across * scale.x).extend(0.0),
+        (up * scale.z).extend(0.0),
+        (outward * scale.y).extend(0.0),
+        Vec4::new(at.x, at.y, at.z, 1.0),
+    )
+}
+
+pub fn stand(at: Vec3, across: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
+    stand_scaled(at, across, outward, up, Vec3::ONE)
+}
+
+/// Unity's `Vector3.Cross` of two ways, as the sim's axes have it: Unity's axes are the
+/// sim's mirrored, so its cross is the negative of the sim's.
+pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
+    b.cross(a)
+}
+
+/// The fittings of a layout of hers: what each family set down into them.
+pub struct Fittings<'a> {
+    kit: &'a dyn Kit,
+    layout: &'a ShipLayout,
+    indoors: Option<Indoors<'a>>,
+    /// The family what is set down now is told to (ShipFittings).
+    pub family: &'static str,
+    pub placements: Vec<Placement>,
+    pub quads: Vec<Quad>,
+    pub signs: Vec<Sign>,
+    /// What is set down apart, by name: each gathered on its own and hung hidden (`apart`).
+    apart: BTreeMap<String, Fittings<'a>>,
+    leaves: Vec<Rect2>,
+    leaves_at: Vec<f64>,
+    /// How many of its leaves it was given to keep clear of (`beside`), not set down in it.
+    leaves_given: usize,
+    /// Whether its leaves were not laid out when it was made (`beside_unlaid`), and are not to be read.
+    leaves_unlaid: bool,
+    /// Each pane of hers that shows the day from inside her (Finish::Daylight).
+    pub daylit: Vec<Pane>,
+    /// While set, what is set down is cut off under the first height and over the second, in
+    /// her ship space. NaN for no cut.
+    pub cut_under: f32,
+    pub cut_over: f32,
+    counts: BTreeMap<Cow<'static, str>, usize>,
+}
+
+impl<'a> Fittings<'a> {
+    /// The fittings of a layout of hers, sorting indoors or out by the sorting given (none:
+    /// all outdoors).
+    pub fn new(kit: &'a dyn Kit, layout: &'a ShipLayout, indoors: Option<Indoors<'a>>) -> Self {
+        Self {
+            kit,
+            layout,
+            indoors,
+            family: "",
+            placements: Vec::new(),
+            quads: Vec::new(),
+            signs: Vec::new(),
+            apart: BTreeMap::new(),
+            leaves: Vec::new(),
+            leaves_at: Vec::new(),
+            leaves_given: 0,
+            leaves_unlaid: false,
+            daylit: Vec::new(),
+            cut_under: f32::NAN,
+            cut_over: f32::NAN,
+            counts: BTreeMap::new(),
+        }
+    }
+
+    pub fn layout(&self) -> &'a ShipLayout {
+        self.layout
+    }
+
+    pub fn kit(&self) -> &'a dyn Kit {
+        self.kit
+    }
+
+    pub fn indoors(&self) -> Option<Indoors<'a>> {
+        self.indoors.clone()
+    }
+
+    /// Fittings of the same layout and kit, empty, for a family of hers to be dressed into on a
+    /// worker of its own and appended here after (`append`, ShipFittings): sorting indoors or
+    /// out with the sorting given, and given the leaves set down here so far to keep clear of,
+    /// which `append` does not take again.
+    pub fn beside(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
+        let mut beside = Fittings::new(self.kit, self.layout, indoors);
+        beside.leaves.extend_from_slice(&self.leaves);
+        beside.leaves_at.extend_from_slice(&self.leaves_at);
+        beside.leaves_given = self.leaves.len();
+        beside
+    }
+
+    /// The same, for a family that keeps clear of no leaf, begun before her doors' leaves are
+    /// laid out (DoorFittings::lay): asking for its leaves panics, so a family that comes to
+    /// keep clear of them is not dressed blind of them (ShipFittings).
+    pub fn beside_unlaid(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
+        let mut beside = self.beside(indoors);
+        beside.leaves_unlaid = true;
+        beside
+    }
+
+    /// What is set down under a name, gathered on its own, for its owner to show: a pane's
+    /// broken look (BrokenGlass).
+    pub fn apart(&mut self, name: &str) -> &mut Fittings<'a> {
+        if !self.apart.contains_key(name) {
+            let mut apart = Fittings::new(self.kit, self.layout, self.indoors.clone());
+            apart.family = self.family;
+            self.apart.insert(name.to_owned(), apart);
+        }
+        let apart = self.apart.get_mut(name).expect("just made");
+        apart.family = self.family;
+        apart
+    }
+
+    /// What is set down apart, by name.
+    pub fn aparts(&self) -> &BTreeMap<String, Fittings<'a>> {
+        &self.apart
+    }
+
+    /// What other fittings of the same layout set down, appended after all these set down, as
+    /// if set down here in turn — apart, the leaves and panes kept, the counts. The other is
+    /// spent; of its leaves only those set down there are taken, not those it was given to
+    /// keep clear of (`beside`).
+    pub fn append(&mut self, other: Fittings<'a>) {
+        let Fittings {
+            placements,
+            quads,
+            signs,
+            apart,
+            leaves,
+            leaves_at,
+            leaves_given,
+            daylit,
+            counts,
+            ..
+        } = other;
+        self.placements.extend(placements);
+        self.quads.extend(quads);
+        self.signs.extend(signs);
+        for (name, fittings) in apart {
+            match self.apart.get_mut(&name) {
+                Some(into) => into.append(fittings),
+                None => {
+                    self.apart.insert(name, fittings);
+                }
+            }
+        }
+        self.leaves.extend_from_slice(&leaves[leaves_given..]);
+        self.leaves_at.extend_from_slice(&leaves_at[leaves_given..]);
+        self.daylit.extend(daylit);
+        for (part, count) in counts {
+            *self.counts.entry(part).or_insert(0) += count;
+        }
+    }
+
+    /// Where a door's leaf lies open against a wall, each a rectangle of her plan and the
+    /// height of its sill: what stands on a wall there is behind a door (PortFittings).
+    pub fn leaves(&self) -> &[Rect2] {
+        assert!(
+            !self.leaves_unlaid,
+            "her doors' leaves asked for before they were laid out: the family keeps clear of them (ShipFittings)"
+        );
+        &self.leaves
+    }
+
+    pub fn leaves_at(&self) -> &[f64] {
+        assert!(
+            !self.leaves_unlaid,
+            "her doors' leaves asked for before they were laid out: the family keeps clear of them (ShipFittings)"
+        );
+        &self.leaves_at
+    }
+
+    /// Her doors' leaves laid out where they lie open (DoorFittings).
+    pub fn add_leaf(&mut self, leaf: Rect2, at: f64) {
+        self.leaves.push(leaf);
+        self.leaves_at.push(at);
+    }
+
+    /// Whether a point of her ship space is in one of her cells.
+    pub fn inside(&self, point: Vec3) -> bool {
+        self.indoors.as_ref().is_some_and(|indoors| indoors(point))
+    }
+
+    /// How many of each part were set down.
+    pub fn counts(&self) -> &BTreeMap<Cow<'static, str>, usize> {
+        &self.counts
+    }
+
+    /// How many were set down of each family, here and apart.
+    pub fn by_family(&self) -> BTreeMap<&'static str, usize> {
+        let mut by = BTreeMap::new();
+        self.count_families(&mut by);
+        by
+    }
+
+    fn count_families(&self, by: &mut BTreeMap<&'static str, usize>) {
+        for placement in &self.placements {
+            *by.entry(placement.family).or_insert(0) += 1;
+        }
+        for apart in self.apart.values() {
+            apart.count_families(by);
+        }
+    }
+
+    /// What was set down, in a line: how many of each part.
+    pub fn told(&self) -> String {
+        let mut told = String::from("models: ");
+        for (part, count) in &self.counts {
+            told.push_str(&format!("{count} {part}, "));
+        }
+        told.push_str(&format!("{} placements", self.placements.len()));
+        told
+    }
+
+    /// A part set down for good, but its meshes of one finish if told: sorted indoors or out by
+    /// the point given.
+    pub fn add_probed(
+        &mut self,
+        part: impl Into<Cow<'static, str>>,
+        place: Mat4,
+        probe: Vec3,
+        but: Option<Finish>,
+    ) {
+        let inside = self.inside(probe);
+        self.place(
+            part.into(),
+            place,
+            inside,
+            Coats {
+                but,
+                ..Coats::default()
+            },
+            Some(probe),
+        );
+    }
+
+    /// A part set down for good, indoors or out as told.
+    pub fn add(&mut self, part: impl Into<Cow<'static, str>>, place: Mat4, inside: bool) {
+        self.place(part.into(), place, inside, Coats::default(), None);
+    }
+
+    /// A part set down for good, indoors or out as told, its finishes as told (`Coats`).
+    pub fn add_coated(
+        &mut self,
+        part: impl Into<Cow<'static, str>>,
+        place: Mat4,
+        inside: bool,
+        coats: Coats,
+    ) {
+        self.place(part.into(), place, inside, coats, None);
+    }
+
+    fn place(
+        &mut self,
+        part: Cow<'static, str>,
+        place: Mat4,
+        inside: bool,
+        coats: Coats,
+        probe: Option<Vec3>,
+    ) {
+        if !self.kit.has(&part) {
+            return;
+        }
+        *self.counts.entry(part.clone()).or_insert(0) += 1;
+        let casts = casts(&part);
+        self.placements.push(Placement {
+            part,
+            place,
+            inside,
+            casts,
+            coats,
+            cut_under: self.cut_under,
+            cut_over: self.cut_over,
+            probe: probe.unwrap_or_else(|| place.w_axis.truncate()),
+            family: self.family,
+        });
+    }
+
+    /// A flat quad of a finish's own picture (`Quad`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_quad(
+        &mut self,
+        corners: [Vec3; 4],
+        places: [Vec2; 4],
+        normal: Vec3,
+        inside: bool,
+        finish: Finish,
+    ) {
+        self.quads.push(Quad {
+            corners,
+            places,
+            normal,
+            inside,
+            finish,
+            family: self.family,
+        });
+    }
+
+    /// A line of lettering (`Sign`), for the client to set with the kit's letters.
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_sign(
+        &mut self,
+        words: &str,
+        centre: Vec3,
+        across: Vec3,
+        normal: Vec3,
+        em: f32,
+        inside: bool,
+        finish: Finish,
+    ) {
+        self.signs.push(Sign {
+            words: words.to_owned(),
+            centre,
+            across,
+            normal,
+            em,
+            inside,
+            finish,
+            family: self.family,
+        });
+    }
+
+    /// A digest of everything set down so far — every placement in order, what is set down
+    /// apart under each name, the leaves and the panes kept: what dressing them on workers
+    /// leaves as it was (FittingsTests).
+    pub fn digest(&self) -> String {
+        let mut hash = crate::mesh_share::Hasher::default();
+        self.mix(&mut hash);
+        let key = hash.done(self.placements.len(), self.apart.len());
+        format!(
+            "{} placements, {:016x}{:016x}",
+            self.placements.len(),
+            key.first,
+            key.second
+        )
+    }
+
+    fn mix(&self, hash: &mut crate::mesh_share::Hasher) {
+        fn text(hash: &mut crate::mesh_share::Hasher, text: &str) {
+            for byte in text.bytes() {
+                hash.add_u32(byte as u32);
+            }
+            hash.add_u32(0xFFFF_FFFF);
+        }
+        fn double(hash: &mut crate::mesh_share::Hasher, value: f64) {
+            let bits = value.to_bits();
+            hash.add_u32(bits as u32);
+            hash.add_u32((bits >> 32) as u32);
+        }
+        for placement in &self.placements {
+            text(hash, &placement.part);
+            hash.add_floats(&placement.place.to_cols_array());
+            hash.add_u32(placement.inside as u32);
+            hash.add_u32(placement.casts as u32);
+            for finish in [
+                placement.coats.but,
+                placement.coats.painted,
+                placement.coats.covered,
+                placement.coats.glazed,
+                placement.coats.only,
+            ] {
+                hash.add_u32(finish.map_or(u32::MAX, |f| f as u32));
+            }
+            for (from, to) in &placement.coats.recoated {
+                hash.add_u32(*from as u32);
+                hash.add_u32(*to as u32);
+            }
+            hash.add_f32(placement.cut_under);
+            hash.add_f32(placement.cut_over);
+            hash.add_floats(&placement.probe.to_array());
+        }
+        for quad in &self.quads {
+            for corner in quad.corners {
+                hash.add_floats(&corner.to_array());
+            }
+            for place in quad.places {
+                hash.add_floats(&place.to_array());
+            }
+            hash.add_floats(&quad.normal.to_array());
+            hash.add_u32(quad.inside as u32);
+            hash.add_u32(quad.finish as u32);
+        }
+        for sign in &self.signs {
+            text(hash, &sign.words);
+            hash.add_floats(&sign.centre.to_array());
+            hash.add_floats(&sign.across.to_array());
+            hash.add_floats(&sign.normal.to_array());
+            hash.add_f32(sign.em);
+            hash.add_u32(sign.inside as u32);
+            hash.add_u32(sign.finish as u32);
+        }
+        for (name, apart) in &self.apart {
+            text(hash, name);
+            apart.mix(hash);
+        }
+        for leaf in &self.leaves {
+            double(hash, leaf.position.x);
+            double(hash, leaf.position.y);
+            double(hash, leaf.size.x);
+            double(hash, leaf.size.y);
+        }
+        for &at in &self.leaves_at {
+            double(hash, at);
+        }
+        for pane in &self.daylit {
+            hash.add_floats(&pane.at.to_array());
+            hash.add_floats(&pane.inward.to_array());
+            hash.add_f32(pane.wide);
+            hash.add_f32(pane.high);
+        }
+        hash.add_u32(self.placements.len() as u32);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stand_puts_the_model_axes_where_told() {
+        let place = stand_scaled(
+            Vec3::new(1.0, 2.0, 3.0),
+            Vec3::X,
+            Vec3::Z,
+            Vec3::Y,
+            Vec3::new(2.0, 3.0, 4.0),
+        );
+        assert_eq!(place.transform_point3(Vec3::ZERO), Vec3::new(1.0, 2.0, 3.0));
+        assert_eq!(place.transform_vector3(Vec3::X), Vec3::X * 2.0);
+        assert_eq!(place.transform_vector3(Vec3::Y), Vec3::Y * 4.0);
+        assert_eq!(place.transform_vector3(Vec3::Z), Vec3::Z * 3.0);
+        assert!(place.determinant() > 0.0);
+    }
+
+    #[test]
+    fn coats_follow_the_order_unity_reads_them() {
+        let coats = Coats {
+            painted: Some(Finish::Dark),
+            covered: Some(Finish::Leather),
+            recoated: vec![(Finish::Wood, Finish::Linen)],
+            ..Coats::default()
+        };
+        assert_eq!(coats.finish_of(Finish::White), Some(Finish::Dark));
+        assert_eq!(coats.finish_of(Finish::Wood), Some(Finish::Linen));
+        assert_eq!(coats.finish_of(Finish::Upholstery), Some(Finish::Leather));
+        assert_eq!(coats.finish_of(Finish::Iron), Some(Finish::Iron));
+        assert_eq!(Coats::but(Finish::Glass).finish_of(Finish::Glass), None);
+        assert_eq!(Coats::only(Finish::Glass).finish_of(Finish::Iron), None);
+    }
+
+    #[test]
+    fn unity_cross_is_the_sims_mirrored() {
+        // Unity: Cross(forward, up) = left... as ways: bow x up is port in Unity's frame.
+        let port = cross(crate::axes::BOW, Vec3::Y);
+        assert_eq!(port, -crate::axes::STARBOARD);
+    }
+}
