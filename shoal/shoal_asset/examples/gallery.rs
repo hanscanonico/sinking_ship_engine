@@ -77,5 +77,6 @@ fn main() {
     r.ssao.enabled = std::env::var("NO_SSAO").is_err();
     let (w, h, px, stats) = r.capture(&items, &cam, &light);
     image::save_buffer(&out, &px, w, h, image::ExtendedColorType::Rgba8).unwrap();
+    println!("exposure {:?}", r.read_exposure());
     println!("wrote {out}: {} parts shown, {stats:?}", roots.len());
 }

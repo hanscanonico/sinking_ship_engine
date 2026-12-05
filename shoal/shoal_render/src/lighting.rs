@@ -2,20 +2,26 @@
 
 use glam::{Vec3, Vec4};
 
+/// The noon sun's illuminance on a clear day, lux.
+pub const SUN_LUX: f32 = 100_000.0;
+/// What the analytic sky's unit radiance is in nits: keeps the sky against the sun as
+/// before the switch to physical units (a clear zenith of several thousand nits).
+pub const SKY_NITS: f32 = SUN_LUX / 7.5;
+
 /// Everything about the light of a scene that is not a mesh.
 #[derive(Clone, Debug)]
 pub struct Lighting {
     /// Direction towards the sun (normalised on use).
     pub sun_dir: Vec3,
-    /// Sun colour times intensity, in the renderer's linear units.
+    /// Sun colour times its illuminance, lux (ADR 0002: ~100 000 at noon).
     pub sun_color: Vec3,
     pub sun_angular_radius: f32,
     /// 0 = crystal clear, 1 = hazy.
     pub haze: f32,
+    /// Scales the analytic sky to luminance (nits).
     pub sky_intensity: f32,
     /// How much of the sky the ground/sea below the horizon sends back.
     pub ground_albedo: f32,
-    pub exposure: f32,
     pub fog_density: f32,
     pub fog_height_falloff: f32,
     pub fog_base_height: f32,
@@ -40,12 +46,11 @@ impl Lighting {
         let tint = Vec3::new(1.0, 0.55, 0.32).lerp(Vec3::new(1.0, 0.96, 0.9), day);
         Self {
             sun_dir: dir,
-            sun_color: tint * (7.5 * smoothstep(-0.08, 0.15, dir.y)),
+            sun_color: tint * (SUN_LUX * smoothstep(-0.08, 0.15, dir.y)),
             sun_angular_radius: 0.0047 * 1.6,
             haze: 0.35,
-            sky_intensity: 1.0,
+            sky_intensity: SKY_NITS,
             ground_albedo: 0.25,
-            exposure: 0.62,
             fog_density: 0.0011,
             fog_height_falloff: 0.06,
             fog_base_height: 0.0,

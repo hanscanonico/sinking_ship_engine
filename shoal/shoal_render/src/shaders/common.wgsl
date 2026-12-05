@@ -17,6 +17,13 @@ struct Globals {
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
+// [linear pre-exposure, EV100, -, -] (ADR 0002), written by automatic exposure on the GPU.
+@group(0) @binding(6) var<storage, read> exposure_state: array<f32, 4>;
+
+// What every pass writing the HDR target multiplies its luminance by.
+fn pre_exposure() -> f32 {
+    return exposure_state[0];
+}
 
 const PI: f32 = 3.14159265359;
 

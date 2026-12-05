@@ -156,5 +156,5 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     col += mat.emissive.rgb;
 
     col = apply_fog(col, i.world);
-    return vec4<f32>(col, 1.0);
+    return vec4<f32>(col * pre_exposure(), 1.0);
 }

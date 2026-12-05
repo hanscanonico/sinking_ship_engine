@@ -4,6 +4,7 @@
 
 pub mod camera;
 mod cull;
+mod exposure;
 pub mod gpu;
 pub mod lighting;
 pub mod mesh;
@@ -13,6 +14,7 @@ mod ssao;
 mod targets;
 
 pub use camera::Camera;
+pub use exposure::{ev100_to_exposure, Exposure};
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use mesh::{MeshData, Vertex};
@@ -214,6 +216,10 @@ pub struct Renderer {
     ssao_gpu: ssao::Ssao,
     /// Ambient occlusion settings, read every frame.
     pub ssao: SsaoSettings,
+    /// The camera's exposure (ADR 0002).
+    pub exposure: Exposure,
+    exposure_gpu: exposure::ExposureGpu,
+    last_frame: Option<std::time::Instant>,
     shadow_pipeline: wgpu::RenderPipeline,
     tonemap_pipeline: wgpu::RenderPipeline,
     tonemap_layout: wgpu::BindGroupLayout,
@@ -381,6 +387,16 @@ impl Renderer {
                 sampler_entry(3, wgpu::SamplerBindingType::Comparison),
                 texture_entry(4, wgpu::TextureViewDimension::D2),
                 sampler_entry(5, wgpu::SamplerBindingType::Filtering),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 6,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                    count: None,
+                },
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -711,6 +727,7 @@ impl Renderer {
         );
 
         let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
+        let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -720,6 +737,7 @@ impl Renderer {
             &shadow_sampler,
             &ssao_gpu.ao_view,
             &linear_clamp,
+            &exposure_gpu.state,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -765,6 +783,9 @@ impl Renderer {
             pbr_depth_pipeline,
             ssao_gpu,
             ssao: SsaoSettings::default(),
+            exposure: Exposure::default(),
+            exposure_gpu,
+            last_frame: None,
             shadow_pipeline,
             tonemap_pipeline,
             tonemap_layout,
@@ -816,6 +837,7 @@ impl Renderer {
         shadow_sampler: &wgpu::Sampler,
         ao_view: &wgpu::TextureView,
         ao_sampler: &wgpu::Sampler,
+        exposure_state: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -844,6 +866,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 5,
                     resource: wgpu::BindingResource::Sampler(ao_sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 6,
+                    resource: exposure_state.as_entire_binding(),
                 },
             ],
         })
@@ -944,6 +970,8 @@ impl Renderer {
             width,
             height,
         );
+        self.exposure_gpu
+            .resize(device, &self.targets.hdr_view, width, height);
         self.frame_bind_group = Self::make_frame_bind_group(
             device,
             &self.frame_layout,
@@ -953,6 +981,7 @@ impl Renderer {
             &self.shadow_sampler,
             &self.ssao_gpu.ao_view,
             &self.linear_clamp,
+            &self.exposure_gpu.state,
         );
     }
 
@@ -1107,7 +1136,8 @@ impl Renderer {
         self.skin.add_mesh(&self.ctx.device, vertices, indices)
     }
 
-    /// Skinned draws for the next frame only, with the joint palette their offsets index.
+    /// Skinned draws, with the joint palette their offsets index: drawn every frame until
+    /// replaced by the next call.
     pub fn set_skinned(&mut self, items: &[SkinnedItem], palette: &[Mat4]) {
         self.skin.pending.clear();
         self.skin.pending.extend_from_slice(items);
@@ -1230,6 +1260,7 @@ impl Renderer {
                 &self.shadow_sampler,
                 &self.ssao_gpu.ao_view,
                 &self.linear_clamp,
+                &self.exposure_gpu.state,
             );
             self.shadow_bind_groups = Self::make_shadow_bind_groups(
                 device,
@@ -1299,7 +1330,7 @@ impl Renderer {
             view: view.to_cols_array_2d(),
             camera_pos: cam.position.extend(self.time).into(),
             sun_dir: sun.extend(light.sun_angular_radius).into(),
-            sun_color: light.sun_color.extend(light.exposure).into(),
+            sun_color: light.sun_color.extend(1.0).into(),
             sky_params: [light.haze, light.sky_intensity, light.ground_albedo, 0.0],
             fog: [
                 light.fog_density,
@@ -1322,7 +1353,8 @@ impl Renderer {
             .queue
             .write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
         let p = PostU {
-            exposure: light.exposure,
+            // Luminance arrives pre-exposed (ADR 0002).
+            exposure: 1.0,
             bloom_strength: light.bloom_strength,
             vignette: light.vignette,
             frame: (self.frame % 1024) as f32,
@@ -1343,6 +1375,13 @@ impl Renderer {
         output: &wgpu::TextureView,
     ) -> (wgpu::CommandBuffer, FrameStats) {
         self.write_globals(cam, light);
+        self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
+        let now = std::time::Instant::now();
+        let dt = self
+            .last_frame
+            .map(|t| (now - t).as_secs_f32().min(0.25))
+            .unwrap_or(1.0 / 60.0);
+        self.last_frame = Some(now);
         let mut stats = FrameStats::default();
         let prep = self.prepare_instances(items, &mut stats);
         let (batches, skin_batches) = (&prep.main, &prep.skin);
@@ -1503,6 +1542,9 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
 
+        self.exposure_gpu
+            .meter(&self.ctx.queue, &mut enc, &self.exposure, dt);
+
         // Bloom: down the chain, then back up adding each level into the one above.
         let levels = self.bloom.mip_views.len();
         for i in 0..levels {
@@ -1566,8 +1608,6 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
         self.frame += 1;
-        self.skin.pending.clear();
-        self.skin.pending_palette.clear();
         (enc.finish(), stats)
     }
 
@@ -1603,6 +1643,28 @@ impl Renderer {
         Some(stats)
     }
 
+    /// The exposure the GPU holds now: (linear pre-exposure, EV100). Blocks on the GPU; for
+    /// tools, tests and benchmark logs, not the frame loop.
+    pub fn read_exposure(&self) -> (f32, f32) {
+        let device = &self.ctx.device;
+        let buf = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("exposure readback"),
+            size: 16,
+            usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
+            mapped_at_creation: false,
+        });
+        let mut enc = device.create_command_encoder(&Default::default());
+        enc.copy_buffer_to_buffer(&self.exposure_gpu.state, 0, &buf, 0, 16);
+        self.ctx.queue.submit([enc.finish()]);
+        buf.slice(..).map_async(wgpu::MapMode::Read, |_| {});
+        let _ = device.poll(wgpu::PollType::wait_indefinitely());
+        let v: Vec<f32> = match buf.slice(..).get_mapped_range() {
+            Ok(m) => bytemuck::cast_slice(&m).to_vec(),
+            Err(_) => vec![0.0; 4],
+        };
+        (v[0], v[1])
+    }
+
     /// Draw a frame offscreen and read it back as tightly packed RGBA8 (sRGB).
     pub fn capture(
         &mut self,
@@ -1628,6 +1690,12 @@ impl Renderer {
             texture_binding_view_dimension: None,
         });
         let view = tex.create_view(&Default::default());
+        if matches!(self.exposure, Exposure::Auto { .. }) {
+            // One metered frame first, adapting at once, so a still is exposed for itself.
+            self.exposure_gpu.snap = true;
+            let (cmd, _) = self.encode(items, cam, light, &view);
+            self.ctx.queue.submit([cmd]);
+        }
         let (cmd, stats) = self.encode(items, cam, light, &view);
         let row = (w * 4).div_ceil(256) * 256;
         let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {

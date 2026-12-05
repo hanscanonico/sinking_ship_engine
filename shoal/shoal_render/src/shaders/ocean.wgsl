@@ -141,5 +141,5 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     col = mix(col, (ambient + g.sun_color.rgb * nl) * 0.8, foam * foam_noise);
 
     col = apply_fog(col, i.world);
-    return vec4<f32>(col, 1.0);
+    return vec4<f32>(col * pre_exposure(), 1.0);
 }
