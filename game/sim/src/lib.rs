@@ -4,6 +4,7 @@
 //! C# file, the C# type names kept, members in snake_case. The C# `Data/` and `Sinking/`
 //! folders are the `data` and `sinking` modules.
 
+pub mod data;
 pub mod sinking;
 
 pub mod aabb;
