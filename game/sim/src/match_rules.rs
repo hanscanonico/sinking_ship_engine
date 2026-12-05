@@ -2,8 +2,7 @@
 //! rules, ship and sinking scenario it plays, and how bonuses come aboard — the menu's default;
 //! the seat counts a match takes are its ship's (ShipLayout).
 //!
-//! Ported from the C# `MatchRules.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `MatchRules.cs`.
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
@@ -99,6 +98,32 @@ impl MatchRules {
     }
 
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found: Vec<String> = Vec::new();
+        if self.seats < 1 {
+            found.push("match: at least one seat".into());
+        }
+
+        if self.humans < 0 || self.humans > self.seats {
+            found.push("match: humans must be within 0…seats".into());
+        }
+
+        if self.countdown < 0.0 {
+            found.push("match: countdown must not be negative".into());
+        }
+
+        if self.fast_clock <= 1.0 {
+            found.push("match: fast_clock must be over 1".into());
+        }
+
+        match (&self.rules, &self.ship, &self.sinking) {
+            (Some(_), Some(ship), Some(_)) => {
+                if self.seats < ship.min_seats || self.seats > ship.max_seats {
+                    found.push("match: seats must be within the ship's min_seats…max_seats".into());
+                }
+            }
+            _ => found.push("match: rules, ship and sinking are all required".into()),
+        }
+
+        found
     }
 }
