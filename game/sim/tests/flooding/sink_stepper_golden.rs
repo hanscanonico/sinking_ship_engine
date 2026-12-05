@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use crate::common::box_barge::BoxBarge;
+use crate::box_barge::BoxBarge;
 use crate::common::flooding::{self, root, structure_as_godot_steps};
 use crate::common::golden_text::{self, near, near_all, number, numbers, same, same_all, words};
 use crate::common::sha256;
@@ -38,6 +38,56 @@ fn goldens() -> Vec<String> {
 #[test]
 fn the_barge_level_floods_as_godots_to_the_last_bit() {
     Flood::new("barge_level", barge(), true).run();
+}
+
+#[test]
+fn the_barge_floods_as_godots_to_the_last_bit() {
+    Flood::new("barge", barge(), true).run();
+}
+
+#[test]
+fn the_steamer_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
+    Flood::new("steamer", structure_as_godot_steps("steamer"), true).run();
+}
+
+#[test]
+fn the_titanic_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
+    Flood::new("titanic", structure_as_godot_steps("titanic"), true).run();
+}
+
+#[test]
+fn the_trawler_as_godot_steps_her_floods_as_godots_to_the_last_bit() {
+    Flood::new("trawler", structure_as_godot_steps("trawler"), true).run();
+}
+
+#[test]
+fn the_steamer_as_loaded_floods_as_godots_while_the_same_things_give_way() {
+    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("steamer", 9);
+}
+
+#[test]
+fn the_titanic_as_loaded_floods_as_godots_while_the_same_things_give_way() {
+    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("titanic", 12);
+}
+
+#[test]
+fn the_trawler_as_loaded_floods_as_godots_while_the_same_things_give_way() {
+    a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way("trawler", 19);
+}
+
+fn a_ship_as_loaded_floods_as_godots_while_the_same_things_give_way(ship: &str, held: i32) {
+    let mut flood = Flood::new(ship, flooding::structure(ship), false);
+    flood.run();
+    assert!(
+        flood.keyframes_held >= held,
+        "the keyframes she is Godot's flood for: {}",
+        flood.keyframes_held
+    );
+    assert!(
+        flood.gone_off < GONE_SHARE,
+        "gone when Godot's is: {}",
+        flood.gone_off
+    );
 }
 
 #[test]
@@ -106,50 +156,37 @@ fn her_panels_are_godots_to_a_floats_precision(ship: &str) {
 pub fn barge() -> ShipStructure {
     let mut barge = BoxBarge::new(48.0, 12.0, 8.0, 3.0, 3.0);
     barge.section_length = 2.0;
+    let low = Vec3::new;
     barge
-        .cell(
-            "fore_peak",
-            Vec3::new(16.0, -3.0, -6.0),
-            Vec3::new(24.0, 2.0, 6.0),
-        )
+        .cell("fore_peak", low(16.0, -3.0, -6.0), low(24.0, 2.0, 6.0), 1.0)
         .leak_area = 0.0005;
-    barge.cell_of(
-        "hold",
-        Vec3::new(4.0, -3.0, -6.0),
-        Vec3::new(16.0, 1.0, 6.0),
-        0.75,
-    );
+    barge.cell("hold", low(4.0, -3.0, -6.0), low(16.0, 1.0, 6.0), 0.75);
     barge
         .cell(
             "engine_room",
-            Vec3::new(-8.0, -3.0, -6.0),
-            Vec3::new(4.0, 1.0, 6.0),
+            low(-8.0, -3.0, -6.0),
+            low(4.0, 1.0, 6.0),
+            1.0,
         )
         .rooms = vec!["engine room".to_string()];
     barge
         .cell(
             "aft_tank",
-            Vec3::new(-16.0, -3.0, -6.0),
-            Vec3::new(-8.0, -1.0, 6.0),
+            low(-16.0, -3.0, -6.0),
+            low(-8.0, -1.0, 6.0),
+            1.0,
         )
         .leak_area = 0.001;
     barge.cell(
         "aft_store",
-        Vec3::new(-16.0, -1.0, -6.0),
-        Vec3::new(-8.0, 1.0, 6.0),
+        low(-16.0, -1.0, -6.0),
+        low(-8.0, 1.0, 6.0),
+        1.0,
     );
-    let tween = barge.cell(
-        "tween",
-        Vec3::new(-8.0, 1.0, -6.0),
-        Vec3::new(16.0, 3.0, 6.0),
-    );
+    let tween = barge.cell("tween", low(-8.0, 1.0, -6.0), low(16.0, 3.0, 6.0), 1.0);
     tween.rooms = vec!["tween deck".to_string()];
     tween.sideways = 0.5;
-    let well = barge.cell(
-        "well",
-        Vec3::new(16.0, 2.0, -6.0),
-        Vec3::new(24.0, 3.0, 6.0),
-    );
+    let well = barge.cell("well", low(16.0, 2.0, -6.0), low(24.0, 3.0, 6.0), 1.0);
     well.kind = CellKind::OpenWell;
     well.shipping_edges = vec![
         Vec3::new(16.0, 3.0, -6.0),
@@ -345,7 +382,6 @@ fn wall(name: &str, at: f64, cells: &[&str], leak_head: f64, collapse_head: f64)
         collapse_head,
         leak_area: 0.02,
         cells: cells.iter().map(|cell| cell.to_string()).collect(),
-        ..ShipWall::default()
     }
 }
 
@@ -733,7 +769,7 @@ impl Flood {
         let what = format!("{} asked at step {}", self.run, words[2]);
         let failures = stepper.failures().expect("her failures");
         let mut measured = state.clone();
-        failures.borrow().measure(&mut measured);
+        failures.borrow_mut().measure(&mut measured);
         let funnels = failures.borrow().funnels();
         let strained: Vec<u8> = (0..funnels.borrow().fittings().len())
             .map(|funnel| u8::from(funnels.borrow().strained(state, funnel as i32)))
@@ -910,11 +946,3 @@ fn opened(state: &FloodState) -> String {
         opened.join(",")
     }
 }
-
-#[allow(dead_code)]
-fn as_godot_steps(ship: &str) -> ShipStructure {
-    structure_as_godot_steps(ship)
-}
-
-#[allow(dead_code)]
-const SHARES: [f64; 2] = [LOADED_SHARE, GONE_SHARE];

@@ -188,8 +188,8 @@ impl SinkStepper {
         let shipped = ShippedWater::new(&structure, damage.wave_height, &sea);
         let motion = if sea.attitude {
             Some(Shared::new(ShipMotion::new(
-                structure.clone(),
-                sea.clone(),
+                &structure,
+                &sea,
                 rest,
                 damage.sea_depth,
             )))
@@ -369,7 +369,7 @@ impl SinkStepper {
         state.above = self.above(&state);
         self.air.borrow().start(&mut state);
         if let Some(failures) = &self.failures {
-            failures.borrow().start(&mut state);
+            failures.borrow_mut().start(&mut state);
         }
 
         state

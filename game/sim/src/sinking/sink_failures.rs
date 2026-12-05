@@ -78,13 +78,12 @@ impl SinkFailures {
         motion: Option<Shared<ShipMotion>>,
         air: Shared<SinkAir>,
     ) -> Self {
-        let girder =
-            match &motion {
-                Some(motion) if sea.bending && structure.strength.is_some() => Some(
-                    HullGirder::new(structure.clone(), sea.clone(), motion.clone()),
-                ),
-                _ => None,
-            };
+        let girder = match &motion {
+            Some(motion) if sea.bending && structure.strength.is_some() => {
+                Some(HullGirder::new(&structure, &sea, motion.clone()))
+            }
+            _ => None,
+        };
         SinkFailures {
             index: Vec::new(),
             shut_time: Vec::new(),
@@ -219,15 +218,15 @@ impl SinkFailures {
     }
 
     /// Fills a state, at the hit, with nothing given way: her funnels standing, her generator running and her lights on, her bending measured.
-    pub fn start(&self, state: &mut FloodState) {
+    pub fn start(&mut self, state: &mut FloodState) {
         self.funnels.borrow().start(state);
         self.power.borrow().start(state);
         self.measure(state);
     }
 
     /// Measures a state's bending into it (HullGirder), with the bending stage on: the bake asks it of every state it keeps — it moves nothing, so a step tried and not kept never pays for it.
-    pub fn measure(&self, state: &mut FloodState) {
-        if let Some(girder) = &self.girder {
+    pub fn measure(&mut self, state: &mut FloodState) {
+        if let Some(girder) = &mut self.girder {
             girder.measure(state);
         }
     }

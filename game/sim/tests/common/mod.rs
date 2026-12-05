@@ -2,7 +2,6 @@
 
 #![allow(dead_code)]
 
-pub mod box_barge;
 pub mod flooding;
 pub mod golden_text;
 
