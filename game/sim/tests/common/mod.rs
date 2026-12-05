@@ -2,6 +2,8 @@
 
 #![allow(dead_code)]
 
+pub mod snapshots;
+
 use std::path::PathBuf;
 
 /// The crate's folder.
