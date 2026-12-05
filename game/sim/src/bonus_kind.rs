@@ -5,10 +5,10 @@
 //! rules have it. One file per kind, Data/bonuses/NAME.json, as the prop kinds are. What a seat
 //! with it plays by is SeatRules'.
 //!
-//! Ported from the C# `BonusKind.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `BonusKind.cs`.
 
 use crate::brawl_rules::BrawlRules;
+use crate::seat_rules::SeatRules;
 use crate::vec4::Vec4;
 use std::sync::Arc;
 
@@ -67,32 +67,106 @@ impl Default for BonusKind {
 impl BonusKind {
     /// A copy of the kind, for a test to change without changing the loaded data.
     pub fn copy(&self) -> Arc<BonusKind> {
-        todo!()
+        Arc::new(self.clone())
     }
 
     /// How many times what one of the kind gives count of it give together: the first the whole of it, each further one stack_share of the one before.
     pub fn stacked(&self, count: i32) -> f64 {
-        todo!()
+        let mut total = 0.0;
+        let mut gain = 1.0;
+        for _ in 0..count {
+            total += gain;
+            gain *= self.stack_share;
+        }
+
+        total
     }
 
     /// How many times what one of the kind gives any number of it come to at most (Stacked): the furthest its rules ever go. Infinite at a stack_share of 1.
     pub fn stacked_most(&self) -> f64 {
-        todo!()
+        if self.stack_share < 1.0 {
+            1.0 / (1.0 - self.stack_share)
+        } else {
+            f64::INFINITY
+        }
     }
 
     /// What one more of the kind gives a seat with held of it, as a share of what the first gave: what a bot weighs the next one by.
     pub fn next_share(&self, held: i32) -> f64 {
-        todo!()
+        let mut gain = 1.0;
+        for _ in 0..held {
+            gain *= self.stack_share;
+        }
+
+        gain
     }
 
     /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's share, a climb reach or a ladder's pace.
     pub fn sets_a_rule(&self) -> bool {
-        todo!()
+        self.jump_height > 0.0
+            || self.grip_angle_deg > 0.0
+            || self.stand_limit_deg > 0.0
+            || self.knockback_share != 1.0
+            || self.climb_reach > 0.0
+            || self.ladder_speed_mult != 1.0
     }
 
     /// Every reason this kind cannot be played — beside rules, the match's brawl rules, when they are given, for a seat holding one of it, and for one holding any number (SeatRules.AtMost, SeatRules.Problems); empty when it can.
     /// C# defaults: rules = null.
     pub fn problems(&self, rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
-        todo!()
+        let mut found: Vec<String> = Vec::new();
+        if self.title.trim().is_empty() {
+            found.push("bonus kind: a title".into());
+        }
+
+        if self.radius <= 0.0 || self.height <= 0.0 {
+            found.push("bonus kind: a size is a radius and a height, both positive".into());
+        }
+
+        if self.knockback_share < 0.0 || self.knockback_share > 1.0 {
+            found.push("bonus kind: a shove share within 0…1".into());
+        }
+
+        if self.jump_height < 0.0 || self.climb_reach < 0.0 || self.ladder_speed_mult <= 0.0 {
+            found.push(
+                "bonus kind: a jump and a climb reach of 0 or more, a ladder pace above 0".into(),
+            );
+        }
+
+        if self.grip_angle_deg < 0.0 || self.stand_limit_deg < 0.0 {
+            found.push("bonus kind: a grip angle and a stand limit of 0 or more".into());
+        }
+
+        if self.stack_share < 0.0 || self.stack_share > 1.0 {
+            found.push("bonus kind: a stack share within 0…1".into());
+            return found;
+        }
+
+        if self.stack_share == 1.0 && self.sets_a_rule() {
+            found.push("bonus kind: a stack share under 1 for a kind that sets a rule".into());
+            return found;
+        }
+
+        let Some(rules) = rules else {
+            return found;
+        };
+
+        if self.stand_limit_deg >= rules.brace_holds_to {
+            found.push("bonus kind: a stand limit under the brace's hold".into());
+        }
+
+        let held = vec![Arc::new(self.clone())];
+        for seat in [
+            SeatRules::of(rules, None, Some(&held)),
+            SeatRules::at_most(rules, &held),
+        ] {
+            for problem in seat.problems(rules) {
+                if !found.contains(&problem) {
+                    found.push(problem);
+                }
+            }
+        }
+
+        found
     }
 }
