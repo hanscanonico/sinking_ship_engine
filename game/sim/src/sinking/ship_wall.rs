@@ -4,8 +4,7 @@
 //! which starts to leak at one head of water across it and gives way at another, a wall the hit
 //! ended beside at a share of both (§5b.1). Ship-local metres (D6).
 //!
-//! Ported from the C# `Sinking/ShipWall.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/ShipWall.cs`.
 
 use crate::vec2::Vec2;
 
@@ -71,11 +70,35 @@ impl Default for ShipWall {
 impl ShipWall {
     /// Godot's duplicate(): another ShipWall of the same numbers, its lists its own.
     pub fn copy(&self) -> ShipWall {
-        todo!()
+        self.clone()
     }
 
     /// Every reason this wall cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        let name = &self.name;
+        if name.is_empty() {
+            found.push("structure: a wall has no name".to_string());
+        }
+
+        if self.span.y <= self.span.x || self.top <= self.bottom {
+            found.push(format!("structure: wall {name} has no area"));
+        }
+
+        if self.collapse_head <= 0.0 {
+            found.push(format!("structure: wall {name} needs a collapse head"));
+        }
+
+        if self.leak_head < 0.0 || self.leak_head > self.collapse_head || self.leak_area < 0.0 {
+            found.push(format!(
+                "structure: wall {name} leaks under its collapse head, by an area"
+            ));
+        }
+
+        if self.cells.len() < 2 {
+            found.push(format!("structure: wall {name} parts no cells"));
+        }
+
+        found
     }
 }

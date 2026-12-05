@@ -2,8 +2,7 @@
 //! never changed once given. Match data like the timeline it is baked into, never in a snapshot
 //! (D5). Ship-local metres.
 //!
-//! Ported from the C# `Sinking/FloodState.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/FloodState.cs`.
 
 /// The sinking physics' state at one moment (§5b.1): what SinkStepper takes in and gives back — never changed once given. Match data like the timeline it is baked into, never in a snapshot (D5). Ship-local metres.
 #[derive(Clone, Debug)]
@@ -50,10 +49,47 @@ pub struct FloodState {
 impl FloodState {
     /// The total of her cells' water, in m³.
     pub fn total(&self) -> f64 {
-        todo!()
+        let mut sum = 0.0;
+        for volume in &self.water {
+            sum += volume;
+        }
+
+        sum
     }
 
     pub fn copy(&self) -> FloodState {
-        todo!()
+        self.clone()
+    }
+}
+
+impl Default for FloodState {
+    /// The C# field initializers: no water, level, nothing above.
+    fn default() -> Self {
+        FloodState {
+            seconds: 0.0,
+            steps: 0,
+            water: Vec::new(),
+            heads: Vec::new(),
+            air: Vec::new(),
+            sea: 0.0,
+            rotation: crate::sinking::attitude::Attitude::level(),
+            heave_rate: 0.0,
+            pitch_rate: 0.0,
+            roll_rate: 0.0,
+            roll_stiffness: 0.0,
+            next_step: 0.0,
+            above: f64::INFINITY,
+            sea_given: 0.0,
+            moved: Vec::new(),
+            opened: Vec::new(),
+            fallen: Vec::new(),
+            power: 0,
+            drowned: false,
+            battery: 0.0,
+            shorted: Vec::new(),
+            lit: Vec::new(),
+            bending: 0.0,
+            bending_x: 0.0,
+        }
     }
 }

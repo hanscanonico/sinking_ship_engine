@@ -151,11 +151,139 @@ impl SeaPhysics {
 
     /// The share of a cell of a kind water can fill.
     pub fn permeability(&self, kind: flood_cell::CellKind) -> f64 {
-        todo!()
+        let by_kind = [
+            self.permeability_accommodation,
+            self.permeability_machinery,
+            self.permeability_cargo,
+            self.permeability_stores,
+            self.permeability_void,
+            self.permeability_bunker,
+            self.permeability_open_well,
+        ];
+        by_kind[kind as usize]
     }
 
     /// Every reason these constants cannot be read; empty when they can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        if self.gravity <= 0.0
+            || self.sea_density <= 0.0
+            || self.air_density <= 0.0
+            || self.air_pressure <= 0.0
+        {
+            found.push("sea: gravity, densities and pressure must be positive".to_string());
+        }
+
+        if self.spread_froude <= 0.0 {
+            found.push("sea: spread_froude must be positive".to_string());
+        }
+
+        if self.discharge <= 0.0 || self.discharge > 1.0 {
+            found.push("sea: discharge must be within 0…1".to_string());
+        }
+
+        if self.shipping_discharge <= 0.0 || self.shipping_discharge > 1.0 || self.wave_reach < 0.0
+        {
+            found.push(
+                "sea: green water needs a discharge within 0…1 and a reach not negative"
+                    .to_string(),
+            );
+        }
+
+        if self.full_surface <= 0.0
+            || self.full_surface > 1.0
+            || self.sink_drag <= 0.0
+            || self.gone_depth <= 0.0
+        {
+            found.push(
+                "sea: a full cell's surface, the drag and the depth gone must be positive"
+                    .to_string(),
+            );
+        }
+
+        for kind in 0..flood_cell::FloodCell::KIND_COUNT {
+            let share = self.permeability(flood_cell::CellKind::from_i32(kind).unwrap());
+            if share <= 0.0 || share > 1.0 {
+                found.push(format!(
+                    "sea: permeability {} must be within 0…1",
+                    KIND_KEYS[kind as usize]
+                ));
+            }
+        }
+
+        if self.steel_density <= 0.0
+            || self.seabed_contacts < 1
+            || self.seabed_sink <= 0.0
+            || self.seabed_friction < 0.0
+        {
+            found.push("sea: steel and the seabed need positive numbers".to_string());
+        }
+
+        if self.step_min <= 0.0 || self.step_max < self.step_min {
+            found.push("sea: the step must run from a positive least to a greatest".to_string());
+        }
+
+        if self.step_list_deg <= 0.0 || self.step_trim_deg <= 0.0 || self.step_sink <= 0.0 {
+            found.push("sea: a step's limits must be positive".to_string());
+        }
+
+        if self.lurch_rate_deg <= 0.0 || self.lurch_warning < 0.0 {
+            found.push("sea: a lurch needs a rate and a warning".to_string());
+        }
+
+        if self.keep_level < 0.0
+            || self.keep_turn_deg < 0.0
+            || self.keep_turn_deg >= 90.0
+            || self.keep_air < 0.0
+        {
+            found.push(
+                "sea: the timeline's tolerances must not be negative, nor its turn reach 90°"
+                    .to_string(),
+            );
+        }
+
+        if self.pocket_least <= 0.0 {
+            found.push("sea: the least air a pocket holds must be positive".to_string());
+        }
+
+        if self.creak_share <= 0.0
+            || self.creak_share >= 1.0
+            || self.stressed_share <= 0.0
+            || self.stressed_share >= 1.0
+        {
+            found.push("sea: a creak comes at a share of a limit within 0…1".to_string());
+        }
+
+        if self.fall_warning < 0.0 || self.lamp_drop < 0.0 {
+            found.push("sea: a fall's warning and a lamp's drop must not be negative".to_string());
+        }
+
+        if self.hinge_keeps <= 0.0 || self.hinge_keeps >= 1.0 || self.hinge_seconds <= 0.0 {
+            found.push(
+                "sea: a hinge keeps a share of its strength within 0…1, over a time".to_string(),
+            );
+        }
+
+        if self.most_pieces < 1
+            || self.shortest_piece <= 0.0
+            || self.shortest_piece >= 0.5
+            || self.tear < 0.0
+        {
+            found.push(
+                "sea: pieces need a most, a shortest share under half, and a tear".to_string(),
+            );
+        }
+
+        found
     }
 }
+
+const KIND_KEYS: [&str; 7] = [
+    "ACCOMMODATION",
+    "MACHINERY",
+    "CARGO",
+    "STORES",
+    "VOID",
+    "BUNKER",
+    "OPEN_WELL",
+];
