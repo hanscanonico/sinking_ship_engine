@@ -176,8 +176,19 @@ fn every_scenario_loads_with_bands_to_draw_from() {
         let scenario =
             SinkingLoaders::read_sink_scenario(&file(&relative), &relative, Some(&files))
                 .unwrap_or_else(|error| panic!("{error}"));
+        assert!(
+            scenario.problems().is_empty(),
+            "{name}: {:?}",
+            scenario.problems()
+        );
+        assert!(scenario.is_physical(), "{name}: sunk by the physics");
         assert!(scenario.hit.is_some(), "{name}: bands to draw her hit from");
         assert!(scenario.bake_cap > 0.0, "{name}");
+        assert_eq!(
+            scenario.paced(&root()).length,
+            900.0,
+            "{name}: the shared pacing"
+        );
         let value = file(&relative);
         let hit = value.field("hit").expect("a hit");
         SinkingLoaders::read_hit_bands(hit, &format!("{relative}.hit")).unwrap();
@@ -239,6 +250,10 @@ fn a_scenario_reads_its_parts_inline_and_from_their_own_files() {
         .as_ref()
         .expect("its own pacing, read from the file it names");
     assert_eq!(pacing.length, 900.0);
+    assert!(
+        std::sync::Arc::ptr_eq(&scenario.paced(&root()), pacing),
+        "its own pacing before the shared one"
+    );
 
     // A file of its own with no folder to read it from is refused, as is one not there.
     let error = SinkingLoaders::read_sink_scenario(&value, "changed", None).unwrap_err();

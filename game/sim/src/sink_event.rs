@@ -2,8 +2,7 @@
 //! long it is telegraphed, and what it does. Which side a lurch puts down and which platform
 //! gives way are its own numbers, never a rule.
 //!
-//! Ported from the C# `SinkEvent.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `SinkEvent.cs`.
 
 /// Lurch: the heel swings out by HeelDeg and back over Duration, so every body past the grip angle slides with the deck. Collapse: every platform called Platform stops being a surface. RailingFail: the layout's railing at Railing stops holding. Plunge: the plunge begins — it marks the keyframes, it moves nothing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
@@ -70,6 +69,23 @@ impl SinkEvent {
 
     /// Every reason this event cannot run; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        if self.at < 0.0 || self.warning < 0.0 {
+            found.push("sinking: an event's time and warning must not be negative".to_string());
+        }
+
+        if self.kind == EventKind::Lurch && self.duration <= 0.0 {
+            found.push("sinking: a lurch must take some time".to_string());
+        }
+
+        if self.kind == EventKind::Collapse && self.platform.is_empty() {
+            found.push("sinking: a collapse must name a platform".to_string());
+        }
+
+        if self.kind == EventKind::RailingFail && self.railing < 0 {
+            found.push("sinking: a railing failure must name a railing".to_string());
+        }
+
+        found
     }
 }
