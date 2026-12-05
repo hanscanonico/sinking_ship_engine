@@ -145,8 +145,7 @@ impl StillPoints {
 
         let height = self.world_height(index);
         let at = index as usize;
-        self.pose()
-            .wet_at(self.points[at], height, self.cells[at])
+        self.pose().wet_at(self.points[at], height, self.cells[at])
     }
 
     /// Per point, 1 where it is under the water of the pose read (Wet): every point at once, for a caller that asks of them all — those over every water there is passed over without asking their cells, the rest judged as ShipPose.WetAt judges them, their floors' heights worked out together. Filled again at every call, and handed out as a copy.
@@ -322,7 +321,11 @@ impl StillPoints {
                 continue;
             };
 
-            let key = [(at.x + 0.0).to_bits(), (at.y + 0.0).to_bits(), (at.z + 0.0).to_bits()];
+            let key = [
+                (at.x + 0.0).to_bits(),
+                (at.y + 0.0).to_bits(),
+                (at.z + 0.0).to_bits(),
+            ];
             let under = found.entry(key).or_insert_with(|| map.cells_under(at));
             for &cell in under.iter() {
                 self.chain_cells.push(cell);

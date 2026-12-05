@@ -1101,12 +1101,8 @@ impl WalkGraph {
     /// A portal each way along every ramp whose two ends join platforms and that a body could walk (WayThrough.Flight).
     fn add_ramps(&mut self, rules: &Arc<BrawlRules>) {
         for ramp in 0..self.ramps.len() {
-            let walked = WayThrough::flight(
-                &self.surfaces.borrow(),
-                rules,
-                &self.layout,
-                ramp as i32,
-            );
+            let walked =
+                WayThrough::flight(&self.surfaces.borrow(), rules, &self.layout, ramp as i32);
             let joined = {
                 let deck = self.surfaces.borrow();
                 deck.joins(deck.ramp_surface(ramp as i32))

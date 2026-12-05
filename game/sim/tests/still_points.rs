@@ -149,7 +149,10 @@ fn every_point_answers_as_the_pose_and_its_surfaces_do() {
         }
     }
 
-    assert!(wet > points.len() / 10, "a fair share of the points are wet");
+    assert!(
+        wet > points.len() / 10,
+        "a fair share of the points are wet"
+    );
     assert_eq!(
         differing(&mut still, &points, &poses[1], &surfaces),
         0,
