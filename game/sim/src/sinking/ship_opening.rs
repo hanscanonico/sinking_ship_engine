@@ -3,8 +3,7 @@
 //! wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis.
 //! Ship-local metres (D6).
 //!
-//! Ported from the C# `Sinking/ShipOpening.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/ShipOpening.cs`.
 
 use crate::vec3::Vec3;
 
@@ -138,7 +137,7 @@ impl ShipOpening {
 
     /// Godot's duplicate(): another ShipOpening of the same numbers, its lists its own.
     pub fn copy(&self) -> ShipOpening {
-        todo!()
+        self.clone()
     }
 
     /// The axis (0 x, 1 y, 2 z) it is flat across; -1 when it is not flat across one.
@@ -159,16 +158,76 @@ impl ShipOpening {
 
     /// The area water passes through, in m².
     pub fn flow_area(&self) -> f64 {
-        todo!()
+        if self.area > 0.0 {
+            return self.area;
+        }
+
+        let across = self.facing();
+        if across == -1 {
+            return 0.0;
+        }
+
+        self.size[((across + 1) % 3) as usize] * self.size[((across + 2) % 3) as usize]
     }
 
     /// Every reason this opening cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        let name = &self.name;
+        if name.is_empty() {
+            found.push("structure: an opening has no name".to_string());
+        }
+
+        if self.joins.len() != 2 || self.joins[0] == self.joins[1] {
+            found.push(format!("structure: opening {name} must join two places"));
+        } else if is_outside(&self.joins[0]) && is_outside(&self.joins[1]) {
+            found.push(format!("structure: opening {name} joins no cell"));
+        }
+
+        if self.facing() == -1 || self.flow_area() <= 0.0 {
+            found.push(format!(
+                "structure: opening {name} must be a rectangle flat across one axis"
+            ));
+        }
+
+        if self.flip_chance < 0.0 || self.flip_chance > 1.0 {
+            found.push(format!(
+                "structure: opening {name}'s flip chance must be within 0…1"
+            ));
+        }
+
+        if self.shut_time < 0.0
+            || self.leak_head < 0.0
+            || self.collapse_head < 0.0
+            || self.leak_area < 0.0
+        {
+            found.push(format!(
+                "structure: opening {name}'s times, heads and areas must not be negative"
+            ));
+        }
+
+        if self.collapse_head > 0.0 && self.leak_head > self.collapse_head {
+            found.push(format!(
+                "structure: opening {name} must leak before it gives way"
+            ));
+        }
+
+        if !self.opens_toward.is_empty() && !self.joins.contains(&self.opens_toward) {
+            found.push(format!(
+                "structure: opening {name} opens into {}, which it does not join",
+                self.opens_toward
+            ));
+        }
+
+        found
     }
 
     /// Whether, shut, it can leak or give way.
     pub fn can_fail(&self) -> bool {
-        todo!()
+        self.leak_head > 0.0 || self.collapse_head > 0.0
     }
+}
+
+fn is_outside(place: &str) -> bool {
+    place == ShipOpening::SEA || place == ShipOpening::SKY
 }
