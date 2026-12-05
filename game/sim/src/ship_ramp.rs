@@ -1,10 +1,10 @@
 //! A standable rectangle in ship space whose height runs linearly along one axis (D6): the
 //! stairs between two platforms. Seen from the side it is a solid wedge.
 //!
-//! Ported from the C# `ShipRamp.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `ShipRamp.cs`.
 
 use crate::rect2::Rect2;
+use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
@@ -60,31 +60,63 @@ impl Default for ShipRamp {
 
 impl ShipRamp {
     pub fn contains(&self, x: f64, z: f64) -> bool {
-        todo!()
+        let end = self.area.end();
+        x >= self.area.position.x && x <= end.x && z >= self.area.position.y && z <= end.y
     }
 
     /// The height above the ship-plane point (x, z), held at the end heights beyond the ends.
     pub fn height_at(&self, x: f64, z: f64) -> f64 {
-        todo!()
+        let along_x = self.axis == RampAxis::X;
+        let along = if along_x { x } else { z };
+        let start = if along_x {
+            self.area.position.x
+        } else {
+            self.area.position.y
+        };
+        let length = if along_x {
+            self.area.size.x
+        } else {
+            self.area.size.y
+        };
+        SimMath::lerp(
+            self.start_height,
+            self.end_height,
+            SimMath::clamp((along - start) / length, 0.0, 1.0),
+        )
     }
 
     /// The lower of the two end heights: where the wedge stands.
     pub fn base(&self) -> f64 {
-        todo!()
+        SimMath::min(self.start_height, self.end_height)
     }
 
     /// The two corners (x, z) of one end's edge: end 0 is the start, 1 the end.
     pub fn end_edge(&self, end: i32) -> Vec<Vec2> {
-        todo!()
+        let low = self.area.position;
+        let high = self.area.end();
+        if self.axis == RampAxis::X {
+            let x = if end == 0 { low.x } else { high.x };
+            return vec![Vec2::new(x, low.y), Vec2::new(x, high.y)];
+        }
+
+        let z = if end == 0 { low.y } else { high.y };
+        vec![Vec2::new(low.x, z), Vec2::new(high.x, z)]
     }
 
     /// The middle of one end's edge, at that end's height.
     pub fn end_point(&self, end: i32) -> Vec3 {
-        todo!()
+        let edge = self.end_edge(end);
+        let middle = (edge[0] + edge[1]) * 0.5;
+        let height = if end == 0 {
+            self.start_height
+        } else {
+            self.end_height
+        };
+        Vec3::new(middle.x, height, middle.y)
     }
 
     /// A ramp as this one is, its own: what a piece of her cuts (Pieces.Cut).
     pub fn copy(&self) -> ShipRamp {
-        todo!()
+        self.clone()
     }
 }
