@@ -19,6 +19,7 @@ pub mod bot_swim;
 pub mod bot_targeting;
 pub mod bot_view;
 pub mod cargo_dodge;
+mod snap;
 pub mod walk_door_leaves;
 pub mod walk_doors;
 pub mod walk_graph;
