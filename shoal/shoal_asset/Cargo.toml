@@ -6,3 +6,6 @@ license.workspace = true
 description = "glTF loading, texture decoding and the baked asset cache that makes cold loads fast."
 
 [dependencies]
+gltf.workspace = true
+glam.workspace = true
+shoal_render = { path = "../shoal_render" }
