@@ -8,9 +8,9 @@
 //! and her pumps, which lift water out of their cell while the generator runs. Ship-local
 //! metres (D6).
 //!
-//! Ported from the C# `Sinking/ShipFitting.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/ShipFitting.cs`.
 
+use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 
 /// C# `ShipFitting.FittingKind`.
@@ -99,11 +99,58 @@ impl Default for ShipFitting {
 impl ShipFitting {
     /// Godot's duplicate(): another ShipFitting of the same numbers, its lists its own.
     pub fn copy(&self) -> ShipFitting {
-        todo!()
+        self.clone()
     }
 
     /// Every reason this fitting cannot be read; empty when it can.
     pub fn problems(&self) -> Vec<String> {
-        todo!()
+        let mut found = Vec::new();
+        let name = &self.name;
+        if name.is_empty() || SimMath::abs_i32(self.side) != 1 {
+            found.push("structure: a fitting needs a name and a side, 1 or -1".to_string());
+        }
+
+        if self.kind == FittingKind::Lifeboat
+            && (self.list_limit_deg <= 0.0 || self.list_limit_deg >= 90.0)
+        {
+            found.push(format!(
+                "structure: lifeboat {name}'s list limit must be within 0…90°"
+            ));
+        }
+
+        if (self.kind == FittingKind::Funnel || self.kind == FittingKind::Generator)
+            && (self.list_limit_deg <= 0.0
+                || self.list_limit_deg >= 90.0
+                || self.trim_limit_deg <= 0.0
+                || self.trim_limit_deg >= 90.0)
+        {
+            found.push(format!("structure: {name}'s limits must be within 0…90°"));
+        }
+
+        if self.kind == FittingKind::Funnel
+            && (self.height <= 0.0 || self.radius <= 0.0 || self.fall_time <= 0.0)
+        {
+            found.push(format!(
+                "structure: funnel {name} needs a height, a radius and a fall"
+            ));
+        }
+
+        if self.kind == FittingKind::Generator {
+            if self.drowns_at <= 0.0 || self.recovers_deg < 0.0 || self.emergency_minutes < 0.0 {
+                found.push(format!(
+                    "structure: generator {name} needs a depth, a margin and minutes"
+                ));
+            }
+
+            if self.cell.is_empty() {
+                found.push(format!("structure: generator {name} stands in no cell"));
+            }
+        }
+
+        if self.kind == FittingKind::Pump && (self.cell.is_empty() || self.rate <= 0.0) {
+            found.push(format!("structure: pump {name} needs a cell and a rate"));
+        }
+
+        found
     }
 }
