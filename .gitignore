@@ -2,3 +2,4 @@
 *.blend1
 /captures
 /bench-out
+__pycache__/

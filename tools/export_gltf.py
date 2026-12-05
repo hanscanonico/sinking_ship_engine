@@ -1,0 +1,471 @@
+"""Export one .blend of the Unity port's art to a .glb: run inside Blender 4.5, headless.
+
+    blender -b --factory-startup MODEL.blend -P tools/export_gltf.py -- --out assets/models/MODEL.glb
+    blender -b --factory-startup FIGURE.blend -P tools/export_gltf.py -- --out assets/figures/FIGURE.glb \
+        --person .../person.blend --library .../UAL1_Standard.fbx
+
+tools/export_assets.py runs it for every file; the textures must be converted first
+(tools/convert_textures.py), since every material's maps are looked up in assets/textures.
+
+What it writes (glTF 2.0, +Y up, metres, right-handed; Blender's point (x, y, z) is glTF's
+(x, z, -y), so a part standing out of a wall toward Blender's -Y stands out toward glTF's +Z):
+
+A model (a file of parts, the Unity repo's tools/models/kit.py) - every mesh under a part's
+Empty, as the Unity repo's tools/export_model.py writes its FBX: in its part's space (the Empty
+is the pivot, wherever it stands in the file), its modifiers applied, with normals, tangents and
+UVs (metres: a model's UVs are laid a metre to a unit). The scene holds a node PART per part, at
+the origin with no turn or scale, and under it a node PART.FINISH holding the mesh PART.FINISH:
+the names the Unity side placed models by (ModelKit, Fittings). A part shown again in an
+assembly (an Empty named "preview …") is left out, as Unity's export left it.
+
+A figure (a rigged MakeHuman person, the Unity repo's tools/figures) - the armature "Rig" and
+every mesh under it (the LOD1 meshes too, each its own node, and the face's shape keys as morph
+targets), skinned with up to 4 joints a vertex as Unity's import took them, at rest in its
+T-pose, looking along glTF's +Z; and the 14 moves the game plays (FigureMove,
+FigureAuthoring.Clips), each an animation named for its move: the person's own keyed takes, and
+for the rest the Quaternius Universal Animation Library's, retargeted onto this figure's rig
+here (Unity did it at run time through its humanoid rig).
+
+Materials: every material is replaced by the game's (tools/gltf_art.py: the Unity materials of
+each finish or figure slot), metallic-roughness over the converted sets, referenced as files
+next to the GLB (../textures/SET/MAP), not embedded: the 23 models and 7 figures share 40-odd
+sets, so one copy each on disk, a GLB of geometry alone, and the engine's own cache bakes what
+it loads. An unknown material is an error.
+"""
+
+import argparse
+import math
+import os
+import sys
+
+import bmesh
+import bpy
+from mathutils import Matrix, Quaternion, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)
+import gltf_art  # noqa: E402
+
+# Each FigureMove (Assets/Game/FigureMove.cs, in order) and where its clip comes from: the
+# person's own take of that name, else the library's (FigureAuthoring.Clips).
+MOVES = [
+    ("Idle", "Idle_Loop"), ("Walk", "Walk_Loop"), ("Run", "Jog_Fwd_Loop"), ("Jump", "Jump_Start"),
+    ("Fall", "Jump_Loop"), ("Land", "Jump_Land"), ("Stagger", "Hit_Chest"), ("Windup", None),
+    ("Shove", "Push_Loop"), ("Brace", "Push_Loop"), ("Crawl", "Crouch_Fwd_Loop"), ("Climb", None),
+    ("Tread", "Swim_Idle_Loop"), ("Swim", "Swim_Fwd_Loop"),
+]
+
+
+def arguments():
+    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    parser = argparse.ArgumentParser(prog="export_gltf.py")
+    parser.add_argument("--out", required=True)
+    parser.add_argument("--textures", default=os.path.join(os.path.dirname(HERE), "assets", "textures"))
+    parser.add_argument("--person", help="the person's .blend, whose own takes every figure plays")
+    parser.add_argument("--library", help="the animation library's FBX (UAL1_Standard.fbx)")
+    return parser.parse_args(argv)
+
+
+def object_mode():
+    if bpy.context.object and bpy.context.object.mode != "OBJECT":
+        bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def triangulate(mesh):
+    """Every face a triangle, as Unity's FBX export wrote them (use_triangles), so tangents can be
+    worked out on every face; shape keys, UVs, smoothing and sharp edges come through."""
+    if all(len(polygon.vertices) == 3 for polygon in mesh.polygons):
+        return
+    made = bmesh.new()
+    made.from_mesh(mesh)
+    bmesh.ops.triangulate(made, faces=made.faces[:], quad_method="BEAUTY", ngon_method="BEAUTY")
+    made.to_mesh(mesh)
+    made.free()
+    mesh.update()
+
+
+def select_only(objects, active):
+    for obj in bpy.context.view_layer.objects:
+        obj.select_set(False)
+    for obj in objects:
+        obj.hide_set(False)
+        obj.hide_viewport = False
+        obj.select_set(True)
+    bpy.context.view_layer.objects.active = active
+
+
+# ---------------------------------------------------------------------------- models
+
+
+def prepare_model():
+    """New objects in part space, named as the Unity side knew them; the originals renamed aside."""
+    graph = bpy.context.evaluated_depsgraph_get()
+    sources = []
+    for obj in list(bpy.data.objects):
+        if obj.type != "MESH" or obj.parent is None or obj.parent.type != "EMPTY":
+            continue
+        if obj.parent.name.startswith("preview"):
+            continue
+        name = obj.name
+        if name.count(".") != 1 or not name.startswith(obj.parent.name + "."):
+            raise RuntimeError("a part's mesh is named PART.FINISH: " + name)
+        sources.append(obj)
+    if not sources:
+        raise RuntimeError("no part's mesh in this file")
+    made = []
+    parts = {}
+    meshes = []
+    for obj in sources:
+        part, name = obj.parent.name, obj.name
+        data = bpy.data.meshes.new_from_object(obj.evaluated_get(graph))
+        data.transform(obj.parent.matrix_world.inverted() @ obj.matrix_world)
+        triangulate(data)
+        meshes.append((obj, part, name, data))
+    for obj, part, name, data in meshes:
+        obj.name = "source of " + name
+        obj.data.name = "source of " + name
+    for empty in {obj.parent for obj in sources}:
+        empty.name = "source of " + empty.name
+    for obj, part, name, data in meshes:
+        if part not in parts:
+            pivot = bpy.data.objects.new(part, None)
+            bpy.context.scene.collection.objects.link(pivot)
+            parts[part] = pivot
+            made.append(pivot)
+        data.name = name
+        copy = bpy.data.objects.new(name, data)
+        bpy.context.scene.collection.objects.link(copy)
+        copy.parent = parts[part]
+        made.append(copy)
+        if copy.name != name or data.name != name or parts[part].name != part:
+            raise RuntimeError("a name was taken: %s / %s" % (copy.name, data.name))
+    return made
+
+
+# ---------------------------------------------------------------------------- figures
+
+
+def rest_figure(rig):
+    if rig.animation_data is None:
+        rig.animation_data_create()
+    rig.animation_data.action = None
+    for bone in rig.pose.bones:
+        bone.location = (0.0, 0.0, 0.0)
+        bone.rotation_quaternion = (1.0, 0.0, 0.0, 0.0)
+        bone.rotation_euler = (0.0, 0.0, 0.0)
+        bone.scale = (1.0, 1.0, 1.0)
+
+
+def bone_named(armature, name):
+    bone = armature.data.bones.get(name)
+    if bone is None:
+        lowered = name.lower()
+        bone = next((b for b in armature.data.bones if b.name.lower() == lowered), None)
+    return bone
+
+
+def yaw_between(source, target):
+    """The turn about Z that faces the source's rig the way the target's faces: by its shoulders."""
+    def across(armature):
+        left, right = bone_named(armature, "upperarm_l"), bone_named(armature, "upperarm_r")
+        line = armature.matrix_world @ left.head_local - armature.matrix_world @ right.head_local
+        return math.atan2(line.y, line.x)
+    return across(target) - across(source)
+
+
+def hips_height(armature):
+    return (armature.matrix_world @ bone_named(armature, "pelvis").head_local).z
+
+
+def rotation_of(matrix):
+    return matrix.to_3x3().normalized().to_quaternion()
+
+
+def retarget(source, action, target, name):
+    """A new action of the target's, the source's action played on it, frame by frame.
+
+    Each bone the two rigs share by name turns in the world as the source's turns from its rest
+    (both rigs rest in a T-pose), carried round to the way the target faces; the pelvis moves as
+    the source's does from its rest, scaled by their hips' heights. Not their roots: no clip moves
+    its root (presentation.md). Keyed on every frame from 0, the source's rate."""
+    scene = bpy.context.scene
+    source.animation_data_create()
+    source.animation_data.action = action
+    if hasattr(source.animation_data, "action_slot") and source.animation_data.action_slot is None and len(action.slots):
+        source.animation_data.action_slot = action.slots[0]
+    start, end = int(round(action.frame_range[0])), int(round(action.frame_range[1]))
+    turn = Matrix.Rotation(yaw_between(source, target), 4, "Z")
+    turn_q = turn.to_quaternion()
+    scale = hips_height(target) / hips_height(source)
+    target_rot = rotation_of(target.matrix_world)
+
+    pairs = []
+    for bone in target.data.bones:
+        if bone.name.lower() == "root" or bone.parent is None:
+            continue
+        theirs = bone_named(source, bone.name)
+        if theirs is None:
+            continue
+        rest_theirs = rotation_of(source.matrix_world @ theirs.matrix_local)
+        rest_ours = rotation_of(target.matrix_world @ bone.matrix_local)
+        pairs.append((bone, theirs, rest_theirs, rest_ours))
+    mapped = {bone.name: (theirs, rest_theirs, rest_ours) for bone, theirs, rest_theirs, rest_ours in pairs}
+    pelvis = bone_named(target, "pelvis")
+    pelvis_theirs = bone_named(source, "pelvis")
+    pelvis_rest_theirs = source.matrix_world @ pelvis_theirs.head_local
+    pelvis_rest_ours = target.matrix_world @ pelvis.head_local
+
+    order = []
+
+    def walk(bone):
+        order.append(bone)
+        for child in bone.children:
+            walk(child)
+    for bone in target.data.bones:
+        if bone.parent is None:
+            walk(bone)
+
+    frames = []
+    for frame in range(start, end + 1):
+        scene.frame_set(frame)
+        evaluated = source.evaluated_get(bpy.context.evaluated_depsgraph_get())
+        world = evaluated.matrix_world
+        pose = {}
+        keys = {}
+        for bone in order:
+            rest_rel = bone.parent.matrix_local.inverted() @ bone.matrix_local if bone.parent else bone.matrix_local.copy()
+            above = pose[bone.parent.name] if bone.parent else Matrix.Identity(4)
+            fk = above @ rest_rel
+            if bone.name in mapped:
+                theirs, rest_theirs, rest_ours = mapped[bone.name]
+                now = rotation_of(world @ evaluated.pose.bones[theirs.name].matrix)
+                wanted = turn_q @ now @ rest_theirs.inverted() @ turn_q.inverted() @ rest_ours
+                in_armature = target_rot.inverted() @ wanted
+                head = fk.translation
+                if bone == pelvis:
+                    moved = world @ evaluated.pose.bones[pelvis_theirs.name].head - pelvis_rest_theirs
+                    head_world = pelvis_rest_ours + (turn @ (moved * scale).to_4d()).to_3d()
+                    head = target.matrix_world.inverted() @ head_world
+                desired = Matrix.LocRotScale(head, in_armature, None)
+                basis = fk.inverted() @ desired
+                rotation = basis.to_quaternion()
+                location = basis.translation.copy() if bone == pelvis else Vector((0.0, 0.0, 0.0))
+                basis = Matrix.LocRotScale(location, rotation, None)
+                keys[bone.name] = (rotation, location)
+            else:
+                basis = Matrix.Identity(4)
+            pose[bone.name] = fk @ basis
+        frames.append(keys)
+
+    made = bpy.data.actions.new(name)
+    target.animation_data_create()
+    target.animation_data.action = made
+    before = {}
+    for index, keys in enumerate(frames):
+        for bone_name, (rotation, location) in keys.items():
+            # One hemisphere frame to frame, so the keys interpolate the short way.
+            last = before.get(bone_name)
+            if last is not None and last.dot(rotation) < 0.0:
+                rotation = -rotation
+            before[bone_name] = rotation
+            pose_bone = target.pose.bones[bone_name]
+            pose_bone.rotation_quaternion = rotation
+            pose_bone.keyframe_insert("rotation_quaternion", frame=index, group=bone_name)
+            if bone_name == pelvis.name:
+                pose_bone.location = location
+                pose_bone.keyframe_insert("location", frame=index, group=bone_name)
+    target.animation_data.action = None
+    source.animation_data.action = None
+    made.use_fake_user = True
+    return made, end - start + 1
+
+
+def load_person_rig(path):
+    """The person's rig and its own takes, appended from its file."""
+    with bpy.data.libraries.load(path, link=False) as (data_from, data_to):
+        data_to.objects = ["Rig"]
+        data_to.actions = list(data_from.actions)
+    rig = data_to.objects[0]
+    bpy.context.scene.collection.objects.link(rig)
+    return rig, {action.name: action for action in data_to.actions}
+
+
+def load_library(path):
+    before_objects = set(bpy.data.objects)
+    before_actions = set(bpy.data.actions)
+    bpy.ops.import_scene.fbx(filepath=path)
+    objects = [obj for obj in bpy.data.objects if obj not in before_objects]
+    rig = next(obj for obj in objects if obj.type == "ARMATURE")
+    actions = {action.name.rsplit("|", 1)[-1]: action for action in bpy.data.actions if action not in before_actions}
+    return rig, objects, actions
+
+
+def prepare_figure(args):
+    rig = bpy.data.objects.get("Rig")
+    if rig is None or rig.type != "ARMATURE":
+        raise RuntimeError("a figure's file has its armature named Rig")
+    rest_figure(rig)
+    for bone in rig.pose.bones:
+        bone.rotation_mode = "QUATERNION"
+    meshes = [obj for obj in rig.children if obj.type == "MESH"]
+    for obj in meshes:
+        if obj.data.users > 1:
+            obj.data = obj.data.copy()
+        obj.data.name = obj.name
+        triangulate(obj.data)
+
+    own = {action.name: action for action in bpy.data.actions}
+    is_person = all(move in own for move, theirs in MOVES if theirs is None)
+    keep = []
+    extra = []  # objects and actions brought in to retarget from, removed before the export
+    if not is_person:
+        if not args.person:
+            raise RuntimeError("this figure has no takes of its own: give --person")
+        source, takes = load_person_rig(args.person)
+        extra.append(source)
+        extra_actions = list(takes.values())
+    else:
+        source, takes, extra_actions = None, own, []
+    library = library_objects = library_actions = None
+    needed = [(move, theirs) for move, theirs in MOVES if move not in takes]
+    if needed:
+        if not args.library:
+            raise RuntimeError("the library is needed for %s: give --library" % ", ".join(m for m, _ in needed))
+        library, library_objects, library_actions = load_library(args.library)
+        extra += library_objects
+        extra_actions += list(library_actions.values())
+
+    report = []
+    for move, theirs in MOVES:
+        if move in takes and is_person:
+            keep.append(takes[move])
+            report.append("%s (own)" % move)
+            continue
+        if move in takes:
+            action, frames = retarget(source, takes[move], rig, move + ".retargeted")
+            report.append("%s (person's, retargeted, %d frames)" % (move, frames))
+        else:
+            if theirs not in library_actions:
+                raise RuntimeError("the library has no %s for %s" % (theirs, move))
+            action, frames = retarget(library, library_actions[theirs], rig, move + ".retargeted")
+            report.append("%s (library %s, retargeted, %d frames)" % (move, theirs, frames))
+        keep.append(action)
+
+    # Only the game's moves leave: everything brought in to retarget from goes.
+    for obj in extra:
+        data = obj.data
+        bpy.data.objects.remove(obj, do_unlink=True)
+        if data is not None and data.users == 0:
+            if isinstance(data, bpy.types.Armature):
+                bpy.data.armatures.remove(data)
+            elif isinstance(data, bpy.types.Mesh):
+                bpy.data.meshes.remove(data)
+    for action in list(bpy.data.actions):
+        if action not in keep:
+            bpy.data.actions.remove(action)
+    for action in keep:
+        if action.name.endswith(".retargeted"):
+            wanted = action.name[: -len(".retargeted")]
+            clash = bpy.data.actions.get(wanted)
+            if clash is not None and clash is not action:
+                raise RuntimeError("two actions named " + wanted)
+            action.name = wanted
+        action.use_fake_user = True
+    rest_figure(rig)
+    print("export: moves - " + "; ".join(report))
+    return rig, meshes
+
+
+# ---------------------------------------------------------------------------- export
+
+
+def export(path, objects, active, figure):
+    select_only(objects, active)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    options = dict(
+        filepath=path,
+        export_format="GLB",
+        use_selection=True,
+        export_yup=True,
+        export_apply=True,
+        export_texcoords=True,
+        export_normals=True,
+        export_tangents=True,
+        export_materials="EXPORT",
+        export_image_format="NONE",
+        export_extras=False,
+        export_cameras=False,
+        export_lights=False,
+        export_skins=figure,
+        export_morph=figure,
+        export_animations=figure,
+    )
+    if figure:
+        options.update(
+            export_animation_mode="ACTIONS",
+            export_force_sampling=True,
+            export_frame_step=1,
+            export_anim_single_armature=True,
+            export_reset_pose_bones=True,
+            export_rest_position_armature=True,
+            export_def_bones=True,
+            export_optimize_animation_size=True,
+            export_all_influences=False,
+            export_morph_normal=True,
+            export_morph_tangent=False,
+        )
+    bpy.ops.export_scene.gltf(**options)
+
+
+def main():
+    args = arguments()
+    object_mode()
+    name = os.path.splitext(os.path.basename(bpy.data.filepath))[0]
+    figure = bpy.data.objects.get("Rig") is not None
+    if figure:
+        rig, meshes = prepare_figure(args)
+        export(args.out, [rig] + meshes, rig, True)
+        skin_set = None
+        skin = bpy.data.materials.get("Skin")
+        if skin is not None and skin.node_tree is not None:
+            for node in skin.node_tree.nodes:
+                if node.type == "TEX_IMAGE" and node.image is not None:
+                    stem = os.path.splitext(os.path.basename(node.image.filepath.replace("\\", "/")))[0]
+                    if stem.endswith("_base"):
+                        skin_set = "figure_" + stem[: -len("_base")]
+
+        def recipe_of(material):
+            return gltf_art.figure_recipe(material, skin_set)
+    else:
+        made = prepare_model()
+        export(args.out, made, made[0], False)
+
+        def recipe_of(material):
+            if material not in gltf_art.MODEL_FINISHES:
+                raise KeyError("no finish %r (tools/gltf_art.py MODEL_FINISHES)" % material)
+            return gltf_art.MODEL_FINISHES[material]
+
+    doc, binary = gltf_art.read_glb(args.out)
+    sets, lost = gltf_art.dress(doc, args.out, args.textures, recipe_of)
+    doc.setdefault("asset", {})["extras"] = {
+        "source": "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend" % ("Figures" if figure else "Models", name, name),
+        "exporter": "tools/export_gltf.py (Blender %s)" % bpy.app.version_string,
+        "units": "metres, +Y up",
+    }
+    gltf_art.write_glb(args.out, doc, binary)
+    summary = gltf_art.stats(doc)
+    print("export: %s - %d mesh nodes, %d triangles, %d materials, %d animations, sets %s - %s" % (
+        name, len(summary["meshes"]), summary["triangles"], len(summary["materials"]),
+        len(summary.get("animations", [])), ",".join(sets), args.out))
+    for material, notes in sorted(lost.items()):
+        print("export: lost in glTF - %s: %s" % (material, "; ".join(notes)))
+
+
+try:
+    main()
+except Exception as error:  # a failed export must fail the process, which Blender alone does not do
+    import traceback
+    traceback.print_exc()
+    print("export: FAIL - %s" % error)
+    sys.stdout.flush()
+    os._exit(1)
