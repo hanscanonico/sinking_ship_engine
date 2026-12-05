@@ -339,6 +339,23 @@ pub fn weak() -> ShipLayout {
         .expect("the weak hull")
 }
 
+/// TestData.Bake (SimFixtures.bake): the bake of an explicit hit on the steamer, its width
+/// scaled.
+pub fn bake(hit: &IcebergHit, scale: f64) -> sim::sinking::SinkTimeline {
+    let mut struck = hit.clone();
+    struck.width = hit.width * scale;
+    let structure = Arc::new(super::flooding::structure("steamer"));
+    let scenario = scenario("steamer_open_sea");
+    let sea = Arc::new(sea());
+    let damage = sim::sinking::HitMapper::map_explicit(
+        &Arc::new(struck),
+        &structure,
+        scenario.hit.as_ref().expect("her bands"),
+    );
+    let stepper = sim::sinking::SinkStepper::new(structure, damage, Arc::clone(&sea));
+    sim::sinking::SinkTimeline::bake(sim::shared::Shared::new(stepper), &sea, scenario.bake_cap)
+}
+
 /// TestData.PinnedSeed: a pinned seed by its name (tests/fixtures/pinned_seeds.json).
 pub fn pinned_seed(name: &str) -> i64 {
     let file = "pinned_seeds.json";
