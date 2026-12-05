@@ -5,6 +5,7 @@
 pub mod deck;
 pub mod matches;
 pub mod snapshots;
+pub mod whole_matches;
 
 use std::path::PathBuf;
 
