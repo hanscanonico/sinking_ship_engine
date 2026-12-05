@@ -1,9 +1,6 @@
 //! BotReckoningTests: where a bot reckons its body stands now, from where its view last saw it
 //! and the walks it has sent since (BotReckoning): stepped as the sim steps a body, a railing
 //! holds the reckoned body as it holds the body (#557, #589).
-//!
-//! `ABodyHeldByARailingIsReckonedWhereTheSimHoldsIt` steps a MatchSim to compare, and waits
-//! for MatchConfig (P4); the other three are here.
 
 mod common;
 
@@ -206,6 +203,67 @@ fn a_walk_held_by_a_railing_is_reckoned_on_the_side_it_came_from() {
             "seen at {pos} going {vel}, pressing {pressed}: {walked}: not through the railing"
         );
     }
+}
+
+/// The walks a bot has sent since its view's tick are stepped as the sim steps its body, the
+/// railing holding it (#557): seen running at the railing a hand short of its end and pressing
+/// round it; held by it at rest, pressing round its end; and seen in front of its end, pressing
+/// on along it.
+#[test]
+fn a_body_held_by_a_railing_is_reckoned_where_the_sim_holds_it() {
+    let rules = deck::rules();
+    let graph = graph_of(railed_floor());
+    let cases = [
+        (
+            Vec3::new(-0.57, 0.0, 0.19),
+            Vec3::new(2.76, 0.0, 0.43),
+            Vec2::new(1.0, -0.25),
+        ),
+        (
+            Vec3::new(-rules.body_radius, 0.0, 0.15),
+            Vec3::ZERO,
+            Vec2::new(0.85, -0.53),
+        ),
+        (
+            Vec3::new(-0.06, 0.0, -0.04),
+            Vec3::new(3.0, 0.0, 0.3),
+            Vec2::new(0.3, 1.0),
+        ),
+    ];
+    for (pos, vel, pressed) in cases {
+        let seen_pos = pos.held();
+        let seen_vel = vel.held();
+        let walk = pressed.held().normalized().held();
+        let mut me = seen(seen_pos, 0);
+        me.insert("vel".to_string(), SnapValue::Vec3(seen_vel));
+        let reckoning = reckoning(&graph, walk);
+        let stepped = reckoning.by_steps(&me, SEEN_TICK, reckoning.reckon(&me));
+        let body = stepped_body(railed_floor(), seen_pos, seen_vel, walk);
+        let named = format!("seen at {pos} going {vel}, pressing {pressed}");
+        assert!(
+            (stepped.x - body.x).abs() <= 0.001,
+            "{named}: x where the sim holds it ({} against {})",
+            stepped.x,
+            body.x
+        );
+        assert!(
+            (stepped.z - body.z).abs() <= 0.001,
+            "{named}: z where the sim holds it ({} against {})",
+            stepped.z,
+            body.z
+        );
+    }
+}
+
+/// Where the sim's own body, seen at a point going so, stands after a reaction's worth of
+/// ticks walking so, on a layout's calm match.
+fn stepped_body(layout: ShipLayout, pos: Vec3, vel: Vec3, walk: Vec2) -> Vec3 {
+    let mut sim = common::sims::sim(1, None, Some(layout));
+    common::sims::place(&mut sim, 0, pos, 0.0);
+    sim.state.seats[0].vel = vel;
+    let lag = bot().reaction_ticks;
+    common::sims::step_frame(&mut sim, common::sims::frame(0, walk, 0, f64::NAN), lag);
+    sim.state.seats[0].pos
 }
 
 /// Ramp 38's head on the Titanic's D deck, drawn small: the floor west of the stair's well,

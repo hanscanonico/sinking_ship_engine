@@ -1,7 +1,7 @@
 //! A ship drawn as her data declares her, before her drawing proper (C1) lands: her decks as
-//! slabs, her blockers as boxes and cylinders, her hull as each section's outline swept over
-//! its length. Every face goes through `MeshBuilder` and comes out as stretches of her, each
-//! uploaded as one set of corners with a part per paint.
+//! slabs, her blockers as boxes and cylinders, and her shell lofted by `hull_drawing`. Every
+//! face goes through `MeshBuilder` and comes out as stretches of her, each uploaded as one
+//! set of corners with a part per paint.
 
 use drawing::{MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
@@ -12,11 +12,6 @@ use sim::ship_layout::ShipLayout;
 /// How long and how high a stretch of her is, in metres.
 const STRETCH_ALONG: f32 = 16.0;
 const STRETCH_UP: f32 = 6.0;
-
-fn v(p: sim::vec2::Vec2, x: f64) -> Vec3 {
-    // A section's outline is in (z, y).
-    Vec3::new(x as f32, p.y as f32, p.x as f32)
-}
 
 /// Her faces, gathered.
 pub fn build(layout: &ShipLayout) -> MeshBuilder {
@@ -61,45 +56,10 @@ pub fn build(layout: &ShipLayout) -> MeshBuilder {
             }
         }
     }
-    if let Some(structure) = &layout.structure {
-        let waterline = structure.waterline_y as f32;
-        let sections = &structure.sections;
-        for (i, s) in sections.iter().enumerate() {
-            let (aft, fore) = (s.x - s.length * 0.5, s.x + s.length * 0.5);
-            let n = s.outline.len();
-            for k in 0..n {
-                let (p, q) = (s.outline[k], s.outline[(k + 1) % n]);
-                // Counter-clockwise in (z, y): outward is the edge turned clockwise.
-                let out = Vec3::new(0.0, -(q.x - p.x) as f32, (q.y - p.y) as f32);
-                let paint = if (((p.y + q.y) * 0.5) as f32) < waterline + 0.3 {
-                    ShipPaint::HullBottom
-                } else {
-                    ShipPaint::Hull
-                };
-                b.quad(
-                    paint.index(),
-                    v(p, aft),
-                    v(q, aft),
-                    v(q, fore),
-                    v(p, fore),
-                    out,
-                );
-            }
-            // Her ends closed; between sections, the step from one outline to the next.
-            let cap = |b: &mut MeshBuilder, x: f64, facing: Vec3| {
-                let centre = s.outline.iter().fold(Vec3::ZERO, |c, &p| c + v(p, x)) / n as f32;
-                for k in 0..n {
-                    let (p, q) = (s.outline[k], s.outline[(k + 1) % n]);
-                    b.triangle(ShipPaint::Hull.index(), centre, v(p, x), v(q, x), facing);
-                }
-            };
-            if i == 0 {
-                cap(&mut b, aft, -Vec3::X);
-            }
-            if i + 1 == sections.len() {
-                cap(&mut b, fore, Vec3::X);
-            }
-        }
+    // Her shell as her drawing lofts it (C1's HullShape and HullDrawing).
+    if layout.structure.is_some() {
+        let shape = drawing::hull_shape::HullShape::of(layout);
+        drawing::hull_drawing::draw(&mut b, layout, &shape);
     }
     b
 }

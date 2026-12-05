@@ -23,10 +23,12 @@ fn read_lines(path: &Path) -> Vec<String> {
         .collect()
 }
 
+/// A line's words, a space apart.
 pub fn words(line: &str) -> Vec<&str> {
     line.split(' ').collect()
 }
 
+/// A number as its 64 bits in sixteen hexadecimal digits.
 pub fn number(word: &str) -> f64 {
     assert_eq!(
         word.len(),
@@ -34,6 +36,12 @@ pub fn number(word: &str) -> f64 {
         "a number is its 64 bits, sixteen hexadecimal digits: {word}"
     );
     f64::from_bits(u64::from_str_radix(word, 16).unwrap())
+}
+
+/// A number printed as the 32 bits a Godot vector holds it as.
+pub fn single(word: &str) -> f64 {
+    assert_eq!(word.len(), 8, "{word}");
+    f32::from_bits(u32::from_str_radix(word, 16).expect(word)) as f64
 }
 
 /// So many numbers of a line's words, from one on.
