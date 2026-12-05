@@ -296,3 +296,58 @@ pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
 
     points
 }
+
+/// TestData.WeakChoice: the weak hull's (steamer_weak) match hit on a pinned seed in her open
+/// sea, as the must-sink rule chooses it; worked out once per seed for every test of the binary.
+pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
+    static WEAK_CHOICES: OnceLock<Mutex<HashMap<String, Arc<Choice>>>> = OnceLock::new();
+    let choices = WEAK_CHOICES.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut choices = choices
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(choices.entry(seed_name.to_string()).or_insert_with(|| {
+        MustSink::choose(
+            &Arc::new(super::flooding::fixture_structure("steamer_weak")),
+            &Arc::new(scenario("steamer_open_sea")),
+            &SeedStreams::derive(pinned_seed(seed_name), "sink"),
+            &Arc::new(sea()),
+        )
+    }))
+}
+
+/// TestData.BreakingSchedule (SimFixtures.breaking's schedule): the weak hull's match on her
+/// pinned breaks_in_two seed, which parts her in two, as a MatchConfig of hers has its schedule
+/// — over a layout of hers.
+pub fn breaking_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
+    let scenario = fleet()
+        .scenario("steamer_weak")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("her scenario");
+    match_schedule(
+        layout,
+        Some(scenario),
+        pinned_seed("breaks_in_two"),
+        Some(weak_choice("breaks_in_two")),
+    )
+}
+
+/// The weak hull's layout, as the fleet has it.
+pub fn weak() -> ShipLayout {
+    fleet()
+        .layout("steamer_weak")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("the weak hull")
+}
+
+/// TestData.PinnedSeed: a pinned seed by its name (tests/fixtures/pinned_seeds.json).
+pub fn pinned_seed(name: &str) -> i64 {
+    let file = "pinned_seeds.json";
+    let value = DataFiles::new(fixture_root()).file(file).expect(file);
+    let seeds = value.field("seeds").expect("its seeds");
+    seeds
+        .items
+        .iter()
+        .find(|pair| pair.items[0].text == name)
+        .map(|pair| pair.items[1].text.parse().expect("a whole number"))
+        .unwrap_or_else(|| panic!("no pinned seed called {name}"))
+}
