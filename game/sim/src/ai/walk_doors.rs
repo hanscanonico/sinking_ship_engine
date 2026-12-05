@@ -377,7 +377,7 @@ impl WalkDoors {
             outside = Vec3::new(beyond.x, height, beyond.y);
             surface = self
                 .surfaces
-                .borrow_mut()
+                .borrow()
                 .under(outside, self.step, Surfaces::NONE);
             if surface != Surfaces::NONE {
                 break;
@@ -400,7 +400,7 @@ impl WalkDoors {
         let start = Vec2::new(from.x, from.z);
         let samples = SimMath::max_i32(1, SimMath::ceil_to_int(start.distance_to(to) / self.step));
         let mut feet = from.y;
-        let mut surfaces = self.surfaces.borrow_mut();
+        let surfaces = self.surfaces.borrow();
         for index in 1..samples + 1 {
             let at = start.lerp(to, index as f64 / samples as f64);
             let point = Vec3::new(at.x, feet, at.y);

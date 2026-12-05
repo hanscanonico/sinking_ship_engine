@@ -501,7 +501,7 @@ impl WalkPieces {
         within: Rect2,
     ) -> Vec<u8> {
         let mut stands = vec![0u8; (width * depth) as usize];
-        let mut surfaces = self.surfaces.borrow_mut();
+        let surfaces = self.surfaces.borrow();
         for (index, stand) in stands.iter_mut().enumerate() {
             let index = index as i32;
             let middle = origin
@@ -509,7 +509,7 @@ impl WalkPieces {
                     + Vec2::new(0.5, 0.5))
                     * side);
             if within.has_point(middle) {
-                *stand = self.stands(&mut surfaces, Vec3::new(middle.x, height, middle.y)) as u8;
+                *stand = self.stands(&surfaces, Vec3::new(middle.x, height, middle.y)) as u8;
             }
         }
 
@@ -517,7 +517,7 @@ impl WalkPieces {
     }
 
     /// What a body with its feet at a point would stand on: OnFloor on a floor within a step of its height, OnStair on a stair's end there, which a body walks across; 0 where it stands on neither, or something holds it back (BotFloorWay.Stands): every obstacle and every railing the sim holds it by — on a stair, the floor's railings along its sides by its head (Surfaces.RailContacts, #552, #561).
-    fn stands(&self, surfaces: &mut Surfaces, point: Vec3) -> i32 {
+    fn stands(&self, surfaces: &Surfaces, point: Vec3) -> i32 {
         let rules = &self.rules;
         let surface = surfaces.under(point, rules.step_height, Surfaces::NONE);
         if surface == Surfaces::NONE {

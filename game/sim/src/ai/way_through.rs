@@ -65,7 +65,7 @@ impl WayThrough {
 
     /// Whether a body could walk a layout's ramp from end to end along its middle (FlightFault), its feet standing in nothing anywhere along it (SolidIn).
     pub fn flight(
-        surfaces: &mut Surfaces,
+        surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
         layout: &Arc<ShipLayout>,
         index: i32,
@@ -76,7 +76,7 @@ impl WayThrough {
 
     /// The first point along a layout's ramp's middle, every Stride, where a body's feet would stand inside something that holds it back (Surfaces.ObstacleContacts, as BotFooting.Walled asks it): a solid standing in the flight's run, its top more than a step over the flight there — a body walking down it walks into its face, and up it into its other one; Vec3.Inf where nothing does.
     pub fn solid_in(
-        surfaces: &mut Surfaces,
+        surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
         layout: &Arc<ShipLayout>,
         index: i32,
@@ -103,7 +103,7 @@ impl WayThrough {
 
     /// Why no body could walk a layout's ramp from end to end along its middle, or "" when one could: taken off it onto a higher flight between its ends (Surfaces.Under), else, somewhere along it, too little headroom over it even to crawl.
     pub fn flight_fault(
-        surfaces: &mut Surfaces,
+        surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
         layout: &Arc<ShipLayout>,
         index: i32,
@@ -293,7 +293,7 @@ impl WayThrough {
 
             let mut point = Vec3::new(flat.x, feet, flat.y);
             let read = {
-                let mut deck = surfaces.borrow_mut();
+                let deck = surfaces.borrow();
                 let surface = deck.under(point, rules.step_height, Surfaces::NONE);
                 if surface == Surfaces::NONE {
                     None

@@ -515,7 +515,7 @@ impl WalkGraph {
         }
 
         let (footing, ramp, platforms) = {
-            let mut deck = self.surfaces.borrow_mut();
+            let deck = self.surfaces.borrow();
             let footing = deck.footing(surface);
             if footing == Surfaces::NONE {
                 return Self::NONE;
@@ -1102,7 +1102,7 @@ impl WalkGraph {
     fn add_ramps(&mut self, rules: &Arc<BrawlRules>) {
         for ramp in 0..self.ramps.len() {
             let walked = WayThrough::flight(
-                &mut self.surfaces.borrow_mut(),
+                &self.surfaces.borrow(),
                 rules,
                 &self.layout,
                 ramp as i32,
@@ -1211,7 +1211,7 @@ impl WalkGraph {
         again: Option<WalkSearch>,
     ) -> WalkSearch {
         let (footing, ramp_footing, platforms) = {
-            let mut deck = self.surfaces.borrow_mut();
+            let deck = self.surfaces.borrow();
             let footing = if from_surface != Surfaces::NONE {
                 deck.footing(from_surface)
             } else {
@@ -1367,7 +1367,7 @@ impl WalkGraph {
             let mut shut = false;
             if self.portals[at].ramp == Self::NONE {
                 let line = &self.door_leaves.lines;
-                shut = self.surfaces.borrow_mut().blocked(
+                shut = self.surfaces.borrow().blocked(
                     line[at * 2],
                     line[(at * 2) + 1],
                     self.step * 2.0,
