@@ -9,6 +9,7 @@ pub mod matches;
 pub mod sims;
 pub mod sinking;
 pub mod snapshots;
+pub mod titanic_scale;
 pub mod whole_matches;
 
 use std::path::PathBuf;

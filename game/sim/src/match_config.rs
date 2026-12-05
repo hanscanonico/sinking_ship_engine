@@ -235,6 +235,14 @@ impl MatchConfig {
         }
     }
 
+    /// Gives the config a grid of its own before anything asks for it: what C# does by changing
+    /// the one `Grid()` hands out (a test scanning every surface). Panics once asked.
+    pub fn give_grid(&self, grid: IndexRules) {
+        if self.grid.set(Arc::new(grid)).is_err() {
+            panic!("a config's grid is given before it is first asked for");
+        }
+    }
+
     /// The spatial index's cells of its Data folder, read on first asking.
     pub fn grid(&self) -> Arc<IndexRules> {
         Arc::clone(self.grid.get_or_init(|| {
