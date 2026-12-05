@@ -2,6 +2,7 @@
 
 #![allow(dead_code)]
 
+pub mod bots;
 pub mod deck;
 pub mod flooding;
 pub mod golden_text;

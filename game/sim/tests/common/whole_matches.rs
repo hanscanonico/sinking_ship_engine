@@ -2,7 +2,7 @@
 //! DeterminismTests' golden transcript, BattleRoyaleDigestsTests and SurvivalTranscriptTests):
 //! each works out the text its golden holds (`tests/golden/NAME.txt`). They play every seat a
 //! bot, so the tests that hold them — `common::check_golden(NAME, &text())` — are written once
-//! P5's bots are ported; nothing here is a test yet.
+//! P5's bots are ported: `tests/whole_matches.rs`.
 
 use super::matches;
 use sim::data::data_files::DataFiles;
