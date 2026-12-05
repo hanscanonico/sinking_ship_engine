@@ -1,0 +1,8 @@
+[package]
+name = "sim"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Deterministic 30 Hz match simulation ported from the Godot game's core/, engine-free."
+
+[dependencies]

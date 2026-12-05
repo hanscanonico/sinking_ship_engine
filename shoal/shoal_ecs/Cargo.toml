@@ -1,0 +1,8 @@
+[package]
+name = "shoal_ecs"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Archetype ECS with parallel queries scheduled on shoal_jobs."
+
+[dependencies]
