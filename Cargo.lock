@@ -496,6 +496,7 @@ checksum = "d8b14ccef22fc6f5a8f4d7d768562a182c04ce9a3b3157b91390b52ddfdf1a76"
 name = "drawing"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
  "glam",
  "sim",
 ]
@@ -913,9 +914,13 @@ checksum = "e2db585e1d738fc771bf08a151420d3ed193d9d895a36df7f6f8a9456b911ddc"
 name = "last_one_dry"
 version = "0.1.0"
 dependencies = [
+ "bytemuck",
+ "drawing",
  "glam",
+ "image",
  "shoal_app",
  "shoal_render",
+ "sim",
 ]
 
 [[package]]
