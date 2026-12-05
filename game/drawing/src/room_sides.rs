@@ -8,6 +8,7 @@ use crate::axes;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
+use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
@@ -146,24 +147,31 @@ impl Side {
     }
 }
 
-/// Whether a point of her ship space is in a room of hers other than one (by index),
-/// standing over its floor by less than a deck's height.
-pub fn in_a_room(layout: &ShipLayout, but: usize, at: Vec3) -> bool {
-    layout.rooms.iter().enumerate().any(|(index, room)| {
-        index != but
+/// Whether a point of her ship space is in a room of hers other than one, standing over its
+/// floor by less than a deck's height. A room is told from another by its name, area and
+/// floor (Unity compared the objects: a neighbourhood's layout holds copies here).
+pub fn in_a_room(layout: &ShipLayout, but: &ShipRoom, at: Vec3) -> bool {
+    layout.rooms.iter().any(|room| {
+        !same(room, but)
             && at.y >= room.floor_height - 0.05
             && at.y < room.floor_height + 2.5
             && room.area.has_point(Vec2::new(at.x, at.z))
     })
 }
 
-/// A room's four sides: aft, forward, port, starboard (ways out of it -x, +x, -z, +z).
+fn same(one: &ShipRoom, other: &ShipRoom) -> bool {
+    one.name == other.name && one.area == other.area && one.floor_height == other.floor_height
+}
+
+/// A room's four sides: aft, forward, port, starboard (ways out of it -x, +x, -z, +z). The
+/// room is one of the layout's, or a copy of one; its index in her own layout given, kept in
+/// each side.
 pub fn of(
     layout: &ShipLayout,
+    of: &ShipRoom,
     room: usize,
     indoors: Option<&dyn Fn(glam::Vec3) -> bool>,
 ) -> Vec<Side> {
-    let of = &layout.rooms[room];
     let area = of.area;
     let mut sides = Vec::with_capacity(4);
     for way in [
@@ -247,7 +255,7 @@ pub fn of(
             // Outside her shell, or in no room of hers: a void between her side and the
             // room's wall is her side's.
             let beyond = side.at(side.middle(), 1.2, -BEYOND);
-            side.hull = !indoors(axes::point(beyond)) || !in_a_room(layout, room, beyond);
+            side.hull = !indoors(axes::point(beyond)) || !in_a_room(layout, of, beyond);
         }
         sides.push(side);
     }

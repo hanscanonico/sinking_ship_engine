@@ -24,6 +24,18 @@ pub struct Neighbourhood {
     rooms: Vec<Vec<usize>>,
     /// The layout Near answers with: its own, kept from one question to the next.
     near: ShipLayout,
+    /// What of hers each of its platforms, ramps, blockers and rooms is, by index in her
+    /// layout: Unity's answer held her own objects, compared by reference.
+    near_indices: NearIndices,
+}
+
+/// The indices in her layout of what the last Near found, in its order.
+#[derive(Clone, Debug, Default)]
+pub struct NearIndices {
+    pub platforms: Vec<usize>,
+    pub ramps: Vec<usize>,
+    pub blockers: Vec<usize>,
+    pub rooms: Vec<usize>,
 }
 
 impl Neighbourhood {
@@ -56,6 +68,7 @@ impl Neighbourhood {
             blockers: vec![Vec::new(); slices],
             rooms: vec![Vec::new(); slices],
             near,
+            near_indices: NearIndices::default(),
             layout: Arc::clone(&layout),
         };
         for (index, platform) in layout.platforms.iter().enumerate() {
@@ -81,6 +94,11 @@ impl Neighbourhood {
     /// order, her structure hers: the neighbourhood's own, emptied and filled afresh at the
     /// next question, so read before the next is asked.
     pub fn near(&mut self, area: Rect2, reach: f64) -> &ShipLayout {
+        self.near_with_indices(area, reach).0
+    }
+
+    /// Near's layout, and the index in her layout of each thing it holds.
+    pub fn near_with_indices(&mut self, area: Rect2, reach: f64) -> (&ShipLayout, &NearIndices) {
         let x0 = area.position.x - reach;
         let z0 = area.position.y - reach;
         let x1 = area.position.x + area.size.x + reach;
@@ -88,31 +106,40 @@ impl Neighbourhood {
         let (first, last) = self.span_of(x0, x1);
         let layout = &self.layout;
         let near = &mut self.near;
+        let indices = &mut self.near_indices;
         near.platforms.clear();
         near.ramps.clear();
         near.blockers.clear();
         near.rooms.clear();
+        indices.platforms.clear();
+        indices.ramps.clear();
+        indices.blockers.clear();
+        indices.rooms.clear();
         for index in found(&self.platforms, first, last) {
             if meets(layout.platforms[index].area, x0, z0, x1, z1) {
                 near.platforms.push(layout.platforms[index].clone());
+                indices.platforms.push(index);
             }
         }
         for index in found(&self.ramps, first, last) {
             if meets(layout.ramps[index].area, x0, z0, x1, z1) {
                 near.ramps.push(layout.ramps[index].clone());
+                indices.ramps.push(index);
             }
         }
         for index in found(&self.blockers, first, last) {
             if meets(box_of(&layout.blockers[index]), x0, z0, x1, z1) {
                 near.blockers.push(layout.blockers[index].clone());
+                indices.blockers.push(index);
             }
         }
         for index in found(&self.rooms, first, last) {
             if meets(layout.rooms[index].area, x0, z0, x1, z1) {
                 near.rooms.push(layout.rooms[index].clone());
+                indices.rooms.push(index);
             }
         }
-        &self.near
+        (&self.near, &self.near_indices)
     }
 
     fn span(&self, area: Rect2) -> (usize, usize) {

@@ -8,7 +8,10 @@
 
 pub mod axes;
 pub mod cell_shapes;
+pub mod cornices;
 pub mod cover;
+pub mod deckhead_beams;
+pub mod drawn_apart;
 pub mod eaves;
 pub mod hull_drawing;
 pub mod hull_shape;
