@@ -25,7 +25,7 @@ pub struct MatchRunner {
 
 impl MatchRunner {
     /// sources holds one source per seat, indexed by seat id.
-    pub fn new(match_sim: &MatchSim, sources: Vec<Box<dyn InputSource>>) -> Self {
+    pub fn new(match_sim: MatchSim, sources: Vec<Box<dyn InputSource>>) -> Self {
         todo!()
     }
 

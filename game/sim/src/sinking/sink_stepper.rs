@@ -31,6 +31,7 @@
 
 use crate::shared::Shared;
 use crate::sinking::flood_state::FloodState;
+use crate::sinking::flood_watch::FloodWatch;
 use crate::sinking::hit_damage::HitDamage;
 use crate::sinking::level_hull::LevelHull;
 use crate::sinking::opening_flow::OpeningFlow;
@@ -89,6 +90,16 @@ pub struct SinkStepper {
     air: Shared<SinkAir>,
     /// What the sea brings over her open wells' edges (ShippedWater).
     shipped: ShippedWater,
+    /// Its watch (WatchedStepper, FloodWatch), handed every step it takes; `None` for a
+    /// stepper not watched. C#'s WatchedStepper overrides Advance, Step, Release and Sweep to
+    /// tell its watch; here the base methods tell it where there is one
+    /// (docs/sim-architecture.md, "Virtual methods"). Pieces she breaks into share it.
+    watch: Option<Shared<FloodWatch>>,
+    /// The stepper's number to its watch, which keeps what it saw of each stepper by it
+    /// (C# keys by the stepper object itself).
+    watch_id: i32,
+    /// The held cells of the step under way, as its sweep found them (WatchedStepper's own).
+    held_cells: Vec<i32>,
     /// What gives way, with the failures stage on; and how far each opening's failure has opened it in the step begun (FloodState.Opened).
     failures: Option<Shared<SinkFailures>>,
     opened: Vec<f64>,

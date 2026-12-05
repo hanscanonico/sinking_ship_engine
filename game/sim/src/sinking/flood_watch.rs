@@ -113,10 +113,12 @@ pub struct FloodWatch {
     pub tallies: Vec<Vec<(String, i32)>>,
     /// Per law, breaches in steps tried and not kept: a step SinkStepper.Advance halved, or a landing's guess the bake guessed again (they never become her state).
     pub tried: Vec<i32>,
-    /// Per stepper watched, by the state each of its steps since it last began one came to, the breaches that step found; and the last state it came to. In the order each stepper, and each state, was first seen.
-    pending_order: Vec<Shared<SinkStepper>>,
-    pending: IndexMap<Shared<SinkStepper>, Vec<(FloodState, Vec<Breach>)>>,
-    last_of: IndexMap<Shared<SinkStepper>, FloodState>,
+    /// Per stepper watched, by its number (SinkStepper's watch id, Enlist: C# keys by the stepper itself), by the state each of its steps since it last began one came to, the breaches that step found; and the last state it came to. In the order each stepper, and each state, was first seen.
+    pending_order: Vec<i32>,
+    pending: IndexMap<i32, Vec<(FloodState, Vec<Breach>)>>,
+    last_of: IndexMap<i32, FloodState>,
+    /// How many steppers it has given a number (Enlist).
+    enlisted: i32,
     /// Of the step begun (Begun): per opening, each side's push at its start — its head, or the sea's, and its pocket's lift; per cell, its ceiling then; the highest push about; per pocket by its first cell, its air before the leak and as its pressure times its room reads it; and what Mark() noted of the cells' water since.
     push: Vec<f64>,
     lift: Vec<f64>,
@@ -134,8 +136,8 @@ pub struct FloodWatch {
     /// The stepper's own: per opening, 1 for a hole in a floor; per cell, its water at any attitude.
     in_floor: Vec<u8>,
     boxes: Vec<TiltedBox>,
-    /// The last step watched: its stepper, the state it came to and its openings' shares.
-    last_stepper: Option<Shared<SinkStepper>>,
+    /// The last step watched: its stepper's number, the state it came to and its openings' shares. What the C# asks of that stepper later (Report) is asked of the stepper the caller hands in.
+    last_stepper: Option<i32>,
     last: Option<FloodState>,
     last_shares: Vec<f64>,
     /// The breaches the step under way has found; per cell, 1 where it is held or beside a held cell, and the water the step's solves may slip (Tolerance).
@@ -145,6 +147,12 @@ pub struct FloodWatch {
 }
 
 impl FloodWatch {
+    /// A number for a stepper it is to watch, its own among those this watch has seen.
+    pub fn enlist(&mut self) -> i32 {
+        self.enlisted += 1;
+        self.enlisted - 1
+    }
+
     /// A breach this small, as a share of the cell's capacity (of a pocket's air), is the floats' rounding. A held cell's head is solved only until the step's water on it is out by SinkStepper.SurplusTolerance, a slip the sweep passes on: in a step holding cells, water no more than that tolerance times their number, moved through an opening of a held cell or of one beside it, risen in such a cell or held past its box — on a full cell, whose thin surface is a hundredth of its plan, centimetres of head, more with a pocket's push — is that slip, not judged.
     pub const TOLERANCE: f64 = 1e-6;
 

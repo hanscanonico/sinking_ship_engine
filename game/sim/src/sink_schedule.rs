@@ -48,6 +48,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
+use std::sync::Mutex;
 
 /// One of an authored scenario's events, placed on this match's ticks.
 #[derive(Clone, Debug)]
@@ -116,22 +117,68 @@ pub struct SinkSchedule {
     failed_states: Vec<u8>,
     falls: Vec<FunnelFall>,
     aground_tick: i32,
-    /// The poses last asked for and their ticks, the latest first (PoseAt): the ticks a frame asks about — the host's and the client's, the tick shown and the one before it, the sound's a second back, the contact watch's ahead — each built once. Never match state: no snapshot or digest holds them.
-    kept_ticks: Vec<i32>,
-    /// The sea's constants it was baked under, and where each cell's first water has run to (WaterFronts): made as the schedule is, from the timeline as it has come — again once more of it has (TimelineStream) — null for none.
+    /// What a schedule of a tool's or a test's own does in place of the base (the C#
+    /// subclasses' overrides of Posed, PhysicsTick, PieceGoneTick, Passages and Timeline);
+    /// `None` for the match's own.
+    hooks: Option<Arc<dyn SinkScheduleHooks>>,
+    /// The sea's constants it was baked under (WaterFronts).
     sea: Option<Arc<SeaPhysics>>,
+    /// What asking for poses keeps between asks — never match state, no snapshot or digest
+    /// holds it. Behind a `Mutex` so a pose is asked with `&self` of the `Arc<SinkSchedule>`
+    /// every reader shares; only the sim's thread asks (bots read the pose they are handed).
+    cache: Mutex<PoseCache>,
+}
+
+/// What a schedule keeps between asks for poses (PoseAt, Physical, WaterFronts): the C#
+/// schedule's own mutable fields, gathered behind its one lock.
+#[derive(Default)]
+struct PoseCache {
+    /// The poses last asked for and their ticks, the latest first (PoseAt): the ticks a frame asks about — the host's and the client's, the tick shown and the one before it, the sound's a second back, the contact watch's ahead — each built once.
+    kept_ticks: Vec<i32>,
+    kept_poses: Vec<Arc<ShipPose>>,
+    /// Where each cell's first water has run to (WaterFronts), made from the timeline as it has come, and how many rows of it then; `None` for none.
     fronts: Option<Arc<WaterFronts>>,
     fronts_of: i32,
-    kept_poses: Vec<Arc<ShipPose>>,
-    /// What the poses Physical made last hold that the next share while it is the same to the bit, a pose being a value nobody changes (PoseAt): the last SharedRows rows their flows were read from, with those flows, the slot the next row made takes; how many failures the last pose had opened and that Opened; and each door's share shut and that DoorsShut, with a second set of shares to work the next tick's into. Rows, for the ticks a frame asks about read a few of them by turns. Each is made afresh when it differs and never changed after, so a reader that keeps one past its tick keeps what it was handed. Only PoseAt's thread touches them: PlacedAt, asked off it, makes its own. Never match state.
+    /// What the poses Physical made last hold that the next share while it is the same to the bit, a pose being a value nobody changes (PoseAt): the last SharedRows rows their flows were read from, with those flows, the slot the next row made takes; how many failures the last pose had opened and that Opened; and each door's share shut and that DoorsShut, with a second set of shares to work the next tick's into.
     shared_rows: Vec<i32>,
-    shared_flows: Vec<Vec<f64>>,
+    shared_flows: Vec<Arc<Vec<f64>>>,
     next_row: i32,
     shared_failures: i32,
-    shared_opened: IndexMap<String, i32>,
-    shared_shut: Option<IndexMap<String, f64>>,
+    shared_opened: Arc<IndexMap<String, i32>>,
+    shared_shut: Option<Arc<IndexMap<String, f64>>>,
     shared_shares: Vec<f64>,
     shares: Vec<f64>,
+}
+
+/// A schedule of a tool's or a test's own (C#: a subclass of SinkSchedule overriding its
+/// virtual methods; HeldPose, the tests' fixed and scripted schedules). Each method answers
+/// in place of the base's, or `None` to leave it to the base. Made through a Maker
+/// (MatchConfig.ScheduleAs) or `SinkSchedule::with_hooks`.
+pub trait SinkScheduleHooks: Send + Sync {
+    /// Posed: her pose at a tick, built afresh.
+    fn posed(&self, schedule: &SinkSchedule, tick: i32) -> Option<ShipPose> {
+        None
+    }
+
+    /// PhysicsTick: the match tick so many seconds of physics after the hit.
+    fn physics_tick(&self, schedule: &SinkSchedule, seconds: f64) -> Option<i32> {
+        None
+    }
+
+    /// PieceGoneTick: the tick a piece of her is wholly under and going down.
+    fn piece_gone_tick(&self, schedule: &SinkSchedule, piece: i32) -> Option<i32> {
+        None
+    }
+
+    /// Passages: the openings water can pass after the hit.
+    fn passages(&self, schedule: &SinkSchedule) -> Option<Vec<ShipOpening>> {
+        None
+    }
+
+    /// Timeline: the bake, `Some(None)` for none.
+    fn timeline(&self, schedule: &SinkSchedule) -> Option<Option<Arc<SinkTimeline>>> {
+        None
+    }
 }
 
 impl SinkSchedule {
@@ -177,8 +224,14 @@ impl SinkSchedule {
 
     /// The schedule of a config's match: its scenario on its ship, its sinking as the config has it baked or received (MatchConfig.Sinking), its funnels' falls placed on her decks (PlaceFalls). Built as madeAs, a SinkSchedule of a tool's own (MatchConfig.ScheduleAs), when one is given — the same schedule, its class another. Its sea and its pacing are the config's Data folder's.
     /// C# defaults: madeAs = null.
-    pub fn for_match(config: &Arc<MatchConfig>, made_as: Option<Maker>) -> SinkSchedule {
+    pub fn for_match(config: &MatchConfig, made_as: Option<Maker>) -> SinkSchedule {
         todo!()
+    }
+
+    /// The same schedule answering through hooks of a tool's or a test's own (a C# subclass).
+    pub fn with_hooks(mut self, hooks: Arc<dyn SinkScheduleHooks>) -> SinkSchedule {
+        self.hooks = Some(hooks);
+        self
     }
 
     /// Places what each funnel's fall does on a layout as the authored collapses and railing failures were placed: the roofs too light for it that it lands on collapse on its landing tick, telegraphed from its creak, and the railings it lands across, so tall, fail then — what lies under it Surfaces' to say, on a grid of the rules' cells.
@@ -192,7 +245,7 @@ impl SinkSchedule {
     }
 
     /// The match tick so many seconds of physics after the hit, or -1 without a physical sinking: where a tool jumps to a moment of the sinking (MatchJump), and by which a page of the timeline is due at a client (TimelineStream).
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// C# `virtual`: answered by SinkScheduleHooks where a schedule has them.
     pub fn physics_tick(&self, seconds: f64) -> i32 {
         todo!()
     }
@@ -203,18 +256,17 @@ impl SinkSchedule {
     }
 
     /// Her pose at a tick: built the first time it is asked for and handed out again to everyone who asks for that tick while it is kept — a value nobody changes (ShipPose), the same answer a fresh schedule builds (D7).
-    pub fn pose_at(&mut self, tick: i32) -> Arc<ShipPose> {
+    pub fn pose_at(&self, tick: i32) -> Arc<ShipPose> {
         todo!()
     }
 
-    /// Her pose at a tick, built afresh: the one place a pose is made (PoseAt), and what a schedule of a tool's or a test's own overrides to make its poses.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
-    pub fn posed(&mut self, tick: i32) -> Arc<ShipPose> {
+    /// Her pose at a tick, built afresh: the one place a pose is made (PoseAt), and what a schedule of a tool's or a test's own overrides to make its poses (SinkScheduleHooks::posed).
+    pub fn posed(&self, tick: i32) -> ShipPose {
         todo!()
     }
 
-    /// Where each cell's first water has run to (WaterFronts, #642): a pure function of the timeline, made once — again as more of a timeline still coming comes — null without a physical sinking or with no cell spreading. Her whole ship's cells: a piece she breaks into keeps its water as before.
-    pub fn water_fronts(&mut self) -> Option<Arc<WaterFronts>> {
+    /// Where each cell's first water has run to (WaterFronts, #642): a pure function of the timeline, made once — again as more of a timeline still coming comes — `None` without a physical sinking or with no cell spreading. Her whole ship's cells: a piece she breaks into keeps its water as before.
+    pub fn water_fronts(&self) -> Option<Arc<WaterFronts>> {
         todo!()
     }
 
@@ -254,7 +306,7 @@ impl SinkSchedule {
     }
 
     /// The tick a piece of her (SinkTimeline.Spans) is wholly under the sea and going down, or -1 when it never is: what puts out whoever is still in it then — the whole ship's, GoneTick, without a physical sinking.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// C# `virtual`: answered by SinkScheduleHooks where a schedule has them.
     pub fn piece_gone_tick(&self, piece: i32) -> i32 {
         todo!()
     }
@@ -289,8 +341,8 @@ impl SinkSchedule {
     }
 
     /// The openings water can pass after the hit, as the physics has them (SinkStepper): those that start open or were left open, and the gash's — a door the ship shuts, while the pose has it open. Empty without a physical sinking.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
-    pub fn passages(&self) -> &[ShipOpening] {
+    /// C# `virtual`: SinkScheduleHooks::passages.
+    pub fn passages(&self) -> Vec<ShipOpening> {
         todo!()
     }
 
@@ -305,7 +357,7 @@ impl SinkSchedule {
     }
 
     /// The bake, or null without a physical sinking.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// C# `virtual`: answered by SinkScheduleHooks where a schedule has them.
     pub fn timeline(&self) -> Option<Arc<SinkTimeline>> {
         todo!()
     }
@@ -341,7 +393,7 @@ pub type Maker = Arc<
             Option<&Arc<SeaPhysics>>,
             Option<&Arc<must_sink::Choice>>,
             Option<&str>,
-        ) -> Arc<SinkSchedule>
+        ) -> SinkSchedule
         + Send
         + Sync,
 >;

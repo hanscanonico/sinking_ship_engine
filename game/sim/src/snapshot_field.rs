@@ -61,32 +61,61 @@ impl Kind {
     }
 }
 
-/// One row of a record's Fields.
-#[derive(Clone, Debug)]
+/// One row of a record's Fields. Every table is a `static` of the record's
+/// (`fields() -> &'static [Row]`), so a row holds its texts and its nested table as
+/// `'static` references and is made by `const fn`s: `Row::new(name, kind)` is C#'s
+/// `new Row(name, kind)` with its defaults, `.keyed(key)`, `.nested(fields)` and
+/// `.undigested(why)` its optional arguments.
+#[derive(Clone, Copy, Debug)]
 pub struct Row {
     /// The variable's name.
-    pub name: String,
+    pub name: &'static str,
     pub kind: Kind,
-    /// The snapshot's key where it is not the variable's name; null where it is.
-    pub key: Option<String>,
+    /// The snapshot's key where it is not the variable's name; `None` where it is.
+    pub key: Option<&'static str>,
     /// A Records row's nested record's table.
-    pub fields: Option<Vec<Row>>,
+    pub fields: Option<&'static [Row]>,
     /// Whether the digest folds the field in, and why not where it does not.
     pub digest: bool,
-    pub why: String,
+    pub why: &'static str,
 }
 
 impl Row {
     /// C# defaults: key = null, fields = null, digest = true, why = "".
-    pub fn new(
-        name: &str,
-        kind: Kind,
-        key: Option<String>,
-        fields: Option<&[Row]>,
-        digest: bool,
-        why: &str,
-    ) -> Self {
-        todo!()
+    pub const fn new(name: &'static str, kind: Kind) -> Row {
+        Row {
+            name,
+            kind,
+            key: None,
+            fields: None,
+            digest: true,
+            why: "",
+        }
+    }
+
+    /// The row with the snapshot's key where it is not the variable's name.
+    pub const fn keyed(self, key: &'static str) -> Row {
+        Row {
+            key: Some(key),
+            ..self
+        }
+    }
+
+    /// The row with its nested record's table (a Records row).
+    pub const fn nested(self, fields: &'static [Row]) -> Row {
+        Row {
+            fields: Some(fields),
+            ..self
+        }
+    }
+
+    /// The row left out of the digest, and why.
+    pub const fn undigested(self, why: &'static str) -> Row {
+        Row {
+            digest: false,
+            why,
+            ..self
+        }
     }
 }
 

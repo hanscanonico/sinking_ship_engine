@@ -62,16 +62,28 @@ impl BotInputSource {
         todo!()
     }
 
+    /// Its brain's frame for a tick (InputSource.NextFrame).
     pub fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
         todo!()
     }
 
-    pub fn observe(&mut self, snapshot: &Snapshot, pose: &Arc<ShipPose>) {
+    /// Watches the snapshot through its delayed view (InputSource.Observe).
+    pub fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
         todo!()
     }
 
     /// How many times its brain has searched the walk graph afresh (BotBrain.Replans).
     pub fn replans(&self) -> i32 {
         todo!()
+    }
+}
+
+impl InputSource for BotInputSource {
+    fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
+        BotInputSource::next_frame(self, tick)
+    }
+
+    fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
+        BotInputSource::observe(self, snapshot, pose)
     }
 }

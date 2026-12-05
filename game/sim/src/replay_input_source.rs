@@ -5,6 +5,7 @@
 
 use crate::input_frame::InputFrame;
 use crate::input_log::InputLog;
+use crate::input_source::InputSource;
 use std::sync::Arc;
 
 /// Plays one seat back from an InputLog.
@@ -15,11 +16,21 @@ pub struct ReplayInputSource {
 }
 
 impl ReplayInputSource {
-    pub fn new(input_log: &InputLog, seat: i32) -> Self {
-        todo!()
+    pub fn new(input_log: Arc<InputLog>, seat: i32) -> Self {
+        ReplayInputSource {
+            log: input_log,
+            seat,
+        }
     }
 
+    /// The seat's frame the log holds for a tick (InputLog.Frame).
     pub fn next_frame(&self, tick: i32) -> Option<InputFrame> {
         todo!()
+    }
+}
+
+impl InputSource for ReplayInputSource {
+    fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
+        ReplayInputSource::next_frame(self, tick)
     }
 }

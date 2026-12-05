@@ -10,10 +10,11 @@
 use crate::byte_cursor::Variant;
 use crate::input_frame::InputFrame;
 use crate::input_source::InputSource;
+use crate::match_config::DataFields;
 use crate::match_config::MatchConfig;
 use std::sync::Arc;
 
-/// Every frame a match was stepped with, as received, tick by tick — with the seed and the data hash it was played under, so a replay refuses changed numbers. Held packed, a row of FieldCount integers per seat per tick, never as frame objects: a match has no cap, and hours of eight seats' frames as objects run to gigabytes. Frame() makes the frame again, field for field as it came.
+/// Every frame a match was stepped with, as received, tick by tick — with the seed and the data hash it was played under, so a replay refuses changed numbers. Held packed, a row of FieldCount integers per seat per tick, never as frame objects. Frame() makes the frame again, field for field as it came.
 #[derive(Clone, Debug)]
 pub struct InputLog {
     pub match_seed: i64,
@@ -21,8 +22,8 @@ pub struct InputLog {
     pub data_hash: String,
     pub first_tick: i32,
     rows: Vec<i32>,
-    /// The config's data its hash was made from (MatchConfig.DataFields), and that hash: Matches() takes a config holding the same data at it rather than walking her whole ship again, a second on a liner (#645). Empty for a log read from bytes.
-    hashed_fields: Vec<Option<Variant>>,
+    /// The config's data its hash was made from (MatchConfig.DataFields), and that hash: Matches() takes a config holding the same data at it rather than walking her whole ship again, a second on a liner (#645). `None` for a log read from bytes.
+    hashed_fields: Option<DataFields>,
     hashed: String,
     count: i32,
 }
@@ -36,9 +37,9 @@ impl InputLog {
 
     pub const FORMAT: i32 = 1;
 
-    /// A log of config's match from a tick, under its data's hash as a warmer kept it ahead (MatchConfig.KeptDataHash); config may be null for a log about to be filled from bytes (FromBytes).
+    /// A log of config's match from a tick, under its data's hash as a warmer kept it ahead (MatchConfig.KeptDataHash); config may be `None` for a log about to be filled from bytes (FromBytes).
     /// C# defaults: fromTick = 0.
-    pub fn new(config: Option<Arc<MatchConfig>>, from_tick: i32) -> Self {
+    pub fn new(config: Option<&MatchConfig>, from_tick: i32) -> Self {
         todo!()
     }
 
@@ -66,12 +67,12 @@ impl InputLog {
     }
 
     /// Whether this log was played under config's seed, seats and data.
-    pub fn matches(&self, config: &Arc<MatchConfig>) -> bool {
+    pub fn matches(&self, config: &MatchConfig) -> bool {
         todo!()
     }
 
-    /// One source per seat that answers this log's frames.
-    pub fn replay_sources(&self) -> Vec<Box<dyn InputSource>> {
+    /// One source per seat that answers this log's frames (ReplayInputSource, which keeps the log).
+    pub fn replay_sources(self: &Arc<Self>) -> Vec<Box<dyn InputSource>> {
         todo!()
     }
 }
