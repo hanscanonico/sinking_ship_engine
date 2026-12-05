@@ -1753,6 +1753,9 @@ dependencies = [
 [[package]]
 name = "shoal_ecs"
 version = "0.1.0"
+dependencies = [
+ "shoal_jobs",
+]
 
 [[package]]
 name = "shoal_jobs"
