@@ -6,9 +6,8 @@
 //! itself sees a breach planted in a step. Run on the ships as the Godot game steps them
 //! (structure_as_godot_steps; the hit's gashes as Godot holds them, damage_as_godot_holds).
 //!
-//! The C# tests bake (SinkBake, HullBreak, MustSink: work package P2) and wait for it. The
-//! last two tests here are not C#'s: they take the steps of the tug's sure hit by
-//! SinkStepper::advance alone, so the watch and the stepper's hooks are checked meanwhile.
+//! The last two tests here are not C#'s: they take the steps of the tug's sure hit by
+//! SinkStepper::advance alone, the watch and the stepper's hooks checked without a bake.
 
 use std::sync::Arc;
 
@@ -28,7 +27,6 @@ const SHIPS: [&str; 3] = ["steamer", "trawler", "tug"];
 const PLANTED_STEPS: i64 = 20;
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn every_step_of_the_fleets_sure_hits_keeps_the_invariants() {
     let laws = [
         Law::Conserved,
@@ -55,7 +53,6 @@ fn every_step_of_the_fleets_sure_hits_keeps_the_invariants() {
 }
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn a_watched_bake_is_the_bake_unwatched() {
     let structure = Arc::new(crate::common::flooding::structure("tug"));
     let damage = damage("tug");
@@ -88,18 +85,18 @@ fn a_watched_bake_is_the_bake_unwatched() {
 }
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn the_watch_sees_water_made() {
     let watch = watched("tug", making(stepper("tug")), PLANTED_STEPS);
-    let watch = watch.borrow();
+    let mut watch = watch.borrow_mut();
+    let conserved = watch.counts[Law::Conserved as usize];
     assert!(
-        i64::from(watch.counts[Law::Conserved as usize]) >= PLANTED_STEPS,
-        "water made is seen"
+        i64::from(conserved) >= PLANTED_STEPS,
+        "water made is seen: {:?}",
+        watch.report("tug")
     );
 }
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn the_watch_sees_water_run_up_its_head() {
     let watch = watched("tug", uphill(stepper("tug")), PLANTED_STEPS);
     let watch = watch.borrow();
@@ -115,7 +112,6 @@ fn the_watch_sees_water_run_up_its_head() {
 }
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn a_pocket_read_past_its_floor_makes_no_air() {
     // The ferry's open-sea hit on seed 11: a pocket of hers is left less room than
     // pocket_least, its push worked out at that room; a later step its room grows past it and
@@ -134,7 +130,6 @@ fn a_pocket_read_past_its_floor_makes_no_air() {
 }
 
 #[test]
-#[ignore = "needs SinkBake (P2)"]
 fn a_pocket_leaked_under_its_floor_is_let_go_not_lost() {
     // The barque's coast hit on seed 21, aground: a pocket of hers leaks down through
     // pocket_least, and SinkAir counts it gone — 1 m3 that was a loss. (Seed 3's did until a
@@ -224,11 +219,8 @@ fn damage(ship: &str) -> Arc<HitDamage> {
     let structure = Arc::new(crate::common::flooding::structure(ship));
     let scenario = scenario(&format!("{ship}_open_sea"));
     let sure_hit = structure.sure_hit.clone().expect("a sure hit");
-    let mapped = HitMapper::map_explicit(
-        &sure_hit,
-        &structure,
-        scenario.hit.as_ref().expect("a hit"),
-    );
+    let mapped =
+        HitMapper::map_explicit(&sure_hit, &structure, scenario.hit.as_ref().expect("a hit"));
     let mut damage = damage_as_godot_holds((*mapped).clone());
     damage.sea_depth = scenario.sea_depth;
     Arc::new(damage)
@@ -290,12 +282,8 @@ fn watched_in(ship: &str, setting: &str, seed_value: i64) -> Shared<FloodWatch> 
     let sea: Arc<SeaPhysics> = Arc::new(sea());
     let mut damage = if seed_value == 0 {
         let sure_hit = structure.sure_hit.clone().expect("a sure hit");
-        (*HitMapper::map_explicit(
-            &sure_hit,
-            &structure,
-            scenario.hit.as_ref().expect("a hit"),
-        ))
-        .clone()
+        (*HitMapper::map_explicit(&sure_hit, &structure, scenario.hit.as_ref().expect("a hit")))
+            .clone()
     } else {
         let stream = SeedStreams::derive(seed_value, "sink");
         let choice = MustSink::choose(&structure, &scenario, &stream, &sea);

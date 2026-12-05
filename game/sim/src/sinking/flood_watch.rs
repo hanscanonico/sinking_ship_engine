@@ -33,6 +33,8 @@
 //!
 //! Ported from the C# `Sinking/FloodWatch.cs`.
 
+#![allow(clippy::needless_range_loop)] // C#'s loops over parallel arrays, kept as written
+
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
 use crate::sinking::flood_state::FloodState;
@@ -98,7 +100,9 @@ impl Breach {
 /// C# keys what it saw of each stepper by the stepper itself and finds the state a step
 /// came to by reference; here a stepper is known by the number the watch gave it (`enlist`,
 /// `SinkStepper::watch_id`) and a state by its value: of the steps since a stepper last
-/// began one, the last that came to a state equal to the one it begins from is the one kept.
+/// began one, the last that came to a state equal to the one it begins from is the one kept —
+/// equal but for `next_step`, `above` and her bending, which the stepper's Advance and the bake
+/// set on the very object C# watched after its step was watched (`same`).
 #[derive(Clone, Debug)]
 pub struct FloodWatch {
     /// Whether the step under way is one SinkStepper.Advance chose, and the cells it let go (SinkStepper.Release): WatchedStepper sets both.
@@ -931,7 +935,7 @@ impl FloodWatch {
 
         let kept = steps_found
             .iter()
-            .rposition(|(came_to, _)| came_to == state);
+            .rposition(|(came_to, _)| Self::same(came_to, state));
         for (at, (_, breaches)) in steps_found.into_iter().enumerate() {
             for found in breaches {
                 if Some(at) == kept {
@@ -941,6 +945,41 @@ impl FloodWatch {
                 }
             }
         }
+    }
+
+    /// Whether a step came to a state (C#: is the very object), as its every number's bits —
+    /// a NaN the same as itself — but for what is set on it once its step is watched
+    /// (Advance's next_step, the bake's above and next_step, and her bending, which the bake
+    /// measures on it: BakePiece.Follow).
+    fn same(came_to: &FloodState, state: &FloodState) -> bool {
+        fn bits(a: f64, b: f64) -> bool {
+            a.to_bits() == b.to_bits()
+        }
+
+        fn all(a: &[f64], b: &[f64]) -> bool {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| bits(*x, *y))
+        }
+
+        bits(came_to.seconds, state.seconds)
+            && came_to.steps == state.steps
+            && all(&came_to.water, &state.water)
+            && all(&came_to.heads, &state.heads)
+            && all(&came_to.air, &state.air)
+            && bits(came_to.sea, state.sea)
+            && all(&came_to.rotation, &state.rotation)
+            && bits(came_to.heave_rate, state.heave_rate)
+            && bits(came_to.pitch_rate, state.pitch_rate)
+            && bits(came_to.roll_rate, state.roll_rate)
+            && bits(came_to.roll_stiffness, state.roll_stiffness)
+            && bits(came_to.sea_given, state.sea_given)
+            && all(&came_to.moved, &state.moved)
+            && all(&came_to.opened, &state.opened)
+            && came_to.fallen == state.fallen
+            && came_to.power == state.power
+            && came_to.drowned == state.drowned
+            && bits(came_to.battery, state.battery)
+            && came_to.shorted == state.shorted
+            && came_to.lit == state.lit
     }
 
     /// Settles every stepper's last step as kept: the state it ended at.

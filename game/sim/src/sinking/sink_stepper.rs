@@ -749,18 +749,6 @@ impl SinkStepper {
         self.hull.top()
     }
 
-    /// Has a watch watch every step it takes (WatchedStepper; HullBreak.Split's pieces of a
-    /// watched stepper: `watched.Watch = watchedParent.Watch`), the watch giving it its number.
-    pub fn set_watch(&mut self, watch: Shared<FloodWatch>) {
-        self.watch_id = watch.borrow_mut().enlist();
-        self.watch = Some(watch);
-    }
-
-    /// Its watch, where it is watched (WatchedStepper.Watch).
-    pub fn watch(&self) -> Option<Shared<FloodWatch>> {
-        self.watch.clone()
-    }
-
     /// Its number to its watch (FloodWatch.Enlist).
     pub fn watch_id(&self) -> i32 {
         self.watch_id
