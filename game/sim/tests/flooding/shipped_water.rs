@@ -215,7 +215,6 @@ fn water_on_a_wide_deck_heels_her_more_than_in_a_narrow_tank() {
             mass: 1000.0,
             centre: Vec3::new(0.0, 2.0, 5.0),
             along: Vec2::new(-1.0, 1.0),
-            ..MassItem::default()
         });
         let mut stepper = SinkStepper::new(
             Arc::new(structure),
