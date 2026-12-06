@@ -5,7 +5,7 @@
 //! `[--shot PATH]` draws one frame off screen into a PNG and quits.
 //! Click to look around, WASD/QE to fly (Shift faster), Esc to free the mouse, F12 to quit.
 
-mod blockout;
+mod body;
 
 use glam::{Mat4, Vec3};
 use shoal_app::{AppConfig, Ctx, Game, KeyCode, MouseButton};
@@ -13,7 +13,7 @@ use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Render
 use sim::ship_layout::ShipLayout;
 
 struct Viewer {
-    layout: ShipLayout,
+    layout: std::sync::Arc<ShipLayout>,
     camera: Camera,
     light: Lighting,
     items: Vec<DrawItem>,
@@ -121,22 +121,23 @@ fn load_ship(name: &str) -> ShipLayout {
     layout
 }
 
-/// Her block-out's draw items, her waterline on the sea's face.
-fn ship_items(r: &mut Renderer, layout: &ShipLayout) -> Vec<DrawItem> {
+/// Her body's draw items, her waterline on the sea's face.
+fn ship_items(r: &mut Renderer, layout: &std::sync::Arc<ShipLayout>) -> Vec<DrawItem> {
     let t = std::time::Instant::now();
-    let built = blockout::build(layout);
+    let built = body::build(layout);
     let waterline = layout
         .structure
         .as_ref()
         .map_or(layout.freeboard, |s| s.waterline_y) as f32;
-    let items = blockout::upload(
+    let items = body::upload(
         r,
         &built,
         Mat4::from_translation(Vec3::new(0.0, -waterline, 0.0)),
     );
     let (corners, triangles) = built.counts();
+    let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
     println!(
-        "{}: {corners} corners, {triangles} triangles, {} draw items in {:?}",
+        "{}: {corners} + {inner_corners} indoor corners, {triangles} + {inner_triangles} indoor triangles, {} draw items in {:?}",
         layout.resource_name,
         items.len(),
         t.elapsed()
@@ -168,7 +169,7 @@ fn main() {
     };
     let max_frames = arg("--frames").and_then(|n| n.parse().ok());
     let sun = arg("--sun").and_then(|n| n.parse().ok()).unwrap_or(20.0);
-    let layout = load_ship(arg("--ship").map_or("titanic", |s| s.as_str()));
+    let layout = std::sync::Arc::new(load_ship(arg("--ship").map_or("titanic", |s| s.as_str())));
     if let Some(path) = arg("--shot") {
         let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
         r.ocean = Some(OceanSettings::default());
