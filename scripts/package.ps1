@@ -1,7 +1,8 @@
 <#
 .SYNOPSIS
-  Builds the game in release and packs a Windows zip: the executable, the files it reads at
-  run time, its baked asset cache, the licence, the README and a note on running it.
+  Builds the game (the `dist` profile: release without line tables) and packs a Windows zip:
+  the executable, the files it reads at run time, its baked asset cache, the licence, the
+  README and a note on running it.
 
 .DESCRIPTION
   The game finds its files beside its executable when an `assets` folder is there
@@ -46,10 +47,10 @@ $version = (Select-String -Path game/client/Cargo.toml -Pattern '^version = "(.+
 $name = "LastOneDry-$version-windows-x64"
 Write-Host "== $name"
 
-& $cargo build --release -p last_one_dry
+& $cargo build --profile dist -p last_one_dry
 if ($LASTEXITCODE -ne 0) { throw 'the game did not build' }
 $target = (& $cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
-$exe = Join-Path $target 'release/last_one_dry.exe'
+$exe = Join-Path $target 'dist/last_one_dry.exe'
 
 $dist = Join-Path $root 'dist'
 $stage = Join-Path $dist $name

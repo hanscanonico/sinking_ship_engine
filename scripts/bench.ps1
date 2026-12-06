@@ -60,7 +60,10 @@ if (-not $SkipCpu) {
     if ($LASTEXITCODE -ne 0) { throw 'the CPU bench failed' }
     $lines += '## CPU (sim + bots, no window)'
     $lines += ''
-    $lines += Get-Content $log | Where-Object { $_ -match '^(Machine|Each case|\|)' }
+    $cpu = Get-Content $log
+    $lines += $cpu | Where-Object { $_ -match '^(Machine|Each case)' }
+    $lines += ''
+    $lines += $cpu | Where-Object { $_ -match '^\|' }
     $lines += ''
 }
 

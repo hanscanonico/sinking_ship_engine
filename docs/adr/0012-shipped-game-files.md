@@ -43,6 +43,11 @@ a zip could not ship one.
 - The first build after this change rebakes a checkout's cache once, because the names
   moved. Nothing prunes the old files (ADR 0003).
 - Unpacking a zip gives files new mtimes. The cache then checks each source by its
-  content hash instead (ADR 0003), so a load reads the sources once more but bakes nothing.
+  content hash instead (ADR 0003). The stamps are not rewritten, so every start hashes the
+  sources again, but nothing is baked. Measured with `--bake` on a busy machine: 0.89 s to
+  load the whole cache unpacked by `Expand-Archive`, against 0.93 s in the staged folder.
+  A bake from nothing takes 43–46 s.
+- The 0.1.0 zip is 370 MiB: a 24 MiB executable (profile `dist`, without line tables),
+  160 MiB of `assets/`, 6 MiB of `data/` and a 393 MiB cache (147 files), 572 MiB unpacked.
 - A release is built locally with `scripts/package.ps1`. No CI builds it, because no
   Windows GPU runner is available.

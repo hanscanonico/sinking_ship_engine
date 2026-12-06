@@ -46,7 +46,7 @@ cargo run --release -p last_one_dry -- --play --seats 128   # Crowd mode
 cargo run --release -p last_one_dry -- --bake               # bake the asset cache, no window
 ```
 
-The first start bakes the asset cache (`target/asset-cache`, about a minute on 20 threads). Every later start loads it.
+The first start bakes the asset cache (`target/asset-cache`, about 45 s on 20 threads). Every later start loads it.
 
 Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to shove, right click or Shift to brace, G to grab. Tab flies a free camera, F12 quits.
 
@@ -58,10 +58,10 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 |---|---|---|---|---|
 | Cold load (process start to match ready) | < 10 s | 95–153 s | ~170 s | *to fill (GPU run)* |
 | Frame time p99 | ≤ 16.7 ms | — | 86 ms | *to fill (GPU run)* |
-| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | 27.6 ms (busy machine, see below) |
+| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | 1.92 ms (median 1.01 ms) |
 | Sim + bots tick p99 (in the game) | < 8 ms | 21 ms | — | *to fill (GPU run)* |
 | Crowd mode, 128 seats: frame p99 | ≤ 16.7 ms | — | — | *to fill (GPU run)* |
-| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 32.1 ms (busy machine) |
+| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 27.4 ms (median 12.3 ms) |
 
 ### CPU: match load and ticks
 
@@ -69,14 +69,14 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
 | Ship | Seats | Config | Schedule | Sim & bots made | Load | First tick | Ticks | Tick median | Tick p99 | Tick max | Bots p99 | Sim p99 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| titanic | 8 | 0.39 s | 6.20 s | 0.70 s | **7.29 s** | 19.2 ms | 3450 | 1.88 ms | **27.59 ms** | 45.3 ms | 26.18 ms | 7.55 ms |
-| titanic | 64 | 0.25 s | 2.67 s | 0.49 s | **3.41 s** | 45.6 ms | 3450 | 5.04 ms | **17.26 ms** | 37.1 ms | 15.27 ms | 2.09 ms |
-| titanic | 128 | 0.25 s | 3.00 s | 0.56 s | **3.81 s** | 89.4 ms | 3450 | 13.10 ms | **32.12 ms** | 50.8 ms | 28.81 ms | 4.06 ms |
-| steamer | 8 | 0.01 s | 0.09 s | 0.02 s | **0.13 s** | 1.5 ms | 3450 | 0.63 ms | **20.05 ms** | 34.0 ms | 19.85 ms | 0.36 ms |
+| titanic | 8 | 0.10 s | 2.59 s | 0.41 s | **3.10 s** | 11.2 ms | 3450 | 1.01 ms | **1.92 ms** | 6.7 ms | 1.67 ms | 0.39 ms |
+| titanic | 64 | 0.19 s | 2.48 s | 0.48 s | **3.16 s** | 35.6 ms | 3450 | 4.22 ms | **9.54 ms** | 35.4 ms | 8.54 ms | 1.55 ms |
+| titanic | 128 | 0.21 s | 2.91 s | 0.63 s | **3.75 s** | 126.6 ms | 3450 | 12.28 ms | **27.39 ms** | 52.3 ms | 23.35 ms | 3.62 ms |
+| steamer | 8 | 0.00 s | 0.04 s | 0.01 s | **0.06 s** | 1.1 ms | 3450 | 0.19 ms | **0.72 ms** | 24.9 ms | 0.60 ms | 0.14 ms |
 
 Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bots on a pool of 18 threads (hardware threads - 2, as the game sizes it).
 
-*These figures were measured on 2026-12-06 while other builds kept the CPU at 100%. A fork-join tick over 18 threads waits for its slowest thread, so the p99 and max columns are inflated. The medians are closer to the truth. An earlier 10 s run of the Titanic at 8 seats gave a p99 of 4.7 ms. Rerun on an idle machine before quoting.*
+*Measured on 2026-12-06 with no other build running, though the machine was not otherwise idle. A fork-join tick over 18 threads waits for its slowest thread, so another busy process inflates the p99 and max columns first. An earlier run, made while other builds held the CPU at 100%, gave p99s of 27.6, 17.3, 32.1 and 20.1 ms for the same four cases.*
 
 ### The game (GPU)
 
@@ -91,7 +91,7 @@ GPU: *to fill* (target: RTX 5070 Laptop GPU).
 
 ## Release build
 
-`pwsh scripts/package.ps1` builds the game in release and writes `dist/LastOneDry-<version>-windows-x64.zip`. The zip holds the executable, `assets/`, `data/`, the asset cache baked beside the executable (`last_one_dry --bake`), the licence, this README and `RUN.txt`. The game reads its files from beside its executable when an `assets` folder is there, and from this checkout otherwise (`shoal/shoal_paths`). The cache names its sources by their path from the cache, so it stays valid wherever the zip is unpacked. `-NoCache` leaves the cache out; the game then bakes it on its first start.
+`pwsh scripts/package.ps1` builds the game (profile `dist`: release without line tables) and writes `dist/LastOneDry-<version>-windows-x64.zip`. The zip holds the executable, `assets/`, `data/`, the asset cache baked beside the executable (`last_one_dry --bake`), the licence, this README and `RUN.txt`. The game reads its files from beside its executable when an `assets` folder is there, and from this checkout otherwise (`shoal/shoal_paths`). The cache names its sources by their path from the cache, so it stays valid wherever the zip is unpacked. `-NoCache` leaves the cache out; the game then bakes it on its first start. The 0.1.0 zip is 370 MiB, 572 MiB unpacked, of which 393 MiB is the cache.
 
 ## Layout
 
