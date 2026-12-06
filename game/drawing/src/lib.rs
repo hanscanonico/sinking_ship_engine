@@ -54,6 +54,8 @@ pub mod figure_detail;
 pub mod figure_look;
 pub mod figure_move;
 pub mod figure_moves;
+pub mod figure_spring;
+pub mod figure_sway;
 pub mod first_person_arms;
 pub mod fittings;
 pub mod flotsam;
