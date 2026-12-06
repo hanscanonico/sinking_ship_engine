@@ -452,23 +452,9 @@ impl Game for Play {
             .as_mut()
             .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
         self.perform(ctx, effects);
-        let input = ctx.input;
         let was_free = self.free;
-        if input.pressed(KeyCode::F12) {
-            ctx.exit();
-        }
-        if input.pressed(KeyCode::Tab) || self.game.is_none() {
-            self.free = !self.free || self.game.is_none();
-        }
-        // A playtest's seat is its script's or its bot's, not the keys'.
-        if self.playtest.is_none() {
-            self.wish(input);
-        }
-        self.spectate(input);
-        if let Some(game) = &self.game {
-            game.wish().free = self.free;
-        }
         let mut shots = Vec::new();
+        let mut injected = None;
         if let Some(playtest) = &mut self.playtest {
             let note = playtest::FrameNote {
                 fps: self.fps,
@@ -482,6 +468,22 @@ impl Game for Play {
             if asked.quit {
                 ctx.exit();
             }
+            injected = playtest.input(ctx.input, ctx.renderer.size());
+        }
+        let input = injected.as_ref().unwrap_or(ctx.input);
+        if input.pressed(KeyCode::F12) {
+            ctx.exit();
+        }
+        if input.pressed(KeyCode::Tab) || self.game.is_none() {
+            self.free = !self.free || self.game.is_none();
+        }
+        // A playtest's seat is its script's or its bot's, not the keys'.
+        if self.playtest.is_none() {
+            self.wish(input);
+        }
+        self.spectate(input);
+        if let Some(game) = &self.game {
+            game.wish().free = self.free;
         }
         if self.free && !was_free && self.game.is_some() {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
@@ -907,6 +909,7 @@ fn main() {
         playtest::Playtest::new(
             arg("--drive").map(String::as_str),
             autopilot,
+            args.iter().any(|a| a == "--menu"),
             arg("--log").map_or("playtest-out/log.jsonl", |s| s.as_str()),
             arg("--quit-after").and_then(|n| n.parse().ok()),
         )
@@ -941,7 +944,8 @@ fn main() {
         frames: 0,
         flow: None,
         fps: 0.0,
-        play_now: args.iter().any(|a| a == "--play") || playtest.is_some(),
+        play_now: args.iter().any(|a| a == "--play")
+            || (playtest.is_some() && !args.iter().any(|a| a == "--menu")),
         scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
         dressed: None,
         paints: None,

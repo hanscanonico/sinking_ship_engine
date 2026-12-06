@@ -5,7 +5,7 @@ use std::collections::HashSet;
 use winit::event::{DeviceEvent, ElementState, MouseButton, WindowEvent};
 use winit::keyboard::{KeyCode, PhysicalKey};
 
-#[derive(Default, Debug)]
+#[derive(Default, Debug, Clone)]
 pub struct Input {
     down: HashSet<KeyCode>,
     pressed_tick: HashSet<KeyCode>,
@@ -61,6 +61,32 @@ impl Input {
     /// The keys pressed since the last frame, in no order (a key being bound).
     pub fn pressed_keys(&self) -> impl Iterator<Item = KeyCode> + '_ {
         self.pressed_frame.iter().copied()
+    }
+
+    /// A key held, as the keyboard would hold it, `fresh` where it went down this frame: for
+    /// a game driven by a script (a playtest), on a copy of the frame's input — the copy of the
+    /// next frame holds it only if told again.
+    pub fn inject_key(&mut self, k: KeyCode, fresh: bool) {
+        self.down.insert(k);
+        if fresh {
+            self.pressed_tick.insert(k);
+            self.pressed_frame.insert(k);
+        }
+    }
+
+    /// The pointer put at a place in the window (physical pixels from its top-left), and a
+    /// button held there (`fresh` where it went down this frame), as [`Input::inject_key`].
+    pub fn inject_mouse(&mut self, at: (f64, f64), held: Option<(MouseButton, bool)>) {
+        self.cursor = Some(at);
+        self.grabbed = false;
+        if let Some((b, fresh)) = held {
+            let id = button_id(b);
+            self.buttons.insert(id);
+            if fresh {
+                self.buttons_pressed_tick.insert(id);
+                self.buttons_pressed_frame.insert(id);
+            }
+        }
     }
 
     pub(crate) fn window_event(&mut self, ev: &WindowEvent) {

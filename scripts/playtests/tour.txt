@@ -1,0 +1,8 @@
+# A ship's match from a bot's eyes, a picture now and then, and the free eye's view of her.
+every 5
+at 3; shot playtest-out/tour/a-start.png
+at 30; shot playtest-out/tour/b-30.png
+at 90; shot playtest-out/tour/c-90.png
+at 91; free; wait 0.2; shot playtest-out/tour/c-90-free.png; follow
+at 180; shot playtest-out/tour/d-180.png
+at 300; shot playtest-out/tour/e-300.png

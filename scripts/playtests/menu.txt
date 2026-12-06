@@ -1,0 +1,10 @@
+# From the menu: its screens, then a match started from it.
+at 4; shot playtest-out/menu/0-menu.png
+wait 1; key down; wait 0.5; shot playtest-out/menu/1-down.png
+wait 0.5; key up; wait 0.5; key enter; wait 1.5; shot playtest-out/menu/2-enter.png
+every 1
+wait 1; key enter; wait 2; shot playtest-out/menu/3-enter.png
+wait 3; shot playtest-out/menu/4-later.png
+wait 10; shot playtest-out/menu/5-later.png
+wait 2; key escape; wait 1; shot playtest-out/menu/6-escape.png
+wait 1; quit

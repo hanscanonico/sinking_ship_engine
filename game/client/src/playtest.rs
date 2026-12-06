@@ -21,6 +21,13 @@
 //! | `log` / `every S` | the state written to the log now / every S seconds (0 stops) |
 //! | `free` / `follow` | the eye flies free / goes back behind the seat's eyes |
 //! | `next` / `previous` | once out, the eyes of the next / previous dry seat (Q / E) |
+//! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
+//! | `hold_key NAME` / `release_key NAME` | a key held down / let go |
+//! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
+//!
+//! A key, a click and a shot each end their frame's commands: the rest run on the next.
+//! With `--menu` the run starts at the menu and the script runs by the wall clock throughout
+//! (a match made from the menu by its keys or clicks, paused, left).
 //! | `quit` | the game ends |
 //!
 //! Whatever the script, the log gets the match's events as they come: the seat's body changing
@@ -29,6 +36,7 @@
 //! after the match ends (and the results are in the log), and at `--quit-after S` of match.
 
 use crate::match_loop::{Shown, PITCH_LIMIT};
+use shoal_app::KeyCode;
 use sim::input_frame::InputFrame;
 use sim::player_state::PlayerBody;
 use std::fmt::Write as _;
@@ -53,6 +61,13 @@ enum Command {
     Every(f64),
     Free(bool),
     Cycle(i32),
+    /// A key tapped for a frame.
+    Key(KeyCode),
+    /// A key held down (true) or let go.
+    HoldKey(KeyCode, bool),
+    /// The pointer at a place, as fractions of the window across and down, and clicked.
+    Click(f64, f64),
+    Point(f64, f64),
     Quit,
 }
 
@@ -71,6 +86,42 @@ fn button(name: &str) -> Option<i32> {
         "jump" => InputFrame::JUMP,
         "grab" => InputFrame::GRAB,
         _ => return None,
+    })
+}
+
+/// A key by its name: a letter or digit, `f1`…`f12`, `enter`, `escape`, `space`, `tab`,
+/// `backspace`, `up`, `down`, `left`, `right`.
+fn key_code(name: &str) -> Option<KeyCode> {
+    use KeyCode::*;
+    let name = name.to_ascii_lowercase();
+    Some(match name.as_str() {
+        "enter" | "return" => Enter,
+        "escape" | "esc" => Escape,
+        "space" => Space,
+        "tab" => Tab,
+        "backspace" => Backspace,
+        "up" => ArrowUp,
+        "down" => ArrowDown,
+        "left" => ArrowLeft,
+        "right" => ArrowRight,
+        "shift" => ShiftLeft,
+        _ => {
+            let letters = [
+                KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM,
+                KeyN, KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+            ];
+            let digits = [
+                Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
+            ];
+            let fs = [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12];
+            let mut chars = name.chars();
+            match (chars.next(), chars.as_str()) {
+                (Some(c @ 'a'..='z'), "") => letters[(c as u8 - b'a') as usize],
+                (Some(c @ '0'..='9'), "") => digits[(c as u8 - b'0') as usize],
+                (Some('f'), n) => *fs.get(n.parse::<usize>().ok()?.checked_sub(1)?)?,
+                _ => return None,
+            }
+        }
     })
 }
 
@@ -132,6 +183,17 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "free" => push(Command::Free(true)),
                 "follow" => push(Command::Free(false)),
                 "next" => push(Command::Cycle(1)),
+                "key" | "hold_key" | "release_key" => {
+                    let name = rest.first().copied().unwrap_or("");
+                    let key = key_code(name).ok_or_else(|| bad("no such key"))?;
+                    push(match verb {
+                        "key" => Command::Key(key),
+                        "hold_key" => Command::HoldKey(key, true),
+                        _ => Command::HoldKey(key, false),
+                    })
+                }
+                "click" => push(Command::Click(num(0)?, num(1)?)),
+                "point" => push(Command::Point(num(0)?, num(1)?)),
                 "previous" => push(Command::Cycle(-1)),
                 "quit" => push(Command::Quit),
                 _ => return Err(bad("no such command")),
@@ -188,6 +250,17 @@ pub struct Playtest {
     shot_taken: bool,
     /// The seat looked through, last seen.
     eyes: i32,
+    /// The script runs from the menu, by the wall clock until a match is shown.
+    menu: bool,
+    started: std::time::Instant,
+    /// The script's clock last frame.
+    clock: f64,
+    /// Keys held, keys tapped this frame, the pointer (fractions of the window) and a click
+    /// (where, and whether it went down this frame or lets go).
+    held_keys: Vec<KeyCode>,
+    taps: Vec<KeyCode>,
+    pointer: Option<(f64, f64)>,
+    clicking: Option<((f64, f64), bool)>,
 }
 
 impl Playtest {
@@ -196,6 +269,7 @@ impl Playtest {
     pub fn new(
         script: Option<&str>,
         autopilot: bool,
+        menu: bool,
         log: &str,
         quit_after: Option<f64>,
     ) -> Result<Playtest, String> {
@@ -249,6 +323,13 @@ impl Playtest {
             slow: 0,
             shot_taken: false,
             eyes: i32::MIN,
+            menu,
+            started: std::time::Instant::now(),
+            clock: 0.0,
+            held_keys: Vec::new(),
+            taps: Vec::new(),
+            pointer: None,
+            clicking: None,
         })
     }
 
@@ -267,29 +348,41 @@ impl Playtest {
         self.write(&line);
     }
 
-    /// The frame's turn: the script's commands due by the match's tick put into the seat's
-    /// wish (or, on autopilot, the eye turned the way the bot faces), and the match's events
-    /// logged. `game` is `None` until the match is made.
+    /// The frame's turn: the script's commands due by its clock put into the seat's wish (or,
+    /// on autopilot, the eye turned the way the bot faces) and into the keys and the pointer
+    /// ([`Playtest::input`]), and the match's events logged. `game` is `None` while no match
+    /// is shown: the script then waits, but from the menu (`--menu`), where it runs by the
+    /// wall clock throughout.
     pub fn frame(&mut self, game: Option<&Shown>, dt: f64, note: FrameNote) -> Asked {
         let mut asked = Asked::default();
         self.frames += 1;
-        let Some(game) = game else {
-            return asked;
-        };
-        let seconds = f64::from(game.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK;
-        // The first frames draw her load: slow frames count once the match has run a second.
-        // The frame after a shot paid for saving it.
-        let shot_before = std::mem::take(&mut self.shot_taken);
-        if note.frame_ms > SLOW_FRAME_MS && seconds > 1.0 && !shot_before {
-            self.slow += 1;
-            self.event(seconds, "slow frame", &format!("{:.1} ms", note.frame_ms));
+        self.taps.clear();
+        // A click lets go the frame after it went down.
+        self.clicking = self.clicking.take().filter(|c| c.1).map(|(at, _)| (at, false));
+        let wall = self.started.elapsed().as_secs_f64();
+        let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
+        // From the menu the script keeps to the wall clock throughout (a pause stops the
+        // match's); else to the match's.
+        let clock = match in_match {
+            _ if self.menu => wall,
+            Some(m) => m,
+            None => return asked,
         }
-        let seat = game.local_seat.max(0) as usize;
-        let me = game.now.seats.get(seat).copied();
-        if self.facing0.is_none() {
-            self.facing0 = me.map(|m| m.facing);
-        }
-        {
+        .max(self.clock);
+        self.clock = clock;
+        let seconds = in_match.unwrap_or(clock);
+        let me = game.and_then(|g| g.now.seats.get(g.local_seat.max(0) as usize).copied());
+        if let Some(game) = game {
+            // The first frames draw her load: slow frames count once the match has run a
+            // second. The frame after a shot paid for saving it.
+            let shot_before = std::mem::take(&mut self.shot_taken);
+            if note.frame_ms > SLOW_FRAME_MS && seconds > 1.0 && !shot_before {
+                self.slow += 1;
+                self.event(seconds, "slow frame", &format!("{:.1} ms", note.frame_ms));
+            }
+            if self.facing0.is_none() {
+                self.facing0 = me.map(|m| m.facing);
+            }
             let mut wish = game.wish();
             if self.autopilot {
                 if let Some(me) = me {
@@ -300,57 +393,86 @@ impl Playtest {
                 }
             }
             wish.yaw += self.spin.to_radians() * dt;
-            while self.next < self.steps.len() && self.steps[self.next].at <= seconds {
-                let command = self.steps[self.next].command.clone();
-                self.next += 1;
-                match command {
-                    Command::Move(x, y) => wish.stick = sim::Vec2::new(x, y),
-                    Command::Look(yaw, pitch) => {
-                        wish.yaw = self.facing0.unwrap_or(0.0) + yaw.to_radians();
+        }
+        while self.next < self.steps.len() && self.steps[self.next].at <= clock {
+            let command = self.steps[self.next].command.clone();
+            self.next += 1;
+            let mut wish = game.map(|g| g.wish());
+            let mut seat = |change: &mut dyn FnMut(&mut crate::match_loop::Wish)| match &mut wish {
+                Some(wish) => change(wish),
+                None => println!("playtest: no match yet for a seat's command"),
+            };
+            match command {
+                Command::Move(x, y) => seat(&mut |w| w.stick = sim::Vec2::new(x, y)),
+                Command::Look(yaw, pitch) => {
+                    let facing = self.facing0.unwrap_or(0.0);
+                    seat(&mut |w| {
+                        w.yaw = facing + yaw.to_radians();
                         if let Some(p) = pitch {
-                            wish.pitch = p.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT);
+                            w.pitch = p.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT);
                         }
-                    }
-                    Command::Turn(deg) => wish.yaw += deg.to_radians(),
-                    Command::Spin(rate) => self.spin = rate,
-                    Command::Pitch(deg) => {
-                        wish.pitch = deg.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT)
-                    }
-                    Command::Hold(bits) => wish.buttons |= bits,
-                    Command::Release(bits) => wish.buttons &= !bits,
-                    // The frame is taken as the commands before it left it: the rest wait
-                    // for the next frame.
-                    Command::Shot(path) => {
-                        asked.shots.push(path);
-                        self.shot_taken = true;
+                    })
+                }
+                Command::Turn(deg) => seat(&mut |w| w.yaw += deg.to_radians()),
+                Command::Spin(rate) => self.spin = rate,
+                Command::Pitch(deg) => {
+                    seat(&mut |w| w.pitch = deg.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT))
+                }
+                Command::Hold(bits) => seat(&mut |w| w.buttons |= bits),
+                Command::Release(bits) => seat(&mut |w| w.buttons &= !bits),
+                // The frame is taken as the commands before it left it: the rest wait for
+                // the next frame.
+                Command::Shot(path) => {
+                    asked.shots.push(path);
+                    self.shot_taken = true;
+                    break;
+                }
+                Command::Log => self.logged_at = f64::NEG_INFINITY,
+                Command::Every(s) => self.every = s,
+                Command::Free(free) => asked.free = Some(free),
+                Command::Cycle(step) => {
+                    seat(&mut |w| w.cycle += step);
+                    asked.free = Some(false);
+                }
+                // A key or a click is one frame's: what comes after waits for the next.
+                Command::Key(key) => {
+                    self.taps.push(key);
+                    break;
+                }
+                Command::HoldKey(key, down) => {
+                    self.held_keys.retain(|k| *k != key);
+                    if down {
+                        self.held_keys.push(key);
+                        self.taps.push(key);
                         break;
                     }
-                    Command::Log => self.logged_at = f64::NEG_INFINITY,
-                    Command::Every(s) => self.every = s,
-                    Command::Free(free) => asked.free = Some(free),
-                    Command::Cycle(step) => {
-                        wish.cycle += step;
-                        asked.free = Some(false);
-                    }
-                    Command::Quit => asked.quit = true,
                 }
+                Command::Click(x, y) => {
+                    self.pointer = Some((x, y));
+                    self.clicking = Some(((x, y), true));
+                    break;
+                }
+                Command::Point(x, y) => self.pointer = Some((x, y)),
+                Command::Quit => asked.quit = true,
             }
         }
-        let due = self.logged_at == f64::NEG_INFINITY
-            || (self.every > 0.0 && seconds - self.logged_at >= self.every);
-        if due && game.now.tick != self.last_tick {
-            self.logged_at = seconds;
-            let line = state_line(game, seconds, &note);
-            self.write(&line);
-        }
-        self.last_tick = game.now.tick;
-        self.watch(game, seconds);
-        if self.quit_after.is_some_and(|q| seconds >= q) {
-            self.event(seconds, "quit", "--quit-after reached");
-            asked.quit = true;
+        if let Some(game) = game {
+            let due = self.logged_at == f64::NEG_INFINITY
+                || (self.every > 0.0 && seconds - self.logged_at >= self.every);
+            if due && game.now.tick != self.last_tick {
+                self.logged_at = seconds;
+                let line = state_line(game, seconds, &note);
+                self.write(&line);
+            }
+            self.last_tick = game.now.tick;
+            self.watch(game, seconds);
+            if self.quit_after.is_some_and(|q| seconds >= q) {
+                self.event(seconds, "quit", "--quit-after reached");
+                asked.quit = true;
+            }
         }
         if let Some(at) = self.over_at {
-            if at.elapsed().as_secs_f64() >= AFTER_OVER {
+            if at.elapsed().as_secs_f64() >= AFTER_OVER && !self.menu {
                 asked.quit = true;
             }
         }
@@ -362,6 +484,30 @@ impl Playtest {
             self.event(seconds, "end", &summary);
         }
         asked
+    }
+
+    /// The frame's input as the script has it: the window's own, with the keys the script
+    /// holds or taps and its pointer put in; `None` where the script touches neither.
+    pub fn input(&self, base: &shoal_app::Input, size: (u32, u32)) -> Option<shoal_app::Input> {
+        if self.held_keys.is_empty() && self.taps.is_empty() && self.pointer.is_none() {
+            return None;
+        }
+        let mut input = base.clone();
+        for key in &self.held_keys {
+            input.inject_key(*key, self.taps.contains(key));
+        }
+        for key in &self.taps {
+            input.inject_key(*key, true);
+        }
+        if let Some((x, y)) = self.pointer {
+            let at = (x * f64::from(size.0), y * f64::from(size.1));
+            let held = self
+                .clicking
+                .filter(|c| c.1)
+                .map(|(_, fresh)| (shoal_app::MouseButton::Left, fresh));
+            input.inject_mouse(at, held);
+        }
+        Some(input)
     }
 
     /// The match's events since the last frame.
