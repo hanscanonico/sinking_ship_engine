@@ -8,7 +8,8 @@
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
-use drawing::{ship_drawing, MeshBuilder};
+use drawing::{axes, funnel_dressing, ship_drawing, MeshBuilder, ShipPaint};
+use sim::ship_blocker::ShipBlocker;
 use std::collections::HashSet;
 
 /// One piece of her body: its number and its faces (an indoor builder in it).
@@ -26,10 +27,22 @@ pub struct DeckMeshes {
     pub torn: Option<MeshBuilder>,
 }
 
-/// Every piece of her body and every deck drawn apart.
+/// A falling funnel's meshes, in her ship space (StructureView's): its casing below where it
+/// breaks off, standing on her; and the funnel over that, buff and black and dressed
+/// (`FunnelDressing`), which turns as it falls.
+pub struct FunnelMeshes {
+    pub casing: Option<MeshBuilder>,
+    pub standing: MeshBuilder,
+}
+
+/// How many sides a falling funnel is drawn with (StructureView's FunnelSides).
+pub const FUNNEL_SIDES: usize = 32;
+
+/// Every piece of her body and every deck and funnel drawn apart.
 pub struct Bodies {
     pub pieces: Vec<PieceBody>,
     pub decks: Vec<DeckMeshes>,
+    pub funnels: Vec<FunnelMeshes>,
 }
 
 impl Bodies {
@@ -88,8 +101,59 @@ impl Bodies {
                 }
             })
             .collect();
-        Bodies { pieces, decks }
+        let funnels = plan
+            .funnels
+            .iter()
+            .map(|funnel| funnel_meshes(&layout.blockers[funnel.blocker], funnel.foot))
+            .collect();
+        Bodies {
+            pieces,
+            decks,
+            funnels,
+        }
     }
+}
+
+/// A funnel standing on a blocker drawn apart, broken off at `foot` (StructureView's).
+pub fn funnel_meshes(blocker: &ShipBlocker, foot: f64) -> FunnelMeshes {
+    let radius = blocker.radius as f32;
+    let at = |height: f32| axes::point_of(blocker.centre.x, height as f64, blocker.centre.y);
+    let bottom = blocker.bottom as f32;
+    let foot_at = foot as f32;
+    let top = blocker.top as f32 - ship_drawing::BLOCKER_SHORT;
+    let casing = (foot_at > bottom).then(|| {
+        let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
+        let funnel = ShipPaint::Funnel.index();
+        mesh.cylinder(
+            funnel,
+            at(bottom),
+            radius,
+            foot_at - bottom,
+            FUNNEL_SIDES,
+            false,
+        );
+        mesh
+    });
+    let mut standing = MeshBuilder::new(ship_drawing::PAINTS);
+    if top > foot_at {
+        // Buff to her black top, the fifth of her height her drawing gives a funnel.
+        let band = foot_at.max(bottom + (top - bottom) * (1.0 - ship_drawing::FUNNEL_TOP));
+        if band > foot_at {
+            let funnel = ShipPaint::Funnel.index();
+            standing.cylinder(
+                funnel,
+                at(foot_at),
+                radius,
+                band - foot_at,
+                FUNNEL_SIDES,
+                true,
+            );
+        }
+        let black = ShipPaint::FunnelTop.index();
+        standing.cylinder(black, at(band), radius, top - band, FUNNEL_SIDES, false);
+        funnel_dressing::dress(&mut standing, blocker, foot, top);
+    }
+    FunnelMeshes { casing, standing }
 }
 
 /// A builder with nothing set to sort what is drawn into it after (`Bodywork::builder`).

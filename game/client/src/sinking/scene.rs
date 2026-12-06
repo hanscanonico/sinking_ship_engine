@@ -12,6 +12,7 @@
 //! cues can be taken while the frame still draws the tick before it (ADR 0007), a tick back.
 
 use super::plan::SinkingPlan;
+use super::water::SinkingWater;
 use super::{Played, Step};
 use crate::match_loop::Seen;
 use crate::view;
@@ -25,6 +26,8 @@ use drawing::gash_rents::GashRents;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
 use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
+use sim::funnel_fall::FunnelFall;
+use sim::funnel_rest::FunnelRest;
 use sim::sinking::cell_map::CellMap;
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
@@ -34,6 +37,13 @@ use std::sync::Arc;
 /// fall (StructureView's).
 pub const BLINK_TICKS: i32 = 6;
 pub const FALL_SECONDS: f64 = 0.5;
+
+/// How far a funnel leans as it creaks, in degrees, how hard and how often it shudders, and the
+/// seconds the lean takes to come on (StructureView's).
+pub const LEAN_DEG: f64 = 3.0;
+pub const SHUDDER_DEG: f64 = 0.5;
+pub const SHUDDER_HZ: f64 = 5.0;
+pub const LEANING: f64 = 1.0;
 
 /// A frame's time of the match back from the last by more than this, in seconds, is a seek.
 pub const SEEK: f64 = 1.0;
@@ -67,6 +77,16 @@ pub struct DeckShown {
     pub lit: bool,
 }
 
+/// A falling funnel as drawn this frame (StructureView's `ShowFunnels`): its casing under her
+/// piece's world matrix, the funnel over it under the piece's times its turn about its rim.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FunnelShown {
+    /// Its number in the plan's funnels.
+    pub funnel: usize,
+    pub piece: Mat4,
+    pub standing: Mat4,
+}
+
 /// A fire's lights this frame (FurnaceFires' client glue): world points and ways.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FireShown {
@@ -89,6 +109,8 @@ pub struct Frame {
     pub pieces: Vec<(i32, Mat4)>,
     /// The decks that collapse, as far down as they have come.
     pub decks: Vec<DeckShown>,
+    /// Her funnels that fall, as far over as they have come.
+    pub funnels: Vec<FunnelShown>,
     /// The splinters on her decks and her decks' falling planks, in the world (each mesh's
     /// matrix: place, turn and scale).
     pub splinters: Vec<Mat4>,
@@ -128,6 +150,8 @@ pub struct SinkingScene {
     /// The newest tick played.
     played: i32,
     pub frame: Frame,
+    /// Her water inside, her pours and her pockets' air, per piece (`water`).
+    pub water: SinkingWater,
 }
 
 impl SinkingScene {
@@ -148,6 +172,7 @@ impl SinkingScene {
             at: -1.0,
             played: i32::MIN,
             frame: Frame::default(),
+            water: SinkingWater::default(),
         }
     }
 
@@ -175,6 +200,7 @@ impl SinkingScene {
             .map(|deck| DeckWreck::new(&deck.platform))
             .collect();
         self.fires = FurnaceFires::new(plan.fires.clone());
+        self.water = SinkingWater::of(&plan);
         self.lit_fires = vec![(false, 0.0); plan.fires.len()];
         self.plan = Some(plan);
     }
@@ -259,6 +285,8 @@ impl SinkingScene {
         }
 
         self.draw(&standing, &matrices, tick, now, &seen);
+        self.water
+            .show(then, now, alpha, &standing, &matrices, eye.at);
     }
 
     /// The eye in the space of the piece it looks from, and whether it is out on an open deck
@@ -508,6 +536,7 @@ impl SinkingScene {
         }
 
         frame.decks.clear();
+        frame.funnels.clear();
         frame.fires.clear();
         frame.iceberg = None;
         if let Some(plan) = &self.plan {
@@ -545,6 +574,28 @@ impl SinkingScene {
                     shards,
                     lit: now.pose.collapsing.contains(&deck.platform.name)
                         && (now.tick / BLINK_TICKS) % 2 == 0,
+                });
+            }
+
+            for (index, funnel) in plan.funnels.iter().enumerate() {
+                let blocker = &plan.layouts[0].blockers[funnel.blocker];
+                let piece = plan.along(standing, blocker.centre.x) as usize;
+                let ship = matrices.get(piece).copied().unwrap_or(matrices[0]);
+                // Standing until the pose has its fall (warned), as Unity's did.
+                let falling = now
+                    .pose
+                    .falls
+                    .iter()
+                    .any(|fall| fall.fitting.name == funnel.fall.fitting.name);
+                let turned = if falling {
+                    funnel_turned(&funnel.fall, tick, funnel.rest, funnel.foot)
+                } else {
+                    Mat4::IDENTITY
+                };
+                frame.funnels.push(FunnelShown {
+                    funnel: index,
+                    piece: ship,
+                    standing: ship * turned,
                 });
             }
 
@@ -636,6 +687,29 @@ fn glam_of(v: sim::Vec3) -> Vec3 {
 
 fn to_sim(v: Vec3) -> sim::Vec3 {
     sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
+}
+
+/// Where a falling funnel is turned at a fractional tick, in her ship space (StructureView's
+/// `Turned`, the Godot game's FunnelArt.turned): leaning `LEAN_DEG` and shuddering from its
+/// creak, then over from there, faster as it goes, to `rest` degrees (at least the lean) about
+/// its rim at its foot on the side it falls (`FunnelRest::rim`).
+pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4 {
+    let seconds = (tick - fall.warned_at as f64) * Ticks::SECONDS_PER_TICK;
+    let mut degrees = 0.0;
+    if tick >= fall.warned_at as f64 {
+        let lean = (seconds / LEANING).min(1.0);
+        degrees = LEAN_DEG * lean
+            + SHUDDER_DEG * lean * (std::f64::consts::TAU * SHUDDER_HZ * seconds).sin();
+    }
+    let fallen = fall.fallen(tick);
+    if fallen > 0.0 {
+        degrees = LEAN_DEG + (rest.max(LEAN_DEG) - LEAN_DEG) * fallen * fallen;
+    }
+    let axis = DVec3::new(fall.along.y, 0.0, -fall.along.x).normalize_or(DVec3::Z);
+    let turn = glam::DQuat::from_axis_angle(axis, degrees.to_radians());
+    let rim = FunnelRest::rim(fall, foot);
+    let rim = DVec3::new(rim.x, rim.y, rim.z);
+    glam::DMat4::from_rotation_translation(turn, rim - turn * rim).as_mat4()
 }
 
 /// A transform of her ship space as a matrix.

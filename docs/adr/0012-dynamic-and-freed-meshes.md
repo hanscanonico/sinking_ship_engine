@@ -39,6 +39,17 @@ GPU for good.
 
 Skinned meshes stay add-only: people are made once per match.
 
+## First users
+
+- Her water inside, her pours and her pockets' air (`game/client/src/sinking/water.rs`): a
+  mesh per paint and per pour kind for each piece of her, rewritten every frame. Shoal has no
+  transparent mesh pass (sprites are cards), so as a first step her water is opaque PBR, dark
+  and glossy in Unity's four paints, the pocket's glowing; a pour is its unit sheet bent by its
+  throw on the CPU, opaque. Unity's see-through water and its pour shader (strength as
+  opacity, scrolling streaks, fragments kept to the room) wait for a transparent mesh pass.
+- A rent torn again frees its old meshes; `SinkingView::free` frees all it uploaded when
+  another ship is dressed.
+
 ## Consequences
 
 - The slot bookkeeping and the rewrite's in-place-or-grow choice (`Room::rewrite`) are plain

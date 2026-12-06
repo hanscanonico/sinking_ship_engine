@@ -454,6 +454,9 @@ impl Play {
             paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
         let paints = paints::materials(r, &textures);
         self.body = ship_items(r, &self.config.ship, &paints);
+        if let Some(last) = self.sinking.take() {
+            last.free(r);
+        }
         self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
         if self.spray.is_none() {
             self.spray =
