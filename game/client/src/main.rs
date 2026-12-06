@@ -21,6 +21,7 @@ mod kit;
 mod lamps;
 mod match_loop;
 mod menus;
+mod paints;
 mod people;
 mod prop_models;
 mod results;
