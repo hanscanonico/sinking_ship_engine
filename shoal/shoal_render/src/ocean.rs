@@ -1,7 +1,7 @@
 //! The open sea: Gerstner wave set made from a wind, and the camera-centred grid it displaces.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Vec2, Vec3};
+use glam::{Mat4, Vec2, Vec3};
 
 pub const MAX_WAVES: usize = 12;
 
@@ -19,6 +19,27 @@ pub struct FoamPatch {
     pub size: Vec2,
     pub surface: f32,
     pub deep: f32,
+}
+
+/// The most boxes the sea is held off in at once; more are left out.
+pub const MAX_DRY_HOLDS: usize = 16;
+
+/// A box of a hull kept dry: where the nearest surface is one drawn on `LAYER_NO_SEA` (her
+/// inside), the sea is held off only if its surface there lies within one of these. Outside
+/// them, the sea in front of her inside is real sea (a deckhouse gone under), and drawn. The
+/// box is `to_local` (world to the box's frame, its middle at the origin) and `half` its
+/// half-extents there. With none given, her inside holds the sea off wherever it is nearest.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DryHold {
+    pub to_local: Mat4,
+    pub half: Vec3,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+pub(crate) struct HoldU {
+    to_local: [[f32; 4]; 4],
+    half: [f32; 4],
 }
 
 #[repr(C)]
@@ -85,6 +106,9 @@ pub(crate) struct OceanU {
     patches: [PatchU; MAX_FOAM_PATCHES],
     /// x: how many patches.
     patch_count: [f32; 4],
+    holds: [HoldU; MAX_DRY_HOLDS],
+    /// x: how many dry holds.
+    hold_count: [f32; 4],
 }
 
 /// One Gerstner wave, as the shader sums it.
@@ -150,7 +174,13 @@ impl OceanSettings {
                 .sum::<f32>()
     }
 
-    pub(crate) fn uniform_with(&self, foam: &[FoamPatch]) -> OceanU {
+    pub(crate) fn uniform_with(&self, foam: &[FoamPatch], dry: &[DryHold]) -> OceanU {
+        let mut holds = [HoldU::default(); MAX_DRY_HOLDS];
+        let held = dry.len().min(MAX_DRY_HOLDS);
+        for (u, d) in holds.iter_mut().zip(dry) {
+            u.to_local = d.to_local.to_cols_array_2d();
+            u.half = d.half.max(Vec3::ZERO).extend(0.0).into();
+        }
         let mut patches = [PatchU::default(); MAX_FOAM_PATCHES];
         let shown = foam.len().min(MAX_FOAM_PATCHES);
         for (u, f) in patches.iter_mut().zip(foam) {
@@ -181,6 +211,8 @@ impl OceanSettings {
             ],
             patches,
             patch_count: [shown as f32, 0.0, 0.0, 0.0],
+            holds,
+            hold_count: [held as f32, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -315,11 +347,17 @@ impl OceanGpu {
         }
     }
 
-    pub fn write(&self, queue: &wgpu::Queue, settings: &OceanSettings, foam: &[FoamPatch]) {
+    pub fn write(
+        &self,
+        queue: &wgpu::Queue,
+        settings: &OceanSettings,
+        foam: &[FoamPatch],
+        dry: &[DryHold],
+    ) {
         queue.write_buffer(
             &self.uniform,
             0,
-            bytemuck::bytes_of(&settings.uniform_with(foam)),
+            bytemuck::bytes_of(&settings.uniform_with(foam, dry)),
         );
     }
 
@@ -400,7 +438,7 @@ mod tests {
             surface: 1.5,
             deep: 0.25,
         };
-        let u = OceanSettings::default().uniform_with(&[patch; MAX_FOAM_PATCHES + 4]);
+        let u = OceanSettings::default().uniform_with(&[patch; MAX_FOAM_PATCHES + 4], &[]);
         assert_eq!(u.patch_count[0], MAX_FOAM_PATCHES as f32);
         assert_eq!(
             u.patches[0].middle_along,
@@ -413,7 +451,23 @@ mod tests {
             "strength 0..1"
         );
         assert_eq!(
-            OceanSettings::default().uniform_with(&[]).patch_count[0],
+            OceanSettings::default().uniform_with(&[], &[]).patch_count[0],
+            0.0
+        );
+    }
+
+    #[test]
+    fn dry_holds_are_packed_and_capped() {
+        let hold = DryHold {
+            to_local: Mat4::from_translation(Vec3::new(-5.0, 0.0, 0.0)),
+            half: Vec3::new(10.0, 4.0, -1.0),
+        };
+        let u = OceanSettings::default().uniform_with(&[], &[hold; MAX_DRY_HOLDS + 3]);
+        assert_eq!(u.hold_count[0], MAX_DRY_HOLDS as f32);
+        assert_eq!(u.holds[0].to_local[3][0], -5.0);
+        assert_eq!(u.holds[0].half, [10.0, 4.0, 0.0, 0.0]);
+        assert_eq!(
+            OceanSettings::default().uniform_with(&[], &[]).hold_count[0],
             0.0
         );
     }

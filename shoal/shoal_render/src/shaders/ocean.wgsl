@@ -10,6 +10,11 @@ struct FoamPatchU {
     middle_along: vec4<f32>,
     size_strength: vec4<f32>,
 };
+// A box of her hull the sea is held off in: world to its frame, and its half-extents (xyz).
+struct DryHoldU {
+    to_local: mat4x4<f32>,
+    half: vec4<f32>,
+};
 struct Ocean {
     waves: array<Wave, 12>,
     deep: vec4<f32>,        // rgb deep water colour, w = wave count
@@ -17,7 +22,20 @@ struct Ocean {
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
     patches: array<FoamPatchU, 32>,
     patch_count: vec4<f32>, // x how many
+    holds: array<DryHoldU, 16>,
+    hold_count: vec4<f32>,  // x how many; none: her inside holds the sea off wherever nearest
 };
+
+// Whether the sea's surface at `p` lies in her dry hull, where her inside may hold it off.
+fn held_dry(p: vec3<f32>) -> bool {
+    let n = u32(ocean.hold_count.x);
+    if (n == 0u) { return true; }
+    for (var k = 0u; k < n; k = k + 1u) {
+        let q = (ocean.holds[k].to_local * vec4<f32>(p, 1.0)).xyz;
+        if (all(abs(q) <= ocean.holds[k].half.xyz)) { return true; }
+    }
+    return false;
+}
 @group(1) @binding(0) var<uniform> ocean: Ocean;
 // 1 where the nearest surface is her inside (LAYER_NO_SEA): the sea is not drawn there.
 @group(1) @binding(1) var sea_mask: texture_2d<f32>;
@@ -90,7 +108,11 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
 fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // Not over her inside. A room probe's capture is not masked (its mask is not bound
     // here): a probe below her waterline mirrors the sea's surface across the room.
-    if (!capturing() && textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5) { discard; }
+    // Not where the sea in front of her inside lies outside her (`held_dry`): a deckhouse gone
+    // under is under the sea.
+    if (!capturing() && textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5 && held_dry(i.world)) {
+        discard;
+    }
     // Re-evaluate the normal per pixel near the camera for crisp ripples.
     let dist = distance(i.world.xz, g.camera_pos.xz);
     let fade = 1.0 - smoothstep(ocean.params.y, ocean.params.z, dist);

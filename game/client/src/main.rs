@@ -23,6 +23,7 @@ mod audio;
 mod bindings;
 mod body;
 mod daylight;
+mod dry;
 mod far;
 mod fitted;
 mod flow;
@@ -115,6 +116,8 @@ struct Play {
     paints: Option<Vec<shoal_render::MaterialHandle>>,
     /// What the GPU was given for the ship dressed (her body and fittings), freed for the next.
     ship_added: Option<shoal_render::Added>,
+    /// Her hull as the boxes the sea is held off in.
+    dry: dry::DryHull,
     /// Frames shown since the start.
     shown: u64,
     /// The frame the first match was made on, for the frame times at exit (0: none yet).
@@ -260,6 +263,16 @@ impl Play {
             lights.extend(daylight.lights(&game.now.pose, ship, piece, &self.camera, self.sun));
         }
         lights
+    }
+
+    /// Her hull's boxes the sea is held off in this frame, each on the piece of her it is in.
+    fn dry_holds(&self) -> Vec<shoal_render::DryHold> {
+        let ship = self.ship_matrix();
+        let alpha = self.alpha;
+        self.dry.holds(|x| match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
+            _ => ship,
+        })
     }
 
     /// The people this frame, posed into the renderer's skinned items.
@@ -447,6 +460,7 @@ impl Game for Play {
             let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
             r.set_foam_patches(&foam);
         }
+        r.set_dry_holds(&self.dry_holds());
         if let Some(spray) = &mut self.spray {
             spray.show(r, &grains);
         }
@@ -545,6 +559,8 @@ impl Play {
             self.fittings = Some(far::FarFittings::of(r, fittings));
             self.daylight = Some(daylight);
             self.lamps = Some(plan_lamps(&self.config.ship));
+            self.dry = dry::DryHull::of(&self.config.ship);
+            println!("her hull held dry in {} boxes", self.dry.count());
             self.ship_added = Some(r.take_added());
         }
         // Her sinking is the match's (its seats' too: who stands on which piece).
@@ -808,6 +824,7 @@ fn main() {
         dressed: None,
         paints: None,
         ship_added: None,
+        dry: dry::DryHull::default(),
         sinking: None,
         spray: None,
         shown: 0,
@@ -928,6 +945,7 @@ fn main() {
             println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
         }
         r.set_lights(&lights);
+        r.set_dry_holds(&play.dry_holds());
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
         if args.iter().any(|a| a == "--spray") {

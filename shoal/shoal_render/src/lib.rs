@@ -25,7 +25,7 @@ pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
-pub use ocean::{FoamPatch, OceanSettings, MAX_FOAM_PATCHES};
+pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
@@ -375,6 +375,7 @@ pub struct Renderer {
     ocean_gpu: ocean::OceanGpu,
     sprites_gpu: sprites::SpritesGpu,
     foam_patches: Vec<FoamPatch>,
+    dry_holds: Vec<DryHold>,
     skin: skinned::SkinGpu,
     /// The open sea, drawn when set.
     pub ocean: Option<OceanSettings>,
@@ -1082,6 +1083,7 @@ impl Renderer {
             ocean_gpu,
             sprites_gpu,
             foam_patches: Vec::new(),
+            dry_holds: Vec::new(),
             skin,
             ocean: None,
             time: 0.0,
@@ -1490,6 +1492,14 @@ impl Renderer {
         self.foam_patches.clear();
         self.foam_patches
             .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
+    }
+
+    /// The boxes of her hull the sea is held off in (at most MAX_DRY_HOLDS, the first), kept
+    /// until replaced: [`DryHold`].
+    pub fn set_dry_holds(&mut self, holds: &[DryHold]) {
+        self.dry_holds.clear();
+        self.dry_holds
+            .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
     }
 
     /// Local lights, kept until replaced by the next call.
@@ -1901,7 +1911,8 @@ impl Renderer {
             .queue
             .write_buffer(&self.post, 0, bytemuck::bytes_of(&p));
         if let Some(o) = &self.ocean {
-            self.ocean_gpu.write(&self.ctx.queue, o, &self.foam_patches);
+            self.ocean_gpu
+                .write(&self.ctx.queue, o, &self.foam_patches, &self.dry_holds);
         }
     }
 
