@@ -668,6 +668,9 @@ pub struct Renderer {
     /// How long the last frame `render_with` drew took to record on the CPU (culling, sorting,
     /// instances, passes), apart from waiting for its target.
     pub encoded_in: std::time::Duration,
+    /// How much of that the last frame's culling, batching and instance upload took
+    /// (`prepare_instances`).
+    pub prepared_in: std::time::Duration,
     /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
     /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
     /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
@@ -689,6 +692,8 @@ pub struct Renderer {
     /// The last frame's batch order and a hash of the (material, mesh) of each item it was
     /// worked out for: a frame drawing the same items in the same order reuses it.
     order_cache: (u64, Vec<u32>),
+    /// What batching keeps from frame to frame.
+    scratch: Scratch,
 
     frame_layout: wgpu::BindGroupLayout,
     frame_bind_group: wgpu::BindGroup,
@@ -787,6 +792,95 @@ pub struct Renderer {
 const INSTANCE_SIZE: usize = std::mem::size_of::<InstanceU>();
 /// Instances one job of the upload copies.
 const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
+/// A model matrix's bytes: the first half of an instance, all a shadow pass reads of it.
+const MODEL_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
+/// Items one job of the culling works through.
+const SEEN_PER_JOB: usize = 1024;
+
+/// Bits of an item's mask beside its passes (bit 0 the camera, bit 1 + c shadow cascade c):
+/// whether it casts at all, whether the camera sees it as a see-through item (which no other
+/// pass draws), and whether that is water.
+const CASTS: u8 = 0x80;
+const SEEN_CLEAR: u8 = 0x20;
+const WATER: u8 = 0x40;
+
+/// An item as the passes read it after culling, by its place in the batch order: its bounding
+/// sphere in the world, its mesh and material, and which passes see it.
+#[derive(Clone, Copy)]
+struct Seen {
+    sphere: Vec4,
+    mesh: MeshHandle,
+    material: MaterialHandle,
+    mask: u8,
+}
+
+impl Seen {
+    /// Seen by no pass.
+    const NONE: Seen = Seen {
+        sphere: Vec4::ZERO,
+        mesh: MeshHandle(0),
+        material: MaterialHandle(0),
+        mask: 0,
+    };
+
+    /// Item `it` culled: `bounds` holds each mesh's sphere (none for a removed or empty mesh),
+    /// `looks` each material's (casts a shadow, is seen through, is water).
+    fn of(
+        it: &DrawItem,
+        bounds: &[Option<Vec4>],
+        looks: &[Option<(bool, bool, bool)>],
+        cam_f: &cull::Frustum,
+        cascade_f: &[cull::Frustum],
+    ) -> Seen {
+        let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
+        let look = looks.get(it.material.0 as usize).copied().flatten();
+        let (Some(bound), Some((casts, clear, water))) = (drawn, look) else {
+            return Seen {
+                mesh: it.mesh,
+                material: it.material,
+                ..Seen::NONE
+            };
+        };
+        let sphere = cull::world_sphere(bound, &it.transform);
+        let mut mask = match (cam_f.sees(sphere), clear) {
+            (false, _) => 0,
+            (true, false) => 1,
+            (true, true) if water => SEEN_CLEAR | WATER,
+            (true, true) => SEEN_CLEAR,
+        };
+        if casts {
+            mask |= CASTS;
+            for (c, f) in cascade_f.iter().enumerate() {
+                if f.sees(sphere) {
+                    mask |= 2 << c;
+                }
+            }
+        }
+        Seen {
+            sphere,
+            mesh: it.mesh,
+            material: it.material,
+            mask,
+        }
+    }
+}
+
+/// The lists `prepare_instances` fills every frame, kept for their memory (ADR 0040).
+#[derive(Default)]
+struct Scratch {
+    /// Each item by its place in the batch order.
+    seen: Vec<Seen>,
+    masks: Vec<u8>,
+    /// Each item's model by its place in the batch order, and last frame's (a frame's, not a
+    /// probe face's): the motion's last models when the list is the same.
+    models: Vec<[[f32; 4]; 4]>,
+    last_models: Vec<[[f32; 4]; 4]>,
+    /// The camera's pass and each cascade's: their places and batches.
+    passes: Vec<(Vec<u32>, Vec<Batch>)>,
+    casters: Vec<u32>,
+    /// Last frame's models of the prepass's instances.
+    prev: Vec<[[f32; 4]; 4]>,
+}
 
 /// The item at place `k` of the batch order appended to a pass: `k` kept in `slots` for its
 /// instance, and the pass's last batch grown when it draws the same mesh and material, else a
@@ -808,6 +902,36 @@ fn add_to_batches(
             start: n,
             count: 1,
         }),
+    }
+}
+
+/// The items' batch order: by material then mesh, the item index breaking ties. Sorted as
+/// one 64-bit key apiece while every handle is under 2^16 (as in the game, and twice as fast
+/// as two words), else as 128-bit keys; the order is the same either way.
+fn batch_order(items: &[DrawItem]) -> Vec<u32> {
+    let narrow = items
+        .iter()
+        .all(|it| it.material.0 < 1 << 16 && it.mesh.0 < 1 << 16);
+    if narrow {
+        let mut keys: Vec<u64> = items
+            .iter()
+            .enumerate()
+            .map(|(i, it)| {
+                (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
+            })
+            .collect();
+        keys.sort_unstable();
+        keys.iter().map(|k| *k as u32).collect()
+    } else {
+        let mut keys: Vec<u128> = items
+            .iter()
+            .enumerate()
+            .map(|(i, it)| {
+                (u128::from(it.material.0) << 64) | (u128::from(it.mesh.0) << 32) | i as u128
+            })
+            .collect();
+        keys.sort_unstable();
+        keys.iter().map(|k| *k as u32).collect()
     }
 }
 
@@ -1637,6 +1761,7 @@ impl Renderer {
         let mut r = Self {
             ctx,
             encoded_in: std::time::Duration::ZERO,
+            prepared_in: std::time::Duration::ZERO,
             record_jobs: record_jobs_from_env(),
             surface_config,
             output_format,
@@ -1650,6 +1775,7 @@ impl Renderer {
             instances,
             instance_capacity,
             order_cache: (0, Vec::new()),
+            scratch: Scratch::default(),
             frame_layout,
             frame_bind_group,
             material_layout,
@@ -2298,8 +2424,6 @@ impl Renderer {
         stats: &mut FrameStats,
         motion: bool,
     ) -> Prepared {
-        // One parallel pass over the items: bounding sphere, which passes see it (bit 0 the
-        // camera, bit 1 + c shadow cascade c) and its instance data.
         let clock = std::time::Instant::now();
         let mut marks: Vec<(&str, f64)> = Vec::new();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
@@ -2348,76 +2472,39 @@ impl Renderer {
                 .wrapping_mul(0x0000_0100_0000_01b3);
         }
         if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
-            let mut keys: Vec<u128> = items
-                .iter()
-                .enumerate()
-                .map(|(i, it)| {
-                    ((it.material.0 as u128) << 64) | ((it.mesh.0 as u128) << 32) | i as u128
-                })
-                .collect();
-            keys.sort_unstable();
-            self.order_cache = (hash, keys.iter().map(|k| *k as u32).collect());
+            self.order_cache = (hash, batch_order(items));
         }
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
-        // One parallel pass over the items in batch order: bounding sphere, which passes see
-        // it (bit 0 the camera, bit 1 + c shadow cascade c; `CASTS` whether it casts at all;
-        // `SEEN_CLEAR` the camera, for a see-through item, which no other pass draws, and
-        // `WATER` whether that is water) and its instance data. What follows reads them by
-        // place in the order, front to back.
-        const CASTS: u8 = 0x80;
-        const SEEN_CLEAR: u8 = 0x20;
-        const WATER: u8 = 0x40;
-        struct Seen {
-            sphere: Vec4,
-            mesh: MeshHandle,
-            material: MaterialHandle,
-            mask: u8,
-            inst: InstanceU,
-        }
-        let seen: Vec<Seen> = self.jobs.par_map(&order, 256, |&i| {
-            let it = &items[i as usize];
-            let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
-            let look = looks.get(it.material.0 as usize).copied().flatten();
-            let (Some(bound), Some((casts, clear, water))) = (drawn, look) else {
-                return Seen {
-                    sphere: Vec4::ZERO,
-                    mesh: it.mesh,
-                    material: it.material,
-                    mask: 0,
-                    inst: InstanceU::zeroed(),
-                };
-            };
-            let sphere = cull::world_sphere(bound, &it.transform);
-            let seen = cam_f.sees(sphere);
-            let mut mask = match (seen, clear) {
-                (false, _) => 0,
-                (true, false) => 1,
-                (true, true) if water => SEEN_CLEAR | WATER,
-                (true, true) => SEEN_CLEAR,
-            };
-            if casts {
-                mask |= CASTS;
-                for (c, f) in cascade_f.iter().enumerate() {
-                    if f.sees(sphere) {
-                        mask |= 2 << c;
-                    }
+        // The lists below are kept from frame to frame: a frame like the last allocates none
+        // of them again (ADR 0040).
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let n = order.len();
+        scratch.seen.resize(n, Seen::NONE);
+        scratch.models.resize(n, [[0.0; 4]; 4]);
+        // One parallel pass over the items in batch order: each one's model, bounding sphere
+        // and which passes see it. What follows reads them by place in the order, front to back.
+        {
+            let (order, bounds, looks) = (&order, &bounds, &looks);
+            let (cam_f, cascade_f) = (&cam_f, &cascade_f);
+            let seen = scratch.seen.chunks_mut(SEEN_PER_JOB);
+            let models = scratch.models.chunks_mut(SEEN_PER_JOB);
+            self.jobs.scope(|s| {
+                for (c, (seen, models)) in seen.zip(models).enumerate() {
+                    s.spawn(move |_| {
+                        let from = c * SEEN_PER_JOB;
+                        let places = seen.iter_mut().zip(models.iter_mut());
+                        for ((out, model), &i) in places.zip(&order[from..]) {
+                            let it = &items[i as usize];
+                            *model = it.transform.to_cols_array_2d();
+                            *out = Seen::of(it, bounds, looks, cam_f, cascade_f);
+                        }
+                    });
                 }
-            }
-            let normal = instance_normal(&it.transform, it.layers, it.wet, it.wire);
-            Seen {
-                sphere,
-                mesh: it.mesh,
-                material: it.material,
-                mask,
-                inst: InstanceU {
-                    model: it.transform.to_cols_array_2d(),
-                    normal,
-                },
-            }
-        });
-        self.order_cache.1 = order;
+            });
+        }
         mark("seen");
+        let seen = &scratch.seen;
         stats.culled = seen
             .iter()
             .filter(|v| v.mask & (1 | SEEN_CLEAR) == 0)
@@ -2440,35 +2527,41 @@ impl Renderer {
         }
         // Each pass's batches in a scan of its own, the passes side by side: the camera's
         // (bit 0 of an item's mask), then each shadow cascade's (bit 1 + c). A pass keeps the
-        // place behind each of its instances; the instances themselves are copied once,
+        // place behind each of its instances; the instances themselves are written once,
         // straight into the upload, at the end.
-        let masks: Vec<u8> = seen.iter().map(|v| v.mask).collect();
-        let pass_bits: Vec<u8> = (0..1 + CASCADES).map(|p| 1u8 << p).collect();
-        let mut passes: Vec<(Vec<u32>, Vec<Batch>)> = self.jobs.par_map(&pass_bits, 1, |&bit| {
-            let mut slots: Vec<u32> = Vec::new();
-            let mut batches: Vec<Batch> = Vec::new();
-            for (k, &mask) in masks.iter().enumerate() {
-                if mask & bit != 0 {
-                    let s = &seen[k];
-                    add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k as u32);
+        scratch.masks.clear();
+        scratch.masks.extend(seen.iter().map(|v| v.mask));
+        scratch.passes.resize_with(1 + CASCADES, Default::default);
+        {
+            let (masks, seen) = (&scratch.masks, &scratch.seen);
+            self.jobs.par_chunks_mut(&mut scratch.passes, 1, |p, pass| {
+                let (slots, batches) = &mut pass[0];
+                slots.clear();
+                batches.clear();
+                let bit = 1u8 << p;
+                for (k, &mask) in masks.iter().enumerate() {
+                    if mask & bit != 0 {
+                        let s = &seen[k];
+                        add_to_batches(slots, batches, s.mesh, s.material, k as u32);
+                    }
                 }
-            }
-            (slots, batches)
-        });
-        mark("passes");
-        // The camera's instances, first in the buffer: what the depth prepass draws.
-        let main_len = passes[0].0.len();
-        // A shadow pass draws depth only, so its draws may go in any order: by mesh, the
-        // parts of one `add_mesh_parts` (sharing buffers) follow one another and are bound
-        // once (ADR 0018).
-        for (_, batches) in &mut passes[1..] {
-            batches.sort_unstable_by_key(|b| b.mesh.0);
+                // A shadow pass draws depth only, so its draws may go in any order: by mesh,
+                // the parts of one `add_mesh_parts` (sharing buffers) follow one another and
+                // are bound once (ADR 0018).
+                if p > 0 {
+                    batches.sort_unstable_by_key(|b| b.mesh.0);
+                }
+            });
         }
+        mark("passes");
         // Cube faces being redrawn this frame: what casts within the light's reach (found
         // once for the six faces of a light) and in the face's frustum, over the casters only.
-        let casters: Vec<u32> = (0..masks.len() as u32)
-            .filter(|&k| masks[k as usize] & CASTS != 0)
-            .collect();
+        let seen = &scratch.seen;
+        scratch.casters.clear();
+        scratch.casters.extend(
+            (0..scratch.masks.len() as u32).filter(|&k| scratch.masks[k as usize] & CASTS != 0),
+        );
+        let casters = &scratch.casters;
         let mut lights_of: Vec<std::ops::Range<usize>> = Vec::new();
         for (k, f) in faces.iter().enumerate() {
             match lights_of.last_mut() {
@@ -2481,60 +2574,74 @@ impl Renderer {
                 _ => lights_of.push(k..k + 1),
             }
         }
-        let per_light: Vec<Vec<(Vec<u32>, Vec<Batch>)>> = self.jobs.par_map(&lights_of, 1, |r| {
-            let light = &faces[r.start];
-            let near: Vec<u32> = casters
-                .iter()
-                .copied()
-                .filter(|&k| {
-                    let s = seen[k as usize].sphere;
-                    (s.truncate() - light.light_pos).length() <= light.range + s.w
-                })
-                .collect();
-            faces[r.clone()]
-                .iter()
-                .map(|job| {
-                    let f = cull::Frustum::new(&job.view_proj, true);
-                    let mut slots: Vec<u32> = Vec::new();
-                    let mut batches: Vec<Batch> = Vec::new();
-                    for &k in &near {
-                        let s = &seen[k as usize];
-                        if f.sees(s.sphere) {
-                            add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
+        let mut per_light: Vec<Vec<(Vec<u32>, Vec<Batch>)>> =
+            self.jobs.par_map(&lights_of, 1, |r| {
+                let light = &faces[r.start];
+                let near: Vec<u32> = casters
+                    .iter()
+                    .copied()
+                    .filter(|&k| {
+                        let s = seen[k as usize].sphere;
+                        (s.truncate() - light.light_pos).length() <= light.range + s.w
+                    })
+                    .collect();
+                faces[r.clone()]
+                    .iter()
+                    .map(|job| {
+                        let f = cull::Frustum::new(&job.view_proj, true);
+                        let mut slots: Vec<u32> = Vec::new();
+                        let mut batches: Vec<Batch> = Vec::new();
+                        for &k in &near {
+                            let s = &seen[k as usize];
+                            if f.sees(s.sphere) {
+                                add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
+                            }
                         }
-                    }
-                    batches.sort_unstable_by_key(|b| b.mesh.0);
-                    (slots, batches)
-                })
-                .collect()
-        });
+                        batches.sort_unstable_by_key(|b| b.mesh.0);
+                        (slots, batches)
+                    })
+                    .collect()
+            });
         mark("faces culled");
         // The instance buffer: the camera's pass, each cascade's, the see-through items', each
         // face's, then the skinned. A batch's start, counted from its pass's first instance, is
         // moved to where that pass begins.
-        let mut sources: Vec<u32> = Vec::new();
-        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(passes.len() + 1 + faces.len());
-        for (pass, (slots, mut batches)) in passes
-            .into_iter()
-            .chain(std::iter::once(clear_pass))
-            .chain(per_light.into_iter().flatten())
-            .enumerate()
-        {
-            let offset = sources.len() as u32;
+        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(2 + CASCADES + faces.len());
+        let mut placed = 0u32;
+        let mut lay = |count: usize, mut batches: Vec<Batch>| {
             for b in &mut batches {
-                b.start += offset;
+                b.start += placed;
             }
-            if (1..1 + CASCADES).contains(&pass) {
-                stats.shadow_instances += slots.len() as u32;
-            }
-            sources.extend_from_slice(&slots);
+            placed += count as u32;
             lists.push(batches);
+        };
+        for (slots, batches) in scratch.passes.iter_mut() {
+            lay(slots.len(), std::mem::take(batches));
         }
+        lay(clear_pass.0.len(), clear_pass.1);
+        for (slots, batches) in per_light.iter_mut().flatten() {
+            lay(slots.len(), std::mem::take(batches));
+        }
+        let placed = placed as usize;
+        stats.shadow_instances += scratch.passes[1..]
+            .iter()
+            .map(|(slots, _)| slots.len() as u32)
+            .sum::<u32>();
         let mut lists = lists.into_iter();
         let main = lists.next().unwrap_or_default();
         let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
         let clear = lists.next().unwrap_or_default();
         let face_batches: Vec<Vec<Batch>> = lists.collect();
+        // Each pass's places in the buffer's order, and whether the camera draws them (with
+        // the normal matrix) or a shadow pass (the model alone).
+        let mut segments: Vec<(&[u32], bool)> = Vec::with_capacity(2 + CASCADES + faces.len());
+        for (p, (slots, _)) in scratch.passes.iter().enumerate() {
+            segments.push((slots, p == 0));
+        }
+        segments.push((&clear_pass.0, true));
+        for (slots, _) in per_light.iter().flatten() {
+            segments.push((slots, false));
+        }
         mark("faces");
         // Skinned items follow, batched the same way; the palette offset rides in the
         // normal matrix's unused fourth column.
@@ -2554,7 +2661,7 @@ impl Renderer {
                 model: it.transform.to_cols_array_2d(),
                 normal,
             });
-            let n = (sources.len() + skin_instances.len()) as u32 - 1;
+            let n = (placed + skin_instances.len()) as u32 - 1;
             match skin_batches.last_mut() {
                 Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
                 _ => skin_batches.push(SkinBatch {
@@ -2578,7 +2685,7 @@ impl Renderer {
             &skin_models,
             motion,
         );
-        let total = sources.len() + skin_instances.len();
+        let total = placed + skin_instances.len();
         let needed = total.max(1) as u64;
         if needed > self.instance_capacity {
             self.instance_capacity = needed.next_power_of_two();
@@ -2601,29 +2708,49 @@ impl Renderer {
             );
         }
         if let Some(size) = wgpu::BufferSize::new((total * INSTANCE_SIZE) as u64) {
-            // Written where the queue stages it, in slices side by side.
+            // Written where the queue stages it, in slices side by side. The camera's passes
+            // read an instance's normal matrix and the shadow passes its model alone
+            // (`shaders/shadow.wgsl`): a shadow pass's instance is written its model only, and
+            // the normal matrix is worked out only for what the camera draws (ADR 0040).
             let mut view = self
                 .ctx
                 .queue
                 .write_buffer_with(&self.instances, 0, size)
                 .expect("the instance buffer holds this frame's instances");
-            let (mut rest, skinned) = view.slice(..).split_at(sources.len() * INSTANCE_SIZE);
-            let mut slices = Vec::new();
-            let mut from = 0;
-            while from < sources.len() {
-                let n = (sources.len() - from).min(INSTANCES_PER_UPLOAD_JOB);
-                let (head, tail) = rest.split_at(n * INSTANCE_SIZE);
-                slices.push((from, head));
-                rest = tail;
-                from += n;
+            mark("staged");
+            let (mut rest, skinned) = view.slice(..).split_at(placed * INSTANCE_SIZE);
+            let mut pieces = Vec::new();
+            for &(slots, camera) in &segments {
+                for piece in slots.chunks(INSTANCES_PER_UPLOAD_JOB) {
+                    let (head, tail) = rest.split_at(piece.len() * INSTANCE_SIZE);
+                    pieces.push((piece, camera, head));
+                    rest = tail;
+                }
             }
-            let (sources, seen) = (&sources, &seen);
+            let (models, order) = (&scratch.models, &order);
             self.jobs.scope(|s| {
-                for (from, slice) in slices {
+                for (piece, camera, slice) in pieces {
                     s.spawn(move |_| {
-                        let (whole, _) = slice.into_chunks::<INSTANCE_SIZE>();
-                        for (out, &i) in whole.into_iter().zip(&sources[from..]) {
-                            out.write(bytemuck::cast(seen[i as usize].inst));
+                        if camera {
+                            let (whole, _) = slice.into_chunks::<INSTANCE_SIZE>();
+                            for (out, &k) in whole.into_iter().zip(piece) {
+                                let it = &items[order[k as usize] as usize];
+                                let inst = InstanceU {
+                                    model: models[k as usize],
+                                    normal: instance_normal(
+                                        &it.transform,
+                                        it.layers,
+                                        it.wet,
+                                        it.wire,
+                                    ),
+                                };
+                                out.write(bytemuck::cast(inst));
+                            }
+                        } else {
+                            let (halves, _) = slice.into_chunks::<MODEL_SIZE>();
+                            for (out, &k) in halves.into_iter().step_by(2).zip(piece) {
+                                out.write(bytemuck::cast(models[k as usize]));
+                            }
                         }
                     });
                 }
@@ -2631,28 +2758,33 @@ impl Renderer {
             let mut skinned = skinned;
             skinned.copy_from_slice(bytemuck::cast_slice(&skin_instances));
         }
+        mark("uploaded");
         if motion {
-            // Last frame's model of each instance the prepass draws: its item's, found by its
-            // place in the list when the list is last frame's (ADR 0037).
-            let same = !self.reset && self.motion.same_items(hash, items.len());
-            let order = &self.order_cache.1;
-            let last = self.motion.last_models();
-            let prev: Vec<[[f32; 4]; 4]> = sources[..main_len]
-                .iter()
-                .map(|&k| {
-                    let i = order[k as usize] as usize;
-                    motion::prev_model(same, last, seen[k as usize].inst.model, i)
-                })
-                .collect();
-            self.motion.write_models(&self.ctx.queue, 0, &prev);
+            // Last frame's model of each instance the prepass draws: the model of the item at
+            // the same place in last frame's batch order, when the list is last frame's (ADR
+            // 0037): the same list sorts to the same order.
+            let same = !self.reset
+                && self.motion.same_items(hash, items.len())
+                && scratch.last_models.len() == n;
+            let (main_slots, models, last) = (
+                &scratch.passes[0].0,
+                &scratch.models,
+                &scratch.last_models,
+            );
+            scratch.prev.clear();
+            scratch.prev.extend(
+                main_slots
+                    .iter()
+                    .map(|&k| motion::prev_model(same, last, models[k as usize], k as usize)),
+            );
+            self.motion.write_models(&self.ctx.queue, 0, &scratch.prev);
             self.motion
-                .write_models(&self.ctx.queue, sources.len(), &skin_prev);
-            let models = items
-                .iter()
-                .map(|it| it.transform.to_cols_array_2d())
-                .collect();
-            self.motion.keep_items(hash, models);
+                .write_models(&self.ctx.queue, placed, &skin_prev);
+            self.motion.keep_items(hash, items.len());
+            std::mem::swap(&mut scratch.models, &mut scratch.last_models);
         }
+        self.scratch = scratch;
+        self.order_cache.1 = order;
         mark("written");
         if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
@@ -3055,7 +3187,9 @@ impl Renderer {
             &self.lights_gpu.lights,
         );
         let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
+        let preparing = std::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
+        self.prepared_in = preparing.elapsed();
         self.reset = false;
         mark("prepared");
         {
@@ -3638,6 +3772,33 @@ mod tests {
         assert!(!Surface::Window(Window::CLEAR).see_through());
         assert_eq!(Window::DARK.through, Vec3::ZERO);
         assert!(Window::CLEAR.through.min_element() > 0.5);
+    }
+
+    /// The batch order is by material, then mesh, then the item's index, whether its keys are
+    /// sorted narrow or wide.
+    #[test]
+    fn the_batch_order_is_the_same_narrow_or_wide() {
+        let item = |mesh: u32, material: u32| {
+            DrawItem::new(MeshHandle(mesh), MaterialHandle(material), Mat4::IDENTITY)
+        };
+        let narrow = vec![item(3, 1), item(2, 1), item(9, 0), item(2, 1), item(0, 2)];
+        assert_eq!(batch_order(&narrow), vec![2, 1, 3, 0, 4]);
+        let mut wide = narrow.clone();
+        wide.push(item(1 << 20, 0));
+        assert_eq!(batch_order(&wide), vec![2, 5, 1, 3, 0, 4]);
+    }
+
+    /// A shadow pass's instances are written their model alone (ADR 0040): the shader the sun's
+    /// cascades and the lamps' cube faces draw with reads nothing else of an instance.
+    #[test]
+    fn the_shadow_passes_read_an_instances_model_alone() {
+        let src = include_str!("shaders/shadow.wgsl");
+        let reads: Vec<&str> = src.match_indices("instances[").map(|(at, _)| &src[at..]).collect();
+        assert!(!reads.is_empty());
+        for read in reads {
+            assert!(read.starts_with("instances[ii].model "), "{}", &read[..40]);
+        }
+        assert_eq!(INSTANCE_SIZE, 2 * MODEL_SIZE);
     }
 
     /// See-through items are drawn furthest first, by their spheres' middles; a tie keeps the

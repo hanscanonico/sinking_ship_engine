@@ -77,6 +77,9 @@ struct Play {
     camera: Camera,
     light: Lighting,
     body: Vec<DrawItem>,
+    /// Last frame's items, cleared: kept for their memory, so a frame's list of some 40,000
+    /// items is not allocated afresh (ADR 0040).
+    drawn: Vec<DrawItem>,
     /// Her fittings from the model kit, each in her own space at its place.
     /// Her fittings, what stands in her rooms left undrawn far from the eye.
     fittings: Option<far::FarFittings>,
@@ -285,18 +288,15 @@ impl Play {
     fn scene(&mut self) -> Vec<DrawItem> {
         let ship = self.ship_matrix();
         let whole = !self.sinking.as_ref().is_some_and(|s| s.draws_body());
-        let mut items: Vec<DrawItem> = if whole {
-            self.body
-                .iter()
-                .map(|item| DrawItem {
-                    transform: ship,
-                    wet: sinking::water::sea_wet(item.layers),
-                    ..*item
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
+        let mut items = std::mem::take(&mut self.drawn);
+        items.clear();
+        if whole {
+            items.extend(self.body.iter().map(|item| DrawItem {
+                transform: ship,
+                wet: sinking::water::sea_wet(item.layers),
+                ..*item
+            }));
+        }
         if let Some(fittings) = &mut self.fittings {
             match (&self.sinking, &self.game) {
                 (Some(view), Some(game)) => {
@@ -737,7 +737,7 @@ impl Game for Play {
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             eprintln!(
-                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms)",
+                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms)",
                 ms(scened),
                 ms(drawn_at),
                 ms(heard_at - drawn_at),
@@ -746,7 +746,8 @@ impl Game for Play {
                 ms(scened - sunk_at),
                 (posed - scened).as_secs_f64() * 1e3,
                 (clock.elapsed() - posed).as_secs_f64() * 1e3,
-                r.encoded_in.as_secs_f64() * 1e3
+                r.encoded_in.as_secs_f64() * 1e3,
+                r.prepared_in.as_secs_f64() * 1e3
             );
         }
         self.frames += 1;
@@ -762,6 +763,8 @@ impl Game for Play {
             self.fps = self.frames as f32;
             self.frames = 0;
         }
+        items.clear();
+        self.drawn = items;
         for press in presses {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
             self.perform(ctx, effects);
@@ -1116,6 +1119,7 @@ fn main() {
         pool,
         light: Lighting::from_sun_elevation(sun, 200.0),
         body: Vec::new(),
+        drawn: Vec::new(),
         fittings: None,
         swinging: None,
         figures: None,

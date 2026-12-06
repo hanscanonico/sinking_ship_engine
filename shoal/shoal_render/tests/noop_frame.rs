@@ -137,3 +137,146 @@ fn a_frame_is_recorded_against_every_layout() {
         assert_eq!((w, h), (320, 180));
     }
 }
+
+/// What a frame of a crowded match costs to prepare and record on the CPU, wgpu's own checks
+/// and encoding included (the backend's are not): a ship of some 41,000 items rocking a little
+/// every frame, 200 lamps whose 36 cube faces due are redrawn every frame, the eye walking
+/// along her, and every eighth frame a different list. Run with `cargo test --release -p
+/// shoal_render --test noop_frame -- --ignored --nocapture`; `SHOAL_PROFILE=1` adds the phases
+/// every 60th frame (ADR 0040).
+#[test]
+#[ignore = "a benchmark"]
+fn a_crowded_frame_is_timed() {
+    let mut r = Renderer::new(noop_context(), 1920, 1080);
+    r.ocean = Some(OceanSettings::default());
+    let mut seed = 12345u64;
+    let mut rnd = move || {
+        seed ^= seed << 13;
+        seed ^= seed >> 7;
+        seed ^= seed << 17;
+        (seed % 1_000_000) as f32 / 1_000_000.0
+    };
+    let paints: Vec<_> = (0..64)
+        .map(|k| {
+            r.add_material(&MaterialDesc {
+                base_color: Vec4::new(0.3 + (k % 5) as f32 * 0.1, 0.4, 0.3, 1.0),
+                ..Default::default()
+            })
+        })
+        .collect();
+    let place = |rnd: &mut dyn FnMut() -> f32| {
+        let p = Vec3::new(
+            rnd() * 270.0 - 135.0,
+            (rnd() * 6.0).floor() * 3.0,
+            rnd() * 28.0 - 14.0,
+        );
+        let s = Vec3::new(0.3 + rnd() * 1.5, 0.3 + rnd() * 1.5, 0.3 + rnd() * 1.5);
+        Mat4::from_scale_rotation_translation(
+            s,
+            glam::Quat::from_rotation_y(rnd() * std::f32::consts::TAU),
+            p,
+        )
+    };
+    // Her body: stretches of hull and decks, a part per paint sharing the stretch's buffers.
+    let cube = MeshData::cuboid(Vec3::ONE);
+    let mut her = Vec::new();
+    for c in 0..400 {
+        let lists: Vec<&[u32]> = (0..12).map(|_| &cube.indices[..]).collect();
+        let at = place(&mut rnd);
+        for (p, h) in r.add_mesh_parts(&cube.vertices, &lists).into_iter().enumerate() {
+            her.push(
+                DrawItem::new(h, paints[(c * 5 + p) % paints.len()], at)
+                    .with_layers(LAYER_INSIDE),
+            );
+        }
+    }
+    // Her fittings: meshes of their own, each placed many times.
+    let ball = MeshData::sphere(0.5, 8, 10);
+    for f in 0..450 {
+        let mesh = r.add_mesh(if f % 3 == 0 { &ball } else { &cube });
+        for _ in 0..80 {
+            let at = place(&mut rnd);
+            her.push(DrawItem::new(mesh, paints[f % paints.len()], at).with_layers(LAYER_INSIDE));
+        }
+    }
+    let mut lamps: Vec<LocalLight> = (0..200)
+        .map(|k| LocalLight {
+            id: k as u64,
+            kind: LightKind::Point,
+            position: Vec3::new(
+                rnd() * 270.0 - 135.0,
+                (rnd() * 6.0).floor() * 3.0 + 2.6,
+                rnd() * 28.0 - 14.0,
+            ),
+            direction: Vec3::NEG_Y,
+            color: kelvin(2900.0),
+            intensity: lumens_to_candela(900.0),
+            range: 6.0,
+            radius: 0.06,
+            shadow: Some(LightShadow {
+                frame: glam::Quat::IDENTITY,
+                version: 0,
+            }),
+            layers: LAYER_INSIDE,
+        })
+        .collect();
+    let light = Lighting::from_sun_elevation(35.0, 60.0);
+    let frames = 240;
+    let mut items = Vec::with_capacity(her.len());
+    let mut frame = |r: &mut Renderer, k: usize| {
+        // She rocks: every item moves a little every frame, as on a ship at sea.
+        let ship = Mat4::from_rotation_z(0.02 * (k as f32 * 0.05).sin());
+        items.clear();
+        // Every eighth frame a cell of her rooms goes undrawn, far off (as `far.rs` leaves
+        // them): the list is not last frame's, and its batch order is sorted afresh.
+        let shown = if k % 8 == 0 { her.len() - 120 } else { her.len() };
+        items.extend(her[..shown].iter().map(|it| DrawItem {
+            transform: ship * it.transform,
+            ..*it
+        }));
+        for l in &mut lamps {
+            l.shadow.as_mut().expect("shadowed").version = k as u64;
+        }
+        r.set_lights(&lamps);
+        let x = -100.0 + (k % 120) as f32 * 1.6;
+        let cam = Camera::look_at(Vec3::new(x, 4.6, 0.0), Vec3::new(x + 10.0, 3.0, 3.0));
+        let (stats, cpu, _) = r.bench_frame(&items, &cam, &light);
+        (stats, cpu.as_secs_f64() * 1e3, r.prepared_in.as_secs_f64() * 1e3)
+    };
+    let par = r.record_jobs;
+    for (name, jobs) in [("parallel", par), ("serial", 1)] {
+        r.record_jobs = jobs;
+        for k in 0..10 {
+            frame(&mut r, k);
+        }
+        let (mut all, mut prep, mut sorted) = (Vec::new(), Vec::new(), Vec::new());
+        let mut last = FrameStats::default();
+        for k in 0..frames {
+            let (stats, ms, prep_ms) = frame(&mut r, k);
+            all.push(ms);
+            prep.push(prep_ms);
+            // The frames whose list is not last frame's: the eighth and the one after.
+            if k % 8 < 2 {
+                sorted.push(prep_ms);
+            }
+            last = stats;
+        }
+        let q = |v: &mut Vec<f64>, p: f64| {
+            v.sort_by(|a, b| a.total_cmp(b));
+            v[((v.len() - 1) as f64 * p).round() as usize]
+        };
+        println!(
+            "{name}: {} items, {} draws, {} instances lit, {} shadow instances: frame median {:.2} ms p90 {:.2} p99 {:.2}; prepare median {:.2} ms p90 {:.2}, of a new list {:.2}",
+            her.len(),
+            last.draw_calls,
+            last.instances,
+            last.shadow_instances,
+            q(&mut all, 0.5),
+            q(&mut all, 0.9),
+            q(&mut all, 0.99),
+            q(&mut prep, 0.5),
+            q(&mut prep, 0.9),
+            q(&mut sorted, 0.5),
+        );
+    }
+}
