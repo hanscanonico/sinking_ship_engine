@@ -1,12 +1,12 @@
 //! The settings as the window applies them (the Unity game's GameSettings.Apply and its
 //! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
-//! cap, the anti-aliasing. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
+//! cap, the anti-aliasing, the screen-space indirect light. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
 //! the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
 
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
-use shoal_render::{Antialias, Lighting};
+use shoal_render::{Antialias, IndirectQuality, IndirectSettings, Lighting};
 
 use crate::match_loop::PITCH_LIMIT;
 
@@ -77,6 +77,25 @@ pub fn antialias(settings: &GameSettings) -> Antialias {
         Antialias::Fxaa
     } else {
         Antialias::Off
+    }
+}
+
+/// The screen-space indirect light of the settings' graphics preset (ADR 0036): its cost the
+/// preset's, and the parts the preset turns off off (`Ssgi` the bounce, `Ssr` the reflections,
+/// `ContactShadows` the contact shadows). GTAO stays at every preset.
+pub fn indirect(settings: &GameSettings) -> IndirectSettings {
+    use graphics_quality::{turns_off, Part, Preset};
+    let preset = settings.preset();
+    IndirectSettings {
+        quality: match preset {
+            Preset::Low => IndirectQuality::Low,
+            Preset::Medium => IndirectQuality::Medium,
+            Preset::High => IndirectQuality::High,
+        },
+        ao: true,
+        reflections: !turns_off(preset, Part::Ssr),
+        bounce: !turns_off(preset, Part::Ssgi),
+        contact_shadows: !turns_off(preset, Part::ContactShadows),
     }
 }
 
@@ -192,6 +211,23 @@ mod tests {
     }
 
     #[test]
+    fn the_indirect_light_follows_the_preset() {
+        let mut settings = GameSettings::default();
+        assert_eq!(
+            indirect(&settings),
+            IndirectSettings::default(),
+            "High is all of it"
+        );
+        settings.quality = 0;
+        let low = indirect(&settings);
+        assert_eq!(low.quality, IndirectQuality::Low);
+        assert!(low.ao && !low.reflections && !low.bounce && !low.contact_shadows);
+        settings.quality = 1;
+        let medium = indirect(&settings);
+        assert!(medium.ao && medium.reflections && !medium.bounce && !medium.contact_shadows);
+    }
+
+    #[test]
     fn the_time_of_day_is_the_suns_height_and_bearing() {
         let afternoon = Sun::new(TimeOfDay::Afternoon, None);
         let (height, azimuth) = afternoon.at(0, -1, None);
@@ -228,7 +264,10 @@ mod tests {
         assert!(noon.sun_color.length() > evening.sun_color.length());
         assert!(evening.sun_color.z < evening.sun_color.x * 0.8, "warm");
         assert_eq!(noon.cloud_cover, dusk::AFTERNOON_CLOUDS);
-        assert!(evening.cloud_cover > noon.cloud_cover, "the dusk's sky closes in");
+        assert!(
+            evening.cloud_cover > noon.cloud_cover,
+            "the dusk's sky closes in"
+        );
 
         // The command line's height over the time's; the nudge on top, kept to the sky's.
         let mut argued = Sun::new(TimeOfDay::Dusk, Some(20.0));

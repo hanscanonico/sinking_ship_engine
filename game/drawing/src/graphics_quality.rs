@@ -6,9 +6,9 @@
 //!
 //! **Client glue.** HDRP's frame settings become Shoal's: each `Part` a preset `turns_off` is
 //! switched off on the renderer where Shoal has it — `Bloom` → `Lighting::bloom_strength` 0;
-//! `ContactShadows` and `Ssgi` → SSAO (Shoal's nearest); `Volumetrics`/`VolumetricClouds`/
-//! `ReprojectionForVolumetrics` → height fog only; `Ssr`/`TransparentSsr` → no screen-space
-//! reflections. The render scale (`scale`) draws the 3D view smaller and upscales it; the cap
+//! `Ssgi`, `Ssr` and `ContactShadows` → Shoal's screen-space bounce, reflections and contact
+//! shadows (ADR 0036, `applied::indirect`); `TransparentSsr` → the same reflections;
+//! `Volumetrics`/`VolumetricClouds`/`ReprojectionForVolumetrics` → height fog only. The render scale (`scale`) draws the 3D view smaller and upscales it; the cap
 //! (`look`'s) limits the frame rate. A capture keeps its own (`look`). The anti-aliasing
 //! (`Row::antialias`, Shoal's FXAA after the tonemap) is Shoal's own, not one of HDRP's frame
 //! settings: it costs a fraction of a millisecond, so every preset keeps it, Low most of all,

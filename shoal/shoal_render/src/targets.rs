@@ -8,6 +8,9 @@ pub(crate) struct Targets {
     pub depth_view: wgpu::TextureView,
     /// 1 where the nearest surface keeps the sea off (`LAYER_NO_SEA`).
     pub sea_mask_view: wgpu::TextureView,
+    /// The prepass's shading normals and roughness, which the screen-space passes read
+    /// (ADR 0036, `screen::NORMAL_FORMAT`).
+    pub normal_view: wgpu::TextureView,
     /// The depth prepass's depth, copied before the lit pass draws the sea into it: what stands
     /// behind the sea (the foam where it meets her, ADR 0021) and behind water (ADR 0028), which
     /// a pass cannot read from the attachment it tests against (`copy_depth`).
@@ -56,6 +59,7 @@ impl Targets {
             // Copied for the sea and water to read (`copy_depth`).
             depth_view: make("depth", DEPTH_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
+            normal_view: make("normals", crate::screen::NORMAL_FORMAT, rt),
             scene_depth_view: make("scene depth", DEPTH_FORMAT, copy),
             scene_color_view: make("scene colour", HDR_FORMAT, copy),
         }
