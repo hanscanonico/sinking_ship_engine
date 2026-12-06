@@ -98,8 +98,26 @@ fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
 // and scatter light forward, so with the sun behind them they shine rather than go dark.
 const THROUGH: f32 = 0.6;
 
+// What a card writes: its light over the HDR target, and its cover into the reactive mask that
+// keeps TAA's history short under it (ADR 0037).
+struct SpriteOut {
+    @location(0) color: vec4<f32>,
+    @location(1) reactive: vec4<f32>,
+};
+
 @fragment
-fn fs(i: VsOut) -> @location(0) vec4<f32> {
+fn fs(i: VsOut) -> SpriteOut {
+    let c = sprite_color(i);
+    return SpriteOut(c, vec4<f32>(c.a));
+}
+
+// A card drawn in the lit pass, where there is no reactive mask (a probe's face, FXAA).
+@fragment
+fn fs_plain(i: VsOut) -> @location(0) vec4<f32> {
+    return sprite_color(i);
+}
+
+fn sprite_color(i: VsOut) -> vec4<f32> {
     let s = sprites[i.index];
     let tex = textureSample(t_sprite, s_sprite, i.uv);
     let a = clamp(tex.a * s.colour.a, 0.0, 1.0);

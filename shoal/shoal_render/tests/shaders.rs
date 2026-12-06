@@ -11,21 +11,26 @@ const MODULES: &[(&str, &[&str])] = &[
     (
         "pbr",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect",
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "motion",
+            "shadows",
         ],
     ),
     (
         "pbr skinned",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "skin_pbr",
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "motion",
+            "shadows", "skin_pbr",
         ],
     ),
     (
         "clear",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "clear",
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "motion",
+            "shadows", "clear",
         ],
     ),
+    ("taa resolve", &["taa_common", "taa"]),
+    ("taa finish", &["taa_common", "taa_finish"]),
     ("sprites", &["common", "sprites", "lights"]),
     ("hiz", &["hiz"]),
     ("gtao", &["common", "screen", "screen_pass", "gtao"]),

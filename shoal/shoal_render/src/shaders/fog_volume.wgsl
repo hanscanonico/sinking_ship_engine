@@ -77,7 +77,8 @@ fn fog_lamps(frag: vec2<f32>, z: f32, p: vec3<f32>, to_eye: vec3<f32>) -> vec3<f
         }
         if (atten <= 0.0) { continue; }
         if (li.params.z >= 0.0) {
-            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz);
+            // Its disc unturned: the froxel's sample is scattered already (ADR 0037).
+            atten *= point_shadow_turned(u32(li.params.z), p - li.pos_range.xyz, 0.0);
         }
         col += li.color.rgb * (atten * cloud_hg(dot(-l, to_eye), air.fog_light.x));
     }
