@@ -28,8 +28,14 @@ fn rules() -> Arc<MatchRules> {
 /// A match on a ship (empty for the match data's) and a seed: its config and its schedule,
 /// made anew for each caller (a schedule answers one thread at a time).
 pub fn sim(ship: &str, seed: &str) -> (Arc<MatchConfig>, Arc<SinkSchedule>) {
+    sim_on(ship, seed, false)
+}
+
+/// A match as `sim` makes one, her sinking on the fast clock where `fast` asks it.
+pub fn sim_on(ship: &str, seed: &str, fast: bool) -> (Arc<MatchConfig>, Arc<SinkSchedule>) {
     let mut choices = MatchChoices::new();
     choices.ship = ship.into();
+    choices.fast = fast;
     let mut choices = choices.with_seed(seed);
     let config = choices.config(&rules(), None).expect("a config");
     let schedule = config.schedule();
