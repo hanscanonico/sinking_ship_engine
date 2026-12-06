@@ -11,6 +11,8 @@ pub mod lighting;
 mod lights;
 pub mod mesh;
 pub mod ocean;
+mod ocean_sim;
+pub mod ocean_spectrum;
 mod overlay;
 mod probe;
 mod record;

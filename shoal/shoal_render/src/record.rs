@@ -249,6 +249,10 @@ impl Renderer {
                     if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
                         self.targets.copy_depth(enc);
                     }
+                    // The sea's waves summed for this frame (ADR 0033), before the lit pass.
+                    if self.ocean.is_some() {
+                        self.ocean_gpu.simulate(&self.ctx.queue, enc, self.time);
+                    }
                     self.ssao_gpu.encode(
                         &self.ctx.queue,
                         enc,

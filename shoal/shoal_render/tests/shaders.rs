@@ -21,6 +21,8 @@ const MODULES: &[(&str, &[&str])] = &[
     ("ssao", &["common", "ssao"]),
     ("sky", &["common", "sky"]),
     ("ocean", &["common", "ocean"]),
+    ("ocean sim", &["ocean_sim"]),
+    ("ocean mips", &["ocean_mips"]),
     ("skin shadow", &["skin_shadow"]),
     ("clusters", &["clusters"]),
     ("exposure", &["exposure"]),

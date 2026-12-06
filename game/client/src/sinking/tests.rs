@@ -679,6 +679,8 @@ fn the_swell_ridden_is_the_oceans() {
     };
     let swell = swell_of(&ocean);
     assert_eq!(swell.waves.len(), ocean.waves().len());
+    // Every wave of the ocean's first cascade fits the swell's shares (ADR 0033).
+    assert_eq!(drawing::swell::MAX_WAVES, shoal_render::ocean::MAX_WAVES);
     for step in 0..20 {
         let at = glam::Vec2::new(step as f32 * 3.7 - 30.0, step as f32 * -1.3);
         let t = step as f32 * 0.9;
