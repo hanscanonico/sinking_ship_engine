@@ -21,9 +21,7 @@
 //! and where her cells' first water runs (WaterFronts), made from the whole timeline, is held
 //! only on the runs whose hull stays whole.
 //!
-//! Faces' answer on each `decks` line (`Faces::up_after`) is P3's: it has a test of its own
-//! here, ignored until Faces lands. C# runs the Titanic in its Slow category; here every run is
-//! a test of its own.
+//! C# runs the Titanic in its Slow category; here every run is a test of its own.
 
 mod common;
 
@@ -65,17 +63,11 @@ fn within(kind: &str) -> f64 {
 }
 
 macro_rules! runs {
-    ($($test:ident, $faces:ident, $run:literal;)*) => {
+    ($($test:ident, $run:literal;)*) => {
         $(
             #[test]
             fn $test() {
                 the_schedule_answers_as_godots($run);
-            }
-
-            #[test]
-            #[ignore = "needs Faces::up_after (P3)"]
-            fn $faces() {
-                faces_turn_as_godots($run);
             }
         )*
 
@@ -93,10 +85,10 @@ macro_rules! runs {
 }
 
 runs! {
-    steamer_open_sea_1701_answers_as_godots, steamer_open_sea_1701_turns_up_as_godots, "steamer_open_sea:1701";
-    steamer_coast_1701_answers_as_godots, steamer_coast_1701_turns_up_as_godots, "steamer_coast:1701";
-    freighter_coast_1701_answers_as_godots, freighter_coast_1701_turns_up_as_godots, "freighter_coast:1701";
-    titanic_open_sea_1701_answers_as_godots, titanic_open_sea_1701_turns_up_as_godots, "titanic_open_sea:1701";
+    steamer_open_sea_1701_answers_as_godots, "steamer_open_sea:1701";
+    steamer_coast_1701_answers_as_godots, "steamer_coast:1701";
+    freighter_coast_1701_answers_as_godots, "freighter_coast:1701";
+    titanic_open_sea_1701_answers_as_godots, "titanic_open_sea:1701";
 }
 
 /// A run's ship, her schedule handed Godot's choice, and what reads its poses.
@@ -370,7 +362,11 @@ fn the_schedule_answers_as_godots(run: &str) {
                 if whole {
                     assert_eq!(surfaces.highest_platform(pose), int(said[3]), "{line}");
                     assert_eq!(surfaces.sunk(pose, 0.5), said[4] == "1", "{line}");
-                    // said[5], Faces' up: faces_turn_as_godots.
+                    assert_eq!(
+                        Faces::up_after(pose, sim::faces::Up::Deck as i32, rules.brace_holds_to),
+                        int(said[5]),
+                        "{line}"
+                    );
                     let flooded: String = (0..surfaces.count().min(60))
                         .map(|surface| {
                             if surfaces.flooded(surface, pose) {
@@ -424,25 +420,6 @@ fn the_schedule_answers_as_godots(run: &str) {
             *worst < within(kind),
             "{run}: {kind} off by {worst:e} ({})",
             tally.place[kind]
-        );
-    }
-}
-
-/// The `decks` lines' Faces column: the face that is up after each pose, from the deck,
-/// keeping to the rules' brace (P3's Faces).
-fn faces_turn_as_godots(run: &str) {
-    let ran = Ran::new(run);
-    for line in Ran::lines(run) {
-        let said = words(&line);
-        if said[0] != "decks" || tick_of(&said) >= ran.parts {
-            continue;
-        }
-
-        let pose = ran.schedule.pose_at(tick_of(&said));
-        assert_eq!(
-            Faces::up_after(&pose, sim::faces::Up::Deck as i32, ran.rules.brace_holds_to),
-            int(said[5]),
-            "{line}"
         );
     }
 }

@@ -1,16 +1,16 @@
 //! BotProfileTests' cases that need the profile's own helpers (its loads are in
 //! `data_loaders.rs`): every tier validates, every knob that makes a bot better moves the same
 //! way, a knob out of range is named, the spar margin fades, a big ship thinks less often.
-//! The bonus range on a real hull's length waits for P1's `ShipStructure::length`, and the
-//! zones of the steamer's and Small Titanic's walk graphs for P3's Surfaces.
+//! The bonus range on a real hull's length waits for P1's `ShipStructure::length`.
 
 mod common;
 
 use std::path::Path;
 use std::sync::Arc;
 
-use sim::ai::BotProfile;
+use sim::ai::{BotProfile, WalkGraph};
 use sim::data::{DataFiles, RulesLoaders};
+use sim::Shared;
 
 fn root() -> String {
     common::data_root().to_string_lossy().into_owned()
@@ -307,5 +307,17 @@ fn bots_think_less_often_only_past_the_big_ship_zones() {
         let big = profile.for_ship(profile.big_ship_zones + 1);
         assert_eq!(big.think_period, profile.big_ship_think_period, "{name}");
         assert_ne!(profile.think_period, big.think_period, "{name}");
+
+        // The steamer's and the Small Titanic's bots think as ever.
+        for ship in ["steamer", "small_titanic"] {
+            let layout = Arc::new(common::deck::layout(ship));
+            let surfaces = Shared::new(common::deck::surfaces(&layout));
+            let zones =
+                WalkGraph::new(layout, surfaces, Arc::new(common::deck::rules())).zone_count();
+            assert!(
+                Arc::ptr_eq(&profile.for_ship(zones), &profile),
+                "{name} on {ship}'s {zones} zones"
+            );
+        }
     }
 }

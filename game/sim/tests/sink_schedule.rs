@@ -861,7 +861,6 @@ fn mirrored_scenario_also_goes_under() {
 }
 
 #[test]
-#[ignore = "needs Faces (P3): MatchSim::create builds her Faces"]
 fn mirrored_scenario_s_match_ends_once_she_is_under() {
     // MirroredScenarioAlsoGoesUnder's match.
     let layout = data::layout("steamer");

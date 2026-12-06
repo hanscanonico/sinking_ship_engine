@@ -1,0 +1,309 @@
+//! BotFootingTests: what a bot's footing finds round it: water, open edges and the trench
+//! between two decks, looked for at the edge margin and further out.
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{deck, matches, sims};
+use sim::ai::{BotFooting, BotProfile, WalkGraph};
+use sim::sink_scenario::SinkScenario;
+use sim::{
+    Rect2, SeatRules, SeedStreams, Shared, ShipLayout, ShipPlatform, ShipPose, ShipRailing,
+    SinkSchedule, Surfaces, Vec2, Vec3,
+};
+
+fn bot() -> BotProfile {
+    BotProfile::for_tier(&deck::root(), "normal")
+        .unwrap()
+        .expect("normal")
+}
+
+/// Platforms of a layout at a freeboard, over these areas and heights.
+fn decks(areas: &[(Rect2, f64)]) -> ShipLayout {
+    let mut layout = ShipLayout {
+        freeboard: 3.0,
+        ..ShipLayout::default()
+    };
+    for &(area, height) in areas {
+        layout.platforms.push(ShipPlatform {
+            area,
+            height,
+            ..ShipPlatform::default()
+        });
+    }
+
+    layout
+}
+
+/// Two decks 20 × 6 m at one height, 0.5 m apart across x = 0…0.5: a trench, with floor
+/// beyond it.
+fn trenched() -> ShipLayout {
+    decks(&[
+        (Rect2::from_xywh(-20.0, -3.0, 20.0, 6.0), 0.0),
+        (Rect2::from_xywh(0.5, -3.0, 20.0, 6.0), 0.0),
+    ])
+}
+
+/// A deck 20 × 10 m at the main deck and a well 2 × 2 m 4 m under it.
+fn welled() -> ShipLayout {
+    decks(&[
+        (Rect2::from_xywh(-10.0, -5.0, 20.0, 10.0), 0.0),
+        (Rect2::from_xywh(-1.0, -1.0, 2.0, 2.0), -4.0),
+    ])
+}
+
+/// A layout's Surfaces and its walk graph.
+fn graph_of(layout: ShipLayout) -> (Shared<Surfaces>, Shared<WalkGraph>) {
+    let layout = Arc::new(layout);
+    let surfaces = Shared::new(deck::surfaces(&layout));
+    let graph = Shared::new(WalkGraph::new(
+        layout,
+        surfaces.clone(),
+        Arc::new(deck::rules()),
+    ));
+    (surfaces, graph)
+}
+
+fn footing(surfaces: &Shared<Surfaces>, graph: &Shared<WalkGraph>) -> BotFooting {
+    BotFooting::new(
+        surfaces.clone(),
+        graph.clone(),
+        Arc::new(deck::rules()),
+        bot().edge_margin_m,
+        0.0,
+    )
+}
+
+fn schedule(scenario: SinkScenario, freeboard: f64) -> SinkSchedule {
+    SinkSchedule::new(
+        Arc::new(scenario),
+        freeboard,
+        Some(SeedStreams::derive(1, "sink")),
+        None,
+        None,
+        None,
+        Some(deck::root()),
+    )
+}
+
+fn calm(freeboard: f64) -> Arc<ShipPose> {
+    schedule(sims::calm(), freeboard).pose_at(0)
+}
+
+/// The share of her deck area under water under a pose, platform by platform, with nothing
+/// cached: what WalkGraph.FloodedShare must answer.
+fn share(graph: &Shared<WalkGraph>, surfaces: &Shared<Surfaces>, pose: &ShipPose) -> f64 {
+    let mut flooded = 0.0;
+    let mut whole = 0.0;
+    let surfaces = surfaces.borrow();
+    for platform in 0..surfaces.platform_count() {
+        let area = graph.borrow().platform_area(platform);
+        whole += area;
+        flooded += if surfaces.flooded(platform, pose) {
+            area
+        } else {
+            0.0
+        };
+    }
+
+    if whole > 0.0 {
+        flooded / whole
+    } else {
+        0.0
+    }
+}
+
+#[test]
+fn the_look_further_out_finds_a_trench_with_floor_beyond_it() {
+    let (surfaces, graph) = graph_of(trenched());
+    let footing = footing(&surfaces, &graph);
+    let pose = calm(3.0);
+    let step = deck::rules().step_height;
+    let reach = 1.8;
+    let by_the_trench = Vec3::new(-0.4, 0.0, 0.0);
+    for index in 0..BotFooting::PROBES {
+        let direction = BotFooting::probe(index);
+        let probe = by_the_trench + (Vec3::new(direction.x, 0.0, direction.y) * reach);
+        assert_ne!(
+            surfaces.borrow().under(probe, step, Surfaces::NONE),
+            Surfaces::NONE,
+            "every probe lands on a deck"
+        );
+    }
+
+    assert!(
+        surfaces.borrow().drops(
+            by_the_trench,
+            by_the_trench + Vec3::new(reach, 0.0, 0.0),
+            step
+        ),
+        "though the walk across drops into the trench"
+    );
+    assert!(
+        footing.danger_within(by_the_trench, &pose, reach),
+        "the trench is an edge"
+    );
+    assert!(
+        !footing.danger_within(Vec3::new(-6.0, 0.0, 0.0), &pose, reach),
+        "a whole deck has none"
+    );
+}
+
+/// A small platform flooded floods little of her: the share under water is of her deck area,
+/// not of her platforms.
+#[test]
+fn the_share_flooded_is_of_her_deck_area() {
+    let (surfaces, graph) = graph_of(welled());
+    let pose = calm(3.0);
+    assert!(!surfaces.borrow().flooded(0, &pose), "the deck is dry");
+    assert!(surfaces.borrow().flooded(1, &pose), "the well is under");
+    let flooded = footing(&surfaces, &graph).flooded_share(&pose);
+    assert!((flooded - (4.0 / 204.0)).abs() <= 1e-6, "the well's area");
+}
+
+/// The share is worked out once per pose and shared by every footing on the graph: the cached
+/// answer is the loop's, and a new pose is worked out afresh, never the last one's.
+#[test]
+fn the_share_flooded_is_worked_out_again_for_a_new_pose() {
+    let (surfaces, graph) = graph_of(welled());
+    let one = footing(&surfaces, &graph);
+    let other = footing(&surfaces, &graph);
+    let calm = calm(3.0);
+    let near = |a: f64, b: f64| (a - b).abs() <= 1e-9;
+    assert!(
+        near(one.flooded_share(&calm), share(&graph, &surfaces, &calm)),
+        "the loop's"
+    );
+    assert!(
+        near(other.flooded_share(&calm), 4.0 / 204.0),
+        "shared, the well's area"
+    );
+    let sunk = schedule(sims::calm(), -1.0).pose_at(0);
+    assert!(surfaces.borrow().flooded(0, &sunk), "the deck is under");
+    assert!(
+        near(share(&graph, &surfaces, &sunk), 1.0),
+        "all of her, by the loop"
+    );
+    assert!(
+        near(one.flooded_share(&sunk), 1.0),
+        "worked out again, not the calm's"
+    );
+    assert!(
+        near(other.flooded_share(&calm), 4.0 / 204.0),
+        "and again on going back"
+    );
+}
+
+/// A deck in two pieces side by side, the railing along the outer one's edge: a walk from the
+/// inner one out to the side meets that railing, not a drop (#148).
+#[test]
+fn a_railing_on_the_next_piece_of_deck_stops_the_walk_to_the_edge() {
+    let mut layout = decks(&[
+        (Rect2::from_xywh(-10.0, -3.0, 20.0, 3.0), 0.0),
+        (Rect2::from_xywh(-10.0, 0.0, 20.0, 2.0), 0.0),
+    ]);
+    layout.railings = vec![ShipRailing {
+        platform: 1,
+        from: Vec2::new(-10.0, 2.0),
+        to: Vec2::new(10.0, 2.0),
+    }];
+    let (surfaces, graph) = graph_of(layout);
+    let footing = footing(&surfaces, &graph);
+    let pose = calm(3.0);
+    let inner = Vec3::new(0.0, 0.0, -1.0);
+    assert_eq!(
+        footing.edge_toward(inner, 0, Vec2::DOWN, 4.0, &pose, false),
+        f64::INFINITY,
+        "railed"
+    );
+    assert!(
+        footing.edge_toward(inner, 0, Vec2::DOWN, 4.0, &pose, true) < f64::INFINITY,
+        "over it"
+    );
+}
+
+/// A bot with Sure footing still gets uphill of its target before it shoves, on a deck listing
+/// past the brawl rules' grip angle and under its own (#341).
+#[test]
+fn a_sure_footed_bot_gets_uphill_of_its_target_past_the_brawl_rules_grip() {
+    let layout = deck::layout("flat_deck");
+    let freeboard = layout.freeboard;
+    let (surfaces, graph) = graph_of(layout);
+    let rules = Arc::new(deck::rules());
+    let heel = (rules.grip_angle_deg + matches::sure_footing().grip_angle_deg) * 0.5;
+    let pose = schedule(sims::tilted(0.0, heel), freeboard).pose_at(0);
+    assert!(
+        (pose.slope_deg() - heel).abs() <= 0.5,
+        "listing between the two grip angles"
+    );
+    let below = Vec3::new(0.0, 0.0, 2.0);
+    let target = Vec3::new(0.0, 0.0, 0.0);
+    for sure in [false, true] {
+        let mut footing = footing(&surfaces, &graph);
+        let bonuses = if sure {
+            vec![matches::sure_footing()]
+        } else {
+            Vec::new()
+        };
+        footing.seat_rules = Arc::new(SeatRules::of(&rules, None, Some(&bonuses)));
+        assert_eq!(
+            footing.slides(&pose),
+            !sure,
+            "Sure footing {sure}: the deck pulls it"
+        );
+        let at = footing.approach(below, target, &pose);
+        assert!(
+            at.z < target.z,
+            "Sure footing {sure}: round to its uphill side first"
+        );
+    }
+}
+
+/// A bot standing in water grips the deck less, as a body does (#620): on a deck listing under
+/// the grip angle it finds the deck pulling it where the sea stands 0.1 m deep over its floor,
+/// and holding it where the floor is dry.
+#[test]
+fn a_bot_standing_in_water_finds_the_deck_pulling_it() {
+    let layout = sims::low_deck(0.4);
+    let freeboard = layout.freeboard;
+    let (surfaces, graph) = graph_of(layout);
+    let rules = deck::rules();
+    let heel = rules.grip_angle_deg - 2.0;
+    let sinking = sims::scenario_of(&[[0.0, freeboard, 0.0, heel]], 0.0);
+    let pose = schedule(sinking, freeboard).pose_at(0);
+    let mut footing = footing(&surfaces, &graph);
+    let mut wet = Vec3::INF;
+    let mut dry = Vec3::INF;
+    for step in -25..26 {
+        let feet = Vec3::new(0.0, 0.0, step as f64 * 0.1).held();
+        let depth = pose.water_height(feet);
+        let is_wet = surfaces.borrow().wet(feet, &pose);
+        if (depth - 0.1).abs() < 0.05 && is_wet {
+            wet = feet;
+        } else if !is_wet {
+            dry = feet;
+        }
+    }
+
+    assert_ne!(
+        wet,
+        Vec3::INF,
+        "the sea stands about 0.1 m deep somewhere on her deck"
+    );
+    assert_ne!(dry, Vec3::INF, "and somewhere it is dry");
+    assert!(
+        !footing.slides(&pose),
+        "before it stands anywhere, by the dry grip"
+    );
+    let on = surfaces
+        .borrow()
+        .under(wet, rules.step_height, Surfaces::NONE);
+    footing.stand(wet, on, &pose);
+    assert!(footing.slides(&pose), "0.1 m deep, the deck pulls it");
+    let on = surfaces
+        .borrow()
+        .under(dry, rules.step_height, Surfaces::NONE);
+    footing.stand(dry, on, &pose);
+    assert!(!footing.slides(&pose), "dry, it holds");
+}

@@ -4,7 +4,7 @@
 //! covers it.
 //!
 //! SameSeedSameFrontsAndARestoredMatchGoesOnTheSame is two tests here: the schedule's half,
-//! and the match it plays, which waits for P3's Faces.
+//! and the match it plays.
 
 mod common;
 
@@ -356,7 +356,6 @@ fn same_seed_same_fronts() {
 }
 
 #[test]
-#[ignore = "needs Faces (P3): a MatchSim builds her Faces"]
 fn a_restored_match_goes_on_the_same() {
     let config = steamer_config();
     let again = steamer_config();

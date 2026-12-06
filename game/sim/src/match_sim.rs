@@ -884,9 +884,6 @@ impl MatchSim {
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
         let grabbing = std::mem::take(&mut self.grabbing);
         if !grabbing.is_empty() {
-            // GrabReach reads props as a list that may hold none (C#'s IReadOnlyList<PropState?>).
-            let mut props: Vec<Option<PropState>> =
-                self.state.props.iter().cloned().map(Some).collect();
             for &seat in &grabbing {
                 let here = self.here();
                 let height = self
@@ -902,7 +899,7 @@ impl MatchSim {
                         height,
                         self.hands[seat as usize],
                         &self.state.bonuses,
-                        &props,
+                        &self.state.props,
                         &surfaces,
                     )
                 };
@@ -913,7 +910,6 @@ impl MatchSim {
                 } else if press.let_go != -1 {
                     events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
                     self.let_go(seat, tick, events);
-                    props = self.state.props.iter().cloned().map(Some).collect();
                 } else if press.prop != -1 {
                     let point = self.state.props[press.prop as usize].pos;
                     self.claim(&mut claims, press.prop, seat, point);

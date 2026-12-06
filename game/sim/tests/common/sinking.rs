@@ -368,3 +368,32 @@ pub fn pinned_seed(name: &str) -> i64 {
         .map(|pair| pair.items[1].text.parse().expect("a whole number"))
         .unwrap_or_else(|| panic!("no pinned seed called {name}"))
 }
+
+/// Sims.Breaking: a match of the weak hull on her pinned breaks_in_two seed, which parts her in
+/// two (MatchConfig.FromRules on steamer_weak), with no countdown.
+pub fn breaking(seats: i32, bonus_rules: Option<Arc<sim::BonusRules>>) -> MatchConfig {
+    let rules = Arc::new(match_rules("default"));
+    let mut made = MatchConfig::from_rules(
+        &rules,
+        pinned_seed("breaks_in_two"),
+        seats,
+        "steamer_weak",
+        Some(&fleet()),
+    );
+    made.countdown_ticks = 0;
+    made.bonus_rules = bonus_rules;
+    made
+}
+
+/// TestData.AfterParting: the tick some seconds after a schedule's hull first parts; -1 when it
+/// never does.
+pub fn after_parting(schedule: &sim::SinkSchedule, seconds: f64) -> i32 {
+    let timeline = schedule.timeline().expect("a physical sinking");
+    for happened in &timeline.events {
+        if happened.kind == sim::sinking::sink_timeline::EventKind::Parted {
+            return schedule.physics_tick(happened.seconds) + sim::Ticks::from_seconds(seconds);
+        }
+    }
+
+    -1
+}
