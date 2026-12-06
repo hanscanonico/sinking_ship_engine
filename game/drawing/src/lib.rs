@@ -40,6 +40,7 @@ pub mod front_mask;
 pub mod furniture_fittings;
 pub mod furniture_kind;
 pub mod gear_fittings;
+pub mod ghost_walk;
 pub mod head_knee;
 pub mod hold_fittings;
 pub mod house_trim;
@@ -79,6 +80,7 @@ pub mod sign_font;
 pub mod skirt_hang;
 pub mod stair_fittings;
 pub mod vent_fittings;
+pub mod view_cameras;
 pub mod view_kick;
 pub mod waist_lids;
 
