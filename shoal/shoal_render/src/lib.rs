@@ -241,6 +241,9 @@ struct Batch {
 
 pub struct Renderer {
     pub ctx: GpuContext,
+    /// How long the last frame `render_with` drew took to record on the CPU (culling, sorting,
+    /// instances, passes), apart from waiting for its target.
+    pub encoded_in: std::time::Duration,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     output_format: wgpu::TextureFormat,
     width: u32,
@@ -255,6 +258,9 @@ pub struct Renderer {
     instances: wgpu::Buffer,
     instance_capacity: u64,
     instance_scratch: Vec<InstanceU>,
+    /// The last frame's batch order and a hash of the (material, mesh) of each item it was
+    /// worked out for: a frame drawing the same items in the same order reuses it.
+    order_cache: (u64, Vec<u32>),
 
     frame_layout: wgpu::BindGroupLayout,
     frame_bind_group: wgpu::BindGroup,
@@ -943,6 +949,7 @@ impl Renderer {
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
             ctx,
+            encoded_in: std::time::Duration::ZERO,
             surface_config,
             output_format,
             width,
@@ -955,6 +962,7 @@ impl Renderer {
             instances,
             instance_capacity,
             instance_scratch: Vec::new(),
+            order_cache: (0, Vec::new()),
             frame_layout,
             frame_bind_group,
             material_layout,
@@ -1405,6 +1413,9 @@ impl Renderer {
     ) -> Prepared {
         // One parallel pass over the items: bounding sphere, which passes see it (bit 0 the
         // camera, bit 1 + c shadow cascade c) and its instance data.
+        let clock = std::time::Instant::now();
+        let mut marks: Vec<(&str, f64)> = Vec::new();
+        let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
         let cam_f = cull::Frustum::new(&self.view_proj, true);
         let cascade_f: Vec<cull::Frustum> = if self.sun_casts {
             self.cascade_mats
@@ -1446,18 +1457,79 @@ impl Renderer {
                 },
             }
         });
+        mark("seen");
         stats.culled = seen.iter().filter(|v| v.mask & 1 == 0).count() as u32;
-        // Batch order: by material then mesh, the item index breaking ties.
-        let mut keys: Vec<u128> = items
-            .iter()
-            .enumerate()
-            .map(|(i, it)| {
-                ((it.material.0 as u128) << 64) | ((it.mesh.0 as u128) << 32) | i as u128
+        // Batch order: by material then mesh, the item index breaking ties. The same items as
+        // last frame (her body and fittings, drawn every frame) keep last frame's order.
+        let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
+        for it in items {
+            hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
+                .wrapping_mul(0x0000_0100_0000_01b3);
+        }
+        if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
+            let mut keys: Vec<u128> = items
+                .iter()
+                .enumerate()
+                .map(|(i, it)| {
+                    ((it.material.0 as u128) << 64) | ((it.mesh.0 as u128) << 32) | i as u128
+                })
+                .collect();
+            keys.sort_unstable();
+            self.order_cache = (hash, keys.iter().map(|k| *k as u32).collect());
+        }
+        let order = std::mem::take(&mut self.order_cache.1);
+        mark("sorted");
+        // Each pass's instances and batches in one scan of the order: an item goes into every
+        // pass that sees it (the camera's, then each shadow cascade's). The masks are read
+        // from their own compact array; an item's instance is copied only where it is seen.
+        let masks: Vec<u8> = seen.iter().map(|v| v.mask).collect();
+        let mut built: Vec<(Vec<InstanceU>, Vec<Batch>)> = (0..1 + CASCADES)
+            .map(|pass| {
+                let room = if pass == 0 {
+                    items.len() / 4
+                } else {
+                    items.len() / 2
+                };
+                (Vec::with_capacity(room), Vec::new())
             })
             .collect();
-        keys.sort_unstable();
-        let order: Vec<u32> = keys.iter().map(|k| *k as u32).collect();
+        for &i in &order {
+            let mut mask = masks[i as usize];
+            if mask == 0 {
+                continue;
+            }
+            let it = &items[i as usize];
+            let inst = seen[i as usize].inst;
+            while mask != 0 {
+                let pass = mask.trailing_zeros() as usize;
+                mask &= mask - 1;
+                let (instances, batches) = &mut built[pass];
+                instances.push(inst);
+                let n = instances.len() as u32 - 1;
+                match batches.last_mut() {
+                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
+                    _ => batches.push(Batch {
+                        mesh: it.mesh,
+                        material: it.material,
+                        start: n,
+                        count: 1,
+                    }),
+                }
+            }
+        }
         self.instance_scratch.clear();
+        let mut passes: Vec<Vec<Batch>> = Vec::with_capacity(1 + CASCADES);
+        for (pass, (instances, mut batches)) in built.into_iter().enumerate() {
+            let offset = self.instance_scratch.len() as u32;
+            for b in &mut batches {
+                b.start += offset;
+            }
+            if pass > 0 {
+                stats.shadow_instances += instances.len() as u32;
+            }
+            self.instance_scratch.extend_from_slice(&instances);
+            passes.push(batches);
+        }
         let push = |scratch: &mut Vec<InstanceU>, batches: &mut Vec<Batch>, i: u32| {
             let it = &items[i as usize];
             scratch.push(seen[i as usize].inst);
@@ -1472,20 +1544,7 @@ impl Renderer {
                 }),
             }
         };
-        let mut passes: Vec<Vec<Batch>> = Vec::with_capacity(1 + CASCADES);
-        for pass in 0..1 + CASCADES {
-            let bit = 1u8 << pass;
-            let mut batches: Vec<Batch> = Vec::new();
-            for &i in &order {
-                if seen[i as usize].mask & bit != 0 {
-                    push(&mut self.instance_scratch, &mut batches, i);
-                    if pass > 0 {
-                        stats.shadow_instances += 1;
-                    }
-                }
-            }
-            passes.push(batches);
-        }
+        mark("passes");
         let main = passes.remove(0);
         let shadow = passes;
         // Cube faces being redrawn this frame: what casts within the light's reach, found
@@ -1506,6 +1565,8 @@ impl Renderer {
                 })
                 .collect()
         });
+        self.order_cache.1 = order;
+        mark("faces culled");
         let mut face_batches = Vec::with_capacity(faces.len());
         for list in face_items {
             let mut batches: Vec<Batch> = Vec::new();
@@ -1515,6 +1576,7 @@ impl Renderer {
             face_batches.push(batches);
         }
 
+        mark("faces");
         // Skinned items follow, batched the same way; the palette offset rides in the
         // normal matrix's unused fourth column.
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
@@ -1577,6 +1639,13 @@ impl Renderer {
                 &self.instances,
                 0,
                 bytemuck::cast_slice(&self.instance_scratch),
+            );
+        }
+        mark("written");
+        if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
+            eprintln!(
+                "shoal prepare: {marks:?}, {} instances",
+                self.instance_scratch.len()
             );
         }
         Prepared {
@@ -2068,7 +2137,10 @@ impl Renderer {
         stats.lights = lf.lights;
         stats.shadowed_lights = lf.shadowed;
         stats.shadow_faces_drawn = lf.faces.len() as u32;
+        let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
+        let t_prep = std::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+        let prepared = t_prep.elapsed();
         let mut enc = self
             .ctx
             .device
@@ -2077,6 +2149,7 @@ impl Renderer {
             });
 
         self.encode_shadows(&mut enc, &lf.faces, &prep, CASCADES, &mut stats);
+        let shadowed = t_prep.elapsed();
         self.encode_depth(
             &mut enc,
             &prep,
@@ -2097,6 +2170,15 @@ impl Renderer {
 
         self.exposure_gpu
             .meter(&self.ctx.queue, &mut enc, &self.exposure, dt);
+        if profile {
+            eprintln!(
+                "shoal: prepare {:.2} ms, shadows {:.2} ms, depth+ssao+lit {:.2} ms; {} items",
+                prepared.as_secs_f64() * 1e3,
+                (shadowed - prepared).as_secs_f64() * 1e3,
+                (t_prep.elapsed() - shadowed).as_secs_f64() * 1e3,
+                items.len()
+            );
+        }
 
         // Bloom: down the chain, then back up adding each level into the one above.
         let levels = self.bloom.mip_views.len();
@@ -2201,7 +2283,9 @@ impl Renderer {
             format: Some(self.output_format),
             ..Default::default()
         });
+        let encoding = std::time::Instant::now();
         let (cmd, stats) = self.encode(items, cam, light, &view);
+        self.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
         self.ctx.queue.submit([cmd, over]);
         self.ctx.queue.present(frame);

@@ -303,10 +303,11 @@ impl Game for Play {
         });
         if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
             eprintln!(
-                "scene {:.2} ms, people {:.2} ms, render {:.2} ms",
+                "scene {:.2} ms, people {:.2} ms, render {:.2} ms (recording {:.2} ms)",
                 scened.as_secs_f64() * 1e3,
                 (posed - scened).as_secs_f64() * 1e3,
-                (clock.elapsed() - posed).as_secs_f64() * 1e3
+                (clock.elapsed() - posed).as_secs_f64() * 1e3,
+                r.encoded_in.as_secs_f64() * 1e3
             );
         }
         self.frames += 1;
