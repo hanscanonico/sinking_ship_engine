@@ -444,9 +444,26 @@ fn compute_pass(
 /// The tables' and volumes' texel format.
 const AIR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
-/// The frame group's bindings of the air (`common.wgsl`): its uniform, the transmittance and
-/// sky-view tables, the aerial perspective and fog volumes, their sampler, the sky's SH.
-pub(crate) const FRAME_BINDINGS: [u32; 7] = [20, 21, 22, 23, 24, 25, 26];
+/// The frame group's bindings of the air (`common.wgsl`; 15 to 21 are the screen's, ADR 0036):
+/// its uniform, the transmittance and sky-view tables, the aerial perspective and fog volumes,
+/// their sampler, the sky's SH. The multiple-scattering table is bound in the air step only.
+const B_AIR: u32 = 22;
+const B_TRANSMITTANCE: u32 = 23;
+const B_SKY_VIEW: u32 = 24;
+const B_AERIAL: u32 = 25;
+const B_FOG: u32 = 26;
+const B_SAMPLER: u32 = 27;
+const B_SH: u32 = 28;
+const B_MULTI: u32 = 29;
+pub(crate) const FRAME_BINDINGS: [u32; 7] = [
+    B_AIR,
+    B_TRANSMITTANCE,
+    B_SKY_VIEW,
+    B_AERIAL,
+    B_FOG,
+    B_SAMPLER,
+    B_SH,
+];
 
 impl AirGpu {
     /// The air's tables and passes. The fog's passes read the frame's `globals`, the sun's
@@ -532,7 +549,7 @@ impl AirGpu {
                 device,
                 &air_module,
                 "transmittance",
-                &[(20, Bind::Uniform(&uniform))],
+                &[(B_AIR, Bind::Uniform(&uniform))],
                 &[(0, Bind::Store(&transmittance, D2))],
             ),
             multi: compute_pass(
@@ -540,9 +557,9 @@ impl AirGpu {
                 &air_module,
                 "multi_scattering",
                 &[
-                    (20, Bind::Uniform(&uniform)),
-                    (21, Bind::Texture(&transmittance, D2)),
-                    (25, Bind::Sampler(&sampler)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_TRANSMITTANCE, Bind::Texture(&transmittance, D2)),
+                    (B_SAMPLER, Bind::Sampler(&sampler)),
                 ],
                 &[(0, Bind::Store(&multi, D2))],
             ),
@@ -551,10 +568,10 @@ impl AirGpu {
                 &air_module,
                 "sky_view",
                 &[
-                    (20, Bind::Uniform(&uniform)),
-                    (21, Bind::Texture(&transmittance, D2)),
-                    (25, Bind::Sampler(&sampler)),
-                    (27, Bind::Texture(&multi, D2)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_TRANSMITTANCE, Bind::Texture(&transmittance, D2)),
+                    (B_SAMPLER, Bind::Sampler(&sampler)),
+                    (B_MULTI, Bind::Texture(&multi, D2)),
                 ],
                 &[(0, Bind::Store(&sky_view, D2))],
             ),
@@ -564,10 +581,10 @@ impl AirGpu {
                 "sky_sh",
                 &[
                     (0, Bind::Uniform(globals)),
-                    (20, Bind::Uniform(&uniform)),
-                    (21, Bind::Texture(&transmittance, D2)),
-                    (22, Bind::Texture(&sky_view, D2)),
-                    (25, Bind::Sampler(&sampler)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_TRANSMITTANCE, Bind::Texture(&transmittance, D2)),
+                    (B_SKY_VIEW, Bind::Texture(&sky_view, D2)),
+                    (B_SAMPLER, Bind::Sampler(&sampler)),
                 ],
                 &[(2, Bind::Storage(&sh, true))],
             ),
@@ -577,10 +594,10 @@ impl AirGpu {
                 "aerial",
                 &[
                     (0, Bind::Uniform(globals)),
-                    (20, Bind::Uniform(&uniform)),
-                    (21, Bind::Texture(&transmittance, D2)),
-                    (25, Bind::Sampler(&sampler)),
-                    (27, Bind::Texture(&multi, D2)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_TRANSMITTANCE, Bind::Texture(&transmittance, D2)),
+                    (B_SAMPLER, Bind::Sampler(&sampler)),
+                    (B_MULTI, Bind::Texture(&multi, D2)),
                 ],
                 &[(1, Bind::Store(&aerial, D3))],
             ),
@@ -598,8 +615,8 @@ impl AirGpu {
                     (9, Bind::Storage(&lights.slots_buf, false)),
                     (10, Bind::Uniform(&lights.grid_buf)),
                     (11, Bind::Depth(&lights.atlas_view, D2)),
-                    (20, Bind::Uniform(&uniform)),
-                    (26, Bind::Storage(&sh, false)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_SH, Bind::Storage(&sh, false)),
                 ],
                 &[(0, Bind::Store(&scatter, D3))],
             ),
@@ -607,7 +624,7 @@ impl AirGpu {
                 device,
                 &fog_module,
                 "integrate",
-                &[(0, Bind::Uniform(globals)), (20, Bind::Uniform(&uniform))],
+                &[(0, Bind::Uniform(globals)), (B_AIR, Bind::Uniform(&uniform))],
                 &[(1, Bind::Texture(&scatter, D3)), (2, Bind::Store(&fog, D3))],
             ),
         };

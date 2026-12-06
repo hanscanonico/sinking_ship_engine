@@ -26,7 +26,7 @@ backdrop.
      itself changes (haze, albedo);
    - the sky-view table, 192 × 108 (Hillaire's latitude mapping, azimuth from the sun), 32
      steps a texel, the planet's shadow and the multiple scattering's table in it;
-   - the sky's irradiance as nine SH coefficients (`air_sh`, binding 26), from 512 directions of
+   - the sky's irradiance as nine SH coefficients (`air_sh`, binding 28), from 512 directions of
      the sky-view table and the sea's diffuse light under the horizon; `sh_irradiance` reads
      them. `Globals.sh` stays, unused (zeros);
    - the aerial perspective, 32 × 32 × 32 over the frustum to `AERIAL_FAR` (32 km), slices on
@@ -72,7 +72,7 @@ backdrop.
    the air's own light is already in the table. A probe face's capture keeps the analytic
    height fog (`fog_height`): its view is not the frustum's.
 
-The frame bind group gains bindings 20 to 26 (the `Air` uniform, transmittance, sky view,
+The frame bind group gains bindings 22 to 28 (the `Air` uniform, transmittance, sky view,
 aerial, fog, a sampler, the SH); the air step's own groups are its business.
 
 ## Consequences

@@ -932,7 +932,7 @@ impl Renderer {
                 texture_entry(12, wgpu::TextureViewDimension::Cube),
                 uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
                 sampler_entry(14, wgpu::SamplerBindingType::Filtering),
-                // The air (ADR 0035): bindings 20 to 26.
+                // The air (ADR 0035): bindings 22 to 28.
                 air_entries[0],
                 air_entries[1],
                 air_entries[2],
@@ -1655,7 +1655,7 @@ impl Renderer {
                     binding: 14,
                     resource: wgpu::BindingResource::Sampler(&probe.sampler),
                 },
-                // The air (ADR 0035): bindings 20 to 26.
+                // The air (ADR 0035): bindings 22 to 28.
                 a0,
                 a1,
                 a2,

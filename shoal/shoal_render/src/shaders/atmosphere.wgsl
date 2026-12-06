@@ -4,7 +4,7 @@
 // the world's up its zenith there. The sky tables hold light over `air.sun.w` (atmosphere.rs's
 // sky_scale), so their half floats hold the noon sky and the deep twilight's alike.
 
-@group(0) @binding(27) var air_multi: texture_2d<f32>;
+@group(0) @binding(29) var air_multi: texture_2d<f32>;
 @group(1) @binding(0) var air_out: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var air_out3: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(2) var<storage, read_write> air_sh_out: array<vec4<f32>, 9>;

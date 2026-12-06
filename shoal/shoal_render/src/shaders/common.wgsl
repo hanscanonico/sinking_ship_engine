@@ -340,13 +340,13 @@ struct Air {
     volume: vec4<f32>,      // x = fog near, y = fog far, z = aerial perspective far (m), w = fog slices
     fog_light: vec4<f32>,   // x = the fog's phase asymmetry, y = its albedo, z = the sun's gain in it, w = the lamps'
 };
-@group(0) @binding(20) var<uniform> air: Air;
-@group(0) @binding(21) var air_transmittance: texture_2d<f32>;
-@group(0) @binding(22) var air_sky_view: texture_2d<f32>;
-@group(0) @binding(23) var air_aerial: texture_3d<f32>;
-@group(0) @binding(24) var air_fog: texture_3d<f32>;
-@group(0) @binding(25) var air_sampler: sampler;
-@group(0) @binding(26) var<storage, read> air_sh: array<vec4<f32>, 9>;
+@group(0) @binding(22) var<uniform> air: Air;
+@group(0) @binding(23) var air_transmittance: texture_2d<f32>;
+@group(0) @binding(24) var air_sky_view: texture_2d<f32>;
+@group(0) @binding(25) var air_aerial: texture_3d<f32>;
+@group(0) @binding(26) var air_fog: texture_3d<f32>;
+@group(0) @binding(27) var air_sampler: sampler;
+@group(0) @binding(28) var<storage, read> air_sh: array<vec4<f32>, 9>;
 
 // The sun's disc darkens toward its limb as this power of the limb's cosine, per primary.
 const SUN_LIMB: vec3<f32> = vec3<f32>(0.397, 0.503, 0.652);
