@@ -3,17 +3,13 @@
 //! held up evenly bends it by PL/8 there; a load at one end, held up by a lift that grows toward
 //! it as a trimmed box's does, bends it by 4PL/27 a third of the way along from it (Rawson &
 //! Tupper); and what no lift meets is taken off along her, so her ends carry none.
-//!
-//! UniformBoxHasNoBending is here only as far as its first check, her bending at rest measured
-//! by HullGirder straight (C# measures SinkStepper.Start()'s state); its second, every state a
-//! SinkBake keeps, waits for SinkStepper and SinkBake.
 
 use std::sync::Arc;
 
 use crate::box_barge::BoxBarge;
 use crate::common::flooding::sea;
 use sim::shared::Shared;
-use sim::sinking::{Attitude, FloodState, GirderStrength, HullGirder, ShipMotion};
+use sim::sinking::{GirderStrength, HitDamage, HullGirder, SinkBake, SinkStepper};
 
 /// A girder cut into this many stations, and the share its moments come within.
 const STATIONS: usize = 300;
@@ -49,7 +45,7 @@ fn worst_of(moments: &[f64]) -> usize {
 }
 
 #[test]
-fn uniform_box_has_no_bending_at_rest() {
+fn uniform_box_has_no_bending() {
     // A box barge, her weight spread along her as evenly as her lift, nothing in her: afloat
     // and at rest, every station carries no bending at all.
     let mut barge = BoxBarge::new(40.0, 10.0, 8.0, 4.0, 3.0);
@@ -60,17 +56,17 @@ fn uniform_box_has_no_bending_at_rest() {
         sag: 50e6,
         ..Default::default()
     }));
-    let sea = sea();
-    let motion = Shared::new(ShipMotion::new(&structure, &sea, 0.0, f64::INFINITY));
-    let mut girder = HullGirder::new(&structure, &sea, motion);
-    let mut state = FloodState {
-        rotation: Attitude::level(),
-        sea: 0.0,
-        water: vec![0.0; structure.cells.len()],
-        ..Default::default()
-    };
-    girder.measure(&mut state);
+    let sea = Arc::new(sea());
+    let mut stepper = SinkStepper::new(
+        Arc::new(structure),
+        Arc::new(HitDamage::default()),
+        sea.clone(),
+    );
+    let state = stepper.start();
     within(state.bending, 0.0, 1e-9, "no bending in her at rest");
+    let mut bake = SinkBake::new(Shared::new(stepper), sea, 60.0, None);
+    bake.run(SinkBake::EVERY_STEP);
+    within(bake.bending(), 0.0, 1e-9, "nor at any state the bake kept");
 }
 
 #[test]

@@ -20,6 +20,7 @@
 //!
 //! Ported from the C# `Sinking/SinkAir.cs`.
 
+use crate::shared::Hook;
 use crate::sim_math::SimMath;
 use crate::sinking::flood_state::FloodState;
 use crate::sinking::sea_physics::SeaPhysics;
@@ -67,7 +68,13 @@ pub struct SinkAir {
     /// Per cell, for the step begun: 1 where its water is held by a pocket (Holding), and 1 where no head but its own moves its push (Alone).
     holding: Vec<u8>,
     alone: Vec<u8>,
+    /// Test hook (docs/sim-architecture.md, "Virtual methods"): a test's override of Lift,
+    /// answering in its place (FalseHeadTests' SqueezedPocket). `None` in the sim.
+    pub lift_hook: Option<Hook<LiftHook>>,
 }
+
+/// A test's override of SinkAir.Lift: given the cell, the other side and the heads.
+pub type LiftHook = dyn Fn(i32, i32, &[f64]) -> f64 + Send + Sync;
 
 impl SinkAir {
     /// FloodState.Air of a cell whose air is free.
@@ -112,6 +119,7 @@ impl SinkAir {
             pushed_at: Vec::new(),
             holding: Vec::new(),
             alone: Vec::new(),
+            lift_hook: None,
         }
     }
 
@@ -337,6 +345,10 @@ impl SinkAir {
     /// How far over a cell's water its pocket's pressure stands, in metres of sea, across an opening to another — none to a cell of the same pocket — with the cells' heads at heads: what lifts its water's push.
     /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
     pub fn lift(&mut self, cell: i32, other: i32, heads: &[f64]) -> f64 {
+        if let Some(hook) = &self.lift_hook {
+            return (hook.0)(cell, other, heads);
+        }
+
         if cell == Self::OUTSIDE {
             return 0.0;
         }
