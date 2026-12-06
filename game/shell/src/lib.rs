@@ -12,6 +12,8 @@
 //! | [`match_results`] | `MatchResults` |
 //! | [`game_settings`] | `GameSettings` |
 //! | [`session`] | `SessionPoints`, `SessionTally` |
+//! | [`replays`] | `ReplayStore`, `ReplaysMenu` |
+//! | [`match_arguments`] | `MatchArguments` (less the online flags) |
 
 #![warn(missing_docs)]
 
@@ -22,10 +24,12 @@ pub mod hud_text;
 pub mod keys;
 pub mod knockout_feed;
 pub mod language;
+pub mod match_arguments;
 pub mod match_hud;
 pub mod match_results;
 pub mod menu_text;
 pub mod po_catalog;
+pub mod replays;
 pub mod results_text;
 pub mod session;
 
