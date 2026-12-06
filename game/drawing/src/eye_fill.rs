@@ -94,7 +94,7 @@ mod tests {
         assert_eq!(share(Power::Main), 0.0);
         assert_eq!(share(Power::Emergency), EMERGENCY_SHARE);
         assert_eq!(share(Power::Dark), 1.0);
-        assert!(EMERGENCY_SHARE > 0.0 && EMERGENCY_SHARE < 1.0);
+        const { assert!(EMERGENCY_SHARE > 0.0 && EMERGENCY_SHARE < 1.0) };
     }
 
     #[test]
@@ -115,8 +115,8 @@ mod tests {
 
     #[test]
     fn the_fill_is_fainter_than_the_lamps_it_stands_in_for() {
-        assert!(LUMENS < crate::ship_lamps::LUMENS * 0.25);
-        assert!(LUMENS * EMERGENCY_SHARE > 0.0);
+        const { assert!(LUMENS < crate::ship_lamps::LUMENS * 0.25) };
+        const { assert!(LUMENS * EMERGENCY_SHARE > 0.0) };
     }
 
     #[test]

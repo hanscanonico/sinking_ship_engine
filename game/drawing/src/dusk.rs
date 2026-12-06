@@ -236,11 +236,13 @@ mod tests {
         assert!((sun_deg(GLOOM) - LOW_DEG).abs() < 1e-5);
         assert!((sun_deg(5.0) - LOW_DEG).abs() < 1e-5);
         assert!((sun_deg(GLOOM * 0.5) - (HIGH_DEG + LOW_DEG) * 0.5).abs() < 1e-5);
-        assert!(HIGH_DEG > 0.0, "she is struck in the sunset, not after it");
-        assert!(
-            LOW_DEG < 0.0 && LOW_DEG > -6.0,
-            "and goes down in its twilight"
-        );
+        const { assert!(HIGH_DEG > 0.0, "she is struck in the sunset, not after it") };
+        const {
+            assert!(
+                LOW_DEG < 0.0 && LOW_DEG > -6.0,
+                "and goes down in its twilight"
+            )
+        };
     }
 
     #[test]

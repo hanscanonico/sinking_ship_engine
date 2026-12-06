@@ -35,8 +35,8 @@ fn a_lit_rooms_pane_glows_only_as_the_day_goes() {
     assert!(
         lit_panes::glow(window_daylight::nits(4.0)) > lit_panes::glow(window_daylight::nits(20.0))
     );
-    assert!(lit_panes::LINING.z < lit_panes::LINING.x, "warm");
-    assert!(lit_panes::LINING.z > 0.5, "but not the filament's orange");
+    const { assert!(lit_panes::LINING.z < lit_panes::LINING.x, "warm") };
+    const { assert!(lit_panes::LINING.z > 0.5, "but not the filament's orange") };
 }
 
 #[test]
