@@ -126,6 +126,8 @@ pub struct Overlay {
     ctx: UiContext,
     look: UiLook,
     gpu: Option<UiRenderer>,
+    /// The swimmer's frost and dark as pictures, made with the GPU's UI.
+    veils: Option<crate::veil::VeilImages>,
     up: Option<Up>,
     credits_scroll: f32,
     /// The screen's size in the UI's logical pixels at the last frame.
@@ -161,6 +163,7 @@ impl Overlay {
             ctx,
             look,
             gpu: None,
+            veils: None,
             up: None,
             credits_scroll: 0.0,
             screen: (0.0, 0.0),
@@ -183,10 +186,18 @@ impl Overlay {
     /// The flow's screens over the HUD and the feed, over the frame; returns what was
     /// pressed, for `Flow::press`.
     pub fn screens(&mut self, target: &mut OverlayTarget, view: &View) -> Vec<Press> {
-        let (list, presses) = self.build([target.size.0, target.size.1], view);
         let gpu = self
             .gpu
             .get_or_insert_with(|| UiRenderer::new(target.device, target.format));
+        if self.veils.is_none() {
+            self.veils = Some(crate::veil::VeilImages::make(|w, h, rgba| {
+                gpu.add_image_rgba8(target.device, target.queue, w, h, rgba, true)
+            }));
+        }
+        let (list, presses) = self.build([target.size.0, target.size.1], view);
+        let Some(gpu) = self.gpu.as_mut() else {
+            return presses;
+        };
         gpu.render(
             target.device,
             target.queue,
@@ -257,7 +268,7 @@ impl Overlay {
         if let Some(shown) = view.shown {
             if view.flow.is_none_or(Flow::in_match) {
                 if let Some(model) = &shown.now.hud {
-                    hud::draw_hud(&mut ui, look, model);
+                    hud::draw_hud(&mut ui, look, model, self.veils.as_ref());
                 }
                 hud::draw_feed(&mut ui, look, &shown.now.feed);
             }

@@ -14,7 +14,7 @@
 //!
 //! // In a match, while MatchHud::shown(&snapshot, &view): the model of the tick shown
 //! // (MatchHud::model, once a tick), the feed aged every frame (feed.tick(dt)).
-//! hud::draw_hud(&mut ui, &look, &hud_model);
+//! hud::draw_hud(&mut ui, &look, &hud_model, None);
 //! hud::draw_feed(&mut ui, &look, feed.lines());
 //! hud::draw_prompt(&mut ui, &look, &prompt);      // Words::grab / Words::climb, or ""
 //! if settings.show_fps { hud::draw_fps(&mut ui, &look, fps); }
@@ -118,12 +118,19 @@ fn feed_top(ui: &mut Ui, look: &UiLook) -> f32 {
 /// the countdown with the goal and the keys, the chips, the crosshair and the breath, the
 /// readouts bottom-left and the spectating line along the bottom. The feed, the prompt and
 /// the frame rate are drawn by [`draw_feed`], [`draw_prompt`] and [`draw_fps`].
-pub fn draw_hud(ui: &mut Ui, look: &UiLook, model: &HudModel) {
+/// `veils` are the frost's and the dark's pictures where the UI has a GPU to hold them;
+/// without, the veils are drawn as bands.
+pub fn draw_hud(
+    ui: &mut Ui,
+    look: &UiLook,
+    model: &HudModel,
+    veils: Option<&crate::veil::VeilImages>,
+) {
     let screen = ui.screen();
     let area = area(ui);
     let c = screen.center();
 
-    draw_veil(ui, &model.veil);
+    draw_veil(ui, &model.veil, veils);
 
     // .hud-top: seats left at the left, the clock and its banner in the middle, the dials
     // at the right.
@@ -437,8 +444,18 @@ fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, c: Vec2) {
 /// The frost and the dark over the eyes (SwimVeil): bands in from the screen's edges, the
 /// frost white-blue and reaching further as the cold meter empties, the dark as the breath
 /// runs out. Drawn as rings of rectangles (no picture to upload).
-fn draw_veil(ui: &mut Ui, veil: &Veil) {
+fn draw_veil(ui: &mut Ui, veil: &Veil, images: Option<&crate::veil::VeilImages>) {
     let screen = ui.screen();
+    if let Some(images) = images {
+        // The pictures, stretched over the screen (SwimVeil's, laid as a background).
+        for image in [images.frost(veil.frost_step), images.dark(veil.dark_step)]
+            .into_iter()
+            .flatten()
+        {
+            ui.image(screen, image, [0.0, 0.0, 1.0, 1.0], Color::WHITE);
+        }
+        return;
+    }
     let h = screen.h;
     // Rings two physical pixels wide with their edges on whole pixels, so that neither the
     // steps between them nor seams show.

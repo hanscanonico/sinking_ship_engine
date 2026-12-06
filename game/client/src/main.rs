@@ -42,6 +42,7 @@ mod results;
 mod sinking;
 mod spray;
 mod ui_look;
+mod veil;
 mod view;
 
 use bindings::{KeyBindings, KeyInput};
