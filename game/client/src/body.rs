@@ -17,26 +17,30 @@ use std::sync::Arc;
 const STRETCH_ALONG: f32 = 16.0;
 const STRETCH_UP: f32 = 6.0;
 
-/// Her faces, gathered on every core: her stairs drawn, but not her boats, vents or the boxes
-/// her furniture stands in, which the model kit draws (`fitted`).
+/// Her faces, gathered on every core: all but what the model kit draws (`fitted`, `says`) —
+/// her stairs and their flights' side rails, her boats, vents, gear, the boxes her furniture,
+/// her open decks' fittings and her machinery stand in.
 pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
-    let furnished: std::collections::HashSet<usize> =
-        drawing::furniture_fittings::furnished(layout)
-            .into_iter()
-            .enumerate()
-            .filter_map(|(index, furnished)| furnished.then_some(index))
-            .collect();
+    let says = says();
     drawing::bodywork::Bodywork::of(
         layout,
         None,
-        true,
-        false,
-        false,
-        Some(&furnished),
+        says.stairs,
+        says.boats,
+        says.vents,
+        says.furnished(layout).as_ref(),
         None,
         &drawing::bodywork::threads,
     )
     .builder()
+}
+
+/// What her body leaves to the kit (`KitSays`): the game's kit has every family's models (the
+/// test below holds it to that), so her body is worked out before the kit is read, and on
+/// threads of its own (her sinking's pieces). Drawn as boxes as well as models, her flights'
+/// side rails stood as white slabs taller than a man down every open stair.
+pub fn says() -> drawing::kit_says::KitSays {
+    drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
 }
 
 #[allow(dead_code)]
@@ -157,4 +161,22 @@ pub fn upload_chunked(
         }
     }
     items
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::kit::{models_dir, ModelKit};
+
+    /// The game's kit has every family her body leaves to it (`says`): read off the kit itself,
+    /// it says what her body is drawn by — her stairs and their side rails left to their models.
+    #[test]
+    fn her_body_leaves_to_the_kit_what_the_kit_has() {
+        let kit = ModelKit::read(&models_dir()).expect("the models");
+        let read = drawing::kit_says::KitSays::of(Some(&kit));
+        assert_eq!(read, says());
+        assert!(!read.stairs, "her stairs are the kit's");
+        assert!(read.boats && read.vents && read.furniture && read.gear);
+        assert!(read.decks && read.machinery);
+    }
 }

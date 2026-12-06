@@ -11,10 +11,12 @@
 //!
 //! Her body's side of it: which ramps share a side (`shared`) and which of her blockers are a
 //! flight's side rails her body leaves out where her stairs are dressed (`is_side_rail`,
-//! ShipDrawing::body); and `dress`, which places the models through `Fittings`.
+//! ShipDrawing::body), and draws as rails where it draws her stairs itself (`SideRail`); and
+//! `dress`, which places the models through `Fittings`.
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
+use crate::mesh_builder::MeshBuilder;
 use crate::paint::Finish;
 use glam::Vec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -36,6 +38,10 @@ pub const GOING: f64 = 0.28;
 pub const TREAD_DEEP: f32 = 0.28;
 pub const LAP: f32 = 0.025;
 pub const TREAD_THICK: f32 = 0.04;
+
+/// How deep a stringer model is, plumb, from over the treads' nosings to under them: a plate
+/// of a ship's stair, not a wall down its side.
+pub const STRINGER_DEEP: f32 = 0.25;
 
 /// How far in from the stair's edge its treads start, and its stanchions and rails stand.
 pub const WEB: f32 = 0.06;
@@ -285,10 +291,17 @@ pub const RAIL_OVER_MOST: f64 = 1.6;
 /// a ramp's long side, within its run, its top a rail's height over the ramp's slope there —
 /// the stepped boxes that hold a body on a stair, a step of them to each stretch of it. The
 /// stair's own handrail stands at that side (Dress), so they are not drawn where her stairs
-/// are: a saw of black and white steps over every deck stair.
+/// are: a saw of black and white steps over every deck stair. Where her body draws her stairs
+/// itself (no kit), it draws each as the rail it stands for (`SideRail`).
 pub fn is_side_rail(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
+    rail_ramp(layout, blocker).is_some()
+}
+
+/// The ramp a flight's side rail (`is_side_rail`) stands beside, and how high its top stands
+/// over the ramp's slope at its middle; None for any other blocker.
+pub fn rail_ramp<'a>(layout: &'a ShipLayout, blocker: &ShipBlocker) -> Option<(&'a ShipRamp, f64)> {
     if blocker.shape != BlockerShape::Box {
-        return false;
+        return None;
     }
 
     let area = blocker.area;
@@ -316,9 +329,74 @@ pub fn is_side_rail(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
         let middle = area.get_center();
         let over = blocker.top - ramp.height_at(middle.x, middle.y);
         if (RAIL_OVER_LEAST..=RAIL_OVER_MOST).contains(&over) {
-            return true;
+            return Some((ramp, over));
         }
     }
 
-    false
+    None
+}
+
+/// How thick a side rail's handrail and its stanchion are, and how far under the stair's slope
+/// the stanchion is footed: on the stringer, not standing on air over the treads' line.
+pub const SIDE_RAIL_BAR: f32 = 0.04;
+pub const SIDE_STANCHION: f32 = 0.035;
+pub const SIDE_FOOT: f32 = 0.1;
+
+/// One step of a flight's side rail as a ship's stair has it, for her body drawn with no kit
+/// of models (ShipDrawing::body drawing her stairs itself): a handrail at the step's top over
+/// the stair's slope, run along that slope from one end of the step to the other — the steps
+/// of a side together one straight rail up the flight —, a mid rail at half that, and a
+/// stanchion at the step's middle from the stringer to the handrail. Not the solid box the sim
+/// holds a body on the stair with: drawn so, each step was a white slab taller than a man down
+/// the side of every open stair, and her decks seen from outboard a ziggurat of them.
+#[derive(Clone, Copy, Debug)]
+pub struct SideRail {
+    /// The handrail's and the mid rail's ends, at the step's two ends along the ramp.
+    pub top: [Vec3; 2],
+    pub mid: [Vec3; 2],
+    /// The stanchion's foot and head.
+    pub post: [Vec3; 2],
+}
+
+impl SideRail {
+    /// The rail a blocker stands for, if it is a flight's side rail (`rail_ramp`).
+    pub fn of(layout: &ShipLayout, blocker: &ShipBlocker) -> Option<SideRail> {
+        let (ramp, over) = rail_ramp(layout, blocker)?;
+        let area = blocker.area;
+        let middle = area.get_center();
+        let along_x = ramp.axis == RampAxis::X;
+        let at = |along: f64, up: f64| {
+            let (x, z) = if along_x {
+                (along, middle.y)
+            } else {
+                (middle.x, along)
+            };
+            axes::point_of(x, ramp.height_at(x, z) + up, z)
+        };
+        // Kept to the run: past its ends (a newel at its foot stands so) the rail would bend.
+        let (run_from, run_to) = if along_x {
+            (ramp.area.position.x, ramp.area.end().x)
+        } else {
+            (ramp.area.position.y, ramp.area.end().y)
+        };
+        let (from, to) = if along_x {
+            (area.position.x, area.end().x)
+        } else {
+            (area.position.y, area.end().y)
+        };
+        let (from, to) = (from.max(run_from), to.min(run_to));
+        let half = (from + to) * 0.5;
+        Some(SideRail {
+            top: [at(from, over), at(to, over)],
+            mid: [at(from, over * 0.5), at(to, over * 0.5)],
+            post: [at(half, -SIDE_FOOT as f64), at(half, over)],
+        })
+    }
+
+    /// Its handrail, mid rail and stanchion as rods, in the paint given.
+    pub fn draw(&self, mesh: &mut MeshBuilder, paint: usize) {
+        mesh.rod(paint, self.top[0], self.top[1], SIDE_RAIL_BAR, 8);
+        mesh.rod(paint, self.mid[0], self.mid[1], SIDE_RAIL_BAR * 0.75, 6);
+        mesh.rod(paint, self.post[0], self.post[1], SIDE_STANCHION, 8);
+    }
 }
