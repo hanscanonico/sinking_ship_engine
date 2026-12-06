@@ -102,6 +102,9 @@ struct Play {
     steps: Arc<std::sync::Mutex<Vec<f32>>>,
     /// Flying a free camera rather than looking from the seat's eyes.
     free: bool,
+    /// Where last frame was seen from: whether a match was shown, and whose eyes (none flying
+    /// free). A change is a cut, which starts the renderer's history afresh (ADR 0037).
+    seen_from: Option<(bool, Option<usize>)>,
     alpha: f64,
     /// The sun's height this frame, degrees.
     sun: f32,
@@ -619,6 +622,13 @@ impl Game for Play {
         let mut lights = self.lights();
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
+        // A cut (into or out of a match, to another seat's eyes, into or out of the free eye, or
+        // a playtest's placing): TAA's history and the motion start afresh rather than smear.
+        let from = (self.game.is_some(), eyes);
+        if placed || self.seen_from != Some(from) {
+            r.reset_history();
+        }
+        self.seen_from = Some(from);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
         r.time = ctx.time as f32;
         let mut grains = Vec::new();
@@ -1086,6 +1096,7 @@ fn main() {
         lit: -1,
         steps: Arc::default(),
         free: true,
+        seen_from: None,
         alpha: 0.0,
         sun,
         sky: applied::Sun::new(drawing::dusk::TimeOfDay::Afternoon, sun_argued),

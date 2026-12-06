@@ -18,6 +18,12 @@ pub(crate) struct Targets {
     /// The HDR target as the lit pass left it (the opaque scene, the sea and the sky), copied
     /// for water to read what is behind it (`copy_color`, ADR 0028).
     pub scene_color_view: wgpu::TextureView,
+    /// Each pixel's motion since the last frame, in UV, as the depth prepass wrote it
+    /// (`taa::NO_VELOCITY` where it drew nothing): what TAA reprojects by (ADR 0037).
+    pub velocity_view: wgpu::TextureView,
+    /// How much of each pixel the transparent pass and the sprites cover: where TAA keeps
+    /// little history.
+    pub reactive_view: wgpu::TextureView,
 }
 
 impl Targets {
@@ -62,6 +68,8 @@ impl Targets {
             normal_view: make("normals", crate::screen::NORMAL_FORMAT, rt),
             scene_depth_view: make("scene depth", DEPTH_FORMAT, copy),
             scene_color_view: make("scene colour", HDR_FORMAT, copy),
+            velocity_view: make("velocity", crate::taa::VELOCITY_FORMAT, rt),
+            reactive_view: make("reactive", crate::taa::REACTIVE_FORMAT, rt),
         }
     }
 }
@@ -117,7 +125,12 @@ impl BloomChain {
             })
             .collect();
         let params = |texel: [f32; 2], first: bool| {
-            let data: [f32; 4] = [texel[0], texel[1], 1.0, if first { 1.0 } else { 0.0 }];
+            let data: [f32; 4] = [
+                texel[0],
+                texel[1],
+                crate::post::BLOOM_THRESHOLD,
+                if first { 1.0 } else { 0.0 },
+            ];
             device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("bloom params"),
                 contents: bytemuck::cast_slice(&data),

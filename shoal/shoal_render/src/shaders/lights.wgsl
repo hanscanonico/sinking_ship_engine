@@ -22,6 +22,39 @@ struct LightGrid {
 @group(0) @binding(9) var<storage, read> shadow_slots: array<ShadowSlotU>;
 @group(0) @binding(10) var<uniform> lgrid: LightGrid;
 @group(0) @binding(11) var point_atlas: texture_depth_2d;
+// A tile of blue noise (noise.rs), 64 px square, a rank in [0, 1) per pixel: what turns the
+// shadows' sample discs from pixel to pixel.
+@group(0) @binding(32) var blue_noise: texture_2d<f32>;
+
+// A cube shadow's filter: taps on a disc this many atlas texels wide (ADR 0037).
+const POINT_PCF_TAPS: u32 = 8u;
+const POINT_PCF_TEXELS: f32 = 1.5;
+// A face turned from a light this far (the cosine of its own normal to the light) gets none of
+// it: the light fades out over the last of it instead of cutting off.
+const TERMINATOR_SOFT: f32 = 0.08;
+
+// How much of a light a face gets for its own normal's cosine to the light, whatever its
+// normal map says.
+fn terminator(geo_nl: f32) -> f32 {
+    return smoothstep(0.0, TERMINATOR_SOFT, geo_nl);
+}
+
+// The turn (radians) of a pixel's sample discs: its blue noise, stepped on each frame by the
+// golden ratio (`g.clock.y`, the frame's place in the TAA sequence; 0 without TAA), so frames
+// averaged together see the discs at turns spread evenly.
+fn shadow_turn(frag: vec2<f32>) -> f32 {
+    let px = vec2<i32>(frag) & vec2<i32>(63);
+    let n = textureLoad(blue_noise, px, 0).r;
+    return 6.2831853 * fract(n + 0.618034 * g.clock.y);
+}
+
+// Point `k` of `count` on a unit Vogel disc turned by `turn`: the golden angle between each, at
+// radii spreading them evenly over the disc.
+fn vogel(k: u32, count: u32, turn: f32) -> vec2<f32> {
+    let r = sqrt((f32(k) + 0.5) / f32(count));
+    let a = f32(k) * 2.3999632 + turn;
+    return vec2<f32>(cos(a), sin(a)) * r;
+}
 
 // Cube face (forward, up) in the light's own frame; face k of slot s is tile 6s + k.
 fn face_axes(f: u32) -> mat2x3<f32> {
@@ -35,7 +68,14 @@ fn face_axes(f: u32) -> mat2x3<f32> {
     }
 }
 
-fn point_shadow(slot: u32, to_frag_world: vec3<f32>) -> f32 {
+// A lamp's cube shadow at a pixel: its disc turned by the pixel's blue noise.
+fn point_shadow(slot: u32, to_frag_world: vec3<f32>, frag: vec2<f32>) -> f32 {
+    return point_shadow_turned(slot, to_frag_world, shadow_turn(frag));
+}
+
+// A lamp's cube shadow with its disc turned by `turn` (radians): what a caller with no pixel,
+// or no blue noise bound (the fog's froxels, fog_volume.wgsl), passes its own turn to.
+fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
     let s = shadow_slots[slot];
     let d = vec3<f32>(dot(s.rot0.xyz, to_frag_world), dot(s.rot1.xyz, to_frag_world), dot(s.rot2.xyz, to_frag_world));
     let a = abs(d);
@@ -58,13 +98,14 @@ fn point_shadow(slot: u32, to_frag_world: vec3<f32>) -> f32 {
     let tile_xy = vec2<f32>(f32(tile % per_row), f32(tile / per_row));
     let uv = (tile_xy + vec2<f32>(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)) / lgrid.depth.w;
     let ts = lgrid.tile.z;
+    // Each tap a bilinear comparison, on a disc turned per pixel; the face's guard band keeps
+    // the disc inside its tile.
     var sum = 0.0;
-    for (var y = -0.5; y <= 0.5; y = y + 1.0) {
-        for (var x = -0.5; x <= 0.5; x = x + 1.0) {
-            sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + vec2<f32>(x, y) * ts, depth);
-        }
+    for (var k = 0u; k < POINT_PCF_TAPS; k = k + 1u) {
+        let o = vogel(k, POINT_PCF_TAPS, turn) * POINT_PCF_TEXELS * ts;
+        sum += textureSampleCompareLevel(point_atlas, shadow_sampler, uv + o, depth);
     }
-    return sum * 0.25;
+    return sum / f32(POINT_PCF_TAPS);
 }
 
 // GGX pieces, shared with the shaders that light from here.
@@ -122,14 +163,18 @@ fn local_light_radiance(
             let cd = dot(-l, li.dir.xyz);
             atten *= smoothstep(li.dir.w, li.params.x, cd);
         }
+        // A face turned from the lamp gets none of it, whatever its normal map says.
+        atten *= shade_terminator(dot(geo_n, l));
         if (atten <= 0.0) { continue; }
         if (li.params.z >= 0.0) {
-            // Offset along the surface normal by ~1.5 shadow texels at this distance.
+            // Offset along the surface normal by ~1.5 shadow texels at this distance, and by the
+            // filter's reach.
             let dist = sqrt(d2);
             let s = shadow_slots[u32(li.params.z)];
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
-            let p = world + shade_shadow_normal(geo_n, l) * texel * 1.5;
-            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz);
+            let p = shade_shadow_from(world, geo_n, l)
+                + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
+            atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, frag_xy);
         }
         if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
             atten *= lamp_contact;

@@ -35,6 +35,11 @@ const SKIN_THIN_METRES: f32 = 0.01;
 const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
 const SKIN_THROUGH: f32 = 1.0;
 const SKIN_THROUGH_WRAP: f32 = 0.3;
+// Its shadow is looked up past the part's far face by this much more than its thickness
+// (metres); light wrapped round past a terminator has its shadow looked up SHADE_WRAP_LIFT
+// toward the light, off the body's own shadow.
+const SKIN_THROUGH_PUSH: f32 = 0.005;
+const SHADE_WRAP_LIFT: f32 = 0.02;
 // Its gloss: two GGX lobes over an F0 of SKIN_F0, the sharp one (an oily film) its share of it.
 const SKIN_F0: f32 = 0.028;
 const SKIN_SHARP_ROUGH: f32 = 0.35;
@@ -53,12 +58,12 @@ const SKIN_PORE_FADE: vec2<f32> = vec2<f32>(0.25, 0.6);
 // (its square root), leant by HAIR_SECONDARY_SHIFT. Each sin(t, h)^exponent times its
 // strength. Its diffuse wrapped HAIR_WRAP round (light through the strands). The root (the
 // mesh's root share) darker by HAIR_ROOT_DARK; its gloss from the sky as rough as HAIR_ENV_ROUGH,
-// over an F0 of HAIR_F0. Its alpha cut dithered HAIR_DITHER either side of the cutoff, so its
-// edges thin out rather than stop.
+// over an F0 of HAIR_F0. Its alpha cut dithered HAIR_DITHER either side of the cutoff, a new
+// pattern each TAA frame, so its edges thin out rather than stop.
 const HAIR_PRIMARY: f32 = 0.18;
 const HAIR_PRIMARY_EXP: f32 = 140.0;
 const HAIR_PRIMARY_SHIFT: f32 = -0.08;
-const HAIR_SECONDARY: f32 = 0.35;
+const HAIR_SECONDARY: f32 = 0.25;
 const HAIR_SECONDARY_EXP: f32 = 30.0;
 const HAIR_SECONDARY_SHIFT: f32 = 0.12;
 const HAIR_WRAP: f32 = 0.35;
@@ -260,19 +265,50 @@ fn shade_wraps() -> bool {
     return shade_reach() < 0.0;
 }
 
-// Light through skin from behind is shadowed as at its far face: the shadow is looked up pushed
-// through the part, against its face's normal `geo`, rather than out along it; and the screen's
-// contact shadow toward the light (which the part itself would cast) is not taken.
-fn shade_through_side(geo: vec3<f32>, l: vec3<f32>) -> bool {
-    return shade.kind == SHADE_SKIN && dot(geo, l) < 0.0;
+// A face turned from a light (its own normal `geo` from it) that the model still lights: light
+// wrapped past the terminator, or through a thin part of skin.
+fn shade_turned(geo: vec3<f32>, l: vec3<f32>) -> bool {
+    return shade_wraps() && dot(geo, l) < 0.0;
 }
 
+fn shade_thin_through(geo: vec3<f32>, l: vec3<f32>) -> bool {
+    return shade.kind == SHADE_SKIN && shade.thin > 0.0 && dot(geo, l) < 0.0;
+}
+
+// Where a light's shadow is looked up for such a face: through a thin part of skin to its far
+// face (its thickness and SKIN_THROUGH_PUSH more), so the light through it is shadowed by what
+// stands beyond the part and not by the part itself; for light wrapped round a thicker one,
+// SHADE_WRAP_LIFT toward the light, off the body's own shadow. Anywhere else where it is.
+fn shade_shadow_from(world: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
+    if (shade_thin_through(geo, l)) {
+        let thickness = -log(max(shade.thin, 1e-4)) * SKIN_THIN_METRES;
+        return world - geo * (thickness + SKIN_THROUGH_PUSH);
+    }
+    if (shade_turned(geo, l)) {
+        return world + l * SHADE_WRAP_LIFT;
+    }
+    return world;
+}
+
+// The normal the shadow's offset and bias go by: the far face's through a thin part.
 fn shade_shadow_normal(geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
-    return select(geo, -geo, shade_through_side(geo, l));
+    return select(geo, -geo, shade_thin_through(geo, l));
 }
 
+// The screen's contact shadow toward the light is not taken for a turned face: the part itself
+// would cast it.
 fn shade_contact(contact: f32, geo: vec3<f32>, l: vec3<f32>) -> f32 {
-    return select(contact, 1.0, shade_through_side(geo, l));
+    return select(contact, 1.0, shade_turned(geo, l));
+}
+
+// The face's own terminator (lights.wgsl's `terminator`, ADR 0037) for the model: skin's wrap
+// and light through are its own edge, so it has none; hair's and cloth's moved out to where
+// their wrap ends; the rest's as it is.
+fn shade_terminator(geo_nl: f32) -> f32 {
+    if (shade.kind == SHADE_SKIN) {
+        return 1.0;
+    }
+    return terminator(geo_nl - shade_reach());
 }
 
 // The sun's shadow share as each channel has it: Penner's penumbra on skin.
@@ -340,7 +376,9 @@ fn shade_direct(
             let a2 = shade.lobe_b * shade.lobe_b;
             let sharp = d_ggx(nh, a1) * v_smith(nv, lit, a1);
             let broad = d_ggx(nh, a2) * v_smith(nv, lit, a2);
-            col += f_schlick(f0, vh) * mix(broad, sharp, SKIN_SHARP_SHARE) * lit;
+            // The gloss alone keeps the face's own terminator (a pore leant to a light the face
+            // is turned from does not catch it); the wrap and the light through do not.
+            col += f_schlick(f0, vh) * mix(broad, sharp, SKIN_SHARP_SHARE) * lit * terminator(dot(geo, l));
         }
         return col;
     }
@@ -363,7 +401,8 @@ fn shade_direct(
         if (lit > 0.0) {
             let a = rough * rough;
             let gloss = d_ggx(nh, a) * v_smith(nv, lit, a) * f_schlick(f0, vh) * shade.q.y;
-            col += (gloss * under + sheen * charlie_d(nh, sheen_rough) * neubelt_v(nv, lit)) * lit;
+            let sheen_lit = sheen * charlie_d(nh, sheen_rough) * neubelt_v(nv, lit);
+            col += (gloss * under + sheen_lit) * lit * terminator(dot(geo, l));
         }
         return col;
     }
@@ -386,13 +425,16 @@ fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     return spec;
 }
 
-// An alpha cutoff, for the model: hair's dithered about it by where the pixel is (interleaved
-// gradient noise; still, so a still head's edge stands still). `kind` is the material's
-// `shading.x`. The depth prepass and the lit pass cut alike.
+// An alpha cutoff, for the model: hair's dithered about it by the pixel's blue noise
+// (lights.wgsl's tile), stepped each frame by the golden ratio along the TAA sequence
+// (`g.clock.y`, as the shadows' discs are), so TAA averages the cut into a soft edge; a still
+// pattern without TAA. `kind` is the material's `shading.x`. A frame's depth prepass and lit
+// pass cut alike.
 fn shade_cutoff(cutoff: f32, kind: f32, frag: vec2<f32>) -> f32 {
     if (u32(kind + 0.5) != SHADE_HAIR) {
         return cutoff;
     }
-    let ign = fract(52.9829189 * fract(dot(floor(frag), vec2<f32>(0.06711056, 0.00583715))));
-    return cutoff + (ign - 0.5) * HAIR_DITHER;
+    let px = vec2<i32>(frag) & vec2<i32>(63);
+    let rank = fract(textureLoad(blue_noise, px, 0).r + 0.618034 * g.clock.y);
+    return cutoff + (rank - 0.5) * HAIR_DITHER;
 }

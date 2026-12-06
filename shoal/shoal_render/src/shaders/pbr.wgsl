@@ -81,6 +81,9 @@ struct VsOut {
     @location(5) @interpolate(flat) layers: u32,
     // How wet (x), below what world height (y): `Wet` (ADR 0016).
     @location(6) @interpolate(flat) wet: vec2<f32>,
+    // Its place this frame and last, unjittered (motion.wgsl): the prepass's velocity.
+    @location(7) now: vec4<f32>,
+    @location(8) was: vec4<f32>,
 };
 
 // A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
@@ -130,6 +133,8 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     var o: VsOut;
     o.clip = g.view_proj * world;
     o.world = world.xyz;
+    o.now = motion.view_proj * world;
+    o.was = motion.prev_view_proj * vec4<f32>(prev_world_of(world.xyz, v.pos, inst.model, ii), 1.0);
     o.normal = normalize((inst.normal * vec4<f32>(v.normal, 0.0)).xyz);
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
@@ -169,44 +174,26 @@ fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
     return f0 * ab.x + ab.y;
 }
 
-fn shadow_factor(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
-    var cascade = 3;
-    for (var i = 0; i < 4; i = i + 1) {
-        if (view_z < g.cascade_splits[i]) { cascade = i; break; }
-    }
-    if (view_z > g.cascade_splits[3]) { return 1.0; }
-    let texel_world = g.shadow_params.y * f32(1 << u32(cascade));
-    let p = world + n * texel_world;
-    let lp = g.cascade_vp[cascade] * vec4<f32>(p, 1.0);
-    let ndc = lp.xyz / lp.w;
-    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
-    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
-    let ts = g.shadow_params.x;
-    var sum = 0.0;
-    // 4x4 PCF on the comparison sampler (each tap is a bilinear 2x2).
-    for (var y = -1.5; y <= 1.5; y = y + 1.0) {
-        for (var x = -1.5; x <= 1.5; x = x + 1.0) {
-            sum += textureSampleCompareLevel(shadow_map, shadow_sampler, uv + vec2<f32>(x, y) * ts, cascade, ndc.z);
-        }
-    }
-    return sum / 16.0;
-}
-
-struct DepthOut {
+// What the depth prepass writes beside the depth: the sea mask, the normals and roughness the
+// screen-space passes read (ADR 0036), and the pixel's velocity (ADR 0037).
+struct PrepassOut {
     // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA).
     @location(0) mask: vec4<f32>,
-    // The shading normal and roughness the screen-space passes read (indirect.wgsl).
+    // The shading normal and roughness (indirect.wgsl).
     @location(1) normal: vec4<f32>,
+    // Where the pixel was last frame, in UV, less where it is (motion.wgsl).
+    @location(2) velocity: vec4<f32>,
 };
 
-// Depth prepass: the sea mask and the normal target; alpha-tested materials cut out.
+// Depth prepass: alpha-tested materials discard here; every pixel's normal and motion are written.
 @fragment
-fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> DepthOut {
+fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
     if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
-    var o: DepthOut;
+    var o: PrepassOut;
     o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
+    o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, 0.0);
     return o;
 }
 
@@ -224,6 +211,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     var n = normalize(i.normal);
     if (!front) { n = -n; }
+    // The face's own normal, on the eye's side: what the sun and the lamps are held to.
+    let geo = n;
     let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
     let b = cross(n, t) * i.tangent.w;
     // Z rebuilt from XY, so two-channel (BC5) normal maps work as well as RGB ones.
@@ -231,7 +220,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
-    n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, normalize(i.normal), i.tangent, i.world, i.uv);
+    n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, geo, i.tangent, i.world, i.uv);
     let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
     let scr = screen_indirect(i.clip.xy, n);
@@ -253,18 +242,23 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     var col = vec3<f32>(0.0);
     if (nl > 0.0 || shade_wraps()) {
-        var sh = shadow_factor(i.world, shade_shadow_normal(normalize(i.normal), l), i.view_z);
+        // Her shadows (shadows.wgsl), and the face's own: a face turned from the sun gets none
+        // of it however its normal map leans, which an item casting no shadow (the arms in
+        // first person) would otherwise not show. A model that wraps light round or lets it
+        // through (shading_models.wgsl) moves that edge, and looks through the part for it.
+        var sh = sun_shadow_at(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy)
+            * shade_terminator(dot(geo, l));
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
         if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
-        sh = min(sh, shade_contact(scr.contact.x, normalize(i.normal), l));
+        sh = min(sh, shade_contact(scr.contact.x, geo, l));
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
-        col += shade_direct((kd + spec) * nl, n, normalize(i.normal), v, l, f0, diffuse_col, rough) * g.sun_color.rgb * shade_shadow(sh);
+        col += shade_direct((kd + spec) * nl, n, geo, v, l, f0, diffuse_col, rough) * g.sun_color.rgb * shade_shadow(sh);
     }
     lamp_contact = scr.contact.y;
     lamp_contact_at = ss.lamp;
-    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough, i.layers);
+    col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, f0, diffuse_col, rough, i.layers);
     col += plated.glow;
     // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
     // blurred towards irradiance as roughness grows.

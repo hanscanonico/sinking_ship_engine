@@ -26,10 +26,21 @@ zeros). The models are `shaders/shading_models.wgsl`, appended wherever `lights.
 lit pass and its skinned and see-through variants, the sprites, the fog), with small hooks at
 the call sites: in pbr.wgsl's `fs`, `shade_begin` after the shading normal (a standard material
 leaves at once, so the rest of the scene does not pay), `shade_roughness`, `shade_albedo`,
-`shade_f0`, the sun's block (`shade_wraps`, `shade_shadow_normal`, `shade_contact`,
-`shade_direct`, `shade_shadow`) and `shade_env` on the ambient's gloss; in lights.wgsl's lamp
-loop, `shade_reach`, `shade_shadow_normal` and `shade_direct`; in both prepass and lit pass,
+`shade_f0`, the sun's block (`shade_wraps`, `shade_shadow_from`, `shade_shadow_normal`,
+`shade_terminator`, `shade_contact`, `shade_direct`, `shade_shadow`) and `shade_env` on the
+ambient's gloss; in lights.wgsl's lamp loop, `shade_reach`, `shade_terminator`,
+`shade_shadow_from`, `shade_shadow_normal` and `shade_direct`; in both prepass and lit pass,
 `shade_cutoff`. A pass that begins no model keeps the standard one: its state starts zeroed.
+
+With ADR 0037's soft shadows and its face terminator (a face turned from a light gets none of
+it, whatever its normal map says): the sun is still its PCSS shadow times that terminator
+times the cloud's, the least of that and the contact shadow, but for a model that lights a
+turned face. Skin has no face terminator (its wrap and its light through are its own edge);
+hair's and cloth's is moved out to where their wrap ends (`terminator(geo.l + wrap)`); their
+gloss and sheen alone keep the plain one. A turned face's shadow is looked up through a thin
+part of skin to its far face (its thickness and `SKIN_THROUGH_PUSH` 5 mm more, the far face's
+normal for the offset and bias), or, for light wrapped round a thicker part, `SHADE_WRAP_LIFT`
+2 cm toward the light, off the body's own shadow; its contact shadow is not taken.
 
 1. **Skin.** Pre-integrated diffuse after Penner, fitted rather than looked up: each channel
    wraps `SKIN_WRAP` (red 0.55, green 0.22, blue 0.12) times the spread past the terminator,
@@ -39,9 +50,8 @@ loop, `shade_reach`, `shade_shadow_normal` and `shade_direct`; in both prepass a
    `SKIN_THIN_SPREAD`, at least `SKIN_SPREAD_LEAST`. Penner's penumbra: the sun's shadow share
    to the powers `SKIN_PENUMBRA` (0.6, 0.9, 1.0), red bleeding into its edge. Light through
    thin parts from behind: the thinness `k` lets `k^SKIN_THROUGH_POWER` (1, 3, 5: Beer–Lambert
-   at 100, 300, 500 per metre) through, wrapped `SKIN_THROUGH_WRAP`, times `SKIN_THROUGH`; its
-   shadow is looked up pushed through the part, and the screen's contact shadow (which the part
-   itself casts) is not taken. Two GGX lobes, `SKIN_SHARP_ROUGH` 0.35 and `SKIN_BROAD_ROUGH`
+   at 100, 300, 500 per metre) through, wrapped `SKIN_THROUGH_WRAP`, times `SKIN_THROUGH`,
+   shadowed as above. Two GGX lobes, `SKIN_SHARP_ROUGH` 0.35 and `SKIN_BROAD_ROUGH`
    0.6, the sharp `SKIN_SHARP_SHARE` 0.4 of them, over `SKIN_F0` 0.028, both widened by the
    geometric specular anti-aliasing. Pores: two octaves of value-noise bumps
    (`SKIN_PORE_CELLS` 2400 across the texture), the normal leant `SKIN_PORE_SLOPE` 0.12 along
@@ -50,11 +60,13 @@ loop, `shade_reach`, `shade_shadow_normal` and `shade_direct`; in both prepass a
 2. **Hair.** Kajiya–Kay, as Scheuermann shifted it: a white highlight off the strand's surface
    (`HAIR_PRIMARY` 0.18, exponent 140, the tangent leant `HAIR_PRIMARY_SHIFT` −0.08 along the
    normal) and a broader one through it in the hair's colour's square root (`HAIR_SECONDARY`
-   0.35, exponent 30, shift 0.12), both fading into its shadow (`1.75 n.l + 0.25`); diffuse
+   0.25, exponent 30, shift 0.12), both fading into its shadow (`1.75 n.l + 0.25`); diffuse
    wrapped `HAIR_WRAP` 0.35; the sky's gloss at `HAIR_ENV_ROUGH` 0.55 over `HAIR_F0` 0.046; the
    roots darker by `HAIR_ROOT_DARK` 0.35 (times the root share squared); the alpha cut
-   dithered `HAIR_DITHER` 0.2 about the cutoff by interleaved gradient noise on the pixel
-   (still: no time in it), alike in the prepass and the lit pass.
+   dithered `HAIR_DITHER` 0.2 about the cutoff by the shadows' blue-noise tile (binding 32),
+   stepped by the golden ratio each frame of the TAA sequence (`g.clock.y`), so TAA averages it
+   into a soft edge; alike in a frame's prepass and lit pass, and a function of the frame's place
+   in the sequence only.
 3. **Cloth** (`Cloth`: sheen, sheen roughness, sheen tint, wrap, specular): Charlie's sheen
    (Estevez and Kulla, as HDRP's fabric) with Neubelt's visibility, its colour white toward the
    cloth's hue by its tint; under it the diffuse wrapped and the GGX gloss (the material's own
@@ -106,8 +118,9 @@ loop, `shade_reach`, `shade_shadow_normal` and `shade_direct`; in both prepass a
   scattering beyond the wrap, and its root is a distance from the comb's root, not a strand's.
 - The prepass normal (GTAO, the screen's reflections) carries no pores, and its roughness is
   the material's, not the skin's lobes'.
-- The dithered hair edge is a still pattern; with temporal anti-aliasing it would blur into a
-  soft edge (set `HAIR_DITHER` to 0 for the plain cut).
+- The dithered hair edge relies on TAA to soften it; without TAA (`g.clock.y` 0) it is a still
+  stipple (set `HAIR_DITHER` to 0 for the plain cut). The lift that keeps wrapped light off the
+  body's own shadow lets through a shadow cast from within 2 cm of the face.
 - The material's uniform grows from 160 to 192 bytes; its layout is held by
   `a_materials_uniform_matches_the_wgsl_layout`. The asset cache is unchanged: the shading is
   the client's, the readying remade at load (0.1 s for the man's figure, measured; under a

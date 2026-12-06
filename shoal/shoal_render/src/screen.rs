@@ -760,6 +760,11 @@ impl ScreenGpu {
         queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&u));
     }
 
+    /// The next frame reads no history (a cut: the last frame's colour is of somewhere else).
+    pub fn forget(&mut self) {
+        self.prev = None;
+    }
+
     /// After a frame is recorded: the next reads its history when it drew one.
     pub fn advance(&mut self, s: &IndirectSettings, view_proj: Mat4, eye: Vec3) {
         self.prev = s.reads_history().then_some((view_proj, eye));

@@ -127,6 +127,8 @@ pub(crate) fn sorted(sprites: &[Sprite], eye: Vec3, out: &mut Vec<SpriteU>, runs
 /// The sprites' GPU side: pipeline, instances and a bind group per picture.
 pub(crate) struct SpritesGpu {
     pipeline: wgpu::RenderPipeline,
+    /// The same, writing its cover into the transparent pass's reactive mask too (ADR 0037).
+    reactive_pipeline: wgpu::RenderPipeline,
     layout: wgpu::BindGroupLayout,
     sampler: wgpu::Sampler,
     buffer: wgpu::Buffer,
@@ -172,46 +174,58 @@ impl SpritesGpu {
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
             operation: wgpu::BlendOperation::Add,
         };
-        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("sprites"),
-            layout: Some(&pl),
-            vertex: wgpu::VertexState {
-                module: &module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: crate::DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: crate::HDR_FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: blend,
-                        alpha: blend,
-                    }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
-            }),
-            multiview_mask: None,
-            cache: None,
+        let premultiplied = Some(wgpu::BlendState {
+            color: blend,
+            alpha: blend,
         });
+        let make = |label, entry, targets: &[Option<wgpu::ColorTargetState>]| {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pl),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: crate::DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(entry),
+                    compilation_options: Default::default(),
+                    targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let hdr = wgpu::ColorTargetState {
+            format: crate::HDR_FORMAT,
+            blend: premultiplied,
+            write_mask: wgpu::ColorWrites::ALL,
+        };
+        let reactive = wgpu::ColorTargetState {
+            format: crate::taa::REACTIVE_FORMAT,
+            blend: premultiplied,
+            write_mask: wgpu::ColorWrites::ALL,
+        };
+        let pipeline = make("sprites", "fs_plain", &[Some(hdr.clone())]);
+        let reactive_pipeline = make("sprites reactive", "fs", &[Some(hdr), Some(reactive)]);
         let capacity = 256;
         SpritesGpu {
             pipeline,
+            reactive_pipeline,
             layout,
             sampler,
             buffer: Self::buffer(device, capacity),
@@ -292,12 +306,22 @@ impl SpritesGpu {
         }
     }
 
-    /// Draws the prepared sprites into the lit pass, after the sky.
-    pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
+    /// Draws the prepared sprites into the lit pass, after the sky, or into the transparent
+    /// pass and its reactive mask (`reactive`).
+    pub fn draw(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        frame: &wgpu::BindGroup,
+        reactive: bool,
+    ) -> u32 {
         if self.runs.is_empty() {
             return 0;
         }
-        pass.set_pipeline(&self.pipeline);
+        pass.set_pipeline(if reactive {
+            &self.reactive_pipeline
+        } else {
+            &self.pipeline
+        });
         pass.set_bind_group(0, frame, &[]);
         for r in &self.runs {
             if let Some(Some(group)) = self.groups.get(r.texture.0 as usize) {
