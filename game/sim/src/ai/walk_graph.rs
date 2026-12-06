@@ -1407,6 +1407,18 @@ impl WalkGraph {
         self.portal_wet[at] == 2
     }
 
+    /// What `shut` keeps for a portal at a pose, and the lines across the portals it reads them on (`door_lines`): for the test holding them to Surfaces.Blocked asked afresh (C#'s reflection on `Shut` and `_doorLeaves`).
+    #[doc(hidden)]
+    pub fn shut_kept(&mut self, index: i32, pose: &Arc<ShipPose>) -> bool {
+        self.shut(index, pose)
+    }
+
+    /// The door leaves' lines, two a portal (WalkDoorLeaves.Lines): see `shut_kept`.
+    #[doc(hidden)]
+    pub fn door_lines(&self) -> &[Vec3] {
+        &self.door_leaves.lines
+    }
+
     /// Whether the portal at an index is a doorway a watertight door is shut across (Surfaces.Blocked) — the routes a shut door changes (§5b.2): not even waded through.
     fn shut(&mut self, index: i32, pose: &Arc<ShipPose>) -> bool {
         self.know(pose);

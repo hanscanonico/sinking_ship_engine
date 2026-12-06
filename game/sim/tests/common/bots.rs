@@ -3,12 +3,16 @@
 
 use super::{deck, sims, sinking};
 use indexmap::IndexMap;
-use sim::ai::WalkGraph;
+use sim::ai::walk_graph::Portal;
+use sim::ai::{BotProfile, WalkGraph};
 use sim::basis::Basis;
 use sim::match_sim::MatchSim;
+use sim::seed_streams::SeedStreams;
 use sim::sim_rng::SimRng;
+use sim::sink_scenario::SinkScenario;
 use sim::sink_schedule::SinkScheduleHooks;
 use sim::sinking::cell_map::CellMap;
+use sim::surfaces::Surfaces;
 use sim::transform3d::Transform3D;
 use sim::{Shared, ShipLayout, ShipPose, SinkSchedule, Ticks, Vec2, Vec3};
 use std::sync::Arc;
@@ -151,4 +155,122 @@ pub fn walk(
     }
 
     (passed, crawled)
+}
+
+/// A bot at seat 0 and every other seat idle, stepped as MatchRunner steps them (asked in seat
+/// order, then shown each snapshot and the pose at it): here so that a test can read the bot and
+/// change the sim between ticks, as the C# reads its source and the sim the runner holds.
+pub struct BotMatch {
+    pub sim: MatchSim,
+    pub bot: sim::ai::BotInputSource,
+}
+
+impl BotMatch {
+    /// C#'s `new MatchRunner(sim, { bot, new InputSource(), ... })`: the bot is shown the first
+    /// snapshot.
+    pub fn new(sim: MatchSim, profile: Arc<BotProfile>) -> Self {
+        let bot = sim::ai::BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
+        Self::of(sim, bot)
+    }
+
+    /// The same, of a bot made already (floors of its own, a brain set beforehand).
+    pub fn of(mut sim: MatchSim, mut bot: sim::ai::BotInputSource) -> Self {
+        let snapshot = sim.snapshot();
+        bot.observe(&snapshot, &sim.pose());
+        BotMatch { sim, bot }
+    }
+
+    /// MatchRunner.Step.
+    pub fn step(&mut self) {
+        if self.sim.is_over() {
+            return;
+        }
+
+        let tick = self.sim.state.tick;
+        let mut frames = vec![None; self.sim.config.seats as usize];
+        frames[0] = self.bot.next_frame(tick);
+        self.sim.step(&frames);
+        let snapshot = self.sim.snapshot();
+        self.bot.observe(&snapshot, &self.sim.pose());
+    }
+
+    /// The bot's seat.
+    pub fn seat(&self) -> &sim::PlayerState {
+        &self.sim.state.seats[0]
+    }
+
+    /// MatchRunner.Run.
+    pub fn run(&mut self, ticks: i32) {
+        for _ in 0..ticks {
+            self.step();
+        }
+    }
+
+    /// Steps up to so many seconds, until done says so; whether it did.
+    pub fn until(&mut self, seconds: f64, mut done: impl FnMut(&MatchSim) -> bool) -> bool {
+        for _ in 0..Ticks::from_seconds(seconds) {
+            self.step();
+            if done(&self.sim) {
+                return true;
+            }
+        }
+
+        false
+    }
+}
+
+/// TestData.Bot(tier): a tier's profile, loaded anew.
+pub fn tier(name: &str) -> BotProfile {
+    BotProfile::for_tier(&deck::root(), name)
+        .unwrap()
+        .unwrap_or_else(|| panic!("the {name} bot"))
+}
+
+/// TestData.Bot: the normal bot's profile, loaded anew.
+pub fn bot() -> Arc<BotProfile> {
+    Arc::new(
+        BotProfile::for_tier(&deck::root(), "normal")
+            .unwrap()
+            .expect("the normal bot"),
+    )
+}
+
+/// The schedule of a layout's sinking as the walk graph's tests make one: seeded 1, no structure
+/// of hers (C#'s `WalkGraphTests.Schedule`).
+pub fn schedule_of(layout: &ShipLayout, scenario: SinkScenario) -> SinkSchedule {
+    SinkSchedule::new(
+        Arc::new(scenario),
+        layout.freeboard,
+        Some(SeedStreams::derive(1, "sink")),
+        None,
+        None,
+        None,
+        Some(deck::root()),
+    )
+}
+
+/// The pose of such a schedule at its first tick.
+pub fn pose_of(layout: &ShipLayout, scenario: SinkScenario) -> Arc<ShipPose> {
+    schedule_of(layout, scenario).pose_at(0)
+}
+
+/// A layout's walk graph over Surfaces the test keeps too (the C# tests hand both one Surfaces).
+pub fn graph_over(layout: &Arc<ShipLayout>) -> (Shared<Surfaces>, Shared<WalkGraph>) {
+    let surfaces = Shared::new(deck::surfaces(layout));
+    let graph = Shared::new(WalkGraph::new(
+        Arc::clone(layout),
+        surfaces.clone(),
+        Arc::new(deck::rules()),
+    ));
+    (surfaces, graph)
+}
+
+/// The zones a route arrives in, in order.
+pub fn zones_on(route: &[Portal]) -> Vec<i32> {
+    route.iter().map(|leg| leg.to_zone).collect()
+}
+
+/// Two lists of portals the same, leg for leg (C# compares the graph's own objects).
+pub fn same_legs(one: &[Portal], other: &[Portal]) -> bool {
+    format!("{one:?}") == format!("{other:?}")
 }

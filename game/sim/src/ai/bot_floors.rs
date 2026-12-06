@@ -98,6 +98,12 @@ impl Facts {
         let props = matches!(seen.get("props"), Some(SnapValue::Records(props)) if Arc::ptr_eq(props, &self.props_of));
         railings && props
     }
+
+    /// Which working out made these: two facts made by the same are the C#'s one object, the
+    /// same broken list and crates handed to every bot (BotFloorsTests' `ReferenceEquals`).
+    pub fn made(&self) -> i32 {
+        self.made
+    }
 }
 
 /// What a footing was last honoured with (Honour).
