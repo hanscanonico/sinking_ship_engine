@@ -44,6 +44,7 @@ pub mod mesh_share;
 pub mod neighbourhood;
 pub mod paint;
 pub mod port_fittings;
+pub mod public_fittings;
 pub mod railing_remains;
 pub mod room_furniture;
 pub mod room_kind;
