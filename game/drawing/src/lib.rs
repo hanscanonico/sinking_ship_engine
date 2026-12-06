@@ -49,6 +49,7 @@ pub mod hull_drawing;
 pub mod hull_shape;
 pub mod lamp_fittings;
 pub mod lettering;
+pub mod loose_view;
 pub mod lower_fittings;
 pub mod machinery;
 pub mod machinery_fittings;
