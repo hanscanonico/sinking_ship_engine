@@ -165,10 +165,8 @@ mod tests {
         let inward = (0..HIGH / 2)
             .take_while(|y| alpha(WIDE / 2, *y) > 0)
             .count() as f32;
-        let aspect = WIDE as f32 / HIGH as f32;
-        let diagonal = (0..HIGH / 2)
-            .take_while(|d| alpha((*d as f32 * aspect) as u32, *d) > 0)
-            .count() as f32;
+        // As far from both edges in screen heights: as many pixels in from each.
+        let diagonal = (0..HIGH / 2).take_while(|d| alpha(*d, *d) > 0).count() as f32;
         assert!(diagonal > inward, "{diagonal} > {inward}");
     }
 
