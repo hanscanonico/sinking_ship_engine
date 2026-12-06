@@ -14,9 +14,12 @@
 //! faster), F12 quits.
 
 mod body;
+mod fitted;
+mod kit;
 mod lamps;
 mod match_loop;
 mod people;
+mod prop_models;
 mod view;
 
 use glam::{Mat4, Vec3};

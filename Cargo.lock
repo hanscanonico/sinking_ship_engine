@@ -926,6 +926,7 @@ dependencies = [
  "drawing",
  "glam",
  "image",
+ "serde_json",
  "shoal_app",
  "shoal_asset",
  "shoal_jobs",
