@@ -1,0 +1,588 @@
+//! A frame's passes cut into runs of steps, each run recorded and finished on its own command
+//! encoder, the runs on several threads at once (ADR 0018).
+//!
+//! The passes are laid end to end as one row of steps (a draw, a cube face, a pass of its own
+//! such as the light clusters). A run is a stretch of that row; the runs are submitted in row
+//! order, so the GPU does the same work in the same order as one encoder would. A pass a cut
+//! falls inside is begun again in the next run, loading what the first part stored instead of
+//! clearing it.
+
+use std::ops::Range;
+
+use crate::{lights, FrameStats, MaterialHandle, Prepared, Renderer};
+
+/// Below this many steps' cost a run is not worth another thread and command buffer.
+pub(crate) const MIN_RUN_COST: u64 = 384;
+
+/// At most this many runs by default (`Renderer::record_jobs` 0).
+pub(crate) const DEFAULT_RUNS: usize = 8;
+
+/// One of a frame's passes, in the order they are recorded.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Pass {
+    /// The light clusters' compute pass: one step.
+    Clusters,
+    /// Point-light cube faces into the atlas: a step per face.
+    Faces,
+    /// Sun cascade `c`: a step per batch, then one for the skinned.
+    Cascade(usize),
+    /// The depth prepass: a step per batch, then one for the skinned.
+    Depth,
+    /// SSAO and its blurs: one step.
+    Ssao,
+    /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
+    /// sprites.
+    Lit,
+}
+
+/// Where a frame's passes draw, and what they draw beside the items.
+pub(crate) struct PassTargets<'a> {
+    pub faces: &'a [lights::FaceJob],
+    /// Sun cascades drawn (the probe draws one).
+    pub cascades: usize,
+    pub depth: &'a wgpu::TextureView,
+    /// The depth prepass's colour target (the sea mask).
+    pub mask: &'a wgpu::TextureView,
+    pub color: &'a wgpu::TextureView,
+    /// The camera's vertical field of view, when SSAO runs (a frame's, not a probe face's).
+    pub ssao_fov: Option<f32>,
+    pub sprites: bool,
+}
+
+/// A frame's passes in order, each with its steps' range in the row, and every step's cost.
+pub(crate) struct Plan {
+    passes: Vec<(Pass, Range<usize>)>,
+    costs: Vec<u32>,
+}
+
+impl Plan {
+    /// The passes `t` asks for over the batches of `prep`, with `sprite_runs` sprite draws.
+    pub fn new(prep: &Prepared, t: &PassTargets, sprite_runs: usize) -> Plan {
+        let mut plan = Plan {
+            passes: Vec::new(),
+            costs: Vec::new(),
+        };
+        let skin = prep.skin.len() as u32;
+        // A material change costs about a draw.
+        let lit_costs = |batches: &[crate::Batch]| {
+            let mut bound: Option<MaterialHandle> = None;
+            batches
+                .iter()
+                .map(move |b| {
+                    let changed = bound != Some(b.material);
+                    bound = Some(b.material);
+                    1 + changed as u32
+                })
+                .collect::<Vec<u32>>()
+        };
+        plan.push(Pass::Clusters, [1]);
+        if !t.faces.is_empty() {
+            plan.push(
+                Pass::Faces,
+                prep.faces[..t.faces.len()]
+                    .iter()
+                    .map(|f| 3 + f.len() as u32),
+            );
+        }
+        for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
+            plan.push(
+                Pass::Cascade(c),
+                batches.iter().map(|_| 1).chain([1 + skin]),
+            );
+        }
+        plan.push(
+            Pass::Depth,
+            lit_costs(&prep.main).into_iter().chain([1 + 2 * skin]),
+        );
+        if t.ssao_fov.is_some() {
+            plan.push(Pass::Ssao, [4]);
+        }
+        let tail = 3 + 2 * skin + if t.sprites { sprite_runs as u32 } else { 0 };
+        plan.push(Pass::Lit, lit_costs(&prep.main).into_iter().chain([tail]));
+        plan
+    }
+
+    fn push(&mut self, pass: Pass, costs: impl IntoIterator<Item = u32>) {
+        let start = self.costs.len();
+        self.costs.extend(costs);
+        self.passes.push((pass, start..self.costs.len()));
+    }
+
+    /// The row cut into at most `jobs` runs of about equal cost.
+    pub fn runs(&self, jobs: usize) -> Vec<Range<usize>> {
+        cut(&self.costs, jobs, MIN_RUN_COST)
+    }
+
+    /// The whole row's cost.
+    pub fn cost(&self) -> u64 {
+        self.costs.iter().map(|&c| u64::from(c)).sum()
+    }
+
+    /// The cost of a run.
+    pub fn run_cost(&self, run: Range<usize>) -> u64 {
+        self.costs[run].iter().map(|&c| u64::from(c)).sum()
+    }
+
+    /// What of each pass falls in `run`: the pass and its own steps there.
+    pub fn pieces(&self, run: Range<usize>) -> impl Iterator<Item = (Pass, Range<usize>)> + '_ {
+        self.passes.iter().filter_map(move |(pass, r)| {
+            let (s, e) = (run.start.max(r.start), run.end.min(r.end));
+            (s < e).then(|| (*pass, s - r.start..e - r.start))
+        })
+    }
+}
+
+/// Cuts a row of step costs into at most `jobs` consecutive, non-empty runs of about equal
+/// cost, none (but a lone run) cheaper than `min_cost` on average. Together the runs cover
+/// the row in order.
+pub(crate) fn cut(costs: &[u32], jobs: usize, min_cost: u64) -> Vec<Range<usize>> {
+    let total: u64 = costs.iter().map(|&c| u64::from(c)).sum();
+    let jobs = jobs
+        .min((total / min_cost.max(1)) as usize)
+        .min(costs.len())
+        .max(1);
+    let mut runs = Vec::with_capacity(jobs);
+    let (mut start, mut acc) = (0, 0u64);
+    for (i, &c) in costs.iter().enumerate() {
+        acc += u64::from(c);
+        let next = runs.len() as u64 + 1;
+        if next < jobs as u64 && acc * jobs as u64 >= total * next {
+            runs.push(start..i + 1);
+            start = i + 1;
+        }
+    }
+    if start < costs.len() || runs.is_empty() {
+        runs.push(start..costs.len());
+    }
+    runs
+}
+
+/// The vertex and index buffers bound last in a pass, so a draw of the same mesh (or of
+/// another part of the same `add_mesh_parts`) does not bind them again.
+#[derive(Default)]
+struct Bound<'a> {
+    buffers: Option<(&'a wgpu::Buffer, &'a wgpu::Buffer)>,
+}
+
+impl<'a> Bound<'a> {
+    fn mesh(&mut self, pass: &mut wgpu::RenderPass<'_>, m: &'a crate::GpuMesh) {
+        if let Some((v, i)) = self.buffers {
+            if *v == m.vertices && *i == m.indices {
+                return;
+            }
+        }
+        pass.set_vertex_buffer(0, m.vertices.slice(..));
+        pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+        self.buffers = Some((&m.vertices, &m.indices));
+    }
+}
+
+fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::GpuMesh, b: &crate::Batch) {
+    pass.draw_indexed(
+        m.first_index..m.first_index + m.index_count,
+        0,
+        b.start..b.start + b.count,
+    );
+}
+
+impl Renderer {
+    /// Records the pieces of `plan` in `run` into `enc`, counting what they draw in `stats`.
+    pub(crate) fn record_run(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        plan: &Plan,
+        run: Range<usize>,
+        prep: &Prepared,
+        t: &PassTargets,
+        stats: &mut FrameStats,
+    ) {
+        for (pass, steps) in plan.pieces(run) {
+            match pass {
+                Pass::Clusters => self.lights_gpu.build_clusters(enc),
+                Pass::Faces => self.record_faces(enc, t.faces, prep, steps, stats),
+                Pass::Cascade(c) => self.record_cascade(enc, c, prep, steps, stats),
+                Pass::Depth => self.record_depth(enc, prep, t, steps, stats),
+                Pass::Ssao => self.ssao_gpu.encode(
+                    &self.ctx.queue,
+                    enc,
+                    &self.ssao,
+                    t.ssao_fov.unwrap_or(1.0),
+                ),
+                Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
+            }
+        }
+    }
+
+    /// Records every run of `plan`, each on an encoder of its own, the runs in parallel on the
+    /// renderer's pool; returns their command buffers in row order, what they drew, and (for
+    /// the profile) each run's recording time.
+    pub(crate) fn record_runs(
+        &self,
+        plan: &Plan,
+        runs: &[Range<usize>],
+        prep: &Prepared,
+        t: &PassTargets,
+        stats: &mut FrameStats,
+    ) -> (Vec<wgpu::CommandBuffer>, Vec<f64>) {
+        let recorded = self.jobs.par_map(runs, 1, |run| {
+            let clock = std::time::Instant::now();
+            let mut enc = self
+                .ctx
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("frame passes"),
+                });
+            let mut drawn = FrameStats::default();
+            self.record_run(&mut enc, plan, run.clone(), prep, t, &mut drawn);
+            // wgpu checks and encodes a pass's commands when its encoder is finished: that
+            // is most of the work, so it is done here, on this run's thread.
+            let cmd = enc.finish();
+            (cmd, drawn, clock.elapsed().as_secs_f64() * 1e3)
+        });
+        let mut cmds = Vec::with_capacity(recorded.len());
+        let mut times = Vec::with_capacity(recorded.len());
+        for (cmd, drawn, ms) in recorded {
+            stats.add_drawn(&drawn);
+            cmds.push(cmd);
+            times.push(ms);
+        }
+        (cmds, times)
+    }
+
+    /// Cube faces `steps` of the faces due this frame.
+    fn record_faces(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        faces: &[lights::FaceJob],
+        prep: &Prepared,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) {
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("point shadows"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.lights_gpu.atlas_view,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        let mut bound = Bound::default();
+        for k in steps {
+            let job = &faces[k];
+            let (x, y, size) = lights::face_rect(job.slot, job.face);
+            pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
+            pass.set_scissor_rect(x, y, size, size);
+            pass.set_pipeline(&self.tile_clear_pipeline);
+            pass.draw(0..3, 0..1);
+            pass.set_pipeline(&self.point_shadow_pipeline);
+            let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
+            pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
+            for b in &prep.faces[k] {
+                let m = self.mesh_gpu(b.mesh);
+                bound.mesh(&mut pass, m);
+                draw(&mut pass, m, b);
+                stats.draw_calls += 1;
+            }
+        }
+    }
+
+    /// Steps `steps` of sun cascade `c`: its batches, then its skinned casters.
+    fn record_cascade(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        c: usize,
+        prep: &Prepared,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) {
+        let batches = &prep.shadow[c];
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("shadow"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &self.shadow_layer_views[c],
+                depth_ops: Some(wgpu::Operations {
+                    load: if steps.start == 0 {
+                        wgpu::LoadOp::Clear(1.0)
+                    } else {
+                        wgpu::LoadOp::Load
+                    },
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.shadow_pipeline);
+        pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
+        let mut bound = Bound::default();
+        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
+            let m = self.mesh_gpu(b.mesh);
+            bound.mesh(&mut pass, m);
+            draw(&mut pass, m, b);
+            stats.draw_calls += 1;
+        }
+        if steps.end > batches.len() && !prep.skin.is_empty() {
+            pass.set_pipeline(&self.skin.shadow);
+            pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
+            pass.set_bind_group(1, &self.skin.palette_group, &[]);
+            for b in &prep.skin {
+                if !self.material_gpu(b.material).casts_shadow {
+                    continue;
+                }
+                let m = &self.skin.meshes[b.mesh.0 as usize];
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
+                stats.draw_calls += 1;
+            }
+        }
+    }
+
+    /// Steps `steps` of the depth prepass (opaque depth for SSAO, and no overdraw in the lit
+    /// pass): its batches, then the skinned.
+    fn record_depth(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        t: &PassTargets,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) {
+        let batches = &prep.main;
+        let first = steps.start == 0;
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("depth prepass"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: t.mask,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: if first {
+                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                    } else {
+                        wgpu::LoadOp::Load
+                    },
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: t.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: if first {
+                        wgpu::LoadOp::Clear(0.0)
+                    } else {
+                        wgpu::LoadOp::Load
+                    },
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pbr_depth_pipeline);
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        let mut material: Option<MaterialHandle> = None;
+        let mut bound = Bound::default();
+        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
+            if material != Some(b.material) {
+                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                material = Some(b.material);
+            }
+            let m = self.mesh_gpu(b.mesh);
+            bound.mesh(&mut pass, m);
+            draw(&mut pass, m, b);
+            stats.draw_calls += 1;
+        }
+        if steps.end > batches.len() && !prep.skin.is_empty() {
+            pass.set_pipeline(&self.skin.depth);
+            pass.set_bind_group(0, &self.frame_bind_group, &[]);
+            pass.set_bind_group(2, &self.skin.palette_group, &[]);
+            for b in &prep.skin {
+                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                let m = &self.skin.meshes[b.mesh.0 as usize];
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
+                stats.draw_calls += 1;
+            }
+        }
+    }
+
+    /// Steps `steps` of the lit pass over the prepass depth: opaque batches, then the
+    /// skinned, the ocean, the sky where nothing was drawn, and the sprites.
+    fn record_lit(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        t: &PassTargets,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) {
+        let batches = &prep.main;
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("main"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: t.color,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: if steps.start == 0 {
+                        wgpu::LoadOp::Clear(wgpu::Color::BLACK)
+                    } else {
+                        wgpu::LoadOp::Load
+                    },
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: t.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.pbr_pipeline);
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        let mut material: Option<MaterialHandle> = None;
+        let mut bound = Bound::default();
+        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
+            if material != Some(b.material) {
+                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                material = Some(b.material);
+            }
+            let slot = self.mesh_slot(b.mesh);
+            let m = &slot.gpu;
+            bound.mesh(&mut pass, m);
+            draw(&mut pass, m, b);
+            stats.draw_calls += 1;
+            stats.instances += b.count;
+            stats.triangles += slot.triangles as u64 * b.count as u64;
+        }
+        if steps.end <= batches.len() {
+            return;
+        }
+        if !prep.skin.is_empty() {
+            pass.set_pipeline(&self.skin.pbr);
+            pass.set_bind_group(0, &self.frame_bind_group, &[]);
+            pass.set_bind_group(2, &self.skin.palette_group, &[]);
+            for b in &prep.skin {
+                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                let m = &self.skin.meshes[b.mesh.0 as usize];
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    0,
+                    b.start..b.start + b.count,
+                );
+                stats.draw_calls += 1;
+                stats.instances += b.count;
+                stats.triangles += self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+            }
+        }
+        if self.ocean.is_some() {
+            self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
+        }
+        pass.set_pipeline(&self.sky_pipeline);
+        pass.set_bind_group(0, &self.frame_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+        if t.sprites {
+            stats.sprite_runs = self.sprites_gpu.draw(&mut pass, &self.frame_bind_group);
+            stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
+            stats.draw_calls += stats.sprite_runs;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn covers(runs: &[Range<usize>], len: usize) {
+        assert_eq!(runs.first().map(|r| r.start), Some(0));
+        assert_eq!(runs.last().map(|r| r.end), Some(len));
+        for w in runs.windows(2) {
+            assert_eq!(w[0].end, w[1].start, "runs follow on: {runs:?}");
+        }
+        assert!(
+            runs.iter().all(|r| !r.is_empty()),
+            "no run is empty: {runs:?}"
+        );
+    }
+
+    #[test]
+    fn one_job_is_one_run_over_everything() {
+        let costs = vec![1u32; 5000];
+        assert_eq!(cut(&costs, 1, MIN_RUN_COST), vec![0..5000]);
+    }
+
+    #[test]
+    fn runs_cover_the_row_in_order_and_share_it_evenly() {
+        let costs: Vec<u32> = (0..6000).map(|i| 1 + (i % 7 == 0) as u32).collect();
+        let total: u64 = costs.iter().map(|&c| u64::from(c)).sum();
+        for jobs in [2, 3, 5, 8] {
+            let runs = cut(&costs, jobs, MIN_RUN_COST);
+            assert_eq!(runs.len(), jobs);
+            covers(&runs, costs.len());
+            for r in &runs {
+                let c: u64 = costs[r.clone()].iter().map(|&c| u64::from(c)).sum();
+                assert!(
+                    c.abs_diff(total / jobs as u64) <= 2,
+                    "{jobs} jobs: {c} of {total}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_small_frame_is_not_cut_finer_than_it_is_worth() {
+        let costs = vec![1u32; 1000];
+        let runs = cut(&costs, 8, MIN_RUN_COST);
+        assert_eq!(runs.len(), 2);
+        covers(&runs, 1000);
+        assert_eq!(cut(&[1, 1, 1], 8, MIN_RUN_COST), vec![0..3]);
+    }
+
+    #[test]
+    fn a_dear_step_does_not_leave_an_empty_run() {
+        let mut costs = vec![1u32; 100];
+        costs[50] = 100_000;
+        let runs = cut(&costs, 6, MIN_RUN_COST);
+        covers(&runs, costs.len());
+        assert!(runs.len() <= 6);
+    }
+
+    #[test]
+    fn pieces_split_a_pass_where_a_run_ends() {
+        let mut plan = Plan {
+            passes: Vec::new(),
+            costs: Vec::new(),
+        };
+        plan.push(Pass::Clusters, [1]);
+        plan.push(Pass::Cascade(0), [1; 10]);
+        plan.push(Pass::Lit, [1; 5]);
+        assert_eq!(plan.cost(), 16);
+        let a: Vec<_> = plan.pieces(0..6).collect();
+        assert_eq!(a, vec![(Pass::Clusters, 0..1), (Pass::Cascade(0), 0..5)]);
+        let b: Vec<_> = plan.pieces(6..16).collect();
+        assert_eq!(b, vec![(Pass::Cascade(0), 5..10), (Pass::Lit, 0..5)]);
+        assert_eq!(plan.run_cost(6..16), 10);
+    }
+}
