@@ -229,7 +229,7 @@ fn a_crowded_frame_is_timed() {
         items.clear();
         // Every eighth frame a cell of her rooms goes undrawn, far off (as `far.rs` leaves
         // them): the list is not last frame's, and its batch order is sorted afresh.
-        let shown = if k % 8 == 0 { her.len() - 120 } else { her.len() };
+        let shown = if k.is_multiple_of(8) { her.len() - 120 } else { her.len() };
         items.extend(her[..shown].iter().map(|it| DrawItem {
             transform: ship * it.transform,
             ..*it

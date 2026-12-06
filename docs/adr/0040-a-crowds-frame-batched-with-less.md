@@ -20,8 +20,8 @@ did more than the frame needs:
   was worked out, culled or not, into a list of 160-byte entries, and every later scan (the
   passes, each lamp's reach) strode through it.
 - Every instance of every pass was copied whole. The cascades and the cube faces draw with
-  `shaders/shadow.wgsl`, which reads an instance's model alone; about four in five of a crowd's
-  instances are theirs.
+  `shaders/shadow.wgsl`, which reads an instance's model alone, and most of a frame's instances
+  are theirs (19 in 20 in the bench below).
 - For the motion (ADR 0037) every item's model was copied again into a fresh list each frame.
 - The large lists (the culled items' 6.5 MB, the models' 2.6 MB, the client's 3.6 MB of items)
   were allocated and freed every frame. On Windows an allocation that large is mapped afresh
