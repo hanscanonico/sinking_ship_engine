@@ -12,7 +12,7 @@ This time the game runs on **Shoal**, an engine written from scratch in Rust on 
 
 ## Status
 
-Playable, pre-release. You play solo against bots: menu, match, pause, results and settings. The targets come from [ADR 0001](docs/adr/0001-foundations.md); see [Benchmarks](#benchmarks) for where they stand.
+Playable, pre-release. You play solo against bots: menu, match, pause, results, settings and replays. The targets come from [ADR 0001](docs/adr/0001-foundations.md); see [Benchmarks](#benchmarks) for where they stand.
 
 **The match (`game/sim`, `game/bots`)**
 - The Godot game's deterministic 30 Hz sim and its bots, ported file for file. They are held to the Unity port's golden answers, including three whole matches played to their digest.
@@ -35,7 +35,7 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results a
 
 **Not yet**
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
-- The replays' list is not drawn in the menu yet.
+- Replays play at 1× only: no seek bar, speed or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
 - Her water inside is opaque: Shoal has no pass for see-through meshes yet.
 - Crowd mode's frame p99 (20 ms) is over the 16.7 ms target.
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
@@ -59,11 +59,11 @@ Once you are out, the view goes to the best-placed seat still dry: Q / E step th
 
 | Tool | What it does | Command |
 |---|---|---|
-| Playtest | The real game played by a script, by a bot in your seat (`--autopilot`) or by random hands (`chaos`), from a match or from the menu (`--menu`, keys and clicks). It takes screenshots and writes a JSON-lines log of the state and the events: body changes, the feed, banners, slow frames with their cause (`PROFILE=1`), the results. Script commands are listed in `game/client/src/playtest.rs`. | `last_one_dry --autopilot --speed 3 --drive scripts/playtests/autopilot.txt` |
+| Playtest | The real game played by a script (buttons pressed by their words: `press Settings`, `until Watch replay`), by a bot in your seat (`--autopilot`) or by random hands (`chaos`), from a match or from the menu (`--menu`, keys and clicks). It takes screenshots and writes a JSON-lines log of the state and the events: body changes, the feed, banners, slow frames with their cause (`PROFILE=1`), the results. Script commands are listed in `game/client/src/playtest.rs`. | `last_one_dry --autopilot --speed 3 --drive scripts/playtests/autopilot.txt` |
 | Looks | 16 deterministic shots across the fleet, compared pixel by pixel with an accepted baseline, with a contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
 | Benchmarks | Load, frame and tick times on the CPU and in the game. | `pwsh scripts/bench.ps1` |
 
-Bugs found by playing it so far: the view stayed under the sea at your drowned body for the rest of the match (spectating is now ported); fists curled into coils; the free camera started inside your own head; a sunlit window flooded a dark room with bloom; `--ship tug` crashed asking for more seats than she takes; the first seconds of every Titanic match stalled 50–110 ms a frame uploading her hull.
+Bugs found by playing it so far: the view stayed under the sea at your drowned body for the rest of the match (spectating is now ported); fists curled into coils; the free camera started inside your own head; a sunlit window flooded a dark room with bloom; `--ship tug` crashed asking for more seats than she takes; the first seconds of every Titanic match stalled 50–110 ms a frame uploading her hull; the menu's Replays did nothing; the credits said the game was made with Unity; the match's HUD stayed in English whatever the language; after a match the menu's ship had no hull.
 
 ## Benchmarks
 
