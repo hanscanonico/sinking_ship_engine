@@ -13,7 +13,12 @@ const PORT_BRASS_ROUGH: f32 = 0.3;
 const PORT_GLASS_ROUGH: f32 = 0.05;
 // How many of her ports have a lit room behind them, when her lamps are lit.
 const PORT_LIT_SHARE: f32 = 0.7;
-// A row the kit dresses near is faded in as a pixel grows from so many metres to so many.
+// How many runs of ports a livery holds, where in it they start, and how many times its count a
+// run's side is packed over it (livery.rs's PORT_ROWS, RUNS_AT, RUN_SIDE).
+const LIVERY_RUNS: u32 = 40u;
+const LIVERY_RUNS_AT: u32 = 16u;
+const RUN_SIDE: f32 = 4096.0;
+// A run the kit dresses near is faded in as a pixel grows from so many metres to so many.
 const PORT_FAR_FROM: f32 = 0.04;
 const PORT_FAR_TO: f32 = 0.08;
 // Rust under a port: how strong, and how long its run (metres, times her age and a share).
@@ -30,6 +35,8 @@ const SCUPPER_RUN: f32 = 1.6;
 // Salt dried in blotches on her topsides, whitening dark paint: how much, and its colour.
 const SALT: f32 = 0.22;
 const SALT_TINT: vec3<f32> = vec3<f32>(0.33, 0.33, 0.31);
+// The share of her topsides salt blotches cover, on average: what they settle to far off.
+const SALT_MEAN: f32 = 0.3;
 // Grime toward her waterline: how much, and how far either side of her boot line it reaches.
 const WATERLINE_GRIME: f32 = 0.35;
 const WATERLINE_REACH: f32 = 1.4;
@@ -222,9 +229,14 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
         }
     }
 
-    // Each plate its own tone, and salt dried in blotches on her topsides.
+    // Each plate its own tone, and salt dried in blotches on her topsides: soft-edged, and
+    // settling to their mean as a pixel grows toward a blotch's cell.
     (*o).tone *= 1.0 + age * PLATE_TONE * (own - 0.5);
-    let blotch = smoothstep(0.5, 0.85, plate_noise(p * vec2<f32>(0.35, 0.9) + vec2<f32>(71.0, 13.0)));
+    let blotch = mix(
+        smoothstep(0.5, 0.85, plate_noise(p * vec2<f32>(0.35, 0.9) + vec2<f32>(71.0, 13.0))),
+        SALT_MEAN,
+        smoothstep(0.1, 0.5, 0.9 * foot),
+    );
     let salt = clamp(age * SALT * blotch * smoothstep(0.3, 3.0, p.y) * upright, 0.0, 1.0);
     tint = mix(tint, SALT_TINT, salt);
     (*o).rough += 0.15 * salt;
@@ -233,23 +245,23 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
     (*o).grime += age * WATERLINE_GRIME * tide * (0.5 + 0.5 * plate_noise(p * vec2<f32>(0.6, 3.0)));
 
     // Her name, her port and her draft marks.
-    let lettering = mat.livery[20].rgb;
-    var ink = lettered_at(p, foot, side, mat.livery[14], mat.livery[17].x, mat.livery[17].y, mat.livery[17].z, mat.livery[17].w);
-    ink = max(ink, lettered_at(p, foot, side, mat.livery[15], mat.livery[18].x, mat.livery[18].y, mat.livery[18].z, mat.livery[18].w));
-    let port_foot = mat.livery[18].y - PORT_LINE_UNDER * mat.livery[18].z;
-    ink = max(ink, lettered_at(p, foot, side, mat.livery[16], mat.livery[18].x, port_foot, PORT_LINE * mat.livery[18].z, mat.livery[19].x));
+    let lettering = mat.livery[14].rgb;
+    var ink = lettered_at(p, foot, side, mat.livery[8], mat.livery[11].x, mat.livery[11].y, mat.livery[11].z, mat.livery[11].w);
+    ink = max(ink, lettered_at(p, foot, side, mat.livery[9], mat.livery[12].x, mat.livery[12].y, mat.livery[12].z, mat.livery[12].w));
+    let port_foot = mat.livery[12].y - PORT_LINE_UNDER * mat.livery[12].z;
+    ink = max(ink, lettered_at(p, foot, side, mat.livery[10], mat.livery[12].x, port_foot, PORT_LINE * mat.livery[12].z, mat.livery[13].x));
     tint = mix(tint, lettering, ink);
-    if (mat.livery[20].w > mat.livery[19].w) {
+    if (mat.livery[14].w > mat.livery[13].w) {
         let mark = max(
-            draft_mark(p, foot, side, mat.livery[19].y, mat.livery[19].w, mat.livery[20].w),
-            draft_mark(p, foot, side, mat.livery[19].z, mat.livery[19].w, mat.livery[20].w),
+            draft_mark(p, foot, side, mat.livery[13].y, mat.livery[13].w, mat.livery[14].w),
+            draft_mark(p, foot, side, mat.livery[13].z, mat.livery[13].w, mat.livery[14].w),
         );
-        tint = mix(tint, mat.livery[21].rgb, mark);
+        tint = mix(tint, mat.livery[15].rgb, mark);
     }
 
     // Rust: under her ports, her hawse and her scuppers.
     var rust = 0.0;
-    let hawse_r = mat.livery[21].w;
+    let hawse_r = mat.livery[15].w;
     if (hawse_r > 0.0) {
         let run = HAWSE_RUST_RUN * (0.4 + age);
         let below = mat.livery[6].w - hawse_r - p.y;
@@ -274,26 +286,32 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
     if (r > 0.0) {
         let rg = max(r - rim, 0.0);
         let far = smoothstep(0.35 * r, 1.5 * r, foot);
-        for (var k = 0u; k < 6u; k = k + 1u) {
-            let row = mat.livery[8u + k];
-            let pitch = abs(row.w);
-            if (pitch <= 0.0) {
+        let reach = PORT_RUST_RUN * (age + 0.2) * 3.0;
+        let face_side = select(2.0, 1.0, hand >= 0.0);
+        // Its runs in order up `v`: none past the first empty one, nor past the first standing
+        // wholly over the fragment and the rust its ports run down.
+        for (var k = 0u; k < LIVERY_RUNS; k = k + 1u) {
+            let ports = mat.livery[LIVERY_RUNS_AT + k];
+            let pitch = abs(ports.z);
+            if (pitch <= 0.0 || ports.x > p.y + r + reach) {
+                break;
+            }
+            let run_side = floor(ports.w / RUN_SIDE);
+            let count = ports.w - run_side * RUN_SIDE;
+            let dv = p.y - ports.x;
+            if (dv > r + 2.0 * fw.y || (run_side != 0.0 && run_side != face_side)) {
                 continue;
             }
-            let dv = p.y - row.x;
-            let reach = PORT_RUST_RUN * (age + 0.2) * 3.0;
-            if (dv > r + 2.0 * fw.y || dv < -(r + reach) || p.x < row.y - pitch || p.x > row.z + pitch) {
-                continue;
-            }
-            let i = floor((p.x - row.y) / pitch);
-            let mid = row.y + (i + 0.5) * pitch;
-            if (i < 0.0 || mid > row.z) {
-                continue;
-            }
+            // The nearest of its ports, each exactly where a model of her data's stands.
+            let i = clamp(round((p.x - ports.y) / pitch), 0.0, count - 1.0);
+            let mid = ports.y + i * pitch;
             let du = p.x - mid;
-            let id = vec2<i32>(i32(i), i32(k) * 31 + 7);
+            if (abs(du) > r + 2.0 * fw.x + 0.25 * r) {
+                continue;
+            }
+            let id = vec2<i32>(i32(round(mid * 8.0)), i32(round(ports.x * 8.0)) * 31 + 7);
             // Near, drawn only where no model stands in for it.
-            let shown = select(1.0, smoothstep(PORT_FAR_FROM, PORT_FAR_TO, foot), row.w < 0.0);
+            let shown = select(1.0, smoothstep(PORT_FAR_FROM, PORT_FAR_TO, foot), ports.z < 0.0);
             let dist = length(vec2<f32>(du, dv));
             let disc_sharp = clamp((r - dist) / foot + 0.5, 0.0, 1.0);
             let glass_sharp = clamp((rg - dist) / foot + 0.5, 0.0, 1.0);

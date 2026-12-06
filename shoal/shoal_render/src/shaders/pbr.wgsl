@@ -59,7 +59,7 @@ struct Material {
     shading: vec4<f32>,
     shading_more: vec4<f32>,
     // A livery over the plating (livery.wgsl, ADR 0038): `Livery::packed`, its flag [1].w.
-    livery: array<vec4<f32>, 22>,
+    livery: array<vec4<f32>, 56>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
@@ -154,6 +154,11 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
 // alpha squared.
 const SPEC_AA_VARIANCE: f32 = 0.15915494;
 const SPEC_AA_MAX: f32 = 0.18;
+
+// How far up and down a face's mirror spreads the sky it reflects, in radians per unit of GGX
+// alpha, and at the least (a mirror's horizon is still not a step a pixel's normal flips across).
+const SKY_LOBE: f32 = 1.0;
+const SKY_HORIZON_LEAST: f32 = 0.004;
 
 // The perceptual roughness `rough` widened for the shading normal `n`. Needs uniform control
 // flow (screen-space derivatives).
@@ -268,7 +273,10 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // blurred towards irradiance as roughness grows.
     let irr = sh_irradiance(n);
     let r = reflect(-v, n);
-    let spec_env = mix(sky_radiance(r), irr / PI, smoothstep(0.1, 0.8, rough));
+    // The horizon as wide as the mirror's spread up and down there: its lobe's, and the pixel's
+    // own spread of directions (common.wgsl's sky_reflected).
+    let r_wide = clamp(max(SKY_LOBE * rough * rough, fwidth(r.y)), SKY_HORIZON_LEAST, 0.5);
+    let spec_env = mix(sky_reflected(r, r_wide), irr / PI, smoothstep(0.1, 0.8, rough));
     // Horizon occlusion: reflections pointing into the surface see nothing.
     let horizon = clamp(1.0 + dot(r, normalize(i.normal)), 0.0, 1.0);
     // Inside a ship the sky barely reaches (Unity's Inside rendering layer).

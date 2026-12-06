@@ -6,14 +6,19 @@
 
 use glam::Vec3;
 
-/// How many rows of ports a livery holds.
-pub const PORT_ROWS: usize = 6;
+/// How many runs of ports a livery holds (livery.wgsl's LIVERY_RUNS).
+pub const PORT_ROWS: usize = 40;
 
 /// How many characters a line of lettering holds.
 pub const LETTERS: usize = 16;
 
-/// How many `vec4`s a livery rides in (pbr.wgsl's `Material.livery`).
-pub const LIVERY_VEC4S: usize = 22;
+/// Where a livery's runs of ports start in its `vec4`s, and how many it rides in (pbr.wgsl's
+/// `Material.livery`).
+const RUNS_AT: usize = 16;
+pub const LIVERY_VEC4S: usize = RUNS_AT + PORT_ROWS;
+
+/// A run's side is packed this many times over its count (livery.wgsl's RUN_SIDE).
+const RUN_SIDE: f32 = 4096.0;
 
 /// A height so far up `v` it stands for no end (an infinity would make NaNs on the GPU).
 pub const UP_TO_THE_SKY: f32 = 1.0e6;
@@ -111,9 +116,12 @@ impl Band {
     };
 }
 
-/// A row of ports along `u`: their middles `v` up, the first half a `pitch` from `from` and the
-/// last no further than `to`. A row `near` is drawn at every distance; one that is not is drawn
-/// only once its ports are a few pixels across, where models stand in for them near.
+/// A run of ports along `u`, evenly spaced: their middles `v` up, the first half a `pitch` from
+/// `from` and the last no further than `to`. A run `near` is drawn at every distance; one that
+/// is not is drawn only once its ports are a few pixels across, where models stand in for them
+/// near, and must then stand exactly where the models do. `hand`: drawn only on faces whose
+/// tangent's handedness has its sign (one side of a ship, as the ship's `u` runs either way
+/// seen from outside), or on every face for 0.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PortRow {
     pub v: f32,
@@ -121,6 +129,7 @@ pub struct PortRow {
     pub to: f32,
     pub pitch: f32,
     pub near: bool,
+    pub hand: f32,
 }
 
 impl PortRow {
@@ -131,7 +140,17 @@ impl PortRow {
         to: 0.0,
         pitch: 0.0,
         near: true,
+        hand: 0.0,
     };
+
+    /// How many ports it has: as many as fit from the first to `to`.
+    pub fn count(&self) -> u32 {
+        if self.pitch <= 0.0 {
+            return 0;
+        }
+        let first = self.from + 0.5 * self.pitch;
+        (((self.to - first) / self.pitch + 1e-3).floor() + 1.0).max(0.0) as u32
+    }
 }
 
 /// A line of lettering: its characters (`code`s, at most LETTERS), its middle along `u`, the
@@ -211,7 +230,7 @@ pub struct Livery {
     pub age: f32,
     /// Rust's colour, linear.
     pub rust: Vec3,
-    /// Her ports: a brass rim round dark glass.
+    /// Her ports: a brass rim round dark glass, in runs.
     pub ports: [PortRow; PORT_ROWS],
     pub port_radius: f32,
     pub port_rim: f32,
@@ -254,10 +273,29 @@ impl Default for Livery {
     }
 }
 
-/// A row as livery.wgsl reads it: v, from, to, pitch (negative for a row not drawn near).
+/// A row of scuppers as livery.wgsl reads it: v, from, to, pitch.
 fn row(r: &PortRow) -> [f32; 4] {
+    [r.v, r.from, r.to, r.pitch]
+}
+
+/// A run of ports as livery.wgsl reads it: v, its first's middle, its pitch (negative for a run
+/// not drawn near), and its count with its side RUN_SIDE times over it (0 both, 1 a positive
+/// hand, 2 a negative).
+fn run(r: &PortRow) -> [f32; 4] {
     let pitch = if r.near { r.pitch } else { -r.pitch };
-    [r.v, r.from, r.to, pitch]
+    let side = if r.hand > 0.0 {
+        1.0
+    } else if r.hand < 0.0 {
+        2.0
+    } else {
+        0.0
+    };
+    [
+        r.v,
+        r.from + 0.5 * r.pitch,
+        pitch,
+        r.count() as f32 + RUN_SIDE * side,
+    ]
 }
 
 impl Livery {
@@ -278,14 +316,11 @@ impl Livery {
         out[5] = l.glow.extend(l.hawse[0]).into();
         out[6] = l.rust.extend(l.hawse[1]).into();
         out[7] = row(&l.scuppers);
-        for (k, r) in l.ports.iter().enumerate() {
-            out[8 + k] = row(r);
-        }
-        out[14] = l.bow.packed();
-        out[15] = l.stern.packed();
-        out[16] = l.port_of.packed();
-        out[17] = [l.bow.at, l.bow.foot, l.bow.height, l.bow.count as f32];
-        out[18] = [
+        out[8] = l.bow.packed();
+        out[9] = l.stern.packed();
+        out[10] = l.port_of.packed();
+        out[11] = [l.bow.at, l.bow.foot, l.bow.height, l.bow.count as f32];
+        out[12] = [
             l.stern.at,
             l.stern.foot,
             l.stern.height,
@@ -298,9 +333,16 @@ impl Livery {
             top: -1.0,
             colour: Vec3::ZERO,
         });
-        out[19] = [l.port_of.count as f32, draft.fore, draft.aft, draft.keel];
-        out[20] = l.lettering.extend(draft.top).into();
-        out[21] = draft.colour.extend(l.hawse[2]).into();
+        out[13] = [l.port_of.count as f32, draft.fore, draft.aft, draft.keel];
+        out[14] = l.lettering.extend(draft.top).into();
+        out[15] = draft.colour.extend(l.hawse[2]).into();
+        // Its runs in order up `v`, the empty ones after: livery.wgsl stops at the first run
+        // over the fragment, and at the first empty one.
+        let mut runs: Vec<&PortRow> = l.ports.iter().filter(|r| r.count() > 0).collect();
+        runs.sort_by(|a, b| a.v.total_cmp(&b.v));
+        for (k, r) in runs.into_iter().enumerate() {
+            out[RUNS_AT + k] = run(r);
+        }
         out
     }
 }
@@ -327,16 +369,29 @@ mod tests {
             to: 20.0,
             pitch: 2.5,
             near: false,
+            hand: -1.0,
+        };
+        l.ports[5] = PortRow {
+            v: 1.0,
+            from: 0.0,
+            to: 3.0,
+            pitch: 1.0,
+            near: true,
+            hand: 0.0,
         };
         l.bow = Letters::new("Titanic", 120.0, 4.0, 0.45);
         let p = Livery::packed(Some(&l));
         assert_eq!(p[1], [0.0, 0.0, 0.5, 1.0], "its flag on");
         assert_eq!(p[0][3], UP_TO_THE_SKY, "no infinity sent");
-        assert_eq!(p[10], [3.0, -10.0, 20.0, -2.5], "drawn far only");
-        assert_eq!(p[17], [120.0, 4.0, 0.45, 7.0]);
+        // In order up her: the lower first; its first port half a pitch in, three of them.
+        assert_eq!(p[RUNS_AT], [1.0, 0.5, 1.0, 3.0]);
+        // -8.75 to 18.75 every 2.5 is twelve, drawn far only, on the faces of a negative hand.
+        assert_eq!(p[RUNS_AT + 1], [3.0, -8.75, -2.5, 12.0 + 2.0 * RUN_SIDE]);
+        assert_eq!(p[RUNS_AT + 2], [0.0; 4], "no more");
+        assert_eq!(p[11], [120.0, 4.0, 0.45, 7.0]);
         // T I T A: 20, 9, 20, 1 six bits apart.
-        assert_eq!(p[14][0], (20 | 9 << 6 | 20 << 12 | 1 << 18) as f32);
-        assert_eq!(p[20][3], -1.0, "no draft marks: none under her keel's foot");
+        assert_eq!(p[8][0], (20 | 9 << 6 | 20 << 12 | 1 << 18) as f32);
+        assert_eq!(p[14][3], -1.0, "no draft marks: none under her keel's foot");
     }
 
     #[test]
@@ -382,6 +437,17 @@ mod tests {
                 &ALPHABET[index..index + 1]
             );
         }
+    }
+
+    /// livery.wgsl reads its runs where `packed` puts them.
+    #[test]
+    fn the_shaders_runs_are_where_they_are_packed() {
+        let wgsl = include_str!("shaders/livery.wgsl");
+        assert!(wgsl.contains(&format!("const LIVERY_RUNS: u32 = {PORT_ROWS}u;")));
+        assert!(wgsl.contains(&format!("const LIVERY_RUNS_AT: u32 = {RUNS_AT}u;")));
+        assert!(wgsl.contains(&format!("const RUN_SIDE: f32 = {RUN_SIDE:.1};")));
+        let pbr = include_str!("shaders/pbr.wgsl");
+        assert!(pbr.contains(&format!("livery: array<vec4<f32>, {LIVERY_VEC4S}>,")));
     }
 
     /// livery.wgsl spells a draft mark's units from a table: each the codes of `roman`'s.

@@ -69,6 +69,7 @@ fn a_frame_is_recorded_against_every_layout() {
         to: 3.0,
         pitch: 1.5,
         near: true,
+        hand: 0.0,
     };
     livery.bow = Letters::new("SHOAL", 0.0, 1.5, 0.4);
     let mut hull_desc = MaterialDesc {

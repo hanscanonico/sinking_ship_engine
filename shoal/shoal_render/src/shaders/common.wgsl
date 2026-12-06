@@ -55,6 +55,24 @@ fn sky_radiance(dir_in: vec3<f32>) -> vec3<f32> {
     return col;
 }
 
+// The sky as a face mirrors it along `dir`, its mirror spread `wide` radians up and down: the sky
+// table steps at the horizon (the haze over it, the sea's short path under it), and a face's
+// lobe, or a pixel's spread of directions, sees both sides of it at once. Within `wide` of the
+// horizon, the sky just over it and the sea's just under it at the lobe's edges, mixed by how
+// far up the lobe stands: a horizon a mirror's breadth soft, never a hard line a leaning plate
+// or a rivet's dimple flips across.
+fn sky_reflected(dir_in: vec3<f32>, wide: f32) -> vec3<f32> {
+    let dir = normalize(dir_in);
+    let flat = length(dir.xz);
+    if (abs(dir.y) >= wide || flat < 1e-4) {
+        return sky_radiance(dir);
+    }
+    let level = dir.xz * (sqrt(max(1.0 - wide * wide, 0.0)) / flat);
+    let over = vec3<f32>(level.x, wide, level.y);
+    let under = vec3<f32>(level.x, -wide, level.y);
+    return mix(sky_radiance(under), sky_radiance(over), smoothstep(-wide, wide, dir.y));
+}
+
 // The sun's disc along `dir`: its light at the eye over the disc's solid angle, darker toward its
 // limb, as bright as it is but kept within SUN_DISC_MOST pre-exposed (a half float's bloom).
 fn sun_disk(dir: vec3<f32>) -> vec3<f32> {

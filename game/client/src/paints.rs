@@ -395,7 +395,7 @@ fn linear3(srgb: Srgb) -> Vec3 {
 }
 
 /// Her livery as Shoal lays it over her shell's paint: her last three bands (her sheer line
-/// over the rest), her first PORT_ROWS rows of ports, her lettering and draft marks, unlit.
+/// over the rest), her first PORT_ROWS runs of ports, her lettering and draft marks, unlit.
 pub fn shoal_livery(livery: &ShipLivery) -> Livery {
     let mut bands = [Band::NONE; 3];
     let from = livery.bands.len().saturating_sub(3);
@@ -406,12 +406,15 @@ pub fn shoal_livery(livery: &ShipLivery) -> Livery {
             colour: linear3(band.colour),
         };
     }
+    // Her starboard side's faces have a positive hand (her `u` runs forward along them, her
+    // `v` up, her plating seen from outside), her port side's a negative.
     let row = |r: &drawing::livery::Row| PortRow {
         v: r.v,
         from: r.from,
         to: r.to,
         pitch: r.pitch,
         near: r.near,
+        hand: r.side as f32,
     };
     let mut ports = [PortRow::NONE; PORT_ROWS];
     for (slot, r) in ports.iter_mut().zip(&livery.ports) {
