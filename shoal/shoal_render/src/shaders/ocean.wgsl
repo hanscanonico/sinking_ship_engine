@@ -125,7 +125,7 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
 // Fine capillary ripples: small waves in scattered directions, normal detail only, each of
 // slope RIPPLE_SLOPE (k times its amplitude), their wavelengths 0.35 to 1.27 m.
 const RIPPLES: u32 = 10u;
-const RIPPLE_SLOPE: f32 = 0.072;
+const RIPPLE_SLOPE: f32 = 0.05;
 // A pixel this wide on the water holds every ripple: they are all roughness there.
 const RIPPLES_GONE: f32 = 0.32;
 
@@ -243,8 +243,12 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
 
     // Foam lying on the sea in patches: pale water under it, and its surface foam.
     let lying = patch_foam(i.rest);
-    // Foam where the waves fold over their crests, freshest at the top.
-    let breaking = smoothstep(0.2, 0.45, ws.fold) * ocean.shallow.w;
+    // Foam where the waves fold over their crests, freshest at the top: not every crest, only
+    // those in a gust's patch (some tens of metres, drifting downwind), so whitecaps come in
+    // scattered clumps instead of a line along every wave.
+    let wind = ocean.waves[0].dir_k.xy;
+    let gust = smoothstep(0.5, 0.8, value_noise((i.rest - wind * (3.0 * t)) * 0.025));
+    let breaking = smoothstep(0.25, 0.5, ws.fold) * gust * ocean.shallow.w;
     let pale = ocean.shallow.rgb * (sky_irr / PI + g.sun_color.rgb * sun_up * 0.3) * 2.0 + body * 0.5;
     col = mix(col, pale, max(lying.y, breaking * 0.5) * 0.6);
     // The foam itself, white and matte, where any of them lies, and hugging what stands in the
