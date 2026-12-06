@@ -365,6 +365,34 @@ pub fn load_gltf(path: impl AsRef<Path>) -> Result<Model, AssetError> {
     })
 }
 
+/// Load a .glb or .gltf's meshes and material factors only: no image is read or decoded, and
+/// every material's texture indices are `None` (`images` is empty). For work on the CPU that
+/// needs a model's corners but none of its pictures — placing, gathering, tests.
+pub fn load_gltf_meshes(path: impl AsRef<Path>) -> Result<Model, AssetError> {
+    let path = path.as_ref();
+    let gltf::Gltf { document, blob } = gltf::Gltf::open(path)?;
+    let buffers = gltf::import_buffers(&document, path.parent(), blob)?;
+    let materials = read_materials(&document)
+        .into_iter()
+        .map(|m| ModelMaterial {
+            name: m.name,
+            desc: m.desc,
+            base_color: None,
+            normal: None,
+            orm: None,
+            look: m.look,
+        })
+        .collect();
+    let (parts, bounds_min, bounds_max) = read_parts(&document, &buffers)?;
+    Ok(Model {
+        parts,
+        materials,
+        images: Vec::new(),
+        bounds_min,
+        bounds_max,
+    })
+}
+
 /// Every triangle primitive of the default scene, in model space, with the model's bounds.
 pub(crate) fn read_parts(
     doc: &gltf::Document,
@@ -570,6 +598,33 @@ mod tests {
         };
         let o = make_orm(None, Some(&mr));
         assert_eq!(o.rgba, vec![255, 128, 64, 255]);
+    }
+
+    /// The meshes-only load gives the full load's corners and materials, without pictures.
+    #[test]
+    fn meshes_only_match_the_full_load() {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models/anchors.glb");
+        if !p.exists() {
+            return;
+        }
+        let full = load_gltf(&p).expect("load");
+        let bare = load_gltf_meshes(&p).expect("load meshes");
+        assert!(bare.images.is_empty());
+        assert_eq!(bare.parts.len(), full.parts.len());
+        for (a, b) in bare.parts.iter().zip(&full.parts) {
+            assert_eq!(a.node_name, b.node_name);
+            assert_eq!(a.root_name, b.root_name);
+            assert_eq!(a.mesh.indices, b.mesh.indices);
+            assert_eq!(a.mesh.vertices.len(), b.mesh.vertices.len());
+            assert_eq!(a.material, b.material);
+        }
+        assert_eq!(bare.materials.len(), full.materials.len());
+        for (a, b) in bare.materials.iter().zip(&full.materials) {
+            assert_eq!(a.name, b.name);
+            assert_eq!(a.desc.base_color, b.desc.base_color);
+            assert!(a.base_color.is_none() && a.orm.is_none() && a.normal.is_none());
+        }
+        assert_eq!(bare.bounds_min, full.bounds_min);
     }
 
     /// Loads a prop from the Godot game when that checkout sits beside this one.
