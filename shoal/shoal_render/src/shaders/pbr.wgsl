@@ -201,7 +201,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     var col = vec3<f32>(0.0);
     if (nl > 0.0) {
-        let sh = shadow_factor(i.world, normalize(i.normal), i.view_z);
+        var sh = shadow_factor(i.world, normalize(i.normal), i.view_z);
+        // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
+        if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
