@@ -8,17 +8,32 @@ use wgpu::naga;
 /// Each module the renderer makes: its name and its files, in the order they are joined.
 /// `common.wgsl` first where the renderer prepends it (see `shader` in lib.rs).
 const MODULES: &[(&str, &[&str])] = &[
-    ("pbr", &["common", "pbr", "lights", "plating", "ice", "window"]),
+    (
+        "pbr",
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect",
+        ],
+    ),
     (
         "pbr skinned",
-        &["common", "pbr", "lights", "plating", "ice", "window", "skin_pbr"],
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "skin_pbr",
+        ],
     ),
     (
         "clear",
-        &["common", "pbr", "lights", "plating", "ice", "window", "clear"],
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "clear",
+        ],
     ),
     ("sprites", &["common", "sprites", "lights"]),
-    ("ssao", &["common", "ssao"]),
+    ("hiz", &["hiz"]),
+    ("gtao", &["common", "screen", "screen_pass", "gtao"]),
+    ("ssr", &["common", "screen", "screen_pass", "ssr"]),
+    ("ssgi", &["common", "screen", "screen_pass", "ssgi"]),
+    ("contact", &["common", "screen", "screen_pass", "contact"]),
+    ("history", &["common", "screen", "screen_pass", "history"]),
+    ("probe sh", &["probe_sh"]),
     ("sky", &["common", "sky"]),
     ("ocean", &["common", "ocean"]),
     ("skin shadow", &["skin_shadow"]),

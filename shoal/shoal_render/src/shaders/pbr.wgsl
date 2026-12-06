@@ -7,7 +7,6 @@ struct Instance {
 @group(0) @binding(1) var<storage, read> instances: array<Instance>;
 @group(0) @binding(2) var shadow_map: texture_depth_2d_array;
 @group(0) @binding(3) var shadow_sampler: sampler_comparison;
-@group(0) @binding(4) var ssao_tex: texture_2d<f32>;
 struct ProbeU {
     box_min: vec4<f32>,   // w = 1 when a probe is set and captured
     box_max: vec4<f32>,   // w = mip count
@@ -37,7 +36,8 @@ fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
     let c = textureSampleLevel(probe_tex, probe_sampler, vec3<f32>(d.x, d.y, -d.z), lod).rgb;
     return vec4<f32>(c, w);
 }
-@group(0) @binding(5) var ssao_sampler: sampler;
+// Linear, clamped to the edge.
+@group(0) @binding(5) var linear_clamp: sampler;
 
 struct Material {
     base_color: vec4<f32>,
@@ -189,13 +189,22 @@ fn shadow_factor(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
     return sum / 16.0;
 }
 
-// Depth prepass: only alpha-tested materials need the fragment stage.
+struct DepthOut {
+    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA).
+    @location(0) mask: vec4<f32>,
+    // The shading normal and roughness the screen-space passes read (indirect.wgsl).
+    @location(1) normal: vec4<f32>,
+};
+
+// Depth prepass: the sea mask and the normal target; alpha-tested materials cut out.
 @fragment
-fn fs_depth(i: VsOut) -> @location(0) vec4<f32> {
+fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> DepthOut {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
     if (mat.emissive.w > 0.0 && a < mat.emissive.w) { discard; }
-    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA).
-    return vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
+    var o: DepthOut;
+    o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
+    o.normal = prepass_normal(i, front);
+    return o;
 }
 
 @fragment
@@ -205,13 +214,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
-    // A probe face has no SSAO of its own: the texture holds the last frame's.
-    let ssao = select(
-        textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r,
-        1.0,
-        capturing(),
-    );
-    let ao = mix(1.0, orm.r, mat.params.w) * ssao * plated.ao;
+    let ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = wetness(i.wet, i.world.y);
     let rough_surface = clamp(mix(orm.g * mat.params.y + plated.rough, WET_ROUGHNESS, soaked), 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
@@ -226,6 +229,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
     let rough = spec_aa_roughness(n, rough_surface);
+    // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
+    let scr = screen_indirect(i.clip.xy, n);
 
     let v = normalize(g.camera_pos.xyz - i.world);
     let l = normalize(g.sun_dir.xyz);
@@ -247,11 +252,14 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         var sh = shadow_factor(i.world, normalize(i.normal), i.view_z);
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
         if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
+        sh = min(sh, scr.contact.x);
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
         col += (kd + spec) * g.sun_color.rgb * nl * sh;
     }
+    lamp_contact = scr.contact.y;
+    lamp_contact_at = ss.lamp;
     col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough, i.layers);
     col += plated.glow;
     // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
@@ -273,7 +281,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // A window's glass (window.wgsl) in the open air mirrors the open air as it is.
     let window = window_kind();
     if (window && !inside) { env = window_mirrored(i.world, r, rough); }
-    col += (diffuse_col * irr / PI * sky + env * env_brdf(f0, rough, nv) * horizon * horizon) * ao;
+    let spec = env_brdf(f0, rough, nv) * horizon * horizon;
+    col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao);
     col += mat.emissive.rgb;
     // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
     if (window && inside) {
