@@ -166,6 +166,21 @@ impl Swing {
         }
     }
 
+    /// Hung still where it would rest under a pull (at its weight's middle, her ship space):
+    /// where it is if its pins hold it there or it is pulled against the stop it is at, else
+    /// where the pull brings it to rest. What is not swung is hung so: a slight list leaves a
+    /// leaf against its wall, as swinging it would.
+    pub fn settle(&mut self, hinge: &Hinge, felt: Vec3) {
+        self.rate = 0.0;
+        let pull = hinge.pull(self.angle, felt);
+        let pinned =
+            (self.angle <= hinge.low && pull <= 0.0) || (self.angle >= hinge.high && pull >= 0.0);
+        if pull.abs() <= hinge.feel.friction || pinned {
+            return;
+        }
+        self.angle = hinge.hangs(felt);
+    }
+
     /// Whether it is still.
     pub fn still(&self) -> bool {
         self.rate == 0.0
@@ -325,6 +340,27 @@ mod tests {
             assert!(swing.angle >= hinge.low && swing.angle <= hinge.high);
             assert!(swing.rate.is_finite() && swing.rate.abs() < 50.0);
         }
+    }
+
+    #[test]
+    fn what_is_not_swung_is_hung_where_swinging_would_leave_it() {
+        let hinge = door(-0.3, 0.0);
+        let mut swing = Swing::default();
+        swing.settle(&hinge, listed(0.5, 0.0));
+        assert_eq!(
+            swing,
+            Swing::default(),
+            "its pins hold it against a slight list"
+        );
+        swing.settle(&hinge, listed(6.0, 0.0));
+        assert_eq!(
+            swing.angle, hinge.low,
+            "a list off its wall lays it on its stop"
+        );
+        swing.settle(&hinge, listed(0.5, 0.0));
+        assert_eq!(swing.angle, hinge.low, "and leaves it there as she rights");
+        swing.settle(&hinge, listed(-6.0, 0.0));
+        assert_eq!(swing.angle, 0.0, "back against its wall");
     }
 
     #[test]

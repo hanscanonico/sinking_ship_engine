@@ -172,8 +172,8 @@ impl Swinging {
                     }
                 }
                 _ => {
-                    let middle = hung.hinge.middle(0.0);
-                    hung.swing = Swing::hanging(&hung.hinge, motion.felt(drawn, middle));
+                    let middle = hung.hinge.middle(hung.swing.angle);
+                    hung.swing.settle(&hung.hinge, motion.felt(drawn, middle));
                 }
             }
             hung.near = true;
@@ -191,8 +191,8 @@ impl Swinging {
             let piece = self.on[index];
             let motion = self.motions.get(piece).unwrap_or(&self.still);
             let turn = turns.get(piece).copied().unwrap_or(ship_turn);
-            let middle = hung.hinge.middle(0.0);
-            hung.swing = Swing::hanging(&hung.hinge, motion.felt(turn, middle));
+            let middle = hung.hinge.middle(hung.swing.angle);
+            hung.swing.settle(&hung.hinge, motion.felt(turn, middle));
             hung.turned = hung.hinge.turned(hung.swing.angle);
         }
 
