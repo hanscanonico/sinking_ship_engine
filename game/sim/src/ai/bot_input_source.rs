@@ -151,4 +151,8 @@ impl InputSource for BotInputSource {
     fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
         BotInputSource::observe(self, snapshot, pose)
     }
+
+    fn weight(&self) -> u32 {
+        self.brain.weight()
+    }
 }

@@ -167,6 +167,12 @@ impl BotFloorWay {
         self.settled
     }
 
+    /// Whether its next Toward() looks afresh, rather than walk at what it found: what may
+    /// search the floor's squares.
+    pub fn looks_next(&self) -> bool {
+        self.wait <= 0
+    }
+
     /// Where a body at a point on a surface walks to go on along a leg toward to — the walk graph's point for it (WalkGraph.Toward) — or, with no leg, to to in its own zone, where its target stands: to itself while a walk straight at it holds, or the bot is off its feet; else the furthest point along the way round to the leg's entry, or to to, that it could walk straight to — to once that is the way's end, or with no way round found. Between its looks, the same. On the leg's own stair, as it reckons, to: the way round ends at the stair's near end, and it is through it (#550). A railing beside the stair holds its reckoned body off the stair as it holds its body (BotReckoning.BySteps, #557).
     pub fn toward(
         &mut self,

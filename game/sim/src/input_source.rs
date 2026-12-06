@@ -26,6 +26,13 @@ pub trait InputSource: Send {
     fn observe(&mut self, snapshot: &Arc<Snapshot>, pose: &Arc<ShipPose>) {
         let _ = (snapshot, pose);
     }
+
+    /// How much work its next frame looks to be, for a host that spreads the seats over
+    /// workers to start the heaviest first (ADR 0015): a hint read before the frame is asked
+    /// for, which changes nothing the seat decides. Not a C# method; 0, none to speak of.
+    fn weight(&self) -> u32 {
+        0
+    }
 }
 
 /// The C# base class itself, as a seat that sends nothing: what a test puts in a seat it

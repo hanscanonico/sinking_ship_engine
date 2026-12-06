@@ -20,6 +20,12 @@ impl SeatSlot {
             frame: None,
         }
     }
+
+    /// How much work its source's next frame looks to be (InputSource::weight): a hint for
+    /// the order seats are handed to workers in, never for what they answer.
+    pub fn weight(&self) -> u32 {
+        self.source.weight()
+    }
 }
 
 /// Runs a piece of work on every seat, each seat at most once and each by itself.

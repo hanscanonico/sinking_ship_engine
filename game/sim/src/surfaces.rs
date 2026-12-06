@@ -1012,63 +1012,73 @@ impl Surfaces {
             return false;
         }
 
+        // Hidden if any surface along the line hides it: one is enough, met in any order, so
+        // the grid's cells are asked straight, with no list gathered (ADR 0015).
         let reach = Rect2::new(start, Vec2::ZERO).expand(end);
-        let along = self.grid.along_shared(start, end, low, high);
-        for &surface in along.iter() {
-            let index = surface as usize;
-            if self.tops[index] <= low || self.bottoms[index] >= high {
-                continue;
-            }
+        let hidden = self.grid.any_along(start, end, low, high, |surface| {
+            self.hides(surface, from_point, to_point, reach, pose)
+        });
+        !hidden
+    }
 
-            let area = self.areas[index];
-            if !area.intersects(reach, true) {
-                continue;
-            }
+    /// Whether a surface, met along the line between two eyes (LineOfSight) whose box (x/z) is
+    /// reach, hides one from the other under a pose.
+    fn hides(
+        &self,
+        surface: i32,
+        from_point: Vec3,
+        to_point: Vec3,
+        reach: Rect2,
+        pose: &ShipPose,
+    ) -> bool {
+        let start = Vec2::new(from_point.x, from_point.z);
+        let end = Vec2::new(to_point.x, to_point.z);
+        let low = SimMath::min(from_point.y, to_point.y);
+        let high = SimMath::max(from_point.y, to_point.y);
+        let index = surface as usize;
+        if self.tops[index] <= low || self.bottoms[index] >= high {
+            return false;
+        }
 
-            if surface < self.platform_count() {
-                if pose.collapsed.contains(&self.platforms[index].name) {
-                    continue;
-                }
+        let area = self.areas[index];
+        if !area.intersects(reach, true) {
+            return false;
+        }
 
-                if self.bottoms[index] == self.tops[index] {
-                    // A deck over another is a slab: the line is hidden where it crosses it.
-                    let share = (self.tops[index] - from_point.y) / (to_point.y - from_point.y);
-                    if area.has_point(start.lerp(end, share)) {
-                        return false;
-                    }
-
-                    continue;
-                }
-            }
-
-            let span = if self.is_round_top(surface) {
-                let blocker = self.blocker_ref(surface);
-                PlaneShapes::segment_in_circle(start, end, blocker.centre, blocker.radius)
-            } else {
-                PlaneShapes::segment_in_rect(start, end, area)
-            };
-            if span.x > span.y {
-                continue;
-            }
-
-            let first = from_point.lerp(to_point, span.x);
-            let last = from_point.lerp(to_point, span.y);
-            if self.is_ramp(surface) {
-                // A stair is a solid wedge: hidden where the line runs under its slope — at the
-                // first point, then the last.
-                for at in [first, last] {
-                    if at.y < self.height_at(surface, at) && at.y > self.bottoms[index] {
-                        return false;
-                    }
-                }
-            } else if SimMath::min(first.y, last.y) < self.tops[index]
-                && SimMath::max(first.y, last.y) > self.bottoms[index]
-            {
+        if surface < self.platform_count() {
+            if pose.collapsed.contains(&self.platforms[index].name) {
                 return false;
+            }
+
+            if self.bottoms[index] == self.tops[index] {
+                // A deck over another is a slab: the line is hidden where it crosses it.
+                let share = (self.tops[index] - from_point.y) / (to_point.y - from_point.y);
+                return area.has_point(start.lerp(end, share));
             }
         }
 
-        true
+        let span = if self.is_round_top(surface) {
+            let blocker = self.blocker_ref(surface);
+            PlaneShapes::segment_in_circle(start, end, blocker.centre, blocker.radius)
+        } else {
+            PlaneShapes::segment_in_rect(start, end, area)
+        };
+        if span.x > span.y {
+            return false;
+        }
+
+        let first = from_point.lerp(to_point, span.x);
+        let last = from_point.lerp(to_point, span.y);
+        if self.is_ramp(surface) {
+            // A stair is a solid wedge: hidden where the line runs under its slope — at the
+            // first point, then the last.
+            return [first, last]
+                .into_iter()
+                .any(|at| at.y < self.height_at(surface, at) && at.y > self.bottoms[index]);
+        }
+
+        SimMath::min(first.y, last.y) < self.tops[index]
+            && SimMath::max(first.y, last.y) > self.bottoms[index]
     }
 
     /// Whether walking straight from a point (the feet) toward another's x/z, stepping up or down at most a step at a time, walks off an edge before a wall stops it.
