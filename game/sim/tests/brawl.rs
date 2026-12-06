@@ -1,5 +1,6 @@
 //! The C# feature tests of the brawl itself, one module a class, each ported from its Godot
-//! tests/unit/core/test_*.gd, test for test: BraceTests, StaminaTests, ChargeTests.
+//! tests/unit/core/test_*.gd, test for test: BraceTests, StaminaTests, ChargeTests, ShoveTests
+//! and SteadyTests.
 
 mod common;
 
@@ -1077,5 +1078,216 @@ mod shove {
             fresh.state.seats[1].is_staggered(),
             "hit 0.3 s ago, never staggered: this shove staggers"
         );
+    }
+}
+
+/// Steady (#307, #316): every shove a seat that took it takes sends it at its kind's share of
+/// the knockback, before a brace takes its own share off. A crate, a falling funnel and a body
+/// bowling it over send it as they send anyone.
+mod steady {
+    use super::*;
+    use common::{bots, deck, matches};
+    use sim::sim_event::EventKind;
+    use sim::sinking::ship_fitting::{FittingKind, ShipFitting};
+    use sim::ticks::Ticks;
+    use sim::vec3::Vec3;
+    use sim::{FunnelFall, ShipLayout};
+    use std::sync::Arc;
+
+    /// A match of so many seats on a layout — the flat deck when none is given — played with
+    /// Steady, seat 0 with one when steady says so.
+    fn sim_of(steady: bool, seats: i32, layout: Option<ShipLayout>) -> MatchSim {
+        sims::kind_sim(
+            matches::steady(),
+            steady,
+            seats,
+            layout.unwrap_or_else(|| deck::layout("flat_deck")),
+            None,
+        )
+    }
+
+    /// Seat 1 at the origin facing the bow, and seat 0 — Steady when steady says so — within
+    /// its reach in front of it, facing a way.
+    fn duel(steady: bool, facing_deg: f64) -> MatchSim {
+        let rules = matches::rules();
+        let mut sim = sim_of(steady, 2, None);
+        sims::place(&mut sim, 1, Vec3::ZERO, 0.0);
+        sims::place(
+            &mut sim,
+            0,
+            Vec3::new((rules.body_radius * 2.0) + 0.3, 0.0, 0.0),
+            facing_deg,
+        );
+        sim
+    }
+
+    /// How fast seat 1's shove sends seat 0 in a sim — a tap, or held to a full charge when
+    /// charged says so — seat 0 sending an answer every tick.
+    fn sent(sim: &mut MatchSim, charged: bool, answer: InputFrame) -> f64 {
+        let rules = matches::rules();
+        let held = if charged {
+            Ticks::from_seconds(rules.charge_full)
+        } else {
+            1
+        };
+        let then = Ticks::from_seconds(rules.shove_windup);
+        step_all(
+            sim,
+            &[frame(1, Vec2::ZERO, InputFrame::SHOVE), answer],
+            held,
+        );
+        step_all(sim, &[idle(1), answer], then);
+        assert_eq!(sim.state.seats[0].last_hit_by, 1, "the shove landed");
+        sims::sent(&sim.state.seats[0]).length()
+    }
+
+    #[test]
+    fn a_steady_seat_takes_its_share_of_a_quick_shove_and_a_charged_one() {
+        let rules = matches::rules();
+        let kind_share = matches::steady().knockback_share;
+        assert!(kind_share < 1.0, "Steady takes less than a whole shove");
+        for charged in [false, true] {
+            let whole = if charged {
+                rules.charged_knockback
+            } else {
+                rules.knockback
+            };
+            for facing in [180.0, 0.0] {
+                for steady in [false, true] {
+                    let mut sim = duel(steady, facing);
+                    let what = format!("charged {charged}, facing {facing}, Steady {steady}");
+                    let share = if steady { kind_share } else { 1.0 };
+                    let went = sent(&mut sim, charged, idle(0));
+                    near(went, whole * share, 0.0001, &what);
+                    assert!(sim.state.seats[0].is_staggered(), "{what}: staggered");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_brace_takes_its_share_off_what_steady_leaves() {
+        let rules = matches::rules();
+        let braced = 1.0 - rules.brace_reduction;
+        for steady in [false, true] {
+            let mut sim = duel(steady, 180.0);
+            let went = sent(&mut sim, false, frame(0, Vec2::ZERO, InputFrame::BRACE));
+            let share = if steady {
+                matches::steady().knockback_share
+            } else {
+                1.0
+            };
+            near(
+                went,
+                rules.knockback * share * braced,
+                0.0001,
+                &format!("Steady {steady}"),
+            );
+            let target = &sim.state.seats[0];
+            assert!(
+                !target.is_staggered(),
+                "Steady {steady}: the brace keeps its feet"
+            );
+            assert!(target.bracing, "Steady {steady}: and stays planted");
+        }
+    }
+
+    #[test]
+    fn a_crate_knocks_a_steady_seat_on_as_it_knocks_anyone() {
+        let mut sent = Vec::new();
+        for steady in [false, true] {
+            let crates = vec![deck::crate_at(Vec3::new(0.0, 0.0, -1.0))];
+            let mut sim = sim_of(steady, 1, Some(deck::crated(crates, None)));
+            sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, 0.5), 0.0);
+            sim.state.props[0].vel = Vec3::new(0.0, 0.0, 4.0);
+            let mut hit = false;
+            for _ in 0..Ticks::RATE {
+                for event in sims::step_ticks(&mut sim, 1) {
+                    hit = hit || event.kind == EventKind::PropHit;
+                }
+
+                if hit {
+                    break;
+                }
+            }
+
+            assert!(hit, "Steady {steady}: the crate runs into it");
+            assert!(
+                sim.state.seats[0].is_staggered(),
+                "Steady {steady}: staggered"
+            );
+            sent.push(sims::sent(&sim.state.seats[0]));
+        }
+
+        assert!(sent[0].length() > 0.0, "knocked on");
+        assert_eq!(sent[1], sent[0], "Steady or not, the same");
+    }
+
+    #[test]
+    fn a_falling_funnel_knocks_a_steady_seat_down_as_it_knocks_anyone() {
+        let rules = matches::rules();
+        for steady in [false, true] {
+            let mut sim = sim_of(steady, 1, None);
+            sims::place(&mut sim, 0, Vec3::new(2.0, 0.0, 0.3), 0.0);
+            let funnel = ShipFitting {
+                kind: FittingKind::Funnel,
+                name: "funnel".into(),
+                height: 5.0,
+                radius: 0.5,
+                ..ShipFitting::default()
+            };
+            let lands = sim.state.tick + 1;
+            let mut pose = (*sim.pose()).clone();
+            pose.falls = vec![FunnelFall::new(
+                &funnel,
+                Vec2::new(1.0, 0.0),
+                -60,
+                -30,
+                lands,
+            )];
+            bots::hold(&mut sim, &Arc::new(pose));
+            let mut struck = false;
+            for event in sims::step_ticks(&mut sim, 2) {
+                struck = struck || (event.kind == EventKind::KnockedDown && event.seat == 0);
+            }
+
+            assert!(struck, "Steady {steady}: knocked down");
+            let sent = sims::sent(&sim.state.seats[0]);
+            let whole = Vec2::new(0.0, rules.struck_knockback);
+            near(
+                sent.distance_to(whole),
+                0.0,
+                0.0001,
+                &format!("Steady {steady}: the whole"),
+            );
+        }
+    }
+
+    #[test]
+    fn a_body_bowling_into_a_steady_seat_sends_it_on_as_it_sends_anyone() {
+        let rules = matches::rules();
+        let mut sent = Vec::new();
+        for steady in [false, true] {
+            let mut sim = sim_of(steady, 2, None);
+            sims::place(
+                &mut sim,
+                0,
+                Vec3::new(-5.0 + (rules.body_radius * 2.0) + 0.05, 0.0, 0.0),
+                0.0,
+            );
+            sims::place(&mut sim, 1, Vec3::new(-5.0, 0.0, 0.0), 0.0);
+            sim.state.seats[1].vel = Vec3::new(6.0, 0.0, 0.0);
+            sim.state.seats[1].stagger_ticks = Ticks::from_seconds(rules.stagger);
+            let mut bowled = false;
+            for event in sims::step_ticks(&mut sim, 1) {
+                bowled = bowled || (event.kind == EventKind::Bowled && event.seat == 0);
+            }
+
+            assert!(bowled, "Steady {steady}: bowled over");
+            sent.push(sims::sent(&sim.state.seats[0]));
+        }
+
+        assert!(sent[0].x > 0.0, "sent on");
+        assert_eq!(sent[1], sent[0], "Steady or not, the same");
     }
 }
