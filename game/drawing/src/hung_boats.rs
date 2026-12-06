@@ -287,7 +287,7 @@ pub fn deck_under(layout: &ShipLayout, point: Vec2, height: f64) -> f64 {
     for platform in &layout.platforms {
         if platform.height <= height + SLIVER
             && platform.contains(point.x, point.y)
-            && !(platform.height <= found)
+            && (found.is_nan() || platform.height > found)
         {
             found = platform.height;
         }
