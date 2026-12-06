@@ -17,6 +17,9 @@ shoal_jobs = { path = "../../shoal/shoal_jobs" }
 drawing = { path = "../drawing" }
 # Her fittings' models and the people, from the baked asset cache (ADR 0003).
 shoal_asset = { path = "../../shoal/shoal_asset" }
+# The match heard (src/audio.rs): the sound kit and its mix on Shoal's mixer.
+sound = { path = "../sound" }
+shoal_audio = { path = "../../shoal/shoal_audio" }
 
 [dev-dependencies]
 # The kit's tests read assets/manifest.json.

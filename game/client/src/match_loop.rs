@@ -92,6 +92,8 @@ pub struct MatchLoop {
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
     pub now: Seen,
+    /// The match heard (`audio::Hearing`): told of each step on the thread that steps it.
+    pub hearing: Option<crate::audio::Hearing>,
 }
 
 impl MatchLoop {
@@ -116,6 +118,7 @@ impl MatchLoop {
                 wish,
                 then: now.clone(),
                 now,
+                hearing: None,
             }
         })
     }
@@ -125,13 +128,16 @@ impl MatchLoop {
         if self.runner.is_over() {
             return;
         }
-        self.runner.step();
+        let events = self.runner.step();
         self.then = std::mem::replace(&mut self.now, seen(&self.runner));
+        if let Some(hearing) = &mut self.hearing {
+            hearing.on_tick(&self.then, &self.now, &events);
+        }
     }
 }
 
 /// What the runner's match shows now.
-fn seen(runner: &MatchRunner) -> Seen {
+pub(crate) fn seen(runner: &MatchRunner) -> Seen {
     let state = &runner.sim.state;
     let seats = state
         .seats
