@@ -86,7 +86,10 @@ from it.
 
 The batching's own work, apart from the staging memory: about 5.5 ms before, 2.4 ms now.
 Frame (prepare and recording), median: 12.6–12.8 ms before, 9.1–9.2 ms now, parallel; 13.8–13.9
-before, 9.9–10.0 now, serial.
+before, 9.9–10.0 now, serial. (Measured on a quiet machine, before the bench changed its list
+every eighth frame; a new list costs its frame the sort, about 0.5 ms more. Later, beside
+another process's load, three alternating runs gave a prepare median of 12.5–15.3 ms before and
+9.0–12.4 ms now.)
 
 `cargo run --release -p shoal_render --example record` on the software adapter (WARP, 10,800
 static items, 12,000–21,000 draws), median recording, two runs each, before and after
@@ -97,9 +100,16 @@ alternating:
 | before | 9.38 · 10.08 ms | 5.91 · 5.74 ms |
 | now | 8.83 · 8.30 ms | 4.69 · 4.40 ms |
 
+After merging the people's shading (ADR 0039) and the livery (ADR 0038), one run each: main
+10.19 ms serial, 6.07 parallel; with this change 7.56 serial, 3.98 parallel.
+
 The pictures are the same: the record example's shots of place 0, taken by the build before and
 the build after (`SHOAL_RECORD_DUMP`), agree byte for byte, serial and parallel; serial and
-parallel agree within each build.
+parallel agree within each build. After the merge the full renderer is made on D3D12 (WARP)
+without a shader error, and serial and parallel still agree byte for byte. There the first shot
+is not the same from run to run of the same build (main's included): of five runs, two
+pictures recur, about 870,000 of 2,073,600 bytes apart, with a third 41,000 bytes off by one.
+A run of main and a run of this change landed on the same one and agree byte for byte.
 
 ## Consequences
 
