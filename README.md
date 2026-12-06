@@ -37,7 +37,7 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
 - Replays play at 1× only: no seek bar, speed or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
 - Her water inside is opaque: Shoal has no pass for see-through meshes yet.
-- Crowd mode's frame p99 (20 ms) is over the 16.7 ms target.
+- Crowd mode's frame p99 (17.1 ms) is still just over the 16.7 ms target.
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
 
 ## Running it
@@ -84,12 +84,12 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
 | Metric | Target | Godot | Unity | Shoal |
 |---|---|---|---|---|
-| Cold load (process start to match ready) | < 10 s | 95–153 s | ~170 s | **5.84 s** |
-| Frame time p99 | ≤ 16.7 ms | — | 86 ms | **15.47 ms** (median 12.45 ms) |
-| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | **1.20 ms** (median 0.71 ms) |
-| Sim + bots tick p99 (in the game) | < 8 ms | 21 ms | — | **3.16 ms** (median 1.19 ms) |
-| Crowd mode, 128 seats: frame p99 | ≤ 16.7 ms | — | — | 19.97 ms (median 15.75 ms): **not met yet** |
-| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 6.91 ms (median 4.57 ms) |
+| Cold load (process start to match ready) | < 10 s | 95–153 s | ~170 s | **6.43 s** |
+| Frame time p99 | ≤ 16.7 ms | — | 86 ms | **12.28 ms** (median 8.68 ms) |
+| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | **1.23 ms** (median 0.72 ms) |
+| Sim + bots tick p99 (in the game) | < 8 ms | 21 ms | — | **3.29 ms** (median 1.16 ms) |
+| Crowd mode, 128 seats: frame p99 | ≤ 16.7 ms | — | — | 17.13 ms (median 10.39 ms): **not met yet** |
+| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 7.04 ms (median 4.55 ms) |
 
 ### CPU: match load and ticks
 
@@ -97,14 +97,14 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
 | Ship | Seats | Config | Schedule | Sim & bots made | Load | First tick | Ticks | Tick median | Tick p99 | Tick max | Bots p99 | Sim p99 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| titanic | 8 | 0.10 s | 2.49 s | 0.41 s | **3.00 s** | 11.1 ms | 3450 | 0.71 ms | **1.20 ms** | 32.2 ms | 0.99 ms | 0.37 ms |
-| titanic | 64 | 0.20 s | 2.48 s | 0.45 s | **3.13 s** | 20.7 ms | 3450 | 2.02 ms | **3.86 ms** | 14.7 ms | 2.95 ms | 1.04 ms |
-| titanic | 128 | 0.20 s | 2.47 s | 0.49 s | **3.16 s** | 39.7 ms | 3450 | 4.57 ms | **6.91 ms** | 22.4 ms | 5.33 ms | 2.02 ms |
-| steamer | 8 | 0.01 s | 0.04 s | 0.01 s | **0.06 s** | 0.6 ms | 3450 | 0.13 ms | **0.55 ms** | 13.2 ms | 0.48 ms | 0.09 ms |
+| titanic | 8 | 0.10 s | 2.48 s | 0.41 s | **2.99 s** | 11.0 ms | 3450 | 0.72 ms | **1.23 ms** | 3.8 ms | 1.02 ms | 0.38 ms |
+| titanic | 64 | 0.19 s | 2.47 s | 0.44 s | **3.11 s** | 20.5 ms | 3450 | 2.04 ms | **3.77 ms** | 14.9 ms | 2.91 ms | 1.04 ms |
+| titanic | 128 | 0.20 s | 2.45 s | 0.49 s | **3.14 s** | 39.2 ms | 3450 | 4.55 ms | **7.04 ms** | 21.7 ms | 5.42 ms | 2.05 ms |
+| steamer | 8 | 0.00 s | 0.04 s | 0.01 s | **0.06 s** | 0.5 ms | 3450 | 0.13 ms | **0.54 ms** | 13.0 ms | 0.47 ms | 0.10 ms |
 
 Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bots on a pool of 18 threads (hardware threads - 2, as the game sizes it).
 
-*Measured on 2026-12-06 at commit 42ed35e with nothing else building. A fork-join tick over 18 threads waits for its slowest thread, so another busy process inflates the p99 and max columns first. Before the crowd's tick was reworked (ADR 0015) the same machine gave a 128-seat p99 of 14.07 ms quiet and 27.4 ms under load.*
+*Measured on 2026-12-06 at commit be914bb with nothing else running. The 8-seat Titanic's tick max fell from 32.2 ms to 3.8 ms when her pieces' walk graphs stopped being built by every bot on the tick she breaks (found by the soak, ADR 0020). A fork-join tick over 18 threads waits for its slowest thread, so another busy process inflates the p99 and max columns first. Before the crowd's tick was reworked (ADR 0015) the same machine gave a 128-seat p99 of 14.07 ms quiet and 27.4 ms under load.*
 
 ### The game (GPU)
 
@@ -112,10 +112,10 @@ Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bo
 
 | Seats | Cold load | Frame median | Frame p99 | Frame max | Tick median | Tick p99 | Tick max |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 | **5.84 s** | 12.45 ms | **15.47 ms** | 31.93 ms | 1.19 ms | **3.16 ms** | 34.21 ms |
-| 128 | **6.07 s** | 15.75 ms | **19.97 ms** | 37.26 ms | 6.60 ms | **8.89 ms** | 65.82 ms |
+| 8 | **6.43 s** | 8.68 ms | **12.28 ms** | 20.97 ms | 1.16 ms | **3.29 ms** | 34.01 ms |
+| 128 | **6.43 s** | 10.39 ms | **17.13 ms** | 33.44 ms | 7.27 ms | **10.52 ms** | 65.97 ms |
 
-GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machine as the CPU table, 2026-12-06. Cold load had the asset cache baked (as the release ships it) and the operating system's file cache warm from earlier runs; a first start after a reboot reads the same 400 MiB from disk. Most of a frame is the renderer recording its passes' commands on one thread (9–10 ms at 8 seats, 10–15 ms at 128): recording them in parallel is the next step for the crowd's frame p99.
+GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machine as the CPU table, 2026-12-06. Cold load had the asset cache baked (as the release ships it) and the operating system's file cache warm from earlier runs; a first start after a reboot reads the same 400 MiB from disk. The frames are recorded on several threads since ADR 0018 (the 8-seat p99 went from 15.47 ms to 12.28 ms, the crowd's from 19.97 ms to 17.13 ms). Cold load went from 5.84 s to 6.43 s over the same commits; rebuilding older commits on the same day gave 6.05–6.29 s for the old one and 6.3–6.6 s for those between, a creep of a few tenths with no one commit to blame.
 
 ## Release build
 
