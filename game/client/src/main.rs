@@ -16,11 +16,15 @@
 mod body;
 mod daylight;
 mod fitted;
+mod hud;
 mod kit;
 mod lamps;
 mod match_loop;
+mod menus;
 mod people;
 mod prop_models;
+mod results;
+mod ui_look;
 mod view;
 
 use glam::{Mat4, Vec3};

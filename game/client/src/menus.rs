@@ -1,0 +1,1349 @@
+//! The menus drawn from the shell's models (the Unity game's `MainMenu.uxml`,
+//! `SettingsMenu.uxml`, `PauseMenu.uxml`, `CreditsMenu.uxml` and `Menu.uss`): the main
+//! menu's plate and wordmark, the settings' pages, the pause, the credits. Each returns the
+//! presses and changes made this frame as the shell's inputs ([`MenuInput`],
+//! [`SettingsInput`], [`PauseChoice`]); the caller hands them to the model, which says what
+//! the game does. Nothing here keeps state but the credits' scroll the caller holds.
+//!
+//! The dropdowns are drawn as selectors: the value between a back and a forward chevron. A
+//! click on the left chevron steps back, anywhere else forward; with the focus on it, left
+//! and right step it, Enter steps forward.
+
+#![allow(dead_code)]
+
+use shell::credits::Kind;
+use shell::main_menu::{MainMenu, MenuInput, Pick};
+use shell::pause_menu::{PauseChoice, PauseModel};
+use shell::settings_menu::{self, Control, Setting, SettingsInput, SettingsMenu};
+use shell::Language;
+use shoal_ui::{Align, Color, Column, Id, Rect, TextStyle, Ui, VAlign, Vec2};
+
+use crate::ui_look::{
+    pack, UiLook, AMBER, BOOT, FIELD, FIELD_BORDER, FOCUS, GOLD, LIT, PAPER, PLATE, SAND, WORKING,
+};
+
+/// A screen of the shell's, for the focus it opens on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Screen {
+    /// The main menu: Play.
+    MainMenu,
+    /// The settings: Back.
+    Settings,
+    /// The pause: Resume.
+    Pause,
+    /// The credits: Back.
+    Credits,
+}
+
+/// The widget a screen's focus starts on: `ctx.set_focus(Some(first_focus(screen)))` when
+/// it opens, so keys and a pad work at once.
+pub fn first_focus(screen: Screen) -> Id {
+    Id::new(match screen {
+        Screen::MainMenu => "menu.play",
+        Screen::Settings => "settings.back",
+        Screen::Pause => "pause.resume",
+        Screen::Credits => "credits.back",
+    })
+}
+
+/// Text typed this frame, for the seed's field while it has the focus.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Typed {
+    /// The characters typed (the window's text input), in order.
+    pub text: String,
+    /// Backspace was pressed.
+    pub backspace: bool,
+}
+
+/// What the main menu shows that its model does not hold.
+#[derive(Clone, Debug, Default)]
+pub struct MenuView {
+    /// The version line, bottom-right ([`shell::menu_text::version`]).
+    pub version: String,
+    /// Text typed this frame.
+    pub typed: Typed,
+}
+
+/// `.screen`'s scrim behind a plate over the world (pause, settings).
+const SCRIM: Color = Color::rgba(34, 37, 43, 140);
+
+/// The plate's border and padding (`.plate`).
+const BORDER: f32 = 2.0;
+const PAD_X: f32 = 28.0;
+const PAD_Y: f32 = 22.0;
+/// `.choice`'s least height.
+const CHOICE: f32 = 40.0;
+/// `.field`'s width.
+const FIELD_W: f32 = 230.0;
+/// A main button's height (21 px words, 9 px padding), a quiet one's (18 px, 6 px).
+const MAIN_H: f32 = 46.0;
+const QUIET_H: f32 = 36.0;
+
+/// A plate: gold-rimmed, its fill; returns the box inside its border and padding.
+fn plate(ui: &mut Ui, r: Rect) -> Rect {
+    ui.panel(r, PLATE, GOLD, BORDER, 4.0);
+    r.inset_xy(PAD_X + BORDER, PAD_Y + BORDER)
+}
+
+/// A plate's outer size for an inner one.
+fn plate_size(inner: Vec2) -> Vec2 {
+    inner + Vec2::new(2.0 * (PAD_X + BORDER), 2.0 * (PAD_Y + BORDER))
+}
+
+/// A selector over a list (the menus' dropdowns): returns the entry stepped to.
+fn selector(
+    ui: &mut Ui,
+    look: &UiLook,
+    id: Id,
+    rect: Rect,
+    shown: &[String],
+    index: usize,
+) -> Option<usize> {
+    let r = ui.interact(id, rect, true);
+    let n = shown.len();
+    let field = rect.inset_xy(0.0, 2.0);
+    let border = if r.focused && ui.show_focus() {
+        FOCUS
+    } else if r.hovered {
+        GOLD
+    } else {
+        FIELD_BORDER
+    };
+    ui.panel(field, FIELD, border, 1.0, 3.0);
+    let value = shown.get(index).map_or("", String::as_str);
+    let lit = r.hovered || (r.focused && ui.show_focus());
+    let words = look.menu(18.0).color(if lit { LIT } else { PAPER });
+    ui.clip(field.inset_xy(10.0, 0.0), |ui| {
+        ui.text_in(
+            Rect::new(field.x + 10.0, field.y, field.w - 70.0, field.h),
+            value,
+            &words,
+            VAlign::Middle,
+        );
+    });
+    // The chevrons: back, then forward.
+    let cy = field.center().y;
+    let back = Vec2::new(field.right() - 44.0, cy);
+    let fore = Vec2::new(field.right() - 18.0, cy);
+    let ink = if n > 1 { GOLD } else { GOLD.fade(0.35) };
+    ui.line(
+        back + Vec2::new(3.0, -5.0),
+        back + Vec2::new(-2.0, 0.0),
+        2.0,
+        ink,
+    );
+    ui.line(
+        back + Vec2::new(-2.0, 0.0),
+        back + Vec2::new(3.0, 5.0),
+        2.0,
+        ink,
+    );
+    ui.line(
+        fore + Vec2::new(-3.0, -5.0),
+        fore + Vec2::new(2.0, 0.0),
+        2.0,
+        ink,
+    );
+    ui.line(
+        fore + Vec2::new(2.0, 0.0),
+        fore + Vec2::new(-3.0, 5.0),
+        2.0,
+        ink,
+    );
+    if n < 2 {
+        return None;
+    }
+    let nav = ui.input().nav;
+    let mut step = 0i32;
+    if r.focused && nav.left {
+        step = -1;
+    } else if r.focused && nav.right {
+        step = 1;
+    } else if r.clicked {
+        let on_back = ui
+            .input()
+            .mouse
+            .is_some_and(|p| !nav.activate && p.x >= back.x - 14.0 && p.x < back.x + 13.0);
+        step = if on_back { -1 } else { 1 };
+    }
+    (step != 0).then(|| (index as i32 + step).rem_euclid(n as i32) as usize)
+}
+
+/// A choice's row: its name on the left, the rest for its control (right-aligned, `w` wide).
+fn choice(ui: &mut Ui, look: &UiLook, row: Rect, name: &str, w: f32) -> Rect {
+    ui.text_in(
+        Rect::new(row.x, row.y, row.w - w - 8.0, row.h),
+        name,
+        &look.choice_name(),
+        VAlign::Middle,
+    );
+    Rect::new(row.right() - w, row.y, w, row.h)
+}
+
+fn pick_selector(ui: &mut Ui, look: &UiLook, id: &str, rect: Rect, pick: &Pick) -> Option<usize> {
+    selector(
+        ui,
+        look,
+        Id::new(id),
+        rect,
+        &pick.shown,
+        pick.index.max(0) as usize,
+    )
+}
+
+/// The wordmark, top-left: the name, the boot-top's stripes and the tagline on its band.
+fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) {
+    let title = TextStyle::new(look.serif_bold, 84.0, PAPER).shadow(
+        2.0,
+        3.0,
+        6.0,
+        Color::rgba_f(10, 12, 16, 0.75),
+    );
+    let t = ui.text(Vec2::new(64.0, 56.0), shell::credits::NAME, &title);
+    let mut y = t.bottom();
+    for (h, colour, margin) in [(2.0, GOLD, 0.0), (8.0, BOOT, 3.0), (2.0, GOLD, 0.0)] {
+        y += margin;
+        ui.rect(Rect::new(64.0, y, t.w, h), colour, 0.0);
+        y += h + margin;
+    }
+    let tag = TextStyle::new(look.serif_italic, 20.0, SAND).shadow(
+        1.0,
+        2.0,
+        4.0,
+        Color::rgba_f(10, 12, 16, 0.85),
+    );
+    let words = lang.t("A brawl aboard a sinking steamer");
+    let size = ui.measure(&words, &tag, None);
+    let band = Rect::new(54.0, y + 10.0, size.x + 20.0, size.y + 4.0);
+    ui.rect(band, Color::rgba_f(10, 12, 16, 0.45), 3.0);
+    ui.text(Vec2::new(64.0, band.y + 2.0), &words, &tag);
+}
+
+/// The seed's field: what is typed, or "random" greyed; typing goes in while it has focus.
+fn seed_field(ui: &mut Ui, look: &UiLook, rect: Rect, seed: &str, typed: &Typed) -> Option<String> {
+    let id = Id::new("menu.seed");
+    let r = ui.interact(id, rect, true);
+    let field = rect.inset_xy(0.0, 2.0);
+    let border = if r.focused {
+        FOCUS
+    } else if r.hovered {
+        GOLD
+    } else {
+        FIELD_BORDER
+    };
+    ui.panel(field, FIELD, border, 1.0, 3.0);
+    let inside = field.inset_xy(10.0, 0.0);
+    let words = look.menu(18.0);
+    let lay = if seed.is_empty() {
+        ui.text_in(
+            inside,
+            "random",
+            &words.color(PAPER.fade(0.4)),
+            VAlign::Middle,
+        );
+        None
+    } else {
+        Some(ui.text_in(inside, seed, &words, VAlign::Middle))
+    };
+    if r.focused {
+        let x = inside.x + lay.map_or(0.0, |l| l.width) + 2.0;
+        let cy = field.center().y;
+        ui.line(Vec2::new(x, cy - 10.0), Vec2::new(x, cy + 10.0), 1.5, LIT);
+        if typed.backspace || !typed.text.is_empty() {
+            let mut text = seed.to_string();
+            if typed.backspace {
+                text.pop();
+            }
+            text.push_str(&typed.text);
+            if text != seed {
+                return Some(text);
+            }
+        }
+    }
+    None
+}
+
+/// The main menu: the wordmark top-left, the "Play vs bots" plate bottom-left with the
+/// custom match folded under it, the version bottom-right. Returns the presses and the
+/// fields changed this frame, in order, for [`MainMenu::input`].
+pub fn draw_main_menu(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    menu: &MainMenu,
+    view: &MenuView,
+) -> Vec<MenuInput> {
+    let screen = ui.screen();
+    let mut out = Vec::new();
+    wordmark(ui, look, lang);
+
+    // The plate's height, top down: the title, four choices, the fold, the custom match,
+    // the problem, two rows of buttons.
+    let width = 460.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let title_h = 30.0 * 1.4;
+    let fold_h = 18.0 * 1.4 + 8.0;
+    let custom_h = if menu.custom_open {
+        CHOICE + 2.0 * 32.0 + 4.0 + CHOICE
+    } else {
+        0.0
+    };
+    let problem_style = look
+        .menu(19.0)
+        .color(if menu.baking { WORKING } else { AMBER });
+    let problem_h = if menu.problem.is_empty() {
+        0.0
+    } else {
+        8.0 + ui.measure(&menu.problem, &problem_style, Some(inner_w)).y
+    };
+    let inner_h = title_h
+        + 12.0
+        + 4.0 * CHOICE
+        + 14.0
+        + fold_h
+        + custom_h
+        + problem_h
+        + 16.0
+        + MAIN_H
+        + 16.0
+        + QUIET_H;
+    let size = plate_size(Vec2::new(inner_w, inner_h));
+    let outer = Rect::new(64.0, screen.h - 64.0 - size.y, size.x, size.y);
+    let inner = plate(ui, outer);
+    let mut y = inner.y;
+    ui.text(
+        Vec2::new(inner.x, y),
+        &lang.t("Play vs bots"),
+        &look.plate_title(),
+    );
+    y += title_h + 12.0;
+    let mut col = Column::new(inner.x, y, inner.w, 0.0);
+
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Ship"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "menu.ship", r, &menu.ships(lang)) {
+        out.push(MenuInput::Ship(at));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Seats"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "menu.seats", r, &menu.seat_list()) {
+        out.push(MenuInput::Seats(at));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "menu.tier", r, &menu.tiers(lang)) {
+        out.push(MenuInput::Tier(at));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Goal"), FIELD_W);
+    let mut survival = menu.survival;
+    if ui
+        .toggle(
+            "menu.survival",
+            r,
+            &mut survival,
+            &lang.t("Survival"),
+            &look.toggle(),
+        )
+        .changed
+    {
+        out.push(MenuInput::Survival(survival));
+    }
+
+    // .fold: a bare button, sand, lit on hover.
+    col.next(10.0);
+    let fold_rect = col.next(fold_h);
+    let fold = menu.fold(lang);
+    let fold_style = TextStyle::new(look.serif, 18.0, SAND);
+    let fold_w = ui.measure(&fold, &fold_style, None).x;
+    let fr = Rect::new(fold_rect.x, fold_rect.y, fold_w + 4.0, fold_rect.h);
+    let resp = ui.interact(Id::new("menu.fold"), fr, true);
+    let lit = resp.hovered || (resp.focused && ui.show_focus());
+    ui.text_in(
+        fr,
+        &fold,
+        &fold_style.color(if lit { LIT } else { SAND }),
+        VAlign::Middle,
+    );
+    if resp.focused && ui.show_focus() {
+        ui.rect(Rect::new(fr.x, fr.bottom() - 4.0, fold_w, 1.0), FOCUS, 0.0);
+    }
+    if resp.clicked {
+        out.push(MenuInput::Fold);
+    }
+    col.next(4.0);
+
+    if menu.custom_open {
+        let top = col.y;
+        let indent = |r: Rect| Rect::new(r.x + 16.0, r.y, r.w - 16.0, r.h);
+        let r = choice(ui, look, indent(col.next(CHOICE)), &lang.t("Seed"), FIELD_W);
+        if let Some(seed) = seed_field(ui, look, r, &menu.seed, &view.typed) {
+            out.push(MenuInput::Seed(seed));
+        }
+        let rules = indent(col.next(2.0 * 32.0 + 4.0));
+        let f = choice(
+            ui,
+            look,
+            Rect::new(rules.x, rules.y, rules.w, 32.0),
+            &lang.t("Rules"),
+            FIELD_W,
+        );
+        let mut fast = menu.fast;
+        if ui
+            .toggle(
+                "menu.fast",
+                f,
+                &mut fast,
+                &lang.t("Fast sinking"),
+                &look.toggle(),
+            )
+            .changed
+        {
+            out.push(MenuInput::Fast(fast));
+        }
+        let mut bonuses = menu.bonuses;
+        if ui
+            .toggle(
+                "menu.bonuses",
+                f.translate(Vec2::new(0.0, 36.0)),
+                &mut bonuses,
+                &lang.t("Bonuses"),
+                &look.toggle(),
+            )
+            .changed
+        {
+            out.push(MenuInput::Bonuses(bonuses));
+        }
+        let r = choice(
+            ui,
+            look,
+            indent(col.next(CHOICE)),
+            &lang.t("Time of day"),
+            FIELD_W,
+        );
+        if let Some(at) = pick_selector(ui, look, "menu.time", r, &menu.times(lang)) {
+            out.push(MenuInput::Time(at));
+        }
+        ui.rect(
+            Rect::new(inner.x, top + 4.0, 2.0, col.y - top - 8.0),
+            GOLD.fade(0.4),
+            0.0,
+        );
+    }
+
+    if !menu.problem.is_empty() {
+        col.next(8.0);
+        let h = problem_h - 8.0;
+        ui.text_in(col.next(h), &menu.problem, &problem_style, VAlign::Top);
+    }
+
+    col.next(16.0);
+    let cells = col.next(MAIN_H).columns(2, 6.0);
+    let main = if menu.baking {
+        look.button_off(21.0)
+    } else {
+        look.button_main()
+    };
+    let plain = if menu.baking {
+        look.button_off(21.0)
+    } else {
+        look.button(21.0)
+    };
+    if ui
+        .button("menu.play", cells[0], &lang.t("Play"), &main)
+        .clicked
+        && !menu.baking
+    {
+        out.push(MenuInput::Play);
+    }
+    if ui
+        .button("menu.watch", cells[1], &lang.t("Watch"), &plain)
+        .clicked
+        && !menu.baking
+    {
+        out.push(MenuInput::Watch);
+    }
+    col.next(16.0);
+    let quiet = look.button_quiet();
+    for (cell, (id, label, input)) in col.next(QUIET_H).columns(4, 6.0).into_iter().zip([
+        ("menu.replays", "Replays", MenuInput::Replays),
+        ("menu.settings", "Settings", MenuInput::Settings),
+        ("menu.credits", "Credits", MenuInput::Credits),
+        ("menu.quit", "Quit", MenuInput::Quit),
+    ]) {
+        if ui.button(id, cell, &lang.t(label), &quiet).clicked {
+            out.push(input);
+        }
+    }
+
+    if !view.version.is_empty() {
+        let style = TextStyle::new(look.serif, 15.0, PAPER.fade(0.55)).align(Align::Right);
+        ui.text_in(
+            Rect::new(screen.w - 22.0 - 400.0, screen.h - 16.0 - 24.0, 400.0, 24.0),
+            &view.version,
+            &style,
+            VAlign::Bottom,
+        );
+    }
+    out
+}
+
+/// The pause over a scrim: "Paused", Resume, Settings, Menu, Quit, and the keys under them
+/// (`PauseMenu.uxml`). Back (Escape, a pad's B) is Resume.
+pub fn draw_pause(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    model: &PauseModel,
+) -> Option<PauseChoice> {
+    let screen = ui.screen();
+    ui.rect(screen, SCRIM, 0.0);
+    let width = 380.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let controls = TextStyle::new(look.serif, 15.0, PAPER.fade(0.65)).align(Align::Center);
+    let keys = pack(ui, &model.controls, &controls, inner_w);
+    let controls_h = ui.measure(&keys, &controls, Some(inner_w)).y;
+    let title_h = 30.0 * 1.4;
+    let inner_h = title_h + 12.0 + 4.0 * (MAIN_H + 12.0) + 12.0 + controls_h;
+    let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
+    let inner = plate(ui, outer);
+    let mut y = inner.y;
+    ui.text_in(
+        Rect::new(inner.x, y, inner.w, title_h),
+        &model.title,
+        &look.plate_title().align(Align::Center),
+        VAlign::Top,
+    );
+    y += title_h + 12.0;
+    let mut chosen = None;
+    for (id, label, choice, style) in [
+        (
+            "pause.resume",
+            "Resume",
+            PauseChoice::Resume,
+            look.button_main(),
+        ),
+        (
+            "pause.settings",
+            "Settings",
+            PauseChoice::Settings,
+            look.button(21.0),
+        ),
+        ("pause.menu", "Menu", PauseChoice::Menu, look.button(21.0)),
+        ("pause.quit", "Quit", PauseChoice::Quit, look.button(21.0)),
+    ] {
+        y += 6.0;
+        let r = Rect::new(inner.x, y, inner.w, MAIN_H);
+        if ui.button(id, r, &lang.t(label), &style).clicked {
+            chosen = Some(choice);
+        }
+        y += MAIN_H + 6.0;
+    }
+    y += 12.0;
+    ui.text_in(
+        Rect::new(inner.x, y, inner.w, controls_h),
+        &keys,
+        &controls,
+        VAlign::Top,
+    );
+    if ui.input().nav.back {
+        chosen = Some(PauseChoice::Resume);
+    }
+    chosen
+}
+
+/// The Keys page's titles (KeyBindings.Titles), in English: the key the language finds
+/// them by.
+pub fn key_title(action: &str) -> &'static str {
+    match action {
+        "move_up" => "Forward",
+        "move_down" => "Backward",
+        "move_left" => "Left",
+        "move_right" => "Right",
+        "jump" => "Jump",
+        "shove" => "Shove",
+        "brace" => "Brace",
+        "grab" => "Grab",
+        "pause" => "Pause",
+        "spectate_previous" => "Previous view",
+        "spectate_next" => "Next view",
+        "spectate_free" => "Free camera",
+        "spectate_follow" => "Follow",
+        "spectate_ghost" => "Ghost",
+        _ => "",
+    }
+}
+
+fn setting_id(setting: Setting) -> Id {
+    Id::new(&format!("settings.{setting:?}"))
+}
+
+/// One control's row (or, for a list with a hint, its row and the hint); returns its height.
+fn control_row(
+    ui: &mut Ui,
+    look: &UiLook,
+    at: Vec2,
+    w: f32,
+    control: &Control,
+    out: &mut Option<SettingsInput>,
+) -> f32 {
+    let row = Rect::new(at.x, at.y, w, CHOICE);
+    let name_w = 240.0;
+    match control {
+        Control::Slider {
+            setting,
+            name,
+            low,
+            high,
+            value,
+            said,
+        } => {
+            ui.text_in(
+                Rect::new(row.x, row.y, name_w, row.h),
+                name,
+                &look.choice_name(),
+                VAlign::Middle,
+            );
+            let (_, rest) = row.split_left(name_w);
+            let (bar, number) = rest.split_left(rest.w - 64.0);
+            let mut v = *value;
+            let step = if *setting == Setting::Fov { 1.0 } else { 0.0 };
+            if ui
+                .slider(
+                    setting_id(*setting),
+                    bar.inset_xy(12.0, 0.0),
+                    &mut v,
+                    *low,
+                    *high,
+                    step,
+                    &look.slider(),
+                )
+                .changed
+            {
+                *out = Some(SettingsInput::Slider(*setting, v));
+            }
+            ui.text_in(
+                number,
+                said,
+                &look.menu(19.0).align(Align::Right),
+                VAlign::Middle,
+            );
+            CHOICE
+        }
+        Control::Toggle { setting, name, on } => {
+            ui.text_in(
+                Rect::new(row.x, row.y, name_w, row.h),
+                name,
+                &look.choice_name(),
+                VAlign::Middle,
+            );
+            let mut v = *on;
+            let r = Rect::new(row.x + name_w + 12.0, row.y, 60.0, row.h);
+            if ui
+                .toggle(setting_id(*setting), r, &mut v, "", &look.toggle())
+                .changed
+            {
+                *out = Some(SettingsInput::Toggle(*setting, v));
+            }
+            CHOICE
+        }
+        Control::List {
+            setting,
+            name,
+            shown,
+            index,
+            hint,
+        } => {
+            let fw = if *setting == Setting::Window {
+                300.0
+            } else {
+                FIELD_W
+            };
+            ui.text_in(
+                Rect::new(row.x, row.y, name_w, row.h),
+                name,
+                &look.choice_name(),
+                VAlign::Middle,
+            );
+            let r = Rect::new(row.x + name_w + 12.0, row.y + 2.0, fw, row.h - 4.0);
+            if let Some(at) = selector(ui, look, setting_id(*setting), r, shown, *index) {
+                *out = Some(SettingsInput::List(*setting, at));
+            }
+            if hint.is_empty() {
+                CHOICE
+            } else {
+                let style = TextStyle::new(look.serif, 15.0, PAPER.fade(0.8));
+                let lay = ui.text_in(
+                    Rect::new(row.x, row.bottom(), w, 60.0),
+                    hint,
+                    &style,
+                    VAlign::Top,
+                );
+                CHOICE + lay.height + 8.0
+            }
+        }
+        Control::Key {
+            action,
+            title,
+            said,
+        } => {
+            let key_w = 150.0;
+            let cell = Rect::new(at.x, at.y, w, 36.0);
+            ui.text_in(
+                Rect::new(cell.x, cell.y, cell.w - key_w - 8.0, cell.h),
+                title,
+                &look.choice_name(),
+                VAlign::Middle,
+            );
+            let r = Rect::new(cell.right() - key_w, cell.y + 2.0, key_w, cell.h - 4.0);
+            let waiting = said.ends_with('…') || said == "Replay's key";
+            let mut style = look.button(17.0);
+            if waiting {
+                style.text = style.text.color(LIT);
+                style.border = FOCUS;
+            }
+            if ui
+                .button(Id::new(&format!("settings.key.{action}")), r, said, &style)
+                .clicked
+            {
+                *out = Some(SettingsInput::Listen(action.clone()));
+            }
+            36.0
+        }
+    }
+}
+
+/// The settings over a scrim (`SettingsMenu.uxml`): the tabs, the page up's controls, the
+/// language under every page, "Reset to defaults" and Back. `controls` is
+/// [`SettingsMenu::controls`] for this frame. Returns the change made, for
+/// [`SettingsMenu::input`]; Back (Escape, a pad's B) is [`SettingsInput::Back`].
+pub fn draw_settings(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    menu: &SettingsMenu,
+    controls: &[Control],
+) -> Option<SettingsInput> {
+    let screen = ui.screen();
+    ui.rect(screen, SCRIM, 0.0);
+    let width = 700.0;
+    let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let (page, foot) = match controls.split_last() {
+        Some((last, rest))
+            if matches!(
+                last,
+                Control::List {
+                    setting: Setting::Language,
+                    ..
+                }
+            ) =>
+        {
+            (rest, Some(last))
+        }
+        _ => (controls, None),
+    };
+
+    // Heights, to centre the plate.
+    let title_h = 30.0 * 1.4;
+    let tab_h = 19.0 * 1.4 + 12.0;
+    let keys = page.iter().any(|c| matches!(c, Control::Key { .. }));
+    let hint_style = TextStyle::new(look.serif, 15.0, PAPER.fade(0.8));
+    let page_h = if keys {
+        page.len().div_ceil(2) as f32 * 36.0 + 12.0 + QUIET_H
+    } else {
+        page.iter()
+            .map(|c| match c {
+                Control::List { hint, .. } if !hint.is_empty() => {
+                    CHOICE + ui.measure(hint, &hint_style, Some(inner_w)).y + 8.0
+                }
+                _ => CHOICE,
+            })
+            .sum::<f32>()
+    }
+    .max(150.0);
+    let foot_h = if foot.is_some() {
+        10.0 + 7.0 + CHOICE
+    } else {
+        0.0
+    };
+    let inner_h = title_h + 12.0 + tab_h + 14.0 + page_h + foot_h + 16.0 + MAIN_H;
+    let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
+    let inner = plate(ui, outer);
+    let mut out = None;
+    let mut y = inner.y;
+    ui.text(
+        Vec2::new(inner.x, y),
+        &lang.t("Settings"),
+        &look.plate_title(),
+    );
+    y += title_h + 12.0;
+
+    // .tabs: the page up underlined in boot red, a gold rule under them all.
+    ui.rect(
+        Rect::new(inner.x, y + tab_h - 1.0, inner.w, 1.0),
+        GOLD.fade(0.5),
+        0.0,
+    );
+    let mut x = inner.x;
+    let tab_text = TextStyle::new(look.serif, 19.0, PAPER);
+    for (at, name) in settings_menu::PAGE_TITLES.iter().enumerate() {
+        let words = lang.t(name);
+        let w = ui.measure(&words, &tab_text, None).x + 32.0;
+        let r = Rect::new(x, y, w, tab_h);
+        let resp = ui.interact(Id::new("settings.tab").with(at as u64), r, true);
+        let on = at == menu.page;
+        let lit = resp.hovered || (resp.focused && ui.show_focus());
+        let colour = if lit {
+            LIT
+        } else if on {
+            PAPER
+        } else {
+            PAPER.fade(0.65)
+        };
+        ui.text_in(
+            r,
+            &words,
+            &tab_text.color(colour).align(Align::Center),
+            VAlign::Middle,
+        );
+        if on {
+            ui.rect(Rect::new(r.x, r.bottom() - 3.0, r.w, 3.0), BOOT, 0.0);
+        } else if resp.focused && ui.show_focus() {
+            ui.rect(Rect::new(r.x, r.bottom() - 2.0, r.w, 2.0), FOCUS, 0.0);
+        }
+        if resp.clicked && !on {
+            out = Some(SettingsInput::Page(at));
+        }
+        x += w + 4.0;
+    }
+    y += tab_h + 14.0;
+
+    let page_top = y;
+    if keys {
+        let half = (inner.w - 18.0) * 0.5;
+        for (at, control) in page.iter().enumerate() {
+            let cx = inner.x + (at % 2) as f32 * (half + 18.0);
+            let cy = page_top + (at / 2) as f32 * 36.0;
+            control_row(ui, look, Vec2::new(cx, cy), half, control, &mut out);
+        }
+        let reset = lang.t("Reset to defaults");
+        let quiet = look.button_quiet();
+        let w = ui.measure(&reset, &quiet.text, None).x + 32.0;
+        let r = Rect::new(
+            inner.center().x - w * 0.5,
+            page_top + page.len().div_ceil(2) as f32 * 36.0 + 12.0,
+            w,
+            QUIET_H,
+        );
+        if ui.button("settings.reset_keys", r, &reset, &quiet).clicked {
+            out = Some(SettingsInput::ResetKeys);
+        }
+    } else {
+        for control in page {
+            y += control_row(ui, look, Vec2::new(inner.x, y), inner.w, control, &mut out);
+        }
+    }
+    y = page_top + page_h;
+
+    if let Some(language) = foot {
+        y += 10.0;
+        ui.rect(Rect::new(inner.x, y, inner.w, 1.0), GOLD.fade(0.5), 0.0);
+        y += 7.0;
+        y += control_row(ui, look, Vec2::new(inner.x, y), inner.w, language, &mut out);
+    }
+
+    y += 16.0;
+    let reset = lang.t("Reset to defaults");
+    let quiet = look.button_quiet();
+    let reset_w = ui.measure(&reset, &quiet.text, None).x + 32.0;
+    let reset_rect = Rect::new(inner.x, y + (MAIN_H - QUIET_H) * 0.5, reset_w, QUIET_H);
+    if ui
+        .button("settings.defaults", reset_rect, &reset, &quiet)
+        .clicked
+    {
+        out = Some(SettingsInput::Defaults);
+    }
+    let back = Rect::new(inner.x + reset_w + 6.0, y, inner.w - reset_w - 6.0, MAIN_H);
+    if ui
+        .button("settings.back", back, &lang.t("Back"), &look.button_main())
+        .clicked
+    {
+        out = Some(SettingsInput::Back);
+    }
+    if ui.input().nav.back {
+        out = Some(SettingsInput::Back);
+    }
+    out
+}
+
+/// The credits in the menu plate's place (`CreditsMenu.uxml`): the register scrolled by
+/// `scroll` (logical pixels, kept by the caller; up and down move it), and Back. Returns
+/// whether Back was pressed (or Escape, a pad's B).
+pub fn draw_credits(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    lines: &[(Kind, String)],
+    scroll: &mut f32,
+) -> bool {
+    let screen = ui.screen();
+    let size = Vec2::new(820.0, 560.0);
+    let outer = Rect::new(64.0, screen.h - 48.0 - size.y, size.x, size.y);
+    let inner = plate(ui, outer);
+    let title_h = 30.0 * 1.4;
+    ui.text(
+        Vec2::new(inner.x, inner.y),
+        &lang.t("Credits"),
+        &look.plate_title(),
+    );
+    let register = Rect::new(
+        inner.x,
+        inner.y + title_h + 12.0,
+        inner.w,
+        inner.h - title_h - 12.0 - 16.0 - MAIN_H,
+    );
+
+    let heading = TextStyle::new(look.serif_bold, 22.0, SAND);
+    let paragraph = TextStyle::new(look.serif, 16.0, PAPER);
+    let row = TextStyle::new(look.serif, 15.0, PAPER.fade(0.8));
+    let text_w = register.w - 16.0;
+    // Lay every line out once to know the register's height.
+    let mut laid = Vec::with_capacity(lines.len());
+    let mut total = 0.0f32;
+    for (kind, text) in lines {
+        let (style, above, below, words) = match kind {
+            Kind::Heading => (heading, 12.0, 6.0, text.clone()),
+            Kind::Paragraph => (paragraph, 0.0, 6.0, text.clone()),
+            Kind::Item => (paragraph, 0.0, 6.0, format!("•  {text}")),
+            Kind::Row => (row, 0.0, 3.0, text.clone()),
+        };
+        let h = ui.measure(&words, &style, Some(text_w)).y;
+        laid.push((style, above, h, words));
+        total += above + h + below;
+        let _ = below;
+    }
+    let nav = ui.input().nav;
+    let max_scroll = (total - register.h).max(0.0);
+    if nav.down {
+        *scroll += 60.0;
+    }
+    if nav.up {
+        *scroll -= 60.0;
+    }
+    *scroll = scroll.clamp(0.0, max_scroll);
+    ui.clip(register, |ui| {
+        let mut y = register.y - *scroll;
+        for ((style, above, h, words), (kind, _)) in laid.iter().zip(lines) {
+            y += above;
+            if y + h >= register.y && y <= register.bottom() {
+                ui.text_in(
+                    Rect::new(register.x, y, text_w, *h),
+                    words,
+                    style,
+                    VAlign::Top,
+                );
+            }
+            y += h + if *kind == Kind::Row { 3.0 } else { 6.0 };
+        }
+    });
+    if max_scroll > 0.0 {
+        let track = Rect::new(register.right() - 4.0, register.y, 4.0, register.h);
+        ui.rect(track, FIELD, 2.0);
+        let share = register.h / total;
+        let thumb_h = (track.h * share).max(24.0);
+        let ty = track.y + (track.h - thumb_h) * (*scroll / max_scroll);
+        ui.rect(Rect::new(track.x, ty, track.w, thumb_h), GOLD, 2.0);
+    }
+    let back = Rect::new(inner.x, inner.bottom() - MAIN_H, inner.w, MAIN_H);
+    let pressed = ui
+        .button("credits.back", back, &lang.t("Back"), &look.button_main())
+        .clicked;
+    pressed || nav.back
+}
+
+#[cfg(test)]
+mod tests {
+    use std::path::PathBuf;
+    use std::sync::Arc;
+
+    use drawing::dusk::TimeOfDay;
+    use shell::game_settings::GameSettings;
+    use shell::main_menu::MenuAction;
+    use shell::pause_menu::{self, PauseAction};
+    use shell::settings_menu::SettingsAction;
+    use shell::{KeyWords, Seats, Words};
+    use shoal_ui::{Input, Nav, UiContext};
+    use sim::match_choices::MatchChoices;
+    use sim::match_rules::MatchRules;
+
+    use super::*;
+
+    const SIZE: [u32; 2] = [1920, 1080];
+
+    fn rules() -> Arc<MatchRules> {
+        Arc::new(
+            MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH)
+                .expect("the match rules"),
+        )
+    }
+
+    fn main_menu() -> MainMenu {
+        MainMenu::new(
+            &PathBuf::from(bots::data_root()),
+            &rules(),
+            &MatchChoices::new(),
+            TimeOfDay::Afternoon,
+        )
+    }
+
+    fn enter() -> Input {
+        Input {
+            nav: Nav {
+                activate: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        }
+    }
+
+    /// A frame of the main menu at the reference size, its inputs.
+    fn menu_frame(
+        ctx: &mut UiContext,
+        look: &UiLook,
+        menu: &MainMenu,
+        input: Input,
+    ) -> Vec<MenuInput> {
+        let lang = Language::english();
+        let mut ui = ctx.begin(SIZE, 1.0, input);
+        let inputs = draw_main_menu(&mut ui, look, &lang, menu, &MenuView::default());
+        ui.finish();
+        inputs
+    }
+
+    /// Press and release the mouse at a point: the inputs of the release's frame.
+    fn click(ctx: &mut UiContext, look: &UiLook, menu: &MainMenu, at: Vec2) -> Vec<MenuInput> {
+        let over = |down| Input {
+            mouse: Some(at),
+            mouse_down: down,
+            ..Input::default()
+        };
+        assert!(menu_frame(ctx, look, menu, over(false)).is_empty());
+        assert!(menu_frame(ctx, look, menu, over(true)).is_empty());
+        menu_frame(ctx, look, menu, over(false))
+    }
+
+    /// The middle of the main menu's buttons: Play's row, then the quiet row's cells.
+    fn play_and_quit() -> (Vec2, Vec2) {
+        let inner_x = 64.0 + BORDER + PAD_X;
+        let inner_w = 460.0 - 2.0 * (PAD_X + BORDER);
+        let bottom = SIZE[1] as f32 - 64.0 - BORDER - PAD_Y;
+        let quiet_y = bottom - QUIET_H * 0.5;
+        let play_y = bottom - QUIET_H - 16.0 - MAIN_H * 0.5;
+        let quiet_w = (inner_w - 3.0 * 6.0) / 4.0;
+        (
+            Vec2::new(inner_x + 20.0, play_y),
+            Vec2::new(inner_x + 3.0 * (quiet_w + 6.0) + quiet_w * 0.5, quiet_y),
+        )
+    }
+
+    #[test]
+    fn enter_on_play_starts_a_match_of_the_menus_choices() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        ctx.set_focus(Some(first_focus(Screen::MainMenu)));
+        assert!(menu_frame(&mut ctx, &look, &menu, Input::default()).is_empty());
+        let inputs = menu_frame(&mut ctx, &look, &menu, enter());
+        assert_eq!(inputs, [MenuInput::Play]);
+        match menu.input(&rules(), MenuInput::Play) {
+            Some(MenuAction::Play(choices)) => {
+                assert_eq!(choices.ship, menu.picked_ship());
+                assert!(!choices.watch);
+            }
+            other => panic!("Play gave {other:?}"),
+        }
+    }
+
+    #[test]
+    fn a_click_on_play_or_quit_is_that_press() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        let (play, quit) = play_and_quit();
+        assert_eq!(click(&mut ctx, &look, &menu, play), [MenuInput::Play]);
+        assert_eq!(click(&mut ctx, &look, &menu, quit), [MenuInput::Quit]);
+        assert!(matches!(
+            menu.input(&rules(), MenuInput::Quit),
+            Some(MenuAction::Quit)
+        ));
+    }
+
+    #[test]
+    fn nothing_plays_while_her_sinking_is_worked_out() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        menu.set_baking(&Language::english(), true);
+        let (play, _) = play_and_quit();
+        assert!(click(&mut ctx, &look, &menu, play).is_empty());
+    }
+
+    #[test]
+    fn a_selector_steps_its_list_with_left_and_right() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        let ships = menu.ships(&Language::english()).shown.len();
+        assert!(ships > 1, "the fleet has ships to pick");
+        ctx.set_focus(Some(Id::new("menu.ship")));
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        let right = Input {
+            nav: Nav {
+                right: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        let next = (menu.ship + 1) % ships;
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, right),
+            [MenuInput::Ship(next)]
+        );
+        menu.input(&rules(), MenuInput::Ship(next));
+        assert_eq!(menu.ship, next);
+        let left = Input {
+            nav: Nav {
+                left: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        let back = (next + ships - 1) % ships;
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, left),
+            [MenuInput::Ship(back)]
+        );
+    }
+
+    #[test]
+    fn the_fold_and_survival_are_inputs() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        ctx.set_focus(Some(Id::new("menu.fold")));
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, enter()),
+            [MenuInput::Fold]
+        );
+        menu.input(&rules(), MenuInput::Fold);
+        assert!(menu.custom_open);
+        ctx.set_focus(Some(Id::new("menu.survival")));
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, enter()),
+            [MenuInput::Survival(!menu.survival)]
+        );
+    }
+
+    #[test]
+    fn the_seed_takes_what_is_typed_while_it_has_the_focus() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        menu.custom_open = true;
+        menu.seed = "17".into();
+        let lang = Language::english();
+        let typed = |text: &str, backspace| MenuView {
+            typed: Typed {
+                text: text.into(),
+                backspace,
+            },
+            ..MenuView::default()
+        };
+        let frame = |ctx: &mut UiContext, view: &MenuView| {
+            let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+            let inputs = draw_main_menu(&mut ui, &look, &lang, &menu, view);
+            ui.finish();
+            inputs
+        };
+        assert!(
+            frame(&mut ctx, &typed("0", false)).is_empty(),
+            "nothing typed in without the focus"
+        );
+        ctx.set_focus(Some(Id::new("menu.seed")));
+        assert_eq!(
+            frame(&mut ctx, &typed("01", false)),
+            [MenuInput::Seed("1701".into())]
+        );
+        assert_eq!(
+            frame(&mut ctx, &typed("", true)),
+            [MenuInput::Seed("1".into())]
+        );
+    }
+
+    fn pause_frame(ctx: &mut UiContext, look: &UiLook, input: Input) -> Option<PauseChoice> {
+        let lang = Language::english();
+        let keys = KeyWords::keyboard(&lang);
+        let seats = Seats::offline();
+        let model = pause_menu::model(&Words::new(&lang, &keys, &seats));
+        let mut ui = ctx.begin(SIZE, 1.0, input);
+        let choice = draw_pause(&mut ui, look, &lang, &model);
+        ui.finish();
+        choice
+    }
+
+    #[test]
+    fn the_pause_resumes_on_enter_or_back_and_goes_down_its_buttons() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        ctx.set_focus(Some(first_focus(Screen::Pause)));
+        assert_eq!(pause_frame(&mut ctx, &look, Input::default()), None);
+        let choice = pause_frame(&mut ctx, &look, enter());
+        assert_eq!(choice, Some(PauseChoice::Resume));
+        assert_eq!(pause_menu::choose(PauseChoice::Resume), PauseAction::Resume);
+        let back = Input {
+            nav: Nav {
+                back: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        assert_eq!(
+            pause_frame(&mut ctx, &look, back),
+            Some(PauseChoice::Resume)
+        );
+        // Down to Settings, then Enter.
+        let down = Input {
+            nav: Nav {
+                down: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        assert_eq!(pause_frame(&mut ctx, &look, down), None);
+        assert_eq!(
+            pause_frame(&mut ctx, &look, enter()),
+            Some(PauseChoice::Settings)
+        );
+        assert_eq!(
+            pause_menu::choose(PauseChoice::Settings),
+            PauseAction::OpenSettings
+        );
+    }
+
+    fn settings_frame(
+        ctx: &mut UiContext,
+        look: &UiLook,
+        menu: &SettingsMenu,
+        settings: &GameSettings,
+        input: Input,
+    ) -> Option<SettingsInput> {
+        let lang = Language::english();
+        let controls = menu.controls(&lang, settings, &|a| a.to_uppercase(), &|a| {
+            key_title(a).to_string()
+        });
+        let mut ui = ctx.begin(SIZE, 1.0, input);
+        let change = draw_settings(&mut ui, look, &lang, menu, &controls);
+        ui.finish();
+        change
+    }
+
+    #[test]
+    fn the_settings_answer_back_tabs_and_toggles() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut settings = GameSettings::default();
+        let mut menu = SettingsMenu::open(0);
+        ctx.set_focus(Some(first_focus(Screen::Settings)));
+        assert_eq!(
+            settings_frame(&mut ctx, &look, &menu, &settings, Input::default()),
+            None
+        );
+        let back = settings_frame(&mut ctx, &look, &menu, &settings, enter());
+        assert_eq!(back, Some(SettingsInput::Back));
+        assert_eq!(
+            menu.input(&mut settings, SettingsInput::Back),
+            Some(SettingsAction::Close)
+        );
+
+        ctx.set_focus(Some(Id::new("settings.tab").with(3)));
+        settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
+        let page = settings_frame(&mut ctx, &look, &menu, &settings, enter());
+        assert_eq!(page, Some(SettingsInput::Page(3)));
+        menu.input(&mut settings, SettingsInput::Page(3));
+        assert_eq!(menu.page, 3);
+
+        ctx.set_focus(Some(setting_id(Setting::Vsync)));
+        settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
+        let flip = settings_frame(&mut ctx, &look, &menu, &settings, enter());
+        assert_eq!(
+            flip,
+            Some(SettingsInput::Toggle(Setting::Vsync, !settings.vsync))
+        );
+        let was = settings.vsync;
+        menu.input(&mut settings, flip.unwrap());
+        assert_eq!(settings.vsync, !was);
+
+        ctx.set_focus(Some(setting_id(Setting::Window)));
+        settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
+        let right = Input {
+            nav: Nav {
+                right: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        let window = settings_frame(&mut ctx, &look, &menu, &settings, right);
+        assert!(matches!(
+            window,
+            Some(SettingsInput::List(Setting::Window, _))
+        ));
+        assert_eq!(
+            menu.input(&mut settings, window.unwrap()),
+            Some(SettingsAction::Apply { window: true })
+        );
+    }
+
+    #[test]
+    fn a_key_row_pressed_listens_for_its_key() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut settings = GameSettings::default();
+        let mut menu = SettingsMenu::open(2);
+        ctx.set_focus(Some(Id::new("settings.key.jump")));
+        settings_frame(&mut ctx, &look, &menu, &settings, Input::default());
+        let listen = settings_frame(&mut ctx, &look, &menu, &settings, enter());
+        assert_eq!(listen, Some(SettingsInput::Listen("jump".into())));
+        assert_eq!(
+            menu.input(&mut settings, listen.unwrap()),
+            Some(SettingsAction::Listen("jump".into()))
+        );
+        assert_eq!(menu.rebinding.as_deref(), Some("jump"));
+    }
+
+    #[test]
+    fn the_credits_scroll_and_go_back() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let lang = Language::english();
+        let lines: Vec<(Kind, String)> = (0..80)
+            .map(|i| (Kind::Paragraph, format!("Line {i} of the register")))
+            .collect();
+        let mut scroll = 0.0;
+        let down = Input {
+            nav: Nav {
+                down: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        let mut ui = ctx.begin(SIZE, 1.0, down);
+        assert!(!draw_credits(&mut ui, &look, &lang, &lines, &mut scroll));
+        ui.finish();
+        assert!(scroll > 0.0);
+        let back = Input {
+            nav: Nav {
+                back: true,
+                ..Nav::default()
+            },
+            ..Input::default()
+        };
+        let mut ui = ctx.begin(SIZE, 1.0, back);
+        assert!(draw_credits(&mut ui, &look, &lang, &lines, &mut scroll));
+        ui.finish();
+    }
+
+    #[test]
+    fn every_key_has_a_title() {
+        for action in shell::keys::ACTIONS {
+            assert!(!key_title(action).is_empty(), "{action}");
+        }
+    }
+}
