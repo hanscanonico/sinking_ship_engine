@@ -1,11 +1,16 @@
 //! What a 1912 steel deckhouse shows on its outside, from her data's walls alone (#26)
 //! (Unity's `HouseTrim`): on each face of a house's wall that looks out onto the open air from
-//! a room inside, a dark steel coaming along its foot, where the wall is riveted to the deck; a
+//! a room inside, a teak skirting (a coaming) along its foot, where the wall meets the deck; a
 //! teak capping along its top under the roof's edge; and between them the butt straps the
 //! plating is joined by, midway between its port lights or STRAP_PITCH apart, none across a
-//! port light or window her data sets in that face. Drawn by ShipDrawing in her body's mesh,
-//! sorted out of doors by the face it stands on; nothing of it is read for the match, and a
-//! wall her data does not have gets none.
+//! port light or window her data sets in that face. A casing standing on an open deck (a
+//! solid box as high as a room, a Titanic's funnel casings and skylights between her boat
+//! deck's houses) has the same on each face the open air sees; a house's face that has no
+//! light of her data's in it has a row of windows (`windows`, dressed by `port_fittings`) and
+//! its straps between them; and a roof the open air sees has a covering of the deck's planks
+//! over it, a little proud of its walls all round (ADR 0038). Drawn by ShipDrawing in her
+//! body's mesh, sorted out of doors by the face it stands on; nothing of it is read for the
+//! match, and a wall her data does not have gets none.
 //!
 //! `PortFittings.Ports` and `PortFittings.Reach` (the port fittings' package) are ported here
 //! as `ports` and `PORT_REACH`, all this needs of them.
@@ -15,14 +20,14 @@ use crate::mesh_builder::MeshBuilder;
 use crate::room_walls;
 use crate::ship_drawing;
 use glam::Vec3 as GVec3;
-use sim::ship_blocker::ShipBlocker;
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 
-/// The coaming: how high, and how far proud of its wall.
-pub const COAMING_HIGH: f32 = 0.16;
+/// The coaming, a teak skirting (ADR 0038; dark steel before): how high, how far proud.
+pub const COAMING_HIGH: f32 = 0.22;
 pub const COAMING_PROUD: f32 = 0.03;
 
 /// The capping: how deep under the wall's top, and how far proud.
@@ -35,6 +40,19 @@ pub const STRAP_PITCH: f32 = 1.6;
 pub const STRAP_WIDE: f32 = 0.08;
 pub const STRAP_PROUD: f32 = 0.01;
 pub const STRAP_CLEAR: f32 = 0.45;
+
+/// The windows of a house's face with no light of her data's: their middles over the deck
+/// it stands on (her data's own windows'), how far apart, how near the face's ends the
+/// outermost stand at most, and how high a wall must be to have them. The window is the
+/// kit's frame at its own size (`port_fittings::WIDE`, `HIGH`).
+pub const WINDOW_UP: f64 = 1.44;
+pub const WINDOW_PITCH: f64 = 1.6;
+pub const WINDOW_END: f64 = 0.75;
+pub const WINDOW_WALL: f64 = 2.0;
+
+/// A roof's covering: how thick, and how far it stands out past its walls.
+pub const ROOF_THICK: f32 = 0.05;
+pub const ROOF_OVER: f32 = 0.07;
 
 /// How far out of a face the point asked whether it looks onto the open air lies, and the
 /// least a face is long to be trimmed.
@@ -59,19 +77,57 @@ pub struct Face {
     pub plane: f64,
     pub from: f64,
     pub to: f64,
+    /// Whether a room lies behind it; else it is a casing's, solid.
+    pub room: bool,
 }
 
 /// The faces of a wall that are a house's outside: the wall stands on a deck, as high as a
-/// room, with a room behind the face and the open air before it.
+/// room, with a room behind the face and the open air before it. Of a casing (a box thicker
+/// than a wall, as high, on a deck): each of its four faces with the open air before it.
 pub fn faces(wall: &ShipBlocker, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Face> {
     let mut faces = Vec::new();
     let Some(indoors) = indoors else {
         return faces;
     };
-    if !room_walls::is_wall(wall)
+    if wall.shape != BlockerShape::Box
         || wall.top - wall.bottom < ship_drawing::GEAR_HEIGHT as f64
         || wall.bottom < -0.01
     {
+        return faces;
+    }
+    if !room_walls::is_wall(wall) {
+        let area = wall.area;
+        let height = wall.bottom + (wall.top - wall.bottom) * 0.5;
+        for along_x in [true, false] {
+            let (from, to, low, high) = if along_x {
+                (area.position.x, area.end().x, area.position.y, area.end().y)
+            } else {
+                (area.position.y, area.end().y, area.position.x, area.end().x)
+            };
+            if to - from < SHORTEST as f64 {
+                continue;
+            }
+            for side in [-1, 1] {
+                let plane = if side < 0 { low } else { high };
+                let before = at(
+                    along_x,
+                    (from + to) * 0.5,
+                    height,
+                    plane + side as f64 * PROBE as f64,
+                );
+                if !indoors(before) {
+                    faces.push(Face {
+                        wall: wall.clone(),
+                        along_x,
+                        side,
+                        plane,
+                        from,
+                        to,
+                        room: false,
+                    });
+                }
+            }
+        }
         return faces;
     }
     let area = wall.area;
@@ -105,6 +161,7 @@ pub fn faces(wall: &ShipBlocker, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec
                 plane,
                 from,
                 to,
+                room: true,
             });
         }
     }
@@ -148,6 +205,54 @@ pub fn straps(face: &Face, ports: &[f64]) -> Vec<f64> {
                     .all(|&port| (port - at).abs() > STRAP_CLEAR as f64)
         })
         .collect()
+}
+
+/// Where along a house's face its windows stand where her data sets no light in it (`lights`,
+/// `ports_in`'s): WINDOW_PITCH apart, centred on it, the outermost no nearer its ends than
+/// WINDOW_END; none on a casing's face or a wall lower than WINDOW_WALL.
+pub fn windows(face: &Face, lights: &[f64]) -> Vec<f64> {
+    if !face.room || !lights.is_empty() || face.wall.top - face.wall.bottom < WINDOW_WALL {
+        return Vec::new();
+    }
+    let room = face.to - face.from - 2.0 * WINDOW_END;
+    if room < 0.0 {
+        return Vec::new();
+    }
+    let count = (room / WINDOW_PITCH).floor() as usize + 1;
+    let first = (face.from + face.to) * 0.5 - (count - 1) as f64 * WINDOW_PITCH * 0.5;
+    (0..count)
+        .map(|index| first + index as f64 * WINDOW_PITCH)
+        .collect()
+}
+
+/// A window of a house's face (`windows`) as an opening of her data's would be: a window the
+/// size of the kit's frame, its middle WINDOW_UP over the wall's foot and in the wall's
+/// thickness, joining nothing (so the sinking never breaks it).
+pub fn window_opening(face: &Face, along: f64, name: String) -> ShipOpening {
+    let area = face.wall.area;
+    let y = face.wall.bottom + WINDOW_UP;
+    let (wide, high) = (
+        crate::port_fittings::WIDE as f64,
+        crate::port_fittings::HIGH as f64,
+    );
+    let (centre, size) = if face.along_x {
+        (
+            Vec3::new(along, y, area.position.y + area.size.y * 0.5),
+            Vec3::new(wide, high, 0.0),
+        )
+    } else {
+        (
+            Vec3::new(area.position.x + area.size.x * 0.5, y, along),
+            Vec3::new(0.0, high, wide),
+        )
+    };
+    ShipOpening {
+        name,
+        kind: OpeningKind::Window,
+        centre,
+        size,
+        ..ShipOpening::default()
+    }
 }
 
 /// Where along a face her port lights and windows (PortLights) stand in it: each one's
@@ -250,7 +355,9 @@ impl PortLights {
 }
 
 /// Draws a wall's trim on each of its faces a house shows the open air, her port lights and
-/// windows given (PortLights), or worked out for it where none are.
+/// windows given (PortLights), or worked out for it where none are; and its roof's covering
+/// where it is a roof (`covering`).
+#[allow(clippy::too_many_arguments)]
 pub fn trim(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -258,13 +365,15 @@ pub fn trim(
     coaming: usize,
     capping: usize,
     plating: usize,
+    roofing: usize,
     lights: Option<&PortLights>,
 ) {
     let indoors = mesh.indoors.clone();
-    let faces = faces(
-        wall,
-        indoors.as_deref().map(|f| f as &dyn Fn(GVec3) -> bool),
-    );
+    let indoors = indoors.as_deref().map(|f| f as &dyn Fn(GVec3) -> bool);
+    if let Some(indoors) = indoors {
+        covering(mesh, layout, wall, roofing, indoors);
+    }
+    let faces = faces(wall, indoors);
     if faces.is_empty() {
         return;
     }
@@ -300,7 +409,9 @@ pub fn trim(
             top,
             CAPPING_PROUD,
         );
-        for at in straps(face, &ports_in(face, lights)) {
+        let mut lit = ports_in(face, lights);
+        lit.extend(windows(face, &lit));
+        for at in straps(face, &lit) {
             strip(
                 mesh,
                 plating,
@@ -313,6 +424,51 @@ pub fn trim(
             );
         }
     }
+}
+
+/// Whether a blocker is a roof the open air sees and nobody walks on: a casing (a box thicker
+/// than a wall, as high as a room, standing on a deck) with no deck of hers on it, under no
+/// larger roof, and the open air over it. A roof borne on walls is planked already (`rim`).
+pub fn is_roof(layout: &ShipLayout, wall: &ShipBlocker, indoors: &dyn Fn(GVec3) -> bool) -> bool {
+    if wall.shape != BlockerShape::Box || room_walls::is_wall(wall) || wall.bottom < -0.01 {
+        return false;
+    }
+    if wall.top - wall.bottom < ship_drawing::GEAR_HEIGHT as f64
+        || ship_drawing::decked(layout, wall)
+        || ship_drawing::roofed(layout, wall)
+    {
+        return false;
+    }
+    let area = wall.area;
+    let over = axes::point_of(
+        area.position.x + area.size.x * 0.5,
+        wall.top + PROBE as f64,
+        area.position.y + area.size.y * 0.5,
+    );
+    !indoors(over)
+}
+
+/// A roof's covering (`is_roof`): a slab ROOF_THICK over its top, ROOF_OVER past its walls.
+fn covering(
+    mesh: &mut MeshBuilder,
+    layout: &ShipLayout,
+    wall: &ShipBlocker,
+    paint: usize,
+    indoors: &dyn Fn(GVec3) -> bool,
+) {
+    if !is_roof(layout, wall, indoors) {
+        return;
+    }
+    let area = wall.area;
+    let over = ROOF_OVER as f64;
+    let top = wall.top as f32;
+    let a = axes::point_of(area.position.x - over, top as f64, area.position.y - over);
+    let b = axes::point_of(
+        area.end().x + over,
+        (top + ROOF_THICK) as f64,
+        area.end().y + over,
+    );
+    mesh.cuboid(paint, a.min(b), a.max(b));
 }
 
 #[allow(clippy::too_many_arguments)]

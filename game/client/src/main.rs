@@ -123,8 +123,14 @@ struct Play {
     spray: Option<spray::Spray>,
     /// The ship and seats her drawing was made for.
     dressed: Option<(String, i32)>,
-    /// Her paints' materials (`paints::materials`), made once: no ship's own.
+    /// Her paints' textures on the GPU (`paints::upload`), uploaded once.
+    uploaded: Option<paints::Uploaded>,
+    /// Her paints' materials, the ship dressed's own: her livery over them
+    /// (`paints::ship_materials`, ADR 0038), freed with her.
     paints: Option<Vec<shoal_render::MaterialHandle>>,
+    /// How much a lit room's light shows through her shell's ports as last written
+    /// (`paints::ports_lit`); below zero before any.
+    ports_lit: f32,
     /// What the GPU was given for the ship dressed (her body and fittings), freed for the next.
     ship_added: Option<shoal_render::Added>,
     /// Her hull as the boxes the sea is held off in.
@@ -417,6 +423,32 @@ impl Play {
         (self.light, self.sun) = self.sky.lighting(tick, end, length);
     }
 
+    /// Her shell's ports lit as her lamps are and the day has gone: her shell's two materials
+    /// written again only when it has changed by more than `paints::PORTS_SETTLED`.
+    fn light_ports(&mut self, r: &mut Renderer) {
+        let Some(paints) = &self.paints else {
+            return;
+        };
+        let lit = paints::ports_lit(
+            self.sun,
+            self.game
+                .as_ref()
+                .map_or(&[][..], |game| &game.now.pose.lit[..]),
+        );
+        if (lit - self.ports_lit).abs() < paints::PORTS_SETTLED {
+            return;
+        }
+        self.ports_lit = lit;
+        for paint in [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom] {
+            let material = paints[paint.index()];
+            let mut desc = r.material_desc(material).clone();
+            if let Some(livery) = desc.livery.as_mut() {
+                livery.lit = lit;
+                r.update_material(material, &desc);
+            }
+        }
+    }
+
     /// Her lamps on a tick of her match.
     fn light_lamps(&mut self) {
         if let (Some(game), Some(lamps)) = (&self.game, &mut self.lamps) {
@@ -618,6 +650,7 @@ impl Game for Play {
         let mut lights = self.lights();
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
+        self.light_ports(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
         r.time = ctx.time as f32;
         let mut grains = Vec::new();
@@ -755,25 +788,27 @@ impl Play {
             return;
         }
         let made = std::time::Instant::now();
-        let paints = self
-            .paints
-            .get_or_insert_with(|| {
-                let textures = paints::PaintTextures::load()
-                    .unwrap_or_else(|e| panic!("her paints' textures: {e}"));
-                paints::materials(r, &textures)
-            })
-            .clone();
+        let uploaded = self.uploaded.get_or_insert_with(|| {
+            let textures = paints::PaintTextures::load()
+                .unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+            paints::upload(r, &textures)
+        });
         if self.spray.is_none() {
             self.spray =
                 Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
         }
         if ship_too {
             // The last ship's body, fittings and their materials and textures freed: what was
-            // added while she was dressed (her paints were made before, and are kept).
+            // added while she was dressed, her paints' materials with them (their textures were
+            // uploaded before, and are kept).
             if let Some(last) = self.ship_added.take() {
                 r.free_added(&last);
             }
             r.record_added();
+            let livery = drawing::livery::ShipLivery::of(&self.config.ship);
+            let paints = paints::ship_materials(r, uploaded, Some(&livery));
+            self.paints = Some(paints.clone());
+            self.ports_lit = -1.0;
             self.body = ship_items(r, &self.config.ship, &paints);
             let lamps = plan_lamps(&self.config.ship);
             let (fittings, hinged, (pendants, hung), daylight) =
@@ -1096,7 +1131,9 @@ fn main() {
             || (playtest.is_some() && !args.iter().any(|a| a == "--menu")),
         scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
         dressed: None,
+        uploaded: None,
         paints: None,
+        ports_lit: -1.0,
         ship_added: None,
         dry: dry::DryHull::default(),
         sinking: None,

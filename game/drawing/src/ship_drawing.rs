@@ -236,9 +236,10 @@ pub fn body(
                 mesh,
                 layout,
                 blocker,
-                paint(ShipPaint::Steel),
+                paint(ShipPaint::Tread),
                 paint(ShipPaint::Tread),
                 paint(ShipPaint::House),
+                paint(ShipPaint::Deck),
                 lights,
             );
         }

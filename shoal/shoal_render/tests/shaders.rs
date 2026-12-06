@@ -11,19 +11,21 @@ const MODULES: &[(&str, &[&str])] = &[
     (
         "pbr",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect",
+            "common", "pbr", "lights", "plating", "livery", "ice", "window", "screen", "indirect",
         ],
     ),
     (
         "pbr skinned",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "skin_pbr",
+            "common", "pbr", "lights", "plating", "livery", "ice", "window", "screen", "indirect",
+            "skin_pbr",
         ],
     ),
     (
         "clear",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "clear",
+            "common", "pbr", "lights", "plating", "livery", "ice", "window", "screen", "indirect",
+            "clear",
         ],
     ),
     ("sprites", &["common", "sprites", "lights"]),

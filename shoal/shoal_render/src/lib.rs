@@ -12,6 +12,7 @@ pub mod gpu;
 mod gtao;
 pub mod lighting;
 mod lights;
+mod livery;
 pub mod mesh;
 pub mod ocean;
 mod ocean_sim;
@@ -36,6 +37,10 @@ pub use exposure::{ev100_to_exposure, Exposure};
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
+pub use livery::{
+    code, glyph_bits, roman, Band, DraftMarks, Letters, Livery, PortRow, ALPHABET, GLYPHS, LETTERS,
+    PORT_LINE, PORT_LINE_UNDER, PORT_ROWS, UP_TO_THE_SKY,
+};
 pub use mesh::{MeshData, Vertex};
 pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
@@ -87,6 +92,9 @@ pub struct MaterialDesc {
     pub plating: Option<Plating>,
     /// Ice laid over the material (ADR 0031); none by default. Over plating where both are.
     pub ice: Option<Ice>,
+    /// A livery laid over its plating (ADR 0038): paint by height, ports, lettering, rust. Drawn
+    /// only over plating; none by default.
+    pub livery: Option<Livery>,
     /// Opaque, or seen through (ADR 0028): drawn after the opaque scene, the sea and the sky,
     /// back to front. Opaque by default.
     pub surface: Surface,
@@ -353,6 +361,7 @@ impl Default for MaterialDesc {
             plating: None,
             surface: Surface::Opaque,
             ice: None,
+            livery: None,
         }
     }
 }
@@ -526,6 +535,31 @@ struct MaterialU {
     plate: [[f32; 4]; 3],
     /// `Surface::packed`.
     see: [[f32; 4]; 3],
+    /// `Livery::packed`.
+    livery: [[f32; 4]; livery::LIVERY_VEC4S],
+}
+
+impl MaterialU {
+    /// A material's uniform as pbr.wgsl's `Material` reads it.
+    fn of(m: &MaterialDesc) -> MaterialU {
+        MaterialU {
+            base_color: m.base_color.into(),
+            emissive: m.emissive.extend(m.alpha_cutoff).into(),
+            params: [
+                m.metallic,
+                m.roughness,
+                m.normal_scale,
+                m.occlusion_strength,
+            ],
+            uv_xform: [m.uv_scale[0], m.uv_scale[1], m.uv_offset[0], m.uv_offset[1]],
+            plate: m
+                .ice
+                .as_ref()
+                .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
+            see: m.surface.packed(),
+            livery: Livery::packed(m.livery.as_ref()),
+        }
+    }
 }
 
 #[repr(C)]
@@ -557,6 +591,8 @@ pub(crate) struct MeshSlot {
 
 pub(crate) struct GpuMaterial {
     bind_group: wgpu::BindGroup,
+    /// Its uniform (`MaterialU`), written again by `update_material`.
+    uniform: wgpu::Buffer,
     casts_shadow: bool,
     /// What it was made from, for a copy made with a change (`material_desc`).
     desc: MaterialDesc,
@@ -762,10 +798,11 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
 /// screen-space indirect light it reads (ADR 0036).
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/plating.wgsl"),
+        include_str!("shaders/livery.wgsl"),
         include_str!("shaders/ice.wgsl"),
         include_str!("shaders/window.wgsl"),
         include_str!("shaders/screen.wgsl"),
@@ -1962,27 +1999,12 @@ impl Renderer {
     }
 
     pub fn add_material(&mut self, m: &MaterialDesc) -> MaterialHandle {
-        let u = MaterialU {
-            base_color: m.base_color.into(),
-            emissive: m.emissive.extend(m.alpha_cutoff).into(),
-            params: [
-                m.metallic,
-                m.roughness,
-                m.normal_scale,
-                m.occlusion_strength,
-            ],
-            uv_xform: [m.uv_scale[0], m.uv_scale[1], m.uv_offset[0], m.uv_offset[1]],
-            plate: m
-                .ice
-                .as_ref()
-                .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
-            see: m.surface.packed(),
-        };
+        let u = MaterialU::of(m);
         let device = &self.ctx.device;
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("material"),
             contents: bytemuck::bytes_of(&u),
-            usage: wgpu::BufferUsages::UNIFORM,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
         });
         let tex = |h: Option<TextureHandle>, d: TextureHandle| {
             &self
@@ -2028,6 +2050,7 @@ impl Renderer {
         });
         MaterialHandle(self.materials.insert(GpuMaterial {
             bind_group,
+            uniform: buf,
             casts_shadow: m.casts_shadow,
             desc: m.clone(),
         }))
@@ -2043,6 +2066,28 @@ impl Renderer {
     /// change (a figure's clothes in a seat's colour) by adding the changed description.
     pub fn material_desc(&self, material: MaterialHandle) -> &MaterialDesc {
         &self.material_gpu(material).desc
+    }
+
+    /// A material's values made again from a description: its colours, factors, plating, ice,
+    /// livery and surface, written into its uniform for the frames after (a livery's lit ports
+    /// as the night comes on). Its textures and whether it casts a shadow stay as it was made.
+    /// Panics for a material removed.
+    pub fn update_material(&mut self, material: MaterialHandle, m: &MaterialDesc) {
+        let u = MaterialU::of(m);
+        let gpu = self
+            .materials
+            .get_mut(material.0)
+            .expect("update_material: a material removed");
+        self.ctx
+            .queue
+            .write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&u));
+        gpu.desc = MaterialDesc {
+            base_color_tex: gpu.desc.base_color_tex,
+            normal_tex: gpu.desc.normal_tex,
+            orm_tex: gpu.desc.orm_tex,
+            casts_shadow: gpu.desc.casts_shadow,
+            ..m.clone()
+        };
     }
 
     pub fn add_skinned_mesh(
@@ -3270,6 +3315,7 @@ mod tests {
             ("see_absorb", see),
             ("see_scatter", see + 16),
             ("see_shape", see + 32),
+            ("livery", offset_of!(MaterialU, livery)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -3349,8 +3395,12 @@ mod tests {
 
     #[test]
     fn a_material_matches_the_wgsl_layout() {
-        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 (pbr.wgsl's Material).
-        assert_eq!(std::mem::size_of::<MaterialU>(), 10 * 16);
+        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 + the livery's
+        // (pbr.wgsl's Material).
+        assert_eq!(
+            std::mem::size_of::<MaterialU>(),
+            (10 + livery::LIVERY_VEC4S) * 16
+        );
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,

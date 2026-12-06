@@ -2,7 +2,10 @@
 //! each section's side from her keel up to her sheer — as far as its outline climbs, or
 //! stands out without falling —, lofted from section to section through every corner of
 //! both, flat across her stern and closed onto her centreline at her stem; red oxide under
-//! her boot line, which is a row of the loft on every section; white inside; her deck plating
+//! her boot line, which is a row of the loft on every section; her houses' white over her
+//! `white_above` where her shell stands a deck higher still (the Godot game's SectionHull: a
+//! Titanic's B and A decks' sides), that height a row of the loft too (ADR 0038); white
+//! inside; her deck plating
 //! out to the shell where her decks' rectangles stop short of it; and a lid over a stretch of
 //! her that no deck covers. Where her sheer steps — a poop, a forecastle — the two sections
 //! are lofted as high as the lower stands, and the higher one's side over that runs on alone
@@ -32,6 +35,14 @@ pub const PLATE_DROP: f64 = 0.011;
 
 /// How long a piece of deck plating is, along her.
 pub const PLATE_STEP: f64 = 0.5;
+
+/// How far over her `white_above` her shell must stand for its side over that to be her
+/// superstructure's, painted her houses' white: a deck (the Godot game's OPEN_ROOM_HEIGHT).
+pub const SUPERSTRUCTURE: f64 = 2.5;
+
+/// Her flat stern is laid out on its paint this far along `u` from her sides, so a livery's
+/// lettering and ports along her sides never fall on it, nor its on them (ADR 0038).
+pub const TRANSOM_U: f32 = 1000.0;
 
 /// A deck this near her sheer covers her there: no lid.
 pub const LID_SLACK: f64 = 0.35;
@@ -72,6 +83,22 @@ pub fn into(
     let stations = &shape.stations;
     let lines = &shape.lines;
     let boot = structure.waterline_y + BOOT_ABOVE;
+    let white = layout.white_above;
+    // Over her white where her side stands a deck higher still: her superstructure's.
+    let cuts_under = |top: f64| -> Vec<f64> {
+        if white.is_finite() && white > boot && top >= white + SUPERSTRUCTURE {
+            vec![boot, white]
+        } else {
+            vec![boot]
+        }
+    };
+    let over_cuts = |top: f64| -> Vec<f64> {
+        if white.is_finite() && white > boot && top >= white + SUPERSTRUCTURE {
+            vec![white]
+        } else {
+            Vec::new()
+        }
+    };
     let lofts = stations.len().saturating_sub(1);
     let first = lofts * from_share / shares;
     let last = lofts * to_share / shares;
@@ -87,12 +114,13 @@ pub fn into(
             let fore_top = fore_line[fore_line.len() - 1].y;
             let shared = aft_top.min(fore_top);
             let (aft_below, fore_below) = (below(aft_line, shared), below(fore_line, shared));
-            let (under, aft_ring, fore_ring) = rings(&aft_below, &fore_below, boot);
+            let cuts = cuts_under(shared);
+            let (rows, aft_ring, fore_ring) = rings(&aft_below, &fore_below, &cuts);
             let aft_from = -boot_girth(&aft_below, boot);
             let fore_from = -boot_girth(&fore_below, boot);
             let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from);
             let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from);
-            loft(mesh, &aft_skin, &fore_skin, under);
+            loft(mesh, &aft_skin, &fore_skin, &painted(&rows, true), boot);
             tops[side] = [
                 aft_skin.points[aft_ring.len() - 1],
                 fore_skin.points[fore_ring.len() - 1],
@@ -100,23 +128,27 @@ pub fn into(
             let halfway = (aft + fore) * 0.5;
             if aft_top > shared + STEP {
                 let over = above(aft_line, shared);
+                let (rows, ring, _) = rings(&over, &over, &over_cuts(aft_top));
                 let girth = length(&aft_below) - boot_girth(aft_line, boot);
                 loft(
                     mesh,
-                    &Skin::new(shape, side, station, aft, &over, girth),
-                    &Skin::new(shape, side, station, halfway, &over, girth),
-                    0,
+                    &Skin::new(shape, side, station, aft, &ring, girth),
+                    &Skin::new(shape, side, station, halfway, &ring, girth),
+                    &painted(&rows, false),
+                    boot,
                 );
             }
 
             if fore_top > shared + STEP {
                 let over = above(fore_line, shared);
+                let (rows, ring, _) = rings(&over, &over, &over_cuts(fore_top));
                 let girth = length(&fore_below) - boot_girth(fore_line, boot);
                 loft(
                     mesh,
-                    &Skin::new(shape, side, station + 1, halfway, &over, girth),
-                    &Skin::new(shape, side, station + 1, fore, &over, girth),
-                    0,
+                    &Skin::new(shape, side, station + 1, halfway, &ring, girth),
+                    &Skin::new(shape, side, station + 1, fore, &ring, girth),
+                    &painted(&rows, false),
+                    boot,
                 );
             }
         }
@@ -137,7 +169,8 @@ pub fn into(
     // Flat across her stern, port to starboard, where she does not round in to a point
     // there; open where her hull parted (HullShape.TornAft). Laid out across her and up from
     // her boot line, as her sides are.
-    let (bottom, starboard_ring, port_ring) = rings(&lines[0][0], &lines[1][0], boot);
+    let (rows, starboard_ring, port_ring) = rings(&lines[0][0], &lines[1][0], &[boot]);
+    let bottom = rows[0];
     let mut point = 0;
     while point + 1 < starboard_ring.len() && !shape.torn_aft {
         let paint = if point < bottom {
@@ -159,7 +192,7 @@ pub fn into(
             ),
             axes::point_of(stations[0], port_ring[point + 1].y, port_ring[point + 1].x),
         ];
-        let place = |p: Vec3| GVec2::new(p.z, p.y - boot as f32);
+        let place = |p: Vec3| GVec2::new(p.z + TRANSOM_U, p.y - boot as f32);
         mesh.outdoors = true;
         mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
         mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
@@ -276,29 +309,56 @@ fn above(line: &[Vec2], height: f64) -> Vec<Vec2> {
 }
 
 /// Two stations' lines of a side as two rings of as many points, to loft between: each
-/// line cut at her boot line, and each part walked by the share of its length at which
-/// either line has a corner, so both rings keep every corner of their own line — a
-/// ring is its section's side exactly — and her boot line is a row of every loft.
-/// Each ring in (z, y), as her lines are. Returns how many rows lie under her boot line,
-/// and the two rings.
-fn rings(aft_line: &[Vec2], fore_line: &[Vec2], boot: f64) -> (usize, Vec<Vec2>, Vec<Vec2>) {
-    let (aft_under, aft_over) = split(aft_line, boot);
-    let (fore_under, fore_over) = split(fore_line, boot);
-    let under = shares(&aft_under, &fore_under);
-    let over = shares(&aft_over, &fore_over);
+/// line cut at each height of `cuts` in turn (her boot line, her white), and each part
+/// walked by the share of its length at which either line has a corner, so both rings keep
+/// every corner of their own line — a ring is its section's side exactly — and each cut is
+/// a row of every loft. Each ring in (z, y), as her lines are. Returns how many rows each
+/// part has, from the foot, and the two rings.
+fn rings(
+    aft_line: &[Vec2],
+    fore_line: &[Vec2],
+    cuts: &[f64],
+) -> (Vec<usize>, Vec<Vec2>, Vec<Vec2>) {
+    let parts = |line: &[Vec2]| -> Vec<Vec<Vec2>> {
+        let mut parts = Vec::with_capacity(cuts.len() + 1);
+        let mut rest = line.to_vec();
+        for &height in cuts {
+            let (under, over) = split(&rest, height);
+            parts.push(under);
+            rest = over;
+        }
+        parts.push(rest);
+        parts
+    };
+    let (aft_parts, fore_parts) = (parts(aft_line), parts(fore_line));
+    let mut rows = Vec::with_capacity(aft_parts.len());
     let mut aft_points = Vec::new();
     let mut fore_points = Vec::new();
-    for part in 0..2 {
-        let shares = if part == 0 { &under } else { &over };
-        for &share in &shares[part..] {
-            aft_points.push(along(if part == 0 { &aft_under } else { &aft_over }, share));
-            fore_points.push(along(
-                if part == 0 { &fore_under } else { &fore_over },
-                share,
-            ));
+    for (part, (aft, fore)) in aft_parts.iter().zip(&fore_parts).enumerate() {
+        let shares = shares(aft, fore);
+        rows.push(shares.len() - 1);
+        for &share in &shares[part.min(1)..] {
+            aft_points.push(along(aft, share));
+            fore_points.push(along(fore, share));
         }
     }
-    (under.len() - 1, aft_points, fore_points)
+    (rows, aft_points, fore_points)
+}
+
+/// The paint of each part of a loft's rows (`rings`), from its foot: her bottom's under her
+/// boot line where it is cut there (`from_keel`), her topsides' black, her houses' white over
+/// her white where it is cut there too.
+fn painted(rows: &[usize], from_keel: bool) -> Vec<(usize, ShipPaint)> {
+    let mut paints = Vec::with_capacity(rows.len());
+    for (part, &count) in rows.iter().enumerate() {
+        let paint = match (from_keel, part) {
+            (true, 0) => ShipPaint::HullBottom,
+            (true, 1) | (false, 0) => ShipPaint::Hull,
+            _ => ShipPaint::House,
+        };
+        paints.push((count, paint));
+    }
+    paints
 }
 
 /// A side's line as the part under her boot line and the part over it, each at least a point.
@@ -365,28 +425,48 @@ fn along(line: &[Vec2], share: f64) -> Vec2 {
     line[0]
 }
 
-/// The plates between two rings of a side, the rows under a count in her bottom's
-/// paint: hull paint outside, and inside her what the room it looks into has on its walls.
-fn loft(mesh: &mut MeshBuilder, aft: &Skin, fore: &Skin, rows_under: usize) {
+/// The plates between two rings of a side, in the paints of its parts (`painted`), from its
+/// foot: hull paint outside, and inside her what the room it looks into has on its walls. Her
+/// houses' white is laid out up from her waterline's datum, as a house's wall is up from it
+/// (`v` its height in her space where her side is upright), not up from her boot line.
+fn loft(mesh: &mut MeshBuilder, aft: &Skin, fore: &Skin, parts: &[(usize, ShipPaint)], boot: f64) {
     // Each plate is two triangles: a plate from a full section to one that has closed
     // to a point is far from flat.
-    for row in 0..aft.points.len().saturating_sub(1) {
-        let paint = if row < rows_under {
-            ShipPaint::HullBottom
+    let mut row = 0;
+    for &(count, paint) in parts {
+        let lift = if paint == ShipPaint::House {
+            boot as f32
         } else {
-            ShipPaint::Hull
+            0.0
+        };
+        for _ in 0..count {
+            if row + 1 >= aft.points.len() {
+                return;
+            }
+            let paint = paint.index();
+            plate(
+                mesh,
+                paint,
+                [(aft, row), (fore, row), (fore, row + 1)],
+                lift,
+            );
+            plate(
+                mesh,
+                paint,
+                [(aft, row), (fore, row + 1), (aft, row + 1)],
+                lift,
+            );
+            row += 1;
         }
-        .index();
-        plate(mesh, paint, [(aft, row), (fore, row), (fore, row + 1)]);
-        plate(mesh, paint, [(aft, row), (fore, row + 1), (aft, row + 1)]);
     }
 }
 
-/// One triangle of her plating, seen from outside in its paint and from inside her in white.
-fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3]) {
+/// One triangle of her plating, seen from outside in its paint and from inside her in white,
+/// its places `lift` metres further up its paint.
+fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3], lift: f32) {
     let p = corners.map(|(skin, at)| skin.points[at]);
     let n = corners.map(|(skin, at)| skin.normals[at]);
-    let u = corners.map(|(skin, at)| skin.places[at]);
+    let u = corners.map(|(skin, at)| skin.places[at] + GVec2::new(0.0, lift));
     mesh.outdoors = true;
     mesh.curved(paint, p, n, u);
     mesh.outdoors = false;

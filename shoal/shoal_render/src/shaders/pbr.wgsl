@@ -55,6 +55,8 @@ struct Material {
     see_absorb: vec4<f32>,
     see_scatter: vec4<f32>,
     see_shape: vec4<f32>,
+    // A livery over the plating (livery.wgsl, ADR 0038): `Livery::packed`, its flag [1].w.
+    livery: array<vec4<f32>, 22>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
@@ -216,8 +218,9 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     let ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = wetness(i.wet, i.world.y);
-    let rough_surface = clamp(mix(orm.g * mat.params.y + plated.rough, WET_ROUGHNESS, soaked), 0.045, 1.0);
-    let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
+    let rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
+    let rough_surface = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    let metal = clamp(mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z), 0.0, 1.0);
 
     var n = normalize(i.normal);
     if (!front) { n = -n; }
@@ -242,7 +245,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let a = rough * rough;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let painted = mix(base.rgb * plated.tone, mat.grime.rgb, plated.grime);
+    let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
+    let painted = mix(tinted * plated.tone, mat.grime.rgb, plated.grime);
     let albedo = mix(painted, painted * painted, soaked);
     let f0 = mix(vec3<f32>(0.04), albedo, metal);
     let diffuse_col = albedo * (1.0 - metal);

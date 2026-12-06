@@ -47,11 +47,11 @@ fn detail_at(uv: vec2<f32>, world: vec3<f32>, normal: vec3<f32>, carrier: f32) -
     if (mat.plate.x < 0.0) {
         return ice_at(uv, fw, world, normal, carrier);
     }
-    return plating_at(uv, normal);
+    return plating_at(uv, normal, carrier);
 }
 
 fn ice_at(uv: vec2<f32>, fw: vec2<f32>, world: vec3<f32>, n: vec3<f32>, carrier: f32) -> Plated {
-    var o = Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0));
+    var o = plated_none();
     let grain = max(-mat.plate.x, 1e-4);
     let relief = mat.plate.y;
     let blue = mat.plate.z;
