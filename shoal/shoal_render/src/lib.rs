@@ -315,8 +315,9 @@ pub struct Renderer {
     /// instances, passes), apart from waiting for its target.
     pub encoded_in: std::time::Duration,
     /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
-    /// records them all on the calling thread, as before; 0 (the default) picks from the
-    /// pool's threads. `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
+    /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
+    /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
+    /// worth a thread. `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     output_format: wgpu::TextureFormat,
@@ -2054,9 +2055,9 @@ impl Renderer {
                 ssao_fov: None,
                 sprites: false,
             };
-            let plan = record::Plan::new(&prep, &targets, 0);
-            let runs = plan.runs(self.record_runs_wanted());
-            let (cmds, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats);
+            let plan = record::Plan::new(&prep, &targets, 0, |a, b| self.same_buffers(a, b));
+            let runs = plan.runs(self.record_jobs, self.jobs.threads());
+            let (cmds, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
             self.ctx.queue.submit(cmds);
         }
         let mut enc = self
@@ -2070,13 +2071,10 @@ impl Renderer {
         self.probe_gpu.write(&self.ctx.queue, true);
     }
 
-    /// How many runs to cut a frame's passes into: `record_jobs`, or by default the pool's
-    /// threads up to [`record::DEFAULT_RUNS`].
-    fn record_runs_wanted(&self) -> usize {
-        match self.record_jobs {
-            0 => self.jobs.threads().min(record::DEFAULT_RUNS),
-            n => n,
-        }
+    /// Whether meshes `a` and `b` draw from the same buffers (parts of one `add_mesh_parts`).
+    fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
+        let (a, b) = (self.mesh_gpu(a), self.mesh_gpu(b));
+        a.vertices == b.vertices && a.indices == b.indices
     }
 
     /// Exposure metering, bloom and the tonemap to `output`, once the HDR target is drawn.
@@ -2214,9 +2212,18 @@ impl Renderer {
             ssao_fov: Some(cam.fov_y),
             sprites: true,
         };
-        let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len());
-        let runs = plan.runs(self.record_runs_wanted());
-        let (mut cmds, times) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats);
+        let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len(), |a, b| {
+            self.same_buffers(a, b)
+        });
+        // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
+        let each_pass = profile && std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes");
+        let runs = if each_pass {
+            plan.each_pass()
+        } else {
+            plan.runs(self.record_jobs, self.jobs.threads())
+        };
+        let (mut cmds, times) =
+            self.record_runs(&plan, &runs, &prep, &targets, &mut stats, !each_pass);
         mark("passes");
         cmds.push(tail.finish());
         mark("finished");

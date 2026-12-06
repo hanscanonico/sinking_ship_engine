@@ -9,10 +9,10 @@
 
 use std::ops::Range;
 
-use crate::{lights, FrameStats, MaterialHandle, Prepared, Renderer};
+use crate::{lights, FrameStats, MaterialHandle, MeshHandle, Prepared, Renderer};
 
 /// Below this many steps' cost a run is not worth another thread and command buffer.
-pub(crate) const MIN_RUN_COST: u64 = 384;
+pub(crate) const MIN_RUN_COST: u64 = 3000;
 
 /// At most this many runs by default (`Renderer::record_jobs` 0).
 pub(crate) const DEFAULT_RUNS: usize = 8;
@@ -56,49 +56,57 @@ pub(crate) struct Plan {
 }
 
 impl Plan {
-    /// The passes `t` asks for over the batches of `prep`, with `sprite_runs` sprite draws.
-    pub fn new(prep: &Prepared, t: &PassTargets, sprite_runs: usize) -> Plan {
+    /// The passes `t` asks for over the batches of `prep`, with `sprite_runs` sprite draws;
+    /// `shared(a, b)` says whether meshes `a` and `b` draw from the same buffers.
+    pub fn new(
+        prep: &Prepared,
+        t: &PassTargets,
+        sprite_runs: usize,
+        shared: impl Fn(MeshHandle, MeshHandle) -> bool,
+    ) -> Plan {
         let mut plan = Plan {
             passes: Vec::new(),
             costs: Vec::new(),
         };
+        // Costs in about 0.05 µs, as timed pass by pass on the software adapter
+        // (`SHOAL_PROFILE=passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
+        // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
         let skin = prep.skin.len() as u32;
-        // A material change costs about a draw.
-        let lit_costs = |batches: &[crate::Batch]| {
-            let mut bound: Option<MaterialHandle> = None;
+        let costs = |batches: &[crate::Batch], draw: u32| -> Vec<u32> {
+            let mut last: Option<&crate::Batch> = None;
             batches
                 .iter()
-                .map(move |b| {
-                    let changed = bound != Some(b.material);
-                    bound = Some(b.material);
-                    1 + changed as u32
+                .map(|b| {
+                    let mesh = last.is_none_or(|l| !shared(l.mesh, b.mesh));
+                    let material = last.is_none_or(|l| l.material != b.material);
+                    last = Some(b);
+                    draw + 9 * mesh as u32 + 4 * material as u32
                 })
-                .collect::<Vec<u32>>()
+                .collect()
         };
-        plan.push(Pass::Clusters, [1]);
+        plan.push(Pass::Clusters, [2]);
         if !t.faces.is_empty() {
+            let faces = prep.faces[..t.faces.len()].iter();
             plan.push(
                 Pass::Faces,
-                prep.faces[..t.faces.len()]
-                    .iter()
-                    .map(|f| 3 + f.len() as u32),
+                faces.map(|f| 8 + costs(f, 2).iter().sum::<u32>()),
             );
         }
         for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
             plan.push(
                 Pass::Cascade(c),
-                batches.iter().map(|_| 1).chain([1 + skin]),
+                costs(batches, 2).into_iter().chain([2 + 11 * skin]),
             );
         }
         plan.push(
             Pass::Depth,
-            lit_costs(&prep.main).into_iter().chain([1 + 2 * skin]),
+            costs(&prep.main, 3).into_iter().chain([2 + 16 * skin]),
         );
         if t.ssao_fov.is_some() {
-            plan.push(Pass::Ssao, [4]);
+            plan.push(Pass::Ssao, [8]);
         }
-        let tail = 3 + 2 * skin + if t.sprites { sprite_runs as u32 } else { 0 };
-        plan.push(Pass::Lit, lit_costs(&prep.main).into_iter().chain([tail]));
+        let tail = 20 + 22 * skin + if t.sprites { 6 * sprite_runs as u32 } else { 0 };
+        plan.push(Pass::Lit, costs(&prep.main, 9).into_iter().chain([tail]));
         plan
     }
 
@@ -108,9 +116,19 @@ impl Plan {
         self.passes.push((pass, start..self.costs.len()));
     }
 
-    /// The row cut into at most `jobs` runs of about equal cost.
-    pub fn runs(&self, jobs: usize) -> Vec<Range<usize>> {
-        cut(&self.costs, jobs, MIN_RUN_COST)
+    /// The row cut into runs of about equal cost: `jobs` of them when asked for (fewer only
+    /// when there are fewer steps); with 0, as many as `threads` (at most [`DEFAULT_RUNS`]) but
+    /// none cheaper than [`MIN_RUN_COST`].
+    pub fn runs(&self, jobs: usize, threads: usize) -> Vec<Range<usize>> {
+        match jobs {
+            0 => cut(&self.costs, threads.min(DEFAULT_RUNS), MIN_RUN_COST),
+            n => cut(&self.costs, n, 1),
+        }
+    }
+
+    /// A run per pass, for timing each (`SHOAL_PROFILE=passes`).
+    pub fn each_pass(&self) -> Vec<Range<usize>> {
+        self.passes.iter().map(|(_, r)| r.clone()).collect()
     }
 
     /// The whole row's cost.
@@ -214,8 +232,8 @@ impl Renderer {
     }
 
     /// Records every run of `plan`, each on an encoder of its own, the runs in parallel on the
-    /// renderer's pool; returns their command buffers in row order, what they drew, and (for
-    /// the profile) each run's recording time.
+    /// renderer's pool (or one after another on this thread, to time them alone); returns
+    /// their command buffers in row order, what they drew, and each run's recording time.
     pub(crate) fn record_runs(
         &self,
         plan: &Plan,
@@ -223,8 +241,9 @@ impl Renderer {
         prep: &Prepared,
         t: &PassTargets,
         stats: &mut FrameStats,
+        parallel: bool,
     ) -> (Vec<wgpu::CommandBuffer>, Vec<f64>) {
-        let recorded = self.jobs.par_map(runs, 1, |run| {
+        let record = |run: &Range<usize>| {
             let clock = std::time::Instant::now();
             let mut enc = self
                 .ctx
@@ -238,7 +257,12 @@ impl Renderer {
             // is most of the work, so it is done here, on this run's thread.
             let cmd = enc.finish();
             (cmd, drawn, clock.elapsed().as_secs_f64() * 1e3)
-        });
+        };
+        let recorded = if parallel {
+            self.jobs.par_map(runs, 1, record)
+        } else {
+            runs.iter().map(record).collect()
+        };
         let mut cmds = Vec::with_capacity(recorded.len());
         let mut times = Vec::with_capacity(recorded.len());
         for (cmd, drawn, ms) in recorded {
@@ -538,7 +562,7 @@ mod tests {
         let costs: Vec<u32> = (0..6000).map(|i| 1 + (i % 7 == 0) as u32).collect();
         let total: u64 = costs.iter().map(|&c| u64::from(c)).sum();
         for jobs in [2, 3, 5, 8] {
-            let runs = cut(&costs, jobs, MIN_RUN_COST);
+            let runs = cut(&costs, jobs, 100);
             assert_eq!(runs.len(), jobs);
             covers(&runs, costs.len());
             for r in &runs {
@@ -554,17 +578,17 @@ mod tests {
     #[test]
     fn a_small_frame_is_not_cut_finer_than_it_is_worth() {
         let costs = vec![1u32; 1000];
-        let runs = cut(&costs, 8, MIN_RUN_COST);
+        let runs = cut(&costs, 8, 400);
         assert_eq!(runs.len(), 2);
         covers(&runs, 1000);
-        assert_eq!(cut(&[1, 1, 1], 8, MIN_RUN_COST), vec![0..3]);
+        assert_eq!(cut(&[1, 1, 1], 8, 400), vec![0..3]);
     }
 
     #[test]
     fn a_dear_step_does_not_leave_an_empty_run() {
         let mut costs = vec![1u32; 100];
         costs[50] = 100_000;
-        let runs = cut(&costs, 6, MIN_RUN_COST);
+        let runs = cut(&costs, 6, 100);
         covers(&runs, costs.len());
         assert!(runs.len() <= 6);
     }
