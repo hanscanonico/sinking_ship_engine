@@ -220,7 +220,10 @@ impl SinkingView {
         lights: &mut Vec<LocalLight>,
         sprites: &mut Vec<Sprite>,
     ) {
-        if let Some(plan) = self.show.show(then, now, alpha, eye) {
+        let t0 = std::time::Instant::now();
+        let shown = self.show.show(then, now, alpha, eye);
+        let t1 = t0.elapsed();
+        if let Some(plan) = shown {
             if let Some(berg) = &plan.iceberg {
                 self.gpu.take_iceberg(r, berg);
             }
@@ -237,15 +240,28 @@ impl SinkingView {
                 self.gpu.take_bodies(bodies);
             }
         }
+        let t2 = t0.elapsed();
         self.gpu.upload_some(r);
+        let t3 = t0.elapsed();
         let laid = self.show.scene.take_laid();
         self.gpu.lay_rents(r, &self.show.scene.rents, &laid);
+        let t4 = t0.elapsed();
         let frame = &self.show.scene.frame;
         self.gpu.items(frame, out, lights);
         sprites.extend_from_slice(&frame.sprites);
         let water = &self.show.scene.water;
         self.gpu.water.draw(r, water, out);
         lights.extend(water.pocket_light());
+        let t5 = t0.elapsed();
+        if t5.as_secs_f64() > 0.02 && std::env::var_os("PROFILE").is_some() {
+            eprintln!(
+                "sinking frame: show {t1:?}, plan {:?}, upload {:?}, rents {:?}, items+water {:?}",
+                t2 - t1,
+                t3 - t2,
+                t4 - t3,
+                t5 - t4
+            );
+        }
     }
 
     /// Frees everything it put on the GPU (ADR 0016): her pieces' bodies, her decks, the rents,

@@ -110,8 +110,8 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "shift" => ShiftLeft,
         _ => {
             let letters = [
-                KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM,
-                KeyN, KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
+                KeyA, KeyB, KeyC, KeyD, KeyE, KeyF, KeyG, KeyH, KeyI, KeyJ, KeyK, KeyL, KeyM, KeyN,
+                KeyO, KeyP, KeyQ, KeyR, KeyS, KeyT, KeyU, KeyV, KeyW, KeyX, KeyY, KeyZ,
             ];
             let digits = [
                 Digit0, Digit1, Digit2, Digit3, Digit4, Digit5, Digit6, Digit7, Digit8, Digit9,
@@ -304,11 +304,7 @@ impl Playtest {
         println!(
             "playtest: {} steps{}, log to {path}",
             steps.len(),
-            if autopilot {
-                ", a bot in the seat"
-            } else {
-                ""
-            }
+            if autopilot { ", a bot in the seat" } else { "" }
         );
         Ok(Playtest {
             steps,
@@ -368,7 +364,11 @@ impl Playtest {
         self.frames += 1;
         self.taps.clear();
         // A click lets go the frame after it went down.
-        self.clicking = self.clicking.take().filter(|c| c.1).map(|(at, _)| (at, false));
+        self.clicking = self
+            .clicking
+            .take()
+            .filter(|c| c.1)
+            .map(|(at, _)| (at, false));
         let wall = self.started.elapsed().as_secs_f64();
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
         // From the menu the script keeps to the wall clock throughout (a pause stops the
@@ -490,7 +490,12 @@ impl Playtest {
                 wish.yaw += (next() - 0.5) * std::f64::consts::PI;
                 wish.pitch = ((next() - 0.5) * 80f64).to_radians();
                 let mut buttons = 0;
-                for bit in [InputFrame::SHOVE, InputFrame::BRACE, InputFrame::JUMP, InputFrame::GRAB] {
+                for bit in [
+                    InputFrame::SHOVE,
+                    InputFrame::BRACE,
+                    InputFrame::JUMP,
+                    InputFrame::GRAB,
+                ] {
                     if next() < 0.2 {
                         buttons |= bit;
                     }

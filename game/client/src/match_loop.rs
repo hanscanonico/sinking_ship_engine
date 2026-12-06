@@ -406,8 +406,7 @@ fn eye_hold(runner: &MatchRunner, seat: i32) -> f64 {
         .max(0);
     let pose = runner.sim.pose().of_piece(seat.piece);
     // The world's up, so high, in her piece's ship space; then all in the seat's frame.
-    let rise = pose.transform.basis.transposed()
-        * Vec3::new(0.0, crate::view::EYE_HEIGHT, 0.0);
+    let rise = pose.transform.basis.transposed() * Vec3::new(0.0, crate::view::EYE_HEIGHT, 0.0);
     let to_frame = Faces::to_frame(up);
     let feet = to_frame * seat.pos;
     let wanted = to_frame * (seat.pos + rise);
@@ -507,8 +506,7 @@ impl Ticking {
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
-                    let tick =
-                        Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
+                    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
                     let mut due = Instant::now() + tick;
                     while !stop.load(Ordering::Relaxed) {
                         if paused.load(Ordering::Relaxed) || game.runner.is_over() {

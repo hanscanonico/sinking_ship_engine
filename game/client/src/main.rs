@@ -426,11 +426,7 @@ impl Game for Play {
                     std::sync::atomic::Ordering::Relaxed,
                     std::sync::atomic::Ordering::Relaxed,
                 );
-                self.ticking = Some(Ticking::start_at(
-                    game,
-                    Arc::clone(&self.steps),
-                    self.speed,
-                ));
+                self.ticking = Some(Ticking::start_at(game, Arc::clone(&self.steps), self.speed));
                 self.lit = -1;
             });
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
@@ -592,7 +588,9 @@ impl Game for Play {
                 presses = overlay.screens(target, &view)
             }),
         };
-        if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
+        if std::env::var_os("PROFILE").is_some()
+            && (self.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
+        {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             eprintln!(
                 "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms)",

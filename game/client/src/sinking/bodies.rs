@@ -15,7 +15,11 @@ use std::collections::HashSet;
 /// One piece of her body: its number and its faces (an indoor builder in it).
 pub struct PieceBody {
     pub piece: i32,
+    /// Its faces as built (the tests read them; what is drawn is `chunked`).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub built: MeshBuilder,
+    /// Its faces cut into the stretches they are uploaded in, here off the window thread.
+    pub chunked: crate::body::Chunked,
 }
 
 /// A collapsing deck's meshes, in her ship space: the deck's node holds the rim, the shards
@@ -72,9 +76,11 @@ impl Bodies {
                 if piece == 0 {
                     frame = work.frame.clone();
                 }
+                let built = work.builder();
                 PieceBody {
                     piece: piece as i32,
-                    built: work.builder(),
+                    chunked: crate::body::chunked(&built),
+                    built,
                 }
             })
             .collect();

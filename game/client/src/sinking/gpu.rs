@@ -36,6 +36,10 @@ struct DeckItems {
     torn: Vec<DrawItem>,
 }
 
+/// About how many bytes of a body's corners and triangles go up in a frame: a hull's
+/// upload, tens of megabytes, spread over frames instead of stalling one.
+pub const UPLOAD_BUDGET: usize = 6 << 20;
+
 pub struct SinkingGpu {
     paints: Vec<MaterialHandle>,
     flash: MaterialHandle,
@@ -51,8 +55,12 @@ pub struct SinkingGpu {
     decks: Vec<DeckItems>,
     /// Per falling funnel, its casing's items and its standing part's (in her ship space).
     funnels: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
-    /// The bodies worked out, waiting to be uploaded a piece a frame.
+    /// Meshes of a half-uploaded piece of bodies since replaced, freed at the next upload.
+    stale: Vec<shoal_render::MeshHandle>,
+    /// The bodies worked out, waiting to be uploaded a piece at a time.
     waiting: Option<Bodies>,
+    /// The piece being uploaded, a few of its stretches a frame.
+    piece_up: Option<(usize, body::Uploading)>,
     ice: MaterialHandle,
     berg: Option<(Parts, Vec<Parts>)>,
     /// Her water inside, her pours (`water`).
@@ -138,6 +146,8 @@ impl SinkingGpu {
             decks: Vec::new(),
             funnels: Vec::new(),
             waiting: None,
+            piece_up: None,
+            stale: Vec::new(),
             ice,
             berg: None,
             water: WaterGpu::new(r),
@@ -165,6 +175,10 @@ impl SinkingGpu {
         for body in self.bodies.drain(..).flatten() {
             items(&mut meshes, &body);
         }
+        if let Some((_, up)) = self.piece_up.take() {
+            items(&mut meshes, &up.items);
+        }
+        meshes.append(&mut self.stale);
         for (casing, standing) in self.funnels.drain(..) {
             items(&mut meshes, &casing);
             items(&mut meshes, &standing);
@@ -203,13 +217,21 @@ impl SinkingGpu {
 
     /// Her pieces' bodies and decks worked out: uploaded from the next frame on, a piece a frame.
     pub fn take_bodies(&mut self, bodies: Bodies) {
+        if let Some((_, up)) = self.piece_up.take() {
+            // A piece of the last bodies half uploaded: its stretches' meshes freed with
+            // the frame's others (gpu's `free` at the end).
+            self.stale.extend(up.items.iter().map(|item| item.mesh));
+        }
         self.bodies = bodies.pieces.iter().map(|_| None).collect();
         self.waiting = Some(bodies);
     }
 
     /// Whether every piece of her body is uploaded, so hers is drawn here.
     pub fn bodies_ready(&self) -> bool {
-        self.waiting.is_none() && !self.bodies.is_empty() && self.bodies.iter().all(Option::is_some)
+        self.waiting.is_none()
+            && self.piece_up.is_none()
+            && !self.bodies.is_empty()
+            && self.bodies.iter().all(Option::is_some)
     }
 
     /// The berg and its growlers' meshes.
@@ -235,17 +257,30 @@ impl SinkingGpu {
     /// A piece of her body or a deck uploaded, while any wait.
     /// Whether built bodies or decks wait to be uploaded.
     pub fn uploading(&self) -> bool {
-        self.waiting.is_some()
+        self.waiting.is_some() || self.piece_up.is_some()
     }
 
+    /// Uploads a share of what waits: some stretches of a piece of her body (about
+    /// [`UPLOAD_BUDGET`] bytes), or, once every piece is up, her collapsing decks and funnels.
     pub fn upload_some(&mut self, r: &mut Renderer) {
+        for mesh in self.stale.drain(..) {
+            r.remove_mesh(mesh);
+        }
+        if let Some((piece, up)) = &mut self.piece_up {
+            if up.step(r, Mat4::IDENTITY, &self.paints, UPLOAD_BUDGET) {
+                let piece = *piece;
+                if let Some((_, up)) = self.piece_up.take() {
+                    self.bodies[piece] = Some(up.items);
+                }
+            }
+            return;
+        }
         let Some(waiting) = &mut self.waiting else {
             return;
         };
         if let Some(body) = waiting.pieces.pop() {
-            let items = body::upload_painted(r, &body.built, Mat4::IDENTITY, &self.paints);
-            self.bodies[body.piece as usize] = Some(items);
-            return;
+            self.piece_up = Some((body.piece as usize, body::Uploading::new(body.chunked)));
+            return self.upload_some(r);
         }
         let decks = std::mem::take(&mut waiting.decks);
         let funnels = std::mem::take(&mut waiting.funnels);
