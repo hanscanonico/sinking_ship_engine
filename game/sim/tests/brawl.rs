@@ -100,10 +100,7 @@ mod brace {
         sims::step_ticks(&mut open, Ticks::RATE);
         sims::step_ticks(&mut braced, Ticks::RATE);
         let start_x = (rules.body_radius * 2.0) + 0.3;
-        assert!(
-            braced.state.seats[1].pos.x - start_x < 0.2,
-            "barely moved"
-        );
+        assert!(braced.state.seats[1].pos.x - start_x < 0.2, "barely moved");
         assert!(
             open.state.seats[1].pos.x - start_x > 2.0,
             "the open body slid"
@@ -120,12 +117,7 @@ mod brace {
             let target = &sim.state.seats[1];
             assert!(target.is_staggered(), "facing {facing}: staggered");
             assert!(!target.bracing, "facing {facing}: the brace is broken");
-            near(
-                sims::sent(target).length(),
-                rules.knockback,
-                0.0001,
-                "full",
-            );
+            near(sims::sent(target).length(), rules.knockback, 0.0001, "full");
         }
     }
 
@@ -136,11 +128,7 @@ mod brace {
         let start = Vec3::new(-8.0, 0.0, 0.0);
         sims::place(&mut sim, 0, start, 0.0);
         let seconds = 2.0;
-        step(
-            &mut sim,
-            brace(0, Vec2::ZERO),
-            Ticks::from_seconds(seconds),
-        );
+        step(&mut sim, brace(0, Vec2::ZERO), Ticks::from_seconds(seconds));
         let player = &sim.state.seats[0];
         assert!(player.bracing);
         assert_eq!(player.pos, start, "held past the grip angle");
@@ -240,18 +228,18 @@ mod stamina {
         let rules = matches::rules();
         let mut sim = sims::sim(1, None, None);
         sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
-        step(&mut sim, frame(0, Vec2::ZERO, InputFrame::BRACE), Ticks::RATE);
-        let spent = sim.state.seats[0].stamina;
-        assert!(
-            spent < rules.stamina_max,
-            "a second of bracing spent some"
+        step(
+            &mut sim,
+            frame(0, Vec2::ZERO, InputFrame::BRACE),
+            Ticks::RATE,
         );
+        let spent = sim.state.seats[0].stamina;
+        assert!(spent < rules.stamina_max, "a second of bracing spent some");
         let delay = Ticks::from_seconds(rules.stamina_regen_delay);
         for tick in 0..delay {
             step(&mut sim, idle(0), 1);
             assert_eq!(
-                sim.state.seats[0].stamina,
-                spent,
+                sim.state.seats[0].stamina, spent,
                 "tick {tick} of the delay: nothing back"
             );
         }
@@ -453,10 +441,7 @@ mod charge {
             &[hold(0, Vec2::ZERO), brace],
             Ticks::from_seconds(rules.charge_full),
         );
-        assert!(
-            sim.state.seats[1].bracing,
-            "braced, facing the charge"
-        );
+        assert!(sim.state.seats[1].bracing, "braced, facing the charge");
         assert_eq!(sim.state.seats[0].action, PlayerAction::Charge);
         step(&mut sim, idle(0), 1);
         let target = &sim.state.seats[1];
@@ -639,12 +624,7 @@ mod charge {
         for look_deg in [70.0, 0.0] {
             let mut sim = sims::sim(2, None, None);
             sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
-            sims::place(
-                &mut sim,
-                1,
-                Vec3::new(starboard.x, 0.0, starboard.y),
-                -90.0,
-            );
+            sims::place(&mut sim, 1, Vec3::new(starboard.x, 0.0, starboard.y), -90.0);
             step(&mut sim, hold(0, Vec2::ZERO), threshold + 1);
             assert_eq!(sim.state.seats[0].action, PlayerAction::Charge);
             let look =
@@ -693,5 +673,409 @@ mod charge {
                 "looking {look_deg}°: lands"
             );
         }
+    }
+}
+
+mod shove {
+    use super::*;
+    use common::matches;
+    use sim::player_state::PlayerAction;
+    use sim::shove_resolver::{Attempt, Candidate, ShoveResolver};
+    use sim::sim_math::SimMath;
+    use sim::ticks::Ticks;
+    use sim::vec3::Vec3;
+    use std::collections::BTreeSet;
+    use std::sync::Arc;
+
+    fn shove(seat: i32, look_deg: f64) -> InputFrame {
+        sims::frame(seat, Vec2::ZERO, InputFrame::SHOVE, look_deg)
+    }
+
+    /// Seat 0 at the origin facing the bow, seat 1 at a point; seat 0 shoves and the shove's
+    /// active window runs out.
+    fn shove_at(target_pos: Vec3) -> MatchSim {
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, target_pos, 180.0);
+        step(&mut sim, shove(0, f64::NAN), 1);
+        step(&mut sim, idle(0), 5);
+        sim
+    }
+
+    /// Where a body stands at a gap beyond both bodies' edges, an angle off seat 0's facing
+    /// (a Godot Vector3 there, held here as one holds it).
+    fn at(gap: f64, angle_deg: f64) -> Vec3 {
+        let rules = matches::rules();
+        let along = (Vec2::from_angle(SimMath::deg_to_rad(angle_deg)).held()
+            * ((rules.body_radius * 2.0) + gap))
+            .held();
+        Vec3::new(along.x, 0.0, along.y)
+    }
+
+    #[test]
+    fn shove_goes_where_you_look() {
+        // The body stands to starboard of the shover, which looks at it or away from it while
+        // walking every which way: the look, not the walk, aims the shove.
+        let moves = [
+            Vec2::ZERO,
+            Vec2::new(1.0, 0.0),
+            Vec2::new(-1.0, 0.0),
+            Vec2::new(0.0, -1.0),
+            Vec2::new(0.0, 1.0),
+        ];
+        for move_ in moves {
+            for look_deg in [90.0, -90.0] {
+                let mut sim = sims::sim(2, None, None);
+                sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+                sims::place(&mut sim, 1, at(0.2, 90.0), 0.0);
+                step_all(
+                    &mut sim,
+                    &[
+                        sims::frame(0, move_ * 0.3, InputFrame::SHOVE, look_deg),
+                        idle(1),
+                    ],
+                    1,
+                );
+                step(&mut sim, sims::frame(0, move_ * 0.3, 0, look_deg), 5);
+                let hit = sim.state.seats[1].is_staggered();
+                assert_eq!(hit, look_deg > 0.0, "look {look_deg}, walking {move_:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn look_turns_any_amount_in_one_tick() {
+        for look_deg in [179.0, -120.0, 90.0, 0.5, -179.9] {
+            let mut turning = sims::sim(1, None, None);
+            sims::place(&mut turning, 0, Vec3::ZERO, 0.0);
+            let look = InputFrame::quantize_yaw(SimMath::deg_to_rad(look_deg));
+            step(
+                &mut turning,
+                sims::frame(0, Vec2::new(1.0, 0.0), 0, look_deg),
+                1,
+            );
+            assert_eq!(
+                turning.state.seats[0].facing,
+                InputFrame::yaw_angle(look),
+                "{look_deg}° at once"
+            );
+        }
+
+        // Mid-shove too: the view is free, the shove keeps the facing it started with.
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, at(0.2, 0.0), 0.0);
+        step(&mut sim, shove(0, f64::NAN), 1);
+        step(&mut sim, idle(0), 3);
+        assert_eq!(sim.state.seats[0].action, PlayerAction::Active);
+        step(&mut sim, sims::frame(0, Vec2::ZERO, 0, 180.0), 1);
+
+        // Godot's angle_difference, written out.
+        let apart = SimMath::PI - sim.state.seats[0].facing;
+        let behind = apart - (SimMath::TAU * ((apart + SimMath::PI) / SimMath::TAU).floor());
+        near(behind, 0.0, 0.0001, "looked behind in one tick");
+        near(
+            sim.state.seats[0].shove_facing,
+            0.0,
+            0.0001,
+            "the shove stays aimed",
+        );
+        assert!(sim.state.seats[1].is_staggered());
+    }
+
+    #[test]
+    fn would_hit_matches_the_resolved_shove() {
+        let rules = Arc::new(matches::rules());
+        let mut answers = BTreeSet::new();
+        for look_deg in [0.0, 90.0, -150.0] {
+            for off_deg in [0.0, 20.0, -29.0, 35.0, 39.0, -41.0, 60.0, 180.0] {
+                for gap in [0.1, rules.shove_reach - 0.05, rules.shove_reach + 0.05] {
+                    let mut sim = sims::sim(2, None, None);
+                    sims::place(&mut sim, 0, Vec3::ZERO, look_deg);
+                    sims::place(&mut sim, 1, at(gap, look_deg + off_deg), 0.0);
+                    let snapshot = sim.snapshot();
+                    let asked =
+                        ShoveResolver::would_hit(&snapshot, 0, &rules, &sim.surfaces.borrow());
+                    step_all(&mut sim, &[shove(0, look_deg), idle(1)], 1);
+                    step(&mut sim, idle(0), 5);
+                    let landed = sim.state.seats[1].is_staggered();
+                    assert_eq!(asked, landed, "look {look_deg}°, {off_deg}° off, gap {gap}");
+                    answers.insert(asked);
+                }
+            }
+        }
+
+        assert_eq!(answers.len(), 2, "both answers came up");
+
+        // Nobody to hit: no.
+        let mut alone = sims::sim(1, None, None);
+        let snapshot = alone.snapshot();
+        assert!(!ShoveResolver::would_hit(
+            &snapshot,
+            0,
+            &rules,
+            &alone.surfaces.borrow()
+        ));
+    }
+
+    #[test]
+    fn windup_active_recovery_tick_counts() {
+        let mut sim = sims::sim(1, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        let mut phases = Vec::new();
+        step(&mut sim, shove(0, f64::NAN), 1);
+        phases.push(sim.state.seats[0].action as i32);
+        for _ in 0..20 {
+            step(&mut sim, idle(0), 1);
+            phases.push(sim.state.seats[0].action as i32);
+        }
+
+        let count = |action: PlayerAction| phases.iter().filter(|&&p| p == action as i32).count();
+        assert_eq!(count(PlayerAction::Windup), 3);
+        assert_eq!(count(PlayerAction::Active), 3);
+        assert_eq!(count(PlayerAction::Recovery), 8);
+        assert_eq!(phases[..14], [1, 1, 1, 2, 2, 2, 3, 3, 3, 3, 3, 3, 3, 3]);
+        assert_eq!(phases[14], PlayerAction::Idle as i32);
+    }
+
+    #[test]
+    fn hit_needs_reach_and_cone() {
+        let reach = matches::rules().shove_reach;
+        let hit = |pos: Vec3| shove_at(pos).state.seats[1].is_staggered();
+        assert!(hit(at(reach - 0.1, 0.0)), "in reach");
+        assert!(!hit(at(reach + 0.1, 0.0)), "too far");
+        assert!(hit(at(0.3, 35.0)), "inside the cone");
+        assert!(!hit(at(0.3, 50.0)), "outside the cone");
+        assert!(!hit(at(0.3, 180.0)), "behind");
+    }
+
+    #[test]
+    fn knockback_follows_shove_direction() {
+        let rules = matches::rules();
+
+        // 35° off the shover's facing: outside autoaim, inside the cone, so the facing the
+        // shove started with — not the line between the bodies — is where it sends.
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, at(0.3, 35.0), 180.0);
+        step(&mut sim, shove(0, f64::NAN), 3);
+        assert!(
+            !sim.state.seats[1].is_staggered(),
+            "nothing lands during the windup"
+        );
+        step(&mut sim, idle(0), 1);
+        let target = &sim.state.seats[1];
+        assert!(target.is_staggered());
+        assert_eq!(target.last_hit_by, 0);
+        let sent = sims::sent(target);
+        near(sent.length(), rules.knockback, 0.0001, "knockback");
+        near(sent.angle(), 0.0, 0.0001, "along the shover's facing");
+        near(
+            sims::sent(&sim.state.seats[0]).x,
+            -rules.recoil,
+            0.0001,
+            "the shover rocks back",
+        );
+
+        // A body that is still staggered when the shove lands takes more.
+        let mut combo = sims::sim(2, None, None);
+        sims::place(&mut combo, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut combo, 1, at(0.3, 0.0), 180.0);
+        combo.state.seats[1].stagger_ticks = 20;
+        step(&mut combo, shove(0, f64::NAN), 1);
+        step(&mut combo, idle(0), 3);
+        near(
+            sims::sent(&combo.state.seats[1]).length(),
+            rules.knockback * rules.restagger_mult,
+            0.0001,
+            "restaggered",
+        );
+    }
+
+    #[test]
+    fn simultaneous_shoves_both_land() {
+        let rules = matches::rules();
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::new(-0.6, 0.0, 0.0), 0.0);
+        sims::place(&mut sim, 1, Vec3::new(0.6, 0.0, 0.0), 180.0);
+        step_all(&mut sim, &[shove(0, f64::NAN), shove(1, f64::NAN)], 1);
+        step_all(&mut sim, &[idle(0), idle(1)], 3);
+        let west = &sim.state.seats[0];
+        let east = &sim.state.seats[1];
+        assert!(west.is_staggered() && east.is_staggered(), "both land");
+        assert_eq!(west.last_hit_by, 1);
+        assert_eq!(east.last_hit_by, 0);
+        assert_eq!(
+            [west.shoves, east.shoves],
+            [1, 1],
+            "each counts the shove it landed"
+        );
+        near(
+            sims::sent(west).x,
+            -(rules.knockback + rules.recoil),
+            0.0001,
+            "west",
+        );
+        near(
+            sims::sent(east).x,
+            rules.knockback + rules.recoil,
+            0.0001,
+            "east",
+        );
+    }
+
+    #[test]
+    fn staggered_seat_cannot_shove() {
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, at(0.3, 0.0), 180.0);
+        sim.state.seats[0].stagger_ticks = 6;
+        step(&mut sim, shove(0, f64::NAN), 1);
+        assert_eq!(
+            sim.state.seats[0].action,
+            PlayerAction::Idle,
+            "the press is ignored"
+        );
+        step(&mut sim, shove(0, f64::NAN), 10);
+        assert_eq!(
+            sim.state.seats[0].action,
+            PlayerAction::Idle,
+            "and holding is no press"
+        );
+        assert!(!sim.state.seats[1].is_staggered());
+
+        // Shoved mid-windup, the shove is lost.
+        let mut duel = sims::sim(2, None, None);
+        sims::place(&mut duel, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut duel, 1, at(0.3, 0.0), 180.0);
+        step_all(&mut duel, &[shove(1, f64::NAN)], 1);
+        step_all(&mut duel, &[shove(0, f64::NAN), idle(1)], 3);
+        assert!(duel.state.seats[0].is_staggered());
+        assert_eq!(duel.state.seats[0].action, PlayerAction::Idle);
+        step(&mut duel, idle(0), 3);
+        assert!(
+            !duel.state.seats[1].is_staggered(),
+            "the cancelled shove never lands"
+        );
+    }
+
+    #[test]
+    fn resolver_reads_candidates_not_live_seats() {
+        let rules = matches::rules();
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, Vec3::new(10.0, 0.0, 0.0), 180.0);
+        let attempts = vec![Attempt::new(
+            0,
+            Vec3::ZERO,
+            rules.body_radius,
+            Vec2::new(1.0, 0.0),
+        )];
+
+        // Seat 1 is 10 m away in the sim; the candidate says where it was — in reach.
+        let rewound = Candidate::new(1, at(0.2, 0.0), rules.body_radius, rules.body_height);
+        let hits = ShoveResolver::resolve(
+            &attempts,
+            &[rewound],
+            rules.shove_reach,
+            rules.shove_cone_deg,
+            &sim.surfaces.borrow(),
+            rules.step_height,
+        );
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].shover, 0);
+        assert_eq!(hits[0].target, 1);
+        assert_eq!(hits[0].direction, Vec2::new(1.0, 0.0));
+
+        // And the other way round: a live seat in reach that is not a candidate is not hit.
+        sims::place(&mut sim, 1, at(0.2, 0.0), 180.0);
+        let elsewhere = Candidate::new(
+            1,
+            Vec3::new(10.0, 0.0, 0.0),
+            rules.body_radius,
+            rules.body_height,
+        );
+        let hits = ShoveResolver::resolve(
+            &attempts,
+            &[elsewhere],
+            rules.shove_reach,
+            rules.shove_cone_deg,
+            &sim.surfaces.borrow(),
+            rules.step_height,
+        );
+        assert!(hits.is_empty());
+    }
+
+    /// Seat 0 shoves seat 1, standing in its reach facing it and winding up a shove of its
+    /// own, last staggered so many seconds ago and last hit so many seconds ago (by default
+    /// then). Returns the sim once seat 0's shove landed.
+    fn shoved_again(since: f64, hit: f64) -> MatchSim {
+        let mut sim = sims::sim(2, None, None);
+        sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut sim, 1, at(0.3, 0.0), 180.0);
+        sims::step_ticks(&mut sim, 2 * Ticks::RATE);
+        let tick = sim.state.tick;
+        let cornered = &mut sim.state.seats[1];
+        cornered.last_hit_by = 0;
+        cornered.staggered_at = tick - Ticks::from_seconds(since);
+        cornered.last_hit_at = tick - Ticks::from_seconds(if hit.is_nan() { since } else { hit });
+        step(&mut sim, shove(0, f64::NAN), 1);
+        step_all(&mut sim, &[idle(0), shove(1, f64::NAN)], 1);
+        step_all(&mut sim, &[idle(0), idle(1)], 2);
+        sim
+    }
+
+    /// A body shoved again soon after its stagger has run out is pushed, not staggered
+    /// (#776); once stagger_guard has passed, a shove staggers again.
+    #[test]
+    fn a_shove_soon_after_a_stagger_pushes_but_does_not_stagger() {
+        let rules = matches::rules();
+        let mut guarded = shoved_again(rules.stagger + 0.1, f64::NAN);
+        let cornered = &guarded.state.seats[1];
+        assert!(
+            sims::sent(cornered).length() > 0.0,
+            "the shove still pushes it"
+        );
+        assert!(!cornered.is_staggered(), "but it keeps its feet");
+        assert_ne!(
+            cornered.action,
+            PlayerAction::Idle,
+            "and its own shove comes on"
+        );
+        step_all(&mut guarded, &[idle(0), idle(1)], 6);
+        assert_eq!(
+            guarded.state.seats[0].last_hit_by, 1,
+            "to land on the one that cornered it"
+        );
+        let later = shoved_again(rules.stagger_guard + 0.1, f64::NAN);
+        assert!(
+            later.state.seats[1].is_staggered(),
+            "past stagger_guard a shove staggers"
+        );
+        assert_eq!(later.state.seats[1].action, PlayerAction::Idle);
+
+        // The guard runs from the stagger, not from the pushes since.
+        let pushed = shoved_again(rules.stagger_guard + 0.1, 0.5);
+        assert!(
+            pushed.state.seats[1].is_staggered(),
+            "pushes in the guard do not renew it"
+        );
+    }
+
+    /// A body never staggered has no guard to keep its feet with: the next shove staggers it.
+    #[test]
+    fn a_hit_that_did_not_stagger_gives_no_guard() {
+        let mut fresh = sims::sim(2, None, None);
+        sims::place(&mut fresh, 0, Vec3::ZERO, 0.0);
+        sims::place(&mut fresh, 1, at(0.3, 0.0), 180.0);
+        sims::step_ticks(&mut fresh, 2 * Ticks::RATE);
+        let tick = fresh.state.tick;
+        fresh.state.seats[1].last_hit_at = tick - Ticks::from_seconds(0.3);
+        step(&mut fresh, shove(0, f64::NAN), 1);
+        step(&mut fresh, idle(0), 3);
+        assert!(
+            fresh.state.seats[1].is_staggered(),
+            "hit 0.3 s ago, never staggered: this shove staggers"
+        );
     }
 }
