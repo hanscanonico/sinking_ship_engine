@@ -132,6 +132,10 @@ struct Play {
     playtest: Option<playtest::Playtest>,
     /// Times the sim's own pace the match is stepped at (`--speed`).
     speed: f64,
+    /// Where the settings and the key bindings are kept: the player's own folder, but
+    /// `--settings DIR`, and a playtest's own (`playtest-out/settings`) so a script never
+    /// changes the player's.
+    settings_folder: std::path::PathBuf,
 }
 
 impl Play {
@@ -379,7 +383,7 @@ impl Game for Play {
             .map_or(1, |d| d.as_nanos() as u64);
         let mut flow = flow::Flow::new(flow::Setup {
             data_root: bots::data_root().into(),
-            settings_folder: flow::settings_folder(),
+            settings_folder: self.settings_folder.clone(),
             credits: flow::credits_register(),
             seed,
         })
@@ -412,6 +416,10 @@ impl Game for Play {
                 }
                 if let Some(sinking) = &self.sinking {
                     game.sinking = Some(sinking.ticker());
+                }
+                // The HUD and the feed in the menu's language, with the player's keys.
+                if let Some(flow) = &self.flow {
+                    game.speak(flow.lang().clone(), flow.keys().clone());
                 }
                 println!(
                     "match made: {} seats, you at seat {}, {:.2} s since start",
@@ -455,6 +463,10 @@ impl Game for Play {
             let note = playtest::FrameNote {
                 fps: self.fps,
                 frame_ms: dt * 1e3,
+                labels: self
+                    .overlay
+                    .as_ref()
+                    .map_or_else(Vec::new, overlay::Overlay::labels),
             };
             let asked = playtest.frame(self.game.as_ref(), dt, note);
             shots = asked.shots;
@@ -957,6 +969,16 @@ fn main() {
             let i = args.iter().position(|a| a == "--grab")?;
             Some((n, args.get(i + 2)?.clone()))
         }),
+        settings_folder: arg("--settings").map_or_else(
+            || {
+                if playtest.is_some() {
+                    std::path::PathBuf::from("playtest-out/settings")
+                } else {
+                    flow::settings_folder()
+                }
+            },
+            std::path::PathBuf::from,
+        ),
         playtest,
         speed: arg("--speed").and_then(|n| n.parse().ok()).unwrap_or(1.0),
     };

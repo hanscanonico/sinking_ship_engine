@@ -184,6 +184,15 @@ impl Shell {
         }
     }
 
+    /// Words the HUD and the feed in a language, with these keys' names. The feed's seats
+    /// are named again in it.
+    fn speak(&mut self, lang: Language, keys: KeyWords, seat_count: i32) {
+        self.lang = lang;
+        self.keys = keys;
+        self.feed
+            .setup(&Words::new(&self.lang, &self.keys, &self.seats), seat_count);
+    }
+
     /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
     /// `cycle` the steps through the dry seats asked for since the last tick, `free` whether
     /// the eye flies free.
@@ -261,6 +270,13 @@ impl MatchLoop {
     /// A match of a config with the local player at a seat and bots at the rest, made on a
     /// task of its own (her sinking baked, her bots' floors made on the pool) while the
     /// window draws her.
+    /// Its HUD and feed worded in a language, with these keys' names (English and the
+    /// default keys until told).
+    pub fn speak(&mut self, lang: Language, keys: KeyWords) {
+        let seats = self.runner.sim.config.seats;
+        self.shell.speak(lang, keys, seats);
+    }
+
     pub fn begin(config: Arc<MatchConfig>, pool: Arc<JobPool>, local_seat: i32) -> Task<Self> {
         Self::begin_in(config, pool, local_seat, None)
     }

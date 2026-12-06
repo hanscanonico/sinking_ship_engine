@@ -24,6 +24,8 @@
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
+//! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is |
+//! | `labels` | every word on screen logged, with where it would be pressed |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //!
@@ -70,6 +72,10 @@ enum Command {
     /// The pointer at a place, as fractions of the window across and down, and clicked.
     Click(f64, f64),
     Point(f64, f64),
+    /// The button (or tab, or anything pressable) the UI last drew these words on, clicked.
+    Press(String),
+    /// Every word the UI last drew, logged.
+    Labels,
     /// Random hands from now (a seed), or none (`None`).
     Chaos(Option<u64>),
     /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
@@ -185,6 +191,8 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                     rest.first().ok_or_else(|| bad("where to?"))?.to_string(),
                 )),
                 "log" => push(Command::Log),
+                "press" if !rest.is_empty() => push(Command::Press(rest.join(" "))),
+                "labels" => push(Command::Labels),
                 "every" => push(Command::Every(num(0)?.max(0.0))),
                 "free" => push(Command::Free(true)),
                 "follow" => push(Command::Free(false)),
@@ -230,6 +238,9 @@ pub struct Asked {
 pub struct FrameNote {
     pub fps: f32,
     pub frame_ms: f64,
+    /// The UI's last frame's words, where each would be pressed (fractions of the window)
+    /// and whether anything is pressable there.
+    pub labels: Vec<(String, (f64, f64), bool)>,
 }
 
 pub struct Playtest {
@@ -470,6 +481,39 @@ impl Playtest {
                     break;
                 }
                 Command::Point(x, y) => self.pointer = Some((x, y)),
+                Command::Press(words) => match find_label(&note.labels, &words) {
+                    Some((x, y)) => {
+                        self.event(seconds, "press", &format!("{words} at ({x:.3}, {y:.3})"));
+                        self.pointer = Some((x, y));
+                        self.clicking = Some(((x, y), true));
+                        break;
+                    }
+                    None => {
+                        let seen = note
+                            .labels
+                            .iter()
+                            .filter(|l| l.2)
+                            .map(|l| l.0.as_str())
+                            .collect::<Vec<_>>()
+                            .join(" | ");
+                        self.event(
+                            seconds,
+                            "press failed",
+                            &format!("no {words:?} to press; pressable: {seen}"),
+                        );
+                    }
+                },
+                Command::Labels => {
+                    let all = note
+                        .labels
+                        .iter()
+                        .map(|(t, (x, y), p)| {
+                            format!("{t} ({x:.3}, {y:.3}){}", if *p { " [press]" } else { "" })
+                        })
+                        .collect::<Vec<_>>()
+                        .join(" | ");
+                    self.event(seconds, "labels", &all);
+                }
                 Command::Fight(on) => {
                     self.fight = on.then_some((-1, f64::NEG_INFINITY));
                     if !on {
@@ -775,6 +819,21 @@ fn json(s: &str) -> String {
     out
 }
 
+/// Where to press for `words` among the UI's labels: a pressable label of exactly those
+/// words (any case), else a pressable one holding them, else any label of them.
+fn find_label(labels: &[(String, (f64, f64), bool)], words: &str) -> Option<(f64, f64)> {
+    let want = words.trim().to_lowercase();
+    let exact = |l: &&(String, (f64, f64), bool)| l.0.to_lowercase() == want;
+    let holds = |l: &&(String, (f64, f64), bool)| l.0.to_lowercase().contains(&want);
+    labels
+        .iter()
+        .filter(|l| l.2)
+        .find(exact)
+        .or_else(|| labels.iter().filter(|l| l.2).find(holds))
+        .or_else(|| labels.iter().find(exact))
+        .map(|l| l.1)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -794,6 +853,19 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn words_are_pressed_where_a_button_holds_them() {
+        let labels = vec![
+            ("Settings".to_string(), (0.1, 0.1), false),
+            ("Back".to_string(), (0.5, 0.9), true),
+            ("Settings".to_string(), (0.2, 0.8), true),
+            ("Reset to defaults".to_string(), (0.3, 0.7), true),
+        ];
+        assert_eq!(find_label(&labels, "settings"), Some((0.2, 0.8)));
+        assert_eq!(find_label(&labels, "reset"), Some((0.3, 0.7)));
+        assert_eq!(find_label(&labels, "Quit"), None);
     }
 
     #[test]

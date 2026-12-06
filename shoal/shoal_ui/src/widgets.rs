@@ -94,6 +94,12 @@ pub(crate) struct WidgetMemory {
     capture: Option<(Id, bool, bool)>,
     pub(crate) nav_captured_by: Option<Id>,
     scroll: HashMap<Id, f32>,
+    /// The texts drawn this frame and the last, with their boxes (for [`crate::UiContext::labels`]).
+    pub(crate) texts: Vec<(String, Rect)>,
+    pub(crate) prev_texts: Vec<(String, Rect)>,
+    /// The rects of the widgets that took the pointer, this frame and the last.
+    pub(crate) hits: Vec<Rect>,
+    pub(crate) prev_hits: Vec<Rect>,
 }
 
 impl WidgetMemory {
@@ -103,6 +109,8 @@ impl WidgetMemory {
         let released = !input.mouse_down && self.prev_down;
         self.prev_down = input.mouse_down;
         self.prev_order = std::mem::take(&mut self.order);
+        self.prev_texts = std::mem::take(&mut self.texts);
+        self.prev_hits = std::mem::take(&mut self.hits);
         self.nav_captured_by = None;
         let capture = self.capture.take();
         let nav = input.nav;
@@ -292,6 +300,7 @@ impl<'a> Ui<'a> {
     pub fn interact(&mut self, id: Id, rect: Rect, focusable: bool) -> Response {
         let clip = self.clip_rect();
         let m = &mut self.ctx.mem;
+        m.hits.push(rect);
         if focusable {
             m.order.push(id);
         }

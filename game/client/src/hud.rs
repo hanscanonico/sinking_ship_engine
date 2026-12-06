@@ -368,8 +368,8 @@ fn draw_readouts(ui: &mut Ui, look: &UiLook, r: &Readouts, area: Rect) {
         Color::rgb(255, 196, 122)
     };
     for (label, value, fill) in [
-        ("Stamina", r.stamina, stamina_fill),
-        ("Warmth", r.warmth, warmth_fill),
+        (r.names[0].as_str(), r.stamina, stamina_fill),
+        (r.names[1].as_str(), r.warmth, warmth_fill),
     ] {
         y += 4.0;
         let row = Rect::new(x, y, 88.0, 22.0);

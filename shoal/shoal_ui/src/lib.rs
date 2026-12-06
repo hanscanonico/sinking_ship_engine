@@ -38,7 +38,7 @@ pub use font::{FontError, FontId, Fonts, LineMetrics};
 pub use geom::{Color, Rect};
 pub use gpu::UiRenderer;
 pub use text::{Align, TextLayout, TextOutline, TextShadow, TextStyle, VAlign};
-pub use ui::{Ui, UiContext, ATLAS_MAX_SIZE, ATLAS_SIZE};
+pub use ui::{Label, Ui, UiContext, ATLAS_MAX_SIZE, ATLAS_SIZE};
 pub use widgets::{
     ButtonStyle, Column, Id, Input, ListResponse, ListStyle, Nav, Response, SliderStyle,
     ToggleStyle,

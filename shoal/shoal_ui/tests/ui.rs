@@ -436,3 +436,29 @@ fn ids_differ_by_name_and_index() {
     assert_eq!(Id::new("a"), Id::from("a"));
     assert_ne!(Id::new("row").with(1), Id::new("row").with(2));
 }
+
+#[test]
+fn the_last_frames_words_say_where_to_press() {
+    let (mut ctx, font) = context();
+    let style = ButtonStyle::new(TextStyle::new(font, 16.0, Color::WHITE));
+    let mut ui = ctx.begin([400, 200], 1.0, Input::default());
+    ui.button("ok", Rect::new(10.0, 10.0, 100.0, 30.0), "Graphics", &style);
+    ui.text(
+        Vec2::new(200.0, 100.0),
+        "Just words",
+        &TextStyle::new(font, 16.0, Color::WHITE),
+    );
+    let _ = ui.finish();
+    // Read at the next frame's start, of the frame drawn before it.
+    let ui = ctx.begin([400, 200], 1.0, Input::default());
+    let _ = ui.finish();
+    let labels = ctx.labels();
+    let graphics = labels.iter().find(|l| l.text == "Graphics").expect("drawn");
+    assert!(graphics.pressable);
+    assert_eq!(graphics.rect, Rect::new(10.0, 10.0, 100.0, 30.0));
+    let words = labels
+        .iter()
+        .find(|l| l.text == "Just words")
+        .expect("drawn");
+    assert!(!words.pressable);
+}

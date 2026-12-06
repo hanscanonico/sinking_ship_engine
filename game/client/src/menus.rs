@@ -849,7 +849,8 @@ pub fn draw_settings(
     }
 
     y += 16.0;
-    let reset = lang.t("Reset to defaults");
+    // Every setting's reset, not the keys' alone ("settings" sets them apart in the words).
+    let reset = lang.t_in("Reset to defaults", "settings");
     let quiet = look.button_quiet();
     let reset_w = ui.measure(&reset, &quiet.text, None).x + 32.0;
     let reset_rect = Rect::new(inner.x, y + (MAIN_H - QUIET_H) * 0.5, reset_w, QUIET_H);

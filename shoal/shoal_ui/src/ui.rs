@@ -73,6 +73,31 @@ impl UiContext {
         &mut self.glyphs.atlas
     }
 
+    /// What the last frame said and where it can be pressed, in logical pixels: each text
+    /// drawn, with the smallest widget's rect holding its middle (or its own box where none
+    /// does) and whether a widget does. Lets a script press a button by its words.
+    pub fn labels(&self) -> Vec<Label> {
+        self.mem
+            .prev_texts
+            .iter()
+            .filter(|(text, _)| !text.trim().is_empty())
+            .map(|(text, rect)| {
+                let mid = Vec2::new(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5);
+                let hit = self
+                    .mem
+                    .prev_hits
+                    .iter()
+                    .filter(|r| r.contains(mid))
+                    .min_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)));
+                Label {
+                    text: text.trim().to_string(),
+                    rect: hit.copied().unwrap_or(*rect),
+                    pressable: hit.is_some(),
+                }
+            })
+            .collect()
+    }
+
     /// Which widget has keyboard focus.
     pub fn focused(&self) -> Option<crate::widgets::Id> {
         self.mem.focused
@@ -82,6 +107,14 @@ impl UiContext {
     pub fn set_focus(&mut self, id: Option<crate::widgets::Id>) {
         self.mem.focused = id;
     }
+}
+
+/// A text the UI drew and where it can be pressed ([`UiContext::labels`]).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Label {
+    pub text: String,
+    pub rect: Rect,
+    pub pressable: bool,
 }
 
 pub struct Ui<'a> {
@@ -338,7 +371,9 @@ impl<'a> Ui<'a> {
     pub fn text(&mut self, pos: Vec2, text: &str, style: &TextStyle) -> Rect {
         let lay = self.ctx.layout(text, style, None);
         self.draw_layout(pos, &lay, style);
-        Rect::new(pos.x, pos.y, lay.width, lay.height)
+        let rect = Rect::new(pos.x, pos.y, lay.width, lay.height);
+        self.ctx.mem.texts.push((text.to_string(), rect));
+        rect
     }
 
     /// Text wrapped to `rect`'s width, aligned in it by the style (horizontally) and
@@ -357,6 +392,10 @@ impl<'a> Ui<'a> {
             VAlign::Bottom => rect.bottom() - lay.height,
         };
         self.draw_layout(Vec2::new(rect.x, y), &lay, style);
+        self.ctx
+            .mem
+            .texts
+            .push((text.to_string(), Rect::new(rect.x, y, rect.w, lay.height)));
         lay
     }
 

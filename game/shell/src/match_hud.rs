@@ -156,6 +156,8 @@ pub struct Readouts {
     pub exhausted: bool,
     /// Warmth, 0…1.
     pub warmth: f64,
+    /// The meters' names in the language: stamina's and warmth's.
+    pub names: [String; 2],
     /// Under [`COLD_LOW`].
     pub freezing: bool,
     /// A shove now would land: the crosshair lit.
@@ -474,6 +476,7 @@ impl MatchHud {
             stamina,
             exhausted: field(seat, "exhausted").as_bool(),
             warmth,
+            names: [lang.t("Stamina"), lang.t("Warmth")],
             freezing: warmth < COLD_LOW,
             crosshair_lit,
             badges: held

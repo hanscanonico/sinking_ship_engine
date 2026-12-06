@@ -121,9 +121,32 @@ pub struct Overlay {
     gpu: Option<UiRenderer>,
     up: Option<Up>,
     credits_scroll: f32,
+    /// The screen's size in the UI's logical pixels at the last frame.
+    screen: (f32, f32),
 }
 
 impl Overlay {
+    /// The last frame's words and where to press each, as fractions of the window across
+    /// and down: what a playtest's `press` looks through.
+    pub fn labels(&self) -> Vec<(String, (f64, f64), bool)> {
+        let (w, h) = self.screen;
+        if w <= 0.0 || h <= 0.0 {
+            return Vec::new();
+        }
+        self.ctx
+            .labels()
+            .into_iter()
+            .map(|l| {
+                let c = l.rect.center();
+                (
+                    l.text,
+                    (f64::from(c.x / w), f64::from(c.y / h)),
+                    l.pressable,
+                )
+            })
+            .collect()
+    }
+
     pub fn new() -> Self {
         let (ctx, look) = UiLook::context().unwrap_or_else(|e| panic!("the UI's fonts: {e:?}"));
         Self {
@@ -132,6 +155,7 @@ impl Overlay {
             gpu: None,
             up: None,
             credits_scroll: 0.0,
+            screen: (0.0, 0.0),
         }
     }
 
@@ -209,6 +233,8 @@ impl Overlay {
         };
         let look = &self.look;
         let mut ui = self.ctx.begin(size, scale, input);
+        let screen = ui.screen();
+        self.screen = (screen.w, screen.h);
         let mut presses = Vec::new();
 
         // The match's HUD and feed, under every screen of it.

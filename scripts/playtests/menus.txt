@@ -1,0 +1,9 @@
+# The menu's screens by their buttons: Replays, Settings, Credits, each left with Escape.
+at 4; shot playtest-out/menus/0-menu.png
+press Replays; wait 1; shot playtest-out/menus/1-replays.png
+key escape; wait 1; shot playtest-out/menus/2-back.png
+press Settings; wait 1; shot playtest-out/menus/3-settings.png
+key escape; wait 1
+press Credits; wait 1; shot playtest-out/menus/4-credits.png
+key escape; wait 1; shot playtest-out/menus/5-back.png
+quit
