@@ -24,6 +24,7 @@
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
+//! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
 //! With `--menu` the run starts at the menu and the script runs by the wall clock throughout
@@ -68,6 +69,8 @@ enum Command {
     /// The pointer at a place, as fractions of the window across and down, and clicked.
     Click(f64, f64),
     Point(f64, f64),
+    /// Random hands from now (a seed), or none (`None`).
+    Chaos(Option<u64>),
     Quit,
 }
 
@@ -194,6 +197,10 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 }
                 "click" => push(Command::Click(num(0)?, num(1)?)),
                 "point" => push(Command::Point(num(0)?, num(1)?)),
+                "chaos" => push(match rest.first().copied() {
+                    Some("off") => Command::Chaos(None),
+                    _ => Command::Chaos(Some(num(0).map_or(1, |n| n as u64))),
+                }),
                 "previous" => push(Command::Cycle(-1)),
                 "quit" => push(Command::Quit),
                 _ => return Err(bad("no such command")),
@@ -261,6 +268,8 @@ pub struct Playtest {
     taps: Vec<KeyCode>,
     pointer: Option<(f64, f64)>,
     clicking: Option<((f64, f64), bool)>,
+    /// Random hands: the generator's state, and when they next change.
+    chaos: Option<(u64, f64)>,
 }
 
 impl Playtest {
@@ -330,6 +339,7 @@ impl Playtest {
             taps: Vec::new(),
             pointer: None,
             clicking: None,
+            chaos: None,
         })
     }
 
@@ -453,7 +463,40 @@ impl Playtest {
                     break;
                 }
                 Command::Point(x, y) => self.pointer = Some((x, y)),
+                Command::Chaos(seed) => {
+                    self.chaos = seed.map(|s| (s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, clock));
+                    if seed.is_none() {
+                        seat(&mut |w| {
+                            w.stick = sim::Vec2::new(0.0, 0.0);
+                            w.buttons = 0;
+                        });
+                    }
+                }
                 Command::Quit => asked.quit = true,
+            }
+        }
+        if let (Some((state, at)), Some(game)) = (&mut self.chaos, game) {
+            if clock >= *at {
+                let mut next = || {
+                    // xorshift64*: the same hands for the same seed.
+                    *state ^= *state >> 12;
+                    *state ^= *state << 25;
+                    *state ^= *state >> 27;
+                    (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+                };
+                let mut wish = game.wish();
+                let (angle, reach) = (next() * std::f64::consts::TAU, next().sqrt());
+                wish.stick = sim::Vec2::new(angle.cos() * reach, angle.sin() * reach);
+                wish.yaw += (next() - 0.5) * std::f64::consts::PI;
+                wish.pitch = ((next() - 0.5) * 80f64).to_radians();
+                let mut buttons = 0;
+                for bit in [InputFrame::SHOVE, InputFrame::BRACE, InputFrame::JUMP, InputFrame::GRAB] {
+                    if next() < 0.2 {
+                        buttons |= bit;
+                    }
+                }
+                wish.buttons = buttons;
+                *at = clock + 0.5 + next() * 1.5;
             }
         }
         if let Some(game) = game {
