@@ -59,6 +59,10 @@ pub struct MatchSim {
     pub state: MatchState,
     /// For tests: every crate stepped every tick, none passed over at rest, on every piece of her — handed to each piece's hazards as the tick stands on it (Hazards.NeverRest), where the Godot game keeps one switch for all of them.
     pub never_rest: bool,
+    /// For tests: which crates the last Restore made anew, by index, the rest kept as they
+    /// stood — what C#'s tests tell by reference (ReferenceEquals), which a Vec of values has not.
+    #[doc(hidden)]
+    pub remade: Vec<bool>,
     rules: Arc<BrawlRules>,
     /// The hazards and the movement of the piece the tick stands on now, and per piece each, made the first time a tick stands on it.
     hazards: Shared<Hazards>,
@@ -186,6 +190,7 @@ impl MatchSim {
             // C#'s State is null until Create or Restore sets it.
             state: MatchState::new(),
             never_rest: false,
+            remade: Vec::new(),
             rules,
             hazards,
             movement,
@@ -265,6 +270,12 @@ impl MatchSim {
         let kept = std::mem::take(&mut self.state.props);
         let mut made = Vec::new();
         self.state = MatchState::from_dict(snapshot, Some(&kept), Some(&mut made));
+        self.remade = self
+            .state
+            .props
+            .iter()
+            .map(|crate_| made.iter().any(|anew| anew.prop == crate_.prop))
+            .collect();
         let pose_now = self.pose();
         if kept.is_empty() || !self.whole || !Self::is_whole(&pose_now) {
             self.honour(&pose_now);
