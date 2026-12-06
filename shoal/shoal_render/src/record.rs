@@ -28,7 +28,7 @@ pub(crate) enum Pass {
     Cascade(usize),
     /// The depth prepass: a step per batch, then one for the skinned.
     Depth,
-    /// SSAO and its blurs: one step.
+    /// SSAO and its blurs, and the copy of the prepass depth the sea reads: one step.
     Ssao,
     /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
     /// sprites.
@@ -220,12 +220,17 @@ impl Renderer {
                 Pass::Faces => self.record_faces(enc, t.faces, prep, steps, stats),
                 Pass::Cascade(c) => self.record_cascade(enc, c, prep, steps, stats),
                 Pass::Depth => self.record_depth(enc, prep, t, steps, stats),
-                Pass::Ssao => self.ssao_gpu.encode(
-                    &self.ctx.queue,
-                    enc,
-                    &self.ssao,
-                    t.ssao_fov.unwrap_or(1.0),
-                ),
+                Pass::Ssao => {
+                    if self.ocean.is_some() {
+                        self.ocean_gpu.copy_depth(enc, t.depth);
+                    }
+                    self.ssao_gpu.encode(
+                        &self.ctx.queue,
+                        enc,
+                        &self.ssao,
+                        t.ssao_fov.unwrap_or(1.0),
+                    )
+                }
                 Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
             }
         }

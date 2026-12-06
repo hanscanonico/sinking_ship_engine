@@ -34,7 +34,8 @@ impl Targets {
         let rt = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
         Self {
             hdr_view: make("hdr", HDR_FORMAT, rt),
-            depth_view: make("depth", DEPTH_FORMAT, rt),
+            // Copied for the sea to read (`OceanGpu::copy_depth`).
+            depth_view: make("depth", DEPTH_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
         }
     }

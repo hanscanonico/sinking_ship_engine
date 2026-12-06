@@ -262,6 +262,9 @@ pub(crate) struct OceanGpu {
     uniform: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     bind_group: wgpu::BindGroup,
+    /// The depth prepass's depth, copied before the lit pass draws the sea into it: what stands
+    /// behind the sea, for the foam where it meets her (`copy_depth`).
+    scene_depth: wgpu::Texture,
 }
 
 impl OceanGpu {
@@ -269,6 +272,7 @@ impl OceanGpu {
         device: &wgpu::Device,
         frame_layout: &wgpu::BindGroupLayout,
         sea_mask: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
     ) -> Self {
         use wgpu::util::DeviceExt;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -276,6 +280,16 @@ impl OceanGpu {
             entries: &[
                 crate::uniform_entry(0, wgpu::ShaderStages::VERTEX_FRAGMENT),
                 crate::texture_entry(1, wgpu::TextureViewDimension::D2),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 2,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
             ],
         });
         let uniform = device.create_buffer(&wgpu::BufferDescriptor {
@@ -284,7 +298,8 @@ impl OceanGpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let bind_group = Self::group(device, &layout, &uniform, sea_mask);
+        let scene_depth = Self::depth_copy(device, depth);
+        let bind_group = Self::group(device, &layout, &uniform, sea_mask, &scene_depth);
         let module = crate::shader(device, "ocean", include_str!("shaders/ocean.wgsl"));
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ocean"),
@@ -344,7 +359,38 @@ impl OceanGpu {
             uniform,
             layout,
             bind_group,
+            scene_depth,
         }
+    }
+
+    /// A texture to copy `depth` into, as large.
+    fn depth_copy(device: &wgpu::Device, depth: &wgpu::TextureView) -> wgpu::Texture {
+        device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ocean scene depth"),
+            size: depth.texture().size(),
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: crate::DEPTH_FORMAT,
+            usage: wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        })
+    }
+
+    /// Copy a frame's prepass `depth` for the sea to read: in the lit pass it is the
+    /// attachment the sea writes, which a pass cannot also read. Another size (not the
+    /// screen's) is left alone.
+    pub fn copy_depth(&self, enc: &mut wgpu::CommandEncoder, depth: &wgpu::TextureView) {
+        let source = depth.texture();
+        if source.size() != self.scene_depth.size() {
+            return;
+        }
+        enc.copy_texture_to_texture(
+            source.as_image_copy(),
+            self.scene_depth.as_image_copy(),
+            source.size(),
+        );
     }
 
     pub fn write(
@@ -366,6 +412,7 @@ impl OceanGpu {
         layout: &wgpu::BindGroupLayout,
         uniform: &wgpu::Buffer,
         sea_mask: &wgpu::TextureView,
+        scene_depth: &wgpu::Texture,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("ocean"),
@@ -379,13 +426,32 @@ impl OceanGpu {
                     binding: 1,
                     resource: wgpu::BindingResource::TextureView(sea_mask),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::TextureView(
+                        &scene_depth.create_view(&Default::default()),
+                    ),
+                },
             ],
         })
     }
 
-    /// Rebind the sea mask after the screen targets were rebuilt.
-    pub fn set_sea_mask(&mut self, device: &wgpu::Device, sea_mask: &wgpu::TextureView) {
-        self.bind_group = Self::group(device, &self.layout, &self.uniform, sea_mask);
+    /// Rebind the sea mask, and remake the depth's copy, after the screen targets were
+    /// rebuilt.
+    pub fn set_targets(
+        &mut self,
+        device: &wgpu::Device,
+        sea_mask: &wgpu::TextureView,
+        depth: &wgpu::TextureView,
+    ) {
+        self.scene_depth = Self::depth_copy(device, depth);
+        self.bind_group = Self::group(
+            device,
+            &self.layout,
+            &self.uniform,
+            sea_mask,
+            &self.scene_depth,
+        );
     }
 
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) {

@@ -1060,7 +1060,12 @@ impl Renderer {
             &post,
         );
 
-        let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout, &targets.sea_mask_view);
+        let ocean_gpu = ocean::OceanGpu::new(
+            device,
+            &frame_layout,
+            &targets.sea_mask_view,
+            &targets.depth_view,
+        );
         let sprites_gpu = sprites::SpritesGpu::new(device, &frame_layout);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
@@ -1324,8 +1329,11 @@ impl Renderer {
             surface.configure(device, config);
         }
         self.targets = Targets::new(device, width, height);
-        self.ocean_gpu
-            .set_sea_mask(device, &self.targets.sea_mask_view);
+        self.ocean_gpu.set_targets(
+            device,
+            &self.targets.sea_mask_view,
+            &self.targets.depth_view,
+        );
         self.bloom = BloomChain::new(
             device,
             &self.bloom_layout,
