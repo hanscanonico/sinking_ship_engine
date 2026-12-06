@@ -64,6 +64,7 @@ pub mod furniture_kind;
 pub mod fx_cue;
 pub mod fx_pieces;
 pub mod gash_planner;
+pub mod gash_rents;
 pub mod gear_fittings;
 pub mod ghost_walk;
 pub mod graphics_quality;
