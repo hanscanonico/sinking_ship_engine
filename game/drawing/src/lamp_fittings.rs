@@ -7,29 +7,16 @@
 //!
 //! **Client glue.** Unity cloned the glowing meshes (`Fittings.Loose`) under the lamp's
 //! node, off the shadows, their excluder copies on where inside; here `hang` and `swinging`
-//! give what the client hangs so (`Glow`). `LampPlaces.Hung` is C3's: what is read of it is
-//! `Hung` here.
+//! give what the client hangs so (`Glow`). Where each lamp hangs is `lamp_places::Hung`.
 
+use crate::axes;
 use crate::fittings::{facing, Coats, Fittings};
+pub use crate::lamp_places::Hung;
 use crate::paint::Finish;
 use glam::{Mat4, Vec3};
 
 pub const GLOBE: &str = "deckhead_light";
 pub const CAGED: &str = "bulkhead_light";
-
-/// What is read of a lamp LampPlaces hangs (C3's `LampPlaces.Hung`), in her ship space.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Hung {
-    /// Whether it is a globe under a deckhead, else a caged fitting.
-    pub globe: bool,
-    /// Whether it has a fitting at all.
-    pub fitted: bool,
-    /// Its mounting face's middle, and the way out of that face.
-    pub mount: Vec3,
-    pub out: Vec3,
-    /// Where its light is.
-    pub light: Vec3,
-}
 
 /// What glows of a lamp's fitting, for the client to hang under the lamp: the part, its meshes
 /// of one finish only, where (in her ship space), and whether it is inside her.
@@ -62,8 +49,8 @@ pub fn hang(fittings: &mut Fittings, hung: &Hung) -> Option<Glow> {
     } else {
         Vec3::Y
     };
-    let place = facing(hung.mount, hung.out, up);
-    let inside = fittings.inside(hung.light);
+    let place = facing(axes::point(hung.mount), axes::point(hung.out), up);
+    let inside = fittings.inside(axes::point(hung.light));
     fittings.add_coated(part, place, inside, Coats::but(glows));
     Some(Glow {
         part,
@@ -84,8 +71,8 @@ pub fn swinging(fittings: &mut Fittings, hung: &Hung) -> Option<Glow> {
     Some(Glow {
         part: GLOBE,
         only: None,
-        place: Mat4::from_translation(hung.mount),
-        inside: fittings.inside(hung.light),
+        place: Mat4::from_translation(axes::point(hung.mount)),
+        inside: fittings.inside(axes::point(hung.light)),
         swings: true,
     })
 }
