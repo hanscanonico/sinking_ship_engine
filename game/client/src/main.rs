@@ -23,6 +23,7 @@ mod lamps;
 mod match_loop;
 mod menus;
 mod overlay;
+mod paints;
 mod people;
 mod prop_models;
 mod results;

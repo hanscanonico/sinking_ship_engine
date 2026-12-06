@@ -15,6 +15,11 @@
 //! and [`load_or_bake`] rebakes what is stale. [`AssetLibrary::upload`] is the single-threaded
 //! GPU half: a memcpy per buffer and per texture level.
 //!
+//! **Pictures of their own** ([`load_or_bake_images`]): a texture set no glTF references (a
+//! surface laid out in code) bakes into the same texture files, keyed as a glTF's would be;
+//! each picture's size, mtime and hash are stamped under `img/`, so an unchanged one is not
+//! even read again.
+//!
 //! **Skinned figures** (any glTF with a skin) bake like models (bind-pose meshes, materials)
 //! and carry their figure in extension chunks of the same file: [`EXT_SKIN`] (skeleton and
 //! every skinned part in the [`SkinnedVertex`] layout), [`EXT_ANIMATIONS`] (every clip's keys
@@ -376,12 +381,16 @@ fn io_err(p: &Path) -> impl FnOnce(std::io::Error) -> AssetError + '_ {
     move |e| AssetError::Io(p.display().to_string(), e)
 }
 
-/// Write through a temporary file and a rename, so a reader never sees half a file.
+/// Write through a temporary file and a rename, so a reader never sees half a file. The
+/// temporary file is this write's own (process and a count), so two threads writing the same
+/// file race only at the rename.
 fn write_atomic(path: &Path, bytes: &[u8]) -> Result<(), AssetError> {
+    static WRITES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     if let Some(d) = path.parent() {
         std::fs::create_dir_all(d).map_err(io_err(d))?;
     }
-    let tmp = path.with_extension(format!("tmp{}", std::process::id()));
+    let n = WRITES.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let tmp = path.with_extension(format!("tmp{}-{n}", std::process::id()));
     std::fs::write(&tmp, bytes).map_err(io_err(&tmp))?;
     std::fs::rename(&tmp, path).map_err(io_err(path))
 }
@@ -493,6 +502,132 @@ pub fn load_or_bake(
         }
         Err(e) => Err(e),
     }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Pictures of their own
+
+/// A picture file baked by itself rather than through a glTF: the surfaces a game lays out in
+/// code draw with textures no model need reference. Its texture is keyed as a glTF's would be
+/// for the same file and role (an ORM file standing for both its occlusion and its
+/// metal-roughness), so a model pointing at the same file shares it; and by its remap.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ImageSource {
+    pub path: PathBuf,
+    pub role: TexRole,
+    /// R, G and B each taken from [0, 1] onto `[lo, hi]` as stored, before the mips are made
+    /// (an ORM's occlusion, roughness and metallic ranges, baked in); `None` keeps the picture.
+    pub remap: Option<[[f32; 2]; 3]>,
+}
+
+impl ImageSource {
+    pub fn new(path: impl Into<PathBuf>, role: TexRole) -> Self {
+        Self {
+            path: path.into(),
+            role,
+            remap: None,
+        }
+    }
+
+    /// The picture with its channels remapped (see [`ImageSource::remap`]).
+    pub fn remapped(self, remap: [[f32; 2]; 3]) -> Self {
+        Self {
+            remap: Some(remap),
+            ..self
+        }
+    }
+
+    /// Its texture's key, for a file whose bytes hash to `hash` (as `plan` keys a glTF's).
+    fn key(&self, recipe: u64, hash: u64) -> u64 {
+        let second = match self.role {
+            TexRole::Orm => hash ^ 1,
+            TexRole::BaseColor | TexRole::Normal => 0,
+        };
+        let mut key = combine(combine(combine(recipe, self.role as u64), hash ^ 1), second);
+        if let Some(remap) = self.remap {
+            for v in remap.as_flattened() {
+                key = combine(key, v.to_bits() as u64);
+            }
+        }
+        key
+    }
+}
+
+/// Where a picture file's stamp is kept: its size, mtime and content hash.
+fn image_stamp_path(cache_dir: &Path, path: &Path) -> PathBuf {
+    let id = hash_bytes(canonical(path).to_string_lossy().as_bytes());
+    cache_dir.join("img").join(format!("{id:016x}.stamp"))
+}
+
+/// A picture file's content hash: its stamp's while its size and mtime hold, else read and
+/// hashed afresh and stamped again (the bytes read given back too).
+fn image_hash(path: &Path, cache_dir: &Path) -> Result<(u64, Option<Vec<u8>>), AssetError> {
+    let md = std::fs::metadata(path).map_err(io_err(path))?;
+    let mtime = mtime_ns(&md);
+    let stamp = image_stamp_path(cache_dir, path);
+    if let Ok(b) = std::fs::read(&stamp) {
+        if let Ok(words) = <[u8; 24]>::try_from(b.as_slice()) {
+            let word = |i: usize| u64::from_le_bytes(words[i * 8..i * 8 + 8].try_into().unwrap());
+            if word(0) == md.len() && word(1) == mtime {
+                return Ok((word(2), None));
+            }
+        }
+    }
+    let bytes = read_file(path)?;
+    let hash = hash_bytes(&bytes);
+    let out: Vec<u8> = [bytes.len() as u64, mtime, hash]
+        .iter()
+        .flat_map(|v| v.to_le_bytes())
+        .collect();
+    write_atomic(&stamp, &out)?;
+    Ok((hash, Some(bytes)))
+}
+
+/// Each of R, G, B taken from [0, 1] onto its `[lo, hi]`.
+fn remap_image(image: &mut Image, remap: [[f32; 2]; 3]) {
+    for px in image.rgba.as_chunks_mut::<4>().0 {
+        for (c, [lo, hi]) in remap.iter().enumerate() {
+            let v = px[c] as f32 / 255.0;
+            px[c] = ((lo + (hi - lo) * v).clamp(0.0, 1.0) * 255.0).round() as u8;
+        }
+    }
+}
+
+/// Every picture of `sources` from the cache, in their order, baking first (on all cores)
+/// whatever is missing, stale or damaged. A picture unchanged since it was last stamped is not
+/// read at all, only its texture file. The sources should be distinct.
+pub fn load_or_bake_images(
+    sources: &[ImageSource],
+    cache_dir: &Path,
+    options: BakeOptions,
+) -> Result<Vec<BakedTexture>, AssetError> {
+    let recipe = options.recipe();
+    let inner = (threads() / sources.len().max(1)).max(1);
+    par_map(sources, |source| {
+        let (hash, bytes) = image_hash(&source.path, cache_dir)?;
+        let key = source.key(recipe, hash);
+        match load_texture(cache_dir, key) {
+            Err(AssetError::Stale(_) | AssetError::Corrupt(_)) => {}
+            loaded => return loaded,
+        }
+        let bytes = match bytes {
+            Some(b) => b,
+            None => read_file(&source.path)?,
+        };
+        let decoded = decode_image(&bytes)
+            .map_err(|e| AssetError::Image(format!("{}: {e}", source.path.display())))?;
+        let mut base = match source.role {
+            TexRole::Orm => make_orm(Some(&decoded), Some(&decoded)),
+            TexRole::BaseColor | TexRole::Normal => decoded,
+        };
+        if let Some(remap) = source.remap {
+            remap_image(&mut base, remap);
+        }
+        write_texture_file(key, source.role, base, options, cache_dir, inner)?;
+        load_texture(cache_dir, key)
+    })
+    .into_iter()
+    .collect()
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -906,14 +1041,8 @@ fn bake_texture(
         }
     };
     let (width, height) = (base.width, base.height);
-    let format = job.role.format(options.compress, width, height);
-    let levels = mip_chain(base, job.role.mip_kind());
-    let mips: Vec<Vec<u8>> = levels
-        .iter()
-        .map(|l| bc::encode(format, l, options.quality, threads))
-        .collect();
-    let bytes = cache::write_texture(job.key, format, width, height, &mips);
-    write_atomic(&texture_cache_path(cache_dir, job.key), &bytes)?;
+    let (format, cache_bytes) =
+        write_texture_file(job.key, job.role, base, options, cache_dir, threads)?;
     let mut sources: Vec<PathBuf> = job
         .sources
         .iter()
@@ -929,8 +1058,30 @@ fn bake_texture(
         width,
         height,
         seconds: t0.elapsed().as_secs_f64(),
-        cache_bytes: bytes.len() as u64,
+        cache_bytes,
     })
+}
+
+/// A decoded picture's mip chain made, encoded for its role and written as texture `key`:
+/// its format and its file's size.
+fn write_texture_file(
+    key: u64,
+    role: TexRole,
+    base: Image,
+    options: BakeOptions,
+    cache_dir: &Path,
+    threads: usize,
+) -> Result<(TexFormat, u64), AssetError> {
+    let (width, height) = (base.width, base.height);
+    let format = role.format(options.compress, width, height);
+    let levels = mip_chain(base, role.mip_kind());
+    let mips: Vec<Vec<u8>> = levels
+        .iter()
+        .map(|l| bc::encode(format, l, options.quality, threads))
+        .collect();
+    let bytes = cache::write_texture(key, format, width, height, &mips);
+    write_atomic(&texture_cache_path(cache_dir, key), &bytes)?;
+    Ok((format, bytes.len() as u64))
 }
 
 fn bake_model(scan: &Scan, plan: &Plan, recipe: u64) -> Result<ModelReport, AssetError> {
