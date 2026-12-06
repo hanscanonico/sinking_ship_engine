@@ -154,7 +154,7 @@ fn local_light_radiance(
         if (d2 >= r * r) { continue; }
         let l = to_light * inverseSqrt(max(d2, 1e-8));
         let nl = dot(n, l);
-        if (nl <= 0.0) { continue; }
+        if (nl <= shade_reach()) { continue; }
         // Windowed inverse square (Karis), no nearer than the bulb's own radius.
         let src = li.params.y;
         let w = clamp(1.0 - (d2 * d2) / (r * r * r * r), 0.0, 1.0);
@@ -164,7 +164,7 @@ fn local_light_radiance(
             atten *= smoothstep(li.dir.w, li.params.x, cd);
         }
         // A face turned from the lamp gets none of it, whatever its normal map says.
-        atten *= terminator(dot(geo_n, l));
+        atten *= shade_terminator(dot(geo_n, l));
         if (atten <= 0.0) { continue; }
         if (li.params.z >= 0.0) {
             // Offset along the surface normal by ~1.5 shadow texels at this distance, and by the
@@ -172,7 +172,8 @@ fn local_light_radiance(
             let dist = sqrt(d2);
             let s = shadow_slots[u32(li.params.z)];
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
-            let p = world + geo_n * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
+            let p = shade_shadow_from(world, geo_n, l)
+                + shade_shadow_normal(geo_n, l) * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
             atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, frag_xy);
         }
         if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
@@ -188,7 +189,7 @@ fn local_light_radiance(
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a_src) * norm * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
-        col += (kd + spec) * li.color.rgb * atten * nl;
+        col += shade_direct((kd + spec) * nl, n, geo_n, v, l, f0, diffuse_col, rough) * li.color.rgb * atten;
     }
     return col;
 }

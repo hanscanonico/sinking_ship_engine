@@ -786,12 +786,13 @@ impl AirGpu {
     }
 }
 
-/// The fog's compute shader: the lamps' functions, then its own (`crate::shader` puts
-/// common.wgsl first).
+/// The fog's compute shader: the lamps' functions (and the material models they ask, ADR
+/// 0039), then its own (`crate::shader` puts common.wgsl first).
 pub(crate) fn fog_source() -> String {
     format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
         include_str!("shaders/lights.wgsl"),
+        include_str!("shaders/shading_models.wgsl"),
         include_str!("shaders/fog_volume.wgsl")
     )
 }

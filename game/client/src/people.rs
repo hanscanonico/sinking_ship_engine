@@ -22,6 +22,10 @@
 //!
 //! A hand's braces are laid onto his shirt as his figure is loaded (`straps`, ADR 0032).
 //!
+//! Each material is lit by what its slot is made of (`figure_shading`, ADR 0039): skin, hair
+//! and eyes by their own models, clothes by their weaves'; the skin's thinness and the hair's
+//! strands are worked out as the figure is loaded.
+//!
 //! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
 //!
 //! Round the figures near the eye (`people_fx`, ADR 0030): a swimmer's wake, its strokes'
@@ -33,6 +37,7 @@
 //! lays the wakes on the sea with the splashes (`wakes`).
 
 use crate::arms::Arms;
+use crate::figure_shading;
 use crate::match_loop::Seen;
 use crate::view;
 use drawing::figure_detail::{self, Detail, Eye};
@@ -51,8 +56,8 @@ use shoal_asset::bake::{
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_render::ocean::Wave;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE, LAYER_NO_SEA,
-    LAYER_OPEN_AIR,
+    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE,
+    LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
@@ -631,6 +636,7 @@ impl People {
         .unwrap_or_else(|e| panic!("the figures: {e:?}"));
         for baked in &mut library.figures {
             crate::straps::lay_braces(&mut baked.figure);
+            figure_shading::ready(&mut baked.figure);
         }
         let gpu = library.upload(r, |_, _| true);
         let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
@@ -1031,13 +1037,15 @@ pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
 }
 
 /// What a material of a figure is made into for a look: its figure and index, its skin set
-/// and its tint's bits. Seats alike share it, and so are drawn together.
+/// and its tint's bits (its shading is its slot's, so the index's). Seats alike share it, and
+/// so are drawn together.
 type Dressing = (usize, usize, Option<String>, [u32; 4]);
 
 /// A seat's materials for its figure's parts, in its colours (`SeatFigure::Dress`): its skin
 /// slot in its own skin, a tinted slot's base colour times the look's tint for it
 /// (`FigureLook::tint`, written in gamma like Unity's colours, so made linear as glTF's base
-/// colour is). Each made once for every seat dressed alike.
+/// colour is), lit as its slot's matter is (`figure_shading::shading_of`). Each made once for
+/// every seat dressed alike.
 fn dress(
     r: &mut Renderer,
     look: &FigureLook,
@@ -1056,6 +1064,8 @@ fn dress(
             let Some(index) = part.material else {
                 return *own;
             };
+            let shading =
+                figure_shading::shading_of(figure_look::matter_of(&figure.materials[index].name));
             let material = &figure.materials[index].look;
             let skin = skin_set(&material.skins, look)
                 .and_then(|set| skins.by_set.get(set).map(|texture| (set, *texture)));
@@ -1063,7 +1073,7 @@ fn dress(
                 .tint_slot
                 .as_deref()
                 .map(|slot| figure_look::linear(look.tint(slot)));
-            if skin.is_none() && tint.is_none() {
+            if skin.is_none() && tint.is_none() && shading == Shading::Standard {
                 return *own;
             }
             let key = (
@@ -1080,6 +1090,7 @@ fn dress(
                 if let Some(tint) = tint {
                     desc.base_color *= glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
                 }
+                desc.shading = shading;
                 r.add_material(&desc)
             })
         })

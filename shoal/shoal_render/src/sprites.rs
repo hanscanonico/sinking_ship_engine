@@ -158,9 +158,10 @@ impl SpritesGpu {
             ..Default::default()
         });
         let src = format!(
-            "{}\n{}",
+            "{}\n{}\n{}",
             include_str!("shaders/sprites.wgsl"),
-            include_str!("shaders/lights.wgsl")
+            include_str!("shaders/lights.wgsl"),
+            include_str!("shaders/shading_models.wgsl")
         );
         let module = crate::shader(device, "sprites", &src);
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -393,7 +394,11 @@ mod tests {
     #[test]
     fn the_lit_shaders_validate() {
         let common = include_str!("shaders/common.wgsl");
-        let lights = include_str!("shaders/lights.wgsl");
+        let lights = format!(
+            "{}\n{}",
+            include_str!("shaders/lights.wgsl"),
+            include_str!("shaders/shading_models.wgsl")
+        );
         let skin = format!(
             "{}
 {}",
