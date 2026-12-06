@@ -2105,10 +2105,12 @@ dependencies = [
 name = "sound"
 version = "0.1.0"
 dependencies = [
+ "drawing",
  "glam",
  "serde",
  "serde_json",
  "shoal_audio",
+ "sim",
 ]
 
 [[package]]

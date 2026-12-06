@@ -131,6 +131,24 @@ impl CueKind {
     pub fn is_sting(self) -> bool {
         matches!(self, CueKind::WinSting | CueKind::LossSting)
     }
+
+    /// The kind of a name as C#'s `ToString()` has it ("WinSting"), which is what
+    /// `drawing::sound_cue::CueKind::name` gives.
+    pub fn from_name(name: &str) -> Option<CueKind> {
+        CueKind::ALL
+            .into_iter()
+            .find(|kind| format!("{kind:?}") == name)
+    }
+}
+
+impl Ground {
+    /// The ground of a name as C#'s `ToString()` has it ("Wet"), which is what
+    /// `drawing::sound_cue::Ground::name` gives.
+    pub fn from_name(name: &str) -> Option<Ground> {
+        [Ground::Wood, Ground::Metal, Ground::Wet]
+            .into_iter()
+            .find(|ground| format!("{ground:?}") == name)
+    }
 }
 
 /// What a footfall or a landing comes down on.
