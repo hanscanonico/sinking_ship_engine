@@ -40,6 +40,8 @@ pub mod hold_fittings;
 pub mod house_trim;
 pub mod hull_drawing;
 pub mod hull_shape;
+pub mod iceberg;
+pub mod iceberg_planner;
 pub mod inner_pours;
 pub mod inner_water;
 pub mod lamp_fittings;

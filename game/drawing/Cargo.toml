@@ -9,3 +9,7 @@ description = "Her meshes, plans and poses made from the sim's data: the Unity v
 bytemuck.workspace = true
 glam.workspace = true
 sim = { path = "../sim" }
+
+[dev-dependencies]
+# The iceberg tests read the bergs out of assets/models/icebergs.glb.
+gltf.workspace = true
