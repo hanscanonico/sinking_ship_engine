@@ -669,3 +669,56 @@ fn her_plating_is_wet_to_the_sea_s_reach_and_her_inside_dry() {
         shoal_render::Wet::DRY
     );
 }
+
+#[test]
+fn the_swell_ridden_is_the_oceans() {
+    // With no sharp crests no shift: the ocean's own sum of sines.
+    let ocean = shoal_render::OceanSettings {
+        choppiness: 0.0,
+        ..Default::default()
+    };
+    let swell = swell_of(&ocean);
+    assert_eq!(swell.waves.len(), ocean.waves().len());
+    for step in 0..20 {
+        let at = glam::Vec2::new(step as f32 * 3.7 - 30.0, step as f32 * -1.3);
+        let t = step as f32 * 0.9;
+        assert!((swell.height(at, t) - ocean.height_at(at, t)).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn wreckage_thrown_from_her_rides_the_swell_drawn_and_splashes_in() {
+    let config = config("steamer", 2, true);
+    let schedule = config.schedule();
+    let collapsed = first_tick(&schedule, EventKind::PlatformCollapsed);
+    let mut alone = Alone::new(&config, collapsed - 2);
+    let swell = swell_of(&shoal_render::OceanSettings::default());
+    let (mut thrown, mut foam_before, mut foam_after) = (false, 0, 0);
+    while alone.now.tick < collapsed + 6 * Ticks::RATE {
+        let t = (alone.now.tick + 1) as f32 / Ticks::RATE as f32;
+        alone.show.scene.set_sea(Some(swell.clone()), t);
+        let frame = alone.step(off_her());
+        if frame.flotsam.is_empty() {
+            foam_before = foam_before.max(frame.foam.len());
+        } else {
+            thrown = true;
+            foam_after = foam_after.max(frame.foam.len());
+        }
+    }
+    assert!(thrown, "pieces thrown overboard");
+    assert!(foam_after > foam_before, "foam lying where they came down");
+    let t = alone.now.tick as f32 / Ticks::RATE as f32;
+    let eye = off_her().at;
+    for (_, at) in &alone.show.scene.frame.flotsam {
+        let at = at.w_axis;
+        // The waves drawn round it from the eye.
+        let xz = glam::Vec2::new(at.x, at.z);
+        let shares = swell.shares(Some(xz.distance(glam::Vec2::new(eye.x, eye.z))));
+        let sea = swell.face(xz, t, &shares).height;
+        assert!(
+            (at.y - sea).abs() < 0.15,
+            "afloat on the swell: {} to {sea}",
+            at.y
+        );
+    }
+}

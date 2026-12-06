@@ -140,6 +140,7 @@ pub mod sound_cue;
 pub mod stair_fittings;
 pub mod steam_lines;
 pub mod stern_gear;
+pub mod swell;
 pub mod swim_veil;
 pub mod vehicle_fittings;
 pub mod vent_fittings;

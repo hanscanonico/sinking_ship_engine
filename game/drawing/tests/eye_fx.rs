@@ -1,85 +1,11 @@
-//! What the eye sees of the water, and the wreckage on the sea (C4): Unity's FlotsamTests,
-//! LensDropsTests and EyeWaterTests (the EyeFill ones are C3's), with SwimVeil's steps.
+//! What the eye sees of the water (C4): Unity's LensDropsTests and EyeWaterTests (the EyeFill
+//! ones are C3's), with SwimVeil's steps. The wreckage on the sea is `flotsam.rs`'s.
 
 use drawing::eye_water::{self, EyeWater};
-use drawing::flotsam::{self, Flotsam, State};
-use drawing::fx_cue::Piece;
 use drawing::lens_drops::{self, LensDrops};
 use drawing::swim_veil;
-use glam::{Vec2, Vec3};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;
-
-#[test]
-fn a_piece_comes_down_where_it_was_sent_and_drifts_away() {
-    let mut flotsam = Flotsam::new(None);
-    flotsam.throw(
-        Piece::Crate,
-        Vec3::new(0.0, 4.0, 0.0),
-        Vec3::new(3.0, 0.0, 0.0),
-        Vec2::new(1.0, 0.0),
-    );
-    assert_eq!(flotsam.count(), 1);
-    for _ in 0..60 {
-        flotsam.advance(1.0 / 30.0);
-    }
-
-    let piece = flotsam.pieces()[0];
-    assert_eq!(piece.state, State::Afloat);
-    assert!(piece.at.y.abs() < 1e-4, "afloat on the sea");
-    assert!(
-        (3.0..=4.0).contains(&piece.at.x),
-        "down where it was sent, drifting on away"
-    );
-    let landed = piece.at.x;
-    flotsam.advance(5.0);
-    assert!(flotsam.pieces()[0].at.x > landed, "and away from her");
-}
-
-#[test]
-fn never_more_than_its_cap() {
-    let mut flotsam = Flotsam::new(None);
-    let pieces = [Piece::Plank, Piece::Crate, Piece::Chair, Piece::Lifebelt];
-    for index in 0..flotsam::CAP + 5 {
-        let x = index as f32;
-        flotsam.throw(
-            pieces[index % 4],
-            Vec3::new(x, 2.0, 0.0),
-            Vec3::new(x, 0.0, 3.0),
-            Vec2::new(0.0, 1.0),
-        );
-        flotsam.advance(2.0);
-    }
-
-    assert_eq!(flotsam.count(), flotsam::CAP);
-    flotsam.clear();
-    assert_eq!(flotsam.count(), 0);
-}
-
-#[test]
-fn a_piece_rides_the_seas_face_where_asked() {
-    let mut flotsam = Flotsam::new(Some(Box::new(|at: Vec3| 0.5 + at.x * 0.01)));
-    flotsam.throw(
-        Piece::Plank,
-        Vec3::new(0.0, 4.0, 0.0),
-        Vec3::new(2.0, 0.0, 0.0),
-        Vec2::X,
-    );
-    flotsam.advance(3.0);
-    let piece = flotsam.pieces()[0];
-    assert_eq!(piece.state, State::Afloat);
-    assert!((piece.at.y - (0.5 + piece.at.x * 0.01)).abs() < 1e-5);
-}
-
-#[test]
-fn its_meshes_are_small_and_low() {
-    for (index, mesh) in flotsam::meshes().iter().enumerate() {
-        let (corners, _) = mesh.to_mesh();
-        assert!(!corners.is_empty(), "piece {index}");
-        let top = corners.iter().map(|c| c.pos[1]).fold(f32::MIN, f32::max);
-        assert!(top <= 0.15, "piece {index} stands {top} m out of the water");
-    }
-}
 
 #[test]
 fn the_lens_dries_off_over_its_seconds() {

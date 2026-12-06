@@ -157,6 +157,17 @@ fn loose_gear_slides_down_the_deck_clear_of_what_stands_on_it() {
     }
 }
 
+/// Run till every piece out lies still, at most so long; how long it took.
+fn till_lying(debris: &mut DeckDebris, most: f64) -> f64 {
+    let mut seconds = 0.0;
+    while debris.lying().len() < debris.count() && seconds < most {
+        debris.advance(FRAME);
+        seconds += FRAME as f64;
+    }
+
+    seconds
+}
+
 /// A piece lies still for REST, then shrinks away over SHRINK and is gone.
 #[test]
 fn a_piece_rests_then_shrinks_away() {
@@ -172,7 +183,11 @@ fn a_piece_rests_then_shrinks_away() {
         Vec2::new(1.0, 0.0),
     );
     assert!(debris.count() > 0);
-    run(&mut debris, deck_debris::SLIDE_SECONDS + 0.1);
+    let slid = till_lying(&mut debris, deck_debris::SLIDE_MOST_SECONDS);
+    assert!(
+        slid < deck_debris::SLIDE_SECONDS,
+        "friction stops it on a level deck: {slid}"
+    );
     run(&mut debris, deck_debris::REST * 0.5);
     for (_, scale) in debris.shown() {
         assert!((scale - 1.0).abs() < 1e-5, "lying whole a while");
@@ -182,14 +197,108 @@ fn a_piece_rests_then_shrinks_away() {
         &mut debris,
         deck_debris::REST * 0.5 + deck_debris::SHRINK * 0.5,
     );
+    assert!(!debris.shown().is_empty());
     for (_, scale) in debris.shown() {
         assert!((0.05..=0.95).contains(&scale), "then shrinking: {scale}");
     }
 
-    run(&mut debris, deck_debris::SHRINK);
+    run(&mut debris, deck_debris::SHRINK + slid);
     assert_eq!(debris.count(), 0, "and gone");
     assert!(debris.shown().is_empty());
     assert!(debris.pieces().is_empty(), "nothing drawn");
+}
+
+/// Her drawn afloat, heeled so many degrees down to port (her -z side).
+fn heeled(layout: &ShipLayout, degrees: f64) -> Transform3D {
+    Transform3D::new(
+        Basis::from_axis_angle(Vec3::new(1.0, 0.0, 0.0), -degrees.to_radians()),
+        Vec3::new(0.0, layout.freeboard as f32 as f64, 0.0),
+    )
+}
+
+/// How far each piece slid down a deck heeled so far, from a slide toward her low side.
+fn slid_on(degrees: f64) -> Vec<f64> {
+    let layout = steamer();
+    let mut debris = DeckDebris::new(Arc::clone(&layout));
+    debris.place(heeled(&layout, degrees));
+    let promenade = &layout.platforms[0];
+    debris.slide(
+        promenade.area,
+        promenade.height,
+        Vec2::new(0.0, -1.0),
+        Vec3::new(-10.0, EYE, -4.0),
+        Vec2::new(1.0, 0.0),
+    );
+    let from: Vec<Vec3> = debris.shown().iter().map(|(at, _)| *at).collect();
+    assert!(!from.is_empty());
+    till_lying(&mut debris, deck_debris::SLIDE_MOST_SECONDS + 0.1);
+    assert_eq!(debris.lying().len(), debris.count(), "fetched up and lying");
+    for piece in debris.lying() {
+        assert!(promenade.contains(piece.x, piece.z), "still on its deck");
+        assert!(
+            outdoors(&layout, piece + Vec3::new(0.0, 0.3, 0.0)),
+            "never through a wall"
+        );
+    }
+
+    let to: Vec<Vec3> = debris.shown().iter().map(|(at, _)| *at).collect();
+    from.iter()
+        .zip(&to)
+        .map(|(from, to)| {
+            assert!(to.z <= from.z + 1e-9, "only ever down the deck");
+            from.z - to.z
+        })
+        .collect()
+}
+
+/// On a deck near level friction stops loose gear within a metre or so of its jolt; heeled past
+/// what friction holds, it runs on down to what stands in its way.
+#[test]
+fn loose_gear_slides_as_far_as_her_heel_and_friction_let_it() {
+    let level = slid_on(3.0);
+    let most = deck_debris::KICK_MOST.powi(2) / (2.0 * 9.8 * (0.3 * 0.99 - 0.05));
+    for slid in &level {
+        assert!(*slid <= most + 0.01, "friction stops it: {slid}");
+    }
+
+    // Every run found is at least SLIDE_LEAST of clear deck: steep, each goes all of it.
+    let steep = slid_on(35.0);
+    for slid in &steep {
+        assert!(
+            *slid > deck_debris::SLIDE_LEAST - 0.05,
+            "steep, it runs on to what stands in its way: {slid}"
+        );
+    }
+    let mean = |runs: &[f64]| runs.iter().sum::<f64>() / runs.len() as f64;
+    assert!(mean(&steep) > mean(&level), "further than on the level");
+}
+
+/// Splinters come down on a deck steeper than they can hold to slip off down it.
+#[test]
+fn splinters_come_down_on_a_steep_deck_slip_down_it() {
+    let layout = steamer();
+    let mut debris = DeckDebris::new(Arc::clone(&layout));
+    let bridge = Vec3::new(-2.5, 4.7, 0.0);
+    debris.place(heeled(&layout, 2.0));
+    debris.rain(bridge, DEBRIS_REACH, None, Vec2::new(1.0, 0.0));
+    run(&mut debris, 3.0);
+    let held: Vec<Vec3> = debris.lying();
+    assert!(!held.is_empty());
+
+    let mut debris = DeckDebris::new(Arc::clone(&layout));
+    debris.place(heeled(&layout, 2.0));
+    debris.rain(bridge, DEBRIS_REACH, None, Vec2::new(1.0, 0.0));
+    run(&mut debris, 1.2);
+    debris.place(heeled(&layout, 40.0));
+    run(&mut debris, 1.5);
+    let slipped = debris.shown();
+    assert_eq!(slipped.len(), held.len());
+    let mut moved = 0;
+    for ((at, _), was) in slipped.iter().zip(&held) {
+        assert!(at.z <= was.z + 1e-9, "only ever down to port");
+        moved += (was.z - at.z > 0.2) as usize;
+    }
+    assert!(moved > 0, "some slipped down the deck");
 }
 
 /// However many collapses rain on her, at most CAP pieces are out; once all are, the one out

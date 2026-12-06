@@ -2,8 +2,9 @@
 //! splinters of plank a deck giving way throws up to rain down on the open decks round it —
 //! and on the deck before the eye, so a player looking away still sees them land and skitter
 //! on across the planks —, bouncing and coming to rest; loose gear a lurch or the plunge sends
-//! sliding down a deck from ahead of the eye till it fetches up against what stands in its
-//! way; and the deck's own wreckage falling to the floor beneath it (Chunks). Each lies a
+//! sliding down a deck from ahead of the eye till friction stops it or it fetches up against
+//! what stands in its way; and the deck's own wreckage falling to the floor beneath it
+//! (Chunks). Each lies a
 //! moment, then shrinks away. Small and low, gone in a few seconds, and nothing here is a
 //! surface (D6): drawn only. In ship space — it hangs under what follows her pose as drawn —,
 //! its decks her layout's, her cells saying what is under the open sky. At most CAP pieces;
@@ -14,6 +15,15 @@
 //! is in her ship space, its turn and how big it is drawn (`pieces`, `chunks`) — and where she
 //! stands in the world, which says whether a point of her is under the sea, is told it
 //! (`place`). Its random numbers are its own seeded stream, not .NET's `System.Random`.
+//!
+//! A piece on the planks moves as a block on a slope: down the deck as she is drawn heeled
+//! (`place`), gravity along its way less kinetic friction (`GRIP_LEAST`…`GRIP_MOST`, each piece
+//! its own), held where static friction holds (`STICK` times the kinetic), turning as it goes.
+//! Unity's slid it down a given run in a given time whatever her heel. A lurch's jolt starts
+//! loose gear off (`KICK_LEAST`…`KICK_MOST`): on a deck nearly level friction stops it within a
+//! metre or so, on a steep one it runs on till it fetches up against what stands in its way,
+//! knocks back a little (`KNOCK`) and lies there. A piece landing lies down flat from its
+//! tumble over `LIE_DOWN`, not at once.
 //!
 //! **Client glue.** At load, `DeckDebris::new(layout)` per piece of her that can be drawn
 //! apart, and upload `piece_mesh()` and `chunk_mesh()` once, painted in her planks' paint, no
@@ -50,7 +60,9 @@ pub const BEFORE_EYE_MOST: f64 = 6.0;
 pub const EYE_SPREAD: f64 = 0.7;
 
 /// Pieces a slide sends down the deck, how far ahead of the eye they start at least and at
-/// most, how far they slide at most and at least, in steps of how far, and for how long.
+/// most, how much clear deck before what stands in its way it needs at least and is looked
+/// for at most, in steps of how far; how long the slide's beat is, and how long a piece slides
+/// at most before it lies still whatever its speed.
 pub const SLIDES: usize = 6;
 pub const SLIDE_AHEAD_LEAST: f64 = 1.5;
 pub const SLIDE_AHEAD_MOST: f64 = 7.0;
@@ -58,9 +70,25 @@ pub const SLIDE_REACH: f64 = 2.2;
 pub const SLIDE_LEAST: f64 = 0.5;
 pub const SLIDE_STEP: f64 = 0.25;
 pub const SLIDE_SECONDS: f64 = 1.3;
+pub const SLIDE_MOST_SECONDS: f64 = 4.0;
 
-/// A piece come down before the eye skitters on the way it flew, this far at most, slowing
-/// from this fast, in metres and m/s, until it stops.
+/// Sliding on wet planks: a piece's kinetic friction, at least and at most; its static friction
+/// as a share of that; the jolt a lurch starts loose gear off with, at least and at most, in
+/// m/s; the share of its speed it knocks back with off what stands in its way; how slow, in
+/// m/s, counts as still; and how far it turns about the up a metre slid, radians at most.
+pub const GRIP_LEAST: f64 = 0.3;
+pub const GRIP_MOST: f64 = 0.45;
+pub const STICK: f64 = 1.25;
+pub const KICK_LEAST: f64 = 0.8;
+pub const KICK_MOST: f64 = 1.8;
+pub const KNOCK: f64 = 0.2;
+pub const STILL: f64 = 0.02;
+pub const SPIN: f64 = 0.9;
+/// Seconds a piece come down takes to lie flat from its tumble.
+pub const LIE_DOWN: f64 = 0.12;
+
+/// A piece come down before the eye skitters on the way it flew, this far at most, from this
+/// fast, in metres and m/s, until friction stops it.
 pub const SKITTER: f64 = 1.8;
 pub const SKITTER_SPEED: f64 = 3.0;
 
@@ -132,10 +160,21 @@ struct Bit {
     axis: glam::Vec3,
     age: f64,
     bounces: i32,
-    /// How fast a sliding piece gathers speed down the deck, m/s², and for how long it slides,
-    /// in seconds.
-    pull: Vec3,
-    sliding_for: f64,
+    /// Sliding: the way it goes (ship plane, unit), how far it may go that way before what
+    /// stands there, how far it has gone, its speed along the way (back up it below zero), its
+    /// kinetic friction, and how far it turns about the up a metre.
+    way: Vec3,
+    room: f64,
+    gone: f64,
+    speed: f64,
+    grip: f64,
+    spin: f64,
+    /// Its turn as it came down and its heading lying flat; seconds since it came down.
+    tilted: Quat,
+    flat: Quat,
+    lying: f64,
+    /// Lying against what stands in its way down the deck: it slips no further.
+    pinned: bool,
     /// Ship plane: the run a piece skitters once down, the way and how far; zero for none.
     skid: Vec3,
     /// How big it is drawn, and whether it is.
@@ -366,19 +405,18 @@ impl DeckDebris {
 
             let index = self.free();
             let yaw = self.next() * 360.0;
+            let kick = self.range(KICK_LEAST, KICK_MOST);
             let bit = &mut self.bits[index];
             bit.at = Vec3::new(run.x, height + (PIECE.y * 0.5), run.y);
             bit.floor = height;
             bit.turn = angle_axis(yaw, glam::Vec3::Y);
+            bit.flat = bit.turn;
+            bit.tilted = bit.turn;
+            bit.lying = LIE_DOWN;
             bit.axis = glam::Vec3::Y;
 
-            // Gathering speed down the deck from a slow start.
-            self.set_sliding(
-                index,
-                Vec3::new(downhill.x, 0.0, downhill.y) * run.z,
-                SLIDE_SECONDS,
-                0.4,
-            );
+            // Jolted off down the deck by the lurch.
+            self.set_sliding(index, Vec3::new(downhill.x, 0.0, downhill.y), run.z, kick);
             self.draw(index, 1.0);
         }
 
@@ -483,18 +521,63 @@ impl DeckDebris {
         reach - SLIDE_STEP
     }
 
-    /// Sets a piece sliding a run (ship plane) in so many seconds, starting at a share of the
-    /// run's mean speed: under 1 it gathers speed, at 2 it slows to a stop at the run's end.
-    fn set_sliding(&mut self, index: usize, run: Vec3, seconds: f64, start_share: f64) {
-        let reach = run.length();
-        let way = run / reach;
-        let speed = reach / seconds * start_share;
+    /// Sets a piece sliding along a way (ship plane, unit) so fast, with so much room before
+    /// what stands in its way.
+    fn set_sliding(&mut self, index: usize, way: Vec3, room: f64, speed: f64) {
+        let grip = self.range(GRIP_LEAST, GRIP_MOST);
+        let spin = self.range(-SPIN, SPIN);
         let bit = &mut self.bits[index];
         bit.state = State::Sliding;
+        bit.way = way;
+        bit.room = room;
+        bit.gone = 0.0;
+        bit.speed = speed;
         bit.velocity = way * speed;
-        bit.pull = way * (2.0 * (reach - (speed * seconds)) / (seconds * seconds));
-        bit.sliding_for = seconds;
+        bit.grip = grip;
+        bit.spin = spin;
         bit.age = 0.0;
+    }
+
+    /// A piece lying where her deck is drawn too steep for it to stay: off down the slope, as far
+    /// as there is clear deck; held for good once what stands in its way holds it.
+    fn slip(&mut self, index: usize) {
+        let gravity = GRAVITY as f64;
+        let basis = self.world.basis;
+        // The world's up in her ship space: its level part points up the deck.
+        let up = Vec3::new(basis.x().y, basis.y().y, basis.z().y);
+        let level = Vec2::new(up.x, up.z);
+        let sine = level.length().min(1.0);
+        let cosine = (1.0 - sine * sine).sqrt();
+        let bit = self.bits[index];
+        if sine <= 0.0 || gravity * sine <= gravity * cosine * bit.grip * STICK {
+            return;
+        }
+
+        let way = level * (-1.0 / level.length());
+        let spot = Vec2::new(bit.at.x, bit.at.z);
+        let room = Rect2::new(spot, Vec2::new(0.0, 0.0)).grow(SLIDE_REACH * 2.0);
+        let reach = self.reach(spot, way, room, bit.floor, SLIDE_REACH * 2.0);
+        if reach < SLIDE_STEP {
+            self.bits[index].pinned = true;
+            return;
+        }
+
+        let grip = bit.grip;
+        self.set_sliding(index, Vec3::new(way.x, 0.0, way.y), reach, 0.0);
+        self.bits[index].grip = grip;
+    }
+
+    /// How steeply her deck falls along a way of her ship plane as she is drawn: the sine of
+    /// its slope down that way (below zero up it), and the cosine.
+    fn slope(&self, way: Vec3) -> (f64, f64) {
+        let world = self.world.basis * way;
+        let length = world.length();
+        if length <= 0.0 {
+            return (0.0, 1.0);
+        }
+
+        let sine = (-world.y / length).clamp(-1.0, 1.0);
+        (sine, (1.0 - sine * sine).sqrt())
     }
 
     /// Whether a piece may lie at a ship-plane spot on the deck at a height over an area: on
@@ -572,38 +655,92 @@ impl DeckDebris {
 
     /// A piece down flat on the planks, skittering on if it came down before the eye.
     fn land(&mut self, index: usize, at: Vec3) {
+        let grip = self.range(GRIP_LEAST, GRIP_MOST);
         let bit = &mut self.bits[index];
         bit.at = at;
         bit.state = State::Resting;
         bit.age = 0.0;
+        bit.grip = grip;
+        bit.pinned = false;
         let (yaw, _, _) = bit.turn.to_euler(EulerRot::YXZ);
-        bit.turn = Quat::from_axis_angle(glam::Vec3::Y, yaw);
+        bit.tilted = bit.turn;
+        bit.flat = Quat::from_axis_angle(glam::Vec3::Y, yaw);
+        bit.lying = 0.0;
         let skid = bit.skid;
-        if skid.length() >= SLIDE_LEAST {
-            self.set_sliding(index, skid, 2.0 * skid.length() / SKITTER_SPEED, 2.0);
+        let room = skid.length();
+        if room >= SLIDE_LEAST {
+            self.set_sliding(index, skid / room, room, SKITTER_SPEED);
         }
 
         self.draw(index, 1.0);
     }
 
+    /// A piece sliding on: gravity down her deck's slope along its way, friction against its
+    /// going, held where static friction holds it still; knocked back off what stands at the
+    /// end of its room. In steps of a sixtieth of a second at most, whatever the frame rate.
     fn sliding(&mut self, index: usize, delta: f64) {
+        let gravity = GRAVITY as f64;
+        let (sine, cosine) = self.slope(self.bits[index].way);
+        let steps = (delta * 60.0).ceil().max(1.0) as i32;
+        let step = delta / steps as f64;
         let bit = &mut self.bits[index];
-        bit.age += delta;
-        bit.velocity = bit.velocity + (bit.pull * delta);
-        bit.at = bit.at + (bit.velocity * delta);
-        bit.turn =
-            angle_axis(1.5 * delta * (180.0 / std::f64::consts::PI), glam::Vec3::Y) * bit.turn;
-        if bit.age >= bit.sliding_for {
+        for _ in 0..steps {
+            bit.age += step;
+            bit.lying += step;
+            let down = gravity * sine;
+            let friction = gravity * cosine * bit.grip;
+            if bit.speed.abs() < STILL && down.abs() <= friction * STICK {
+                bit.speed = 0.0;
+            } else {
+                let was = bit.speed;
+                let against = if was != 0.0 {
+                    was.signum()
+                } else {
+                    down.signum()
+                };
+                bit.speed += (down - against * friction) * step;
+                // Friction stops it; it never turns it about.
+                if was != 0.0 && bit.speed.signum() != was.signum() {
+                    bit.speed = 0.0;
+                }
+            }
+
+            let before = bit.gone;
+            bit.gone = (bit.gone + bit.speed * step).max(0.0);
+            if bit.gone >= bit.room && bit.speed > 0.0 {
+                bit.gone = bit.room;
+                bit.speed = -bit.speed * KNOCK;
+            }
+
+            let slid = (bit.gone - before).abs();
+            bit.flat = Quat::from_axis_angle(glam::Vec3::Y, (bit.spin * slid) as f32) * bit.flat;
+            bit.at = bit.at + bit.way * (bit.gone - before);
+        }
+
+        bit.velocity = bit.way * bit.speed;
+        bit.turn = lain(bit);
+        if bit.speed == 0.0 || bit.age >= SLIDE_MOST_SECONDS {
             bit.state = State::Resting;
             bit.age = 0.0;
+            bit.speed = 0.0;
         }
 
         self.draw(index, 1.0);
     }
 
     fn resting(&mut self, index: usize, delta: f64) {
+        if !self.bits[index].pinned && self.bits[index].age < REST {
+            self.slip(index);
+            if self.bits[index].state == State::Sliding {
+                self.sliding(index, delta);
+                return;
+            }
+        }
+
         let bit = &mut self.bits[index];
         bit.age += delta;
+        bit.lying += delta;
+        bit.turn = lain(bit);
         let left = 1.0 - ((bit.age - REST) / SHRINK);
         if left <= 0.0 {
             bit.state = State::Idle;
@@ -771,6 +908,13 @@ impl DeckDebris {
     fn range(&mut self, least: f64, most: f64) -> f64 {
         least + ((most - least) * self.next())
     }
+}
+
+/// A piece's turn come down: from its tumble to flat on its heading over LIE_DOWN.
+fn lain(bit: &Bit) -> Quat {
+    let share = (bit.lying / LIE_DOWN).clamp(0.0, 1.0) as f32;
+    bit.tilted
+        .slerp(bit.flat, share * share * (3.0 - 2.0 * share))
 }
 
 /// Unity's `Quaternion.AngleAxis`: a turn of so many degrees about an axis.
