@@ -8,7 +8,7 @@
 
 use super::bodies::{Bodies, DeckMeshes};
 use super::scene::Frame;
-use super::water::WaterGpu;
+use super::water::{self, WaterGpu};
 use crate::{body, paints};
 use drawing::fx_cue::Piece;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
@@ -326,6 +326,7 @@ impl SinkingGpu {
                 if let Some(Some(items)) = self.bodies.get(piece as usize) {
                     out.extend(items.iter().map(|item| DrawItem {
                         transform: matrix,
+                        wet: water::sea_wet(item.layers),
                         ..*item
                     }));
                 }

@@ -104,6 +104,41 @@ pub const LAYER_NO_SEA: u32 = 4;
 /// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
+/// How wet an item is (ADR 0012): `amount` (0 dry … 1 soaked) of its faces lower than the
+/// world height `below` — a band fading over `WET_EDGE` metres there — darkened and made glossy
+/// as wet paint, steel and wood are (Lagarde's wet surfaces: albedo toward its square, roughness
+/// toward `WET_ROUGHNESS`). `below` infinite wets it all (a soaked deck).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wet {
+    pub amount: f32,
+    pub below: f32,
+}
+
+impl Wet {
+    pub const DRY: Wet = Wet {
+        amount: 0.0,
+        below: 0.0,
+    };
+
+    /// Wet all over, so much.
+    pub fn all(amount: f32) -> Wet {
+        Wet {
+            amount,
+            below: f32::MAX,
+        }
+    }
+}
+
+impl Default for Wet {
+    fn default() -> Self {
+        Wet::DRY
+    }
+}
+
+/// How far, in metres, a wet band fades out over its `below`, and how rough a soaked face is.
+pub const WET_EDGE: f32 = 0.05;
+pub const WET_ROUGHNESS: f32 = 0.12;
+
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawItem {
@@ -112,6 +147,8 @@ pub struct DrawItem {
     pub transform: Mat4,
     /// `LAYER_*` bits: which lights reach it, and whether the sky does.
     pub layers: u32,
+    /// How wet it is: dry by default.
+    pub wet: Wet,
 }
 
 impl DrawItem {
@@ -122,11 +159,17 @@ impl DrawItem {
             material,
             transform,
             layers: LAYER_OPEN_AIR,
+            wet: Wet::DRY,
         }
     }
 
     pub fn with_layers(mut self, layers: u32) -> Self {
         self.layers = layers;
+        self
+    }
+
+    pub fn with_wet(mut self, wet: Wet) -> Self {
+        self.wet = wet;
         self
     }
 }
@@ -340,6 +383,17 @@ pub struct Renderer {
 }
 
 /// The forward PBR shader with its local-light functions.
+/// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
+/// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y) and its wetness's height (z).
+fn instance_normal(transform: &Mat4, layers: u32, wet: Wet) -> [[f32; 4]; 4] {
+    let mut normal = transform.inverse().transpose().to_cols_array_2d();
+    normal[3][0] = wet.amount.clamp(0.0, 1.0);
+    normal[3][1] = layers as f32;
+    normal[3][2] = wet.below.min(1e30);
+    normal[3][3] = 1.0;
+    normal
+}
+
 pub(crate) fn pbr_source() -> String {
     format!(
         "{}\n{}",
@@ -1508,9 +1562,7 @@ impl Renderer {
                     }
                 }
             }
-            let mut normal = it.transform.inverse().transpose().to_cols_array_2d();
-            // Column 3 of an affine normal matrix is (0, 0, 0, 1): free for the layers.
-            normal[3][1] = it.layers as f32;
+            let normal = instance_normal(&it.transform, it.layers, it.wet);
             Seen {
                 sphere,
                 mask,
@@ -2623,5 +2675,27 @@ mod tests {
         assert!(m
             .iter()
             .all(|(_, _, d)| d.iter().all(|&v| (v as i32 - 200).abs() <= 1)));
+    }
+
+    #[test]
+    fn an_instance_carries_its_layers_and_wetness_beside_its_normal_matrix() {
+        let model = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.0, 2.0, 0.5),
+            glam::Quat::from_rotation_y(0.7),
+            Vec3::new(3.0, -1.0, 4.0),
+        );
+        let wet = Wet {
+            amount: 0.8,
+            below: 0.6,
+        };
+        let normal = Mat4::from_cols_array_2d(&instance_normal(&model, 6, wet));
+        let n = Vec3::new(0.3, 0.9, -0.2).normalize();
+        let want = model.inverse().transpose().transform_vector3(n);
+        assert!(normal.transform_vector3(n).abs_diff_eq(want, 1e-5));
+        assert_eq!(normal.w_axis, Vec4::new(0.8, 6.0, 0.6, 1.0));
+        let all = instance_normal(&model, 1, Wet::all(2.0));
+        assert_eq!(all[3][0], 1.0);
+        assert!(all[3][2].is_finite() && all[3][2] > 1e29);
+        assert_eq!(instance_normal(&model, 1, Wet::DRY)[3][0], 0.0);
     }
 }

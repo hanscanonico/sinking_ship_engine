@@ -22,7 +22,7 @@ use drawing::pour_plan::PourPlan;
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshData,
-    MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    MeshHandle, Renderer, Vertex, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::ticks::Ticks;
 use std::sync::Arc;
@@ -32,6 +32,25 @@ use std::sync::Arc;
 pub const MOST_POURED: f64 = 0.1;
 /// The light cast up into the pocket the eye is in: its id, clear of her fires' (`gpu`).
 pub const POCKET_LIGHT_ID: u64 = 1 << 42;
+
+/// The world height of the sea's mean face (the ocean's `sea_level`).
+pub const SEA_LEVEL: f32 = 0.0;
+
+/// How wet an item of her body is (Unity's `HullWetness` and `DeckWetness`, as a first step):
+/// what stands in the open air is soaked up to `hull::REACH` over the sea's face, the band
+/// following her draft, her heel and her trim, a deck dipping under soaked with it; inside her
+/// is dry (her water there is drawn). Not yet their memory: plating the sea leaves is dry at
+/// once, not over `hull::DRY_SECONDS`.
+pub fn sea_wet(layers: u32) -> Wet {
+    if layers & LAYER_OPEN_AIR != 0 {
+        Wet {
+            amount: 1.0,
+            below: SEA_LEVEL + drawing::wetness::hull::REACH as f32,
+        }
+    } else {
+        Wet::DRY
+    }
+}
 
 /// The meshes a pour's sheets are drawn in: a fall or froth, inside her or in the open air.
 pub const POURS: usize = 4;

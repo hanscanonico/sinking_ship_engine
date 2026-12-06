@@ -117,12 +117,12 @@ mod tests {
     use shoal_render::{MaterialHandle, MeshHandle};
 
     fn item(x: f32, layers: u32) -> DrawItem {
-        DrawItem {
-            mesh: MeshHandle(0),
-            material: MaterialHandle(0),
-            transform: Mat4::from_translation(Vec3::new(x, 0.0, 0.0)),
-            layers,
-        }
+        DrawItem::new(
+            MeshHandle(0),
+            MaterialHandle(0),
+            Mat4::from_translation(Vec3::new(x, 0.0, 0.0)),
+        )
+        .with_layers(layers)
     }
 
     fn far(items: Vec<DrawItem>) -> FarFittings {

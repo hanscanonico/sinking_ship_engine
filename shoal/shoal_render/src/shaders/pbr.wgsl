@@ -65,7 +65,20 @@ struct VsOut {
     @location(3) uv: vec2<f32>,
     @location(4) view_z: f32,
     @location(5) @interpolate(flat) layers: u32,
+    // How wet (x), below what world height (y): `Wet` (ADR 0012).
+    @location(6) @interpolate(flat) wet: vec2<f32>,
 };
+
+// A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
+const WET_EDGE: f32 = 0.05;
+const WET_ROUGHNESS: f32 = 0.12;
+
+// How wet a point is: its item's amount below its height, fading over the edge.
+// (A smoothstep by hand: `below` may be 1e30, where its edges would round to one point.)
+fn wetness(wet: vec2<f32>, height: f32) -> f32 {
+    let t = clamp((wet.y + WET_EDGE - height) / (2.0 * WET_EDGE), 0.0, 1.0);
+    return wet.x * t * t * (3.0 - 2.0 * t);
+}
 
 @vertex
 fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
@@ -79,6 +92,7 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.uv = v.uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
+    o.wet = vec2<f32>(inst.normal[3].x, inst.normal[3].z);
     return o;
 }
 
@@ -137,7 +151,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         capturing(),
     );
     let ao = mix(1.0, orm.r, mat.params.w) * ssao;
-    let rough = clamp(orm.g * mat.params.y, 0.045, 1.0);
+    let soaked = wetness(i.wet, i.world.y);
+    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -158,7 +173,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let vh = max(dot(v, h), 0.0);
     let a = rough * rough;
 
-    let albedo = base.rgb;
+    // Wet: darker, as water fills the surface's pores (its albedo toward its square).
+    let albedo = mix(base.rgb, base.rgb * base.rgb, soaked);
     let f0 = mix(vec3<f32>(0.04), albedo, metal);
     let diffuse_col = albedo * (1.0 - metal);
 

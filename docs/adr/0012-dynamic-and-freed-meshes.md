@@ -1,4 +1,4 @@
-# 0012 — Meshes rewritten and freed; handles are slots
+# 0012 — Meshes rewritten and freed, handles as slots; wetness per item
 
 Status: accepted (2026-12-06)
 
@@ -36,6 +36,11 @@ GPU for good.
    frees them together. A game dresses a ship under a recording and frees it when it dresses
    another. Recordings do not nest.
 6. `held()` gives how many meshes, materials and textures are held, to see a leak.
+7. **Wetness per item** (no decals in Shoal): `DrawItem::wet: Wet { amount, below }` wets its
+   faces lower than the world height `below` (fading over `WET_EDGE`, 5 cm), darkening their
+   albedo toward its square and their roughness toward `WET_ROUGHNESS` (Lagarde's wet
+   surfaces). It rides in the instance's normal matrix's free fourth column (x amount, y the
+   layers, z the height), so it costs no buffer. Dry by default.
 
 Skinned meshes stay add-only: people are made once per match.
 
@@ -47,6 +52,9 @@ Skinned meshes stay add-only: people are made once per match.
   and glossy in Unity's four paints, the pocket's glowing; a pour is its unit sheet bent by its
   throw on the CPU, opaque. Unity's see-through water and its pour shader (strength as
   opacity, scrolling streaks, fragments kept to the room) wait for a transparent mesh pass.
+- Her body's pieces in the open air are wet to `hull::REACH` over the sea's face
+  (`water::sea_wet`): the band follows her draft, heel and trim, but plating the sea leaves is
+  dry at once (`wetness.rs`'s drying memory and its per-patch pictures are still to feed).
 - A rent torn again frees its old meshes; `SinkingView::free` frees all it uploaded when
   another ship is dressed.
 

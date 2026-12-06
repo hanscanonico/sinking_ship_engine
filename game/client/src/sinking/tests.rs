@@ -653,3 +653,16 @@ fn her_falling_funnel_is_drawn_apart_from_her_body() {
     let along = Vec3::new(fall.along.x as f32, 0.0, fall.along.y as f32);
     assert!((lies - top).dot(along) > 1.0, "over the way it falls");
 }
+
+#[test]
+fn her_plating_is_wet_to_the_sea_s_reach_and_her_inside_dry() {
+    use shoal_render::{LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR};
+    let outside = water::sea_wet(LAYER_OPEN_AIR);
+    assert_eq!(outside.amount, 1.0);
+    let reach = drawing::wetness::hull::REACH as f32;
+    assert!((outside.below - (water::SEA_LEVEL + reach)).abs() < 1e-6);
+    assert_eq!(
+        water::sea_wet(LAYER_INSIDE | LAYER_NO_SEA),
+        shoal_render::Wet::DRY
+    );
+}
