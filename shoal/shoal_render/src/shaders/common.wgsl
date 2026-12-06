@@ -15,6 +15,7 @@ struct Globals {
     shadow_params: vec4<f32>,   // x = 1/shadow map size, y = normal bias (m), z = cascade count, w = debug
     screen: vec4<f32>,          // x = width, y = height, z = 1/width, w = 1/height
     clouds: vec4<f32>,          // x = cover (0 none, 1 overcast), y = optical thickness of the thickest, z = layer height (m), w = wind (m/s)
+    clock: vec4<f32>,           // x = seconds of the match shown (its ticks' clock, not the wall's)
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -268,6 +269,13 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
 // sky barely reaches the air of her rooms (Lighting::inside_sky), and neither does its glow in
 // the haze, or a room's few metres of air would outshine her lamps.
 fn apply_fog_lit(col: vec3<f32>, world: vec3<f32>, sky: f32) -> vec3<f32> {
+    let fog = fog_lit(world, sky);
+    return mix(col, fog.rgb, fog.a);
+}
+
+// The height fog between the eye and `world`, its inscatter the sky's light times `sky`: rgb
+// the colour it lays over what is there, a how much of it (its opacity).
+fn fog_lit(world: vec3<f32>, sky: f32) -> vec4<f32> {
     let cam = g.camera_pos.xyz;
     let d = world - cam;
     let dist = length(d);
@@ -284,5 +292,5 @@ fn apply_fog_lit(col: vec3<f32>, world: vec3<f32>, sky: f32) -> vec3<f32> {
     let opacity = min(1.0 - exp(-max(integral, 0.0)), g.fog.w);
     let view_dir = d / max(dist, 1e-4);
     let fog_col = sky_radiance(vec3<f32>(view_dir.x, max(view_dir.y, 0.02) * 0.3, view_dir.z)) * sky;
-    return mix(col, fog_col, opacity);
+    return vec4<f32>(fog_col, opacity);
 }

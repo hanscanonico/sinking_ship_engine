@@ -76,6 +76,101 @@ pub struct MaterialDesc {
     pub casts_shadow: bool,
     /// Riveted plate and its weathering laid over the material (ADR 0026); none by default.
     pub plating: Option<Plating>,
+    /// Opaque, or seen through (ADR 0028): drawn after the opaque scene, the sea and the sky,
+    /// back to front. Opaque by default.
+    pub surface: Surface,
+}
+
+/// Whether a material hides what is behind it (ADR 0028).
+///
+/// A see-through material is drawn in the transparent pass: after the opaque scene, the sea and
+/// the sky, its items back to front by their bounding spheres' middles, the depth tested and
+/// never written, lit by the sun, the sky and the lamps as the opaque pass lights. It casts no
+/// shadow, does not hold the sea off (`LAYER_NO_SEA`) and is left out of a room probe's
+/// capture. On a skinned mesh it is drawn opaque.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Surface {
+    #[default]
+    Opaque,
+    /// Thin glass: its body (`base_color`, its textures) covers `base_color.a` of what is
+    /// behind it, and the sky, the room and the lights it mirrors are added over that, not
+    /// scaled by the cover, so a clear pane still shines at a grazing look. Seen from both faces.
+    Glass,
+    /// A body of water seen from above, its face the mesh: [`Water`]. `roughness` is its still
+    /// face's, `emissive` is added (light from under it). Its back faces are not drawn.
+    Water(Water),
+}
+
+/// Water seen from above (ADR 0028): it shows the opaque scene behind its face bent by its
+/// ripples, less what the water the view crosses absorbs (Beer–Lambert, metres from its face to
+/// the scene behind it along the view), plus the light its body scatters, and mirrors the room
+/// and the sky by Fresnel. Where the scene behind lies within `contact` of its face (a wall, a
+/// leg, a floor coming out of it) a broken line of scum marks the water's edge. Its ripples run
+/// on the renderer's `clock`, so a moment of a match always shows the same ones.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Water {
+    /// What a metre of it takes away of each channel (extinction, per metre; linear rgb).
+    pub absorb: Vec3,
+    /// The light its body sends back as a share of the light falling on it, where it is deep
+    /// (linear rgb): the colour it turns to over a dark floor.
+    pub scatter: Vec3,
+    /// How far the view bends at its face: 0 none, 1 water's (index of refraction 1.333).
+    pub refraction: f32,
+    /// The ripples' steepest slope (their sum's), and the longest one's length in metres; each
+    /// of the others is 0.62 the last's length.
+    pub ripple: f32,
+    pub ripple_length: f32,
+    /// How near its face the scene behind lies for the scum of its edge, metres.
+    pub contact: f32,
+    /// How much it blurs what is behind it: metres of blur for each metre of water crossed.
+    pub murk: f32,
+}
+
+impl Water {
+    /// A North-Atlantic water come in through her plating: murky and green-blue, red gone
+    /// within a few metres and blue before green (plankton and the silt of her holds), a floor
+    /// under a metre of it still seen, its stairs lost below three.
+    pub const MURKY: Water = Water {
+        absorb: Vec3::new(0.60, 0.24, 0.32),
+        scatter: Vec3::new(0.020, 0.070, 0.060),
+        refraction: 1.0,
+        ripple: 0.06,
+        ripple_length: 0.6,
+        contact: 0.05,
+        murk: 0.04,
+    };
+}
+
+impl Default for Water {
+    fn default() -> Self {
+        Water::MURKY
+    }
+}
+
+impl Surface {
+    /// Whether it is drawn in the transparent pass.
+    pub fn see_through(&self) -> bool {
+        !matches!(self, Surface::Opaque)
+    }
+
+    /// As the material's uniform carries it (pbr.wgsl's `Material.see_*`): absorb and the kind
+    /// (0 opaque, 1 glass, 2 water); scatter and murk; refraction, ripple, its length, contact.
+    fn packed(&self) -> [[f32; 4]; 3] {
+        match self {
+            Surface::Opaque => [[0.0; 4]; 3],
+            Surface::Glass => [[0.0, 0.0, 0.0, 1.0], [0.0; 4], [0.0; 4]],
+            Surface::Water(w) => [
+                w.absorb.max(Vec3::ZERO).extend(2.0).into(),
+                w.scatter.max(Vec3::ZERO).extend(w.murk.max(0.0)).into(),
+                [
+                    w.refraction.clamp(0.0, 1.0),
+                    w.ripple.max(0.0),
+                    w.ripple_length.max(1e-3),
+                    w.contact.max(1e-4),
+                ],
+            ],
+        }
+    }
 }
 
 /// Riveted steel plate laid over a material by its fragment stage (ADR 0026): no texture, so
@@ -142,6 +237,7 @@ impl Default for MaterialDesc {
             uv_offset: [0.0, 0.0],
             casts_shadow: true,
             plating: None,
+            surface: Surface::Opaque,
         }
     }
 }
@@ -293,6 +389,8 @@ struct GlobalsU {
     shadow_params: [f32; 4],
     screen: [f32; 4],
     clouds: [f32; 4],
+    /// x: `Renderer::clock`.
+    clock: [f32; 4],
 }
 
 #[repr(C)]
@@ -311,6 +409,8 @@ struct MaterialU {
     uv_xform: [f32; 4],
     /// `Plating::packed`.
     plate: [[f32; 4]; 3],
+    /// `Surface::packed`.
+    see: [[f32; 4]; 3],
 }
 
 #[repr(C)]
@@ -367,6 +467,10 @@ struct Prepared {
     shadow: Vec<Vec<Batch>>,
     faces: Vec<Vec<Batch>>,
     skin: Vec<SkinBatch>,
+    /// The see-through items the eye sees, back to front (ADR 0028).
+    clear: Vec<Batch>,
+    /// Whether any of them is water, which reads the scene behind it (the colour copy).
+    refracts: bool,
 }
 
 struct SkinBatch {
@@ -426,6 +530,12 @@ pub struct Renderer {
     pbr_pipeline: wgpu::RenderPipeline,
     sky_pipeline: wgpu::RenderPipeline,
     pbr_depth_pipeline: wgpu::RenderPipeline,
+    /// The transparent pass (ADR 0028): its pipeline, and the copies of the scene it reads.
+    clear_pipeline: wgpu::RenderPipeline,
+    clear_layout: wgpu::BindGroupLayout,
+    clear_group: wgpu::BindGroup,
+    /// Where the globals were last written from: the eye see-through items are sorted from.
+    eye: Vec3,
     ssao_gpu: ssao::Ssao,
     /// Ambient occlusion settings, read every frame.
     pub ssao: SsaoSettings,
@@ -474,6 +584,9 @@ pub struct Renderer {
     pub ocean: Option<OceanSettings>,
     /// Seconds, for waves and other animated shading.
     pub time: f32,
+    /// Seconds of the match shown (its ticks' clock, not the wall's), for shading that must be
+    /// the same at the same moment of a match: water's ripples (ADR 0028). 0 by default.
+    pub clock: f32,
 }
 
 /// An instance's bytes in the instance buffer.
@@ -504,7 +617,17 @@ fn add_to_batches(
     }
 }
 
-/// The forward PBR shader with its local-light functions.
+/// The places of see-through items (their bounding spheres in the world, by place `k` in the
+/// batch order) as they are drawn: the one whose sphere's middle lies furthest from `eye`
+/// first, a tie to the one first in the batch order, so the order is the same on every run.
+fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32)>) -> Vec<u32> {
+    let mut far: Vec<(f32, u32)> = items
+        .map(|(sphere, k)| (sphere.truncate().distance_squared(eye), k))
+        .collect();
+    far.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
+    far.into_iter().map(|(_, k)| k).collect()
+}
+
 /// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
 /// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y), its wetness's height (z)
 /// and whether it is a wire (w: 1 for one, else 0).
@@ -517,6 +640,7 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
     normal
 }
 
+/// The forward PBR shader with its local-light functions.
 pub(crate) fn pbr_source() -> String {
     format!(
         "{}\n{}\n{}",
@@ -524,6 +648,11 @@ pub(crate) fn pbr_source() -> String {
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/plating.wgsl")
     )
+}
+
+/// The transparent pass's shader: the PBR one with its see-through fragment stage after it.
+pub(crate) fn clear_source() -> String {
+    format!("{}\n{}", pbr_source(), include_str!("shaders/clear.wgsl"))
 }
 
 pub(crate) fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule {
@@ -796,6 +925,79 @@ impl Renderer {
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
                 targets: &[Some(SEA_MASK_FORMAT.into())],
+            }),
+            multiview_mask: None,
+            cache: None,
+        });
+
+        // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
+        // premultiplied alpha over the HDR target, depth tested and never written, both faces
+        // (water leaves out its back faces itself).
+        let clear_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("clear"),
+            entries: &[
+                texture_entry(0, wgpu::TextureViewDimension::D2),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 1,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Depth,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                sampler_entry(2, wgpu::SamplerBindingType::Filtering),
+            ],
+        });
+        let clear_module = shader(device, "clear", &clear_source());
+        let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("clear"),
+            bind_group_layouts: &[
+                Some(&frame_layout),
+                Some(&material_layout),
+                Some(&clear_layout),
+            ],
+            immediate_size: 0,
+        });
+        let premultiplied = wgpu::BlendComponent {
+            src_factor: wgpu::BlendFactor::One,
+            dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+            operation: wgpu::BlendOperation::Add,
+        };
+        let clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("clear"),
+            layout: Some(&clear_pl),
+            vertex: wgpu::VertexState {
+                module: &clear_module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[Some(Vertex::LAYOUT)],
+            },
+            primitive: wgpu::PrimitiveState {
+                cull_mode: None,
+                ..Default::default()
+            },
+            depth_stencil: Some(wgpu::DepthStencilState {
+                format: DEPTH_FORMAT,
+                depth_write_enabled: Some(false),
+                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                stencil: Default::default(),
+                bias: Default::default(),
+            }),
+            multisample: Default::default(),
+            fragment: Some(wgpu::FragmentState {
+                module: &clear_module,
+                entry_point: Some("fs_clear"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format: HDR_FORMAT,
+                    blend: Some(wgpu::BlendState {
+                        color: premultiplied,
+                        alpha: premultiplied,
+                    }),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
             }),
             multiview_mask: None,
             cache: None,
@@ -1144,8 +1346,9 @@ impl Renderer {
             device,
             &frame_layout,
             &targets.sea_mask_view,
-            &targets.depth_view,
+            &targets.scene_depth_view,
         );
+        let clear_group = Self::make_clear_group(device, &clear_layout, &targets, &linear_clamp);
         let sprites_gpu = sprites::SpritesGpu::new(device, &frame_layout);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
@@ -1179,6 +1382,10 @@ impl Renderer {
             pbr_pipeline,
             sky_pipeline,
             pbr_depth_pipeline,
+            clear_pipeline,
+            clear_layout,
+            clear_group,
+            eye: Vec3::ZERO,
             ssao_gpu,
             ssao: SsaoSettings::default(),
             exposure: Exposure::default(),
@@ -1218,6 +1425,7 @@ impl Renderer {
             skin,
             ocean: None,
             time: 0.0,
+            clock: 0.0,
         };
         r.default_white = r.add_texture_rgba8(1, 1, &[255, 255, 255, 255], false);
         r.default_normal = r.add_texture_rgba8(1, 1, &[128, 128, 255, 255], false);
@@ -1346,6 +1554,33 @@ impl Renderer {
             .collect()
     }
 
+    /// What the transparent pass reads: the copies of the scene's colour and depth.
+    fn make_clear_group(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        targets: &Targets,
+        sampler: &wgpu::Sampler,
+    ) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("clear"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&targets.scene_color_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&targets.scene_depth_view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Sampler(sampler),
+                },
+            ],
+        })
+    }
+
     fn make_tonemap_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -1414,7 +1649,13 @@ impl Renderer {
         self.ocean_gpu.set_targets(
             device,
             &self.targets.sea_mask_view,
-            &self.targets.depth_view,
+            &self.targets.scene_depth_view,
+        );
+        self.clear_group = Self::make_clear_group(
+            device,
+            &self.clear_layout,
+            &self.targets,
+            &self.linear_clamp,
         );
         self.bloom = BloomChain::new(
             device,
@@ -1529,6 +1770,7 @@ impl Renderer {
             ],
             uv_xform: [m.uv_scale[0], m.uv_scale[1], m.uv_offset[0], m.uv_offset[1]],
             plate: Plating::packed(m.plating.as_ref()),
+            see: m.surface.packed(),
         };
         let device = &self.ctx.device;
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -1692,10 +1934,20 @@ impl Renderer {
                 .all(|it| self.meshes.live(it.mesh.0) && self.materials.live(it.material.0)),
             "a draw item of a removed mesh or material"
         );
-        let casts: Vec<Option<bool>> = self
+        // Each material's (casts a shadow, is seen through, is water).
+        let looks: Vec<Option<(bool, bool, bool)>> = self
             .materials
             .each()
-            .map(|m| m.map(|m| m.casts_shadow))
+            .map(|m| {
+                m.map(|m| {
+                    let s = m.desc.surface;
+                    (
+                        m.casts_shadow && !s.see_through(),
+                        s.see_through(),
+                        matches!(s, Surface::Water(_)),
+                    )
+                })
+            })
             .collect();
         let bounds: Vec<Option<Vec4>> = self
             .meshes
@@ -1723,9 +1975,13 @@ impl Renderer {
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
         // One parallel pass over the items in batch order: bounding sphere, which passes see
-        // it (bit 0 the camera, bit 1 + c shadow cascade c; `CASTS` whether it casts at all)
-        // and its instance data. What follows reads them by place in the order, front to back.
+        // it (bit 0 the camera, bit 1 + c shadow cascade c; `CASTS` whether it casts at all;
+        // `SEEN_CLEAR` the camera, for a see-through item, which no other pass draws, and
+        // `WATER` whether that is water) and its instance data. What follows reads them by
+        // place in the order, front to back.
         const CASTS: u8 = 0x80;
+        const SEEN_CLEAR: u8 = 0x20;
+        const WATER: u8 = 0x40;
         struct Seen {
             sphere: Vec4,
             mesh: MeshHandle,
@@ -1736,8 +1992,8 @@ impl Renderer {
         let seen: Vec<Seen> = self.jobs.par_map(&order, 256, |&i| {
             let it = &items[i as usize];
             let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
-            let casts = casts.get(it.material.0 as usize).copied().flatten();
-            let (Some(bound), Some(casts)) = (drawn, casts) else {
+            let look = looks.get(it.material.0 as usize).copied().flatten();
+            let (Some(bound), Some((casts, clear, water))) = (drawn, look) else {
                 return Seen {
                     sphere: Vec4::ZERO,
                     mesh: it.mesh,
@@ -1747,7 +2003,13 @@ impl Renderer {
                 };
             };
             let sphere = cull::world_sphere(bound, &it.transform);
-            let mut mask = cam_f.sees(sphere) as u8;
+            let seen = cam_f.sees(sphere);
+            let mut mask = match (seen, clear) {
+                (false, _) => 0,
+                (true, false) => 1,
+                (true, true) if water => SEEN_CLEAR | WATER,
+                (true, true) => SEEN_CLEAR,
+            };
             if casts {
                 mask |= CASTS;
                 for (c, f) in cascade_f.iter().enumerate() {
@@ -1770,7 +2032,26 @@ impl Renderer {
         });
         self.order_cache.1 = order;
         mark("seen");
-        stats.culled = seen.iter().filter(|v| v.mask & 1 == 0).count() as u32;
+        stats.culled = seen
+            .iter()
+            .filter(|v| v.mask & (1 | SEEN_CLEAR) == 0)
+            .count() as u32;
+        // The see-through items the eye sees, back to front (ADR 0028).
+        let far_first = back_to_front(
+            self.eye,
+            seen.iter()
+                .enumerate()
+                .filter(|(_, v)| v.mask & SEEN_CLEAR != 0)
+                .map(|(k, v)| (v.sphere, k as u32)),
+        );
+        let refracts = far_first
+            .iter()
+            .any(|&k| seen[k as usize].mask & WATER != 0);
+        let mut clear_pass: (Vec<u32>, Vec<Batch>) = (Vec::new(), Vec::new());
+        for &k in &far_first {
+            let s = &seen[k as usize];
+            add_to_batches(&mut clear_pass.0, &mut clear_pass.1, s.mesh, s.material, k);
+        }
         // Each pass's batches in a scan of its own, the passes side by side: the camera's
         // (bit 0 of an item's mask), then each shadow cascade's (bit 1 + c). A pass keeps the
         // place behind each of its instances; the instances themselves are copied once,
@@ -1840,13 +2121,14 @@ impl Renderer {
                 .collect()
         });
         mark("faces culled");
-        // The instance buffer: the camera's pass, each cascade's, each face's, then the
-        // skinned. A batch's start, counted from its pass's first instance, is moved to where
-        // that pass begins.
+        // The instance buffer: the camera's pass, each cascade's, the see-through items', each
+        // face's, then the skinned. A batch's start, counted from its pass's first instance, is
+        // moved to where that pass begins.
         let mut sources: Vec<u32> = Vec::new();
-        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(passes.len() + faces.len());
+        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(passes.len() + 1 + faces.len());
         for (pass, (slots, mut batches)) in passes
             .into_iter()
+            .chain(std::iter::once(clear_pass))
             .chain(per_light.into_iter().flatten())
             .enumerate()
         {
@@ -1863,6 +2145,7 @@ impl Renderer {
         let mut lists = lists.into_iter();
         let main = lists.next().unwrap_or_default();
         let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
+        let clear = lists.next().unwrap_or_default();
         let face_batches: Vec<Vec<Batch>> = lists.collect();
         mark("faces");
         // Skinned items follow, batched the same way; the palette offset rides in the
@@ -1968,6 +2251,8 @@ impl Renderer {
             shadow,
             faces: face_batches,
             skin: skin_batches,
+            clear,
+            refracts,
         }
     }
 
@@ -2020,6 +2305,7 @@ impl Renderer {
         self.sun_casts = light.sun_color.max_element() > 1e-3;
         let vp = setup.proj * setup.view;
         self.view_proj = vp;
+        self.eye = setup.position;
         let sun = light.sun_dir.normalize();
         let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
         for (i, m) in setup.cascades.iter().enumerate() {
@@ -2067,6 +2353,7 @@ impl Renderer {
                 light.cloud_height,
                 light.cloud_wind,
             ],
+            clock: [self.clock, 0.0, 0.0, 0.0],
         };
         self.ctx
             .queue
@@ -2152,6 +2439,7 @@ impl Renderer {
                 color: self.probe_gpu.face_view(face),
                 ssao_fov: None,
                 sprites: false,
+                clear: false,
             };
             let plan = record::Plan::new(&prep, &targets, 0, |a, b| self.same_buffers(a, b));
             let runs = plan.runs(self.record_jobs, self.jobs.threads());
@@ -2316,6 +2604,7 @@ impl Renderer {
             color: &self.targets.hdr_view,
             ssao_fov: Some(cam.fov_y),
             sprites: true,
+            clear: true,
         };
         let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len(), |a, b| {
             self.same_buffers(a, b)
@@ -2727,6 +3016,7 @@ mod tests {
             ("shadow_params", offset_of!(GlobalsU, shadow_params)),
             ("screen", offset_of!(GlobalsU, screen)),
             ("clouds", offset_of!(GlobalsU, clouds)),
+            ("clock", offset_of!(GlobalsU, clock)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -2735,10 +3025,102 @@ mod tests {
         }
     }
 
+    /// A material's uniform as pbr.wgsl lays out its `Material` (naga's layout, the module put
+    /// together as the renderer does) and as `add_material` writes it: the same size, every
+    /// member at the same offset.
+    #[test]
+    fn a_materials_uniform_matches_the_wgsl_layout() {
+        use std::mem::offset_of;
+        let src = format!(
+            "{}\n{}",
+            include_str!("shaders/common.wgsl"),
+            clear_source()
+        );
+        let module = naga::front::wgsl::parse_str(&src)
+            .unwrap_or_else(|e| panic!("clear: {}", e.emit_to_string(&src)));
+        let (_, ty) = module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some("Material"))
+            .expect("struct Material");
+        assert_eq!(
+            ty.inner.size(module.to_ctx()) as usize,
+            std::mem::size_of::<MaterialU>()
+        );
+        let naga::TypeInner::Struct { members, .. } = &ty.inner else {
+            panic!("Material is a struct");
+        };
+        let plate = offset_of!(MaterialU, plate);
+        let see = offset_of!(MaterialU, see);
+        let rust = [
+            ("base_color", offset_of!(MaterialU, base_color)),
+            ("emissive", offset_of!(MaterialU, emissive)),
+            ("params", offset_of!(MaterialU, params)),
+            ("uv_xform", offset_of!(MaterialU, uv_xform)),
+            ("plate", plate),
+            ("plate_run", plate + 16),
+            ("grime", plate + 32),
+            ("see_absorb", see),
+            ("see_scatter", see + 16),
+            ("see_shape", see + 32),
+        ];
+        assert_eq!(members.len(), rust.len(), "a member on one side only");
+        for (m, (name, offset)) in members.iter().zip(rust) {
+            assert_eq!(m.name.as_deref(), Some(name));
+            assert_eq!(m.offset as usize, offset, "{name}");
+        }
+    }
+
+    /// The see-through kinds as clear.wgsl reads them: opaque all zeros (no change to what pbr
+    /// reads), glass 1, water 2 with its parameters where the shader looks for them.
+    #[test]
+    fn a_surface_is_packed_as_clear_wgsl_reads_it() {
+        assert_eq!(Surface::Opaque.packed(), [[0.0; 4]; 3]);
+        assert_eq!(Surface::Glass.packed()[0][3], 1.0);
+        let w = Water {
+            absorb: Vec3::new(0.5, 0.2, 0.3),
+            scatter: Vec3::new(0.01, 0.06, 0.05),
+            refraction: 2.0,
+            ripple: 0.05,
+            ripple_length: 0.7,
+            contact: 0.04,
+            murk: 0.03,
+        };
+        assert_eq!(
+            Surface::Water(w).packed(),
+            [
+                [0.5, 0.2, 0.3, 2.0],
+                [0.01, 0.06, 0.05, 0.03],
+                [1.0, 0.05, 0.7, 0.04],
+            ],
+            "refraction kept to 0..1"
+        );
+        let wgsl = include_str!("shaders/clear.wgsl");
+        assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
+        assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());
+        assert!(!Surface::default().see_through());
+    }
+
+    /// See-through items are drawn furthest first, by their spheres' middles; a tie keeps the
+    /// batch order.
+    #[test]
+    fn see_through_items_are_drawn_back_to_front() {
+        let eye = Vec3::new(0.0, 1.0, 0.0);
+        let at = |x: f32, r: f32| Vec4::new(x, 1.0, 0.0, r);
+        let items = [
+            (at(2.0, 9.0), 0),
+            (at(-8.0, 0.1), 1),
+            (at(5.0, 1.0), 2),
+            (at(-2.0, 0.5), 3),
+        ];
+        assert_eq!(back_to_front(eye, items.into_iter()), vec![1, 2, 0, 3]);
+        assert!(back_to_front(eye, std::iter::empty()).is_empty());
+    }
+
     #[test]
     fn a_material_matches_the_wgsl_layout() {
-        // 4 vec4 + the plating's 3 vec4 (pbr.wgsl's Material).
-        assert_eq!(std::mem::size_of::<MaterialU>(), 7 * 16);
+        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 (pbr.wgsl's Material).
+        assert_eq!(std::mem::size_of::<MaterialU>(), 10 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,

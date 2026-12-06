@@ -8,9 +8,26 @@ pub(crate) struct Targets {
     pub depth_view: wgpu::TextureView,
     /// 1 where the nearest surface keeps the sea off (`LAYER_NO_SEA`).
     pub sea_mask_view: wgpu::TextureView,
+    /// The depth prepass's depth, copied before the lit pass draws the sea into it: what stands
+    /// behind the sea (the foam where it meets her, ADR 0021) and behind water (ADR 0028), which
+    /// a pass cannot read from the attachment it tests against (`copy_depth`).
+    pub scene_depth_view: wgpu::TextureView,
+    /// The HDR target as the lit pass left it (the opaque scene, the sea and the sky), copied
+    /// for water to read what is behind it (`copy_color`, ADR 0028).
+    pub scene_color_view: wgpu::TextureView,
 }
 
 impl Targets {
+    /// Copy the prepass depth for the sea and water to read.
+    pub fn copy_depth(&self, enc: &mut wgpu::CommandEncoder) {
+        copy_whole(enc, &self.depth_view, &self.scene_depth_view);
+    }
+
+    /// Copy the lit pass's HDR target for water to read.
+    pub fn copy_color(&self, enc: &mut wgpu::CommandEncoder) {
+        copy_whole(enc, &self.hdr_view, &self.scene_color_view);
+    }
+
     pub fn new(device: &wgpu::Device, w: u32, h: u32) -> Self {
         let make = |label, format, usage| {
             device
@@ -32,13 +49,23 @@ impl Targets {
                 .create_view(&Default::default())
         };
         let rt = wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING;
+        let copy = wgpu::TextureUsages::COPY_DST | wgpu::TextureUsages::TEXTURE_BINDING;
         Self {
-            hdr_view: make("hdr", HDR_FORMAT, rt),
-            // Copied for the sea to read (`OceanGpu::copy_depth`).
+            // Copied for water to read (`copy_color`).
+            hdr_view: make("hdr", HDR_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
+            // Copied for the sea and water to read (`copy_depth`).
             depth_view: make("depth", DEPTH_FORMAT, rt | wgpu::TextureUsages::COPY_SRC),
             sea_mask_view: make("sea mask", crate::SEA_MASK_FORMAT, rt),
+            scene_depth_view: make("scene depth", DEPTH_FORMAT, copy),
+            scene_color_view: make("scene colour", HDR_FORMAT, copy),
         }
     }
+}
+
+/// Copy the whole of one view's texture into another's, as large.
+fn copy_whole(enc: &mut wgpu::CommandEncoder, from: &wgpu::TextureView, to: &wgpu::TextureView) {
+    let (source, dest) = (from.texture(), to.texture());
+    enc.copy_texture_to_texture(source.as_image_copy(), dest.as_image_copy(), source.size());
 }
 
 /// The bloom mip chain at half resolution and down, with a bind group per pass.

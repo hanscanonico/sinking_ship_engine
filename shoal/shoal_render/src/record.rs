@@ -28,11 +28,15 @@ pub(crate) enum Pass {
     Cascade(usize),
     /// The depth prepass: a step per batch, then one for the skinned.
     Depth,
-    /// SSAO and its blurs, and the copy of the prepass depth the sea reads: one step.
+    /// SSAO and its blurs, and the copy of the prepass depth the sea and water read: one step.
     Ssao,
     /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
-    /// sprites.
+    /// sprites (when no see-through item is drawn).
     Lit,
+    /// The transparent pass (ADR 0028), when a see-through item is seen: the copy of the lit
+    /// pass's colour water reads (when water is seen) and a step per batch, back to front, then
+    /// one for the sprites.
+    Clear,
 }
 
 /// Where a frame's passes draw, and what they draw beside the items.
@@ -47,6 +51,16 @@ pub(crate) struct PassTargets<'a> {
     /// The camera's vertical field of view, when SSAO runs (a frame's, not a probe face's).
     pub ssao_fov: Option<f32>,
     pub sprites: bool,
+    /// Whether see-through items are drawn (a frame's, not a probe face's).
+    pub clear: bool,
+}
+
+impl PassTargets<'_> {
+    /// Whether the transparent pass is drawn over `prep`: the sprites are drawn there, after
+    /// the see-through items, rather than in the lit pass.
+    pub fn draws_clear(&self, prep: &Prepared) -> bool {
+        self.clear && !prep.clear.is_empty()
+    }
 }
 
 /// A frame's passes in order, each with its steps' range in the row, and every step's cost.
@@ -105,8 +119,19 @@ impl Plan {
         if t.ssao_fov.is_some() {
             plan.push(Pass::Ssao, [8]);
         }
-        let tail = 20 + 22 * skin + if t.sprites { 6 * sprite_runs as u32 } else { 0 };
+        let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
+        let clear = t.draws_clear(prep);
+        let tail = 20 + 22 * skin + if clear { 0 } else { sprites };
         plan.push(Pass::Lit, costs(&prep.main, 9).into_iter().chain([tail]));
+        if clear {
+            // The copy and the pass begun, each see-through batch, then the sprites.
+            plan.push(
+                Pass::Clear,
+                [10].into_iter()
+                    .chain(costs(&prep.clear, 9))
+                    .chain([2 + sprites]),
+            );
+        }
         plan
     }
 
@@ -221,8 +246,8 @@ impl Renderer {
                 Pass::Cascade(c) => self.record_cascade(enc, c, prep, steps, stats),
                 Pass::Depth => self.record_depth(enc, prep, t, steps, stats),
                 Pass::Ssao => {
-                    if self.ocean.is_some() {
-                        self.ocean_gpu.copy_depth(enc, t.depth);
+                    if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
+                        self.targets.copy_depth(enc);
                     }
                     self.ssao_gpu.encode(
                         &self.ctx.queue,
@@ -232,6 +257,7 @@ impl Renderer {
                     )
                 }
                 Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
+                Pass::Clear => self.record_clear(enc, prep, t, steps, stats),
             }
         }
     }
@@ -532,10 +558,81 @@ impl Renderer {
         pass.set_pipeline(&self.sky_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.draw(0..3, 0..1);
-        if t.sprites {
-            stats.sprite_runs = self.sprites_gpu.draw(&mut pass, &self.frame_bind_group);
-            stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
-            stats.draw_calls += stats.sprite_runs;
+        if t.sprites && !t.draws_clear(prep) {
+            self.record_sprites(&mut pass, stats);
+        }
+    }
+
+    fn record_sprites(&self, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
+        stats.sprite_runs = self.sprites_gpu.draw(pass, &self.frame_bind_group);
+        stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
+        stats.draw_calls += stats.sprite_runs;
+    }
+
+    /// Steps `steps` of the transparent pass (ADR 0028): first the copy of the lit pass's
+    /// colour water reads (when water is seen), then the see-through batches back to front over
+    /// the lit pass, then the sprites. Depth tested against the prepass and the sea, never
+    /// written.
+    fn record_clear(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        prep: &Prepared,
+        t: &PassTargets,
+        steps: Range<usize>,
+        stats: &mut FrameStats,
+    ) {
+        if steps.start == 0 && prep.refracts {
+            self.targets.copy_color(enc);
+        }
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("clear"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: t.color,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: t.depth,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+        // Step 0 is the copy; step 1 + b batch b; the last the sprites.
+        let batches = &prep.clear;
+        let (from, to) = (
+            steps.start.saturating_sub(1).min(batches.len()),
+            steps.end.saturating_sub(1).min(batches.len()),
+        );
+        if from < to {
+            pass.set_pipeline(&self.clear_pipeline);
+            pass.set_bind_group(0, &self.frame_bind_group, &[]);
+            pass.set_bind_group(2, &self.clear_group, &[]);
+            let mut material: Option<MaterialHandle> = None;
+            let mut bound = Bound::default();
+            for b in &batches[from..to] {
+                if material != Some(b.material) {
+                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                    material = Some(b.material);
+                }
+                let slot = self.mesh_slot(b.mesh);
+                let m = &slot.gpu;
+                bound.mesh(&mut pass, m);
+                draw(&mut pass, m, b);
+                stats.draw_calls += 1;
+                stats.instances += b.count;
+                stats.triangles += slot.triangles as u64 * b.count as u64;
+            }
+        }
+        if steps.end > batches.len() + 1 && t.sprites {
+            self.record_sprites(&mut pass, stats);
         }
     }
 }
