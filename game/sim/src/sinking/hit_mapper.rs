@@ -65,6 +65,12 @@ impl HitMapper {
         damage.left_open = hit.left_open.clone();
         Arc::new(damage)
     }
+
+    /// Weakens every watertight wall across her within some metres of either of a gash's ends (x, y, z aft then fore). Private in the C# and the Godot game, whose tests call it all the same (C# by reflection): here open to them.
+    #[doc(hidden)]
+    pub fn weaken(structure: &ShipStructure, within: f64, ends: &[f64], damage: &mut HitDamage) {
+        weaken(structure, within, ends, damage);
+    }
 }
 
 /// A hit's damage before its gash: its span within her hit zone, the rest as C#'s

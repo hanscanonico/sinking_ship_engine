@@ -8,6 +8,8 @@ mod common;
 mod box_barge;
 
 mod lamp_crossings;
+mod failures;
+mod iceberg_hit;
 mod must_sink;
 mod sink_timeline;
 mod titanic_sisters;
