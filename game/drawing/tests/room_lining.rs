@@ -216,3 +216,64 @@ fn a_point_is_in_the_room_over_whose_floor_and_under_whose_deckhead_it_stands() 
         "high over her"
     );
 }
+
+#[test]
+fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
+    use drawing::mesh_builder::{self, MeshBuilder};
+    use drawing::ship_drawing::{self, PAINTS};
+
+    let layout = common::ship("steamer");
+    let mut open = MeshBuilder::new(PAINTS);
+    ship_drawing::body(
+        &layout, &mut open, None, true, false, false, None, None, None, None, None,
+    );
+    let indoor = open.indoor.take().expect("an indoor builder");
+    let (vertices, paints) = indoor.to_mesh();
+    for paint in [
+        ShipPaint::Panelling,
+        ShipPaint::EngineWall,
+        ShipPaint::HoldLining,
+        ShipPaint::CabinWall,
+    ] {
+        assert!(!paints[paint.index()].is_empty(), "{paint:?} inside her");
+    }
+
+    // A triangle's middle is not quite its piece's, which the coat was asked of: at a room's
+    // end one may lie in no room, or one with no dado — a wheelhouse panelled to its deckhead.
+    // Every other lies wholly under its room's rail.
+    let mut linings = RoomLining::new(Arc::clone(&layout), None);
+    let point = |c: u32| glam::Vec3::from(vertices[c as usize].pos);
+    let mut held = 0;
+    for t in paints[ShipPaint::Panelling.index()].chunks(3) {
+        let (a, b, c) = (point(t[0]), point(t[1]), point(t[2]));
+        // Wound counter-clockwise to its front: the cross product is the way it looks.
+        let normal = (b - a).cross(c - a).normalize();
+        let room = linings.room_at(drawing::axes::to_sim(
+            (a + b + c) / 3.0 + normal * mesh_builder::PROBE,
+        ));
+        if room == -1 {
+            continue;
+        }
+        let room = room as usize;
+        let kind = linings.kinds()[room];
+        if room_lining::for_room(kind, &layout.rooms[room].name, CellKind::Accommodation)
+            .dado
+            .is_none()
+        {
+            continue;
+        }
+
+        held += 1;
+        let rail = (layout.rooms[room].floor_height + room_lining::DADO_HEIGHT) as f32;
+        // The rail itself, in the dado's paint, stands its moulding's half height over the line.
+        let top = a.y.max(b.y).max(c.y);
+        let proud = mesh_builder::RAIL_PROFILE[mesh_builder::RAIL_PROFILE.len() - 1].y;
+        assert!(
+            top <= rail + proud + 0.006,
+            "no dado over its rail in {}",
+            layout.rooms[room].name
+        );
+    }
+
+    assert!(held > 0, "a dado in a room with one");
+}
