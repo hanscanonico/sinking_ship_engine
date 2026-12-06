@@ -14,8 +14,8 @@ use drawing::fx_cue::Piece;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
-    Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    lumens_to_candela, DrawItem, Ice, LightKind, LocalLight, MaterialDesc, MaterialHandle,
+    MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 
 /// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).
@@ -119,11 +119,7 @@ impl SinkingGpu {
             emissive: FLASH * FLASH_GLOW,
             ..Default::default()
         });
-        let ice = r.add_material(&MaterialDesc {
-            base_color: Vec4::new(0.78, 0.86, 0.92, 1.0),
-            roughness: 0.45,
-            ..Default::default()
-        });
+        let ice = r.add_material(&ice_look());
         let splinter = upload(r, &drawing::deck_debris::DeckDebris::piece_mesh(), &[tread]);
         let chunk = upload(r, &drawing::deck_debris::DeckDebris::chunk_mesh(), &[deck]);
         let [plank, crate_, chair, belt] = drawing::flotsam::meshes();
@@ -236,17 +232,16 @@ impl SinkingGpu {
 
     /// The berg and its growlers' meshes.
     pub fn take_iceberg(&mut self, r: &mut Renderer, berg: &drawing::iceberg::Iceberg) {
-        let parts =
-            |r: &mut Renderer, (vertices, indices): (Vec<drawing::DrawVertex>, Vec<u32>)| {
-                if indices.is_empty() {
-                    return Vec::new();
-                }
-                let vertices: &[Vertex] = bytemuck::cast_slice(&vertices);
-                r.add_mesh_parts(vertices, &[&indices])
-                    .into_iter()
-                    .map(|mesh| (mesh, self.ice))
-                    .collect::<Parts>()
-            };
+        let parts = |r: &mut Renderer, (vertices, indices): (&[drawing::DrawVertex], &[u32])| {
+            if indices.is_empty() {
+                return Vec::new();
+            }
+            let vertices: &[Vertex] = bytemuck::cast_slice(vertices);
+            r.add_mesh_parts(vertices, &[indices])
+                .into_iter()
+                .map(|mesh| (mesh, self.ice))
+                .collect::<Parts>()
+        };
         let main = parts(r, berg.berg_mesh());
         let growlers = (0..berg.planner().floating().len())
             .map(|index| parts(r, berg.growler_mesh(index)))
@@ -426,6 +421,30 @@ impl SinkingGpu {
         }
 
         lights.extend(fire_lights(frame));
+    }
+}
+
+/// The berg's and its growlers' paint (ADR 0031): Shoal's ice over its fresh snow's white, its
+/// strengths `ice_carving`'s. Its meshes carry their curves and lay it out in metres.
+pub fn ice_look() -> MaterialDesc {
+    use drawing::ice_carving::*;
+    let [red, green, blue] = ICE_WHITE;
+    MaterialDesc {
+        base_color: Vec4::new(red, green, blue, 1.0),
+        roughness: ICE_ROUGHNESS,
+        normal_scale: 0.0,
+        ice: Some(Ice {
+            grain: ICE_GRAIN,
+            relief: ICE_RELIEF,
+            blue: ICE_BLUE,
+            glaze: ICE_GLAZE,
+            band: ICE_BAND,
+            wet: ICE_WET,
+            through: ICE_THROUGH,
+            snow: ICE_SNOW,
+            deep: Vec3::from(ICE_DEEP),
+        }),
+        ..Default::default()
     }
 }
 

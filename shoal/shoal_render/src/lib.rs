@@ -76,6 +76,8 @@ pub struct MaterialDesc {
     pub casts_shadow: bool,
     /// Riveted plate and its weathering laid over the material (ADR 0026); none by default.
     pub plating: Option<Plating>,
+    /// Ice laid over the material (ADR 0031); none by default. Over plating where both are.
+    pub ice: Option<Ice>,
 }
 
 /// Riveted steel plate laid over a material by its fragment stage (ADR 0026): no texture, so
@@ -125,6 +127,43 @@ impl Plating {
     }
 }
 
+/// An iceberg's ice laid over a material by its fragment stage (ADR 0031, ice.wgsl), over its
+/// base colour (the white of its fresh snow): snow on what faces up, granular (bumps `grain`
+/// metres across and finer, leaning its normal by `relief`) and rough; bare ice on steep and
+/// overhanging faces, smoother and toward `deep` by `glaze`; creases and crevasses toward `deep`
+/// by `blue`, shaded; wet up to `band` metres over the sea (world y = 0), darker by `wet` and
+/// smooth; and light coming through it, blue-green, by `through`. `snow` (0…1) is how much what
+/// faces up is snow. Strengths 0 to about 1.
+///
+/// Its mesh lays it out in metres on its `uv`, and carries each corner's curve in its tangent's
+/// w: 2 plus a number from −1 (deep in a crease) to 1 (a thin, sharp edge), its bitangent
+/// (n × t) along `v`. A material with ice has no normal map (`normal_scale` 0).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Ice {
+    pub grain: f32,
+    pub relief: f32,
+    pub blue: f32,
+    pub glaze: f32,
+    pub band: f32,
+    pub wet: f32,
+    pub through: f32,
+    pub snow: f32,
+    /// Linear colour.
+    pub deep: Vec3,
+}
+
+impl Ice {
+    /// As the material's uniform carries it, in plating's place (pbr.wgsl's `Material.plate`):
+    /// its grain negated, which no plating's strake is.
+    fn packed(&self) -> [[f32; 4]; 3] {
+        [
+            [-self.grain.max(1e-4), self.relief, self.blue, self.glaze],
+            [self.band, self.wet, self.through, self.snow],
+            self.deep.extend(0.0).into(),
+        ]
+    }
+}
+
 impl Default for MaterialDesc {
     fn default() -> Self {
         Self {
@@ -142,6 +181,7 @@ impl Default for MaterialDesc {
             uv_offset: [0.0, 0.0],
             casts_shadow: true,
             plating: None,
+            ice: None,
         }
     }
 }
@@ -519,10 +559,11 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
 
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
-        include_str!("shaders/plating.wgsl")
+        include_str!("shaders/plating.wgsl"),
+        include_str!("shaders/ice.wgsl")
     )
 }
 
@@ -1528,7 +1569,10 @@ impl Renderer {
                 m.occlusion_strength,
             ],
             uv_xform: [m.uv_scale[0], m.uv_scale[1], m.uv_offset[0], m.uv_offset[1]],
-            plate: Plating::packed(m.plating.as_ref()),
+            plate: m
+                .ice
+                .as_ref()
+                .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
         };
         let device = &self.ctx.device;
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -2759,6 +2803,33 @@ mod tests {
                 [7.5, 0.9, 1.0, 0.7],
                 [0.1, 0.2, 0.3, 0.6]
             ]
+        );
+    }
+
+    #[test]
+    fn ice_rides_in_platings_place_its_grain_negated() {
+        let ice = Ice {
+            grain: 0.05,
+            relief: 1.0,
+            blue: 0.8,
+            glaze: 0.6,
+            band: 1.0,
+            wet: 0.5,
+            through: 0.6,
+            snow: 1.0,
+            deep: Vec3::new(0.1, 0.2, 0.4),
+        };
+        assert_eq!(
+            ice.packed(),
+            [
+                [-0.05, 1.0, 0.8, 0.6],
+                [1.0, 0.5, 0.6, 1.0],
+                [0.1, 0.2, 0.4, 0.0]
+            ]
+        );
+        assert!(
+            Ice { grain: 0.0, ..ice }.packed()[0][0] < 0.0,
+            "never read as none"
         );
     }
 

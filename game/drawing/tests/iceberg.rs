@@ -3,6 +3,7 @@
 mod common;
 mod sinking_common;
 
+use drawing::ice_carving;
 use drawing::iceberg::{self, Iceberg};
 use drawing::iceberg_planner::{self as planner_mod, IcebergPlanner, Model};
 use sim::ship_layout::ShipLayout;
@@ -405,6 +406,118 @@ fn the_berg_of_a_match_is_drawn_at_sea_level() {
     assert!(shown.berg.origin.y.abs() < 1e-9, "on the sea");
     assert_eq!(shown.growlers.len(), berg.planner().floating().len());
     let (vertices, order) = berg.berg_mesh();
-    assert_eq!(vertices.len(), berg.planner().shape().len());
+    assert!(vertices.len() > berg.planner().shape().len(), "cut finer");
     assert_eq!(order.len(), vertices.len());
+}
+
+/// Every ship's berg and growlers as a match draws them.
+fn drawn_bergs() -> Vec<(String, Iceberg)> {
+    SHIPS
+        .iter()
+        .map(|&name| {
+            let (config, schedule) = sinking_common::sim(name, "1701");
+            let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model)
+                .unwrap_or_else(|| panic!("{name} is struck"));
+            (name.to_string(), berg)
+        })
+        .collect()
+}
+
+#[test]
+fn the_drawn_ice_is_carved_within_its_budget_and_faceted() {
+    for (name, berg) in drawn_bergs() {
+        let (vertices, _) = berg.berg_mesh();
+        let faces = vertices.len() / 3;
+        assert!(
+            faces <= ice_carving::BERG_TRIANGLES,
+            "{name}: {faces} faces"
+        );
+        assert!(faces > berg.planner().shape().len(), "{name}: cut finer");
+        // Facets: faces whose three corners face within half a degree of one another.
+        let near = |a: [f32; 3], b: [f32; 3]| {
+            a.iter().zip(&b).map(|(x, y)| x * y).sum::<f32>() > 0.5f32.to_radians().cos()
+        };
+        let flat = vertices
+            .chunks(3)
+            .filter(|c| near(c[0].normal, c[1].normal) && near(c[1].normal, c[2].normal))
+            .count();
+        assert!(flat * 4 > faces, "{name}: {flat} of {faces} faces flat");
+        for v in vertices {
+            assert!(v
+                .pos
+                .iter()
+                .chain(&v.normal)
+                .chain(&v.uv)
+                .all(|x| x.is_finite()));
+            let curve = v.tangent[3] - ice_carving::CARRIER;
+            assert!((-1.0..=1.0).contains(&curve), "{name}: curve {curve}");
+        }
+        // Mostly white: a crease or a vein of deep blue here and there.
+        let deep = vertices
+            .iter()
+            .filter(|v| v.tangent[3] < ice_carving::CARRIER - 0.5)
+            .count();
+        assert!(
+            deep * 10 < vertices.len(),
+            "{name}: {deep} deep blue corners"
+        );
+        let blue = vertices
+            .iter()
+            .filter(|v| v.tangent[3] < ice_carving::CARRIER - 0.3)
+            .count();
+        let edges = vertices
+            .iter()
+            .filter(|v| v.tangent[3] > ice_carving::CARRIER + 0.3)
+            .count();
+        assert!(blue > 0 && edges > 0, "{name}: creases and edges");
+        for index in 0..berg.planner().floating().len() {
+            let (growler, _) = berg.growler_mesh(index);
+            assert!(
+                growler.len() / 3 <= ice_carving::GROWLER_TRIANGLES,
+                "{name}"
+            );
+            assert!(!growler.is_empty());
+        }
+    }
+}
+
+#[test]
+fn the_carving_never_reaches_further_toward_her_and_keeps_the_spur() {
+    for (name, berg) in drawn_bergs() {
+        let p = berg.planner();
+        let reach = p.spur(0.0).z;
+        let front = p
+            .shape()
+            .iter()
+            .filter(|c| c.y >= 0.0 && c.z < reach - 1e-6)
+            .fold(f64::NEG_INFINITY, |m, c| m.max(c.z));
+        let (vertices, _) = berg.berg_mesh();
+        for v in vertices {
+            let z = v.pos[2] as f64;
+            if v.pos[1] >= 0.0 && z < reach - 1e-3 {
+                assert!(z <= front + 1e-3, "{name}: {z} past {front}");
+            }
+            assert!(z <= reach + 1e-3, "{name}: past the spur");
+        }
+        for y in [p.spur(-1e9).y, p.spur(1e9).y] {
+            let blade = vertices.iter().any(|v| {
+                v.pos[0].abs() < 1e-4
+                    && (v.pos[1] as f64 - y).abs() < 1e-3
+                    && (v.pos[2] as f64 - reach).abs() < 1e-3
+            });
+            assert!(blade, "{name}: the blade's end at {y} drawn where it is");
+        }
+    }
+}
+
+#[test]
+fn the_same_match_carves_the_same_ice() {
+    let (config, schedule) = sinking_common::sim("steamer", "1701");
+    let make = || Iceberg::make(&schedule, &config.ship, config.match_seed, &model).unwrap();
+    let (a, b) = (make(), make());
+    let bytes = |m: (&[drawing::DrawVertex], &[u32])| bytemuck::cast_slice::<_, u8>(m.0).to_vec();
+    assert_eq!(bytes(a.berg_mesh()), bytes(b.berg_mesh()));
+    for index in 0..a.planner().floating().len() {
+        assert_eq!(bytes(a.growler_mesh(index)), bytes(b.growler_mesh(index)));
+    }
 }

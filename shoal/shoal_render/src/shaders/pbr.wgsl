@@ -45,7 +45,8 @@ struct Material {
     params: vec4<f32>,            // metallic, roughness, normal scale, occlusion strength
     uv_xform: vec4<f32>,          // scale xy, offset zw
     // Riveted plate over it (plating.wgsl, ADR 0026): strake, seam, rows, rivet; length,
-    // frame, relief, weather; grime rgb, tide. A strake of 0 is none.
+    // frame, relief, weather; grime rgb, tide. A strake of 0 is none. A negative strake is ice
+    // (ice.wgsl, ADR 0031): -grain, relief, blue, glaze; band, wet, through, snow; deep rgb.
     plate: vec4<f32>,
     plate_run: vec4<f32>,
     grime: vec4<f32>,
@@ -198,7 +199,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base = base_s * mat.base_color;
     if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
-    let plated = plating_at(i.uv, normalize(i.normal));
+    let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     // A probe face has no SSAO of its own: the texture holds the last frame's.
     let ssao = select(
         textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r,
@@ -247,6 +248,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         col += (kd + spec) * g.sun_color.rgb * nl * sh;
     }
     col += local_light_radiance(i.clip.xy, i.view_z, i.world, n, normalize(i.normal), v, f0, diffuse_col, rough, i.layers);
+    col += plated.glow;
     // Ambient: SH irradiance for diffuse, the sky along the reflection for specular,
     // blurred towards irradiance as roughness grows.
     let irr = sh_irradiance(n);
