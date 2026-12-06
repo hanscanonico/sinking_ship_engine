@@ -55,6 +55,7 @@ pub mod room_space;
 pub mod room_text;
 pub mod room_walls;
 pub mod sail_rig;
+pub mod service_fittings;
 pub mod shell_lining;
 pub mod ship_drawing;
 pub mod ship_fittings;
