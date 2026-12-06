@@ -30,4 +30,4 @@ not touch a match of 16 seats or fewer.
   to her decks and apart, and to the same places every time.
 - A crowd's ticks cost what 128 bots cost, so they must not run between two frames on the
   main thread. ADR 0007 covers where they run instead.
-- Deep-cloning one built walk graph would cut the floors' 40 s of CPU. Done in ADR 0008.
+- Deep-cloning one built walk graph would cut the floors' 40 s of CPU. Done in ADR 0010.

@@ -1,4 +1,4 @@
-//! Bots whose floors are copied from her decks' walk graph built once (ADR 0008) play the
+//! Bots whose floors are copied from her decks' walk graph built once (ADR 0010) play the
 //! match bots that each built their own play, to the same digest.
 
 use shoal_jobs::JobPool;
@@ -18,7 +18,7 @@ use sim::vec3::Vec3;
 use std::sync::Arc;
 
 /// A runner of a config's match whose bots each build her decks' walk graph of their own, as
-/// every bot did before ADR 0008: nothing kept for them in the stock but her decks' Surfaces.
+/// every bot did before ADR 0010: nothing kept for them in the stock but her decks' Surfaces.
 fn built_own(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRunner {
     let profile = Arc::new(
         BotProfile::for_tier(&config.data_root, &config.bot_tier)

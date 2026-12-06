@@ -422,7 +422,7 @@ impl WalkGraph {
         graph
     }
 
-    /// The graph `new` builds over a Surfaces, made by copying one already built over another — of the same layout's shape and never honoured either (ShapeStock.DeckOf's like): its zones, portals, doorways and pieces read as they were read over that one, and nothing yet known of any pose, as `new` leaves it. Building reads only what a Surfaces is built with, never what a pose or a crate does to it, so the two are the same graph; the copy shares nothing that changes, and costs a small part of a build (ADR 0008). What `like` has been asked since it was built makes no difference.
+    /// The graph `new` builds over a Surfaces, made by copying one already built over another — of the same layout's shape and never honoured either (ShapeStock.DeckOf's like): its zones, portals, doorways and pieces read as they were read over that one, and nothing yet known of any pose, as `new` leaves it. Building reads only what a Surfaces is built with, never what a pose or a crate does to it, so the two are the same graph; the copy shares nothing that changes, and costs a small part of a build (ADR 0010). What `like` has been asked since it was built makes no difference.
     pub fn built_like(like: &WalkGraph, surfaces: Shared<Surfaces>) -> Self {
         let pieces = Shared::new(like.pieces.borrow().over(surfaces.clone()));
         let mut doors = like.doors.over(surfaces.clone());

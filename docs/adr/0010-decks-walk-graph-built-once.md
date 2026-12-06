@@ -1,4 +1,4 @@
-# 0008 — Her decks' walk graph is built once; each bot gets a copy
+# 0010 — Her decks' walk graph is built once; each bot gets a copy
 
 Status: accepted (2026-12-06)
 

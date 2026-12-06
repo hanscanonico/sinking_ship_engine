@@ -84,7 +84,7 @@ impl BotInputSource {
         ShapeStock::key("walk-like", 0)
     }
 
-    /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares her decks' in the stock (ShapeStock.DeckOf): a copy of the one built for them all (DecksLike), a small part of building it again (ADR 0008).
+    /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares her decks' in the stock (ShapeStock.DeckOf): a copy of the one built for them all (DecksLike), a small part of building it again (ADR 0010).
     pub fn decks_graph(config: &Arc<MatchConfig>) -> Shared<WalkGraph> {
         let like = Self::decks_like(config);
         Shared::new(WalkGraph::built_like(&like, Self::decks_surfaces(config)))

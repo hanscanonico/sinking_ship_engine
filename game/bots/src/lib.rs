@@ -56,7 +56,7 @@ pub fn config(ship: &str, seed: u64, seats: usize) -> Arc<MatchConfig> {
 
 /// A runner of a config's match, every seat a bot, its seats spread over `pool` when given:
 /// each bot's floors made side by side with the others' (their walk graph of her decks, built
-/// once, a third of a second on a liner, and copied for each: ADR 0008), then its thinking
+/// once, a third of a second on a liner, and copied for each: ADR 0010), then its thinking
 /// and its watching, tick after tick.
 /// What it makes is what `RunMatch::bots_only` makes in turn: each bot's world is its own,
 /// and its floors are what any one of them would have built (ShapeStock), so the match plays
@@ -71,7 +71,7 @@ pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> Matc
 /// A runner of a config's match whose seats given are played by their sources (a local
 /// player's, say) and every other seat by a bot of its config's tier, as C#'s MatchLoop fills
 /// them (BotInputSource.Fill): her decks' walk graph built once, the bots' floors copied
-/// from it side by side on `pool` (ADR 0008), and its seats asked and shown side by side on
+/// from it side by side on `pool` (ADR 0010), and its seats asked and shown side by side on
 /// it from then on.
 pub fn with_seats(
     config: &Arc<MatchConfig>,
@@ -88,7 +88,7 @@ pub fn with_seats(
         .filter(|seat| !seated.iter().any(|(taken, _)| taken == seat))
         .collect();
     if !bots.is_empty() {
-        // Her decks' walk graph built once, here, before the copies side by side (ADR 0008).
+        // Her decks' walk graph built once, here, before the copies side by side (ADR 0010).
         BotInputSource::decks_like(config);
     }
     let floors = pool.par_map(&bots, 1, |_| BotInputSource::floors_of(config));
