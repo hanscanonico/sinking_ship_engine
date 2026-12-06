@@ -1,0 +1,620 @@
+//! The settings, the session, the feed and the results: the Unity game's GameSettingsTests,
+//! SessionTallyTests and KnockoutFeedTests, and a played match's results.
+
+use std::path::{Path, PathBuf};
+
+use drawing::graphics_quality::{self, Preset};
+use shell::game_settings::{self, GameSettings, Window};
+use shell::knockout_feed::{self, KnockoutFeed};
+use shell::match_results::{self, ResultsAction, ResultsPress, ResultsScreen};
+use shell::session::{SessionPoints, SessionTally};
+use shell::{feed_text, KeyWords, Language, Seats, Words};
+use sim::bonus_kind::BonusKind;
+use sim::match_stats::MatchStats;
+use sim::player_state::Cause;
+use sim::sim_event::{EventKind, SimEvent};
+use sim::snapshot_field::Snapshot;
+use sim::vec4::Vec4;
+
+fn data_root() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../data")
+}
+
+/// A settings file of its own in the temp folder, gone when dropped.
+struct TempFile(PathBuf);
+
+impl TempFile {
+    fn new(tag: &str) -> TempFile {
+        let unique = format!(
+            "shell_{tag}_{}_{:?}.json",
+            std::process::id(),
+            std::thread::current().id()
+        )
+        .replace(['(', ')'], "");
+        TempFile(std::env::temp_dir().join(unique))
+    }
+
+    fn path(&self) -> &Path {
+        &self.0
+    }
+
+    fn write(&self, text: &str) {
+        std::fs::write(&self.0, text).unwrap();
+    }
+}
+
+impl Drop for TempFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
+    }
+}
+
+// ---- GameSettingsTests ----
+
+#[test]
+fn none_saved_is_the_godot_games_defaults() {
+    let file = TempFile::new("defaults");
+    let settings = GameSettings::read(file.path());
+    assert_eq!(settings.master, 0.8);
+    assert_eq!(settings.music, 0.6);
+    assert_eq!(settings.effects, 1.0);
+    assert_eq!(settings.mouse_deg_per_pixel, 0.12);
+    assert_eq!(settings.fov_deg, 90.0);
+    assert!(!settings.invert_y);
+    assert!(settings.vsync);
+    assert_eq!(
+        settings.language, "",
+        "the system's until the player picks one"
+    );
+}
+
+#[test]
+fn saved_settings_read_back() {
+    let file = TempFile::new("saved");
+    let mut settings = GameSettings {
+        music: 0.25,
+        invert_y: true,
+        fov_deg: 100.0,
+        window: Window::Windowed,
+        ..GameSettings::default()
+    };
+    settings.save(file.path()).unwrap();
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.music, 0.25);
+    assert!(read.invert_y);
+    assert_eq!(read.fov_deg, 100.0);
+    assert_eq!(read.window, Window::Windowed);
+}
+
+#[test]
+fn a_setting_out_of_its_range_is_kept_to_it() {
+    let file = TempFile::new("range");
+    file.write("{\"master\": 4, \"fovDeg\": 10, \"mouseDegPerPixel\": -1, \"window\": 9}");
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.master, 1.0);
+    assert_eq!(read.fov_deg, game_settings::FOV_MIN);
+    assert_eq!(read.mouse_deg_per_pixel, game_settings::MOUSE_MIN);
+    assert_eq!(read.window, Window::Borderless);
+}
+
+#[test]
+fn a_file_that_is_not_settings_is_the_defaults() {
+    let file = TempFile::new("garbage");
+    file.write("not json at all");
+    assert_eq!(GameSettings::read(file.path()).music, 0.6);
+}
+
+#[test]
+fn the_graphics_are_the_games_own_until_picked() {
+    let file = TempFile::new("graphics");
+    let settings = GameSettings::read(file.path());
+    assert_eq!(settings.quality, game_settings::AUTOMATIC);
+    assert_eq!(settings.render_scale, game_settings::AUTOMATIC as f32);
+    assert_eq!(
+        settings.preset(),
+        Preset::High,
+        "the look as tuned, on a desktop"
+    );
+    assert_eq!(settings.render_scale(), 1.0);
+    assert_eq!(settings.max_fps, 0, "no cap");
+    assert!(settings.show_fps, "the Godot game's default");
+}
+
+#[test]
+fn a_preset_brings_its_render_scale_until_one_is_picked() {
+    let mut settings = GameSettings {
+        quality: Preset::Low as i32,
+        ..GameSettings::default()
+    };
+    assert_eq!(settings.render_scale(), 0.5);
+    settings.render_scale = 0.8;
+    assert_eq!(
+        settings.render_scale(),
+        0.8,
+        "the player's over the preset's"
+    );
+    settings.quality = Preset::High as i32;
+    assert_eq!(settings.render_scale(), 0.8);
+}
+
+#[test]
+fn graphics_out_of_their_range_are_kept_to_them() {
+    let file = TempFile::new("graphics_range");
+    file.write("{\"quality\": 9, \"renderScale\": 0.1, \"maxFps\": 75}");
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.preset(), Preset::High);
+    assert_eq!(read.render_scale, graphics_quality::SCALE_MIN);
+    assert_eq!(read.max_fps, 0, "a cap not on offer is none");
+    file.write("{\"quality\": -7, \"renderScale\": 0.73, \"maxFps\": 144}");
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.quality, game_settings::AUTOMATIC);
+    assert_eq!(read.render_scale, 0.75, "to the nearest 5 %");
+    assert_eq!(read.max_fps, 144);
+}
+
+#[test]
+fn saved_graphics_read_back() {
+    let file = TempFile::new("graphics_saved");
+    GameSettings {
+        quality: 1,
+        render_scale: 0.6,
+        max_fps: 60,
+        show_fps: false,
+        ..GameSettings::default()
+    }
+    .save(file.path())
+    .unwrap();
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.preset(), Preset::Medium);
+    assert_eq!(read.render_scale(), 0.6);
+    assert_eq!(read.max_fps, 60);
+    assert!(!read.show_fps);
+}
+
+#[test]
+fn the_language_is_saved_with_the_other_settings() {
+    let file = TempFile::new("language");
+    GameSettings {
+        language: "es".into(),
+        ..GameSettings::default()
+    }
+    .save(file.path())
+    .unwrap();
+    assert_eq!(GameSettings::read(file.path()).language, "es");
+    GameSettings {
+        language: "klingon".into(),
+        ..GameSettings::default()
+    }
+    .save(file.path())
+    .unwrap();
+    assert_eq!(
+        GameSettings::read(file.path()).language,
+        "",
+        "a language not on offer is none"
+    );
+}
+
+#[test]
+fn the_time_of_day_is_one_on_offer() {
+    let file = TempFile::new("dusk");
+    file.write("{\"timeOfDay\": \"dusk\"}");
+    assert_eq!(GameSettings::read(file.path()).time_of_day, "dusk");
+    file.write("{\"timeOfDay\": \"midnight\"}");
+    assert_eq!(GameSettings::read(file.path()).time_of_day, "afternoon");
+}
+
+// ---- SessionTallyTests ----
+
+const NAMES: [&str; 4] = ["You", "Bot 1", "Bot 2", "Bot 3"];
+
+fn names() -> Vec<String> {
+    NAMES.iter().map(|name| name.to_string()).collect()
+}
+
+fn table() -> SessionPoints {
+    SessionPoints::load(&data_root())
+}
+
+fn row(points: &SessionPoints, seats: i32) -> Vec<i32> {
+    (1..=seats)
+        .map(|place| points.for_place(place, seats))
+        .collect()
+}
+
+fn seat_out(tick: i32, seat: i32, place: i32, credit: i32) -> SimEvent {
+    SimEvent::seat_out(tick, seat, place, Cause::Cold, credit, -1)
+}
+
+/// Stats of a match ended with these seats placed 1st, 2nd, … in turn.
+fn ended(order: &[i32]) -> MatchStats {
+    let mut stats = MatchStats::new(order.len() as i32, 0);
+    let mut events = Vec::new();
+    for at in (1..order.len()).rev() {
+        events.push(seat_out(90 + at as i32, order[at], at as i32 + 1, -1));
+    }
+    events.push(SimEvent::match_ended(120, order[0]));
+    stats.add(&events);
+    stats
+}
+
+fn rows(tally: &SessionTally) -> Vec<String> {
+    tally
+        .standings()
+        .iter()
+        .map(|line| format!("{} {} {}", line.name, line.points, line.rank))
+        .collect()
+}
+
+#[test]
+fn the_points_table_is_data_and_valid() {
+    let points = table();
+    assert!(points.problems().is_empty());
+    assert_eq!(points.by_place, [10, 7, 5, 4, 3, 2, 1, 0]);
+}
+
+#[test]
+fn a_full_match_reads_the_table_straight() {
+    assert_eq!(row(&table(), 8), [10, 7, 5, 4, 3, 2, 1, 0]);
+}
+
+#[test]
+fn fewer_seats_spread_over_the_table() {
+    let points = table();
+    assert_eq!(row(&points, 1), [10], "alone, the win is the top");
+    assert_eq!(row(&points, 2), [10, 0]);
+    assert_eq!(row(&points, 4), [10, 5, 2, 0]);
+    assert_eq!(row(&points, 6), [10, 7, 4, 3, 1, 0]);
+    assert_eq!(
+        points.for_place(0, 4),
+        0,
+        "a seat never placed earns nothing"
+    );
+}
+
+#[test]
+fn a_bad_table_says_so() {
+    let bad = |by_place: Vec<i32>| SessionPoints { by_place }.problems().len();
+    assert_eq!(bad(vec![5, 7, 0]), 1, "a worse place worth more");
+    assert_eq!(bad(vec![3, -1]), 1, "negative points");
+    assert_eq!(bad(vec![]), 1, "no places");
+}
+
+#[test]
+fn three_matches_add_up_by_name() {
+    let mut tally = SessionTally::new(table());
+    tally.begin(4, false);
+    tally.count(&ended(&[0, 1, 2, 3]), &names());
+    tally.begin(4, true);
+    tally.count(&ended(&[2, 0, 1, 3]), &names());
+    tally.begin(4, true);
+    tally.count(&ended(&[0, 2, 3, 1]), &names());
+    assert_eq!(tally.matches(), 3);
+    assert_eq!(
+        rows(&tally),
+        ["You 25 1", "Bot 2 17 2", "Bot 1 7 3", "Bot 3 2 4"],
+        "most points first"
+    );
+}
+
+#[test]
+fn level_points_share_a_rank() {
+    let mut tally = SessionTally::new(table());
+    tally.begin(2, false);
+    tally.count(&ended(&[0, 1]), &names());
+    tally.begin(2, true);
+    tally.count(&ended(&[1, 0]), &names());
+    assert_eq!(
+        rows(&tally),
+        ["You 10 1", "Bot 1 10 1"],
+        "in the order first counted"
+    );
+}
+
+#[test]
+fn a_match_not_ended_counts_nothing() {
+    let mut tally = SessionTally::new(table());
+    tally.begin(2, false);
+    tally.count(&MatchStats::new(2, 0), &names());
+    assert_eq!(tally.matches(), 0);
+}
+
+#[test]
+fn a_new_play_or_the_menu_starts_a_new_session() {
+    let mut tally = SessionTally::new(table());
+    tally.begin(4, false);
+    tally.count(&ended(&[0, 1, 2, 3]), &names());
+    tally.begin(4, false);
+    assert_eq!(tally.matches(), 0, "a Play is a new session");
+    assert!(tally.standings().is_empty());
+    tally.count(&ended(&[0, 1, 2, 3]), &names());
+    tally.reset();
+    assert_eq!(tally.matches(), 0, "the menu ends it");
+    assert!(tally.standings().is_empty());
+}
+
+#[test]
+fn another_seat_count_starts_a_new_session() {
+    let mut tally = SessionTally::new(table());
+    tally.begin(4, false);
+    tally.count(&ended(&[0, 1, 2, 3]), &names());
+    tally.begin(2, true);
+    assert_eq!(tally.matches(), 0, "a rematch of other seats starts afresh");
+    tally.count(&ended(&[1, 0]), &names());
+    assert_eq!(rows(&tally), ["Bot 1 10 1", "You 0 2"]);
+    tally.count(&ended(&[0, 1, 2, 3]), &names());
+    assert_eq!(
+        tally.matches(),
+        1,
+        "a match of other seats counted is a new session too"
+    );
+}
+
+#[test]
+fn the_out_plate_is_due_once_the_seat_is_out_and_the_match_goes_on() {
+    let mut stats = MatchStats::new(4, 0);
+    assert!(!match_results::out_due(Some(&stats), 0), "still in");
+    stats.add(&[seat_out(90, 0, 4, -1)]);
+    assert!(
+        match_results::out_due(Some(&stats), 0),
+        "out, the match going on"
+    );
+    assert!(
+        !match_results::out_due(Some(&stats), 1),
+        "another seat still in"
+    );
+    assert!(
+        !match_results::out_due(Some(&stats), -1),
+        "nobody played: a watcher's match"
+    );
+    assert!(!match_results::out_due(None, 0));
+    stats.add(&[
+        seat_out(95, 2, 3, -1),
+        seat_out(97, 3, 2, -1),
+        SimEvent::match_ended(120, 1),
+    ]);
+    assert!(
+        !match_results::out_due(Some(&stats), 0),
+        "the match over: the results' turn"
+    );
+}
+
+#[test]
+fn a_press_is_heard_once_the_guard_is_past_and_only_where_it_does_something() {
+    let mut screen = ResultsScreen::new();
+    screen.update(10.0, true, false);
+    assert!(screen.out_up());
+    assert_eq!(
+        screen.press(10.2, ResultsPress::Pause, false, false),
+        None,
+        "inside the guard"
+    );
+    assert_eq!(
+        screen.press(11.0, ResultsPress::Quit, false, false),
+        None,
+        "the out plate has no quit"
+    );
+    assert_eq!(
+        screen.press(11.0, ResultsPress::Pause, false, false),
+        Some(ResultsAction::Watch)
+    );
+    assert!(!screen.out_up(), "watching on closes it");
+    screen.update(12.0, true, false);
+    assert!(!screen.out_up(), "offered once a match");
+    screen.update(20.0, false, true);
+    assert!(screen.shown());
+    assert_eq!(screen.press(20.5, ResultsPress::Again, false, false), None);
+    assert_eq!(
+        screen.press(21.0, ResultsPress::Again, false, true),
+        None,
+        "not while her sinking is worked out"
+    );
+    assert_eq!(
+        screen.press(21.0, ResultsPress::WatchReplay, false, false),
+        None,
+        "no replay to watch"
+    );
+    assert_eq!(
+        screen.press(21.0, ResultsPress::WatchReplay, true, false),
+        Some(ResultsAction::WatchReplay)
+    );
+    assert_eq!(
+        screen.press(21.0, ResultsPress::Again, false, false),
+        Some(ResultsAction::Again)
+    );
+}
+
+// ---- KnockoutFeedTests ----
+
+const COLD: Cause = Cause::Cold;
+
+fn out_line(names: &[&str], out: i32, credit: i32, own: i32, cause: Cause, aboard: bool) -> String {
+    let names: Vec<String> = names.iter().map(|name| name.to_string()).collect();
+    feed_text::out(
+        &Language::english(),
+        &names,
+        out,
+        credit,
+        own,
+        cause,
+        aboard,
+    )
+}
+
+#[test]
+fn a_line_names_the_shover_and_the_shoved() {
+    assert_eq!(
+        out_line(&NAMES, 3, 2, 0, COLD, false),
+        "Bot 2 shoved Bot 3 into the sea"
+    );
+    assert_eq!(
+        out_line(&NAMES, 3, -1, 0, COLD, false),
+        "Bot 3 went into the sea"
+    );
+    assert_eq!(
+        out_line(&NAMES, 3, 0, 0, COLD, false),
+        "You shoved Bot 3 into the sea"
+    );
+    assert_eq!(
+        out_line(&NAMES, 0, 1, 0, COLD, false),
+        "Bot 1 shoved you into the sea"
+    );
+    assert_eq!(
+        out_line(&NAMES, 0, -1, 0, COLD, false),
+        "You went into the sea"
+    );
+}
+
+#[test]
+fn you_is_the_own_seat_whatever_its_name() {
+    let named = ["Ann", "Bob", "Bea", "Di"];
+    assert_eq!(
+        out_line(&named, 0, 2, 2, COLD, false),
+        "You shoved Ann into the sea"
+    );
+    assert_eq!(
+        out_line(&named, 2, 1, 2, COLD, false),
+        "Bob shoved you into the sea"
+    );
+    assert_eq!(
+        out_line(&named, 2, -1, 2, COLD, false),
+        "You went into the sea"
+    );
+    assert_eq!(
+        out_line(&named, 2, 1, -1, COLD, false),
+        "Bob shoved Bea into the sea",
+        "a watcher has no own seat"
+    );
+}
+
+#[test]
+fn a_seat_out_with_her_went_down_with_her() {
+    assert_eq!(
+        out_line(&NAMES, 0, -1, 0, Cause::WithHer, false),
+        "You went down with her"
+    );
+    assert_eq!(
+        out_line(&NAMES, 3, 1, 0, Cause::WithHer, false),
+        "Bot 3 went down with her",
+        "whoever shoved it last"
+    );
+}
+
+#[test]
+fn a_seat_out_aboard_is_the_colds() {
+    assert_eq!(out_line(&NAMES, 0, -1, 0, COLD, true), "The cold got you");
+    assert_eq!(out_line(&NAMES, 1, -1, 0, COLD, true), "The cold got Bot 1");
+    assert_eq!(
+        out_line(&NAMES, 0, -1, 0, COLD, false),
+        "You went into the sea"
+    );
+    assert_eq!(
+        out_line(&NAMES, 0, 1, 0, COLD, true),
+        "Bot 1 shoved you into the sea",
+        "a shove keeps its credit"
+    );
+}
+
+#[test]
+fn a_seat_out_of_breath_drowned() {
+    for aboard in [false, true] {
+        assert_eq!(
+            out_line(&NAMES, 0, -1, 0, Cause::Drowned, aboard),
+            "You drowned"
+        );
+        assert_eq!(
+            out_line(&NAMES, 1, -1, 0, Cause::Drowned, aboard),
+            "Bot 1 drowned"
+        );
+    }
+    assert_eq!(
+        out_line(&NAMES, 1, 2, 0, Cause::Drowned, false),
+        "Bot 2 shoved Bot 1 into the sea"
+    );
+}
+
+#[test]
+fn a_bonus_names_its_kind_and_its_room_or_who_took_it() {
+    let en = Language::english();
+    let kind = BonusKind {
+        title: "Double life".into(),
+        mark: Vec4::new(0.2, 0.4, 1.0, 1.0),
+        ..BonusKind::default()
+    };
+    let named: Vec<String> = ["Ann", "Bob", "Bea", "Di"]
+        .iter()
+        .map(|n| n.to_string())
+        .collect();
+    assert_eq!(
+        feed_text::came(&en, &kind, "engine_room"),
+        "Double life: Engine Room"
+    );
+    assert_eq!(
+        feed_text::taken(&en, &names(), 0, 0, &kind),
+        "You took Double life"
+    );
+    assert_eq!(
+        feed_text::taken(&en, &named, 3, 0, &kind),
+        "Di took Double life"
+    );
+    let ink = knockout_feed::ink(&kind);
+    assert!((ink[2] - 1.0).abs() < 1e-6);
+    assert!(
+        (ink[0] - (0.2 + 0.8 * knockout_feed::INK_LIGHTER)).abs() < 1e-6,
+        "its mark, lightened"
+    );
+}
+
+#[test]
+fn lines_stand_four_at_most_and_fade_and_go() {
+    let en = Language::english();
+    let keys = KeyWords::keyboard(&en);
+    let seats = Seats::offline();
+    let words = Words::new(&en, &keys, &seats);
+    let snapshot = Snapshot::new();
+    let out = |seat: i32, credit: i32| seat_out(100, seat, 0, credit);
+    let texts = |feed: &KnockoutFeed| -> Vec<String> {
+        feed.lines().iter().map(|l| l.text.clone()).collect()
+    };
+    let mut feed = KnockoutFeed::new();
+    feed.add(&words, None, &snapshot, &[out(2, 1)]);
+    assert!(feed.lines().is_empty(), "nothing before a match is set up");
+    feed.setup_named(names(), 0);
+    feed.add(
+        &words,
+        None,
+        &snapshot,
+        &[out(2, 1), SimEvent::new(EventKind::Landed, 10, 3)],
+    );
+    assert_eq!(
+        texts(&feed),
+        ["Bot 1 shoved Bot 2 into the sea"],
+        "from SeatOut only"
+    );
+    feed.add(
+        &words,
+        None,
+        &snapshot,
+        &[out(3, -1), out(1, 0), out(0, 3), out(2, -1)],
+    );
+    assert_eq!(
+        texts(&feed),
+        [
+            "Bot 3 went into the sea",
+            "You shoved Bot 1 into the sea",
+            "Bot 3 shoved you into the sea",
+            "Bot 2 went into the sea"
+        ],
+        "the newest at the bottom, four at most"
+    );
+    feed.tick(knockout_feed::LINE_SECONDS - 0.5);
+    assert_eq!(feed.lines().len(), 4, "standing still");
+    assert!(
+        (feed.lines()[0].opacity() - 0.5).abs() < 1e-4,
+        "fading over its last second"
+    );
+    feed.tick(0.6);
+    assert!(feed.lines().is_empty(), "gone once it has stood its time");
+    feed.add(&words, None, &snapshot, &[out(3, -1)]);
+    feed.setup_named(names(), 0);
+    assert!(feed.lines().is_empty(), "a new match clears it");
+}

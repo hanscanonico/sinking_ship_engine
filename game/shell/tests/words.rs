@@ -1,6 +1,9 @@
 //! The language and what the HUD, the dials, the results and the menu say: the Unity game's
 //! LanguageTests, HudTextTests, DialTextTests, ResultsTextTests and MenuTextTests.
 
+// The Unity tests' 3.14 is a heel, not pi.
+#![allow(clippy::approx_constant)]
+
 use std::path::PathBuf;
 
 use shell::language::{self, Language};

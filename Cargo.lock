@@ -1928,9 +1928,8 @@ name = "shell"
 version = "0.1.0"
 dependencies = [
  "bots",
- "glam",
+ "drawing",
  "indexmap",
- "serde",
  "serde_json",
  "sim",
 ]

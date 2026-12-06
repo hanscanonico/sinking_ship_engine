@@ -7,18 +7,27 @@
 //! | [`language`], [`po_catalog`] | `Language`, `PoCatalog` (`UiWords` is the client's: it words what the menus' models list) |
 //! | [`keys`] | what `InputPrompts.Word`/`.Both` say, handed in by the client's bindings |
 //! | [`hud_text`], [`dial_text`], [`feed_text`], [`results_text`], [`menu_text`] | `HudText`, `DialText`, `FeedText`, `ResultsText`, `MenuText` |
+//! | [`knockout_feed`] | `KnockoutFeed` |
+//! | [`match_results`] | `MatchResults` |
+//! | [`game_settings`] | `GameSettings` |
+//! | [`session`] | `SessionPoints`, `SessionTally` |
 
 #![warn(missing_docs)]
 
 pub mod dial_text;
 pub mod feed_text;
+pub mod game_settings;
 pub mod hud_text;
 pub mod keys;
+pub mod knockout_feed;
 pub mod language;
+pub mod match_results;
 pub mod menu_text;
 pub mod po_catalog;
 pub mod results_text;
+pub mod session;
 
+pub use game_settings::GameSettings;
 pub use hud_text::{Seats, Words};
 pub use keys::KeyWords;
 pub use language::{Arg, Language};
