@@ -88,6 +88,7 @@ fn apart(layout: &ShipLayout) -> DrawnApart {
     DrawnApart {
         platforms: (0..layout.platforms.len()).filter(|i| i % 9 == 4).collect(),
         blockers: (0..layout.blockers.len()).filter(|i| i % 13 == 6).collect(),
+        ..Default::default()
     }
 }
 
