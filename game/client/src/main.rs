@@ -113,6 +113,8 @@ struct Play {
     dressed: Option<(String, i32)>,
     /// Frames shown since the start.
     shown: u64,
+    /// The frame the first match was made on, for the frame times at exit (0: none yet).
+    made_on: Arc<std::sync::atomic::AtomicU64>,
     /// Save the frame of this number to this file (`--grab N path`).
     grab: Option<(u64, String)>,
 }
@@ -342,6 +344,12 @@ impl Game for Play {
                     STARTED.get().map_or(0.0, |t| t.elapsed().as_secs_f64())
                 );
                 self.free = game.local_seat < 0;
+                let _ = self.made_on.compare_exchange(
+                    0,
+                    self.shown.max(1),
+                    std::sync::atomic::Ordering::Relaxed,
+                    std::sync::atomic::Ordering::Relaxed,
+                );
                 self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
                 self.lit = -1;
             });
@@ -762,6 +770,7 @@ fn main() {
         sinking: None,
         spray: None,
         shown: 0,
+        made_on: Arc::default(),
         grab: arg("--grab").and_then(|n| n.parse().ok()).and_then(|n| {
             let i = args.iter().position(|a| a == "--grab")?;
             Some((n, args.get(i + 2)?.clone()))
@@ -892,6 +901,7 @@ fn main() {
         return;
     }
     let steps = Some(Arc::clone(&play.steps));
+    let made_on = Arc::clone(&play.made_on);
     let times = shoal_app::run(
         AppConfig {
             title: "Last One Dry".into(),
@@ -902,6 +912,18 @@ fn main() {
     );
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
+    // The match's frames alone: from a second after it was made, its load and first frames
+    // (her pieces' bodies uploaded, the shadows' first fill) left out.
+    let made = made_on.load(std::sync::atomic::Ordering::Relaxed) as usize;
+    if made > 0 {
+        let playing = times.since(made + 60);
+        let (med, p99, max) = playing.summary();
+        println!(
+            "frames playing: {} from frame {}, median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms",
+            playing.frames.len(),
+            made + 60
+        );
+    }
     if let Some(steps) = steps {
         let mut steps = steps.lock().unwrap().clone();
         steps.sort_by(f32::total_cmp);

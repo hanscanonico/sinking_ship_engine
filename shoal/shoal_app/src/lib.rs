@@ -102,6 +102,13 @@ pub struct FrameTimes {
 }
 
 impl FrameTimes {
+    /// The frames from the `first`th on (none if there are not so many).
+    pub fn since(&self, first: usize) -> FrameTimes {
+        FrameTimes {
+            frames: self.frames.get(first..).unwrap_or_default().to_vec(),
+        }
+    }
+
     /// (median, p99, max) in milliseconds.
     pub fn summary(&self) -> (f32, f32, f32) {
         if self.frames.is_empty() {

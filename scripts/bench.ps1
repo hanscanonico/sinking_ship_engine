@@ -96,9 +96,9 @@ if (-not $SkipGpu) {
             if ($LASTEXITCODE -ne 0) { Write-Warning "the game exited with $LASTEXITCODE at $seats seats" }
             $text = Get-Content $log -Raw
             $load = Get-Number $text 'match made:.*?([\d.]+) s since start'
-            $fMed = Get-Number $text 'frames: median ([\d.]+) ms'
-            $fP99 = Get-Number $text 'frames: .*p99 ([\d.]+) ms'
-            $fMax = Get-Number $text 'frames: .*max ([\d.]+) ms'
+            $fMed = Get-Number $text 'frames playing: .*?median ([\d.]+) ms'
+            $fP99 = Get-Number $text 'frames playing: .*?p99 ([\d.]+) ms'
+            $fMax = Get-Number $text 'frames playing: .*?max ([\d.]+) ms'
             $ticks = Get-Number $text 'ticks: (\d+) stepped'
             $tMed = Get-Number $text 'ticks: .*median ([\d.]+) ms'
             $tP99 = Get-Number $text 'ticks: .*p99 ([\d.]+) ms'
