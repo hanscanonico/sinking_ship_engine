@@ -630,6 +630,39 @@ mod tests {
         assert!(!kit.has("no_such_part"));
     }
 
+    /// The game's way in, the baked cache, gives the glTF's own pieces and the textures its
+    /// finishes use (one small model, baked uncompressed into a cache of its own).
+    #[test]
+    fn the_baked_kit_is_the_read_one_with_its_textures() {
+        let glb = models_dir().join("anchors.glb");
+        let cache = std::env::temp_dir().join(format!("kit-test-{}", std::process::id()));
+        let options = BakeOptions {
+            compress: false,
+            ..BakeOptions::default()
+        };
+        let (library, _) =
+            bake::load_or_bake(std::slice::from_ref(&glb), &cache, options).expect("baked");
+        let baked = ModelKit::from_library(library);
+        let _ = std::fs::remove_dir_all(&cache);
+        let read = kit();
+        let part = baked.at(baked.part("stowed_anchor").expect("an anchor"));
+        let same = read.at(read.part("stowed_anchor").expect("an anchor"));
+        assert_eq!(part.pieces.len(), same.pieces.len());
+        for (a, b) in part.pieces.iter().zip(&same.pieces) {
+            assert_eq!(a.finish, b.finish);
+            assert_eq!(a.indices, b.indices);
+            assert_eq!(a.points, b.points);
+        }
+        // Painted iron carries its set's three maps, which the kit keeps for the GPU.
+        let iron = baked.finish_look(Finish::Iron).expect("iron");
+        assert!(iron.base_color.is_some() && iron.orm.is_some() && iron.normal.is_some());
+        assert_eq!(
+            textures_of(&baked, Finish::Iron),
+            [iron.base_color, iron.normal, iron.orm]
+        );
+        assert!(baked.texture_count() >= 3);
+    }
+
     #[test]
     fn a_mirrored_piece_winds_the_other_way() {
         let piece = Piece::new(
