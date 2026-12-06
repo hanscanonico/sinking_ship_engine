@@ -6,7 +6,9 @@
 //! `cargo run --release -p shoal_render --example record -- [chunks] [fittings] [lamps] [places] [width] [height] [shots]`
 //!
 //! `SHOAL_FALLBACK_ADAPTER=1` runs it on the software adapter (WARP), without the GPU;
-//! `SHOAL_PROFILE=1` prints each run's share every 60th frame.
+//! `SHOAL_PROFILE=1` prints each run's share every 60th frame. `SHOAL_RECORD_DUMP=dir` writes
+//! each shot's bytes there (`place{k}_{n}.rgba`, n 0 and 1 serial, 2 parallel), to compare two
+//! builds byte for byte (ADR 0040).
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
@@ -190,6 +192,10 @@ fn main() {
             r.record_jobs = jobs;
             bump(&mut r, &mut lights);
             shots.push(r.capture(&items, &cam_at(k), &light));
+            if let Some(dir) = std::env::var_os("SHOAL_RECORD_DUMP") {
+                let path = std::path::Path::new(&dir).join(format!("place{k}_{n}.rgba"));
+                std::fs::write(path, &shots[n].2).expect("the shot written");
+            }
         }
         let differ = |a: &[u8], b: &[u8]| {
             let n = a.iter().zip(b).filter(|(x, y)| x != y).count();

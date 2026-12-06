@@ -1,8 +1,9 @@
 //! What the depth prepass works each pixel's motion from (ADR 0037, `shaders/motion.wgsl`):
 //! this frame's and last frame's unjittered view-projections, and each instance's model last
-//! frame. An item is known again by its place in the frame's list when the list holds the same
-//! meshes and materials in the same order as last frame's (a hash of them, as the batch order's
-//! cache keeps); otherwise last frame is taken to be this one and nothing moves for a frame.
+//! frame. An item is known again by its place in the batch order when the frame's list holds the
+//! same meshes and materials in the same order as last frame's (a hash of them, as the batch
+//! order's cache keeps): the same list sorts to the same order. Otherwise last frame is taken to
+//! be this one and nothing moves for a frame.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
@@ -23,13 +24,13 @@ pub(crate) struct MotionGpu {
     pub noise_view: wgpu::TextureView,
     /// Last frame's unjittered view-projection, once a frame is drawn.
     prev_view_proj: Option<Mat4>,
-    /// Last frame's list: the hash of its meshes and materials, and each item's model.
-    items_hash: u64,
-    models: Vec<[[f32; 4]; 4]>,
+    /// Last frame's list: the hash of its meshes and materials and how many items it held, once
+    /// a frame is drawn. Its models are kept by the renderer, by place in the batch order.
+    items: Option<(u64, usize)>,
 }
 
-/// The model each item had last frame, by its place in this frame's list: last frame's where
-/// the lists are the same (`same`), else its own.
+/// The model the item at place `i` of the batch order had last frame: last frame's at the same
+/// place where the lists are the same (`same`), else its own.
 pub(crate) fn prev_model(
     same: bool,
     last: &[[[f32; 4]; 4]],
@@ -57,8 +58,7 @@ impl MotionGpu {
             capacity,
             noise_view: crate::noise::blue_noise_view(device, queue),
             prev_view_proj: None,
-            items_hash: 0,
-            models: Vec::new(),
+            items: None,
         }
     }
 
@@ -95,24 +95,18 @@ impl MotionGpu {
     /// Nothing moved before the next frame: a cut, or a jump of the eye.
     pub fn forget(&mut self) {
         self.prev_view_proj = None;
-        self.models.clear();
+        self.items = None;
     }
 
     /// Whether this frame's list (`hash` of its meshes and materials, `len` items) is last
     /// frame's.
     pub fn same_items(&self, hash: u64, len: usize) -> bool {
-        self.items_hash == hash && self.models.len() == len
-    }
-
-    /// Last frame's models by place in the list.
-    pub fn last_models(&self) -> &[[[f32; 4]; 4]] {
-        &self.models
+        self.items == Some((hash, len))
     }
 
     /// This frame's list kept as the next frame's last.
-    pub fn keep_items(&mut self, hash: u64, models: Vec<[[f32; 4]; 4]>) {
-        self.items_hash = hash;
-        self.models = models;
+    pub fn keep_items(&mut self, hash: u64, len: usize) {
+        self.items = Some((hash, len));
     }
 
     /// Last frame's models of the instances `first..`, written where the instances are.
