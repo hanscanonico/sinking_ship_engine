@@ -73,6 +73,16 @@ impl WalkDoorLeaves {
         }
     }
 
+    /// The same lists over another Surfaces' leaves, of the same layout and never honoured, with no answer yet asked: what `new` makes of them (WalkGraph::built_like).
+    pub fn over(&self, leaves: Shared<DoorLeaves>) -> Self {
+        WalkDoorLeaves {
+            lines: self.lines.clone(),
+            leaves,
+            portals: self.portals.clone(),
+            shut: vec![0.0; self.shut.len()],
+        }
+    }
+
     /// Forgets in shut (per portal, 0 not yet known) the answers of the portals whose door stands otherwise under a pose than when they were asked — every one where every, or where a door stands past what the lists vouch for (0 to 1). Whether it forgot any.
     pub fn forget(&mut self, pose: &Arc<ShipPose>, shut: &mut [u8], every: bool) -> bool {
         let mut every = every;
