@@ -30,6 +30,9 @@ pub(crate) enum Pass {
     Depth,
     /// SSAO and its blurs, and the copy of the prepass depth the sea and water read: one step.
     Ssao,
+    /// The air (ADR 0035): the sky's tables, its SH, the aerial perspective and the fog, after
+    /// the sun's cascades and the light clusters it reads: one step.
+    Air,
     /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
     /// sprites (when no see-through item is drawn).
     Lit,
@@ -53,6 +56,8 @@ pub(crate) struct PassTargets<'a> {
     pub sprites: bool,
     /// Whether see-through items are drawn (a frame's, not a probe face's).
     pub clear: bool,
+    /// Whether the air step runs (a frame's; a probe face reads the last frame's sky).
+    pub air: bool,
 }
 
 impl PassTargets<'_> {
@@ -118,6 +123,9 @@ impl Plan {
         );
         if t.ssao_fov.is_some() {
             plan.push(Pass::Ssao, [8]);
+        }
+        if t.air {
+            plan.push(Pass::Air, [8]);
         }
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
         let clear = t.draws_clear(prep);
@@ -256,6 +264,7 @@ impl Renderer {
                         t.ssao_fov.unwrap_or(1.0),
                     )
                 }
+                Pass::Air => self.air.record(enc),
                 Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => self.record_clear(enc, prep, t, steps, stats),
             }
