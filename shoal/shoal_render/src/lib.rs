@@ -99,6 +99,61 @@ pub enum Surface {
     /// A body of water seen from above, its face the mesh: [`Water`]. `roughness` is its still
     /// face's, `emissive` is added (light from under it). Its back faces are not drawn.
     Water(Water),
+    /// A window's glass on a wall with no hole cut behind it (ADR 0034): drawn opaque, in the
+    /// lit pass, its body `base_color` as any glossy dark face. In the open air it mirrors the
+    /// open air as it is (the sky, its clouds, the sea under the horizon); inside a ship it
+    /// mirrors the room (its probe) and, where `through` is not zero, shows the open air
+    /// beyond it: [`Window`].
+    Window(Window),
+}
+
+/// A window's glass (ADR 0034). Seen from inside a ship (`LAYER_INSIDE`) with `through` above
+/// zero, it shows what lies beyond it along the view, as far as the eye sees: the sky with its
+/// sun and clouds over the horizon, the sea under it (its Fresnel mirror of the sky, its deep
+/// body, the haze over the far sea) or, below the sea's face, the dim green under it; a
+/// function of the frame's light and the match's clock, as the sky is. The eye that has set
+/// its exposure for a dim room sees the day through the glass many stops over white: the view
+/// is kept `knee` (pre-exposed, 1 white) and over it to `keep` of its stops, as an eye looking
+/// at the window adapts to it, so the sky's gradient, the horizon, the sea and the clouds still
+/// read. What the glass mirrors is added over the view, unkept.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Window {
+    /// How much of the light beyond each channel the glass lets through (linear rgb): zero
+    /// for a pane with the dark behind it, which only mirrors.
+    pub through: Vec3,
+    /// The pre-exposed luminance the view through is kept to as it is (1 white); 0 keeps it all.
+    pub knee: f32,
+    /// The share of each stop over `knee` the view keeps (1 all of it).
+    pub keep: f32,
+    /// How far the old glass's waviness turns the view, radians.
+    pub wave: f32,
+    /// The salt and grime on the glass: the share of the day's light on its outer face it
+    /// scatters into the view through.
+    pub haze: f32,
+}
+
+impl Window {
+    /// Old ship's glass, its view through kept as an eye adapted to a lamp-lit room sees a
+    /// window by day.
+    pub const CLEAR: Window = Window {
+        through: Vec3::new(0.8, 0.84, 0.82),
+        knee: 0.5,
+        keep: 0.3,
+        wave: 0.006,
+        haze: 0.03,
+    };
+
+    /// Glass with the dark behind it, mirroring only.
+    pub const DARK: Window = Window {
+        through: Vec3::ZERO,
+        ..Window::CLEAR
+    };
+}
+
+impl Default for Window {
+    fn default() -> Self {
+        Window::CLEAR
+    }
 }
 
 /// Water seen from above (ADR 0028): it shows the opaque scene behind its face bent by its
@@ -148,13 +203,14 @@ impl Default for Water {
 }
 
 impl Surface {
-    /// Whether it is drawn in the transparent pass.
+    /// Whether it is drawn in the transparent pass (a window is drawn opaque).
     pub fn see_through(&self) -> bool {
-        !matches!(self, Surface::Opaque)
+        matches!(self, Surface::Glass | Surface::Water(_))
     }
 
     /// As the material's uniform carries it (pbr.wgsl's `Material.see_*`): absorb and the kind
-    /// (0 opaque, 1 glass, 2 water); scatter and murk; refraction, ripple, its length, contact.
+    /// (0 opaque, 1 glass, 2 water, 3 window); scatter and murk; refraction, ripple, its
+    /// length, contact. A window's: through and its kind; knee, keep, wave, haze; zeros.
     fn packed(&self) -> [[f32; 4]; 3] {
         match self {
             Surface::Opaque => [[0.0; 4]; 3],
@@ -168,6 +224,16 @@ impl Surface {
                     w.ripple_length.max(1e-3),
                     w.contact.max(1e-4),
                 ],
+            ],
+            Surface::Window(w) => [
+                w.through.max(Vec3::ZERO).extend(3.0).into(),
+                [
+                    w.knee.max(0.0),
+                    w.keep.clamp(0.0, 1.0),
+                    w.wave.max(0.0),
+                    w.haze.max(0.0),
+                ],
+                [0.0; 4],
             ],
         }
     }
@@ -640,13 +706,14 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
     normal
 }
 
-/// The forward PBR shader with its local-light functions.
+/// The forward PBR shader with its local-light functions, its plating and its windows.
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}",
+        "{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
-        include_str!("shaders/plating.wgsl")
+        include_str!("shaders/plating.wgsl"),
+        include_str!("shaders/window.wgsl")
     )
 }
 
@@ -3099,6 +3166,29 @@ mod tests {
         assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
         assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());
         assert!(!Surface::default().see_through());
+    }
+
+    /// A window as window.wgsl reads it: kind 3 after its through, then knee, keep, wave and
+    /// haze; drawn opaque, not in the transparent pass.
+    #[test]
+    fn a_window_is_packed_as_window_wgsl_reads_it() {
+        let w = Window {
+            through: Vec3::new(0.8, 0.85, -1.0),
+            knee: 0.5,
+            keep: 1.5,
+            wave: 0.01,
+            haze: 0.02,
+        };
+        assert_eq!(
+            Surface::Window(w).packed(),
+            [[0.8, 0.85, 0.0, 3.0], [0.5, 1.0, 0.01, 0.02], [0.0; 4],],
+            "through kept to zero or more, keep to 0..1"
+        );
+        let wgsl = include_str!("shaders/window.wgsl");
+        assert!(wgsl.contains("const SEE_WINDOW: f32 = 3.0;"));
+        assert!(!Surface::Window(Window::CLEAR).see_through());
+        assert_eq!(Window::DARK.through, Vec3::ZERO);
+        assert!(Window::CLEAR.through.min_element() > 0.5);
     }
 
     /// See-through items are drawn furthest first, by their spheres' middles; a tie keeps the

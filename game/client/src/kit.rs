@@ -17,7 +17,9 @@ use drawing::paint::Finish;
 use glam::{Mat4, Vec3, Vec4};
 use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture};
 use shoal_asset::AssetError;
-use shoal_render::{MaterialDesc, MaterialHandle, MeshHandle, Renderer, TextureHandle, Vertex};
+use shoal_render::{
+    MaterialDesc, MaterialHandle, MeshHandle, Renderer, Surface, TextureHandle, Vertex, Window,
+};
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
@@ -339,10 +341,39 @@ impl Kit for ModelKit {
 // ---------------------------------------------------------------------------------------------
 // The finishes' looks
 
-/// What a pane showing the day from inside her gives off, in nits: an overcast sky's, until
-/// C3's `WindowDaylight` drives it with the time of day (Unity's Daylight was unlit white,
-/// scaled at run time).
-pub const DAYLIGHT_NITS: f32 = 2500.0;
+/// Her panes' glass is drawn as a window (`Surface::Window`, ADR 0034): from the open air it
+/// mirrors the open air as it is; from inside her a pane that shows the day (Finish::Daylight)
+/// shows the sky, the sea and the clouds beyond it at the frame's own light, and one with the
+/// dark behind it (Finish::Dark, and Finish::Lamplit, whose glow is the room behind it) only
+/// mirrors. Old ship's glass, a little green, letting through about `THROUGH`
+/// (`window_daylight`) of the day.
+pub const PANE_THROUGH: Vec3 = Vec3::new(0.78, 0.82, 0.8);
+
+/// What the eye whose exposure is set for her lamp-lit room sees of the day through a pane:
+/// kept as it is up to PANE_KNEE (pre-exposed, 1 white), and over it PANE_KEEP of each stop, so
+/// a sky some eight stops over the room still shows its gradient, its horizon and its clouds.
+pub const PANE_KNEE: f32 = 0.5;
+pub const PANE_KEEP: f32 = 0.3;
+
+/// How far the waves of her old glass turn the view through it, radians; and the share of the
+/// day on its outer face that the salt on it scatters into the view.
+pub const PANE_WAVE: f32 = 0.006;
+pub const PANE_HAZE: f32 = 0.03;
+
+/// A pane that shows the day.
+pub const PANE: Window = Window {
+    through: PANE_THROUGH,
+    knee: PANE_KNEE,
+    keep: PANE_KEEP,
+    wave: PANE_WAVE,
+    haze: PANE_HAZE,
+};
+
+/// A pane with the dark behind it: it only mirrors.
+pub const DARK_PANE: Window = Window {
+    through: Vec3::ZERO,
+    ..PANE
+};
 
 /// What is left of glass's own colour once drawn opaque: her panes are fittings on a wall with no
 /// hole cut behind them, so Shoal's see-through glass (ADR 0028) would show the wall; a pane is
@@ -382,12 +413,7 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Letters => ([0.035, 0.04, 0.06], 0.0, 0.45, NONE),
         Finish::Faience => ([0.1, 0.25, 0.5], 0.0, 0.15, NONE),
         Finish::Celadon => ([0.4, 0.55, 0.45], 0.0, 0.15, NONE),
-        Finish::Daylight => (
-            [0.0, 0.0, 0.0],
-            0.0,
-            1.0,
-            [0.8 * DAYLIGHT_NITS, 0.9 * DAYLIGHT_NITS, DAYLIGHT_NITS],
-        ),
+        Finish::Daylight => ([0.012, 0.016, 0.02], 0.0, 0.04, NONE),
         Finish::RedLetters => ([0.5, 0.04, 0.035], 0.0, 0.45, NONE),
         Finish::Tarpaulin => ([0.3, 0.3, 0.25], 0.0, 0.8, NONE),
         Finish::Damask => ([1.0, 0.99, 0.96], 0.0, 0.6, NONE),
@@ -437,6 +463,11 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
         desc.alpha_cutoff = 0.0;
     }
     desc.casts_shadow = casts && !glass;
+    desc.surface = match finish {
+        Finish::Daylight => Surface::Window(PANE),
+        Finish::Dark | Finish::Lamplit => Surface::Window(DARK_PANE),
+        _ => desc.surface,
+    };
     desc
 }
 
@@ -504,9 +535,8 @@ pub struct KitGpu {
 }
 
 impl KitGpu {
-    /// The finishes' materials made, and the textures they use uploaded, a pane showing the
-    /// day as bright as `daylight` nits (WindowDaylight's `nits`). On the render thread.
-    pub fn new(r: &mut Renderer, kit: &ModelKit, daylight: f32) -> KitGpu {
+    /// The finishes' materials made, and the textures they use uploaded. On the render thread.
+    pub fn new(r: &mut Renderer, kit: &ModelKit) -> KitGpu {
         let mut keys: Vec<u64> = kit.textures.keys().copied().collect();
         keys.sort_unstable();
         let textures: BTreeMap<u64, TextureHandle> = keys
@@ -520,9 +550,6 @@ impl KitGpu {
                 let tex = |k: Option<u64>| k.and_then(|k| textures.get(&k).copied());
                 [false, true].map(|casts| {
                     let mut desc = finish_desc(kit, finish, casts);
-                    if finish == Finish::Daylight {
-                        desc.emissive = desc.emissive / DAYLIGHT_NITS * daylight;
-                    }
                     desc.base_color_tex = tex(base);
                     desc.normal_tex = tex(normal);
                     desc.orm_tex = tex(orm);
@@ -712,7 +739,24 @@ mod tests {
             assert!(!finish_desc(&kit, finish, false).casts_shadow);
         }
         assert!(finish_desc(&kit, Finish::Lamplit, false).emissive.x > 1.0);
-        assert!(finish_desc(&kit, Finish::Daylight, false).emissive.z > 100.0);
+        // Her panes are windows: one shows the day beyond it, the others only mirror.
+        assert_eq!(
+            finish_desc(&kit, Finish::Daylight, false).surface,
+            Surface::Window(PANE)
+        );
+        assert_eq!(
+            finish_desc(&kit, Finish::Daylight, false).emissive,
+            Vec3::ZERO
+        );
+        for dark in [Finish::Dark, Finish::Lamplit] {
+            assert_eq!(
+                finish_desc(&kit, dark, false).surface,
+                Surface::Window(DARK_PANE)
+            );
+        }
+        assert!(!finish_desc(&kit, Finish::Daylight, false)
+            .surface
+            .see_through());
         assert!(finish_desc(&kit, Finish::Glass, false).base_color.x < 0.1);
         // Read without textures, no finish names one; a tarpaulin borrows canvas's factors.
         assert!(Finish::ALL

@@ -268,8 +268,15 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let pr = probe_reflection(i.world, r, rough);
         env = mix(env, pr.rgb, pr.a);
     }
+    // A window's glass (window.wgsl) in the open air mirrors the open air as it is.
+    let window = window_kind();
+    if (window && !inside) { env = window_mirrored(i.world, r, rough); }
     col += (diffuse_col * irr / PI * sky + env * env_brdf(f0, rough, nv) * horizon * horizon) * ao;
     col += mat.emissive.rgb;
+    // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
+    if (window && inside) {
+        col += window_kept(window_through(i.world, v, normalize(i.normal), i.uv));
+    }
 
     col = apply_fog_lit(col, i.world, sky);
     return hdr_out(col);
