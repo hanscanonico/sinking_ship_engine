@@ -106,6 +106,9 @@ struct Play {
     fps: f32,
     /// Straight into a match of the config given, past the menu (`--play`).
     play_now: bool,
+    /// A run timed or grabbed (`--frames`, `--grab`): kept in a window, its frames neither
+    /// waiting on the screen nor capped, whatever the settings say.
+    scripted: bool,
     /// Her sinking drawn: her pieces, wrecks, debris, rents, fires, iceberg, spray.
     sinking: Option<sinking::SinkingView>,
     /// The spray's pictures, and its cards each frame.
@@ -343,7 +346,10 @@ impl Game for Play {
         };
         self.flow = Some(flow);
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
-        self.perform(ctx, vec![flow::Effect::ApplySettings { window: false }]);
+        // The window as the settings have it (borderless full screen unless told), but a scripted
+        // run's.
+        let window = !self.scripted;
+        self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
         self.perform(ctx, start);
         self.dress(ctx.renderer);
     }
@@ -637,8 +643,8 @@ impl Play {
                         audio.set_volumes(&settings);
                     }
                     let (vsync, max_fps) = applied::pacing(&settings);
-                    ctx.set_vsync(vsync);
-                    ctx.set_max_fps(max_fps);
+                    ctx.set_vsync(vsync && !self.scripted);
+                    ctx.set_max_fps(max_fps.filter(|_| !self.scripted));
                     if window {
                         ctx.window.set_fullscreen(match settings.window {
                             shell::game_settings::Window::Windowed => None,
@@ -821,6 +827,7 @@ fn main() {
         flow: None,
         fps: 0.0,
         play_now: args.iter().any(|a| a == "--play"),
+        scripted: arg("--frames").is_some() || arg("--grab").is_some(),
         dressed: None,
         paints: None,
         ship_added: None,

@@ -80,7 +80,7 @@ Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bo
 
 ### The game (GPU)
 
-`pwsh scripts/bench.ps1` runs the CPU table above and then the game itself: `last_one_dry --play --frames 3600`, at 8 and at 128 seats. The asset cache is baked first. *Cold load* is from the process's start to "match made", when the window, the GPU, her drawing, the people, the match and its bots are all ready. Frames are the match's (the game's `frames playing:` line), from a second after it was made: the frames drawn while it loads are left out. Ticks are every tick the match thread stepped. The script writes `bench-out/benchmarks.md`.
+`pwsh scripts/bench.ps1` runs the CPU table above and then the game itself: `last_one_dry --play --frames 3600`, at 8 and at 128 seats. The asset cache is baked first. *Cold load* is from the process's start to "match made", when the window, the GPU, her drawing, the people, the match and its bots are all ready. Frames are the match's (the game's `frames playing:` line), from a second after it was made: the frames drawn while it loads are left out. Ticks are every tick the match thread stepped. A timed run (`--frames`) stays in a window with vsync and the frame cap off, whatever the settings say. The script writes `bench-out/benchmarks.md`.
 
 | Seats | Cold load | Frame median | Frame p99 | Frame max | Tick median | Tick p99 | Tick max |
 |---:|---:|---:|---:|---:|---:|---:|---:|
