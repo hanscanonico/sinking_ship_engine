@@ -46,8 +46,8 @@
 //! `seat_charge`'s sparks are) — and none inside her. The texture's alpha times `colour.w`
 //! (times `fade`, if taken) is the card's coverage. Textures, under `assets/`:
 //! - `Water`, `Stream`, `Rain`, `Splinter`: `textures/drop/base_color.png` (a soft round drop);
-//! - `Mist`, `Churn`, `Steam`, `Soot`: `textures/smoke/trail.png`, a 4×4 sheet of the funnel
-//!   smoke's puff ageing, each tile fainter (`frame`, read across then down);
+//! - `Mist`, `Churn`, `Steam`, `Soot`, `Breath`: `textures/smoke/trail.png`, a 4×4 sheet of the
+//!   funnel smoke's puff ageing, each tile fainter (`frame`, read across then down);
 //! - `Dust`, `Grit`, `Runnel`: `textures/smoke/base_color.png` (one puff).
 //!
 //! Unity sorted none of them; draw them back to front with the rest of the transparent pass.
@@ -69,6 +69,8 @@
 //!   transform every frame while it streams;
 //! - `splash(at, strength, size)` for each piece of wreckage come down on the sea
 //!   (`Flotsam::take_entries`);
+//! - `wake(&wake)` for each patch of a swimmer's wake (`people_fx`): foam sharing the
+//!   splashes' SPLASHES_LYING, at most WAKES_LYING of them, the nearest the eye kept;
 //! - `advance(seconds)` with the match seconds gone by (zero while paused);
 //! - `sprites(&mut out)` and `foam(&mut patches)`, and draw them.
 //!
@@ -82,6 +84,7 @@ use crate::particles::{
     Amount, Curve, Drawn, Draws, Gradient, Grain, Limit, Particle, ParticleSystem, Settings, Sheet,
     Space,
 };
+use crate::people_fx::Wake;
 use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
 
@@ -173,6 +176,10 @@ pub const SPLASH_FOAM_MOST: f32 = 2.6;
 pub const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
 pub const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
 pub const SPLASHES_LYING: usize = 8;
+
+/// Of SPLASHES_LYING, at most WAKES_LYING are swimmers' wakes (`wake`); a splash coming down
+/// with every place taken takes the furthest wake's.
+pub const WAKES_LYING: usize = 5;
 
 /// The wash along a waterline: puffs WASH_PUFF across, WASH_LIFT over the sea, WASH_RATE a
 /// second for each metre of it at full, living WASH_LIFE seconds and drifting up the deck
@@ -309,6 +316,9 @@ pub const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
 pub const SPRAY_GLOW: f32 = 0.22;
 pub const DROP_GLOW: f32 = 0.55;
 
+/// How white a breath's vapour glows whatever the exposure: hardly at all, lit as it is.
+pub const BREATH_GLOW: f32 = 0.02;
+
 /// The wind the smoke and spray drift in, in the sim's axes, as an acceleration (Unity's
 /// `StructureView.SmokeWind`, taken unit).
 pub const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
@@ -345,6 +355,8 @@ pub enum SpriteLook {
     Grit,
     /// Water streaming down the planks: a puff lying flat on them.
     Runnel,
+    /// A breath's vapour in the cold (`people_fx`): a puff ageing through the sheet.
+    Breath,
 }
 
 /// How a look blends.
@@ -363,9 +375,11 @@ impl SpriteLook {
             SpriteLook::Water | SpriteLook::Stream | SpriteLook::Rain | SpriteLook::Splinter => {
                 "textures/drop/base_color.png"
             }
-            SpriteLook::Mist | SpriteLook::Churn | SpriteLook::Steam | SpriteLook::Soot => {
-                "textures/smoke/trail.png"
-            }
+            SpriteLook::Mist
+            | SpriteLook::Churn
+            | SpriteLook::Steam
+            | SpriteLook::Soot
+            | SpriteLook::Breath => "textures/smoke/trail.png",
             SpriteLook::Dust | SpriteLook::Grit | SpriteLook::Runnel => {
                 "textures/smoke/base_color.png"
             }
@@ -376,7 +390,11 @@ impl SpriteLook {
     pub fn sheet(self) -> Option<(u32, u32)> {
         matches!(
             self,
-            SpriteLook::Mist | SpriteLook::Churn | SpriteLook::Steam | SpriteLook::Soot
+            SpriteLook::Mist
+                | SpriteLook::Churn
+                | SpriteLook::Steam
+                | SpriteLook::Soot
+                | SpriteLook::Breath
         )
         .then_some((SMOKE_FRAMES, SMOKE_FRAMES))
     }
@@ -408,6 +426,7 @@ impl SpriteLook {
             SpriteLook::Mist | SpriteLook::Churn => Vec3::splat(SPRAY_GLOW * MIST_GLOW),
             SpriteLook::Steam => Vec3::splat(SPRAY_GLOW),
             SpriteLook::Soot => SOOT_COLOUR * SOOT_GLOW,
+            SpriteLook::Breath => Vec3::splat(BREATH_GLOW),
             SpriteLook::Dust | SpriteLook::Splinter | SpriteLook::Grit | SpriteLook::Runnel => {
                 Vec3::ZERO
             }
@@ -759,6 +778,8 @@ struct Laying {
     owed: f32,
     /// Left where something came down on the sea: counted apart, and never churning.
     splash: bool,
+    /// A swimmer's wake (a splash too), and how far from the eye it was laid.
+    wake: Option<f32>,
 }
 
 type SeaAt = Box<dyn Fn(Vec3) -> f32 + Send + Sync>;
@@ -1222,6 +1243,7 @@ impl GashFx {
             left: cue.seconds as f32,
             owed: 0.0,
             splash: false,
+            wake: None,
         };
         thin(&mut lay);
         self.laying.push(lay);
@@ -1230,8 +1252,13 @@ impl GashFx {
     /// The foam left where something came down on the sea, so hard (0…1), so big (a body's
     /// 1): round it, still, thinning away; none when SPLASHES_LYING lie.
     fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
-        if self.laying.iter().filter(|lay| lay.splash).count() >= SPLASHES_LYING {
-            return;
+        if self.splashes_lying() >= SPLASHES_LYING {
+            match self.furthest_wake() {
+                Some(index) => {
+                    self.laying.remove(index);
+                }
+                None => return,
+            }
         }
 
         let across = lerp(SPLASH_FOAM_LEAST, SPLASH_FOAM_MOST, strength) * size;
@@ -1255,9 +1282,70 @@ impl GashFx {
             left: seconds,
             owed: 0.0,
             splash: true,
+            wake: None,
         };
         thin(&mut lay);
         self.laying.push(lay);
+    }
+
+    /// A patch of a swimmer's wake laid on the sea (`people_fx::Wake`): still, thinning away,
+    /// never churning. It takes a place of SPLASHES_LYING, at most WAKES_LYING of them; with
+    /// none left it takes the furthest wake's from the eye if it lies nearer, else none.
+    pub fn wake(&mut self, wake: &Wake) {
+        if self.wakes_lying() >= WAKES_LYING || self.splashes_lying() >= SPLASHES_LYING {
+            let Some(index) = self.furthest_wake() else {
+                return;
+            };
+            if self.laying[index].wake.unwrap_or(0.0) <= wake.distance {
+                return;
+            }
+            self.laying.remove(index);
+        }
+
+        let along = level(wake.along);
+        let seconds = wake.seconds.max(0.05);
+        let mut lay = Laying {
+            patch: FoamPatch {
+                middle: Vec3::new(wake.at.x, 0.0, wake.at.z),
+                along,
+                across: along.cross(Vec3::Y).normalize_or(axes::STARBOARD),
+                size: wake.size,
+                surface: 0.0,
+                deep: 0.0,
+            },
+            off: Vec3::ZERO,
+            strength: wake.strength.clamp(0.0, 1.0),
+            seconds,
+            left: seconds,
+            owed: 0.0,
+            splash: true,
+            wake: Some(wake.distance),
+        };
+        thin(&mut lay);
+        self.laying.push(lay);
+    }
+
+    /// How many of the patches lying are swimmers' wakes.
+    pub fn wakes_lying(&self) -> usize {
+        self.laying.iter().filter(|lay| lay.wake.is_some()).count()
+    }
+
+    /// How many of the patches lying were left where something came down, the wakes with them.
+    pub fn splashes_lying(&self) -> usize {
+        self.laying.iter().filter(|lay| lay.splash).count()
+    }
+
+    /// The wake lying furthest from the eye; the first laid of those as far.
+    fn furthest_wake(&self) -> Option<usize> {
+        let mut furthest: Option<(usize, f32)> = None;
+        for (index, lay) in self.laying.iter().enumerate() {
+            if let Some(distance) = lay.wake {
+                if furthest.is_none_or(|(_, most)| distance > most) {
+                    furthest = Some((index, distance));
+                }
+            }
+        }
+        furthest.map(|(index, _)| index)
     }
 
     /// A puff of churned white somewhere over a patch, rising a little and drifting off with it.

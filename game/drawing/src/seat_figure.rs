@@ -233,6 +233,16 @@ impl SeatFigure {
         self.collar[figure_move as usize]
     }
 
+    /// How far through a move's clip it is drawn now, 0 to under 1 (none for a move it has no
+    /// clip of): what a swimmer's strokes are timed by (`people_fx`).
+    pub fn phase(&self, figure_move: FigureMove) -> f32 {
+        let at = figure_move as usize;
+        if !self.has[at] || self.lengths[at] <= 0.0 {
+            return 0.0;
+        }
+        (self.times[at] / self.lengths[at]).rem_euclid(1.0)
+    }
+
     /// Whether it was drawn last; a figure hidden and shown again turns at once.
     pub fn shown(&self) -> bool {
         self.shown

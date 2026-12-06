@@ -232,6 +232,14 @@ impl SinkingScene {
         self.sea_time = time;
     }
 
+    /// Swimmers' wakes laid on the sea with the splashes' foam (`GashFx::wake`); they show
+    /// from the next frame.
+    pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
+        for wake in wakes {
+            self.fx.wake(wake);
+        }
+    }
+
     /// The rent slots laid since last asked: their meshes are to be uploaded again.
     pub fn take_laid(&mut self) -> Vec<usize> {
         std::mem::take(&mut self.laid)

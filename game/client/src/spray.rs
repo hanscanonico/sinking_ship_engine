@@ -15,7 +15,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 11] = [
+const LOOKS: [SpriteLook; 12] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -27,6 +27,7 @@ const LOOKS: [SpriteLook; 11] = [
     SpriteLook::Splinter,
     SpriteLook::Grit,
     SpriteLook::Runnel,
+    SpriteLook::Breath,
 ];
 
 impl Spray {
