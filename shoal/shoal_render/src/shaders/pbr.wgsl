@@ -96,6 +96,26 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     return o;
 }
 
+// Geometric specular anti-aliasing (Tokuyoshi and Kaplanyan 2021): a highlight narrower than a
+// pixel flickers as the normal under it turns from pixel to pixel, so the GGX alpha is widened
+// by how much the shading normal changes across the pixel. Flat faces keep their roughness;
+// normal-mapped planks and curved rails seen far off or edge-on are roughened.
+// The variance of the pixel's filter in screen space (1 / 2 pi), and the most it may add to
+// alpha squared.
+const SPEC_AA_VARIANCE: f32 = 0.15915494;
+const SPEC_AA_MAX: f32 = 0.18;
+
+// The perceptual roughness `rough` widened for the shading normal `n`. Needs uniform control
+// flow (screen-space derivatives).
+fn spec_aa_roughness(n: vec3<f32>, rough: f32) -> f32 {
+    let dx = dpdx(n);
+    let dy = dpdy(n);
+    let variance = SPEC_AA_VARIANCE * (dot(dx, dx) + dot(dy, dy));
+    let a = rough * rough;
+    let a2 = clamp(a * a + min(2.0 * variance, SPEC_AA_MAX), 0.0, 1.0);
+    return sqrt(sqrt(a2));
+}
+
 // Karis' analytic approximation of the split-sum environment BRDF.
 fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);
@@ -152,7 +172,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     );
     let ao = mix(1.0, orm.r, mat.params.w) * ssao;
     let soaked = wetness(i.wet, i.world.y);
-    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    let rough_surface = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -163,6 +183,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
     let tn = vec3<f32>(nxy * mat.params.z, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
+    let rough = spec_aa_roughness(n, rough_surface);
 
     let v = normalize(g.camera_pos.xyz - i.world);
     let l = normalize(g.sun_dir.xyz);

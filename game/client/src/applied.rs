@@ -1,11 +1,12 @@
 //! The settings as the window applies them (the Unity game's GameSettings.Apply and its
 //! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
-//! cap. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
+//! cap, the anti-aliasing. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
 //! the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
 
 use drawing::dusk::{self, TimeOfDay};
+use drawing::graphics_quality;
 use shell::GameSettings;
-use shoal_render::Lighting;
+use shoal_render::{Antialias, Lighting};
 
 use crate::match_loop::PITCH_LIMIT;
 
@@ -68,6 +69,15 @@ impl Look {
 pub fn pacing(settings: &GameSettings) -> (bool, Option<f64>) {
     let cap = (settings.max_fps > 0).then_some(settings.max_fps as f64);
     (settings.vsync, cap)
+}
+
+/// The anti-aliasing of the settings' graphics preset.
+pub fn antialias(settings: &GameSettings) -> Antialias {
+    if graphics_quality::row(settings.preset()).antialias {
+        Antialias::Fxaa
+    } else {
+        Antialias::Off
+    }
 }
 
 /// The sun of the time of day (`drawing::dusk::sky`), or of `--sun`; nudged by hand.
@@ -169,6 +179,16 @@ mod tests {
         settings.vsync = false;
         settings.max_fps = 144;
         assert_eq!(pacing(&settings), (false, Some(144.0)));
+    }
+
+    #[test]
+    fn the_frame_is_anti_aliased_at_every_preset() {
+        let mut settings = GameSettings::default();
+        assert_eq!(antialias(&settings), Antialias::Fxaa);
+        for quality in 0..graphics_quality::ROWS.len() as i32 {
+            settings.quality = quality;
+            assert_eq!(antialias(&settings), Antialias::Fxaa, "preset {quality}");
+        }
     }
 
     #[test]

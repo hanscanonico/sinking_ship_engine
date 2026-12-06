@@ -9,7 +9,10 @@
 //! `ContactShadows` and `Ssgi` → SSAO (Shoal's nearest); `Volumetrics`/`VolumetricClouds`/
 //! `ReprojectionForVolumetrics` → height fog only; `Ssr`/`TransparentSsr` → no screen-space
 //! reflections. The render scale (`scale`) draws the 3D view smaller and upscales it; the cap
-//! (`look`'s) limits the frame rate. A capture keeps its own (`look`).
+//! (`look`'s) limits the frame rate. A capture keeps its own (`look`). The anti-aliasing
+//! (`Row::antialias`, Shoal's FXAA after the tonemap) is Shoal's own, not one of HDRP's frame
+//! settings: it costs a fraction of a millisecond, so every preset keeps it, Low most of all,
+//! whose half-resolution view would show the most jagged edges.
 
 /// A preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -43,13 +46,14 @@ pub const AUTOMATIC: Preset = Preset::High;
 pub const FPS_EVERY: f32 = 0.5;
 
 /// A preset's knobs: what the settings call it and say it changes, the parts of the look it turns
-/// off, and its render scale.
+/// off, its render scale and whether its frame is anti-aliased.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub name: &'static str,
     pub summary: &'static str,
     pub off: &'static [Part],
     pub render_scale: f32,
+    pub antialias: bool,
 }
 
 /// Every preset's knobs, in the order of Preset.
@@ -68,18 +72,21 @@ pub const ROWS: [Row; 3] = [
             Part::Bloom,
         ],
         render_scale: 0.5,
+        antialias: true,
     },
     Row {
         name: "Medium",
         summary: "Every part of the look but the light bounced between surfaces and the shadows where things touch, at the full resolution.",
         off: &[Part::Ssgi, Part::ContactShadows],
         render_scale: 1.0,
+        antialias: true,
     },
     Row {
         name: "High",
         summary: "The look as tuned, whatever it costs: light bounced between surfaces, reflections, clouds and fog with depth, shadows where things touch and glow.",
         off: &[],
         render_scale: 1.0,
+        antialias: true,
     },
 ];
 
@@ -145,6 +152,10 @@ mod tests {
         assert_eq!(of(99), Preset::High);
         assert_eq!(of(-7), Preset::Low);
         assert_eq!(AUTOMATIC, Preset::High);
+        assert!(
+            ROWS.iter().all(|r| r.antialias),
+            "anti-aliased at every preset"
+        );
     }
 
     #[test]
