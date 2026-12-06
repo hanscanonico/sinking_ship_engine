@@ -32,6 +32,9 @@ pub(crate) enum Pass {
     /// (ADR 0036): the nearest-depth pyramid, GTAO, the reflections, the bounce and the contact
     /// shadows. One step.
     Screen,
+    /// The air (ADR 0035): the sky's tables, its SH, the aerial perspective and the fog, after
+    /// the sun's cascades and the light clusters it reads: one step.
+    Air,
     /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
     /// sprites (when no see-through item is drawn).
     Lit,
@@ -60,6 +63,8 @@ pub(crate) struct PassTargets<'a> {
     pub sprites: bool,
     /// Whether see-through items are drawn (a frame's, not a probe face's).
     pub clear: bool,
+    /// Whether the air step runs (a frame's; a probe face reads the last frame's sky).
+    pub air: bool,
 }
 
 impl PassTargets<'_> {
@@ -79,6 +84,7 @@ impl PassTargets<'_> {
             sprites: self.sprites,
             clear: self.draws_clear(prep),
             history: self.screen && history,
+            air: self.air,
         }
     }
 }
@@ -97,6 +103,8 @@ pub(crate) struct Shape {
     pub clear: bool,
     /// The history at the end.
     pub history: bool,
+    /// The air step (ADR 0035), after the screen-space step.
+    pub air: bool,
 }
 
 /// A frame's passes in order, each with its steps' range in the row, and every step's cost.
@@ -155,6 +163,9 @@ impl Plan {
         if t.screen {
             // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
             plan.push(Pass::Screen, [60]);
+        }
+        if t.air {
+            plan.push(Pass::Air, [8]);
         }
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
         let clear = t.clear;
@@ -295,6 +306,7 @@ impl Renderer {
                     }
                     self.screen_gpu.encode(enc, &self.indirect);
                 }
+                Pass::Air => self.air.record(enc),
                 Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => self.record_clear(enc, prep, t, steps, stats),
                 Pass::History => {
@@ -774,6 +786,7 @@ mod tests {
             sprites: true,
             clear: true,
             history: true,
+            air: true,
         };
         let prep = prepared(5, 2);
         let plan = Plan::new(&prep, &frame, 1, |a, b| a == b);
@@ -788,6 +801,7 @@ mod tests {
                 c(3),
                 Pass::Depth,
                 Pass::Screen,
+                Pass::Air,
                 Pass::Lit,
                 Pass::Clear,
                 Pass::History,
@@ -799,13 +813,17 @@ mod tests {
             ..frame
         };
         let plan = Plan::new(&prep, &unread, 1, |a, b| a == b);
-        assert_eq!(order(&plan)[5..], [Pass::Depth, Pass::Screen, Pass::Lit]);
+        assert_eq!(
+            order(&plan)[5..],
+            [Pass::Depth, Pass::Screen, Pass::Air, Pass::Lit]
+        );
         let probe_face = Shape {
             cascades: 1,
             screen: false,
             sprites: false,
             clear: false,
             history: false,
+            air: false,
             ..frame
         };
         let plan = Plan::new(&prep, &probe_face, 0, |a, b| a == b);

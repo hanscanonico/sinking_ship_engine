@@ -38,6 +38,8 @@ const MODULES: &[(&str, &[&str])] = &[
     ("ocean", &["common", "ocean"]),
     ("ocean sim", &["ocean_sim"]),
     ("ocean mips", &["ocean_mips"]),
+    ("atmosphere", &["common", "atmosphere"]),
+    ("fog volume", &["common", "lights", "fog_volume"]),
     ("skin shadow", &["skin_shadow"]),
     ("clusters", &["clusters"]),
     ("exposure", &["exposure"]),

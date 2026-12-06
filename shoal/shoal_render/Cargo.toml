@@ -15,3 +15,5 @@ shoal_jobs = { path = "../shoal_jobs" }
 [dev-dependencies]
 naga = { version = "31", features = ["wgsl-in"] }
 image.workspace = true
+# The noop backend: tests/noop_frame.rs checks the layouts without a GPU.
+wgpu = { workspace = true, features = ["noop"] }

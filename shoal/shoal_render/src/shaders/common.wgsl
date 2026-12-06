@@ -1,4 +1,4 @@
-// Shared by every Shoal shader: frame globals and the analytic sky.
+// Shared by every Shoal shader: frame globals, the sky, its clouds and the air (ADR 0035).
 
 struct Globals {
     view_proj: mat4x4<f32>,
@@ -7,9 +7,9 @@ struct Globals {
     camera_pos: vec4<f32>,      // xyz, w = time in seconds
     sun_dir: vec4<f32>,         // xyz towards the sun, w = sun angular radius (rad)
     sun_color: vec4<f32>,       // rgb radiance scale of the sun, w = 1 (0 while capturing a room probe)
-    sky_params: vec4<f32>,      // x = turbidity-ish haze, y = sky intensity, z = ground albedo, w = how much sky reaches LAYER_INSIDE
+    sky_params: vec4<f32>,      // x = haze, y = sky intensity, z = ground albedo, w = how much sky reaches LAYER_INSIDE
     fog: vec4<f32>,             // x = density, y = height falloff, z = fog base height, w = max opacity
-    sh: array<vec4<f32>, 9>,    // diffuse irradiance as 9 RGB spherical-harmonic coefficients
+    sh: array<vec4<f32>, 9>,    // unused: the sky's irradiance is the air step's (air_sh, sh_irradiance)
     cascade_vp: array<mat4x4<f32>, 4>,
     cascade_splits: vec4<f32>,  // view-space far distance of each cascade
     shadow_params: vec4<f32>,   // x = 1/shadow map size, y = normal bias (m), z = cascade count, w = debug
@@ -41,58 +41,56 @@ fn hdr_out(c: vec3<f32>) -> vec4<f32> {
 
 const PI: f32 = 3.14159265359;
 
-// A cheap, smooth physically-flavoured sky: Rayleigh-ish blue gradient, Mie glow
-// around the sun, warm horizon at low sun, darker ground hemisphere.
+// The sky's radiance along `dir_in`, without the sun's disc or the clouds: the atmosphere's light
+// from the sky-view table (ADR 0035), the night's airglow, and under the horizon the light the sea
+// sends back.
 fn sky_radiance(dir_in: vec3<f32>) -> vec3<f32> {
     let dir = normalize(dir_in);
-    let sun = normalize(g.sun_dir.xyz);
-    let haze = g.sky_params.x;
-    let intensity = g.sky_params.y;
-    let sun_h = sun.y;
-    let up = max(dir.y, 0.0);
-    let cos_t = dot(dir, sun);
-
-    // Day-to-dusk palette driven by the sun's height.
-    let day = smoothstep(-0.05, 0.35, sun_h);
-    let zenith = mix(vec3<f32>(0.05, 0.07, 0.16), vec3<f32>(0.16, 0.34, 0.75), day);
-    let horizon = mix(vec3<f32>(0.85, 0.42, 0.22), vec3<f32>(0.62, 0.74, 0.88), day);
-    let horizon_mix = pow(1.0 - up, 4.0 + 4.0 * (1.0 - haze));
-    var col = mix(zenith, horizon, horizon_mix);
-
-    // Rayleigh phase brightening opposite and towards the sun.
-    let rayleigh = 0.75 * (1.0 + cos_t * cos_t);
-    col = col * (0.6 + 0.4 * rayleigh);
-
-    // Mie forward scattering glow (Henyey-Greenstein).
-    let gm = 0.76;
-    let mie = (1.0 - gm * gm) / pow(1.0 + gm * gm - 2.0 * gm * cos_t, 1.5) / (4.0 * PI);
-    let sun_tint = mix(vec3<f32>(1.0, 0.55, 0.3), vec3<f32>(1.0, 0.95, 0.88), day);
-    col = col + sun_tint * mie * (0.15 + haze * 0.5);
-
-    // Below the horizon: the sea/ground reflects a dim version of the sky.
-    if (dir.y < 0.0) {
-        let below = mix(horizon, zenith, 0.5) * g.sky_params.z;
-        col = mix(col, below, smoothstep(0.0, 0.08, -dir.y));
+    // The sky intensity scales the sky's own light; the sea's reads the SH, which holds it already.
+    var col = (air_sky(dir) + air_night(dir)) * air.eye.y;
+    let below = smoothstep(0.0, 0.08, -dir.y);
+    if (below > 0.0) {
+        col += air_ground() * below;
     }
-    // Night floor so nothing is pitch black.
-    col = col * max(smoothstep(-0.25, 0.1, sun_h), 0.04);
-    return col * intensity;
+    return col;
 }
 
+// The sun's disc along `dir`: its light at the eye over the disc's solid angle, darker toward its
+// limb, as bright as it is but kept within SUN_DISC_MOST pre-exposed (a half float's bloom).
 fn sun_disk(dir: vec3<f32>) -> vec3<f32> {
     let sun = normalize(g.sun_dir.xyz);
     let cos_t = dot(normalize(dir), sun);
     let r = g.sun_dir.w;
     let edge = smoothstep(cos(r * 1.2), cos(r), cos_t);
-    return g.sun_color.rgb * edge * 40.0;
+    if (edge <= 0.0) { return vec3<f32>(0.0); }
+    // How far out on the disc, 0 at its middle to 1 at its limb; the limb's cosine there.
+    let x = min(sqrt(max(1.0 - cos_t * cos_t, 0.0)) / r, 1.0);
+    let mu = sqrt(max(1.0 - x * x, 0.0));
+    // A power of the cosine (Hillaire's), scaled so the disc's mean is its light over its area.
+    let limb = pow(vec3<f32>(max(mu, 1e-3)), SUN_LIMB) * (SUN_LIMB + 2.0) * 0.5;
+    let l = air_sun_at(g.camera_pos.y) * limb * (edge / (PI * r * r));
+    let most = SUN_DISC_MOST / max(pre_exposure(), 1e-20);
+    return l * min(1.0, most / max(max(l.r, max(l.g, l.b)), 1e-20));
 }
 
 // The cloud layer: fair-weather cumulus and stratocumulus on a flat layer `g.clouds.z` metres
 // up. One ray-plane hit per pixel; its density a value-noise fbm cut by the cover; lit by the
-// sun through what lies toward it (Beer for the single scattering, a diffuse transmission for
-// the multiple, a powder term) and by the sky above it. A function of the match clock only, so
-// a shot is the same at the same moment. `sky_radiance` stays cloudless: the fog's inscatter
-// and the SH irradiance see the clear sky (a cloud's mean light is about the sky's it hides).
+// sun as it reaches the layer through the air (reddening as it sets, and lighting the layer a
+// little after it has left the sea), through what lies toward it in octaves of multiple
+// scattering (Wrenninge's: each less dimmed, less forward and weaker than the last), with a
+// powder term, and by the sky above it. A function of the match clock only, so a shot is the same
+// at the same moment. `sky_radiance` stays cloudless: the fog's inscatter and the SH irradiance
+// see the clear sky (a cloud's mean light is about the sky's it hides).
+
+// The multiple-scattering octaves: how many, and how much each dims the sun's optical depth,
+// keeps of the light and keeps of the forward lobe from the last.
+const CLOUD_OCTAVES: i32 = 4;
+const CLOUD_MS_EXTINCTION: f32 = 0.25;
+const CLOUD_MS_CONTRIBUTION: f32 = 0.7;
+const CLOUD_MS_ECCENTRICITY: f32 = 0.5;
+// The sun's light in the layer and the sky's on its underside, as shares of what they are.
+const CLOUD_SUN_GAIN: f32 = 1.0;
+const CLOUD_SKY_GAIN: f32 = 1.0;
 
 // The width of the layer's largest octave, metres.
 const CLOUD_SCALE: f32 = 1700.0;
@@ -208,17 +206,29 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     let alpha = (1.0 - exp(-tau_view)) * fade;
 
     let cos_t = dot(dir, sun);
-    // Single scattering, mostly forward: the silver lining of thin cloud round the sun.
-    let phase = 0.75 * cloud_hg(cos_t, 0.65) + 0.25 * cloud_hg(cos_t, -0.2);
-    let single = phase * exp(-tau_sun);
-    // Multiple scattering: a cloud passes on much more of the sun than Beer says, diffusely,
-    // less as it thickens; the powder term darkens its thin edges seen away from the sun.
+    // Octaves of scattering: the first the single scattering, mostly forward (the silver lining
+    // of thin cloud round the sun); each after it less dimmed by the cloud toward the sun, less
+    // forward and weaker, which carries much more of the sun through a thick cloud than Beer says.
+    var scattered = 0.0;
+    var dim = 1.0;
+    var keep = 1.0;
+    var lobe = 1.0;
+    for (var o = 0; o < CLOUD_OCTAVES; o = o + 1) {
+        let phase = 0.75 * cloud_hg(cos_t, 0.65 * lobe) + 0.25 * cloud_hg(cos_t, -0.2 * lobe);
+        scattered += keep * phase * exp(-tau_sun * dim);
+        dim *= CLOUD_MS_EXTINCTION;
+        keep *= CLOUD_MS_CONTRIBUTION;
+        lobe *= CLOUD_MS_ECCENTRICITY;
+    }
+    // The powder term darkens its thin edges seen away from the sun.
     let powder = mix(1.0 - exp(-2.0 * tau_view), 1.0, 0.5 + 0.5 * cos_t);
-    let multi = (0.7 * max(sun.y, 0.0) + 0.08) / PI / (1.0 + 0.15 * tau_sun) * powder;
+    // The sun as it reaches the layer: through more air than at the sea when it is low, and
+    // still over the layer's horizon a little after it has set at the sea's.
+    let sun_light = air_sun_at(g.clouds.z) * CLOUD_SUN_GAIN;
     // The sky above lights its underside, less where it is thickest, and whiter for the cloud.
     var sky = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)) / PI;
     sky = mix(sky, vec3<f32>(dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.4) * mix(1.0, 0.45, d);
-    let light = g.sun_color.rgb * (single + multi) * 0.9 + sky;
+    let light = sun_light * scattered * powder + sky * CLOUD_SKY_GAIN;
     return vec4<f32>(light * alpha, 1.0 - alpha);
 }
 
@@ -246,8 +256,9 @@ fn cloud_sun_shadow(p: vec3<f32>) -> f32 {
 }
 
 fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
-    // Standard real SH basis (band 0..2), coefficients pre-convolved with the cosine lobe.
-    let c = g.sh;
+    // Standard real SH basis (band 0..2), coefficients pre-convolved with the cosine lobe: the
+    // sky's, as the air step works it out (atmosphere.wgsl, sky_sh).
+    let c = air_sh;
     var r = c[0].rgb * 0.282095;
     r += c[1].rgb * 0.488603 * n.y;
     r += c[2].rgb * 0.488603 * n.z;
@@ -260,22 +271,36 @@ fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
     return max(r, vec3<f32>(0.0));
 }
 
-// Exponential height fog, applied in HDR. Returns (inscatter colour, transmittance).
+// The air between the eye and `world` laid over `col` (absolute luminance, before pre-exposure):
+// the atmosphere's aerial perspective and the fog (ADR 0035).
 fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     return apply_fog_lit(col, world, 1.0);
 }
 
-// Height fog whose inscatter is the sky's light times `sky`: inside a ship (LAYER_INSIDE) the
-// sky barely reaches the air of her rooms (Lighting::inside_sky), and neither does its glow in
-// the haze, or a room's few metres of air would outshine her lamps.
+// The air's light times `sky`: inside a ship (LAYER_INSIDE) the sky barely reaches the air of
+// her rooms (Lighting::inside_sky), and neither does its glow in the haze, or a room's few metres
+// of air would outshine her lamps.
 fn apply_fog_lit(col: vec3<f32>, world: vec3<f32>, sky: f32) -> vec3<f32> {
     let fog = fog_lit(world, sky);
     return mix(col, fog.rgb, fog.a);
 }
 
-// The height fog between the eye and `world`, its inscatter the sky's light times `sky`: rgb
-// the colour it lays over what is there, a how much of it (its opacity).
+// The air between the eye and `world`, its light times `sky`: rgb the colour it lays over what
+// is there, a how much of it (its opacity). A frame reads it from the aerial perspective and fog
+// volumes over its frustum; a room probe's face, which has none of its own, from the height fog.
 fn fog_lit(world: vec3<f32>, sky: f32) -> vec4<f32> {
+    let clip = g.view_proj * vec4<f32>(world, 1.0);
+    if (capturing() || clip.w <= 1e-3) { return fog_height(world, sky); }
+    let uv = clamp(clip.xy / clip.w * vec2<f32>(0.5, -0.5) + 0.5, vec2<f32>(0.0), vec2<f32>(1.0));
+    let between = air_between(uv, clip.w);
+    let opacity = clamp(1.0 - between.a, 0.0, 1.0);
+    if (opacity < 1e-6) { return vec4<f32>(0.0); }
+    return vec4<f32>(between.rgb * (sky / opacity), opacity);
+}
+
+// The height fog between the eye and `world` worked out along the ray, its inscatter the sky's
+// light toward the horizon times `sky`, as before the volumes: for a room probe's faces.
+fn fog_height(world: vec3<f32>, sky: f32) -> vec4<f32> {
     let cam = g.camera_pos.xyz;
     let d = world - cam;
     let dist = length(d);
@@ -293,4 +318,344 @@ fn fog_lit(world: vec3<f32>, sky: f32) -> vec4<f32> {
     let view_dir = d / max(dist, 1e-4);
     let fog_col = sky_radiance(vec3<f32>(view_dir.x, max(view_dir.y, 0.02) * 0.3, view_dir.z)) * sky;
     return vec4<f32>(fog_col, opacity);
+}
+
+// ---- The air (ADR 0035) -------------------------------------------------------------------------
+// A physically based atmosphere after Hillaire (2020). The frame's air step (atmosphere.wgsl,
+// fog_volume.wgsl) works out before the lit pass: the transmittance table (Bruneton's mapping),
+// the sky-view table (the sky as the eye sees it, Hillaire's mapping), the sky's SH, and over the
+// eye's frustum the aerial perspective and the fog. Lengths in the atmosphere are kilometres, from
+// its planet's centre straight under the eye; the world's up is its zenith there.
+
+struct Air {
+    rayleigh: vec4<f32>,    // rgb scattering per km at the sea, w = scale height (km)
+    mie: vec4<f32>,         // x = scattering, y = absorption per km at the sea, z = scale height (km), w = phase asymmetry
+    ozone: vec4<f32>,       // rgb absorption per km at its peak, w = the peak's height (km)
+    planet: vec4<f32>,      // x = ground radius, y = top radius, z = ozone half-width (km), w = the sea's albedo
+    sun: vec4<f32>,         // rgb = the sun outside the atmosphere (lux), w = what the sky tables hold the sky over (lux)
+    sun_dir: vec4<f32>,     // xyz towards the sun, w = its disc's angular radius
+    eye: vec4<f32>,         // x = the eye's height (km), y = sky intensity, z = how bright the stars, w = -
+    moon: vec4<f32>,        // xyz towards the moon, w = its light when full (lux)
+    moon_look: vec4<f32>,   // x = its angular radius
+    volume: vec4<f32>,      // x = fog near, y = fog far, z = aerial perspective far (m), w = fog slices
+    fog_light: vec4<f32>,   // x = the fog's phase asymmetry, y = its albedo, z = the sun's gain in it, w = the lamps'
+};
+@group(0) @binding(22) var<uniform> air: Air;
+@group(0) @binding(23) var air_transmittance: texture_2d<f32>;
+@group(0) @binding(24) var air_sky_view: texture_2d<f32>;
+@group(0) @binding(25) var air_aerial: texture_3d<f32>;
+@group(0) @binding(26) var air_fog: texture_3d<f32>;
+@group(0) @binding(27) var air_sampler: sampler;
+@group(0) @binding(28) var<storage, read> air_sh: array<vec4<f32>, 9>;
+
+// The sun's disc darkens toward its limb as this power of the limb's cosine, per primary.
+const SUN_LIMB: vec3<f32> = vec3<f32>(0.397, 0.503, 0.652);
+// The most a pixel of the sun's disc holds, pre-exposed: a bloom, not a half float's overflow.
+const SUN_DISC_MOST: f32 = 3000.0;
+// How far the air lifts the sun's disc at the horizon, radians (atmosphere.rs's AIR_REFRACTION).
+const AIR_REFRACTION: f32 = 0.0099;
+// The night sky's own glow (airglow, zodiacal light), nits straight up; brighter toward the
+// horizon, where the eye looks through more of its layer AIRGLOW_KM up.
+const NIGHT_SKY_NITS: f32 = 0.0002;
+const NIGHT_SKY_TINT: vec3<f32> = vec3<f32>(0.82, 1.0, 1.05);
+const AIRGLOW_KM: f32 = 90.0;
+// The tables' sizes (atmosphere.rs).
+const AIR_T_SIZE: vec2<f32> = vec2<f32>(256.0, 64.0);
+const AIR_SKY_SIZE: vec2<f32> = vec2<f32>(192.0, 108.0);
+const AIR_MULTI_SIZE: f32 = 32.0;
+
+// A unit coordinate (0 to 1 over a table) inset to the texel centres at its ends, and back.
+fn air_unit_to_texel(x: f32, size: f32) -> f32 {
+    return 0.5 / size + x * (1.0 - 1.0 / size);
+}
+fn air_texel_to_unit(u: f32, size: f32) -> f32 {
+    return (u - 0.5 / size) / (1.0 - 1.0 / size);
+}
+
+// Where a ray from `r` km from the centre at cosine `mu` to the zenith leaves the sphere of
+// `radius` (its far root), or -1 when it never meets it.
+fn air_sphere_far(r: f32, mu: f32, radius: f32) -> f32 {
+    let disc = r * r * (mu * mu - 1.0) + radius * radius;
+    if (disc < 0.0) { return -1.0; }
+    return -r * mu + sqrt(disc);
+}
+
+// Where that ray meets the ground (its near root), or -1 when it passes over it.
+fn air_ground_hit(r: f32, mu: f32) -> f32 {
+    let bottom = air.planet.x;
+    let disc = r * r * (mu * mu - 1.0) + bottom * bottom;
+    if (mu >= 0.0 || disc < 0.0) { return -1.0; }
+    return max(-r * mu - sqrt(disc), 0.0);
+}
+
+// The cosine (negative) of the look at the sea's edge from radius `r`.
+fn air_horizon_mu(r: f32) -> f32 {
+    let k = air.planet.x / r;
+    return -sqrt(max(1.0 - k * k, 0.0));
+}
+
+// The transmittance table's uv for a ray from `r` at `mu` (Bruneton's mapping, atmosphere.rs's
+// transmittance_unit).
+fn air_transmittance_uv(r: f32, mu: f32) -> vec2<f32> {
+    let bottom = air.planet.x;
+    let top = air.planet.y;
+    let h = sqrt(max(top * top - bottom * bottom, 0.0));
+    let rho = sqrt(max(r * r - bottom * bottom, 0.0));
+    let d = max(-r * mu + sqrt(max(r * r * (mu * mu - 1.0) + top * top, 0.0)), 0.0);
+    let d_min = top - r;
+    let d_max = rho + h;
+    let x_mu = (d - d_min) / max(d_max - d_min, 1e-6);
+    let x_r = rho / h;
+    return vec2<f32>(air_unit_to_texel(x_mu, AIR_T_SIZE.x), air_unit_to_texel(x_r, AIR_T_SIZE.y));
+}
+
+// The share of light that crosses the air from `r` along `mu` (over the horizon) to space.
+fn air_t(r: f32, mu: f32) -> vec3<f32> {
+    return textureSampleLevel(air_transmittance, air_sampler, air_transmittance_uv(r, mu), 0.0).rgb;
+}
+
+// The eye's distance from the planet's centre (km), as the sky tables are worked out for it.
+fn air_eye_r() -> f32 {
+    return air.planet.x + air.eye.x;
+}
+
+// The sun's light (lux, rgb) at `height_m` over the sea: through the air, and as much of its disc
+// as stands over that height's horizon, lifted AIR_REFRACTION (atmosphere.rs's sun_light).
+fn air_sun_at(height_m: f32) -> vec3<f32> {
+    let sun = normalize(air.sun_dir.xyz);
+    let r = air.planet.x + max(height_m, 0.0) * 0.001;
+    let mu_h = air_horizon_mu(r);
+    let radius = air.sun_dir.w;
+    let over = asin(clamp(sun.y, -1.0, 1.0)) - asin(mu_h) + AIR_REFRACTION;
+    let seen = smoothstep(-radius, radius, over);
+    if (seen <= 0.0) { return vec3<f32>(0.0); }
+    return air.sun.rgb * air_t(r, max(sun.y, mu_h + 1e-4)) * seen;
+}
+
+// The sky-view table's uv for a look at `cos_zenith`, `light_view_cos` round from the sun's
+// azimuth, from radius `r` (Hillaire's mapping: its rows crowd toward the horizon, the lower
+// half under it; its columns toward the sun).
+fn air_sky_uv(ground: bool, cos_zenith: f32, light_view_cos: f32, r: f32) -> vec2<f32> {
+    let v_horizon = sqrt(max(r * r - air.planet.x * air.planet.x, 0.0));
+    let beta = acos(clamp(v_horizon / r, -1.0, 1.0));
+    let zenith_horizon = PI - beta;
+    let zenith = acos(clamp(cos_zenith, -1.0, 1.0));
+    var v: f32;
+    if (!ground) {
+        let c = 1.0 - clamp(zenith / zenith_horizon, 0.0, 1.0);
+        v = (1.0 - sqrt(c)) * 0.5;
+    } else {
+        let c = clamp((zenith - zenith_horizon) / max(beta, 1e-6), 0.0, 1.0);
+        v = sqrt(c) * 0.5 + 0.5;
+    }
+    let u = sqrt(clamp(-light_view_cos * 0.5 + 0.5, 0.0, 1.0));
+    return vec2<f32>(air_unit_to_texel(u, AIR_SKY_SIZE.x), air_unit_to_texel(v, AIR_SKY_SIZE.y));
+}
+
+// The cosine between the azimuths of `dir` and of the sun (1 where either is straight up).
+fn air_light_view_cos(dir: vec3<f32>) -> f32 {
+    let a = dir.xz;
+    let b = air.sun_dir.xz;
+    let ab = length(a) * length(b);
+    return select(1.0, clamp(dot(a, b) / max(ab, 1e-12), -1.0, 1.0), ab > 1e-6);
+}
+
+// The atmosphere's light along `dir` from the eye, nits: the sky-view table.
+fn air_sky(dir: vec3<f32>) -> vec3<f32> {
+    let r = air_eye_r();
+    let ground = air_ground_hit(r, dir.y) >= 0.0;
+    let uv = air_sky_uv(ground, dir.y, air_light_view_cos(dir), r);
+    return textureSampleLevel(air_sky_view, air_sampler, uv, 0.0).rgb * air.sun.w;
+}
+
+// The night sky's own glow along `dir`: its layer seen through the longer the lower the look (van
+// Rhijn's), dimmed by the air under it.
+fn air_night(dir: vec3<f32>) -> vec3<f32> {
+    if (dir.y <= 0.0) { return vec3<f32>(0.0); }
+    let k = air.planet.x / (air.planet.x + AIRGLOW_KM);
+    let path = inverseSqrt(max(1.0 - k * k * (1.0 - dir.y * dir.y), 1e-4));
+    return NIGHT_SKY_TINT * (NIGHT_SKY_NITS * path) * air_t(air_eye_r(), dir.y);
+}
+
+// What the sea under the horizon sends back, diffusely, of the sun and the sky falling on it.
+fn air_ground() -> vec3<f32> {
+    let sun = max(normalize(g.sun_dir.xyz).y, 0.0);
+    return air.planet.w / PI * (g.sun_color.rgb * sun + sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)));
+}
+
+// The ray through the frustum at screen `uv`: xyz its direction, w how far along it one metre of
+// view depth reaches.
+fn air_froxel_ray(uv: vec2<f32>) -> vec4<f32> {
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let p = g.inv_view_proj * vec4<f32>(ndc, 0.5, 1.0);
+    let dir = normalize(p.xyz / p.w - g.camera_pos.xyz);
+    let forward = -vec3<f32>(g.view[0].z, g.view[1].z, g.view[2].z);
+    return vec4<f32>(dir, 1.0 / max(dot(dir, forward), 1e-3));
+}
+
+// The fog slices' boundary (0 to their count, continuous) at view depth `z` (atmosphere.rs's
+// fog_slice_of), and the view depth at boundary `k` (its fog_slice_depth).
+fn air_fog_slice_of(z: f32) -> f32 {
+    let near = air.volume.x;
+    if (z < near) { return max(z, 0.0) / near; }
+    return 1.0 + (air.volume.w - 1.0) * log(z / near) / log(air.volume.y / near);
+}
+fn air_fog_slice_depth(k: f32) -> f32 {
+    let near = air.volume.x;
+    if (k < 1.0) { return max(k, 0.0) * near; }
+    return near * pow(air.volume.y / near, (k - 1.0) / (air.volume.w - 1.0));
+}
+
+// A volume over the frustum at screen `uv`, `k` slice boundaries from the eye (its texel s holds
+// the air from the eye to boundary s + 1): rgb its light, a its transmittance. Within the first
+// slice, the share of it before `k`.
+fn air_volume_at(volume: texture_3d<f32>, uv: vec2<f32>, k: f32) -> vec4<f32> {
+    let n = f32(textureDimensions(volume).z);
+    let w = clamp(k - 0.5, 0.5, n - 0.5) / n;
+    let v = textureSampleLevel(volume, air_sampler, vec3<f32>(uv, w), 0.0);
+    let f = clamp(k, 0.0, 1.0);
+    return vec4<f32>(v.rgb * f, 1.0 - (1.0 - v.a) * f);
+}
+
+// The air between the eye and view depth `z` at screen `uv`: rgb its light (nits), a the share of
+// what lies behind it it passes. The aerial perspective's light lies behind the fog.
+fn air_between(uv: vec2<f32>, z: f32) -> vec4<f32> {
+    let n_aerial = f32(textureDimensions(air_aerial).z);
+    let aerial = air_volume_at(air_aerial, uv, n_aerial * sqrt(max(z, 0.0) / air.volume.z));
+    let fog = air_volume_at(air_fog, uv, air_fog_slice_of(z));
+    let fog_light = fog.rgb / max(pre_exposure(), 1e-20);
+    return vec4<f32>(aerial.rgb * air.sun.w * fog.a + fog_light, aerial.a * fog.a);
+}
+
+// The fog to its far end at screen `uv` over the sky's `col` (nits). The sky-view table holds the
+// atmosphere's light along the look already; the fog is the sea's own.
+fn sky_fogged(col: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
+    if (capturing()) { return col; }
+    let fog = air_volume_at(air_fog, uv, air.volume.w);
+    return col * fog.a + fog.rgb / max(pre_exposure(), 1e-20);
+}
+
+// ---- The moon and the stars ---------------------------------------------------------------------
+
+// Moonlight is sunlight a little reddened by the moon's grey-brown face.
+const MOON_TINT: vec3<f32> = vec3<f32>(1.0, 0.95, 0.88);
+
+// The moon's disc along `dir_in`: lit on the side toward the sun (so its phase is where the sun
+// stands), its light when full over its solid angle, through the air.
+fn moon_disk(dir_in: vec3<f32>) -> vec3<f32> {
+    if (air.moon.w <= 0.0) { return vec3<f32>(0.0); }
+    let dir = normalize(dir_in);
+    let m = normalize(air.moon.xyz);
+    let r = air.moon_look.x;
+    let cos_t = dot(dir, m);
+    let edge = smoothstep(cos(r * 1.2), cos(r), cos_t);
+    if (edge <= 0.0) { return vec3<f32>(0.0); }
+    // The point of its sphere under the pixel, the face turned to the eye; Lambert's law over a
+    // full disc averages 2/3.
+    let off = (dir - m * cos_t) / r;
+    let n = off - m * sqrt(max(1.0 - dot(off, off), 0.0));
+    let lit = max(dot(n, normalize(g.sun_dir.xyz)), 0.0) * 1.5;
+    let r_eye = air_eye_r();
+    let t = air_t(r_eye, max(m.y, air_horizon_mu(r_eye) + 1e-4)) * smoothstep(-0.01, 0.0, m.y);
+    return MOON_TINT * (air.moon.w / (PI * r * r) * lit * edge) * t;
+}
+
+// The stars: each cell of a cube over the sky holds one, its magnitude drawn so the sky holds as
+// many as the real one (STAR_COUNT to the eye's limit, 2.8 times as many each magnitude fainter),
+// a Gaussian about a pixel wide carrying its light, coloured by its temperature, twinkling more
+// toward the horizon, dimmed by the air; with the Milky Way behind them. A function of the match
+// clock only.
+const STAR_CELLS: f32 = 512.0;
+const STAR_COUNT: f32 = 9000.0;
+const STAR_LIMIT: f32 = 6.5;
+// Fainter ones are left to the sky's glow.
+const STAR_FAINTEST: f32 = 8.0;
+// A magnitude-0 star's light outside the air, lux.
+const STAR_LUX_MAG0: f32 = 2.54e-6;
+// A star's width (its Gaussian's deviation), pixels; and how much it twinkles.
+const STAR_PX: f32 = 0.7;
+const STAR_TWINKLE: f32 = 0.35;
+// The Milky Way at its brightest away from its bulge, nits; and its pole, in the world.
+const MILKY_WAY_NITS: f32 = 0.0003;
+const MILKY_WAY_POLE: vec3<f32> = vec3<f32>(0.36, 0.55, -0.75);
+
+// The direction at `uv` (-1 to 1) of cube face `face` (+x, -x, +y, -y, +z, -z).
+fn star_dir(face: u32, uv: vec2<f32>) -> vec3<f32> {
+    let s = select(-1.0, 1.0, (face & 1u) == 0u);
+    switch (face / 2u) {
+        case 0u: { return normalize(vec3<f32>(s, uv.y, uv.x)); }
+        case 1u: { return normalize(vec3<f32>(uv.x, s, uv.y)); }
+        default: { return normalize(vec3<f32>(uv.x, uv.y, s)); }
+    }
+}
+
+// A star's colour for `h` (0 to 1): most of those the eye sees white to yellow, a few red giants
+// and hot blue ones; at unit luminance.
+fn star_tint(h: f32) -> vec3<f32> {
+    var c = mix(vec3<f32>(1.0, 0.70, 0.46), vec3<f32>(1.0, 0.92, 0.82), smoothstep(0.0, 0.2, h));
+    c = mix(c, vec3<f32>(1.0, 1.0, 1.0), smoothstep(0.35, 0.65, h));
+    c = mix(c, vec3<f32>(0.76, 0.85, 1.0), smoothstep(0.75, 1.0, h));
+    return c / dot(c, vec3<f32>(0.2126, 0.7152, 0.0722));
+}
+
+// The Milky Way along `dir`: a band about its galaxy's plane, broadest and brightest at its
+// bulge, mottled by its star clouds and cut by dust lanes.
+fn milky_way(dir: vec3<f32>) -> vec3<f32> {
+    let pole = normalize(MILKY_WAY_POLE);
+    let east = normalize(cross(pole, vec3<f32>(0.0, 1.0, 0.0)));
+    let north = cross(east, pole);
+    let b = asin(clamp(dot(dir, pole), -1.0, 1.0));
+    let l = atan2(dot(dir, north), dot(dir, east));
+    let band = exp(-b * b / (2.0 * 0.13 * 0.13));
+    let bulge = 1.0 + 2.0 * exp(-l * l / 0.5) * exp(-b * b / (2.0 * 0.22 * 0.22));
+    let clouds = cloud_fbm(vec2<f32>(l * 5.0, b * 10.0) + vec2<f32>(3.1, 0.7), 4u, 0.0, vec2<f32>(0.0));
+    let lanes = smoothstep(0.42, 0.62, cloud_fbm(vec2<f32>(l * 9.0, b * 24.0) + vec2<f32>(11.7, 5.3), 4u, 0.0, vec2<f32>(0.0)));
+    let light = band * bulge * (0.3 + 1.4 * clouds) * (1.0 - 0.6 * lanes * band);
+    return vec3<f32>(0.96, 0.96, 1.0) * (MILKY_WAY_NITS * light);
+}
+
+// The stars and the Milky Way along `dir_in`, for a pixel `pixel` radians wide.
+fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
+    let shown = air.eye.z;
+    let dir = normalize(dir_in);
+    if (shown <= 0.0 || dir.y < -0.02) { return vec3<f32>(0.0); }
+    let a = abs(dir);
+    var face: u32;
+    var uv: vec2<f32>;
+    if (a.x >= a.y && a.x >= a.z) {
+        face = select(1u, 0u, dir.x > 0.0);
+        uv = dir.zy / a.x;
+    } else if (a.y >= a.z) {
+        face = select(3u, 2u, dir.y > 0.0);
+        uv = dir.xz / a.y;
+    } else {
+        face = select(5u, 4u, dir.z > 0.0);
+        uv = dir.xy / a.z;
+    }
+    let base = floor((uv * 0.5 + 0.5) * STAR_CELLS);
+    let sigma = max(pixel * STAR_PX, 1e-5);
+    let cells = 6.0 * STAR_CELLS * STAR_CELLS;
+    var light = vec3<f32>(0.0);
+    for (var dy = -1; dy <= 1; dy = dy + 1) {
+        for (var dx = -1; dx <= 1; dx = dx + 1) {
+            let c = base + vec2<f32>(f32(dx), f32(dy));
+            if (any(c < vec2<f32>(0.0)) || any(c >= vec2<f32>(STAR_CELLS))) { continue; }
+            let id = vec2<i32>(c) + vec2<i32>(i32(face) * 600, 0);
+            // As many cells hold a star brighter than m as the sky has.
+            let h = cloud_hash(id);
+            let m = max(STAR_LIMIT + log(max(h, 1e-9) * cells / STAR_COUNT) / (0.45 * log(10.0)), -1.5);
+            if (m > STAR_FAINTEST) { continue; }
+            let jitter = vec2<f32>(cloud_hash(id + vec2<i32>(4099, 0)), cloud_hash(id + vec2<i32>(0, 4099)));
+            let s = star_dir(face, (c + 0.15 + 0.7 * jitter) / STAR_CELLS * 2.0 - 1.0);
+            let d = length(dir - s);
+            if (d > 4.0 * sigma) { continue; }
+            let kind = cloud_hash(id + vec2<i32>(4099, 4099));
+            let twinkle = 1.0 + STAR_TWINKLE * (1.0 - max(s.y, 0.0))
+                * (cloud_noise(vec2<f32>(g.clock.x * 6.0, kind * 997.0)) * 2.0 - 1.0);
+            let e = STAR_LUX_MAG0 * pow(10.0, -0.4 * m) * twinkle;
+            light += star_tint(kind) * (e * exp(-d * d / (2.0 * sigma * sigma)) / (2.0 * PI * sigma * sigma));
+        }
+    }
+    let r = air_eye_r();
+    return (light + milky_way(dir)) * shown * air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
 }

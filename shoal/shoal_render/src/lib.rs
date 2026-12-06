@@ -1,8 +1,9 @@
 //! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, FXAA, cascaded
-//! sun shadows, an analytic sky with SH ambient, height fog, and instanced draws batched by
-//! material and mesh.
+//! sun shadows, a physically based sky and atmosphere with SH ambient and volumetric fog (ADR
+//! 0035), and instanced draws batched by material and mesh.
 
 mod antialias;
+pub mod atmosphere;
 pub mod camera;
 mod contact;
 mod cull;
@@ -29,6 +30,7 @@ mod targets;
 mod upload;
 
 pub use antialias::Antialias;
+pub use atmosphere::Atmosphere;
 pub use camera::Camera;
 pub use exposure::{ev100_to_exposure, Exposure};
 pub use gpu::{GpuContext, GpuInfo};
@@ -689,7 +691,8 @@ pub struct Renderer {
     default_white: TextureHandle,
     default_normal: TextureHandle,
 
-    sh_cache: Option<(Vec<f32>, [Vec4; 9])>,
+    /// The sky, the atmosphere and the fog's tables and volumes (ADR 0035).
+    air: atmosphere::AirGpu,
     ocean_gpu: ocean::OceanGpu,
     sprites_gpu: sprites::SpritesGpu,
     foam_patches: Vec<FoamPatch>,
@@ -895,6 +898,7 @@ impl Renderer {
         };
 
         let vs_fs = wgpu::ShaderStages::VERTEX_FRAGMENT;
+        let air_entries = atmosphere::AirGpu::layout_entries();
         let frame_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("frame"),
             entries: &[
@@ -958,6 +962,14 @@ impl Renderer {
                     count: None,
                 },
                 uniform_entry(21, wgpu::ShaderStages::FRAGMENT),
+                // The air (ADR 0035): bindings 22 to 28.
+                air_entries[0],
+                air_entries[1],
+                air_entries[2],
+                air_entries[3],
+                air_entries[4],
+                air_entries[5],
+                air_entries[6],
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1458,6 +1470,15 @@ impl Renderer {
         let lights_gpu = lights::LightsGpu::new(device, &instances);
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
+        let air = atmosphere::AirGpu::new(
+            device,
+            &ctx.queue,
+            &globals,
+            &shadow_array_view,
+            &shadow_sampler,
+            &exposure_gpu.state,
+            &lights_gpu,
+        );
         let probe_sh = probe_sh::ProbeSh::new(device, &probe_gpu.raw_view, &probe_gpu.sampler);
         let screen_gpu = screen::ScreenGpu::new(
             device,
@@ -1482,6 +1503,7 @@ impl Renderer {
             &lights_gpu,
             &probe_gpu,
             (&screen_gpu, &probe_sh),
+            &air,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -1570,7 +1592,7 @@ impl Renderer {
             textures: slots::Slots::default(),
             default_white: TextureHandle(0),
             default_normal: TextureHandle(0),
-            sh_cache: None,
+            air,
             ocean_gpu,
             sprites_gpu,
             foam_patches: Vec::new(),
@@ -1611,11 +1633,13 @@ impl Renderer {
         lights: &lights::LightsGpu,
         probe: &probe::ProbeGpu,
         (screen, probe_sh): (&screen::ScreenGpu, &probe_sh::ProbeSh),
+        air: &atmosphere::AirGpu,
     ) -> wgpu::BindGroup {
         let view = |binding, v| wgpu::BindGroupEntry {
             binding,
             resource: wgpu::BindingResource::TextureView(v),
         };
+        let [a0, a1, a2, a3, a4, a5, a6] = air.group_entries();
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
             layout,
@@ -1689,6 +1713,14 @@ impl Renderer {
                     binding: 21,
                     resource: probe_sh.buffer.as_entire_binding(),
                 },
+                // The air (ADR 0035): bindings 22 to 28.
+                a0,
+                a1,
+                a2,
+                a3,
+                a4,
+                a5,
+                a6,
             ],
         })
     }
@@ -1865,6 +1897,7 @@ impl Renderer {
             &self.lights_gpu,
             &self.probe_gpu,
             (&self.screen_gpu, &self.probe_sh),
+            &self.air,
         );
     }
 
@@ -2370,6 +2403,7 @@ impl Renderer {
                 &self.lights_gpu,
                 &self.probe_gpu,
                 (&self.screen_gpu, &self.probe_sh),
+                &self.air,
             );
             self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
                 device,
@@ -2429,25 +2463,6 @@ impl Renderer {
         }
     }
 
-    fn sky_sh(&mut self, light: &Lighting) -> [Vec4; 9] {
-        let key = vec![
-            light.sun_dir.x,
-            light.sun_dir.y,
-            light.sun_dir.z,
-            light.haze,
-            light.sky_intensity,
-            light.ground_albedo,
-        ];
-        if let Some((k, sh)) = &self.sh_cache {
-            if *k == key {
-                return *sh;
-            }
-        }
-        let sh = light.sh_vec4();
-        self.sh_cache = Some((key, sh));
-        sh
-    }
-
     fn write_globals(&mut self, cam: &Camera, light: &Lighting) {
         let aspect = self.width as f32 / self.height as f32;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
@@ -2490,7 +2505,6 @@ impl Renderer {
                 bytemuck::bytes_of(&m.to_cols_array_2d()),
             );
         }
-        let sh = self.sky_sh(light);
         let (w, h) = setup.size;
         let g = GlobalsU {
             view_proj: vp.to_cols_array_2d(),
@@ -2515,7 +2529,8 @@ impl Renderer {
                 light.fog_base_height,
                 light.fog_max_opacity,
             ],
-            sh: sh.map(|v| v.into()),
+            // The sky's SH is worked out on the GPU from the atmosphere (ADR 0035, `air_sh`).
+            sh: [[0.0; 4]; 9],
             cascade_vp,
             cascade_splits: setup.splits,
             shadow_params: [1.0 / SHADOW_SIZE as f32, 0.02, CASCADES as f32, 0.0],
@@ -2614,6 +2629,7 @@ impl Renderer {
                 screen: false,
                 sprites: false,
                 clear: false,
+                air: false,
             };
             let shape = targets.shape(&prep, false);
             let plan = record::Plan::new(&prep, &shape, 0, |a, b| self.same_buffers(a, b));
@@ -2726,6 +2742,7 @@ impl Renderer {
         let mut marks: Vec<(&str, f64)> = Vec::new();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
         self.write_globals(cam, light);
+        self.air.prepare(&self.ctx.queue, light, cam.position);
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
         mark("globals");
         let now = std::time::Instant::now();
@@ -2789,6 +2806,7 @@ impl Renderer {
             screen: true,
             sprites: true,
             clear: true,
+            air: true,
         };
         let plan = record::Plan::new(
             &prep,
