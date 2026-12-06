@@ -72,8 +72,13 @@ pub(crate) struct ProbeGpu {
     raw_all_group: wgpu::BindGroup,
     pub depth_view: wgpu::TextureView,
     pub mask_view: wgpu::TextureView,
-    /// The depth prepass's velocity target, which a face's capture writes and nothing reads.
+    /// The prepass's normal target for a face (ADR 0036): written, never read.
+    pub normal_view: wgpu::TextureView,
+    /// The depth prepass's velocity target (ADR 0037), which a face's capture writes and
+    /// nothing reads.
     pub velocity_view: wgpu::TextureView,
+    /// The raw capture with its box-filtered mips, which its irradiance is projected from.
+    pub raw_view: wgpu::TextureView,
     pub cube_view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     pub uniform: wgpu::Buffer,
@@ -169,6 +174,7 @@ impl ProbeGpu {
                 .create_view(&Default::default())
         };
         let mask_view = attachment("probe sea mask", crate::SEA_MASK_FORMAT);
+        let normal_view = attachment("probe normals", crate::screen::NORMAL_FORMAT);
         let velocity_view = attachment("probe velocity", crate::taa::VELOCITY_FORMAT);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("probe"),
@@ -277,6 +283,8 @@ impl ProbeGpu {
             raw_faces: faces(&raw),
             filtered_faces: faces(&filtered),
             cube_view: cube_view(&filtered, 0, PROBE_MIPS),
+            raw_view: cube_view(&raw, 0, PROBE_MIPS),
+            normal_view,
             raw,
             filtered,
             raw_mip_groups,

@@ -25,13 +25,15 @@ A known fault: dark diagonal stripes on the first-person sleeves outdoors with t
    from its first point, `TAA_SAMPLES` (8) offsets repeating: `taa::jittered`. The frame's place
    in the sequence is its index, so a run of frames is the same every run. Culling, the
    cascades, the light clusters and every motion use the unjittered projection
-   (`Renderer::view_proj`); the globals carry the jittered one, so SSAO and the sky reconstruct
+   (`Renderer::view_proj`, also what the screen-space history of ADR 0036 reprojects by); the
+   globals carry the jittered one, so the screen-space passes, the air and the sky reconstruct
    from the depth as it was drawn.
-2. **Each pixel's motion**: the depth prepass writes a second target, `Rg16Float` velocity in
+2. **Each pixel's motion**: the depth prepass writes depth, the sea mask, the normals of ADR
+   0036, and a third colour target, `Rg16Float` velocity in
    UV (where the point was minus where it is), from two clip positions the vertex stage carries
    (`@location(7) now`, `@location(8) was`): this frame's and last frame's unjittered
-   view-projections (frame binding 15, `Motion`) times the point now and the point as last
-   frame placed it. Last frame's place is its instance's last model (binding 16,
+   view-projections (frame binding 30, `Motion`) times the point now and the point as last
+   frame placed it. Last frame's place is its instance's last model (binding 31,
    `prev_models`, by instance index, written for the camera's instances and the skinned), and
    for a skinned figure last frame's palette too (palette group binding 1, `prev_palette`), so
    a figure's limbs and her moving pieces carry their own motion. An item is known again by its
@@ -69,8 +71,10 @@ A known fault: dark diagonal stripes on the first-person sleeves outdoors with t
    pixel) and camera motion blur (8 taps along the pixel's motion times the shutter,
    `motion_blur`). Both are off by default.
 7. **The tail** under TAA is the resolve, the finishing pass, then the meter, bloom and the
-   tonemap as before; no FXAA. `Renderer::reset_history` starts the history and the motion
-   afresh (a cut); a resize, a switch into TAA and every still do so too.
+   tonemap as before; no FXAA. `Renderer::reset_history` starts the history, the motion and the
+   screen-space history of ADR 0036 afresh (a cut); a resize, a switch into TAA and every still
+   do so too. The game calls it when what the eye is seen from changes: into or out of a match,
+   to another seat's eyes, into or out of the free eye, a playtest's placing.
 8. **A still** (`capture`, the looks, `--shot`, a playtest's `shot`): after the metering
    frame, the exposure is held (`ExposureGpu::hold`) and `SHOT_SAMPLES` (16) frames of the same
    instant are drawn, each jittered by the next offset, the resolve keeping their exact running
@@ -87,7 +91,8 @@ A known fault: dark diagonal stripes on the first-person sleeves outdoors with t
    the blockers' mean and the point, held to `SUN_MIN_TEXELS` (1) .. `SUN_MAX_TEXELS` (14). A
    cascade's texel in metres and its depth range come from its matrix (its rows' lengths), so
    every bias is in texels whatever the cascade. Both discs are turned per pixel by a 64x64
-   blue noise tile (noise.rs: Ulichney's void and cluster from a fixed hash, made at start),
+   blue noise tile (noise.rs: Ulichney's void and cluster from a fixed hash, made at start; frame
+   binding 32),
    stepped each frame by the golden ratio (`g.clock.y`, the frame's place in the TAA sequence),
    so TAA averages the few taps into a smooth penumbra.
 10. **Bias**: the look-up is moved off the face along its own normal by `SUN_NORMAL_OFFSET`
@@ -100,7 +105,8 @@ A known fault: dark diagonal stripes on the first-person sleeves outdoors with t
     into the next one's, and the last cascade's into no shadow.
 12. **The lamps' cube shadows**: `POINT_PCF_TAPS` (8) bilinear comparison taps on a Vogel disc
     `POINT_PCF_TEXELS` (1.5) atlas texels across, turned by the same noise; the normal offset
-    grows by half the disc.
+    grows by half the disc. The fog's froxels (ADR 0035), with no pixel and no noise bound, take
+    the disc unturned (`point_shadow_turned`).
 13. **The terminator**: the sun and every lamp reach a face by its own normal's cosine to the
     light, faded over `TERMINATOR_SOFT` (0.08), whatever its normal map leans. That normal is
     the face's, on the eye's side (a back face's turned), and is what the shadows offset along.

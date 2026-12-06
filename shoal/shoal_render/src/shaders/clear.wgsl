@@ -125,6 +125,33 @@ fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
     return f0 + (max(1.0 - a, f0) - f0) * pow(1.0 - nv, 5.0);
 }
 
+// The most steps water's reflection marches across the screen.
+const WATER_MIRROR_STEPS: u32 = 48u;
+
+// What water mirrors on the screen (ADR 0036): its reflection marched through the nearest-depth
+// pyramid and read from the lit pass's colour (rgb, as lit, not pre-exposed), and how far to
+// believe it (a); none off the screen, on the sky or with the screen's reflections off.
+fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
+    if (ss.on.y <= 0.0 || capturing()) {
+        return vec4<f32>(0.0);
+    }
+    let s0 = ss_project(world);
+    let end = ss_segment(world, r, 1.0);
+    if (s0.w < 0.5 || end.w < 0.5) {
+        return vec4<f32>(0.0);
+    }
+    let hit = ss_trace(s0.xyz, end.xyz - s0.xyz, 0, WATER_MIRROR_STEPS, 1e30);
+    if (hit.w < 0.5) {
+        return vec4<f32>(0.0);
+    }
+    let met = ss_hit(hit.xyz, s0.xy, ss.ssr.x + ss.ssr.y * ss_view_depth(hit.z));
+    if (met.w <= 0.0) {
+        return vec4<f32>(0.0);
+    }
+    let c = textureSampleLevel(scene_color, scene_sampler, hit.xy, 0.0).rgb / pre_exposure();
+    return vec4<f32>(c, met.w * ss.on.y);
+}
+
 fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     // Seen from under its face (an eye under water): not drawn, as before.
     if (!front) { discard; }
@@ -192,7 +219,8 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let falling = sh_irradiance(geo) / PI * sky + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
-    var lit = clear_mirrored(i.world, r, geo, rough, i.layers) * fv;
+    let on_screen = water_screen_mirror(i.world, r);
+    var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers), on_screen.rgb, on_screen.a) * fv;
     lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun;
     lit += body * falling * (1.0 - fv);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);

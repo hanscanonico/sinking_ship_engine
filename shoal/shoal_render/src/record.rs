@@ -28,8 +28,13 @@ pub(crate) enum Pass {
     Cascade(usize),
     /// The depth prepass: a step per batch, then one for the skinned.
     Depth,
-    /// SSAO and its blurs, and the copy of the prepass depth the sea and water read: one step.
-    Ssao,
+    /// The copy of the prepass depth the sea and water read, then the screen-space passes
+    /// (ADR 0036): the nearest-depth pyramid, GTAO, the reflections, the bounce and the contact
+    /// shadows. One step.
+    Screen,
+    /// The air (ADR 0035): the sky's tables, its SH, the aerial perspective and the fog, after
+    /// the sun's cascades and the light clusters it reads: one step.
+    Air,
     /// The lit pass: a step per batch, then one for the skinned, the sea, the sky and the
     /// sprites (when no see-through item is drawn).
     Lit,
@@ -37,6 +42,9 @@ pub(crate) enum Pass {
     /// pass's colour water reads (when water is seen) and a step per batch, back to front, then
     /// one for the sprites.
     Clear,
+    /// The frame's HDR colour into the history the next frame's reflections and bounce read
+    /// (ADR 0036), when they are on: one step.
+    History,
 }
 
 /// Where a frame's passes draw, and what they draw beside the items.
@@ -45,13 +53,15 @@ pub(crate) struct PassTargets<'a> {
     /// Sun cascades drawn (the probe draws one).
     pub cascades: usize,
     pub depth: &'a wgpu::TextureView,
-    /// The depth prepass's colour target (the sea mask).
+    /// The depth prepass's colour targets: the sea mask, and the normals and roughness the
+    /// screen-space passes read.
     pub mask: &'a wgpu::TextureView,
-    /// The depth prepass's second colour target: each pixel's motion (ADR 0037).
+    pub normal: &'a wgpu::TextureView,
+    /// The depth prepass's third colour target: each pixel's motion (ADR 0037).
     pub velocity: &'a wgpu::TextureView,
     pub color: &'a wgpu::TextureView,
-    /// The camera's vertical field of view, when SSAO runs (a frame's, not a probe face's).
-    pub ssao_fov: Option<f32>,
+    /// Whether the screen-space passes run (a frame's, not a probe face's).
+    pub screen: bool,
     pub sprites: bool,
     /// Whether see-through items are drawn (a frame's, not a probe face's), and the reactive
     /// mask the transparent pass writes beside the colour.
@@ -59,6 +69,8 @@ pub(crate) struct PassTargets<'a> {
     /// Whether the transparent pass is drawn even with no see-through item seen, for the
     /// sprites to write the reactive mask and for the mask to be cleared (TAA).
     pub always_clear: bool,
+    /// Whether the air step runs (a frame's; a probe face reads the last frame's sky).
+    pub air: bool,
 }
 
 impl PassTargets<'_> {
@@ -67,6 +79,38 @@ impl PassTargets<'_> {
     pub fn draws_clear(&self, prep: &Prepared) -> bool {
         self.clear.is_some() && (self.always_clear || !prep.clear.is_empty())
     }
+
+    /// Which passes these targets draw over `prep`; `history` whether the frame ends drawing
+    /// the history.
+    pub fn shape(&self, prep: &Prepared, history: bool) -> Shape {
+        Shape {
+            faces: self.faces.len(),
+            cascades: self.cascades,
+            screen: self.screen,
+            sprites: self.sprites,
+            clear: self.draws_clear(prep),
+            history: self.screen && history,
+            air: self.air,
+        }
+    }
+}
+
+/// Which of a frame's passes are drawn, beside its items.
+#[derive(Clone, Copy, Debug)]
+pub(crate) struct Shape {
+    /// Cube faces due.
+    pub faces: usize,
+    /// Sun cascades drawn.
+    pub cascades: usize,
+    /// The screen-space step after the prepass.
+    pub screen: bool,
+    pub sprites: bool,
+    /// The transparent pass (and the sprites in it rather than in the lit pass).
+    pub clear: bool,
+    /// The history at the end.
+    pub history: bool,
+    /// The air step (ADR 0035), after the screen-space step.
+    pub air: bool,
 }
 
 /// A frame's passes in order, each with its steps' range in the row, and every step's cost.
@@ -80,7 +124,7 @@ impl Plan {
     /// `shared(a, b)` says whether meshes `a` and `b` draw from the same buffers.
     pub fn new(
         prep: &Prepared,
-        t: &PassTargets,
+        t: &Shape,
         sprite_runs: usize,
         shared: impl Fn(MeshHandle, MeshHandle) -> bool,
     ) -> Plan {
@@ -105,8 +149,8 @@ impl Plan {
                 .collect()
         };
         plan.push(Pass::Clusters, [2]);
-        if !t.faces.is_empty() {
-            let faces = prep.faces[..t.faces.len()].iter();
+        if t.faces > 0 {
+            let faces = prep.faces[..t.faces].iter();
             plan.push(
                 Pass::Faces,
                 faces.map(|f| 8 + costs(f, 2).iter().sum::<u32>()),
@@ -122,11 +166,15 @@ impl Plan {
             Pass::Depth,
             costs(&prep.main, 3).into_iter().chain([2 + 16 * skin]),
         );
-        if t.ssao_fov.is_some() {
-            plan.push(Pass::Ssao, [8]);
+        if t.screen {
+            // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
+            plan.push(Pass::Screen, [60]);
+        }
+        if t.air {
+            plan.push(Pass::Air, [8]);
         }
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
-        let clear = t.draws_clear(prep);
+        let clear = t.clear;
         let tail = 20 + 22 * skin + if clear { 0 } else { sprites };
         plan.push(Pass::Lit, costs(&prep.main, 9).into_iter().chain([tail]));
         if clear {
@@ -137,6 +185,9 @@ impl Plan {
                     .chain(costs(&prep.clear, 9))
                     .chain([2 + sprites]),
             );
+        }
+        if t.history {
+            plan.push(Pass::History, [20]);
         }
         plan
     }
@@ -251,19 +302,23 @@ impl Renderer {
                 Pass::Faces => self.record_faces(enc, t.faces, prep, steps, stats),
                 Pass::Cascade(c) => self.record_cascade(enc, c, prep, steps, stats),
                 Pass::Depth => self.record_depth(enc, prep, t, steps, stats),
-                Pass::Ssao => {
+                Pass::Screen => {
                     if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
                         self.targets.copy_depth(enc);
                     }
-                    self.ssao_gpu.encode(
-                        &self.ctx.queue,
-                        enc,
-                        &self.ssao,
-                        t.ssao_fov.unwrap_or(1.0),
-                    )
+                    // The sea's waves summed for this frame (ADR 0033), before the lit pass.
+                    if self.ocean.is_some() {
+                        self.ocean_gpu.simulate(&self.ctx.queue, enc, self.time);
+                    }
+                    self.screen_gpu.encode(enc, &self.indirect);
                 }
+                Pass::Air => self.air.record(enc),
                 Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => self.record_clear(enc, prep, t, steps, stats),
+                Pass::History => {
+                    self.screen_gpu
+                        .encode_history(enc, &self.indirect, &self.exposure_gpu.state)
+                }
             }
         }
     }
@@ -409,8 +464,8 @@ impl Renderer {
         }
     }
 
-    /// Steps `steps` of the depth prepass (opaque depth for SSAO, and no overdraw in the lit
-    /// pass): its batches, then the skinned.
+    /// Steps `steps` of the depth prepass (opaque depth, the sea mask and the normals for the
+    /// screen-space passes, and no overdraw in the lit pass): its batches, then the skinned.
     fn record_depth(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -421,43 +476,36 @@ impl Renderer {
     ) {
         let batches = &prep.main;
         let first = steps.start == 0;
+        let colour = |view, clear| {
+            Some(wgpu::RenderPassColorAttachment {
+                view,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: if first {
+                        wgpu::LoadOp::Clear(clear)
+                    } else {
+                        wgpu::LoadOp::Load
+                    },
+                    store: wgpu::StoreOp::Store,
+                },
+            })
+        };
+        // Where nothing is drawn, no motion of an item's: the resolve takes the camera's there.
         let still = crate::taa::NO_VELOCITY as f64;
+        let still = wgpu::Color {
+            r: still,
+            g: still,
+            b: 0.0,
+            a: 0.0,
+        };
+        let none = wgpu::Color::TRANSPARENT;
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("depth prepass"),
             color_attachments: &[
-                Some(wgpu::RenderPassColorAttachment {
-                    view: t.mask,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: if first {
-                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
-                        } else {
-                            wgpu::LoadOp::Load
-                        },
-                        store: wgpu::StoreOp::Store,
-                    },
-                }),
-                // Where nothing is drawn, no motion of an item's: the resolve takes the
-                // camera's there.
-                Some(wgpu::RenderPassColorAttachment {
-                    view: t.velocity,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: if first {
-                            wgpu::LoadOp::Clear(wgpu::Color {
-                                r: still,
-                                g: still,
-                                b: 0.0,
-                                a: 0.0,
-                            })
-                        } else {
-                            wgpu::LoadOp::Load
-                        },
-                        store: wgpu::StoreOp::Store,
-                    },
-                }),
+                colour(t.mask, none),
+                colour(t.normal, none),
+                colour(t.velocity, still),
             ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: t.depth,
@@ -747,6 +795,86 @@ mod tests {
         let runs = cut(&costs, 6, 100);
         covers(&runs, costs.len());
         assert!(runs.len() <= 6);
+    }
+
+    fn prepared(main: usize, clear: usize) -> Prepared {
+        let batch = |k: usize| crate::Batch {
+            mesh: MeshHandle(k as u32),
+            material: MaterialHandle(0),
+            start: k as u32,
+            count: 1,
+        };
+        Prepared {
+            main: (0..main).map(batch).collect(),
+            shadow: (0..4).map(|_| (0..main).map(batch).collect()).collect(),
+            faces: Vec::new(),
+            skin: Vec::new(),
+            clear: (0..clear).map(batch).collect(),
+            refracts: false,
+        }
+    }
+
+    fn order(plan: &Plan) -> Vec<Pass> {
+        plan.passes.iter().map(|(p, _)| *p).collect()
+    }
+
+    /// The screen-space step falls between the prepass it reads and the lit pass that reads it;
+    /// the history comes last, after everything that colours the frame; a probe face draws
+    /// neither.
+    #[test]
+    fn the_screen_step_follows_the_prepass_and_the_history_ends_the_frame() {
+        let frame = Shape {
+            faces: 0,
+            cascades: 4,
+            screen: true,
+            sprites: true,
+            clear: true,
+            history: true,
+            air: true,
+        };
+        let prep = prepared(5, 2);
+        let plan = Plan::new(&prep, &frame, 1, |a, b| a == b);
+        let c = Pass::Cascade;
+        assert_eq!(
+            order(&plan),
+            vec![
+                Pass::Clusters,
+                c(0),
+                c(1),
+                c(2),
+                c(3),
+                Pass::Depth,
+                Pass::Screen,
+                Pass::Air,
+                Pass::Lit,
+                Pass::Clear,
+                Pass::History,
+            ]
+        );
+        let unread = Shape {
+            clear: false,
+            history: false,
+            ..frame
+        };
+        let plan = Plan::new(&prep, &unread, 1, |a, b| a == b);
+        assert_eq!(
+            order(&plan)[5..],
+            [Pass::Depth, Pass::Screen, Pass::Air, Pass::Lit]
+        );
+        let probe_face = Shape {
+            cascades: 1,
+            screen: false,
+            sprites: false,
+            clear: false,
+            history: false,
+            air: false,
+            ..frame
+        };
+        let plan = Plan::new(&prep, &probe_face, 0, |a, b| a == b);
+        assert_eq!(
+            order(&plan),
+            vec![Pass::Clusters, c(0), Pass::Depth, Pass::Lit]
+        );
     }
 
     #[test]

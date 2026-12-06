@@ -142,6 +142,7 @@ impl SkinGpu {
                 compilation_options: Default::default(),
                 targets: &[
                     Some(crate::SEA_MASK_FORMAT.into()),
+                    Some(crate::screen::NORMAL_FORMAT.into()),
                     Some(crate::taa::VELOCITY_FORMAT.into()),
                 ],
             }),

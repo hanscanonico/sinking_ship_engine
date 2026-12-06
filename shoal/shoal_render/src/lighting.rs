@@ -1,40 +1,46 @@
-//! Sun, sky and fog settings, and the diffuse irradiance the sky gives (as spherical harmonics).
+//! Sun, sky and fog settings. The sky is a physically based atmosphere (ADR 0035,
+//! `atmosphere.rs`): the sun's light at the sea is its light outside the air through it, and the
+//! sky's radiance and its irradiance (as spherical harmonics) are worked out from the same air on
+//! the GPU.
 
-use glam::{Vec3, Vec4};
+use glam::Vec3;
 
-/// The noon sun's illuminance on a clear day, lux.
-pub const SUN_LUX: f32 = 100_000.0;
-/// What the analytic sky's unit radiance is in nits: keeps the sky against the sun as
-/// before the switch to physical units (a clear zenith of several thousand nits).
-pub const SKY_NITS: f32 = SUN_LUX / 7.5;
+use crate::atmosphere::Atmosphere;
 
-/// How much of the day sky's luminance is left with the sun `elevation_deg` above the
-/// horizon: all of it above, then about a decade per 1.8 degrees below (some 3 nits at the
-/// end of civil twilight, -6 degrees), down to starlight.
-pub fn twilight(elevation_deg: f32) -> f32 {
-    if elevation_deg >= 0.0 {
-        1.0
-    } else {
-        10f32.powf(0.55 * elevation_deg).max(1e-7)
-    }
-}
+/// The sun's illuminance outside the atmosphere, lux: HDRP's convention with its physically
+/// based sky, and the Unity version's sun (`drawing::dusk::SUN_LUX`). Through a clear sky at
+/// 38 degrees some 100 000 lux of it reach the sea (ADR 0002).
+pub const SUN_LUX: f32 = 120_000.0;
+
+/// The full moon's illuminance at the sea, lux, for `Lighting::moon_lux`.
+pub const FULL_MOON_LUX: f32 = 0.25;
+
+/// How much of the light falling on it the sea under the horizon sends back diffusely (its
+/// mirror of the sky is the ocean's own): about the open sea's.
+pub const SEA_ALBEDO: f32 = 0.08;
 
 /// Everything about the light of a scene that is not a mesh.
 #[derive(Clone, Debug)]
 pub struct Lighting {
     /// Direction towards the sun (normalised on use).
     pub sun_dir: Vec3,
-    /// Sun colour times its illuminance, lux (ADR 0002: ~100 000 at noon).
+    /// The sun's light at the sea, lux (linear RGB): `sun_lux` through the atmosphere
+    /// (`Atmosphere::sun_light`), ~100 000 at a clear afternoon's 38 degrees (ADR 0002).
     pub sun_color: Vec3,
+    /// The sun's illuminance outside the atmosphere, lux.
+    pub sun_lux: f32,
     pub sun_angular_radius: f32,
-    /// 0 = crystal clear, 1 = hazy.
+    /// How hazy the air: its aerosols as a share of `atmosphere::HAZE_EARTH`'s (Hillaire's Earth).
     pub haze: f32,
-    /// Scales the analytic sky to luminance (nits).
+    /// Scales the sky's radiance (1: as the atmosphere gives it).
     pub sky_intensity: f32,
     /// How much of the sky reaches what is on `LAYER_INSIDE` (Unity: EyeReflection.Sky).
     pub inside_sky: f32,
-    /// How much of the sky the ground/sea below the horizon sends back.
+    /// How much of the light falling on it the ground/sea below the horizon sends back.
     pub ground_albedo: f32,
+    /// The height fog over the sea, the volumetric fog's medium (ADR 0035): its extinction per
+    /// metre at `fog_base_height`, falling off by e every 1/`fog_height_falloff` metres above it,
+    /// and the most of what is behind it it may hide.
     pub fog_density: f32,
     pub fog_height_falloff: f32,
     pub fog_base_height: f32,
@@ -48,6 +54,13 @@ pub struct Lighting {
     pub cloud_height: f32,
     /// How fast the wind carries the layer, m/s (it moves with the match clock).
     pub cloud_wind: f32,
+    /// Direction towards the moon, and its light when full (lux, FULL_MOON_LUX); its phase is
+    /// where the sun stands. No light by default: the night she sank on had no moon.
+    pub moon_dir: Vec3,
+    pub moon_lux: f32,
+    /// How bright the stars and the Milky Way are (1: as they are); they come out as the sun
+    /// goes down.
+    pub stars: f32,
     pub bloom_strength: f32,
     pub vignette: f32,
 }
@@ -63,16 +76,21 @@ impl Lighting {
     pub fn from_sun_elevation(elevation_deg: f32, azimuth_deg: f32) -> Self {
         let (e, a) = (elevation_deg.to_radians(), azimuth_deg.to_radians());
         let dir = Vec3::new(e.cos() * a.cos(), e.sin(), e.cos() * a.sin());
-        // Warmer and dimmer as the sun drops.
-        let day = smoothstep(-0.05, 0.4, dir.y);
-        let tint = Vec3::new(1.0, 0.55, 0.32).lerp(Vec3::new(1.0, 0.96, 0.9), day);
+        let haze = crate::atmosphere::HAZE_EARTH;
+        let sun_angular_radius = 0.0047 * 1.6;
         Self {
             sun_dir: dir,
-            sun_color: tint * (SUN_LUX * smoothstep(-0.08, 0.15, dir.y)),
-            sun_angular_radius: 0.0047 * 1.6,
-            haze: 0.35,
-            sky_intensity: SKY_NITS * twilight(elevation_deg),
-            ground_albedo: 0.25,
+            sun_color: Atmosphere::EARTH.with_haze(haze).sun_light(
+                SUN_LUX,
+                e,
+                0.0,
+                sun_angular_radius,
+            ),
+            sun_lux: SUN_LUX,
+            sun_angular_radius,
+            haze,
+            sky_intensity: 1.0,
+            ground_albedo: SEA_ALBEDO,
             fog_density: 0.0011,
             fog_height_falloff: 0.06,
             fog_base_height: 0.0,
@@ -82,83 +100,27 @@ impl Lighting {
             cloud_thickness: 16.0,
             cloud_height: 1600.0,
             cloud_wind: 9.0,
+            // Low over her starboard quarter, and dark.
+            moon_dir: Vec3::new(-0.6, 0.25, 0.75),
+            moon_lux: 0.0,
+            stars: 1.0,
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,
         }
     }
 
-    /// The same sky the shaders draw (`common.wgsl: sky_radiance`), evaluated on the CPU.
-    pub fn sky_radiance(&self, dir: Vec3) -> Vec3 {
-        let dir = dir.normalize();
-        let sun = self.sun_dir.normalize();
-        let haze = self.haze;
-        let up = dir.y.max(0.0);
-        let cos_t = dir.dot(sun);
-        let day = smoothstep(-0.05, 0.35, sun.y);
-        let zenith = Vec3::new(0.05, 0.07, 0.16).lerp(Vec3::new(0.16, 0.34, 0.75), day);
-        let horizon = Vec3::new(0.85, 0.42, 0.22).lerp(Vec3::new(0.62, 0.74, 0.88), day);
-        let horizon_mix = (1.0 - up).powf(4.0 + 4.0 * (1.0 - haze));
-        let mut col = zenith.lerp(horizon, horizon_mix);
-        let rayleigh = 0.75 * (1.0 + cos_t * cos_t);
-        col *= 0.6 + 0.4 * rayleigh;
-        let gm = 0.76f32;
-        let mie = (1.0 - gm * gm)
-            / (1.0 + gm * gm - 2.0 * gm * cos_t).powf(1.5)
-            / (4.0 * std::f32::consts::PI);
-        let sun_tint = Vec3::new(1.0, 0.55, 0.3).lerp(Vec3::new(1.0, 0.95, 0.88), day);
-        col += sun_tint * mie * (0.15 + haze * 0.5);
-        if dir.y < 0.0 {
-            let below = horizon.lerp(zenith, 0.5) * self.ground_albedo;
-            col = col.lerp(below, smoothstep(0.0, 0.08, -dir.y));
-        }
-        col *= smoothstep(-0.25, 0.1, sun.y).max(0.04);
-        col * self.sky_intensity
+    /// The air the sky is worked out from: Hillaire's Earth with its aerosols scaled by `haze`.
+    pub fn air(&self) -> Atmosphere {
+        Atmosphere::EARTH.with_haze(self.haze)
     }
 
-    /// Diffuse irradiance of the sky as 9 SH coefficients (already convolved with the cosine lobe),
-    /// in the basis order `common.wgsl: sh_irradiance` reads.
-    pub fn sky_sh9(&self) -> [Vec3; 9] {
-        let mut c = [Vec3::ZERO; 9];
-        let n = 48u32;
-        let mut wsum = 0.0f32;
-        // Stratified directions over the sphere (equal-area in z).
-        for i in 0..n {
-            for j in 0..2 * n {
-                let z = 1.0 - 2.0 * (i as f32 + 0.5) / n as f32;
-                let phi = std::f32::consts::TAU * (j as f32 + 0.5) / (2 * n) as f32;
-                let r = (1.0 - z * z).max(0.0).sqrt();
-                // Map to y-up: d.y is "z" here.
-                let d = Vec3::new(r * phi.cos(), z, r * phi.sin());
-                let l = self.sky_radiance(d);
-                let basis = sh_basis(d);
-                for k in 0..9 {
-                    c[k] += l * basis[k];
-                }
-                wsum += 1.0;
-            }
-        }
-        let norm = 4.0 * std::f32::consts::PI / wsum;
-        // Cosine-lobe convolution: A0 = pi, A1 = 2pi/3, A2 = pi/4.
-        let a = [
-            std::f32::consts::PI,
-            2.0 * std::f32::consts::PI / 3.0,
-            2.0 * std::f32::consts::PI / 3.0,
-            2.0 * std::f32::consts::PI / 3.0,
-            std::f32::consts::PI / 4.0,
-            std::f32::consts::PI / 4.0,
-            std::f32::consts::PI / 4.0,
-            std::f32::consts::PI / 4.0,
-            std::f32::consts::PI / 4.0,
-        ];
-        for k in 0..9 {
-            c[k] *= norm * a[k];
-        }
-        c
-    }
-
-    pub(crate) fn sh_vec4(&self) -> [Vec4; 9] {
-        self.sky_sh9().map(|v| v.extend(0.0))
+    /// The sun's light at the sea for `sun_dir` and `sun_lux` through `air()`: what
+    /// `from_sun_elevation` sets `sun_color` to, for a light whose sun or air is changed after.
+    pub fn sun_at_sea(&self) -> Vec3 {
+        let elevation = self.sun_dir.normalize_or(Vec3::Y).y.clamp(-1.0, 1.0).asin();
+        self.air()
+            .sun_light(self.sun_lux, elevation, 0.0, self.sun_angular_radius)
     }
 }
 
@@ -186,23 +148,29 @@ pub fn smoothstep(e0: f32, e1: f32, x: f32) -> f32 {
 mod tests {
     use super::*;
 
-    fn eval(c: &[Vec3; 9], n: Vec3) -> Vec3 {
-        let b = sh_basis(n);
-        (0..9).fold(Vec3::ZERO, |acc, k| acc + c[k] * b[k])
+    #[test]
+    fn the_sun_warms_and_dims_as_it_goes_down() {
+        let noon = Lighting::from_sun_elevation(38.0, 0.0);
+        let low = Lighting::from_sun_elevation(4.0, 0.0);
+        let set = Lighting::from_sun_elevation(-1.5, 0.0);
+        // Facing the sun: about 108 klx at 38 degrees, a third of it at 4 (airmass 12).
+        assert!(
+            noon.sun_color.length() > 2.0 * low.sun_color.length(),
+            "{} {}",
+            noon.sun_color,
+            low.sun_color
+        );
+        assert!(low.sun_color.z < low.sun_color.x * 0.3, "{}", low.sun_color);
+        assert_eq!(set.sun_color, Vec3::ZERO);
+        assert!((noon.sun_at_sea() - noon.sun_color).length() < 1.0);
     }
 
     #[test]
-    fn sh_of_a_uniform_sky_is_pi_times_its_radiance() {
-        // A constant radiance L gives irradiance pi * L on every normal.
-        let mut l = Lighting::from_sun_elevation(90.0, 0.0);
-        l.sky_intensity = 1.0;
-        let c = l.sky_sh9();
-        let up = eval(&c, Vec3::Y);
-        let down = eval(&c, Vec3::NEG_Y);
-        assert!(
-            up.x > down.x,
-            "the sky above is brighter than the ground below"
-        );
-        assert!(up.min_element() > 0.0);
+    fn sh_basis_is_the_real_basis_in_the_shaders_order() {
+        let up = sh_basis(Vec3::Y);
+        assert!((up[0] - 0.282095).abs() < 1e-6);
+        assert!((up[1] - 0.488603).abs() < 1e-6, "band 1 starts with y");
+        assert_eq!(up[2], 0.0);
+        assert_eq!(up[3], 0.0);
     }
 }

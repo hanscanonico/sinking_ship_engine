@@ -7,10 +7,10 @@ struct Motion {
     view_proj: mat4x4<f32>,       // this frame's, unjittered
     prev_view_proj: mat4x4<f32>,  // last frame's, unjittered
 };
-@group(0) @binding(15) var<uniform> motion: Motion;
+@group(0) @binding(30) var<uniform> motion: Motion;
 // Each instance's model matrix last frame, by instance index: its current one when it is new
 // this frame (a pass's instances that the prepass does not draw hold their current one).
-@group(0) @binding(16) var<storage, read> prev_models: array<mat4x4<f32>>;
+@group(0) @binding(31) var<storage, read> prev_models: array<mat4x4<f32>>;
 
 // Where a point that is at `world` now was last frame, by its instance's last model: `here`
 // the point in the instance's own space, `model` its model now. Moved as the instance moved,

@@ -103,7 +103,9 @@ fn main() {
         centre,
     );
     let light = Lighting::from_sun_elevation(40.0, 120.0);
-    r.ssao.enabled = std::env::var("NO_SSAO").is_err();
+    if std::env::var("NO_INDIRECT").is_ok() {
+        r.indirect = shoal_render::IndirectSettings::off();
+    }
     let (w, h, px, stats) = r.capture(&items, &cam, &light);
     image::save_buffer(&out, &px, w, h, image::ExtendedColorType::Rgba8).unwrap();
     println!("exposure {:?}", r.read_exposure());

@@ -24,7 +24,7 @@ struct LightGrid {
 @group(0) @binding(11) var point_atlas: texture_depth_2d;
 // A tile of blue noise (noise.rs), 64 px square, a rank in [0, 1) per pixel: what turns the
 // shadows' sample discs from pixel to pixel.
-@group(0) @binding(17) var blue_noise: texture_2d<f32>;
+@group(0) @binding(32) var blue_noise: texture_2d<f32>;
 
 // A cube shadow's filter: taps on a disc this many atlas texels wide (ADR 0037).
 const POINT_PCF_TAPS: u32 = 8u;
@@ -68,7 +68,14 @@ fn face_axes(f: u32) -> mat2x3<f32> {
     }
 }
 
+// A lamp's cube shadow at a pixel: its disc turned by the pixel's blue noise.
 fn point_shadow(slot: u32, to_frag_world: vec3<f32>, frag: vec2<f32>) -> f32 {
+    return point_shadow_turned(slot, to_frag_world, shadow_turn(frag));
+}
+
+// A lamp's cube shadow with its disc turned by `turn` (radians): what a caller with no pixel,
+// or no blue noise bound (the fog's froxels, fog_volume.wgsl), passes its own turn to.
+fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
     let s = shadow_slots[slot];
     let d = vec3<f32>(dot(s.rot0.xyz, to_frag_world), dot(s.rot1.xyz, to_frag_world), dot(s.rot2.xyz, to_frag_world));
     let a = abs(d);
@@ -93,7 +100,6 @@ fn point_shadow(slot: u32, to_frag_world: vec3<f32>, frag: vec2<f32>) -> f32 {
     let ts = lgrid.tile.z;
     // Each tap a bilinear comparison, on a disc turned per pixel; the face's guard band keeps
     // the disc inside its tile.
-    let turn = shadow_turn(frag);
     var sum = 0.0;
     for (var k = 0u; k < POINT_PCF_TAPS; k = k + 1u) {
         let o = vogel(k, POINT_PCF_TAPS, turn) * POINT_PCF_TEXELS * ts;
@@ -117,6 +123,12 @@ fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
 fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
 }
+
+// The contact shadow toward one lamp (ADR 0036): the lit pass sets these for its pixel before it
+// lights it (how much of the lamp at `lamp_contact_at.xyz` reaches it; w 1 when there is one);
+// every other caller leaves them as they start.
+var<private> lamp_contact: f32 = 1.0;
+var<private> lamp_contact_at: vec4<f32> = vec4<f32>(0.0);
 
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
@@ -162,6 +174,9 @@ fn local_light_radiance(
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
             let p = world + geo_n * texel * (1.5 + POINT_PCF_TEXELS * 0.5);
             atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz, frag_xy);
+        }
+        if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
+            atten *= lamp_contact;
         }
         // GGX with the source's size widening the lobe (Karis' sphere-light normalisation).
         let h = normalize(v + l);
