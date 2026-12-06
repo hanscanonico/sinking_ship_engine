@@ -24,6 +24,7 @@
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
+//! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
@@ -71,6 +72,8 @@ enum Command {
     Point(f64, f64),
     /// Random hands from now (a seed), or none (`None`).
     Chaos(Option<u64>),
+    /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
+    Fight(bool),
     Quit,
 }
 
@@ -197,6 +200,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 }
                 "click" => push(Command::Click(num(0)?, num(1)?)),
                 "point" => push(Command::Point(num(0)?, num(1)?)),
+                "fight" => push(Command::Fight(rest.first().copied() != Some("off"))),
                 "chaos" => push(match rest.first().copied() {
                     Some("off") => Command::Chaos(None),
                     _ => Command::Chaos(Some(num(0).map_or(1, |n| n as u64))),
@@ -270,6 +274,8 @@ pub struct Playtest {
     clicking: Option<((f64, f64), bool)>,
     /// Random hands: the generator's state, and when they next change.
     chaos: Option<(u64, f64)>,
+    /// Fighting: the seat chased last, and the clock the shove was last pressed at.
+    fight: Option<(i32, f64)>,
 }
 
 impl Playtest {
@@ -336,6 +342,7 @@ impl Playtest {
             pointer: None,
             clicking: None,
             chaos: None,
+            fight: None,
         })
     }
 
@@ -463,6 +470,15 @@ impl Playtest {
                     break;
                 }
                 Command::Point(x, y) => self.pointer = Some((x, y)),
+                Command::Fight(on) => {
+                    self.fight = on.then_some((-1, f64::NEG_INFINITY));
+                    if !on {
+                        seat(&mut |w| {
+                            w.stick = sim::Vec2::new(0.0, 0.0);
+                            w.buttons = 0;
+                        });
+                    }
+                }
                 Command::Chaos(seed) => {
                     self.chaos = seed.map(|s| (s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, clock));
                     if seed.is_none() {
@@ -502,6 +518,57 @@ impl Playtest {
                 }
                 wish.buttons = buttons;
                 *at = clock + 0.5 + next() * 1.5;
+            }
+        }
+        if let (Some(fight), Some(game), Some(me)) = (self.fight, game, me) {
+            let seat = game.local_seat.max(0) as usize;
+            let target = game
+                .now
+                .seats
+                .iter()
+                .enumerate()
+                .filter(|(i, s)| *i != seat && s.body != PlayerBody::Out && s.piece == me.piece)
+                .map(|(i, s)| {
+                    // The seat chased keeps the chase until another is clearly nearer.
+                    let off = (s.feet - me.feet).length();
+                    (i, s, off, if i as i32 == fight.0 { off * 0.7 } else { off })
+                })
+                .min_by(|a, b| a.3.total_cmp(&b.3))
+                .map(|(i, s, off, _)| (i, s, off));
+            let mut wish = game.wish();
+            match target {
+                Some((index, them, distance)) => {
+                    if index as i32 != fight.0 {
+                        drop(wish);
+                        let what = format!("seat {index}, {distance:.1} m off");
+                        self.event(seconds, "chasing", &what);
+                        wish = game.wish();
+                    }
+                    let way = sim::Faces::to_frame(me.up) * (them.feet - me.feet);
+                    wish.yaw = way.z.atan2(way.x);
+                    wish.pitch = 0.0;
+                    let near = distance < 1.6;
+                    wish.stick = sim::Vec2::new(0.0, if distance > 0.9 { -1.0 } else { 0.0 });
+                    // The shove pressed afresh every half second while near.
+                    let mut pressed_at = fight.1;
+                    if near && clock - pressed_at > 0.5 {
+                        wish.buttons |= InputFrame::SHOVE;
+                        pressed_at = clock;
+                    } else if clock - pressed_at > 0.15 {
+                        wish.buttons &= !InputFrame::SHOVE;
+                    }
+                    // Up a step or onto a deck above: a jump.
+                    if them.feet.y - me.feet.y > 0.6 && distance < 4.0 {
+                        wish.buttons |= InputFrame::JUMP;
+                    } else {
+                        wish.buttons &= !InputFrame::JUMP;
+                    }
+                    self.fight = Some((index as i32, pressed_at));
+                }
+                None => {
+                    wish.stick = sim::Vec2::new(0.0, 0.0);
+                    wish.buttons = 0;
+                }
             }
         }
         if let Some(game) = game {

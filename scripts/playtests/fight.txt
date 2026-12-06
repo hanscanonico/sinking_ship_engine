@@ -1,0 +1,7 @@
+# Seat 0 chases the nearest dry seat on its piece of her and shoves it when near.
+every 2
+at 4; fight
+at 15; shot playtest-out/fight/15.png
+at 30; shot playtest-out/fight/30.png
+at 60; shot playtest-out/fight/60.png
+at 90; quit
