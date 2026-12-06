@@ -14,14 +14,15 @@ use std::sync::Arc;
 use common::{deck, matches, sinking};
 use sim::ai::bot_floors::{FrameKit, WalkKit};
 use sim::ai::bot_input_source::BotInputSource;
+use sim::ai::bot_profile::BotProfile;
 use sim::ai::walk_graph::WalkGraph;
 use sim::faces::Up;
 use sim::match_jump::MatchJump;
 use sim::shape_stock::Stocked;
 use sim::shape_warmer::Rest;
 use sim::{
-    BrawlRules, Faces, MatchConfig, MatchSim, Pieces, ShapeStock, ShapeWarmer, Shared, ShipLayout,
-    SinkSchedule, SpatialIndex, Surfaces, Vec2, Vec3,
+    BrawlRules, Faces, MatchConfig, MatchRunner, MatchSim, Pieces, ShapeStock, ShapeWarmer, Shared,
+    ShipLayout, SinkSchedule, SpatialIndex, Surfaces, Vec2, Vec3,
 };
 
 const DECK_UP: i32 = Up::Deck as i32;
@@ -195,18 +196,138 @@ fn placed_at_places_her_and_her_pieces_as_pose_at_does() {
     }
 }
 
-#[test]
-#[ignore = "not yet ported: needs ShapeWarmer's warm-up of a whole match (P3b)"]
-fn a_warmed_match_plays_as_a_cold_one() {
-    unimplemented!("ShapeStockTests.AWarmedMatchPlaysAsAColdOne: bots play the breaking match");
+/// Bots in every seat of a match, as the game fills one.
+fn runner(sim: MatchSim) -> MatchRunner {
+    let config = Arc::clone(&sim.config);
+    let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
+        .expect("the bots' profile")
+        .expect("a profile of her tier");
+    let sources = BotInputSource::fill(&config, &Arc::new(profile), 0);
+    MatchRunner::new(sim, sources)
 }
 
+/// A match whose shapes a ShapeWarmer built ahead is the match played without: digest for
+/// digest past her parting, with her pieces' shapes and the bots' floors waiting in the stock
+/// before she parts.
 #[test]
-#[ignore = "not yet ported: needs ShapeWarmer's warm-up of a whole match (P3b)"]
+fn a_warmed_match_plays_as_a_cold_one() {
+    let made = |warm: bool| {
+        let config = Arc::new(sinking::breaking(4, None));
+        let sim = MatchSim::create(&config);
+        if warm {
+            assert!(ShapeWarmer::warm(&sim, None) > 0, "shapes built ahead");
+            assert!(
+                config.shapes().has(&walk_key(1)),
+                "the bots' floors of her second piece, waiting"
+            );
+        }
+
+        runner(sim)
+    };
+    let mut cold = made(false);
+    let mut warmed = made(true);
+    let until = sinking::after_parting(&cold.sim.schedule, 5.0);
+    while cold.tick() < until && !cold.sim.is_over() {
+        cold.step();
+        warmed.step();
+        assert_eq!(
+            warmed.digest.hex(),
+            cold.digest.hex(),
+            "tick {}",
+            cold.tick()
+        );
+    }
+
+    assert!(cold.tick() >= until, "played past her parting");
+}
+
+/// The sim's own (#312): a match warmed in two parts (ShapeWarmer::ahead, then its Rest) plays
+/// as a cold one and as one warmed whole, digest for digest past her parting — made ahead with
+/// its first part on another thread, as a Play from the menu makes it (NextMatch), its rest
+/// warmed on another thread while she is played, as the game warms it, and taken in between
+/// her steps before Rest::by; or taken in only once she has parted, her readers having built
+/// what they asked for meanwhile.
+// Threads are what this test is about (the C#'s Task.Run): a warm on another thread leaves
+// every digest as it is. The sim itself never spawns one.
+#[allow(clippy::disallowed_methods)]
+#[test]
 fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {
-    unimplemented!(
-        "ShapeStockTests.AMatchWarmedInTwoPartsPlaysAsAColdOneAndAWholeOne: bots play the breaking match"
+    let breaking = || MatchSim::create(&Arc::new(sinking::breaking(4, None)));
+    let mut cold = runner(breaking());
+    let whole_sim = breaking();
+    ShapeWarmer::warm(&whole_sim, None);
+    let mut whole = runner(whole_sim);
+    let parted = sinking::after_parting(&cold.sim.schedule, 0.0);
+    let until = sinking::after_parting(&cold.sim.schedule, 5.0);
+    let late_at = sinking::after_parting(&cold.sim.schedule, 2.0);
+
+    let (early_sim, early) = std::thread::spawn(move || {
+        let made = breaking();
+        let rest = ShapeWarmer::ahead(&made, false, parted / 2);
+        (made, rest)
+    })
+    .join()
+    .expect("made ahead");
+    let early = Arc::new(early.expect("a physical sinking"));
+    let mut early_runner = runner(early_sim);
+    let warming = {
+        let early = Arc::clone(&early);
+        std::thread::spawn(move || early.warm(None))
+    };
+    let mut warming = Some(warming);
+    let mut early = Some(early);
+
+    let late_sim = breaking();
+    let mut late = ShapeWarmer::ahead(&late_sim, false, 1);
+    let mut late_runner = runner(late_sim);
+    assert!(
+        late.as_ref().expect("a physical sinking").warm(None) > 0,
+        "her parting's shapes left to the rest"
     );
+
+    while cold.tick() < until && !cold.sim.is_over() {
+        let due = early.as_ref().is_some_and(|rest| {
+            warming
+                .as_ref()
+                .is_some_and(|warming| warming.is_finished())
+                || early_runner.tick() >= rest.by()
+        });
+        if due {
+            let built = warming.take().unwrap().join().expect("warmed");
+            assert!(built > 0, "her parting's shapes left to the rest");
+            assert!(early.take().unwrap().take_in() > 0);
+            assert!(early_runner.tick() < parted, "taken in before she parts");
+        }
+
+        if late.is_some() && late_runner.tick() >= late_at {
+            late.take().unwrap().take_in();
+        }
+
+        cold.step();
+        whole.step();
+        early_runner.step();
+        late_runner.step();
+        let tick = cold.tick();
+        assert_eq!(
+            whole.digest.hex(),
+            cold.digest.hex(),
+            "warmed whole, tick {tick}"
+        );
+        assert_eq!(
+            early_runner.digest.hex(),
+            cold.digest.hex(),
+            "rest taken in early, tick {tick}"
+        );
+        assert_eq!(
+            late_runner.digest.hex(),
+            cold.digest.hex(),
+            "rest taken in late, tick {tick}"
+        );
+    }
+
+    assert!(cold.tick() >= until, "played past her parting");
+    assert!(early.is_none(), "the early rest taken in");
+    assert!(late.is_none(), "the late rest taken in");
 }
 
 /// The kinds of shape kept under a key: its own, or each of an offered kit's.
