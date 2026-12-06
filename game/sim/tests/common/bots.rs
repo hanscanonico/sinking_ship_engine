@@ -3,12 +3,16 @@
 
 use super::{deck, sims, sinking};
 use indexmap::IndexMap;
-use sim::ai::WalkGraph;
+use sim::ai::walk_graph::Portal;
+use sim::ai::{BotProfile, WalkGraph};
 use sim::basis::Basis;
 use sim::match_sim::MatchSim;
+use sim::seed_streams::SeedStreams;
 use sim::sim_rng::SimRng;
+use sim::sink_scenario::SinkScenario;
 use sim::sink_schedule::SinkScheduleHooks;
 use sim::sinking::cell_map::CellMap;
+use sim::surfaces::Surfaces;
 use sim::transform3d::Transform3D;
 use sim::{Shared, ShipLayout, ShipPose, SinkSchedule, Ticks, Vec2, Vec3};
 use std::sync::Arc;
@@ -151,4 +155,53 @@ pub fn walk(
     }
 
     (passed, crawled)
+}
+
+/// TestData.Bot: the normal bot's profile, loaded anew.
+pub fn bot() -> Arc<BotProfile> {
+    Arc::new(
+        BotProfile::for_tier(&deck::root(), "normal")
+            .unwrap()
+            .expect("the normal bot"),
+    )
+}
+
+/// The schedule of a layout's sinking as the walk graph's tests make one: seeded 1, no structure
+/// of hers (C#'s `WalkGraphTests.Schedule`).
+pub fn schedule_of(layout: &ShipLayout, scenario: SinkScenario) -> SinkSchedule {
+    SinkSchedule::new(
+        Arc::new(scenario),
+        layout.freeboard,
+        Some(SeedStreams::derive(1, "sink")),
+        None,
+        None,
+        None,
+        Some(deck::root()),
+    )
+}
+
+/// The pose of such a schedule at its first tick.
+pub fn pose_of(layout: &ShipLayout, scenario: SinkScenario) -> Arc<ShipPose> {
+    schedule_of(layout, scenario).pose_at(0)
+}
+
+/// A layout's walk graph over Surfaces the test keeps too (the C# tests hand both one Surfaces).
+pub fn graph_over(layout: &Arc<ShipLayout>) -> (Shared<Surfaces>, Shared<WalkGraph>) {
+    let surfaces = Shared::new(deck::surfaces(layout));
+    let graph = Shared::new(WalkGraph::new(
+        Arc::clone(layout),
+        surfaces.clone(),
+        Arc::new(deck::rules()),
+    ));
+    (surfaces, graph)
+}
+
+/// The zones a route arrives in, in order.
+pub fn zones_on(route: &[Portal]) -> Vec<i32> {
+    route.iter().map(|leg| leg.to_zone).collect()
+}
+
+/// Two lists of portals the same, leg for leg (C# compares the graph's own objects).
+pub fn same_legs(one: &[Portal], other: &[Portal]) -> bool {
+    format!("{one:?}") == format!("{other:?}")
 }
