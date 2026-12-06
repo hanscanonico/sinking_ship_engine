@@ -53,6 +53,18 @@ The first start bakes the asset cache (`target/asset-cache`, about 45 s on 20 th
 
 Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to shove, right click or Shift to brace, G to grab. Tab flies a free camera, F12 quits.
 
+Once you are out, the view goes to the best-placed seat still dry: Q / E step through the others, C flies a free camera.
+
+## Tools for working on it
+
+| Tool | What it does | Command |
+|---|---|---|
+| Playtest | The real game played by a script, by a bot in your seat (`--autopilot`) or by random hands (`chaos`), from a match or from the menu (`--menu`, keys and clicks). It takes screenshots and writes a JSON-lines log of the state and the events: body changes, the feed, banners, slow frames with their cause (`PROFILE=1`), the results. Script commands are listed in `game/client/src/playtest.rs`. | `last_one_dry --autopilot --speed 3 --drive scripts/playtests/autopilot.txt` |
+| Looks | 16 deterministic shots across the fleet, compared pixel by pixel with an accepted baseline, with a contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
+| Benchmarks | Load, frame and tick times on the CPU and in the game. | `pwsh scripts/bench.ps1` |
+
+Bugs found by playing it so far: the view stayed under the sea at your drowned body for the rest of the match (spectating is now ported); fists curled into coils; the free camera started inside your own head; a sunlit window flooded a dark room with bloom; `--ship tug` crashed asking for more seats than she takes; the first seconds of every Titanic match stalled 50–110 ms a frame uploading her hull.
+
 ## Benchmarks
 
 ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
