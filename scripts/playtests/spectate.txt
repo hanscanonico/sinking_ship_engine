@@ -1,0 +1,9 @@
+# Out, then watching: the best-placed seat's eyes, Q / E through the others, the free eye.
+every 10
+at 62; shot playtest-out/spectate/1-best.png
+at 66; next; wait 0.5; shot playtest-out/spectate/2-next.png
+wait 2; next; wait 0.5; shot playtest-out/spectate/3-next.png
+wait 2; previous; wait 0.5; shot playtest-out/spectate/4-previous.png
+wait 2; free; wait 0.5; shot playtest-out/spectate/5-free.png
+wait 2; follow; wait 0.5; shot playtest-out/spectate/6-back.png
+quit

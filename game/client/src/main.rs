@@ -36,6 +36,7 @@ mod menus;
 mod overlay;
 mod paints;
 mod people;
+mod playtest;
 mod prop_models;
 mod results;
 mod sinking;
@@ -127,6 +128,10 @@ struct Play {
     made_on: Arc<std::sync::atomic::AtomicU64>,
     /// Save the frame of this number to this file (`--grab N path`).
     grab: Option<(u64, String)>,
+    /// The match played by a script or a bot in the seat (`--drive`, `--autopilot`).
+    playtest: Option<playtest::Playtest>,
+    /// Times the sim's own pace the match is stepped at (`--speed`).
+    speed: f64,
 }
 
 impl Play {
@@ -201,16 +206,57 @@ impl Play {
         self.camera.position += mv * speed;
     }
 
-    /// The eye, behind the local seat's eyes unless it flies free.
+    /// The seat whose eyes the view is in this frame: the local seat's while it is dry, then
+    /// the one the match's `SpectateOrder` picked; none while the eye flies free.
+    fn eyes(&self) -> Option<usize> {
+        let game = self.game.as_ref()?;
+        let seat = usize::try_from(game.now.eyes).ok()?;
+        (!self.free && seat < game.now.seats.len()).then_some(seat)
+    }
+
+    /// The eye, behind the eyes of the seat looked through unless it flies free: the local
+    /// seat's look as the mouse has it, another seat's the way it faces.
     fn follow(&mut self) {
-        if let Some(game) = &self.game {
-            if !self.free {
-                let wish = *game.wish();
-                let seat = game.local_seat as usize;
-                self.camera = view::eye(
-                    &game.then, &game.now, seat, wish.yaw, wish.pitch, self.alpha,
-                );
-            }
+        let Some(seat) = self.eyes() else { return };
+        let Some(game) = &self.game else { return };
+        let (yaw, pitch) = if seat as i32 == game.local_seat {
+            let wish = *game.wish();
+            (wish.yaw, wish.pitch)
+        } else {
+            let (from, to) = (game.then.seats[seat].facing, game.now.seats[seat].facing);
+            let turn = (to - from + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI;
+            (from + turn * self.alpha, -0.1)
+        };
+        self.camera = view::eye(&game.then, &game.now, seat, yaw, pitch, self.alpha);
+    }
+
+    /// Once the local seat is out (or for a watcher): Q / E step through the dry seats' eyes,
+    /// C lets the eye fly free or brings it back (MatchView's spectating keys).
+    fn spectate(&mut self, input: &Input) {
+        let Some(game) = &self.game else { return };
+        let me = usize::try_from(game.local_seat)
+            .ok()
+            .and_then(|seat| game.now.seats.get(seat));
+        if me.is_some_and(|me| me.body != sim::player_state::PlayerBody::Out) {
+            return;
+        }
+        let games = KeyBindings::new();
+        let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
+        let pressed = |action: &str| {
+            keys.keys_of(action).into_iter().any(|k| match k {
+                KeyInput::Key(code) => input.pressed(code),
+                KeyInput::Mouse(_) => false,
+            })
+        };
+        let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
+        let free = pressed("spectate_free");
+        if step != 0 {
+            game.wish().cycle += step;
+            self.free = false;
+        }
+        if free {
+            self.free = !self.free;
         }
     }
 
@@ -241,7 +287,7 @@ impl Play {
             }
         }
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
-            let hidden = (!self.free).then_some(game.local_seat as usize);
+            let hidden = self.eyes();
             if self.people.is_none() {
                 items.extend(figures.items(&game.then, &game.now, self.alpha, hidden));
             }
@@ -280,8 +326,8 @@ impl Play {
 
     /// The people this frame, posed into the renderer's skinned items.
     fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
+        let hidden = self.eyes();
         if let (Some(game), Some(people)) = (&self.game, &mut self.people) {
-            let hidden = (!self.free).then_some(game.local_seat as usize);
             people.draw_seen(
                 r,
                 &game.then,
@@ -380,7 +426,11 @@ impl Game for Play {
                     std::sync::atomic::Ordering::Relaxed,
                     std::sync::atomic::Ordering::Relaxed,
                 );
-                self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
+                self.ticking = Some(Ticking::start_at(
+                    game,
+                    Arc::clone(&self.steps),
+                    self.speed,
+                ));
                 self.lit = -1;
             });
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
@@ -409,7 +459,29 @@ impl Game for Play {
         if input.pressed(KeyCode::Tab) || self.game.is_none() {
             self.free = !self.free || self.game.is_none();
         }
-        self.wish(input);
+        // A playtest's seat is its script's or its bot's, not the keys'.
+        if self.playtest.is_none() {
+            self.wish(input);
+        }
+        self.spectate(input);
+        if let Some(game) = &self.game {
+            game.wish().free = self.free;
+        }
+        let mut shots = Vec::new();
+        if let Some(playtest) = &mut self.playtest {
+            let note = playtest::FrameNote {
+                fps: self.fps,
+                frame_ms: dt * 1e3,
+            };
+            let asked = playtest.frame(self.game.as_ref(), dt, note);
+            shots = asked.shots;
+            if let Some(free) = asked.free {
+                self.free = free || self.game.is_none();
+            }
+            if asked.quit {
+                ctx.exit();
+            }
+        }
         if self.free {
             self.fly(input, dt);
         }
@@ -432,8 +504,9 @@ impl Game for Play {
         }
         let mut items = self.scene();
         let drawn_at = clock.elapsed();
+        let eyes = self.eyes();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
-            audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
+            audio.set_listener_seat(eyes);
             let alpha = self.alpha;
             audio.on_frame(
                 dt as f32,
@@ -451,11 +524,7 @@ impl Game for Play {
         let r = &mut *ctx.renderer;
         let mut grains = Vec::new();
         if let (Some(view), Some(game)) = (&mut self.sinking, &self.game) {
-            let eye = sinking::eye(
-                self.camera.position,
-                self.camera.forward(),
-                (!self.free).then_some(game.local_seat as usize),
-            );
+            let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
             view.frame(
                 r,
                 &game.then,
@@ -489,15 +558,26 @@ impl Game for Play {
         };
         let mut presses = Vec::new();
         self.shown += 1;
-        let stats = match &self.grab {
-            Some((at, path)) if *at == self.shown => {
+        if let Some((at, path)) = &self.grab {
+            if *at == self.shown {
+                shots.push(path.clone());
+            }
+        }
+        let stats = match shots.split_first() {
+            Some((path, more)) => {
                 let (w, h, px, stats) =
                     r.capture_with(&items, &self.camera, &self.light, |target| {
                         presses = overlay.screens(target, &view)
                     });
-                image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
-                    .expect("the grab");
-                println!("{path}: frame {at}, {stats:?}");
+                for path in std::iter::once(path).chain(more) {
+                    if let Some(dir) = std::path::Path::new(path).parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    match image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8) {
+                        Ok(()) => println!("{path}: frame {}, {stats:?}", self.shown),
+                        Err(e) => eprintln!("{path}: {e}"),
+                    }
+                }
                 Some(stats)
             }
             _ => r.render_with(&items, &self.camera, &self.light, |target| {
@@ -617,11 +697,12 @@ impl Play {
                         audio.set_volumes(flow.settings());
                     }
                     self.audio = Some(audio);
-                    self.making = Some(MatchLoop::begin_in(
+                    self.making = Some(MatchLoop::begin_played(
                         config,
                         Arc::clone(&self.pool),
                         local_seat,
                         session,
+                        self.playtest.as_ref().is_some_and(|p| p.autopilot),
                     ));
                 }
                 Effect::StopMatch => {
@@ -810,6 +891,19 @@ fn main() {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // The window and the match threads keep a core each; the bots think on the rest.
     let pool = Arc::new(JobPool::new(threads.saturating_sub(2).max(1)));
+    let autopilot = args.iter().any(|a| a == "--autopilot");
+    let playtest = (autopilot || arg("--drive").is_some()).then(|| {
+        playtest::Playtest::new(
+            arg("--drive").map(String::as_str),
+            autopilot,
+            arg("--log").map_or("playtest-out/log.jsonl", |s| s.as_str()),
+            arg("--quit-after").and_then(|n| n.parse().ok()),
+        )
+        .unwrap_or_else(|why| {
+            eprintln!("the playtest's script: {why}");
+            std::process::exit(2)
+        })
+    });
     let mut play = Play {
         camera: outside_camera(&config.ship),
         config,
@@ -836,8 +930,8 @@ fn main() {
         frames: 0,
         flow: None,
         fps: 0.0,
-        play_now: args.iter().any(|a| a == "--play"),
-        scripted: arg("--frames").is_some() || arg("--grab").is_some(),
+        play_now: args.iter().any(|a| a == "--play") || playtest.is_some(),
+        scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
         dressed: None,
         paints: None,
         ship_added: None,
@@ -850,6 +944,8 @@ fn main() {
             let i = args.iter().position(|a| a == "--grab")?;
             Some((n, args.get(i + 2)?.clone()))
         }),
+        playtest,
+        speed: arg("--speed").and_then(|n| n.parse().ok()).unwrap_or(1.0),
     };
     if let Some(path) = arg("--shot") {
         let mut r = Renderer::new(GpuContext::new(None), 1600, 900);

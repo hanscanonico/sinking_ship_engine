@@ -49,6 +49,8 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         feed: Arc::default(),
         ending: Default::default(),
         end_tick: schedule.end_tick(),
+        eyes: -1,
+        eye_hold: 1.0,
     }
 }
 

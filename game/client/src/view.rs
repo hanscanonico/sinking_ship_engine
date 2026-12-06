@@ -61,7 +61,14 @@ pub fn eye(then: &Seen, now: &Seen, seat: usize, yaw: f64, pitch: f64, alpha: f6
     let (at, turn) = place(then, now, piece, alpha);
     let (feet, _) = seat_between(then, now, seat, alpha);
     let ahead = turn * dvec(match_loop::ahead(up, yaw));
-    let eye = at + turn * feet + DVec3::Y * EYE_HEIGHT;
+    let mut eye = at + turn * feet + DVec3::Y * EYE_HEIGHT;
+    if seat as i32 == now.eyes && now.eye_hold < 1.0 {
+        // Held this side of a wall (`Seen::eye_hold`): back toward its body's upright.
+        let body_up = turn * dvec(Faces::to_ship(up) * sim::Vec3::new(0.0, 1.0, 0.0));
+        let rise = (eye - (at + turn * feet)).dot(body_up);
+        let upright = at + turn * feet + body_up * rise;
+        eye = upright + (eye - upright) * now.eye_hold;
+    }
     let flat = DVec3::new(ahead.x, 0.0, ahead.z).normalize_or(DVec3::X);
     let look = flat * pitch.cos() + DVec3::Y * pitch.sin();
     let mut camera = Camera::look_at(eye.as_vec3(), (eye + look).as_vec3());

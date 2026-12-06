@@ -1,0 +1,552 @@
+//! A match played by a script or by a bot in the seat, for finding what is wrong with the game
+//! as it is played (`--drive`, `--autopilot`): the window's game in all but its hands.
+//!
+//! A script is a line a command, `#` a comment; `;` parts commands on one line too, so a short
+//! one goes straight on the command line (`--drive "move 0 -1; wait 3; shot a.png; quit"`).
+//! Its clock is the match's (its tick over 30 Hz), from the tick the match is made on:
+//!
+//! | command | does |
+//! |---|---|
+//! | `wait S` | the commands after it run S seconds of match later |
+//! | `at S` | the commands after it run at S seconds of match |
+//! | `move X Y` | the stick, screen-wise: x right, y down (`move 0 -1` walks ahead) |
+//! | `stop` | the stick let go |
+//! | `look YAW [PITCH]` | the look, degrees, from the way the seat faced as the match began |
+//! | `turn DEG` | the look turned so many degrees (right positive) |
+//! | `spin DEG_PER_S` | the look kept turning (0 stops it) |
+//! | `pitch DEG` | the look's tilt above the horizon |
+//! | `hold NAME…` / `release NAME…` | buttons held: shove, brace, jump, grab |
+//! | `tap NAME [S]` | a button held so long (a tenth of a second unless said) |
+//! | `shot PATH` | the frame saved as a picture |
+//! | `log` / `every S` | the state written to the log now / every S seconds (0 stops) |
+//! | `free` / `follow` | the eye flies free / goes back behind the seat's eyes |
+//! | `next` / `previous` | once out, the eyes of the next / previous dry seat (Q / E) |
+//! | `quit` | the game ends |
+//!
+//! Whatever the script, the log gets the match's events as they come: the seat's body changing
+//! (in the sea, out), the feed's lines, her phases' banners, a warning chip, the match's end,
+//! and frames slower than [`SLOW_FRAME_MS`]. The run quits by itself [`AFTER_OVER`] seconds
+//! after the match ends (and the results are in the log), and at `--quit-after S` of match.
+
+use crate::match_loop::{Shown, PITCH_LIMIT};
+use sim::input_frame::InputFrame;
+use sim::player_state::PlayerBody;
+use std::fmt::Write as _;
+use std::io::Write as _;
+
+/// A frame slower than this is an event of its own in the log.
+pub const SLOW_FRAME_MS: f64 = 50.0;
+/// Seconds of wall clock the run goes on for once the match has ended.
+pub const AFTER_OVER: f64 = 4.0;
+
+#[derive(Clone, Debug, PartialEq)]
+enum Command {
+    Move(f64, f64),
+    Look(f64, Option<f64>),
+    Turn(f64),
+    Spin(f64),
+    Pitch(f64),
+    Hold(i32),
+    Release(i32),
+    Shot(String),
+    Log,
+    Every(f64),
+    Free(bool),
+    Cycle(i32),
+    Quit,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+struct Step {
+    /// Seconds of match.
+    at: f64,
+    command: Command,
+}
+
+/// A button's bit by its name.
+fn button(name: &str) -> Option<i32> {
+    Some(match name {
+        "shove" => InputFrame::SHOVE,
+        "brace" => InputFrame::BRACE,
+        "jump" => InputFrame::JUMP,
+        "grab" => InputFrame::GRAB,
+        _ => return None,
+    })
+}
+
+/// A script's steps in the order they run, or what is wrong with its line.
+fn parse(text: &str) -> Result<Vec<Step>, String> {
+    let mut steps = Vec::new();
+    let mut at = 0.0f64;
+    for (n, line) in text.lines().enumerate() {
+        let line = line.split('#').next().unwrap_or("");
+        for part in line.split(';') {
+            let words: Vec<&str> = part.split_whitespace().collect();
+            let Some((&verb, rest)) = words.split_first() else {
+                continue;
+            };
+            let bad = |why: &str| format!("line {}: `{}`: {why}", n + 1, part.trim());
+            let num = |i: usize| -> Result<f64, String> {
+                rest.get(i)
+                    .ok_or_else(|| bad("a number is missing"))?
+                    .parse::<f64>()
+                    .map_err(|_| bad("not a number"))
+            };
+            let buttons = || -> Result<i32, String> {
+                if rest.is_empty() {
+                    return Err(bad("which button?"));
+                }
+                rest.iter().try_fold(0, |bits, name| {
+                    button(name)
+                        .map(|b| bits | b)
+                        .ok_or_else(|| bad("buttons are shove, brace, jump, grab"))
+                })
+            };
+            let mut push = |command| steps.push(Step { at, command });
+            match verb {
+                "wait" => at += num(0)?.max(0.0),
+                "at" => at = num(0)?.max(0.0),
+                "move" => push(Command::Move(num(0)?, num(1)?)),
+                "stop" => push(Command::Move(0.0, 0.0)),
+                "look" => push(Command::Look(num(0)?, num(1).ok())),
+                "turn" => push(Command::Turn(num(0)?)),
+                "spin" => push(Command::Spin(num(0)?)),
+                "pitch" => push(Command::Pitch(num(0)?)),
+                "hold" => push(Command::Hold(buttons()?)),
+                "release" => push(Command::Release(buttons()?)),
+                "tap" => {
+                    let bit = button(rest.first().copied().unwrap_or(""))
+                        .ok_or_else(|| bad("buttons are shove, brace, jump, grab"))?;
+                    let long = num(1).unwrap_or(0.1).max(1.0 / 30.0);
+                    push(Command::Hold(bit));
+                    steps.push(Step {
+                        at: at + long,
+                        command: Command::Release(bit),
+                    });
+                }
+                "shot" => push(Command::Shot(
+                    rest.first().ok_or_else(|| bad("where to?"))?.to_string(),
+                )),
+                "log" => push(Command::Log),
+                "every" => push(Command::Every(num(0)?.max(0.0))),
+                "free" => push(Command::Free(true)),
+                "follow" => push(Command::Free(false)),
+                "next" => push(Command::Cycle(1)),
+                "previous" => push(Command::Cycle(-1)),
+                "quit" => push(Command::Quit),
+                _ => return Err(bad("no such command")),
+            }
+        }
+    }
+    // A tap's release goes in among the steps after it: by time, the script's order kept.
+    steps.sort_by(|a, b| a.at.total_cmp(&b.at));
+    Ok(steps)
+}
+
+/// What the window is to do this frame for the playtest.
+#[derive(Default, Debug)]
+pub struct Asked {
+    /// Pictures of this frame to save.
+    pub shots: Vec<String>,
+    /// The eye to fly free (`Some(true)`) or follow the seat (`Some(false)`).
+    pub free: Option<bool>,
+    pub quit: bool,
+}
+
+/// How the frame went, for the log.
+pub struct FrameNote {
+    pub fps: f32,
+    pub frame_ms: f64,
+}
+
+pub struct Playtest {
+    steps: Vec<Step>,
+    next: usize,
+    /// The seat is played by a bot; the script, if any, has only the eye and the log.
+    pub autopilot: bool,
+    /// Ends the run at so many seconds of match.
+    quit_after: Option<f64>,
+    log: Box<dyn std::io::Write + Send>,
+    every: f64,
+    logged_at: f64,
+    spin: f64,
+    /// The seat's facing as the match began, the script's looks are from.
+    facing0: Option<f64>,
+    /// What was last seen, for the events: the seat's body, the feed's lines, the banner, the
+    /// chips, the seats left.
+    body: Option<PlayerBody>,
+    feed: Vec<String>,
+    banner: String,
+    chips: Vec<String>,
+    left: String,
+    over_at: Option<std::time::Instant>,
+    results_logged: bool,
+    last_tick: i32,
+    frames: u64,
+    slow: u64,
+    /// A shot is taken this frame.
+    shot_taken: bool,
+    /// The seat looked through, last seen.
+    eyes: i32,
+}
+
+impl Playtest {
+    /// A playtest from the command line's script (a file's path, or the commands themselves),
+    /// logged to `log` (`-` the standard output).
+    pub fn new(
+        script: Option<&str>,
+        autopilot: bool,
+        log: &str,
+        quit_after: Option<f64>,
+    ) -> Result<Playtest, String> {
+        let text = match script {
+            Some(s) if std::path::Path::new(s).is_file() => {
+                std::fs::read_to_string(s).map_err(|e| format!("{s}: {e}"))?
+            }
+            Some(s) => s.to_string(),
+            None => String::new(),
+        };
+        let steps = parse(&text)?;
+        let path = log;
+        let log: Box<dyn std::io::Write + Send> = if log == "-" {
+            Box::new(std::io::stdout())
+        } else {
+            if let Some(dir) = std::path::Path::new(log).parent() {
+                let _ = std::fs::create_dir_all(dir);
+            }
+            Box::new(std::io::BufWriter::new(
+                std::fs::File::create(log).map_err(|e| format!("{log}: {e}"))?,
+            ))
+        };
+        println!(
+            "playtest: {} steps{}, log to {path}",
+            steps.len(),
+            if autopilot {
+                ", a bot in the seat"
+            } else {
+                ""
+            }
+        );
+        Ok(Playtest {
+            steps,
+            next: 0,
+            autopilot,
+            quit_after,
+            log,
+            every: 0.0,
+            logged_at: f64::NEG_INFINITY,
+            spin: 0.0,
+            facing0: None,
+            body: None,
+            feed: Vec::new(),
+            banner: String::new(),
+            chips: Vec::new(),
+            left: String::new(),
+            over_at: None,
+            results_logged: false,
+            last_tick: -1,
+            frames: 0,
+            slow: 0,
+            shot_taken: false,
+            eyes: i32::MIN,
+        })
+    }
+
+    fn write(&mut self, line: &str) {
+        let _ = writeln!(self.log, "{line}");
+        let _ = self.log.flush();
+    }
+
+    fn event(&mut self, seconds: f64, kind: &str, what: &str) {
+        let line = format!(
+            "{{\"t\":{seconds:.2},\"event\":{},\"what\":{}}}",
+            json(kind),
+            json(what)
+        );
+        println!("playtest {seconds:7.2}s {kind}: {what}");
+        self.write(&line);
+    }
+
+    /// The frame's turn: the script's commands due by the match's tick put into the seat's
+    /// wish (or, on autopilot, the eye turned the way the bot faces), and the match's events
+    /// logged. `game` is `None` until the match is made.
+    pub fn frame(&mut self, game: Option<&Shown>, dt: f64, note: FrameNote) -> Asked {
+        let mut asked = Asked::default();
+        self.frames += 1;
+        let Some(game) = game else {
+            return asked;
+        };
+        let seconds = f64::from(game.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK;
+        // The first frames draw her load: slow frames count once the match has run a second.
+        // The frame after a shot paid for saving it.
+        let shot_before = std::mem::take(&mut self.shot_taken);
+        if note.frame_ms > SLOW_FRAME_MS && seconds > 1.0 && !shot_before {
+            self.slow += 1;
+            self.event(seconds, "slow frame", &format!("{:.1} ms", note.frame_ms));
+        }
+        let seat = game.local_seat.max(0) as usize;
+        let me = game.now.seats.get(seat).copied();
+        if self.facing0.is_none() {
+            self.facing0 = me.map(|m| m.facing);
+        }
+        {
+            let mut wish = game.wish();
+            if self.autopilot {
+                if let Some(me) = me {
+                    // The eye eased round to the way the bot faces.
+                    let off = wrap(me.facing - wish.yaw);
+                    wish.yaw += off * (dt * 4.0).min(1.0);
+                    wish.pitch = -0.12;
+                }
+            }
+            wish.yaw += self.spin.to_radians() * dt;
+            while self.next < self.steps.len() && self.steps[self.next].at <= seconds {
+                let command = self.steps[self.next].command.clone();
+                self.next += 1;
+                match command {
+                    Command::Move(x, y) => wish.stick = sim::Vec2::new(x, y),
+                    Command::Look(yaw, pitch) => {
+                        wish.yaw = self.facing0.unwrap_or(0.0) + yaw.to_radians();
+                        if let Some(p) = pitch {
+                            wish.pitch = p.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT);
+                        }
+                    }
+                    Command::Turn(deg) => wish.yaw += deg.to_radians(),
+                    Command::Spin(rate) => self.spin = rate,
+                    Command::Pitch(deg) => {
+                        wish.pitch = deg.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT)
+                    }
+                    Command::Hold(bits) => wish.buttons |= bits,
+                    Command::Release(bits) => wish.buttons &= !bits,
+                    // The frame is taken as the commands before it left it: the rest wait
+                    // for the next frame.
+                    Command::Shot(path) => {
+                        asked.shots.push(path);
+                        self.shot_taken = true;
+                        break;
+                    }
+                    Command::Log => self.logged_at = f64::NEG_INFINITY,
+                    Command::Every(s) => self.every = s,
+                    Command::Free(free) => asked.free = Some(free),
+                    Command::Cycle(step) => {
+                        wish.cycle += step;
+                        asked.free = Some(false);
+                    }
+                    Command::Quit => asked.quit = true,
+                }
+            }
+        }
+        let due = self.logged_at == f64::NEG_INFINITY
+            || (self.every > 0.0 && seconds - self.logged_at >= self.every);
+        if due && game.now.tick != self.last_tick {
+            self.logged_at = seconds;
+            let line = state_line(game, seconds, &note);
+            self.write(&line);
+        }
+        self.last_tick = game.now.tick;
+        self.watch(game, seconds);
+        if self.quit_after.is_some_and(|q| seconds >= q) {
+            self.event(seconds, "quit", "--quit-after reached");
+            asked.quit = true;
+        }
+        if let Some(at) = self.over_at {
+            if at.elapsed().as_secs_f64() >= AFTER_OVER {
+                asked.quit = true;
+            }
+        }
+        if asked.quit {
+            let summary = format!(
+                "{} frames, {} slow (over {SLOW_FRAME_MS} ms)",
+                self.frames, self.slow
+            );
+            self.event(seconds, "end", &summary);
+        }
+        asked
+    }
+
+    /// The match's events since the last frame.
+    fn watch(&mut self, game: &Shown, seconds: f64) {
+        let seat = game.local_seat.max(0) as usize;
+        if let Some(me) = game.now.seats.get(seat) {
+            if self.body != Some(me.body) {
+                if self.body.is_some() {
+                    let what = format!(
+                        "{:?} -> {:?} at piece {} feet ({:.1}, {:.1}, {:.1})",
+                        self.body.unwrap_or_default(),
+                        me.body,
+                        me.piece,
+                        me.feet.x,
+                        me.feet.y,
+                        me.feet.z
+                    );
+                    self.event(seconds, "body", &what);
+                }
+                self.body = Some(me.body);
+            }
+        }
+        if game.now.eyes != self.eyes {
+            if self.eyes != i32::MIN {
+                let what = format!("seat {} -> seat {}", self.eyes, game.now.eyes);
+                self.event(seconds, "eyes", &what);
+            }
+            self.eyes = game.now.eyes;
+        }
+        let feed: Vec<String> = game.now.feed.iter().map(|l| l.text.clone()).collect();
+        let fresh: Vec<String> = feed
+            .iter()
+            .filter(|l| !self.feed.contains(l))
+            .cloned()
+            .collect();
+        for line in fresh {
+            self.event(seconds, "feed", &line);
+        }
+        self.feed = feed;
+        if let Some(hud) = game.now.hud.as_deref() {
+            if !hud.banner.is_empty() && hud.banner != self.banner {
+                let banner = hud.banner.clone();
+                self.event(seconds, "banner", &banner);
+            }
+            self.banner = hud.banner.clone();
+            for chip in hud.chips.clone() {
+                if !self.chips.contains(&chip) {
+                    self.event(seconds, "chip", &chip);
+                }
+            }
+            self.chips = hud.chips.clone();
+            if hud.seats_left != self.left {
+                self.left = hud.seats_left.clone();
+                let left = self.left.clone();
+                self.event(seconds, "seats", &left);
+            }
+        }
+        let ending = &game.now.ending;
+        if ending.over && self.over_at.is_none() {
+            self.over_at = Some(std::time::Instant::now());
+            self.event(seconds, "over", "the match is over");
+        }
+        if let (Some(results), false) = (&ending.results, self.results_logged) {
+            self.results_logged = true;
+            let mut what = format!("{} | {}", results.title, results.fate);
+            for row in results.rows.iter().take(4) {
+                let _ = write!(what, " | {row:?}");
+            }
+            self.event(seconds, "results", &what);
+        }
+    }
+}
+
+/// The state as a log line.
+fn state_line(game: &Shown, seconds: f64, note: &FrameNote) -> String {
+    let seat = game.local_seat.max(0) as usize;
+    let mut line = format!(
+        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2}",
+        game.now.tick, note.fps, note.frame_ms
+    );
+    if let Some(me) = game.now.seats.get(seat) {
+        let wish = *game.wish();
+        let _ = write!(
+            line,
+            ",\"seat\":{seat},\"body\":\"{:?}\",\"piece\":{},\"feet\":[{:.2},{:.2},{:.2}],\"facing\":{:.1},\"look\":{:.1},\"pitch\":{:.1}",
+            me.body,
+            me.piece,
+            me.feet.x,
+            me.feet.y,
+            me.feet.z,
+            me.facing.to_degrees(),
+            wish.yaw.to_degrees(),
+            wish.pitch.to_degrees()
+        );
+    }
+    let out = game
+        .now
+        .seats
+        .iter()
+        .filter(|s| s.body == PlayerBody::Out)
+        .count();
+    let swimming = game
+        .now
+        .seats
+        .iter()
+        .filter(|s| s.body == PlayerBody::Swimming)
+        .count();
+    let _ = write!(
+        line,
+        ",\"seats\":{},\"out\":{out},\"swimming\":{swimming},\"eyes\":{}",
+        game.now.seats.len(),
+        game.now.eyes
+    );
+    if let Some(hud) = game.now.hud.as_deref() {
+        let _ = write!(
+            line,
+            ",\"clock\":{},\"left\":{},\"heel\":{:.1},\"trim\":{:.1}",
+            json(&hud.clock),
+            json(&hud.seats_left),
+            hud.dials.heel_deg,
+            hud.dials.trim_deg
+        );
+    }
+    line.push('}');
+    line
+}
+
+/// An angle into -π..π.
+fn wrap(a: f64) -> f64 {
+    let tau = std::f64::consts::TAU;
+    (a + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI
+}
+
+/// A string as JSON.
+fn json(s: &str) -> String {
+    let mut out = String::with_capacity(s.len() + 2);
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            c if (c as u32) < 0x20 => {
+                let _ = write!(out, "\\u{:04x}", c as u32);
+            }
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_script_runs_by_the_matchs_clock() {
+        let steps = parse("move 0 -1\nwait 2; tap jump 0.5 # a jump\nturn 90\nat 1; shot a.png")
+            .expect("a script");
+        let at: Vec<(f64, &Command)> = steps.iter().map(|s| (s.at, &s.command)).collect();
+        assert_eq!(
+            at,
+            vec![
+                (0.0, &Command::Move(0.0, -1.0)),
+                (1.0, &Command::Shot("a.png".into())),
+                (2.0, &Command::Hold(InputFrame::JUMP)),
+                (2.0, &Command::Turn(90.0)),
+                (2.5, &Command::Release(InputFrame::JUMP)),
+            ]
+        );
+    }
+
+    #[test]
+    fn a_bad_line_is_named() {
+        let why = parse("move 0 -1\nhold kick").unwrap_err();
+        assert!(why.starts_with("line 2"), "{why}");
+        assert!(parse("fly").is_err());
+        assert!(parse("move 1").is_err());
+    }
+
+    #[test]
+    fn strings_are_written_as_json() {
+        assert_eq!(json("a \"b\"\n"), "\"a \\\"b\\\"\\n\"");
+        assert!((wrap(3.0 * std::f64::consts::PI).abs() - std::f64::consts::PI).abs() < 1e-9);
+        assert!((wrap(-0.5) + 0.5).abs() < 1e-12);
+    }
+}

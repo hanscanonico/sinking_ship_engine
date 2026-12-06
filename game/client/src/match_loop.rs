@@ -19,7 +19,9 @@ use sim::match_rules::MatchGoal;
 use sim::match_runner::MatchRunner;
 use sim::match_stats::MatchStats;
 use sim::player_state::PlayerBody;
+use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
+use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -41,6 +43,11 @@ pub struct Wish {
     pub buttons: i32,
     /// While set the seat stands still: no move, no button, its look kept (a menu is up).
     pub held: bool,
+    /// Steps through the dry seats asked for since the last tick (Q / E once out), taken by
+    /// the match thread's `SpectateOrder`: never in a frame.
+    pub cycle: i32,
+    /// The eye flies free: the spectating line says so.
+    pub free: bool,
 }
 
 /// The local seat's source (LocalInputSource): its frame is the wish as it stands.
@@ -102,6 +109,12 @@ pub struct Seen {
     /// How the match stands towards its end: the out plate, the results.
     #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
+    /// The seat whose eyes the view is in (`SpectateOrder`): the local seat's while it is
+    /// dry, then the best-placed dry seat's or the one cycled to; -1 for none.
+    pub eyes: i32,
+    /// How much of its lean off its body's upright the eye of `eyes` may take (`eye_hold`):
+    /// 1 where nothing is near, less where a wall would stand in its way.
+    pub eye_hold: f64,
 }
 
 /// How the match stands towards its end as of a tick, made on the match thread from its
@@ -129,7 +142,9 @@ pub struct Shell {
     seats: Seats,
     hud: MatchHud,
     feed: KnockoutFeed,
-    stats: MatchStats,
+    stats: Shared<MatchStats>,
+    /// Whose eyes the view is in (the single picker, D13).
+    spectate: SpectateOrder,
     survival: bool,
     /// The session the match is counted in at its end, shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
@@ -154,13 +169,15 @@ impl Shell {
         };
         let mut feed = KnockoutFeed::new();
         feed.setup(&Words::new(&lang, &keys, &seats), config.seats);
+        let stats = Shared::new(MatchStats::new(config.seats, config.countdown_ticks));
         Shell {
+            spectate: SpectateOrder::new(local_seat, stats.clone()),
+            stats,
             lang,
             keys,
             seats,
             hud: MatchHud::new(),
             feed,
-            stats: MatchStats::new(config.seats, config.countdown_ticks),
             survival: config.goal == MatchGoal::Survival,
             session,
             ending: Ending::default(),
@@ -168,29 +185,39 @@ impl Shell {
     }
 
     /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
+    /// `cycle` the steps through the dry seats asked for since the last tick, `free` whether
+    /// the eye flies free.
     fn tick(
         &mut self,
         runner: &MatchRunner,
         events: &[sim::sim_event::SimEvent],
-    ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending) {
+        cycle: i32,
+        free: bool,
+    ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending, i32) {
         let words = Words::new(&self.lang, &self.keys, &self.seats);
         let local_seat = self.seats.local;
         let snapshot = &runner.snapshot;
-        self.stats.add(events);
+        self.stats.borrow_mut().add(events);
         self.feed.add(&words, Some(&runner.sim), snapshot, events);
         self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
+        if cycle != 0 {
+            self.spectate.cycle(snapshot, cycle.signum());
+        }
+        let eyes = self.spectate.target(snapshot);
         let view = HudView {
-            eye_seat: local_seat.max(0),
-            viewed: local_seat.max(0),
+            eye_seat: eyes,
+            viewed: eyes,
+            free,
             ..HudView::default()
         };
         let hud = MatchHud::shown(snapshot, &view)
             .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
 
+        let stats = self.stats.borrow();
         let ending = &mut self.ending;
-        ending.out_due = match_results::out_due(Some(&self.stats), local_seat);
+        ending.out_due = match_results::out_due(Some(&stats), local_seat);
         if ending.out_due && ending.out.is_none() {
-            let plate = words.out_plate(&self.stats, self.survival, false);
+            let plate = words.out_plate(&stats, self.survival, false);
             ending.out = Some(Arc::new(plate));
         }
         if runner.is_over() && !ending.over {
@@ -198,17 +225,18 @@ impl Shell {
             ending.out_due = false;
             let session = self.session.as_ref().map(|tally| {
                 let mut tally = tally.lock().unwrap_or_else(|e| e.into_inner());
-                let names = match_results::session_names(self.stats.seats.len());
-                tally.count(&self.stats, &names);
+                let names = match_results::session_names(stats.seats.len());
+                tally.count(&stats, &names);
                 tally.clone()
             });
-            let results = words.results(&runner.sim, &self.stats, session.as_ref(), false);
+            let results = words.results(&runner.sim, &stats, session.as_ref(), false);
             ending.results = Some(Arc::new(results));
         }
         (
             hud,
             Arc::new(self.feed.lines().to_vec()),
             self.ending.clone(),
+            eyes,
         )
     }
 }
@@ -246,10 +274,22 @@ impl MatchLoop {
         local_seat: i32,
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Task<Self> {
+        Self::begin_played(config, pool, local_seat, session, false)
+    }
+
+    /// [`MatchLoop::begin_in`], the local seat played by a bot where `by_bot` (a playtest's
+    /// autopilot): it is still the seat the eye, the HUD and the results are for.
+    pub fn begin_played(
+        config: Arc<MatchConfig>,
+        pool: Arc<JobPool>,
+        local_seat: i32,
+        session: Option<Arc<Mutex<SessionTally>>>,
+        by_bot: bool,
+    ) -> Task<Self> {
         Task::spawn("match", move || {
             let wish = Arc::new(Mutex::new(Wish::default()));
             let mut played: Vec<(i32, Box<dyn InputSource>)> = Vec::new();
-            if local_seat >= 0 {
+            if local_seat >= 0 && !by_bot {
                 let local = LocalInputSource {
                     seat: local_seat,
                     wish: Arc::clone(&wish),
@@ -269,7 +309,7 @@ impl MatchLoop {
         wish: Arc<Mutex<Wish>>,
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Self {
-        let now = seen(&runner, None, Arc::default(), Ending::default());
+        let now = seen(&runner, None, Arc::default(), Ending::default(), local_seat);
         if let Some(me) = now.seats.get(local_seat.max(0) as usize) {
             wish.lock().unwrap_or_else(|e| e.into_inner()).yaw = me.facing;
         }
@@ -291,8 +331,13 @@ impl MatchLoop {
             return;
         }
         let events = self.runner.step();
-        let (hud, feed, ending) = self.shell.tick(&self.runner, &events);
-        self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed, ending));
+        let (cycle, free) = {
+            let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
+            (std::mem::take(&mut wish.cycle), wish.free)
+        };
+        let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
+        let now = seen(&self.runner, hud, feed, ending, eyes);
+        self.then = std::mem::replace(&mut self.now, now);
         if let Some(hearing) = &mut self.hearing {
             hearing.on_tick(&self.then, &self.now, &events);
         }
@@ -308,6 +353,7 @@ pub(crate) fn seen(
     hud: Option<Arc<HudModel>>,
     feed: Arc<Vec<FeedLine>>,
     ending: Ending,
+    eyes: i32,
 ) -> Seen {
     let state = &runner.sim.state;
     let seats = state
@@ -335,7 +381,49 @@ pub(crate) fn seen(
         hud,
         feed,
         ending,
+        eyes,
+        eye_hold: eye_hold(runner, eyes),
     }
+}
+
+/// How much of its lean the eye of a seat may take (Unity's `MatchView.Look` with
+/// `EyeHold.Held`): its eye stands over its feet along the world's up, which on a listing ship
+/// leans off its body's upright, and is held this side of a wall.
+fn eye_hold(runner: &MatchRunner, seat: i32) -> f64 {
+    let Some(seat) = usize::try_from(seat)
+        .ok()
+        .and_then(|s| runner.sim.state.seats.get(s))
+    else {
+        return 1.0;
+    };
+    let up = runner
+        .sim
+        .state
+        .up
+        .get(seat.piece.max(0) as usize)
+        .copied()
+        .unwrap_or(0)
+        .max(0);
+    let pose = runner.sim.pose().of_piece(seat.piece);
+    // The world's up, so high, in her piece's ship space; then all in the seat's frame.
+    let rise = pose.transform.basis.transposed()
+        * Vec3::new(0.0, crate::view::EYE_HEIGHT, 0.0);
+    let to_frame = Faces::to_frame(up);
+    let feet = to_frame * seat.pos;
+    let wanted = to_frame * (seat.pos + rise);
+    let upright = Vec3::new(feet.x, wanted.y, feet.z);
+    let lean = upright.distance_to(wanted);
+    if lean < 1e-3 {
+        return 1.0;
+    }
+    let faces = if seat.piece <= 0 {
+        runner.sim.faces.clone()
+    } else {
+        runner.sim.pieces.borrow_mut().faces(seat.piece)
+    };
+    let surfaces = faces.borrow_mut().surfaces(up, None);
+    let held = drawing::eye_hold::held(&surfaces.borrow(), &pose, feet, wanted);
+    (upright.distance_to(held) / lean).clamp(0.0, 1.0)
 }
 
 /// Where a seat facing a yaw in the frame `up` looks, in her ship space (Faces.ToShip of
@@ -389,14 +477,18 @@ pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
     local_seat: i32,
+    /// Times the sim's own pace it is stepped at.
+    speed: f64,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Ticking {
-    pub fn start(mut game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>) -> Self {
+    /// At so many times the sim's own pace (1 but in a playtest's `--speed`).
+    pub fn start_at(mut game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>, speed: f64) -> Self {
         use std::time::{Duration, Instant};
+        let speed = speed.clamp(0.05, 50.0);
         let published = Arc::new(Mutex::new(Published {
             then: game.then.clone(),
             now: game.now.clone(),
@@ -415,7 +507,8 @@ impl Ticking {
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
-                    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK);
+                    let tick =
+                        Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
                     let mut due = Instant::now() + tick;
                     while !stop.load(Ordering::Relaxed) {
                         if paused.load(Ordering::Relaxed) || game.runner.is_over() {
@@ -451,6 +544,7 @@ impl Ticking {
             published,
             wish,
             local_seat,
+            speed,
             stop,
             paused,
             thread: Some(thread),
@@ -465,7 +559,7 @@ impl Ticking {
             then: published.then.clone(),
             now: published.now.clone(),
             local_seat: self.local_seat,
-            alpha: (since / sim::ticks::Ticks::SECONDS_PER_TICK).clamp(0.0, 1.0),
+            alpha: (since * self.speed / sim::ticks::Ticks::SECONDS_PER_TICK).clamp(0.0, 1.0),
             wish: Arc::clone(&self.wish),
         }
     }

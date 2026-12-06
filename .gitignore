@@ -5,3 +5,5 @@
 /target
 __pycache__/
 /dist
+playtest-out/
+soak-out/

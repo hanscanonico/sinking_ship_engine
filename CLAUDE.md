@@ -23,6 +23,18 @@ cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 ```
 
+Playtesting (GPU, one at a time): the game played by a script or by a bot in your seat, with
+screenshots and a JSON-lines log of state and events (body changes, feed, banners, slow
+frames, the results). Script commands are listed at the top of `game/client/src/playtest.rs`;
+examples in `scripts/playtests/`.
+
+```sh
+last_one_dry --drive scripts/playtests/walkabout.txt           # a script plays seat 0
+last_one_dry --drive "move 0 -1; wait 3; shot a.png; quit"     # or commands inline
+last_one_dry --autopilot --drive scripts/playtests/autopilot.txt --speed 3   # a bot plays it, 3x pace
+#   --log FILE (default playtest-out/log.jsonl, `-` stdout), --quit-after S, --ship, --seed, --seats
+```
+
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 
 ## Working with sub-agents

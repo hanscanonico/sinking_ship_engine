@@ -1,0 +1,21 @@
+# A walk about her deck: ahead, round, a jump, a shove, a look over the side.
+every 1
+shot playtest-out/walkabout/00-start.png
+wait 4                      # the countdown
+move 0 -1
+wait 3; shot playtest-out/walkabout/01-ahead.png
+turn 90; wait 2
+tap jump; wait 1
+shot playtest-out/walkabout/02-jumped.png
+turn -180; wait 3
+tap shove 0.3; wait 1
+move 0 0
+pitch -30; turn 90
+wait 1; shot playtest-out/walkabout/03-over-the-side.png
+pitch 0
+move 1 -1; wait 4
+shot playtest-out/walkabout/04-later.png
+free; wait 0.5; shot playtest-out/walkabout/05-free.png
+follow
+wait 10; shot playtest-out/walkabout/06-20s.png
+quit

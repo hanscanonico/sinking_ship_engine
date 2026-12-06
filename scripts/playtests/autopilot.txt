@@ -1,0 +1,18 @@
+# A whole match watched from a bot's eyes in the seat: a picture every 20 s of match.
+every 5
+shot playtest-out/autopilot/000.png
+wait 20; shot playtest-out/autopilot/020.png
+wait 20; shot playtest-out/autopilot/040.png
+wait 20; shot playtest-out/autopilot/060.png
+wait 20; shot playtest-out/autopilot/080.png
+wait 20; shot playtest-out/autopilot/100.png
+wait 20; shot playtest-out/autopilot/120.png
+wait 30; shot playtest-out/autopilot/150.png
+wait 30; shot playtest-out/autopilot/180.png
+wait 60; shot playtest-out/autopilot/240.png
+wait 60; shot playtest-out/autopilot/300.png
+wait 60; shot playtest-out/autopilot/360.png
+wait 60; shot playtest-out/autopilot/420.png
+wait 60; shot playtest-out/autopilot/480.png
+wait 60; shot playtest-out/autopilot/540.png
+wait 60; shot playtest-out/autopilot/600.png
