@@ -1,0 +1,336 @@
+//! Her lifebuoys and the bonuses aboard, placed from two snapshots (D5) in her ship space
+//! (Unity's `LooseView`; the Godot game's PropPlacing and BonusGreybox). A lifebuoy is a ring,
+//! quartered in two paints (`ring_mesh`): hung on its railing's outboard face under the cap rail,
+//! facing the sea; held before its holder's chest, out ahead of it where it looks, facing that
+//! way; lying flat where it lies loose, afloat or not; and hidden once lost. A bonus is an
+//! upright cylinder of its kind's size in its kind's colour, lit from within (BONUS_GLOW), standing
+//! on its spot, and over it its kind's badge turned to the eye. Once her hull has parted, each
+//! hangs under the piece of her it is on: a held ring its holder's, the rest the one its point
+//! lies along (`Hang::Along`). Inside one of her cells (`cover::covered`) each is drawn indoors,
+//! with a copy in the sea's excluder. It decides nothing of the match.
+
+use crate::ship_drawing;
+use glam::{Mat3, Quat, Vec3, Vec4};
+use sim::bonus_kind::BonusKind;
+use sim::brawl_rules::BrawlRules;
+use sim::match_state::MatchState;
+use sim::prop_state::PropBody;
+use sim::ship_bonus_spot::ShipBonusSpot;
+use sim::ship_layout::ShipLayout;
+use sim::sim_math::SimMath;
+use sim::snapshot_field::{field, Snapshot};
+use sim::vec3::Vec3 as SimVec3;
+use std::sync::Arc;
+
+/// How high over its holder's feet a held ring's middle is carried, and how far ahead.
+pub const HELD_HEIGHT: f64 = 1.05;
+pub const HELD_AHEAD: f64 = 0.45;
+
+/// How far under the cap rail a hung ring's top is, and how far outboard of the rail's line its
+/// face is.
+pub const UNDER_CAP: f64 = 0.03;
+pub const HUNG_OUT: f64 = 0.035;
+
+/// How many quarters a ring is painted in, alternating its two paints.
+pub const RING_BANDS: usize = 4;
+
+/// How bright a bonus's own light is, in nits for a mark of full white: enough to show in a dark
+/// room in its kind's colour (at 40 it blew out to a white featureless cylinder, #234).
+pub const BONUS_GLOW: f32 = 5.0;
+
+/// How far over a bonus's top its badge's middle floats, how wide the badge is, in metres, and
+/// how many pixels a side its picture is.
+pub const BADGE_LIFT: f64 = 0.3;
+pub const BADGE_SIZE: f32 = 0.32;
+pub const BADGE_PIXELS: u32 = 128;
+
+/// How bright a badge shows on the screen, whatever the exposure, as a share of its picture.
+pub const BADGE_BRIGHT: f32 = 0.9;
+
+pub const RING_SEGMENTS: usize = 48;
+pub const TUBE_SEGMENTS: usize = 12;
+
+/// The piece of her a thing hangs under.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Hang {
+    /// This piece's.
+    Piece(i32),
+    /// Whichever piece of her its point lies along (MatchView.PieceAlong).
+    Along,
+}
+
+/// A lifebuoy as drawn: its prop's index in her layout, its middle in her ship space (the space
+/// of the piece it hangs under), the way its face looks, and where it hangs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct RingPlace {
+    pub prop: usize,
+    pub middle: SimVec3,
+    pub facing: SimVec3,
+    pub hang: Hang,
+}
+
+impl RingPlace {
+    /// The ring's turn: its own z (the ring mesh's axis) along its facing, Unity's
+    /// LookRotation's up a flat ring's +z and an upright ring's +y.
+    pub fn turn(&self) -> Quat {
+        let normal = crate::axes::point(self.facing).normalize();
+        let across = if normal.y.abs() > 0.9 {
+            Vec3::Z
+        } else {
+            Vec3::Y
+        };
+        let x = across.cross(normal).normalize();
+        let y = normal.cross(x);
+        Quat::from_mat3(&Mat3::from_cols(x, y, normal))
+    }
+}
+
+/// A bonus aboard as drawn: its kind's index, its cylinder's middle and size (radius, height),
+/// its colour and light (`kind.mark`, times BONUS_GLOW in linear), and its badge's middle.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BonusPlace {
+    pub kind: usize,
+    pub middle: SimVec3,
+    pub radius: f32,
+    pub height: f32,
+    pub mark: Vec4,
+    pub badge: SimVec3,
+}
+
+/// Every lifebuoy of hers, from the props of her layout of that kind, a share of the way from one
+/// snapshot to the next: none for one lost, or past the snapshot's props. A held ring follows its
+/// holder's look: `local`'s yaw for the local seat (its seat, its yaw), the snapshots' facing
+/// eased for any other.
+pub fn rings(
+    layout: &ShipLayout,
+    rules: &BrawlRules,
+    previous: &Snapshot,
+    current: &Snapshot,
+    alpha: f64,
+    local: Option<(i32, f64)>,
+) -> Vec<Option<RingPlace>> {
+    let props_then = field(previous, "props").as_records();
+    let props_now = field(current, "props").as_records();
+    let seats_then = field(previous, "seats").as_records();
+    let seats_now = field(current, "seats").as_records();
+    let mut placed = Vec::new();
+    for (index, prop) in layout.props.iter().enumerate() {
+        if prop.kind != ship_drawing::LIFEBUOY {
+            continue;
+        }
+
+        let Some(now) = props_now.get(index) else {
+            placed.push(None);
+            continue;
+        };
+
+        let then = props_then.get(index).unwrap_or(now);
+        let state = PropBody::from_i32(field(now, "state").as_i32());
+        if state == Some(PropBody::Lost) {
+            placed.push(None);
+            continue;
+        }
+
+        let steady = field(then, "state").as_i32() == field(now, "state").as_i32()
+            && field(then, "holder").as_i32() == field(now, "holder").as_i32();
+        let pos = if steady {
+            field(then, "pos")
+                .as_vec3()
+                .lerp(field(now, "pos").as_vec3(), alpha)
+        } else {
+            field(now, "pos").as_vec3()
+        };
+        let mut hang = Hang::Along;
+        let (middle, facing) = match state {
+            Some(PropBody::Hung) => {
+                let outward = layout.railing_outward(prop.railing);
+                let facing = SimVec3::new(outward.x, 0.0, outward.y);
+                let thickness = ship_drawing::RAIL_THICKNESS as f64;
+                let drop = thickness + UNDER_CAP + prop.radius;
+                let middle = pos
+                    + SimVec3::new(0.0, rules.railing_height - drop, 0.0)
+                    + (facing * (HUNG_OUT + (thickness * 0.5)));
+                (middle, facing)
+            }
+            Some(PropBody::Held) => {
+                let holder = field(now, "holder").as_i32();
+                match MatchState::entry_of(seats_now, holder) {
+                    None => (pos + SimVec3::new(0.0, HELD_HEIGHT, 0.0), SimVec3::UP),
+                    Some(holder_now) => {
+                        let on = field(&holder_now, "piece").as_i32();
+                        let holder_then = MatchState::entry_of(seats_then, holder)
+                            .filter(|then| field(then, "piece").as_i32() == on)
+                            .unwrap_or_else(|| Arc::clone(&holder_now));
+                        hang = Hang::Piece(on);
+                        let feet = field(&holder_then, "pos")
+                            .as_vec3()
+                            .lerp(field(&holder_now, "pos").as_vec3(), alpha);
+                        let from = field(&holder_then, "facing").as_f64();
+                        let yaw = match local {
+                            Some((seat, yaw)) if seat == holder => yaw,
+                            _ => {
+                                from + (SimMath::angle_difference(
+                                    from,
+                                    field(&holder_now, "facing").as_f64(),
+                                ) * alpha)
+                            }
+                        };
+                        let facing = SimVec3::new(yaw.cos(), 0.0, yaw.sin());
+                        (
+                            feet + SimVec3::new(0.0, HELD_HEIGHT, 0.0) + (facing * HELD_AHEAD),
+                            facing,
+                        )
+                    }
+                }
+            }
+            _ => (pos + SimVec3::new(0.0, prop.height, 0.0), SimVec3::UP),
+        };
+
+        placed.push(Some(RingPlace {
+            prop: index,
+            middle,
+            facing,
+            hang,
+        }));
+    }
+
+    placed
+}
+
+/// Every bonus aboard a snapshot has, and any staged (a picture's: a kind at a spot of hers),
+/// at its spot, its badge over it: none for one of a kind or at a spot she has not.
+pub fn bonuses(
+    current: &Snapshot,
+    staged: &[(i32, i32)],
+    kinds: &[Arc<BonusKind>],
+    spots: &[ShipBonusSpot],
+) -> Vec<Option<BonusPlace>> {
+    let mut aboard: Vec<(i32, i32)> = match current.get("bonuses") {
+        Some(_) => field(current, "bonuses")
+            .as_records()
+            .iter()
+            .map(|entry| (field(entry, "kind").as_i32(), field(entry, "spot").as_i32()))
+            .collect(),
+        None => Vec::new(),
+    };
+    aboard.extend_from_slice(staged);
+    aboard
+        .into_iter()
+        .map(|(kind_at, spot_at)| {
+            if kind_at < 0
+                || kind_at as usize >= kinds.len()
+                || spot_at < 0
+                || spot_at as usize >= spots.len()
+            {
+                return None;
+            }
+
+            let kind = &kinds[kind_at as usize];
+            let point = spots[spot_at as usize].point;
+            Some(BonusPlace {
+                kind: kind_at as usize,
+                middle: point + SimVec3::new(0.0, kind.height * 0.5, 0.0),
+                radius: kind.radius as f32,
+                height: kind.height as f32,
+                mark: Vec4::new(
+                    kind.mark.x as f32,
+                    kind.mark.y as f32,
+                    kind.mark.z as f32,
+                    1.0,
+                ),
+                badge: point + SimVec3::new(0.0, kind.height + BADGE_LIFT, 0.0),
+            })
+        })
+        .collect()
+}
+
+/// A ring round its own z, its middle at the origin: a tube of a radius about a circle of
+/// another, in RING_BANDS quarters that alternate between two sets of triangles. Points,
+/// normals, and each paint's triangles, counter-clockwise seen from outside the tube.
+pub fn ring_mesh(radius: f32, tube: f32) -> (Vec<Vec3>, Vec<Vec3>, [Vec<u32>; 2]) {
+    let mut points = Vec::new();
+    let mut normals = Vec::new();
+    for around in 0..=RING_SEGMENTS {
+        let turn = around as f32 * std::f32::consts::TAU / RING_SEGMENTS as f32;
+        let out = Vec3::new(turn.cos(), turn.sin(), 0.0);
+        for about in 0..=TUBE_SEGMENTS {
+            let roll = about as f32 * std::f32::consts::TAU / TUBE_SEGMENTS as f32;
+            let normal = (out * roll.cos()) + (Vec3::Z * roll.sin());
+            points.push((out * radius) + (normal * tube));
+            normals.push(normal);
+        }
+    }
+
+    let mut bands = [Vec::new(), Vec::new()];
+    let row = (TUBE_SEGMENTS + 1) as u32;
+    for around in 0..RING_SEGMENTS {
+        let band = &mut bands[around * RING_BANDS / RING_SEGMENTS % 2];
+        for about in 0..TUBE_SEGMENTS {
+            let a = (around as u32 * row) + about as u32;
+            let b = a + row;
+            band.extend_from_slice(&[a, b, a + 1, b, b + 1, a + 1]);
+        }
+    }
+
+    (points, normals, bands)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_rings_faces_look_out_of_its_tube_in_two_paints() {
+        let (points, normals, bands) = ring_mesh(0.3, 0.06);
+        assert_eq!(points.len(), (RING_SEGMENTS + 1) * (TUBE_SEGMENTS + 1));
+        assert_eq!(bands[0].len(), bands[1].len(), "quartered evenly");
+        for band in &bands {
+            for triangle in band.chunks(3) {
+                let [a, b, c] = [0, 1, 2].map(|corner| points[triangle[corner] as usize]);
+                let normal = normals[triangle[0] as usize];
+                assert!(
+                    (b - a).cross(c - a).dot(normal) > 0.0,
+                    "facing out of the tube"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_ring_faces_the_way_it_looks() {
+        let hung = RingPlace {
+            prop: 0,
+            middle: SimVec3::ZERO,
+            facing: SimVec3::new(0.0, 0.0, 1.0),
+            hang: Hang::Along,
+        };
+        assert!((hung.turn() * Vec3::Z - Vec3::Z).length() < 1e-5);
+        assert!((hung.turn() * Vec3::Y - Vec3::Y).length() < 1e-5, "upright");
+        let lying = RingPlace {
+            facing: SimVec3::UP,
+            ..hung
+        };
+        assert!(
+            (lying.turn() * Vec3::Z - Vec3::Y).length() < 1e-5,
+            "flat on the deck"
+        );
+    }
+
+    #[test]
+    fn a_bonus_stands_on_its_spot_with_its_badge_over_it() {
+        let kind = Arc::new(BonusKind {
+            radius: 0.2,
+            height: 0.6,
+            ..BonusKind::default()
+        });
+        let spots = [ShipBonusSpot {
+            point: SimVec3::new(1.0, 0.5, 0.0),
+            ..ShipBonusSpot::default()
+        }];
+        let placed = bonuses(&Snapshot::new(), &[(0, 0), (3, 0)], &[kind], &spots);
+        let first = placed[0].as_ref().expect("a bonus of a kind she has");
+        assert!((first.middle.y - 0.8).abs() < 1e-9);
+        assert!((first.badge.y - (0.5 + 0.6 + BADGE_LIFT)).abs() < 1e-9);
+        assert!(placed[1].is_none(), "a kind she has not");
+    }
+}
