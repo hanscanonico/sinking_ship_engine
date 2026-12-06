@@ -1,8 +1,9 @@
 //! The GPU connection: instance, adapter, device and (when windowed) the surface.
 
-/// Sampled textures a shader stage may bind. A lit fragment samples 17 (its material's, the
-/// screen's indirect light, ADR 0036, and the air's tables and volumes, ADR 0035), over wgpu's
-/// default of 16; every desktop GPU takes many more (D3D12 at least 64, Vulkan on NVIDIA
+/// Sampled textures a shader stage may bind. A lit fragment's layout holds 16 (its material's,
+/// the shadows, the probe, the screen's indirect light, ADR 0036, the air's tables and volumes,
+/// ADR 0035, and the shadows' blue noise, ADR 0037), the transparent pass's 18 with the scene's
+/// colour and depth, over wgpu's default of 16; every desktop GPU takes many more (D3D12 at least 64, Vulkan on NVIDIA
 /// about a million).
 pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 

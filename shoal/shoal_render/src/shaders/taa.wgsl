@@ -1,0 +1,158 @@
+// The resolve (taa.rs, ADR 0037), after taa_common.wgsl.
+
+// The motion of a pixel at `uv` of depth `d` (reverse-Z, 0 the sky) when only the camera moves:
+// where it was minus where it is, in UV. The sky's point at infinity (w 0) moves by the
+// camera's turn alone.
+fn camera_motion(uv: vec2<f32>, d: f32) -> vec2<f32> {
+    let ndc = vec2<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0);
+    let h = t.inv_view_proj * vec4<f32>(ndc, d, 1.0);
+    let now = t.view_proj * h;
+    let was = t.prev_view_proj * h;
+    let a = now.xy / now.w;
+    let b = was.xy / was.w;
+    return (b - a) * vec2<f32>(0.5, -0.5);
+}
+
+// Whether a pixel shows the sea (or anything else the lit pass alone drew) over what the
+// prepass drew: its depth nearer than the prepass's.
+fn over_prepass(px: vec2<i32>) -> bool {
+    if (t.flags.x < 0.5) { return false; }
+    let d = textureLoad(depth_tex, px, 0);
+    let s = textureLoad(scene_depth_tex, px, 0);
+    return d > s * 1.00001 + 1e-9;
+}
+
+// A pixel's motion: its item's from the prepass, else the camera's.
+fn motion_at(px: vec2<i32>) -> vec2<f32> {
+    let v = textureLoad(velocity_tex, px, 0).xy;
+    if (v.x < NO_VELOCITY * 0.5 && !over_prepass(px)) { return v; }
+    let uv = (vec2<f32>(px) + 0.5) * t.screen.zw;
+    return camera_motion(uv, textureLoad(depth_tex, px, 0));
+}
+
+@group(0) @binding(0) var color_tex: texture_2d<f32>;
+@group(0) @binding(1) var history_tex: texture_2d<f32>;
+@group(0) @binding(2) var depth_tex: texture_depth_2d;
+@group(0) @binding(3) var scene_depth_tex: texture_depth_2d;
+@group(0) @binding(4) var velocity_tex: texture_2d<f32>;
+@group(0) @binding(5) var reactive_tex: texture_2d<f32>;
+@group(0) @binding(6) var lin: sampler;
+@group(0) @binding(7) var<uniform> t: Taa;
+// [linear pre-exposure, EV100, -, -] (ADR 0002): what this frame's passes multiplied by.
+@group(0) @binding(8) var<storage, read> exposure_state: array<f32, 4>;
+
+// The history at `uv`, Catmull-Rom in five bilinear taps (Jimenez): sharper than one bilinear
+// tap, which would blur the picture a little more every frame it moves.
+fn history_at(uv: vec2<f32>) -> vec4<f32> {
+    let size = t.screen.xy;
+    let pos = uv * size;
+    let c1 = floor(pos - 0.5) + 0.5;
+    let f = pos - c1;
+    let w0 = f * (-0.5 + f * (1.0 - 0.5 * f));
+    let w1 = 1.0 + f * f * (-2.5 + 1.5 * f);
+    let w2 = f * (0.5 + f * (2.0 - 1.5 * f));
+    let w3 = f * f * (-0.5 + 0.5 * f);
+    let w12 = w1 + w2;
+    let tc0 = (c1 - 1.0) * t.screen.zw;
+    let tc3 = (c1 + 2.0) * t.screen.zw;
+    let tc12 = (c1 + w2 / w12) * t.screen.zw;
+    var r = textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc0.y), 0.0) * (w12.x * w0.y);
+    r += textureSampleLevel(history_tex, lin, vec2<f32>(tc0.x, tc12.y), 0.0) * (w0.x * w12.y);
+    r += textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc12.y), 0.0) * (w12.x * w12.y);
+    r += textureSampleLevel(history_tex, lin, vec2<f32>(tc3.x, tc12.y), 0.0) * (w3.x * w12.y);
+    r += textureSampleLevel(history_tex, lin, vec2<f32>(tc12.x, tc3.y), 0.0) * (w12.x * w3.y);
+    let total = w12.x * w0.y + w0.x * w12.y + w12.x * w12.y + w3.x * w12.y + w12.x * w3.y;
+    // The exposure's log2 rides in alpha: the centre tap's, not a blend of neighbours'.
+    let a = textureSampleLevel(history_tex, lin, uv, 0.0).a;
+    return vec4<f32>(max(r.rgb / total, vec3<f32>(0.0)), a);
+}
+
+// `h` clipped toward the middle of the box [lo, hi] until it lies inside it.
+fn clip_to_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
+    let mid = 0.5 * (lo + hi);
+    let half = max(0.5 * (hi - lo), vec3<f32>(1e-5));
+    let d = h - mid;
+    let unit = abs(d / half);
+    let most = max(unit.x, max(unit.y, unit.z));
+    if (most > 1.0) { return mid + d / most; }
+    return h;
+}
+
+@fragment
+fn resolve(i: Out) -> @location(0) vec4<f32> {
+    let px = vec2<i32>(i.clip.xy);
+    let size = vec2<i32>(t.screen.xy);
+    let uv = i.clip.xy * t.screen.zw;
+    // The exposure's log2 as the history's half-float alpha will hold it, so an unchanged
+    // exposure rescales the history by exactly 1.
+    let level = unpack2x16float(pack2x16float(vec2<f32>(log2(max(exposure_state[0], 1e-30)), 0.0))).x;
+    let still = t.jitter.z;
+
+    // The neighbourhood: its colours' mean and spread, the new frame filtered at the pixel's
+    // middle (each sample lies at its own pixel's middle less the jitter), and its nearest
+    // depth's pixel, whose motion carries an edge.
+    var m1 = vec3<f32>(0.0);
+    var m2 = vec3<f32>(0.0);
+    var filtered = vec3<f32>(0.0);
+    var weights = 0.0;
+    var nearest = textureLoad(depth_tex, px, 0);
+    var nearest_px = px;
+    for (var y = -1; y <= 1; y = y + 1) {
+        for (var x = -1; x <= 1; x = x + 1) {
+            let q = clamp(px + vec2<i32>(x, y), vec2<i32>(0), size - 1);
+            let c = compress(max(textureLoad(color_tex, q, 0).rgb, vec3<f32>(0.0)));
+            let ycc = to_ycocg(c);
+            m1 += ycc;
+            m2 += ycc * ycc;
+            let d = vec2<f32>(f32(x), f32(y)) - t.jitter.xy;
+            let w = exp(-2.29 * dot(d, d));
+            filtered += c * w;
+            weights += w;
+            if (x == 0 || y == 0) {
+                let dq = textureLoad(depth_tex, q, 0);
+                if (dq > nearest) {
+                    nearest = dq;
+                    nearest_px = q;
+                }
+            }
+        }
+    }
+    let mean = m1 / 9.0;
+    let sigma = sqrt(max(m2 / 9.0 - mean * mean, vec3<f32>(0.0)));
+    var now = filtered / weights;
+    let centre = max(textureLoad(color_tex, px, 0).rgb, vec3<f32>(0.0));
+
+    let motion = motion_at(nearest_px);
+    let back = uv + motion;
+    let off = any(back < vec2<f32>(0.0)) || any(back > vec2<f32>(1.0));
+    if (t.jitter.w > 0.5 || off) {
+        // No history: the new frame alone (a still's first sample unfiltered).
+        let first = select(expand(now), centre, still > 0.5);
+        return vec4<f32>(first, level);
+    }
+    var hist = history_at(back);
+    // Brought to this frame's exposure.
+    hist = vec4<f32>(hist.rgb * exp2(level - hist.a), hist.a);
+
+    // A still: the average of its samples so far, each unfiltered (a box-filtered supersample).
+    if (still > 0.5) {
+        let k = still - 1.0;
+        return vec4<f32>(hist.rgb + (centre - hist.rgb) / (k + 1.0), level);
+    }
+
+    let sea = over_prepass(px);
+    let speed = length(motion * t.screen.xy);
+    var keep = mix(t.blend.x, t.blend.w, clamp(speed / t.flags.z, 0.0, 1.0));
+    var spread = t.flags.y;
+    if (sea) {
+        keep = min(keep, t.blend.y);
+        spread = spread * 0.75;
+    }
+    let reactive = textureLoad(reactive_tex, px, 0).r;
+    keep = keep * (1.0 - reactive * t.blend.z);
+
+    let h = to_ycocg(compress(hist.rgb));
+    let clipped = from_ycocg(clip_to_box(h, mean - spread * sigma, mean + spread * sigma));
+    let blended = mix(clipped, now, 1.0 - keep);
+    return vec4<f32>(expand(blended), level);
+}

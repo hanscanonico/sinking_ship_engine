@@ -462,7 +462,7 @@ fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draf
     };
     let fore = shape.stations.iter().rev().copied().find(|&x| broad(x))?;
     let aft = shape.stations.iter().copied().find(|&x| broad(x))?;
-    (fore > aft).then(|| Draft {
+    (fore > aft).then_some(Draft {
         fore: fore as f32,
         aft: aft as f32,
         keel: (keel - boot) as f32,

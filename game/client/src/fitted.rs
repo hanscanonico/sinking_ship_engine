@@ -1059,10 +1059,11 @@ mod tests {
         }
     }
 
+    /// With the window her deckhouse's face without a light of her data's has (ADR 0038).
     const STEAMER: Counts = Counts {
-        placements: 2279,
-        instances: 2186,
-        instanced_triangles: 450_746,
+        placements: 2282,
+        instances: 2191,
+        instanced_triangles: 452_686,
         shape_triangles: 16_092,
         chunk_items: 39,
         baked_triangles: 54_960,

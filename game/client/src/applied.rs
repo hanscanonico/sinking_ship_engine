@@ -71,10 +71,11 @@ pub fn pacing(settings: &GameSettings) -> (bool, Option<f64>) {
     (settings.vsync, cap)
 }
 
-/// The anti-aliasing of the settings' graphics preset.
+/// The anti-aliasing of the settings' graphics preset: TAA (ADR 0037); Shoal keeps FXAA as
+/// its fallback.
 pub fn antialias(settings: &GameSettings) -> Antialias {
     if graphics_quality::row(settings.preset()).antialias {
-        Antialias::Fxaa
+        Antialias::Taa
     } else {
         Antialias::Off
     }
@@ -203,10 +204,10 @@ mod tests {
     #[test]
     fn the_frame_is_anti_aliased_at_every_preset() {
         let mut settings = GameSettings::default();
-        assert_eq!(antialias(&settings), Antialias::Fxaa);
+        assert_eq!(antialias(&settings), Antialias::Taa);
         for quality in 0..graphics_quality::ROWS.len() as i32 {
             settings.quality = quality;
-            assert_eq!(antialias(&settings), Antialias::Fxaa, "preset {quality}");
+            assert_eq!(antialias(&settings), Antialias::Taa, "preset {quality}");
         }
     }
 

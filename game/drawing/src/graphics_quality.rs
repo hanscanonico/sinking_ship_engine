@@ -10,9 +10,9 @@
 //! shadows (ADR 0036, `applied::indirect`); `TransparentSsr` → the same reflections;
 //! `Volumetrics`/`VolumetricClouds`/`ReprojectionForVolumetrics` → height fog only. The render scale (`scale`) draws the 3D view smaller and upscales it; the cap
 //! (`look`'s) limits the frame rate. A capture keeps its own (`look`). The anti-aliasing
-//! (`Row::antialias`, Shoal's FXAA after the tonemap) is Shoal's own, not one of HDRP's frame
-//! settings: it costs a fraction of a millisecond, so every preset keeps it, Low most of all,
-//! whose half-resolution view would show the most jagged edges.
+//! (`Row::antialias`, Shoal's TAA, ADR 0037; its FXAA is the fallback) is Shoal's own, not one
+//! of HDRP's frame settings: it costs a fraction of a millisecond, so every preset keeps it, Low
+//! most of all, whose half-resolution view would show the most jagged edges.
 
 /// A preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
