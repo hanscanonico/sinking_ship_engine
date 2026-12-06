@@ -19,14 +19,16 @@ const SHADE_EYE: u32 = 4u;
 // reaching furthest round. The spread is how far light travels under the skin against the size
 // of the part it lights: the curvature times SKIN_SPREAD_RADIUS (metres; a part curved that
 // tightly spreads it wholly), the mesh's thinness times SKIN_THIN_SPREAD, and SKIN_SPREAD_LEAST
-// on flat, thick skin.
-const SKIN_WRAP: vec3<f32> = vec3<f32>(0.55, 0.22, 0.12);
+// on flat, thick skin. The channels in the proportions of HDRP's default skin diffusion
+// profile's scattering distances (about 1 : 0.42 : 0.26), red's kept modest so the wrap's band
+// stays a warm edge, not a red one, under a low sun.
+const SKIN_WRAP: vec3<f32> = vec3<f32>(0.42, 0.18, 0.11);
 const SKIN_SPREAD_RADIUS: f32 = 0.008;
 const SKIN_THIN_SPREAD: f32 = 0.8;
 const SKIN_SPREAD_LEAST: f32 = 0.2;
 // Penner's penumbra: the sun's shadow share s lets s^SKIN_PENUMBRA of each channel through, so
-// red bleeds into the shadow's soft edge.
-const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.6, 0.9, 1.0);
+// red bleeds into the shadow's soft edge (a little: an orange dusk sun reddens it already).
+const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
 // Light through a thin part lit from behind (ears, fingers, the nose's wings): a mesh's
 // thinness k (the client bakes exp(-thickness / SKIN_THIN_METRES)) lets k^SKIN_THROUGH_POWER of
 // each channel through (Beer–Lambert at 100, 300 and 500 per metre), times SKIN_THROUGH, its
@@ -40,11 +42,12 @@ const SKIN_THROUGH_WRAP: f32 = 0.3;
 // toward the light, off the body's own shadow.
 const SKIN_THROUGH_PUSH: f32 = 0.005;
 const SHADE_WRAP_LIFT: f32 = 0.02;
-// Its gloss: two GGX lobes over an F0 of SKIN_F0, the sharp one (an oily film) its share of it.
+// Its gloss: two GGX lobes over an F0 of SKIN_F0, the sharp one (an oily film) its share of it:
+// a small one, as HDRP's skin is mostly its broad lobe (a sheen, not a wet shine).
 const SKIN_F0: f32 = 0.028;
-const SKIN_SHARP_ROUGH: f32 = 0.35;
+const SKIN_SHARP_ROUGH: f32 = 0.4;
 const SKIN_BROAD_ROUGH: f32 = 0.6;
-const SKIN_SHARP_SHARE: f32 = 0.4;
+const SKIN_SHARP_SHARE: f32 = 0.2;
 // Pores: two octaves of bumps, SKIN_PORE_CELLS across the skin's texture, leaning the normal by
 // up to SKIN_PORE_SLOPE; faded out from where a pixel spans SKIN_PORE_FADE.x of a cell to .y, so
 // they are there up close and never shimmer far off.
