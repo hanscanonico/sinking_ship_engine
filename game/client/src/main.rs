@@ -398,7 +398,7 @@ fn main() {
             let feet =
                 (at + turn * glam::DVec3::new(shown.feet.x, shown.feet.y, shown.feet.z)).as_vec3();
             let ahead = Vec3::new(shown.facing.cos() as f32, 0.0, shown.facing.sin() as f32);
-            let eye = feet + ahead * 2.6 + Vec3::new(0.4, 1.5, 0.0);
+            let eye = feet + ahead * 2.2 + Vec3::new(0.3, 1.9, 0.0);
             play.camera = Camera::look_at(eye, feet + Vec3::Y * 1.0);
             play.camera.near = 0.05;
             println!("near seat {seat}: {:?}, {:?}", feet, shown.body);

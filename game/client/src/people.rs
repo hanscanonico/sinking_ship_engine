@@ -14,7 +14,9 @@ use drawing::seat_place;
 use glam::Mat4;
 use shoal_asset::bake::{default_cache_dir, load_or_bake_figures, BakeOptions};
 use shoal_asset::figure::{Figure, GpuFigure, Trs};
-use shoal_render::{Renderer, SkinnedItem, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR};
+use shoal_render::{
+    MaterialHandle, Renderer, SkinnedItem, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+};
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
 use sim::player_state::PlayerBody;
@@ -27,6 +29,9 @@ pub struct People {
     figures: Vec<Figure>,
     gpu: Vec<GpuFigure>,
     looks: Vec<FigureLook>,
+    /// Each seat's material for each part of its figure: the figure's own, or a copy in the
+    /// seat's colours where the material is a tinted slot.
+    dress: Vec<Vec<MaterialHandle>>,
     seats: SeatFigures,
     rules: BrawlRules,
     /// Scratch, kept between frames.
@@ -76,7 +81,11 @@ impl People {
         let gpu = library.upload(r, |_, _| true);
         let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
         let clips = figures.iter().map(clips_of).collect();
-        let looks = (0..seats as i32).map(FigureLook::new).collect();
+        let looks: Vec<FigureLook> = (0..seats as i32).map(FigureLook::new).collect();
+        let dress = looks
+            .iter()
+            .map(|look| dress(r, look, &figures, &gpu))
+            .collect();
         println!(
             "{} figures, {} parts, in {:?}",
             figures.len(),
@@ -87,6 +96,7 @@ impl People {
             figures,
             gpu,
             looks,
+            dress,
             seats: SeatFigures::new(clips, seats, rules.clone()),
             rules,
             pose: Vec::new(),
@@ -153,13 +163,14 @@ impl People {
                 LAYER_OPEN_AIR
             };
             let transform = view::matrix(at, turn) * frame.transform;
-            for (name, mesh, material) in &self.gpu[which].parts {
+            let dressed = &self.dress[seat];
+            for (part, (name, mesh, _)) in self.gpu[which].parts.iter().enumerate() {
                 if !look.wears(name) || name.ends_with(figure_look::FAR) {
                     continue;
                 }
                 items.push(SkinnedItem {
                     mesh: *mesh,
-                    material: *material,
+                    material: dressed[part],
                     transform,
                     palette_offset: offset,
                     layers,
@@ -168,6 +179,39 @@ impl People {
         }
         r.set_skinned(&items, &self.palette);
     }
+}
+
+/// A seat's materials for its figure's parts, in its colours: a tinted slot's base colour
+/// times the look's tint for it (`FigureLook::tint`, written in gamma like Unity's colours, so
+/// made linear as glTF's base colour is).
+fn dress(
+    r: &mut Renderer,
+    look: &FigureLook,
+    figures: &[Figure],
+    gpu: &[GpuFigure],
+) -> Vec<MaterialHandle> {
+    let which = look.figure.min(figures.len() - 1);
+    let figure = &figures[which];
+    let mut made: Vec<Option<MaterialHandle>> = vec![None; figure.materials.len()];
+    figure
+        .parts
+        .iter()
+        .zip(&gpu[which].parts)
+        .map(|(part, (_, _, own))| {
+            let Some(index) = part.material else {
+                return *own;
+            };
+            let Some(slot) = figure.materials[index].look.tint_slot.as_deref() else {
+                return *own;
+            };
+            *made[index].get_or_insert_with(|| {
+                let tint = figure_look::linear(look.tint(slot));
+                let mut desc = r.material_desc(*own).clone();
+                desc.base_color *= glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
+                r.add_material(&desc)
+            })
+        })
+        .collect()
 }
 
 /// The figure's pose of the clips given, each sampled at its time and weighed in.

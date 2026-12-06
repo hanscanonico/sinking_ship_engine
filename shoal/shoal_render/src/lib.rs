@@ -199,6 +199,8 @@ pub(crate) struct GpuMesh {
 struct GpuMaterial {
     bind_group: wgpu::BindGroup,
     casts_shadow: bool,
+    /// What it was made from, for a copy made with a change (`material_desc`).
+    desc: MaterialDesc,
 }
 
 struct GpuTexture {
@@ -1339,8 +1341,15 @@ impl Renderer {
         self.materials.push(GpuMaterial {
             bind_group,
             casts_shadow: m.casts_shadow,
+            desc: m.clone(),
         });
         MaterialHandle(self.materials.len() as u32 - 1)
+    }
+
+    /// What a material was made from, its textures included: a game makes a copy with a
+    /// change (a figure's clothes in a seat's colour) by adding the changed description.
+    pub fn material_desc(&self, material: MaterialHandle) -> &MaterialDesc {
+        &self.materials[material.0 as usize].desc
     }
 
     pub fn add_skinned_mesh(
