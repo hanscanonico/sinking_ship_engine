@@ -4,21 +4,30 @@
 //! last two ticks showed — her pose and each seat's piece, frame, feet and facing — for the
 //! view to draw between them, and how the match stands towards its end (its stats, the out
 //! plate, the results). It decides nothing of the match: a frame is a request.
+//!
+//! Every match played or watched is recorded as it ends, or as it is left ([`Recording`]):
+//! the frames every seat fed the runner, saved through the shell's `ReplayStore`. A replay
+//! ([`MatchLoop::begin_replay`]) is a match made from a replay's config and stepped from its
+//! input log, every seat fed from it, to the log's last frame (ADR 0019).
 
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
 use shell::match_results::{self, OutModel, ResultsModel};
+use shell::replays::{ReplayStore, Stamp};
 use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_jobs::{JobPool, Task};
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
+use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
-use sim::match_rules::MatchGoal;
+use sim::match_rules::{MatchGoal, MatchRules};
 use sim::match_runner::MatchRunner;
+use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
 use sim::player_state::PlayerBody;
+use sim::replay_file::ReplayFile;
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
 use sim::spectate_order::SpectateOrder;
@@ -131,6 +140,9 @@ pub struct Ending {
     pub out: Option<Arc<OutModel>>,
     /// The results, made once as the match ended (its session counted first).
     pub results: Option<Arc<ResultsModel>>,
+    /// The match's replay, recorded and saved as it ended; none where it could not be (a
+    /// crowd's, or one never recorded), and none for a replay watched.
+    pub replay: Option<Arc<ReplayFile>>,
 }
 
 /// What the HUD, the feed and the match's end are worded and kept with, on the match thread:
@@ -145,6 +157,11 @@ pub struct Shell {
     stats: Shared<MatchStats>,
     /// Whose eyes the view is in (the single picker, D13).
     spectate: SpectateOrder,
+    /// A replay: its eyes are the seat chosen, any seat out or not (`SpectateOrder::every`),
+    /// and it has no out plate, no results and no session.
+    replay: bool,
+    /// The seat a replay is seen through.
+    chosen: i32,
     survival: bool,
     /// The session the match is counted in at its end, shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
@@ -157,8 +174,6 @@ impl Shell {
         local_seat: i32,
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Self {
-        let lang = Language::english();
-        let keys = KeyWords::keyboard(&lang);
         let seats = if local_seat < 0 {
             Seats::watching()
         } else {
@@ -167,11 +182,37 @@ impl Shell {
                 names: None,
             }
         };
+        Self::named(config, seats, local_seat, session, false)
+    }
+
+    /// A replay's: nobody plays, its seats named as the match recorded named them (seat 0
+    /// You where it was played here, every seat a bot where it was watched), seen through
+    /// seat 0's eyes at first.
+    fn replay(config: &MatchConfig, watched: bool) -> Self {
+        let seats = if watched {
+            Seats::watching()
+        } else {
+            Seats::offline()
+        };
+        Self::named(config, seats, -1, None, true)
+    }
+
+    fn named(
+        config: &MatchConfig,
+        seats: Seats,
+        local_seat: i32,
+        session: Option<Arc<Mutex<SessionTally>>>,
+        replay: bool,
+    ) -> Self {
+        let lang = Language::english();
+        let keys = KeyWords::keyboard(&lang);
         let mut feed = KnockoutFeed::new();
         feed.setup(&Words::new(&lang, &keys, &seats), config.seats);
         let stats = Shared::new(MatchStats::new(config.seats, config.countdown_ticks));
         Shell {
             spectate: SpectateOrder::new(local_seat, stats.clone()),
+            replay,
+            chosen: 0,
             stats,
             lang,
             keys,
@@ -194,43 +235,40 @@ impl Shell {
         cycle: i32,
         free: bool,
     ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending, i32) {
+        {
+            let words = Words::new(&self.lang, &self.keys, &self.seats);
+            self.stats.borrow_mut().add(events);
+            self.feed
+                .add(&words, Some(&runner.sim), &runner.snapshot, events);
+            self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
+        }
+        let (hud, eyes) = self.view(runner, cycle, free);
+
         let words = Words::new(&self.lang, &self.keys, &self.seats);
         let local_seat = self.seats.local;
-        let snapshot = &runner.snapshot;
-        self.stats.borrow_mut().add(events);
-        self.feed.add(&words, Some(&runner.sim), snapshot, events);
-        self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
-        if cycle != 0 {
-            self.spectate.cycle(snapshot, cycle.signum());
-        }
-        let eyes = self.spectate.target(snapshot);
-        let view = HudView {
-            eye_seat: eyes,
-            viewed: eyes,
-            free,
-            ..HudView::default()
-        };
-        let hud = MatchHud::shown(snapshot, &view)
-            .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
-
         let stats = self.stats.borrow();
         let ending = &mut self.ending;
-        ending.out_due = match_results::out_due(Some(&stats), local_seat);
-        if ending.out_due && ending.out.is_none() {
-            let plate = words.out_plate(&stats, self.survival, false);
-            ending.out = Some(Arc::new(plate));
-        }
-        if runner.is_over() && !ending.over {
-            ending.over = true;
-            ending.out_due = false;
-            let session = self.session.as_ref().map(|tally| {
-                let mut tally = tally.lock().unwrap_or_else(|e| e.into_inner());
-                let names = match_results::session_names(stats.seats.len());
-                tally.count(&stats, &names);
-                tally.clone()
-            });
-            let results = words.results(&runner.sim, &stats, session.as_ref(), false);
-            ending.results = Some(Arc::new(results));
+        if self.replay {
+            // A replay ends at its log's last frame, its HUD up to it: no plate, no results.
+            ending.over = runner.is_over();
+        } else {
+            ending.out_due = match_results::out_due(Some(&stats), local_seat);
+            if ending.out_due && ending.out.is_none() {
+                let plate = words.out_plate(&stats, self.survival, false);
+                ending.out = Some(Arc::new(plate));
+            }
+            if runner.is_over() && !ending.over {
+                ending.over = true;
+                ending.out_due = false;
+                let session = self.session.as_ref().map(|tally| {
+                    let mut tally = tally.lock().unwrap_or_else(|e| e.into_inner());
+                    let names = match_results::session_names(stats.seats.len());
+                    tally.count(&stats, &names);
+                    tally.clone()
+                });
+                let results = words.results(&runner.sim, &stats, session.as_ref(), false);
+                ending.results = Some(Arc::new(results));
+            }
         }
         (
             hud,
@@ -239,6 +277,52 @@ impl Shell {
             eyes,
         )
     }
+
+    /// Whose eyes the view is in as the runner's match stands, `cycle` steps on from where
+    /// it was (a match's dry seats by `SpectateOrder`; a replay's every seat, out or not, by
+    /// `SpectateOrder::every`), and the HUD it shows from them.
+    fn view(
+        &mut self,
+        runner: &MatchRunner,
+        cycle: i32,
+        free: bool,
+    ) -> (Option<Arc<HudModel>>, i32) {
+        let snapshot = &runner.snapshot;
+        let eyes = if self.replay {
+            if cycle != 0 {
+                self.chosen =
+                    SpectateOrder::every(self.chosen, cycle.signum(), runner.sim.config.seats);
+            }
+            self.chosen
+        } else {
+            if cycle != 0 {
+                self.spectate.cycle(snapshot, cycle.signum());
+            }
+            self.spectate.target(snapshot)
+        };
+        let view = HudView {
+            eye_seat: eyes,
+            viewed: eyes,
+            free,
+            replay: self.replay,
+            ..HudView::default()
+        };
+        let words = Words::new(&self.lang, &self.keys, &self.seats);
+        let hud = MatchHud::shown(snapshot, &view)
+            .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
+        (hud, eyes)
+    }
+}
+
+/// What a match played or watched is recorded as, and where its replay is kept: the choices
+/// that made it (a replay is rebuilt from them), the match rules they answer to, the store,
+/// and how many of the newest it keeps (`ReplayRules::keep_newest`).
+#[derive(Clone, Debug)]
+pub struct Recording {
+    pub choices: MatchChoices,
+    pub rules: Arc<MatchRules>,
+    pub store: ReplayStore,
+    pub keep_newest: i32,
 }
 
 /// The match, stepped.
@@ -255,6 +339,12 @@ pub struct MatchLoop {
     /// Her sinking as drawn (`sinking::SinkingTick`): told of each step on the thread that
     /// steps it, as `hearing` is.
     pub sinking: Option<crate::sinking::SinkingTick>,
+    /// Where the match is recorded to, as it ends or is left; none for a replay.
+    pub recording: Option<Recording>,
+    /// The replay recorded, once it has been (or tried and could not be: `None` inside).
+    recorded: Option<Option<Arc<ReplayFile>>>,
+    /// A replay's end: one past its log's last tick; none for a match played or watched.
+    replay_end: Option<i32>,
 }
 
 impl MatchLoop {
@@ -301,6 +391,84 @@ impl MatchLoop {
         })
     }
 
+    /// A replay watched (the Unity game's MatchLoop.Watch): a match of its config, made on a
+    /// task, every seat fed its frames from the replay's input log (D4: the same seed and the
+    /// same frames make the same match), stepped to the log's last frame. Nobody plays; the
+    /// view starts in seat 0's eyes.
+    pub fn begin_replay(config: Arc<MatchConfig>, replay: Arc<ReplayFile>) -> Task<Self> {
+        Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
+    }
+
+    /// [`MatchLoop::begin_replay`], made on this thread.
+    pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
+        let log = replay.log.as_ref().expect("a replay's log");
+        let runner = MatchRunner::new(MatchSim::create(config), replay.replay_sources());
+        let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
+        let mut shell = Shell::replay(config, watched);
+        let (hud, eyes) = shell.view(&runner, 0, false);
+        let now = seen(&runner, hud, Arc::default(), Ending::default(), eyes);
+        MatchLoop {
+            shell,
+            runner,
+            local_seat: -1,
+            wish: Arc::new(Mutex::new(Wish::default())),
+            then: now.clone(),
+            now,
+            hearing: None,
+            sinking: None,
+            recording: None,
+            recorded: None,
+            replay_end: Some(log.last_tick() + 1),
+        }
+    }
+
+    /// A replay watched, not a match played.
+    pub fn is_replay(&self) -> bool {
+        self.replay_end.is_some()
+    }
+
+    /// Nothing more to step: the match is over, or a replay's log is used up.
+    pub fn done(&self) -> bool {
+        self.runner.is_over() || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
+    }
+
+    /// Records the match as its replay and saves it, once: as it ends, or as it is left
+    /// early, its log ending where play ended (the Unity game's RecordReplay). Not a
+    /// replay's, nor one with no recording or no tick stepped; one the replay could not
+    /// rebuild (a crowd's) is recorded and not saved, and is no replay to watch.
+    pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
+        if let Some(done) = &self.recorded {
+            return done.clone();
+        }
+        let recording = self.recording.as_ref()?;
+        let log = &self.runner.input_log;
+        if log.last_tick() < log.first_tick {
+            return None;
+        }
+        let at = shell::replays::unix_now();
+        let mut file = ReplayStore::record(&recording.choices, &self.runner, &recording.rules, at);
+        let kept = file.playable(&recording.rules).then(|| {
+            let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
+            match recording.store.save(&file, recording.keep_newest, stamp) {
+                Some(path) => println!("replay: saved {}", path.display()),
+                None => eprintln!(
+                    "replay: could not be saved in {}",
+                    recording.store.folder.display()
+                ),
+            }
+            Arc::new(file)
+        });
+        self.recorded = Some(kept.clone());
+        kept
+    }
+
+    /// The steps through the seats asked for since they were last taken, and whether the eye
+    /// flies free.
+    fn take_cycle(&self) -> (i32, bool) {
+        let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
+        (std::mem::take(&mut wish.cycle), wish.free)
+    }
+
     /// A runner's match, stepped from here, the local seat's wish turned the way it faces (a
     /// seat of -1 watches), counted at its end in `session`.
     pub fn of(
@@ -322,19 +490,23 @@ impl MatchLoop {
             now,
             hearing: None,
             sinking: None,
+            recording: None,
+            recorded: None,
+            replay_end: None,
         }
     }
 
     /// One tick of the match.
     pub fn step(&mut self) {
-        if self.runner.is_over() {
+        if self.done() {
             return;
         }
         let events = self.runner.step();
-        let (cycle, free) = {
-            let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
-            (std::mem::take(&mut wish.cycle), wish.free)
-        };
+        if self.runner.is_over() && !self.is_replay() {
+            // Recorded as it ends: its replay goes out with the ending that says so.
+            self.shell.ending.replay = self.record();
+        }
+        let (cycle, free) = self.take_cycle();
         let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
         let now = seen(&self.runner, hud, feed, ending, eyes);
         self.then = std::mem::replace(&mut self.now, now);
@@ -344,6 +516,29 @@ impl MatchLoop {
         if let Some(sinking) = &mut self.sinking {
             sinking.on_tick(&self.then, &self.now, &events);
         }
+    }
+
+    /// While a replay stands still (paused, or at its end): the eyes moved as Q / E asked,
+    /// the tick shown again through them; whether there was anything to move.
+    pub fn look_again(&mut self) -> bool {
+        if !self.is_replay() {
+            return false;
+        }
+        let (cycle, free) = self.take_cycle();
+        if cycle == 0 {
+            return false;
+        }
+        let (hud, eyes) = self.shell.view(&self.runner, cycle, free);
+        let feed = Arc::clone(&self.now.feed);
+        self.now = seen(&self.runner, hud, feed, self.now.ending.clone(), eyes);
+        true
+    }
+}
+
+impl Drop for MatchLoop {
+    /// A match left before its end is recorded as it stands (the Unity game's Reload).
+    fn drop(&mut self) {
+        self.record();
     }
 }
 
@@ -509,7 +704,10 @@ impl Ticking {
                     let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
                     let mut due = Instant::now() + tick;
                     while !stop.load(Ordering::Relaxed) {
-                        if paused.load(Ordering::Relaxed) || game.runner.is_over() {
+                        if paused.load(Ordering::Relaxed) || game.done() {
+                            if game.look_again() {
+                                published.lock().unwrap().now = game.now.clone();
+                            }
                             std::thread::sleep(Duration::from_millis(10));
                             due = Instant::now() + tick;
                             continue;

@@ -11,12 +11,19 @@
 //! key bindings itself, in the settings folder it was given ([`settings_folder`]), and keeps
 //! the keys the local seat plays with ([`Flow::bindings`]).
 //!
+//! Every match it asks for is recorded ([`Recording`]) into the replays kept beside the
+//! settings (`replays/`); the Replays screen lists them, and a replay chosen there, or the
+//! match just ended (the results' Watch replay), is watched (ADR 0019).
+//!
 //! ```text
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
 //!    ▲  ╲                            │  ▲                │
 //!    │   Settings/Credits            │  └──Watch── out plate (the seat out, the match on)
 //!    │                               ▼ over
 //!    └──────────Menu─────────── Results ──Again──▶ Making (rematch: the results stay up)
+//!    │                               │ Watch replay
+//!    ├──Replays──▶ Replays ──Watch──▶ Making ──made──▶ Replaying ──Esc──▶ where it came from
+//!    └─────────Back──────────┘
 //! ```
 
 use std::path::{Path, PathBuf};
@@ -26,15 +33,71 @@ use shell::credits::{self, Kind};
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
 use shell::match_results::{OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen};
 use shell::pause_menu::{self, PauseAction, PauseChoice};
+use shell::replays::{ReplayStore, ReplaysAction, ReplaysChoice, ReplaysMenu};
 use shell::session::{SessionPoints, SessionTally, POINTS_FILE};
 use shell::settings_menu::{SettingsAction, SettingsInput, SettingsMenu};
 use shell::{GameSettings, KeyWords, Language};
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
+use sim::replay_file::ReplayFile;
+use sim::replay_rules::ReplayRules;
 
 use crate::bindings::{KeyBindings, KeyInput};
-use crate::match_loop::Ending;
+use crate::match_loop::{Ending, Recording};
+
+/// The folder the replays are kept in, in the settings folder.
+pub const REPLAYS_FOLDER: &str = "replays";
+
+/// How far the player's clock stands from UTC, in seconds (a replay's name and its row are
+/// in the player's own time): the system's time zone on Windows, with its daylight saving
+/// when in force; UTC elsewhere.
+pub fn utc_offset_seconds() -> i64 {
+    #[cfg(windows)]
+    {
+        #[repr(C)]
+        struct SystemTime {
+            fields: [u16; 8],
+        }
+        #[repr(C)]
+        struct TimeZoneInformation {
+            bias: i32,
+            standard_name: [u16; 32],
+            standard_date: SystemTime,
+            standard_bias: i32,
+            daylight_name: [u16; 32],
+            daylight_date: SystemTime,
+            daylight_bias: i32,
+        }
+        extern "system" {
+            fn GetTimeZoneInformation(info: *mut TimeZoneInformation) -> u32;
+        }
+        let mut info = TimeZoneInformation {
+            bias: 0,
+            standard_name: [0; 32],
+            standard_date: SystemTime { fields: [0; 8] },
+            standard_bias: 0,
+            daylight_name: [0; 32],
+            daylight_date: SystemTime { fields: [0; 8] },
+            daylight_bias: 0,
+        };
+        // SAFETY: the struct is laid out as Windows' TIME_ZONE_INFORMATION, which the call
+        // only fills in.
+        let zone = unsafe { GetTimeZoneInformation(&mut info) };
+        let bias = match zone {
+            1 => info.bias + info.standard_bias,
+            2 => info.bias + info.daylight_bias,
+            0 => info.bias,
+            _ => 0,
+        };
+        // UTC = local + bias, in minutes.
+        -i64::from(bias) * 60
+    }
+    #[cfg(not(windows))]
+    {
+        0
+    }
+}
 
 /// The folder the settings are kept in: `%APPDATA%/LastOneDry` (or `$XDG_CONFIG_HOME`, or
 /// `~/.config`, `/LastOneDry`), else a `saves/` folder beside the game's executable.
@@ -82,7 +145,22 @@ pub enum State {
     Paused,
     /// The match over: its results.
     Results,
+    /// The replays kept, in the menu plate's place.
+    Replays,
+    /// A replay watched: nobody plays, its HUD up to its last tick.
+    Replaying,
 }
+
+/// Where a replay watched was chosen, and where leaving it goes back to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WatchedFrom {
+    /// The Replays screen: back to its list.
+    List,
+    /// The results of the match just ended (Watch replay): back to the menu.
+    Results,
+}
+
+pub use crate::menus::ReplayPress;
 
 /// What the settings are opened over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -107,6 +185,10 @@ pub enum Press {
     Results(ResultsPress),
     /// The credits' Back.
     CreditsBack,
+    /// The replays' list: a row's Watch or Delete, or Back.
+    Replays(ReplaysChoice),
+    /// A replay's keys and buttons.
+    Replay(ReplayPress),
     /// The pause key (Esc, a pad's Start), heard while the match is played.
     PauseKey,
     /// A click on the world while the pointer is free: take it for the look.
@@ -128,6 +210,16 @@ pub enum Effect {
         local_seat: i32,
         /// The session it is counted in (begun already).
         session: Option<Arc<Mutex<SessionTally>>>,
+        /// Where its replay is recorded to (`MatchLoop::recording`); none for `--play`.
+        recording: Option<Box<Recording>>,
+    },
+    /// Begin making a replay's match (`MatchLoop::begin_replay`): every seat fed from its
+    /// log. A match shown already is kept on screen until this one is made, then replaced.
+    WatchReplay {
+        /// The match its choices make.
+        config: Arc<MatchConfig>,
+        /// The replay.
+        replay: Arc<ReplayFile>,
     },
     /// Drop the match: the one being made, and the one ticking.
     StopMatch,
@@ -190,6 +282,17 @@ pub struct Flow {
     seeds: u64,
     /// The time of the frame, in seconds: the results' press guard is read against it.
     now: f64,
+    /// The replays kept beside the settings, and how many of the newest.
+    store: ReplayStore,
+    keep_newest: i32,
+    /// The replays' list as last listed.
+    replays: ReplaysMenu,
+    /// The replay of the match last ended, as its ending handed it in.
+    replay: Option<Arc<ReplayFile>>,
+    /// The replay being made or watched, and where it was chosen.
+    watching: Option<(Arc<ReplayFile>, WatchedFrom)>,
+    /// The replay watched stands still.
+    replay_paused: bool,
 }
 
 impl Flow {
@@ -217,7 +320,19 @@ impl Flow {
                 &setup.data_root,
             ))))
         });
+        let keep_newest = ReplayRules::load_default(&root)
+            .unwrap_or_default()
+            .keep_newest;
         Ok(Flow {
+            store: ReplayStore::new(setup.settings_folder.join(REPLAYS_FOLDER)),
+            keep_newest,
+            replays: ReplaysMenu {
+                rows: Vec::new(),
+                empty: String::new(),
+            },
+            replay: None,
+            watching: None,
+            replay_paused: false,
             state: State::Menu,
             data_root: setup.data_root,
             rules,
@@ -320,6 +435,37 @@ impl Flow {
         &self.credits
     }
 
+    /// The replays' list, as listed when it was opened or last changed.
+    pub fn replays(&self) -> &ReplaysMenu {
+        &self.replays
+    }
+
+    /// Where the replays are kept.
+    #[allow(dead_code)]
+    pub fn replay_store(&self) -> &ReplayStore {
+        &self.store
+    }
+
+    /// The replay watched (or being made to be), once its match is asked for.
+    pub fn watching(&self) -> Option<&Arc<ReplayFile>> {
+        self.watching.as_ref().map(|(replay, _)| replay)
+    }
+
+    /// Where the replay watched was chosen: where leaving it goes back to.
+    pub fn watched_from(&self) -> Option<WatchedFrom> {
+        self.watching.as_ref().map(|(_, from)| *from)
+    }
+
+    /// The replay watched stands still.
+    pub fn replay_paused(&self) -> bool {
+        self.replay_paused
+    }
+
+    /// The match just ended can be watched again: its replay was recorded and kept.
+    pub fn replay_playable(&self) -> bool {
+        self.replay.is_some()
+    }
+
     #[allow(dead_code)]
     /// The match rules the menu's choices answer to.
     pub fn rules(&self) -> &Arc<MatchRules> {
@@ -355,6 +501,7 @@ impl Flow {
             State::Playing
                 | State::Paused
                 | State::Results
+                | State::Replaying
                 | State::Making { rematch: true }
                 | State::Settings {
                     under: Under::Pause
@@ -392,6 +539,7 @@ impl Flow {
         }
         if ending.over && matches!(self.state, State::Playing | State::Paused) {
             self.results = ending.results.clone();
+            self.replay = ending.replay.clone();
             self.state = State::Results;
             effects.extend([
                 Effect::PauseMatch(false),
@@ -414,11 +562,21 @@ impl Flow {
             effects.push(Effect::GrabCursor(false));
             return effects;
         }
-        self.state = State::Playing;
         self.screen = ResultsScreen::new();
         self.out = None;
         self.results = None;
         self.menu.set_baking(&self.lang, false);
+        if self.watching.is_some() {
+            // Nobody plays a replay: the pointer stays free for its plate.
+            self.state = State::Replaying;
+            self.replay_paused = false;
+            return vec![
+                Effect::PauseMatch(false),
+                Effect::HoldInput(true),
+                Effect::GrabCursor(false),
+            ];
+        }
+        self.state = State::Playing;
         vec![
             Effect::PauseMatch(false),
             Effect::HoldInput(false),
@@ -443,6 +601,41 @@ impl Flow {
             (State::Credits, Press::CreditsBack) => {
                 self.state = State::Menu;
                 Vec::new()
+            }
+            (State::Replays, Press::Replays(choice)) => {
+                match self.replays.choose(&self.store, choice) {
+                    Some(ReplaysAction::Watch(path)) => match self.store.load(&path) {
+                        Some(file) => self.watch(Arc::new(file), WatchedFrom::List),
+                        None => {
+                            self.relist();
+                            Vec::new()
+                        }
+                    },
+                    Some(ReplaysAction::Relist) => {
+                        self.relist();
+                        Vec::new()
+                    }
+                    Some(ReplaysAction::Close) => {
+                        self.state = State::Menu;
+                        Vec::new()
+                    }
+                    None => Vec::new(),
+                }
+            }
+            (State::Replaying, Press::Replay(ReplayPress::Pause)) => {
+                self.replay_paused = !self.replay_paused;
+                vec![Effect::PauseMatch(self.replay_paused)]
+            }
+            (State::Replaying, Press::Replay(ReplayPress::Leave)) => {
+                let from = self.watching.take().map(|(_, from)| from);
+                self.replay_paused = false;
+                let mut effects = self.back_to_menu();
+                if from == Some(WatchedFrom::List) {
+                    self.relist();
+                    self.state = State::Replays;
+                }
+                effects.push(Effect::GrabCursor(false));
+                effects
             }
             (State::Settings { under }, Press::Settings(input)) => {
                 self.settings_input(under, input)
@@ -519,8 +712,11 @@ impl Flow {
                 self.state = State::Credits;
                 Vec::new()
             }
-            // The replays' list is not drawn yet: the menu stays.
-            MenuAction::OpenReplays => Vec::new(),
+            MenuAction::OpenReplays => {
+                self.relist();
+                self.state = State::Replays;
+                Vec::new()
+            }
             MenuAction::Quit => vec![Effect::Quit],
         }
     }
@@ -559,7 +755,8 @@ impl Flow {
 
     fn results_press(&mut self, press: ResultsPress) -> Vec<Effect> {
         let baking = self.baking();
-        match self.screen.press(self.now, press, false, baking) {
+        let playable = self.replay_playable() && !baking;
+        match self.screen.press(self.now, press, playable, baking) {
             Some(ResultsAction::Again) => match self.last.clone() {
                 Some(choices) => self.play(choices.with_seed(""), true),
                 None => self.back_to_menu(),
@@ -567,8 +764,53 @@ impl Flow {
             Some(ResultsAction::Menu) => self.back_to_menu(),
             Some(ResultsAction::Quit) => vec![Effect::Quit],
             Some(ResultsAction::Watch) => vec![Effect::GrabCursor(true)],
-            Some(ResultsAction::WatchReplay) | None => Vec::new(),
+            Some(ResultsAction::WatchReplay) => match self.replay.clone() {
+                Some(replay) => self.watch(replay, WatchedFrom::Results),
+                None => Vec::new(),
+            },
+            None => Vec::new(),
         }
+    }
+
+    /// The replays' list read again from the store.
+    fn relist(&mut self) {
+        self.replays = ReplaysMenu::list(
+            &self.lang,
+            &self.store,
+            &self.rules,
+            self.keep_newest,
+            utc_offset_seconds(),
+        );
+    }
+
+    /// Watches a replay (the Unity game's MatchLoop.WatchReplay): its match made from its
+    /// choices and played from its log. Chosen on the list, the menu bakes meanwhile; from
+    /// the results, they stay up while it is made. One that no longer makes its match is
+    /// not watched.
+    fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
+        let mut file = (*replay).clone();
+        if !file.playable(&self.rules) {
+            return Vec::new();
+        }
+        let Some(config) = file.config(&self.rules) else {
+            return Vec::new();
+        };
+        self.watching = Some((Arc::clone(&replay), from));
+        self.replay_paused = false;
+        self.config = Some(Arc::clone(&config));
+        let mut effects = Vec::new();
+        match from {
+            WatchedFrom::List => {
+                self.state = State::Making { rematch: false };
+                self.menu.set_baking(&self.lang, true);
+            }
+            WatchedFrom::Results => {
+                self.state = State::Making { rematch: true };
+                effects.push(Effect::HoldInput(true));
+            }
+        }
+        effects.push(Effect::WatchReplay { config, replay });
+        effects
     }
 
     /// Plays choices: a blank seed drawn fresh, the session begun (carried on by a rematch of
@@ -581,12 +823,14 @@ impl Flow {
             tally.begin(config.seats, false);
         }
         self.config = Some(Arc::clone(&config));
+        self.watching = None;
         self.state = State::Making { rematch: false };
         self.menu.set_baking(&self.lang, true);
         vec![Effect::StartMatch {
             config,
             local_seat: 0,
             session: self.session.clone(),
+            recording: None,
         }]
     }
 
@@ -611,8 +855,15 @@ impl Flow {
             tally.begin(config.seats, rematch);
         }
         let local_seat = if choices.watch { -1 } else { 0 };
+        let recording = Recording {
+            choices: choices.clone(),
+            rules: Arc::clone(&self.rules),
+            store: self.store.clone(),
+            keep_newest: self.keep_newest,
+        };
         self.last = Some(choices);
         self.config = Some(Arc::clone(&config));
+        self.watching = None;
         self.state = State::Making { rematch };
         if !rematch {
             self.menu.set_baking(&self.lang, true);
@@ -626,12 +877,15 @@ impl Flow {
             config,
             local_seat,
             session: self.session.clone(),
+            recording: Some(Box::new(recording)),
         });
         effects
     }
 
     fn back_to_menu(&mut self) -> Vec<Effect> {
         self.state = State::Menu;
+        self.watching = None;
+        self.replay_paused = false;
         self.screen = ResultsScreen::new();
         self.out = None;
         self.results = None;
@@ -779,6 +1033,7 @@ mod tests {
                 session: None,
                 hint: String::new(),
             })),
+            replay: None,
         }
     }
 
@@ -917,6 +1172,7 @@ mod tests {
                 hint: String::new(),
             })),
             results: None,
+            replay: None,
         };
         let effects = flow.update(1.0, Some(&out));
         assert!(flow.results_screen().out_up());
@@ -1027,6 +1283,7 @@ mod tests {
                     config,
                     local_seat,
                     session,
+                    ..
                 } => Some((config, local_seat, session)),
                 _ => None,
             })
@@ -1213,6 +1470,295 @@ mod tests {
         let config = config_of(flow.rules(), &choices).expect("a crowd");
         assert_eq!(config.seats, 64);
         assert!(config.ship.max_seats >= 64);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The match and the recording a StartMatch among effects asks for.
+    fn asked(effects: Vec<Effect>) -> (Arc<MatchConfig>, i32, Option<Recording>) {
+        effects
+            .into_iter()
+            .find_map(|effect| match effect {
+                Effect::StartMatch {
+                    config,
+                    local_seat,
+                    recording,
+                    ..
+                } => Some((config, local_seat, recording.map(|r| *r))),
+                _ => None,
+            })
+            .expect("a match asked for")
+    }
+
+    /// The replay a WatchReplay among effects asks for, and the match it is made on.
+    fn watched(effects: &[Effect]) -> (Arc<MatchConfig>, Arc<ReplayFile>) {
+        effects
+            .iter()
+            .find_map(|effect| match effect {
+                Effect::WatchReplay { config, replay } => {
+                    Some((Arc::clone(config), Arc::clone(replay)))
+                }
+                _ => None,
+            })
+            .expect("a replay asked for")
+    }
+
+    /// A replay stepped to its end on this thread, as the match thread steps it.
+    fn replayed(config: &Arc<MatchConfig>, replay: &ReplayFile) -> MatchLoop {
+        let mut game = MatchLoop::replaying(config, replay);
+        while !game.done() {
+            game.step();
+        }
+        game
+    }
+
+    use crate::match_loop::MatchLoop;
+
+    /// A match played on the tug to its end through the flow and the match thread's loop:
+    /// recorded and kept as it ends, offered on the results (Watch replay), and watched
+    /// again from its log to the same end, tick for tick (D4). Then the menu's Replays: the
+    /// list, Watch, Esc back to the list, Delete, Back.
+    #[test]
+    fn a_match_played_is_kept_and_its_replay_plays_it_again() {
+        let folder = temp_folder("replayed");
+        let mut flow = flow(&folder);
+        let tug = ship_named(&flow, "tug");
+        flow.press(Press::Menu(MenuInput::Ship(tug)));
+        flow.press(Press::Menu(MenuInput::Fast(true)));
+        flow.press(Press::Menu(MenuInput::Seed("1701".into())));
+        let (config, local_seat, recording) = asked(flow.press(Press::Menu(MenuInput::Play)));
+        let recording = recording.expect("a match played is recorded");
+        assert_eq!(recording.store.folder, folder.join(REPLAYS_FOLDER));
+        assert_eq!(recording.keep_newest, 20, "the replay data's newest kept");
+        let pool = Arc::new(shoal_jobs::JobPool::new(2));
+        let mut game = MatchLoop::begin_in(Arc::clone(&config), pool, local_seat, None)
+            .wait()
+            .expect("the match made");
+        game.recording = Some(recording);
+        flow.made(Ok(()));
+        let mut now = 0.0;
+        while !game.done() && game.now.tick < 30 * 60 * 20 {
+            game.step();
+            now += sim::ticks::Ticks::SECONDS_PER_TICK;
+            flow.update(now, Some(&game.now.ending));
+        }
+        assert!(game.runner.is_over(), "the match ends");
+        assert_eq!(flow.state(), State::Results);
+        let kept = game
+            .now
+            .ending
+            .replay
+            .clone()
+            .expect("recorded as it ended");
+        assert!(kept.ended);
+        assert_eq!(kept.winner, game.runner.sim.state.winner());
+        assert!(flow.replay_playable(), "the results offer it");
+        assert_eq!(
+            flow.replay_store().list().len(),
+            1,
+            "saved beside the settings"
+        );
+        let (end_tick, digest) = (game.runner.tick(), game.runner.digest.hex().to_string());
+        drop(game);
+        assert_eq!(flow.replay_store().list().len(), 1, "recorded once");
+
+        // Watch replay, from the results: the match the replay's choices make, its log.
+        now += PRESS_GUARD + 0.1;
+        flow.update(now, None);
+        let effects = flow.press(Press::Results(ResultsPress::WatchReplay));
+        let (replay_config, replay) = watched(&effects);
+        assert!(Arc::ptr_eq(&replay, &kept));
+        assert_eq!(replay_config.match_seed, 1701);
+        assert_eq!(flow.state(), State::Making { rematch: true });
+        assert!(
+            flow.press(Press::Results(ResultsPress::WatchReplay))
+                .is_empty(),
+            "not twice while it is made"
+        );
+
+        // Its eyes start in seat 0's, and step round every seat, out or not.
+        let mut again = MatchLoop::replaying(&replay_config, &replay);
+        assert!(again.is_replay() && again.local_seat < 0);
+        assert_eq!(again.now.eyes, 0);
+        let seats = replay_config.seats;
+        again.wish.lock().unwrap().cycle = -1;
+        again.step();
+        assert_eq!(again.now.eyes, seats - 1, "back from seat 0 to the last");
+        again.wish.lock().unwrap().cycle = 1;
+        again.step();
+        assert_eq!(again.now.eyes, 0);
+        assert!(again.now.hud.is_some(), "its HUD up");
+        while !again.done() {
+            again.step();
+        }
+        assert!(again.runner.is_over(), "the replay ends as the match did");
+        assert_eq!(again.runner.tick(), end_tick);
+        assert_eq!(
+            again.runner.digest.hex(),
+            digest,
+            "the same match, tick for tick"
+        );
+        assert!(
+            again.now.hud.as_ref().is_some_and(|hud| hud.over_replay),
+            "a replay keeps its HUD up to its last tick"
+        );
+        // Standing at its end, Q / E still move the eyes.
+        again.wish.lock().unwrap().cycle = 1;
+        assert!(again.look_again());
+        assert_eq!(again.now.eyes, 1);
+        assert!(!again.look_again(), "nothing more asked");
+        drop(again);
+        assert_eq!(
+            flow.replay_store().list().len(),
+            1,
+            "a replay is not recorded"
+        );
+
+        // Made: watched, nobody playing; the match's end brings no results.
+        let effects = flow.made(Ok(()));
+        assert_eq!(flow.state(), State::Replaying);
+        assert!(flow.in_match());
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+        let ended = Ending {
+            over: true,
+            ..Ending::default()
+        };
+        assert!(flow.update(now, Some(&ended)).is_empty());
+        assert_eq!(flow.state(), State::Replaying);
+        let effects = flow.press(Press::Replay(ReplayPress::Pause));
+        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(true))));
+        assert!(flow.replay_paused());
+        let effects = flow.press(Press::Replay(ReplayPress::Pause));
+        assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(false))));
+
+        // Left: from the results, back to the menu.
+        let effects = flow.press(Press::Replay(ReplayPress::Leave));
+        assert_eq!(flow.state(), State::Menu);
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+
+        // The menu's Replays: the list, newest first, in the reference's words.
+        assert!(flow.press(Press::Menu(MenuInput::Replays)).is_empty());
+        assert_eq!(flow.state(), State::Replays);
+        let rows = &flow.replays().rows;
+        assert_eq!(rows.len(), 1);
+        assert!(rows[0].watchable);
+        assert!(rows[0].head.starts_with("Tug"), "{}", rows[0].head);
+        assert!(
+            rows[0].head.ends_with(" won") || rows[0].head.ends_with("The sea won"),
+            "{}",
+            rows[0].head
+        );
+        assert!(rows[0].sub.contains("Seed 1701"), "{}", rows[0].sub);
+
+        // Watch: the menu bakes it; Esc goes back to the list.
+        let effects = flow.press(Press::Replays(ReplaysChoice::Watch(0)));
+        let (listed_config, listed) = watched(&effects);
+        assert_eq!(listed.match_seed, 1701);
+        assert_eq!(flow.state(), State::Making { rematch: false });
+        assert!(flow.menu().baking);
+        let game = replayed(&listed_config, &listed);
+        assert_eq!(
+            game.runner.digest.hex(),
+            digest,
+            "read back, the same match"
+        );
+        flow.made(Ok(()));
+        assert_eq!(flow.state(), State::Replaying);
+        assert_eq!(flow.watched_from(), Some(WatchedFrom::List));
+        let effects = flow.press(Press::Replay(ReplayPress::Leave));
+        assert_eq!(flow.state(), State::Replays, "back to the list");
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+
+        // Delete, then Back.
+        flow.press(Press::Replays(ReplaysChoice::Delete(0)));
+        assert!(flow.replays().rows.is_empty());
+        assert!(flow.replay_store().list().is_empty());
+        assert!(!flow.replays().empty.is_empty(), "the line for none");
+        flow.press(Press::Replays(ReplaysChoice::Back));
+        assert_eq!(flow.state(), State::Menu);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// A watched match left a few hundred ticks in is kept as it stood, unfinished, and its
+    /// replay plays to where it was left, the same match (D4).
+    #[test]
+    fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
+        let folder = temp_folder("left");
+        let mut flow = flow(&folder);
+        let steamer = ship_named(&flow, "steamer");
+        flow.press(Press::Menu(MenuInput::Ship(steamer)));
+        flow.press(Press::Menu(MenuInput::Seed("42".into())));
+        let (config, local_seat, recording) = asked(flow.press(Press::Menu(MenuInput::Watch)));
+        assert_eq!(local_seat, -1, "watched");
+        let pool = Arc::new(shoal_jobs::JobPool::new(2));
+        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
+            .wait()
+            .expect("the match made");
+        game.recording = recording;
+        flow.made(Ok(()));
+        for _ in 0..300 {
+            game.step();
+        }
+        let (left_at, digest) = (game.runner.tick(), game.runner.digest.hex().to_string());
+        assert!(!game.runner.is_over());
+        flow.press(Press::PauseKey);
+        let effects = flow.press(Press::Pause(PauseChoice::Menu));
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+        drop(game); // What StopMatch does to the match thread.
+
+        flow.press(Press::Menu(MenuInput::Replays));
+        let rows = &flow.replays().rows;
+        assert_eq!(rows.len(), 1);
+        assert!(
+            rows[0].head.ends_with("Left unfinished"),
+            "{}",
+            rows[0].head
+        );
+        let effects = flow.press(Press::Replays(ReplaysChoice::Watch(0)));
+        let (config, replay) = watched(&effects);
+        assert!(replay.choices.as_ref().unwrap().watch);
+        let game = replayed(&config, &replay);
+        assert!(game.done() && !game.runner.is_over(), "to its log's end");
+        assert_eq!(game.runner.tick(), left_at);
+        assert_eq!(
+            game.runner.digest.hex(),
+            digest,
+            "the same match, tick for tick"
+        );
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The replays kept are the newest so many: the oldest pruned as one more is saved.
+    #[test]
+    fn the_replays_kept_are_the_newest_so_many() {
+        let folder = temp_folder("kept");
+        let flow = flow(&folder);
+        let pool = Arc::new(shoal_jobs::JobPool::new(2));
+        let mut saved = Vec::new();
+        for seed in ["1", "2", "3"] {
+            let mut choices = MatchChoices::new().with_seed(seed);
+            choices.ship = "tug".into();
+            choices.watch = true;
+            let config = config_of(flow.rules(), &choices).expect("the tug");
+            let mut game = MatchLoop::begin_in(config, Arc::clone(&pool), -1, None)
+                .wait()
+                .expect("the match made");
+            game.recording = Some(Recording {
+                choices,
+                rules: Arc::clone(flow.rules()),
+                store: flow.replay_store().clone(),
+                keep_newest: 2,
+            });
+            for _ in 0..30 {
+                game.step();
+            }
+            let file = game.record().expect("kept");
+            assert_eq!(file.ticks, 30);
+            saved.push(flow.replay_store().list()[0].clone());
+        }
+        let kept = flow.replay_store().list();
+        assert_eq!(kept.len(), 2, "the newest two");
+        assert_eq!(kept[0], saved[2], "the last saved, first");
+        assert!(!kept.contains(&saved[0]), "the oldest gone");
         let _ = std::fs::remove_dir_all(&folder);
     }
 }

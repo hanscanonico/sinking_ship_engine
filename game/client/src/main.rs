@@ -84,6 +84,8 @@ struct Play {
     audio: Option<audio::MatchAudio>,
     people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
+    /// Where the match being made is recorded to, handed to it once made.
+    recording: Option<Box<match_loop::Recording>>,
     /// The match on its own thread (ADR 0007), once made.
     ticking: Option<Ticking>,
     /// What this frame draws of it.
@@ -413,13 +415,16 @@ impl Game for Play {
                 if let Some(sinking) = &self.sinking {
                     game.sinking = Some(sinking.ticker());
                 }
+                game.recording = self.recording.take().map(|r| *r);
                 println!(
-                    "match made: {} seats, you at seat {}, {:.2} s since start",
+                    "{} made: {} seats, you at seat {}, {:.2} s since start",
+                    if game.is_replay() { "replay" } else { "match" },
                     game.now.seats.len(),
                     game.local_seat,
                     STARTED.get().map_or(0.0, |t| t.elapsed().as_secs_f64())
                 );
-                self.free = game.local_seat < 0;
+                // A watcher's eye flies free; a replay's is in a seat's eyes.
+                self.free = game.local_seat < 0 && !game.is_replay();
                 let _ = self.made_on.compare_exchange(
                     0,
                     self.shown.max(1),
@@ -695,6 +700,7 @@ impl Play {
                     config,
                     local_seat,
                     session,
+                    recording,
                 } => {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
@@ -703,6 +709,7 @@ impl Play {
                         audio.set_volumes(flow.settings());
                     }
                     self.audio = Some(audio);
+                    self.recording = recording;
                     self.making = Some(MatchLoop::begin_played(
                         config,
                         Arc::clone(&self.pool),
@@ -711,8 +718,20 @@ impl Play {
                         self.playtest.as_ref().is_some_and(|p| p.autopilot),
                     ));
                 }
+                Effect::WatchReplay { config, replay } => {
+                    self.config = Arc::clone(&config);
+                    self.dress(ctx.renderer);
+                    let mut audio = audio::MatchAudio::new(&config, 0);
+                    if let Some(flow) = &self.flow {
+                        audio.set_volumes(flow.settings());
+                    }
+                    self.audio = Some(audio);
+                    self.recording = None;
+                    self.making = Some(MatchLoop::begin_replay(config, replay));
+                }
                 Effect::StopMatch => {
                     self.making = None;
+                    self.recording = None;
                     self.ticking = None;
                     self.game = None;
                     self.audio = None;
@@ -930,6 +949,7 @@ fn main() {
         audio: None,
         people: None,
         making: None,
+        recording: None,
         ticking: None,
         game: None,
         lit: -1,
