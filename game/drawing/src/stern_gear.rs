@@ -65,6 +65,11 @@ pub const SOLE_UNDER: f64 = 0.3;
 /// How far over the top of her screw's sweep her stern frame's arch stands, at the screw's scale.
 pub const APERTURE_CLEAR: f64 = 0.1;
 
+/// How far along her paint her rudder and stern frame are laid out from where they hang, so
+/// that nothing her livery lays along her shell by `u` (her ports, her name, her draft marks)
+/// falls on them: her paint's bands, by height, are all they wear.
+pub const RUDDER_U: f32 = -4000.0;
+
 /// How many steps the rudder's section is drawn in across its chord.
 const BLADE_STEPS: usize = 8;
 
@@ -220,11 +225,12 @@ impl SternGear {
         ))
     }
 
-    /// The rudder, a blade of her bottom's paint between its foot and its head, its stern frame
-    /// and the propeller's shaft.
+    /// The rudder, a blade between its foot and its head, its stern frame and the propeller's
+    /// shaft: the rudder and the stern frame's arch painted by height as her shell is
+    /// (`by_height`), her deadwood and sole piece, under her boot line, her bottom's paint.
     pub fn draw(&self, mesh: &mut MeshBuilder) {
         let paint = ShipPaint::HullBottom.index();
-        self.blade(mesh, paint);
+        self.blade(mesh);
         // Over the screw's aperture, from the top of its blades' sweep up into her bottom, her
         // stern frame's arch from the rudder's fore edge to her sternpost: the rudder hangs on
         // her, not on nothing past an open slot under her counter.
@@ -244,12 +250,20 @@ impl SternGear {
                 self.bottom_at(self.skeg_aft) + INTO * self.scale,
             ));
             if self.skeg_aft > fore + 1e-3 && head.iter().all(|point| point.y > top + 1e-3) {
-                slab(mesh, paint, top, &head, thick);
+                slab(mesh, top, &head, thick, &mut |mesh, corners, normal| {
+                    self.by_height(mesh, &corners.map(|corner| (corner, normal)));
+                });
             }
         }
         if self.skeg.len() > 1 {
             let thick = (SKEG_THICKNESS * self.scale * 0.5) as f32;
-            slab(mesh, paint, self.rudder_foot, &self.skeg, thick);
+            slab(
+                mesh,
+                self.rudder_foot,
+                &self.skeg,
+                thick,
+                &mut |mesh, [a, b, c, d], normal| mesh.quad(paint, a, b, c, d, normal),
+            );
             mesh.cuboid(
                 paint,
                 axes::point_of(
@@ -372,7 +386,7 @@ impl SternGear {
     /// round fore edge on its stock, thickest a third of its chord aft, thinning to its after
     /// edge (a NACA four-digit section, RUDDER_THICKNESS at its thickest) — and shaded as the
     /// curve it is; flat across its foot and its head.
-    fn blade(&self, mesh: &mut MeshBuilder, paint: usize) {
+    fn blade(&self, mesh: &mut MeshBuilder) {
         let head = &self.rudder_head;
         if head.len() < 2 {
             return;
@@ -412,8 +426,6 @@ impl SternGear {
                 )
             })
             .collect();
-        // Her bottom's paint: never over her boot line's v, its head up in her counter.
-        let place = |p: GVec3| glam::Vec2::new(p.x, (p.y - self.boot as f32).min(0.0));
         let outdoors = mesh.outdoors;
         mesh.outdoors = true;
         for way in [1.0, -1.0] {
@@ -425,8 +437,7 @@ impl SternGear {
                     (low, high, normal)
                 });
                 let [(a, b, na), (c, d, nc)] = corners;
-                mesh.curved(paint, [a, c, d], [na, nc, nc], [a, c, d].map(place));
-                mesh.curved(paint, [a, d, b], [na, nc, na], [a, d, b].map(place));
+                self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
             }
         }
         // Its foot and its head across, and its after edge.
@@ -437,22 +448,60 @@ impl SternGear {
                 let b = axes::point_of(x0, y0, -h0);
                 let c = axes::point_of(x1, y1, -h1);
                 let d = axes::point_of(x1, y1, h1);
-                mesh.quad(paint, a, b, c, d, GVec3::Y * up);
+                let normal = GVec3::Y * up;
+                self.by_height(mesh, &[a, b, c, d].map(|p| (p, normal)));
             }
         }
         let (x, h, _) = section[section.len() - 1];
         if h > 1e-4 {
             let top = top_at(x);
-            mesh.quad(
-                paint,
-                axes::point_of(x, foot, h),
-                axes::point_of(x, foot, -h),
-                axes::point_of(x, top, -h),
-                axes::point_of(x, top, h),
-                -GVec3::X,
+            let normal = -GVec3::X;
+            self.by_height(
+                mesh,
+                &[
+                    axes::point_of(x, foot, h),
+                    axes::point_of(x, foot, -h),
+                    axes::point_of(x, top, -h),
+                    axes::point_of(x, top, h),
+                ]
+                .map(|p| (p, normal)),
             );
         }
         mesh.outdoors = outdoors;
+    }
+
+    /// A flat or curved face of the gear (its corners in order round it, each with its normal)
+    /// painted by height as her shell is: under her boot line her bottom's paint, over it her
+    /// topsides', cut along the line; laid out on the paint `v` up from her boot line and `u`
+    /// along her from RUDDER_U, so her livery's bands run onto it at their heights and none of
+    /// what it lays along her shell (her ports, her name, her draft marks) falls on it.
+    fn by_height(&self, mesh: &mut MeshBuilder, corners: &[(GVec3, GVec3)]) {
+        let boot = self.boot as f32;
+        let place = |p: GVec3| glam::Vec2::new(p.x + RUDDER_U, p.y - boot);
+        for (paint, under) in [(ShipPaint::HullBottom, true), (ShipPaint::Hull, false)] {
+            let keeps = |p: GVec3| if under { p.y <= boot } else { p.y >= boot };
+            let mut kept: Vec<(GVec3, GVec3)> = Vec::new();
+            for index in 0..corners.len() {
+                let (p, np) = corners[index];
+                let (q, nq) = corners[(index + 1) % corners.len()];
+                if keeps(p) {
+                    kept.push((p, np));
+                }
+                if keeps(p) != keeps(q) && (q.y - p.y).abs() > 1e-6 {
+                    let t = (boot - p.y) / (q.y - p.y);
+                    kept.push((p.lerp(q, t), np.lerp(nq, t).normalize()));
+                }
+            }
+            for index in 1..kept.len().saturating_sub(1) {
+                let [a, b, c] = [kept[0], kept[index], kept[index + 1]];
+                mesh.curved(
+                    paint.index(),
+                    [a.0, b.0, c.0],
+                    [a.1, b.1, c.1],
+                    [place(a.0), place(b.0), place(c.0)],
+                );
+            }
+        }
     }
 
     /// How far forward from her transom something under her standing up to top stays clear of
@@ -494,7 +543,13 @@ pub(crate) fn clear_to(bottoms: &[Vec2], top: f64, from_stem: bool) -> f64 {
 
 /// A plate on her centreline so thick either side, from a foot up to its head aft to fore
 /// (x, y): its two sides and round its outline.
-fn slab(mesh: &mut MeshBuilder, paint: usize, foot: f64, head: &[Vec2], half: f32) {
+fn slab(
+    mesh: &mut MeshBuilder,
+    foot: f64,
+    head: &[Vec2],
+    half: f32,
+    face: &mut dyn FnMut(&mut MeshBuilder, [GVec3; 4], GVec3),
+) {
     let side = axes::point(Vec3::new(0.0, 0.0, half as f64));
     for pair in head.windows(2) {
         let (a, b) = (pair[0], pair[1]);
@@ -506,12 +561,9 @@ fn slab(mesh: &mut MeshBuilder, paint: usize, foot: f64, head: &[Vec2], half: f3
         let high_a = axes::point_of(a.x, a.y, 0.0);
         let high_b = axes::point_of(b.x, b.y, 0.0);
         for way in [side, -side] {
-            mesh.quad(
-                paint,
-                low_a + way,
-                low_b + way,
-                high_b + way,
-                high_a + way,
+            face(
+                mesh,
+                [low_a + way, low_b + way, high_b + way, high_a + way],
                 way.normalize(),
             );
         }
@@ -532,6 +584,6 @@ fn slab(mesh: &mut MeshBuilder, paint: usize, foot: f64, head: &[Vec2], half: f3
         let a = axes::point_of(p.x, p.y, 0.0);
         let b = axes::point_of(q.x, q.y, 0.0);
         let outward = axes::point(Vec3::new(q.y - p.y, p.x - q.x, 0.0)).normalize();
-        mesh.quad(paint, a - side, b - side, b + side, a + side, outward);
+        face(mesh, [a - side, b - side, b + side, a + side], outward);
     }
 }

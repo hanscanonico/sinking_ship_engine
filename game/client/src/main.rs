@@ -138,6 +138,9 @@ struct Play {
     /// How much a lit room's light shows through her shell's ports as last written
     /// (`paints::ports_lit`); below zero before any.
     ports_lit: f32,
+    /// Her houses' panes, blinds and deck lamps' materials, with their glow lit
+    /// (`KitGpu::lit_with_her_ports`, ADR 0043): written as her ports are.
+    lit_with_her_ports: Vec<(shoal_render::MaterialHandle, Vec3)>,
     /// What the GPU was given for the ship dressed (her body and fittings), freed for the next.
     ship_added: Option<shoal_render::Added>,
     /// Her hull as the boxes the sea is held off in.
@@ -428,7 +431,8 @@ impl Play {
     }
 
     /// Her shell's ports lit as her lamps are and the day has gone: her shell's two materials
-    /// written again only when it has changed by more than `paints::PORTS_SETTLED`.
+    /// written again only when it has changed by more than `paints::PORTS_SETTLED`; her houses'
+    /// panes, blinds and deck lamps with them (ADR 0043).
     fn light_ports(&mut self, r: &mut Renderer) {
         let Some(paints) = &self.paints else {
             return;
@@ -450,6 +454,11 @@ impl Play {
                 livery.lit = lit;
                 r.update_material(material, &desc);
             }
+        }
+        for &(material, glow) in &self.lit_with_her_ports {
+            let mut desc = r.material_desc(material).clone();
+            desc.emissive = glow * lit;
+            r.update_material(material, &desc);
         }
     }
 
@@ -825,8 +834,9 @@ impl Play {
             self.ports_lit = -1.0;
             self.body = ship_items(r, &self.config.ship, &paints);
             let lamps = plan_lamps(&self.config.ship);
-            let (fittings, hinged, (pendants, hung), daylight) =
+            let (fittings, hinged, (pendants, hung), daylight, lit_with_her_ports) =
                 fittings(r, &self.config, &self.pool, &lamps);
+            self.lit_with_her_ports = lit_with_her_ports;
             self.fittings = Some(far::FarFittings::of(r, fittings));
             self.swinging = Some(swinging::Swinging::new(hinged).with_lamps(pendants, hung));
             self.daylight = Some(daylight);
@@ -977,6 +987,7 @@ fn ship_items(
 /// drawn still, and those that swing on hinges (`fitted::Fitted::hinged`).
 /// Her panes show the day as the frame's light has it (ADR 0034), and light her rooms by it.
 /// Her lamps that hang from her deckheads, and their items, to swing (`Lamps::hanging`).
+/// The materials that glow as her ports are lit (`KitGpu::lit_with_her_ports`).
 #[allow(clippy::type_complexity)]
 fn fittings(
     r: &mut Renderer,
@@ -991,6 +1002,7 @@ fn fittings(
         Vec<(usize, swinging::LampItem)>,
     ),
     daylight::Daylight,
+    Vec<(shoal_render::MaterialHandle, Vec3)>,
 ) {
     let t = std::time::Instant::now();
     let kit = kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
@@ -1016,7 +1028,13 @@ fn fittings(
     );
     let daylight = daylight::Daylight::new(gathered.panes.clone());
     println!("{} panes let the day in", daylight.count());
-    (fitted.items, fitted.hinged, hanging, daylight)
+    (
+        fitted.items,
+        fitted.hinged,
+        hanging,
+        daylight,
+        gpu.lit_with_her_ports(),
+    )
 }
 
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
@@ -1150,6 +1168,7 @@ fn main() {
         uploaded: None,
         paints: None,
         ports_lit: -1.0,
+        lit_with_her_ports: Vec::new(),
         ship_added: None,
         dry: dry::DryHull::default(),
         sinking: None,

@@ -451,7 +451,7 @@ fn steel(
 }
 
 #[allow(clippy::too_many_arguments)]
-fn wooden(
+pub(crate) fn wooden(
     fittings: &mut Fittings,
     from: GVec3,
     to: GVec3,

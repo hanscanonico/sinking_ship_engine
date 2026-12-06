@@ -166,10 +166,19 @@ pub enum Finish {
     Damask,
     /// A pane seen from outside her with a lit room behind it. Never a model's own.
     Lamplit,
+    /// A house's pane seen from the open air with no room of her data's behind it: the dark of
+    /// a room, glowing as her lit ports do at night (ADR 0043). Never a model's own.
+    Curtained,
+    /// A blind drawn down behind a house's pane, glowing as her lit ports do at night (ADR
+    /// 0043). Never a model's own.
+    Blind,
+    /// A deck lamp's bulb and glass on a house's wall, glowing as her lit ports do at night
+    /// (ADR 0043). Never a model's own.
+    DeckLamp,
 }
 
 impl Finish {
-    pub const COUNT: usize = 33;
+    pub const COUNT: usize = 36;
 
     pub const ALL: [Finish; Self::COUNT] = [
         Finish::Iron,
@@ -205,6 +214,9 @@ impl Finish {
         Finish::Tarpaulin,
         Finish::Damask,
         Finish::Lamplit,
+        Finish::Curtained,
+        Finish::Blind,
+        Finish::DeckLamp,
     ];
 
     /// A finish by the name a model part's mesh carries after its dot (C#'s enum name).

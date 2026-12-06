@@ -50,7 +50,11 @@ fn her_rudder_is_a_blade_hung_under_her_counter() {
             let reach = drawing::stern_gear::BLADE_REACH + drawing::stern_gear::HUB;
             let top = gear.hub_at.y + reach * gear.screw;
             let x = (fore + gear.skeg_aft) * 0.5;
-            let held = bottom.as_chunks::<3>().0.iter().any(|corner| {
+            // Its arch is painted by height: her bottom's paint under her boot line, her
+            // topsides' over it.
+            let topsides = &triangles[ShipPaint::Hull.index()];
+            let arch = bottom.as_chunks::<3>().0.iter();
+            let held = arch.chain(topsides.as_chunks::<3>().0).any(|corner| {
                 let [a, b, c] = [0, 1, 2].map(|i| points[corner[i] as usize].pos);
                 let least = a[0].min(b[0]).min(c[0]) as f64;
                 let most = a[0].max(b[0]).max(c[0]) as f64;
@@ -59,6 +63,59 @@ fn her_rudder_is_a_blade_hung_under_her_counter() {
                 least <= x && most >= x && low > top && high >= shape.keel(x) - 1e-3
             });
             assert!(held, "{name}: an open slot over her screw at x {x:.2}");
+        }
+    }
+}
+
+/// Her rudder and its stern frame are painted by height as her shell is (ADR 0043): her bottom's
+/// paint under her boot line, her topsides' over it, so the Titanic's rudder shows no red over
+/// the sea under her counter; laid out on her paint up from her boot line and far along from
+/// her shell's, so her livery's bands run onto it and nothing laid along her shell does.
+#[test]
+fn her_rudder_is_painted_by_height() {
+    for name in ["titanic", "steamer", "freighter"] {
+        let layout = common::ship(name);
+        let shape = HullShape::of(&layout);
+        let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
+        let boot =
+            layout.structure.as_ref().unwrap().waterline_y + drawing::hull_drawing::BOOT_ABOVE;
+        let mut mesh = drawing::MeshBuilder::new(ship_drawing::PAINTS);
+        gear.draw(&mut mesh);
+        let (points, triangles) = mesh.to_mesh();
+        let head = gear
+            .rudder_head
+            .iter()
+            .map(|p| p.y)
+            .fold(f64::MIN, f64::max);
+        assert!(head > boot, "{name}: her rudder's head over her boot line");
+        let fore = gear.rudder_head[gear.rudder_head.len() - 1].x as f32;
+        let aft = gear.rudder_head[0].x as f32;
+        println!("{name}: rudder {aft:.2}..{fore:.2}, head {head:.2}, boot line {boot:.2}");
+        let on_rudder = |p: [f32; 3]| p[0] >= aft - 1e-3 && p[0] <= fore + 1e-3;
+        for (paint, under) in [(ShipPaint::HullBottom, true), (ShipPaint::Hull, false)] {
+            let corners: Vec<_> = triangles[paint.index()]
+                .iter()
+                .map(|&at| &points[at as usize])
+                .filter(|corner| on_rudder(corner.pos))
+                .collect();
+            assert!(!corners.is_empty(), "{name}: {paint:?} on her rudder");
+            for corner in corners {
+                let y = corner.pos[1] as f64;
+                if under {
+                    assert!(y <= boot + 1e-3, "{name}: her bottom's paint at {y:.2}");
+                } else {
+                    assert!(y >= boot - 1e-3, "{name}: her topsides' paint at {y:.2}");
+                    let v = corner.uv[1] as f64;
+                    assert!(
+                        (v - (y - boot)).abs() < 1e-3,
+                        "{name}: v up from her boot line"
+                    );
+                    assert!(
+                        corner.uv[0] < -1000.0,
+                        "{name}: laid far from her shell's u"
+                    );
+                }
+            }
         }
     }
 }
