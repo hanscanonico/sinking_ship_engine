@@ -384,3 +384,12 @@ pub fn still(seats: i32) -> Vec<Box<dyn InputSource>> {
         .map(|_| Box::new(IdleSource) as Box<dyn InputSource>)
         .collect()
 }
+
+/// NUnit's `Is.EqualTo(expected).Within(tolerance)`.
+#[track_caller]
+pub fn within(actual: f64, expected: f64, tolerance: f64, what: &str) {
+    assert!(
+        (actual - expected).abs() <= tolerance,
+        "{what}: {actual}, not {expected} within {tolerance}"
+    );
+}
