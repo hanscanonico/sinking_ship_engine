@@ -249,6 +249,10 @@ pub struct Placement {
     /// a stair's stringer ends on the floor it stands on and at the deck it reaches.
     pub cut_under: f32,
     pub cut_over: f32,
+    /// Whether each corner of it is brought in onto her drawn shell where it stands past it
+    /// (Unity's `Fittings.Fit` set to `ShipDrawing.Fitted`, C1's): her machinery where her
+    /// data's boxes reach past her plating (MachineryFittings). The client applies it per corner.
+    pub fit_to_shell: bool,
     /// The point it was sorted indoors or out by: its place where told outright.
     pub probe: Vec3,
     /// The family that set it down (`ShipFittings`), or "" outside one.
@@ -403,6 +407,8 @@ pub struct Fittings<'a> {
     /// her ship space. NaN for no cut.
     pub cut_under: f32,
     pub cut_over: f32,
+    /// While set, what is set down is brought in onto her drawn shell (`Placement::fit_to_shell`).
+    pub fit_to_shell: bool,
     counts: BTreeMap<Cow<'static, str>, usize>,
 }
 
@@ -426,6 +432,7 @@ impl<'a> Fittings<'a> {
             daylit: Vec::new(),
             cut_under: f32::NAN,
             cut_over: f32::NAN,
+            fit_to_shell: false,
             counts: BTreeMap::new(),
         }
     }
@@ -636,6 +643,7 @@ impl<'a> Fittings<'a> {
             coats,
             cut_under: self.cut_under,
             cut_over: self.cut_over,
+            fit_to_shell: self.fit_to_shell,
             probe: probe.unwrap_or_else(|| place.w_axis.truncate()),
             family: self.family,
         });
@@ -732,6 +740,7 @@ impl<'a> Fittings<'a> {
             }
             hash.add_f32(placement.cut_under);
             hash.add_f32(placement.cut_over);
+            hash.add_u32(placement.fit_to_shell as u32);
             hash.add_floats(&placement.probe.to_array());
         }
         for quad in &self.quads {

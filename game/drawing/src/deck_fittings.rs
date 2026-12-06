@@ -89,7 +89,9 @@ pub fn dress(fittings: &mut Fittings) {
     let indoors = fittings.indoors();
     let placements = placements(
         fittings.layout(),
-        indoors.as_ref().map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
+        indoors
+            .as_ref()
+            .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
     );
     for placed in placements {
         let coats = if placed.part == HATCH {
@@ -129,7 +131,15 @@ struct Putter<'p> {
 impl Putter<'_> {
     /// A part set down at a point of her plan facing a way, drawn to a size against the one it
     /// is made to, lifted off the box's foot.
-    fn put(&mut self, part: &'static str, at: Vec2, facing: Vec2, size: GVec3, made: GVec3, lift: f64) {
+    fn put(
+        &mut self,
+        part: &'static str,
+        at: Vec2,
+        facing: Vec2,
+        size: GVec3,
+        made: GVec3,
+        lift: f64,
+    ) {
         let across = Vec2::new(-facing.y, facing.x);
         let scale = size / made;
         let foot = crate::axes::point_of(at.x, self.bottom + lift, at.y);
@@ -166,7 +176,14 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
         placed,
     };
     match found.piece {
-        Piece::Bench => put.put(BENCH, middle, outward, GVec3::new(length, depth, height), BENCH_BOX, 0.0),
+        Piece::Bench => put.put(
+            BENCH,
+            middle,
+            outward,
+            GVec3::new(length, depth, height),
+            BENCH_BOX,
+            0.0,
+        ),
         Piece::Post => put.put(
             POST,
             middle,
@@ -175,7 +192,16 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
             POST_BOX,
             0.0,
         ),
-        Piece::Locker => bays(&mut put, LOCKER_BAY, LOCKER_BOX, [length, depth, height], middle, along, outward, 0.0),
+        Piece::Locker => bays(
+            &mut put,
+            LOCKER_BAY,
+            LOCKER_BOX,
+            [length, depth, height],
+            middle,
+            along,
+            outward,
+            0.0,
+        ),
         Piece::Skylight => {
             // A tall box is a raised skylight: its casing, painted as her houses, up to a
             // skylight of its own height.
@@ -186,7 +212,16 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
             };
             let light = height - casing;
             if casing > 0.0 {
-                bays(&mut put, CASING, CASING_BOX, [length, depth, casing], middle, along, outward, 0.0);
+                bays(
+                    &mut put,
+                    CASING,
+                    CASING_BOX,
+                    [length, depth, casing],
+                    middle,
+                    along,
+                    outward,
+                    0.0,
+                );
             }
             let end = END_BOX.x.min(length * 0.1);
             bays(
@@ -201,7 +236,14 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
             );
             for side in [-1.0, 1.0] {
                 let at = middle + along * (side * ((length - end) as f64 * 0.5));
-                put.put(SKYLIGHT_END, at, outward, GVec3::new(end, depth, light), END_BOX, casing as f64);
+                put.put(
+                    SKYLIGHT_END,
+                    at,
+                    outward,
+                    GVec3::new(end, depth, light),
+                    END_BOX,
+                    casing as f64,
+                );
             }
         }
         Piece::Hatch => hatches(&mut put, length, depth, height, middle, along, outward),
@@ -226,12 +268,27 @@ fn bays(
     let bay = length / count as f32;
     for index in 0..count {
         let offset = ((index as f32 + 0.5) * bay - length * 0.5) as f64;
-        put.put(part, middle + along * offset, outward, GVec3::new(bay, depth, height), made, lift);
+        put.put(
+            part,
+            middle + along * offset,
+            outward,
+            GVec3::new(bay, depth, height),
+            made,
+            lift,
+        );
     }
 }
 
 /// A hatch's coaming under its tarpaulin inside its box by CLEAT_OUT, and its cleats round it.
-fn hatches(put: &mut Putter, length: f32, depth: f32, height: f32, middle: Vec2, along: Vec2, outward: Vec2) {
+fn hatches(
+    put: &mut Putter,
+    length: f32,
+    depth: f32,
+    height: f32,
+    middle: Vec2,
+    along: Vec2,
+    outward: Vec2,
+) {
     let inner = (length - 2.0 * CLEAT_OUT).max(0.1);
     let wide = (depth - 2.0 * CLEAT_OUT).max(0.1);
 
@@ -245,7 +302,14 @@ fn hatches(put: &mut Putter, length: f32, depth: f32, height: f32, middle: Vec2,
         let from = each as f32 * bay - if each > 0 { lap } else { 0.0 };
         let to = (each + 1) as f32 * bay + if each < bays - 1 { lap } else { 0.0 };
         let offset = (from + to) as f64 * 0.5 - inner as f64 * 0.5;
-        put.put(HATCH, middle + along * offset, outward, GVec3::new(to - from, wide, height), HATCH_BOX, 0.0);
+        put.put(
+            HATCH,
+            middle + along * offset,
+            outward,
+            GVec3::new(to - from, wide, height),
+            HATCH_BOX,
+            0.0,
+        );
     }
     let batten = (height - BATTEN_FOOT * height / HATCH_BOX.z).max(0.0);
     for (face, span, off) in [

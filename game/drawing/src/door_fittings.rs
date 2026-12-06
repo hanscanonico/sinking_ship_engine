@@ -286,11 +286,25 @@ pub fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end: usize)
             if side == 0 && doorway.kind == Kind::Wood {
                 // The board that lines the doorway through the wall, and the one over the door.
                 let sized = GVec3::new(1.0, thick, door);
-                fittings.add("wood_lining", stand_scaled(from, along, outward, up, sized), inside);
-                fittings.add("wood_lining", stand_scaled(to, -along, outward, up, sized), inside);
                 fittings.add(
                     "wood_lining",
-                    stand_scaled(from + up * door, -up, outward, along, GVec3::new(1.0, thick, width)),
+                    stand_scaled(from, along, outward, up, sized),
+                    inside,
+                );
+                fittings.add(
+                    "wood_lining",
+                    stand_scaled(to, -along, outward, up, sized),
+                    inside,
+                );
+                fittings.add(
+                    "wood_lining",
+                    stand_scaled(
+                        from + up * door,
+                        -up,
+                        outward,
+                        along,
+                        GVec3::new(1.0, thick, width),
+                    ),
                     inside,
                 );
             }
@@ -345,7 +359,11 @@ pub fn slide(door: &ShipOpening, shut: f64) -> glam::Mat4 {
         across,
         outward,
         GVec3::Y,
-        GVec3::new(door.size[along] as f32 / WIDE, 1.0, door.size.y as f32 / HIGH),
+        GVec3::new(
+            door.size[along] as f32 / WIDE,
+            1.0,
+            door.size.y as f32 / HIGH,
+        ),
     )
 }
 
@@ -435,13 +453,35 @@ fn wooden(
 ) {
     let tall = GVec3::new(1.0, 1.0, door);
     let head = up * door;
-    fittings.add("wood_frame_bar", stand_scaled(from, along, outward, up, tall), inside);
-    fittings.add("wood_frame_bar", stand_scaled(to, -along, outward, up, tall), inside);
-    fittings.add("wood_frame_block", stand(from + head, along, outward, up), inside);
-    fittings.add("wood_frame_block", stand(to + head, -along, outward, up), inside);
     fittings.add(
         "wood_frame_bar",
-        stand_scaled(from + head, -up, outward, along, GVec3::new(1.0, 1.0, width)),
+        stand_scaled(from, along, outward, up, tall),
+        inside,
+    );
+    fittings.add(
+        "wood_frame_bar",
+        stand_scaled(to, -along, outward, up, tall),
+        inside,
+    );
+    fittings.add(
+        "wood_frame_block",
+        stand(from + head, along, outward, up),
+        inside,
+    );
+    fittings.add(
+        "wood_frame_block",
+        stand(to + head, -along, outward, up),
+        inside,
+    );
+    fittings.add(
+        "wood_frame_bar",
+        stand_scaled(
+            from + head,
+            -up,
+            outward,
+            along,
+            GVec3::new(1.0, 1.0, width),
+        ),
         inside,
     );
     fittings.add(
@@ -475,7 +515,12 @@ fn lay_leaf(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing
             let face = if side == 0 { doorway.low } else { doorway.high };
             let away = if side == 0 { -1.0 } else { 1.0 };
             for at_from in [true, false] {
-                if (if at_from { doorway.before } else { doorway.after }) < width + 0.08 {
+                if (if at_from {
+                    doorway.before
+                } else {
+                    doorway.after
+                }) < width + 0.08
+                {
                     continue;
                 }
                 let jamb = if at_from { doorway.from } else { doorway.to };
@@ -553,7 +598,12 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
         for height in [0.38f32, 1.72] {
             fittings.add(
                 "steel_hinge",
-                stand(pin + GVec3::Y * (height * scale.z), along, outward, GVec3::Y),
+                stand(
+                    pin + GVec3::Y * (height * scale.z),
+                    along,
+                    outward,
+                    GVec3::Y,
+                ),
                 inside,
             );
         }

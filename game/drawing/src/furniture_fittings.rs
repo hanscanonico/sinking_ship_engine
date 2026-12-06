@@ -166,7 +166,12 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
     } else {
         None
     };
-    let put = |placed: &mut Vec<Placed<'a>>, part: &'static str, at: Vec2, bottom: f64, size: GVec3, made: GVec3| {
+    let put = |placed: &mut Vec<Placed<'a>>,
+               part: &'static str,
+               at: Vec2,
+               bottom: f64,
+               size: GVec3,
+               made: GVec3| {
         placed.push(Placed {
             part,
             place: at_place(at, bottom, along, outward, size / made),
@@ -216,7 +221,9 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
             let length = length as f64;
             let spans = (((length - 2.0 * END_IN) / END_SPAN).ceil() as i32).max(1);
             for index in 0..=spans {
-                let at = -(length * 0.5) + END_IN + (length - 2.0 * END_IN) * index as f64 / spans as f64;
+                let at = -(length * 0.5)
+                    + END_IN
+                    + (length - 2.0 * END_IN) * index as f64 / spans as f64;
                 put(
                     placed,
                     BENCH_END,
@@ -231,12 +238,21 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
         FurnitureKind::Armchair => put(placed, ARMCHAIR, middle, foot, whole, ARMCHAIR_BOX),
         FurnitureKind::Counter | FurnitureKind::Range => {
             let (part, made, count) = if piece.kind == FurnitureKind::Counter {
-                (COUNTER, COUNTER_BOX, ((length / COUNTER_BOX.x).round() as i32).max(1))
+                (
+                    COUNTER,
+                    COUNTER_BOX,
+                    ((length / COUNTER_BOX.x).round() as i32).max(1),
+                )
             } else {
-                (RANGE, RANGE_BOX, ((length / RANGE_BOX.x).floor() as i32).max(1))
+                (
+                    RANGE,
+                    RANGE_BOX,
+                    ((length / RANGE_BOX.x).floor() as i32).max(1),
+                )
             };
             for index in 0..count {
-                let at = -(length as f64 * 0.5) + (index as f64 + 0.5) * length as f64 / count as f64;
+                let at =
+                    -(length as f64 * 0.5) + (index as f64 + 0.5) * length as f64 / count as f64;
                 put(
                     placed,
                     part,
@@ -264,7 +280,14 @@ fn place<'a>(piece: &Piece<'a>, placed: &mut Vec<Placed<'a>>) {
                         + along * ((i as f64 + 0.5) * cell.x as f64 - length as f64 * 0.5)
                         + outward * ((j as f64 + 0.5) * cell.y as f64 - depth as f64 * 0.5);
                     for level in 0..levels {
-                        put(placed, CRATE, spot, foot + (level as f32 * cell.z) as f64, cell, CRATE_BOX);
+                        put(
+                            placed,
+                            CRATE,
+                            spot,
+                            foot + (level as f32 * cell.z) as f64,
+                            cell,
+                            CRATE_BOX,
+                        );
                     }
                 }
             }

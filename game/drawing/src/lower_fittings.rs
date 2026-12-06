@@ -1,0 +1,212 @@
+//! What her lower spaces are for (the Godot game's LowerSpaces), on the boxes of her data
+//! standing on their floors, in the models of tools/models/holds.py (Unity's `LowerFittings`):
+//! in her shaft tunnel, each low box is her propeller shaft's run — the shaft along the box
+//! between its guards, on a plummer block every PLUMMER_SPACING, a coupling every
+//! COUPLING_SPACING —; in her steering gear, each machinery box is the steering engine with her
+//! rudder's head and its quadrant on it; in her chain locker, each is a bin, its cable hanging
+//! down the face toward the room's middle; in a tank room, each is a tank. Each part is scaled
+//! along its axes to the box it dresses: the box is what a body is held off (D6).
+
+use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::room_furniture;
+use crate::room_kind::RoomKind;
+use glam::{Mat4, Vec3 as GVec3};
+use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_layout::ShipLayout;
+use sim::ship_room::ShipRoom;
+use sim::vec2::Vec2;
+
+pub const SHAFT: &str = "shaft_run";
+pub const PLUMMER: &str = "plummer_block";
+pub const COUPLING: &str = "shaft_coupling";
+pub const STEERING: &str = "steering_engine";
+pub const BIN: &str = "chain_bin";
+pub const TANK: &str = "tank_body";
+const PARTS: [&str; 6] = [SHAFT, PLUMMER, COUPLING, STEERING, BIN, TANK];
+
+/// The box each part is made to: long (its X), deep (its Y) and high (tools/models/holds.py).
+pub const SHAFT_BOX: GVec3 = GVec3::new(1.0, 0.45, 0.85);
+pub const PLUMMER_BOX: GVec3 = GVec3::new(0.35, 0.45, 0.85);
+pub const STEERING_BOX: GVec3 = GVec3::new(0.8, 1.6, 1.25);
+pub const BIN_BOX: GVec3 = GVec3::new(2.6, 0.45, 3.0);
+pub const TANK_BOX: GVec3 = GVec3::new(2.0, 2.0, 1.5);
+
+/// The shaft's axis this far under its box's top; its plummer blocks and couplings apart.
+pub const SHAFT_AXIS: f64 = 0.22;
+pub const PLUMMER_SPACING: f64 = 2.4;
+pub const COUPLING_SPACING: f64 = 4.0;
+
+#[derive(Clone, Debug)]
+pub struct Placed<'a> {
+    pub part: &'static str,
+    pub place: Mat4,
+    pub room: &'a ShipRoom,
+    pub blocker: &'a ShipBlocker,
+}
+
+pub fn has(kit: &dyn Kit) -> bool {
+    PARTS.iter().all(|part| kit.has(part))
+}
+
+pub fn dress(fittings: &mut Fittings) {
+    if !has(fittings.kit()) {
+        return;
+    }
+    for placed in placements(fittings.layout()) {
+        let middle = placed.room.area.get_center();
+        let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
+        let inside = fittings.inside(probe);
+        fittings.add(placed.part, placed.place, inside);
+    }
+}
+
+/// The boxes drawn as what her lower spaces hold, by index: what ShipDrawing leaves to these models.
+pub fn drawn(layout: &ShipLayout) -> Vec<usize> {
+    boxes(layout).iter().map(|b| b.3).collect()
+}
+
+/// Every box her lower spaces hold that these models draw, with its room, the room's kind, and
+/// its index among her blockers.
+pub fn boxes(layout: &ShipLayout) -> Vec<(&ShipRoom, RoomKind, &ShipBlocker, usize)> {
+    let mut found = Vec::new();
+    let kinds = crate::room_kinds::of(layout, None);
+    let mut taken = vec![false; layout.blockers.len()];
+    for (index, room) in layout.rooms.iter().enumerate() {
+        let kind = kinds[index];
+        if kind != RoomKind::Shaft
+            && kind != RoomKind::Steering
+            && kind != RoomKind::Locker
+            && kind != RoomKind::Tank
+        {
+            continue;
+        }
+        for (at, blocker) in layout.blockers.iter().enumerate() {
+            if blocker.shape != BlockerShape::Box
+                || room_furniture::is_wall(blocker)
+                || taken[at]
+                || (blocker.bottom - room.floor_height).abs() >= room_furniture::ON_FLOOR
+                || !room.area.has_point(blocker.area.get_center())
+            {
+                continue;
+            }
+            // Her shaft is low, as furniture; the rest is machinery.
+            let tall = blocker.top - blocker.bottom > crate::machinery::FURNITURE_HEIGHT;
+            if if kind == RoomKind::Shaft { tall } else { !tall } {
+                continue;
+            }
+            taken[at] = true;
+            found.push((room, kind, blocker, at));
+        }
+    }
+    found
+}
+
+/// Every part her lower spaces' boxes are drawn in, each with its place.
+pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
+    let mut placed = Vec::new();
+    for (room, kind, held, _) in boxes(layout) {
+        let area = held.area;
+        let middle = area.get_center();
+        let height = (held.top - held.bottom) as f32;
+        let along_x = area.size.x >= area.size.y;
+        let along = if along_x {
+            Vec2::new(1.0, 0.0)
+        } else {
+            Vec2::new(0.0, 1.0)
+        };
+        let length = area.size.x.max(area.size.y) as f32;
+        let breadth = area.size.x.min(area.size.y) as f32;
+        let mut put = |part: &'static str, at: Vec2, bottom: f64, facing: Vec2, scale: GVec3| {
+            let across = Vec2::new(-facing.y, facing.x);
+            let place = stand_scaled(
+                crate::axes::point_of(at.x, bottom, at.y),
+                way(across),
+                way(facing),
+                GVec3::Y,
+                scale,
+            );
+            placed.push(Placed {
+                part,
+                place,
+                room,
+                blocker: held,
+            });
+        };
+        match kind {
+            RoomKind::Shaft => {
+                let facing = Vec2::new(-along.y, along.x) * -1.0;
+                put(
+                    SHAFT,
+                    middle,
+                    held.bottom,
+                    facing,
+                    GVec3::new(
+                        length / SHAFT_BOX.x,
+                        breadth / SHAFT_BOX.y,
+                        height / SHAFT_BOX.z,
+                    ),
+                );
+                let from = -(length as f64) * 0.5;
+                let mut at = from + PLUMMER_SPACING * 0.5;
+                while at < length as f64 * 0.5 - PLUMMER_BOX.x as f64 * 0.5 {
+                    put(
+                        PLUMMER,
+                        middle + along * at,
+                        held.bottom,
+                        facing,
+                        GVec3::new(1.0, breadth / PLUMMER_BOX.y, height / PLUMMER_BOX.z),
+                    );
+                    at += PLUMMER_SPACING;
+                }
+                let mut at = from + COUPLING_SPACING * 0.5;
+                while at < length as f64 * 0.5 {
+                    put(
+                        COUPLING,
+                        middle + along * at,
+                        held.top - SHAFT_AXIS,
+                        facing,
+                        GVec3::ONE * 1.0f32.min(breadth / SHAFT_BOX.y),
+                    );
+                    at += COUPLING_SPACING;
+                }
+            }
+            RoomKind::Steering => {
+                // Made fore and aft along its X, its handwheel forward.
+                put(
+                    STEERING,
+                    middle,
+                    held.bottom,
+                    Vec2::new(0.0, -1.0),
+                    GVec3::new(
+                        area.size.x as f32 / STEERING_BOX.x,
+                        area.size.y as f32 / STEERING_BOX.y,
+                        height / STEERING_BOX.z,
+                    ),
+                );
+            }
+            RoomKind::Locker | RoomKind::Tank => {
+                // Its face toward the room's middle across it.
+                let across = Vec2::new(-along.y, along.x);
+                let facing = if (room.area.get_center() - middle).dot(across) >= 0.0 {
+                    across
+                } else {
+                    -across
+                };
+                let made = if kind == RoomKind::Locker {
+                    BIN_BOX
+                } else {
+                    TANK_BOX
+                };
+                put(
+                    if kind == RoomKind::Locker { BIN } else { TANK },
+                    middle,
+                    held.bottom,
+                    facing,
+                    GVec3::new(length, breadth, height) / made,
+                );
+            }
+            _ => {}
+        }
+    }
+    placed
+}

@@ -96,9 +96,7 @@ pub fn dress(fittings: &mut Fittings) {
             let wall = wall(layout, port, along_x);
             match &shell {
                 Some(shell)
-                    if porthole
-                        && along_x
-                        && port.joins.iter().any(|j| j == ShipOpening::SEA) =>
+                    if porthole && along_x && port.joins.iter().any(|j| j == ShipOpening::SEA) =>
                 {
                     on_her_side(fittings, shell, &cells, port, wall);
                 }
@@ -165,7 +163,13 @@ fn on_her_side(
         within = on_shell + inward * inset;
     }
     if fittings.kit().has(INNER) && fittings.inside(within + inward * 0.1) {
-        let inner = stand_scaled(within + inward * PROUD, cross(inward, up), inward, up, sized);
+        let inner = stand_scaled(
+            within + inward * PROUD,
+            cross(inward, up),
+            inward,
+            up,
+            sized,
+        );
         fittings.add_coated(
             INNER,
             inner,
@@ -208,7 +212,8 @@ fn on_a_wall(
         opening.size.z
     } as f32;
     let high = opening.size.y as f32;
-    let indoors = [0, 1].map(|which| fittings.inside(axes::point(face(opening, wall, along_x, which, 0.2))));
+    let indoors =
+        [0, 1].map(|which| fittings.inside(axes::point(face(opening, wall, along_x, which, 0.2))));
     for which in 0..2 {
         let away = if which == 0 { -1.0 } else { 1.0 };
         let on = face(opening, wall, along_x, which, 0.0);
@@ -251,7 +256,13 @@ fn on_a_wall(
             ..Coats::default()
         };
         if !porthole {
-            let frame = stand_scaled(at, across, outward, GVec3::Y, GVec3::new(wide / WIDE, 1.0, high / HIGH));
+            let frame = stand_scaled(
+                at,
+                across,
+                outward,
+                GVec3::Y,
+                GVec3::new(wide / WIDE, 1.0, high / HIGH),
+            );
             fittings.add_coated(WINDOW, frame, inside, coats);
             broken(fittings, opening, WINDOW_BROKEN, frame, inside);
             if lamplit {
@@ -264,12 +275,22 @@ fn on_a_wall(
         } else {
             OUTER
         };
-        let place = stand_scaled(at, across, outward, GVec3::Y, GVec3::ONE * (wide.max(high) / GLASS));
+        let place = stand_scaled(
+            at,
+            across,
+            outward,
+            GVec3::Y,
+            GVec3::ONE * (wide.max(high) / GLASS),
+        );
         fittings.add_coated(part, place, inside, coats);
         broken(
             fittings,
             opening,
-            if part == INNER { INNER_BROKEN } else { OUTER_BROKEN },
+            if part == INNER {
+                INNER_BROKEN
+            } else {
+                OUTER_BROKEN
+            },
             place,
             inside,
         );
@@ -298,7 +319,13 @@ fn face(opening: &ShipOpening, wall: &ShipBlocker, along_x: bool, which: usize, 
 }
 
 /// A fitting's pane broken, set down apart under its opening's name where the sinking can break it.
-fn broken(fittings: &mut Fittings, opening: &ShipOpening, part: &'static str, place: Mat4, inside: bool) {
+fn broken(
+    fittings: &mut Fittings,
+    opening: &ShipOpening,
+    part: &'static str,
+    place: Mat4,
+    inside: bool,
+) {
     if breaks(opening) && fittings.kit().has(part) {
         fittings.apart(&opening.name).add(part, place, inside);
     }
@@ -307,7 +334,14 @@ fn broken(fittings: &mut Fittings, opening: &ShipOpening, part: &'static str, pl
 /// A pane seen from the open air with a room of hers behind it, at a ship point in that room:
 /// its pane alone again, a hair proud of the dark one, glowing (Finish::Lamplit), set down apart
 /// with the rest of that room's cell's (`lit_key`) for LitPanes to light as the cell is lit.
-fn lit(fittings: &mut Fittings, cells: &CellMap, part: &'static str, place: Mat4, outward: GVec3, room: Vec3) {
+fn lit(
+    fittings: &mut Fittings,
+    cells: &CellMap,
+    part: &'static str,
+    place: Mat4,
+    outward: GVec3,
+    room: Vec3,
+) {
     let cell = cells.cell_at(room);
     if cell == CellMap::NONE {
         return;
@@ -333,13 +367,19 @@ fn behind(fittings: &Fittings, point: Vec3) -> bool {
         let sill = at[index];
         point.y > sill
             && point.y < sill + crate::door_fittings::TALLEST
-            && leaves[index].grow(0.2).has_point(Vec2::new(point.x, point.z))
+            && leaves[index]
+                .grow(0.2)
+                .has_point(Vec2::new(point.x, point.z))
     })
 }
 
 /// The wall an opening is in: a box no thicker than a wall, within reach of the opening's
 /// plane, that stands behind the whole of its rectangle.
-fn wall<'l>(layout: &'l ShipLayout, opening: &ShipOpening, along_x: bool) -> Option<&'l ShipBlocker> {
+fn wall<'l>(
+    layout: &'l ShipLayout,
+    opening: &ShipOpening,
+    along_x: bool,
+) -> Option<&'l ShipBlocker> {
     let centre = opening.centre;
     let half = if along_x {
         opening.size.x
@@ -359,12 +399,29 @@ fn wall<'l>(layout: &'l ShipLayout, opening: &ShipOpening, along_x: bool) -> Opt
         }
         let area = blocker.area;
         let (thick, from, to, low, high) = if along_x {
-            (area.size.y, area.position.x, area.end().x, area.position.y, area.end().y)
+            (
+                area.size.y,
+                area.position.x,
+                area.end().x,
+                area.position.y,
+                area.end().y,
+            )
         } else {
-            (area.size.x, area.position.y, area.end().y, area.position.x, area.end().x)
+            (
+                area.size.x,
+                area.position.y,
+                area.end().y,
+                area.position.x,
+                area.end().x,
+            )
         };
         let away = (low - plane).max(plane - high).max(0.0);
-        if thick > WALL_THICK || from > middle - half || to < middle + half || away > REACH || away >= off {
+        if thick > WALL_THICK
+            || from > middle - half
+            || to < middle + half
+            || away > REACH
+            || away >= off
+        {
             continue;
         }
         nearest = Some(blocker);

@@ -41,8 +41,7 @@ pub fn dress(fittings: &mut Fittings) {
             continue;
         }
         let cowl = blocker.radius >= COWL_FROM;
-        let across = blocker.radius as f32
-            / if cowl { COWL_RADIUS } else { MUSHROOM_RADIUS };
+        let across = blocker.radius as f32 / if cowl { COWL_RADIUS } else { MUSHROOM_RADIUS };
         let up =
             (blocker.top - blocker.bottom) as f32 / if cowl { COWL_TALL } else { MUSHROOM_TALL };
         let foot = crate::axes::point_of(blocker.centre.x, blocker.bottom, blocker.centre.y);

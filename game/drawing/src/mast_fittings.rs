@@ -70,9 +70,14 @@ pub fn dress(fittings: &mut Fittings) {
 
         // A cleat on each side of it, standing out athwart.
         for side in [-1.0, 1.0] {
-            let face = crate::axes::point_of(centre.x, blocker.bottom + CLEAT, centre.y + side * radius);
+            let face =
+                crate::axes::point_of(centre.x, blocker.bottom + CLEAT, centre.y + side * radius);
             let outward = crate::axes::point_of(0.0, 0.0, side);
-            fittings.add(CLEAT_PART, stand(face, bow * side as f32, outward, up), false);
+            fittings.add(
+                CLEAT_PART,
+                stand(face, bow * side as f32, outward, up),
+                false,
+            );
         }
     }
 }
