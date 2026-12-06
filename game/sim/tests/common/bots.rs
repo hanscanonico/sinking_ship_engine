@@ -168,8 +168,13 @@ pub struct BotMatch {
 impl BotMatch {
     /// C#'s `new MatchRunner(sim, { bot, new InputSource(), ... })`: the bot is shown the first
     /// snapshot.
-    pub fn new(mut sim: MatchSim, profile: Arc<BotProfile>) -> Self {
-        let mut bot = sim::ai::BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
+    pub fn new(sim: MatchSim, profile: Arc<BotProfile>) -> Self {
+        let bot = sim::ai::BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
+        Self::of(sim, bot)
+    }
+
+    /// The same, of a bot made already (floors of its own, a brain set beforehand).
+    pub fn of(mut sim: MatchSim, mut bot: sim::ai::BotInputSource) -> Self {
         let snapshot = sim.snapshot();
         bot.observe(&snapshot, &sim.pose());
         BotMatch { sim, bot }
