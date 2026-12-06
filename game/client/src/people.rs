@@ -21,6 +21,14 @@
 //! open rides the sea's swell as it is drawn (`swell`), at the clock the sea is drawn at.
 //!
 //! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
+//!
+//! Round the figures near the eye (`people_fx`, ADR 0030): a swimmer's wake, its strokes'
+//! spray and a treader's ring of foam in the open sea, and everyone's breath in the cold, the
+//! eye's own seat's too. Each figure's collar, hands and head are read off its pose when it is
+//! posed (`Marks`, in its own space) and carried into the world by its transform every frame;
+//! each figure's strokes fall where its Swim and Tread clips put a hand into the sea
+//! (`beats_of`, once at load). The client draws the grains (`grains`) with the sinking's and
+//! lays the wakes on the sea with the splashes (`wakes`).
 
 use crate::arms::Arms;
 use crate::match_loop::Seen;
@@ -29,6 +37,8 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
+use drawing::gash_fx::Sprite;
+use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::SeatFigures;
 use drawing::seat_place;
@@ -57,6 +67,88 @@ const LONGEST_STEP: f32 = 0.25;
 
 /// How high over its feet a seat's head is looked at by the others, metres.
 const HEAD: f32 = 1.6;
+
+/// How many shares of a Swim or Tread clip a hand's height is read at, for its stroke's beat.
+const BEAT_SAMPLES: usize = 48;
+
+/// How far apart a figure's hands are taken to be where its file has none to read, metres.
+const SHOULDERS: f32 = 0.35;
+
+/// A figure's parts its breath and strokes come from, in its own space as last posed: its
+/// collar (its neck bone), its head bone and the head's turn from its rest, its hands.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Marks {
+    neck: Vec3,
+    head: Vec3,
+    head_turn: Quat,
+    hands: [Vec3; 2],
+}
+
+/// A posed figure's marks, from each node's place in it; any it lacks guessed from its neck.
+fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
+    let at = |node: Option<usize>| {
+        node.and_then(|n| globals.get(n))
+            .map(|m| m.w_axis.truncate())
+    };
+    let neck = at(bones.neck).unwrap_or(Vec3::Y * COLLAR);
+    let (head, head_turn) = match bones.head.and_then(|n| globals.get(n)) {
+        Some(m) => (
+            m.w_axis.truncate(),
+            (m.to_scale_rotation_translation().1 * rest_head.inverse()).normalize(),
+        ),
+        None => (neck + Vec3::Y * 0.15, Quat::IDENTITY),
+    };
+    let side = [Vec3::X * SHOULDERS, Vec3::NEG_X * SHOULDERS];
+    let hands = [0, 1].map(|hand| at(bones.hands[hand]).unwrap_or(neck + side[hand]));
+    Marks {
+        neck,
+        head,
+        head_turn,
+        hands,
+    }
+}
+
+/// Where each hand's stroke falls in a figure's Swim clip and in its Tread clip (`people_fx::
+/// beat`): its height over its collar (as the clip has it halfway, which rides at the sea's
+/// face) read at shares of the clip. A figure without the clip, its neck or its hands strokes
+/// with its left at the start and its right halfway.
+fn beats_of(figure: &Figure, bones: &Bones) -> [[f32; 2]; 2] {
+    let mut beats = [[0.0, 0.5]; 2];
+    let (Some(neck), [Some(left), Some(right)]) = (bones.neck, bones.hands) else {
+        return beats;
+    };
+    let mut pose = Vec::new();
+    let mut globals = Vec::new();
+    let mut posed = |clip: &shoal_asset::figure::Clip, t: f32, globals: &mut Vec<Mat4>| {
+        pose.clear();
+        pose.extend_from_slice(&figure.skeleton.rest);
+        clip.sample(t, true, &mut pose);
+        globals_into(&figure.skeleton, &pose, globals);
+    };
+    for (at, figure_move) in [FigureMove::Swim, FigureMove::Tread]
+        .into_iter()
+        .enumerate()
+    {
+        let Some(clip) = figure.clip(figure_move.name()) else {
+            continue;
+        };
+        posed(clip, clip.duration * 0.5, &mut globals);
+        let collar = globals[neck].w_axis.y;
+        let mut heights = [Vec::new(), Vec::new()];
+        for sample in 0..BEAT_SAMPLES {
+            posed(
+                clip,
+                clip.duration * sample as f32 / BEAT_SAMPLES as f32,
+                &mut globals,
+            );
+            for (hand, node) in [left, right].into_iter().enumerate() {
+                heights[hand].push(globals[node].w_axis.y - collar);
+            }
+        }
+        beats[at] = [people_fx::beat(&heights[0]), people_fx::beat(&heights[1])];
+    }
+    beats
+}
 
 /// What of a figure's file the mixer needs: each move's clip's length, and its collar.
 fn clips_of(figure: &Figure) -> FigureClips {
@@ -139,6 +231,8 @@ pub struct Bones {
     head: Option<usize>,
     arms: [Option<usize>; 2],
     legs: [Option<usize>; 2],
+    /// Its hands, left and right: where a swimmer's strokes splash.
+    hands: [Option<usize>; 2],
 }
 
 impl Bones {
@@ -158,6 +252,7 @@ impl Bones {
             head: node("head"),
             arms: [node("upperarm_l"), node("upperarm_r")],
             legs: [node("thigh_l"), node("thigh_r")],
+            hands: [node("hand_l"), node("hand_r")],
         }
     }
 }
@@ -195,6 +290,14 @@ pub struct Crowd {
     /// Each seat's head this frame, by seat, and those with a shove coming.
     heads: Vec<Option<Vec3>>,
     shoving: Vec<(usize, Vec3)>,
+    rules: BrawlRules,
+    /// Each figure's head bone's turn at rest, and its strokes' beats (`beats_of`).
+    rest_heads: Vec<Quat>,
+    beats: Vec<[[f32; 2]; 2]>,
+    /// Each seat's marks as last posed.
+    marks: Vec<Option<Marks>>,
+    /// The figures drawn near the eye this frame, for their water and breath.
+    bodies: Vec<Body>,
 }
 
 /// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
@@ -235,9 +338,32 @@ impl Crowd {
             .iter()
             .map(|look| worn_parts(&figures[look.figure.min(figures.len() - 1)], look))
             .unzip();
+        let bones: Vec<Bones> = figures.iter().map(|f| Bones::of(&f.skeleton)).collect();
+        let mut globals = Vec::new();
+        let rest_heads = figures
+            .iter()
+            .zip(&bones)
+            .map(|(figure, bones)| {
+                globals_into(&figure.skeleton, &figure.skeleton.rest, &mut globals);
+                bones
+                    .head
+                    .and_then(|head| globals.get(head))
+                    .map_or(Quat::IDENTITY, |m| m.to_scale_rotation_translation().1)
+            })
+            .collect();
+        let beats = figures
+            .iter()
+            .zip(&bones)
+            .map(|(figure, bones)| beats_of(figure, bones))
+            .collect();
         Crowd {
-            seats: SeatFigures::new(clips, seats, rules),
-            bones: figures.iter().map(|f| Bones::of(&f.skeleton)).collect(),
+            seats: SeatFigures::new(clips, seats, rules.clone()),
+            rules,
+            rest_heads,
+            beats,
+            marks: vec![None; seats],
+            bodies: Vec::new(),
+            bones,
             figures,
             looks,
             near,
@@ -292,6 +418,11 @@ impl Crowd {
         &self.palette
     }
 
+    /// The figures drawn near the eye this frame, as their water and breath need them.
+    pub fn bodies(&self) -> &[Body] {
+        &self.bodies
+    }
+
     /// How many figures were posed anew this frame.
     pub fn posed(&self) -> usize {
         self.posed
@@ -328,6 +459,7 @@ impl Crowd {
         }
         self.placed.clear();
         self.palette.clear();
+        self.bodies.clear();
         self.posed = 0;
         self.standing.fill(false);
         for stand in stands {
@@ -383,6 +515,11 @@ impl Crowd {
                     &mut self.globals,
                     &mut self.palettes[seat],
                 );
+                self.marks[seat] = Some(marks_of(
+                    &self.globals,
+                    &self.bones[which],
+                    self.rest_heads[which],
+                ));
                 self.posed += 1;
             }
             let palette_offset = self.palette.len() as u32;
@@ -394,6 +531,37 @@ impl Crowd {
                 palette_offset,
                 inside: stand.inside,
             });
+
+            // Near the eye, its water and its breath.
+            let root = transform.w_axis.truncate();
+            let distance = eye.map_or(0.0, |eye| eye.position.distance(root));
+            if let (Some(marks), true) = (
+                self.marks[seat],
+                distance <= people_fx::WATER_RANGE.max(people_fx::BREATH_RANGE),
+            ) {
+                let which = self.figure_of(seat);
+                let beats = match frame.figure_move {
+                    FigureMove::Swim => self.beats[which][0],
+                    FigureMove::Tread => self.beats[which][1],
+                    _ => [0.0, 0.5],
+                };
+                let (mouth, breathes) = people_fx::mouth(marks.head, marks.head_turn);
+                let velocity = drawing::axes::point(field(&stand.entry, "vel").as_vec3());
+                self.bodies.push(Body {
+                    seat,
+                    distance,
+                    inside: stand.inside,
+                    figure_move: frame.figure_move,
+                    phase: self.seats.seat(seat).figure.phase(frame.figure_move),
+                    beats,
+                    collar: transform.transform_point3(marks.neck),
+                    hands: marks.hands.map(|hand| transform.transform_point3(hand)),
+                    mouth: transform.transform_point3(mouth),
+                    breathes: transform.transform_vector3(breathes).normalize_or(Vec3::X),
+                    velocity: stand.piece.transform_vector3(velocity),
+                    state: State::of(&stand.entry, &self.rules),
+                });
+            }
         }
     }
 
@@ -445,6 +613,9 @@ pub struct People {
     profile: bool,
     items: Vec<SkinnedItem>,
     palette: Vec<Mat4>,
+    /// The water and breath round the figures, and the match's time it last went on to.
+    fx: PeopleFx,
+    match_clock: Option<f64>,
 }
 
 impl People {
@@ -490,7 +661,19 @@ impl People {
             profile: std::env::var_os("PROFILE").is_some(),
             items: Vec::new(),
             palette: Vec::new(),
+            fx: PeopleFx::new(seats as u64),
+            match_clock: None,
         }
+    }
+
+    /// The spray and breath round the figures this frame, as the sinking's grains are drawn.
+    pub fn grains(&self, out: &mut Vec<Sprite>) {
+        self.fx.sprites(out);
+    }
+
+    /// The patches of the swimmers' wakes laid this frame, for the sea's foam (`GashFx::wake`).
+    pub fn wakes(&self) -> &[Wake] {
+        self.fx.wakes()
     }
 
     /// Every seat still in the match but `hidden`, posed for this frame, into Shoal's skinned
@@ -535,6 +718,7 @@ impl People {
             )
         });
         self.crowd.pose(&stands, &heads, eye.as_ref(), seconds);
+        self.stir(then, now, alpha, hidden, camera, seconds);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
             eprintln!(
                 "people: {} drawn, {} posed, {:.2}M triangles",
@@ -602,6 +786,46 @@ impl People {
             None => self.arms.hide(),
         }
         r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// The water and breath round the figures posed, and the eye's own seat's breath, gone on
+    /// so many seconds of the figures' clock and as far as the match has come since the last
+    /// frame (none paused; a seek back starts it afresh).
+    fn stir(
+        &mut self,
+        then: &Seen,
+        now: &Seen,
+        alpha: f64,
+        hidden: Option<usize>,
+        camera: Option<&Camera>,
+        seconds: f32,
+    ) {
+        let tick = then.tick as f64 + (alpha * (now.tick - then.tick) as f64);
+        let match_at = tick * sim::ticks::Ticks::SECONDS_PER_TICK;
+        let match_seconds = match self.match_clock {
+            Some(last) if match_at < last - 1.0 => {
+                self.fx.clear();
+                0.0
+            }
+            Some(last) => (match_at - last).max(0.0) as f32,
+            None => 0.0,
+        };
+        self.match_clock = Some(match_at);
+        let own = hidden.zip(camera).and_then(|(seat, camera)| {
+            if now.seats.get(seat)?.body == PlayerBody::Out || then.seats.len() <= seat {
+                return None;
+            }
+            let entries = field(&now.snapshot, "seats").as_records();
+            let entry = MatchState::entry_of(entries, seat as i32)?;
+            Some(Own {
+                eye: camera.position,
+                looking: camera.forward(),
+                inside: inside_at(then, now, seat, alpha),
+                state: State::of(&entry, &self.rules),
+            })
+        });
+        self.fx
+            .step(self.crowd.bodies(), own.as_ref(), seconds, match_seconds);
     }
 }
 
@@ -1187,6 +1411,45 @@ pub(crate) mod tests {
     }
 
     #[test]
+    fn the_figures_near_the_eye_breathe_from_their_mouths() {
+        let mut crowd = Crowd::new(vec![small_figure()], 16, rules());
+        // No hands, no neck: each stroke where a figure without them takes it.
+        assert_eq!(crowd.beats[0], [[0.0, 0.5]; 2]);
+        let stands = row(16, 0);
+        crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
+        let bodies = crowd.bodies();
+        let range = people_fx::WATER_RANGE.max(people_fx::BREATH_RANGE);
+        let near = crowd
+            .placed()
+            .iter()
+            .filter(|p| eye().position.distance(p.transform.w_axis.truncate()) <= range)
+            .count();
+        assert!(
+            near > 0 && bodies.len() == near,
+            "{} of {near}",
+            bodies.len()
+        );
+        for body in bodies {
+            assert!(body.distance <= range);
+            // Its head stands 1.6 over its feet; it faces her bow, +X.
+            assert!((1.3..1.8).contains(&body.mouth.y), "{:?}", body.mouth);
+            assert!(body.mouth.x > 0.05 && body.breathes.x > 0.5, "{body:?}");
+            assert!(!body.afloat());
+        }
+
+        // Their breath, stepped a while, is drawn where they stand.
+        let mut fx = PeopleFx::new(1);
+        for _ in 0..600 {
+            crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
+            fx.step(crowd.bodies(), None, 1.0 / 60.0, 1.0 / 60.0);
+        }
+        let mut sprites = Vec::new();
+        fx.sprites(&mut sprites);
+        assert!(!sprites.is_empty());
+        assert!(sprites.iter().all(|s| s.at.z < 0.0 && s.at.y > 1.0));
+    }
+
+    #[test]
     fn a_seat_not_stood_is_not_drawn() {
         let mut crowd = Crowd::new(vec![small_figure()], 4, rules());
         let mut stands = row(4, 0);
@@ -1348,6 +1611,14 @@ pub(crate) mod tests {
             70f32.to_radians(),
             16.0 / 9.0,
         );
+        let crowd = Crowd::new(figures.clone(), 1, rules());
+        for (figure, beats) in crowd.figures.iter().zip(&crowd.beats) {
+            let bones = Bones::of(&figure.skeleton);
+            println!(
+                "strokes: swim {:?}, tread {:?} (hands {:?}, neck {:?}, head {:?})",
+                beats[0], beats[1], bones.hands, bones.neck, bones.head
+            );
+        }
         report("before: every seat whole", run(None, true));
         report("all whole, palette kept", run(None, false));
         report("LOD, eye at the crowd's end", run(Some(along), false));

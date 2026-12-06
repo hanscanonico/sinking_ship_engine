@@ -582,12 +582,19 @@ impl Game for Play {
         }
         let sunk_at = clock.elapsed();
         r.set_dry_holds(&self.dry_holds());
-        if let Some(spray) = &mut self.spray {
-            spray.show(r, &grains);
-        }
         let scened = clock.elapsed();
         r.set_lights(&lights);
         self.pose_people(r, ctx.time as f32);
+        // The people's spray and breath drawn with her grains; their wakes lie from the next frame.
+        if let Some(people) = &self.people {
+            people.grains(&mut grains);
+            if let Some(view) = &mut self.sinking {
+                view.lay_wakes(people.wakes());
+            }
+        }
+        if let Some(spray) = &mut self.spray {
+            spray.show(r, &grains);
+        }
         let posed = clock.elapsed();
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
         let heard = overlay::Heard::of(input);

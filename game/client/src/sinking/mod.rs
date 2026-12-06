@@ -282,6 +282,11 @@ impl SinkingView {
         &self.show.scene.frame.foam
     }
 
+    /// Swimmers' wakes laid on the sea with the splashes' foam (`SinkingScene::lay_wakes`).
+    pub fn lay_wakes(&mut self, wakes: &[drawing::people_fx::Wake]) {
+        self.show.scene.lay_wakes(wakes);
+    }
+
     /// See [`SinkingShow::matrix_along`].
     pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
         self.show.matrix_along(then, now, alpha, x)
