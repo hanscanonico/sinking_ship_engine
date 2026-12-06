@@ -364,16 +364,22 @@ mod tests {
             crate::pbr_source(),
             include_str!("shaders/skin_pbr.wgsl")
         );
-        let sprites = format!("{}
-{}", include_str!("shaders/sprites.wgsl"), lights);
+        let sprites = format!(
+            "{}
+{}",
+            include_str!("shaders/sprites.wgsl"),
+            lights
+        );
         for (name, body) in [
             ("pbr", crate::pbr_source()),
             ("skin", skin),
             ("sprites", sprites),
             ("ocean", include_str!("shaders/ocean.wgsl").to_string()),
         ] {
-            let src = format!("{common}
-{body}");
+            let src = format!(
+                "{common}
+{body}"
+            );
             let module = naga::front::wgsl::parse_str(&src)
                 .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
             naga::valid::Validator::new(

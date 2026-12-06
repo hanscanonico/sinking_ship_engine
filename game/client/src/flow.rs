@@ -53,9 +53,9 @@ pub fn settings_folder() -> PathBuf {
     }
 }
 
-/// `assets/SOURCES.md` of this checkout: the credits' register.
+/// `assets/SOURCES.md` ([`crate::asset_path`]): the credits' register.
 pub fn credits_register() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/SOURCES.md")
+    crate::asset_path("SOURCES.md")
 }
 
 /// Which screen is up.

@@ -7,7 +7,6 @@ use drawing::gash_fx::{Sprite as Grain, SpriteLook};
 use glam::{Vec3, Vec4};
 use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::HashMap;
-use std::path::Path;
 
 /// Every look's picture on the GPU, by its path under `assets/`.
 pub struct Spray {
@@ -33,14 +32,13 @@ const LOOKS: [SpriteLook; 11] = [
 impl Spray {
     /// Loads each look's picture (sRGB, with mips).
     pub fn new(r: &mut Renderer) -> Result<Self, String> {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         let mut pictures = HashMap::new();
         for look in LOOKS {
             let path = look.texture();
             if pictures.contains_key(path) {
                 continue;
             }
-            let img = image::open(root.join(path))
+            let img = image::open(crate::asset_path(path))
                 .map_err(|e| format!("{path}: {e}"))?
                 .to_rgba8();
             let handle = r.add_texture_rgba8(img.width(), img.height(), img.as_raw(), true);
@@ -163,7 +161,7 @@ mod tests {
 
     #[test]
     fn every_look_has_its_picture() {
-        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for look in LOOKS {
             assert!(root.join(look.texture()).is_file(), "{:?}", look);
         }

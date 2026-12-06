@@ -5,7 +5,11 @@
 //! `cargo run -p last_one_dry --release [-- --ship NAME] [--seed N] [--seats N] [--frames N]`
 //! `[--sun DEG]`. `[--shot PATH]` draws one frame off screen into a PNG and quits: after
 //! `--ticks N` of the match from seat `--seat S`'s eyes, or from off her starboard quarter
-//! with `--outside` (or with no `--ticks`, her alone, before any match).
+//! with `--outside` (or with no `--ticks`, her alone, before any match). `--bake` fills the
+//! asset cache with all the game reads from it and quits, without a window.
+//!
+//! `--play` goes straight into a match; "match made" then prints the seconds since start
+//! (the cold load), and quitting prints the frames' and the match ticks' times.
 //!
 //! `PROFILE=1` prints the frame's parts (scene, people, render) once a second.
 //!
@@ -45,6 +49,19 @@ use std::sync::Arc;
 
 /// How fast the mouse turns the look, radians a count.
 const MOUSE_TURN: f64 = 0.0022;
+
+/// When the process started (`main`'s first line): the cold load is timed from it.
+static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// `assets/<rel>`: beside a shipped game's executable, else this checkout's (`shoal_paths`).
+pub fn asset_path(rel: &str) -> std::path::PathBuf {
+    shoal_paths::find(
+        std::path::Path::new("assets").join(rel),
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../assets")
+            .join(rel),
+    )
+}
 
 struct Play {
     config: Arc<MatchConfig>,
@@ -276,9 +293,10 @@ impl Game for Play {
                     game.hearing = Some(audio.hearing());
                 }
                 println!(
-                    "match made: {} seats, you at seat {}",
+                    "match made: {} seats, you at seat {}, {:.2} s since start",
                     game.now.seats.len(),
-                    game.local_seat
+                    game.local_seat,
+                    STARTED.get().map_or(0.0, |t| t.elapsed().as_secs_f64())
                 );
                 self.free = game.local_seat < 0;
                 self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
@@ -567,8 +585,31 @@ fn outside_camera(layout: &ShipLayout) -> Camera {
     )
 }
 
+/// Everything the game reads from the asset cache, baked first where it is missing or stale
+/// (`--bake`): no window, no GPU. A release is packed with its cache made this way.
+fn bake() {
+    let t = std::time::Instant::now();
+    kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
+    paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+    shoal_asset::bake::load_or_bake_figures(
+        &people::figure_paths(),
+        &shoal_asset::bake::default_cache_dir(),
+        shoal_asset::bake::BakeOptions::default(),
+    )
+    .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+    println!(
+        "asset cache {} ready in {:.2} s",
+        shoal_asset::bake::default_cache_dir().display(),
+        t.elapsed().as_secs_f64()
+    );
+}
+
 fn main() {
+    STARTED.get_or_init(std::time::Instant::now);
     let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--bake") {
+        return bake();
+    }
     let arg = |name: &str| {
         args.iter()
             .position(|a| a == name)

@@ -41,7 +41,7 @@ use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -53,9 +53,9 @@ pub const MAX_PENDING: usize = 256;
 /// Voices at once: Unity's 32 placed and 8 in the head, the four beds, the hums and the ping.
 pub const VOICES: usize = 64;
 
-/// `assets/audio` of this checkout.
+/// `assets/audio` ([`crate::asset_path`]).
 pub fn kit_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/audio")
+    crate::asset_path("audio")
 }
 
 /// What the match thread read off the newest step, for the frames until the next.

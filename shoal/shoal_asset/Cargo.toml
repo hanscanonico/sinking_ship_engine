@@ -15,3 +15,5 @@ image.workspace = true
 # Pure-Rust CPU port of Intel's ISPC texture compressor: BC7 and BC5 encoding, no C toolchain.
 block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
 shoal_render = { path = "../shoal_render" }
+# The cache beside a shipped executable, else in this checkout's target/.
+shoal_paths = { path = "../shoal_paths" }

@@ -46,7 +46,10 @@ pub use widgets::{
 
 pub use glam::Vec2;
 
-/// The repository's `assets/fonts` folder, for examples and tests.
+/// The `assets/fonts` folder: beside a shipped game's executable, else the repository's.
 pub fn fonts_dir() -> std::path::PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/fonts")
+    shoal_paths::find(
+        "assets/fonts",
+        concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/fonts"),
+    )
 }

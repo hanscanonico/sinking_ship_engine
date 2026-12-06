@@ -67,17 +67,25 @@ fn clips_of(figure: &Figure) -> FigureClips {
     FigureClips { lengths, collars }
 }
 
+/// The figures' files, `assets/figures` ([`crate::asset_path`]), in `figure_look::FIGURES`'s
+/// order.
+pub fn figure_paths() -> Vec<std::path::PathBuf> {
+    let root = crate::asset_path("figures");
+    figure_look::FIGURES
+        .iter()
+        .map(|name| root.join(format!("{name}.glb")))
+        .collect()
+}
+
 impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/figures");
-        let paths: Vec<_> = figure_look::FIGURES
-            .iter()
-            .map(|name| std::path::Path::new(root).join(format!("{name}.glb")))
-            .collect();
-        let (library, _) =
-            load_or_bake_figures(&paths, &default_cache_dir(), BakeOptions::default())
-                .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+        let (library, _) = load_or_bake_figures(
+            &figure_paths(),
+            &default_cache_dir(),
+            BakeOptions::default(),
+        )
+        .unwrap_or_else(|e| panic!("the figures: {e:?}"));
         let gpu = library.upload(r, |_, _| true);
         let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
         let clips = figures.iter().map(clips_of).collect();

@@ -8,6 +8,7 @@ members = [
     "shoal/shoal_app",
     "shoal/shoal_audio",
     "shoal/shoal_ui",
+    "shoal/shoal_paths",
     "game/sim",
     "game/drawing",
     "game/bots",
