@@ -19,8 +19,6 @@
 //!   + Sync`, so each sits in a `Mutex`, only ever taken by the one worker drawing with it.
 //! - **Seams in order.** Unity found them on workers at once (`Shared`); here one after
 //!   another, as one worker finds them: the same seams, in the same order.
-//! - **Her stern's and her hull's gear** (`SternGear`, `HullGear`, package C2) are not drawn
-//!   yet; `body` leaves a note where they go.
 //! - `Props` takes the props' states as the sim gives them (`PropState`), and leaves the
 //!   models of a kit (`ModelKit`, `PropModels`: the client's) to a callback.
 
@@ -53,7 +51,6 @@ use sim::ship_prop::ShipProp;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
-use sim::sinking::ship_fitting::FittingKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::collections::HashSet;
@@ -222,7 +219,7 @@ pub fn body(
     for index in run.blockers_from..run.blockers_to.min(layout.blockers.len()) {
         let blocker = &layout.blockers[index];
         if apart.is_none_or(|apart| !apart.blockers.contains(&index))
-            && !(boats && is_boat(layout, blocker))
+            && !(boats && crate::boat_fittings::is_boat(layout, blocker))
             && !(vents && sail_rig::is_vent(blocker))
             && furnished.is_none_or(|furnished| !furnished.contains(&index))
             && (stairs || !stair_fittings::is_side_rail(layout, blocker))
@@ -1365,100 +1362,11 @@ pub fn gear(layout: &ShipLayout, blocker: &ShipBlocker, bottom: f32, top: f32) -
         if (platform.height - bottom as f64).abs() < DECK_OVER
             && platform.area.intersects(blocker.area, false)
         {
-            return !deck_on(layout, blocker);
+            return !crate::deck_furniture::deck_on(layout, blocker);
         }
     }
 
     false
-}
-
-/// How far inside a deck's edge a box must reach to bear it (Unity's `DeckFurniture.Sliver`).
-pub const DECK_SLIVER: f64 = 0.01;
-
-/// Whether a deck of hers rests on a box: one at its top, or a deck's thickness over it, over
-/// more of it than a sliver of the deck's edge (Unity's `DeckFurniture.DeckOn`, package C2's,
-/// ported here for her body's paint).
-pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    layout.platforms.iter().any(|platform| {
-        let rests = (platform.height - blocker.top).abs() < 1e-4
-            || (platform.height - layout.deck_thickness - blocker.top).abs() < 1e-4;
-        rests
-            && platform
-                .area
-                .grow(-DECK_SLIVER)
-                .intersects(blocker.area, false)
-    })
-}
-
-/// How near a boat's foot and outer side stand to a deck's (Unity's `BoatFittings.Sliver`).
-pub const BOAT_SLIVER: f64 = 1e-6;
-
-/// Whether a blocker is a boat stowed at a station: a box at one of her Lifeboat fittings on its
-/// side, whose outer side is the edge of a deck it stands on, under the open sky (Unity's
-/// `BoatFittings.IsBoat`, package C2's, ported here for what her body leaves out).
-pub fn is_boat(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
-    let Some(structure) = &layout.structure else {
-        return false;
-    };
-    if blocker.shape != BlockerShape::Box {
-        return false;
-    }
-
-    let area = blocker.area;
-    let middle = area.get_center();
-    let side = sign(middle.y);
-    let station = structure.fittings.iter().any(|fitting| {
-        fitting.kind == FittingKind::Lifeboat
-            && fitting.side == side
-            && area.position.x <= fitting.x
-            && fitting.x <= area.end().x
-    });
-    if !station {
-        return false;
-    }
-
-    let edge = if side > 0 {
-        area.end().y
-    } else {
-        area.position.y
-    };
-    for platform in &layout.platforms {
-        if (platform.height - blocker.bottom).abs() > BOAT_SLIVER
-            || !platform.contains(middle.x, middle.y)
-        {
-            continue;
-        }
-
-        let deck_edge = if side > 0 {
-            platform.area.end().y
-        } else {
-            platform.area.position.y
-        };
-        if (deck_edge - edge).abs() <= BOAT_SLIVER {
-            return open_sky(layout, middle, blocker.bottom);
-        }
-    }
-
-    false
-}
-
-/// C#'s Math.Sign: -1, 0 or 1.
-fn sign(value: f64) -> i32 {
-    if value > 0.0 {
-        1
-    } else if value < 0.0 {
-        -1
-    } else {
-        0
-    }
-}
-
-/// Whether the sky is over a point of a deck: no deck of hers over it (BoatFittings.Open).
-fn open_sky(layout: &ShipLayout, point: Vec2, deck: f64) -> bool {
-    !layout
-        .platforms
-        .iter()
-        .any(|platform| platform.height > deck + BOAT_SLIVER && platform.contains(point.x, point.y))
 }
 
 /// A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.

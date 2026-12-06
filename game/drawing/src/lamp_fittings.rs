@@ -18,6 +18,11 @@ pub const GLOBE: &str = "deckhead_light";
 pub const CAGED: &str = "bulkhead_light";
 
 /// What is read of a lamp LampPlaces hangs (C3's `LampPlaces.Hung`), in her ship space.
+///
+/// TODO(C3): a stand-in. Unity's `LampPlaces.Hung` holds `Light`, `Mount` and `Out` as sim
+/// `Vec3`s (doubles), `Globe`, `Fitted`, and also `Bulbs` and `Reach` (a lamp carrying more
+/// than one bulb, `Carrying`), which LampFittings never reads. Once C3's `lamp_places::Hung`
+/// lands, take it here (converting its points with `axes::point`) and drop this struct.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Hung {
     /// Whether it is a globe under a deckhead, else a caged fitting.

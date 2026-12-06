@@ -10,25 +10,21 @@ use drawing::furniture_kind::FurnitureKind;
 use drawing::machinery::{self, Piece};
 use drawing::room_furniture;
 use drawing::room_kind::RoomKind;
+use drawing::ship_drawing;
 use drawing::ship_fittings;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::Instant;
 
-/// Whether a point is in one of her cells: a stand-in for C1's `ShipDrawing.Indoors` (which
-/// also keeps her eaves out), read off her cell map.
-fn indoors(layout: &ShipLayout) -> Option<Indoors<'static>> {
-    let cells = CellMap::new(layout.structure.clone()?);
-    Some(Arc::new(move |point: glam::Vec3| {
-        cells.cell_at(drawing::axes::to_sim(point)) != CellMap::NONE
-    }))
+/// Whether a point is in one of her cells, her eaves kept out (C1's `ShipDrawing.Indoors`).
+fn indoors(layout: &Arc<ShipLayout>) -> Option<Indoors<'static>> {
+    ship_drawing::indoors(layout)
 }
 
 fn boxed(area: Rect2, top: f64, name: &str) -> ShipBlocker {
@@ -158,7 +154,7 @@ fn the_small_titanics_mess_tables() {
 
 #[test]
 fn her_boilers_are_scotch_boilers_fired_from_their_aisles() {
-    let layout = common::load_ship("titanic");
+    let layout = common::ship("titanic");
     let inside = indoors(&layout);
     let sorting = inside
         .as_ref()
@@ -185,7 +181,7 @@ fn her_boilers_are_scotch_boilers_fired_from_their_aisles() {
 
 #[test]
 fn the_steamers_stokehold_has_an_engine() {
-    let layout = common::load_ship("steamer");
+    let layout = common::ship("steamer");
     let inside = indoors(&layout);
     let sorting = inside
         .as_ref()
@@ -210,7 +206,7 @@ fn the_steamers_stokehold_has_an_engine() {
 #[test]
 fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
     for name in ["steamer", "ferry", "small_titanic"] {
-        let layout = common::load_ship(name);
+        let layout = common::ship(name);
         let kit = EveryPart;
         let mut here = Fittings::new(&kit, &layout, indoors(&layout));
         ship_fittings::dress(&mut here);
@@ -226,7 +222,7 @@ fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
 /// the time it took (run with --release --nocapture).
 #[test]
 fn the_titanics_whole_set_of_fittings() {
-    let layout = common::load_ship("titanic");
+    let layout = common::ship("titanic");
     let kit = EveryPart;
     let started = Instant::now();
     let mut fittings = Fittings::new(&kit, &layout, indoors(&layout));
