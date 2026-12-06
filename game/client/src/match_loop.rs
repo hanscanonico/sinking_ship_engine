@@ -150,6 +150,9 @@ pub struct MatchLoop {
     pub now: Seen,
     /// The match heard (`audio::Hearing`): told of each step on the thread that steps it.
     pub hearing: Option<crate::audio::Hearing>,
+    /// Her sinking as drawn (`sinking::SinkingTick`): told of each step on the thread that
+    /// steps it, as `hearing` is.
+    pub sinking: Option<crate::sinking::SinkingTick>,
 }
 
 impl MatchLoop {
@@ -182,6 +185,7 @@ impl MatchLoop {
             then: now.clone(),
             now,
             hearing: None,
+            sinking: None,
         }
     }
 
@@ -195,6 +199,9 @@ impl MatchLoop {
         self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed));
         if let Some(hearing) = &mut self.hearing {
             hearing.on_tick(&self.then, &self.now, &events);
+        }
+        if let Some(sinking) = &mut self.sinking {
+            sinking.on_tick(&self.then, &self.now, &events);
         }
     }
 }

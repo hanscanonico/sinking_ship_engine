@@ -1,0 +1,365 @@
+//! The thin GPU side of her sinking: what `scene` and `bodies` work out, uploaded once (her
+//! pieces' bodies, her decks' wrecks, the debris', the wreckage's and the berg's meshes) or as
+//! it comes (each rent as it is torn), and a frame's `Frame` made into draw items and lights.
+//! Layers as ADR 0004 has them: what looks into her on `LAYER_INSIDE | LAYER_NO_SEA` (her
+//! body's indoor faces, a rent on her lining), the rest in the open air; her fires light
+//! only what is inside her.
+
+use super::bodies::{Bodies, DeckMeshes};
+use super::scene::Frame;
+use crate::{body, paints};
+use drawing::fx_cue::Piece;
+use drawing::{gash_rents, MeshBuilder, ShipPaint};
+use glam::{Mat4, Vec3, Vec4};
+use shoal_render::{
+    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
+    Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+};
+
+/// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).
+pub const FIRST_FIRE_ID: u64 = 1 << 41;
+
+/// How bright a warned deck blinks, in nits, and in what colour (StructureView's Flash).
+pub const FLASH: Vec3 = Vec3::new(1.0, 0.2, 0.1);
+pub const FLASH_GLOW: f32 = 40.0;
+
+/// A small mesh of a builder's paints, each paint a part, and the material each part is drawn in.
+type Parts = Vec<(MeshHandle, MaterialHandle)>;
+
+/// A collapsing deck's items, each in her ship space (the frame places them).
+struct DeckItems {
+    rim: Vec<DrawItem>,
+    shards: Vec<Vec<DrawItem>>,
+    loose: Vec<DrawItem>,
+    torn: Vec<DrawItem>,
+}
+
+pub struct SinkingGpu {
+    paints: Vec<MaterialHandle>,
+    flash: MaterialHandle,
+    splinter: Parts,
+    chunk: Parts,
+    flotsam: [Parts; 4],
+    lip: MaterialHandle,
+    hole: MaterialHandle,
+    /// Per rent slot, its parts and the layers it is drawn on.
+    rents: Vec<Option<(Parts, u32)>>,
+    /// Per piece of her, its body's items once uploaded (in her ship space).
+    bodies: Vec<Option<Vec<DrawItem>>>,
+    decks: Vec<DeckItems>,
+    /// The bodies worked out, waiting to be uploaded a piece a frame.
+    waiting: Option<Bodies>,
+    ice: MaterialHandle,
+    berg: Option<(Parts, Vec<Parts>)>,
+}
+
+impl SinkingGpu {
+    /// The meshes and looks that need nothing of her plan, `paints` her paints' materials in
+    /// `ShipPaint`'s order (`paints::materials`).
+    pub fn new(r: &mut Renderer, paints: Vec<MaterialHandle>) -> Self {
+        let plain = |r: &mut Renderer, paint: ShipPaint| {
+            let [red, green, blue] = paints::look(paint).tint.map(paints::linear);
+            r.add_material(&MaterialDesc {
+                base_color: Vec4::new(red, green, blue, 1.0),
+                roughness: 0.8,
+                casts_shadow: false,
+                ..Default::default()
+            })
+        };
+        let tread = plain(r, ShipPaint::Tread);
+        let deck = plain(r, ShipPaint::Deck);
+        let white = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(0.85, 0.85, 0.82, 1.0),
+            roughness: 0.6,
+            casts_shadow: false,
+            ..Default::default()
+        });
+        let red = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(0.6, 0.06, 0.04, 1.0),
+            roughness: 0.6,
+            casts_shadow: false,
+            ..Default::default()
+        });
+        let steel = gash_rents::BARE_STEEL.map(paints::linear);
+        let lip = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(steel[0], steel[1], steel[2], 1.0),
+            metallic: 0.6,
+            roughness: 0.55,
+            emissive: Vec3::from(steel) * gash_rents::LIP_GLOW,
+            casts_shadow: false,
+            ..Default::default()
+        });
+        let sea = gash_rents::HOLE_SEA.map(paints::linear);
+        let hole = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(sea[0], sea[1], sea[2], 1.0),
+            roughness: 1.0 - gash_rents::HOLE_SMOOTHNESS,
+            emissive: Vec3::from(sea) * gash_rents::HOLE_GLOW,
+            casts_shadow: false,
+            ..Default::default()
+        });
+        let flash = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(0.4, 0.3, 0.2, 1.0),
+            roughness: 0.8,
+            emissive: FLASH * FLASH_GLOW,
+            ..Default::default()
+        });
+        let ice = r.add_material(&MaterialDesc {
+            base_color: Vec4::new(0.78, 0.86, 0.92, 1.0),
+            roughness: 0.45,
+            ..Default::default()
+        });
+        let splinter = upload(r, &drawing::deck_debris::DeckDebris::piece_mesh(), &[tread]);
+        let chunk = upload(r, &drawing::deck_debris::DeckDebris::chunk_mesh(), &[deck]);
+        let [plank, crate_, chair, belt] = drawing::flotsam::meshes();
+        let flotsam = [
+            upload(r, &plank, &[deck]),
+            upload(r, &crate_, &[deck]),
+            upload(r, &chair, &[deck]),
+            upload(r, &belt, &[white, red]),
+        ];
+        SinkingGpu {
+            paints,
+            flash,
+            splinter,
+            chunk,
+            flotsam,
+            lip,
+            hole,
+            rents: Vec::new(),
+            bodies: Vec::new(),
+            decks: Vec::new(),
+            waiting: None,
+            ice,
+            berg: None,
+        }
+    }
+
+    /// Her pieces' bodies and decks worked out: uploaded from the next frame on, a piece a frame.
+    pub fn take_bodies(&mut self, bodies: Bodies) {
+        self.bodies = bodies.pieces.iter().map(|_| None).collect();
+        self.waiting = Some(bodies);
+    }
+
+    /// Whether every piece of her body is uploaded, so hers is drawn here.
+    pub fn bodies_ready(&self) -> bool {
+        self.waiting.is_none() && !self.bodies.is_empty() && self.bodies.iter().all(Option::is_some)
+    }
+
+    /// The berg and its growlers' meshes.
+    pub fn take_iceberg(&mut self, r: &mut Renderer, berg: &drawing::iceberg::Iceberg) {
+        let parts =
+            |r: &mut Renderer, (vertices, indices): (Vec<drawing::DrawVertex>, Vec<u32>)| {
+                if indices.is_empty() {
+                    return Vec::new();
+                }
+                let vertices: &[Vertex] = bytemuck::cast_slice(&vertices);
+                r.add_mesh_parts(vertices, &[&indices])
+                    .into_iter()
+                    .map(|mesh| (mesh, self.ice))
+                    .collect::<Parts>()
+            };
+        let main = parts(r, berg.berg_mesh());
+        let growlers = (0..berg.planner().floating().len())
+            .map(|index| parts(r, berg.growler_mesh(index)))
+            .collect();
+        self.berg = Some((main, growlers));
+    }
+
+    /// A piece of her body or a deck uploaded, while any wait.
+    pub fn upload_some(&mut self, r: &mut Renderer) {
+        let Some(waiting) = &mut self.waiting else {
+            return;
+        };
+        if let Some(body) = waiting.pieces.pop() {
+            let items = body::upload_painted(r, &body.built, Mat4::IDENTITY, &self.paints);
+            self.bodies[body.piece as usize] = Some(items);
+            return;
+        }
+        let decks = std::mem::take(&mut waiting.decks);
+        self.waiting = None;
+        self.decks = decks
+            .into_iter()
+            .map(|deck| self.deck_items(r, deck))
+            .collect();
+    }
+
+    fn deck_items(&self, r: &mut Renderer, deck: DeckMeshes) -> DeckItems {
+        let mut painted = |built: &MeshBuilder| {
+            if built.is_empty() && built.indoor.as_ref().is_none_or(|b| b.is_empty()) {
+                return Vec::new();
+            }
+            body::upload_painted(r, built, Mat4::IDENTITY, &self.paints)
+        };
+        DeckItems {
+            rim: painted(&deck.rim),
+            shards: deck.shards.iter().map(&mut painted).collect(),
+            loose: deck.loose.as_ref().map(&mut painted).unwrap_or_default(),
+            torn: deck.torn.as_ref().map(&mut painted).unwrap_or_default(),
+        }
+    }
+
+    /// The rents torn since the last frame uploaded again.
+    pub fn lay_rents(&mut self, r: &mut Renderer, rents: &gash_rents::GashRents, laid: &[usize]) {
+        for &slot in laid {
+            let Some(rent) = rents.torn().get(slot) else {
+                continue;
+            };
+            if self.rents.len() <= slot {
+                self.rents.resize_with(slot + 1, || None);
+            }
+            let layers = if rent.inside {
+                LAYER_INSIDE
+                    | if rent.kept_from_sea() {
+                        LAYER_NO_SEA
+                    } else {
+                        0
+                    }
+            } else {
+                LAYER_OPEN_AIR
+            };
+            let mut materials = [self.lip; gash_rents::PAINTS];
+            materials[gash_rents::HOLE] = self.hole;
+            materials[gash_rents::PLATE] = self.lip;
+            self.rents[slot] = Some((upload(r, &rent.mesh, &materials), layers));
+        }
+    }
+
+    /// A frame's draw items and lights. `pieces` draws her body piece by piece (once
+    /// `bodies_ready`).
+    pub fn items(&self, frame: &Frame, out: &mut Vec<DrawItem>, lights: &mut Vec<LocalLight>) {
+        if self.bodies_ready() {
+            for &(piece, matrix) in &frame.pieces {
+                if let Some(Some(items)) = self.bodies.get(piece as usize) {
+                    out.extend(items.iter().map(|item| DrawItem {
+                        transform: matrix,
+                        ..*item
+                    }));
+                }
+            }
+            for shown in &frame.decks {
+                let Some(deck) = self.decks.get(shown.deck) else {
+                    continue;
+                };
+                let flash = |item: &DrawItem, transform: Mat4| DrawItem {
+                    transform,
+                    material: if shown.lit { self.flash } else { item.material },
+                    ..*item
+                };
+                if shown.rim {
+                    out.extend(deck.rim.iter().map(|item| flash(item, shown.node)));
+                }
+                for (shard, place) in deck.shards.iter().zip(&shown.shards) {
+                    out.extend(shard.iter().map(|item| flash(item, shown.node * *place)));
+                }
+                if shown.loose {
+                    out.extend(deck.loose.iter().map(|item| flash(item, shown.node)));
+                }
+                if shown.torn {
+                    out.extend(deck.torn.iter().map(|item| flash(item, shown.piece)));
+                }
+            }
+        }
+
+        let place =
+            |out: &mut Vec<DrawItem>, parts: &Parts, at: Mat4, layers: u32| {
+                out.extend(parts.iter().map(|&(mesh, material)| {
+                    DrawItem::new(mesh, material, at).with_layers(layers)
+                }));
+            };
+        for &at in &frame.splinters {
+            place(out, &self.splinter, at, LAYER_OPEN_AIR);
+        }
+        for &at in &frame.chunks {
+            place(out, &self.chunk, at, LAYER_OPEN_AIR | LAYER_INSIDE);
+        }
+        for &(slot, at) in &frame.rents {
+            if let Some(Some((parts, layers))) = self.rents.get(slot) {
+                place(out, parts, at, *layers);
+            }
+        }
+        for &(piece, at) in &frame.flotsam {
+            place(out, &self.flotsam[flotsam_index(piece)], at, LAYER_OPEN_AIR);
+        }
+        if let (Some((at, growlers)), Some((berg, kept))) = (&frame.iceberg, &self.berg) {
+            place(out, berg, *at, LAYER_OPEN_AIR);
+            for (parts, at) in kept.iter().zip(growlers) {
+                place(out, parts, *at, LAYER_OPEN_AIR);
+            }
+        }
+
+        lights.extend(fire_lights(frame));
+    }
+}
+
+/// Her fires as Shoal's spots (FurnaceFires' client glue): the fire's out of its mouth, the wash
+/// back onto its front, each on `LAYER_INSIDE`, no shadow.
+pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
+    use drawing::furnace_fires::*;
+    frame.fires.iter().flat_map(|fire| {
+        let spot = |outer_deg: f32| {
+            let outer = (outer_deg * 0.5).to_radians();
+            LightKind::Spot {
+                inner_cos: (outer * 0.2).cos(),
+                outer_cos: outer.cos(),
+            }
+        };
+        let id = FIRST_FIRE_ID + fire.fire as u64 * 2;
+        [
+            LocalLight {
+                id,
+                kind: spot(ANGLE),
+                position: fire.mouth,
+                direction: fire.out,
+                color: COLOUR,
+                intensity: lumens_to_candela(LUMENS * fire.level),
+                range: RANGE,
+                radius: 0.3,
+                shadow: None,
+                layers: LAYER_INSIDE,
+            },
+            LocalLight {
+                id: id + 1,
+                kind: spot(WASH_ANGLE),
+                position: fire.wash,
+                direction: -fire.out,
+                color: COLOUR,
+                intensity: lumens_to_candela(WASH_LUMENS * fire.level),
+                range: WASH_RANGE,
+                radius: 0.2,
+                shadow: None,
+                layers: LAYER_INSIDE,
+            },
+        ]
+    })
+}
+
+fn flotsam_index(piece: Piece) -> usize {
+    match piece {
+        Piece::Plank => 0,
+        Piece::Crate => 1,
+        Piece::Chair => 2,
+        Piece::Lifebelt => 3,
+    }
+}
+
+/// A small builder uploaded as one set of corners with a part per paint, each part in the
+/// material of its paint; nothing for nothing drawn.
+fn upload(r: &mut Renderer, built: &MeshBuilder, materials: &[MaterialHandle]) -> Parts {
+    let (vertices, triangles) = built.to_mesh();
+    if vertices.is_empty() {
+        return Vec::new();
+    }
+    let vertices: &[Vertex] = bytemuck::cast_slice(&vertices);
+    let kept: Vec<(usize, &[u32])> = triangles
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| !t.is_empty())
+        .map(|(paint, t)| (paint, t.as_slice()))
+        .collect();
+    let parts: Vec<&[u32]> = kept.iter().map(|(_, t)| *t).collect();
+    r.add_mesh_parts(vertices, &parts)
+        .into_iter()
+        .zip(&kept)
+        .map(|(mesh, (paint, _))| (mesh, materials[(*paint).min(materials.len() - 1)]))
+        .collect()
+}

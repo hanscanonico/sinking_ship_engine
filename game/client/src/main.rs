@@ -27,6 +27,7 @@ mod paints;
 mod people;
 mod prop_models;
 mod results;
+mod sinking;
 mod ui_look;
 mod view;
 
