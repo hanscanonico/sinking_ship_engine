@@ -8,15 +8,26 @@ use wgpu::naga;
 /// Each module the renderer makes: its name and its files, in the order they are joined.
 /// `common.wgsl` first where the renderer prepends it (see `shader` in lib.rs).
 const MODULES: &[(&str, &[&str])] = &[
-    ("pbr", &["common", "pbr", "lights", "plating", "ice", "window"]),
+    (
+        "pbr",
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "motion", "shadows",
+        ],
+    ),
     (
         "pbr skinned",
-        &["common", "pbr", "lights", "plating", "ice", "window", "skin_pbr"],
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "motion", "shadows", "skin_pbr",
+        ],
     ),
     (
         "clear",
-        &["common", "pbr", "lights", "plating", "ice", "window", "clear"],
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "motion", "shadows", "clear",
+        ],
     ),
+    ("taa resolve", &["taa_common", "taa"]),
+    ("taa finish", &["taa_common", "taa_finish"]),
     ("sprites", &["common", "sprites", "lights"]),
     ("ssao", &["common", "ssao"]),
     ("sky", &["common", "sky"]),

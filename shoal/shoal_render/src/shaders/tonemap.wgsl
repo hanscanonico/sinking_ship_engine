@@ -1,10 +1,30 @@
-// HDR to display: exposure, bloom mix, AgX tone curve, then the sRGB target encodes.
+// HDR to display: exposure, bloom mixed in, the vignette, AgX's tone curve, the grade (post.rs,
+// ADR 0037), AgX's display transform, film grain and dither; then the sRGB target encodes.
 
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var bloom: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
-struct Post { exposure: f32, bloom_strength: f32, vignette: f32, frame: f32 };
+struct Post {
+    exposure: f32,
+    bloom_strength: f32,
+    vignette: f32,
+    frame: f32,
+    grain: f32,     // film grain, a share of the pixel's light
+    graded: f32,    // 1 to read the grade's table, 0 for none
+    lut_size: f32,
+    pad: f32,
+};
 @group(0) @binding(3) var<uniform> post: Post;
+@group(0) @binding(4) var grade_lut: texture_3d<f32>;
+
+// A hash of a pixel and a frame, in [0, 1).
+fn hash3(p: vec3<u32>) -> f32 {
+    var h = p.x * 1664525u + p.y * 1013904223u + p.z * 2654435769u;
+    h = (h ^ (h >> 16u)) * 2246822519u;
+    h = (h ^ (h >> 13u)) * 3266489917u;
+    h = h ^ (h >> 16u);
+    return f32(h >> 8u) / 16777216.0;
+}
 
 struct Out { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32> };
 
@@ -47,13 +67,25 @@ fn agx_eotf(c: vec3<f32>) -> vec3<f32> {
 @fragment
 fn fs(i: Out) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(hdr, samp, i.uv, 0.0).rgb;
-    c += textureSampleLevel(bloom, samp, i.uv, 0.0).rgb * post.bloom_strength;
+    // Bloom moves light rather than adding it: the blurred picture mixed in by its strength.
+    c = mix(c, textureSampleLevel(bloom, samp, i.uv, 0.0).rgb, post.bloom_strength);
     c *= post.exposure;
     let d = distance(i.uv, vec2<f32>(0.5));
     c *= mix(1.0, smoothstep(0.85, 0.25, d), post.vignette);
-    var o = agx_eotf(agx(c));
-    // Tiny blue-noise-ish dither against banding.
-    let n = fract(sin(dot(i.clip.xy + post.frame, vec2<f32>(12.9898, 78.233))) * 43758.5453);
+    var a = agx(c);
+    if (post.graded > 0.5) {
+        // The table's lattice points at its texels' middles.
+        let n = post.lut_size;
+        let at = clamp(a, vec3<f32>(0.0), vec3<f32>(1.0)) * ((n - 1.0) / n) + 0.5 / n;
+        a = textureSampleLevel(grade_lut, samp, at, 0.0).rgb;
+    }
+    var o = agx_eotf(a);
+    // Film grain: a pixel's light scattered by a share, more in the mid-tones than at black.
+    let px = vec2<u32>(i.clip.xy);
+    let fg = hash3(vec3<u32>(px, u32(post.frame) + 7919u)) * 2.0 - 1.0;
+    o *= 1.0 + fg * post.grain * (1.0 - 0.5 * sqrt(clamp(dot(o, vec3<f32>(0.2126, 0.7152, 0.0722)), 0.0, 1.0)));
+    // Tiny dither against banding.
+    let n = hash3(vec3<u32>(px, u32(post.frame)));
     o += (n - 0.5) / 255.0;
     return vec4<f32>(o, 1.0);
 }

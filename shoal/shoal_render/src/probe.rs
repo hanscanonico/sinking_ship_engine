@@ -72,6 +72,8 @@ pub(crate) struct ProbeGpu {
     raw_all_group: wgpu::BindGroup,
     pub depth_view: wgpu::TextureView,
     pub mask_view: wgpu::TextureView,
+    /// The depth prepass's velocity target, which a face's capture writes and nothing reads.
+    pub velocity_view: wgpu::TextureView,
     pub cube_view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     pub uniform: wgpu::Buffer,
@@ -147,23 +149,27 @@ impl ProbeGpu {
                 texture_binding_view_dimension: None,
             })
             .create_view(&Default::default());
-        let mask_view = device
-            .create_texture(&wgpu::TextureDescriptor {
-                label: Some("probe sea mask"),
-                size: wgpu::Extent3d {
-                    width: PROBE_SIZE,
-                    height: PROBE_SIZE,
-                    depth_or_array_layers: 1,
-                },
-                mip_level_count: 1,
-                sample_count: 1,
-                dimension: wgpu::TextureDimension::D2,
-                format: crate::SEA_MASK_FORMAT,
-                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-                view_formats: &[],
-                texture_binding_view_dimension: None,
-            })
-            .create_view(&Default::default());
+        let attachment = |label, format| {
+            device
+                .create_texture(&wgpu::TextureDescriptor {
+                    label: Some(label),
+                    size: wgpu::Extent3d {
+                        width: PROBE_SIZE,
+                        height: PROBE_SIZE,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                    texture_binding_view_dimension: None,
+                })
+                .create_view(&Default::default())
+        };
+        let mask_view = attachment("probe sea mask", crate::SEA_MASK_FORMAT);
+        let velocity_view = attachment("probe velocity", crate::taa::VELOCITY_FORMAT);
         let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
             label: Some("probe"),
             mag_filter: wgpu::FilterMode::Linear,
@@ -277,6 +283,7 @@ impl ProbeGpu {
             raw_all_group,
             depth_view,
             mask_view,
+            velocity_view,
             sampler,
             uniform,
             filter_params,

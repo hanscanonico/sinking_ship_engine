@@ -49,6 +49,31 @@ struct MeterU {
 const MIN_LOG_LUM: f32 = -10.0;
 const LOG_RANGE: f32 = 30.0;
 
+/// How much more the middle of the frame counts in the meter than its corners (ADR 0037): a
+/// pixel in the middle counts 1 + this many times. What the eye looks at sets the exposure,
+/// not a bright sky at the frame's edge.
+pub const EXPOSURE_CENTRE_WEIGHT: f32 = 3.0;
+
+/// The histogram bin of a pre-exposure-free luminance, as `exposure.wgsl`'s `build` bins it:
+/// 0 for black, 1 to 255 over log2 luminance `MIN_LOG_LUM` .. `MIN_LOG_LUM + LOG_RANGE`.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn bin_of(lum: f32) -> u32 {
+    if lum <= 1e-6 {
+        return 0;
+    }
+    let t = (lum.log2() - MIN_LOG_LUM) / LOG_RANGE;
+    (t * 254.0 + 1.0).clamp(1.0, 255.0) as u32
+}
+
+/// How many times a pixel at `uv` (0 to 1 across the frame) counts in the meter, as
+/// `exposure.wgsl`'s `centre_weight`.
+#[cfg_attr(not(test), allow(dead_code))]
+pub fn centre_weight(uv: [f32; 2], weight: f32) -> u32 {
+    let d = [(uv[0] - 0.5) * 2.0, (uv[1] - 0.5) * 2.0];
+    let fall = (1.0 - (d[0] * d[0] + d[1] * d[1]) * 0.5).clamp(0.0, 1.0);
+    1 + (weight * fall * fall).round() as u32
+}
+
 pub(crate) struct ExposureGpu {
     /// [linear pre-exposure, EV100, -, -], read by every shader that writes HDR.
     pub state: wgpu::Buffer,
@@ -61,6 +86,8 @@ pub(crate) struct ExposureGpu {
     size: (u32, u32),
     /// Adapt at once on the next metered frame (first frame, captures, cuts).
     pub snap: bool,
+    /// Meter nothing while set: the exposure held as it is, over the frames a still averages.
+    pub hold: bool,
 }
 
 impl ExposureGpu {
@@ -146,6 +173,7 @@ impl ExposureGpu {
             average,
             size: (w, h),
             snap: true,
+            hold: false,
         }
     }
 
@@ -222,6 +250,9 @@ impl ExposureGpu {
         else {
             return;
         };
+        if self.hold {
+            return;
+        }
         let u = MeterU {
             a: [
                 MIN_LOG_LUM,
@@ -230,7 +261,7 @@ impl ExposureGpu {
                 if self.snap { 1.0 } else { 0.0 },
             ],
             b: [min_ev, max_ev, compensation, speed_up],
-            c: [speed_down, 0.4, 0.95, 0.0],
+            c: [speed_down, 0.4, 0.95, EXPOSURE_CENTRE_WEIGHT],
         };
         self.snap = false;
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
@@ -244,5 +275,42 @@ impl ExposureGpu {
         pass.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
         pass.set_pipeline(&self.average);
         pass.dispatch_workgroups(1, 1, 1);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn luminance_falls_in_the_bin_of_its_log() {
+        assert_eq!(bin_of(0.0), 0);
+        assert_eq!(bin_of(1e-7), 0);
+        // The bottom of the range is bin 1, the top bin 255; out of range is held to them.
+        assert_eq!(bin_of(2f32.powf(MIN_LOG_LUM)), 1);
+        assert_eq!(bin_of(2f32.powf(MIN_LOG_LUM - 3.0)), 1);
+        assert_eq!(bin_of(2f32.powf(MIN_LOG_LUM + LOG_RANGE)), 255);
+        assert_eq!(bin_of(1e12), 255);
+        // A stop is 254 / 30 bins: middle grey and a stop over it are 8 or 9 apart.
+        let (grey, over) = (bin_of(0.18), bin_of(0.36));
+        assert!((8..=9).contains(&(over - grey)), "{grey} {over}");
+        // Brighter is never a lower bin.
+        let mut last = 0;
+        for k in 0..400 {
+            let b = bin_of(2f32.powf(-12.0 + k as f32 * 0.1));
+            assert!(b >= last);
+            last = b;
+        }
+    }
+
+    #[test]
+    fn the_middle_counts_more_than_the_corners() {
+        let w = EXPOSURE_CENTRE_WEIGHT;
+        assert_eq!(centre_weight([0.5, 0.5], w), 1 + w as u32);
+        assert_eq!(centre_weight([0.0, 0.0], w), 1);
+        assert_eq!(centre_weight([1.0, 1.0], w), 1);
+        assert!(centre_weight([0.5, 0.1], w) < centre_weight([0.5, 0.4], w));
+        // Unweighted, every pixel counts once.
+        assert_eq!(centre_weight([0.5, 0.5], 0.0), 1);
     }
 }

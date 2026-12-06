@@ -47,10 +47,43 @@ pub(crate) struct SkinGpu {
     pub palette: wgpu::Buffer,
     pub palette_capacity: u64,
     pub palette_group: wgpu::BindGroup,
+    /// Last frame's palette, where this frame's joints were (ADR 0037): what the depth
+    /// prepass works a skinned point's motion from.
+    prev_palette: wgpu::Buffer,
     pub meshes: Vec<crate::GpuMesh>,
     pub triangles: Vec<u32>,
     pub pending: Vec<SkinnedItem>,
     pub pending_palette: Vec<[[f32; 4]; 4]>,
+    /// The last frame drawn: a hash of its skinned items (mesh, material, palette offset) and
+    /// palette's length, its palette and its items' transforms in batch order.
+    last: SkinFrame,
+}
+
+/// A frame's skinned figures as the next frame's motion reads them.
+#[derive(Default)]
+struct SkinFrame {
+    hash: u64,
+    palette: Vec<[[f32; 4]; 4]>,
+    models: Vec<[[f32; 4]; 4]>,
+}
+
+/// A hash of what makes two frames' skinned figures the same figures: each item's mesh,
+/// material and palette offset, in batch order, and the palette's length.
+pub(crate) fn skin_hash<'a>(
+    items: impl IntoIterator<Item = &'a SkinnedItem>,
+    palette_len: usize,
+) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ palette_len as u64;
+    for it in items {
+        for v in [
+            u64::from(it.mesh.0),
+            u64::from(it.material.0),
+            u64::from(it.palette_offset),
+        ] {
+            hash = (hash ^ v).wrapping_mul(0x0000_0100_0000_01b3);
+        }
+    }
+    hash
 }
 
 impl SkinGpu {
@@ -62,7 +95,10 @@ impl SkinGpu {
     ) -> Self {
         let palette_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("palette"),
-            entries: &[crate::storage_entry(0, wgpu::ShaderStages::VERTEX)],
+            entries: &[
+                crate::storage_entry(0, wgpu::ShaderStages::VERTEX),
+                crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
+            ],
         });
         let src = format!(
             "{}\n{}",
@@ -104,7 +140,10 @@ impl SkinGpu {
                 module: &module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[Some(crate::SEA_MASK_FORMAT.into())],
+                targets: &[
+                    Some(crate::SEA_MASK_FORMAT.into()),
+                    Some(crate::taa::VELOCITY_FORMAT.into()),
+                ],
             }),
             multiview_mask: None,
             cache: None,
@@ -178,7 +217,7 @@ impl SkinGpu {
             cache: None,
         });
         let palette_capacity = 4096;
-        let (palette, palette_group) =
+        let (palette, prev_palette, palette_group) =
             Self::make_palette(device, &palette_layout, palette_capacity);
         Self {
             pbr,
@@ -188,10 +227,12 @@ impl SkinGpu {
             palette,
             palette_capacity,
             palette_group,
+            prev_palette,
             meshes: Vec::new(),
             triangles: Vec::new(),
             pending: Vec::new(),
             pending_palette: Vec::new(),
+            last: SkinFrame::default(),
         }
     }
 
@@ -199,22 +240,31 @@ impl SkinGpu {
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         capacity: u64,
-    ) -> (wgpu::Buffer, wgpu::BindGroup) {
-        let buf = device.create_buffer(&wgpu::BufferDescriptor {
-            label: Some("palette"),
-            size: capacity * 64,
-            usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
-            mapped_at_creation: false,
-        });
+    ) -> (wgpu::Buffer, wgpu::Buffer, wgpu::BindGroup) {
+        let make = |label| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: capacity * 64,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            })
+        };
+        let (buf, prev) = (make("palette"), make("last palette"));
         let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("palette"),
             layout,
-            entries: &[wgpu::BindGroupEntry {
-                binding: 0,
-                resource: buf.as_entire_binding(),
-            }],
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: buf.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: prev.as_entire_binding(),
+                },
+            ],
         });
-        (buf, group)
+        (buf, prev, group)
     }
 
     pub fn add_mesh(
@@ -243,21 +293,88 @@ impl SkinGpu {
         SkinnedMeshHandle(self.meshes.len() as u32 - 1)
     }
 
-    /// Upload the pending palette, growing the buffer when needed.
-    pub fn upload_palette(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+    /// No last frame: the next frame's figures have no motion.
+    pub fn forget_motion(&mut self) {
+        self.last = SkinFrame::default();
+        self.last.hash = u64::MAX;
+    }
+
+    /// Upload the pending palette, growing the buffers when needed, and last frame's palette
+    /// beside it; returns each skinned instance's model last frame. `hash` is this frame's
+    /// [`skin_hash`] and `models` its instances' models: where the figures are not last frame's
+    /// (one came or went), last frame is taken to be this one, with no motion. With `motion`
+    /// false (a probe's face) the frame is not kept as the next one's last.
+    pub fn upload_palette(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        hash: u64,
+        models: &[[[f32; 4]; 4]],
+        motion: bool,
+    ) -> Vec<[[f32; 4]; 4]> {
         let n = self.pending_palette.len().max(1) as u64;
         if n > self.palette_capacity {
             self.palette_capacity = n.next_power_of_two();
-            let (b, g) = Self::make_palette(device, &self.palette_layout, self.palette_capacity);
+            let (b, p, g) = Self::make_palette(device, &self.palette_layout, self.palette_capacity);
             self.palette = b;
+            self.prev_palette = p;
             self.palette_group = g;
         }
+        let same = motion && self.last.hash == hash && self.last.models.len() == models.len();
         if !self.pending_palette.is_empty() {
             queue.write_buffer(
                 &self.palette,
                 0,
                 bytemuck::cast_slice(&self.pending_palette),
             );
+            let prev = if same {
+                &self.last.palette
+            } else {
+                &self.pending_palette
+            };
+            queue.write_buffer(&self.prev_palette, 0, bytemuck::cast_slice(prev));
         }
+        let prev_models = if same {
+            self.last.models.clone()
+        } else {
+            models.to_vec()
+        };
+        if motion {
+            self.last = SkinFrame {
+                hash,
+                palette: self.pending_palette.clone(),
+                models: models.to_vec(),
+            };
+        }
+        prev_models
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn item(mesh: u32, offset: u32) -> SkinnedItem {
+        SkinnedItem {
+            mesh: SkinnedMeshHandle(mesh),
+            material: MaterialHandle(1),
+            transform: Mat4::IDENTITY,
+            palette_offset: offset,
+            layers: 1,
+        }
+    }
+
+    #[test]
+    fn the_same_figures_hash_alike_and_a_change_does_not() {
+        let a = [item(0, 0), item(1, 20)];
+        assert_eq!(skin_hash(&a, 40), skin_hash(&a, 40));
+        // Moved, they are the same figures.
+        let mut moved = a;
+        moved[0].transform = Mat4::from_translation(glam::Vec3::X);
+        assert_eq!(skin_hash(&a, 40), skin_hash(&moved, 40));
+        // One gone, one swapped, a longer palette: not.
+        assert_ne!(skin_hash(&a, 40), skin_hash(&a[..1], 40));
+        assert_ne!(skin_hash(&a, 40), skin_hash(&[item(0, 0), item(2, 20)], 40));
+        assert_ne!(skin_hash(&a, 40), skin_hash(&a, 60));
     }
 }

@@ -47,19 +47,25 @@ pub(crate) struct PassTargets<'a> {
     pub depth: &'a wgpu::TextureView,
     /// The depth prepass's colour target (the sea mask).
     pub mask: &'a wgpu::TextureView,
+    /// The depth prepass's second colour target: each pixel's motion (ADR 0037).
+    pub velocity: &'a wgpu::TextureView,
     pub color: &'a wgpu::TextureView,
     /// The camera's vertical field of view, when SSAO runs (a frame's, not a probe face's).
     pub ssao_fov: Option<f32>,
     pub sprites: bool,
-    /// Whether see-through items are drawn (a frame's, not a probe face's).
-    pub clear: bool,
+    /// Whether see-through items are drawn (a frame's, not a probe face's), and the reactive
+    /// mask the transparent pass writes beside the colour.
+    pub clear: Option<&'a wgpu::TextureView>,
+    /// Whether the transparent pass is drawn even with no see-through item seen, for the
+    /// sprites to write the reactive mask and for the mask to be cleared (TAA).
+    pub always_clear: bool,
 }
 
 impl PassTargets<'_> {
     /// Whether the transparent pass is drawn over `prep`: the sprites are drawn there, after
     /// the see-through items, rather than in the lit pass.
     pub fn draws_clear(&self, prep: &Prepared) -> bool {
-        self.clear && !prep.clear.is_empty()
+        self.clear.is_some() && (self.always_clear || !prep.clear.is_empty())
     }
 }
 
@@ -415,21 +421,44 @@ impl Renderer {
     ) {
         let batches = &prep.main;
         let first = steps.start == 0;
+        let still = crate::taa::NO_VELOCITY as f64;
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("depth prepass"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: t.mask,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: if first {
-                        wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
-                    } else {
-                        wgpu::LoadOp::Load
+            color_attachments: &[
+                Some(wgpu::RenderPassColorAttachment {
+                    view: t.mask,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: if first {
+                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: wgpu::StoreOp::Store,
                     },
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
+                }),
+                // Where nothing is drawn, no motion of an item's: the resolve takes the
+                // camera's there.
+                Some(wgpu::RenderPassColorAttachment {
+                    view: t.velocity,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: if first {
+                            wgpu::LoadOp::Clear(wgpu::Color {
+                                r: still,
+                                g: still,
+                                b: 0.0,
+                                a: 0.0,
+                            })
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+            ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: t.depth,
                 depth_ops: Some(wgpu::Operations {
@@ -559,12 +588,19 @@ impl Renderer {
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.draw(0..3, 0..1);
         if t.sprites && !t.draws_clear(prep) {
-            self.record_sprites(&mut pass, stats);
+            self.record_sprites(&mut pass, stats, false);
         }
     }
 
-    fn record_sprites(&self, pass: &mut wgpu::RenderPass<'_>, stats: &mut FrameStats) {
-        stats.sprite_runs = self.sprites_gpu.draw(pass, &self.frame_bind_group);
+    fn record_sprites(
+        &self,
+        pass: &mut wgpu::RenderPass<'_>,
+        stats: &mut FrameStats,
+        reactive: bool,
+    ) {
+        stats.sprite_runs = self
+            .sprites_gpu
+            .draw(pass, &self.frame_bind_group, reactive);
         stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
         stats.draw_calls += stats.sprite_runs;
     }
@@ -584,17 +620,35 @@ impl Renderer {
         if steps.start == 0 && prep.refracts {
             self.targets.copy_color(enc);
         }
+        let reactive = t
+            .clear
+            .expect("the transparent pass is drawn with its reactive mask");
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("clear"),
-            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: t.color,
-                resolve_target: None,
-                depth_slice: None,
-                ops: wgpu::Operations {
-                    load: wgpu::LoadOp::Load,
-                    store: wgpu::StoreOp::Store,
-                },
-            })],
+            color_attachments: &[
+                Some(wgpu::RenderPassColorAttachment {
+                    view: t.color,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+                Some(wgpu::RenderPassColorAttachment {
+                    view: reactive,
+                    resolve_target: None,
+                    depth_slice: None,
+                    ops: wgpu::Operations {
+                        load: if steps.start == 0 {
+                            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT)
+                        } else {
+                            wgpu::LoadOp::Load
+                        },
+                        store: wgpu::StoreOp::Store,
+                    },
+                }),
+            ],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
                 view: t.depth,
                 depth_ops: Some(wgpu::Operations {
@@ -632,7 +686,7 @@ impl Renderer {
             }
         }
         if steps.end > batches.len() + 1 && t.sprites {
-            self.record_sprites(&mut pass, stats);
+            self.record_sprites(&mut pass, stats, true);
         }
     }
 }

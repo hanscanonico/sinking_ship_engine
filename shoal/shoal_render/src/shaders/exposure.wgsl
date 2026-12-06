@@ -4,8 +4,16 @@
 struct MeterParams {
     a: vec4<f32>,   // x = min log2 luminance, y = log2 range, z = dt (s), w = snap (1 = adapt at once)
     b: vec4<f32>,   // x = min EV100, y = max EV100, z = compensation (EV), w = speed up (1/s)
-    c: vec4<f32>,   // x = speed down (1/s), y = low percentile, z = high percentile, w = unused
+    c: vec4<f32>,   // x = speed down (1/s), y = low percentile, z = high percentile, w = centre weight
 };
+
+// How many times a pixel counts: 1 at the frame's corners, 1 + the centre weight in its middle,
+// falling off over an ellipse the frame's shape (exposure.rs's `centre_weight`).
+fn centre_weight(uv: vec2<f32>) -> u32 {
+    let d = (uv - 0.5) * 2.0;
+    let fall = clamp(1.0 - dot(d, d) * 0.5, 0.0, 1.0);
+    return 1u + u32(round(mp.c.w * fall * fall));
+}
 @group(0) @binding(0) var hdr: texture_2d<f32>;
 @group(0) @binding(1) var<storage, read_write> hist: array<atomic<u32>, 256>;
 @group(0) @binding(2) var<storage, read_write> state: array<f32, 4>;
@@ -27,7 +35,7 @@ fn build(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocatio
             let t = (log2(lum) - mp.a.x) / mp.a.y;
             bin = u32(clamp(t * 254.0 + 1.0, 1.0, 255.0));
         }
-        atomicAdd(&local_bins[bin], 1u);
+        atomicAdd(&local_bins[bin], centre_weight((vec2<f32>(p) + 0.5) / vec2<f32>(dims)));
     }
     workgroupBarrier();
     let n = atomicLoad(&local_bins[li]);

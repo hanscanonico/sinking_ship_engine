@@ -233,15 +233,25 @@ fn glass_out(i: VsOut, front: bool, base: vec4<f32>, aa_rough: f32) -> vec4<f32>
     return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)), alpha);
 }
 
+// What a see-through face writes: its light over the HDR target, and how much of the pixel it
+// covers into the reactive mask that keeps TAA's history short there (ADR 0037).
+struct ClearOut {
+    @location(0) color: vec4<f32>,
+    @location(1) reactive: vec4<f32>,
+};
+
 @fragment
-fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
+fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
     // What needs the pixel's neighbours, worked out before any branch: the face's footprint
     // (metres a pixel, for the ripples), glass's picture and its anti-aliased roughness.
     let foot = max(length(dpdx(i.world)), length(dpdy(i.world)));
     let base = textureSample(t_base, s_mat, i.uv) * mat.base_color;
     let aa_rough = spec_aa_roughness(normalize(i.normal), mat.params.y);
+    var c: vec4<f32>;
     if (mat.see_absorb.w > SEE_WATER - 0.5) {
-        return water_out(i, front, foot);
+        c = water_out(i, front, foot);
+    } else {
+        c = glass_out(i, front, base, aa_rough);
     }
-    return glass_out(i, front, base, aa_rough);
+    return ClearOut(c, vec4<f32>(c.a));
 }

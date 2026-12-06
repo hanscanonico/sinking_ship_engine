@@ -1,6 +1,6 @@
-//! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, FXAA, cascaded
-//! sun shadows, an analytic sky with SH ambient, height fog, and instanced draws batched by
-//! material and mesh.
+//! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, TAA (FXAA as a
+//! fallback), soft cascaded sun shadows, an analytic sky with SH ambient, height fog, colour
+//! grading, and instanced draws batched by material and mesh.
 
 mod antialias;
 pub mod camera;
@@ -10,34 +10,40 @@ pub mod gpu;
 pub mod lighting;
 mod lights;
 pub mod mesh;
+mod motion;
+pub mod noise;
 pub mod ocean;
 mod overlay;
+pub mod post;
 mod probe;
 mod record;
 mod skinned;
 mod slots;
 mod sprites;
 mod ssao;
+pub mod taa;
 mod targets;
 mod upload;
 
 pub use antialias::Antialias;
 pub use camera::Camera;
-pub use exposure::{ev100_to_exposure, Exposure};
+pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
 pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
+pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
 pub use ssao::SsaoSettings;
+pub use taa::PostFx;
 pub use upload::{Added, BcFormat};
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec3, Vec4};
+use glam::{Mat4, Vec2, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 use targets::{BloomChain, Targets};
@@ -495,7 +501,8 @@ struct GlobalsU {
     shadow_params: [f32; 4],
     screen: [f32; 4],
     clouds: [f32; 4],
-    /// x: `Renderer::clock`.
+    /// x: `Renderer::clock`; y: the frame's place in the TAA sequence, which steps the
+    /// shadows' blue noise (0 without TAA).
     clock: [f32; 4],
 }
 
@@ -526,6 +533,11 @@ struct PostU {
     bloom_strength: f32,
     vignette: f32,
     frame: f32,
+    grain: f32,
+    /// 1 when the grade's table is read.
+    graded: f32,
+    lut_size: f32,
+    pad: f32,
 }
 
 pub(crate) struct GpuMesh {
@@ -566,6 +578,9 @@ struct GlobalsSetup {
     splits: [f32; CASCADES],
     size: (u32, u32),
     capture: bool,
+    /// The projection's jitter in NDC (TAA), and the frame's place in its sequence.
+    jitter: Vec2,
+    noise_frame: f32,
 }
 
 struct Prepared {
@@ -647,9 +662,24 @@ pub struct Renderer {
     pub ssao: SsaoSettings,
     /// The camera's exposure (ADR 0002).
     pub exposure: Exposure,
-    /// The anti-aliasing after the tonemap, read every frame.
+    /// The anti-aliasing, read every frame: TAA by default, FXAA the fallback.
     pub antialias: Antialias,
     fxaa: antialias::Fxaa,
+    taa: taa::Taa,
+    /// The anti-aliasing the last frame had: a switch to TAA starts its history afresh.
+    last_antialias: Antialias,
+    /// The sample of a still being averaged (`capture`), or `None` for a live frame.
+    still: Option<u32>,
+    /// Start the next frame's TAA history and motion afresh (`reset_history`).
+    reset: bool,
+    /// Each pixel's motion's inputs: the cameras, last frame's models, the blue noise.
+    motion: motion::MotionGpu,
+    /// What follows TAA: sharpening, the optional motion blur and depth of field, film grain.
+    pub post_fx: PostFx,
+    /// The colour grade laid over the tonemap's picture (neutral by default; `Grade::NIGHT`
+    /// and `Grade::INTERIOR` for the game to blend between).
+    pub grade: Grade,
+    grade_lut: post::GradeLut,
     exposure_gpu: exposure::ExposureGpu,
     lights_gpu: lights::LightsGpu,
     probe_gpu: probe::ProbeGpu,
@@ -746,15 +776,18 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
     normal
 }
 
-/// The forward PBR shader with its local-light functions, its plating and its windows.
+/// The forward PBR shader with its local-light functions, its plating, its windows, its motion
+/// for TAA and its soft sun shadows.
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/plating.wgsl"),
         include_str!("shaders/ice.wgsl"),
-        include_str!("shaders/window.wgsl")
+        include_str!("shaders/window.wgsl"),
+        include_str!("shaders/motion.wgsl"),
+        include_str!("shaders/shadows.wgsl")
     )
 }
 
@@ -825,7 +858,7 @@ pub(crate) fn sampler_entry(
     }
 }
 
-fn fullscreen_pipeline(
+pub(crate) fn fullscreen_pipeline(
     device: &wgpu::Device,
     label: &str,
     module: &wgpu::ShaderModule,
@@ -928,6 +961,10 @@ impl Renderer {
                 texture_entry(12, wgpu::TextureViewDimension::Cube),
                 uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
                 sampler_entry(14, wgpu::SamplerBindingType::Filtering),
+                // Motion (motion.wgsl) and the shadows' blue noise (ADR 0037).
+                uniform_entry(15, wgpu::ShaderStages::VERTEX),
+                storage_entry(16, wgpu::ShaderStages::VERTEX),
+                texture_entry(17, wgpu::TextureViewDimension::D2),
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -959,6 +996,7 @@ impl Renderer {
                 texture_entry(1, wgpu::TextureViewDimension::D2),
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
                 uniform_entry(3, wgpu::ShaderStages::FRAGMENT),
+                texture_entry(4, wgpu::TextureViewDimension::D3),
             ],
         });
         let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1032,7 +1070,10 @@ impl Renderer {
                 module: &pbr_module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[Some(SEA_MASK_FORMAT.into())],
+                targets: &[
+                    Some(SEA_MASK_FORMAT.into()),
+                    Some(taa::VELOCITY_FORMAT.into()),
+                ],
             }),
             multiview_mask: None,
             cache: None,
@@ -1098,14 +1139,25 @@ impl Renderer {
                 module: &clear_module,
                 entry_point: Some("fs_clear"),
                 compilation_options: Default::default(),
-                targets: &[Some(wgpu::ColorTargetState {
-                    format: HDR_FORMAT,
-                    blend: Some(wgpu::BlendState {
-                        color: premultiplied,
-                        alpha: premultiplied,
+                // The colour, and the cover into TAA's reactive mask.
+                targets: &[
+                    Some(wgpu::ColorTargetState {
+                        format: HDR_FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color: premultiplied,
+                            alpha: premultiplied,
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
                     }),
-                    write_mask: wgpu::ColorWrites::ALL,
-                })],
+                    Some(wgpu::ColorTargetState {
+                        format: taa::REACTIVE_FORMAT,
+                        blend: Some(wgpu::BlendState {
+                            color: premultiplied,
+                            alpha: premultiplied,
+                        }),
+                        write_mask: wgpu::ColorWrites::ALL,
+                    }),
+                ],
             }),
             multiview_mask: None,
             cache: None,
@@ -1313,10 +1365,11 @@ impl Renderer {
             None,
         );
         let bloom_down = bloom_down_first.clone();
-        let additive = wgpu::BlendState {
+        // Each level mixed with the wider one below it by the blend constant (`BLOOM_SCATTER`).
+        let scatter = wgpu::BlendState {
             color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::One,
+                src_factor: wgpu::BlendFactor::Constant,
+                dst_factor: wgpu::BlendFactor::OneMinusConstant,
                 operation: wgpu::BlendOperation::Add,
             },
             alpha: wgpu::BlendComponent::OVER,
@@ -1328,7 +1381,7 @@ impl Renderer {
             &bloom_pl,
             "up",
             HDR_FORMAT,
-            Some(additive),
+            Some(scatter),
         );
 
         // Buffers, samplers and the shadow map.
@@ -1426,6 +1479,14 @@ impl Renderer {
         let lights_gpu = lights::LightsGpu::new(device, &instances);
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
+        let motion = motion::MotionGpu::new(device, &ctx.queue, instance_capacity);
+        let taa = taa::Taa::new(
+            device,
+            &Self::taa_inputs(&targets, &linear_clamp, &exposure_gpu),
+            width,
+            height,
+        );
+        let grade_lut = post::GradeLut::new(device);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -1438,6 +1499,7 @@ impl Renderer {
             &exposure_gpu.state,
             &lights_gpu,
             &probe_gpu,
+            &motion,
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -1448,6 +1510,7 @@ impl Renderer {
             &bloom,
             &linear_clamp,
             &post,
+            &grade_lut,
         );
 
         let ocean_gpu = ocean::OceanGpu::new(
@@ -1499,6 +1562,14 @@ impl Renderer {
             exposure: Exposure::default(),
             antialias: Antialias::default(),
             fxaa,
+            taa,
+            last_antialias: Antialias::default(),
+            still: None,
+            reset: true,
+            motion,
+            post_fx: PostFx::default(),
+            grade: Grade::NEUTRAL,
+            grade_lut,
             exposure_gpu,
             lights_gpu,
             probe_gpu,
@@ -1566,6 +1637,7 @@ impl Renderer {
         exposure_state: &wgpu::Buffer,
         lights: &lights::LightsGpu,
         probe: &probe::ProbeGpu,
+        motion: &motion::MotionGpu,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -1631,8 +1703,61 @@ impl Renderer {
                     binding: 14,
                     resource: wgpu::BindingResource::Sampler(&probe.sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 15,
+                    resource: motion.uniform.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 16,
+                    resource: motion.prev_models.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 17,
+                    resource: wgpu::BindingResource::TextureView(&motion.noise_view),
+                },
             ],
         })
+    }
+
+    /// What TAA's passes read of the screen-sized targets.
+    fn taa_inputs<'a>(
+        targets: &'a Targets,
+        sampler: &'a wgpu::Sampler,
+        exposure: &'a exposure::ExposureGpu,
+    ) -> taa::TaaInputs<'a> {
+        taa::TaaInputs {
+            color: &targets.hdr_view,
+            depth: &targets.depth_view,
+            scene_depth: &targets.scene_depth_view,
+            velocity: &targets.velocity_view,
+            reactive: &targets.reactive_view,
+            sampler,
+            exposure: &exposure.state,
+        }
+    }
+
+    /// The frame's bind group made again over its buffers as they are now.
+    fn remake_frame_bind_group(&mut self) {
+        self.frame_bind_group = Self::make_frame_bind_group(
+            &self.ctx.device,
+            &self.frame_layout,
+            &self.globals,
+            &self.instances,
+            &self.shadow_array_view,
+            &self.shadow_sampler,
+            &self.ssao_gpu.ao_view,
+            &self.linear_clamp,
+            &self.exposure_gpu.state,
+            &self.lights_gpu,
+            &self.probe_gpu,
+            &self.motion,
+        );
+    }
+
+    /// Start TAA's history and each pixel's motion afresh on the next frame: a cut, a jump of
+    /// the eye, a new scene. Nothing else changes.
+    pub fn reset_history(&mut self) {
+        self.reset = true;
     }
 
     fn make_shadow_bind_groups(
@@ -1696,6 +1821,7 @@ impl Renderer {
         bloom: &BloomChain,
         sampler: &wgpu::Sampler,
         post: &wgpu::Buffer,
+        grade: &post::GradeLut,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tonemap"),
@@ -1716,6 +1842,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 3,
                     resource: post.as_entire_binding(),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 4,
+                    resource: wgpu::BindingResource::TextureView(&grade.view),
                 },
             ],
         })
@@ -1780,6 +1910,7 @@ impl Renderer {
             &self.bloom,
             &self.linear_clamp,
             &self.post,
+            &self.grade_lut,
         );
         self.fxaa.resize(device, width, height);
         self.ssao_gpu.resize(
@@ -1791,19 +1922,13 @@ impl Renderer {
         );
         self.exposure_gpu
             .resize(device, &self.targets.hdr_view, width, height);
-        self.frame_bind_group = Self::make_frame_bind_group(
+        self.taa.resize(
             device,
-            &self.frame_layout,
-            &self.globals,
-            &self.instances,
-            &self.shadow_array_view,
-            &self.shadow_sampler,
-            &self.ssao_gpu.ao_view,
-            &self.linear_clamp,
-            &self.exposure_gpu.state,
-            &self.lights_gpu,
-            &self.probe_gpu,
+            &Self::taa_inputs(&self.targets, &self.linear_clamp, &self.exposure_gpu),
+            width,
+            height,
         );
+        self.remake_frame_bind_group();
     }
 
     pub fn add_mesh(&mut self, mesh: &MeshData) -> MeshHandle {
@@ -2016,12 +2141,14 @@ impl Renderer {
         self.jobs = pool;
     }
 
-    /// Sort the items into batches and fill the instance buffer.
+    /// Sort the items into batches and fill the instance buffer; with `motion` (a frame's, not
+    /// a probe face's), last frame's models beside the instances the depth prepass draws.
     fn prepare_instances(
         &mut self,
         items: &[DrawItem],
         faces: &[lights::FaceJob],
         stats: &mut FrameStats,
+        motion: bool,
     ) -> Prepared {
         // One parallel pass over the items: bounding sphere, which passes see it (bit 0 the
         // camera, bit 1 + c shadow cascade c) and its instance data.
@@ -2181,6 +2308,8 @@ impl Renderer {
             (slots, batches)
         });
         mark("passes");
+        // The camera's instances, first in the buffer: what the depth prepass draws.
+        let main_len = passes[0].0.len();
         // A shadow pass draws depth only, so its draws may go in any order: by mesh, the
         // parts of one `add_mesh_parts` (sharing buffers) follow one another and are bound
         // once (ADR 0018).
@@ -2288,27 +2417,28 @@ impl Renderer {
                 }),
             }
         }
+        let skin_models: Vec<[[f32; 4]; 4]> = skin_instances.iter().map(|i| i.model).collect();
+        let skin_hash = skinned::skin_hash(
+            sk.iter().filter(|it| self.materials.live(it.material.0)),
+            self.skin.pending_palette.len(),
+        );
         self.skin.pending = sk;
-        self.skin.upload_palette(&self.ctx.device, &self.ctx.queue);
+        let skin_prev = self.skin.upload_palette(
+            &self.ctx.device,
+            &self.ctx.queue,
+            skin_hash,
+            &skin_models,
+            motion,
+        );
         let total = sources.len() + skin_instances.len();
         let needed = total.max(1) as u64;
         if needed > self.instance_capacity {
             self.instance_capacity = needed.next_power_of_two();
             let device = &self.ctx.device;
             self.instances = Self::make_instance_buffer(device, self.instance_capacity);
-            self.frame_bind_group = Self::make_frame_bind_group(
-                device,
-                &self.frame_layout,
-                &self.globals,
-                &self.instances,
-                &self.shadow_array_view,
-                &self.shadow_sampler,
-                &self.ssao_gpu.ao_view,
-                &self.linear_clamp,
-                &self.exposure_gpu.state,
-                &self.lights_gpu,
-                &self.probe_gpu,
-            );
+            self.motion.grow(device, self.instance_capacity);
+            self.remake_frame_bind_group();
+            let device = &self.ctx.device;
             self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
                 device,
                 &self.lights_gpu.face_layout,
@@ -2353,6 +2483,28 @@ impl Renderer {
             let mut skinned = skinned;
             skinned.copy_from_slice(bytemuck::cast_slice(&skin_instances));
         }
+        if motion {
+            // Last frame's model of each instance the prepass draws: its item's, found by its
+            // place in the list when the list is last frame's (ADR 0037).
+            let same = !self.reset && self.motion.same_items(hash, items.len());
+            let order = &self.order_cache.1;
+            let last = self.motion.last_models();
+            let prev: Vec<[[f32; 4]; 4]> = sources[..main_len]
+                .iter()
+                .map(|&k| {
+                    let i = order[k as usize] as usize;
+                    motion::prev_model(same, last, seen[k as usize].inst.model, i)
+                })
+                .collect();
+            self.motion.write_models(&self.ctx.queue, 0, &prev);
+            self.motion
+                .write_models(&self.ctx.queue, sources.len(), &skin_prev);
+            let models = items
+                .iter()
+                .map(|it| it.transform.to_cols_array_2d())
+                .collect();
+            self.motion.keep_items(hash, models);
+        }
         mark("written");
         if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
@@ -2386,7 +2538,22 @@ impl Renderer {
         sh
     }
 
-    fn write_globals(&mut self, cam: &Camera, light: &Lighting) {
+    /// The globals and the motion uniform for a frame seen by `cam`, its projection jittered
+    /// under TAA (the sample of a still, or the frame's place in the live sequence); returns what
+    /// TAA's passes need of it.
+    fn write_globals(&mut self, cam: &Camera, light: &Lighting) -> taa::TaaFrame {
+        let taa_on = self.antialias == Antialias::Taa;
+        let jitter = match (taa_on, self.still) {
+            (false, _) => Vec2::ZERO,
+            (true, Some(k)) => taa::jitter(k),
+            (true, None) => taa::frame_jitter(self.frame),
+        };
+        let noise_frame = match (taa_on, self.still) {
+            (false, _) => 0,
+            (true, Some(k)) => k,
+            (true, None) => (self.frame % 64) as u32,
+        };
+        let ndc = taa::jitter_ndc(jitter, self.width, self.height);
         let aspect = self.width as f32 / self.height as f32;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
         let sun = light.sun_dir.normalize();
@@ -2407,15 +2574,32 @@ impl Renderer {
                 splits: [splits[0], splits[1], splits[2], splits[3]],
                 size: (self.width, self.height),
                 capture: false,
+                jitter: ndc,
+                noise_frame: noise_frame as f32,
             },
             light,
         );
+        let vp = self.view_proj;
+        let prev = self.motion.write_camera(&self.ctx.queue, vp);
+        taa::TaaFrame {
+            inv_view_proj: taa::jittered(vp, ndc).inverse(),
+            view_proj: vp,
+            prev_view_proj: prev,
+            jitter,
+            still: self.still,
+            reset: self.reset,
+            sea: self.ocean.is_some(),
+            near: cam.near,
+        }
     }
 
     fn write_globals_raw(&mut self, setup: &GlobalsSetup, light: &Lighting) {
         self.sun_casts = light.sun_color.max_element() > 1e-3;
+        // Culling and the cascades see the unjittered projection; the passes draw with the
+        // jittered one.
         let vp = setup.proj * setup.view;
         self.view_proj = vp;
+        let jvp = taa::jittered(vp, setup.jitter);
         self.eye = setup.position;
         let sun = light.sun_dir.normalize();
         let mut cascade_vp = [[[0.0; 4]; 4]; CASCADES];
@@ -2431,8 +2615,8 @@ impl Renderer {
         let sh = self.sky_sh(light);
         let (w, h) = setup.size;
         let g = GlobalsU {
-            view_proj: vp.to_cols_array_2d(),
-            inv_view_proj: vp.inverse().to_cols_array_2d(),
+            view_proj: jvp.to_cols_array_2d(),
+            inv_view_proj: jvp.inverse().to_cols_array_2d(),
             view: setup.view.to_cols_array_2d(),
             camera_pos: setup.position.extend(self.time).into(),
             sun_dir: sun.extend(light.sun_angular_radius).into(),
@@ -2464,17 +2648,26 @@ impl Renderer {
                 light.cloud_height,
                 light.cloud_wind,
             ],
-            clock: [self.clock, 0.0, 0.0, 0.0],
+            clock: [self.clock, setup.noise_frame, 0.0, 0.0],
         };
         self.ctx
             .queue
             .write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
+        self.grade_lut.write(&self.ctx.queue, &self.grade);
         let p = PostU {
             // Luminance arrives pre-exposed (ADR 0002).
             exposure: 1.0,
             bloom_strength: light.bloom_strength,
             vignette: light.vignette,
-            frame: (self.frame % 1024) as f32,
+            // A still's grain and dither are the same however many frames came before it.
+            frame: match self.still {
+                Some(_) => 0.0,
+                None => (self.frame % 1024) as f32,
+            },
+            grain: self.post_fx.grain.max(0.0),
+            graded: if self.grade.is_neutral() { 0.0 } else { 1.0 },
+            lut_size: post::LUT_SIZE as f32,
+            pad: 0.0,
         };
         self.ctx
             .queue
@@ -2526,6 +2719,8 @@ impl Renderer {
                     splits: [1.0e9; CASCADES],
                     size: (PROBE_SIZE, PROBE_SIZE),
                     capture: true,
+                    jitter: Vec2::ZERO,
+                    noise_frame: 0.0,
                 },
                 light,
             );
@@ -2541,16 +2736,18 @@ impl Renderer {
                 PROBE_SIZE,
                 PROBE_SIZE,
             );
-            let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+            let prep = self.prepare_instances(items, &lf.faces, &mut stats, false);
             let targets = record::PassTargets {
                 faces: &lf.faces,
                 cascades: 1,
                 depth: &self.probe_gpu.depth_view,
                 mask: &self.probe_gpu.mask_view,
+                velocity: &self.probe_gpu.velocity_view,
                 color: self.probe_gpu.face_view(face),
                 ssao_fov: None,
                 sprites: false,
-                clear: false,
+                clear: None,
+                always_clear: false,
             };
             let plan = record::Plan::new(&prep, &targets, 0, |a, b| self.same_buffers(a, b));
             let runs = plan.runs(self.record_jobs, self.jobs.threads());
@@ -2574,9 +2771,24 @@ impl Renderer {
         a.vertices == b.vertices && a.indices == b.indices
     }
 
-    /// Exposure metering, bloom, the tonemap and the anti-aliasing to `output`, once the HDR
-    /// target is drawn.
-    fn encode_tail(&mut self, enc: &mut wgpu::CommandEncoder, output: &wgpu::TextureView, dt: f32) {
+    /// TAA (its resolve and finishing pass, over the HDR target), exposure metering, bloom, the
+    /// tonemap and FXAA to `output`, once the HDR target is drawn.
+    fn encode_tail(
+        &mut self,
+        enc: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        dt: f32,
+        taa_frame: &taa::TaaFrame,
+    ) {
+        if self.antialias == Antialias::Taa {
+            self.taa.write(
+                &self.ctx.queue,
+                taa_frame,
+                &self.post_fx,
+                (self.width, self.height),
+            );
+            self.taa.encode(enc, &self.targets.hdr_view);
+        }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt);
 
@@ -2619,6 +2831,12 @@ impl Renderer {
                 ..Default::default()
             });
             pass.set_pipeline(&self.bloom_up);
+            pass.set_blend_constant(wgpu::Color {
+                r: post::BLOOM_SCATTER,
+                g: post::BLOOM_SCATTER,
+                b: post::BLOOM_SCATTER,
+                a: post::BLOOM_SCATTER,
+            });
             pass.set_bind_group(0, &self.bloom.up_groups[i], &[]);
             pass.draw(0..3, 0..1);
         }
@@ -2660,7 +2878,16 @@ impl Renderer {
         let clock = std::time::Instant::now();
         let mut marks: Vec<(&str, f64)> = Vec::new();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
-        self.write_globals(cam, light);
+        // A switch into TAA, or a cut, starts its history and the motion afresh.
+        if self.antialias != self.last_antialias {
+            self.reset |= self.antialias == Antialias::Taa;
+            self.last_antialias = self.antialias;
+        }
+        if self.reset {
+            self.motion.forget();
+            self.skin.forget_motion();
+        }
+        let taa_frame = self.write_globals(cam, light);
         self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
         mark("globals");
         let now = std::time::Instant::now();
@@ -2686,7 +2913,8 @@ impl Renderer {
         stats.shadow_faces_drawn = lf.faces.len() as u32;
         mark("lights");
         let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
-        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+        let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
+        self.reset = false;
         mark("prepared");
         {
             let views: Vec<Option<&wgpu::TextureView>> =
@@ -2703,7 +2931,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame tail"),
             });
-        self.encode_tail(&mut tail, output, dt);
+        self.encode_tail(&mut tail, output, dt, &taa_frame);
         mark("tail");
 
         // Every pass that draws the items, cut into runs recorded in parallel (ADR 0018).
@@ -2712,10 +2940,14 @@ impl Renderer {
             cascades: CASCADES,
             depth: &self.targets.depth_view,
             mask: &self.targets.sea_mask_view,
+            velocity: &self.targets.velocity_view,
             color: &self.targets.hdr_view,
             ssao_fov: Some(cam.fov_y),
             sprites: true,
-            clear: true,
+            clear: Some(&self.targets.reactive_view),
+            // Under TAA the transparent pass is always drawn: the sprites write the reactive
+            // mask there, and it is cleared there.
+            always_clear: self.antialias == Antialias::Taa,
         };
         let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len(), |a, b| {
             self.same_buffers(a, b)
@@ -2911,7 +3143,28 @@ impl Renderer {
             let (cmds, _) = self.encode(items, cam, light, &view);
             self.ctx.queue.submit(cmds);
         }
+        // Under TAA a still is the average of `SHOT_SAMPLES` frames of its instant, each
+        // jittered by the next offset, the exposure held: the same picture on every run, however
+        // many frames came before it (ADR 0037).
+        let samples = if self.antialias == Antialias::Taa {
+            taa::SHOT_SAMPLES
+        } else {
+            1
+        };
+        self.exposure_gpu.hold = true;
+        for k in 0..samples - 1 {
+            self.still = Some(k);
+            self.reset |= k == 0;
+            let (cmds, _) = self.encode(items, cam, light, &view);
+            self.ctx.queue.submit(cmds);
+        }
+        self.still = (samples > 1).then_some(samples - 1);
+        self.reset |= samples == 1 && self.antialias == Antialias::Taa;
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
+        self.still = None;
+        self.exposure_gpu.hold = false;
+        // The live frames after it start their history afresh.
+        self.reset = true;
         let over = self.overlay_commands(&view, overlay);
         let row = (w * 4).div_ceil(256) * 256;
         let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
