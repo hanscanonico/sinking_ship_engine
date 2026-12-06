@@ -767,7 +767,7 @@ impl Play {
             }
             r.record_added();
             self.body = ship_items(r, &self.config.ship, &paints);
-            let (fittings, hinged, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+            let (fittings, hinged, daylight) = fittings(r, &self.config, &self.pool);
             self.fittings = Some(far::FarFittings::of(r, fittings));
             self.swinging = Some(swinging::Swinging::new(hinged));
             self.daylight = Some(daylight);
@@ -915,13 +915,12 @@ fn ship_items(
 
 /// Her fittings dressed from the model kit (baked into the asset cache the first time): those
 /// drawn still, and those that swing on hinges (`fitted::Fitted::hinged`).
-/// Her panes show the day of a sun so high, and light her rooms by it.
+/// Her panes show the day as the frame's light has it (ADR 0034), and light her rooms by it.
 #[allow(clippy::type_complexity)]
 fn fittings(
     r: &mut Renderer,
     config: &MatchConfig,
     pool: &JobPool,
-    sun: f32,
 ) -> (
     Vec<DrawItem>,
     Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
@@ -937,7 +936,7 @@ fn fittings(
         fitted::spread_on(pool),
     );
     let gathered_in = t.elapsed();
-    let mut gpu = kit::KitGpu::new(r, &kit, drawing::window_daylight::nits(sun));
+    let mut gpu = kit::KitGpu::new(r, &kit);
     let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
     println!(
         "fittings: {:?}, {} meshes, {} sets apart, {} items swinging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
