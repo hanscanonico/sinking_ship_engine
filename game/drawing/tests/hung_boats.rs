@@ -6,7 +6,8 @@
 mod common;
 
 use drawing::boat_fittings;
-use drawing::fittings::EveryPart;
+use drawing::fittings::{EveryPart, Fittings};
+use drawing::hinge_swing::{Swing, STEP};
 use drawing::hung_boats::{self as hung, plumb, swing_step};
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -147,4 +148,66 @@ fn a_lurch_sets_a_boat_swinging_and_it_settles() {
             "never in past where it lies against her"
         );
     }
+}
+
+/// A boat on its hinge (what the client swings) comes to rest plumb as `plumb` has it, out over
+/// her low side and in on her high side no further than her side lets it; a lurch sets it
+/// swinging and it settles there again.
+#[test]
+fn a_boat_on_its_hinge_settles_plumb_and_lies_against_her_past_her_limit() {
+    let steamer = common::ship("steamer");
+    for run in hung::runs(&steamer) {
+        let hinge = hung::hinge(&run, run.boats[0]);
+        for heel in [-25.0f64, -10.0, 0.0, 10.0, 25.0] {
+            let list = heel * PI / 180.0;
+            let down = Vec3::new(0.0, -list.cos(), list.sin());
+            let felt = glam::Vec3::new(0.0, -list.cos() as f32, list.sin() as f32) * 9.8;
+            let plumb = plumb(down, run.side, run.limit) as f32;
+            assert!(
+                (hinge.hangs(felt) - plumb).abs() < 1e-4,
+                "side {} at {heel}°: {} against {plumb}",
+                run.side,
+                hinge.hangs(felt)
+            );
+            let mut swing = Swing::default();
+            let mut most = 0f32;
+            for _ in 0..(40.0 / STEP) as i32 {
+                swing.step(&hinge, |_| felt);
+                most = most.max((swing.angle - plumb).abs());
+            }
+            assert!(
+                (swing.angle - plumb).abs() < 0.01,
+                "settled: {}",
+                swing.angle
+            );
+            assert!(most < 1.0, "bounded: {most}");
+        }
+    }
+}
+
+/// Set down among her fittings, a boat's hull, cover, blocks and falls swing on its hinge and
+/// its davits' bars stand on her.
+#[test]
+fn her_hung_boats_are_dressed_with_their_hinges() {
+    let steamer = common::ship("steamer");
+    let mut fittings = Fittings::new(&EveryPart, &steamer, None);
+    hung::dress(&mut fittings);
+    let boats: usize = hung::runs(&steamer).iter().map(|r| r.boats.len()).sum();
+    let hinged = fittings
+        .placements
+        .iter()
+        .filter(|p| p.hinge.is_some())
+        .count();
+    assert_eq!(fittings.placements.len(), boats * 8);
+    assert_eq!(
+        hinged,
+        boats * 6,
+        "the boat, its cover, two blocks and two falls"
+    );
+    let pins: std::collections::BTreeSet<[u32; 3]> = fittings
+        .placements
+        .iter()
+        .filter_map(|p| p.hinge.map(|h| h.pin.to_array().map(f32::to_bits)))
+        .collect();
+    assert_eq!(pins.len(), boats, "a hinge to each boat");
 }

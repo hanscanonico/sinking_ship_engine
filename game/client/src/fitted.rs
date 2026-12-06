@@ -31,6 +31,12 @@
 //! What is set down apart (`Fittings::aparts`: a pane's broken look) comes back apart, by name,
 //! for its owner to show.
 //!
+//! **Apart where it swings.** A placement on a hinge (`Placement::hinge`: a door's leaf) is
+//! always an item of a shared mesh — its piece's, its full place (scale and all) its item's
+//! transform, where it is not a shape shared anyway — so it can be drawn turned about its hinge
+//! (`swinging`) and still share its draw with every other leaf of its kind. Those items come
+//! back on their own with their hinges (`Fitted::hinged`), not among the items drawn still.
+//!
 //! Not drawn yet: her signs' lettering (`Fittings::signs`), which waits for the kit's letters
 //! (`Kit::letters`, C1's `SignFont`).
 
@@ -38,6 +44,7 @@
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad};
+use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
 use drawing::paint::Finish;
@@ -90,6 +97,8 @@ pub struct Instance {
     pub place: Mat4,
     /// Drawn as a wire (`fittings::WIRES`).
     pub wire: bool,
+    /// The hinge it swings on, drawn turned about it (`Placement::hinge`).
+    pub hinge: Option<Hinge>,
 }
 
 /// A stretch of her baked fittings and the way it is drawn (Unity's gathering key).
@@ -378,6 +387,11 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             Form::Shaped(scale, _) if !shared(part, scale) => Form::Baked,
             other => other,
         };
+        // What swings on a hinge moves: never baked, its piece's mesh drawn at its full place.
+        let form = match form {
+            Form::Baked if p.hinge.is_some() => Form::Plain,
+            other => other,
+        };
         match form {
             Form::Plain => out.plain += 1,
             Form::Shaped(..) => out.shaped += 1,
@@ -403,6 +417,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 inside: p.inside,
                 place,
                 wire: matches!(form, Form::Wire),
+                hinge: p.hinge,
             };
             match form {
                 Form::Plain | Form::Wire => {
@@ -529,12 +544,14 @@ fn gather_quad(out: &mut Gathered, quad: &Quad) {
         .append(quad.finish, corners, &triangles);
 }
 
-/// Her fittings drawn: items in her ship space (the frame multiplies each by her pose), and
-/// what is set down apart by name, hidden until its owner shows it.
+/// Her fittings drawn: items in her ship space (the frame multiplies each by her pose), what
+/// is set down apart by name, hidden until its owner shows it, and what swings on a hinge, each
+/// item with its hinge (drawn by `swinging`).
 #[derive(Clone, Debug, Default)]
 pub struct Fitted {
     pub items: Vec<DrawItem>,
     pub aparts: BTreeMap<String, Vec<DrawItem>>,
+    pub hinged: Vec<(Hinge, DrawItem)>,
 }
 
 /// What was gathered put on the GPU: each instance an item of its piece's or shape's shared
@@ -542,7 +559,8 @@ pub struct Fitted {
 /// with an item to each finish. On the render thread.
 pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gathered) -> Fitted {
     let mut items = Vec::with_capacity(gathered.instances.len() + gathered.chunks.len() * 4);
-    upload_into(r, gpu, kit, gathered, &mut items);
+    let mut hinged = Vec::new();
+    upload_into(r, gpu, kit, gathered, &mut items, Some(&mut hinged));
     let aparts = gathered
         .aparts
         .iter()
@@ -552,7 +570,11 @@ pub fn upload(r: &mut Renderer, gpu: &mut KitGpu, kit: &ModelKit, gathered: &Gat
             (name.clone(), items)
         })
         .collect();
-    Fitted { items, aparts }
+    Fitted {
+        items,
+        aparts,
+        hinged,
+    }
 }
 
 /// What an apart gathered, and what it set down apart in turn: Unity hung those under it, shown
@@ -564,7 +586,7 @@ fn upload_with_aparts(
     gathered: &Gathered,
     items: &mut Vec<DrawItem>,
 ) {
-    upload_into(r, gpu, kit, gathered, items);
+    upload_into(r, gpu, kit, gathered, items, None);
     for deeper in gathered.aparts.values() {
         upload_with_aparts(r, gpu, kit, deeper, items);
     }
@@ -576,6 +598,7 @@ fn upload_into(
     kit: &ModelKit,
     gathered: &Gathered,
     items: &mut Vec<DrawItem>,
+    mut hinged: Option<&mut Vec<(Hinge, DrawItem)>>,
 ) {
     for i in &gathered.instances {
         let mesh = match i.mesh {
@@ -585,11 +608,13 @@ fn upload_into(
                 gpu.shape(r, key, &shape.vertices, &shape.indices)
             }
         };
-        items.push(
-            DrawItem::new(mesh, gpu.material(i.finish, i.casts), i.place)
-                .with_layers(layers(i.inside))
-                .with_wire(i.wire),
-        );
+        let item = DrawItem::new(mesh, gpu.material(i.finish, i.casts), i.place)
+            .with_layers(layers(i.inside))
+            .with_wire(i.wire);
+        match (i.hinge, hinged.as_deref_mut()) {
+            (Some(hinge), Some(hinged)) => hinged.push((hinge, item)),
+            _ => items.push(item),
+        }
     }
     for (key, chunk) in &gathered.chunks {
         if chunk.finishes.is_empty() {
@@ -635,8 +660,9 @@ pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
 }
 
 /// Her whole set of fittings dressed with the kit (`ship_fittings::dress_beside`, families
-/// spread by `spread`) and gathered: the CPU's half of dressing her (then [`upload`] on the render thread), for any thread (a
-/// `shoal_jobs::Task` at load).
+/// spread by `spread`), her boats hung from their davits after them (`hung_boats`: Unity hung
+/// those apart from her fittings, under her node), and gathered: the CPU's half of dressing her
+/// (then [`upload`] on the render thread), for any thread (a `shoal_jobs::Task` at load).
 pub fn gather_ship<'a>(
     layout: &'a Arc<ShipLayout>,
     kit: &'a ModelKit,
@@ -649,6 +675,8 @@ pub fn gather_ship<'a>(
         fittings = fittings.with_rules(rules);
     }
     ship_fittings::dress_beside(&mut fittings, spread);
+    fittings.family = "HungBoats";
+    drawing::hung_boats::dress(&mut fittings);
     let shell = shell_of(layout);
     let fit = shell
         .as_ref()
@@ -849,6 +877,7 @@ mod tests {
             fit_to_shell: false,
             probe: Vec3::ZERO,
             family: "",
+            hinge: None,
         };
         assert!(p.mirrored());
         let Form::Shaped(scale, rigid) = form(anchor, &p, None) else {
@@ -952,11 +981,76 @@ mod tests {
         }
     }
 
+    /// Her doors' leaves swing on their hinges: every one an instance of a shared mesh with
+    /// its hinge, none baked, and the leaves of all her doors drawn with few meshes between them.
+    #[test]
+    fn her_leaves_come_back_hinged_and_share_their_meshes() {
+        let kit = kit();
+        for name in ["steamer", "titanic"] {
+            let layout = ship(name);
+            let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+            let part_of = |i: &Instance| match i.mesh {
+                MeshKey::Piece(p) => p.part,
+                MeshKey::Shape(s) => s.part,
+            };
+            let leaves: Vec<u32> = ["wood_leaf", "steel_leaf"]
+                .iter()
+                .filter_map(|part| kit.part(part).map(|p| p as u32))
+                .collect();
+            let boats: Vec<u32> = [drawing::boat_fittings::BOAT, drawing::boat_fittings::DAVIT]
+                .iter()
+                .filter_map(|part| kit.part(part).map(|p| p as u32))
+                .collect();
+            let hinged: Vec<&Instance> = g
+                .instances
+                .iter()
+                .filter(|i| i.hinge.is_some() && leaves.contains(&part_of(i)))
+                .collect();
+            assert!(!hinged.is_empty(), "{name}'s doors swing");
+            assert!(
+                g.instances
+                    .iter()
+                    .filter(|i| leaves.contains(&part_of(i)))
+                    .all(|i| i.hinge.is_some()),
+                "{name}: every leaf of hers swings"
+            );
+            assert!(
+                g.instances
+                    .iter()
+                    .filter(|i| i.hinge.is_some())
+                    .all(|i| leaves.contains(&part_of(i)) || boats.contains(&part_of(i))),
+                "{name}: her leaves and her hung boats alone swing"
+            );
+            // The shapes shared anyway (a size of leaf used often) and the leaf's own pieces,
+            // drawn at every other size: never a mesh to each door.
+            let meshes: std::collections::BTreeSet<MeshKey> =
+                hinged.iter().map(|i| i.mesh).collect();
+            let pieces = meshes
+                .iter()
+                .filter(|m| matches!(m, MeshKey::Piece(_)))
+                .count();
+            println!(
+                "{name}: {} leaf items, {} meshes, {pieces} of them pieces",
+                hinged.len(),
+                meshes.len()
+            );
+            assert!(
+                pieces <= 16,
+                "{name}: {pieces} pieces' meshes for her leaves"
+            );
+            assert!(
+                meshes.len() <= 48,
+                "{name}: {} meshes for her leaves",
+                meshes.len()
+            );
+        }
+    }
+
     const STEAMER: Counts = Counts {
-        placements: 2247,
-        instances: 2154,
-        instanced_triangles: 425_722,
-        shape_triangles: 14_980,
+        placements: 2279,
+        instances: 2186,
+        instanced_triangles: 450_746,
+        shape_triangles: 16_092,
         chunk_items: 39,
         baked_triangles: 54_960,
     };

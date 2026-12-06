@@ -12,11 +12,18 @@
 //! here closes or widens a way: the frame stands on the wall round the gap, and the leaf where
 //! no body's centre can come. The sizes are the models' (tools/models/doors.py).
 //!
+//! A leaf lying open is hung on its pins (`hinge`, `Placement::hinge`): as she lists toward the
+//! room it lies in, or lurches, it swings off the wall it lies on — no further than SWING_OFF,
+//! clear of where a body's centre comes — and knocks back against it as she comes back. Only
+//! those: a watertight door's leaf, which the match shuts, slides as the pose says.
+//!
 //! **Client glue.** `slide` gives a watertight leaf's place as a matrix in her ship space; the
-//! client sets its node's transform from it.
+//! client sets its node's transform from it. A leaf's placement carries its hinge; the client
+//! draws it turned about it (`hinge_swing`).
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
+use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
@@ -50,6 +57,10 @@ pub const BAND: f32 = 0.06;
 /// How far a leaf stands open, in degrees, and how far off the wall its far edge then comes at the most.
 pub const OPEN_DEG: f32 = 176.0;
 pub const LEAF_OFF: f64 = 0.2;
+
+/// How far off its wall a leaf's far edge comes at the most as it swings with her (`hinge`):
+/// short of where a body's centre comes (the rules' body radius, 0.4).
+pub const SWING_OFF: f64 = 0.3;
 
 /// A wall is a box no thicker than this, a doorway a gap in it between these widths and at least so high.
 pub const WALL_THICK: f64 = 0.3;
@@ -581,7 +592,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
     let across = along * swung.cos() + outward * swung.sin();
     let facing = outward * swung.cos() - along * swung.sin();
     let inside = fittings.inside(corner + outward * 0.3 + GVec3::Y);
-    fittings.add_coated(
+    fittings.add_hinged(
         if wood { "wood_leaf" } else { "steel_leaf" },
         stand_scaled(pin, across, facing, GVec3::Y, scale),
         inside,
@@ -593,6 +604,7 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
             },
             ..Coats::default()
         },
+        hinge(pin, along, outward, width, wood),
     );
     if !wood {
         for height in [0.38f32, 1.72] {
@@ -608,6 +620,30 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
             );
         }
     }
+}
+
+/// The hinge a leaf lying open swings on as she moves (`hinge_swing`): upright in her frame
+/// through its pin, from against the wall it lies on (where it was set down) off it till its
+/// far edge stands SWING_OFF off the wall. `along` is the way from its jamb into the doorway,
+/// `outward` off the wall's face into the room it lies in.
+pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -> Hinge {
+    let swung = OPEN_DEG.to_radians();
+    let across = along * swung.cos() + outward * swung.sin();
+    let off_wall = along * swung.sin() - outward * swung.cos();
+    let axis = across.cross(off_wall).normalize();
+    let pin_out = if wood { WOOD_PIN_OUT } else { PIN_OUT };
+    let reach = ((SWING_OFF - pin_out as f64) / width)
+        .clamp(0.0, 1.0)
+        .asin() as f32;
+    let high = (reach - (std::f32::consts::PI - swung)).max(0.0);
+    Hinge::leaf(
+        pin,
+        axis,
+        across * width as f32,
+        0.0,
+        high,
+        hinge_swing::DOOR,
+    )
 }
 
 /// Whether a leaf may lie over a rectangle of a floor: floor under all of it, and nothing
@@ -842,5 +878,64 @@ fn same_line(a: &ShipBlocker, b: &ShipBlocker, along_x: bool) -> bool {
     } else {
         (a.area.position.x - b.area.position.x).abs() < NEAR
             && (a.area.end().x - b.area.end().x).abs() < NEAR
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::hinge_swing::{Swing, STEP};
+
+    /// A wooden leaf 0.8 m wide hung at the origin, its doorway along +x from its jamb, lying
+    /// open on a wall whose face is WOOD_PIN_OUT behind its pin, the room toward +z: the hinge,
+    /// and its far edge as set down.
+    fn leaf() -> (Hinge, GVec3) {
+        let pin = GVec3::ZERO;
+        let hinge = hinge(pin, GVec3::X, GVec3::Z, 0.8, true);
+        let swung = OPEN_DEG.to_radians();
+        let edge = pin + (GVec3::X * swung.cos() + GVec3::Z * swung.sin()) * 0.8;
+        (hinge, edge)
+    }
+
+    fn off_wall(point: GVec3) -> f64 {
+        point.z as f64 + WOOD_PIN_OUT as f64
+    }
+
+    #[test]
+    fn a_leaf_swings_off_its_wall_no_further_than_it_may() {
+        let (hinge, edge) = leaf();
+        assert!(
+            (hinge.axis.y.abs() - 1.0).abs() < 1e-5,
+            "upright in her frame"
+        );
+        assert_eq!(hinge.low, 0.0, "it lies against its wall as set down");
+        assert!(hinge.high > 0.1 && hinge.high < 0.5, "{}", hinge.high);
+        let farthest = hinge.turned(hinge.high).transform_point3(edge);
+        assert!(
+            (off_wall(farthest) - SWING_OFF).abs() < 1e-3,
+            "its far edge at the most SWING_OFF off: {}",
+            off_wall(farthest)
+        );
+        assert!(off_wall(edge) < off_wall(farthest));
+    }
+
+    #[test]
+    fn a_list_toward_the_room_swings_it_out_and_one_toward_the_wall_holds_it_there() {
+        let (hinge, _) = leaf();
+        let listed = |toward_room: f32| {
+            let turn = glam::Quat::from_rotation_x(toward_room.to_radians());
+            turn.inverse() * GVec3::NEG_Y * crate::flotsam::GRAVITY
+        };
+        assert!(listed(6.0).z > 0.0, "downhill toward the room");
+        let mut swing = Swing::default();
+        for _ in 0..(5.0 / STEP) as i32 {
+            swing.step(&hinge, |_| listed(6.0));
+        }
+        assert_eq!(swing.angle, hinge.high, "out against its stop");
+        for _ in 0..(5.0 / STEP) as i32 {
+            swing.step(&hinge, |_| listed(-6.0));
+        }
+        assert_eq!(swing.angle, 0.0, "back against its wall");
+        assert!(swing.still());
     }
 }

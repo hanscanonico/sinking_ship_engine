@@ -12,13 +12,17 @@
 //! BoatFittings'. Drawn only: no rule reads where a boat hangs (D6).
 //!
 //! Unity hung them as GameObjects under her node, each run's under a node swung by its
-//! BoatSwing. Here `hang` hands the client each run with its pieces, each placed in her ship
-//! space and marked whether it swings with the run (about `Run::pivot`, by `swing_step`) or
-//! stands on her; every piece is drawn out in the open air.
+//! BoatSwing. Here `hang` hands each run with its pieces, each placed in her ship space and
+//! marked whether it swings with the run (about `Run::pivot`) or stands on her; every piece is
+//! drawn out in the open air. `dress` sets them down among her fittings, what swings on the
+//! hinge of its boat (`hinge`: a pendulum about the line through its davits' heads, its weight
+//! at the boat's middle, stopped by her side as `plumb` is), which the client swings as her
+//! motion pulls it (`hinge_swing`); `swing_step` is Unity's BoatSwing as it stepped a run.
 
 use crate::axes;
 use crate::boat_fittings;
-use crate::fittings::{stand_scaled, Kit};
+use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
+use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
@@ -76,6 +80,10 @@ pub const DAMPING: f64 = 2.2;
 
 /// The longest step it is swung by at once, in seconds: a frame that stalls does not fling it.
 pub const LONGEST_STEP: f64 = 0.05;
+
+/// How far out over her side a boat swings at the most, in radians off her own down: past
+/// any list she floats at.
+pub const OUT_MOST: f32 = 1.05;
 
 /// A run of boats on one side of a deck.
 #[derive(Clone, Debug, PartialEq)]
@@ -232,6 +240,48 @@ pub fn hang(kit: &dyn Kit, layout: &ShipLayout) -> Vec<(Run, Vec<Piece>)> {
             (run, pieces)
         })
         .collect()
+}
+
+/// Every run of boats a layout hangs set down among her fittings, out in the open air: each
+/// piece of the part's meshes of its finish only, what swings with its boat on that boat's
+/// hinge (`hinge`).
+pub fn dress(fittings: &mut Fittings) {
+    let layout = fittings.layout();
+    for (run, pieces) in hang(fittings.kit(), layout) {
+        for piece in pieces {
+            let coats = Coats::only(piece.finish);
+            if !piece.swings {
+                fittings.add_coated(piece.part, piece.place, false, coats);
+                continue;
+            }
+            // The boat it hangs with: the nearest along her.
+            let x = piece.place.w_axis.x as f64;
+            let at = run
+                .boats
+                .iter()
+                .copied()
+                .min_by(|a, b| (a - x).abs().total_cmp(&(b - x).abs()))
+                .unwrap_or(x);
+            fittings.add_hinged(piece.part, piece.place, false, coats, hinge(&run, at));
+        }
+    }
+}
+
+/// The hinge a boat of a run hangs on, at so far along her: the line through its davits' heads,
+/// along her, a positive turn swinging it toward her starboard side as `plumb` has it; its weight
+/// at the boat's middle under it; in toward her middle line no further than her boats' list
+/// limit, out as far as OUT_MOST.
+pub fn hinge(run: &Run, at: f64) -> Hinge {
+    let pin = axes::point(Vec3::new(at, run.pivot.y, run.pivot.z));
+    let hangs = run.deck + HOOKED - GUNWALE * BOAT_SCALE as f64 * 0.5;
+    let arm = GVec3::new(0.0, (hangs - run.pivot.y) as f32, 0.0);
+    let limit = run.limit as f32;
+    let (low, high) = if run.side > 0 {
+        (-limit, OUT_MOST)
+    } else {
+        (-OUT_MOST, limit)
+    };
+    Hinge::pendulum(pin, GVec3::NEG_X, arm, low, high, hinge_swing::BOAT)
 }
 
 /// The way a boat hanging free on a side points, as the angle (radians) about her length from

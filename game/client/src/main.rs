@@ -41,6 +41,7 @@ mod prop_models;
 mod results;
 mod sinking;
 mod spray;
+mod swinging;
 mod ui_look;
 mod veil;
 mod view;
@@ -77,6 +78,8 @@ struct Play {
     /// Her fittings from the model kit, each in her own space at its place.
     /// Her fittings, what stands in her rooms left undrawn far from the eye.
     fittings: Option<far::FarFittings>,
+    /// Her fittings that swing on hinges as she moves: her doors' leaves.
+    swinging: Option<swinging::Swinging>,
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
     daylight: Option<daylight::Daylight>,
@@ -293,6 +296,7 @@ impl Play {
                 _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items),
             }
         }
+        self.swing(ship, &mut items);
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
             let hidden = self.eyes();
             if self.people.is_none() {
@@ -300,6 +304,50 @@ impl Play {
             }
         }
         items
+    }
+
+    /// Her fittings that swing on hinges, swung on to the time drawn and drawn, each on the
+    /// piece of her it stands on.
+    fn swing(&mut self, ship: Mat4, items: &mut Vec<DrawItem>) {
+        let Some(swinging) = &mut self.swinging else {
+            return;
+        };
+        let eye = self.camera.position;
+        match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => {
+                let (then, now) = (&game.then, &game.now);
+                let count = view.piece_count();
+                let at_tick: Vec<Mat4> = (0..count as i32)
+                    .map(|piece| sinking::scene::piece_matrix(now, now, piece, 1.0))
+                    .collect();
+                let seconds = |tick: f64| tick * sim::ticks::Ticks::SECONDS_PER_TICK;
+                swinging.tick(now.tick, seconds(now.tick as f64), &at_tick);
+                let pieces: Vec<Mat4> = (0..count as i32)
+                    .map(|piece| sinking::scene::piece_matrix(then, now, piece, self.alpha))
+                    .collect();
+                let tick = then.tick as f64 + self.alpha * (now.tick - then.tick) as f64;
+                swinging.drawn(
+                    &swinging::Her {
+                        seconds: Some(seconds(tick)),
+                        ship,
+                        pieces: &pieces,
+                        piece_of: &|x| view.piece_along(now, x).max(0) as usize,
+                        eye,
+                    },
+                    items,
+                );
+            }
+            _ => swinging.drawn(
+                &swinging::Her {
+                    seconds: None,
+                    ship,
+                    pieces: &[ship],
+                    piece_of: &|_| 0,
+                    eye,
+                },
+                items,
+            ),
+        }
     }
 
     /// Her lamps as lights this frame, from where the camera now is.
@@ -719,8 +767,9 @@ impl Play {
             }
             r.record_added();
             self.body = ship_items(r, &self.config.ship, &paints);
-            let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+            let (fittings, hinged, daylight) = fittings(r, &self.config, &self.pool, self.sun);
             self.fittings = Some(far::FarFittings::of(r, fittings));
+            self.swinging = Some(swinging::Swinging::new(hinged));
             self.daylight = Some(daylight);
             self.lamps = Some(plan_lamps(&self.config.ship));
             self.dry = dry::DryHull::of(&self.config.ship);
@@ -864,14 +913,20 @@ fn ship_items(
     items
 }
 
-/// Her fittings dressed from the model kit (baked into the asset cache the first time).
+/// Her fittings dressed from the model kit (baked into the asset cache the first time): those
+/// drawn still, and those that swing on hinges (`fitted::Fitted::hinged`).
 /// Her panes show the day of a sun so high, and light her rooms by it.
+#[allow(clippy::type_complexity)]
 fn fittings(
     r: &mut Renderer,
     config: &MatchConfig,
     pool: &JobPool,
     sun: f32,
-) -> (Vec<DrawItem>, daylight::Daylight) {
+) -> (
+    Vec<DrawItem>,
+    Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
+    daylight::Daylight,
+) {
     let t = std::time::Instant::now();
     let kit = kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
     let read = t.elapsed();
@@ -885,15 +940,16 @@ fn fittings(
     let mut gpu = kit::KitGpu::new(r, &kit, drawing::window_daylight::nits(sun));
     let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
     println!(
-        "fittings: {:?}, {} meshes, {} sets apart; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
+        "fittings: {:?}, {} meshes, {} sets apart, {} items swinging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
         gathered.counts(&kit),
         gpu.meshes(),
         fitted.aparts.len(),
+        fitted.hinged.len(),
         t.elapsed()
     );
     let daylight = daylight::Daylight::new(gathered.panes.clone());
     println!("{} panes let the day in", daylight.count());
-    (fitted.items, daylight)
+    (fitted.items, fitted.hinged, daylight)
 }
 
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
@@ -997,6 +1053,7 @@ fn main() {
         light: Lighting::from_sun_elevation(sun, 200.0),
         body: Vec::new(),
         fittings: None,
+        swinging: None,
         figures: None,
         lamps: None,
         daylight: None,
@@ -1157,6 +1214,10 @@ fn main() {
         if let Some(fittings) = &play.fittings {
             let (cells, off) = fittings.counts();
             println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
+        }
+        if let Some(swinging) = &play.swinging {
+            let (hung, near) = swinging.counts();
+            println!("swinging: {hung} things on hinges, {near} of them near enough to swing");
         }
         r.set_lights(&lights);
         r.set_dry_holds(&play.dry_holds());
