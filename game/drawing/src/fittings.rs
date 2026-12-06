@@ -14,7 +14,8 @@
 //! her height) and each way of drawing it (indoors or out, glass or not, casting or not),
 //! a part drawn to a size its model does not have (`Placement::stretched`) laid out on its
 //! paint again from where its corners come to lie, in metres, so no paint is stretched with
-//! it, and cut under `cut_under` and over `cut_over`. The client does that gathering from
+//! it, and cut under `cut_under` and over `cut_over` (the pure part of that is [`stretched`],
+//! which the client calls for each piece of such a placement). The client does that gathering from
 //! the baked models (ADR 0003), shares a stretch's mesh between her pieces (`MeshShare`), and
 //! draws what is set down apart (`Fittings::aparts`) as hidden nodes for its owner to show.
 //! The kit is read through the [`Kit`] trait, all the placing needs of it.
@@ -786,6 +787,156 @@ impl<'a> Fittings<'a> {
     }
 }
 
+/// A corner of a part's piece as gathered: where it lies in her ship space, its normal, its
+/// tangent (w the bitangent's hand), and its place on its paint.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Corner {
+    pub point: Vec3,
+    pub normal: Vec3,
+    pub tangent: Vec4,
+    pub place: Vec2,
+}
+
+/// A piece of a part scaled along its own axes, as the client gathers a placement that is
+/// `Placement::stretched` (Unity's `Fittings.Stretched`): each face laid out again along the two
+/// of the part's axes it lies nearest once scaled, a metre to a unit, as the model's own layout
+/// is at its own size (kit.py's box_uv); cut off under `under` and over `over` (NaN for no
+/// cut, `cut`); each corner brought in by `fit` where given (`Placement::fit_to_shell`).
+///
+/// The piece is its points and normals in the part's own space (glTF's) and its triangles, three
+/// indices each. Each face drawn is appended to `into` as its corners, and to `triangles` as a
+/// fan of indices into `into`, wound as the model's own are (swapped where `place` mirrors
+/// it). Gives how many triangles were drawn.
+///
+/// Ported against Unity's: the part's axes are glTF's (Blender's x, z, -y) where Unity's were
+/// Blender's (x, z, y) — the same three in the same order, so a face is laid along the same two;
+/// its place along its out (the third) runs the other way, which on a paint that tiles is the
+/// same paint. The tangent's hand is glTF's, the bitangent `normal.cross(tangent) * w`.
+#[allow(clippy::too_many_arguments)]
+pub fn stretched(
+    points: &[Vec3],
+    normals: &[Vec3],
+    corners: &[u32],
+    place: Mat4,
+    under: f32,
+    over: f32,
+    fit: Option<&dyn Fn(Vec3) -> Vec3>,
+    into: &mut Vec<Corner>,
+    triangles: &mut Vec<u32>,
+) -> usize {
+    let scale = Vec3::new(
+        place.x_axis.truncate().length(),
+        place.y_axis.truncate().length(),
+        place.z_axis.truncate().length(),
+    );
+    let mirrored = place.determinant() < 0.0;
+    let turned = place.inverse().transpose();
+    let mut drawn = 0;
+    let mut face: Vec<Corner> = Vec::with_capacity(8);
+    let mut kept: Vec<Corner> = Vec::with_capacity(8);
+    for triangle in corners.chunks_exact(3) {
+        let (a, b, c) = (
+            triangle[0] as usize,
+            triangle[1] as usize,
+            triangle[2] as usize,
+        );
+        let pa = points[a] * scale;
+        let pb = points[b] * scale;
+        let pc = points[c] * scale;
+        let looks = (pb - pa).cross(pc - pa).abs();
+        let axis = if looks.x >= looks.y && looks.x >= looks.z {
+            0
+        } else if looks.y >= looks.z {
+            1
+        } else {
+            2
+        };
+
+        // The model's own layout (kit.py) in Blender's axes, which are (x, z, -y) of these:
+        // across a wall and up it, or across and out for a face that looks up or down.
+        let u = if axis == 0 { 2 } else { 0 };
+        let v = if axis == 1 { 2 } else { 1 };
+        let mut along_u = Vec3::ZERO;
+        along_u[u] = 1.0;
+        let mut along_v = Vec3::ZERO;
+        along_v[v] = 1.0;
+        let tangent = place.transform_vector3(along_u).normalize();
+        let other = place.transform_vector3(along_v).normalize();
+        face.clear();
+        for turn in 0..3 {
+            // a, then b and c, or c and b where mirrored.
+            let corner = if turn == 0 {
+                a
+            } else if (turn == 1) == mirrored {
+                c
+            } else {
+                b
+            };
+            let point = points[corner] * scale;
+            let normal = turned.transform_vector3(normals[corner]).normalize();
+            let across = (tangent - normal * normal.dot(tangent)).normalize();
+            let hand = if normal.cross(across).dot(other) < 0.0 {
+                -1.0
+            } else {
+                1.0
+            };
+            face.push(Corner {
+                point: place.transform_point3(points[corner]),
+                normal,
+                tangent: across.extend(hand),
+                place: Vec2::new(point[u], point[v]),
+            });
+        }
+
+        if !under.is_nan() {
+            cut(&mut face, &mut kept, under, 1.0);
+        }
+        if !over.is_nan() {
+            cut(&mut face, &mut kept, over, -1.0);
+        }
+
+        let first = into.len() as u32;
+        for corner in &face {
+            let mut corner = *corner;
+            if let Some(fit) = fit {
+                corner.point = fit(corner.point);
+            }
+            into.push(corner);
+        }
+        for fan in 2..face.len() as u32 {
+            triangles.extend_from_slice(&[first, first + fan - 1, first + fan]);
+            drawn += 1;
+        }
+    }
+    drawn
+}
+
+/// What of a flat face lies on the side of a height a way (1 over it, -1 under it) points to
+/// (Unity's `Fittings.Cut`): `face` is left holding it, `spare` used on the way.
+pub fn cut(face: &mut Vec<Corner>, spare: &mut Vec<Corner>, height: f32, way: f32) {
+    spare.clear();
+    for index in 0..face.len() {
+        let from = face[index];
+        let to = face[(index + 1) % face.len()];
+        let before = (from.point.y - height) * way;
+        let after = (to.point.y - height) * way;
+        if before >= 0.0 {
+            spare.push(from);
+        }
+        if (before >= 0.0) != (after >= 0.0) {
+            let share = before / (before - after);
+            spare.push(Corner {
+                point: from.point.lerp(to.point, share),
+                normal: from.normal.lerp(to.normal, share).normalize(),
+                tangent: from.tangent,
+                place: from.place.lerp(to.place, share),
+            });
+        }
+    }
+    face.clear();
+    face.extend_from_slice(spare);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -827,5 +978,60 @@ mod tests {
         // Unity: Cross(forward, up) = left... as ways: bow x up is port in Unity's frame.
         let port = cross(crate::axes::BOW, Vec3::Y);
         assert_eq!(port, -crate::axes::STARBOARD);
+    }
+
+    #[test]
+    fn a_stretched_face_is_laid_out_in_metres_and_cut() {
+        // A unit square standing in the part's across and up, facing out (+Z), drawn 3 m wide
+        // and 2 m high, and cut over 1.5 m.
+        let points = [
+            Vec3::new(0.0, 0.0, 0.0),
+            Vec3::new(1.0, 0.0, 0.0),
+            Vec3::new(1.0, 1.0, 0.0),
+            Vec3::new(0.0, 1.0, 0.0),
+        ];
+        let normals = [Vec3::Z; 4];
+        let corners = [0, 1, 2, 0, 2, 3];
+        let place = Mat4::from_scale(Vec3::new(3.0, 2.0, 1.0));
+        let mut into = Vec::new();
+        let mut triangles = Vec::new();
+        let drawn = stretched(
+            &points,
+            &normals,
+            &corners,
+            place,
+            f32::NAN,
+            1.5,
+            None,
+            &mut into,
+            &mut triangles,
+        );
+        assert!(drawn >= 2);
+        for corner in &into {
+            assert!(corner.point.y <= 1.5 + 1e-5, "cut over 1.5 m");
+            assert!(
+                (corner.place.x - corner.point.x).abs() < 1e-5,
+                "a metre to a unit"
+            );
+            assert!((corner.place.y - corner.point.y).abs() < 1e-5);
+            assert_eq!(corner.normal, Vec3::Z);
+        }
+        assert!(into.iter().any(|c| (c.point.y - 1.5).abs() < 1e-5));
+
+        // Mirrored, each triangle is wound the other way.
+        let mut mirrored = Vec::new();
+        let mut wound = Vec::new();
+        stretched(
+            &points,
+            &normals,
+            &corners[..3],
+            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)),
+            f32::NAN,
+            f32::NAN,
+            None,
+            &mut mirrored,
+            &mut wound,
+        );
+        assert_eq!(mirrored[1].point, Vec3::new(-1.0, 1.0, 0.0), "c before b");
     }
 }
