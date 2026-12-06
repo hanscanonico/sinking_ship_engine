@@ -380,6 +380,34 @@ pub const DARK_PANE: Window = Window {
 /// drawn as dark polished glass, its reflections its look.
 pub const GLASS_SHOWS: f32 = 0.08;
 
+/// A house's pane with no room of her data's behind it (Finish::Curtained, ADR 0043): the dark
+/// of a room, a little warm, under what the glass mirrors; and the blind drawn behind it
+/// (Finish::Blind), a buff holland as seen through the glass. Linear.
+pub const CURTAINED: [f32; 3] = [0.028, 0.022, 0.016];
+pub const BLIND: [f32; 3] = [0.36, 0.3, 0.21];
+
+/// How bright a house's pane and its blind glow, against a lit port of her shell
+/// (`paints::port_glow`), as her ports are lit (`paints::ports_lit`): the room's dark through the
+/// glass, the blind lit from behind.
+pub const CURTAINED_GLOW: f32 = 0.35;
+pub const BLIND_GLOW: f32 = 0.9;
+
+/// How bright a deck lamp's glass glows, in nits, lit (Finish::DeckLamp): a filament lamp in a
+/// well glass.
+pub const DECK_LAMP_NITS: f32 = 2500.0;
+
+/// The finishes that glow as her ports are lit (ADR 0043), and their glow lit (linear RGB, nits):
+/// the client writes each's material's emission as `paints::ports_lit` times it.
+pub fn lit_with_her_ports() -> [(Finish, Vec3); 3] {
+    let port = crate::paints::port_glow();
+    let filament = shoal_render::kelvin(drawing::ship_lamps::KELVIN);
+    [
+        (Finish::Curtained, port * CURTAINED_GLOW),
+        (Finish::Blind, port * BLIND_GLOW),
+        (Finish::DeckLamp, filament * DECK_LAMP_NITS),
+    ]
+}
+
 /// A finish's look where no model carries a material of its name (Unity's
 /// `Assets/Art/Materials`): base colour (linear), metallic, roughness, and emission in nits.
 fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
@@ -418,6 +446,9 @@ fn plain(finish: Finish) -> ([f32; 3], f32, f32, [f32; 3]) {
         Finish::Tarpaulin => ([0.3, 0.3, 0.25], 0.0, 0.8, NONE),
         Finish::Damask => ([1.0, 0.99, 0.96], 0.0, 0.6, NONE),
         Finish::Lamplit => ([0.012, 0.016, 0.02], 0.0, 0.04, [35.0, 5.65, 0.53]),
+        Finish::Curtained => (CURTAINED, 0.0, 0.04, NONE),
+        Finish::Blind => (BLIND, 0.0, 0.7, NONE),
+        Finish::DeckLamp => ([0.86, 0.84, 0.78], 0.0, 0.15, NONE),
     }
 }
 
@@ -465,7 +496,7 @@ pub fn finish_desc(kit: &ModelKit, finish: Finish, casts: bool) -> MaterialDesc 
     desc.casts_shadow = casts && !glass;
     desc.surface = match finish {
         Finish::Daylight => Surface::Window(PANE),
-        Finish::Dark | Finish::Lamplit => Surface::Window(DARK_PANE),
+        Finish::Dark | Finish::Lamplit | Finish::Curtained => Surface::Window(DARK_PANE),
         _ => desc.surface,
     };
     desc
@@ -584,6 +615,17 @@ impl KitGpu {
     /// A finish's material, casting a shadow or not.
     pub fn material(&self, finish: Finish, casts: bool) -> MaterialHandle {
         self.materials[finish as usize][casts as usize]
+    }
+
+    /// The materials that glow as her ports are lit (`lit_with_her_ports`), each with its glow
+    /// lit: casting a shadow and not.
+    pub fn lit_with_her_ports(&self) -> Vec<(MaterialHandle, Vec3)> {
+        lit_with_her_ports()
+            .into_iter()
+            .flat_map(|(finish, glow)| {
+                [false, true].map(|casts| (self.material(finish, casts), glow))
+            })
+            .collect()
     }
 
     /// A finish's material, casting no shadow, glowing so bright (nits, linear RGB): a lamp's
@@ -769,7 +811,7 @@ mod tests {
             finish_desc(&kit, Finish::Daylight, false).emissive,
             Vec3::ZERO
         );
-        for dark in [Finish::Dark, Finish::Lamplit] {
+        for dark in [Finish::Dark, Finish::Lamplit, Finish::Curtained] {
             assert_eq!(
                 finish_desc(&kit, dark, false).surface,
                 Surface::Window(DARK_PANE)
@@ -779,6 +821,11 @@ mod tests {
             .surface
             .see_through());
         assert!(finish_desc(&kit, Finish::Glass, false).base_color.x < 0.1);
+        // A house's pane, blind and lamp are dark till her ports are lit, and glow warm lit.
+        for (finish, glow) in lit_with_her_ports() {
+            assert_eq!(finish_desc(&kit, finish, false).emissive, Vec3::ZERO);
+            assert!(glow.x > glow.z && glow.z > 0.0, "{finish:?}");
+        }
         // Read without textures, no finish names one; a tarpaulin borrows canvas's factors.
         assert!(Finish::ALL
             .iter()

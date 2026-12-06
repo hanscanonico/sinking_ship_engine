@@ -1020,12 +1020,26 @@ mod tests {
                 .filter(|i| i.hinge.is_some() && leaves.contains(&part_of(i)))
                 .collect();
             assert!(!hinged.is_empty(), "{name}'s doors swing");
-            assert!(
+            // Every leaf of hers swings but the doors her casings' faces are dressed with
+            // (ADR 0043), shut in walls no body goes through.
+            let mut shut = Fittings::new(&kit, &layout, ship_drawing::indoors(&layout));
+            drawing::house_dressing::dress(&mut shut);
+            let pieces = kit
+                .part(drawing::house_dressing::LEAF)
+                .map_or(0, |p| kit.at(p).pieces.len());
+            let shut = shut
+                .counts()
+                .get(drawing::house_dressing::LEAF)
+                .copied()
+                .unwrap_or(0)
+                * pieces;
+            assert_eq!(
                 g.instances
                     .iter()
-                    .filter(|i| leaves.contains(&part_of(i)))
-                    .all(|i| i.hinge.is_some()),
-                "{name}: every leaf of hers swings"
+                    .filter(|i| leaves.contains(&part_of(i)) && i.hinge.is_none())
+                    .count(),
+                shut,
+                "{name}: every leaf of hers swings but her casings' shut doors"
             );
             assert!(
                 g.instances
@@ -1059,11 +1073,12 @@ mod tests {
         }
     }
 
-    /// With the window her deckhouse's face without a light of her data's has (ADR 0038).
+    /// With the window her deckhouse's face without a light of her data's has (ADR 0038), and
+    /// her houses' deck lamps and benches (ADR 0043).
     const STEAMER: Counts = Counts {
-        placements: 2282,
-        instances: 2191,
-        instanced_triangles: 452_686,
+        placements: 2287,
+        instances: 2207,
+        instanced_triangles: 466_618,
         shape_triangles: 16_092,
         chunk_items: 39,
         baked_triangles: 54_960,

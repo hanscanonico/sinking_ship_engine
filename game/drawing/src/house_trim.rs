@@ -7,10 +7,11 @@
 //! solid box as high as a room, a Titanic's funnel casings and skylights between her boat
 //! deck's houses) has the same on each face the open air sees; a house's face that has no
 //! light of her data's in it has a row of windows (`windows`, dressed by `port_fittings`) and
-//! its straps between them; and a roof the open air sees has a covering of the deck's planks
-//! over it, a little proud of its walls all round (ADR 0038). Drawn by ShipDrawing in her
-//! body's mesh, sorted out of doors by the face it stands on; nothing of it is read for the
-//! match, and a wall her data does not have gets none.
+//! its straps between them; a casing's face has its straps clear of the windows, ports and doors
+//! `house_dressing` sets in it (ADR 0043); and a roof the open air sees has a covering of the
+//! deck's planks over it, a little proud of its walls all round (ADR 0038). Drawn by
+//! ShipDrawing in her body's mesh, sorted out of doors by the face it stands on; nothing of it
+//! is read for the match, and a wall her data does not have gets none.
 //!
 //! `PortFittings.Ports` and `PortFittings.Reach` (the port fittings' package) are ported here
 //! as `ports` and `PORT_REACH`, all this needs of them.
@@ -411,6 +412,16 @@ pub fn trim(
         );
         let mut lit = ports_in(face, lights);
         lit.extend(windows(face, &lit));
+        if let (false, Some(indoors)) = (face.room, indoors) {
+            // A casing's own windows and doors (house_dressing, ADR 0043): no strap across them.
+            let dressed = crate::house_dressing::dressing(layout, face, &lit, indoors, &[]);
+            let half = crate::house_dressing::DOOR_WIDE * 0.5;
+            lit.extend(dressed.windows);
+            lit.extend(dressed.ports);
+            for at in dressed.doors {
+                lit.extend([at - half, at, at + half]);
+            }
+        }
         for at in straps(face, &lit) {
             strip(
                 mesh,
