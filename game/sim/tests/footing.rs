@@ -1,5 +1,6 @@
-//! The C# feature tests of footing on a tilted deck, one module a class, each ported from its
-//! Godot tests/unit/core/test_*.gd: SureFootingTests (#307, #317) and WetGripTests (#620).
+//! The C# feature tests of footing on a tilted deck and climbing onto one, one module a class,
+//! each ported from its Godot tests/unit/core/test_*.gd: SureFootingTests (#307, #317),
+//! WetGripTests (#620) and StrongArmsTests (#307, #316).
 
 mod common;
 
@@ -305,6 +306,168 @@ mod wet_grip {
             } else {
                 assert!(went > 0.01, "without, it slides there");
             }
+        }
+    }
+}
+
+/// Strong arms (#307, #316): a seat that took it climbs out of the sea onto a ledge as high as
+/// its kind's reach and up a ladder at its kind's times their pace. The climb's least time and
+/// the cold a climber knocked back in loses stay the brawl rules'.
+mod strong_arms {
+    use super::*;
+    use sim::ship_ladder::ShipLadder;
+    use sim::sim_event::EventKind;
+
+    const TOWARD_PORT: Vec2 = Vec2::new(0.0, -1.0);
+
+    /// Just past the flat deck's starboard edge, outside its hull.
+    const OUTSIDE_Z: f64 = 4.6;
+
+    /// Where along the flat deck seat 0 swims, and the boarding ladder hangs when it has one.
+    const ALONG: f64 = -8.0;
+
+    /// A match of two on the flat deck standing so far out of the sea — a boarding ladder down
+    /// its starboard side at ALONG when ladder says so — played with Strong arms: seat 0 afloat
+    /// just outside that side, with them when strong says so, and seat 1 standing well clear.
+    fn beside(freeboard: f64, strong: bool, ladder: bool) -> MatchSim {
+        let mut layout = sims::low_deck(freeboard);
+        if ladder {
+            let edge = layout.platforms[0].area.end().y;
+            layout.ladders = vec![ShipLadder {
+                platform: 0,
+                from: Vec2::new(ALONG - 1.0, edge),
+                to: Vec2::new(ALONG + 1.0, edge),
+            }];
+        }
+
+        let mut sim = sims::kind_sim(matches::strong_arms(), strong, 2, layout, None);
+        sims::place(&mut sim, 1, Vec3::new(-12.0, 0.0, 0.0), 0.0);
+        sims::swim(&mut sim, 0, Vec3::new(ALONG, 0.0, OUTSIDE_Z), 0.0);
+        sim
+    }
+
+    /// The tick seat 0 of a sim climbs out on, pressing toward the deck for up to so many
+    /// ticks; -1 if it never does.
+    fn climbed_out(sim: &mut MatchSim, ticks: i32) -> i32 {
+        for _ in 0..ticks {
+            for event in sims::step_frame(sim, frame(0, TOWARD_PORT, 0), 1) {
+                if event.kind == EventKind::ClimbedOut && event.seat == 0 {
+                    return event.tick;
+                }
+            }
+        }
+
+        -1
+    }
+
+    /// A seat with Strong arms climbs onto a deck edge a hair under its kind's reach out of
+    /// the sea, and not onto one a little higher; without them, an edge a hair under the brawl
+    /// rules' reach is in reach, and one a hair under Strong arms' is not.
+    #[test]
+    fn a_strong_arms_seat_climbs_onto_a_ledge_as_high_as_its_reach() {
+        let reach = matches::strong_arms().climb_reach;
+        let theirs = matches::rules().climb_reach;
+        assert!(
+            reach > theirs,
+            "Strong arms reach higher than the brawl rules"
+        );
+
+        // How high the edge stands, whether the swimmer has Strong arms, and whether it climbs.
+        let cases = [
+            (theirs - 0.05, false, true),
+            (reach - 0.01, false, false),
+            (reach - 0.01, true, true),
+            (reach + 0.05, true, false),
+        ];
+        for (edge, strong, climbs) in cases {
+            let mut sim = beside(edge, strong, false);
+            let out = climbed_out(&mut sim, 3 * Ticks::RATE);
+            let swimmer = &sim.state.seats[0];
+            let what = format!("a {edge} m edge, Strong arms {strong}");
+            if climbs {
+                assert!(out > -1, "{what}: up onto the deck");
+                assert_eq!(swimmer.body, PlayerBody::Grounded, "{what}");
+                assert_eq!(swimmer.pos.y, 0.0, "{what}");
+            } else {
+                assert_eq!(out, -1, "{what}: out of reach");
+                assert_eq!(
+                    swimmer.body,
+                    PlayerBody::Swimming,
+                    "{what}: still in the sea"
+                );
+            }
+        }
+    }
+
+    /// Up a ladder 3 m out of the sea a climb takes the rise over the climber's pace.
+    #[test]
+    fn a_strong_arms_seat_climbs_a_ladder_at_its_kinds_pace() {
+        let rules = matches::rules();
+        let pace = matches::strong_arms().ladder_speed_mult;
+        let mut took = Vec::new();
+        for strong in [false, true] {
+            let mut sim = beside(3.0, strong, true);
+            let speed = rules.ladder_speed * if strong { pace } else { 1.0 };
+            took.push(climbed_out(&mut sim, 3 * Ticks::RATE));
+            assert_eq!(
+                *took.last().unwrap(),
+                Ticks::from_seconds(3.0 / speed),
+                "Strong arms {strong}"
+            );
+            assert_eq!(
+                sim.state.seats[0].body,
+                PlayerBody::Grounded,
+                "Strong arms {strong}"
+            );
+        }
+
+        assert!(took[1] < took[0], "faster with Strong arms");
+    }
+
+    /// Onto a ledge 0.4 m out of the sea, Strong arms climbs no quicker than anyone; and a
+    /// shove landing on a climber with them knocks it back in colder by climb_penalty.
+    #[test]
+    fn the_climbs_least_time_and_the_cost_of_being_knocked_back_in_stay_the_same() {
+        let rules = matches::rules();
+        let least = Ticks::from_seconds(rules.climb_time);
+        for strong in [false, true] {
+            let mut sim = beside(0.4, strong, false);
+            assert_eq!(
+                climbed_out(&mut sim, 3 * Ticks::RATE),
+                least,
+                "Strong arms {strong}"
+            );
+            let mut shoved = beside(0.4, strong, false);
+            sims::place(&mut shoved, 1, Vec3::new(ALONG, 0.0, OUTSIDE_Z - 1.2), 90.0);
+            let climb = frame(0, TOWARD_PORT, 0);
+            let press = sims::frames(&[climb, frame(1, Vec2::ZERO, 0)]);
+            sims::step(&mut shoved, Some(&press), 4);
+            assert!(
+                shoved.state.seats[0].is_climbing(),
+                "Strong arms {strong}: it started up"
+            );
+            let cold = shoved.state.seats[0].cold;
+            let shove = frame(1, Vec2::ZERO, InputFrame::SHOVE);
+            sims::step(&mut shoved, Some(&sims::frames(&[climb, shove])), 1);
+            let mut knocked = false;
+            for _ in 0..least {
+                for event in sims::step(&mut shoved, Some(&press), 1) {
+                    knocked = knocked || event.kind == EventKind::KnockedBackIn;
+                }
+
+                if knocked {
+                    break;
+                }
+            }
+
+            assert!(knocked, "Strong arms {strong}: knocked back in");
+            let lost = cold - shoved.state.seats[0].cold;
+            near(
+                lost,
+                rules.climb_penalty,
+                0.0001,
+                &format!("Strong arms {strong}: its cost"),
+            );
         }
     }
 }
