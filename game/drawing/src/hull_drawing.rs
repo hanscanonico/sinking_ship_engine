@@ -1,7 +1,8 @@
 //! Her shell, drawn from the sections her structure is cut in (D6) (Unity's `HullDrawing`):
 //! each section's side from her keel up to her sheer — as far as its outline climbs, or
 //! stands out without falling —, lofted from section to section through every corner of
-//! both, flat across her stern and closed onto her centreline at her stem; red oxide under
+//! both, flat across her stern (or rounded in onto her centreline where her counter closes
+//! in plan, ADR 0041) and closed onto her centreline at her stem; red oxide under
 //! her boot line, which is a row of the loft on every section; her houses' white over her
 //! `white_above` where her shell stands a deck higher still (the Godot game's SectionHull: a
 //! Titanic's B and A decks' sides), that height a row of the loft too (ADR 0038); white
@@ -116,8 +117,10 @@ pub fn into(
             let (aft_below, fore_below) = (below(aft_line, shared), below(fore_line, shared));
             let cuts = cuts_under(shared);
             let (rows, aft_ring, fore_ring) = rings(&aft_below, &fore_below, &cuts);
-            let aft_from = -boot_girth(&aft_below, boot);
-            let fore_from = -boot_girth(&fore_below, boot);
+            // Her counter, between two stations both wholly over her boot line, by its height.
+            let counter = aft_below[0].y > boot && fore_below[0].y > boot;
+            let aft_from = foot_v(&aft_below, boot, counter);
+            let fore_from = foot_v(&fore_below, boot, counter);
             let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from);
             let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from);
             loft(mesh, &aft_skin, &fore_skin, &painted(&rows, true), boot);
@@ -129,7 +132,7 @@ pub fn into(
             if aft_top > shared + STEP {
                 let over = above(aft_line, shared);
                 let (rows, ring, _) = rings(&over, &over, &over_cuts(aft_top));
-                let girth = length(&aft_below) - boot_girth(aft_line, boot);
+                let girth = over_v(aft_line, &aft_below, aft_from, boot, counter);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station, aft, &ring, girth),
@@ -142,7 +145,7 @@ pub fn into(
             if fore_top > shared + STEP {
                 let over = above(fore_line, shared);
                 let (rows, ring, _) = rings(&over, &over, &over_cuts(fore_top));
-                let girth = length(&fore_below) - boot_girth(fore_line, boot);
+                let girth = over_v(fore_line, &fore_below, fore_from, boot, counter);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station + 1, halfway, &ring, girth),
@@ -207,7 +210,8 @@ pub fn into(
 /// A ring of her skin at a place along her: its points, the way her plating looks at
 /// each — square to the ring, and leaning as her breadth at that height changes from
 /// the station before to the one after, so her plating is shaded as one skin and not
-/// as the flats it is drawn in — and where each is on her paint: how far along her,
+/// as the flats it is drawn in — and where each is on her paint: how far along her
+/// (round her stern's round in plan, as far round it: `HullShape::paint_u`, ADR 0041),
 /// and how far round her girth over her boot line (under it below 0), so her paint's
 /// strakes run round her bilge as her plates did and her boot line is at v = 0 on every
 /// ship (ADR 0026: the scum band along it).
@@ -261,7 +265,8 @@ impl Skin {
             let normal = SimVec3::new(-lean * outward.x.abs(), outward.y, outward.x);
             skin.points.push(axes::point_of(x, at.y, at.x));
             skin.normals.push(axes::point(normal).normalize());
-            skin.places.push(GVec2::new(x as f32, girth as f32));
+            skin.places
+                .push(GVec2::new(shape.paint_u(x) as f32, girth as f32));
         }
         skin
     }
@@ -402,6 +407,34 @@ fn shares(one: &[Vec2], other: &[Vec2]) -> Vec<f64> {
 /// How far round a side's line from its foot her boot line is: 0 where it starts over it.
 fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
     length(&split(line, boot).0)
+}
+
+/// Her paint's `v` at the foot of a side's line: so far round her girth under her boot line;
+/// or on her counter — the line and the one it is lofted to both wholly over it, overhanging
+/// the sea —, as far under its top's height over her boot line as the line is long, so her
+/// paint's `v` runs up her counter's side as her height there, as it does up her upright
+/// sides, and a band of her livery (her gold line) or a row of her ports runs on round her
+/// counter at its own height, not down it; never under 0 (her black over her boot line), where
+/// a low counter runs out flatter than it rises. Where her counter comes down into her run,
+/// as ever: her bottom's paint lofted there is under her boot line's `v`.
+fn foot_v(line: &[Vec2], boot: f64, counter: bool) -> f64 {
+    if counter {
+        (line[line.len() - 1].y - boot - length(line)).max(0.0)
+    } else {
+        -boot_girth(line, boot)
+    }
+}
+
+/// Her paint's `v` at the foot of the part of a side's line over the station beside it (a step
+/// in her sheer): on from the top of the part under it, `below`, its foot's `v` `from`; off her
+/// counter (FootV), as far round her girth from her boot line on the whole line, wherever her
+/// boot line stands on it.
+fn over_v(line: &[Vec2], below: &[Vec2], from: f64, boot: f64, counter: bool) -> f64 {
+    if counter {
+        from + length(below)
+    } else {
+        length(below) - boot_girth(line, boot)
+    }
 }
 
 fn length(line: &[Vec2]) -> f64 {

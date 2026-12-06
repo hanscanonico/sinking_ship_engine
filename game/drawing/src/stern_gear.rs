@@ -5,11 +5,13 @@
 //! of her sternpost under her counter, where that leaves it twice the room —, its shaft forward
 //! to her shell. Unlike the Godot game's, they hang on a stern frame: her deadwood down from her
 //! bottom to her keel line, from where her run comes down to it aft to her sternpost just
-//! forward of the screw, and her sole piece aft from its foot under the screw to the rudder's
-//! heel, so lifted clear of the sea they read as part of her. Drawn from her drawn shell
-//! (HullShape), never read for the match: the rudder, deadwood and sole piece slabs of her
-//! bottom's paint (`draw`), the propeller tools/models/propeller.py's bronze screw (`dress`). A
-//! piece torn at her aft end has none.
+//! forward of the screw, her sole piece aft from its foot under the screw to the rudder's
+//! heel, and its arch over the screw's aperture from her sternpost to the rudder's stock up into
+//! her bottom, so lifted clear of the sea they read as part of her, and the rudder never hangs
+//! off her past an open slot under her counter (ADR 0041). Drawn from her drawn shell
+//! (HullShape), never read for the match: the rudder a streamlined blade, the deadwood, sole
+//! piece and arch slabs of her bottom's paint (`draw`), the propeller tools/models/propeller.py's
+//! bronze screw (`dress`). A piece torn at her aft end has none.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};
@@ -60,6 +62,28 @@ pub const SOLE_DEPTH: f64 = 0.12;
 /// How much of the rudder's chord, from its fore edge, stands on her sole piece.
 pub const SOLE_UNDER: f64 = 0.3;
 
+/// How far over the top of her screw's sweep her stern frame's arch stands, at the screw's scale.
+pub const APERTURE_CLEAR: f64 = 0.1;
+
+/// How many steps the rudder's section is drawn in across its chord.
+const BLADE_STEPS: usize = 8;
+
+/// The NACA four-digit section's half thickness at its thickest, for a unit thickness ratio's
+/// polynomial (`naca`).
+const NACA_MOST: f64 = 0.1;
+
+/// The NACA four-digit section's half thickness at a share of its chord from its fore edge (for
+/// a section of thickness 0.2 of its chord), and its slope along the chord.
+fn naca(c: f64) -> (f64, f64) {
+    let c = c.clamp(1e-4, 1.0);
+    let root = c.sqrt();
+    let t =
+        0.2969 * root - 0.1260 * c - 0.3516 * c * c + 0.2843 * c * c * c - 0.1015 * c * c * c * c;
+    let slope = 0.2969 * 0.5 / root - 0.1260 - 2.0 * 0.3516 * c + 3.0 * 0.2843 * c * c
+        - 4.0 * 0.1015 * c * c * c;
+    (t, slope)
+}
+
 #[derive(Clone, Debug)]
 pub struct SternGear {
     /// Her drawn fittings' scale: her draft over SCALE_DRAFT, never under 1.
@@ -87,6 +111,8 @@ pub struct SternGear {
 
     bottoms: Vec<Vec2>,
     keel: f64,
+    /// Her boot line's height: her bottom's paint's `v` is laid out up from it, as her shell's.
+    boot: f64,
 }
 
 /// Her bottom at each station: the lower of her two sides' keels (x, y).
@@ -124,6 +150,7 @@ impl SternGear {
             sole_from: 0.0,
             bottoms: bottoms(shape),
             keel,
+            boot: waterline + crate::hull_drawing::BOOT_ABOVE,
         };
         let stern = gear.bottoms[0].x;
         let chord = RUDDER_CHORD * scale;
@@ -193,17 +220,33 @@ impl SternGear {
         ))
     }
 
-    /// The rudder, a slab of her bottom's paint between its foot and its head, and the
-    /// propeller's shaft.
+    /// The rudder, a blade of her bottom's paint between its foot and its head, its stern frame
+    /// and the propeller's shaft.
     pub fn draw(&self, mesh: &mut MeshBuilder) {
         let paint = ShipPaint::HullBottom.index();
-        slab(
-            mesh,
-            paint,
-            self.rudder_foot,
-            &self.rudder_head,
-            (RUDDER_THICKNESS * self.scale * 0.5) as f32,
-        );
+        self.blade(mesh, paint);
+        // Over the screw's aperture, from the top of its blades' sweep up into her bottom, her
+        // stern frame's arch from the rudder's fore edge to her sternpost: the rudder hangs on
+        // her, not on nothing past an open slot under her counter.
+        if self.screw > 0.0 {
+            let fore = self.rudder_head[self.rudder_head.len() - 1].x;
+            let top = self.sweep_over(self.screw);
+            let thick = (SKEG_THICKNESS * self.scale * 0.5) as f32;
+            let mut head = vec![Vec2::new(fore, self.bottom_at(fore) + INTO * self.scale)];
+            head.extend(
+                self.bottoms
+                    .iter()
+                    .filter(|point| point.x > fore && point.x < self.skeg_aft)
+                    .map(|point| Vec2::new(point.x, point.y + INTO * self.scale)),
+            );
+            head.push(Vec2::new(
+                self.skeg_aft,
+                self.bottom_at(self.skeg_aft) + INTO * self.scale,
+            ));
+            if self.skeg_aft > fore + 1e-3 && head.iter().all(|point| point.y > top + 1e-3) {
+                slab(mesh, paint, top, &head, thick);
+            }
+        }
         if self.skeg.len() > 1 {
             let thick = (SKEG_THICKNESS * self.scale * 0.5) as f32;
             slab(mesh, paint, self.rudder_foot, &self.skeg, thick);
@@ -318,6 +361,98 @@ impl SternGear {
     /// The top of the sweep of a propeller's blades at screw times the steamer's.
     fn sweep(&self, screw: f64) -> f64 {
         self.keel + (0.1 + 2.0 * (BLADE_REACH + HUB)) * screw
+    }
+
+    /// The top of the screw's aperture in her stern frame: its blades' sweep and APERTURE_CLEAR.
+    fn sweep_over(&self, screw: f64) -> f64 {
+        self.sweep(screw) + APERTURE_CLEAR * screw
+    }
+
+    /// The rudder: a blade from its foot up to its head (`rudder_head`), streamlined across — a
+    /// round fore edge on its stock, thickest a third of its chord aft, thinning to its after
+    /// edge (a NACA four-digit section, RUDDER_THICKNESS at its thickest) — and shaded as the
+    /// curve it is; flat across its foot and its head.
+    fn blade(&self, mesh: &mut MeshBuilder, paint: usize) {
+        let head = &self.rudder_head;
+        if head.len() < 2 {
+            return;
+        }
+        let fore = head[head.len() - 1].x;
+        let chord = fore - head[0].x;
+        if chord <= 1e-3 {
+            return;
+        }
+        let half = RUDDER_THICKNESS * self.scale * 0.5;
+        let foot = self.rudder_foot;
+        let top_at = |x: f64| -> f64 {
+            for pair in head.windows(2) {
+                if x <= pair[1].x + 1e-9 {
+                    let span = pair[1].x - pair[0].x;
+                    let t = if span > 1e-9 {
+                        ((x - pair[0].x) / span).clamp(0.0, 1.0)
+                    } else {
+                        1.0
+                    };
+                    return pair[0].y + (pair[1].y - pair[0].y) * t;
+                }
+            }
+            head[head.len() - 1].y
+        };
+        // Across its chord from its fore edge, closer at the fore edge where it turns fastest:
+        // (along her, its half thickness, the slope of that along the chord).
+        let section: Vec<(f64, f64, f64)> = (0..=BLADE_STEPS)
+            .map(|step| {
+                let c =
+                    1.0 - (std::f64::consts::FRAC_PI_2 * step as f64 / BLADE_STEPS as f64).cos();
+                let (t, slope) = naca(c);
+                (
+                    fore - c * chord,
+                    half * t / NACA_MOST,
+                    half * slope / NACA_MOST / chord,
+                )
+            })
+            .collect();
+        // Her bottom's paint: never over her boot line's v, its head up in her counter.
+        let place = |p: GVec3| glam::Vec2::new(p.x, (p.y - self.boot as f32).min(0.0));
+        let outdoors = mesh.outdoors;
+        mesh.outdoors = true;
+        for way in [1.0, -1.0] {
+            for pair in section.windows(2) {
+                let corners = [pair[0], pair[1]].map(|(x, h, slope)| {
+                    let normal = axes::point(Vec3::new(slope, 0.0, way)).normalize();
+                    let low = axes::point_of(x, foot, way * h);
+                    let high = axes::point_of(x, top_at(x), way * h);
+                    (low, high, normal)
+                });
+                let [(a, b, na), (c, d, nc)] = corners;
+                mesh.curved(paint, [a, c, d], [na, nc, nc], [a, c, d].map(place));
+                mesh.curved(paint, [a, d, b], [na, nc, na], [a, d, b].map(place));
+            }
+        }
+        // Its foot and its head across, and its after edge.
+        for pair in section.windows(2) {
+            let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
+            for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
+                let a = axes::point_of(x0, y0, h0);
+                let b = axes::point_of(x0, y0, -h0);
+                let c = axes::point_of(x1, y1, -h1);
+                let d = axes::point_of(x1, y1, h1);
+                mesh.quad(paint, a, b, c, d, GVec3::Y * up);
+            }
+        }
+        let (x, h, _) = section[section.len() - 1];
+        if h > 1e-4 {
+            let top = top_at(x);
+            mesh.quad(
+                paint,
+                axes::point_of(x, foot, h),
+                axes::point_of(x, foot, -h),
+                axes::point_of(x, top, -h),
+                axes::point_of(x, top, h),
+                -GVec3::X,
+            );
+        }
+        mesh.outdoors = outdoors;
     }
 
     /// How far forward from her transom something under her standing up to top stays clear of

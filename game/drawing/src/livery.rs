@@ -3,7 +3,8 @@
 //! funnel; a barque's copper bottom), and where on her shell her livery lays its bands, rows of
 //! ports, name, draft marks and the rust run down from her hawse and scuppers. Heights are on
 //! her shell's paint as `hull_drawing` lays it out: `v` metres up her girth over her boot line
-//! (on her upright sides, her height over it), `u` metres along her; her flat stern's `u` from
+//! (on her upright sides and her counter, her height over it), `u` metres along her (round her
+//! stern where it rounds in, as far round it: `HullShape::paint_u`); her flat stern's `u` from
 //! `TRANSOM_U`. The client turns it into Shoal's `Livery` on her shell's materials, and her
 //! paints' tints (`paints`). Drawing only: nothing here is read by the match.
 
@@ -25,8 +26,10 @@ pub struct Band {
     pub colour: Srgb,
 }
 
-/// A row of ports, or of scuppers, along her: their middles `v` up, from `from` to `to` along
-/// her, `pitch` apart. `near`: drawn at every distance, where no model stands in for them near.
+/// A run of ports, or a row of scuppers, along her: their middles `v` up, `pitch` apart, the
+/// first half a pitch on from `from`, the last no further than `to`. `near`: drawn at every
+/// distance, where no model stands in for them near. `side`: on her starboard side only (1),
+/// her port side only (-1), or on both (0).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub v: f32,
@@ -34,6 +37,18 @@ pub struct Row {
     pub to: f32,
     pub pitch: f32,
     pub near: bool,
+    pub side: i32,
+}
+
+impl Row {
+    /// The middles of its ports along her, as Shoal counts them (`PortRow`).
+    pub fn middles(&self) -> Vec<f32> {
+        let first = self.from + 0.5 * self.pitch;
+        let count = ((self.to - first) / self.pitch + 1e-3).floor() as i32 + 1;
+        (0..count.max(0))
+            .map(|i| first + i as f32 * self.pitch)
+            .collect()
+    }
 }
 
 /// A line of lettering on her: its words, its middle along her, its capitals' foot up her and
@@ -214,10 +229,12 @@ pub const PORT_PITCH: f32 = 2.2;
 pub const SIDE_REACH: f64 = 1.2;
 /// A row of ports this near her boot line, or her black's top, is not drawn.
 pub const PORT_CLEAR: f64 = 0.6;
-/// Two rows of ports this near in height are one.
+/// Two rows of ports worked out from her rooms this near in height are one.
 pub const ROW_MERGE: f64 = 0.3;
-/// How many rows of ports her livery holds (Shoal's PORT_ROWS).
-pub const ROWS: usize = 6;
+/// How many runs of ports her livery holds (Shoal's PORT_ROWS).
+pub const ROWS: usize = 40;
+/// A port of her data this near where its run's pitch puts the next is the next of that run.
+pub const RUN_SNAP: f64 = 0.002;
 
 /// Her scuppers: how far under her black's top, how far apart, and how far in from her ends.
 pub const SCUPPER_DOWN: f64 = 0.12;
@@ -306,10 +323,11 @@ impl ShipLivery {
         let (aft, fore) = (shape.stations[0], shape.stations[shape.stations.len() - 1]);
         livery.scuppers = Some(Row {
             v: v(black - SCUPPER_DOWN),
-            from: (aft + SCUPPER_IN) as f32,
+            from: shape.paint_u(aft + SCUPPER_IN) as f32,
             to: (fore - SCUPPER_IN) as f32,
             pitch: SCUPPER_PITCH,
             near: true,
+            side: 0,
         });
 
         let length = fore - aft;
@@ -405,8 +423,10 @@ fn bow_name(
     })
 }
 
-/// Her name across her flat stern and her port under it, as high as fits it (none where her
-/// stern rounds in too narrow for it, or is no flat stern at all).
+/// Her name across her stern and her port under it, as high as fits it: across her flat stern
+/// (TRANSOM_U), or round her counter where it rounds in to her centreline, centred on her
+/// sternpost (`HullShape::stern_u`) and no further round it either side than its round runs,
+/// over its underside there (ADR 0041). None where her flat stern rounds in too narrow for it.
 fn stern_names(
     shape: &HullShape,
     scheme: &Scheme,
@@ -417,9 +437,16 @@ fn stern_names(
     let line = &shape.lines[0][0];
     let top = line.iter().map(|p| p.y).fold(f64::NEG_INFINITY, f64::max);
     let half = |y: f64| HullShape::at(line, y, 1.0);
+    let round = shape.stern_u();
+    let at = round.map_or(TRANSOM_U, |u| u as f32);
     let fits = |words: &str, height: f64, foot: f64| {
         let need = 0.5 * lettered_width(words, height) + TRANSOM_CLEAR;
-        foot > waterline + OVER_WATER && half(foot) >= need && half(foot + height) >= need
+        let room = if round.is_some() {
+            foot > line[0].y + TRANSOM_CLEAR && shape.round_reach() >= need
+        } else {
+            half(foot) >= need && half(foot + height) >= need
+        };
+        foot > waterline + OVER_WATER && room
     };
     // From a liner's height down to two-thirds of it, the first that fits.
     let mut height = cap;
@@ -429,7 +456,7 @@ fn stern_names(
         if fits(scheme.stern, height, foot) {
             let name = Lettered {
                 words: scheme.stern.to_owned(),
-                at: TRANSOM_U,
+                at,
                 foot: (foot - boot) as f32,
                 height: height as f32,
             };
@@ -438,7 +465,7 @@ fn stern_names(
             let port = (!scheme.port_of.is_empty() && fits(scheme.port_of, port_high, port_foot))
                 .then(|| Lettered {
                     words: scheme.port_of.to_owned(),
-                    at: TRANSOM_U,
+                    at,
                     foot: (port_foot - boot) as f32,
                     height: port_high as f32,
                 });
@@ -464,7 +491,7 @@ fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draf
     let aft = shape.stations.iter().copied().find(|&x| broad(x))?;
     (fore > aft).then_some(Draft {
         fore: fore as f32,
-        aft: aft as f32,
+        aft: shape.paint_u(aft) as f32,
         keel: (keel - boot) as f32,
         top: (waterline + DRAFT_ABOVE - boot) as f32,
     })
@@ -487,102 +514,153 @@ fn lived_in(kind: RoomKind) -> bool {
     )
 }
 
-/// Her rows of ports on her black: the rows of her data's portholes in her side where she has
-/// them (drawn only far off: the kit's models stand in for them near), else a row along each
-/// height her lived-in rooms come to her side at (drawn at every distance); clear of her boot
-/// line and her black's top, the longest ROWS of them.
+/// Her ports on her black, as runs of evenly spaced ones: where her data has portholes in her
+/// side, each of their ports exactly where the kit's model of it stands (`house_trim::ports`),
+/// drawn only far off (the models stand in for them near), a run that matches on both her sides
+/// laid once for both; else a run along each height her lived-in rooms come to her side at,
+/// PORT_PITCH apart, drawn at every distance. Clear of her boot line and her black's top; the
+/// longest ROWS of them, in order up her and along her.
 fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64, black: f64) -> Vec<Row> {
     let structure = layout.structure.as_deref().expect("a structure");
-    // Each row: its height, its extent along her, its ports' middles, whether drawn near.
-    let mut rows: Vec<(f64, f64, f64, Vec<f64>, bool)> = Vec::new();
-    let mut add = |y: f64, from: f64, to: f64, xs: &[f64], near: bool| {
-        if y < boot + PORT_CLEAR || y > black - PORT_CLEAR {
-            return;
+    let clear = |y: f64| y >= boot + PORT_CLEAR && y <= black - PORT_CLEAR;
+    // Her data's ports, port side's and starboard's: (height, along her).
+    let mut sides: [Vec<(f64, f64)>; 2] = [Vec::new(), Vec::new()];
+    for opening in &structure.openings {
+        if opening.kind != OpeningKind::Porthole
+            || opening.facing() != 2
+            || !opening.joins.iter().any(|j| j == ShipOpening::SEA)
+            || !clear(opening.centre.y)
+        {
+            continue;
         }
+        // Along her paint: round her stern where it rounds in, as her shell is laid out.
+        let side = usize::from(opening.centre.z > 0.0);
+        for port in crate::house_trim::ports(opening) {
+            sides[side].push((opening.centre.y, shape.paint_u(port.centre.x)));
+        }
+    }
+    let mut rows = if sides.iter().any(|s| !s.is_empty()) {
+        let [port, starboard] = sides.map(runs_of);
+        let same = |a: &Run, b: &Run| {
+            (a.0 - b.0).abs() < SAME_RUN
+                && (a.1 - b.1).abs() < SAME_RUN
+                && (a.2 - b.2).abs() < SAME_RUN
+                && a.3 == b.3
+        };
+        let mut rows = Vec::with_capacity(port.len() + starboard.len());
+        for run in &starboard {
+            let both = port.iter().any(|p| same(p, run));
+            rows.push(run_row(run, boot, if both { 0 } else { 1 }));
+        }
+        for run in &port {
+            if !starboard.iter().any(|s| same(s, run)) {
+                rows.push(run_row(run, boot, -1));
+            }
+        }
+        rows
+    } else {
+        rooms_rows(layout, shape, boot, &clear)
+    };
+    rows.sort_by(|a, b| {
+        (b.to - b.from)
+            .total_cmp(&(a.to - a.from))
+            .then(a.v.total_cmp(&b.v))
+            .then(a.from.total_cmp(&b.from))
+    });
+    rows.truncate(ROWS);
+    rows.sort_by(|a, b| a.v.total_cmp(&b.v).then(a.from.total_cmp(&b.from)));
+    rows
+}
+
+/// A run of her data's ports: its height, its first's middle along her, its pitch, how many.
+type Run = (f64, f64, f64, usize);
+
+/// Two runs whose every number is this close are one.
+const SAME_RUN: f64 = 1e-4;
+
+/// A run of her data's ports as her livery holds it, its height over her boot line.
+fn run_row(run: &Run, boot: f64, side: i32) -> Row {
+    let &(y, first, pitch, count) = run;
+    Row {
+        v: (y - boot) as f32,
+        from: (first - 0.5 * pitch) as f32,
+        to: (first + (count - 1) as f64 * pitch) as f32,
+        pitch: pitch as f32,
+        near: false,
+        side,
+    }
+}
+
+/// A side's ports (height, along her) as runs of evenly spaced ones at a height, each port in
+/// one: a run takes the next port along where its pitch puts it (within RUN_SNAP), a lone port
+/// takes the next as its second, setting its pitch; a port standing on another's place is that
+/// one. A lone port's pitch is PORT_PITCH.
+fn runs_of(mut ports: Vec<(f64, f64)>) -> Vec<Run> {
+    ports.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+    let apart = 2.0 * PORT_RADIUS as f64;
+    let mut runs: Vec<Run> = Vec::new();
+    for (y, x) in ports {
+        if let Some(run) = runs.last_mut().filter(|run| (run.0 - y).abs() < SAME_RUN) {
+            let last = run.1 + (run.3 - 1) as f64 * run.2;
+            if x - last < apart {
+                continue;
+            }
+            if run.3 == 1 {
+                (run.2, run.3) = (x - run.1, 2);
+                continue;
+            }
+            if (x - last - run.2).abs() < RUN_SNAP {
+                run.3 += 1;
+                continue;
+            }
+        }
+        runs.push((y, x, PORT_PITCH as f64, 1));
+    }
+    runs
+}
+
+/// Rows of ports where she has no portholes of her data: one along each height her lived-in
+/// rooms come to her side at, PORT_PITCH apart from end to end of the rooms there.
+fn rooms_rows(
+    layout: &ShipLayout,
+    shape: &HullShape,
+    boot: f64,
+    clear: &dyn Fn(f64) -> bool,
+) -> Vec<Row> {
+    // Each row: its height, its first port's middle and its last's furthest.
+    let mut rows: Vec<(f64, f64, f64)> = Vec::new();
+    let kinds = crate::room_kinds::of(layout, None);
+    for (room, kind) in layout.rooms.iter().zip(kinds) {
+        if !lived_in(kind) {
+            continue;
+        }
+        let y = room.floor_height + PORT_UP;
+        let x = room.area.position.x + room.area.size.x * 0.5;
+        let starboard = shape.breadth(x, y, 1);
+        let port = shape.breadth(x, y, -1);
+        let reaches = (!starboard.is_nan() && room.area.end().y >= starboard - SIDE_REACH)
+            || (!port.is_nan() && -room.area.position.y >= port - SIDE_REACH);
+        let (from, to) = (room.area.position.x, room.area.end().x);
+        if !reaches || to - from < PORT_PITCH as f64 || !clear(y) {
+            continue;
+        }
+        let (from, to) = (from + 0.5 * PORT_PITCH as f64, to - 0.5 * PORT_PITCH as f64);
         match rows.iter_mut().find(|r| (r.0 - y).abs() < ROW_MERGE) {
             Some(r) => {
                 r.1 = r.1.min(from);
                 r.2 = r.2.max(to);
-                r.3.extend_from_slice(xs);
             }
-            None => rows.push((y, from, to, xs.to_vec(), near)),
-        }
-    };
-    let data: Vec<&ShipOpening> = structure
-        .openings
-        .iter()
-        .filter(|o| {
-            o.kind == OpeningKind::Porthole
-                && o.facing() == 2
-                && o.joins.iter().any(|j| j == ShipOpening::SEA)
-        })
-        .collect();
-    if !data.is_empty() {
-        for opening in data {
-            let xs: Vec<f64> = crate::house_trim::ports(opening)
-                .iter()
-                .map(|p| p.centre.x)
-                .collect();
-            let from = xs.iter().copied().fold(f64::INFINITY, f64::min);
-            let to = xs.iter().copied().fold(f64::NEG_INFINITY, f64::max);
-            if from <= to {
-                add(opening.centre.y, from, to, &xs, false);
-            }
-        }
-    } else {
-        let kinds = crate::room_kinds::of(layout, None);
-        for (room, kind) in layout.rooms.iter().zip(kinds) {
-            if !lived_in(kind) {
-                continue;
-            }
-            let y = room.floor_height + PORT_UP;
-            let x = room.area.position.x + room.area.size.x * 0.5;
-            let starboard = shape.breadth(x, y, 1);
-            let port = shape.breadth(x, y, -1);
-            let reaches = (!starboard.is_nan() && room.area.end().y >= starboard - SIDE_REACH)
-                || (!port.is_nan() && -room.area.position.y >= port - SIDE_REACH);
-            let (from, to) = (room.area.position.x, room.area.end().x);
-            if reaches && to - from >= PORT_PITCH as f64 {
-                add(
-                    y,
-                    from + 0.5 * PORT_PITCH as f64,
-                    to - 0.5 * PORT_PITCH as f64,
-                    &[],
-                    true,
-                );
-            }
+            None => rows.push((y, from, to)),
         }
     }
-    rows.sort_by(|a, b| {
-        (b.2 - b.1)
-            .total_cmp(&(a.2 - a.1))
-            .then(a.0.total_cmp(&b.0))
-    });
-    rows.truncate(ROWS);
-    rows.sort_by(|a, b| a.0.total_cmp(&b.0));
     rows.into_iter()
-        .map(|(y, from, to, xs, near)| {
-            let pitch = pitch_of(xs).unwrap_or(PORT_PITCH as f64);
-            Row {
-                v: (y - boot) as f32,
-                from: (from - 0.5 * pitch) as f32,
-                to: to as f32,
-                pitch: pitch as f32,
-                near,
-            }
+        .map(|(y, from, to)| Row {
+            v: (y - boot) as f32,
+            from: (from - 0.5 * PORT_PITCH as f64) as f32,
+            to: to as f32,
+            pitch: PORT_PITCH,
+            near: true,
+            side: 0,
         })
         .collect()
-}
-
-/// How far apart a row's ports stand: the middle of the gaps between neighbours (a row's own
-/// gaps, where a run of cabins gives way to a store, are its long ones); None for fewer than two.
-fn pitch_of(mut xs: Vec<f64>) -> Option<f64> {
-    xs.sort_by(f64::total_cmp);
-    let mut gaps: Vec<f64> = xs
-        .windows(2)
-        .map(|w| w[1] - w[0])
-        .filter(|&gap| gap > PORT_RADIUS as f64 * 2.0)
-        .collect();
-    gaps.sort_by(f64::total_cmp);
-    gaps.get(gaps.len() / 2).copied()
 }

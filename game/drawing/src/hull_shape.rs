@@ -49,6 +49,9 @@ pub struct HullShape {
     stem_from: f64,
     stem_to: f64,
     forefoot: f64,
+    /// Where her stern rounds in to her centreline in plan, her paint's `u` at each station of
+    /// the round, aft to fore (PaintU); empty for a stern that does not.
+    round_u: Vec<(f64, f64)>,
 }
 
 /// Two heights, or two breadths, this close are one.
@@ -78,6 +81,14 @@ pub const DECK_DEPTH: f64 = 0.3;
 /// A ship under sail's waist has a bulwark this high over the sheer her data gives it, no
 /// higher than her poop's and forecastle's.
 pub const SAIL_BULWARK: f64 = 0.9;
+
+/// Her stern's round in plan runs out where her breadth leans out no more than this a metre
+/// along her (RoundsIn).
+pub const ROUND_FLAT: f64 = 0.25;
+
+/// A stern her data has narrower at her aft end than this share of her breadth at her counter's
+/// fore end is rounded in plan to her centreline (RoundedInPlan): her data rounds it in already.
+pub const PLAN_ROUND: f64 = 0.5;
 
 /// How far in from her transom her counter runs, and how deep her taffrail stands under her
 /// sheer there.
@@ -163,6 +174,7 @@ impl HullShape {
             stem_from: 0.0,
             stem_to: 0.0,
             forefoot: 0.0,
+            round_u: Vec::new(),
         };
         let sections = &structure.sections;
         let first = &sections[0];
@@ -243,7 +255,86 @@ impl HullShape {
                 shape.highest[side].push(highest);
             }
         }
+        shape.round_u = shape.rounds_in();
         shape
+    }
+
+    /// Her paint's `u` at each station of her stern where it rounds in to her centreline in
+    /// plan, aft to fore: so far short of the station where her round runs out — where her
+    /// breadth at her sheer leans out no more than ROUND_FLAT a metre along her — as her sheer
+    /// runs round in plan from there, so her paint's `u` runs round her counter as its length
+    /// does and not as her length does (all of it within the round's last metres, her stern
+    /// name squeezed to a sliver across her sternpost). Empty where her stern does not close.
+    fn rounds_in(&self) -> Vec<(f64, f64)> {
+        if self.torn_aft || self.stations.len() < 2 {
+            return Vec::new();
+        }
+        let breadth = |station: usize| {
+            0.5 * (widest(&self.lines[0][station]) + widest(&self.lines[1][station]))
+        };
+        if breadth(0) > LEVEL {
+            return Vec::new();
+        }
+        let mut last = 0;
+        while last + 1 < self.stations.len() {
+            let run = self.stations[last + 1] - self.stations[last];
+            let rise = breadth(last + 1) - breadth(last);
+            if run > LEVEL && rise <= ROUND_FLAT * run {
+                break;
+            }
+            last += 1;
+        }
+        if last == 0 {
+            return Vec::new();
+        }
+        let mut u = vec![(self.stations[last], self.stations[last])];
+        for station in (0..last).rev() {
+            let run = self.stations[station + 1] - self.stations[station];
+            let rise = breadth(station + 1) - breadth(station);
+            let next = u[u.len() - 1].1;
+            u.push((self.stations[station], next - run.hypot(rise)));
+        }
+        u.reverse();
+        u
+    }
+
+    /// Her paint's `u` at a place along her: her length, but where her stern rounds in to her
+    /// centreline in plan, the length round it from where it runs out (RoundsIn).
+    pub fn paint_u(&self, x: f64) -> f64 {
+        let round = &self.round_u;
+        if round.is_empty() || x >= round[round.len() - 1].0 {
+            return x;
+        }
+        if x <= round[0].0 {
+            return round[0].1 - (round[0].0 - x);
+        }
+        for pair in round.windows(2) {
+            let ((x0, u0), (x1, u1)) = (pair[0], pair[1]);
+            if x <= x1 {
+                let t = if x1 - x0 > 1e-12 {
+                    (x - x0) / (x1 - x0)
+                } else {
+                    1.0
+                };
+                return u0 + (u1 - u0) * t;
+            }
+        }
+        x
+    }
+
+    /// Her paint's `u` where her stern closes on her centreline: where a name across her
+    /// rounded counter is centred; None where it does not close.
+    pub fn stern_u(&self) -> Option<f64> {
+        self.round_u.first().map(|&(_, u)| u)
+    }
+
+    /// How far round her sheer in plan from her centreline her stern's round runs, either
+    /// side (RoundsIn); 0 where it does not close.
+    pub fn round_reach(&self) -> f64 {
+        match (self.round_u.first(), self.round_u.last()) {
+            (Some(first), Some(last)) => last.1 - first.1,
+            _ => 0.0,
+        }
     }
 
     /// Her shell as drawn for the layout given: a ship under sail's (SailRig.UnderSail) with her lines.
@@ -451,6 +542,46 @@ impl HullShape {
                 }
 
                 self.lines[side][station] = counter;
+            }
+        }
+        self.rounded_in_plan(end);
+    }
+
+    /// Her counter closed in plan where her data rounds her stern in under her poop but stops
+    /// short of her centreline (a Titanic's elliptical counter: her data's sections every 0.4 m,
+    /// the last still a few metres broad, so her end stood flat across, a box): from the station
+    /// inboard of her end, her data's last, in to her centreline at her end on the curve her data
+    /// rounds in on — her breadth as the root of the way from her end (a parabola, standing
+    /// square to her centreline at her end and leaning out as her data's next stretch does) —,
+    /// in ROUND_STEPS stations, the closer the nearer her end. Never out of her data's shell: her
+    /// decks and rails stand where they stood. A stern her data keeps square across, no narrower
+    /// at her end than PLAN_ROUND of her breadth at her counter's fore end (`end`), is left so.
+    fn rounded_in_plan(&mut self, end: usize) {
+        if end < 1 || self.stations[1] - self.stations[0] <= LEVEL {
+            return;
+        }
+        for side in &self.lines {
+            if widest(&side[0]) >= PLAN_ROUND * widest(&side[end]) || widest(&side[1]) <= LEVEL {
+                return;
+            }
+        }
+
+        let (from, next) = (self.stations[0], self.stations[1]);
+        let ends = [0, 1].map(|station| [0, 1].map(|side| self.lines[side][station].clone()));
+        for step in (0..ROUND_STEPS).rev() {
+            let share = (step as f64 / ROUND_STEPS as f64).powi(2);
+            for side in 0..2 {
+                let line = blend(&ends[0][side], &ends[1][side], share);
+                let reach = widest(&ends[1][side]) * share.sqrt();
+                let line = narrowed(&line, (reach / widest(&line).max(LEVEL)).min(1.0));
+                if step == 0 {
+                    self.lines[side][0] = line;
+                } else {
+                    self.lines[side].insert(1, line);
+                }
+            }
+            if step > 0 {
+                self.stations.insert(1, from + (next - from) * share);
             }
         }
     }

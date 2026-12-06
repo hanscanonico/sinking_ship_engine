@@ -11,6 +11,58 @@ use drawing::paint::ShipPaint;
 use drawing::ship_drawing;
 use drawing::stern_gear::SternGear;
 
+/// Her rudder is a blade, not a box (ADR 0041): streamlined across, thickest a third of its
+/// chord aft of its round fore edge and thin at its after edge; and over her screw's aperture
+/// her stern frame closes up into her bottom from the rudder's stock to her sternpost, so the
+/// rudder hangs on her and not off her past an open slot under her counter.
+#[test]
+fn her_rudder_is_a_blade_hung_under_her_counter() {
+    for name in ["titanic", "steamer"] {
+        let layout = common::ship(name);
+        let shape = HullShape::of(&layout);
+        let gear = SternGear::of(&layout, Some(&shape)).expect("her stern gear");
+        let mut mesh = drawing::MeshBuilder::new(ship_drawing::PAINTS);
+        gear.draw(&mut mesh);
+        let (points, triangles) = mesh.to_mesh();
+        let bottom = &triangles[ShipPaint::HullBottom.index()];
+        let fore = gear.rudder_head[gear.rudder_head.len() - 1].x;
+        let aft = gear.rudder_head[0].x;
+        let chord = fore - aft;
+        // The blade's thickness across at a share of its chord from its fore edge, low on it.
+        let thick = |share: f64| -> f32 {
+            let x = (fore - share * chord) as f32;
+            let y = (gear.rudder_foot + 0.3) as f32;
+            bottom
+                .iter()
+                .map(|&at| points[at as usize].pos)
+                .filter(|p| (p[0] - x).abs() < 0.04 * chord as f32 && (p[1] - y).abs() < 1.0)
+                .filter(|p| p[0] < fore as f32 + 1e-3 && p[0] > aft as f32 - 1e-3)
+                .map(|p| p[2].abs())
+                .fold(0.0, f32::max)
+        };
+        let most = thick(0.3);
+        assert!(most > 0.03, "{name}: {most}");
+        assert!(thick(0.99) < 0.5 * most, "{name}: thin at its after edge");
+        assert!(thick(0.01) < 0.9 * most, "{name}: round at its fore edge");
+
+        if gear.screw > 0.0 {
+            // Up from over the screw's sweep into her bottom, between the rudder and her post.
+            let reach = drawing::stern_gear::BLADE_REACH + drawing::stern_gear::HUB;
+            let top = gear.hub_at.y + reach * gear.screw;
+            let x = (fore + gear.skeg_aft) * 0.5;
+            let held = bottom.as_chunks::<3>().0.iter().any(|corner| {
+                let [a, b, c] = [0, 1, 2].map(|i| points[corner[i] as usize].pos);
+                let least = a[0].min(b[0]).min(c[0]) as f64;
+                let most = a[0].max(b[0]).max(c[0]) as f64;
+                let high = a[1].max(b[1]).max(c[1]) as f64;
+                let low = a[1].min(b[1]).min(c[1]) as f64;
+                least <= x && most >= x && low > top && high >= shape.keel(x) - 1e-3
+            });
+            assert!(held, "{name}: an open slot over her screw at x {x:.2}");
+        }
+    }
+}
+
 /// Her rudder and her screw hang on a stern frame, not on nothing (#166): along her centreline,
 /// from the rudder's fore edge forward to where her run comes down to the rudder's foot, her
 /// bottom's paint runs unbroken low under her — her sole piece under the screw, her deadwood up

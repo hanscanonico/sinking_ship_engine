@@ -94,7 +94,7 @@ RUST, PORTS_SETTLED), `hull_gear.rs`'s (BILGE_*, HAWSE_SECTIONS) and `house_trim
   keels (a few hundred triangles); a casing's trim and roof; the windows are kit fittings like
   any (the Titanic: 341 made, PortFittings 3062 → 4324 placements; HullGear 1 → 3, her anchors).
 - Her shell's ports drawn far are as regular as their row's pitch: a run of her data's with a
-  gap in it is drawn without the gap far off.
+  gap in it is drawn without the gap far off. (Amended below: drawn far as her data has them.)
 - Lettering is a block font, not a liner's serif: crisp, legible from a boat's length, plain.
 - The looks' baseline changes in every shot that sees her from outside or her houses:
   `titanic-menu`, `titanic-outside-sinking`, `titanic-crowd`, `titanic-dusk` (her lit ports),
@@ -105,3 +105,35 @@ RUST, PORTS_SETTLED), `hull_gear.rs`'s (BILGE_*, HAWSE_SECTIONS) and `house_trim
 - Every shader is validated by naga (`tests/shaders.rs`: `livery` joins `pbr`, `pbr skinned`
   and `clear` after `plating`); `tests/noop_frame.rs` draws a material with a livery and updates
   it on the noop backend.
+
+## Amended (2026-12-06): her ports where her models are, and weathering that never pixelates
+
+Seen from mid distance the Titanic wore two sets of ports, and a pale, hard-edged scalloping
+on her black under her gold line amidships, a plate wide and arched at her frames' spacing.
+
+- **Her ports drawn far are her models' places.** A row of her data's was one pitch (the middle
+  gap between its neighbours) from its first port to its last, so far off its rings drifted off
+  the kit's porthole models (`house_trim::ports` splits each opening evenly) and both showed as
+  the models faded in. Her data's ports are now **runs**: each side's, grouped greedily into
+  evenly spaced runs (RUN_SNAP), the same run either side drawn once for both, a run on one
+  side only (the small Titanic's sides differ) told by its **hand** (`PortRow::hand`, the
+  tangent's handedness her shell's paint is laid with: starboard +, port −). Up to PORT_ROWS
+  (40) runs, sorted by height; a ship with more draws her longest. A run is packed as
+  `[v, first port's u, ±pitch (− far only), count + RUN_SIDE × side]` from `livery[16]`
+  (`LIVERY_VEC4S` 56: 896 bytes a material); the shader walks them up to the fragment's height
+  and draws the nearest port of each within reach, by index, never past its count. Rows worked
+  out from her rooms stay rows (near too). Tests: every model's port has a ring of its run's
+  within 1–2 mm on the Titanic, the small Titanic and the steamer.
+- **The scallops were her sky's horizon in her paint's gloss.** Her black is glossy (Hull's
+  roughness 0.28), and the specular environment was `sky_radiance(r)`, which steps hard at the
+  horizon (the sky-view LUT's split); each plate's lean and each frame's dish in her shell's
+  lit normal tip the reflected ray across it, plate by plate, so the step drew each plate's and
+  each frame's outline in sky white over black, sharp at any distance. Now `sky_reflected` in
+  `common.wgsl` blends the sky either side of the horizon over a lobe as wide as the gloss's
+  (SKY_LOBE × roughness²) or the pixel's footprint of the ray (`fwidth(r.y)`), at least
+  SKY_HORIZON_LEAST: the same sky off the horizon, a soft horizon on it.
+- **Weathering by footprint.** Her salt blotches and her plating's worn paint (ADR 0026) were
+  thresholds of a noise, crisp edges that shimmered into speckle far off; each now settles to
+  its mean (SALT_MEAN; worn 0.2) as a pixel grows toward the noise's cell, soft edges near.
+- The looks' baseline changes wherever glossy paint reflects the horizon (every outside shot)
+  and where her far ports show (`titanic-menu`, `titanic-outside-sinking`, `titanic-dusk`).

@@ -170,9 +170,11 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     let run = 0.25 + 1.1 * plate_noise(vec2<f32>(p.x * 2.3, s * 7.7 + 3.0));
     let broken = 0.55 + 0.45 * plate_noise(vec2<f32>(p.x * 9.0 + 5.0, p.y * 1.7));
     let streak = upright * seed * broken * smoothstep(0.0, 0.03, drop) * exp(-max(drop, 0.0) / run);
-    // Paint worn thin here and there along the strap's proud edges.
+    // Paint worn thin here and there along the strap's proud edges; settling to its mean share
+    // as a pixel grows past the noise's cells, so it never sparkles.
     let edge = plate_line(abs(off_seam) - 2.0 * rows, 0.008, fw.y);
-    let worn = edge * smoothstep(0.62, 0.8, plate_noise(p * vec2<f32>(5.0, 23.0)));
+    let wear = smoothstep(0.62, 0.8, plate_noise(p * vec2<f32>(5.0, 23.0)));
+    let worn = edge * mix(wear, 0.2, smoothstep(0.3, 1.0, 23.0 * fw.y));
     var grime = weather * (0.45 * streak + 0.4 * ledge + 0.3 * groove + 0.5 * worn);
     rough += weather * 0.12 * streak;
     // A scum band either side of her boot line.

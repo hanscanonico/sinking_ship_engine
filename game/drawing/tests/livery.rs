@@ -9,6 +9,7 @@ use drawing::hull_shape::HullShape;
 use drawing::livery::{self, ShipLivery};
 use drawing::ship_drawing::PAINTS;
 use drawing::{MeshBuilder, ShipPaint};
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 
 const SHIPS: [&str; 8] = [
     "barque",
@@ -109,8 +110,7 @@ fn the_titanic_wears_a_white_star_liners_livery() {
     for row in &l.ports {
         assert!(!row.near);
         assert!(row.v > 0.5 && row.v < top, "{row:?}");
-        assert!(row.to - row.from > 5.0, "{row:?}");
-        assert!((1.0..5.0).contains(&row.pitch), "{row:?}");
+        assert!(row.pitch > 0.0, "{row:?}");
     }
     assert!((2.0 * l.port_radius - 0.4).abs() < 0.01);
     // Her name on her bow, her stern's and her port's on her stern.
@@ -141,7 +141,10 @@ fn every_ship_wears_her_types_livery() {
         let bow = l.bow.as_ref().unwrap_or_else(|| panic!("{name}: no name"));
         assert!(bow.foot > 0.0, "{name}: {bow:?}");
         if let Some(stern) = &l.stern {
-            assert_eq!(stern.at, TRANSOM_U);
+            // Across her flat stern, or round her counter centred on her sternpost.
+            let shape = HullShape::of(&layout);
+            let at = shape.stern_u().map_or(TRANSOM_U, |u| u as f32);
+            assert_eq!(stern.at, at, "{name}");
             assert!(stern.foot > 0.0, "{name}");
             if let Some(port) = &l.port_of {
                 assert!(port.foot < stern.foot && port.foot > 0.0, "{name}");
@@ -163,6 +166,90 @@ fn every_ship_wears_her_types_livery() {
         let l = ShipLivery::of(&common::load_ship(name));
         assert!(l.stern.is_some(), "{name}: her stern name");
     }
+}
+
+/// Her ports drawn far stand exactly where the kit's models of her data's stand near, side by
+/// side, one for one: every model's middle is a port of a run on its side, and every port of a
+/// run is a model's, so the two are never seen out of step as one gives way to the other.
+#[test]
+fn her_ports_drawn_far_are_her_models_places() {
+    for name in ["titanic", "small_titanic", "steamer"] {
+        let layout = common::load_ship(name);
+        let l = ShipLivery::of(&layout);
+        let structure = layout.structure.as_ref().unwrap();
+        let boot = (structure.waterline_y + BOOT_ABOVE) as f32;
+        let black = livery::black_top(&layout) as f32;
+        let shape = HullShape::of(&layout);
+        // The models' places, each side's: (v, u), `u` as her shell's paint has it there.
+        let mut models: [Vec<(f32, f32)>; 2] = [Vec::new(), Vec::new()];
+        for opening in &structure.openings {
+            let y = opening.centre.y as f32;
+            if opening.kind == OpeningKind::Porthole
+                && opening.facing() == 2
+                && opening.joins.iter().any(|j| j == ShipOpening::SEA)
+                && y >= boot + livery::PORT_CLEAR as f32
+                && y <= black - livery::PORT_CLEAR as f32
+            {
+                for port in drawing::house_trim::ports(opening) {
+                    let side = usize::from(opening.centre.z > 0.0);
+                    models[side].push((y - boot, shape.paint_u(port.centre.x) as f32));
+                }
+            }
+        }
+        assert!(models.iter().all(|m| !m.is_empty()), "{name}");
+        assert!(l.ports.len() <= livery::ROWS, "{name}: {}", l.ports.len());
+        for (side, models) in models.iter().enumerate() {
+            let way = if side == 1 { 1 } else { -1 };
+            let drawn: Vec<(f32, f32)> = l
+                .ports
+                .iter()
+                .filter(|r| r.side == 0 || r.side == way)
+                .flat_map(|r| r.middles().into_iter().map(move |u| (r.v, u)))
+                .collect();
+            assert_eq!(drawn.len(), models.len(), "{name} side {way}");
+            let near = |a: &(f32, f32), b: &(f32, f32)| {
+                (a.0 - b.0).abs() < 1e-3 && (a.1 - b.1).abs() < 2e-3
+            };
+            for model in models {
+                assert!(
+                    drawn.iter().any(|d| near(d, model)),
+                    "{name}: a model at {model:?} with no port drawn far on it"
+                );
+            }
+            for port in &drawn {
+                assert!(
+                    models.iter().any(|m| near(m, port)),
+                    "{name}: a port drawn far at {port:?} with no model under it"
+                );
+            }
+        }
+    }
+}
+
+/// Her starboard side's plating has a positive hand, her port side's a negative: the side a
+/// run of her ports is laid on is told to Shoal as the hand of the faces it is drawn on.
+#[test]
+fn her_sides_are_told_apart_by_their_hand() {
+    let layout = common::load_ship("titanic");
+    let shape = HullShape::of(&layout);
+    let mut mesh = MeshBuilder::new(PAINTS);
+    hull_drawing::draw(&mut mesh, &layout, &shape);
+    let (corners, triangles) = mesh.to_mesh();
+    let (mut starboard, mut port) = (0, 0);
+    for &at in &triangles[ShipPaint::Hull.index()] {
+        let c = corners[at as usize];
+        if c.uv[0] > TRANSOM_U - 50.0 || c.pos[0].abs() > 100.0 {
+            continue;
+        }
+        if c.pos[2] > 1.0 {
+            assert!(c.tangent[3] > 0.0, "{c:?}");
+            starboard += 1;
+        } else if c.pos[2] < -1.0 {
+            assert!(c.tangent[3] < 0.0, "{c:?}");
+            port += 1;
+        }
+    }
+    assert!(starboard > 100 && port > 100);
 }
 
 /// Ships with no portholes in her data have rows where her lived-in rooms meet her side,
