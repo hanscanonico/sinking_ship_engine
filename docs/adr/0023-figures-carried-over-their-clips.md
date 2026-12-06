@@ -1,4 +1,4 @@
-# 0021 — Figures carried over their clips
+# 0023 — Figures carried over their clips
 
 Status: accepted (2026-12-06)
 
