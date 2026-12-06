@@ -987,6 +987,16 @@ impl ShipLamps {
         }
     }
 
+    /// A lamp's kept shadow drawn again, where it casts one: its light has moved off where the
+    /// shadow was drawn from (a hanging lamp swinging, `lamp_hang`).
+    pub fn redraw(&mut self, index: usize) {
+        let state = &mut self.states[index];
+        if state.shadow {
+            state.version += 1;
+            self.redraws += 1;
+        }
+    }
+
     /// Each lamp casting a shadow now has its kept shadow drawn again: what was kept in it has
     /// moved or gone.
     pub fn recache(&mut self) {

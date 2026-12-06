@@ -91,6 +91,7 @@ pub mod inner_pours;
 pub mod inner_water;
 pub mod kit_says;
 pub mod lamp_fittings;
+pub mod lamp_hang;
 pub mod lamp_places;
 pub mod lamp_swing;
 pub mod lens_drops;

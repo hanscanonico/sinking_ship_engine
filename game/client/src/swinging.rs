@@ -9,14 +9,23 @@
 //! rooms is not drawn at all further than FarCull's reach (`far_cull::METRES`), as her other
 //! fittings there are not.
 //!
+//! Her hanging lamps (`drawing::lamp_hang`: her globes on their cords, her chandeliers) swing
+//! here too, each a pendulum of its own (`LampSwing`) about its pivot under her deckhead, stepped
+//! by the same clock: those within NEAR of the eye swung, the rest hung plumb to the pull felt
+//! where they hang, HUNG_A_FRAME of them a frame. Their items are drawn turned with them, a
+//! glowing one as its lamp is lit (`Her::glow`), and their lights are lit where they swing
+//! (`lamp`).
+//!
 //! Her motion is read off her poses at each tick (`tick`): each piece's turn and place in the
 //! world. A seek, a skip or a stall hangs everything still again (`Clock::advance`).
 
 use drawing::far_cull;
 use drawing::her_motion::HerMotion;
 use drawing::hinge_swing::{Advance, Clock, Hinge, Swing};
+use drawing::lamp_hang::{self, Pendant};
+use drawing::lamp_swing::{self, LampSwing};
 use glam::{Mat4, Quat, Vec3};
-use shoal_render::{DrawItem, LAYER_INSIDE, LAYER_OPEN_AIR};
+use shoal_render::{DrawItem, MaterialHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::BTreeMap;
 
 /// How far from the eye, in metres of her ship space, a hinged thing is swung.
@@ -37,6 +46,24 @@ struct Hung {
     indoors: bool,
 }
 
+/// A drawn item of a hanging lamp, in her ship space as it hangs plumb to her deckhead.
+#[derive(Clone, Copy, Debug)]
+pub struct LampItem {
+    pub item: DrawItem,
+    /// Where it glows, its materials dark, on her emergency power and on her generator (by
+    /// `Power`'s number).
+    pub glows: Option<[MaterialHandle; 3]>,
+}
+
+/// One hanging lamp: how it hangs, how it swings, whether it was swung last frame, and its turn
+/// as drawn.
+struct Pendulum {
+    pendant: Pendant,
+    swing: LampSwing,
+    near: bool,
+    turn: Quat,
+}
+
 pub struct Swinging {
     hung: Vec<Hung>,
     /// Each item drawn swinging, the hinged thing it is part of, in her ship space as set down.
@@ -51,6 +78,14 @@ pub struct Swinging {
     /// This frame: the piece each hinged thing stands on, and its matrix as drawn, turned.
     on: Vec<usize>,
     placed: Vec<Option<Mat4>>,
+    /// Her hanging lamps, their items, each by its lamp's index; the next of those further off
+    /// to be hung again; this frame, the piece each hangs on and its matrix as drawn, turned.
+    lamps: Vec<Pendulum>,
+    lamp_items: Vec<(usize, LampItem)>,
+    by_lamp: BTreeMap<usize, usize>,
+    lamp_cursor: usize,
+    lamp_on: Vec<usize>,
+    lamp_placed: Vec<Option<Mat4>>,
 }
 
 /// Her frame as drawn this frame, for what swings aboard her.
@@ -65,6 +100,8 @@ pub struct Her<'a> {
     pub piece_of: &'a dyn Fn(f32) -> usize,
     /// The eye, in the world.
     pub eye: Vec3,
+    /// The power each of her lamps is shown on now, by its index (`Power`'s number).
+    pub glow: &'a dyn Fn(usize) -> usize,
 }
 
 impl Her<'_> {
@@ -107,7 +144,49 @@ impl Swinging {
             cursor: 0,
             on: Vec::new(),
             placed: Vec::new(),
+            lamps: Vec::new(),
+            lamp_items: Vec::new(),
+            by_lamp: BTreeMap::new(),
+            lamp_cursor: 0,
+            lamp_on: Vec::new(),
+            lamp_placed: Vec::new(),
         }
+    }
+
+    /// Her hanging lamps (`lamp_hang::pendants`) swung too, each item with the one it is part
+    /// of, by its place among them.
+    pub fn with_lamps(mut self, pendants: Vec<Pendant>, items: Vec<(usize, LampItem)>) -> Self {
+        self.by_lamp = pendants
+            .iter()
+            .enumerate()
+            .filter_map(|(index, pendant)| Some((pendant.lamp?, index)))
+            .collect();
+        self.lamps = pendants
+            .into_iter()
+            .map(|pendant| Pendulum {
+                swing: pendant.swing(),
+                pendant,
+                near: false,
+                turn: Quat::IDENTITY,
+            })
+            .collect();
+        self.lamp_items = items;
+        self
+    }
+
+    /// How many lamps hang to swing, and how many are swung now.
+    pub fn lamp_counts(&self) -> (usize, usize) {
+        (
+            self.lamps.len(),
+            self.lamps.iter().filter(|l| l.near).count(),
+        )
+    }
+
+    /// Where a lamp of hers (by its index) is lit as it hangs now, in the space of the piece of
+    /// her it hangs on, and its turn off plumb to her deckhead; None for one that does not hang.
+    pub fn lamp(&self, lamp: usize) -> Option<(Vec3, Quat)> {
+        let hung = &self.lamps[*self.by_lamp.get(&lamp)?];
+        Some((hung.pendant.light_at(hung.turn), hung.turn))
     }
 
     /// How many things swing on their hinges, and how many are swung now.
@@ -134,8 +213,7 @@ impl Swinging {
     /// Swings what is near the eye on to the time drawn, hangs a few further off still again,
     /// and draws what is in reach into `out`.
     pub fn drawn(&mut self, her: &Her, out: &mut Vec<DrawItem>) {
-        let count = self.hung.len();
-        if count == 0 {
+        if self.hung.is_empty() && self.lamps.is_empty() {
             return;
         }
         let eye = her.ship.inverse().transform_point3(her.eye);
@@ -146,6 +224,11 @@ impl Swinging {
             .map(|m| m.to_scale_rotation_translation().1)
             .collect();
         let ship_turn = her.ship.to_scale_rotation_translation().1;
+        self.swing_lamps(her, advance, eye, &turns, ship_turn, out);
+        let count = self.hung.len();
+        if count == 0 {
+            return;
+        }
         self.on.clear();
         self.on.extend(
             self.hung
@@ -211,6 +294,92 @@ impl Swinging {
             });
         }
     }
+
+    /// Swings her hanging lamps near the eye on to the time drawn, hangs a few further off
+    /// plumb again, and draws what is in reach into `out`.
+    fn swing_lamps(
+        &mut self,
+        her: &Her,
+        advance: Option<Advance>,
+        eye: Vec3,
+        turns: &[Quat],
+        ship_turn: Quat,
+        out: &mut Vec<DrawItem>,
+    ) {
+        let count = self.lamps.len();
+        if count == 0 {
+            return;
+        }
+        self.lamp_on.clear();
+        self.lamp_on.extend(
+            self.lamps
+                .iter()
+                .map(|lamp| (her.piece_of)(lamp.pendant.pivot.x)),
+        );
+        for (lamp, &piece) in self.lamps.iter_mut().zip(&self.lamp_on) {
+            let pivot = lamp.pendant.pivot;
+            if pivot.distance(eye) >= NEAR {
+                lamp.near = false;
+                continue;
+            }
+            let motion = self.motions.get(piece).unwrap_or(&self.still);
+            let drawn = turns.get(piece).copied().unwrap_or(ship_turn);
+            match advance {
+                Some(Advance::Steps(steps)) if lamp.near => {
+                    for back in (0..steps).rev() {
+                        let turn = motion
+                            .turn_at(self.clock.seconds_back(back))
+                            .unwrap_or(drawn);
+                        lamp.swing
+                            .step_felt(motion.felt(turn, pivot), lamp_swing::STEP);
+                    }
+                }
+                _ => lamp
+                    .pendant
+                    .hang_still(&mut lamp.swing, motion.felt(drawn, pivot)),
+            }
+            lamp.near = true;
+            lamp.turn = lamp_hang::turn(lamp.swing.hang());
+        }
+
+        // Those further off hung plumb again in turn, a few a frame.
+        for _ in 0..count.min(HUNG_A_FRAME) {
+            let index = self.lamp_cursor;
+            self.lamp_cursor = (self.lamp_cursor + 1) % count;
+            let lamp = &mut self.lamps[index];
+            if lamp.near {
+                continue;
+            }
+            let piece = self.lamp_on[index];
+            let motion = self.motions.get(piece).unwrap_or(&self.still);
+            let turn = turns.get(piece).copied().unwrap_or(ship_turn);
+            let felt = motion.felt(turn, lamp.pendant.pivot);
+            lamp.pendant.hang_still(&mut lamp.swing, felt);
+            lamp.turn = lamp_hang::turn(lamp.swing.hang());
+        }
+
+        self.lamp_placed.clear();
+        self.lamp_placed.resize(count, None);
+        for (index, drawn) in &self.lamp_items {
+            let lamp = &self.lamps[*index];
+            if lamp.pendant.pivot.distance(eye) > far_cull::METRES {
+                continue;
+            }
+            let on = self.lamp_on[*index];
+            let at = *self.lamp_placed[*index]
+                .get_or_insert_with(|| her.matrix(on) * lamp.pendant.turned(lamp.turn));
+            let material = match (drawn.glows, lamp.pendant.lamp) {
+                (Some(glows), Some(lit)) => glows[(her.glow)(lit).min(2)],
+                (Some(glows), None) => glows[0],
+                (None, _) => drawn.item.material,
+            };
+            out.push(DrawItem {
+                transform: at * drawn.item.transform,
+                material,
+                ..drawn.item
+            });
+        }
+    }
 }
 
 #[cfg(test)]
@@ -249,6 +418,7 @@ mod tests {
                 pieces: &pieces,
                 piece_of: &|_| 0,
                 eye,
+                glow: &|_| 2,
             },
             &mut out,
         );
@@ -293,5 +463,131 @@ mod tests {
         assert_eq!(out.len(), 2, "the far leaf's items left out");
         let at = out[0].transform.transform_point3(Vec3::ZERO);
         assert!((at - Vec3::new(5.0, 1.0, 0.0)).length() < 1e-5, "{at}");
+    }
+
+    /// Chandeliers hung from her deckhead 3 m up at so many x along her, each the fitting of
+    /// the lamp of its number, an item each glowing as that lamp is lit.
+    fn chandeliers(xs: &[f32]) -> Swinging {
+        let mut pendants = Vec::new();
+        let mut items = Vec::new();
+        for (index, &x) in xs.iter().enumerate() {
+            let place = Mat4::from_translation(Vec3::new(x, 3.0, 0.0));
+            pendants.push(lamp_hang::chandelier(place, Some(index)));
+            let item =
+                DrawItem::new(MeshHandle(0), MaterialHandle(0), place).with_layers(LAYER_INSIDE);
+            let glows = Some([MaterialHandle(10), MaterialHandle(11), MaterialHandle(12)]);
+            items.push((index, LampItem { item, glows }));
+        }
+        Swinging::new(Vec::new()).with_lamps(pendants, items)
+    }
+
+    /// Her roll at a time of the match, degrees.
+    fn rolled(seconds: f64) -> Mat4 {
+        listed(8.0 * (seconds as f32 * 1.7).sin())
+    }
+
+    /// A frame of hers rolling, drawn at a time: told her poses to the tick at or after it (a
+    /// frame is drawn between the last two ticks), drawn at the time's.
+    fn rolling(swinging: &mut Swinging, seconds: f64, eye: Vec3) -> Vec<DrawItem> {
+        let tick = (seconds * 30.0 - 1e-6).ceil();
+        swinging.tick(tick as i32, tick / 30.0, &[rolled(tick / 30.0)]);
+        let ship = rolled(seconds);
+        let mut out = Vec::new();
+        swinging.drawn(
+            &Her {
+                seconds: Some(seconds),
+                ship,
+                pieces: &[ship],
+                piece_of: &|_| 0,
+                eye,
+                glow: &|lamp| lamp,
+            },
+            &mut out,
+        );
+        out
+    }
+
+    #[test]
+    fn a_lamp_near_the_eye_swings_as_she_rolls_the_same_at_any_frame_rate() {
+        let mut thirty = chandeliers(&[0.0]);
+        let mut hundred_twenty = chandeliers(&[0.0]);
+        let eye = Vec3::new(1.0, 1.6, 0.0);
+        let mut most = 0f32;
+        for frame in 0..300 {
+            let seconds = 1.0 + frame as f64 / 30.0;
+            rolling(&mut thirty, seconds, eye);
+            // Both begun at the same time, then one drawn four times as often.
+            let quarters = if frame == 0 { 4..=4 } else { 1..=4 };
+            for quarter in quarters {
+                rolling(
+                    &mut hundred_twenty,
+                    seconds - (4 - quarter) as f64 / 120.0,
+                    eye,
+                );
+            }
+            let (a, turn) = thirty.lamp(0).expect("it hangs");
+            let (b, _) = hundred_twenty.lamp(0).expect("it hangs");
+            assert!((a - b).length() < 1e-5, "frame {frame}: {a} against {b}");
+            // How far off plumb to the world it hangs as she rolls.
+            let world = rolled(seconds).to_scale_rotation_translation().1 * turn;
+            most = most.max(
+                (world * Vec3::NEG_Y)
+                    .angle_between(Vec3::NEG_Y)
+                    .to_degrees(),
+            );
+        }
+        assert_eq!(thirty.lamp_counts(), (1, 1), "swung near the eye");
+        assert!(most > 0.5, "swinging off plumb as she rolls: {most}");
+        // Her roll shoves its deckhead, 3 m over her turn's middle, as well as leaning it.
+        assert!(most < 20.0, "bounded: {most}");
+    }
+
+    #[test]
+    fn at_rest_a_lamp_hangs_plumb_to_her_heel_near_the_eye_or_far() {
+        let mut swinging = chandeliers(&[0.0, 80.0]);
+        let ship = listed(12.0);
+        let eye = ship.transform_point3(Vec3::new(1.0, 1.6, 0.0));
+        let mut out = Vec::new();
+        for frame in 0..90 {
+            out = frame_lamps(&mut swinging, 1.0 + frame as f64 / 30.0, ship, eye);
+        }
+        assert_eq!(swinging.lamp_counts(), (2, 1), "the near one swung");
+        for lamp in 0..2 {
+            let (light, _) = swinging.lamp(lamp).expect("it hangs");
+            let pivot = Vec3::new(lamp as f32 * 80.0, 3.0, 0.0);
+            let off = ship.transform_point3(light) - ship.transform_point3(pivot);
+            assert!(
+                off.x.abs() < 1e-4 && off.z.abs() < 1e-4,
+                "lamp {lamp}: {off}"
+            );
+            assert!(off.y < 0.0);
+        }
+        // Drawn as it hangs, glowing as its lamp is lit; the one far off not drawn.
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].material, MaterialHandle(10));
+        let (light, turn) = swinging.lamp(0).expect("it hangs");
+        let drawn = out[0]
+            .transform
+            .transform_point3(-Vec3::Y * lamp_hang::CHANDELIER_LIGHT);
+        assert!((drawn - ship.transform_point3(light)).length() < 1e-5);
+        assert!(turn != Quat::IDENTITY, "turned off her deckhead's square");
+    }
+
+    fn frame_lamps(swinging: &mut Swinging, seconds: f64, ship: Mat4, eye: Vec3) -> Vec<DrawItem> {
+        let mut out = Vec::new();
+        let tick = (seconds * 30.0).floor();
+        swinging.tick(tick as i32, tick / 30.0, &[ship]);
+        swinging.drawn(
+            &Her {
+                seconds: Some(seconds),
+                ship,
+                pieces: &[ship],
+                piece_of: &|_| 0,
+                eye,
+                glow: &|lamp| lamp,
+            },
+            &mut out,
+        );
+        out
     }
 }

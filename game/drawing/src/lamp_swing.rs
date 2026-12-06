@@ -13,8 +13,13 @@
 //! world's gravity less her own acceleration there, so a roll speeding up or a lurch swings it
 //! as hard as it shoves its deckhead.
 //!
-//! **Client glue.** `ShipLamps` steps it; the client hands `ShipLamps::swing` the world's down in
-//! her ship space (her node's inverse rotation × −Y).
+//! A lamp hung on a cord or a stem (`on_cord`) swings as a pendulum of its length does: STIFFNESS
+//! is a pendulum's of some 0.38 m.
+//!
+//! **Client glue.** The client swings each of her hanging lamps near the eye on its own
+//! (`lamp_hang`, the client's `swinging`), stepped one STEP of the match's clock at a time
+//! under what is felt where it hangs; `ShipLamps::swing` keeps Unity's one pendulum for her
+//! whole ship.
 
 use crate::flotsam::GRAVITY;
 use glam::{Quat, Vec3};
@@ -45,6 +50,9 @@ pub struct LampSwing {
     started: bool,
     /// Seconds given it not yet stepped: less than a STEP.
     left: f32,
+    /// How hard its hang pulls back toward plumb, per second squared: STIFFNESS, or a
+    /// pendulum's of its length (`on_cord`).
+    stiffness: f32,
 }
 
 impl Default for LampSwing {
@@ -55,11 +63,21 @@ impl Default for LampSwing {
             resting: true,
             started: false,
             left: 0.0,
+            stiffness: STIFFNESS,
         }
     }
 }
 
 impl LampSwing {
+    /// One whose pivot is so far over its weight's middle (metres): it swings as a pendulum
+    /// that long, slower the longer it hangs.
+    pub fn on_cord(length: f32) -> LampSwing {
+        LampSwing {
+            stiffness: GRAVITY / length.max(0.05),
+            ..LampSwing::default()
+        }
+    }
+
     pub fn hang(&self) -> Vec3 {
         self.hang
     }
@@ -110,7 +128,7 @@ impl LampSwing {
             // Only the pull square to the hang turns it; its swing is kept square to it too.
             let mut towards = pull - hang;
             towards -= hang * towards.dot(hang);
-            swing += ((towards * STIFFNESS) - (swing * DAMPING)) * STEP;
+            swing += ((towards * self.stiffness) - (swing * DAMPING)) * STEP;
             hang = (hang + (swing * STEP)).normalize_or_zero();
             swing -= hang * swing.dot(hang);
         }

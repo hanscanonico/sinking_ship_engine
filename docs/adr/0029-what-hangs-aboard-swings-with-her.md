@@ -45,10 +45,39 @@ Crowd frame has no time to spare.
    davits' bars standing. What swings in the open air is swung within `NEAR_OPEN` (80 m).
 7. **Lamps.** `LampSwing` keeps Unity's model (carried with her, pulled back toward plumb) but
    steps in fixed 1/120 s steps with the rest carried over, and can be pulled by what is felt
-   (`step_felt`) rather than the world's down alone. Her lamps are not hung in the client yet
-   (`ShipLamps::new(.., false)`): it waits for their fittings to be drawn.
+   (`step_felt`) rather than the world's down alone. Her hanging lamps are hung in the client
+   as below (8).
+8. **Hanging lamps** (`drawing::lamp_hang`, added later). The client plans her lamps with no
+   fittings (`ShipLamps::new(.., false)`): each lit `HEIGHT` (2.12 m) over its floor, where her
+   rooms' look was tuned, with no fitting drawn, so `Lamp::swings` is false for every lamp and
+   none swung. It stays so: planning with fittings would move every light, the caged ones onto
+   walls where no fitting is drawn. A lamp that hangs now swings, mesh and light together:
+   - *What hangs:* a lamp whose fitting is the opal globe under a deckhead (`Hung::globe`) hangs
+     from its mount on a cord down to where it is lit (none where the deckhead is too low: its
+     gallery screwed there); a chandelier (`public_fittings`) is taken out of what is drawn
+     still and hangs from its mount as the fitting of the lamp there, lit `CHANDELIER_LIGHT`
+     (0.2 m) under it rather than at `HEIGHT` (a great room's bulbs were already counted for
+     the height its mount stands at, `lamp_places::bulbs`). Caged fittings, sconces and bare
+     lamps do not hang.
+   - *One model:* a lamp swings in two ways, so it is a `LampSwing` (a spherical pendulum), not
+     a `Hinge` (one axis). Each hanging lamp near the eye has its own, as long as it hangs
+     (`LampSwing::on_cord`: stiffness g / length), stepped one 1/120 s at a time by the same
+     `Clock` as the hinges, pulled by `HerMotion::felt` at its pivot (`swinging.rs`). Within
+     `NEAR` (25 m, past `ship_lamps::REACH`, so every lit lamp) it swings; the rest hang plumb to
+     the pull, 48 a frame. Drawn no further than `MOST_SWING` (60°) off her deckhead's square.
+   - *Its light:* lit where its bulb swings (`Swinging::lamp`), its downlight thrown the way it
+     hangs; its kept shadow drawn again once its light is `SWAY_REDRAW` (2 cm) off where it was
+     drawn from, the two furthest a frame (`lamps.rs`), so its shadows sway on her walls.
+   - *Drawn:* the kit's `deckhead_light` (gallery and opal) at the cord's foot, the cord as a
+     brass `rig_wire` wire (12 mm), a chandelier's own pieces; none casts a shadow (each hangs
+     about a light), its opal glowing as its lamp is lit (`KitGpu::glowing`: dark, emergency
+     red, the filament's), so a failing lamp's flicker shows on its glass.
 
 ## Not done, and why
+
+- **A hanging lamp's own flicker.** It does not dim as it knocks its limit or as water comes
+  near: its glass and light flicker only as its power fails (`ship_lamps::glow`), which reads
+  the flooding already.
 
 - **Furniture.** Her rooms' furniture and her decks' benches are her layout's blockers: the
   match walks bodies round them where they stand. Sliding them would draw them where the match
