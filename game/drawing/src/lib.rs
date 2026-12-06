@@ -6,6 +6,10 @@
 // Ports keep the C# loops over indices that walk several arrays at once.
 #![allow(clippy::needless_range_loop)]
 
+pub mod arm_move;
+pub mod arm_pose;
+pub mod arm_poses;
+pub mod arms_job;
 pub mod axes;
 pub mod boat_fittings;
 pub mod body_run;
@@ -25,6 +29,7 @@ pub mod end_deck;
 pub mod figure_look;
 pub mod figure_move;
 pub mod figure_moves;
+pub mod first_person_arms;
 pub mod fittings;
 pub mod front_mask;
 pub mod furniture_fittings;
@@ -59,6 +64,8 @@ pub mod room_walls;
 pub mod sail_rig;
 pub mod seat_charge;
 pub mod seat_figure;
+pub mod seat_figures;
+pub mod seat_place;
 pub mod shell_lining;
 pub mod ship_drawing;
 pub mod ship_fittings;

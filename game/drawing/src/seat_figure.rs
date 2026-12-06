@@ -396,7 +396,7 @@ fn hold(figure_move: FigureMove, length: f32) -> f32 {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     /// The person's clips, as `assets/manifest.json` has them.
