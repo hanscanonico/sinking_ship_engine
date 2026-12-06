@@ -224,7 +224,13 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
 // The sky behind everything with its clouds in front, for what sees the sky by reflection (the
 // sea): its clouds a little blurred, as a rippled mirror shows them.
 fn sky_with_clouds(dir: vec3<f32>) -> vec3<f32> {
-    let c = cloud_layer(dir, 3.0 * cloud_pixel());
+    return sky_with_clouds_rough(dir, 0.0);
+}
+
+// The sky and its clouds as a rough mirror sees them: its slopes spread the reflected rays about
+// `spread` radians, so the clouds in it are as blurred as that, not drawn sharp.
+fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
+    let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);
     return sky_radiance(dir) * c.a + c.rgb;
 }
 

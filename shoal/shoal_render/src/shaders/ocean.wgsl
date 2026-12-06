@@ -206,7 +206,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(1.0 - nv_seen, 5.0);
-    let reflection = sky_with_clouds(normalize(r));
+    let reflection = sky_with_clouds_rough(normalize(r), alpha);
 
     // Light leaving the water from under its surface: the deep colour lit by the sky and the
     // sun, turning towards the scatter colour as the view grazes (its light comes from nearer
