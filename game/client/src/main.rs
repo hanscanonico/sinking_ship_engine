@@ -453,6 +453,7 @@ impl Game for Play {
             .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
         self.perform(ctx, effects);
         let input = ctx.input;
+        let was_free = self.free;
         if input.pressed(KeyCode::F12) {
             ctx.exit();
         }
@@ -481,6 +482,11 @@ impl Game for Play {
             if asked.quit {
                 ctx.exit();
             }
+        }
+        if self.free && !was_free && self.game.is_some() {
+            // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
+            let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
+            self.camera.position -= back;
         }
         if self.free {
             self.fly(input, dt);
@@ -886,7 +892,12 @@ fn main() {
     let sun = sun_argued.unwrap_or(20.0);
     let ship = arg("--ship").map_or("titanic", |s| s.as_str());
     let made = std::time::Instant::now();
-    let config = bots::config(ship, number("--seed", 1701), number("--seats", 8) as usize);
+    let seed = number("--seed", 1701);
+    // Eight seats unless told, or as many as a smaller ship takes.
+    let seats = arg("--seats")
+        .and_then(|n| n.parse().ok())
+        .unwrap_or_else(|| 8.min(bots::config(ship, seed, 0).ship.max_seats.max(1) as usize));
+    let config = bots::config(ship, seed, seats);
     println!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // The window and the match threads keep a core each; the bots think on the rest.
