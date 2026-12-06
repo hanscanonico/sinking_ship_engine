@@ -25,11 +25,14 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
+/// A rule's field, and what sets it wrong.
+type Spoiled = (&'static str, fn(&mut BrawlRules));
+
 #[test]
 fn the_rules_reject_negative_pour_and_blast_values() {
     let rules = matches::rules();
     assert!(rules.problems().is_empty(), "the shipped numbers hold");
-    let fields: [(&str, fn(&mut BrawlRules)); 5] = [
+    let fields: [Spoiled; 5] = [
         ("pour_topple", |bad| bad.pour_topple = -1.0),
         ("blast_time", |bad| bad.blast_time = -1.0),
         ("blast_reach", |bad| bad.blast_reach = -1.0),

@@ -25,11 +25,14 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
+/// A rule's field, what sets it wrong, and the problem told of it.
+type Spoiled = (&'static str, fn(&mut BrawlRules), &'static str);
+
 #[test]
 fn the_rules_reject_a_negative_reach_share_or_topple_limit() {
     let rules = matches::rules();
     assert!(rules.problems().is_empty(), "the shipped numbers hold");
-    let checks: [(&str, fn(&mut BrawlRules), &str); 5] = [
+    let checks: [Spoiled; 5] = [
         (
             "current_reach",
             |bad| bad.current_reach = -1.0,

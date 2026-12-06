@@ -494,8 +494,8 @@ fn holding_a_ring_to_the_end_wins_the_last_swim() {
     sims::swim(&mut sim, 0, Vec3::new(-6.0, 0.0, 0.0), 0.0);
     sims::swim(&mut sim, 1, Vec3::new(6.0, 0.0, 0.0), 0.0);
     sims::hand(&mut sim, 1, 0);
-    for seat in 0..2 {
-        sim.state.seats[seat].cold = 2.0;
+    for player in &mut sim.state.seats[0..2] {
+        player.cold = 2.0;
     }
 
     sims::step_ticks(&mut sim, 1);
