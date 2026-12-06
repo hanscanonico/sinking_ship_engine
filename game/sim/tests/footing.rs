@@ -1,6 +1,6 @@
-//! The C# feature tests of footing on a tilted deck and climbing onto one, one module a class,
-//! each ported from its Godot tests/unit/core/test_*.gd: SureFootingTests (#307, #317),
-//! WetGripTests (#620) and StrongArmsTests (#307, #316).
+//! The C# feature tests of footing on a tilted deck, climbing onto one and jumping off it, one
+//! module a class, each ported from its Godot tests/unit/core/test_*.gd: SureFootingTests
+//! (#307, #317), WetGripTests (#620), StrongArmsTests and HighJumpTests (#307, #316).
 
 mod common;
 
@@ -468,6 +468,181 @@ mod strong_arms {
                 0.0001,
                 &format!("Strong arms {strong}: its cost"),
             );
+        }
+    }
+}
+
+/// High jump (#307, #316): a seat that took it jumps as high as its kind says, at the stamina
+/// any jump costs. A railing holds back a body in the air only while its feet are under the
+/// rail's top, so a high jumper running at one clears it, and a shove landing on one in
+/// mid-air carries it over; a jumper without it is caught by the same rail.
+mod high_jump {
+    use super::*;
+    use sim::sim_event::EventKind;
+    use sim::sim_math::SimMath;
+
+    /// Longer than any jump, or a fall from one into the sea, is in the air.
+    const FLIGHT_LIMIT: i32 = 3 * Ticks::RATE;
+
+    /// Where seat 0 jumps from, along the flat deck: well aft of the gap in its railings.
+    const ALONG: f64 = -8.0;
+
+    /// The ticks from a jump's press to a shove's press that lands on the jumper a windup
+    /// later, at about a high jump's apex.
+    const SHOVE_AFTER: i32 = 8;
+
+    /// A match of so many seats on the flat deck played with High jump, seat 0 with one when
+    /// high says so.
+    fn sim_of(seats: i32, high: bool) -> MatchSim {
+        sims::kind_sim(
+            matches::high_jump(),
+            high,
+            seats,
+            deck::layout("flat_deck"),
+            None,
+        )
+    }
+
+    /// Steps a sim, seat 0 sending a frame, until it is out of the air.
+    fn land(sim: &mut MatchSim, sent: InputFrame) {
+        let mut flown = 0;
+        while sim.state.seats[0].body == PlayerBody::Airborne && flown < FLIGHT_LIMIT {
+            sims::step_frame(sim, sent, 1);
+            flown += 1;
+        }
+    }
+
+    fn edge() -> f64 {
+        deck::layout("flat_deck").platforms[0].area.end().y
+    }
+
+    #[test]
+    fn a_high_jump_rises_to_its_kinds_height_at_the_stamina_any_jump_costs() {
+        let rules = matches::rules();
+        for high in [false, true] {
+            let mut sim = sim_of(1, high);
+            sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+            sims::step_frame(&mut sim, frame(0, Vec2::ZERO, InputFrame::JUMP), 1);
+            let spent = rules.stamina_max - sim.state.seats[0].stamina;
+            near(
+                spent,
+                rules.jump_cost,
+                0.0001,
+                &format!("high {high}: a jump's cost"),
+            );
+            let mut apex = sim.state.seats[0].pos.y;
+            while sim.state.seats[0].body == PlayerBody::Airborne {
+                sims::step_frame(&mut sim, frame(0, Vec2::ZERO, 0), 1);
+                apex = SimMath::max(apex, sim.state.seats[0].pos.y);
+            }
+
+            let height = if high {
+                matches::high_jump().jump_height
+            } else {
+                rules.jump_height
+            };
+            near(apex, height, 0.02, &format!("high {high}: its height"));
+            assert_eq!(
+                apex > rules.railing_height,
+                high,
+                "high {high}: over a railing's top"
+            );
+            let jumper = &sim.state.seats[0];
+            assert_eq!(jumper.body, PlayerBody::Grounded, "high {high}: down again");
+            assert_eq!(jumper.pos.y, 0.0, "high {high}: down again");
+        }
+    }
+
+    #[test]
+    fn a_high_jumper_clears_a_railing_a_jumper_without_it_is_caught() {
+        let edge = edge();
+        for high in [false, true] {
+            let mut sim = sim_of(1, high);
+            sims::place(&mut sim, 0, Vec3::new(ALONG, 0.0, edge - 2.0), 90.0);
+            let run = frame(0, Vec2::new(0.0, 1.0), 0);
+            sims::step_frame(&mut sim, run, 4);
+            sims::step_frame(&mut sim, frame(0, Vec2::new(0.0, 1.0), InputFrame::JUMP), 1);
+            land(&mut sim, run);
+            let jumper = &sim.state.seats[0];
+            if high {
+                assert_eq!(
+                    jumper.body,
+                    PlayerBody::Swimming,
+                    "with High jump: over the rail, into the sea"
+                );
+                assert!(jumper.pos.z > edge, "outside the rail");
+            } else {
+                assert_eq!(jumper.body, PlayerBody::Grounded, "without: back on deck");
+                assert!(jumper.pos.z < edge, "inside the rail");
+            }
+        }
+    }
+
+    #[test]
+    fn a_mid_air_shove_carries_a_high_jumper_over_a_railing() {
+        let rules = matches::rules();
+        let edge = edge();
+        let at = Vec3::new(ALONG, 0.0, edge - rules.body_radius - 0.05).held();
+        for high in [false, true] {
+            let mut sim = sim_of(2, high);
+            sims::place(&mut sim, 0, at, 0.0);
+            sims::place(
+                &mut sim,
+                1,
+                (at - Vec3::new(0.85, 0.0, 0.85).held()).held(),
+                45.0,
+            );
+            sims::step_frame(&mut sim, frame(0, Vec2::ZERO, InputFrame::JUMP), 1);
+            sims::step_ticks(&mut sim, SHOVE_AFTER - 1);
+            sims::step(
+                &mut sim,
+                Some(&sims::frames(&[frame(1, Vec2::ZERO, InputFrame::SHOVE)])),
+                1,
+            );
+            let mut feet = f64::NAN;
+            for _ in 0..Ticks::RATE {
+                let rest = sims::frames(&[frame(1, Vec2::ZERO, 0)]);
+                for event in sims::step(&mut sim, Some(&rest), 1) {
+                    if event.kind == EventKind::ShoveLanded && event.target == 0 {
+                        feet = sim.state.seats[0].pos.y;
+                    }
+                }
+
+                if !feet.is_nan() {
+                    break;
+                }
+            }
+
+            assert!(!feet.is_nan(), "high {high}: the shove landed");
+            let jumper = &sim.state.seats[0];
+            assert_eq!(jumper.body, PlayerBody::Airborne, "high {high}: in mid-air");
+            let into = sims::sent(jumper).dot(Vec2::new(0.0, 1.0));
+            assert!(
+                (0.0..=rules.vault_speed).contains(&into),
+                "high {high}: slower than a vault ({into})"
+            );
+            assert_eq!(
+                feet > rules.railing_height,
+                high,
+                "high {high}: over the rail's top"
+            );
+            land(&mut sim, frame(0, Vec2::ZERO, 0));
+            let jumper = &sim.state.seats[0];
+            if high {
+                assert_eq!(
+                    jumper.body,
+                    PlayerBody::Swimming,
+                    "with High jump: carried over, into the sea"
+                );
+                assert!(jumper.pos.z > edge, "outside the rail");
+            } else {
+                assert_eq!(
+                    jumper.body,
+                    PlayerBody::Grounded,
+                    "without: caught, down on deck"
+                );
+                assert!(jumper.pos.z < edge, "inside the rail");
+            }
         }
     }
 }
