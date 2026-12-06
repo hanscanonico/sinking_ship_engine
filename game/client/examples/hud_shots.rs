@@ -18,6 +18,9 @@ mod results;
 mod soft;
 #[path = "../src/ui_look.rs"]
 mod ui_look;
+#[path = "../src/veil.rs"]
+#[allow(dead_code)]
+mod veil;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -239,12 +242,12 @@ fn main() {
     let none = Input::default();
 
     shoot(&mut ctx, &out, "hud_countdown", none, &mut |ui| {
-        hud::draw_hud(ui, &look, &played.countdown);
+        hud::draw_hud(ui, &look, &played.countdown, None);
         hud::draw_fps(ui, &look, 60.0);
     });
     let (mid, mid_feed, _) = &played.mid;
     shoot(&mut ctx, &out, "hud_mid", none, &mut |ui| {
-        hud::draw_hud(ui, &look, mid);
+        hud::draw_hud(ui, &look, mid, None);
         hud::draw_feed(ui, &look, mid_feed);
         hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
         hud::draw_fps(ui, &look, 60.0);
@@ -259,19 +262,19 @@ fn main() {
         ];
         chipped.blink = false;
         shoot(&mut ctx, &out, "hud_chips", none, &mut |ui| {
-            hud::draw_hud(ui, &look, &chipped);
+            hud::draw_hud(ui, &look, &chipped, None);
             hud::draw_feed(ui, &look, mid_feed);
         });
     }
     if let Some((model, feed, _)) = &played.swim {
         shoot(&mut ctx, &out, "hud_swim", none, &mut |ui| {
-            hud::draw_hud(ui, &look, model);
+            hud::draw_hud(ui, &look, model, None);
             hud::draw_feed(ui, &look, feed);
         });
     }
     if let Some((model, feed, _)) = &played.out {
         shoot(&mut ctx, &out, "hud_out", none, &mut |ui| {
-            hud::draw_hud(ui, &look, model);
+            hud::draw_hud(ui, &look, model, None);
             hud::draw_feed(ui, &look, feed);
             if let Some(plate) = &played.out_plate {
                 results::draw_out_plate(ui, &look, &lang, plate, true, false);
@@ -290,7 +293,7 @@ fn main() {
 
     let pause = pause_menu::model(&words);
     shoot(&mut ctx, &out, "pause", none, &mut |ui| {
-        hud::draw_hud(ui, &look, mid);
+        hud::draw_hud(ui, &look, mid, None);
         menus::draw_pause(ui, &look, &lang, &pause);
     });
 
