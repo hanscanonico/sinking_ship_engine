@@ -12,6 +12,7 @@
 //! faster), F12 quits.
 
 mod body;
+mod fitted;
 mod kit;
 mod match_loop;
 mod view;

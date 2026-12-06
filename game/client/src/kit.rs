@@ -462,13 +462,40 @@ pub struct PieceKey {
     pub mirrored: bool,
 }
 
+/// A piece of a part drawn to a size its model does not have, laid out on its paint again at
+/// that size (`fittings::stretched`): its part's own space scaled by `scale`, the bits of each
+/// axis's scale, the first negative where it is mirrored. Shared by every placement of that
+/// size, each turning and moving it by a rigid place of its own.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct ShapeKey {
+    pub part: u32,
+    pub piece: u32,
+    pub scale: [u32; 3],
+}
+
+impl ShapeKey {
+    /// The scale it is laid out at, as a place in the part's own space.
+    pub fn place(&self) -> Mat4 {
+        Mat4::from_scale(Vec3::from(self.scale.map(f32::from_bits)))
+    }
+}
+
+/// What an instance of her fittings draws: a piece as modelled, or one at a shape's size.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum MeshKey {
+    Piece(PieceKey),
+    Shape(ShapeKey),
+}
+
 /// The kit on the GPU: a material to each finish, casting a shadow or not, its textures
-/// uploaded once; a mesh to each piece drawn, uploaded when first asked for; and the meshes
-/// her fittings' stretches were gathered into, by what they hold (`drawing::mesh_share`), so a
-/// piece of her that gathers what the whole ship did draws the whole ship's again.
+/// uploaded once; a mesh to each piece drawn and to each shape, uploaded when first asked for;
+/// and the meshes her fittings' stretches were gathered into, by what they hold
+/// (`drawing::mesh_share`), so a piece of her that gathers what the whole ship did draws the
+/// whole ship's again.
 pub struct KitGpu {
     materials: Vec<[MaterialHandle; 2]>,
     meshes: HashMap<PieceKey, MeshHandle>,
+    shapes: HashMap<ShapeKey, MeshHandle>,
     pub chunks: drawing::mesh_share::MeshShare<Vec<(Finish, MeshHandle)>>,
 }
 
@@ -498,8 +525,23 @@ impl KitGpu {
         KitGpu {
             materials,
             meshes: HashMap::new(),
+            shapes: HashMap::new(),
             chunks: Default::default(),
         }
+    }
+
+    /// A shape's mesh, uploaded from its corners the first time it is asked for.
+    pub fn shape(
+        &mut self,
+        r: &mut Renderer,
+        key: ShapeKey,
+        vertices: &[Vertex],
+        indices: &[u32],
+    ) -> MeshHandle {
+        *self
+            .shapes
+            .entry(key)
+            .or_insert_with(|| r.add_mesh_slices(vertices, indices))
     }
 
     /// A finish's material, casting a shadow or not.
@@ -520,9 +562,9 @@ impl KitGpu {
         })
     }
 
-    /// How many pieces' meshes were uploaded.
+    /// How many pieces' and shapes' meshes were uploaded.
     pub fn meshes(&self) -> usize {
-        self.meshes.len()
+        self.meshes.len() + self.shapes.len()
     }
 }
 
