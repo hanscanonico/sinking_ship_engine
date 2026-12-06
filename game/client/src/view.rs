@@ -41,6 +41,14 @@ pub fn matrix(at: DVec3, turn: DQuat) -> Mat4 {
     Mat4::from_rotation_translation(turn.as_quat(), at.as_vec3())
 }
 
+/// The up of the floors a seat stands on, in the world between two ticks: her deck's as she
+/// heels and trims, or its frame's where it stands on what was a wall.
+pub fn deck_up(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> Vec3 {
+    let shown = &now.seats[seat];
+    let (_, turn) = place(then, now, shown.piece, alpha);
+    (turn * dvec(Faces::to_ship(shown.up) * sim::Vec3::new(0.0, 1.0, 0.0))).as_vec3()
+}
+
 /// A seat's feet and facing between two ticks, in its piece's ship space: drawn where it
 /// was and is, unless it changed piece or frame, when it is drawn where it is now.
 pub fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3, f64) {
