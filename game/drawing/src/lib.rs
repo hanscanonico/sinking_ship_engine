@@ -41,6 +41,7 @@ pub mod machinery_fittings;
 pub mod mast_fittings;
 pub mod mesh_builder;
 pub mod mesh_share;
+pub mod mooring_fittings;
 pub mod neighbourhood;
 pub mod paint;
 pub mod port_fittings;
