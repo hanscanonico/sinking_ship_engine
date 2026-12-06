@@ -54,6 +54,16 @@ before and after any change to what is drawn; look at `looks-out/sheet.png` and 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
 python tools/looks.py --accept     # the shots just taken become the baseline (looks-out/baseline)
+
+The soak (CPU, no window): bots-only matches played to their end, every tick checked
+(positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
+stuck bots reported softly). Run it after changing the sim or the bots; a finding's repro line
+replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
+it tick by tick. ADR 0020.
+
+```sh
+cargo run --release -p bots --example soak -- --quick      # ~10 s; writes soak-out/report.md, exits 1 on a hard finding
+cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.

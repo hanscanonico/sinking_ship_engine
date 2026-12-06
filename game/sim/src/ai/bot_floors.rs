@@ -17,7 +17,7 @@
 
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
-use crate::faces::{Faces, Up};
+use crate::faces::{Faces, Frame, Up};
 use crate::match_config::MatchConfig;
 use crate::match_state::MatchState;
 use crate::pieces::Pieces;
@@ -32,7 +32,7 @@ use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use indexmap::IndexSet;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// What a ShapeWarmer offers a match with bots under a piece's "walk" key for its decks (the C#'s `object[] { faces, graph }`): the bots' own faces of the piece and its decks' walk graph.
 pub struct WalkKit {
@@ -220,12 +220,63 @@ impl BotFloors {
         match built {
             Some(graph) => graph,
             None => {
-                let layout = faces.borrow_mut().layout(up);
-                let graph = Shared::new(WalkGraph::new(layout, surfaces, Arc::clone(&self.rules)));
+                let graph = match self.like(at, &faces) {
+                    Some(like) => WalkGraph::built_like(&like, surfaces),
+                    None => {
+                        let layout = faces.borrow_mut().layout(up);
+                        WalkGraph::new(layout, surfaces, Arc::clone(&self.rules))
+                    }
+                };
+                let graph = Shared::new(graph);
                 self.graphs.insert(at, graph.clone());
                 graph
             }
         }
+    }
+
+    /// The walk graph every bot's floors copy for a footing whose frame is one for them all —
+    /// a piece's decks, or a frame with every watertight door at rest — built once a match by
+    /// the first bot to need it, over a Surfaces of its own never honoured, the others waiting
+    /// for it rather than building it too (ADR 0010, ADR 0020). Building reads only what a
+    /// Surfaces is built with (WalkGraph::built_like), so a copy is the graph each would have
+    /// built. None for a frame with a leaf sliding, which each builds as the C# does.
+    fn like(&mut self, at: i32, faces: &Shared<Faces>) -> Option<Arc<WalkGraph>> {
+        let piece = at / Faces::UP_COUNT;
+        let up = at % Faces::UP_COUNT;
+        let shut = if up == Up::Deck as i32 {
+            Vec::new()
+        } else {
+            let shut = faces.borrow().shut_built(up)?.to_vec();
+            if !Faces::at_rest(&shut) {
+                return None;
+            }
+            shut
+        };
+        let stock = self.config.shapes();
+        let once = stock.take(
+            &ShapeStock::key_up("walk-like", piece, up, &shut),
+            OnceLock::<Arc<WalkGraph>>::new,
+        );
+        let graph = once.get_or_init(|| {
+            let frame = if up == Up::Deck as i32 {
+                // Her piece's decks as its Faces builds them (Pieces.Faces): over the
+                // Surfaces kept in the stock for every reader of that piece.
+                let layout = faces.borrow_mut().layout(up);
+                let deck = stock.take(&ShapeStock::key("deck", piece), || {
+                    Surfaces::new(Arc::clone(&layout), Some(self.config.grid()), None)
+                });
+                let own = Surfaces::new(Arc::clone(&layout), None, Some(&deck));
+                Frame::new(layout, Shared::new(own))
+            } else {
+                faces.borrow().frame_of(up, &shut)
+            };
+            Arc::new(WalkGraph::new(
+                frame.layout,
+                frame.surfaces,
+                Arc::clone(&self.rules),
+            ))
+        });
+        Some(Arc::clone(graph))
     }
 
     /// Stands a footing's Surfaces as a player sees them in a snapshot, under a pose read in its frame: on its piece's decks with the railings the snapshot has broken and its crates; the faces it turns up have neither (Faces), whatever a snapshot jumped onto one still holds (MatchJump).

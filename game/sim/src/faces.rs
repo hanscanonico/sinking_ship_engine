@@ -388,6 +388,12 @@ impl Faces {
         self.surfaces.insert(up, surfaces.clone());
     }
 
+    /// How far each door was shut in a frame as last built (Surfaces), or none before it is
+    /// built; her decks' own frame keeps none.
+    pub fn shut_built(&self, up: i32) -> Option<&[f64]> {
+        self.shut.get(&up).map(Vec::as_slice)
+    }
+
     /// Whether a frame is built with each door so far shut.
     pub fn holds(&self, up: i32, shut: &[f64]) -> bool {
         self.surfaces.contains_key(&up) && Self::same_shares(&self.shut[&up], shut)

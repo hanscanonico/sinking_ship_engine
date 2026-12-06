@@ -65,6 +65,19 @@ Once you are out, the view goes to the best-placed seat still dry: Q / E step th
 
 Bugs found by playing it so far: the view stayed under the sea at your drowned body for the rest of the match (spectating is now ported); fists curled into coils; the free camera started inside your own head; a sunlit window flooded a dark room with bloom; `--ship tug` crashed asking for more seats than she takes; the first seconds of every Titanic match stalled 50–110 ms a frame uploading her hull; the menu's Replays did nothing; the credits said the game was made with Unity; the match's HUD stayed in English whatever the language; after a match the menu's ship had no hull.
 
+## The soak
+
+A bug finder: bots-only matches played to their end across the fleet, every tick checked for what must never happen (ADR 0020). No window, no GPU.
+
+```sh
+cargo run --release -p bots --example soak -- --quick                     # 5 small ships, seeds 1..4, 8 seats
+cargo run --release -p bots --example soak                                # every ship, seeds 1..3, 8 seats
+cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
+cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
+```
+
+Checked: positions and speeds finite, seats on their floors and inside her, knockouts consistent, every match over by her sinking's end + 300 s (`--max-seconds N` to cap it otherwise), no panic. Stuck bots (asking to walk, going nowhere for 20 s on a floor they grip) are reported but do not fail. Each match runs on a thread of its own and plays the same whatever `--threads` is, so a finding's repro line (`ship=… seed=… seats=… tick=… seat=…`) replays it. It writes `soak-out/report.md` and `report.json`, with the slowest ticks split into sim and bots and each match's memory, and exits 1 on a panic, a hard violation or a leak (memory still held once a match is dropped). Matches run heaviest first within a memory budget (`--memory-gb`, 8 by default): a 64-seat Titanic holds up to 3 GB by her end.
+
 ## Benchmarks
 
 ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
