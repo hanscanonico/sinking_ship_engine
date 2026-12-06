@@ -2002,6 +2002,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "image",
+ "naga",
  "pollster",
  "shoal_jobs",
  "wgpu",

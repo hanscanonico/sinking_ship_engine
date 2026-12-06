@@ -67,6 +67,22 @@ fn point_shadow(slot: u32, to_frag_world: vec3<f32>) -> f32 {
     return sum * 0.25;
 }
 
+// GGX pieces, shared with the shaders that light from here.
+fn d_ggx(nh: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    let d = nh * nh * (a2 - 1.0) + 1.0;
+    return a2 / (PI * d * d);
+}
+fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
+    let a2 = a * a;
+    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
+    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
+    return 0.5 / max(gv + gl, 1e-5);
+}
+fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
+    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
+}
+
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
     v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,

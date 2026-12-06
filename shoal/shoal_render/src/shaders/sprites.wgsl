@@ -1,0 +1,127 @@
+// Sprites: lit, transparent cards, premultiplied alpha, depth tested and never written.
+
+@group(0) @binding(2) var shadow_map: texture_depth_2d_array;
+@group(0) @binding(3) var shadow_sampler: sampler_comparison;
+
+struct SpriteU {
+    at_size: vec4<f32>,
+    axis_rotation: vec4<f32>,
+    colour: vec4<f32>,
+    glow: vec4<f32>,
+    tile: vec4<f32>,
+    kind: vec4<u32>,     // x shape (0 facing, 1 stretched, 2 lying), y layers
+};
+@group(1) @binding(0) var<storage, read> sprites: array<SpriteU>;
+@group(1) @binding(1) var t_sprite: texture_2d<f32>;
+@group(1) @binding(2) var s_sprite: sampler;
+
+struct VsOut {
+    @builtin(position) clip: vec4<f32>,
+    @location(0) world: vec3<f32>,
+    @location(1) normal: vec3<f32>,
+    @location(2) uv: vec2<f32>,
+    @location(3) view_z: f32,
+    @location(4) @interpolate(flat) index: u32,
+};
+
+fn turned(c: vec2<f32>, a: f32) -> vec2<f32> {
+    let cs = cos(a);
+    let sn = sin(a);
+    return vec2<f32>(c.x * cs - c.y * sn, c.x * sn + c.y * cs);
+}
+
+@vertex
+fn vs(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> VsOut {
+    var corners = array<vec2<f32>, 6>(
+        vec2<f32>(-0.5, -0.5), vec2<f32>(0.5, -0.5), vec2<f32>(0.5, 0.5),
+        vec2<f32>(-0.5, -0.5), vec2<f32>(0.5, 0.5), vec2<f32>(-0.5, 0.5),
+    );
+    let s = sprites[ii];
+    let c = corners[vi];
+    let at = s.at_size.xyz;
+    let size = s.at_size.w;
+    let axis = s.axis_rotation.xyz;
+    let to_eye = normalize(g.camera_pos.xyz - at);
+    var world: vec3<f32>;
+    var n = to_eye;
+    switch (s.kind.x) {
+        case 1u: {
+            let len = length(axis);
+            let dir = axis / max(len, 1e-6);
+            var side = cross(dir, to_eye);
+            if (dot(side, side) < 1e-8) { side = cross(dir, vec3<f32>(0.0, 1.0, 0.0)); }
+            side = normalize(side);
+            world = at + dir * (c.y * len) + side * (c.x * size);
+        }
+        case 2u: {
+            n = axis;
+            var t = cross(n, vec3<f32>(0.0, 0.0, 1.0));
+            if (dot(t, t) < 1e-6) { t = cross(n, vec3<f32>(1.0, 0.0, 0.0)); }
+            t = normalize(t);
+            let b = cross(n, t);
+            let r = turned(c, s.axis_rotation.w);
+            world = at + (t * r.x + b * r.y) * size;
+            if (dot(n, to_eye) < 0.0) { n = -n; }
+        }
+        default: {
+            let right = vec3<f32>(g.view[0][0], g.view[1][0], g.view[2][0]);
+            let up = vec3<f32>(g.view[0][1], g.view[1][1], g.view[2][1]);
+            let r = turned(c, s.axis_rotation.w);
+            world = at + (right * r.x + up * r.y) * size;
+        }
+    }
+    var o: VsOut;
+    o.clip = g.view_proj * vec4<f32>(world, 1.0);
+    o.world = world;
+    o.normal = n;
+    o.uv = s.tile.xy + vec2<f32>(c.x + 0.5, 0.5 - c.y) * s.tile.zw;
+    o.view_z = -(g.view * vec4<f32>(world, 1.0)).z;
+    o.index = ii;
+    return o;
+}
+
+fn sun_shadow(world: vec3<f32>, n: vec3<f32>, view_z: f32) -> f32 {
+    var cascade = 3;
+    for (var i = 0; i < 4; i = i + 1) {
+        if (view_z < g.cascade_splits[i]) { cascade = i; break; }
+    }
+    if (view_z > g.cascade_splits[3]) { return 1.0; }
+    let texel_world = g.shadow_params.y * f32(1 << u32(cascade));
+    let lp = g.cascade_vp[cascade] * vec4<f32>(world + n * texel_world, 1.0);
+    let ndc = lp.xyz / lp.w;
+    let uv = vec2<f32>(ndc.x * 0.5 + 0.5, -ndc.y * 0.5 + 0.5);
+    if (any(uv < vec2<f32>(0.0)) || any(uv > vec2<f32>(1.0)) || ndc.z > 1.0) { return 1.0; }
+    return textureSampleCompareLevel(shadow_map, shadow_sampler, uv, cascade, ndc.z);
+}
+
+// How much of the sun a card passes on when lit from behind: spray, mist and dust are thin
+// and scatter light forward, so with the sun behind them they shine rather than go dark.
+const THROUGH: f32 = 0.6;
+
+@fragment
+fn fs(i: VsOut) -> @location(0) vec4<f32> {
+    let s = sprites[i.index];
+    let tex = textureSample(t_sprite, s_sprite, i.uv);
+    let a = clamp(tex.a * s.colour.a, 0.0, 1.0);
+    if (a < 1.0 / 512.0) { discard; }
+    let albedo = tex.rgb * s.colour.rgb;
+    let layers = s.kind.y;
+    let n = normalize(i.normal);
+    let v = normalize(g.camera_pos.xyz - i.world);
+    let l = normalize(g.sun_dir.xyz);
+
+    let nl = dot(n, l);
+    let sunlit = max(nl, 0.0) + THROUGH * max(-nl, 0.0);
+    var col = albedo / PI * g.sun_color.rgb * sunlit * sun_shadow(i.world, n, i.view_z);
+    // Her lamps, from either face of the card.
+    col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, n, n, v, vec3<f32>(0.04), albedo, 0.9, layers);
+    col += 0.5 * local_light_radiance(i.clip.xy, i.view_z, i.world, -n, -n, v, vec3<f32>(0.04), albedo, 0.9, layers);
+    // Inside her (her layer, not the open air's) the sky barely reaches.
+    let inside = (layers & 1u) == 0u && (layers & 2u) != 0u;
+    let sky = select(1.0, g.sky_params.w, inside);
+    col += albedo * sh_irradiance(n) / PI * sky;
+    col = apply_fog_lit(col, i.world, sky);
+
+    let shown = min(col * pre_exposure(), vec3<f32>(60000.0)) + s.glow.rgb;
+    return vec4<f32>(shown * a, a);
+}

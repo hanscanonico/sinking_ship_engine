@@ -13,6 +13,7 @@ pub mod ocean;
 mod overlay;
 mod probe;
 mod skinned;
+mod sprites;
 mod ssao;
 mod targets;
 mod upload;
@@ -27,6 +28,7 @@ pub use ocean::OceanSettings;
 pub use overlay::OverlayTarget;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
+pub use sprites::{Sprite, SpriteShape};
 pub use ssao::SsaoSettings;
 pub use upload::BcFormat;
 
@@ -142,6 +144,9 @@ pub struct FrameStats {
     pub lights: u32,
     pub shadowed_lights: u32,
     pub shadow_faces_drawn: u32,
+    /// Sprites drawn, and the runs (draw calls) they took.
+    pub sprites: u32,
+    pub sprite_runs: u32,
 }
 
 #[repr(C)]
@@ -316,6 +321,7 @@ pub struct Renderer {
 
     sh_cache: Option<(Vec<f32>, [Vec4; 9])>,
     ocean_gpu: ocean::OceanGpu,
+    sprites_gpu: sprites::SpritesGpu,
     skin: skinned::SkinGpu,
     /// The open sea, drawn when set.
     pub ocean: Option<OceanSettings>,
@@ -946,6 +952,7 @@ impl Renderer {
         );
 
         let ocean_gpu = ocean::OceanGpu::new(device, &frame_layout, &targets.sea_mask_view);
+        let sprites_gpu = sprites::SpritesGpu::new(device, &frame_layout);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let mut r = Self {
             ctx,
@@ -1011,6 +1018,7 @@ impl Renderer {
             default_normal: TextureHandle(0),
             sh_cache: None,
             ocean_gpu,
+            sprites_gpu,
             skin,
             ocean: None,
             time: 0.0,
@@ -1377,6 +1385,13 @@ impl Renderer {
         self.skin
             .pending_palette
             .extend(palette.iter().map(|m| m.to_cols_array_2d()));
+    }
+
+    /// The sprites of the next frames (lit transparent cards, drawn back to front after the
+    /// sky and the sea), kept until replaced by the next call.
+    pub fn set_sprites(&mut self, sprites: &[Sprite]) {
+        self.sprites_gpu.pending.clear();
+        self.sprites_gpu.pending.extend_from_slice(sprites);
     }
 
     /// Local lights, kept until replaced by the next call.
@@ -1841,6 +1856,7 @@ impl Renderer {
                 &prep,
                 self.probe_gpu.face_view(face),
                 &self.probe_gpu.depth_view,
+                false,
                 &mut stats,
             );
             self.ctx.queue.submit([enc.finish()]);
@@ -2032,6 +2048,7 @@ impl Renderer {
         prep: &Prepared,
         color_view: &wgpu::TextureView,
         depth_view: &wgpu::TextureView,
+        sprites: bool,
         stats: &mut FrameStats,
     ) {
         let (batches, skin_batches) = (&prep.main, &prep.skin);
@@ -2104,6 +2121,11 @@ impl Renderer {
             pass.set_pipeline(&self.sky_pipeline);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.draw(0..3, 0..1);
+            if sprites {
+                stats.sprite_runs = self.sprites_gpu.draw(&mut pass, &self.frame_bind_group);
+                stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
+                stats.draw_calls += stats.sprite_runs;
+            }
         }
     }
 
@@ -2160,11 +2182,17 @@ impl Renderer {
         self.ssao_gpu
             .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
 
+        {
+            let views: Vec<&wgpu::TextureView> = self.textures.iter().map(|t| &t.view).collect();
+            self.sprites_gpu
+                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
+        }
         self.encode_lit(
             &mut enc,
             &prep,
             &self.targets.hdr_view,
             &self.targets.depth_view,
+            true,
             &mut stats,
         );
 

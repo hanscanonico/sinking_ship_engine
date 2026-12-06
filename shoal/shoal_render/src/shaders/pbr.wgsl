@@ -82,20 +82,6 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     return o;
 }
 
-fn d_ggx(nh: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let d = nh * nh * (a2 - 1.0) + 1.0;
-    return a2 / (PI * d * d);
-}
-fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
-    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
-    return 0.5 / max(gv + gl, 1e-5);
-}
-fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
-}
 // Karis' analytic approximation of the split-sum environment BRDF.
 fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
     let c0 = vec4<f32>(-1.0, -0.0275, -0.572, 0.022);

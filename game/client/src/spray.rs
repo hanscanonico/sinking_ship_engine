@@ -1,0 +1,171 @@
+//! GashFx's grains as Shoal's sprites (ADR 0011): each look's picture loaded once, and each
+//! `drawing::gash_fx::Sprite` made a card as its contract asks: lit by both layers (her lamps
+//! and the sky; inside her, her layer alone), glowing its look's glow, its colour's alpha times
+//! its fade, the tile of its sheet it shows.
+
+use drawing::gash_fx::{Sprite as Grain, SpriteLook};
+use glam::{Vec3, Vec4};
+use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
+use std::collections::HashMap;
+use std::path::Path;
+
+/// Every look's picture on the GPU, by its path under `assets/`.
+pub struct Spray {
+    pictures: HashMap<&'static str, TextureHandle>,
+    /// This frame's cards.
+    cards: Vec<Sprite>,
+}
+
+const LOOKS: [SpriteLook; 11] = [
+    SpriteLook::Water,
+    SpriteLook::Stream,
+    SpriteLook::Rain,
+    SpriteLook::Mist,
+    SpriteLook::Churn,
+    SpriteLook::Steam,
+    SpriteLook::Soot,
+    SpriteLook::Dust,
+    SpriteLook::Splinter,
+    SpriteLook::Grit,
+    SpriteLook::Runnel,
+];
+
+impl Spray {
+    /// Loads each look's picture (sRGB, with mips).
+    pub fn new(r: &mut Renderer) -> Result<Self, String> {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        let mut pictures = HashMap::new();
+        for look in LOOKS {
+            let path = look.texture();
+            if pictures.contains_key(path) {
+                continue;
+            }
+            let img = image::open(root.join(path))
+                .map_err(|e| format!("{path}: {e}"))?
+                .to_rgba8();
+            let handle = r.add_texture_rgba8(img.width(), img.height(), img.as_raw(), true);
+            pictures.insert(path, handle);
+        }
+        Ok(Spray {
+            pictures,
+            cards: Vec::new(),
+        })
+    }
+
+    /// The grains as cards, handed to the renderer for the next frame.
+    pub fn show(&mut self, r: &mut Renderer, grains: &[Grain]) {
+        self.cards.clear();
+        self.cards.extend(
+            grains
+                .iter()
+                .map(|g| card(g, self.pictures[g.look.texture()])),
+        );
+        r.set_sprites(&self.cards);
+    }
+}
+
+/// A grain as a card showing `picture`.
+pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
+    let shape = match (g.stretch, g.lying) {
+        (Some(along), _) => SpriteShape::Stretched(along),
+        (None, Some(normal)) => SpriteShape::Lying(normal),
+        (None, None) => SpriteShape::Facing,
+    };
+    let tile = match (g.look.sheet(), g.frame) {
+        (Some((across, down)), Some(frame)) => Sprite::sheet_tile(frame, across, down),
+        _ => Sprite::WHOLE,
+    };
+    Sprite {
+        at: g.at,
+        size: g.size,
+        rotation: g.rotation,
+        colour: Vec4::new(g.colour.x, g.colour.y, g.colour.z, g.colour.w * g.fade),
+        glow: g.look.glow(g.inside),
+        shape,
+        texture: picture,
+        tile,
+        layers: if g.inside {
+            LAYER_INSIDE
+        } else {
+            LAYER_OPEN_AIR | LAYER_INSIDE
+        },
+    }
+}
+
+/// Every look in a row before the eye, a few of each — to see the pass (`--shot … --spray`).
+pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
+    let ahead = camera.forward();
+    let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
+    let middle = camera.position + ahead * 6.0;
+    let mut grains = Vec::new();
+    for (i, look) in LOOKS.into_iter().enumerate() {
+        let x = (i as f32 - (LOOKS.len() as f32 - 1.0) / 2.0) * 0.9;
+        for k in 0..3 {
+            let at = middle + right * x + Vec3::Y * (k as f32 * 0.8 - 0.8);
+            grains.push(Grain {
+                at,
+                size: 0.7,
+                rotation: k as f32 * 0.7,
+                colour: Vec4::new(1.0, 1.0, 1.0, 0.9),
+                fade: 1.0,
+                look,
+                stretch: (look == SpriteLook::Stream || look == SpriteLook::Rain)
+                    .then_some(Vec3::new(0.1, 0.6, 0.0)),
+                lying: (look == SpriteLook::Runnel).then_some(Vec3::Y),
+                frame: look.sheet().map(|_| k * 5),
+                inside: false,
+            });
+        }
+    }
+    grains
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn grain(look: SpriteLook) -> Grain {
+        Grain {
+            at: Vec3::new(1.0, 2.0, 3.0),
+            size: 0.5,
+            rotation: 0.25,
+            colour: Vec4::new(1.0, 1.0, 1.0, 0.8),
+            fade: 0.5,
+            look,
+            stretch: None,
+            lying: None,
+            frame: Some(5),
+            inside: false,
+        }
+    }
+
+    #[test]
+    fn a_puff_shows_its_tile_and_fades() {
+        let c = card(&grain(SpriteLook::Mist), TextureHandle(7));
+        assert_eq!(c.tile, Sprite::sheet_tile(5, 4, 4));
+        assert!((c.colour.w - 0.4).abs() < 1e-6);
+        assert_eq!(c.shape, SpriteShape::Facing);
+        assert_eq!(c.layers, LAYER_OPEN_AIR | LAYER_INSIDE);
+        assert!(c.glow.x > 0.0);
+    }
+
+    #[test]
+    fn a_drop_inside_her_is_lit_by_her_lamps_alone_and_never_glows() {
+        let mut g = grain(SpriteLook::Stream);
+        g.inside = true;
+        g.stretch = Some(Vec3::Y);
+        let c = card(&g, TextureHandle(0));
+        assert_eq!(c.tile, Sprite::WHOLE);
+        assert_eq!(c.shape, SpriteShape::Stretched(Vec3::Y));
+        assert_eq!(c.layers, LAYER_INSIDE);
+        assert_eq!(c.glow, Vec3::ZERO);
+    }
+
+    #[test]
+    fn every_look_has_its_picture() {
+        let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
+        for look in LOOKS {
+            assert!(root.join(look.texture()).is_file(), "{:?}", look);
+        }
+    }
+}

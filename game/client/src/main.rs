@@ -27,6 +27,7 @@ mod paints;
 mod people;
 mod prop_models;
 mod results;
+mod spray;
 mod ui_look;
 mod view;
 
@@ -528,6 +529,10 @@ fn main() {
         r.set_lights(&lights);
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
+        if args.iter().any(|a| a == "--spray") {
+            let mut spray = spray::Spray::new(&mut r).unwrap_or_else(|why| panic!("spray: {why}"));
+            spray.show(&mut r, &spray::sampler(&play.camera));
+        }
         let mut overlay = overlay::Overlay::new();
         let shown = play.game.as_ref();
         let (w, h, px, stats) = r.capture_with(&items, &play.camera, &play.light, |target| {
