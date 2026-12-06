@@ -1,0 +1,156 @@
+//! The settings screen's model: what each page shows, and what a change does.
+
+use shell::game_settings::{GameSettings, Window};
+use shell::settings_menu::{self, Control, Setting, SettingsAction, SettingsInput, SettingsMenu};
+use shell::Language;
+
+fn shown(menu: &SettingsMenu, lang: &Language, settings: &GameSettings) -> Vec<Control> {
+    menu.controls(lang, settings, &|action| format!("<{action}>"), &|action| {
+        action.to_uppercase()
+    })
+}
+
+#[test]
+fn each_page_shows_its_settings_and_the_language_under_them() {
+    let en = Language::english();
+    let settings = GameSettings::default();
+    let sound = shown(&SettingsMenu::open(0), &en, &settings);
+    assert_eq!(sound.len(), 4, "three volumes and the language");
+    assert!(
+        matches!(&sound[0], Control::Slider { setting: Setting::Master, said, .. } if said == "80%")
+    );
+    assert!(matches!(
+        sound.last(),
+        Some(Control::List {
+            setting: Setting::Language,
+            index: 0,
+            ..
+        })
+    ));
+    let controls = shown(&SettingsMenu::open(1), &en, &settings);
+    assert!(matches!(&controls[0], Control::Slider { said, .. } if said == "0.12°"));
+    assert!(matches!(&controls[2], Control::Slider { said, .. } if said == "90°"));
+    let keys = shown(&SettingsMenu::open(2), &en, &settings);
+    assert_eq!(keys.len(), shell::keys::ACTIONS.len() + 1);
+    assert!(
+        matches!(&keys[0], Control::Key { said, title, .. } if said == "<move_up>" && title == "MOVE_UP")
+    );
+    let graphics = shown(&SettingsMenu::open(9), &en, &settings);
+    assert!(matches!(
+        &graphics[0],
+        Control::List {
+            setting: Setting::Window,
+            index: 1,
+            ..
+        }
+    ));
+    assert!(
+        matches!(&graphics[2], Control::List { setting: Setting::MaxFps, shown, index: 0, .. } if shown[0] == "Unlimited")
+    );
+    assert!(
+        matches!(&graphics[4], Control::List { setting: Setting::Quality, index: 2, hint, .. } if !hint.is_empty())
+    );
+    assert_eq!(SettingsMenu::argued("keys"), Some(2));
+    assert_eq!(SettingsMenu::argued("nothing"), None);
+}
+
+#[test]
+fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
+    let mut settings = GameSettings::default();
+    let mut menu = SettingsMenu::open(0);
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Slider(Setting::Fov, 140.4)),
+        Some(SettingsAction::Apply { window: false })
+    );
+    assert_eq!(settings.fov_deg, 110.0);
+    menu.input(
+        &mut settings,
+        SettingsInput::Slider(Setting::RenderScale, 0.73),
+    );
+    assert_eq!(settings.render_scale, 0.75, "to the nearest 5 %");
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::List(Setting::Window, 0)),
+        Some(SettingsAction::Apply { window: true })
+    );
+    assert_eq!(settings.window, Window::Windowed);
+    menu.input(&mut settings, SettingsInput::List(Setting::MaxFps, 3));
+    assert_eq!(settings.max_fps, 144);
+    menu.input(&mut settings, SettingsInput::List(Setting::TimeOfDay, 1));
+    assert_eq!(settings.time_of_day, "dusk");
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::List(Setting::Language, 1)),
+        Some(SettingsAction::UseLanguage("fr".into()))
+    );
+    assert_eq!(settings.language, "fr");
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Defaults),
+        Some(SettingsAction::Apply { window: true })
+    );
+    assert_eq!(settings.fov_deg, 90.0);
+    assert_eq!(
+        settings.language, "fr",
+        "a reset does not unsay the language"
+    );
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Back),
+        Some(SettingsAction::Close)
+    );
+}
+
+#[test]
+fn a_key_row_waits_for_a_key_and_says_so() {
+    let en = Language::english();
+    let mut settings = GameSettings::default();
+    let mut menu = SettingsMenu::open(2);
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Listen("nothing".into())),
+        None
+    );
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Listen("jump".into())),
+        Some(SettingsAction::Listen("jump".into()))
+    );
+    let said = |menu: &SettingsMenu, settings: &GameSettings| {
+        shown(menu, &en, settings)
+            .into_iter()
+            .find_map(|control| match control {
+                Control::Key { action, said, .. } if action == "jump" => Some(said),
+                _ => None,
+            })
+            .unwrap()
+    };
+    assert_eq!(said(&menu, &settings), "Press a key…");
+    assert_eq!(
+        menu.input(
+            &mut settings,
+            SettingsInput::Heard {
+                bound: false,
+                clashes: true
+            }
+        ),
+        None
+    );
+    assert_eq!(said(&menu, &settings), "Replay's key");
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::Back),
+        Some(SettingsAction::StopListening),
+        "Back stops the wait first"
+    );
+    assert_eq!(said(&menu, &settings), "<jump>");
+    menu.input(&mut settings, SettingsInput::Listen("jump".into()));
+    assert_eq!(
+        menu.input(
+            &mut settings,
+            SettingsInput::Heard {
+                bound: true,
+                clashes: false
+            }
+        ),
+        Some(SettingsAction::StopListening)
+    );
+    assert_eq!(
+        menu.input(&mut settings, SettingsInput::ResetKeys),
+        Some(SettingsAction::ResetKeys)
+    );
+    assert_eq!(settings_menu::PAGES.len(), 4);
+}

@@ -54,9 +54,6 @@ impl Window {
     }
 }
 
-/// The window modes as the settings list them, in English.
-pub const WINDOWS: [&str; 3] = ["Windowed", "Borderless", "Fullscreen"];
-
 /// The settings, with the Godot game's defaults.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GameSettings {

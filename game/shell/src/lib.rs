@@ -14,6 +14,7 @@
 //! | [`session`] | `SessionPoints`, `SessionTally` |
 //! | [`replays`] | `ReplayStore`, `ReplaysMenu` |
 //! | [`match_arguments`] | `MatchArguments` (less the online flags) |
+//! | [`settings_menu`] | `SettingsMenu` |
 //! | [`main_menu`], [`pause_menu`], [`credits`], [`code_slots`] | `MainMenu`, `PauseMenu`, `CreditsMenu` and `CreditsText`, `CodeSlots` |
 
 #![warn(missing_docs)]
@@ -37,6 +38,7 @@ pub mod po_catalog;
 pub mod replays;
 pub mod results_text;
 pub mod session;
+pub mod settings_menu;
 
 pub use game_settings::GameSettings;
 pub use hud_text::{Seats, Words};
