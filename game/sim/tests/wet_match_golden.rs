@@ -1,0 +1,649 @@
+//! MatchSim in the water, on a second ship, held to what the Godot game's does (the C#
+//! `WetMatchGoldenTests`, its `WetMatchGoldens` printed by tools/godot_goldens/wet_match.gd,
+//! the game's extension off) with scripted seats, no bots: every seat handed a frame a tick
+//! drawn from a seeded stream, as `match_sim_golden` draws them.
+//!
+//! Twelve brawls of 120 ticks on the trawler as an authored sinking takes her main deck a metre
+//! under and heels her, eight seats in two rows on the points Godot printed, each with little of
+//! its cold meter left. Then three scenes on her, level and calm: "buoy", a seat taking the
+//! lifebuoy off her forecastle rail; "bonus", a seat taking a Double life at a bonus spot of
+//! hers; and "swim", four seats in the sea round her until the cold has taken three.
+//!
+//! A scene's seats start where Godot's did, to the last bit, and after one tick every seat and
+//! prop of every run is within a 32-bit float's rounding of Godot's, the tick's events the
+//! same; later ticks count the seats and props still with Godot's, to what the C# allows.
+//!
+//! `tests/golden/wet_match.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+
+mod common;
+
+use std::sync::Arc;
+
+use common::{golden_text, matches, sims};
+use indexmap::IndexMap;
+use sim::input_frame::InputFrame;
+use sim::match_config::MatchConfig;
+use sim::match_sim::MatchSim;
+use sim::match_state::MatchState;
+use sim::sim_event::EventKind;
+use sim::sim_math::SimMath;
+use sim::sim_rng::SimRng;
+use sim::surfaces::Surfaces;
+use sim::vec2i::Vec2i;
+use sim::vec3::Vec3;
+
+const SEED: i64 = 2912;
+const SEATS: i32 = 8;
+const EPISODES: i32 = 12;
+const TICKS: i32 = 120;
+const FIRST: i32 = 2400;
+const STEP: i32 = 400;
+const RING: usize = 2;
+const LOOKS: [i32; 2] = [16384, 49152];
+
+/// How near Godot's a point, a speed or a meter is held after one tick.
+const FIRST_NEAR: f64 = 2e-6;
+
+/// How near a seat or a prop still with Godot's is to it, after the later ticks.
+const NEAR: f64 = 1e-4;
+
+/// The ticks of a brawl Godot printed, and how many seats and props of all the brawls may be
+/// off Godot's after each.
+const TOLD: [(i32, i32); 5] = [(0, 0), (9, 7), (29, 9), (59, 8), (119, 9)];
+
+/// How many of the brawls may tell another run of events than Godot's over their ticks.
+const EVENT_STRAYS: i32 = 1;
+
+fn scenario() -> sim::sink_scenario::SinkScenario {
+    sims::scenario_of(&[[0.0, 0.0, 0.0, 0.0], [240.0, 2.2, 2.0, 8.0]], 0.0)
+}
+
+fn int(word: &str) -> i32 {
+    word.parse().unwrap_or_else(|_| panic!("an int: {word}"))
+}
+
+fn numbers(words: &[String], from: usize, count: usize) -> Vec<f64> {
+    (0..count)
+        .map(|index| golden_text::number(&words[from + index]))
+        .collect()
+}
+
+/// What Godot printed of a run: its events in order, and its other lines by kind and place.
+#[derive(Default)]
+struct Printed {
+    events: Vec<String>,
+    lines: IndexMap<String, Vec<String>>,
+}
+
+fn read() -> IndexMap<String, Printed> {
+    let mut runs: IndexMap<String, Printed> = IndexMap::new();
+    for line in golden_text::lines("wet_match") {
+        let words: Vec<String> = golden_text::words(&line)
+            .into_iter()
+            .map(str::to_string)
+            .collect();
+        let run = runs.entry(words[1].clone()).or_default();
+        let key = match words[0].as_str() {
+            "event" => {
+                run.events.push(line);
+                continue;
+            }
+            "spot" => "spot".to_string(),
+            "spawn" | "tick" => format!("{} {}", words[0], words[2]),
+            _ => format!("{} {} {}", words[0], words[2], words[3]),
+        };
+        assert!(run.lines.insert(key, words).is_none(), "{line}");
+    }
+
+    runs
+}
+
+/// The tallies of one printed tick over every run that has it.
+#[derive(Default)]
+struct Tally {
+    strays: i32,
+    asked: i32,
+    farthest: f64,
+    strayed: Vec<String>,
+}
+
+#[test]
+fn wet_brawls_play_as_godots() {
+    let runs = read();
+    let mut rng = SimRng::new(SEED);
+    let mut tallies: Vec<Tally> = (0..TOLD.len()).map(|_| Tally::default()).collect();
+    let told: Vec<i32> = TOLD.iter().map(|&(tick, _)| tick).collect();
+    let mut strayed_events = 0;
+    let mut events = 0;
+    let mut first_off = Vec::new();
+    for episode in 0..EPISODES {
+        let named = episode.to_string();
+        let printed = &runs[&named];
+        let rules = Arc::new(matches::rules());
+        let layout = Arc::new(common::deck::layout("trawler"));
+        let config = Arc::new(MatchConfig::new(
+            &matches::root(),
+            (episode + 1) as i64,
+            SEATS,
+            Arc::clone(&rules),
+            layout,
+            Arc::new(scenario()),
+            0,
+        ));
+        let mut sim = MatchSim::create(&config);
+        let start = FIRST + (episode * STEP);
+        sim.state.tick = start;
+        for index in 0..sim.state.seats.len() {
+            let seat = sim.state.seats[index].seat;
+            let spawn = &printed.lines[&format!("spawn {seat}")];
+            let point = numbers(spawn, 3, 3);
+            let pos = Vec3::new(point[0], point[1], point[2]);
+            let surface = sim
+                .surfaces
+                .borrow()
+                .under(pos, rules.step_height, Surfaces::NONE);
+            let player = &mut sim.state.seats[index];
+            player.pos = pos;
+            player.surface = surface;
+            assert_eq!(
+                player.surface,
+                int(&spawn[6]),
+                "the deck under seat {seat} of brawl {episode}"
+            );
+            player.last_look = LOOKS[(seat / 4) as usize];
+            player.facing = InputFrame::yaw_angle(player.last_look);
+            player.cold = 1.0 + (0.5 * seat as f64);
+        }
+
+        let played = play(
+            &mut sim,
+            &named,
+            start,
+            TICKS,
+            &told,
+            &mut rng,
+            None,
+            printed,
+            &mut tallies,
+        );
+        events += printed.events.len();
+        let same = same_until(&played, &printed.events);
+        if same < played.len().max(printed.events.len()) {
+            strayed_events += 1;
+            first_off.push(format!(
+                "brawl {episode} after {same} of {} events",
+                printed.events.len()
+            ));
+        }
+
+        // The first tick's events are Godot's, whatever comes later.
+        assert_eq!(
+            of(&played, 0),
+            of(&printed.events, 0),
+            "brawl {episode}: the first tick's events"
+        );
+    }
+
+    for (index, &(tick, _)) in TOLD.iter().enumerate() {
+        println!(
+            "after tick {tick}: {} of {} off Godot's, the others within {:.3e}: {}",
+            tallies[index].strays,
+            tallies[index].asked,
+            tallies[index].farthest,
+            tallies[index].strayed.join("; ")
+        );
+    }
+
+    println!(
+        "{strayed_events} of {EPISODES} brawls tell another run of events ({events} events in all): {}",
+        first_off.join("; ")
+    );
+    for (index, &(tick, strays)) in TOLD.iter().enumerate() {
+        assert!(tallies[index].asked >= EPISODES * SEATS, "tick {tick}");
+        assert!(
+            tallies[index].strays <= strays,
+            "after tick {tick}: {}",
+            tallies[index].strayed.join("; ")
+        );
+    }
+
+    assert!(strayed_events <= EVENT_STRAYS, "{}", first_off.join("; "));
+
+    // The scenes draw their frames on from the brawls' stream, as Godot's script does.
+    buoy(&mut rng, &runs["buoy"]);
+    bonus(&mut rng, &runs["bonus"]);
+    swim(&mut rng, &runs["swim"]);
+}
+
+/// A seat by the ring hung on her forecastle's port rail pressing Grab, one beside it, and two
+/// in the sea off that side.
+fn buoy(rng: &mut SimRng, printed: &Printed) {
+    let layout = common::deck::layout("trawler");
+    let ring = layout.props[RING].pos;
+    let mut sim = sims::sim(4, Some(sims::calm_until(600.0)), Some(layout));
+    sims::place(&mut sim, 0, ring + Vec3::new(0.0, 0.0, 0.6), -90.0);
+    sims::place(&mut sim, 1, ring + Vec3::new(-1.0, 0.0, 1.9), 180.0);
+    sims::swim(&mut sim, 2, Vec3::new(9.5, 0.0, -6.0), 90.0);
+    sims::swim(&mut sim, 3, Vec3::new(6.0, 0.0, -6.0), 90.0);
+    sim.state.seats[3].cold = 2.0;
+    spawned(&sim, "buoy", printed);
+    let first = IndexMap::from([(0, InputFrame::GRAB)]);
+    scene(
+        &mut sim,
+        "buoy",
+        90,
+        &[0, 9, 29, 59, 89],
+        rng,
+        Some(&first),
+        printed,
+        2,
+    );
+    let kinds = kinds(&printed.events);
+    assert!(
+        kinds.contains(&(EventKind::PropGrabbed as i32))
+            && kinds.contains(&(EventKind::SeatOut as i32)),
+        "Godot's scene takes the ring and loses a swimmer to the cold"
+    );
+}
+
+/// A seat pressing Grab by a Double life brought aboard at the first of her bonus spots a body
+/// stands clear beside, and one in the sea with a second of cold left.
+fn bonus(rng: &mut SimRng, printed: &Printed) {
+    let layout = common::deck::layout("trawler");
+    let spots = layout.bonus_spots.clone();
+    let kinds_played = vec![matches::double_life(), matches::high_jump()];
+    let bonus_rules = matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds_played));
+    let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(layout), None);
+    let rules = matches::rules();
+    let mut chosen = -1;
+    let mut beside = Vec3::ZERO;
+    for (spot, bonus_spot) in spots.iter().enumerate() {
+        beside = (bonus_spot.point - Vec3::new(0.9, 0.0, 0.0)).held();
+        let surfaces = sim.surfaces.borrow();
+        if surfaces.under(beside, rules.step_height, Surfaces::NONE) == Surfaces::NONE {
+            continue;
+        }
+
+        let held = surfaces.obstacle_contacts(
+            beside,
+            rules.body_radius,
+            rules.body_height,
+            rules.step_height,
+            Surfaces::NONE,
+            f64::INFINITY,
+            -1.0,
+            false,
+            None,
+        );
+        if held.is_empty() {
+            chosen = spot as i32;
+            break;
+        }
+    }
+
+    assert_eq!(
+        chosen,
+        int(&printed.lines["spot"][2]),
+        "the bonus spot a body stands clear beside"
+    );
+    sims::bring_aboard(&mut sim, chosen, 0);
+    sims::place(&mut sim, 0, beside, 0.0);
+    sims::swim(&mut sim, 1, Vec3::new(0.0, 0.0, 8.0), -90.0);
+    sim.state.seats[1].cold = 1.0;
+    spawned(&sim, "bonus", printed);
+    let first = IndexMap::from([(0, InputFrame::GRAB)]);
+    scene(
+        &mut sim,
+        "bonus",
+        60,
+        &[0, 9, 29, 59],
+        rng,
+        Some(&first),
+        printed,
+        2,
+    );
+    assert!(
+        kinds(&printed.events).contains(&(EventKind::BonusTaken as i32)),
+        "Godot's scene takes the bonus"
+    );
+}
+
+/// Four seats in the sea round her, one to four seconds of cold left.
+fn swim(rng: &mut SimRng, printed: &Printed) {
+    let mut sim = sims::sim(
+        4,
+        Some(sims::calm_until(600.0)),
+        Some(common::deck::layout("trawler")),
+    );
+    let places = [
+        Vec3::new(0.0, 0.0, 7.0),
+        Vec3::new(0.0, 0.0, -7.0),
+        Vec3::new(16.0, 0.0, 0.0),
+        Vec3::new(-17.5, 0.0, 0.0),
+    ];
+    for (seat, &place) in places.iter().enumerate() {
+        sims::swim(&mut sim, seat as i32, place, 90.0 * seat as f64);
+        sim.state.seats[seat].cold = 1.0 + seat as f64;
+    }
+
+    spawned(&sim, "swim", printed);
+    scene(
+        &mut sim,
+        "swim",
+        150,
+        &[0, 9, 29, 59, 149],
+        rng,
+        None,
+        printed,
+        2,
+    );
+}
+
+/// Every seat of a scene starts where Godot's did, on the deck it did, looking as it did.
+fn spawned(sim: &MatchSim, named: &str, printed: &Printed) {
+    for player in &sim.state.seats {
+        let spawn = &printed.lines[&format!("spawn {}", player.seat)];
+        let point = numbers(spawn, 3, 3);
+        let what = format!("{named}: seat {}", player.seat);
+        assert_eq!(
+            player.pos,
+            Vec3::new(point[0], point[1], point[2]),
+            "{what}'s place"
+        );
+        assert_eq!(player.surface, int(&spawn[6]), "{what}'s deck");
+        assert_eq!(player.last_look, int(&spawn[7]), "{what}'s look");
+        assert_eq!(player.body as i32, int(&spawn[8]), "{what}'s body");
+    }
+}
+
+/// Plays a scene and holds it to Godot's: its events the same, every one, and no more than so
+/// many of its seats and props off Godot's over the ticks told.
+#[allow(clippy::too_many_arguments)]
+fn scene(
+    sim: &mut MatchSim,
+    named: &str,
+    ticks: i32,
+    told: &[i32],
+    rng: &mut SimRng,
+    first: Option<&IndexMap<i32, i32>>,
+    printed: &Printed,
+    strays: i32,
+) {
+    let mut tallies: Vec<Tally> = told.iter().map(|_| Tally::default()).collect();
+    let events = play(
+        sim,
+        named,
+        0,
+        ticks,
+        told,
+        rng,
+        first,
+        printed,
+        &mut tallies,
+    );
+    let off: i32 = tallies.iter().map(|tally| tally.strays).sum();
+    let asked: i32 = tallies.iter().map(|tally| tally.asked).sum();
+    let farthest = tallies
+        .iter()
+        .map(|tally| tally.farthest)
+        .fold(0.0, f64::max);
+    let strayed: Vec<String> = tallies
+        .iter()
+        .flat_map(|tally| tally.strayed.iter().cloned())
+        .collect();
+    let same = same_until(&events, &printed.events);
+    println!(
+        "{named}: {same} of {} events the same before one differs ({} told here); {off} of {asked} seats and props off Godot's over its ticks, the others within {farthest:.3e}: {}",
+        printed.events.len(),
+        events.len(),
+        strayed.join("; ")
+    );
+    assert_eq!(
+        tallies[0].strays,
+        0,
+        "{named}: after one tick {}",
+        tallies[0].strayed.join("; ")
+    );
+    assert_eq!(events, printed.events, "{named}: its events");
+    assert!(off <= strays, "{named}: {}", strayed.join("; "));
+}
+
+/// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as
+/// Godot's script draws them — on the first tick, for the seats of first, those buttons and no
+/// stick instead, the draws taken all the same; its events as Godot's script prints them, its
+/// seats and props held to Godot's after the ticks told.
+#[allow(clippy::too_many_arguments)]
+fn play(
+    sim: &mut MatchSim,
+    named: &str,
+    start: i32,
+    ticks: i32,
+    told: &[i32],
+    rng: &mut SimRng,
+    first: Option<&IndexMap<i32, i32>>,
+    printed: &Printed,
+    tallies: &mut [Tally],
+) -> Vec<String> {
+    let seats = sim.config.seats as usize;
+    let mut moves = vec![Vec2i::new(0, 0); seats];
+    let mut looks = vec![0; seats];
+    for player in &sim.state.seats {
+        looks[player.seat as usize] = player.last_look;
+    }
+
+    let mut look = looks.clone();
+    let mut shove_until = vec![0; seats];
+    let mut brace = vec![0u8; seats];
+    let mut events = Vec::new();
+    for at in 0..ticks {
+        let tick = start + at;
+        let mut frames = Vec::with_capacity(seats);
+        for seat in 0..seats {
+            if at % 8 == 0 {
+                if rng.randi_range(0, 7) == 0 {
+                    moves[seat] = Vec2i::new(0, 0);
+                } else {
+                    let x = rng.randi_range(-127, 127);
+                    let y = rng.randi_range(-127, 127);
+                    moves[seat] = InputFrame::clamp_axes(Vec2i::new(x, y));
+                }
+
+                if rng.randi_range(0, 1) == 0 {
+                    look[seat] =
+                        SimMath::pos_mod(looks[seat] + rng.randi_range(-4096, 4096), 65536);
+                } else {
+                    look[seat] = rng.randi_range(0, 65535);
+                }
+
+                let held = rng.randi_range(1, 20);
+                shove_until[seat] = if rng.randi_range(0, 1) == 0 {
+                    at + held
+                } else {
+                    at
+                };
+                brace[seat] = u8::from(rng.randi_range(0, 9) == 0);
+            }
+
+            let mut buttons = 0;
+            if at < shove_until[seat] {
+                buttons |= InputFrame::SHOVE;
+            }
+
+            if brace[seat] == 1 {
+                buttons |= InputFrame::BRACE;
+            }
+
+            if rng.randi_range(0, 39) == 0 {
+                buttons |= InputFrame::JUMP;
+            }
+
+            if rng.randi_range(0, 29) == 0 {
+                buttons |= InputFrame::GRAB;
+            }
+
+            let pressed = first.and_then(|first| first.get(&(seat as i32)));
+            frames.push(Some(match pressed {
+                Some(&pressed) if at == 0 => InputFrame::new(
+                    seat as i32,
+                    tick,
+                    Vec2i::new(0, 0),
+                    pressed,
+                    looks[seat],
+                ),
+                _ => InputFrame::new(seat as i32, tick, moves[seat], buttons, look[seat]),
+            }));
+        }
+
+        for sim_event in sim.step(&frames) {
+            let name = if !sim_event.cell.is_empty() {
+                sim_event.cell.clone()
+            } else if !sim_event.platform.is_empty() {
+                sim_event.platform.clone()
+            } else {
+                "-".to_string()
+            };
+            events.push(format!(
+                "event {named} {at} {} {} {} {} {} {} {} {} {} {} {name}",
+                sim_event.kind as i32,
+                sim_event.seat,
+                sim_event.target,
+                sim_event.prop,
+                sim_event.railing,
+                sim_event.credit,
+                sim_event.place,
+                sim_event.cause as i32,
+                sim_event.bonus,
+                sim_event.spot,
+            ));
+        }
+
+        for (index, &when) in told.iter().enumerate() {
+            if when == at {
+                let near = if at == 0 { FIRST_NEAR } else { NEAR };
+                hold(
+                    named,
+                    at,
+                    &mut sim.state,
+                    events.len() as i32,
+                    printed,
+                    near,
+                    &mut tallies[index],
+                );
+            }
+        }
+    }
+
+    events
+}
+
+/// Every seat and prop of a state against Godot's after the same tick: one with Godot's adds
+/// how far off it is to the farthest yet; another is counted, and named.
+fn hold(
+    named: &str,
+    at: i32,
+    state: &mut MatchState,
+    events: i32,
+    printed: &Printed,
+    near: f64,
+    tally: &mut Tally,
+) {
+    let told = &printed.lines[&format!("tick {at}")];
+    if at == 0 {
+        assert_eq!(events, int(&told[3]), "{named}: the first tick's events");
+        assert_eq!(
+            state.broken_railings().len() as i32,
+            int(&told[4]),
+            "{named}: broken railings"
+        );
+        assert_eq!(
+            state.bonuses.len() as i32,
+            int(&told[5]),
+            "{named}: bonuses aboard"
+        );
+    }
+
+    for player in &state.seats {
+        let words = &printed.lines[&format!("seat {at} {}", player.seat)];
+        let same = player.body as i32 == int(&words[10])
+            && player.surface == int(&words[11])
+            && player.stagger_ticks == int(&words[12])
+            && player.action as i32 == int(&words[13])
+            && player.hitstop == int(&words[14])
+            && player.charge == int(&words[15])
+            && player.shoves == int(&words[19])
+            && player.bonuses.len() as i32 == int(&words[21])
+            && player.out_cause as i32 == int(&words[22]);
+        let mut far = farthest(player.pos, &numbers(words, 4, 3))
+            .max(farthest(player.vel, &numbers(words, 7, 3)));
+        far = far.max((player.stamina - golden_text::number(&words[16])).abs());
+        far = far.max((player.cold - golden_text::number(&words[17])).abs());
+        far = far.max((player.fall_from - golden_text::number(&words[18])).abs());
+        far = far.max((player.breath - golden_text::number(&words[20])).abs());
+        count(
+            &format!("seat {named} {at} {}", player.seat),
+            same,
+            far,
+            near,
+            tally,
+        );
+    }
+
+    for prop in &state.props {
+        let words = &printed.lines[&format!("prop {at} {}", prop.prop)];
+        let same = prop.body as i32 == int(&words[10])
+            && prop.surface == int(&words[11])
+            && prop.holder == int(&words[12]);
+        let far = farthest(prop.pos, &numbers(words, 4, 3))
+            .max(farthest(prop.vel, &numbers(words, 7, 3)));
+        count(
+            &format!("prop {named} {at} {}", prop.prop),
+            same,
+            far,
+            near,
+            tally,
+        );
+    }
+}
+
+fn count(what: &str, same: bool, far: f64, near: f64, tally: &mut Tally) {
+    tally.asked += 1;
+    if !same || far > near {
+        tally.strays += 1;
+        tally.strayed.push(format!(
+            "{what}{}{far:.3e} off",
+            if same { " " } else { " in another state, " }
+        ));
+        return;
+    }
+
+    tally.farthest = tally.farthest.max(far);
+}
+
+fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
+    (actual.x - expected[0])
+        .abs()
+        .max((actual.y - expected[1]).abs())
+        .max((actual.z - expected[2]).abs())
+}
+
+/// How many events two runs tell the same, in order, before one differs.
+fn same_until(one: &[String], other: &[String]) -> usize {
+    one.iter().zip(other).take_while(|(a, b)| a == b).count()
+}
+
+/// The events of one tick of a run.
+fn of(events: &[String], at: i32) -> Vec<String> {
+    events
+        .iter()
+        .filter(|line| int(golden_text::words(line)[2]) == at)
+        .cloned()
+        .collect()
+}
+
+/// The kinds of the events of a run.
+fn kinds(events: &[String]) -> Vec<i32> {
+    events
+        .iter()
+        .map(|line| int(golden_text::words(line)[3]))
+        .collect()
+}
