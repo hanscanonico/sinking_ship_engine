@@ -13,6 +13,7 @@
 //! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
 //! faster), F12 quits.
 
+mod audio;
 mod body;
 mod daylight;
 mod fitted;
@@ -53,6 +54,8 @@ struct Play {
     lamps: Option<lamps::Lamps>,
     daylight: Option<daylight::Daylight>,
     overlay: Option<overlay::Overlay>,
+    /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
+    audio: Option<audio::MatchAudio>,
     people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
     /// The match on its own thread (ADR 0007), once made.
@@ -220,6 +223,7 @@ impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         let r = &mut *ctx.renderer;
         r.ocean = Some(OceanSettings::default());
+        self.audio = Some(audio::MatchAudio::new(&self.config, 0));
         self.making = Some(MatchLoop::begin(
             Arc::clone(&self.config),
             Arc::clone(&self.pool),
@@ -244,7 +248,10 @@ impl Game for Play {
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
         if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
             self.making = None;
-            let game = made.unwrap_or_else(|why| panic!("the match: {why}"));
+            let mut game = made.unwrap_or_else(|why| panic!("the match: {why}"));
+            if let Some(audio) = &self.audio {
+                game.hearing = Some(audio.hearing());
+            }
             println!(
                 "match made: {} seats, you at seat {}",
                 game.now.seats.len(),
@@ -289,6 +296,19 @@ impl Game for Play {
 
         let clock = std::time::Instant::now();
         let items = self.scene();
+        if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
+            audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
+            let alpha = self.alpha;
+            audio.on_frame(
+                dt as f32,
+                self.camera.position,
+                self.camera.forward(),
+                &|piece| {
+                    let (at, turn) = view::place(&game.then, &game.now, piece, alpha);
+                    view::matrix(at, turn)
+                },
+            );
+        }
         let lights = self.lights();
         let scened = clock.elapsed();
         let r = &mut *ctx.renderer;
@@ -442,6 +462,7 @@ fn main() {
         lamps: None,
         daylight: None,
         overlay: None,
+        audio: None,
         people: None,
         making: None,
         ticking: None,

@@ -10,6 +10,12 @@
 //! | [`music::Music`] | `MusicPlayer.cs` |
 //! | [`ui`] | `UiSounds.cs` |
 //! | [`MatchSound`] | `MatchAudio` |
+//! | [`readings`] | `MatchAudio.LateUpdate`'s and `.ReadSinking`'s readings of the sim, `BonusSeeker.Sought`, `AmbienceMix.CellRise`; `drawing`'s CuePlanner cues as [`Cue`]s |
+//!
+//! The client (`game/client/src/audio.rs`) plans each step's cues with `drawing`'s
+//! `CuePlanner` (the port of the Unity game's, reading the sim's snapshots) and plays them
+//! here through [`readings::cue_of`] and [`MatchSound::play_cue`]; [`SoundEvent`] remains for
+//! callers without the sim.
 //!
 //! The sim is being ported in parallel, so the match reaches this crate as [`SoundEvent`]s
 //! and [`ambience::Surroundings`]; the client (or an adapter over `game/sim` once it lands)
@@ -28,6 +34,7 @@ pub mod kit;
 pub mod mix;
 pub mod music;
 pub mod player;
+pub mod readings;
 pub mod rng;
 pub mod ui;
 
@@ -36,6 +43,17 @@ pub use kit::{Clips, CueKind, Ground, SoundKit};
 
 use glam::Vec3;
 use shoal_audio::Controller;
+
+/// What became of a cue handed to [`MatchSound::play_cue`].
+#[derive(Clone, Debug, PartialEq)]
+pub enum CuePlayed {
+    /// A voice sounds it.
+    Sounded(shoal_audio::VoiceId),
+    /// Its level came to silence.
+    Silent,
+    /// Its kind draws from no file, or the file it picked is not loaded nor loads: by name.
+    Missing(String),
+}
 
 /// The match as heard (MatchAudio): the cues of each tick's events, the beds under them,
 /// the bonuses' hums and the finder's ping. The tune is kept apart ([`music::Music`]) since
@@ -86,6 +104,26 @@ impl MatchSound {
             played += usize::from(self.player.play(ctl, kit, clips, cue).is_some());
         }
         played
+    }
+
+    /// Plays one cue as it is (one of CuePlanner's, through [`readings::cue_of`]).
+    pub fn play_cue(
+        &mut self,
+        ctl: &mut Controller,
+        clips: &mut Clips,
+        kit: &SoundKit,
+        cue: &Cue,
+    ) -> CuePlayed {
+        let Some(request) = self.player.voice(kit, cue) else {
+            return CuePlayed::Missing(cue.kind.key().to_owned());
+        };
+        if request.params.gain <= 0.0 {
+            return CuePlayed::Silent;
+        }
+        match clips.load(&request.name) {
+            Ok(clip) => CuePlayed::Sounded(ctl.play(&clip, request.params)),
+            Err(_) => CuePlayed::Missing(request.name),
+        }
     }
 
     /// Once a frame: the beds and the cues' muffling, the hums and the ping.

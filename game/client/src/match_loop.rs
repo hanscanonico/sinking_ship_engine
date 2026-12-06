@@ -148,6 +148,8 @@ pub struct MatchLoop {
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
     pub now: Seen,
+    /// The match heard (`audio::Hearing`): told of each step on the thread that steps it.
+    pub hearing: Option<crate::audio::Hearing>,
 }
 
 impl MatchLoop {
@@ -162,19 +164,25 @@ impl MatchLoop {
                 wish: Arc::clone(&wish),
             };
             let runner = bots::with_seats(&config, &pool, vec![(local_seat, Box::new(local))]);
-            let now = seen(&runner, None, Arc::default());
-            if let Some(me) = now.seats.get(local_seat as usize) {
-                wish.lock().unwrap().yaw = me.facing;
-            }
-            MatchLoop {
-                shell: Shell::new(config.seats),
-                runner,
-                local_seat,
-                wish,
-                then: now.clone(),
-                now,
-            }
+            MatchLoop::of(runner, local_seat, wish)
         })
+    }
+
+    /// A runner's match, stepped from here, the local seat's wish turned the way it faces.
+    pub fn of(runner: MatchRunner, local_seat: i32, wish: Arc<Mutex<Wish>>) -> Self {
+        let now = seen(&runner, None, Arc::default());
+        if let Some(me) = now.seats.get(local_seat as usize) {
+            wish.lock().unwrap_or_else(|e| e.into_inner()).yaw = me.facing;
+        }
+        MatchLoop {
+            shell: Shell::new(runner.sim.config.seats),
+            runner,
+            local_seat,
+            wish,
+            then: now.clone(),
+            now,
+            hearing: None,
+        }
     }
 
     /// One tick of the match.
@@ -185,11 +193,18 @@ impl MatchLoop {
         let events = self.runner.step();
         let (hud, feed) = self.shell.tick(&self.runner, &events, self.local_seat);
         self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed));
+        if let Some(hearing) = &mut self.hearing {
+            hearing.on_tick(&self.then, &self.now, &events);
+        }
     }
 }
 
 /// What the runner's match shows now.
-fn seen(runner: &MatchRunner, hud: Option<Arc<HudModel>>, feed: Arc<Vec<FeedLine>>) -> Seen {
+pub(crate) fn seen(
+    runner: &MatchRunner,
+    hud: Option<Arc<HudModel>>,
+    feed: Arc<Vec<FeedLine>>,
+) -> Seen {
     let state = &runner.sim.state;
     let seats = state
         .seats

@@ -930,10 +930,12 @@ dependencies = [
  "shell",
  "shoal_app",
  "shoal_asset",
+ "shoal_audio",
  "shoal_jobs",
  "shoal_render",
  "shoal_ui",
  "sim",
+ "sound",
 ]
 
 [[package]]
@@ -2107,10 +2109,12 @@ dependencies = [
 name = "sound"
 version = "0.1.0"
 dependencies = [
+ "drawing",
  "glam",
  "serde",
  "serde_json",
  "shoal_audio",
+ "sim",
 ]
 
 [[package]]
