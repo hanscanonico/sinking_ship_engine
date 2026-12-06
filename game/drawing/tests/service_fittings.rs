@@ -22,7 +22,9 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    service::placements(layout, sorting, None, None, None)
+    // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
+    let lamps = drawing::public_fittings::hung(layout);
+    service::placements(layout, sorting, Some(&lamps), None, None)
 }
 
 /// How many of each part the rooms whose names hold a word have.
@@ -56,6 +58,10 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
     let turkish = count(&layout, &placed, "turkish bath");
     assert!(of(&turkish, service::DADO) > 0, "the Turkish bath's dado");
     assert!(of(&turkish, service::NICHE) > 0, "its niches");
+    assert!(
+        of(&turkish, service::LANTERN) > 0,
+        "its lanterns round her lamps"
+    );
     assert!(
         of(&count(&layout, &placed, "squash court"), service::LINE) > 6,
         "the squash court's lines"

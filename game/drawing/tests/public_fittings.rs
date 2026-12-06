@@ -2,20 +2,19 @@
 //! (Unity's PublicFittingsTests): the Titanic's rooms each dressed in the manner the Godot game
 //! dresses them, and nothing under a head's height set down off a wall, nothing hung from a
 //! deckhead lower than a head. Unity measured the parts' drawn corners from the kit's models;
-//! here a part's place is held to its wall. Her lamps are C3's (LampPlaces): until they land, a
-//! stand-in hangs one under the deckhead over each room's middle.
+//! here a part's place is held to its wall. Her lamps are C3's (LampPlaces), as `dress` hangs
+//! them.
 
 mod common;
 
 use drawing::cabin_fittings::PICTURE;
-use drawing::lamp_fittings::Hung;
 use drawing::public_fittings::{self as public, Placed, Style};
-use drawing::room_walls::{RoomWalls, HEADROOM};
-use drawing::ship_drawing::{self, DECK_THICKNESS};
+use drawing::room_walls::HEADROOM;
+use drawing::ship_drawing;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use std::collections::BTreeMap;
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 
 const TOLERANCE: f64 = 0.02;
 const WALL_FITTING: f64 = 0.21;
@@ -25,20 +24,8 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    // A stand-in for C3's LampPlaces.All: a globe under the deckhead over each room's middle.
-    let walls = Mutex::new(RoomWalls::new(Arc::clone(layout)));
-    let lamps = |room: usize| {
-        let room = &layout.rooms[room];
-        let middle = room.area.get_center();
-        let ceiling = walls
-            .lock()
-            .expect("walls")
-            .ceiling(room, middle.x, middle.y)
-            - DECK_THICKNESS as f64;
-        let mount = sim::Vec3::new(middle.x, ceiling, middle.y);
-        let down = sim::Vec3::new(0.0, -1.0, 0.0);
-        vec![Hung::new(mount + down * 0.2, mount, down, true, true)]
-    };
+    // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
+    let lamps = public::hung(layout);
     public::placements(layout, sorting, Some(&lamps), None, None)
 }
 

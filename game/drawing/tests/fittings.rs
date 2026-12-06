@@ -12,6 +12,7 @@ use drawing::room_furniture;
 use drawing::room_kind::RoomKind;
 use drawing::ship_drawing;
 use drawing::ship_fittings;
+use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -205,17 +206,29 @@ fn the_steamers_stokehold_has_an_engine() {
 /// (Unity's HerFittingsDressedOnAWorkerAreThoseDressedHere).
 #[test]
 fn her_fittings_dressed_beside_are_those_dressed_in_turn() {
-    for name in ["steamer", "ferry", "small_titanic"] {
+    for name in ["steamer", "ferry", "small_titanic", "barque"] {
         let layout = common::ship(name);
         let kit = EveryPart;
-        let mut here = Fittings::new(&kit, &layout, indoors(&layout));
+        let mut here = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());
         ship_fittings::dress(&mut here);
-        let mut beside = Fittings::new(&kit, &layout, indoors(&layout));
+        let mut beside = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());
         ship_fittings::dress_beside(&mut beside, ship_fittings::in_turn);
         assert!(here.placements.len() > 100, "{name} dressed");
         assert_eq!(beside.digest(), here.digest(), "{name}'s fittings");
         assert_eq!(beside.told(), here.told(), "{name}'s models told");
+        if name == "steamer" || name == "barque" {
+            assert!(
+                here.by_family().get("RigFittings").copied().unwrap_or(0) > 0,
+                "{name} rigged"
+            );
+        }
     }
+}
+
+/// The match's rules her rigging keeps a body clear by.
+fn rules() -> &'static BrawlRules {
+    static RULES: std::sync::OnceLock<BrawlRules> = std::sync::OnceLock::new();
+    RULES.get_or_init(|| BrawlRules::load_default(&common::data_root()).expect("the rules"))
 }
 
 /// The Titanic's whole set of fittings, with a kit that has every model: counts by family, and
@@ -225,7 +238,7 @@ fn the_titanics_whole_set_of_fittings() {
     let layout = common::ship("titanic");
     let kit = EveryPart;
     let started = Instant::now();
-    let mut fittings = Fittings::new(&kit, &layout, indoors(&layout));
+    let mut fittings = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());
     ship_fittings::dress(&mut fittings);
     let took = started.elapsed();
     let by = fittings.by_family();
@@ -245,28 +258,35 @@ fn the_titanics_whole_set_of_fittings() {
         fittings.daylit.len()
     );
     println!("  still to come: {:?}", ship_fittings::TO_COME);
-    for family in [
-        "StairFittings",
-        "DoorFittings",
-        "PortFittings",
-        "HullGear",
-        "MastFittings",
-        "BoatFittings",
-        "VentFittings",
-        "FurnitureFittings",
-        "CabinFittings",
-        "CorridorFittings",
-        "PublicFittings",
-        "ServiceFittings",
-        "GearFittings",
-        "DeckFittings",
-        "MooringFittings",
-        "MachineryFittings",
-        "HoldFittings",
-        "LowerFittings",
-    ] {
-        assert!(by.get(family).copied().unwrap_or(0) > 0, "her {family}");
+    // Every family of hers set down, so many of each as she was dressed with when the last of
+    // them, her steam pipes and her rigging, were ported (and her lamps hung her chandeliers,
+    // her café's baskets and her Turkish bath's lanterns).
+    let counts = [
+        ("DoorFittings", 33919),
+        ("StairFittings", 5460),
+        ("PortFittings", 3062),
+        ("HullGear", 1),
+        ("MastFittings", 8),
+        ("BoatFittings", 60),
+        ("VentFittings", 11),
+        ("FurnitureFittings", 1975),
+        ("CabinFittings", 4235),
+        ("CorridorFittings", 6478),
+        ("PublicFittings", 800),
+        ("ServiceFittings", 534),
+        ("GearFittings", 77),
+        ("DeckFittings", 202),
+        ("MooringFittings", 28),
+        ("MachineryFittings", 691),
+        ("SteamLines", 463),
+        ("HoldFittings", 2068),
+        ("LowerFittings", 5),
+        ("RigFittings", 32),
+    ];
+    for (family, count) in counts {
+        assert_eq!(by.get(family).copied().unwrap_or(0), count, "her {family}");
     }
+    assert!(ship_fittings::TO_COME.is_empty(), "every family ported");
     for placement in &fittings.placements {
         assert!(placement.place.is_finite(), "{} placed", placement.part);
         assert!(
