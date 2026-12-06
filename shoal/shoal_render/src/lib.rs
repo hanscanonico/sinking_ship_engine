@@ -74,6 +74,55 @@ pub struct MaterialDesc {
     pub uv_scale: [f32; 2],
     pub uv_offset: [f32; 2],
     pub casts_shadow: bool,
+    /// Riveted plate and its weathering laid over the material (ADR 0026); none by default.
+    pub plating: Option<Plating>,
+}
+
+/// Riveted steel plate laid over a material by its fragment stage (ADR 0026): no texture, so
+/// it is crisp up close, fades to its average far off and costs no memory. Laid out on the
+/// material's own places, in metres (its `uv` before `uv_scale` and `uv_offset`): `u` along
+/// the plates, `v` up across them.
+///
+/// - **Strakes**: a seam every `strake` up `v` (one at `seam`), a row of rivets `rows` either
+///   side of it. The seam itself (its strap or lap) is the material's own textures'.
+/// - **Butts**: each strake's plates `length` long, their butts staggered from strake to strake,
+///   each a fine groove and two columns of rivets either side.
+/// - **Frames**: a column of rivets every `frame` along `u`, and each plate dished in a few
+///   millimetres between its frames and seams (a hull's "hungry horse" look in grazing light).
+/// - **Weathering**: slow blotches of tone and gloss, each plate a little its own, and grime
+///   (`grime`'s colour) in streaks run down from each seam on upright faces and in the seams'
+///   crevices; `tide` metres either side of `v = 0` a scum band (her boot line).
+///
+/// `relief` scales the shape (rivets, dishing, plates' lean), `weather` the weathering; both 0
+/// to about 1.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Plating {
+    pub strake: f32,
+    pub seam: f32,
+    pub rows: f32,
+    /// A rivet head's radius; rivets are pitched 4.5 radii apart.
+    pub rivet: f32,
+    pub length: f32,
+    pub frame: f32,
+    pub relief: f32,
+    pub weather: f32,
+    /// Linear colour.
+    pub grime: Vec3,
+    pub tide: f32,
+}
+
+impl Plating {
+    /// As the material's uniform carries it (pbr.wgsl's `Material.plate`): none is zeros.
+    fn packed(plating: Option<&Plating>) -> [[f32; 4]; 3] {
+        match plating {
+            None => [[0.0; 4]; 3],
+            Some(p) => [
+                [p.strake, p.seam, p.rows, p.rivet],
+                [p.length, p.frame, p.relief, p.weather],
+                p.grime.extend(p.tide).into(),
+            ],
+        }
+    }
 }
 
 impl Default for MaterialDesc {
@@ -92,6 +141,7 @@ impl Default for MaterialDesc {
             uv_scale: [1.0, 1.0],
             uv_offset: [0.0, 0.0],
             casts_shadow: true,
+            plating: None,
         }
     }
 }
@@ -240,6 +290,8 @@ struct MaterialU {
     emissive: [f32; 4],
     params: [f32; 4],
     uv_xform: [f32; 4],
+    /// `Plating::packed`.
+    plate: [[f32; 4]; 3],
 }
 
 #[repr(C)]
@@ -447,9 +499,10 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet) -> [[f32; 4]; 4] {
 
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}",
+        "{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
-        include_str!("shaders/lights.wgsl")
+        include_str!("shaders/lights.wgsl"),
+        include_str!("shaders/plating.wgsl")
     )
 }
 
@@ -1455,6 +1508,7 @@ impl Renderer {
                 m.occlusion_strength,
             ],
             uv_xform: [m.uv_scale[0], m.uv_scale[1], m.uv_offset[0], m.uv_offset[1]],
+            plate: Plating::packed(m.plating.as_ref()),
         };
         let device = &self.ctx.device;
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -2628,6 +2682,33 @@ mod tests {
             assert_eq!(m.name.as_deref(), Some(name));
             assert_eq!(m.offset as usize, offset, "{name}");
         }
+    }
+
+    #[test]
+    fn a_material_matches_the_wgsl_layout() {
+        // 4 vec4 + the plating's 3 vec4 (pbr.wgsl's Material).
+        assert_eq!(std::mem::size_of::<MaterialU>(), 7 * 16);
+        assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
+        let p = Plating {
+            strake: 1.8,
+            seam: 0.3,
+            rows: 0.03,
+            rivet: 0.02,
+            length: 7.5,
+            frame: 0.9,
+            relief: 1.0,
+            weather: 0.7,
+            grime: Vec3::new(0.1, 0.2, 0.3),
+            tide: 0.6,
+        };
+        assert_eq!(
+            Plating::packed(Some(&p)),
+            [
+                [1.8, 0.3, 0.03, 0.02],
+                [7.5, 0.9, 1.0, 0.7],
+                [0.1, 0.2, 0.3, 0.6]
+            ]
+        );
     }
 
     #[test]

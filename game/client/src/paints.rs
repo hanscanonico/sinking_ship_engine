@@ -17,14 +17,19 @@
 //! - `_DetailMap` (the slow blotches of `macro`, 13.7 m a tile, at `_DetailAlbedoScale`): Shoal
 //!   has no detail map, so they are not drawn; kept in [`PaintLook::blotches`] for when it does.
 //!
+//! Over her plated paints (shell, bottom, houses, funnels) Shoal lays riveted plate and its
+//! weathering ([`plate_look`], `shoal_render::Plating`, ADR 0026): rivets along the set's straps,
+//! which are her seams, butts and frames, each plate its own, grime streaked down from the
+//! seams, a scum band at her boot line. Her shell's tile is laid wider than Unity's for it.
+//!
 //! [`PaintTextures::load`] reads (baking first whatever is missing, ADR 0003) the textures on
 //! any thread; [`materials`] uploads them once and makes a material to each paint.
 
 use drawing::ShipPaint;
-use glam::Vec4;
+use glam::{Vec3, Vec4};
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
-use shoal_render::{MaterialDesc, MaterialHandle, Renderer};
+use shoal_render::{MaterialDesc, MaterialHandle, Plating, Renderer};
 use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
@@ -108,6 +113,77 @@ pub fn look(paint: ShipPaint) -> PaintLook {
     }
 }
 
+/// Where `painted_plate`'s straps (her seams) lie in its picture, as shares of it: the middle of
+/// one so far down from its head, the other half a picture under it; and half a strap's width.
+/// Read off its normal map (`the_straps_are_where_the_picture_has_them`).
+pub const STRAP_ROW: f32 = 0.212;
+pub const STRAP_HALF: f32 = 0.0183;
+
+/// Riveted plate over one of her paints (ADR 0026): Shoal's, not Unity's.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PlateLook {
+    /// How many metres a tile of `painted_plate` is laid: two strakes, its straps her seams.
+    /// Unity's 2.5 m (1.25 m strakes) on her houses and funnels, whose plate was light; her
+    /// shell's strakes were broader (a Titanic's plates 1.8 m by 9 m), so 3.6 m there.
+    pub tile: f32,
+    /// A plate's length along its strake, from butt to butt.
+    pub length: f32,
+    /// How far apart her frames (or a house's stiffeners) are, riveted through the plate.
+    pub frame: f32,
+    /// How strongly the plate is shaped: rivets, dishing, each plate's lean.
+    pub relief: f32,
+    /// How weathered: blotches, streaks, grime in the crevices, worn edges.
+    pub weather: f32,
+    /// The grime's colour, sRGB: soot and rust on white, dust and rust on black.
+    pub grime: [f32; 3],
+    /// How far either side of her boot line its scum band reaches (her shell's paints only).
+    pub tide: f32,
+}
+
+/// Her plated paints' plate (ADR 0026); `None` for the rest. A well-kept ship on her maiden
+/// voyage: clean, but not new-white — the weathering is faint, the plate's shape is not.
+pub fn plate_look(paint: ShipPaint) -> Option<PlateLook> {
+    let plate = |tile, length, frame, weather, grime, tide| PlateLook {
+        tile,
+        length,
+        frame,
+        relief: 1.0,
+        weather,
+        grime,
+        tide,
+    };
+    match paint {
+        ShipPaint::Hull => Some(plate(3.6, 7.5, 0.9, 0.8, [0.29, 0.25, 0.22], 0.6)),
+        ShipPaint::HullBottom => Some(plate(3.6, 7.5, 0.9, 0.6, [0.2, 0.17, 0.13], 0.5)),
+        ShipPaint::House => Some(plate(2.5, 4.5, 0.76, 0.6, [0.48, 0.44, 0.37], 0.0)),
+        ShipPaint::Funnel => Some(plate(2.5, 3.0, 0.0, 0.5, [0.25, 0.235, 0.22], 0.0)),
+        _ => None,
+    }
+}
+
+/// How many metres a tile of a paint's set is laid: its `.mat`'s, or its plate's.
+pub fn tile(paint: ShipPaint) -> f32 {
+    plate_look(paint).map_or(look(paint).metres, |p| p.tile)
+}
+
+/// A paint's plate as Shoal draws it, in metres on her faces: a seam at each strap of the
+/// set's picture (whose rows run down as her `v` runs up, `desc`), a row of rivets half way
+/// from a strap's middle to its edge, heads of 0.3 of its half-width.
+pub fn plating(paint: ShipPaint) -> Option<Plating> {
+    plate_look(paint).map(|p| Plating {
+        strake: 0.5 * p.tile,
+        seam: (0.5 - STRAP_ROW) * p.tile,
+        rows: 0.5 * STRAP_HALF * p.tile,
+        rivet: 0.3 * STRAP_HALF * p.tile,
+        length: p.length,
+        frame: p.frame,
+        relief: p.relief,
+        weather: p.weather,
+        grime: Vec3::from(p.grime.map(linear)),
+        tide: p.tide,
+    })
+}
+
 /// An sRGB value as linear light (Unity's `Mathf.GammaToLinearSpace`).
 pub fn linear(srgb: f32) -> f32 {
     if srgb <= 0.04045 {
@@ -119,7 +195,7 @@ pub fn linear(srgb: f32) -> f32 {
 
 /// A paint's material, textures apart (they are [`PaintTextures`]'): the tint as linear
 /// albedo, the mask's metal, roughness and occlusion as they are (factors 1), its normal's
-/// strength, and the set tiled `metres` wide. The tiling runs down the picture as her `v` runs
+/// strength, the set tiled `metres` wide (or its plate's [`tile`]) and its plate. The tiling runs down the picture as her `v` runs
 /// up (a scale of −1/metres): `MeshBuilder` lays a wall's `v` upward as Unity did, where a
 /// picture's rows run up from its foot, but Shoal reads them down from its head. So a plank
 /// stands as it stood in Unity, and the normal map's green (OpenGL's, up the picture) leans the
@@ -127,7 +203,7 @@ pub fn linear(srgb: f32) -> f32 {
 pub fn desc(paint: ShipPaint) -> MaterialDesc {
     let look = look(paint);
     let [r, g, b] = look.tint.map(linear);
-    let tile = 1.0 / look.metres;
+    let tile = 1.0 / tile(paint);
     MaterialDesc {
         base_color: Vec4::new(r, g, b, 1.0),
         metallic: 1.0,
@@ -136,6 +212,7 @@ pub fn desc(paint: ShipPaint) -> MaterialDesc {
         occlusion_strength: 1.0,
         uv_scale: [tile, -tile],
         uv_offset: [0.0, 0.0],
+        plating: plating(paint),
         ..MaterialDesc::default()
     }
 }
@@ -353,7 +430,7 @@ mod tests {
             assert_eq!(look.blotches, blotches, "{paint:?}");
             assert_eq!(look.smoothness, [0.0, 1.0], "{paint:?}");
             let d = desc(paint);
-            assert!(close(d.uv_scale[0], scale), "{paint:?}");
+            assert!(close(d.uv_scale[0], 1.0 / tile(paint)), "{paint:?}");
             assert_eq!(d.normal_scale, normal);
             assert!(sources(paint)[2].remap.is_none());
         }
@@ -367,6 +444,118 @@ mod tests {
             sources(ShipPaint::Ceiling)[2].remap,
             Some([[0.0, 1.0], [0.65, 1.0], [0.0, 1.0]])
         );
+    }
+
+    /// Her unplated paints are tiled as Unity's; her plated ones carry their plate, its seams
+    /// at the straps of `painted_plate`, its strakes and plates of a riveted ship's sizes.
+    #[test]
+    fn her_plated_paints_carry_their_plate() {
+        for paint in ShipPaint::ALL {
+            let d = desc(paint);
+            let Some(plate) = plate_look(paint) else {
+                assert!(d.plating.is_none(), "{paint:?}");
+                assert!(close(d.uv_scale[0], 1.0 / look(paint).metres), "{paint:?}");
+                continue;
+            };
+            assert_eq!(look(paint).set, "painted_plate", "{paint:?}");
+            let p = d.plating.expect("its plating");
+            assert!(close(d.uv_scale[0], 1.0 / plate.tile), "{paint:?}");
+            assert!((1.2..=2.0).contains(&p.strake), "{paint:?}: {}", p.strake);
+            assert!((2.5..=9.5).contains(&p.length), "{paint:?}");
+            assert!(
+                p.frame == 0.0 || (0.6..=1.0).contains(&p.frame),
+                "{paint:?}"
+            );
+            // A head of 12 to 25 mm radius, its row inside its strap.
+            assert!((0.012..=0.025).contains(&p.rivet), "{paint:?}: {}", p.rivet);
+            assert!(p.rows + p.rivet < STRAP_HALF * plate.tile, "{paint:?}");
+            // A seam where a strap's middle is drawn: a picture row of STRAP_ROW or half a
+            // picture on, `v` running up as the picture's rows run down.
+            for k in [-2.0f32, 0.0, 3.0] {
+                let v = p.seam + k * p.strake;
+                let row = (-v * d.uv_scale[0]).rem_euclid(1.0);
+                let off = (row - STRAP_ROW).rem_euclid(0.5);
+                assert!(off.min(0.5 - off) < 1e-4, "{paint:?}: {row}");
+            }
+            assert!(p.grime.cmple(Vec3::ONE).all() && p.grime.cmpge(Vec3::ZERO).all());
+        }
+        // Only her shell's paints have a boot line to lay a scum band along.
+        for paint in [ShipPaint::Hull, ShipPaint::HullBottom] {
+            assert!(desc(paint).plating.unwrap().tide > 0.0);
+        }
+        assert_eq!(desc(ShipPaint::House).plating.unwrap().tide, 0.0);
+    }
+
+    /// The rows of a normal map, from its head: how far each leans up the picture (its green
+    /// over the middle, the mean of every fourth pixel along it).
+    fn rows_leaning(path: &std::path::Path) -> Vec<f32> {
+        let picture = image::open(path).expect("the picture").to_rgb8();
+        let (w, h) = picture.dimensions();
+        (0..h)
+            .map(|y| {
+                let sum: f32 = (0..w)
+                    .step_by(4)
+                    .map(|x| picture.get_pixel(x, y)[1] as f32 - 128.0)
+                    .sum();
+                sum / w.div_ceil(4) as f32
+            })
+            .collect()
+    }
+
+    /// Each strap of `painted_plate` stands out of it: its top edge leans up the picture, its
+    /// foot down; its middle and half-width are STRAP_ROW and STRAP_HALF.
+    #[test]
+    fn the_straps_are_where_the_picture_has_them() {
+        let lean = rows_leaning(&map_of("painted_plate", "normal"));
+        let h = lean.len();
+        for half in 0..2 {
+            let rows = half * h / 2..(half + 1) * h / 2;
+            let top = rows
+                .clone()
+                .max_by(|&a, &b| lean[a].total_cmp(&lean[b]))
+                .unwrap();
+            let foot = rows.min_by(|&a, &b| lean[a].total_cmp(&lean[b])).unwrap();
+            assert!(
+                lean[top] > 15.0 && lean[foot] < -15.0,
+                "a strap in half {half}"
+            );
+            let middle = (top + foot) as f32 * 0.5 / h as f32;
+            let width = (foot as f32 - top as f32) / h as f32;
+            assert!(
+                (middle - (STRAP_ROW + 0.5 * half as f32)).abs() < 0.003,
+                "half {half}: {middle}"
+            );
+            assert!(
+                (width * 0.5 - STRAP_HALF).abs() < 0.003,
+                "half {half}: {width}"
+            );
+        }
+    }
+
+    /// White marine paint sends back about three-quarters of the light and is no mirror: her
+    /// white's picture under its tint averages so (0.81 when measured), its gloss a semi-gloss
+    /// enamel's (roughness about 0.28).
+    #[test]
+    fn her_white_is_a_paints_white() {
+        let d = desc(ShipPaint::House);
+        let picture = image::open(map_of("painted_plate", "base_color"))
+            .expect("the picture")
+            .thumbnail_exact(256, 256)
+            .to_rgb8();
+        let mut sum = Vec3::ZERO;
+        for p in picture.pixels() {
+            sum += Vec3::from(p.0.map(|c| linear(c as f32 / 255.0)));
+        }
+        let albedo = sum / picture.pixels().len() as f32 * d.base_color.truncate();
+        let luminance = albedo.dot(Vec3::new(0.2126, 0.7152, 0.0722));
+        assert!((0.72..=0.86).contains(&luminance), "{albedo} {luminance}");
+        let orm = image::open(map_of("painted_plate", "orm"))
+            .expect("the picture")
+            .thumbnail_exact(256, 256)
+            .to_rgb8();
+        let rough =
+            orm.pixels().map(|p| p.0[1] as f32 / 255.0).sum::<f32>() / orm.pixels().len() as f32;
+        assert!((0.2..=0.45).contains(&rough), "{rough}");
     }
 
     /// `../sinking_ship_unity` beside this checkout (or a worktree of it), if it is there.
