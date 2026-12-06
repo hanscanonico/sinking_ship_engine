@@ -33,6 +33,7 @@ pub mod deck_furniture;
 pub mod deck_lids;
 pub mod deck_light_places;
 pub mod deck_lights;
+pub mod deck_wreck;
 pub mod deckhead_beams;
 pub mod door_fittings;
 pub mod drawn_apart;
