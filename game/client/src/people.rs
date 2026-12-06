@@ -3,43 +3,49 @@
 //! as its look has it (`FigureLook::wears`), stood where the snapshots have its feet, its clips
 //! chosen and weighed by `SeatFigures::show`, sampled and blended here, and drawn on Shoal's
 //! skinned path, lit by her lamps when it stands inside her.
+//!
+//! Each seat is drawn as Unity's `SeatFigure::Dress` drew it: its skin one of the kit's six
+//! (`FigureLook::skin`, the skin slot's `skins` sets), every tinted slot in its colours (its
+//! hair and brows in its hair's), and its face — the blend shapes of its body and moustache at
+//! the weights `FigureLook::face` gives — baked into a copy of those meshes once per face.
+//!
+//! A crowd of 128 seats is drawn as Unity's `LODGroup` drew a figure (`figure_detail`): whole
+//! near the eye, in its thinned meshes (PART_LOD1) further off, not at all out of the view (but
+//! for its shadow near) or a few pixels tall; a thinned figure posed anew only every few frames.
+//! The posing is the [`Crowd`]'s, on the CPU and apart from the GPU; [`People`] draws it.
+//!
+//! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
 
+use crate::arms::Arms;
 use crate::match_loop::Seen;
 use crate::view;
+use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::SeatFigures;
 use drawing::seat_place;
-use glam::Mat4;
-use shoal_asset::bake::{default_cache_dir, load_or_bake_figures, BakeOptions};
-use shoal_asset::figure::{Figure, GpuFigure, Trs};
+use glam::{Mat4, Quat, Vec3};
+use shoal_asset::bake::{
+    self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,
+};
+use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_render::{
-    MaterialHandle, Renderer, SkinnedItem, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Camera, MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE, LAYER_NO_SEA,
+    LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
 use sim::player_state::PlayerBody;
-use sim::snapshot_field::field;
+use sim::snapshot_field::{field, Snapshot};
+use std::collections::HashMap;
+use std::sync::Arc;
 
 /// How high a figure's collar stands over its feet where its file has no neck to read it off.
 const COLLAR: f32 = 1.45;
 
-pub struct People {
-    figures: Vec<Figure>,
-    gpu: Vec<GpuFigure>,
-    looks: Vec<FigureLook>,
-    /// Each seat's material for each part of its figure: the figure's own, or a copy in the
-    /// seat's colours where the material is a tinted slot.
-    dress: Vec<Vec<MaterialHandle>>,
-    seats: SeatFigures,
-    rules: BrawlRules,
-    /// Scratch, kept between frames.
-    pose: Vec<Trs>,
-    blended: Vec<Trs>,
-    palette: Vec<Mat4>,
-    joints: Vec<Mat4>,
-}
+/// The longest step a frame is taken to be, seconds: a stall is not a leap.
+const LONGEST_STEP: f32 = 0.25;
 
 /// What of a figure's file the mixer needs: each move's clip's length, and its collar.
 fn clips_of(figure: &Figure) -> FigureClips {
@@ -67,47 +73,306 @@ fn clips_of(figure: &Figure) -> FigureClips {
     FigureClips { lengths, collars }
 }
 
+/// The layers a figure is drawn on: her indoor ones inside her, kept from the sea.
+pub fn layers(inside: bool) -> u32 {
+    if inside {
+        LAYER_INSIDE | LAYER_NO_SEA
+    } else {
+        LAYER_OPEN_AIR
+    }
+}
+
+/// One seat as it stands this frame.
+#[derive(Clone, Debug)]
+pub struct Stand {
+    pub seat: usize,
+    /// The piece of hers it stands on, placed in the world.
+    pub piece: Mat4,
+    /// Its feet in the piece's space, and its turn there (`seat_place::stands`).
+    pub feet: Vec3,
+    pub stands: Quat,
+    pub entry: Arc<Snapshot>,
+    /// How deep the sea stands over a swimmer's feet (`seat_place::sea_over`).
+    pub sea: f32,
+    pub inside: bool,
+}
+
+/// A seat's figure as drawn this frame.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Placed {
+    pub seat: usize,
+    pub detail: Detail,
+    pub transform: Mat4,
+    pub palette_offset: u32,
+    pub inside: bool,
+}
+
+/// The seats' figures, posed on the CPU each frame: no GPU in it.
+pub struct Crowd {
+    figures: Vec<Figure>,
+    looks: Vec<FigureLook>,
+    seats: SeatFigures,
+    /// Each seat's parts of its figure, by index: whole (near) and thinned (far).
+    near: Vec<Vec<usize>>,
+    far: Vec<Vec<usize>>,
+    details: Vec<Detail>,
+    /// Each seat's last pose, as its joints' palette.
+    palettes: Vec<Vec<Mat4>>,
+    frame: u64,
+    standing: Vec<bool>,
+    pose: Vec<Trs>,
+    blended: Vec<Trs>,
+    globals: Vec<Mat4>,
+    placed: Vec<Placed>,
+    palette: Vec<Mat4>,
+    posed: usize,
+}
+
+/// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
+/// (PART_LOD1) of a part it wears, and each part it wears that has none as it is — a cap, a
+/// hat, a pair of braces (SeatFigure's LODGroup).
+fn worn_parts(figure: &Figure, look: &FigureLook) -> (Vec<usize>, Vec<usize>) {
+    let names: Vec<&str> = figure.parts.iter().map(|p| p.name.as_str()).collect();
+    let mut near = Vec::new();
+    let mut far = Vec::new();
+    for (index, name) in names.iter().enumerate() {
+        match name.strip_suffix(figure_look::FAR) {
+            Some(part) => {
+                if look.wears(part) {
+                    far.push(index);
+                }
+            }
+            None => {
+                if !look.wears(name) {
+                    continue;
+                }
+                near.push(index);
+                let thinned = format!("{name}{}", figure_look::FAR);
+                if !names.contains(&thinned.as_str()) {
+                    far.push(index);
+                }
+            }
+        }
+    }
+    (near, far)
+}
+
+impl Crowd {
+    pub fn new(figures: Vec<Figure>, seats: usize, rules: BrawlRules) -> Crowd {
+        assert!(!figures.is_empty(), "no figures");
+        let clips = figures.iter().map(clips_of).collect();
+        let looks: Vec<FigureLook> = (0..seats as i32).map(FigureLook::new).collect();
+        let (near, far) = looks
+            .iter()
+            .map(|look| worn_parts(&figures[look.figure.min(figures.len() - 1)], look))
+            .unzip();
+        Crowd {
+            seats: SeatFigures::new(clips, seats, rules),
+            figures,
+            looks,
+            near,
+            far,
+            details: vec![Detail::Gone; seats],
+            palettes: vec![Vec::new(); seats],
+            frame: 0,
+            standing: vec![false; seats],
+            pose: Vec::new(),
+            blended: Vec::new(),
+            globals: Vec::new(),
+            placed: Vec::new(),
+            palette: Vec::new(),
+            posed: 0,
+        }
+    }
+
+    pub fn count(&self) -> usize {
+        self.looks.len()
+    }
+
+    pub fn figures(&self) -> &[Figure] {
+        &self.figures
+    }
+
+    pub fn look(&self, seat: usize) -> &FigureLook {
+        &self.looks[seat]
+    }
+
+    /// Which of the figures a seat is.
+    pub fn figure_of(&self, seat: usize) -> usize {
+        self.looks[seat].figure.min(self.figures.len() - 1)
+    }
+
+    /// A seat's parts drawn at a detail, as indices into its figure's parts.
+    pub fn parts(&self, seat: usize, detail: Detail) -> &[usize] {
+        if detail.thinned() {
+            &self.far[seat]
+        } else {
+            &self.near[seat]
+        }
+    }
+
+    /// The figures drawn this frame, and the palette their offsets index.
+    pub fn placed(&self) -> &[Placed] {
+        &self.placed
+    }
+
+    pub fn palette(&self) -> &[Mat4] {
+        &self.palette
+    }
+
+    /// How many figures were posed anew this frame.
+    pub fn posed(&self) -> usize {
+        self.posed
+    }
+
+    /// How many triangles the figures drawn this frame are.
+    pub fn triangles(&self) -> usize {
+        self.placed
+            .iter()
+            .map(|placed| {
+                let figure = &self.figures[self.figure_of(placed.seat)];
+                self.parts(placed.seat, placed.detail)
+                    .iter()
+                    .map(|&part| figure.parts[part].indices.len() / 3)
+                    .sum::<usize>()
+            })
+            .sum()
+    }
+
+    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
+    /// and poses those the eye sees (every one at its whole detail without one).
+    pub fn pose(&mut self, stands: &[Stand], eye: Option<&Eye>, seconds: f32) {
+        self.frame += 1;
+        self.placed.clear();
+        self.palette.clear();
+        self.posed = 0;
+        self.standing.fill(false);
+        for stand in stands {
+            self.standing[stand.seat] = true;
+        }
+        for seat in 0..self.looks.len() {
+            if !self.standing[seat] {
+                self.seats.hide(seat);
+                self.details[seat] = Detail::Gone;
+            }
+        }
+
+        for stand in stands {
+            let seat = stand.seat;
+            let frame = self.seats.show(
+                seat,
+                stand.feet,
+                stand.stands,
+                &stand.entry,
+                false,
+                stand.sea,
+                seconds,
+            );
+            let transform = stand.piece * frame.transform;
+            let was = self.details[seat];
+            let detail = match eye {
+                Some(eye) => {
+                    let middle = transform.transform_point3(Vec3::Y * figure_detail::MIDDLE);
+                    figure_detail::detail(eye, middle, self.looks[seat].height, was)
+                }
+                None => Detail::Near,
+            };
+            self.details[seat] = detail;
+            if !detail.drawn() {
+                continue;
+            }
+
+            if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
+                let figure = &self.figures[self.looks[seat].figure.min(self.figures.len() - 1)];
+                blend(figure, &frame.clips, &mut self.pose, &mut self.blended);
+                palette_into(
+                    &figure.skeleton,
+                    &self.blended,
+                    &mut self.globals,
+                    &mut self.palettes[seat],
+                );
+                self.posed += 1;
+            }
+            let palette_offset = self.palette.len() as u32;
+            self.palette.extend_from_slice(&self.palettes[seat]);
+            self.placed.push(Placed {
+                seat,
+                detail,
+                transform,
+                palette_offset,
+                inside: stand.inside,
+            });
+        }
+    }
+}
+
+/// The seats as people on the GPU: each seat's dress and face, and its figure drawn as the
+/// crowd poses it.
+pub struct People {
+    crowd: Crowd,
+    gpu: Vec<GpuFigure>,
+    /// Each seat's material for each part of its figure.
+    dress: Vec<Vec<MaterialHandle>>,
+    /// Each seat's mesh for each part of its figure where its face moves it.
+    faces: Vec<Vec<Option<SkinnedMeshHandle>>>,
+    rules: BrawlRules,
+    arms: Arms,
+    clock: Option<f32>,
+    /// Whether to print what the crowd drew once a second or so (`PROFILE=1`).
+    profile: bool,
+    items: Vec<SkinnedItem>,
+    palette: Vec<Mat4>,
+}
+
 impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
-        let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/figures");
-        let paths: Vec<_> = figure_look::FIGURES
-            .iter()
-            .map(|name| std::path::Path::new(root).join(format!("{name}.glb")))
-            .collect();
-        let (library, _) =
-            load_or_bake_figures(&paths, &default_cache_dir(), BakeOptions::default())
-                .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+        let (library, _) = load_or_bake_figures(
+            &figure_paths(),
+            &default_cache_dir(),
+            BakeOptions::default(),
+        )
+        .unwrap_or_else(|e| panic!("the figures: {e:?}"));
         let gpu = library.upload(r, |_, _| true);
         let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
-        let clips = figures.iter().map(clips_of).collect();
-        let looks: Vec<FigureLook> = (0..seats as i32).map(FigureLook::new).collect();
-        let dress = looks
-            .iter()
-            .map(|look| dress(r, look, &figures, &gpu))
+        let crowd = Crowd::new(figures, seats, rules.clone());
+        let skins = Skins::load(r, crowd.figures());
+        let mut dressings = HashMap::new();
+        let dress = (0..seats)
+            .map(|seat| {
+                let look = crowd.look(seat);
+                dress(r, look, crowd.figures(), &gpu, &skins, &mut dressings)
+            })
+            .collect();
+        let mut baked = HashMap::new();
+        let faces = (0..seats)
+            .map(|seat| faces(r, &crowd, seat, &mut baked))
             .collect();
         println!(
-            "{} figures, {} parts, in {:?}",
-            figures.len(),
+            "{} figures, {} parts, {} materials dressed, {} faces, in {:?}",
+            crowd.figures().len(),
             gpu.iter().map(|g| g.parts.len()).sum::<usize>(),
+            dressings.len(),
+            baked.len(),
             made.elapsed()
         );
         Self {
-            figures,
+            arms: Arms::new(Some(rules.clone())),
+            crowd,
             gpu,
-            looks,
             dress,
-            seats: SeatFigures::new(clips, seats, rules.clone()),
+            faces,
             rules,
-            pose: Vec::new(),
-            blended: Vec::new(),
+            clock: None,
+            profile: std::env::var_os("PROFILE").is_some(),
+            items: Vec::new(),
             palette: Vec::new(),
-            joints: Vec::new(),
         }
     }
 
     /// Every seat still in the match but `hidden`, posed for this frame, into Shoal's skinned
-    /// items and their joints.
+    /// items and their joints, at a clock (seconds; the step is taken from the last frame's).
+    /// Every seat is drawn whole: [`People::draw_seen`] draws the crowd for the camera.
     pub fn draw(
         &mut self,
         r: &mut Renderer,
@@ -115,84 +380,241 @@ impl People {
         now: &Seen,
         alpha: f64,
         hidden: Option<usize>,
-        seconds: f32,
+        clock: f32,
     ) {
-        let mut items = Vec::new();
+        self.draw_seen(r, then, now, alpha, hidden, clock, None);
+    }
+
+    /// As [`People::draw`], the crowd drawn for a camera (`figure_detail`): and the seat
+    /// `hidden` looked out of draws its own arms before it (`arms`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn draw_seen(
+        &mut self,
+        r: &mut Renderer,
+        then: &Seen,
+        now: &Seen,
+        alpha: f64,
+        hidden: Option<usize>,
+        clock: f32,
+        camera: Option<&Camera>,
+    ) {
+        let seconds = match self.clock {
+            Some(last) => (clock - last).clamp(0.0, LONGEST_STEP),
+            // The first frame goes on by the whole clock, as a shot of a match some ticks in wants.
+            None => clock.max(0.0),
+        };
+        self.clock = Some(clock);
+        let stands = stands(then, now, alpha, &self.rules, self.crowd.count(), hidden);
+        let eye = camera.map(|camera| {
+            let (width, height) = r.size();
+            Eye::new(
+                camera.position,
+                camera.forward(),
+                camera.fov_y,
+                width as f32 / height.max(1) as f32,
+            )
+        });
+        self.crowd.pose(&stands, eye.as_ref(), seconds);
+        if self.profile && self.crowd.frame.is_multiple_of(60) {
+            eprintln!(
+                "people: {} drawn, {} posed, {:.2}M triangles",
+                self.crowd.placed().len(),
+                self.crowd.posed(),
+                self.crowd.triangles() as f64 / 1e6
+            );
+        }
+
+        self.items.clear();
         self.palette.clear();
-        let entries = field(&now.snapshot, "seats").as_records().clone();
-        for seat in 0..now.seats.len().min(then.seats.len()) {
-            let shown = &now.seats[seat];
-            let entry = MatchState::entry_of(&entries, seat as i32);
-            let (Some(entry), false) =
-                (entry, Some(seat) == hidden || shown.body == PlayerBody::Out)
-            else {
-                self.seats.hide(seat);
-                continue;
-            };
-            let (at, turn) = view::place(then, now, shown.piece, alpha);
-            let (feet, facing) = view::seat_between(then, now, seat, alpha);
-            let piece_pose = now.pose.of_piece(shown.piece);
-            let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
-            let sea = seat_place::sea_over(
-                &piece_pose,
-                shown.up,
-                sim_feet,
-                self.rules.swim_depth,
-                self.rules.body_height,
-            );
-            let frame = self.seats.show(
-                seat,
-                feet.as_vec3(),
-                seat_place::stands(shown.up, facing),
-                &entry,
-                false,
-                sea,
-                seconds,
-            );
-            let look = &self.looks[seat];
-            let which = look.figure.min(self.figures.len() - 1);
-            let figure = &self.figures[which];
-            blend(figure, &frame.clips, &mut self.pose, &mut self.blended);
-            figure.skeleton.palette(&self.blended, &mut self.joints);
-            let offset = self.palette.len() as u32;
-            self.palette.extend_from_slice(&self.joints);
-            let inside = piece_pose.cell_at(sim_feet) >= 0;
-            let layers = if inside {
-                LAYER_INSIDE | LAYER_NO_SEA
-            } else {
-                LAYER_OPEN_AIR
-            };
-            let transform = view::matrix(at, turn) * frame.transform;
-            let dressed = &self.dress[seat];
-            for (part, (name, mesh, _)) in self.gpu[which].parts.iter().enumerate() {
-                if !look.wears(name) || name.ends_with(figure_look::FAR) {
-                    continue;
-                }
-                items.push(SkinnedItem {
-                    mesh: *mesh,
-                    material: dressed[part],
-                    transform,
-                    palette_offset: offset,
-                    layers,
+        self.palette.extend_from_slice(self.crowd.palette());
+        for placed in self.crowd.placed() {
+            let seat = placed.seat;
+            let which = self.crowd.figure_of(seat);
+            for &part in self.crowd.parts(seat, placed.detail) {
+                let (_, mesh, _) = &self.gpu[which].parts[part];
+                self.items.push(SkinnedItem {
+                    mesh: self.faces[seat][part].unwrap_or(*mesh),
+                    material: self.dress[seat][part],
+                    transform: placed.transform,
+                    palette_offset: placed.palette_offset,
+                    layers: layers(placed.inside),
                 });
             }
         }
-        r.set_skinned(&items, &self.palette);
+
+        let own = hidden.zip(camera).and_then(|(seat, camera)| {
+            let entry = |seen: &Seen| {
+                MatchState::entry_of(field(&seen.snapshot, "seats").as_records(), seat as i32)
+            };
+            let out = now
+                .seats
+                .get(seat)
+                .is_none_or(|s| s.body == PlayerBody::Out);
+            match (entry(then), entry(now), out) {
+                (Some(was), Some(is), false) => Some((seat, was, is, camera)),
+                _ => None,
+            }
+        });
+        match own {
+            Some((seat, was, is, camera)) => {
+                let inside = inside_at(then, now, seat, alpha);
+                let sea_level = r.ocean.as_ref().map_or(0.0, |ocean| ocean.sea_level);
+                self.arms.show(
+                    r,
+                    &crate::arms::Own {
+                        seat,
+                        then: &was,
+                        now: &is,
+                        alpha: alpha as f32,
+                        inside,
+                        seconds,
+                        over_sea: camera.position.y - sea_level,
+                        camera,
+                    },
+                    &self.crowd,
+                    &self.gpu,
+                    &self.dress[seat],
+                    &mut self.items,
+                    &mut self.palette,
+                );
+            }
+            None => self.arms.hide(),
+        }
+        r.set_skinned(&self.items, &self.palette);
     }
 }
 
-/// A seat's materials for its figure's parts, in its colours: a tinted slot's base colour
-/// times the look's tint for it (`FigureLook::tint`, written in gamma like Unity's colours, so
-/// made linear as glTF's base colour is).
+/// The figures' files, in `figure_look::FIGURES`' order.
+pub fn figure_paths() -> Vec<std::path::PathBuf> {
+    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/figures");
+    figure_look::FIGURES
+        .iter()
+        .map(|name| std::path::Path::new(root).join(format!("{name}.glb")))
+        .collect()
+}
+
+/// Whether a seat's feet stand inside her, between two ticks.
+fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
+    let (feet, _) = view::seat_between(then, now, seat, alpha);
+    let pose = now.pose.of_piece(now.seats[seat].piece);
+    pose.cell_at(sim::Vec3::new(feet.x, feet.y, feet.z)) >= 0
+}
+
+/// Every seat still in the match but `hidden`, as it stands between two ticks.
+fn stands(
+    then: &Seen,
+    now: &Seen,
+    alpha: f64,
+    rules: &BrawlRules,
+    count: usize,
+    hidden: Option<usize>,
+) -> Vec<Stand> {
+    let entries = field(&now.snapshot, "seats").as_records().clone();
+    let mut stands = Vec::new();
+    for seat in 0..now.seats.len().min(then.seats.len()).min(count) {
+        let shown = &now.seats[seat];
+        if Some(seat) == hidden || shown.body == PlayerBody::Out {
+            continue;
+        }
+        let Some(entry) = MatchState::entry_of(&entries, seat as i32) else {
+            continue;
+        };
+        let (at, turn) = view::place(then, now, shown.piece, alpha);
+        let (feet, facing) = view::seat_between(then, now, seat, alpha);
+        let piece_pose = now.pose.of_piece(shown.piece);
+        let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
+        stands.push(Stand {
+            seat,
+            piece: view::matrix(at, turn),
+            feet: feet.as_vec3(),
+            stands: seat_place::stands(shown.up, facing),
+            entry,
+            sea: seat_place::sea_over(
+                &piece_pose,
+                shown.up,
+                sim_feet,
+                rules.swim_depth,
+                rules.body_height,
+            ),
+            inside: piece_pose.cell_at(sim_feet) >= 0,
+        });
+    }
+    stands
+}
+
+/// The kit's skins (`FigureLook::skin`'s six: a man's young, grown and old, then a woman's),
+/// each its texture set's base colour uploaded once.
+struct Skins {
+    by_set: HashMap<String, shoal_render::TextureHandle>,
+}
+
+impl Skins {
+    fn load(r: &mut Renderer, figures: &[Figure]) -> Skins {
+        let mut sets: Vec<String> = Vec::new();
+        for material in figures.iter().flat_map(|f| &f.materials) {
+            for set in &material.look.skins {
+                if !sets.contains(set) {
+                    sets.push(set.clone());
+                }
+            }
+        }
+        let textures = crate::paints::textures_dir();
+        let sources: Vec<ImageSource> = sets
+            .iter()
+            .map(|set| ImageSource::new(skin_map(&textures.join(set)), TexRole::BaseColor))
+            .collect();
+        let by_set =
+            match bake::load_or_bake_images(&sources, &default_cache_dir(), BakeOptions::default())
+            {
+                Ok(baked) => sets
+                    .into_iter()
+                    .zip(baked.iter().map(|t| bake::upload_texture(t, r)))
+                    .collect(),
+                Err(e) => {
+                    eprintln!("the figures' skins: {e}; each drawn in its file's own");
+                    HashMap::new()
+                }
+            };
+        Skins { by_set }
+    }
+}
+
+/// A skin set's base colour, whichever picture format it was kept in.
+fn skin_map(dir: &std::path::Path) -> std::path::PathBuf {
+    ["jpg", "png"]
+        .iter()
+        .map(|x| dir.join(format!("base_color.{x}")))
+        .find(|p| p.exists())
+        .unwrap_or_else(|| dir.join("base_color.jpg"))
+}
+
+/// The skin set a skin slot is drawn in for a look: its own of the slot's sets.
+pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
+    if sets.is_empty() {
+        return None;
+    }
+    let at = (look.skin.max(0) as usize).min(sets.len() - 1);
+    Some(sets[at].as_str())
+}
+
+/// What a material of a figure is made into for a look: its figure and index, its skin set
+/// and its tint's bits. Seats alike share it, and so are drawn together.
+type Dressing = (usize, usize, Option<String>, [u32; 4]);
+
+/// A seat's materials for its figure's parts, in its colours (`SeatFigure::Dress`): its skin
+/// slot in its own skin, a tinted slot's base colour times the look's tint for it
+/// (`FigureLook::tint`, written in gamma like Unity's colours, so made linear as glTF's base
+/// colour is). Each made once for every seat dressed alike.
 fn dress(
     r: &mut Renderer,
     look: &FigureLook,
     figures: &[Figure],
     gpu: &[GpuFigure],
+    skins: &Skins,
+    made: &mut HashMap<Dressing, MaterialHandle>,
 ) -> Vec<MaterialHandle> {
     let which = look.figure.min(figures.len() - 1);
     let figure = &figures[which];
-    let mut made: Vec<Option<MaterialHandle>> = vec![None; figure.materials.len()];
     figure
         .parts
         .iter()
@@ -201,21 +623,109 @@ fn dress(
             let Some(index) = part.material else {
                 return *own;
             };
-            let Some(slot) = figure.materials[index].look.tint_slot.as_deref() else {
+            let material = &figure.materials[index].look;
+            let skin = skin_set(&material.skins, look)
+                .and_then(|set| skins.by_set.get(set).map(|texture| (set, *texture)));
+            let tint = material
+                .tint_slot
+                .as_deref()
+                .map(|slot| figure_look::linear(look.tint(slot)));
+            if skin.is_none() && tint.is_none() {
                 return *own;
-            };
-            *made[index].get_or_insert_with(|| {
-                let tint = figure_look::linear(look.tint(slot));
+            }
+            let key = (
+                which,
+                index,
+                skin.map(|(set, _)| set.to_owned()),
+                tint.unwrap_or(glam::Vec4::ONE).to_array().map(f32::to_bits),
+            );
+            *made.entry(key).or_insert_with(|| {
                 let mut desc = r.material_desc(*own).clone();
-                desc.base_color *= glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
+                if let Some((_, texture)) = skin {
+                    desc.base_color_tex = Some(texture);
+                }
+                if let Some(tint) = tint {
+                    desc.base_color *= glam::Vec4::new(tint.x, tint.y, tint.z, 1.0);
+                }
                 r.add_material(&desc)
             })
         })
         .collect()
 }
 
+/// A part's corners with a look's face on them: each of its blend shapes moved in at the weight
+/// the face takes it (`FigureLook::face`); none for a part the face leaves as it is.
+pub fn faced(
+    part: &shoal_asset::figure::FigurePart,
+    look: &FigureLook,
+) -> Option<Vec<shoal_render::SkinnedVertex>> {
+    let taken: Vec<_> = part
+        .morphs
+        .iter()
+        .map(|morph| (morph, look.face(&morph.name)))
+        .filter(|(_, weight)| *weight > 0.0)
+        .collect();
+    if taken.is_empty() {
+        return None;
+    }
+    let mut vertices = part.vertices.clone();
+    for (morph, weight) in taken {
+        for (at, &vertex) in morph.vertices.iter().enumerate() {
+            let base = &mut vertices[vertex as usize].base;
+            let moved = Vec3::from(morph.positions[at]) * weight;
+            base.pos = (Vec3::from(base.pos) + moved).into();
+            if let Some(normal) = morph.normals.get(at) {
+                base.normal = (Vec3::from(base.normal) + Vec3::from(*normal) * weight).into();
+            }
+        }
+    }
+    for vertex in &mut vertices {
+        let normal = Vec3::from(vertex.base.normal).normalize_or(Vec3::Y);
+        vertex.base.normal = normal.into();
+    }
+    Some(vertices)
+}
+
+/// A seat's faced meshes, each baked once for every seat with that figure and face.
+fn faces(
+    r: &mut Renderer,
+    crowd: &Crowd,
+    seat: usize,
+    baked: &mut HashMap<(usize, usize, Vec<u32>), SkinnedMeshHandle>,
+) -> Vec<Option<SkinnedMeshHandle>> {
+    let which = crowd.figure_of(seat);
+    let look = crowd.look(seat);
+    let figure = &crowd.figures()[which];
+    figure
+        .parts
+        .iter()
+        .enumerate()
+        .map(|(index, part)| {
+            if part.morphs.is_empty() {
+                return None;
+            }
+            let key: Vec<u32> = part
+                .morphs
+                .iter()
+                .map(|m| look.face(&m.name).to_bits())
+                .collect();
+            if key.iter().all(|&bits| bits == 0) {
+                return None;
+            }
+            let key = (which, index, key);
+            if let Some(handle) = baked.get(&key) {
+                return Some(*handle);
+            }
+            let vertices = faced(part, look)?;
+            let handle = r.add_skinned_mesh(&vertices, &part.indices);
+            baked.insert(key, handle);
+            Some(handle)
+        })
+        .collect()
+}
+
 /// The figure's pose of the clips given, each sampled at its time and weighed in.
-fn blend(
+pub fn blend(
     figure: &Figure,
     clips: &[drawing::seat_figure::ClipPlay],
     pose: &mut Vec<Trs>,
@@ -240,5 +750,359 @@ fn blend(
         for (into, from) in blended.iter_mut().zip(pose.iter()) {
             *into = into.lerp(from, share);
         }
+    }
+}
+
+/// Each node's place in the figure from a pose of every node, parents first.
+pub fn globals_into(skeleton: &Skeleton, pose: &[Trs], globals: &mut Vec<Mat4>) {
+    globals.clear();
+    for (node, trs) in pose.iter().enumerate() {
+        let local = trs.matrix();
+        let global = match skeleton.parents[node] {
+            Some(parent) => globals[parent] * local,
+            None => local,
+        };
+        globals.push(global);
+    }
+}
+
+/// The joints' palette of a pose (`Skeleton::palette`, its scratch kept between calls).
+pub fn palette_into(
+    skeleton: &Skeleton,
+    pose: &[Trs],
+    globals: &mut Vec<Mat4>,
+    out: &mut Vec<Mat4>,
+) {
+    globals_into(skeleton, pose, globals);
+    out.clear();
+    out.extend(
+        skeleton
+            .joint_nodes
+            .iter()
+            .zip(&skeleton.inverse_bind)
+            .map(|(&node, bind)| globals[node] * *bind),
+    );
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+    use shoal_asset::figure::{Channel, Clip, FigurePart, Track};
+    use shoal_render::{SkinnedVertex, Vertex};
+    use sim::player_state::PlayerState;
+
+    /// A figure of a root, hips and a head, the clips of every move nodding its head, and a
+    /// body (with its thinned body) and a cap.
+    pub fn small_figure() -> Figure {
+        let rest = vec![
+            Trs::default(),
+            Trs {
+                t: Vec3::new(0.0, 0.9, 0.0),
+                ..Trs::default()
+            },
+            Trs {
+                t: Vec3::new(0.0, 0.7, 0.0),
+                ..Trs::default()
+            },
+        ];
+        let clips = FigureMove::ALL
+            .iter()
+            .map(|m| Clip {
+                name: m.name().to_owned(),
+                duration: 1.0,
+                tracks: vec![Track {
+                    node: 2,
+                    channel: Channel::Rotation,
+                    times: vec![0.0, 1.0],
+                    values: vec![Quat::IDENTITY.into(), Quat::from_rotation_x(0.5).into()],
+                    step: false,
+                }],
+            })
+            .collect();
+        let part = |name: &str, faces: usize| FigurePart {
+            name: name.to_owned(),
+            vertices: vec![
+                SkinnedVertex {
+                    base: Vertex {
+                        pos: [0.0, 0.0, 0.0],
+                        normal: [0.0, 1.0, 0.0],
+                        tangent: [1.0, 0.0, 0.0, 1.0],
+                        uv: [0.0, 0.0],
+                    },
+                    joints: [0; 4],
+                    weights: [1.0, 0.0, 0.0, 0.0],
+                };
+                3
+            ],
+            indices: (0..faces * 3).map(|i| (i % 3) as u32).collect(),
+            material: None,
+            morphs: Vec::new(),
+        };
+        Figure {
+            skeleton: Skeleton {
+                names: vec!["Root".into(), "pelvis".into(), "head".into()],
+                parents: vec![None, Some(0), Some(1)],
+                rest,
+                joint_nodes: vec![0, 1, 2],
+                inverse_bind: vec![Mat4::IDENTITY; 3],
+            },
+            clips,
+            parts: vec![
+                part("Body", 100),
+                part("Body_LOD1", 30),
+                part("Cap", 10),
+                part("Bowler", 10),
+            ],
+            materials: Vec::new(),
+            images: Vec::new(),
+        }
+    }
+
+    fn rules() -> BrawlRules {
+        BrawlRules::default()
+    }
+
+    /// Seats in a row ahead of the eye (down -Z), the first `behind` of them behind it.
+    fn row(seats: usize, behind: usize) -> Vec<Stand> {
+        let entry = Arc::new(PlayerState::new(0).to_dict());
+        (0..seats)
+            .map(|seat| {
+                let z = if seat < behind {
+                    10.0 + seat as f32 * 3.0
+                } else {
+                    -(2.0 + (seat - behind) as f32 * 3.0)
+                };
+                Stand {
+                    seat,
+                    piece: Mat4::IDENTITY,
+                    feet: Vec3::new(0.0, 0.0, z),
+                    stands: Quat::IDENTITY,
+                    entry: Arc::clone(&entry),
+                    sea: 0.6,
+                    inside: false,
+                }
+            })
+            .collect()
+    }
+
+    fn eye() -> Eye {
+        Eye::new(
+            Vec3::new(0.0, 1.6, 0.0),
+            Vec3::NEG_Z,
+            70f32.to_radians(),
+            16.0 / 9.0,
+        )
+    }
+
+    #[test]
+    fn the_crowd_is_whole_near_thinned_further_and_unposed_behind_the_eye() {
+        let mut crowd = Crowd::new(vec![small_figure()], 16, rules());
+        let stands = row(16, 4);
+        crowd.pose(&stands, Some(&eye()), 1.0 / 60.0);
+        let placed = crowd.placed();
+        assert!(
+            placed.iter().all(|p| p.seat >= 4),
+            "behind the eye: not drawn"
+        );
+        assert_eq!(
+            crowd.posed(),
+            placed.len(),
+            "the first frame poses each drawn"
+        );
+        assert_eq!(placed[0].detail, Detail::Near);
+        assert!(placed.iter().any(|p| p.detail == Detail::Far));
+        // Seat 0 is a hand in a flat cap: the cap has no thinned mesh, so is drawn as it is.
+        assert_eq!(
+            crowd.parts(0, Detail::Near),
+            &[0, 2],
+            "the body and its cap"
+        );
+        assert_eq!(
+            crowd.parts(0, Detail::Far),
+            &[1, 2],
+            "thinned body, its cap"
+        );
+        assert_eq!(crowd.parts(4, Detail::Near), &[0], "no cap, no bowler");
+        assert_eq!(crowd.palette().len(), placed.len() * 3);
+
+        // The next frames pose the near every frame and the thinned in turns.
+        crowd.pose(&stands, Some(&eye()), 1.0 / 60.0);
+        let near = crowd
+            .placed()
+            .iter()
+            .filter(|p| p.detail == Detail::Near)
+            .count();
+        assert!(crowd.posed() < crowd.placed().len() && crowd.posed() >= near);
+
+        // Without an eye, every seat is whole and posed every frame.
+        crowd.pose(&stands, None, 1.0 / 60.0);
+        assert_eq!(crowd.placed().len(), 16);
+        assert_eq!(crowd.posed(), 16);
+    }
+
+    #[test]
+    fn a_seat_not_stood_is_not_drawn() {
+        let mut crowd = Crowd::new(vec![small_figure()], 4, rules());
+        let mut stands = row(4, 0);
+        stands.remove(2);
+        crowd.pose(&stands, Some(&eye()), 0.016);
+        assert!(crowd.placed().iter().all(|p| p.seat != 2));
+        assert_eq!(crowd.placed().len(), 3);
+    }
+
+    #[test]
+    fn the_crowd_poses_the_same_every_time() {
+        let run = || {
+            let mut crowd = Crowd::new(vec![small_figure()], 24, rules());
+            let stands = row(24, 6);
+            let mut seen = Vec::new();
+            for frame in 0..10 {
+                crowd.pose(&stands, Some(&eye()), 0.013 + frame as f32 * 0.001);
+                seen.push((crowd.placed().to_vec(), crowd.palette().to_vec()));
+            }
+            seen
+        };
+        assert_eq!(run(), run());
+    }
+
+    #[test]
+    fn a_face_moves_its_body_by_its_shapes() {
+        let mut part = small_figure().parts.remove(0);
+        let look = FigureLook::new(0);
+        let taken = figure_look::FACES
+            .iter()
+            .flat_map(|g| g.iter())
+            .find(|shape| look.face(shape) > 0.0)
+            .expect("seat 0 takes a face");
+        part.morphs.push(shoal_asset::figure::MorphTarget {
+            name: (*taken).to_owned(),
+            default_weight: 0.0,
+            vertices: vec![1],
+            positions: vec![[0.0, 0.1, 0.0]],
+            normals: Vec::new(),
+        });
+        let faced = faced(&part, &look).unwrap();
+        assert_eq!(faced[0].base.pos, [0.0, 0.0, 0.0]);
+        let moved = 0.1 * figure_look::FACE_WEIGHT;
+        assert!((faced[1].base.pos[1] - moved).abs() < 1e-6);
+        part.morphs[0].name = "NoSuchShape".into();
+        assert!(super::faced(&part, &look).is_none());
+    }
+
+    #[test]
+    fn each_seat_is_in_its_own_skin() {
+        let sets: Vec<String> = ["young", "middle", "old", "w_young", "w_middle", "w_old"]
+            .iter()
+            .map(|s| (*s).to_owned())
+            .collect();
+        for seat in 0..16 {
+            let look = FigureLook::new(seat);
+            let set = skin_set(&sets, &look).unwrap();
+            assert_eq!(set.starts_with("w_"), look.is_woman, "seat {seat}");
+        }
+        assert!(skin_set(&[], &FigureLook::new(0)).is_none());
+    }
+
+    /// The figures' posing on 128 seats, measured: run with `--ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn crowd_posing_bench() {
+        let (library, _) = load_or_bake_figures(
+            &figure_paths(),
+            &default_cache_dir(),
+            BakeOptions::default(),
+        )
+        .unwrap();
+        let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
+        let seats = 128;
+        // A crowd on a deck 60 m by 24 m, a seat every 1.25 m or so, the eye at one end.
+        let mut stands = Vec::new();
+        for seat in 0..seats {
+            let mut state = PlayerState::new(seat as i32);
+            state.vel = sim::Vec3::new(if seat % 3 == 0 { 4.0 } else { 1.2 }, 0.0, 0.0);
+            stands.push(Stand {
+                seat,
+                piece: Mat4::IDENTITY,
+                feet: Vec3::new(
+                    -30.0 + (seat % 16) as f32 * 4.0,
+                    0.0,
+                    -12.0 + (seat / 16) as f32 * 3.0,
+                ),
+                stands: Quat::from_rotation_y(seat as f32),
+                entry: Arc::new(state.to_dict()),
+                sea: 0.6,
+                inside: false,
+            });
+        }
+        let frames = 240;
+        let run = |eye: Option<Eye>, old: bool| {
+            let mut crowd = Crowd::new(figures.clone(), seats, rules());
+            let mut joints = Vec::new();
+            let mut palette = Vec::new();
+            let started = std::time::Instant::now();
+            let (mut posed, mut triangles, mut drawn) = (0, 0, 0);
+            for _ in 0..frames {
+                if old {
+                    // The posing as it was: every seat whole, a palette allocated each figure.
+                    palette.clear();
+                    for stand in &stands {
+                        let frame = crowd.seats.show(
+                            stand.seat,
+                            stand.feet,
+                            stand.stands,
+                            &stand.entry,
+                            false,
+                            stand.sea,
+                            1.0 / 60.0,
+                        );
+                        let figure = &crowd.figures[crowd.figure_of(stand.seat)];
+                        blend(figure, &frame.clips, &mut crowd.pose, &mut crowd.blended);
+                        figure.skeleton.palette(&crowd.blended, &mut joints);
+                        palette.extend_from_slice(&joints);
+                    }
+                    posed += seats;
+                    drawn += seats;
+                    triangles += stands
+                        .iter()
+                        .map(|s| {
+                            let figure = &crowd.figures[crowd.figure_of(s.seat)];
+                            crowd.near[s.seat]
+                                .iter()
+                                .map(|&p| figure.parts[p].indices.len() / 3)
+                                .sum::<usize>()
+                        })
+                        .sum::<usize>();
+                } else {
+                    crowd.pose(&stands, eye.as_ref(), 1.0 / 60.0);
+                    posed += crowd.posed();
+                    drawn += crowd.placed().len();
+                    triangles += crowd.triangles();
+                }
+            }
+            let per = started.elapsed().as_secs_f64() * 1e3 / frames as f64;
+            (per, posed / frames, drawn / frames, triangles / frames)
+        };
+        let report = |name: &str, (ms, posed, drawn, triangles): (f64, usize, usize, usize)| {
+            println!(
+                "{name:<34} {ms:6.3} ms/frame, {posed:3} posed, {drawn:3} drawn, {:.2}M triangles",
+                triangles as f64 / 1e6
+            );
+        };
+        let along = Eye::new(
+            Vec3::new(-34.0, 1.6, 0.0),
+            Vec3::X,
+            70f32.to_radians(),
+            16.0 / 9.0,
+        );
+        let amid = Eye::new(
+            Vec3::new(0.0, 1.6, 0.0),
+            Vec3::X,
+            70f32.to_radians(),
+            16.0 / 9.0,
+        );
+        report("before: every seat whole", run(None, true));
+        report("all whole, palette kept", run(None, false));
+        report("LOD, eye at the crowd's end", run(Some(along), false));
+        report("LOD, eye amid the crowd", run(Some(amid), false));
     }
 }

@@ -9,6 +9,7 @@
 pub mod arm_move;
 pub mod arm_pose;
 pub mod arm_poses;
+pub mod arm_reach;
 pub mod arms_job;
 pub mod axes;
 pub mod bake_hold;
@@ -49,6 +50,7 @@ pub mod eye_reflection;
 pub mod eye_water;
 pub mod failure_planner;
 pub mod far_cull;
+pub mod figure_detail;
 pub mod figure_look;
 pub mod figure_move;
 pub mod figure_moves;
