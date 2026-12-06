@@ -45,7 +45,8 @@ seconds, the snapshots and the seat's index.
 - `SeatFigures::show` takes an `Around` (the world's up in the piece's space, the shove to look
   at, the shover); `Crowd::pose` takes every seat's `Head`, the one looked out of included, so
   figures look at the player winding up.
-- 128 seats, `crowd_posing_bench`: posing 0.31 ms (eye at the crowd's end) and 0.22 ms (amid it)
-  on the machine it was measured on, against the same bench on the commit before.
+- 128 seats, `crowd_posing_bench`, one machine: posing 0.28 → 0.31–0.33 ms (eye at the crowd's
+  end) and 0.19 → 0.22 ms (amid it). The sway is stepped for every seat every frame (its lean
+  in steps of at most 1/120 s); the bend only for the figures posed.
 - The looks baseline changes wherever a figure stands on a heeled deck, swims in the open, or
   was caught mid-blend: accept it after looking.
