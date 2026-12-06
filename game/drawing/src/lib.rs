@@ -23,6 +23,7 @@ pub mod door_fittings;
 pub mod drawn_apart;
 pub mod eaves;
 pub mod end_deck;
+pub mod engine_gratings;
 pub mod fittings;
 pub mod front_mask;
 pub mod furniture_fittings;
