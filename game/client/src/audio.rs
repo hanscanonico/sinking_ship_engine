@@ -27,7 +27,8 @@ use drawing::fx_pieces;
 use drawing::sinking_fx::whole;
 use drawing::sound_cue::SoundCue;
 use glam::{Mat4, Vec3};
-use shoal_audio::{AudioEngine, Controller, EngineConfig, Listener, Mixer, MixerConfig};
+use shell::GameSettings;
+use shoal_audio::{AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig};
 use sim::match_config::MatchConfig;
 use sim::room_index::RoomIndex;
 use sim::ship_pose::ShipPose;
@@ -52,6 +53,23 @@ pub const MAX_PENDING: usize = 256;
 
 /// Voices at once: Unity's 32 placed and 8 in the head, the four beds, the hums and the ping.
 pub const VOICES: usize = 64;
+
+/// How long a volume takes to move to a new setting, seconds: a slider dragged does not zip.
+pub const VOLUME_RAMP: f32 = 0.05;
+
+/// The settings' volumes as Shoal's buses take them (the Unity game's: the master on the
+/// listener, the music on the tune, the effects on every cue, bed and hum, and the UI's
+/// sounds): linear gains, each 0…1.
+pub fn bus_volumes(settings: &GameSettings) -> [(Bus, f32); 5] {
+    let effects = settings.effects.clamp(0.0, 1.0);
+    [
+        (Bus::Master, settings.master.clamp(0.0, 1.0)),
+        (Bus::Music, settings.music.clamp(0.0, 1.0)),
+        (Bus::Sfx, effects),
+        (Bus::Ambience, effects),
+        (Bus::Ui, effects),
+    ]
+}
 
 /// `assets/audio` of this checkout.
 pub fn kit_dir() -> PathBuf {
@@ -297,6 +315,14 @@ impl MatchAudio {
         self.shared.listener_seat.store(seat, Ordering::Relaxed);
     }
 
+    /// The settings' volumes on the mix ([`bus_volumes`]), moved to over [`VOLUME_RAMP`].
+    pub fn set_volumes(&mut self, settings: &GameSettings) {
+        let ctl = self.out.ctl();
+        for (bus, gain) in bus_volumes(settings) {
+            ctl.set_bus_volume(bus, gain, VOLUME_RAMP);
+        }
+    }
+
     /// Whether the kit has loaded, taking it in if it just has.
     pub fn is_loaded(&mut self) -> bool {
         if self.loading.as_ref().is_some_and(|t| t.is_finished()) {
@@ -520,6 +546,77 @@ mod tests {
         }
         assert!(most_voices > 4, "cues over the beds: {most_voices}");
         assert!(loudest > 0.01 && loudest.is_finite(), "heard: {loudest}");
+        assert!(
+            loudest <= shoal_audio::LIMIT_CEILING && clipped == 0.0,
+            "the master limiter holds the mix under full scale: {loudest}"
+        );
+    }
+
+    #[test]
+    fn the_settings_volumes_reach_the_buses() {
+        let settings = GameSettings {
+            master: 0.5,
+            music: 0.25,
+            effects: 0.75,
+            ..GameSettings::default()
+        };
+        let volumes = bus_volumes(&settings);
+        assert_eq!(
+            volumes,
+            [
+                (Bus::Master, 0.5),
+                (Bus::Music, 0.25),
+                (Bus::Sfx, 0.75),
+                (Bus::Ambience, 0.75),
+                (Bus::Ui, 0.75),
+            ]
+        );
+        let loud = GameSettings {
+            master: 7.0,
+            music: -1.0,
+            ..GameSettings::default()
+        };
+        assert_eq!(bus_volumes(&loud)[0], (Bus::Master, 1.0));
+        assert_eq!(bus_volumes(&loud)[1], (Bus::Music, 0.0));
+    }
+
+    /// The match heard, then the master turned down to nothing: silence.
+    #[test]
+    fn the_master_volume_at_nothing_silences_the_match() {
+        let config = trawler();
+        let (mut audio, mut mixer) = MatchAudio::offline(&config, 0, RATE);
+        assert!(audio.wait_loaded());
+        let mut game = bots_match(&config);
+        game.hearing = Some(audio.hearing());
+        let per_tick = (RATE as f64 * Ticks::SECONDS_PER_TICK) as usize;
+        let mut buffer = vec![0.0f32; per_tick * 2];
+        let mut frame = |audio: &mut MatchAudio, game: &mut MatchLoop, mixer: &mut Mixer| {
+            game.step();
+            let (then, now) = (&game.then, &game.now);
+            let camera = view::eye(then, now, 0, now.seats[0].facing, 0.0, 1.0);
+            let piece = |p: i32| {
+                let (at, turn) = view::place(then, now, p, 1.0);
+                view::matrix(at, turn)
+            };
+            let dt = Ticks::SECONDS_PER_TICK as f32;
+            audio.on_frame(dt, camera.position, camera.forward(), &piece);
+            mixer.render(&mut buffer);
+            buffer.iter().fold(0.0f32, |m, s| m.max(s.abs()))
+        };
+        let mut heard = 0.0f32;
+        for _ in 0..30 {
+            heard = heard.max(frame(&mut audio, &mut game, &mut mixer));
+        }
+        assert!(heard > 0.001, "heard at the settings' volumes: {heard}");
+        audio.set_volumes(&GameSettings {
+            master: 0.0,
+            ..GameSettings::default()
+        });
+        frame(&mut audio, &mut game, &mut mixer);
+        frame(&mut audio, &mut game, &mut mixer);
+        for _ in 0..10 {
+            assert_eq!(frame(&mut audio, &mut game, &mut mixer), 0.0);
+        }
     }
 
     #[test]

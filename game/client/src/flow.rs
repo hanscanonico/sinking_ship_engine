@@ -7,8 +7,9 @@
 //! [`Press`]es, the match being made ([`Flow::made`]) and how the match shown stands towards
 //! its end ([`Flow::update`]); it answers with [`Effect`]s for `main.rs` to perform (start
 //! or stop a match on its thread, pause it, hold the seat, take or free the pointer, apply
-//! the settings, quit). It writes the settings file itself, in the settings folder it was
-//! given ([`settings_folder`]).
+//! the settings, show the ship the menu offers, quit). It writes the settings file and the
+//! key bindings itself, in the settings folder it was given ([`settings_folder`]), and keeps
+//! the keys the local seat plays with ([`Flow::bindings`]).
 //!
 //! ```text
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
@@ -17,8 +18,6 @@
 //!    │                               ▼ over
 //!    └──────────Menu─────────── Results ──Again──▶ Making (rematch: the results stay up)
 //! ```
-
-// Driven from main.rs once the lead wires it in; until then only the tests drive it.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -34,6 +33,7 @@ use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 
+use crate::bindings::{KeyBindings, KeyInput};
 use crate::match_loop::Ending;
 
 /// The folder the settings are kept in: `%APPDATA%/LastOneDry` (or `$XDG_CONFIG_HOME`, or
@@ -111,6 +111,8 @@ pub enum Press {
     PauseKey,
     /// A click on the world while the pointer is free: take it for the look.
     Click,
+    /// A key or mouse button pressed while a key's row of the settings waits for one.
+    Bind(KeyInput),
 }
 
 /// What the window does for the flow.
@@ -141,6 +143,9 @@ pub enum Effect {
         /// The window's mode may have changed.
         window: bool,
     },
+    /// Draw this ship behind the menu (the menu's ship changed, or the menu came back over
+    /// another): her config as the menu's choices make it.
+    ShowShip(Arc<MatchConfig>),
     /// Quit the game.
     Quit,
 }
@@ -169,6 +174,8 @@ pub struct Flow {
     settings: GameSettings,
     settings_path: PathBuf,
     settings_menu: SettingsMenu,
+    bindings: KeyBindings,
+    bindings_path: PathBuf,
     screen: ResultsScreen,
     session: Option<Arc<Mutex<SessionTally>>>,
     credits_path: PathBuf,
@@ -196,7 +203,9 @@ impl Flow {
         let settings_path = GameSettings::path_in(&setup.settings_folder);
         let settings = GameSettings::read(&settings_path);
         let lang = language_of(&settings, &setup.data_root);
-        let keys = KeyWords::keyboard(&lang);
+        let bindings_path = KeyBindings::path_in(&setup.settings_folder);
+        let bindings = KeyBindings::read(&bindings_path);
+        let keys = bindings.words(&lang);
         let menu = MainMenu::new(
             &setup.data_root,
             &rules,
@@ -218,6 +227,8 @@ impl Flow {
             settings,
             settings_path,
             settings_menu: SettingsMenu::open(0),
+            bindings,
+            bindings_path,
             screen: ResultsScreen::new(),
             session,
             credits_path: setup.credits,
@@ -260,6 +271,23 @@ impl Flow {
     /// Where the settings are kept.
     pub fn settings_path(&self) -> &Path {
         &self.settings_path
+    }
+
+    /// The keys the local seat plays with, as the player bound them.
+    pub fn bindings(&self) -> &KeyBindings {
+        &self.bindings
+    }
+
+    /// The ship the menu offers, to draw behind it: her config as the menu's choices stand
+    /// (a seed of 1 where none is typed); nothing where they make no match.
+    pub fn menu_ship(&self) -> Vec<Effect> {
+        let mut choices = self.menu.picked(false);
+        if choices.seed_text.trim().is_empty() {
+            choices = choices.with_seed("1");
+        }
+        config_of(&self.rules, &choices)
+            .map(|config| vec![Effect::ShowShip(config)])
+            .unwrap_or_default()
     }
 
     /// The settings screen's page and the key row waiting.
@@ -401,16 +429,39 @@ impl Flow {
     /// A press heard this frame: what it asks of the window.
     pub fn press(&mut self, press: Press) -> Vec<Effect> {
         match (self.state, press) {
-            (State::Menu, Press::Menu(input)) => match self.menu.input(&self.rules, input) {
-                Some(action) => self.menu_action(action),
-                None => Vec::new(),
-            },
+            (State::Menu, Press::Menu(input)) => {
+                let ship = self.menu.ship;
+                let mut effects = match self.menu.input(&self.rules, input) {
+                    Some(action) => self.menu_action(action),
+                    None => Vec::new(),
+                };
+                if self.menu.ship != ship && self.state == State::Menu {
+                    effects.extend(self.menu_ship());
+                }
+                effects
+            }
             (State::Credits, Press::CreditsBack) => {
                 self.state = State::Menu;
                 Vec::new()
             }
             (State::Settings { under }, Press::Settings(input)) => {
                 self.settings_input(under, input)
+            }
+            (State::Settings { under }, Press::Bind(input)) => {
+                let Some(action) = self.settings_menu.rebinding.clone() else {
+                    return Vec::new();
+                };
+                let bound = self.bindings.bind(&action, input);
+                if bound {
+                    self.keys = self.bindings.words(&self.lang);
+                }
+                self.settings_input(
+                    under,
+                    SettingsInput::Heard {
+                        bound,
+                        clashes: false,
+                    },
+                )
             }
             (State::Playing, Press::PauseKey) => {
                 if self.screen.out_up() {
@@ -484,21 +535,25 @@ impl Flow {
             Some(SettingsAction::Apply { window }) => vec![Effect::ApplySettings { window }],
             Some(SettingsAction::UseLanguage(code)) => {
                 self.lang = Language::load(&code, &self.data_root);
-                self.keys = KeyWords::keyboard(&self.lang);
+                self.keys = self.bindings.words(&self.lang);
                 vec![Effect::ApplySettings { window: false }]
             }
             Some(SettingsAction::Close) => {
                 self.save_settings();
+                self.save_bindings();
                 self.state = match under {
                     Under::Menu => State::Menu,
                     Under::Pause => State::Paused,
                 };
                 Vec::new()
             }
-            // The keys are the game's own until the client binds them (KeyBindings).
-            Some(SettingsAction::Listen(_) | SettingsAction::StopListening)
-            | Some(SettingsAction::ResetKeys)
-            | None => Vec::new(),
+            Some(SettingsAction::ResetKeys) => {
+                self.bindings.reset();
+                self.keys = self.bindings.words(&self.lang);
+                Vec::new()
+            }
+            // The row waiting is the settings screen's; the overlay hands the key in (Bind).
+            Some(SettingsAction::Listen(_) | SettingsAction::StopListening) | None => Vec::new(),
         }
     }
 
@@ -580,9 +635,15 @@ impl Flow {
         self.screen = ResultsScreen::new();
         self.out = None;
         self.results = None;
-        self.config = None;
+        let shown = self.config.take();
         self.menu.set_baking(&self.lang, false);
-        vec![Effect::StopMatch, Effect::GrabCursor(false)]
+        let mut effects = vec![Effect::StopMatch, Effect::GrabCursor(false)];
+        // The match's ship stays drawn behind the menu unless the menu offers another.
+        let offered = self.menu.picked_layout().map(|l| l.resource_name.as_str());
+        if shown.is_some_and(|c| Some(c.ship.resource_name.as_str()) != offered) {
+            effects.extend(self.menu_ship());
+        }
+        effects
     }
 
     fn save_settings(&mut self) {
@@ -590,6 +651,19 @@ impl Flow {
             eprintln!(
                 "the settings could not be saved to {}: {why}",
                 self.settings_path.display()
+            );
+        }
+    }
+
+    /// Saves the keys: no file written for the game's own where there was none.
+    fn save_bindings(&self) {
+        if self.bindings.is_default() && !self.bindings_path.exists() {
+            return;
+        }
+        if let Err(why) = self.bindings.save(&self.bindings_path) {
+            eprintln!(
+                "the keys could not be saved to {}: {why}",
+                self.bindings_path.display()
             );
         }
     }
@@ -724,7 +798,11 @@ mod tests {
             .iter()
             .position(|name| name.to_lowercase().contains("tug"))
             .expect("the tug in the fleet");
-        assert!(flow.press(Press::Menu(MenuInput::Ship(tug))).is_empty());
+        let picked = flow.press(Press::Menu(MenuInput::Ship(tug)));
+        assert!(
+            picked.iter().all(|e| matches!(e, Effect::ShowShip(_))),
+            "a ship picked is only shown"
+        );
         let effects = flow.press(Press::Menu(MenuInput::Play));
         let (config, seat) = started(&effects);
         assert_eq!(seat, 0);
@@ -995,6 +1073,133 @@ mod tests {
         }
         let tally = session.expect("the data has session points");
         assert_eq!(tally.lock().unwrap().matches(), 1, "counted once");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The ship a ShowShip among effects asks for.
+    fn shown(effects: &[Effect]) -> Option<Arc<MatchConfig>> {
+        effects.iter().find_map(|effect| match effect {
+            Effect::ShowShip(config) => Some(Arc::clone(config)),
+            _ => None,
+        })
+    }
+
+    fn ship_named(flow: &Flow, like: &str) -> usize {
+        flow.menu()
+            .ships(flow.lang())
+            .shown
+            .iter()
+            .position(|name| name.to_lowercase().contains(like))
+            .unwrap_or_else(|| panic!("{like} in the fleet"))
+    }
+
+    #[test]
+    fn the_menu_shows_the_ship_it_offers() {
+        let folder = temp_folder("show");
+        let mut flow = flow(&folder);
+        let start = shown(&flow.menu_ship()).expect("the menu's ship at the start");
+        let offered = |flow: &Flow| flow.menu().picked_layout().unwrap().resource_name.clone();
+        assert_eq!(start.ship.resource_name, offered(&flow));
+
+        // Another ship picked: hers shown, as the menu's choices make her.
+        let other = if offered(&flow).to_lowercase().contains("tug") {
+            ship_named(&flow, "trawler")
+        } else {
+            ship_named(&flow, "tug")
+        };
+        let effects = flow.press(Press::Menu(MenuInput::Ship(other)));
+        let picked = shown(&effects).expect("a ship change shows her");
+        assert_eq!(picked.ship.resource_name, offered(&flow));
+        assert_ne!(picked.ship.resource_name, start.ship.resource_name);
+        assert_eq!(picked.seats, flow.menu().picked(false).seats);
+
+        // The same ship again, or her seats, or the menu's other fields: nothing to redraw.
+        assert!(shown(&flow.press(Press::Menu(MenuInput::Ship(other)))).is_none());
+        assert!(shown(&flow.press(Press::Menu(MenuInput::Seats(0)))).is_none());
+        assert!(shown(&flow.press(Press::Menu(MenuInput::Fast(true)))).is_none());
+
+        // Played and left: her ship is the menu's, still drawn.
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        flow.press(Press::PauseKey);
+        let effects = flow.press(Press::Pause(PauseChoice::Menu));
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+        assert!(shown(&effects).is_none(), "her ship is the menu's");
+
+        // A match of another ship (--play) left for the menu: the menu's ship drawn again.
+        let mut titanic = MatchChoices::new().with_seed("7");
+        titanic.ship = "titanic".into();
+        titanic.seats = 8;
+        let config = config_of(flow.rules(), &titanic).expect("the titanic");
+        flow.play_config(config);
+        flow.made(Ok(()));
+        flow.press(Press::PauseKey);
+        let effects = flow.press(Press::Pause(PauseChoice::Menu));
+        let back = shown(&effects).expect("the menu's ship again");
+        assert_eq!(back.ship.resource_name, offered(&flow));
+        let stop = effects
+            .iter()
+            .position(|e| matches!(e, Effect::StopMatch))
+            .unwrap();
+        let show = effects
+            .iter()
+            .position(|e| matches!(e, Effect::ShowShip(_)))
+            .unwrap();
+        assert!(stop < show, "the match dropped before she is redrawn");
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_key_row_binds_the_next_key_heard_and_the_keys_are_kept() {
+        use crate::bindings::KeyInput;
+        use shoal_app::KeyCode;
+
+        let folder = temp_folder("keys");
+        let mut flow = flow(&folder);
+        assert!(flow.bindings().is_default());
+        flow.press(Press::Menu(MenuInput::Settings));
+        let j = KeyInput::Key(KeyCode::KeyJ);
+        assert!(flow.press(Press::Bind(j)).is_empty(), "no row waits");
+        assert!(flow.bindings().is_default());
+
+        flow.press(Press::Settings(SettingsInput::Listen("jump".into())));
+        assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("jump"));
+        flow.press(Press::Bind(j));
+        assert_eq!(
+            flow.settings_menu().rebinding,
+            None,
+            "bound: it stops waiting"
+        );
+        assert_eq!(flow.bindings().shown("jump"), Some(j));
+        assert_eq!(flow.keys().word("jump"), "J", "the hints say it");
+
+        // Escape cannot be bound: the row waits on, and Back stops it.
+        flow.press(Press::Settings(SettingsInput::Listen("grab".into())));
+        flow.press(Press::Bind(KeyInput::Key(KeyCode::Escape)));
+        assert_eq!(flow.settings_menu().rebinding.as_deref(), Some("grab"));
+        flow.press(Press::Settings(SettingsInput::Back));
+        assert_eq!(flow.settings_menu().rebinding, None);
+        assert!(
+            matches!(flow.state(), State::Settings { .. }),
+            "Back stopped the wait"
+        );
+
+        // Closed: saved, and read back by the next run.
+        flow.press(Press::Settings(SettingsInput::Back));
+        assert_eq!(flow.state(), State::Menu);
+        let again = self::flow(&folder);
+        assert_eq!(again.bindings().shown("jump"), Some(j));
+        assert_eq!(again.keys().word("jump"), "J");
+
+        // Reset: the game's keys.
+        let mut flow = again;
+        flow.press(Press::Menu(MenuInput::Settings));
+        flow.press(Press::Settings(SettingsInput::ResetKeys));
+        assert!(flow.bindings().is_default());
+        assert_eq!(
+            flow.keys().word("jump"),
+            KeyWords::keyboard(flow.lang()).word("jump")
+        );
         let _ = std::fs::remove_dir_all(&folder);
     }
 

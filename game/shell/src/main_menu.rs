@@ -381,13 +381,18 @@ pub fn eye(
     fov_deg: f32,
     aspect: f32,
 ) -> MenuEye {
+    eye_over(pose.transform * middle, length, seconds, fov_deg, aspect)
+}
+
+/// [`eye`] over her middle where it stands in the world (her pose's transform already
+/// applied): for a client that places her itself, before any match has a pose.
+pub fn eye_over(middle: Vec3, length: f64, seconds: f32, fov_deg: f32, aspect: f32) -> MenuEye {
     let sway = (seconds * 2.0 * std::f32::consts::PI / DRIFT_SECONDS).sin();
     let bearing = ((BEARING_DEG + DRIFT_DEG * sway).to_radians()) as f64;
     let height = (HEIGHT + DRIFT_RISE * sway) as f64;
     let half_wide = ((fov_deg * 0.5).to_radians().tan() * aspect) as f64;
     let room = ((1.0 - PANEL) * FILL) as f64;
     let distance = length * 0.5 * bearing.sin().abs() / (room * half_wide) + length * 0.25;
-    let middle = pose.transform * middle;
     let eye = Vec3::new(
         middle.x + distance * bearing.cos(),
         height,

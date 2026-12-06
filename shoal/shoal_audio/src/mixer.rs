@@ -23,6 +23,7 @@ use std::time::Instant;
 use glam::Vec3;
 
 use crate::clip::Clip;
+use crate::limiter::Limiter;
 use crate::spatial::{
     distance_gain, one_pole_coefficient, pan_gains, Listener, Spatial, OPEN_HZ, SPATIAL_WIDTH,
 };
@@ -321,6 +322,7 @@ pub fn mixer(config: MixerConfig) -> (Controller, Mixer) {
         block: vec![0.0; BLOCK_FRAMES * 2].into_boxed_slice(),
         order: 0,
         stats,
+        limiter: Limiter::standard(config.sample_rate),
     };
     (controller, mixer)
 }
@@ -518,6 +520,8 @@ pub struct Mixer {
     block: Box<[f32]>,
     order: u64,
     stats: Arc<MixerStats>,
+    /// The master bus's limiter: the mix never leaves louder than its ceiling.
+    limiter: Limiter,
 }
 
 /// A sample type a device takes.
@@ -575,7 +579,8 @@ impl Mixer {
     }
 
     /// Fills interleaved frames of any channel count and sample type: left and right go
-    /// to the first two channels (one channel gets their mean), the rest are silent.
+    /// to the first two channels (one channel gets their mean), the rest are silent. The
+    /// mix passes the master limiter on its way out ([`Limiter`]): it never clips.
     pub fn render_to<T: OutputSample>(&mut self, out: &mut [T], channels: usize) {
         let started = Instant::now();
         let channels = channels.max(1);
@@ -587,8 +592,8 @@ impl Mixer {
             self.mix_block(n);
             let target = &mut out[done * channels..(done + n) * channels];
             for (frame, chunk) in target.chunks_exact_mut(channels).enumerate() {
-                let l = self.block[frame * 2].clamp(-1.0, 1.0);
-                let r = self.block[frame * 2 + 1].clamp(-1.0, 1.0);
+                let (mut l, mut r) = (self.block[frame * 2], self.block[frame * 2 + 1]);
+                self.limiter.frame(&mut l, &mut r);
                 if channels == 1 {
                     chunk[0] = T::from_f32(0.5 * (l + r));
                 } else {
@@ -1164,17 +1169,31 @@ mod tests {
     }
 
     #[test]
+    fn voices_summing_past_full_scale_are_limited_not_clipped() {
+        let (mut ctl, mut mix) = setup(16);
+        for _ in 0..12 {
+            ctl.play(&dc(48_000, 0.6), VoiceParams::on(Bus::Sfx).looping());
+        }
+        let out = pull(&mut mix, 4096);
+        assert!(out.iter().all(|s| s.abs() <= crate::LIMIT_CEILING));
+        assert!(
+            (out[4000] - crate::LIMIT_CEILING).abs() < 1e-5,
+            "held at the ceiling"
+        );
+    }
+
+    #[test]
     fn fade_in_rises_from_silence() {
         let (mut ctl, mut mix) = setup(8);
         ctl.play(
-            &dc(48_000, 1.0),
+            &dc(48_000, 0.5),
             VoiceParams::on(Bus::Sfx).fade_in(0.1).looping(),
         );
         let out = pull(&mut mix, 4800);
-        assert!(out[0] < 0.01);
-        assert!(out[2 * 2400] > 0.4 && out[2 * 2400] < 0.6);
+        assert!(out[0] < 0.005);
+        assert!(out[2 * 2400] > 0.2 && out[2 * 2400] < 0.3);
         let out = pull(&mut mix, 256);
-        assert!((out[0] - 1.0).abs() < 1e-6);
+        assert!((out[0] - 0.5).abs() < 1e-6);
     }
 
     #[test]
@@ -1202,8 +1221,9 @@ mod tests {
     fn a_positional_voice_pans_and_fades_with_distance() {
         let (mut ctl, mut mix) = setup(8);
         ctl.set_listener(Listener::default());
+        // Under the master limiter's ceiling throughout, so the levels read as they are.
         let id = ctl.play(
-            &dc(48_000, 1.0),
+            &dc(48_000, 0.5),
             VoiceParams::on(Bus::Sfx).looping().at(Spatial::new(
                 Vec3::new(1.0, 0.0, 0.0),
                 2.0,
@@ -1221,7 +1241,7 @@ mod tests {
         pull(&mut mix, 256);
         let out = pull(&mut mix, 256);
         assert!(
-            (out[0] - 0.25).abs() < 1e-3 && (out[1] - 0.25).abs() < 1e-3,
+            (out[0] - 0.125).abs() < 1e-3 && (out[1] - 0.125).abs() < 1e-3,
             "ahead at 8 m with near 2: {} {}",
             out[0],
             out[1]
@@ -1236,7 +1256,7 @@ mod tests {
     fn the_listener_lowpass_dulls_positional_voices_only() {
         let (mut ctl, mut mix) = setup(8);
         let square: Vec<f32> = (0..48_000)
-            .map(|i| if (i / 4) % 2 == 0 { 1.0 } else { -1.0 })
+            .map(|i| if (i / 4) % 2 == 0 { 0.5 } else { -0.5 })
             .collect();
         let clip = Clip::from_interleaved(1, RATE, &square, RATE);
         ctl.set_listener_lowpass(Some(300.0));
@@ -1250,13 +1270,13 @@ mod tests {
         );
         let muffled = pull(&mut mix, 2048);
         let peak = muffled[2048..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        assert!(peak < 0.2, "a 6 kHz square through 300 Hz: {peak}");
+        assert!(peak < 0.1, "a 6 kHz square through 300 Hz: {peak}");
         ctl.stop_bus(None, 0.0);
         pull(&mut mix, 256);
         ctl.play(&clip, VoiceParams::on(Bus::Sfx).looping());
         let open = pull(&mut mix, 2048);
         let peak = open[2048..].iter().fold(0.0f32, |m, s| m.max(s.abs()));
-        assert!(peak > 0.99, "in the head it is untouched: {peak}");
+        assert!(peak > 0.495, "in the head it is untouched: {peak}");
     }
 
     #[test]

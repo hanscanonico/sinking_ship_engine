@@ -88,6 +88,9 @@ pub struct SeatSeen {
 #[derive(Clone)]
 pub struct Seen {
     pub tick: i32,
+    /// The tick her sinking ends on (`SinkSchedule::end_tick`, read on the match thread); -1
+    /// for none. The dusk's sun goes down by it.
+    pub end_tick: i32,
     pub pose: Arc<ShipPose>,
     pub seats: Vec<SeatSeen>,
     /// The tick's snapshot, what the figures are posed from (D5).
@@ -318,6 +321,7 @@ pub(crate) fn seen(
         .collect();
     Seen {
         tick: state.tick,
+        end_tick: runner.sim.schedule.end_tick(),
         pose: runner.sim.pose(),
         seats,
         snapshot: Arc::clone(&runner.snapshot),
