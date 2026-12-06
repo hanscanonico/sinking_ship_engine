@@ -12,7 +12,9 @@
 //! range is inclusive; default 1..3), `--seats 8,64` (default 8; under 64 a ship that takes
 //! fewer plays her most, a tug 6; 64 and up is Crowd mode, ADR 0006, skipped where her decks have
 //! no room), `--max-seconds N` of match before a match is called unended (default her sinking's
-//! end + 300 s), `--threads N` matches at once (hardware threads), `--out dir` (`soak-out/`),
+//! end + 300 s), `--threads N` matches at once (hardware threads), `--memory-gb N` the memory
+//! the matches playing at once may hold between them, by a rough measure per ship and seats
+//! (8; a Titanic crowd holds 2 to 3 GB by her end), `--out dir` (`soak-out/`),
 //! `--stuck-seconds S` and `--stuck-metres M` (the stuck detector: 20 s, 0.5 m), `--quick` (5
 //! small ships, seeds 1..4, 8 seats: about 10 s), `--trace FROM..TO` with `--trace-seats a,b`
 //! (every tick between, each seat's body, place, intent and input, to stderr).
@@ -36,6 +38,9 @@
 //!   on a floor steeper than it grips most of the time, which the slope may pin (Movement).
 //! - **unended** (hard): the match was not over at the cap.
 //! - **panic** (hard): the match panicked; the message, where, and the tick it was stepping.
+//! - **leak** (hard): over 4 MB still held on the match's thread once all of it was dropped (an
+//!   allocator of the soak's own counts each thread's bytes; a match's memory once loaded, at
+//!   its most and at its end is in the report).
 //!
 //! Writes `report.md` (a summary per ship and seats, and the first few repro lines of each kind)
 //! and `report.json` (every match). Exits 1 on any panic or hard violation.
@@ -67,7 +72,7 @@ use std::fmt::Write as _;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Condvar, Mutex};
 use std::time::Instant;
 
 // ---------------------------------------------------------------------------------------------
@@ -80,6 +85,8 @@ struct Options {
     /// The cap; `None` for her sinking's end and `GRACE_S` more.
     max_seconds: Option<u32>,
     threads: usize,
+    /// The memory the matches playing at once may hold between them (`memory_mb` each).
+    memory_mb: u64,
     out: PathBuf,
     stuck_seconds: f64,
     stuck_metres: f64,
@@ -91,6 +98,24 @@ struct Options {
 /// Seconds a match may run past her sinking's end before it is called unended: once she is
 /// gone the sea settles the seats left by the cold.
 const GRACE_S: i32 = 300;
+
+/// What a match holds at its most, in MB, roughly (measured, ADR 0018): her shapes, made once
+/// a match and more as she breaks and tumbles, and each bot's own walk graphs of her. A liner's
+/// crowd holds 2 to 3 GB by her end; most ships' matches tens of MB.
+fn memory_mb(ship: &str, seats: usize) -> u64 {
+    let (ship_mb, bot_mb) = match ship {
+        "titanic" => (350, 45),
+        "small_titanic" => (120, 14),
+        _ => (30, 5),
+    };
+    ship_mb + bot_mb * seats as u64
+}
+
+/// The matches taken so far, and the memory those playing are thought to hold.
+struct Board {
+    taken: Vec<bool>,
+    held_mb: u64,
+}
 
 /// The fleet a match may name (`data/ships` less its test-only ships, such as flat_deck).
 fn every_ship() -> Vec<String> {
@@ -123,6 +148,7 @@ fn options() -> Options {
         seats: vec![8],
         max_seconds: None,
         threads: hardware,
+        memory_mb: 8 * 1024,
         out: PathBuf::from("soak-out"),
         stuck_seconds: 20.0,
         stuck_metres: 0.5,
@@ -166,6 +192,9 @@ fn options() -> Options {
                 o.trace_seats = numbers(&value()).into_iter().map(|n| n as i32).collect()
             }
             "--threads" => o.threads = value().parse::<usize>().expect("--threads N").max(1),
+            "--memory-gb" => {
+                o.memory_mb = (value().parse::<f64>().expect("--memory-gb N") * 1024.0) as u64
+            }
             "--out" => o.out = PathBuf::from(value()),
             "--stuck-seconds" => o.stuck_seconds = value().parse().expect("--stuck-seconds S"),
             "--stuck-metres" => o.stuck_metres = value().parse().expect("--stuck-metres M"),
@@ -242,6 +271,9 @@ struct Spent {
     shown: f64,
     slowest: f64,
     seat: i32,
+    /// The bytes the bots came to hold more of, asked for their frames and shown the snapshot.
+    frames_grew: i64,
+    shown_grew: i64,
 }
 
 #[derive(Default)]
@@ -253,6 +285,7 @@ impl Spread for Timed {
     fn each(&self, seats: &mut [SeatSlot], work: &(dyn Fn(&mut SeatSlot) + Sync)) {
         let mut spent = self.spent.lock().unwrap();
         let mut round = 0.0;
+        let held = live_bytes();
         for (i, seat) in seats.iter_mut().enumerate() {
             let t = Instant::now();
             work(seat);
@@ -263,14 +296,72 @@ impl Spread for Timed {
                 spent.seat = i as i32;
             }
         }
+        let grown = live_bytes() - held;
         if spent.rounds == 0 {
             spent.frames += round;
+            spent.frames_grew += grown;
         } else {
             spent.shown += round;
+            spent.shown_grew += grown;
         }
         spent.rounds += 1;
     }
 }
+
+// ---------------------------------------------------------------------------------------------
+// Memory: the bytes each thread holds, as the allocator counts them. A match lives and dies on
+// the thread that plays it (its seats asked in turn), so its thread's count is the match's.
+
+struct Counting;
+
+thread_local! {
+    static LIVE: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+
+fn count(bytes: i64) {
+    let _ = LIVE.try_with(|live| live.set(live.get() + bytes));
+}
+
+/// The bytes this thread has allocated and not freed.
+fn live_bytes() -> i64 {
+    LIVE.try_with(|live| live.get()).unwrap_or(0)
+}
+
+// SAFETY: every call is passed on to the system allocator as it came; the count is a side
+// note that never allocates.
+unsafe impl std::alloc::GlobalAlloc for Counting {
+    unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let made = unsafe { std::alloc::System.alloc(layout) };
+        if !made.is_null() {
+            count(layout.size() as i64);
+        }
+        made
+    }
+
+    unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        let made = unsafe { std::alloc::System.alloc_zeroed(layout) };
+        if !made.is_null() {
+            count(layout.size() as i64);
+        }
+        made
+    }
+
+    unsafe fn dealloc(&self, at: *mut u8, layout: std::alloc::Layout) {
+        unsafe { std::alloc::System.dealloc(at, layout) };
+        count(-(layout.size() as i64));
+    }
+
+    unsafe fn realloc(&self, at: *mut u8, layout: std::alloc::Layout, size: usize) -> *mut u8 {
+        let made = unsafe { std::alloc::System.realloc(at, layout, size) };
+        if !made.is_null() {
+            count(size as i64 - layout.size() as i64);
+        }
+        made
+    }
+}
+
+#[global_allocator]
+static ALLOCATOR: Counting = Counting;
 
 /// `RunMatch::bots_only`, each bot behind a probe: the same bots, made the same way (her decks'
 /// walk graph built once and copied, ADR 0010), so the match is the one `bots::bots_only` plays.
@@ -358,6 +449,54 @@ struct Outcome {
     worst: Vec<Slow>,
     /// When her sinking is over, in seconds of match (-1 for never).
     sunk_s: i32,
+    memory: Memory,
+}
+
+/// A match's memory, in bytes its thread held: once loaded, at its most, at its end; what its
+/// ticks added, by the sim's step, the bots' frames and their reading of the snapshots (the bots free
+/// the snapshots the step made, so their share is below nought: the sum is what counts); and
+/// what was still held once it was dropped (a leak, but for the outcome's own strings).
+#[derive(Clone, Copy, Default)]
+struct Memory {
+    loaded: i64,
+    peak: i64,
+    end: i64,
+    sim_grew: i64,
+    frames_grew: i64,
+    shown_grew: i64,
+    kept: i64,
+}
+
+/// More than this still held on a match's thread once it is dropped is a leak: what the
+/// outcome keeps (its findings' and slow ticks' few strings) is well under a megabyte.
+const LEAK_BYTES: i64 = 4 << 20;
+
+fn mb(bytes: i64) -> f64 {
+    bytes as f64 / (1024.0 * 1024.0)
+}
+
+impl Memory {
+    fn text(&self) -> String {
+        format!(
+            "memory {:.0} MB loaded, {:.0} at most, {:.2} kept after",
+            mb(self.loaded),
+            mb(self.peak),
+            mb(self.kept)
+        )
+    }
+
+    fn json(&self) -> String {
+        format!(
+            "{{\"loaded_mb\": {:.2}, \"peak_mb\": {:.2}, \"end_mb\": {:.2}, \"sim_grew_mb\": {:.2}, \"frames_grew_mb\": {:.2}, \"shown_grew_mb\": {:.2}, \"kept_mb\": {:.3}}}",
+            mb(self.loaded),
+            mb(self.peak),
+            mb(self.end),
+            mb(self.sim_grew),
+            mb(self.frames_grew),
+            mb(self.shown_grew),
+            mb(self.kept)
+        )
+    }
 }
 
 /// The slowest ticks a match keeps.
@@ -906,6 +1045,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         tick_ms: (0.0, 0.0, 0.0),
         worst: Vec::new(),
         sunk_s: -1,
+        memory: Memory::default(),
     };
     let seats = match panic::catch_unwind(|| takes(ship, seats)) {
         Ok(Ok(played)) => played,
@@ -927,6 +1067,8 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     let stepping = AtomicI32::new(-1);
     let mut times: Vec<f64> = Vec::new();
     let started = Instant::now();
+    let before = live_bytes();
+    let mut memory = Memory::default();
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         let config = bots::config(ship, seed, seats);
         let seen = Arc::new(Mutex::new(vec![Seen::default(); seats]));
@@ -934,6 +1076,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         let timed = Arc::new(Timed::default());
         runner.set_spread(timed.clone());
         outcome.load_s = started.elapsed().as_secs_f64();
+        memory.loaded = live_bytes() - before;
         let end = runner.sim.schedule.end_tick();
         outcome.sunk_s = end / Ticks::RATE;
         let max_ticks = match o.max_seconds {
@@ -950,8 +1093,17 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
                 ..Spent::default()
             };
             let t = Instant::now();
+            let held = live_bytes();
             let events = runner.step();
             let ms = t.elapsed().as_secs_f64() * 1e3;
+            {
+                let now = live_bytes();
+                let spent = *timed.spent.lock().unwrap();
+                memory.frames_grew += spent.frames_grew;
+                memory.shown_grew += spent.shown_grew;
+                memory.sim_grew += now - held - spent.frames_grew - spent.shown_grew;
+                memory.peak = memory.peak.max(now - before);
+            }
             // The first tick is the load's tail (every bot's first look), not a tick's cost.
             if tick > 0 {
                 times.push(ms);
@@ -986,8 +1138,24 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         outcome.winner = runner.sim.state.winner();
         outcome.left = runner.sim.state.remaining();
         outcome.digest = runner.digest.hex().to_owned();
+        memory.end = live_bytes() - before;
     }));
     outcome.wall_s = started.elapsed().as_secs_f64();
+    // Everything the match made is dropped by now but the outcome's own few strings.
+    memory.kept = live_bytes() - before;
+    outcome.memory = memory;
+    if result.is_ok() && memory.kept > LEAK_BYTES {
+        outcome.findings.add(Finding {
+            kind: "leak",
+            hard: true,
+            tick: outcome.ticks,
+            seat: -1,
+            detail: format!(
+                "{:.1} MB still held once the match was dropped",
+                mb(memory.kept)
+            ),
+        });
+    }
     if result.is_err() {
         let tick = stepping.load(Ordering::Relaxed);
         let message = PANIC.with(|p| p.borrow_mut().take()).unwrap_or_default();
@@ -1047,7 +1215,7 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
         } else {
             let _ = write!(
                 j,
-                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
+                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
                 m.ticks,
                 m.ticks as f64 / Ticks::RATE as f64,
                 m.sunk_s,
@@ -1057,6 +1225,7 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
                 json_text(&m.digest),
                 m.load_s,
                 m.wall_s,
+                m.memory.json(),
                 m.tick_ms.0,
                 m.tick_ms.1,
                 m.tick_ms.2,
@@ -1140,12 +1309,15 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     let _ = writeln!(r, "## By ship and seats\n");
     let _ = writeln!(
         r,
-        "| Ship | Seats | Matches | Ended | Length (s) min / median / max | Sunk at (s) | Winners | Panics | Violations | Tick p50 / p99 / max (ms) | Load (s) |"
+        "| Ship | Seats | Matches | Ended | Length (s) min / median / max | Sunk at (s) | Winners | Panics | Violations | Tick p50 / p99 / max (ms) | Load (s) | Memory peak (MB) |"
     );
-    let _ = writeln!(r, "|---|---:|---:|---:|---|---:|---|---:|---|---|---:|");
+    let _ = writeln!(
+        r,
+        "|---|---:|---:|---:|---|---:|---|---:|---|---|---:|---:|"
+    );
     for ((ship, seats), ms) in &groups {
         if let Some(why) = ms.iter().find_map(|m| m.skipped.as_ref()) {
-            let _ = writeln!(r, "| {ship} | {seats} | skipped: {why} | | | | | | | | |");
+            let _ = writeln!(r, "| {ship} | {seats} | skipped: {why} | | | | | | | | | |");
             continue;
         }
         let mut lengths: Vec<f64> = ms
@@ -1186,6 +1358,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
         let p99 = ms.iter().map(|m| m.tick_ms.1).fold(0.0, f64::max);
         let max = ms.iter().map(|m| m.tick_ms.2).fold(0.0, f64::max);
         let load = ms.iter().map(|m| m.load_s).sum::<f64>() / ms.len() as f64;
+        let peak = ms.iter().map(|m| mb(m.memory.peak)).fold(0.0, f64::max);
         let played = ms[0].seats;
         let seats = if played == *seats {
             seats.to_string()
@@ -1194,7 +1367,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
         };
         let _ = writeln!(
             r,
-            "| {ship} | {seats} | {} | {} | {:.0} / {:.0} / {:.0} | {sunk} | {winners} | {} | {counts} | {p50:.2} / {p99:.2} / {max:.1} | {load:.2} |",
+            "| {ship} | {seats} | {} | {} | {:.0} / {:.0} / {:.0} | {sunk} | {winners} | {} | {counts} | {p50:.2} / {p99:.2} / {max:.1} | {load:.2} | {peak:.0} |",
             ms.len(),
             ms.iter().filter(|m| m.over).count(),
             lengths[0],
@@ -1302,22 +1475,55 @@ fn main() {
     order.sort_by_key(|&i| weight(&jobs[i]));
 
     eprintln!(
-        "soak: {} matches on {} threads, cap {} of match",
+        "soak: {} matches on {} threads within {} MB, cap {} of match",
         jobs.len(),
         o.threads,
+        o.memory_mb,
         cap_text(&o)
     );
     let started = Instant::now();
-    let next = AtomicUsize::new(0);
+    let board = Mutex::new(Board {
+        taken: vec![false; jobs.len()],
+        held_mb: 0,
+    });
+    let freed = Condvar::new();
     let done = AtomicUsize::new(0);
     let results: Mutex<Vec<Option<Outcome>>> = Mutex::new((0..jobs.len()).map(|_| None).collect());
     std::thread::scope(|scope| {
         for _ in 0..o.threads.min(jobs.len()) {
             scope.spawn(|| loop {
-                let n = next.fetch_add(1, Ordering::Relaxed);
-                let Some(&job) = order.get(n) else { break };
+                // The heaviest match not yet taken whose memory fits the budget beside those
+                // playing (or any, when none is): crowds on a liner hold gigabytes each.
+                let (job, need) = {
+                    let mut board = board.lock().unwrap();
+                    loop {
+                        let mut waiting = false;
+                        let fits = order.iter().copied().find(|&i| {
+                            if board.taken[i] {
+                                return false;
+                            }
+                            waiting = true;
+                            let (ship, _, seats) = &jobs[i];
+                            board.held_mb == 0
+                                || board.held_mb + memory_mb(ship, *seats) <= o.memory_mb
+                        });
+                        if let Some(i) = fits {
+                            let need = memory_mb(&jobs[i].0, jobs[i].2);
+                            board.taken[i] = true;
+                            board.held_mb += need;
+                            break (Some(i), need);
+                        }
+                        if !waiting {
+                            break (None, 0);
+                        }
+                        board = freed.wait(board).unwrap();
+                    }
+                };
+                let Some(job) = job else { break };
                 let (ship, seed, seats) = &jobs[job];
                 let m = play(ship, *seed, *seats, &o);
+                board.lock().unwrap().held_mb -= need;
+                freed.notify_all();
                 let finished = done.fetch_add(1, Ordering::Relaxed) + 1;
                 let status = if let Some(why) = &m.skipped {
                     format!("skipped ({why})")
@@ -1332,11 +1538,12 @@ fn main() {
                         .collect::<Vec<_>>()
                         .join(" ");
                     format!(
-                        "{} at {:.0} s, winner {}, {:.0} s wall {}",
+                        "{} at {:.0} s, winner {}, {:.0} s wall, {} {}",
                         if m.over { "over" } else { "UNENDED" },
                         m.ticks as f64 / Ticks::RATE as f64,
                         m.winner,
                         m.wall_s,
+                        m.memory.text(),
                         counts
                     )
                 };

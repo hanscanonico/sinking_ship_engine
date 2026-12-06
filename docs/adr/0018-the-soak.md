@@ -27,6 +27,12 @@ it.
      angle may pin it against her side, as Movement means it to).
    - tick times: median, p99 and worst per match, each worst tick split into the sim, the
      bots' frames and the bots' reading of the snapshot, with its slowest seat and its events.
+   - memory: the soak's own global allocator counts each thread's live bytes, and a match lives
+     and dies on its thread, so its memory once loaded, at its most and at its end is in the
+     report. More than 4 MB still held once the match is dropped is a hard **leak**.
+4. **A memory budget** (`--memory-gb`, 8 by default): a worker takes the heaviest match not
+   yet taken whose rough size (`memory_mb`, by ship and seats) fits beside those playing, so a
+   sweep never plays ten liner crowds at once.
 3. **`report.md` and `report.json`** in `--out` (`soak-out/`, ignored by git). Exit code 1 on
    any panic or hard violation. `--trace FROM..TO --trace-seats a,b` prints each seat's state,
    intent and input per tick, to follow a finding.
@@ -56,13 +62,27 @@ All 8 ships of the fleet (the test-only `flat_deck` is not one), seeds 1–10, 8
   (`sim::ai`, held to the goldens): a bot hunting a seat on the far side of a wall walks into
   it, a bot whose way to its refuge or a bonus runs through a crowd waits behind it. They match
   the reference's logic line for line and are left as they are.
+- **Memory, not a leak.** The first full sweep reached 15 GB at 59 of 160 matches. Every match
+  frees what it made once dropped (under 0.5 MB kept, the outcome's own strings; 36 small
+  matches in a row on one thread stay at 12–21 MB), and the process grew because the heaviest
+  ten matches, the Titanic crowds, all played at once and each holds more the longer it runs.
+  A Titanic match: her shapes (the config's `ShapeStock`, her faces, frames and pieces as she
+  breaks and tumbles) 87 MB loaded and 250 MB by her end; each bot's floors, its own copy of
+  her decks' walk graph and `Surfaces` (ADR 0005, ADR 0010), about 7 MB loaded and 15 MB once
+  she has broken; the input log, 28 bytes a seat a tick. So 8 seats are 140 MB loaded and
+  440–690 MB by her end, 64 seats 590 MB loaded, 780–990 MB by 400 s and 1.8–2.9 GB by her
+  end. The sim alone with 64
+  idle seats grows 68 MB in 400 s. Per-bot copies are how the bots stay independent of each
+  other (ADR 0005), so they stay; the soak gained the budget above.
 
 ## Consequences
 
 - `cargo run --release -p bots --example soak -- --quick` (5 small ships, seeds 1–4, 8 seats)
   takes about 10 s on 20 threads; the default (every ship, seeds 1–3, 8 seats) 3 to 5 minutes,
-  a Titanic's 900–1,200 s of match the longest. A 64-seat Titanic plays in turn at 15–25 ms a
-  tick, so a crowd sweep takes most of an hour on 20 threads.
+  a Titanic's 900–1,400 s of match the longest. Every ship at seeds 1–10 and 8 seats takes
+  about 5 minutes. A 64-seat Titanic plays in turn at about 21 ms a tick, 12 minutes of wall
+  time a match, and holds up to 3 GB: within the default 8 GB budget two play at once, so
+  the full sweep (`--seats 8,64`) takes over an hour. Use `--memory-gb` to fit the machine.
 - The remaining spike when she parts is the first bot's build of her pieces' graphs (0.2–0.6 s).
   A `ShapeWarmer` run ahead of the match (C#'s MatchLoop did) would take it off the tick; the
   game does not run one yet.

@@ -31,7 +31,7 @@ it tick by tick. ADR 0018.
 
 ```sh
 cargo run --release -p bots --example soak -- --quick      # ~10 s; writes soak-out/report.md, exits 1 on a hard finding
-cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (most of an hour)
+cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
