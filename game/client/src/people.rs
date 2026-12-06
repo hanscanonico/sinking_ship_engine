@@ -20,6 +20,8 @@
 //! piece, where who shoved it last stands and which shove coming is nearest it. A swimmer in the
 //! open rides the sea's swell as it is drawn (`swell`), at the clock the sea is drawn at.
 //!
+//! A hand's braces are laid onto his shirt as his figure is loaded (`straps`, ADR 0032).
+//!
 //! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
 //!
 //! Round the figures near the eye (`people_fx`, ADR 0030): a swimmer's wake, its strokes'
@@ -302,8 +304,8 @@ pub struct Crowd {
 
 /// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
 /// (PART_LOD1) of a part it wears, and each part it wears that has none as it is — a cap, a
-/// hat, a pair of braces (SeatFigure's LODGroup).
-fn worn_parts(figure: &Figure, look: &FigureLook) -> (Vec<usize>, Vec<usize>) {
+/// hat (SeatFigure's LODGroup). The braces' thinned mesh is made at load (`straps`).
+pub(crate) fn worn_parts(figure: &Figure, look: &FigureLook) -> (Vec<usize>, Vec<usize>) {
     let names: Vec<&str> = figure.parts.iter().map(|p| p.name.as_str()).collect();
     let mut near = Vec::new();
     let mut far = Vec::new();
@@ -621,12 +623,15 @@ pub struct People {
 impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
-        let (library, _) = load_or_bake_figures(
+        let (mut library, _) = load_or_bake_figures(
             &figure_paths(),
             &default_cache_dir(),
             BakeOptions::default(),
         )
         .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+        for baked in &mut library.figures {
+            crate::straps::lay_braces(&mut baked.figure);
+        }
         let gpu = library.upload(r, |_, _| true);
         let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
         let crowd = Crowd::new(figures, seats, rules.clone());
@@ -1522,7 +1527,15 @@ pub(crate) mod tests {
             BakeOptions::default(),
         )
         .unwrap();
-        let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
+        let figures: Vec<Figure> = library
+            .figures
+            .into_iter()
+            .map(|f| {
+                let mut figure = f.figure;
+                crate::straps::lay_braces(&mut figure);
+                figure
+            })
+            .collect();
         let seats = 128;
         // A crowd on a deck 60 m by 24 m, a seat every 1.25 m or so, the eye at one end.
         let mut stands = Vec::new();

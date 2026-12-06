@@ -41,6 +41,7 @@ mod prop_models;
 mod results;
 mod sinking;
 mod spray;
+mod straps;
 mod ui_look;
 mod veil;
 mod view;
