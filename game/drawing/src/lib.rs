@@ -10,6 +10,7 @@ pub mod axes;
 pub mod boat_fittings;
 pub mod body_run;
 pub mod bodywork;
+pub mod cabin_fittings;
 pub mod cell_shapes;
 pub mod cornices;
 pub mod cover;

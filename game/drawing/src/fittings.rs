@@ -387,7 +387,7 @@ pub fn facing(at: Vec3, outward: Vec3, up: Vec3) -> Mat4 {
 /// The fittings of a layout of hers: what each family set down into them.
 pub struct Fittings<'a> {
     kit: &'a dyn Kit,
-    layout: &'a ShipLayout,
+    layout: &'a Arc<ShipLayout>,
     indoors: Option<Indoors<'a>>,
     /// The family what is set down now is told to (ShipFittings).
     pub family: &'static str,
@@ -416,7 +416,11 @@ pub struct Fittings<'a> {
 impl<'a> Fittings<'a> {
     /// The fittings of a layout of hers, sorting indoors or out by the sorting given (none:
     /// all outdoors).
-    pub fn new(kit: &'a dyn Kit, layout: &'a ShipLayout, indoors: Option<Indoors<'a>>) -> Self {
+    pub fn new(
+        kit: &'a dyn Kit,
+        layout: &'a Arc<ShipLayout>,
+        indoors: Option<Indoors<'a>>,
+    ) -> Self {
         Self {
             kit,
             layout,
@@ -439,6 +443,11 @@ impl<'a> Fittings<'a> {
     }
 
     pub fn layout(&self) -> &'a ShipLayout {
+        self.layout
+    }
+
+    /// Her layout, shared: what her rooms' walls hold (RoomWalls).
+    pub fn shared(&self) -> &'a Arc<ShipLayout> {
         self.layout
     }
 
@@ -834,7 +843,7 @@ pub fn stretched(
     let mut drawn = 0;
     let mut face: Vec<Corner> = Vec::with_capacity(8);
     let mut kept: Vec<Corner> = Vec::with_capacity(8);
-    for triangle in corners.chunks_exact(3) {
+    for triangle in corners.as_chunks::<3>().0 {
         let (a, b, c) = (
             triangle[0] as usize,
             triangle[1] as usize,
