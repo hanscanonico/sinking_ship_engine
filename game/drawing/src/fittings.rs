@@ -28,6 +28,7 @@
 
 use crate::paint::Finish;
 use glam::{Mat4, Vec2, Vec3, Vec4};
+use sim::brawl_rules::BrawlRules;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use std::borrow::Cow;
@@ -407,6 +408,9 @@ pub struct Fittings<'a> {
     kit: &'a dyn Kit,
     layout: &'a Arc<ShipLayout>,
     indoors: Option<Indoors<'a>>,
+    /// The match's rules her rigging keeps a body clear by (RigFittings): None, and she is not
+    /// rigged.
+    rules: Option<&'a BrawlRules>,
     /// The family what is set down now is told to (ShipFittings).
     pub family: &'static str,
     pub placements: Vec<Placement>,
@@ -443,6 +447,7 @@ impl<'a> Fittings<'a> {
             kit,
             layout,
             indoors,
+            rules: None,
             family: "",
             placements: Vec::new(),
             quads: Vec::new(),
@@ -477,12 +482,25 @@ impl<'a> Fittings<'a> {
         self.indoors.clone()
     }
 
+    /// These fittings, told the match's rules her rigging keeps a body clear by (RigFittings,
+    /// which Unity handed them apart): fittings beside these and apart are told them too.
+    pub fn with_rules(mut self, rules: &'a BrawlRules) -> Self {
+        self.rules = Some(rules);
+        self
+    }
+
+    /// The match's rules these fittings were told (`with_rules`); None for none.
+    pub fn rules(&self) -> Option<&'a BrawlRules> {
+        self.rules
+    }
+
     /// Fittings of the same layout and kit, empty, for a family of hers to be dressed into on a
     /// worker of its own and appended here after (`append`, ShipFittings): sorting indoors or
     /// out with the sorting given, and given the leaves set down here so far to keep clear of,
     /// which `append` does not take again.
     pub fn beside(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = Fittings::new(self.kit, self.layout, indoors);
+        beside.rules = self.rules;
         beside.leaves.extend_from_slice(&self.leaves);
         beside.leaves_at.extend_from_slice(&self.leaves_at);
         beside.leaves_given = self.leaves.len();
@@ -503,6 +521,7 @@ impl<'a> Fittings<'a> {
     pub fn apart(&mut self, name: &str) -> &mut Fittings<'a> {
         if !self.apart.contains_key(name) {
             let mut apart = Fittings::new(self.kit, self.layout, self.indoors.clone());
+            apart.rules = self.rules;
             apart.family = self.family;
             self.apart.insert(name.to_owned(), apart);
         }

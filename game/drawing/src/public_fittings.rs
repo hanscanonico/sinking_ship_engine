@@ -21,9 +21,8 @@
 //! left to her deckhead's own beams. Drawn only (D6).
 //!
 //! Ported against Unity's: rooms are held by their index in her layout. Her lamps are C3's
-//! (`LampPlaces.All`): `placements` takes them as a callback ([`Lamps`]); `dress` has none until
-//! C3's `LampPlaces` lands, so her chandeliers wait on it and her café's baskets keep clear of
-//! no lamp.
+//! (`LampPlaces.All`): `placements` takes them as a callback ([`Lamps`]), which `dress` gives it
+//! from `lamp_places` ([`hung`]).
 
 use crate::axes;
 use crate::cabin_fittings::{self, Pane, PICTURE};
@@ -191,6 +190,21 @@ pub struct Placed {
 /// The lamps hung in a room of hers, by its index (C3's `LampPlaces.All`).
 pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
 
+/// The lamps hung in each room of hers, by its index, as `dress` gives `placements` them: C3's
+/// `lamp_places::all`, of no cells, over her platforms and blockers indexed once first asked
+/// (Unity's `LampIndex`, `LampPlaces.Overhead`).
+pub fn hung(layout: &ShipLayout) -> impl Fn(usize) -> Vec<Hung> + '_ {
+    let overhead = std::sync::OnceLock::new();
+    move |room| {
+        crate::lamp_places::all(
+            layout,
+            &layout.rooms[room],
+            None,
+            Some(overhead.get_or_init(|| crate::lamp_places::Overhead::new(layout))),
+        )
+    }
+}
+
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -205,11 +219,12 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        // TODO(C3): her lamps from LampPlaces.All, for her chandeliers and her café's baskets.
+        // Her lamps, for her chandeliers and her café's baskets.
+        let lamps = hung(layout);
         placements(
             layout,
             sorting,
-            None,
+            Some(&lamps),
             Some(fittings.leaves()),
             Some(fittings.leaves_at()),
         )

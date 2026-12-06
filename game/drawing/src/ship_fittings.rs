@@ -10,8 +10,10 @@
 //! `dress` sets down in turn. The client runs that fan-out on `shoal_jobs` through
 //! `dress_beside`'s `spread`.
 //!
-//! Families not yet ported here (StairFittings is C1's; the rest are C2's still to come) are
-//! left out of `FAMILIES` and named in `TO_COME`.
+//! Her rigging (`rig_fittings`) is the last family: Unity dressed it apart, after the rest, by
+//! the match's rules; here it reads them off the fittings (`Fittings::with_rules`), and she is
+//! not rigged where they were given none. Every family of Unity's is ported (`TO_COME` is
+//! empty).
 
 use crate::fittings::Fittings;
 
@@ -33,8 +35,8 @@ const fn family(name: &'static str, dress: fn(&mut Fittings), keeps: bool) -> Fa
     }
 }
 
-/// Her families after her doors, in the order they are set down (those ported so far).
-pub const FAMILIES: [Family; 19] = [
+/// Her families after her doors, in the order they are set down, her rigging last.
+pub const FAMILIES: [Family; 21] = [
     family("StairFittings", crate::stair_fittings::dress, false),
     family("PortFittings", crate::port_fittings::dress, true),
     family("HullGear", crate::hull_gear::dress, false),
@@ -50,14 +52,16 @@ pub const FAMILIES: [Family; 19] = [
     family("DeckFittings", crate::deck_fittings::dress, false),
     family("MooringFittings", crate::mooring_fittings::dress, false),
     family("MachineryFittings", crate::machinery_fittings::dress, false),
+    family("SteamLines", crate::steam_lines::dress, false),
     family("EngineGratings", crate::engine_gratings::dress, false),
     family("HoldFittings", crate::hold_fittings::dress, false),
     family("LowerFittings", crate::lower_fittings::dress, false),
     family("VehicleFittings", crate::vehicle_fittings::dress, false),
+    family("RigFittings", crate::rig_fittings::dress_by_rules, false),
 ];
 
 /// Unity's families, in its order, that `FAMILIES` does not have yet.
-pub const TO_COME: [&str; 2] = ["SteamLines", "RigFittings"];
+pub const TO_COME: [&str; 0] = [];
 
 /// Every family of hers set down in turn, her doors first, each told to its placements.
 pub fn dress(fittings: &mut Fittings) {

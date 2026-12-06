@@ -23,8 +23,8 @@
 //!
 //! Ported against Unity's: rooms and blockers are held by their index in her layout. Her lamps
 //! are C3's (`LampPlaces.All`): `placements` takes them as a callback
-//! ([`public_fittings::Lamps`]); `dress` has none until C3's `LampPlaces` lands, so the Turkish
-//! bath's lanterns wait on it.
+//! ([`public_fittings::Lamps`]), which `dress` gives it from `lamp_places`
+//! (`public_fittings::hung`).
 
 use crate::axes;
 use crate::cabin_fittings::{self, Pane};
@@ -178,11 +178,12 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        // TODO(C3): her lamps from LampPlaces.All, for the Turkish bath's lanterns.
+        // Her lamps, for the Turkish bath's lanterns.
+        let lamps = public::hung(layout);
         placements(
             layout,
             sorting,
-            None,
+            Some(&lamps),
             Some(fittings.leaves()),
             Some(fittings.leaves_at()),
         )
