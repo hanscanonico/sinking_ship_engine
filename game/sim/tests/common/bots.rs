@@ -157,6 +157,70 @@ pub fn walk(
     (passed, crawled)
 }
 
+/// A bot at seat 0 and every other seat idle, stepped as MatchRunner steps them (asked in seat
+/// order, then shown each snapshot and the pose at it): here so that a test can read the bot and
+/// change the sim between ticks, as the C# reads its source and the sim the runner holds.
+pub struct BotMatch {
+    pub sim: MatchSim,
+    pub bot: sim::ai::BotInputSource,
+}
+
+impl BotMatch {
+    /// C#'s `new MatchRunner(sim, { bot, new InputSource(), ... })`: the bot is shown the first
+    /// snapshot.
+    pub fn new(mut sim: MatchSim, profile: Arc<BotProfile>) -> Self {
+        let mut bot = sim::ai::BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
+        let snapshot = sim.snapshot();
+        bot.observe(&snapshot, &sim.pose());
+        BotMatch { sim, bot }
+    }
+
+    /// MatchRunner.Step.
+    pub fn step(&mut self) {
+        if self.sim.is_over() {
+            return;
+        }
+
+        let tick = self.sim.state.tick;
+        let mut frames = vec![None; self.sim.config.seats as usize];
+        frames[0] = self.bot.next_frame(tick);
+        self.sim.step(&frames);
+        let snapshot = self.sim.snapshot();
+        self.bot.observe(&snapshot, &self.sim.pose());
+    }
+
+    /// The bot's seat.
+    pub fn seat(&self) -> &sim::PlayerState {
+        &self.sim.state.seats[0]
+    }
+
+    /// MatchRunner.Run.
+    pub fn run(&mut self, ticks: i32) {
+        for _ in 0..ticks {
+            self.step();
+        }
+    }
+
+    /// Steps up to so many seconds, until done says so; whether it did.
+    pub fn until(&mut self, seconds: f64, mut done: impl FnMut(&MatchSim) -> bool) -> bool {
+        for _ in 0..Ticks::from_seconds(seconds) {
+            self.step();
+            if done(&self.sim) {
+                return true;
+            }
+        }
+
+        false
+    }
+}
+
+/// TestData.Bot(tier): a tier's profile, loaded anew.
+pub fn tier(name: &str) -> BotProfile {
+    BotProfile::for_tier(&deck::root(), name)
+        .unwrap()
+        .unwrap_or_else(|| panic!("the {name} bot"))
+}
+
 /// TestData.Bot: the normal bot's profile, loaded anew.
 pub fn bot() -> Arc<BotProfile> {
     Arc::new(

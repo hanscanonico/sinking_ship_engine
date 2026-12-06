@@ -428,6 +428,12 @@ impl BotBrain {
         self.replans
     }
 
+    /// What it knows of the props aboard: for the tests that read it (C#'s reflection on `_props`).
+    #[doc(hidden)]
+    pub fn props(&self) -> &BotProps {
+        &self.props
+    }
+
     pub fn decide(&mut self, view: &mut BotView, tick: i32) -> InputFrame {
         if view.is_empty() {
             return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, 0);

@@ -7,54 +7,15 @@ mod common;
 
 use std::sync::Arc;
 
+use common::bots::BotMatch as Duel;
 use common::bots::{self, bot, flooded};
 use common::{deck, sims, sinking};
 use indexmap::IndexMap;
-use sim::ai::{BotInputSource, BotProfile, WalkGraph};
-use sim::input_source::InputSource;
-use sim::player_state::{PlayerBody, PlayerState};
+use sim::ai::WalkGraph;
+use sim::player_state::PlayerBody;
 use sim::{MatchSim, Ticks, Vec3};
 
 const SEED: i64 = 1701;
-
-/// A bot at seat 0 and an idle seat 1, stepped as MatchRunner steps them (asked in seat order,
-/// shown each snapshot and the pose at it) — here so that the test can read the bot's brain
-/// between ticks, as the C# reads its source's.
-struct Duel {
-    sim: MatchSim,
-    bot: BotInputSource,
-}
-
-impl Duel {
-    fn new(mut sim: MatchSim, profile: Arc<BotProfile>) -> Self {
-        let mut bot = BotInputSource::new(0, profile, Arc::clone(&sim.config), None);
-        let snapshot = sim.snapshot();
-        InputSource::observe(&mut bot, &snapshot, &sim.pose());
-        Duel { sim, bot }
-    }
-
-    fn step(&mut self) {
-        if self.sim.is_over() {
-            return;
-        }
-
-        let tick = self.sim.state.tick;
-        let frame = InputSource::next_frame(&mut self.bot, tick);
-        self.sim.step(&[frame, None]);
-        let snapshot = self.sim.snapshot();
-        InputSource::observe(&mut self.bot, &snapshot, &self.sim.pose());
-    }
-
-    fn run(&mut self, ticks: i32) {
-        for _ in 0..ticks {
-            self.step();
-        }
-    }
-
-    fn seat(&self) -> &PlayerState {
-        &self.sim.state.seats[0]
-    }
-}
 
 /// Settled by the head, the lower deck under the sea and the main deck still dry: a bot shoved
 /// down the aft stair into the flooded corridor swims back to the stair it came down and up it,
