@@ -238,7 +238,7 @@ impl SpritesGpu {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         eye: Vec3,
-        views: &[&wgpu::TextureView],
+        views: &[Option<&wgpu::TextureView>],
     ) {
         sorted(&self.pending, eye, &mut self.scratch, &mut self.runs);
         if self.scratch.is_empty() {
@@ -256,6 +256,10 @@ impl SpritesGpu {
             if self.groups.len() <= i {
                 self.groups.resize_with(i + 1, || None);
             }
+            // A picture removed is not drawn (ADR 0012).
+            let Some(view) = views.get(i).copied().flatten() else {
+                continue;
+            };
             if self.groups[i].is_none() {
                 self.groups[i] = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("sprites"),
@@ -267,7 +271,7 @@ impl SpritesGpu {
                         },
                         wgpu::BindGroupEntry {
                             binding: 1,
-                            resource: wgpu::BindingResource::TextureView(views[i]),
+                            resource: wgpu::BindingResource::TextureView(view),
                         },
                         wgpu::BindGroupEntry {
                             binding: 2,
@@ -279,6 +283,14 @@ impl SpritesGpu {
         }
     }
 
+    /// Forgets the group made for a texture's slot: the texture was removed, and the slot may
+    /// be taken by another.
+    pub fn forget_texture(&mut self, slot: u32) {
+        if let Some(group) = self.groups.get_mut(slot as usize) {
+            *group = None;
+        }
+    }
+
     /// Draws the prepared sprites into the lit pass, after the sky.
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) -> u32 {
         if self.runs.is_empty() {
@@ -287,7 +299,7 @@ impl SpritesGpu {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, frame, &[]);
         for r in &self.runs {
-            if let Some(group) = &self.groups[r.texture.0 as usize] {
+            if let Some(Some(group)) = self.groups.get(r.texture.0 as usize) {
                 pass.set_bind_group(1, group, &[]);
                 pass.draw(0..6, r.start..r.start + r.count);
             }

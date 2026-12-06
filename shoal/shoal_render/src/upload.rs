@@ -3,7 +3,24 @@
 
 use wgpu::util::DeviceExt;
 
-use crate::{GpuMesh, GpuTexture, MeshHandle, Renderer, TextureHandle, Vertex};
+use crate::slots::Room;
+use crate::{
+    GpuMaterial, GpuMesh, GpuTexture, MaterialHandle, MeshData, MeshHandle, MeshSlot, Renderer,
+    TextureHandle, Vertex,
+};
+
+/// Every mesh buffer can be written again (`update_mesh`).
+const MESH_USAGE: wgpu::BufferUsages = wgpu::BufferUsages::COPY_DST;
+
+/// What was added to a renderer between [`Renderer::record_added`] and
+/// [`Renderer::take_added`], less what was removed meanwhile: to free together
+/// ([`Renderer::free_added`]), as a ship's dressing is when another is dressed.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct Added {
+    pub meshes: Vec<MeshHandle>,
+    pub materials: Vec<MaterialHandle>,
+    pub textures: Vec<TextureHandle>,
+}
 
 /// GPU block-compressed texture formats (4x4 blocks of 16 bytes).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -42,23 +59,28 @@ impl Renderer {
         let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("vertices"),
             contents: bytemuck::cast_slice(vertices),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: MESH_USAGE | wgpu::BufferUsages::VERTEX,
         });
         let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("indices"),
             contents: bytemuck::cast_slice(indices),
-            usage: wgpu::BufferUsages::INDEX,
+            usage: MESH_USAGE | wgpu::BufferUsages::INDEX,
         });
-        self.meshes.push(GpuMesh {
-            vertices: vb,
-            indices: ib,
-            first_index: 0,
-            index_count: indices.len() as u32,
-        });
-        self.mesh_triangles.push(indices.len() as u32 / 3);
-        self.mesh_bounds
-            .push(crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos)));
-        MeshHandle(self.meshes.len() as u32 - 1)
+        MeshHandle(self.meshes.insert(MeshSlot {
+            gpu: GpuMesh {
+                vertices: vb,
+                indices: ib,
+                first_index: 0,
+                index_count: indices.len() as u32,
+            },
+            triangles: indices.len() as u32 / 3,
+            bounds: crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos)),
+            room: Room {
+                vertices: vertices.len() as u64,
+                indices: indices.len() as u64,
+                shared: false,
+            },
+        }))
     }
 
     /// Upload one set of corners and several index lists over them, a mesh handle to each —
@@ -69,31 +91,185 @@ impl Renderer {
         let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("part vertices"),
             contents: bytemuck::cast_slice(vertices),
-            usage: wgpu::BufferUsages::VERTEX,
+            usage: MESH_USAGE | wgpu::BufferUsages::VERTEX,
         });
         let all: Vec<u32> = parts.iter().flat_map(|p| p.iter().copied()).collect();
         let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("part indices"),
             contents: bytemuck::cast_slice(&all),
-            usage: wgpu::BufferUsages::INDEX,
+            usage: MESH_USAGE | wgpu::BufferUsages::INDEX,
         });
         let mut first = 0u32;
         let mut handles = Vec::with_capacity(parts.len());
         for part in parts {
-            self.meshes.push(GpuMesh {
-                vertices: vb.clone(),
-                indices: ib.clone(),
-                first_index: first,
-                index_count: part.len() as u32,
+            let slot = self.meshes.insert(MeshSlot {
+                gpu: GpuMesh {
+                    vertices: vb.clone(),
+                    indices: ib.clone(),
+                    first_index: first,
+                    index_count: part.len() as u32,
+                },
+                triangles: part.len() as u32 / 3,
+                bounds: crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)),
+                room: Room {
+                    vertices: vertices.len() as u64,
+                    indices: all.len() as u64,
+                    shared: parts.len() > 1,
+                },
             });
             first += part.len() as u32;
-            self.mesh_triangles.push(part.len() as u32 / 3);
-            self.mesh_bounds.push(crate::cull::mesh_sphere(
-                part.iter().map(|&i| vertices[i as usize].pos),
-            ));
-            handles.push(MeshHandle(self.meshes.len() as u32 - 1));
+            handles.push(MeshHandle(slot));
         }
         handles
+    }
+
+    /// Rewrite a mesh with new corners and indices, its bounds with them: in place while they
+    /// fit its buffers, else into new buffers with room to grow (ADR 0012). For a mesh redrawn
+    /// as things change (her water, her pours). A part of `add_mesh_parts` rewritten takes
+    /// buffers of its own and leaves its fellows as they were. Panics for a mesh removed.
+    pub fn update_mesh(&mut self, mesh: MeshHandle, data: &MeshData) {
+        self.update_mesh_slices(mesh, &data.vertices, &data.indices);
+    }
+
+    /// [`Renderer::update_mesh`] from borrowed slices.
+    pub fn update_mesh_slices(&mut self, mesh: MeshHandle, vertices: &[Vertex], indices: &[u32]) {
+        let device = &self.ctx.device;
+        let queue = &self.ctx.queue;
+        let slot = self
+            .meshes
+            .get_mut(mesh.0)
+            .unwrap_or_else(|| panic!("update_mesh: mesh {} was removed", mesh.0));
+        let rewrite = slot
+            .room
+            .rewrite(vertices.len() as u64, indices.len() as u64);
+        let buffer = |room: u64, size: usize, usage: wgpu::BufferUsages, label| {
+            device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some(label),
+                size: room * size as u64,
+                usage: MESH_USAGE | usage,
+                mapped_at_creation: false,
+            })
+        };
+        if let Some(room) = rewrite.vertices {
+            slot.gpu.vertices = buffer(
+                room,
+                std::mem::size_of::<Vertex>(),
+                wgpu::BufferUsages::VERTEX,
+                "dynamic vertices",
+            );
+        }
+        if let Some(room) = rewrite.indices {
+            slot.gpu.indices = buffer(room, 4, wgpu::BufferUsages::INDEX, "dynamic indices");
+        }
+        if !vertices.is_empty() {
+            queue.write_buffer(&slot.gpu.vertices, 0, bytemuck::cast_slice(vertices));
+        }
+        if !indices.is_empty() {
+            queue.write_buffer(&slot.gpu.indices, 0, bytemuck::cast_slice(indices));
+        }
+        slot.room = slot.room.after(rewrite);
+        slot.gpu.first_index = 0;
+        slot.gpu.index_count = indices.len() as u32;
+        slot.triangles = indices.len() as u32 / 3;
+        slot.bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
+    }
+
+    /// Free a mesh: its buffers go once nothing else holds them (the GPU done with the frames
+    /// that drew it; the other parts of an `add_mesh_parts` removed too), and its handle is
+    /// the next mesh added's. An item drawing it after is skipped (a panic in a debug build).
+    /// Removing it twice does nothing.
+    pub fn remove_mesh(&mut self, mesh: MeshHandle) {
+        self.meshes.remove(mesh.0);
+    }
+
+    /// Free a material, as [`Renderer::remove_mesh`] frees a mesh. Its textures stay.
+    pub fn remove_material(&mut self, material: MaterialHandle) {
+        self.materials.remove(material.0);
+    }
+
+    /// Free a texture, as [`Renderer::remove_mesh`] frees a mesh: the materials made with it
+    /// keep it until they are removed too; sprites of it are no longer drawn. The renderer's
+    /// own defaults cannot be removed.
+    pub fn remove_texture(&mut self, texture: TextureHandle) {
+        assert!(
+            texture != self.default_white && texture != self.default_normal,
+            "remove_texture: the renderer's own default texture"
+        );
+        if self.textures.remove(texture.0).is_some() {
+            self.sprites_gpu.forget_texture(texture.0);
+        }
+    }
+
+    /// Starts noting every mesh, material and texture added (a recording already going starts
+    /// again; recordings do not nest).
+    pub fn record_added(&mut self) {
+        self.meshes.record();
+        self.materials.record();
+        self.textures.record();
+    }
+
+    /// What was added since [`Renderer::record_added`] and is still held; the recording stops.
+    pub fn take_added(&mut self) -> Added {
+        Added {
+            meshes: self
+                .meshes
+                .take_recorded()
+                .into_iter()
+                .map(MeshHandle)
+                .collect(),
+            materials: self
+                .materials
+                .take_recorded()
+                .into_iter()
+                .map(MaterialHandle)
+                .collect(),
+            textures: self
+                .textures
+                .take_recorded()
+                .into_iter()
+                .map(TextureHandle)
+                .collect(),
+        }
+    }
+
+    /// Frees all of a recording. Its owner must not have removed any of it itself since the
+    /// recording was taken: a handle freed and given again would free its new holder.
+    pub fn free_added(&mut self, added: &Added) {
+        for &mesh in &added.meshes {
+            self.remove_mesh(mesh);
+        }
+        for &material in &added.materials {
+            self.remove_material(material);
+        }
+        for &texture in &added.textures {
+            self.remove_texture(texture);
+        }
+    }
+
+    /// How many meshes, materials and textures are held (the renderer's two default textures
+    /// among them): for a game to see what it leaks.
+    pub fn held(&self) -> (usize, usize, usize) {
+        (
+            self.meshes.count(),
+            self.materials.count(),
+            self.textures.count(),
+        )
+    }
+
+    pub(crate) fn mesh_slot(&self, mesh: MeshHandle) -> &MeshSlot {
+        self.meshes
+            .get(mesh.0)
+            .unwrap_or_else(|| panic!("mesh {} was removed", mesh.0))
+    }
+
+    pub(crate) fn mesh_gpu(&self, mesh: MeshHandle) -> &GpuMesh {
+        &self.mesh_slot(mesh).gpu
+    }
+
+    pub(crate) fn material_gpu(&self, material: MaterialHandle) -> &GpuMaterial {
+        self.materials
+            .get(material.0)
+            .unwrap_or_else(|| panic!("material {} was removed", material.0))
     }
 
     /// Upload an RGBA8 texture with its mip chain made beforehand: `mips[0]` is
@@ -185,7 +361,6 @@ impl Renderer {
             );
         }
         let view = texture.create_view(&Default::default());
-        self.textures.push(GpuTexture { view });
-        TextureHandle(self.textures.len() as u32 - 1)
+        TextureHandle(self.textures.insert(GpuTexture { view }))
     }
 }
