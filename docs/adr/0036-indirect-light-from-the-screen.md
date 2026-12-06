@@ -80,6 +80,8 @@ history colour below, which holds last frame's image, not a running sum.
    (`screen::contact_lamp`: of the lamps whose range holds the eye, the one whose light is
    strongest there, candela over distance squared; `CONTACT_LAMP_REACH`), a sample within
    `CONTACT_THICKNESS` behind the depth shadowing it, faded by `CONTACT_FADE` along the march.
+   (Since ADR 0039's amendment its Bayer offset moves on by one each TAA frame, so a still's
+   samples average it.)
    The sun's goes in as the least of it and the cascade shadow; the lamp's on that lamp's light
    alone (`lights.wgsl`'s private `lamp_contact`, matched by position).
 8. **The water's mirror**: `clear.wgsl`'s water traces its reflection through the pyramid

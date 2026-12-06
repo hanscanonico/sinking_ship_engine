@@ -48,7 +48,14 @@ fn fs_contact(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let world = ss_world(uv, d);
     let n = ss_normal(p);
     let zd = ss_view_depth(d);
-    let noise = (f32(bayer4(vec2<u32>(p))) + 0.5) / 16.0;
+    // Where along its steps the pixel's march samples: its place in the Bayer matrix, moved on
+    // by one place each frame of the TAA sequence (`g.clock.y`; 0 without TAA). Each march is a
+    // yes or no at a few points, so an occluder thinner than a step (a finger near the eye) is
+    // met by some pixels' offsets and not their neighbours': held still, that is a stipple TAA
+    // cannot average (lit dots in the shadow, a dithered edge; ADR 0039). Moved on, any 16
+    // frames in a row see every pixel's march at each of the 16 offsets once: a still's 16
+    // samples average them exactly, alike for every pixel.
+    let noise = (f32((bayer4(vec2<u32>(p)) + u32(g.clock.y)) & 15u) + 0.5) / 16.0;
     var sun = 1.0;
     var lamp = 1.0;
     let l = normalize(g.sun_dir.xyz);

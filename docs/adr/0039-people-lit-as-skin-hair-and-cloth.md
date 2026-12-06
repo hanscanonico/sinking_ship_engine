@@ -43,16 +43,16 @@ normal for the offset and bias), or, for light wrapped round a thicker part, `SH
 2 cm toward the light, off the body's own shadow; its contact shadow is not taken.
 
 1. **Skin.** Pre-integrated diffuse after Penner, fitted rather than looked up: each channel
-   wraps `SKIN_WRAP` (red 0.55, green 0.22, blue 0.12) times the spread past the terminator,
+   wraps `SKIN_WRAP` (red 0.42, green 0.18, blue 0.11; was 0.55, 0.22, 0.12) times the spread past the terminator,
    `((n.l + w) / (1 + w))^(1 + w)`: Lambert's at no spread, 1 facing the light, so the skin's
    tone stays its look's. The spread is the curvature (screen-space: the face normal's change
    over the position's) times `SKIN_SPREAD_RADIUS` (8 mm), or the mesh's thinness times
    `SKIN_THIN_SPREAD`, at least `SKIN_SPREAD_LEAST`. Penner's penumbra: the sun's shadow share
-   to the powers `SKIN_PENUMBRA` (0.6, 0.9, 1.0), red bleeding into its edge. Light through
+   to the powers `SKIN_PENUMBRA` (0.78, 0.93, 1.0; was 0.6, 0.9, 1.0), red bleeding into its edge. Light through
    thin parts from behind: the thinness `k` lets `k^SKIN_THROUGH_POWER` (1, 3, 5: Beer–Lambert
    at 100, 300, 500 per metre) through, wrapped `SKIN_THROUGH_WRAP`, times `SKIN_THROUGH`,
-   shadowed as above. Two GGX lobes, `SKIN_SHARP_ROUGH` 0.35 and `SKIN_BROAD_ROUGH`
-   0.6, the sharp `SKIN_SHARP_SHARE` 0.4 of them, over `SKIN_F0` 0.028, both widened by the
+   shadowed as above. Two GGX lobes, `SKIN_SHARP_ROUGH` 0.4 (was 0.35) and `SKIN_BROAD_ROUGH`
+   0.6, the sharp `SKIN_SHARP_SHARE` 0.2 (was 0.4) of them, over `SKIN_F0` 0.028, both widened by the
    geometric specular anti-aliasing. Pores: two octaves of value-noise bumps
    (`SKIN_PORE_CELLS` 2400 across the texture), the normal leant `SKIN_PORE_SLOPE` 0.12 along
    the texture's axes (a cotangent frame from derivatives, no tangent needed), faded out from a
@@ -129,3 +129,48 @@ normal for the offset and bias), or, for light wrapped round a thicker part, `SH
   every figure slot's matter (`figure_look::tests`), the thinness and the comb on made meshes
   and on the man's file, and the thinness's scale against the WGSL (`figure_shading::tests`);
   naga validates `shading_models` in every module it joins (`tests/shaders.rs`).
+
+## Amendment (2026-12-06): the speckled hands, and the skin toned down
+
+**Found.** The first-person hands in the looks (`titanic-dusk` most) showed lit dots inside
+their own shadow and a stippled shadow edge on the fingers, in stills that average 16 TAA
+samples. Of the three suspects:
+
+- the skin's shadow look-ups (`shade_shadow_from`, the far face through a thin part,
+  `SHADE_WRAP_LIFT`): not it. The first-person arms cast nothing into the shadow map
+  (`casts_shadow` false, the eye's own figure hidden; ADR 0037), so no cascade shadow of the hand
+  falls on the hand, and every PCSS look-up's disc is turned anew each sample;
+- the arms' motion: not it for a still, which is the exact average of its unfiltered samples
+  with no reprojection or clip (ADR 0037, 8). In play the arms' last transform and palette are
+  kept (`skinned::upload_palette`); a frame whose figures change (one comes or goes) takes the
+  arms as still for that frame, as every item;
+- the hair's dithered cut: not it; `shade_cutoff` is taken for the hair kind alone.
+
+The hand's self-shadow is the screen's **contact shadow** (ADR 0036, `contact.wgsl`), the only
+shadow it casts on itself. Its march toward the sun samples 16 points over 35 cm (2.2 cm apart
+at High), each a yes or no, set off per pixel by a fixed 4x4 Bayer offset, the same every frame.
+A finger near the eye is about a step thick, so some pixels' offsets meet it and their
+neighbours' miss it, and the same ones on every sample: a still stipple no average takes out
+(lit dots where the march missed, a dithered edge where the hits thin out). Reproduced on WARP
+(rods over a slab casting no map shadow, a low sun): the pattern at 16 samples, gone with the fix.
+
+**Fixed.** The contact march's offset is the pixel's Bayer place moved on by one each frame of the
+TAA sequence (`g.clock.y`, 0 without TAA): any 16 frames in a row see each pixel's march at
+each of the 16 offsets once, so a still averages every pixel's alike (its fraction of the step
+the occluder covers), and in play TAA does. Every contact shadow changes, not only the hands':
+their edges soft where they were stippled at a step's width (rails, feet, small things on a
+deck) and their dots gone. GTAO and the bounce keep their fixed Bayer offsets: they are
+denoised.
+
+**Toned down**, from the lead's look at dusk, toward HDRP's default skin diffusion profile:
+`SKIN_WRAP` in its scattering distances' proportions and less red (0.42, 0.18, 0.11),
+`SKIN_PENUMBRA` (0.78, 0.93, 1.0) a gentler red edge, and less of an oily film: the sharp lobe
+`SKIN_SHARP_SHARE` 0.2 at `SKIN_SHARP_ROUGH` 0.4 (the sky's gloss, at their mix, a touch
+rougher too).
+
+Looks changed: every shot with a contact shadow in it (all the decks and interiors), most where a
+hand or a small thing stands near the eye (`titanic-dusk`, `titanic-deck`, `small-titanic-deck`,
+`steamer-deck`, `tug-deck`, `barque-deck`, `freighter-deck`, `ferry-car-deck`); every person's
+skin a little less red at its terminator and less glossy (those and `titanic-near-seat`,
+`titanic-crowd`, `titanic-smoking`, `titanic-engine-room`, `trawler-hold`, `steamer-late`,
+`titanic-outside-sinking`).
