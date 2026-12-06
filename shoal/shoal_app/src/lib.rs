@@ -2,14 +2,18 @@
 //!
 //! A game implements [`Game`]; [`run`] opens the window, makes the [`Renderer`] on the discrete
 //! GPU and calls the game: `tick` at a fixed rate (the sim's 30 Hz), `frame` once per display
-//! frame with how far the next tick has come, so drawing can interpolate.
+//! frame with how far the next tick has come, so drawing can interpolate. Frames wait on the
+//! screen (vsync) or not, and may be capped to a rate ([`FramePacer`]): both set in
+//! [`AppConfig`] and changed at run time through [`Ctx`].
 
 pub mod input;
+pub mod pacing;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 pub use input::Input;
+pub use pacing::FramePacer;
 use shoal_render::{GpuContext, Renderer};
 use winit::application::ApplicationHandler;
 pub use winit::event::MouseButton;
@@ -29,6 +33,7 @@ pub struct Ctx<'a> {
     pub time: f64,
     exit: &'a mut bool,
     grab: &'a mut Option<bool>,
+    pacer: &'a mut FramePacer,
 }
 
 impl Ctx<'_> {
@@ -38,6 +43,15 @@ impl Ctx<'_> {
     /// Capture (hide and lock) the mouse for mouse-look, or give it back.
     pub fn grab_cursor(&mut self, grab: bool) {
         *self.grab = Some(grab);
+    }
+    /// Frames wait on the screen's refresh (vsync), or are shown as soon as drawn.
+    pub fn set_vsync(&mut self, vsync: bool) {
+        self.renderer.set_vsync(vsync);
+    }
+    /// Frames at most `max_fps` a second (slept for before a frame that would come early);
+    /// `None` for no cap.
+    pub fn set_max_fps(&mut self, max_fps: Option<f64>) {
+        self.pacer.set_max_fps(max_fps);
     }
 }
 
@@ -60,6 +74,10 @@ pub struct AppConfig {
     /// Quit after this many frames (smoke tests and benchmarks).
     pub max_frames: Option<u64>,
     pub fullscreen: bool,
+    /// Frames wait on the screen's refresh ([`Ctx::set_vsync`] changes it).
+    pub vsync: bool,
+    /// Frames at most so many a second; `None` for no cap ([`Ctx::set_max_fps`]).
+    pub max_fps: Option<f64>,
 }
 
 impl Default for AppConfig {
@@ -71,6 +89,8 @@ impl Default for AppConfig {
             tick_hz: 30.0,
             max_frames: None,
             fullscreen: false,
+            vsync: true,
+            max_fps: None,
         }
     }
 }
@@ -107,6 +127,7 @@ struct App<G: Game> {
     exit: bool,
     initialised: bool,
     times: FrameTimes,
+    pacer: FramePacer,
 }
 
 impl<G: Game> App<G> {
@@ -122,6 +143,7 @@ impl<G: Game> App<G> {
             time: self.start.elapsed().as_secs_f64(),
             exit: &mut self.exit,
             grab: &mut grab,
+            pacer: &mut self.pacer,
         };
         f(&mut self.game, &mut ctx);
         if let Some(g) = grab {
@@ -131,6 +153,10 @@ impl<G: Game> App<G> {
     }
 
     fn step(&mut self) {
+        let wait = self.pacer.wait(Instant::now());
+        if !wait.is_zero() {
+            std::thread::sleep(wait);
+        }
         let now = Instant::now();
         let dt = (now - self.last).as_secs_f64().min(0.25);
         self.last = now;
@@ -186,7 +212,9 @@ impl<G: Game> ApplicationHandler for App<G> {
         let size = window.inner_size();
         let ctx = GpuContext::new(Some(window.clone().into()));
         println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
-        self.renderer = Some(Renderer::new(ctx, size.width, size.height));
+        let mut renderer = Renderer::new(ctx, size.width, size.height);
+        renderer.set_vsync(self.config.vsync);
+        self.renderer = Some(renderer);
         window.request_redraw();
         self.window = Some(window);
         self.start = Instant::now();
@@ -231,6 +259,7 @@ impl<G: Game> ApplicationHandler for App<G> {
 /// Run `game` until the window closes. Returns the frame times seen.
 pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
     let el = EventLoop::new().expect("event loop");
+    let pacer = FramePacer::new(config.max_fps);
     let mut app = App {
         config,
         game,
@@ -244,6 +273,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
         exit: false,
         initialised: false,
         times: FrameTimes::default(),
+        pacer,
     };
     el.run_app(&mut app).expect("run");
     // Let the GPU finish before the device drops (avoids teardown races in drivers).

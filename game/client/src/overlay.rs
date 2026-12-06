@@ -6,6 +6,7 @@
 //! The UI is built on the CPU ([`Overlay::build`]); its renderer is made on the first frame
 //! drawn, for the target's format.
 
+use crate::bindings::KeyInput;
 use crate::flow::{Flow, Press, State};
 use crate::hud;
 use crate::match_loop::Shown;
@@ -36,7 +37,19 @@ pub struct Heard {
     pub quit: bool,
     /// The primary button is held with the pointer free: a click on the world takes it.
     pub click: bool,
+    /// The keys and mouse buttons pressed this frame: a key's row waiting binds the first
+    /// that may be bound, and the pause answers to its key as bound.
+    pub pressed: Vec<KeyInput>,
 }
+
+/// The mouse buttons a key's row may hear.
+const BUTTONS: [shoal_app::MouseButton; 5] = [
+    shoal_app::MouseButton::Left,
+    shoal_app::MouseButton::Right,
+    shoal_app::MouseButton::Middle,
+    shoal_app::MouseButton::Back,
+    shoal_app::MouseButton::Forward,
+];
 
 impl Heard {
     /// What the window's input says this frame.
@@ -63,6 +76,18 @@ impl Heard {
             again: pressed(&[KeyCode::KeyR]),
             quit: pressed(&[KeyCode::KeyQ]),
             click: left && !input.grabbed,
+            pressed: {
+                let mut pressed: Vec<KeyInput> = input.pressed_keys().map(KeyInput::Key).collect();
+                // Several at once (rare): the same one each run.
+                pressed.sort_by_key(|k| format!("{k:?}"));
+                pressed.extend(
+                    BUTTONS
+                        .iter()
+                        .filter(|b| input.mouse_pressed(**b))
+                        .map(|b| KeyInput::Mouse(*b)),
+                );
+                pressed
+            },
         }
     }
 }
@@ -162,12 +187,25 @@ impl Overlay {
                 self.credits_scroll = 0.0;
             }
         }
+        // While a key's row waits, the key or click heard is the row's, not the screen's:
+        // only Back (Escape) still reaches it, to stop the wait.
+        let listening = view.flow.is_some_and(|flow| {
+            matches!(flow.state(), State::Settings { .. })
+                && flow.settings_menu().rebinding.is_some()
+        });
         let input = shoal_ui::Input {
             mouse: heard
                 .mouse
                 .map(|(x, y)| Vec2::new(x as f32, y as f32) / scale),
-            mouse_down: heard.mouse_down,
-            nav: heard.nav,
+            mouse_down: heard.mouse_down && !listening,
+            nav: if listening {
+                Nav {
+                    back: heard.nav.back,
+                    ..Nav::default()
+                }
+            } else {
+                heard.nav
+            },
         };
         let look = &self.look;
         let mut ui = self.ctx.begin(size, scale, input);
@@ -229,6 +267,11 @@ impl Overlay {
                     {
                         presses.push(Press::Settings(input));
                     }
+                    if listening {
+                        if let Some(key) = heard.pressed.iter().find(|k| k.bindable()) {
+                            presses.push(Press::Bind(*key));
+                        }
+                    }
                 }
                 State::Paused => {
                     if let Some(choice) =
@@ -246,7 +289,8 @@ impl Overlay {
                             presses.push(Press::Results(press));
                         }
                     }
-                    if heard.escape {
+                    let pause = flow.bindings().keys_of("pause");
+                    if heard.escape || heard.pressed.iter().any(|k| pause.contains(k)) {
                         presses.push(Press::PauseKey);
                     } else if heard.click {
                         presses.push(Press::Click);

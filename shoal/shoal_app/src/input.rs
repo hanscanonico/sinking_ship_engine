@@ -12,6 +12,7 @@ pub struct Input {
     pressed_frame: HashSet<KeyCode>,
     buttons: HashSet<u8>,
     buttons_pressed_tick: HashSet<u8>,
+    buttons_pressed_frame: HashSet<u8>,
     /// Raw mouse motion since the last frame (only meaningful while grabbed).
     pub mouse_delta: (f64, f64),
     pub scroll: f32,
@@ -53,6 +54,14 @@ impl Input {
     pub fn mouse_pressed_tick(&self, b: MouseButton) -> bool {
         self.buttons_pressed_tick.contains(&button_id(b))
     }
+    /// Pressed since the last frame (a key being bound, the menus).
+    pub fn mouse_pressed(&self, b: MouseButton) -> bool {
+        self.buttons_pressed_frame.contains(&button_id(b))
+    }
+    /// The keys pressed since the last frame, in no order (a key being bound).
+    pub fn pressed_keys(&self) -> impl Iterator<Item = KeyCode> + '_ {
+        self.pressed_frame.iter().copied()
+    }
 
     pub(crate) fn window_event(&mut self, ev: &WindowEvent) {
         match ev {
@@ -86,6 +95,7 @@ impl Input {
                     ElementState::Pressed => {
                         self.buttons.insert(id);
                         self.buttons_pressed_tick.insert(id);
+                        self.buttons_pressed_frame.insert(id);
                     }
                     ElementState::Released => {
                         self.buttons.remove(&id);
@@ -126,6 +136,7 @@ impl Input {
 
     pub(crate) fn end_frame(&mut self) {
         self.pressed_frame.clear();
+        self.buttons_pressed_frame.clear();
         self.mouse_delta = (0.0, 0.0);
         self.scroll = 0.0;
         self.typed.clear();

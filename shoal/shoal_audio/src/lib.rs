@@ -20,6 +20,7 @@
 //!   to the mixer's rate when loaded.
 //! - [`mixer()`] makes a [`Controller`] / [`Mixer`] pair; [`Mixer::render`] pulls samples
 //!   directly, which is how the mixer is tested.
+//! - The mix leaves through a master [`Limiter`]: no sum of voices clips.
 //! - [`AudioEngine`] runs the mixer on a device or the silent backend and derefs to its
 //!   [`Controller`].
 
@@ -27,11 +28,13 @@
 
 mod clip;
 mod engine;
+mod limiter;
 mod mixer;
 mod spatial;
 
 pub use clip::{Clip, Format};
 pub use engine::{AudioEngine, EngineConfig, SILENT_ENV};
+pub use limiter::{Limiter, LIMIT_CEILING, LIMIT_RELEASE};
 pub use mixer::{
     mixer, Bus, Controller, Mixer, MixerConfig, MixerStats, OutputSample, StatsSnapshot, VoiceId,
     VoiceParams, BLOCK_FRAMES, MIN_STOP_FADE,

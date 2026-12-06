@@ -450,7 +450,7 @@ impl Renderer {
                     .get_default_config(&ctx.adapter, width, height)
                     .expect("surface config");
                 config.format = format;
-                config.present_mode = wgpu::PresentMode::AutoVsync;
+                config.present_mode = present_mode(true);
                 config.desired_maximum_frame_latency = 2;
                 surface.configure(device, &config);
                 (Some(config), format)
@@ -1182,6 +1182,26 @@ impl Renderer {
                 },
             ],
         })
+    }
+
+    /// Whether frames wait on the screen's refresh (vsync), or are shown as soon as drawn
+    /// (`AutoNoVsync`: mailbox or immediate where the surface has them, else still fifo).
+    /// Nothing for an offscreen renderer.
+    pub fn set_vsync(&mut self, vsync: bool) {
+        let mode = present_mode(vsync);
+        if let (Some(surface), Some(config)) = (&self.ctx.surface, &mut self.surface_config) {
+            if config.present_mode != mode {
+                config.present_mode = mode;
+                surface.configure(&self.ctx.device, config);
+            }
+        }
+    }
+
+    /// Whether frames wait on the screen's refresh: true offscreen.
+    pub fn vsync(&self) -> bool {
+        self.surface_config
+            .as_ref()
+            .is_none_or(|c| c.present_mode == wgpu::PresentMode::AutoVsync)
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -2559,6 +2579,15 @@ fn mip_chain(width: u32, height: u32, rgba: &[u8], srgb: bool) -> Vec<(u32, u32,
         h = nh;
     }
     out
+}
+
+/// The present mode for vsync on or off.
+fn present_mode(vsync: bool) -> wgpu::PresentMode {
+    if vsync {
+        wgpu::PresentMode::AutoVsync
+    } else {
+        wgpu::PresentMode::AutoNoVsync
+    }
 }
 
 #[cfg(test)]

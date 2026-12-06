@@ -1,0 +1,218 @@
+//! The settings as the window applies them (the Unity game's GameSettings.Apply and its
+//! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
+//! cap. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
+//! the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
+
+use drawing::dusk::{self, TimeOfDay};
+use shell::GameSettings;
+use shoal_render::Lighting;
+
+use crate::match_loop::PITCH_LIMIT;
+
+/// How far the free camera may look up or down, radians.
+pub const FLY_PITCH_LIMIT: f32 = 1.5;
+
+/// The mouse's look as the settings have it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Look {
+    /// Radians the view turns a mouse count.
+    pub turn: f64,
+    /// The mouse's up is the view's down.
+    pub invert_y: bool,
+}
+
+impl Default for Look {
+    fn default() -> Self {
+        Look::of(&GameSettings::default())
+    }
+}
+
+impl Look {
+    /// The look of the settings.
+    pub fn of(settings: &GameSettings) -> Look {
+        Look {
+            turn: settings.mouse_radians(),
+            invert_y: settings.invert_y,
+        }
+    }
+
+    /// How far up the view turns for the mouse moved `dy` counts down the screen.
+    fn up(&self, dy: f64) -> f64 {
+        let up = -dy * self.turn;
+        if self.invert_y {
+            -up
+        } else {
+            up
+        }
+    }
+
+    /// The seat's look turned by the mouse moved (`dx` right, `dy` down, counts): its yaw
+    /// (round her up, radians, kept to a turn) and its pitch (kept to [`PITCH_LIMIT`]).
+    pub fn turned(&self, yaw: f64, pitch: f64, (dx, dy): (f64, f64)) -> (f64, f64) {
+        (
+            (yaw + dx * self.turn).rem_euclid(std::f64::consts::TAU),
+            (pitch + self.up(dy)).clamp(-PITCH_LIMIT, PITCH_LIMIT),
+        )
+    }
+
+    /// The free camera's yaw and pitch (Shoal's: yaw round +Y from -Z) turned by the mouse.
+    pub fn flown(&self, yaw: f32, pitch: f32, (dx, dy): (f64, f64)) -> (f32, f32) {
+        (
+            yaw - (dx * self.turn) as f32,
+            (pitch + self.up(dy) as f32).clamp(-FLY_PITCH_LIMIT, FLY_PITCH_LIMIT),
+        )
+    }
+}
+
+/// Vsync, and the frame cap (`None` for none), as the settings have them.
+pub fn pacing(settings: &GameSettings) -> (bool, Option<f64>) {
+    let cap = (settings.max_fps > 0).then_some(settings.max_fps as f64);
+    (settings.vsync, cap)
+}
+
+/// The sun of the time of day (`drawing::dusk::sky`), or of `--sun`; nudged by hand.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Sun {
+    /// The time of day the settings name.
+    pub time: TimeOfDay,
+    /// A height argued on the command line (`--sun DEG`), over the time of day's.
+    pub argued: Option<f32>,
+    /// Degrees added by hand (`[` and `]`).
+    pub nudge: f32,
+}
+
+impl Sun {
+    /// The sun of the time of day, or of the height argued.
+    pub fn new(time: TimeOfDay, argued: Option<f32>) -> Sun {
+        Sun {
+            time,
+            argued,
+            nudge: 0.0,
+        }
+    }
+
+    /// The sun's height and azimuth (Shoal's: degrees from her bow toward starboard) at a tick
+    /// of a sinking that ends at `end_tick` (none: -1), for a ship so long. The dusk's sun goes
+    /// down as her sinking comes on; the afternoon's stands still.
+    pub fn at(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (f32, f32) {
+        let sky = dusk::sky(self.time, tick, end_tick, length);
+        let height = self.argued.unwrap_or(sky.sun_elevation_deg) + self.nudge;
+        (height.clamp(-10.0, 89.0), sky.sun_azimuth_deg)
+    }
+
+    /// Shoal's light for the sun at a tick (see [`Sun::at`]), and the sun's height.
+    pub fn lighting(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (Lighting, f32) {
+        let (height, azimuth) = self.at(tick, end_tick, length);
+        (Lighting::from_sun_elevation(height, azimuth), height)
+    }
+
+    /// Nudges the sun up (or down, for a negative) by so many degrees, kept within the
+    /// heights the sky draws (-10…89 degrees in all).
+    pub fn nudge_by(&mut self, degrees: f32, tick: i32, end_tick: i32, length: Option<f64>) {
+        let base = self.at(tick, end_tick, length).0 - self.nudge;
+        self.nudge = (self.nudge + degrees).clamp(-10.0 - base, 89.0 - base);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_mouse_turns_the_look_as_the_settings_say() {
+        let mut settings = GameSettings {
+            mouse_deg_per_pixel: 0.1,
+            ..GameSettings::default()
+        };
+        let look = Look::of(&settings);
+        let (yaw, pitch) = look.turned(0.0, 0.0, (100.0, 50.0));
+        assert!((yaw - 10f64.to_radians()).abs() < 1e-6, "{yaw}");
+        assert!(
+            (pitch + 5f64.to_radians()).abs() < 1e-6,
+            "down is down: {pitch}"
+        );
+        let (yaw, _) = look.turned(0.0, 0.0, (-100.0, 0.0));
+        assert!(
+            (yaw - (360f64 - 10.0).to_radians()).abs() < 1e-6,
+            "kept to a turn"
+        );
+
+        settings.invert_y = true;
+        settings.mouse_deg_per_pixel = 0.4;
+        let inverted = Look::of(&settings);
+        let (_, pitch) = inverted.turned(0.0, 0.0, (0.0, 50.0));
+        assert!(
+            (pitch - 20f64.to_radians()).abs() < 1e-6,
+            "down is up: {pitch}"
+        );
+        let (_, pitch) = inverted.turned(0.0, 0.0, (0.0, 1e6));
+        assert_eq!(pitch, PITCH_LIMIT);
+
+        // The free camera turns alike, in Shoal's frame.
+        let (yaw, pitch) = look.flown(0.0, 0.0, (100.0, 50.0));
+        assert!((yaw + 10f32.to_radians()).abs() < 1e-6);
+        assert!((pitch + 5f32.to_radians()).abs() < 1e-6);
+        let (_, pitch) = inverted.flown(0.0, 0.0, (0.0, 50.0));
+        assert!((pitch - 20f32.to_radians()).abs() < 1e-6);
+
+        // The defaults turn about as the game did before the settings did (0.0022 a count).
+        assert!((Look::default().turn - 0.0022).abs() < 0.0002);
+    }
+
+    #[test]
+    fn vsync_and_the_cap_are_the_settings() {
+        let mut settings = GameSettings::default();
+        assert_eq!(pacing(&settings), (true, None));
+        settings.vsync = false;
+        settings.max_fps = 144;
+        assert_eq!(pacing(&settings), (false, Some(144.0)));
+    }
+
+    #[test]
+    fn the_time_of_day_is_the_suns_height_and_bearing() {
+        let afternoon = Sun::new(TimeOfDay::Afternoon, None);
+        let (height, azimuth) = afternoon.at(0, -1, None);
+        assert_eq!(height, dusk::AFTERNOON_DEG);
+        assert_eq!(
+            azimuth,
+            dusk::azimuth_of_bearing(dusk::AFTERNOON_BEARING_DEG)
+        );
+        assert_eq!(
+            afternoon.at(9000, 9000, Some(269.0)),
+            (height, azimuth),
+            "it stands"
+        );
+
+        let dusk_sun = Sun::new(TimeOfDay::Dusk, None);
+        let (low, bearing) = dusk_sun.at(0, 9000, Some(100.0));
+        assert_eq!(low, dusk::HIGH_DEG);
+        assert_eq!(bearing, dusk::azimuth_of_bearing(dusk::BEARING_DEG));
+        let (lower, _) = dusk_sun.at(9000, 9000, Some(100.0));
+        assert!(
+            (lower - dusk::LOW_DEG).abs() < 0.2,
+            "down as she goes: {lower}"
+        );
+        assert_eq!(
+            dusk_sun.at(5000, -1, None).0,
+            dusk::HIGH_DEG,
+            "no end, no gloom"
+        );
+
+        // The light follows: the afternoon's sun high and bright, the dusk's low and red.
+        let (noon, _) = afternoon.lighting(0, -1, None);
+        let (evening, _) = dusk_sun.lighting(0, 9000, None);
+        assert!(noon.sun_dir.y > 0.5 && evening.sun_dir.y < 0.1);
+        assert!(noon.sun_color.length() > evening.sun_color.length());
+        assert!(evening.sun_color.z < evening.sun_color.x * 0.8, "warm");
+
+        // The command line's height over the time's; the nudge on top, kept to the sky's.
+        let mut argued = Sun::new(TimeOfDay::Dusk, Some(20.0));
+        assert_eq!(argued.at(0, 9000, None).0, 20.0);
+        argued.nudge_by(5.0, 0, 9000, None);
+        assert_eq!(argued.at(0, 9000, None).0, 25.0);
+        argued.nudge_by(500.0, 0, 9000, None);
+        assert_eq!(argued.at(0, 9000, None).0, 89.0);
+        argued.nudge_by(-500.0, 0, 9000, None);
+        assert_eq!(argued.at(0, 9000, None).0, -10.0);
+    }
+}

@@ -13,8 +13,10 @@
 //! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
 //! faster), F12 quits.
 
+mod applied;
 mod arms;
 mod audio;
+mod bindings;
 mod body;
 mod daylight;
 mod far;
@@ -24,6 +26,7 @@ mod hud;
 mod kit;
 mod lamps;
 mod match_loop;
+mod menu_view;
 mod menus;
 mod overlay;
 mod paints;
@@ -35,18 +38,15 @@ mod spray;
 mod ui_look;
 mod view;
 
+use bindings::{KeyBindings, KeyInput};
 use glam::{Mat4, Vec3};
-use match_loop::{MatchLoop, Shown, Ticking, PITCH_LIMIT};
-use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode, MouseButton};
+use match_loop::{MatchLoop, Shown, Ticking};
+use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode};
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
-use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
-
-/// How fast the mouse turns the look, radians a count.
-const MOUSE_TURN: f64 = 0.0022;
 
 struct Play {
     config: Arc<MatchConfig>,
@@ -76,7 +76,10 @@ struct Play {
     /// Flying a free camera rather than looking from the seat's eyes.
     free: bool,
     alpha: f64,
+    /// The sun's height this frame, degrees.
     sun: f32,
+    /// The sun of the settings' time of day (or `--sun`), nudged with `[` and `]`.
+    sky: applied::Sun,
     hud_timer: f64,
     frames: u32,
     /// The game's flow: menu, match, pause, results (`flow.rs`).
@@ -110,45 +113,41 @@ impl Play {
         }
     }
 
-    /// The local seat's wish from the keys and the mouse (LocalInputSource): read every
-    /// frame, taken by the seat's source at the next tick.
+    /// The settings' look (the mouse's turn, invert-Y).
+    fn look(&self) -> applied::Look {
+        self.flow
+            .as_ref()
+            .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
+    }
+
+    /// The local seat's wish from the keys as bound and the mouse (LocalInputSource): read
+    /// every frame, taken by the seat's source at the next tick.
     fn wish(&mut self, input: &Input) {
+        let look = self.look();
         let Some(game) = &self.game else { return };
         let mut wish = game.wish();
         if input.grabbed && !self.free {
-            let (dx, dy) = input.mouse_delta;
-            wish.yaw = (wish.yaw + dx * MOUSE_TURN).rem_euclid(std::f64::consts::TAU);
-            wish.pitch = (wish.pitch - dy * MOUSE_TURN).clamp(-PITCH_LIMIT, PITCH_LIMIT);
+            (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, input.mouse_delta);
         }
-        let held = |k| !self.free && input.key(k);
-        let axis = |plus: bool, minus: bool| f64::from(u8::from(plus)) - f64::from(u8::from(minus));
-        wish.stick = sim::Vec2::new(
-            axis(held(KeyCode::KeyD), held(KeyCode::KeyA)),
-            axis(held(KeyCode::KeyS), held(KeyCode::KeyW)),
-        );
-        let clicked = |b| !self.free && input.grabbed && input.mouse(b);
-        let mut buttons = 0;
-        if clicked(MouseButton::Left) || held(KeyCode::KeyF) {
-            buttons |= InputFrame::SHOVE;
-        }
-        if clicked(MouseButton::Right) || held(KeyCode::ShiftLeft) {
-            buttons |= InputFrame::BRACE;
-        }
-        if held(KeyCode::Space) {
-            buttons |= InputFrame::JUMP;
-        }
-        if held(KeyCode::KeyG) {
-            buttons |= InputFrame::GRAB;
-        }
-        wish.buttons = buttons;
+        let games = KeyBindings::new();
+        let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
+        let asked = if self.free {
+            bindings::Asked::default()
+        } else {
+            keys.wish(&|k| match k {
+                KeyInput::Key(code) => input.key(code),
+                KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
+            })
+        };
+        wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
+        wish.buttons = asked.buttons;
     }
 
     fn fly(&mut self, input: &Input, dt: f64) {
         if input.grabbed {
-            let (dx, dy) = input.mouse_delta;
-            self.camera.yaw -= dx as f32 * MOUSE_TURN as f32;
-            self.camera.pitch =
-                (self.camera.pitch - dy as f32 * MOUSE_TURN as f32).clamp(-1.5, 1.5);
+            (self.camera.yaw, self.camera.pitch) =
+                self.look()
+                    .flown(self.camera.yaw, self.camera.pitch, input.mouse_delta);
         }
         let speed = if input.key(KeyCode::ShiftLeft) {
             40.0
@@ -249,6 +248,20 @@ impl Play {
         }
     }
 
+    /// The sun of the time of day at the tick shown (nudged so many degrees): the light, and
+    /// the sun's height her panes are lit by.
+    fn light_sky(&mut self, nudge: f32) {
+        let (tick, end) = self
+            .game
+            .as_ref()
+            .map_or((0, -1), |g| (g.now.tick, g.now.end_tick));
+        let length = drawing::dusk::length_of(&self.config.ship);
+        if nudge != 0.0 {
+            self.sky.nudge_by(nudge, tick, end, length);
+        }
+        (self.light, self.sun) = self.sky.lighting(tick, end, length);
+    }
+
     /// Her lamps on a tick of her match.
     fn light_lamps(&mut self) {
         if let (Some(game), Some(lamps)) = (&self.game, &mut self.lamps) {
@@ -268,8 +281,7 @@ fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
 
 impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
-        let r = &mut *ctx.renderer;
-        r.ocean = Some(OceanSettings::default());
+        ctx.renderer.ocean = Some(OceanSettings::default());
         let seed = std::time::SystemTime::now()
             .duration_since(std::time::UNIX_EPOCH)
             .map_or(1, |d| d.as_nanos() as u64);
@@ -280,14 +292,17 @@ impl Game for Play {
             seed,
         })
         .unwrap_or_else(|e| panic!("the flow: {e}"));
+        // Straight into the match, or the menu over the ship it offers.
         let start = if self.play_now {
             flow.play_config(Arc::clone(&self.config))
         } else {
-            Vec::new()
+            flow.menu_ship()
         };
         self.flow = Some(flow);
-        self.dress(r);
+        // The settings first: her panes are lit for the time of day's sun as she is dressed.
+        self.perform(ctx, vec![flow::Effect::ApplySettings { window: false }]);
         self.perform(ctx, start);
+        self.dress(ctx.renderer);
     }
 
     /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
@@ -342,16 +357,23 @@ impl Game for Play {
         if self.free {
             self.fly(input, dt);
         }
-        if input.key(KeyCode::BracketRight) {
-            self.sun = (self.sun + 10.0 * dt as f32).min(89.0);
-        }
-        if input.key(KeyCode::BracketLeft) {
-            self.sun = (self.sun - 10.0 * dt as f32).max(-10.0);
-        }
-        self.light = Lighting::from_sun_elevation(self.sun, 200.0);
+        let nudge = f32::from(u8::from(input.key(KeyCode::BracketRight)))
+            - f32::from(u8::from(input.key(KeyCode::BracketLeft)));
+        self.light_sky(nudge * 10.0 * dt as f32);
 
         let clock = std::time::Instant::now();
         self.follow();
+        if self.game.is_none() {
+            // No match shown: the menu's camera drifting about the ship it offers.
+            let (w, h) = ctx.renderer.size();
+            self.camera = menu_view::camera(
+                &self.config.ship,
+                self.ship_matrix(),
+                ctx.time as f32,
+                self.camera.fov_y,
+                w as f32 / h.max(1) as f32,
+            );
+        }
         let mut items = self.scene();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
             audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
@@ -493,7 +515,11 @@ impl Play {
                 } => {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
-                    self.audio = Some(audio::MatchAudio::new(&config, local_seat.max(0)));
+                    let mut audio = audio::MatchAudio::new(&config, local_seat.max(0));
+                    if let Some(flow) = &self.flow {
+                        audio.set_volumes(flow.settings());
+                    }
+                    self.audio = Some(audio);
                     self.making = Some(MatchLoop::begin_in(
                         config,
                         Arc::clone(&self.pool),
@@ -524,11 +550,26 @@ impl Play {
                         continue;
                     };
                     self.camera.fov_y = settings.fov_deg.to_radians();
+                    self.sky.time = settings.time_of_day();
+                    self.light_sky(0.0);
+                    if let Some(audio) = &mut self.audio {
+                        audio.set_volumes(&settings);
+                    }
+                    let (vsync, max_fps) = applied::pacing(&settings);
+                    ctx.set_vsync(vsync);
+                    ctx.set_max_fps(max_fps);
                     if window {
                         ctx.window.set_fullscreen(match settings.window {
                             shell::game_settings::Window::Windowed => None,
                             _ => Some(shoal_app::Fullscreen::Borderless(None)),
                         });
+                    }
+                }
+                Effect::ShowShip(config) => {
+                    // Behind the menu only: a match made or being made keeps its own.
+                    if self.game.is_none() && self.making.is_none() {
+                        self.config = config;
+                        self.dress(ctx.renderer);
                     }
                 }
                 Effect::Quit => ctx.exit(),
@@ -639,7 +680,9 @@ fn main() {
     };
     let number = |name: &str, or: u64| arg(name).and_then(|n| n.parse().ok()).unwrap_or(or);
     let max_frames = arg("--frames").and_then(|n| n.parse().ok());
-    let sun = arg("--sun").and_then(|n| n.parse().ok()).unwrap_or(20.0);
+    // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
+    let sun_argued = arg("--sun").and_then(|n| n.parse().ok());
+    let sun = sun_argued.unwrap_or(20.0);
     let ship = arg("--ship").map_or("titanic", |s| s.as_str());
     let made = std::time::Instant::now();
     let config = bots::config(ship, number("--seed", 1701), number("--seats", 8) as usize);
@@ -668,6 +711,7 @@ fn main() {
         free: true,
         alpha: 0.0,
         sun,
+        sky: applied::Sun::new(drawing::dusk::TimeOfDay::Afternoon, sun_argued),
         hud_timer: 0.0,
         frames: 0,
         flow: None,
