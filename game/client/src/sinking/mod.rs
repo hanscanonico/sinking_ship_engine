@@ -164,6 +164,19 @@ impl SinkingShow {
         };
         scene::piece_matrix(then, now, piece, alpha)
     }
+
+    /// The piece of her standing that an x along her lies on (`matrix_along`'s), by its number.
+    pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
+        match self.scene.plan() {
+            Some(plan) => plan.along(&scene::standing(now), x as f64),
+            None => 0,
+        }
+    }
+
+    /// How many pieces her plan has (her whole ship the first); one before it comes.
+    pub fn piece_count(&self) -> usize {
+        self.scene.plan().map_or(1, |plan| plan.pieces().max(1))
+    }
 }
 
 /// Her sinking on the window thread: `SinkingShow` and its draw items.
@@ -282,6 +295,16 @@ impl SinkingView {
     /// See [`SinkingShow::matrix_along`].
     pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
         self.show.matrix_along(then, now, alpha, x)
+    }
+
+    /// See [`SinkingShow::piece_along`].
+    pub fn piece_along(&self, now: &Seen, x: f32) -> i32 {
+        self.show.piece_along(now, x)
+    }
+
+    /// See [`SinkingShow::piece_count`].
+    pub fn piece_count(&self) -> usize {
+        self.show.piece_count()
     }
 }
 

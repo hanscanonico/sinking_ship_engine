@@ -7,9 +7,16 @@
 //! it is drawn tilted off her deckhead's square by no more than MOST_TILT however far she lists.
 //! Presentation only, from the poses as drawn.
 //!
+//! It is stepped in fixed steps (STEP), the time left over carried to the next call, so a
+//! frame of 1/30 s swings it as four of 1/120 s do. What pulls it may be the world's down alone
+//! (`step`) or the pull a thing aboard feels where it hangs (`step_felt`, `her_motion`): the
+//! world's gravity less her own acceleration there, so a roll speeding up or a lurch swings it
+//! as hard as it shoves its deckhead.
+//!
 //! **Client glue.** `ShipLamps` steps it; the client hands `ShipLamps::swing` the world's down in
 //! her ship space (her node's inverse rotation × −Y).
 
+use crate::flotsam::GRAVITY;
 use glam::{Quat, Vec3};
 
 /// How hard the hang pulls back toward plumb, and how fast a swing dies, per second.
@@ -19,8 +26,12 @@ pub const DAMPING: f32 = 1.4;
 /// Below this a swing, and how far it hangs off plumb, are still.
 pub const STILL: f32 = 2e-3;
 
-/// The longest step it is stepped by at once, in seconds: a slow frame is stepped in several.
-pub const LONGEST_STEP: f32 = 1.0 / 60.0;
+/// The step it is swung by, in seconds: a frame is stepped in as many as it holds, the rest
+/// carried to the next.
+pub const STEP: f32 = 1.0 / 120.0;
+
+/// The longest a call steps it by, in seconds: a stall does not fling it.
+pub const LONGEST: f32 = 0.5;
 
 /// How far a lamp is drawn tilted off her deckhead's square at the most, in degrees.
 pub const MOST_TILT: f32 = 14.0;
@@ -32,6 +43,8 @@ pub struct LampSwing {
     swing: Vec3,
     resting: bool,
     started: bool,
+    /// Seconds given it not yet stepped: less than a STEP.
+    left: f32,
 }
 
 impl Default for LampSwing {
@@ -41,6 +54,7 @@ impl Default for LampSwing {
             swing: Vec3::ZERO,
             resting: true,
             started: false,
+            left: 0.0,
         }
     }
 }
@@ -63,33 +77,50 @@ impl LampSwing {
     /// false when it rests and has nothing new to show. The first down it is given it hangs at,
     /// still.
     pub fn step(&mut self, down: Vec3, seconds: f32) -> bool {
-        let down = down.normalize_or_zero();
+        self.step_felt(down.normalize_or_zero() * GRAVITY, seconds)
+    }
+
+    /// Steps it by so many seconds under what pulls it where it hangs (m/s², in the frame it
+    /// hangs from: `HerMotion::felt`); false when it rests and has nothing new to show. The
+    /// first pull it is given it hangs plumb to, still.
+    pub fn step_felt(&mut self, felt: Vec3, seconds: f32) -> bool {
+        let pull = felt / GRAVITY;
+        let down = pull.normalize_or_zero();
         if !self.started {
             self.started = true;
             self.hang = down;
             self.resting = true;
+            self.left = 0.0;
             return true;
         }
 
         if self.resting && (down - self.hang).length() < STILL {
+            self.left = 0.0;
             return false;
         }
 
         self.resting = false;
         let mut hang = self.hang;
         let mut swing = self.swing;
-        let mut seconds = seconds;
-        while seconds > 0.0 {
-            let step = seconds.min(LONGEST_STEP);
-            seconds -= step;
-            swing += (((down - hang) * STIFFNESS) - (swing * DAMPING)) * step;
-            hang = (hang + (swing * step)).normalize_or_zero();
+        // Steps counted whole, a hair's leeway kept for the sums' rounding.
+        let given = self.left + seconds.clamp(0.0, LONGEST);
+        let steps = (given / STEP + 1e-3).floor();
+        let left = (given - steps * STEP).max(0.0);
+        for _ in 0..steps as u32 {
+            // Only the pull square to the hang turns it; its swing is kept square to it too.
+            let mut towards = pull - hang;
+            towards -= hang * towards.dot(hang);
+            swing += ((towards * STIFFNESS) - (swing * DAMPING)) * STEP;
+            hang = (hang + (swing * STEP)).normalize_or_zero();
+            swing -= hang * swing.dot(hang);
         }
+        self.left = left;
 
         if swing.length() < STILL && (down - hang).length() < STILL {
             hang = down;
             swing = Vec3::ZERO;
             self.resting = true;
+            self.left = 0.0;
         }
 
         self.hang = hang;
@@ -119,6 +150,7 @@ impl LampSwing {
         self.started = false;
         self.swing = Vec3::ZERO;
         self.resting = true;
+        self.left = 0.0;
     }
 }
 
@@ -177,11 +209,54 @@ mod tests {
         slow.step(Vec3::NEG_Y, 0.0);
         let down = heeled(10.0);
         for _ in 0..30 {
-            fast.step(down, LONGEST_STEP);
+            fast.step(down, STEP);
         }
 
-        slow.step(down, LONGEST_STEP * 30.0);
+        slow.step(down, STEP * 30.0);
         assert!(angle(fast.hang(), slow.hang()) < 0.01);
+    }
+
+    #[test]
+    fn a_frame_of_a_thirtieth_swings_it_as_four_of_a_hundred_and_twentieth() {
+        let mut thirty = LampSwing::default();
+        let mut hundred_twenty = LampSwing::default();
+        thirty.step(Vec3::NEG_Y, 0.0);
+        hundred_twenty.step(Vec3::NEG_Y, 0.0);
+        for frame in 0..90 {
+            let down = heeled(8.0 * (frame as f32 * 0.1).sin());
+            thirty.step(down, 1.0 / 30.0);
+            for _ in 0..4 {
+                hundred_twenty.step(down, 1.0 / 120.0);
+            }
+            assert!(
+                angle(thirty.hang(), hundred_twenty.hang()) < 0.05,
+                "frame {frame}: {} against {}",
+                thirty.hang(),
+                hundred_twenty.hang()
+            );
+        }
+    }
+
+    #[test]
+    fn her_shove_swings_it_and_it_settles_plumb_to_her_heel() {
+        let mut swing = LampSwing::default();
+        swing.step_felt(Vec3::NEG_Y * GRAVITY, 0.0);
+        // A lurch: her deckhead shoved 2 m/s² to starboard for half a second.
+        for _ in 0..15 {
+            swing.step_felt(Vec3::new(0.0, -GRAVITY, -2.0), 1.0 / 30.0);
+        }
+        assert!(angle(Vec3::NEG_Y, swing.hang()) > 3.0, "set swinging");
+        let down = heeled(6.0);
+        let mut seconds = 0.0;
+        let mut most = 0f32;
+        while !swing.resting() {
+            swing.step_felt(down * GRAVITY, 1.0 / 30.0);
+            seconds += 1.0 / 30.0;
+            most = most.max(angle(down, swing.hang()));
+            assert!(seconds < 20.0, "it comes to rest");
+        }
+        assert!(most < 30.0, "bounded: {most}");
+        assert!(angle(down, swing.hang()) < 0.01, "plumb to her heel");
     }
 
     #[test]

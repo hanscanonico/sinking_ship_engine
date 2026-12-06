@@ -26,6 +26,7 @@
 //! +Z, glTF's +Y). A Unity `Vector3.Cross` of two ways is the negative of the sim's cross of
 //! the same two ways ([`cross`]).
 
+use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
 use glam::{Mat4, Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
@@ -277,6 +278,9 @@ pub struct Placement {
     pub probe: Vec3,
     /// The family that set it down (`ShipFittings`), or "" outside one.
     pub family: &'static str,
+    /// The hinge it swings on as she moves (`hinge_swing`: a door's leaf), drawn turned about
+    /// it by the client; None for a part that stands still on her.
+    pub hinge: Option<Hinge>,
 }
 
 impl Placement {
@@ -676,9 +680,9 @@ impl<'a> Fittings<'a> {
         inside: bool,
         coats: Coats,
         probe: Option<Vec3>,
-    ) {
+    ) -> bool {
         if !self.kit.has(&part) {
-            return;
+            return false;
         }
         *self.counts.entry(part.clone()).or_insert(0) += 1;
         let casts = casts(&part);
@@ -693,7 +697,26 @@ impl<'a> Fittings<'a> {
             fit_to_shell: self.fit_to_shell,
             probe: probe.unwrap_or_else(|| place.w_axis.truncate()),
             family: self.family,
+            hinge: None,
         });
+        true
+    }
+
+    /// A part set down to swing on a hinge as she moves (`Placement::hinge`), indoors or out as
+    /// told, its finishes as told.
+    pub fn add_hinged(
+        &mut self,
+        part: impl Into<Cow<'static, str>>,
+        place: Mat4,
+        inside: bool,
+        coats: Coats,
+        hinge: Hinge,
+    ) {
+        if self.place(part.into(), place, inside, coats, None) {
+            if let Some(placed) = self.placements.last_mut() {
+                placed.hinge = Some(hinge);
+            }
+        }
     }
 
     /// A flat quad of a finish's own picture (`Quad`).
@@ -789,6 +812,12 @@ impl<'a> Fittings<'a> {
             hash.add_f32(placement.cut_over);
             hash.add_u32(placement.fit_to_shell as u32);
             hash.add_floats(&placement.probe.to_array());
+            if let Some(hinge) = &placement.hinge {
+                hash.add_floats(&hinge.pin.to_array());
+                hash.add_floats(&hinge.axis.to_array());
+                hash.add_floats(&hinge.arm.to_array());
+                hash.add_floats(&[hinge.gyration, hinge.low, hinge.high]);
+            }
         }
         for quad in &self.quads {
             for corner in quad.corners {
