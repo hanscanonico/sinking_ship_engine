@@ -246,14 +246,21 @@ fn the_titanics_whole_set_of_fittings() {
     );
     println!("  still to come: {:?}", ship_fittings::TO_COME);
     for family in [
+        "StairFittings",
         "DoorFittings",
         "PortFittings",
+        "HullGear",
         "MastFittings",
         "BoatFittings",
         "VentFittings",
         "FurnitureFittings",
+        "CabinFittings",
+        "CorridorFittings",
+        "PublicFittings",
+        "ServiceFittings",
         "GearFittings",
         "DeckFittings",
+        "MooringFittings",
         "MachineryFittings",
         "HoldFittings",
         "LowerFittings",
