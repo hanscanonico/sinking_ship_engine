@@ -1,0 +1,15 @@
+[package]
+name = "shell"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Last One Dry's shell, engine-free: the HUD's words, the menus' choices, the session and the language, as data the client draws (the Unity game's MatchHud, HudText, the menus, GameSettings, SessionTally, Language and the rest)."
+
+[dependencies]
+sim = { path = "../sim" }
+drawing = { path = "../drawing" }
+indexmap.workspace = true
+serde_json = "1"
+
+[dev-dependencies]
+bots = { path = "../bots" }
