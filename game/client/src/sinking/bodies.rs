@@ -10,7 +10,6 @@ use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
 use drawing::{axes, funnel_dressing, ship_drawing, MeshBuilder, ShipPaint};
 use sim::ship_blocker::ShipBlocker;
-use std::collections::HashSet;
 
 /// One piece of her body: its number and its faces (an indoor builder in it).
 pub struct PieceBody {
@@ -53,23 +52,21 @@ impl Bodies {
     /// Her plan's bodies, each piece's runs shared out by the spreader.
     pub fn of(plan: &SinkingPlan, spread: Spread) -> Bodies {
         let mut frame = None;
+        // Each piece leaves to the kit what the whole of her does (`body::says`): her fittings
+        // go down with the pieces they stand on.
+        let says = crate::body::says();
         let pieces = plan
             .layouts
             .iter()
             .enumerate()
             .map(|(piece, layout)| {
-                let furnished: HashSet<usize> = drawing::furniture_fittings::furnished(layout)
-                    .into_iter()
-                    .enumerate()
-                    .filter_map(|(index, furnished)| furnished.then_some(index))
-                    .collect();
                 let work = Bodywork::of(
                     layout,
                     Some(&plan.apart[piece]),
-                    true,
-                    false,
-                    false,
-                    Some(&furnished),
+                    says.stairs,
+                    says.boats,
+                    says.vents,
+                    says.furnished(layout).as_ref(),
                     None,
                     spread,
                 );

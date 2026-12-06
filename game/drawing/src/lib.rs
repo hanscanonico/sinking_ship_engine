@@ -86,6 +86,7 @@ pub mod iceberg;
 pub mod iceberg_planner;
 pub mod inner_pours;
 pub mod inner_water;
+pub mod kit_says;
 pub mod lamp_fittings;
 pub mod lamp_places;
 pub mod lamp_swing;

@@ -114,7 +114,8 @@ fn has_cells(layout: &ShipLayout) -> bool {
 /// has no cells, and is all open. What is drawn apart — a deck that collapses, a funnel — is
 /// left out (StructureView draws it), and her stairs — and their flights' stepped side rails,
 /// which the stairs' handrails stand for —, her boats and her ventilators too where their
-/// models are drawn for them (StairFittings, BoatFittings, VentFittings), and the boxes
+/// models are drawn for them (StairFittings, BoatFittings, VentFittings); where her stairs
+/// are drawn here, those side rails are drawn as rails (SideRail), not boxes; and the boxes
 /// furnished given (FurnitureFittings, by index in her layout). Given a run, only that run of
 /// her body is drawn (BodyRun, Bodywork), sorted as the sorting given sorts or as one made for
 /// it; given took, each step's name is told it as the step is done (LoadClock).
@@ -222,8 +223,14 @@ pub fn body(
             && !(boats && crate::boat_fittings::is_boat(layout, blocker))
             && !(vents && sail_rig::is_vent(blocker))
             && furnished.is_none_or(|furnished| !furnished.contains(&index))
-            && (stairs || !stair_fittings::is_side_rail(layout, blocker))
         {
+            if let Some(rail) = stair_fittings::SideRail::of(layout, blocker) {
+                if stairs {
+                    rail.draw(mesh, paint(ShipPaint::Rail));
+                }
+                continue;
+            }
+
             self::blocker(mesh, layout, blocker);
             house_trim::trim(
                 mesh,
