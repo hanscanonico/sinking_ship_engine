@@ -1,0 +1,13 @@
+# Random presses and keys from the menu for 10 minutes, a shot a minute (run with --menu --autopilot --speed 4).
+at 2; monkey 7
+at 60; shot playtest-out/monkey/060.png; labels
+at 120; shot playtest-out/monkey/120.png; labels
+at 180; shot playtest-out/monkey/180.png; labels
+at 240; shot playtest-out/monkey/240.png; labels
+at 300; shot playtest-out/monkey/300.png; labels
+at 360; shot playtest-out/monkey/360.png; labels
+at 420; shot playtest-out/monkey/420.png; labels
+at 480; shot playtest-out/monkey/480.png; labels
+at 540; shot playtest-out/monkey/540.png; labels
+at 600; shot playtest-out/monkey/600.png; labels
+at 602; quit

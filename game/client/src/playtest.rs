@@ -30,6 +30,7 @@
 //! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
 //! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows waits as long |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
+//! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
@@ -86,6 +87,8 @@ enum Command {
     Until(String, f64),
     /// Random hands from now (a seed), or none (`None`).
     Chaos(Option<u64>),
+    /// Random presses and keys from a seed, or none.
+    Monkey(Option<u64>),
     /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
     Fight(bool),
     Quit,
@@ -230,6 +233,10 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "click" => push(Command::Click(num(0)?, num(1)?)),
                 "point" => push(Command::Point(num(0)?, num(1)?)),
                 "fight" => push(Command::Fight(rest.first().copied() != Some("off"))),
+                "monkey" => push(match rest.first().copied() {
+                    Some("off") => Command::Monkey(None),
+                    _ => Command::Monkey(Some(num(0).map_or(1, |n| n as u64))),
+                }),
                 "chaos" => push(match rest.first().copied() {
                     Some("off") => Command::Chaos(None),
                     _ => Command::Chaos(Some(num(0).map_or(1, |n| n as u64))),
@@ -317,6 +324,8 @@ pub struct Playtest {
     clicking: Option<((f64, f64), bool)>,
     /// Random hands: the generator's state, and when they next change.
     chaos: Option<(u64, f64)>,
+    /// The monkey's random state and when it next acts.
+    monkey: Option<(u64, f64)>,
     /// A key has been held (`hold_key`): from then on the keys, through the player's
     /// bindings, drive the seat, as they do a player's.
     keyed: bool,
@@ -390,6 +399,7 @@ impl Playtest {
             pointer: None,
             clicking: None,
             chaos: None,
+            monkey: None,
             fight: None,
             until: None,
             keyed: false,
@@ -598,7 +608,46 @@ impl Playtest {
                         });
                     }
                 }
+                Command::Monkey(seed) => {
+                    self.monkey = seed.map(|s| (s.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1, clock));
+                }
                 Command::Quit => asked.quit = true,
+            }
+        }
+        if let Some((mut state, at)) = self.monkey {
+            if clock >= at && self.until.is_none() {
+                let pressable: Vec<&(String, (f64, f64), bool)> = note
+                    .labels
+                    .iter()
+                    .filter(|l| l.2 && monkey_may_press(&l.0))
+                    .collect();
+                let what = if !pressable.is_empty() && random(&mut state) < 0.6 {
+                    let pick = pressable[(random(&mut state) * pressable.len() as f64) as usize];
+                    let (x, y) = pick.1;
+                    self.pointer = Some((x, y));
+                    self.clicking = Some(((x, y), true));
+                    format!("press {}", pick.0)
+                } else {
+                    let keys = [
+                        ("escape", KeyCode::Escape),
+                        ("enter", KeyCode::Enter),
+                        ("space", KeyCode::Space),
+                        ("up", KeyCode::ArrowUp),
+                        ("down", KeyCode::ArrowDown),
+                        ("left", KeyCode::ArrowLeft),
+                        ("right", KeyCode::ArrowRight),
+                        ("tab", KeyCode::Tab),
+                        ("q", KeyCode::KeyQ),
+                        ("e", KeyCode::KeyE),
+                        ("c", KeyCode::KeyC),
+                        ("r", KeyCode::KeyR),
+                    ];
+                    let (name, key) = keys[(random(&mut state) * keys.len() as f64) as usize];
+                    self.taps.push(key);
+                    format!("key {name}")
+                };
+                self.event(seconds, "monkey", &what);
+                self.monkey = Some((state, clock + 0.3 + random(&mut state) * 0.7));
             }
         }
         if let (Some((state, at)), Some(game)) = (&mut self.chaos, game) {
@@ -889,6 +938,33 @@ fn json(s: &str) -> String {
     }
     out.push('"');
     out
+}
+
+/// The next of a xorshift64* sequence, 0…1: the same for the same seed.
+fn random(state: &mut u64) -> f64 {
+    *state ^= *state >> 12;
+    *state ^= *state << 25;
+    *state ^= *state >> 27;
+    (state.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11) as f64 / (1u64 << 53) as f64
+}
+
+/// What the monkey never presses, in any of the game's languages: quitting the game, and
+/// the window's mode (it would take the screen).
+fn monkey_may_press(label: &str) -> bool {
+    let label = label.to_lowercase();
+    ![
+        "quit",
+        "quitter",
+        "salir",
+        "fullscreen",
+        "windowed",
+        "plein écran",
+        "fenêtr",
+        "pantalla",
+        "ventana",
+    ]
+    .iter()
+    .any(|no| label.contains(no))
 }
 
 /// Whether a label holds `words` from a word's start, any case: "reset" is in "Reset to

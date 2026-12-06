@@ -462,11 +462,16 @@ impl MatchLoop {
             return None;
         }
         let at = shell::replays::unix_now();
+        let started = std::time::Instant::now();
         let mut file = ReplayStore::record(&recording.choices, &self.runner, &recording.rules, at);
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
-                Some(path) => println!("replay: saved {}", path.display()),
+                Some(path) => println!(
+                    "replay: saved {} in {:.0} ms",
+                    path.display(),
+                    started.elapsed().as_secs_f64() * 1e3
+                ),
                 None => eprintln!(
                     "replay: could not be saved in {}",
                     recording.store.folder.display()
@@ -517,20 +522,37 @@ impl MatchLoop {
         if self.done() {
             return;
         }
+        let t0 = std::time::Instant::now();
         let events = self.runner.step();
         if self.runner.is_over() && !self.is_replay() {
             // Recorded as it ends: its replay goes out with the ending that says so.
             self.shell.ending.replay = self.record();
         }
+        let t1 = std::time::Instant::now();
         let (cycle, free) = self.take_cycle();
         let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
+        let t2 = std::time::Instant::now();
         let now = seen(&self.runner, hud, feed, ending, eyes);
         self.then = std::mem::replace(&mut self.now, now);
+        let t3 = std::time::Instant::now();
         if let Some(hearing) = &mut self.hearing {
             hearing.on_tick(&self.then, &self.now, &events);
         }
+        let t4 = std::time::Instant::now();
         if let Some(sinking) = &mut self.sinking {
             sinking.on_tick(&self.then, &self.now, &events);
+        }
+        let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f64() * 1e3;
+        if ms(t0, std::time::Instant::now()) > 250.0 {
+            eprintln!(
+                "match: tick {} parts: runner {:.0} ms, shell {:.0}, seen {:.0}, hearing {:.0}, sinking {:.0}",
+                self.now.tick,
+                ms(t0, t1),
+                ms(t1, t2),
+                ms(t2, t3),
+                ms(t3, t4),
+                ms(t4, std::time::Instant::now())
+            );
         }
     }
 
@@ -735,10 +757,16 @@ impl Ticking {
                         }
                         let started = Instant::now();
                         game.step();
-                        steps
-                            .lock()
-                            .unwrap()
-                            .push(started.elapsed().as_secs_f32() * 1000.0);
+                        let ms = started.elapsed().as_secs_f32() * 1000.0;
+                        if ms > 250.0 {
+                            // A tick this long stands the match still for the eye: said.
+                            eprintln!(
+                                "match: tick {} took {ms:.0} ms{}",
+                                game.now.tick,
+                                if game.is_replay() { " (a replay)" } else { "" }
+                            );
+                        }
+                        steps.lock().unwrap().push(ms);
                         *published.lock().unwrap() = Published {
                             then: game.then.clone(),
                             now: game.now.clone(),

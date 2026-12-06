@@ -683,6 +683,11 @@ impl Play {
         let ship_too = was.as_ref().is_none_or(|was| was.0 != wanted.0);
         let seats_too = was.as_ref().is_none_or(|was| was.1 != wanted.1);
         if !ship_too && !seats_too {
+            // Her drawing kept, but never her sinking's: it is planned from this config's
+            // own seed and schedule (the match's, which the match has built once already),
+            // not from the last config's — another seed's sinking, its schedule built again
+            // on the match's first tick.
+            self.fresh_sinking(r);
             return;
         }
         let made = std::time::Instant::now();
