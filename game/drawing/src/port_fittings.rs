@@ -20,7 +20,7 @@ use glam::{Mat4, Vec3 as GVec3};
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
-use sim::sinking::ship_opening::{OpeningKind, OpeningStart, ShipOpening};
+use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
@@ -56,11 +56,9 @@ pub fn lit_key(cell: i32) -> String {
     format!("lit panes of cell {cell:04}")
 }
 
-/// Whether the sinking can break an opening's pane (Unity's `BrokenGlass.Breaks`, C4's).
+/// Whether the sinking can break an opening's pane (Unity's `BrokenGlass.Breaks`).
 pub fn breaks(opening: &ShipOpening) -> bool {
-    (opening.kind == OpeningKind::Porthole || opening.kind == OpeningKind::Window)
-        && opening.starts == OpeningStart::Shut
-        && opening.can_fail()
+    crate::broken_glass::breaks(opening)
 }
 
 pub fn dress(fittings: &mut Fittings) {

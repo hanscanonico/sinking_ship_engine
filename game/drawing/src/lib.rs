@@ -10,6 +10,7 @@ pub mod axes;
 pub mod boat_fittings;
 pub mod body_run;
 pub mod bodywork;
+pub mod broken_glass;
 pub mod cell_shapes;
 pub mod cell_slosh;
 pub mod collapse_planner;
