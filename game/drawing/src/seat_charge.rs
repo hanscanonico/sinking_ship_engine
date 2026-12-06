@@ -224,6 +224,7 @@ impl SeatCharge {
     /// its own for a seat's own arms; the sparks off `points` (its fists — and but on its own
     /// arms its shoulders — where the pose has them now, in the holder's space) and the lines
     /// behind its `chest`.
+    #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
         action: PlayerAction,
