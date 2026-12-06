@@ -372,3 +372,42 @@ fn the_digest_folds_on_its_beat_and_at_the_end() {
     digest.add(&snapshot, false);
     assert_ne!(digest.hex(), once, "on the beat, folded onto the last");
 }
+
+/// C#'s ToDictCarriesTheTable: every record's dict has the keys of its FIELDS table, in order.
+/// (The C# also asks by reflection that each row names a variable of the record: Rust has no
+/// reflection, and every `to_dict` here is written from the table.)
+#[test]
+fn to_dict_carries_the_table() {
+    let mut sim = common::sims::sim(3, None, Some(common::deck::layout("steamer")));
+    common::sims::step_ticks(&mut sim, 3);
+    common::sims::bring_aboard(&mut sim, 4, 0);
+    let state = &mut sim.state;
+    state.events = vec![SimEvent::prop_hit(2, 1, 0)];
+    let made: Vec<(&str, &[Row], Snapshot)> = vec![
+        (
+            "MatchState",
+            MatchState::fields(),
+            state.to_dict(sim::match_sim::MatchSim::SNAPSHOT_VERSION),
+        ),
+        (
+            "PlayerState",
+            PlayerState::fields(),
+            state.seats[0].to_dict(),
+        ),
+        (
+            "PropState",
+            PropState::fields(),
+            (*state.props[0].to_dict()).clone(),
+        ),
+        (
+            "BonusState",
+            BonusState::fields(),
+            state.bonuses[0].to_dict(),
+        ),
+        ("SimEvent", SimEvent::fields(), state.events[0].to_dict()),
+    ];
+    for (name, fields, dict) in made {
+        let got: Vec<String> = dict.keys().cloned().collect();
+        assert_eq!(got, keys(fields), "{name}: to_dict() is FIELDS");
+    }
+}

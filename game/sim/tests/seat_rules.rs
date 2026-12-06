@@ -1,8 +1,7 @@
 //! C#'s SeatRulesTests: the rules as they stand for one seat (SeatRules, #309) — with empty
 //! hands the brawl rules' own; holding a prop, its kind's carry costs; with a bonus, what its
-//! kind gives (#316). The two cases that read a played match's snapshot
-//! (ASeatsRulesReadFromASnapshotFollow…) wait for MatchSim; BonusKind's own checks against
-//! the brawl rules wait for P3's `BrawlRules::pulls_at` and `fastest_speed`.
+//! kind gives (#316); and as a played match's snapshot shows them
+//! (ASeatsRulesReadFromASnapshotFollow…).
 
 mod common;
 
@@ -318,6 +317,62 @@ fn a_bonus_gives_its_taker_the_slopes_its_kind_sets() {
             );
         }
     }
+}
+
+#[test]
+fn a_seats_rules_read_from_a_snapshot_follow_its_bonus() {
+    let kinds = vec![Arc::new(matches::plain_kind()), gives(1.4, 0.6, 1.1, 2.5)];
+    let bonus_rules = Arc::new(matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds)));
+    let mut sim = common::sims::bonus_sim(Some((*bonus_rules).clone()), 2, None, None);
+    let rules = Arc::clone(&sim.config.rules);
+    let layout = Arc::clone(&sim.config.ship);
+    sim.state.seats[1].bonuses = vec![1];
+    let snapshot = sim.snapshot();
+    let without = SeatRules::in_snapshot(&snapshot, 0, &layout, &rules, Some(&bonus_rules), None);
+    let with = SeatRules::in_snapshot(&snapshot, 1, &layout, &rules, Some(&bonus_rules), None);
+    assert_eq!(
+        without.climb_reach, rules.climb_reach,
+        "seat 0 has none: the rules' reach"
+    );
+    assert_eq!(
+        [with.climb_reach, with.knockback_share],
+        [1.1, 0.6],
+        "seat 1's bonus gives"
+    );
+    let unplayed = SeatRules::in_snapshot(&snapshot, 1, &layout, &rules, None, None);
+    assert_eq!(
+        unplayed.climb_reach, rules.climb_reach,
+        "a match without bonuses: none"
+    );
+}
+
+/// A seat's rules as a snapshot shows them, for those that read a snapshot — the bots, the
+/// HUD: by the prop it holds there, of those a hand may hold.
+#[test]
+fn a_seats_rules_read_from_a_snapshot_follow_what_it_holds() {
+    let layout = common::deck::crated(
+        vec![common::deck::lifebuoy(
+            sim::vec3::Vec3::new(2.0, 0.0, 0.0),
+            -1,
+        )],
+        None,
+    );
+    let mut sim = common::sims::sim(2, None, Some(layout));
+    let rules = Arc::clone(&sim.config.rules);
+    let layout = Arc::clone(&sim.config.ship);
+    let holdable = sim::grab_reach::GrabReach::holdable_of(&layout);
+    common::sims::hand(&mut sim, 1, 0);
+    let snapshot = sim.snapshot();
+    let bare = SeatRules::in_snapshot(&snapshot, 0, &layout, &rules, None, Some(&holdable));
+    let holding = SeatRules::in_snapshot(&snapshot, 1, &layout, &rules, None, Some(&holdable));
+    let ring = PropKinds::new(&matches::root())
+        .named("lifebuoy")
+        .expect("the ring's kind");
+    assert_eq!(bare.walk_cap, f64::INFINITY, "seat 0's hands are empty");
+    assert!(bare.may_brace);
+    assert_eq!(holding.walk_cap, ring.carry_walk, "seat 1 holds the ring");
+    assert!(!holding.may_brace);
+    assert_eq!(holding.sea_cold_rate, ring.sea_cold_rate);
 }
 
 /// The last case of C#'s BonusRulesTests.AKindIsCheckedAsAnyNumberOfItASeatTakes, the one

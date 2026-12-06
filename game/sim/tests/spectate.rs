@@ -1,8 +1,8 @@
 //! C#'s SpectateTests and the MatchStatsTests that need no match played: SpectateOrder is the
 //! single picker of whose eyes the view is in (D13): it reads who is dry from the snapshot and
 //! who is doing best from MatchStats, which counts only the match's events. MatchStatsTests'
-//! KnockoutCreditUsesTheEventField and StatsComeFromEventsOnly play a match and wait for
-//! MatchSim.
+//! KnockoutCreditUsesTheEventField and StatsComeFromEventsOnly play a match: they are in
+//! `match_stats.rs`.
 
 use indexmap::IndexMap;
 use sim::match_stats::MatchStats;
