@@ -14,6 +14,12 @@
 //! for its shadow near) or a few pixels tall; a thinned figure posed anew only every few frames.
 //! The posing is the [`Crowd`]'s, on the CPU and apart from the GPU; [`People`] draws it.
 //!
+//! Each figure stands up in the world however she heels, leans into its going, is thrown by a
+//! shove and looks about (`figure_sway`): its root turned by `SeatFigures::show`, its pose bent
+//! here after its clips are blended (`bend_into`), each seat told where the world's up is in its
+//! piece, where who shoved it last stands and which shove coming is nearest it. A swimmer in the
+//! open rides the sea's swell as it is drawn (`swell`), at the clock the sea is drawn at.
+//!
 //! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
 
 use crate::arms::Arms;
@@ -22,21 +28,23 @@ use crate::view;
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
+use drawing::figure_sway::{self, Around, Bend};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::SeatFigures;
 use drawing::seat_place;
-use glam::{Mat4, Quat, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
     self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,
 };
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
+use shoal_render::ocean::Wave;
 use shoal_render::{
     Camera, MaterialHandle, Renderer, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE, LAYER_NO_SEA,
     LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
-use sim::player_state::PlayerBody;
+use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -46,6 +54,9 @@ const COLLAR: f32 = 1.45;
 
 /// The longest step a frame is taken to be, seconds: a stall is not a leap.
 const LONGEST_STEP: f32 = 0.25;
+
+/// How high over its feet a seat's head is looked at by the others, metres.
+const HEAD: f32 = 1.6;
 
 /// What of a figure's file the mixer needs: each move's clip's length, and its collar.
 fn clips_of(figure: &Figure) -> FigureClips {
@@ -102,9 +113,53 @@ pub struct Stand {
     pub feet: Vec3,
     pub stands: Quat,
     pub entry: Arc<Snapshot>,
-    /// How deep the sea stands over a swimmer's feet (`seat_place::sea_over`).
+    /// How deep the sea stands over a swimmer's feet (`seat_place::sea_over`), its swell
+    /// with it in the open.
     pub sea: f32,
     pub inside: bool,
+    /// The world's up in the piece's space.
+    pub up: Vec3,
+}
+
+/// A seat as the others see it: where its head is in the world, and whether a shove of its is
+/// coming (winding up, charged, or loosed). The seat looked out of is one, though not drawn.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Head {
+    pub seat: usize,
+    pub at: Vec3,
+    pub shoving: bool,
+}
+
+/// The bones of a figure its sway bends (`figure_sway::Bend`), by node: its spine's, parents
+/// first; its neck and head; its upper arms and thighs, left and right. Any it lacks is left be.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Bones {
+    spine: Vec<usize>,
+    neck: Option<usize>,
+    head: Option<usize>,
+    arms: [Option<usize>; 2],
+    legs: [Option<usize>; 2],
+}
+
+impl Bones {
+    pub fn of(skeleton: &Skeleton) -> Bones {
+        let node = |name: &str| {
+            skeleton
+                .names
+                .iter()
+                .position(|n| n.eq_ignore_ascii_case(name))
+        };
+        Bones {
+            spine: ["spine_01", "spine_02", "spine_03"]
+                .iter()
+                .filter_map(|name| node(name))
+                .collect(),
+            neck: node("neck_01"),
+            head: node("head"),
+            arms: [node("upperarm_l"), node("upperarm_r")],
+            legs: [node("thigh_l"), node("thigh_r")],
+        }
+    }
 }
 
 /// A seat's figure as drawn this frame.
@@ -120,6 +175,7 @@ pub struct Placed {
 /// The seats' figures, posed on the CPU each frame: no GPU in it.
 pub struct Crowd {
     figures: Vec<Figure>,
+    bones: Vec<Bones>,
     looks: Vec<FigureLook>,
     seats: SeatFigures,
     /// Each seat's parts of its figure, by index: whole (near) and thinned (far).
@@ -136,6 +192,9 @@ pub struct Crowd {
     placed: Vec<Placed>,
     palette: Vec<Mat4>,
     posed: usize,
+    /// Each seat's head this frame, by seat, and those with a shove coming.
+    heads: Vec<Option<Vec3>>,
+    shoving: Vec<(usize, Vec3)>,
 }
 
 /// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
@@ -178,6 +237,7 @@ impl Crowd {
             .unzip();
         Crowd {
             seats: SeatFigures::new(clips, seats, rules),
+            bones: figures.iter().map(|f| Bones::of(&f.skeleton)).collect(),
             figures,
             looks,
             near,
@@ -192,6 +252,8 @@ impl Crowd {
             placed: Vec::new(),
             palette: Vec::new(),
             posed: 0,
+            heads: vec![None; seats],
+            shoving: Vec::new(),
         }
     }
 
@@ -250,9 +312,20 @@ impl Crowd {
     }
 
     /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
-    /// and poses those the eye sees (every one at its whole detail without one).
-    pub fn pose(&mut self, stands: &[Stand], eye: Option<&Eye>, seconds: f32) {
+    /// and poses those the eye sees (every one at its whole detail without one); each looks
+    /// about among the heads given (`Head`).
+    pub fn pose(&mut self, stands: &[Stand], heads: &[Head], eye: Option<&Eye>, seconds: f32) {
         self.frame += 1;
+        self.heads.fill(None);
+        self.shoving.clear();
+        for head in heads {
+            if let Some(at) = self.heads.get_mut(head.seat) {
+                *at = Some(head.at);
+            }
+            if head.shoving {
+                self.shoving.push((head.seat, head.at));
+            }
+        }
         self.placed.clear();
         self.palette.clear();
         self.posed = 0;
@@ -269,6 +342,7 @@ impl Crowd {
 
         for stand in stands {
             let seat = stand.seat;
+            let around = self.around(stand);
             let frame = self.seats.show(
                 seat,
                 stand.feet,
@@ -276,6 +350,7 @@ impl Crowd {
                 &stand.entry,
                 false,
                 stand.sea,
+                &around,
                 seconds,
             );
             let transform = stand.piece * frame.transform;
@@ -293,8 +368,15 @@ impl Crowd {
             }
 
             if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
-                let figure = &self.figures[self.looks[seat].figure.min(self.figures.len() - 1)];
+                let which = self.looks[seat].figure.min(self.figures.len() - 1);
+                let figure = &self.figures[which];
                 blend(figure, &frame.clips, &mut self.pose, &mut self.blended);
+                bend_into(
+                    &figure.skeleton,
+                    &self.bones[which],
+                    &frame.bend,
+                    &mut self.blended,
+                );
                 palette_into(
                     &figure.skeleton,
                     &self.blended,
@@ -312,6 +394,37 @@ impl Crowd {
                 palette_offset,
                 inside: stand.inside,
             });
+        }
+    }
+
+    /// What is round a seat as it stands, in its piece's space: the world's up there, where who
+    /// shoved it last stands, and the nearest shove coming within its reach.
+    fn around(&self, stand: &Stand) -> Around {
+        let feet = stand.piece.transform_point3(stand.feet);
+        let eyes = feet + (Vec3::Y * HEAD);
+        let ahead = stand.piece.transform_vector3(stand.stands * Vec3::X);
+        let regard = figure_sway::regard(
+            eyes,
+            ahead,
+            self.shoving
+                .iter()
+                .filter(|(seat, _)| *seat != stand.seat)
+                .map(|(_, at)| *at),
+        );
+        let by = field(&stand.entry, "last_hit_by").as_i32();
+        let hitter = usize::try_from(by)
+            .ok()
+            .filter(|&by| by != stand.seat)
+            .and_then(|by| self.heads.get(by).copied().flatten());
+        let into = if regard.is_some() || hitter.is_some() {
+            stand.piece.inverse()
+        } else {
+            Mat4::IDENTITY
+        };
+        Around {
+            up: stand.up,
+            regard: regard.map(|at| into.transform_point3(at)),
+            hitter: hitter.map(|at| into.transform_point3(at)),
         }
     }
 }
@@ -401,7 +514,17 @@ impl People {
             None => clock.max(0.0),
         };
         self.clock = Some(clock);
-        let stands = stands(then, now, alpha, &self.rules, self.crowd.count(), hidden);
+        let waves = r.ocean.as_ref().map(|ocean| ocean.waves());
+        let swell = waves.as_deref().map(|waves| (waves, clock));
+        let (stands, heads) = stands(
+            then,
+            now,
+            alpha,
+            &self.rules,
+            self.crowd.count(),
+            hidden,
+            swell,
+        );
         let eye = camera.map(|camera| {
             let (width, height) = r.size();
             Eye::new(
@@ -411,7 +534,7 @@ impl People {
                 width as f32 / height.max(1) as f32,
             )
         });
-        self.crowd.pose(&stands, eye.as_ref(), seconds);
+        self.crowd.pose(&stands, &heads, eye.as_ref(), seconds);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
             eprintln!(
                 "people: {} drawn, {} posed, {:.2}M triangles",
@@ -488,7 +611,9 @@ fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
     pose.cell_at(sim::Vec3::new(feet.x, feet.y, feet.z)) >= 0
 }
 
-/// Every seat still in the match but `hidden`, as it stands between two ticks.
+/// Every seat still in the match but `hidden`, as it stands between two ticks, and every
+/// one's head, `hidden`'s too. A swimmer in the open rides the swell of the sea's waves at a
+/// clock (`swell`).
 fn stands(
     then: &Seen,
     now: &Seen,
@@ -496,12 +621,14 @@ fn stands(
     rules: &BrawlRules,
     count: usize,
     hidden: Option<usize>,
-) -> Vec<Stand> {
+    swell: Option<(&[Wave], f32)>,
+) -> (Vec<Stand>, Vec<Head>) {
     let entries = field(&now.snapshot, "seats").as_records().clone();
     let mut stands = Vec::new();
+    let mut heads = Vec::new();
     for seat in 0..now.seats.len().min(then.seats.len()).min(count) {
         let shown = &now.seats[seat];
-        if Some(seat) == hidden || shown.body == PlayerBody::Out {
+        if shown.body == PlayerBody::Out {
             continue;
         }
         let Some(entry) = MatchState::entry_of(&entries, seat as i32) else {
@@ -509,25 +636,113 @@ fn stands(
         };
         let (at, turn) = view::place(then, now, shown.piece, alpha);
         let (feet, facing) = view::seat_between(then, now, seat, alpha);
+        let piece = view::matrix(at, turn);
+        let world = piece.transform_point3(feet.as_vec3());
+        let shoving = matches!(
+            PlayerAction::from_i32(field(&entry, "action").as_i32()),
+            Some(PlayerAction::Windup | PlayerAction::Charge | PlayerAction::Active)
+        );
+        heads.push(Head {
+            seat,
+            at: world + (Vec3::Y * HEAD),
+            shoving,
+        });
+        if Some(seat) == hidden {
+            continue;
+        }
         let piece_pose = now.pose.of_piece(shown.piece);
         let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
+        let inside = piece_pose.cell_at(sim_feet) >= 0;
+        let mut sea = seat_place::sea_over(
+            &piece_pose,
+            shown.up,
+            sim_feet,
+            rules.swim_depth,
+            rules.body_height,
+        );
+        if let (Some((waves, clock)), false, PlayerBody::Swimming) = (swell, inside, shown.body) {
+            sea += self::swell(waves, Vec2::new(world.x, world.z), clock);
+        }
         stands.push(Stand {
             seat,
-            piece: view::matrix(at, turn),
+            piece,
             feet: feet.as_vec3(),
             stands: seat_place::stands(shown.up, facing),
             entry,
-            sea: seat_place::sea_over(
-                &piece_pose,
-                shown.up,
-                sim_feet,
-                rules.swim_depth,
-                rules.body_height,
-            ),
-            inside: piece_pose.cell_at(sim_feet) >= 0,
+            sea,
+            inside,
+            up: (turn.inverse() * glam::DVec3::Y).as_vec3(),
         });
     }
-    stands
+    (stands, heads)
+}
+
+/// How far over its mean level the sea's swell stands at a place (world x, z) at a clock: the
+/// waves as the sea is drawn with them (`OceanSettings::height_at`, their list made once a
+/// frame rather than at each place).
+pub fn swell(waves: &[Wave], xz: Vec2, clock: f32) -> f32 {
+    waves
+        .iter()
+        .map(|w| w.amplitude * (w.k * w.dir.dot(xz) - w.omega * clock + w.phase).sin())
+        .sum()
+}
+
+/// A pose bent as a figure's sway has it (`figure_sway::Bend`): each turn, in the figure's own
+/// space, put through at its bone — its back's shared down its spine, its head's between its
+/// neck and its head — so all under the bone turns with it, about it.
+pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Trs]) {
+    if *bend == Bend::default() {
+        return;
+    }
+    let spine = bones.spine.len().max(1) as f32;
+    for &node in &bones.spine {
+        turn_at(
+            skeleton,
+            pose,
+            node,
+            Quat::IDENTITY.slerp(bend.spine, 1.0 / spine),
+        );
+    }
+    let (neck_share, head_share) = match (bones.neck, bones.head) {
+        (Some(_), Some(_)) => (0.4, 0.6),
+        _ => (1.0, 1.0),
+    };
+    if let Some(neck) = bones.neck {
+        turn_at(
+            skeleton,
+            pose,
+            neck,
+            Quat::IDENTITY.slerp(bend.head, neck_share),
+        );
+    }
+    if let Some(head) = bones.head {
+        turn_at(
+            skeleton,
+            pose,
+            head,
+            Quat::IDENTITY.slerp(bend.head, head_share),
+        );
+    }
+    let limbs = bones.arms.iter().zip(bend.arms);
+    for (bone, by) in limbs.chain(bones.legs.iter().zip(bend.legs)) {
+        if let Some(node) = *bone {
+            turn_at(skeleton, pose, node, by);
+        }
+    }
+}
+
+/// Turns a node of a pose, and all under it, about itself by a turn in the figure's own space.
+fn turn_at(skeleton: &Skeleton, pose: &mut [Trs], node: usize, by: Quat) {
+    if by == Quat::IDENTITY {
+        return;
+    }
+    let mut over = Quat::IDENTITY;
+    let mut at = skeleton.parents[node];
+    while let Some(parent) = at {
+        over = pose[parent].r * over;
+        at = skeleton.parents[parent];
+    }
+    pose[node].r = (over.inverse() * by * over * pose[node].r).normalize();
 }
 
 /// The kit's skins (`FigureLook::skin`'s six: a man's young, grown and old, then a woman's),
@@ -868,6 +1083,7 @@ pub(crate) mod tests {
                     entry: Arc::clone(&entry),
                     sea: 0.6,
                     inside: false,
+                    up: Vec3::Y,
                 }
             })
             .collect()
@@ -886,7 +1102,7 @@ pub(crate) mod tests {
     fn the_crowd_is_whole_near_thinned_further_and_unposed_behind_the_eye() {
         let mut crowd = Crowd::new(vec![small_figure()], 16, rules());
         let stands = row(16, 4);
-        crowd.pose(&stands, Some(&eye()), 1.0 / 60.0);
+        crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
         let placed = crowd.placed();
         assert!(
             placed.iter().all(|p| p.seat >= 4),
@@ -914,7 +1130,7 @@ pub(crate) mod tests {
         assert_eq!(crowd.palette().len(), placed.len() * 3);
 
         // The next frames pose the near every frame and the thinned in turns.
-        crowd.pose(&stands, Some(&eye()), 1.0 / 60.0);
+        crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
         let near = crowd
             .placed()
             .iter()
@@ -923,9 +1139,50 @@ pub(crate) mod tests {
         assert!(crowd.posed() < crowd.placed().len() && crowd.posed() >= near);
 
         // Without an eye, every seat is whole and posed every frame.
-        crowd.pose(&stands, None, 1.0 / 60.0);
+        crowd.pose(&stands, &[], None, 1.0 / 60.0);
         assert_eq!(crowd.placed().len(), 16);
         assert_eq!(crowd.posed(), 16);
+    }
+
+    #[test]
+    fn a_bend_turns_its_bone_in_the_figures_own_space_about_itself() {
+        let mut figure = small_figure();
+        figure.skeleton.rest[1].r = Quat::from_rotation_x(0.7);
+        let bones = Bones::of(&figure.skeleton);
+        let mut pose = figure.skeleton.rest.clone();
+        let mut before = Vec::new();
+        globals_into(&figure.skeleton, &pose, &mut before);
+        let bend = Bend {
+            head: Quat::from_rotation_y(0.5),
+            ..Bend::default()
+        };
+        bend_into(&figure.skeleton, &bones, &bend, &mut pose);
+        let mut after = Vec::new();
+        globals_into(&figure.skeleton, &pose, &mut after);
+        let turned = |m: &Mat4| m.to_scale_rotation_translation().1;
+        let wanted = Quat::from_rotation_y(0.5) * turned(&before[2]);
+        assert!(turned(&after[2]).angle_between(wanted) < 1e-4);
+        assert!(
+            (after[2].w_axis - before[2].w_axis).length() < 1e-5,
+            "about itself"
+        );
+        assert_eq!(after[1], before[1], "its parent left be");
+
+        // None bends nothing.
+        let mut still = figure.skeleton.rest.clone();
+        bend_into(&figure.skeleton, &bones, &Bend::default(), &mut still);
+        assert_eq!(still, figure.skeleton.rest);
+    }
+
+    #[test]
+    fn a_swimmer_rides_the_swell_the_sea_is_drawn_with() {
+        let ocean = shoal_render::OceanSettings::default();
+        let waves = ocean.waves();
+        for (x, z, t) in [(0.0, 0.0, 0.0), (12.5, -40.0, 3.25), (-300.0, 81.0, 97.0)] {
+            let xz = Vec2::new(x, z);
+            let drawn = ocean.height_at(xz, t) - ocean.sea_level;
+            assert!((swell(&waves, xz, t) - drawn).abs() < 1e-4);
+        }
     }
 
     #[test]
@@ -933,7 +1190,7 @@ pub(crate) mod tests {
         let mut crowd = Crowd::new(vec![small_figure()], 4, rules());
         let mut stands = row(4, 0);
         stands.remove(2);
-        crowd.pose(&stands, Some(&eye()), 0.016);
+        crowd.pose(&stands, &[], Some(&eye()), 0.016);
         assert!(crowd.placed().iter().all(|p| p.seat != 2));
         assert_eq!(crowd.placed().len(), 3);
     }
@@ -945,7 +1202,7 @@ pub(crate) mod tests {
             let stands = row(24, 6);
             let mut seen = Vec::new();
             for frame in 0..10 {
-                crowd.pose(&stands, Some(&eye()), 0.013 + frame as f32 * 0.001);
+                crowd.pose(&stands, &[], Some(&eye()), 0.013 + frame as f32 * 0.001);
                 seen.push((crowd.placed().to_vec(), crowd.palette().to_vec()));
             }
             seen
@@ -1020,6 +1277,7 @@ pub(crate) mod tests {
                 entry: Arc::new(state.to_dict()),
                 sea: 0.6,
                 inside: false,
+                up: Vec3::Y,
             });
         }
         let frames = 240;
@@ -1041,6 +1299,7 @@ pub(crate) mod tests {
                             &stand.entry,
                             false,
                             stand.sea,
+                            &Around::default(),
                             1.0 / 60.0,
                         );
                         let figure = &crowd.figures[crowd.figure_of(stand.seat)];
@@ -1061,7 +1320,7 @@ pub(crate) mod tests {
                         })
                         .sum::<usize>();
                 } else {
-                    crowd.pose(&stands, eye.as_ref(), 1.0 / 60.0);
+                    crowd.pose(&stands, &[], eye.as_ref(), 1.0 / 60.0);
                     posed += crowd.posed();
                     drawn += crowd.placed().len();
                     triangles += crowd.triangles();

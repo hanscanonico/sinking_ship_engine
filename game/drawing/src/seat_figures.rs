@@ -5,18 +5,20 @@
 //! drawn on it (`SeatCharge`). And the figures a picture is staged with: people stood at places
 //! of hers in a move — holding a charge so full, wearing bonuses — for the capture sweep.
 //!
-//! Each frame, for each seat drawn: `show` (the figure: its root and its clips), then — once
-//! the client has posed its skeleton — `charge` with where its fists, shoulders and chest came
-//! (the sparks', lines' and bands' places); a seat not drawn is `hide`n.
+//! Each frame, for each seat drawn: `show` (the figure: its root and its clips, and how it
+//! carries itself over them — `figure_sway`), then — once the client has posed its skeleton —
+//! `charge` with where its fists, shoulders and chest came (the sparks', lines' and bands'
+//! places); a seat not drawn is `hide`n.
 
 use crate::charge_look;
 use crate::figure_look::{self, FigureLook};
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
+use crate::figure_sway::{Around, Going, Sway};
 use crate::seat_charge::SeatCharge;
 use crate::seat_figure::{FigureClips, FigureFrame, SeatFigure};
 use crate::seat_place;
-use glam::{Mat4, Vec3};
+use glam::{Mat4, Quat, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::player_state::PlayerAction;
@@ -92,6 +94,9 @@ pub struct Person {
     pub figure: SeatFigure,
     pub charge: SeatCharge,
     pub shown: bool,
+    sway: Sway,
+    /// The tick the last shove it was seen taking landed on; `i32::MIN` until it is seen.
+    hit_at: i32,
     look_at: i32,
     action: PlayerAction,
     charged: i32,
@@ -110,6 +115,8 @@ impl Person {
             figure,
             charge: SeatCharge::new(false, seed),
             shown: false,
+            sway: Sway::new(seed as u32),
+            hit_at: i32::MIN,
             action: PlayerAction::Idle,
             charged: 0,
             fill: 0.0,
@@ -171,21 +178,25 @@ impl SeatFigures {
         person.shown = false;
         person.figure.set_shown(false);
         person.charge.hide();
+        person.sway.reset();
+        person.hit_at = i32::MIN;
     }
 
     /// A seat's figure with its feet at a place (its piece's space, or the world's — the frame
     /// is in the space they are given in), standing as given (`seat_place::stands`, under the
     /// piece's turn), in the move its entry has it in: crawling in a crawl space, the sea's face
-    /// that far over a swimmer's feet (`seat_place::sea_over`).
+    /// that far over a swimmer's feet (`seat_place::sea_over`); stood up in the world and
+    /// looking about by what is round it (`Around`, in the same space).
     #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
         seat: usize,
         feet: Vec3,
-        stands: glam::Quat,
+        stands: Quat,
         entry: &Snapshot,
         crawling: bool,
         sea: f32,
+        around: &Around,
         seconds: f32,
     ) -> FigureFrame {
         let velocity = field(entry, "vel").as_vec3();
@@ -214,9 +225,49 @@ impl SeatFigures {
         let rules = &self.rules;
         let person = &mut self.seats[seat];
         person.shown = true;
-        let frame = person
+        let mut frame = person
             .figure
             .show(feet, stands, figure_move, speed, sea, seconds);
+
+        // A body held in a hit-stop is drawn going as the knock it holds back will send it: its
+        // lean and its recoil start on the tick the shove lands.
+        let held = field(entry, "hitstop").as_i32() > 0;
+        let going = crate::axes::point(if held {
+            field(entry, "held_vel").as_vec3()
+        } else {
+            velocity
+        });
+        let hit_at = field(entry, "last_hit_at").as_i32();
+        let hit =
+            (person.hit_at != i32::MIN && hit_at >= 0 && hit_at != person.hit_at).then_some(going);
+        person.hit_at = hit_at;
+        let swayed = person.sway.step(
+            &Going {
+                figure_move: frame.figure_move,
+                feet,
+                turn: person.figure.turn(),
+                stands,
+                height: person.figure.height(),
+                velocity: going,
+                hit,
+                still: figure_move == FigureMove::Idle && speed < figure_moves::WALK_FROM as f32,
+            },
+            around,
+            seconds,
+        );
+
+        // Turned about its feet, or a swimmer about its collar, which stays at the sea's face.
+        let root = frame.transform.w_axis.truncate();
+        let pivot = if frame.afloat {
+            root + (person.figure.turn() * Vec3::Y * person.figure.collar(frame.figure_move))
+        } else {
+            root
+        };
+        frame.transform = Mat4::from_translation(pivot)
+            * Mat4::from_quat(swayed.tilt)
+            * Mat4::from_translation(-pivot)
+            * frame.transform;
+        frame.bend = swayed.bend;
         person.action = charge_look::action(entry);
         person.charged = field(entry, "charge").as_i32();
         person.fill = charge_look::filled(entry, rules);
@@ -332,10 +383,11 @@ mod tests {
         let frame = figures.show(
             1,
             Vec3::ZERO,
-            glam::Quat::IDENTITY,
+            Quat::IDENTITY,
             &seat.to_dict(),
             false,
             1.0,
+            &Around::default(),
             0.05,
         );
         assert_eq!(frame.figure_move, FigureMove::Fall);
@@ -343,10 +395,11 @@ mod tests {
         let frame = figures.show(
             1,
             Vec3::ZERO,
-            glam::Quat::IDENTITY,
+            Quat::IDENTITY,
             &seat.to_dict(),
             false,
             1.0,
+            &Around::default(),
             0.05,
         );
         assert_eq!(frame.figure_move, FigureMove::Land);
@@ -354,10 +407,11 @@ mod tests {
             figures.show(
                 1,
                 Vec3::ZERO,
-                glam::Quat::IDENTITY,
+                Quat::IDENTITY,
                 &seat.to_dict(),
                 false,
                 1.0,
+                &Around::default(),
                 0.05,
             );
         }
@@ -365,13 +419,77 @@ mod tests {
         let frame = figures.show(
             1,
             Vec3::ZERO,
-            glam::Quat::IDENTITY,
+            Quat::IDENTITY,
             &seat.to_dict(),
             false,
             1.0,
+            &Around::default(),
             0.05,
         );
         assert_eq!(frame.figure_move, FigureMove::Idle);
+    }
+
+    #[test]
+    fn on_her_heeled_deck_a_figure_stands_up_in_the_world() {
+        let mut figures = SeatFigures::new(vec![clips(); 7], 1, rules());
+        let seat = PlayerState::new(0);
+        // She lies 25° over: the world's up, in her space, 25° off her deck's.
+        let up = Quat::from_rotation_x(25f32.to_radians()) * Vec3::Y;
+        let around = Around {
+            up,
+            ..Around::default()
+        };
+        let frame = figures.show(
+            0,
+            Vec3::new(1.0, 0.0, 2.0),
+            Quat::IDENTITY,
+            &seat.to_dict(),
+            false,
+            1.0,
+            &around,
+            0.05,
+        );
+        let stood = frame.transform.transform_vector3(Vec3::Y).normalize();
+        assert!(stood.angle_between(up) < 3f32.to_radians(), "{stood}");
+        assert!(
+            (frame.transform.w_axis.truncate() - Vec3::new(1.0, 0.0, 2.0)).length() < 1e-5,
+            "turned about its feet"
+        );
+    }
+
+    #[test]
+    fn a_shove_landing_throws_it_and_one_seen_already_does_not() {
+        let mut figures = SeatFigures::new(vec![clips(); 7], 1, rules());
+        let mut seat = PlayerState::new(0);
+        seat.last_hit_at = 40;
+        seat.last_hit_by = 3;
+        let show = |figures: &mut SeatFigures, seat: &PlayerState| {
+            figures.show(
+                0,
+                Vec3::ZERO,
+                Quat::IDENTITY,
+                &seat.to_dict(),
+                false,
+                1.0,
+                &Around::default(),
+                1.0 / 60.0,
+            )
+        };
+        // Shown first with a shove taken before: nothing thrown.
+        for _ in 0..6 {
+            let frame = show(&mut figures, &seat);
+            assert_eq!(frame.bend.spine, Quat::IDENTITY);
+        }
+
+        // A shove lands, held in its hit-stop: thrown the way the knock it holds back goes.
+        seat.last_hit_at = 90;
+        seat.hitstop = 3;
+        seat.held_vel = sim::vec3::Vec3::new(-8.0, 0.0, 0.0);
+        let mut frame = show(&mut figures, &seat);
+        for _ in 0..4 {
+            frame = show(&mut figures, &seat);
+        }
+        assert!(frame.bend.spine.angle_between(Quat::IDENTITY) > 10f32.to_radians());
     }
 
     #[test]
@@ -392,10 +510,11 @@ mod tests {
             figures.show(
                 0,
                 Vec3::ZERO,
-                glam::Quat::IDENTITY,
+                Quat::IDENTITY,
                 &seat.to_dict(),
                 false,
                 1.0,
+                &Around::default(),
                 1.0 / 60.0,
             );
             figures.charge(0, &parts);
