@@ -146,7 +146,7 @@ impl OceanSettings {
                 let amplitude =
                     self.swell_amplitude * (wavelength / self.swell_wavelength).powf(1.15);
                 // Long swell follows the wind; shorter waves spread wider round it.
-                let spread = 0.25 + 0.9 * (i as f32 / MAX_WAVES as f32);
+                let spread = 0.6 + 0.9 * (i as f32 / MAX_WAVES as f32);
                 let angle = (rand(i, 2) * 2.0 - 1.0) * spread;
                 let dir = Vec2::from_angle(angle).rotate(wind);
                 // Steepness kept so the sum of Q*k*A stays below 1 (no loops in the surface).
