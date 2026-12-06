@@ -111,6 +111,8 @@ struct Play {
     spray: Option<spray::Spray>,
     /// The ship and seats her drawing was made for.
     dressed: Option<(String, i32)>,
+    /// Her paints' materials (`paints::materials`), made once: no ship's own.
+    paints: Option<Vec<shoal_render::MaterialHandle>>,
     /// Frames shown since the start.
     shown: u64,
     /// The frame the first match was made on, for the frame times at exit (0: none yet).
@@ -503,29 +505,47 @@ impl Play {
     /// seats. What the last ship took on the GPU stays there: the renderer frees nothing yet.
     fn dress(&mut self, r: &mut Renderer) {
         let wanted = (self.config.ship.resource_name.clone(), self.config.seats);
-        if self.dressed.as_ref() == Some(&wanted) {
+        let was = self.dressed.replace(wanted.clone());
+        let ship_too = was.as_ref().is_none_or(|was| was.0 != wanted.0);
+        let seats_too = was.as_ref().is_none_or(|was| was.1 != wanted.1);
+        if !ship_too && !seats_too {
             return;
         }
-        self.dressed = Some(wanted);
-        let textures =
-            paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
-        let paints = paints::materials(r, &textures);
-        self.body = ship_items(r, &self.config.ship, &paints);
-        self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
+        let made = std::time::Instant::now();
+        let paints = self
+            .paints
+            .get_or_insert_with(|| {
+                let textures = paints::PaintTextures::load()
+                    .unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+                paints::materials(r, &textures)
+            })
+            .clone();
         if self.spray.is_none() {
             self.spray =
                 Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
         }
-        let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
-        self.fittings = Some(far::FarFittings::of(r, fittings));
-        self.daylight = Some(daylight);
-        self.figures = Some(view::Figures::new(r, self.config.seats as usize));
-        self.lamps = Some(plan_lamps(&self.config.ship));
-        self.people = Some(people::People::new(
-            r,
-            self.config.seats as usize,
-            (*self.config.rules).clone(),
-        ));
+        if ship_too {
+            self.body = ship_items(r, &self.config.ship, &paints);
+            let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+            self.fittings = Some(far::FarFittings::of(r, fittings));
+            self.daylight = Some(daylight);
+            self.lamps = Some(plan_lamps(&self.config.ship));
+        }
+        // Her sinking is the match's (its seats' too: who stands on which piece).
+        self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
+        if seats_too {
+            let seats = self.config.seats as usize;
+            self.figures = Some(view::Figures::new(r, seats));
+            self.people = Some(people::People::new(r, seats, (*self.config.rules).clone()));
+        }
+        println!(
+            "dressed {} for {} seats (her {}, the seats {}) in {:?}",
+            wanted.0,
+            wanted.1,
+            if ship_too { "anew" } else { "kept" },
+            if seats_too { "anew" } else { "kept" },
+            made.elapsed()
+        );
         self.camera = outside_camera(&self.config.ship);
     }
 
@@ -767,6 +787,7 @@ fn main() {
         fps: 0.0,
         play_now: args.iter().any(|a| a == "--play"),
         dressed: None,
+        paints: None,
         sinking: None,
         spray: None,
         shown: 0,
