@@ -12,4 +12,6 @@ glam.workspace = true
 bytemuck.workspace = true
 image.workspace = true
 sim = { path = "../sim" }
+bots = { path = "../bots" }
+shoal_jobs = { path = "../../shoal/shoal_jobs" }
 drawing = { path = "../drawing" }

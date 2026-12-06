@@ -1,37 +1,183 @@
-//! Last One Dry: the game, drawn by Shoal. For now a viewer of the sea and a ship's block-out
-//! from her data.
+//! Last One Dry: the game, drawn by Shoal. A match on a ship of her data: you at seat 0, bots
+//! at the rest, her body drawn as her pose lies and the seats as stand-in figures until the
+//! people (C5) land.
 //!
-//! `cargo run -p last_one_dry --release [-- --ship NAME] [--frames N] [--sun DEG]`
-//! `[--shot PATH]` draws one frame off screen into a PNG and quits.
-//! Click to look around, WASD/QE to fly (Shift faster), Esc to free the mouse, F12 to quit.
+//! `cargo run -p last_one_dry --release [-- --ship NAME] [--seed N] [--seats N] [--frames N]`
+//! `[--sun DEG]`. `[--shot PATH]` draws one frame off screen into a PNG and quits: after
+//! `--ticks N` of the match from seat `--seat S`'s eyes, or from off her starboard quarter
+//! with `--outside` (or with no `--ticks`, her alone, before any match).
+//!
+//! Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
+//! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
+//! faster), F12 quits.
 
 mod body;
+mod match_loop;
+mod view;
 
 use glam::{Mat4, Vec3};
-use shoal_app::{AppConfig, Ctx, Game, KeyCode, MouseButton};
+use match_loop::{MatchLoop, PITCH_LIMIT};
+use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode, MouseButton};
+use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
+use sim::input_frame::InputFrame;
+use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
+use std::sync::Arc;
 
-struct Viewer {
-    layout: std::sync::Arc<ShipLayout>,
+/// How fast the mouse turns the look, radians a count.
+const MOUSE_TURN: f64 = 0.0022;
+
+struct Play {
+    config: Arc<MatchConfig>,
+    pool: Arc<JobPool>,
     camera: Camera,
     light: Lighting,
-    items: Vec<DrawItem>,
+    body: Vec<DrawItem>,
+    figures: Option<view::Figures>,
+    making: Option<Task<MatchLoop>>,
+    game: Option<MatchLoop>,
+    /// Flying a free camera rather than looking from the seat's eyes.
+    free: bool,
+    alpha: f64,
     sun: f32,
     hud_timer: f64,
     frames: u32,
 }
 
-impl Game for Viewer {
+impl Play {
+    /// Her body's matrix this frame: as her pose lies between ticks, or her waterline on the
+    /// sea's face before her match is made.
+    fn ship_matrix(&self) -> Mat4 {
+        match &self.game {
+            Some(game) => {
+                let (at, turn) = view::place(&game.then, &game.now, 0, self.alpha);
+                view::matrix(at, turn)
+            }
+            None => Mat4::from_translation(Vec3::new(0.0, -waterline(&self.config.ship), 0.0)),
+        }
+    }
+
+    /// The local seat's wish from the keys and the mouse (LocalInputSource): read every
+    /// frame, taken by the seat's source at the next tick.
+    fn wish(&mut self, input: &Input) {
+        let Some(game) = &self.game else { return };
+        let mut wish = game.wish();
+        if input.grabbed && !self.free {
+            let (dx, dy) = input.mouse_delta;
+            wish.yaw = (wish.yaw + dx * MOUSE_TURN).rem_euclid(std::f64::consts::TAU);
+            wish.pitch = (wish.pitch - dy * MOUSE_TURN).clamp(-PITCH_LIMIT, PITCH_LIMIT);
+        }
+        let held = |k| !self.free && input.key(k);
+        let axis = |plus: bool, minus: bool| f64::from(u8::from(plus)) - f64::from(u8::from(minus));
+        wish.stick = sim::Vec2::new(
+            axis(held(KeyCode::KeyD), held(KeyCode::KeyA)),
+            axis(held(KeyCode::KeyS), held(KeyCode::KeyW)),
+        );
+        let clicked = |b| !self.free && input.grabbed && input.mouse(b);
+        let mut buttons = 0;
+        if clicked(MouseButton::Left) || held(KeyCode::KeyF) {
+            buttons |= InputFrame::SHOVE;
+        }
+        if clicked(MouseButton::Right) || held(KeyCode::ShiftLeft) {
+            buttons |= InputFrame::BRACE;
+        }
+        if held(KeyCode::Space) {
+            buttons |= InputFrame::JUMP;
+        }
+        if held(KeyCode::KeyG) {
+            buttons |= InputFrame::GRAB;
+        }
+        wish.buttons = buttons;
+    }
+
+    fn fly(&mut self, input: &Input, dt: f64) {
+        if input.grabbed {
+            let (dx, dy) = input.mouse_delta;
+            self.camera.yaw -= dx as f32 * MOUSE_TURN as f32;
+            self.camera.pitch =
+                (self.camera.pitch - dy as f32 * MOUSE_TURN as f32).clamp(-1.5, 1.5);
+        }
+        let speed = if input.key(KeyCode::ShiftLeft) {
+            40.0
+        } else {
+            8.0
+        } * dt as f32;
+        let f = self.camera.forward();
+        let right = f.cross(Vec3::Y).normalize();
+        let mut mv = Vec3::ZERO;
+        for (key, way) in [
+            (KeyCode::KeyW, f),
+            (KeyCode::KeyS, -f),
+            (KeyCode::KeyD, right),
+            (KeyCode::KeyA, -right),
+            (KeyCode::KeyE, Vec3::Y),
+            (KeyCode::KeyQ, -Vec3::Y),
+        ] {
+            if input.key(key) {
+                mv += way;
+            }
+        }
+        self.camera.position += mv * speed;
+    }
+
+    /// What is drawn this frame, and from where.
+    fn scene(&mut self) -> Vec<DrawItem> {
+        let ship = self.ship_matrix();
+        let mut items: Vec<DrawItem> = self
+            .body
+            .iter()
+            .map(|item| DrawItem {
+                transform: ship,
+                ..*item
+            })
+            .collect();
+        if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
+            let seat = game.local_seat as usize;
+            let hidden = (!self.free).then_some(seat);
+            items.extend(figures.items(&game.then, &game.now, self.alpha, hidden));
+            if !self.free {
+                let wish = *game.wish();
+                self.camera = view::eye(
+                    &game.then, &game.now, seat, wish.yaw, wish.pitch, self.alpha,
+                );
+            }
+        }
+        items
+    }
+}
+
+impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         let r = &mut *ctx.renderer;
         r.ocean = Some(OceanSettings::default());
-        self.items = ship_items(r, &self.layout);
+        self.making = Some(MatchLoop::begin(
+            Arc::clone(&self.config),
+            Arc::clone(&self.pool),
+            0,
+        ));
+        self.body = ship_items(r, &self.config.ship);
+        self.figures = Some(view::Figures::new(r, self.config.seats as usize));
     }
 
-    fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
+    fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {
+        if let Some(game) = &mut self.game {
+            game.step();
+        }
+    }
 
-    fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
+    fn frame(&mut self, ctx: &mut Ctx, dt: f64, alpha: f64) {
+        self.alpha = alpha;
+        if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
+            self.making = None;
+            let game = made.unwrap_or_else(|why| panic!("the match: {why}"));
+            println!(
+                "match made: {} seats, you at seat {}",
+                game.now.seats.len(),
+                game.local_seat
+            );
+            self.game = Some(game);
+        }
         let input = ctx.input;
         if input.pressed(KeyCode::F12) {
             ctx.exit();
@@ -42,38 +188,13 @@ impl Game for Viewer {
         if input.pressed(KeyCode::Escape) {
             ctx.grab_cursor(false);
         }
-        if input.grabbed {
-            let (dx, dy) = input.mouse_delta;
-            self.camera.yaw -= dx as f32 * 0.0022;
-            self.camera.pitch = (self.camera.pitch - dy as f32 * 0.0022).clamp(-1.5, 1.5);
+        if input.pressed(KeyCode::Tab) || self.game.is_none() {
+            self.free = !self.free || self.game.is_none();
         }
-        let speed = if input.key(KeyCode::ShiftLeft) {
-            40.0
-        } else {
-            8.0
-        } * dt as f32;
-        let f = self.camera.forward();
-        let right = f.cross(Vec3::Y).normalize();
-        let mut mv = Vec3::ZERO;
-        if input.key(KeyCode::KeyW) {
-            mv += f;
+        self.wish(input);
+        if self.free {
+            self.fly(input, dt);
         }
-        if input.key(KeyCode::KeyS) {
-            mv -= f;
-        }
-        if input.key(KeyCode::KeyD) {
-            mv += right;
-        }
-        if input.key(KeyCode::KeyA) {
-            mv -= right;
-        }
-        if input.key(KeyCode::KeyE) {
-            mv += Vec3::Y;
-        }
-        if input.key(KeyCode::KeyQ) {
-            mv -= Vec3::Y;
-        }
-        self.camera.position += mv * speed;
         if input.key(KeyCode::BracketRight) {
             self.sun = (self.sun + 10.0 * dt as f32).min(89.0);
         }
@@ -82,14 +203,16 @@ impl Game for Viewer {
         }
         self.light = Lighting::from_sun_elevation(self.sun, 200.0);
 
+        let items = self.scene();
         let r = &mut *ctx.renderer;
         r.time = ctx.time as f32;
-        let stats = r.render(&self.items, &self.camera, &self.light);
+        let stats = r.render(&items, &self.camera, &self.light);
         self.frames += 1;
         self.hud_timer += dt;
         if self.hud_timer >= 1.0 {
+            let tick = self.game.as_ref().map_or(-1, |g| g.now.tick);
             ctx.window.set_title(&format!(
-                "Last One Dry — {} fps — {:?}",
+                "Last One Dry — tick {tick} — {} fps — {:?}",
                 self.frames,
                 stats.unwrap_or_default()
             ));
@@ -99,41 +222,19 @@ impl Game for Viewer {
     }
 }
 
-/// The data folder, beside the workspace.
-fn data_root() -> String {
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../../data").to_owned()
-}
-
-/// A ship's layout from her data, her props handed the data's kinds.
-fn load_ship(name: &str) -> ShipLayout {
-    let root = data_root();
-    let kinds = std::sync::Arc::new(
-        sim::prop_kinds::PropKinds::load(&root).unwrap_or_else(|e| panic!("prop kinds: {e}")),
-    );
-    let relative = format!("ships/{name}.json");
-    let value = sim::data::data_files::DataFiles::new(&root)
-        .file(&relative)
-        .unwrap_or_else(|e| panic!("{relative}: {e}"));
-    let mut layout =
-        sim::data::ship_loaders::ShipLoaders::read_ship_layout(&value, &relative, Some(&kinds))
-            .unwrap_or_else(|e| panic!("{e}"));
-    layout.resource_name = name.to_owned();
+/// How high her waterline stands in her own space.
+fn waterline(layout: &ShipLayout) -> f32 {
     layout
-}
-
-/// Her body's draw items, her waterline on the sea's face.
-fn ship_items(r: &mut Renderer, layout: &std::sync::Arc<ShipLayout>) -> Vec<DrawItem> {
-    let t = std::time::Instant::now();
-    let built = body::build(layout);
-    let waterline = layout
         .structure
         .as_ref()
-        .map_or(layout.freeboard, |s| s.waterline_y) as f32;
-    let items = body::upload(
-        r,
-        &built,
-        Mat4::from_translation(Vec3::new(0.0, -waterline, 0.0)),
-    );
+        .map_or(layout.freeboard, |s| s.waterline_y) as f32
+}
+
+/// Her body's draw items, in her own space: the frame places them.
+fn ship_items(r: &mut Renderer, layout: &Arc<ShipLayout>) -> Vec<DrawItem> {
+    let t = std::time::Instant::now();
+    let built = body::build(layout);
+    let items = body::upload(r, &built, Mat4::IDENTITY);
     let (corners, triangles) = built.counts();
     let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
     println!(
@@ -145,8 +246,8 @@ fn ship_items(r: &mut Renderer, layout: &std::sync::Arc<ShipLayout>) -> Vec<Draw
     items
 }
 
-/// Where the camera starts: off her starboard quarter, her whole length in view.
-fn start_camera(layout: &ShipLayout) -> Camera {
+/// Off her starboard quarter, her whole length in view.
+fn outside_camera(layout: &ShipLayout) -> Camera {
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
     for p in &layout.platforms {
         lo = lo.min(p.area.position.x as f32);
@@ -167,35 +268,63 @@ fn main() {
             .position(|a| a == name)
             .and_then(|i| args.get(i + 1))
     };
+    let number = |name: &str, or: u64| arg(name).and_then(|n| n.parse().ok()).unwrap_or(or);
     let max_frames = arg("--frames").and_then(|n| n.parse().ok());
     let sun = arg("--sun").and_then(|n| n.parse().ok()).unwrap_or(20.0);
-    let layout = std::sync::Arc::new(load_ship(arg("--ship").map_or("titanic", |s| s.as_str())));
-    if let Some(path) = arg("--shot") {
-        let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
-        r.ocean = Some(OceanSettings::default());
-        let items = ship_items(&mut r, &layout);
-        let light = Lighting::from_sun_elevation(sun, 200.0);
-        let (w, h, px, stats) = r.capture(&items, &start_camera(&layout), &light);
-        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
-        println!("{path}: {stats:?}");
-        return;
-    }
-    let viewer = Viewer {
-        camera: start_camera(&layout),
-        layout,
-        light: Lighting::default(),
-        items: Vec::new(),
+    let ship = arg("--ship").map_or("titanic", |s| s.as_str());
+    let made = std::time::Instant::now();
+    let config = bots::config(ship, number("--seed", 1701), number("--seats", 8) as usize);
+    println!("config in {:?}", made.elapsed());
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let pool = Arc::new(JobPool::new(threads));
+    let mut play = Play {
+        camera: outside_camera(&config.ship),
+        config,
+        pool,
+        light: Lighting::from_sun_elevation(sun, 200.0),
+        body: Vec::new(),
+        figures: None,
+        making: None,
+        game: None,
+        free: true,
+        alpha: 0.0,
         sun,
         hud_timer: 0.0,
         frames: 0,
     };
+    if let Some(path) = arg("--shot") {
+        let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
+        r.ocean = Some(OceanSettings::default());
+        play.body = ship_items(&mut r, &play.config.ship);
+        play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
+        if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
+            let seat = number("--seat", 0) as i32;
+            let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
+                .wait()
+                .unwrap_or_else(|why| panic!("the match: {why}"));
+            while game.now.tick < ticks && !game.runner.is_over() {
+                game.step();
+            }
+            println!(
+                "tick {}: pose origin {:?}",
+                game.now.tick, game.now.pose.transform.origin
+            );
+            play.free = args.iter().any(|a| a == "--outside");
+            play.game = Some(game);
+        }
+        let items = play.scene();
+        let (w, h, px, stats) = r.capture(&items, &play.camera, &play.light);
+        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
+        println!("{path}: {stats:?}");
+        return;
+    }
     let times = shoal_app::run(
         AppConfig {
             title: "Last One Dry".into(),
             max_frames,
             ..Default::default()
         },
-        viewer,
+        play,
     );
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");

@@ -51,21 +51,42 @@ pub fn config(ship: &str, seed: u64, seats: usize) -> Arc<MatchConfig> {
 /// and its floors are what any one of them would have built (ShapeStock), so the match plays
 /// the same whichever bot claims a floor warmed ahead.
 pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRunner {
-    let Some(pool) = pool else {
-        return RunMatch::bots_only(config);
-    };
+    match pool {
+        None => RunMatch::bots_only(config),
+        Some(pool) => with_seats(config, pool, Vec::new()),
+    }
+}
+
+/// A runner of a config's match whose seats given are played by their sources (a local
+/// player's, say) and every other seat by a bot of its config's tier, as C#'s MatchLoop fills
+/// them (BotInputSource.Fill): the bots' floors made side by side on `pool`, and its seats
+/// asked and shown side by side on it from then on.
+pub fn with_seats(
+    config: &Arc<MatchConfig>,
+    pool: &Arc<JobPool>,
+    mut seated: Vec<(i32, Box<dyn InputSource>)>,
+) -> MatchRunner {
     let sim = MatchSim::create(config);
     let profile = Arc::new(
         BotProfile::for_tier(&config.data_root, &config.bot_tier)
             .expect("the bot profiles")
             .expect("the match's bot tier"),
     );
-    let seats: Vec<i32> = (0..config.seats).collect();
-    let floors = pool.par_map(&seats, 1, |_| BotInputSource::floors_of(config));
-    let sources: Vec<Box<dyn InputSource>> = seats
-        .iter()
-        .zip(floors)
-        .map(|(&seat, floors)| {
+    let bots: Vec<i32> = (0..config.seats)
+        .filter(|seat| !seated.iter().any(|(taken, _)| taken == seat))
+        .collect();
+    let floors = pool.par_map(&bots, 1, |_| BotInputSource::floors_of(config));
+    let mut floors = bots.iter().copied().zip(floors).collect::<Vec<_>>();
+    let sources: Vec<Box<dyn InputSource>> = (0..config.seats)
+        .map(|seat| {
+            if let Some(at) = seated.iter().position(|(taken, _)| *taken == seat) {
+                return seated.remove(at).1;
+            }
+            let at = floors
+                .iter()
+                .position(|(bot, _)| *bot == seat)
+                .expect("a bot's floors");
+            let (_, floors) = floors.remove(at);
             Box::new(BotInputSource::new(
                 seat,
                 Arc::clone(&profile),
