@@ -18,10 +18,7 @@ fn noop_context() -> GpuContext {
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("noop"),
         required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
-        required_limits: wgpu::Limits {
-            max_storage_buffer_binding_size: 256 << 20,
-            ..wgpu::Limits::default()
-        },
+        required_limits: shoal_render::gpu::required_limits(&adapter.limits()),
         ..Default::default()
     }))
     .expect("the noop device");

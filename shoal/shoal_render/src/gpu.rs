@@ -1,5 +1,23 @@
 //! The GPU connection: instance, adapter, device and (when windowed) the surface.
 
+/// Sampled textures a shader stage may bind. A lit fragment samples 17 (its material's, the
+/// screen's indirect light, ADR 0036, and the air's tables and volumes, ADR 0035), over wgpu's
+/// default of 16; every desktop GPU takes many more (D3D12 at least 64, Vulkan on NVIDIA
+/// about a million).
+pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
+
+/// The limits the renderer asks of a device whose adapter offers `offered`: wgpu's defaults, a
+/// larger storage binding, and SAMPLED_TEXTURES_PER_STAGE (or as many as it offers, when fewer:
+/// the device opens, and a pipeline over them says so).
+pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits {
+        max_storage_buffer_binding_size: 256 << 20,
+        max_sampled_textures_per_shader_stage: SAMPLED_TEXTURES_PER_STAGE
+            .min(offered.max_sampled_textures_per_shader_stage),
+        ..wgpu::Limits::default()
+    }
+}
+
 /// What was opened, for logs and benchmarks.
 #[derive(Debug, Clone)]
 pub struct GpuInfo {
@@ -46,10 +64,7 @@ impl GpuContext {
             label: Some("shoal"),
             // Baked textures are BC7/BC5 when the GPU takes them (every desktop GPU does).
             required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
-            required_limits: wgpu::Limits {
-                max_storage_buffer_binding_size: 256 << 20,
-                ..wgpu::Limits::default()
-            },
+            required_limits: required_limits(&adapter.limits()),
             ..Default::default()
         }))
         .expect("device");

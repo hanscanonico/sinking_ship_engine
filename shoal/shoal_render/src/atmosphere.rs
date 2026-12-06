@@ -624,7 +624,10 @@ impl AirGpu {
                 device,
                 &fog_module,
                 "integrate",
-                &[(0, Bind::Uniform(globals)), (B_AIR, Bind::Uniform(&uniform))],
+                &[
+                    (0, Bind::Uniform(globals)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                ],
                 &[(1, Bind::Texture(&scatter, D3)), (2, Bind::Store(&fog, D3))],
             ),
         };

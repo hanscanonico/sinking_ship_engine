@@ -72,6 +72,10 @@ pub(crate) struct ProbeGpu {
     raw_all_group: wgpu::BindGroup,
     pub depth_view: wgpu::TextureView,
     pub mask_view: wgpu::TextureView,
+    /// The prepass's normal target for a face (ADR 0036): written, never read.
+    pub normal_view: wgpu::TextureView,
+    /// The raw capture with its box-filtered mips, which its irradiance is projected from.
+    pub raw_view: wgpu::TextureView,
     pub cube_view: wgpu::TextureView,
     pub sampler: wgpu::Sampler,
     pub uniform: wgpu::Buffer,
@@ -159,6 +163,23 @@ impl ProbeGpu {
                 sample_count: 1,
                 dimension: wgpu::TextureDimension::D2,
                 format: crate::SEA_MASK_FORMAT,
+                usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                view_formats: &[],
+                texture_binding_view_dimension: None,
+            })
+            .create_view(&Default::default());
+        let normal_view = device
+            .create_texture(&wgpu::TextureDescriptor {
+                label: Some("probe normals"),
+                size: wgpu::Extent3d {
+                    width: PROBE_SIZE,
+                    height: PROBE_SIZE,
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: 1,
+                dimension: wgpu::TextureDimension::D2,
+                format: crate::screen::NORMAL_FORMAT,
                 usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
                 view_formats: &[],
                 texture_binding_view_dimension: None,
@@ -271,6 +292,8 @@ impl ProbeGpu {
             raw_faces: faces(&raw),
             filtered_faces: faces(&filtered),
             cube_view: cube_view(&filtered, 0, PROBE_MIPS),
+            raw_view: cube_view(&raw, 0, PROBE_MIPS),
+            normal_view,
             raw,
             filtered,
             raw_mip_groups,

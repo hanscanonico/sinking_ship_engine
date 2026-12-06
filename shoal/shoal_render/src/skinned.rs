@@ -104,7 +104,10 @@ impl SkinGpu {
                 module: &module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[Some(crate::SEA_MASK_FORMAT.into())],
+                targets: &[
+                    Some(crate::SEA_MASK_FORMAT.into()),
+                    Some(crate::screen::NORMAL_FORMAT.into()),
+                ],
             }),
             multiview_mask: None,
             cache: None,

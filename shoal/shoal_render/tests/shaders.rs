@@ -10,24 +10,34 @@ use wgpu::naga;
 const MODULES: &[(&str, &[&str])] = &[
     (
         "pbr",
-        &["common", "pbr", "lights", "plating", "ice", "window"],
+        &[
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect",
+        ],
     ),
     (
         "pbr skinned",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "skin_pbr",
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "skin_pbr",
         ],
     ),
     (
         "clear",
         &[
-            "common", "pbr", "lights", "plating", "ice", "window", "clear",
+            "common", "pbr", "lights", "plating", "ice", "window", "screen", "indirect", "clear",
         ],
     ),
     ("sprites", &["common", "sprites", "lights"]),
-    ("ssao", &["common", "ssao"]),
+    ("hiz", &["hiz"]),
+    ("gtao", &["common", "screen", "screen_pass", "gtao"]),
+    ("ssr", &["common", "screen", "screen_pass", "ssr"]),
+    ("ssgi", &["common", "screen", "screen_pass", "ssgi"]),
+    ("contact", &["common", "screen", "screen_pass", "contact"]),
+    ("history", &["common", "screen", "screen_pass", "history"]),
+    ("probe sh", &["probe_sh"]),
     ("sky", &["common", "sky"]),
     ("ocean", &["common", "ocean"]),
+    ("ocean sim", &["ocean_sim"]),
+    ("ocean mips", &["ocean_mips"]),
     ("atmosphere", &["common", "atmosphere"]),
     ("fog volume", &["common", "lights", "fog_volume"]),
     ("skin shadow", &["skin_shadow"]),

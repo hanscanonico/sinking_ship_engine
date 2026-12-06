@@ -5,20 +5,27 @@
 mod antialias;
 pub mod atmosphere;
 pub mod camera;
+mod contact;
 mod cull;
 mod exposure;
 pub mod gpu;
+mod gtao;
 pub mod lighting;
 mod lights;
 pub mod mesh;
 pub mod ocean;
+mod ocean_sim;
+pub mod ocean_spectrum;
 mod overlay;
 mod probe;
+mod probe_sh;
 mod record;
+mod screen;
 mod skinned;
 mod slots;
 mod sprites;
-mod ssao;
+mod ssgi;
+mod ssr;
 mod targets;
 mod upload;
 
@@ -33,9 +40,9 @@ pub use mesh::{MeshData, Vertex};
 pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
+pub use screen::{IndirectQuality, IndirectSettings};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
-pub use ssao::SsaoSettings;
 pub use upload::{Added, BcFormat};
 
 use bytemuck::{Pod, Zeroable};
@@ -644,9 +651,11 @@ pub struct Renderer {
     clear_group: wgpu::BindGroup,
     /// Where the globals were last written from: the eye see-through items are sorted from.
     eye: Vec3,
-    ssao_gpu: ssao::Ssao,
-    /// Ambient occlusion settings, read every frame.
-    pub ssao: SsaoSettings,
+    screen_gpu: screen::ScreenGpu,
+    /// The screen-space indirect light (ADR 0036): GTAO, reflections, the bounce and contact
+    /// shadows, read every frame.
+    pub indirect: IndirectSettings,
+    probe_sh: probe_sh::ProbeSh,
     /// The camera's exposure (ADR 0002).
     pub exposure: Exposure,
     /// The anti-aliasing after the tonemap, read every frame.
@@ -749,15 +758,18 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
     normal
 }
 
-/// The forward PBR shader with its local-light functions, its plating and its windows.
+/// The forward PBR shader with its local-light functions, its plating, its windows and the
+/// screen-space indirect light it reads (ADR 0036).
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/plating.wgsl"),
         include_str!("shaders/ice.wgsl"),
-        include_str!("shaders/window.wgsl")
+        include_str!("shaders/window.wgsl"),
+        include_str!("shaders/screen.wgsl"),
+        include_str!("shaders/indirect.wgsl")
     )
 }
 
@@ -932,6 +944,24 @@ impl Renderer {
                 texture_entry(12, wgpu::TextureViewDimension::Cube),
                 uniform_entry(13, wgpu::ShaderStages::FRAGMENT),
                 sampler_entry(14, wgpu::SamplerBindingType::Filtering),
+                // The screen-space indirect light (ADR 0036): its uniform, the reflections, the
+                // bounce, the contact shadows, the nearest-depth pyramid and the room probe's
+                // irradiance. GTAO's result is binding 4.
+                uniform_entry(15, wgpu::ShaderStages::FRAGMENT),
+                texture_entry(17, wgpu::TextureViewDimension::D2),
+                texture_entry(18, wgpu::TextureViewDimension::D2),
+                texture_entry(19, wgpu::TextureViewDimension::D2),
+                wgpu::BindGroupLayoutEntry {
+                    binding: 20,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Texture {
+                        sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                        multisampled: false,
+                    },
+                    count: None,
+                },
+                uniform_entry(21, wgpu::ShaderStages::FRAGMENT),
                 // The air (ADR 0035): bindings 22 to 28.
                 air_entries[0],
                 air_entries[1],
@@ -1044,7 +1074,10 @@ impl Renderer {
                 module: &pbr_module,
                 entry_point: Some("fs_depth"),
                 compilation_options: Default::default(),
-                targets: &[Some(SEA_MASK_FORMAT.into())],
+                targets: &[
+                    Some(crate::SEA_MASK_FORMAT.into()),
+                    Some(crate::screen::NORMAL_FORMAT.into()),
+                ],
             }),
             multiview_mask: None,
             cache: None,
@@ -1432,7 +1465,6 @@ impl Renderer {
             height,
         );
 
-        let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
         let fxaa = antialias::Fxaa::new(device, output_format, width, height);
         let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
         let lights_gpu = lights::LightsGpu::new(device, &instances);
@@ -1447,6 +1479,18 @@ impl Renderer {
             &exposure_gpu.state,
             &lights_gpu,
         );
+        let probe_sh = probe_sh::ProbeSh::new(device, &probe_gpu.raw_view, &probe_gpu.sampler);
+        let screen_gpu = screen::ScreenGpu::new(
+            device,
+            &screen::FrameViews {
+                globals: &globals,
+                exposure: &exposure_gpu.state,
+                depth: &targets.depth_view,
+                normal: &targets.normal_view,
+                hdr: &targets.hdr_view,
+            },
+            (width, height),
+        );
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -1454,11 +1498,11 @@ impl Renderer {
             &instances,
             &shadow_array_view,
             &shadow_sampler,
-            &ssao_gpu.ao_view,
             &linear_clamp,
             &exposure_gpu.state,
             &lights_gpu,
             &probe_gpu,
+            (&screen_gpu, &probe_sh),
             &air,
         );
         let shadow_bind_groups =
@@ -1516,8 +1560,9 @@ impl Renderer {
             clear_layout,
             clear_group,
             eye: Vec3::ZERO,
-            ssao_gpu,
-            ssao: SsaoSettings::default(),
+            screen_gpu,
+            indirect: IndirectSettings::default(),
+            probe_sh,
             exposure: Exposure::default(),
             antialias: Antialias::default(),
             fxaa,
@@ -1583,13 +1628,17 @@ impl Renderer {
         instances: &wgpu::Buffer,
         shadow_view: &wgpu::TextureView,
         shadow_sampler: &wgpu::Sampler,
-        ao_view: &wgpu::TextureView,
-        ao_sampler: &wgpu::Sampler,
+        linear_sampler: &wgpu::Sampler,
         exposure_state: &wgpu::Buffer,
         lights: &lights::LightsGpu,
         probe: &probe::ProbeGpu,
+        (screen, probe_sh): (&screen::ScreenGpu, &probe_sh::ProbeSh),
         air: &atmosphere::AirGpu,
     ) -> wgpu::BindGroup {
+        let view = |binding, v| wgpu::BindGroupEntry {
+            binding,
+            resource: wgpu::BindingResource::TextureView(v),
+        };
         let [a0, a1, a2, a3, a4, a5, a6] = air.group_entries();
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("frame"),
@@ -1611,13 +1660,10 @@ impl Renderer {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(shadow_sampler),
                 },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::TextureView(ao_view),
-                },
+                view(4, screen.gtao_view()),
                 wgpu::BindGroupEntry {
                     binding: 5,
-                    resource: wgpu::BindingResource::Sampler(ao_sampler),
+                    resource: wgpu::BindingResource::Sampler(linear_sampler),
                 },
                 wgpu::BindGroupEntry {
                     binding: 6,
@@ -1654,6 +1700,18 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 14,
                     resource: wgpu::BindingResource::Sampler(&probe.sampler),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 15,
+                    resource: screen.uniform.as_entire_binding(),
+                },
+                view(17, screen.ssr_view()),
+                view(18, screen.ssgi_view()),
+                view(19, screen.contact_view()),
+                view(20, screen.hiz_view()),
+                wgpu::BindGroupEntry {
+                    binding: 21,
+                    resource: probe_sh.buffer.as_entire_binding(),
                 },
                 // The air (ADR 0035): bindings 22 to 28.
                 a0,
@@ -1814,15 +1872,19 @@ impl Renderer {
             &self.post,
         );
         self.fxaa.resize(device, width, height);
-        self.ssao_gpu.resize(
-            device,
-            &self.globals,
-            &self.targets.depth_view,
-            width,
-            height,
-        );
         self.exposure_gpu
             .resize(device, &self.targets.hdr_view, width, height);
+        self.screen_gpu.resize(
+            device,
+            &screen::FrameViews {
+                globals: &self.globals,
+                exposure: &self.exposure_gpu.state,
+                depth: &self.targets.depth_view,
+                normal: &self.targets.normal_view,
+                hdr: &self.targets.hdr_view,
+            },
+            (width, height),
+        );
         self.frame_bind_group = Self::make_frame_bind_group(
             device,
             &self.frame_layout,
@@ -1830,11 +1892,11 @@ impl Renderer {
             &self.instances,
             &self.shadow_array_view,
             &self.shadow_sampler,
-            &self.ssao_gpu.ao_view,
             &self.linear_clamp,
             &self.exposure_gpu.state,
             &self.lights_gpu,
             &self.probe_gpu,
+            (&self.screen_gpu, &self.probe_sh),
             &self.air,
         );
     }
@@ -2336,11 +2398,11 @@ impl Renderer {
                 &self.instances,
                 &self.shadow_array_view,
                 &self.shadow_sampler,
-                &self.ssao_gpu.ao_view,
                 &self.linear_clamp,
                 &self.exposure_gpu.state,
                 &self.lights_gpu,
                 &self.probe_gpu,
+                (&self.screen_gpu, &self.probe_sh),
                 &self.air,
             );
             self.lights_gpu.face_group = lights::LightsGpu::make_face_group(
@@ -2562,13 +2624,15 @@ impl Renderer {
                 cascades: 1,
                 depth: &self.probe_gpu.depth_view,
                 mask: &self.probe_gpu.mask_view,
+                normal: &self.probe_gpu.normal_view,
                 color: self.probe_gpu.face_view(face),
-                ssao_fov: None,
+                screen: false,
                 sprites: false,
                 clear: false,
                 air: false,
             };
-            let plan = record::Plan::new(&prep, &targets, 0, |a, b| self.same_buffers(a, b));
+            let shape = targets.shape(&prep, false);
+            let plan = record::Plan::new(&prep, &shape, 0, |a, b| self.same_buffers(a, b));
             let runs = plan.runs(self.record_jobs, self.jobs.threads());
             let (cmds, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
             self.ctx.queue.submit(cmds);
@@ -2580,6 +2644,7 @@ impl Renderer {
                 label: Some("probe filter"),
             });
         self.probe_gpu.filter(&self.ctx.queue, &mut enc);
+        self.probe_sh.encode(&mut enc);
         self.ctx.queue.submit([enc.finish()]);
         self.probe_gpu.write(&self.ctx.queue, true);
     }
@@ -2702,6 +2767,13 @@ impl Renderer {
         stats.shadowed_lights = lf.shadowed;
         stats.shadow_faces_drawn = lf.faces.len() as u32;
         mark("lights");
+        self.screen_gpu.prepare(
+            &self.ctx.queue,
+            &self.indirect,
+            cam.proj(aspect),
+            cam.position,
+            &self.lights_gpu.lights,
+        );
         let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
         let prep = self.prepare_instances(items, &lf.faces, &mut stats);
         mark("prepared");
@@ -2729,15 +2801,19 @@ impl Renderer {
             cascades: CASCADES,
             depth: &self.targets.depth_view,
             mask: &self.targets.sea_mask_view,
+            normal: &self.targets.normal_view,
             color: &self.targets.hdr_view,
-            ssao_fov: Some(cam.fov_y),
+            screen: true,
             sprites: true,
             clear: true,
             air: true,
         };
-        let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len(), |a, b| {
-            self.same_buffers(a, b)
-        });
+        let plan = record::Plan::new(
+            &prep,
+            &targets.shape(&prep, self.indirect.reads_history()),
+            self.sprites_gpu.runs.len(),
+            |a, b| self.same_buffers(a, b),
+        );
         // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
         let each_pass = profile && std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes");
         let runs = if each_pass {
@@ -2748,6 +2824,8 @@ impl Renderer {
         let (mut cmds, times) =
             self.record_runs(&plan, &runs, &prep, &targets, &mut stats, !each_pass);
         mark("passes");
+        self.screen_gpu
+            .advance(&self.indirect, self.view_proj, cam.position);
         cmds.push(tail.finish());
         mark("finished");
         if profile {

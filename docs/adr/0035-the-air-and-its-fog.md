@@ -73,7 +73,9 @@ backdrop.
    height fog (`fog_height`): its view is not the frustum's.
 
 The frame bind group gains bindings 22 to 28 (the `Air` uniform, transmittance, sky view,
-aerial, fog, a sampler, the SH); the air step's own groups are its business.
+aerial, fog, a sampler, the SH), after the screen's 15 to 21 (ADR 0036); the multiple-scattering
+table is bound at 29 in the air step only, whose own groups are its business. 30 and up are
+free.
 
 ## Consequences
 
@@ -82,8 +84,10 @@ aerial, fog, a sampler, the SH); the air step's own groups are its business.
   integrate 14 k columns of 64 slices with 9 loads each; lookups 2 trilinear 3D samples per
   lit fragment. About 0.4 to 0.8 ms at 1080p on an RTX 5070 laptop; the transmittance and
   multiple-scattering tables only when the haze changes.
-- The pbr and clear pipelines bind 13 sampled textures in the fragment stage, of the default
-  limit's 16.
+- With the screen's indirect light (ADR 0036) the pbr and clear pipelines bind 17 sampled
+  textures in the fragment stage, over wgpu's default limit of 16. The device asks for
+  `gpu::SAMPLED_TEXTURES_PER_STAGE` (32, or what the adapter offers when fewer;
+  `gpu::required_limits`, which tests/noop_frame.rs shares): D3D12 offers at least 64.
 - Every look changes: the sky's colours and brightness, the sun's colour and the light on
   everything, the clouds, the ambient (the SH), the fog and the far ships; the night shots show
   stars. The looks baseline is to be retaken.

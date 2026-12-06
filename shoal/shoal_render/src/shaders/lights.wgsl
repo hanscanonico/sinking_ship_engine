@@ -83,6 +83,12 @@ fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
     return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
 }
 
+// The contact shadow toward one lamp (ADR 0036): the lit pass sets these for its pixel before it
+// lights it (how much of the lamp at `lamp_contact_at.xyz` reaches it; w 1 when there is one);
+// every other caller leaves them as they start.
+var<private> lamp_contact: f32 = 1.0;
+var<private> lamp_contact_at: vec4<f32> = vec4<f32>(0.0);
+
 fn local_light_radiance(
     frag_xy: vec2<f32>, view_z: f32, world: vec3<f32>, n: vec3<f32>, geo_n: vec3<f32>,
     v: vec3<f32>, f0: vec3<f32>, diffuse_col: vec3<f32>, rough: f32, layers: u32,
@@ -124,6 +130,9 @@ fn local_light_radiance(
             let texel = 2.0 * dist * s.rot2.w / (1.0 / lgrid.tile.z / lgrid.depth.w);
             let p = world + geo_n * texel * 1.5;
             atten *= point_shadow(u32(li.params.z), p - li.pos_range.xyz);
+        }
+        if (lamp_contact_at.w > 0.5 && all(li.pos_range.xyz == lamp_contact_at.xyz)) {
+            atten *= lamp_contact;
         }
         // GGX with the source's size widening the lobe (Karis' sphere-light normalisation).
         let h = normalize(v + l);
