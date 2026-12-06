@@ -643,6 +643,19 @@ impl Game for Play {
 }
 
 impl Play {
+    /// Her sinking drawn anew, as before any match: her sinking is the match's (its seats'
+    /// too: who stands on which piece), and once her pieces are up it draws her body in the
+    /// whole one's place, so a match's end leaves none of it behind the menu or for the next.
+    fn fresh_sinking(&mut self, r: &mut Renderer) {
+        let Some(paints) = self.paints.clone() else {
+            return;
+        };
+        if let Some(last) = self.sinking.take() {
+            last.free(r);
+        }
+        self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
+    }
+
     /// Her drawing for the config, made anew only for another ship or another number of
     /// seats. What the last ship took on the GPU stays there: the renderer frees nothing yet.
     fn dress(&mut self, r: &mut Renderer) {
@@ -682,11 +695,7 @@ impl Play {
             println!("her hull held dry in {} boxes", self.dry.count());
             self.ship_added = Some(r.take_added());
         }
-        // Her sinking is the match's (its seats' too: who stands on which piece).
-        if let Some(last) = self.sinking.take() {
-            last.free(r);
-        }
-        self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
+        self.fresh_sinking(r);
         if seats_too {
             let seats = self.config.seats as usize;
             self.figures = Some(view::Figures::new(r, seats));
@@ -748,6 +757,7 @@ impl Play {
                     self.game = None;
                     self.audio = None;
                     self.lit = -1;
+                    self.fresh_sinking(ctx.renderer);
                 }
                 Effect::PauseMatch(paused) => {
                     if let Some(ticking) = &self.ticking {
@@ -992,7 +1002,10 @@ fn main() {
         settings_folder: arg("--settings").map_or_else(
             || {
                 if playtest.is_some() {
-                    std::path::PathBuf::from("playtest-out/settings")
+                    // Fresh at each playtest: one script's settings never carry to the next.
+                    let folder = std::path::PathBuf::from("playtest-out/settings");
+                    let _ = std::fs::remove_dir_all(&folder);
+                    folder
                 } else {
                     flow::settings_folder()
                 }

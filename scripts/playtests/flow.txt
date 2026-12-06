@@ -1,0 +1,14 @@
+# A whole match from the menu by its buttons, the bot in seat 0 (run with --menu --autopilot
+# --speed 4): Play, pause and resume, the results, its replay, the Replays list, the menu.
+at 3; press Play
+wait 15; key escape; wait 1; shot playtest-out/flow/1-paused.png; labels
+press Resume; wait 2; shot playtest-out/flow/2-resumed.png
+until Watch replay 900; wait 2; shot playtest-out/flow/3-results.png; labels
+press Watch replay; wait 8; shot playtest-out/flow/4-replay.png; labels
+key e; wait 2; shot playtest-out/flow/5-replay-next-seat.png
+key escape; wait 2; shot playtest-out/flow/6-after-replay.png; labels
+press Replays; wait 1; shot playtest-out/flow/7-replays.png; labels
+press Watch; wait 6; shot playtest-out/flow/8-replay-from-list.png
+key escape; wait 2; shot playtest-out/flow/9-back-to-list.png; labels
+key escape; wait 1; shot playtest-out/flow/10-menu.png
+quit

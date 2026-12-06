@@ -26,6 +26,7 @@
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is |
 //! | `labels` | every word on screen logged, with where it would be pressed |
+//! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows waits as long |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
 //!
@@ -76,6 +77,9 @@ enum Command {
     Press(String),
     /// Every word the UI last drew, logged.
     Labels,
+    /// The script held until the UI draws these words (or the seconds run out); the
+    /// commands after it wait as long as it did.
+    Until(String, f64),
     /// Random hands from now (a seed), or none (`None`).
     Chaos(Option<u64>),
     /// The nearest dry seat on the same piece of her chased and shoved (true), or not.
@@ -193,6 +197,14 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "log" => push(Command::Log),
                 "press" if !rest.is_empty() => push(Command::Press(rest.join(" "))),
                 "labels" => push(Command::Labels),
+                "until" if !rest.is_empty() => {
+                    // A last word that is a number is the most it waits (else 600 s).
+                    let (words, most) = match rest.last().and_then(|w| w.parse::<f64>().ok()) {
+                        Some(most) if rest.len() > 1 => (&rest[..rest.len() - 1], most),
+                        _ => (rest, 600.0),
+                    };
+                    push(Command::Until(words.join(" "), most))
+                }
                 "every" => push(Command::Every(num(0)?.max(0.0))),
                 "free" => push(Command::Free(true)),
                 "follow" => push(Command::Free(false)),
@@ -285,6 +297,8 @@ pub struct Playtest {
     clicking: Option<((f64, f64), bool)>,
     /// Random hands: the generator's state, and when they next change.
     chaos: Option<(u64, f64)>,
+    /// Held by `until`: the words waited for, since when, and for at most how long.
+    until: Option<(String, f64, f64)>,
     /// Fighting: the seat chased last, and the clock the shove was last pressed at.
     fight: Option<(i32, f64)>,
 }
@@ -354,6 +368,7 @@ impl Playtest {
             clicking: None,
             chaos: None,
             fight: None,
+            until: None,
         })
     }
 
@@ -421,6 +436,24 @@ impl Playtest {
                 }
             }
             wish.yaw += self.spin.to_radians() * dt;
+        }
+        if let Some((words, since, most)) = self.until.clone() {
+            let seen = find_label(&note.labels, &words).is_some()
+                || note.labels.iter().any(|l| matches_words(&l.0, &words));
+            if seen || clock - since > most {
+                let what = format!(
+                    "{words:?} {} after {:.1} s",
+                    if seen { "seen" } else { "NOT seen" },
+                    clock - since
+                );
+                self.event(seconds, "until", &what);
+                for step in &mut self.steps[self.next..] {
+                    step.at += clock - since;
+                }
+                self.until = None;
+            } else {
+                return asked;
+            }
         }
         while self.next < self.steps.len() && self.steps[self.next].at <= clock {
             let command = self.steps[self.next].command.clone();
@@ -503,6 +536,10 @@ impl Playtest {
                         );
                     }
                 },
+                Command::Until(words, most) => {
+                    self.until = Some((words, clock, most));
+                    break;
+                }
                 Command::Labels => {
                     let all = note
                         .labels
@@ -819,12 +856,26 @@ fn json(s: &str) -> String {
     out
 }
 
+/// Whether a label holds `words` from a word's start, any case: "reset" is in "Reset to
+/// defaults", "play" is not in "Replays".
+fn matches_words(label: &str, words: &str) -> bool {
+    let label = label.to_lowercase();
+    let want = words.trim().to_lowercase();
+    !want.is_empty()
+        && label.match_indices(&want).any(|(i, _)| {
+            label[..i]
+                .chars()
+                .next_back()
+                .is_none_or(|c| !c.is_alphanumeric())
+        })
+}
+
 /// Where to press for `words` among the UI's labels: a pressable label of exactly those
 /// words (any case), else a pressable one holding them, else any label of them.
 fn find_label(labels: &[(String, (f64, f64), bool)], words: &str) -> Option<(f64, f64)> {
     let want = words.trim().to_lowercase();
     let exact = |l: &&(String, (f64, f64), bool)| l.0.to_lowercase() == want;
-    let holds = |l: &&(String, (f64, f64), bool)| l.0.to_lowercase().contains(&want);
+    let holds = |l: &&(String, (f64, f64), bool)| matches_words(&l.0, words);
     labels
         .iter()
         .filter(|l| l.2)
@@ -866,6 +917,9 @@ mod tests {
         assert_eq!(find_label(&labels, "settings"), Some((0.2, 0.8)));
         assert_eq!(find_label(&labels, "reset"), Some((0.3, 0.7)));
         assert_eq!(find_label(&labels, "Quit"), None);
+        // From a word's start only: "play" is not pressed on "Replays".
+        let replays = vec![("Replays".to_string(), (0.1, 0.9), true)];
+        assert_eq!(find_label(&replays, "Play"), None);
     }
 
     #[test]
