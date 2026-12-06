@@ -7,6 +7,7 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod axes;
+pub mod bake_hold;
 pub mod boat_fittings;
 pub mod body_run;
 pub mod bodywork;
