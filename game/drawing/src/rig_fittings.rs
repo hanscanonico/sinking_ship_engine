@@ -155,7 +155,7 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
         return;
     }
 
-    for line in lines(fittings.layout(), rules) {
+    for line in lines(fittings.shared(), rules) {
         fittings.add(line.part, place(&line), false);
     }
 }
@@ -261,7 +261,8 @@ fn index_of(spars: &[&ShipBlocker], spar: &ShipBlocker) -> Option<usize> {
 
 /// Every line of her rigging that clears a body, as the Godot game's rigging; a ship under
 /// sail's, SailRig's.
-pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
+pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a>> {
+    let layout: &'a ShipLayout = shared;
     if sail_rig::under_sail(layout) {
         return sail_rig::lines(layout, rules);
     }
@@ -312,7 +313,17 @@ pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
         .filter(|line| clears(layout, rules, line))
         .collect();
     let mut worked: Vec<(&ShipBlocker, &ShipBlocker)> = Vec::new();
-    for found in deck_furniture::of(layout, None) {
+    // Her deck furniture sorted indoors or out over her whole drawing, as DeckFurniture.Of
+    // sorts it of itself.
+    let indoors = if masts.is_empty() {
+        None
+    } else {
+        crate::ship_drawing::indoors(shared)
+    };
+    let sorting = indoors
+        .as_ref()
+        .map(|indoors| indoors.as_ref() as &dyn Fn(GVec3) -> bool);
+    for found in deck_furniture::of(layout, sorting) {
         if found.piece != deck_furniture::Piece::Hatch {
             continue;
         }
