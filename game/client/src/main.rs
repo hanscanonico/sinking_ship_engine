@@ -16,6 +16,7 @@
 mod audio;
 mod body;
 mod daylight;
+mod far;
 mod fitted;
 mod hud;
 mod kit;
@@ -51,7 +52,8 @@ struct Play {
     light: Lighting,
     body: Vec<DrawItem>,
     /// Her fittings from the model kit, each in her own space at its place.
-    fittings: Vec<DrawItem>,
+    /// Her fittings, what stands in her rooms left undrawn far from the eye.
+    fittings: Option<far::FarFittings>,
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
     daylight: Option<daylight::Daylight>,
@@ -152,7 +154,20 @@ impl Play {
         self.camera.position += mv * speed;
     }
 
-    /// What is drawn this frame, and from where.
+    /// The eye, behind the local seat's eyes unless it flies free.
+    fn follow(&mut self) {
+        if let Some(game) = &self.game {
+            if !self.free {
+                let wish = *game.wish();
+                let seat = game.local_seat as usize;
+                self.camera = view::eye(
+                    &game.then, &game.now, seat, wish.yaw, wish.pitch, self.alpha,
+                );
+            }
+        }
+    }
+
+    /// What is drawn this frame, from the camera as it stands.
     fn scene(&mut self) -> Vec<DrawItem> {
         let ship = self.ship_matrix();
         let mut items: Vec<DrawItem> = self
@@ -163,21 +178,13 @@ impl Play {
                 ..*item
             })
             .collect();
-        items.extend(self.fittings.iter().map(|item| DrawItem {
-            transform: ship * item.transform,
-            ..*item
-        }));
+        if let Some(fittings) = &mut self.fittings {
+            fittings.drawn(ship, self.camera.position, &mut items);
+        }
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
-            let seat = game.local_seat as usize;
-            let hidden = (!self.free).then_some(seat);
+            let hidden = (!self.free).then_some(game.local_seat as usize);
             if self.people.is_none() {
                 items.extend(figures.items(&game.then, &game.now, self.alpha, hidden));
-            }
-            if !self.free {
-                let wish = *game.wish();
-                self.camera = view::eye(
-                    &game.then, &game.now, seat, wish.yaw, wish.pitch, self.alpha,
-                );
             }
         }
         items
@@ -233,7 +240,7 @@ impl Game for Play {
         ));
         self.body = ship_items(r, &self.config.ship);
         let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
-        self.fittings = fittings;
+        self.fittings = Some(far::FarFittings::of(r, fittings));
         self.daylight = Some(daylight);
         self.figures = Some(view::Figures::new(r, self.config.seats as usize));
         self.lamps = Some(plan_lamps(&self.config.ship));
@@ -297,6 +304,7 @@ impl Game for Play {
         self.light = Lighting::from_sun_elevation(self.sun, 200.0);
 
         let clock = std::time::Instant::now();
+        self.follow();
         let items = self.scene();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
             audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
@@ -459,7 +467,7 @@ fn main() {
         pool,
         light: Lighting::from_sun_elevation(sun, 200.0),
         body: Vec::new(),
-        fittings: Vec::new(),
+        fittings: None,
         figures: None,
         lamps: None,
         daylight: None,
@@ -482,7 +490,7 @@ fn main() {
         r.ocean = Some(OceanSettings::default());
         play.body = ship_items(&mut r, &play.config.ship);
         let (fittings, daylight) = fittings(&mut r, &play.config, &play.pool, play.sun);
-        play.fittings = fittings;
+        play.fittings = Some(far::FarFittings::of(&r, fittings));
         play.daylight = Some(daylight);
         play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
         play.lamps = Some(plan_lamps(&play.config.ship));
@@ -507,7 +515,7 @@ fn main() {
             play.game = Some(Shown::of(&game));
             play.light_lamps();
         }
-        let items = play.scene();
+        play.follow();
         if let (Some(seat), Some(game)) = (
             arg("--near").and_then(|n| n.parse::<usize>().ok()),
             &play.game,
@@ -524,6 +532,11 @@ fn main() {
         }
         if let Some(named) = arg("--room") {
             play.camera = room_camera(&play.config.ship, named, play.ship_matrix());
+        }
+        let items = play.scene();
+        if let Some(fittings) = &play.fittings {
+            let (cells, off) = fittings.counts();
+            println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
         }
         let lights = play.lights();
         r.set_lights(&lights);

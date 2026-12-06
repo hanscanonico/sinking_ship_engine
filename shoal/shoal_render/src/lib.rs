@@ -1362,6 +1362,11 @@ impl Renderer {
         MaterialHandle(self.materials.len() as u32 - 1)
     }
 
+    /// A mesh's bounding sphere in its own space: centre (xyz) and radius (w).
+    pub fn mesh_sphere(&self, mesh: MeshHandle) -> Vec4 {
+        self.mesh_bounds[mesh.0 as usize]
+    }
+
     /// What a material was made from, its textures included: a game makes a copy with a
     /// change (a figure's clothes in a seat's colour) by adding the changed description.
     pub fn material_desc(&self, material: MaterialHandle) -> &MaterialDesc {
