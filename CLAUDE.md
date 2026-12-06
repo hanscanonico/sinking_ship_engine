@@ -33,7 +33,19 @@ last_one_dry --drive scripts/playtests/walkabout.txt           # a script plays 
 last_one_dry --drive "move 0 -1; wait 3; shot a.png; quit"     # or commands inline
 last_one_dry --autopilot --drive scripts/playtests/autopilot.txt --speed 3   # a bot plays it, 3x pace
 #   --log FILE (default playtest-out/log.jsonl, `-` stdout), --quit-after S, --ship, --seed, --seats
+last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   # from the menu, by its buttons
 ```
+
+- Press the UI by its words, not by place: `press Settings`, `press Watch replay`; `labels` logs
+  every word on screen and where it would press; `until Menu 900` holds the script until the words
+  show. Words match from a word's start, any case ("play" never presses "Replays").
+- `fight` chases and shoves the nearest dry seat; `chaos` mashes random inputs; `outside` and
+  `camera X Y Z TX TY TZ` put the free eye somewhere for shots.
+- Once a script holds a key (`hold_key`), the keys drive the seat through the player's bindings.
+- A playtest keeps fresh settings of its own (`playtest-out/settings`, wiped at each start; or
+  `--settings DIR`): it never touches the player's. Matches started from its menu are recorded
+  into that folder's `replays/`.
+- `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 
 The look held to a baseline (GPU): 16 fixed shots across the fleet compared pixel by pixel
 with the last accepted ones (they are deterministic: an unchanged build gives 0.00%). Run it
