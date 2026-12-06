@@ -21,6 +21,7 @@ mod kit;
 mod lamps;
 mod match_loop;
 mod menus;
+mod overlay;
 mod people;
 mod prop_models;
 mod results;
@@ -51,6 +52,7 @@ struct Play {
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
     daylight: Option<daylight::Daylight>,
+    overlay: Option<overlay::Overlay>,
     people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
     /// The match on its own thread (ADR 0007), once made.
@@ -294,7 +296,11 @@ impl Game for Play {
         self.pose_people(r, ctx.time as f32);
         let posed = clock.elapsed();
         r.time = ctx.time as f32;
-        let stats = r.render(&items, &self.camera, &self.light);
+        let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
+        let shown = self.game.as_ref();
+        let stats = r.render_with(&items, &self.camera, &self.light, |target| {
+            overlay.draw(target, shown)
+        });
         if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
             eprintln!(
                 "scene {:.2} ms, people {:.2} ms, render {:.2} ms",
@@ -434,6 +440,7 @@ fn main() {
         figures: None,
         lamps: None,
         daylight: None,
+        overlay: None,
         people: None,
         making: None,
         ticking: None,
@@ -498,7 +505,11 @@ fn main() {
         r.set_lights(&lights);
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
-        let (w, h, px, stats) = r.capture(&items, &play.camera, &play.light);
+        let mut overlay = overlay::Overlay::new();
+        let shown = play.game.as_ref();
+        let (w, h, px, stats) = r.capture_with(&items, &play.camera, &play.light, |target| {
+            overlay.draw(target, shown)
+        });
         image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
         println!("{path}: {stats:?}");
         return;

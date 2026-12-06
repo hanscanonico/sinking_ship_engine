@@ -4,6 +4,9 @@
 //! last two ticks showed — her pose and each seat's piece, frame, feet and facing — for the
 //! view to draw between them. It decides nothing of the match: a frame is a request.
 
+use shell::knockout_feed::{FeedLine, KnockoutFeed};
+use shell::match_hud::{HudModel, HudView, MatchHud};
+use shell::{KeyWords, Language, Seats, Words};
 use shoal_jobs::{JobPool, Task};
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
@@ -83,11 +86,64 @@ pub struct Seen {
     pub seats: Vec<SeatSeen>,
     /// The tick's snapshot, what the figures are posed from (D5).
     pub snapshot: Arc<sim::snapshot_field::Snapshot>,
+    /// The HUD as this tick shows it (the shell's MatchHud), while it is up.
+    pub hud: Option<Arc<HudModel>>,
+    /// The knockout feed's lines as of this tick.
+    pub feed: Arc<Vec<FeedLine>>,
+}
+
+/// What the HUD and the feed are worded and kept with, on the match thread: the shell's
+/// MatchHud needs the sim itself, so its model is made where the sim is (ADR 0007).
+pub struct Shell {
+    lang: Language,
+    keys: KeyWords,
+    seats: Seats,
+    hud: MatchHud,
+    feed: KnockoutFeed,
+}
+
+impl Shell {
+    fn new(seat_count: i32) -> Self {
+        let lang = Language::english();
+        let keys = KeyWords::keyboard(&lang);
+        let seats = Seats::offline();
+        let mut feed = KnockoutFeed::new();
+        feed.setup(&Words::new(&lang, &keys, &seats), seat_count);
+        Shell {
+            lang,
+            keys,
+            seats,
+            hud: MatchHud::new(),
+            feed,
+        }
+    }
+
+    /// A tick's HUD and feed, from its sim, its snapshot and its events.
+    fn tick(
+        &mut self,
+        runner: &MatchRunner,
+        events: &[sim::sim_event::SimEvent],
+        local_seat: i32,
+    ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>) {
+        let words = Words::new(&self.lang, &self.keys, &self.seats);
+        let snapshot = &runner.snapshot;
+        self.feed.add(&words, Some(&runner.sim), snapshot, events);
+        self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
+        let view = HudView {
+            eye_seat: local_seat,
+            viewed: local_seat,
+            ..HudView::default()
+        };
+        let hud = MatchHud::shown(snapshot, &view)
+            .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
+        (hud, Arc::new(self.feed.lines().to_vec()))
+    }
 }
 
 /// The match, stepped.
 pub struct MatchLoop {
     pub runner: MatchRunner,
+    shell: Shell,
     pub local_seat: i32,
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
@@ -106,11 +162,12 @@ impl MatchLoop {
                 wish: Arc::clone(&wish),
             };
             let runner = bots::with_seats(&config, &pool, vec![(local_seat, Box::new(local))]);
-            let now = seen(&runner);
+            let now = seen(&runner, None, Arc::default());
             if let Some(me) = now.seats.get(local_seat as usize) {
                 wish.lock().unwrap().yaw = me.facing;
             }
             MatchLoop {
+                shell: Shell::new(config.seats),
                 runner,
                 local_seat,
                 wish,
@@ -125,13 +182,14 @@ impl MatchLoop {
         if self.runner.is_over() {
             return;
         }
-        self.runner.step();
-        self.then = std::mem::replace(&mut self.now, seen(&self.runner));
+        let events = self.runner.step();
+        let (hud, feed) = self.shell.tick(&self.runner, &events, self.local_seat);
+        self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed));
     }
 }
 
 /// What the runner's match shows now.
-fn seen(runner: &MatchRunner) -> Seen {
+fn seen(runner: &MatchRunner, hud: Option<Arc<HudModel>>, feed: Arc<Vec<FeedLine>>) -> Seen {
     let state = &runner.sim.state;
     let seats = state
         .seats
@@ -154,6 +212,8 @@ fn seen(runner: &MatchRunner) -> Seen {
         pose: runner.sim.pose(),
         seats,
         snapshot: Arc::clone(&runner.snapshot),
+        hud,
+        feed,
     }
 }
 
