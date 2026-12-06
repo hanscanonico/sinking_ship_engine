@@ -30,6 +30,10 @@ impl GpuContext {
             // Optimus laptops: ask for the discrete GPU, never the integrated one.
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: surface.as_ref(),
+            // `SHOAL_FALLBACK_ADAPTER=1`: the software adapter (WARP on DX12), to run the
+            // renderer on the CPU alone while another process holds the GPU.
+            force_fallback_adapter:
+                std::env::var_os("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),
             ..Default::default()
         }))
         .expect("no GPU adapter");

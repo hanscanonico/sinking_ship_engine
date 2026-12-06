@@ -604,12 +604,15 @@ impl LightsGpu {
                 ],
             }),
         );
-        for (k, f) in faces.iter().enumerate() {
-            queue.write_buffer(
-                &self.face_uniforms,
-                k as u64 * FACE_UNIFORM_STRIDE,
-                bytemuck::bytes_of(&f.view_proj.to_cols_array_2d()),
-            );
+        // Every face's matrix at its stride, in one write.
+        if !faces.is_empty() {
+            let stride = FACE_UNIFORM_STRIDE as usize;
+            let mut bytes = vec![0u8; faces.len() * stride];
+            for (f, at) in faces.iter().zip(bytes.chunks_exact_mut(stride)) {
+                let m = f.view_proj.to_cols_array_2d();
+                at[..64].copy_from_slice(bytemuck::bytes_of(&m));
+            }
+            queue.write_buffer(&self.face_uniforms, 0, &bytes);
         }
         LightFrame {
             faces,

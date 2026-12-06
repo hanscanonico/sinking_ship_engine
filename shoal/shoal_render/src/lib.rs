@@ -12,6 +12,7 @@ pub mod mesh;
 pub mod ocean;
 mod overlay;
 mod probe;
+mod record;
 mod skinned;
 mod slots;
 mod sprites;
@@ -193,6 +194,17 @@ pub struct FrameStats {
     pub sprite_runs: u32,
 }
 
+impl FrameStats {
+    /// Adds what a run of recorded passes drew (draws, instances, triangles, sprites).
+    fn add_drawn(&mut self, o: &FrameStats) {
+        self.draw_calls += o.draw_calls;
+        self.instances += o.instances;
+        self.triangles += o.triangles;
+        self.sprites += o.sprites;
+        self.sprite_runs += o.sprite_runs;
+    }
+}
+
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 struct GlobalsU {
@@ -302,6 +314,11 @@ pub struct Renderer {
     /// How long the last frame `render_with` drew took to record on the CPU (culling, sorting,
     /// instances, passes), apart from waiting for its target.
     pub encoded_in: std::time::Duration,
+    /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
+    /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
+    /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
+    /// worth a thread. `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
+    pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     output_format: wgpu::TextureFormat,
     width: u32,
@@ -315,7 +332,6 @@ pub struct Renderer {
     post: wgpu::Buffer,
     instances: wgpu::Buffer,
     instance_capacity: u64,
-    instance_scratch: Vec<InstanceU>,
     /// The last frame's batch order and a hash of the (material, mesh) of each item it was
     /// worked out for: a frame drawing the same items in the same order reuses it.
     order_cache: (u64, Vec<u32>),
@@ -381,6 +397,34 @@ pub struct Renderer {
     pub ocean: Option<OceanSettings>,
     /// Seconds, for waves and other animated shading.
     pub time: f32,
+}
+
+/// An instance's bytes in the instance buffer.
+const INSTANCE_SIZE: usize = std::mem::size_of::<InstanceU>();
+/// Instances one job of the upload copies.
+const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
+
+/// The item at place `k` of the batch order appended to a pass: `k` kept in `slots` for its
+/// instance, and the pass's last batch grown when it draws the same mesh and material, else a
+/// new one begun.
+fn add_to_batches(
+    slots: &mut Vec<u32>,
+    batches: &mut Vec<Batch>,
+    mesh: MeshHandle,
+    material: MaterialHandle,
+    k: u32,
+) {
+    slots.push(k);
+    let n = slots.len() as u32 - 1;
+    match batches.last_mut() {
+        Some(b) if b.mesh == mesh && b.material == material => b.count += 1,
+        _ => batches.push(Batch {
+            mesh,
+            material,
+            start: n,
+            count: 1,
+        }),
+    }
 }
 
 /// The forward PBR shader with its local-light functions.
@@ -1022,6 +1066,7 @@ impl Renderer {
         let mut r = Self {
             ctx,
             encoded_in: std::time::Duration::ZERO,
+            record_jobs: record_jobs_from_env(),
             surface_config,
             output_format,
             width,
@@ -1033,7 +1078,6 @@ impl Renderer {
             post,
             instances,
             instance_capacity,
-            instance_scratch: Vec::new(),
             order_cache: (0, Vec::new()),
             frame_layout,
             frame_bind_group,
@@ -1566,45 +1610,6 @@ impl Renderer {
             .each()
             .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds))
             .collect();
-        struct Seen {
-            sphere: Vec4,
-            mask: u8,
-            casts: bool,
-            inst: InstanceU,
-        }
-        let seen: Vec<Seen> = self.jobs.par_map(items, 256, |it| {
-            let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
-            let casts = casts.get(it.material.0 as usize).copied().flatten();
-            let (Some(bound), Some(casts)) = (drawn, casts) else {
-                return Seen {
-                    sphere: Vec4::ZERO,
-                    mask: 0,
-                    casts: false,
-                    inst: InstanceU::zeroed(),
-                };
-            };
-            let sphere = cull::world_sphere(bound, &it.transform);
-            let mut mask = cam_f.sees(sphere) as u8;
-            if casts {
-                for (c, f) in cascade_f.iter().enumerate() {
-                    if f.sees(sphere) {
-                        mask |= 2 << c;
-                    }
-                }
-            }
-            let normal = instance_normal(&it.transform, it.layers, it.wet);
-            Seen {
-                sphere,
-                mask,
-                casts,
-                inst: InstanceU {
-                    model: it.transform.to_cols_array_2d(),
-                    normal,
-                },
-            }
-        });
-        mark("seen");
-        stats.culled = seen.iter().filter(|v| v.mask & 1 == 0).count() as u32;
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
         let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
@@ -1625,109 +1630,155 @@ impl Renderer {
         }
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
-        // Each pass's instances and batches in one scan of the order: an item goes into every
-        // pass that sees it (the camera's, then each shadow cascade's). The masks are read
-        // from their own compact array; an item's instance is copied only where it is seen.
-        let masks: Vec<u8> = seen.iter().map(|v| v.mask).collect();
-        let mut built: Vec<(Vec<InstanceU>, Vec<Batch>)> = (0..1 + CASCADES)
-            .map(|pass| {
-                let room = if pass == 0 {
-                    items.len() / 4
-                } else {
-                    items.len() / 2
-                };
-                (Vec::with_capacity(room), Vec::new())
-            })
-            .collect();
-        for &i in &order {
-            let mut mask = masks[i as usize];
-            if mask == 0 {
-                continue;
-            }
-            let it = &items[i as usize];
-            let inst = seen[i as usize].inst;
-            while mask != 0 {
-                let pass = mask.trailing_zeros() as usize;
-                mask &= mask - 1;
-                let (instances, batches) = &mut built[pass];
-                instances.push(inst);
-                let n = instances.len() as u32 - 1;
-                match batches.last_mut() {
-                    Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
-                    _ => batches.push(Batch {
-                        mesh: it.mesh,
-                        material: it.material,
-                        start: n,
-                        count: 1,
-                    }),
-                }
-            }
+        // One parallel pass over the items in batch order: bounding sphere, which passes see
+        // it (bit 0 the camera, bit 1 + c shadow cascade c; `CASTS` whether it casts at all)
+        // and its instance data. What follows reads them by place in the order, front to back.
+        const CASTS: u8 = 0x80;
+        struct Seen {
+            sphere: Vec4,
+            mesh: MeshHandle,
+            material: MaterialHandle,
+            mask: u8,
+            inst: InstanceU,
         }
-        self.instance_scratch.clear();
-        let mut passes: Vec<Vec<Batch>> = Vec::with_capacity(1 + CASCADES);
-        for (pass, (instances, mut batches)) in built.into_iter().enumerate() {
-            let offset = self.instance_scratch.len() as u32;
-            for b in &mut batches {
-                b.start += offset;
-            }
-            if pass > 0 {
-                stats.shadow_instances += instances.len() as u32;
-            }
-            self.instance_scratch.extend_from_slice(&instances);
-            passes.push(batches);
-        }
-        let push = |scratch: &mut Vec<InstanceU>, batches: &mut Vec<Batch>, i: u32| {
+        let seen: Vec<Seen> = self.jobs.par_map(&order, 256, |&i| {
             let it = &items[i as usize];
-            scratch.push(seen[i as usize].inst);
-            let n = scratch.len() as u32 - 1;
-            match batches.last_mut() {
-                Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
-                _ => batches.push(Batch {
+            let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
+            let casts = casts.get(it.material.0 as usize).copied().flatten();
+            let (Some(bound), Some(casts)) = (drawn, casts) else {
+                return Seen {
+                    sphere: Vec4::ZERO,
                     mesh: it.mesh,
                     material: it.material,
-                    start: n,
-                    count: 1,
-                }),
+                    mask: 0,
+                    inst: InstanceU::zeroed(),
+                };
+            };
+            let sphere = cull::world_sphere(bound, &it.transform);
+            let mut mask = cam_f.sees(sphere) as u8;
+            if casts {
+                mask |= CASTS;
+                for (c, f) in cascade_f.iter().enumerate() {
+                    if f.sees(sphere) {
+                        mask |= 2 << c;
+                    }
+                }
             }
-        };
+            let normal = instance_normal(&it.transform, it.layers, it.wet);
+            Seen {
+                sphere,
+                mesh: it.mesh,
+                material: it.material,
+                mask,
+                inst: InstanceU {
+                    model: it.transform.to_cols_array_2d(),
+                    normal,
+                },
+            }
+        });
+        self.order_cache.1 = order;
+        mark("seen");
+        stats.culled = seen.iter().filter(|v| v.mask & 1 == 0).count() as u32;
+        // Each pass's batches in a scan of its own, the passes side by side: the camera's
+        // (bit 0 of an item's mask), then each shadow cascade's (bit 1 + c). A pass keeps the
+        // place behind each of its instances; the instances themselves are copied once,
+        // straight into the upload, at the end.
+        let masks: Vec<u8> = seen.iter().map(|v| v.mask).collect();
+        let pass_bits: Vec<u8> = (0..1 + CASCADES).map(|p| 1u8 << p).collect();
+        let mut passes: Vec<(Vec<u32>, Vec<Batch>)> = self.jobs.par_map(&pass_bits, 1, |&bit| {
+            let mut slots: Vec<u32> = Vec::new();
+            let mut batches: Vec<Batch> = Vec::new();
+            for (k, &mask) in masks.iter().enumerate() {
+                if mask & bit != 0 {
+                    let s = &seen[k];
+                    add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k as u32);
+                }
+            }
+            (slots, batches)
+        });
         mark("passes");
-        let main = passes.remove(0);
-        let shadow = passes;
-        // Cube faces being redrawn this frame: what casts within the light's reach, found
-        // for every face at once over the casters only.
-        let casters: Vec<u32> = order
-            .iter()
-            .copied()
-            .filter(|&i| seen[i as usize].casts)
+        // A shadow pass draws depth only, so its draws may go in any order: by mesh, the
+        // parts of one `add_mesh_parts` (sharing buffers) follow one another and are bound
+        // once (ADR 0018).
+        for (_, batches) in &mut passes[1..] {
+            batches.sort_unstable_by_key(|b| b.mesh.0);
+        }
+        // Cube faces being redrawn this frame: what casts within the light's reach (found
+        // once for the six faces of a light) and in the face's frustum, over the casters only.
+        let casters: Vec<u32> = (0..masks.len() as u32)
+            .filter(|&k| masks[k as usize] & CASTS != 0)
             .collect();
-        let face_items: Vec<Vec<u32>> = self.jobs.par_map(faces, 1, |job| {
-            let f = cull::Frustum::new(&job.view_proj, true);
-            casters
+        let mut lights_of: Vec<std::ops::Range<usize>> = Vec::new();
+        for (k, f) in faces.iter().enumerate() {
+            match lights_of.last_mut() {
+                Some(r)
+                    if faces[r.start].light_pos == f.light_pos
+                        && faces[r.start].range == f.range =>
+                {
+                    r.end = k + 1
+                }
+                _ => lights_of.push(k..k + 1),
+            }
+        }
+        let per_light: Vec<Vec<(Vec<u32>, Vec<Batch>)>> = self.jobs.par_map(&lights_of, 1, |r| {
+            let light = &faces[r.start];
+            let near: Vec<u32> = casters
                 .iter()
                 .copied()
-                .filter(|&i| {
-                    let s = seen[i as usize].sphere;
-                    (s.truncate() - job.light_pos).length() <= job.range + s.w && f.sees(s)
+                .filter(|&k| {
+                    let s = seen[k as usize].sphere;
+                    (s.truncate() - light.light_pos).length() <= light.range + s.w
+                })
+                .collect();
+            faces[r.clone()]
+                .iter()
+                .map(|job| {
+                    let f = cull::Frustum::new(&job.view_proj, true);
+                    let mut slots: Vec<u32> = Vec::new();
+                    let mut batches: Vec<Batch> = Vec::new();
+                    for &k in &near {
+                        let s = &seen[k as usize];
+                        if f.sees(s.sphere) {
+                            add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
+                        }
+                    }
+                    batches.sort_unstable_by_key(|b| b.mesh.0);
+                    (slots, batches)
                 })
                 .collect()
         });
-        self.order_cache.1 = order;
         mark("faces culled");
-        let mut face_batches = Vec::with_capacity(faces.len());
-        for list in face_items {
-            let mut batches: Vec<Batch> = Vec::new();
-            for i in list {
-                push(&mut self.instance_scratch, &mut batches, i);
+        // The instance buffer: the camera's pass, each cascade's, each face's, then the
+        // skinned. A batch's start, counted from its pass's first instance, is moved to where
+        // that pass begins.
+        let mut sources: Vec<u32> = Vec::new();
+        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(passes.len() + faces.len());
+        for (pass, (slots, mut batches)) in passes
+            .into_iter()
+            .chain(per_light.into_iter().flatten())
+            .enumerate()
+        {
+            let offset = sources.len() as u32;
+            for b in &mut batches {
+                b.start += offset;
             }
-            face_batches.push(batches);
+            if (1..1 + CASCADES).contains(&pass) {
+                stats.shadow_instances += slots.len() as u32;
+            }
+            sources.extend_from_slice(&slots);
+            lists.push(batches);
         }
-
+        let mut lists = lists.into_iter();
+        let main = lists.next().unwrap_or_default();
+        let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
+        let face_batches: Vec<Vec<Batch>> = lists.collect();
         mark("faces");
         // Skinned items follow, batched the same way; the palette offset rides in the
         // normal matrix's unused fourth column.
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
         sk.sort_by_key(|it| (it.material, it.mesh));
         let mut skin_batches: Vec<SkinBatch> = Vec::new();
+        let mut skin_instances: Vec<InstanceU> = Vec::new();
         debug_assert!(
             sk.iter().all(|it| self.materials.live(it.material.0)),
             "a skinned item of a removed material"
@@ -1736,11 +1787,11 @@ impl Renderer {
             let mut normal = [[0.0f32; 4]; 4];
             normal[3][0] = it.palette_offset as f32;
             normal[3][1] = it.layers as f32;
-            self.instance_scratch.push(InstanceU {
+            skin_instances.push(InstanceU {
                 model: it.transform.to_cols_array_2d(),
                 normal,
             });
-            let n = self.instance_scratch.len() as u32 - 1;
+            let n = (sources.len() + skin_instances.len()) as u32 - 1;
             match skin_batches.last_mut() {
                 Some(b) if b.mesh == it.mesh && b.material == it.material => b.count += 1,
                 _ => skin_batches.push(SkinBatch {
@@ -1753,7 +1804,8 @@ impl Renderer {
         }
         self.skin.pending = sk;
         self.skin.upload_palette(&self.ctx.device, &self.ctx.queue);
-        let needed = self.instance_scratch.len().max(1) as u64;
+        let total = sources.len() + skin_instances.len();
+        let needed = total.max(1) as u64;
         if needed > self.instance_capacity {
             self.instance_capacity = needed.next_power_of_two();
             let device = &self.ctx.device;
@@ -1784,19 +1836,40 @@ impl Renderer {
                 &self.instances,
             );
         }
-        if !self.instance_scratch.is_empty() {
-            self.ctx.queue.write_buffer(
-                &self.instances,
-                0,
-                bytemuck::cast_slice(&self.instance_scratch),
-            );
+        if let Some(size) = wgpu::BufferSize::new((total * INSTANCE_SIZE) as u64) {
+            // Written where the queue stages it, in slices side by side.
+            let mut view = self
+                .ctx
+                .queue
+                .write_buffer_with(&self.instances, 0, size)
+                .expect("the instance buffer holds this frame's instances");
+            let (mut rest, skinned) = view.slice(..).split_at(sources.len() * INSTANCE_SIZE);
+            let mut slices = Vec::new();
+            let mut from = 0;
+            while from < sources.len() {
+                let n = (sources.len() - from).min(INSTANCES_PER_UPLOAD_JOB);
+                let (head, tail) = rest.split_at(n * INSTANCE_SIZE);
+                slices.push((from, head));
+                rest = tail;
+                from += n;
+            }
+            let (sources, seen) = (&sources, &seen);
+            self.jobs.scope(|s| {
+                for (from, slice) in slices {
+                    s.spawn(move |_| {
+                        let (whole, _) = slice.into_chunks::<INSTANCE_SIZE>();
+                        for (out, &i) in whole.into_iter().zip(&sources[from..]) {
+                            out.write(bytemuck::cast(seen[i as usize].inst));
+                        }
+                    });
+                }
+            });
+            let mut skinned = skinned;
+            skinned.copy_from_slice(bytemuck::cast_slice(&skin_instances));
         }
         mark("written");
         if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
-            eprintln!(
-                "shoal prepare: {marks:?}, {} instances",
-                self.instance_scratch.len()
-            );
+            eprintln!("shoal prepare: {marks:?}, {total} instances");
         }
         Prepared {
             main,
@@ -1973,29 +2046,19 @@ impl Renderer {
                 PROBE_SIZE,
             );
             let prep = self.prepare_instances(items, &lf.faces, &mut stats);
-            let mut enc = self
-                .ctx
-                .device
-                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                    label: Some("probe face"),
-                });
-            self.encode_shadows(&mut enc, &lf.faces, &prep, 1, &mut stats);
-            self.encode_depth(
-                &mut enc,
-                &prep,
-                &self.probe_gpu.depth_view,
-                &self.probe_gpu.mask_view,
-                &mut stats,
-            );
-            self.encode_lit(
-                &mut enc,
-                &prep,
-                self.probe_gpu.face_view(face),
-                &self.probe_gpu.depth_view,
-                false,
-                &mut stats,
-            );
-            self.ctx.queue.submit([enc.finish()]);
+            let targets = record::PassTargets {
+                faces: &lf.faces,
+                cascades: 1,
+                depth: &self.probe_gpu.depth_view,
+                mask: &self.probe_gpu.mask_view,
+                color: self.probe_gpu.face_view(face),
+                ssao_fov: None,
+                sprites: false,
+            };
+            let plan = record::Plan::new(&prep, &targets, 0, |a, b| self.same_buffers(a, b));
+            let runs = plan.runs(self.record_jobs, self.jobs.threads());
+            let (cmds, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+            self.ctx.queue.submit(cmds);
         }
         let mut enc = self
             .ctx
@@ -2008,342 +2071,16 @@ impl Renderer {
         self.probe_gpu.write(&self.ctx.queue, true);
     }
 
-    /// Point-light cube faces due this frame and the sun's first `cascades` cascades.
-    fn encode_shadows(
-        &self,
-        enc: &mut wgpu::CommandEncoder,
-        faces: &[lights::FaceJob],
-        prep: &Prepared,
-        cascades: usize,
-        stats: &mut FrameStats,
-    ) {
-        let skin_batches = &prep.skin;
-        self.lights_gpu.build_clusters(enc);
-        if !faces.is_empty() {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("point shadows"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.lights_gpu.atlas_view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            for (k, job) in faces.iter().enumerate() {
-                let (x, y, size) = lights::face_rect(job.slot, job.face);
-                pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
-                pass.set_scissor_rect(x, y, size, size);
-                pass.set_pipeline(&self.tile_clear_pipeline);
-                pass.draw(0..3, 0..1);
-                pass.set_pipeline(&self.point_shadow_pipeline);
-                let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
-                pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
-                for b in &prep.faces[k] {
-                    let m = self.mesh_gpu(b.mesh);
-                    pass.set_vertex_buffer(0, m.vertices.slice(..));
-                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(
-                        m.first_index..m.first_index + m.index_count,
-                        0,
-                        b.start..b.start + b.count,
-                    );
-                    stats.draw_calls += 1;
-                }
-            }
-        }
-
-        // Shadow cascades.
-        for c in 0..cascades {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("shadow"),
-                color_attachments: &[],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: &self.shadow_layer_views[c],
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(1.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.shadow_pipeline);
-            pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
-            for b in &prep.shadow[c] {
-                let m = self.mesh_gpu(b.mesh);
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
-                stats.draw_calls += 1;
-            }
-            if !skin_batches.is_empty() {
-                pass.set_pipeline(&self.skin.shadow);
-                pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
-                pass.set_bind_group(1, &self.skin.palette_group, &[]);
-                for b in skin_batches {
-                    if !self.material_gpu(b.material).casts_shadow {
-                        continue;
-                    }
-                    let m = &self.skin.meshes[b.mesh.0 as usize];
-                    pass.set_vertex_buffer(0, m.vertices.slice(..));
-                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(
-                        m.first_index..m.first_index + m.index_count,
-                        0,
-                        b.start..b.start + b.count,
-                    );
-                    stats.draw_calls += 1;
-                }
-            }
-        }
+    /// Whether meshes `a` and `b` draw from the same buffers (parts of one `add_mesh_parts`).
+    fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
+        let (a, b) = (self.mesh_gpu(a), self.mesh_gpu(b));
+        a.vertices == b.vertices && a.indices == b.indices
     }
 
-    /// Opaque depth: for SSAO, and so the lit pass has no overdraw.
-    fn encode_depth(
-        &self,
-        enc: &mut wgpu::CommandEncoder,
-        prep: &Prepared,
-        depth_view: &wgpu::TextureView,
-        mask_view: &wgpu::TextureView,
-        stats: &mut FrameStats,
-    ) {
-        let (batches, skin_batches) = (&prep.main, &prep.skin);
-        // Depth prepass: opaque depth for SSAO, and no overdraw in the lit pass.
-        {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("depth prepass"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: mask_view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth_view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(0.0),
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.pbr_depth_pipeline);
-            pass.set_bind_group(0, &self.frame_bind_group, &[]);
-            let mut bound: Option<MaterialHandle> = None;
-            for b in batches {
-                if bound != Some(b.material) {
-                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                    bound = Some(b.material);
-                }
-                let m = self.mesh_gpu(b.mesh);
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
-                stats.draw_calls += 1;
-            }
-            if !skin_batches.is_empty() {
-                pass.set_pipeline(&self.skin.depth);
-                pass.set_bind_group(0, &self.frame_bind_group, &[]);
-                pass.set_bind_group(2, &self.skin.palette_group, &[]);
-                for b in skin_batches {
-                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                    let m = &self.skin.meshes[b.mesh.0 as usize];
-                    pass.set_vertex_buffer(0, m.vertices.slice(..));
-                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(
-                        m.first_index..m.first_index + m.index_count,
-                        0,
-                        b.start..b.start + b.count,
-                    );
-                    stats.draw_calls += 1;
-                }
-            }
-        }
-    }
-
-    /// The lit pass over the prepass depth: opaque geometry, the ocean, then the sky.
-    fn encode_lit(
-        &self,
-        enc: &mut wgpu::CommandEncoder,
-        prep: &Prepared,
-        color_view: &wgpu::TextureView,
-        depth_view: &wgpu::TextureView,
-        sprites: bool,
-        stats: &mut FrameStats,
-    ) {
-        let (batches, skin_batches) = (&prep.main, &prep.skin);
-        // Opaque geometry, then the sky where nothing was drawn.
-        {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("main"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: color_view,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                    view: depth_view,
-                    depth_ops: Some(wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    }),
-                    stencil_ops: None,
-                }),
-                ..Default::default()
-            });
-            pass.set_pipeline(&self.pbr_pipeline);
-            pass.set_bind_group(0, &self.frame_bind_group, &[]);
-            let mut bound: Option<MaterialHandle> = None;
-            for b in batches {
-                if bound != Some(b.material) {
-                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                    bound = Some(b.material);
-                }
-                let m = self.mesh_gpu(b.mesh);
-                pass.set_vertex_buffer(0, m.vertices.slice(..));
-                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                pass.draw_indexed(
-                    m.first_index..m.first_index + m.index_count,
-                    0,
-                    b.start..b.start + b.count,
-                );
-                stats.draw_calls += 1;
-                stats.instances += b.count;
-                stats.triangles += self.mesh_slot(b.mesh).triangles as u64 * b.count as u64;
-            }
-            if !skin_batches.is_empty() {
-                pass.set_pipeline(&self.skin.pbr);
-                pass.set_bind_group(0, &self.frame_bind_group, &[]);
-                pass.set_bind_group(2, &self.skin.palette_group, &[]);
-                for b in skin_batches {
-                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                    let m = &self.skin.meshes[b.mesh.0 as usize];
-                    pass.set_vertex_buffer(0, m.vertices.slice(..));
-                    pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
-                    pass.draw_indexed(
-                        m.first_index..m.first_index + m.index_count,
-                        0,
-                        b.start..b.start + b.count,
-                    );
-                    stats.draw_calls += 1;
-                    stats.instances += b.count;
-                    stats.triangles +=
-                        self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
-                }
-            }
-            if self.ocean.is_some() {
-                self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
-            }
-            pass.set_pipeline(&self.sky_pipeline);
-            pass.set_bind_group(0, &self.frame_bind_group, &[]);
-            pass.draw(0..3, 0..1);
-            if sprites {
-                stats.sprite_runs = self.sprites_gpu.draw(&mut pass, &self.frame_bind_group);
-                stats.sprites = self.sprites_gpu.runs.iter().map(|r| r.count).sum();
-                stats.draw_calls += stats.sprite_runs;
-            }
-        }
-    }
-
-    fn encode(
-        &mut self,
-        items: &[DrawItem],
-        cam: &Camera,
-        light: &Lighting,
-        output: &wgpu::TextureView,
-    ) -> (wgpu::CommandBuffer, FrameStats) {
-        self.write_globals(cam, light);
-        self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
-        let now = std::time::Instant::now();
-        let dt = self
-            .last_frame
-            .map(|t| (now - t).as_secs_f32().min(0.25))
-            .unwrap_or(1.0 / 60.0);
-        self.last_frame = Some(now);
-        let mut stats = FrameStats::default();
-        let aspect = self.width as f32 / self.height as f32;
-        let lf = self.lights_gpu.prepare(
-            &self.ctx.queue,
-            cam.position,
-            &cam.view(),
-            &self.view_proj,
-            cam.fov_y,
-            aspect,
-            self.width,
-            self.height,
-        );
-        stats.lights = lf.lights;
-        stats.shadowed_lights = lf.shadowed;
-        stats.shadow_faces_drawn = lf.faces.len() as u32;
-        let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
-        let t_prep = std::time::Instant::now();
-        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
-        let prepared = t_prep.elapsed();
-        let mut enc = self
-            .ctx
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("frame"),
-            });
-
-        self.encode_shadows(&mut enc, &lf.faces, &prep, CASCADES, &mut stats);
-        let shadowed = t_prep.elapsed();
-        self.encode_depth(
-            &mut enc,
-            &prep,
-            &self.targets.depth_view,
-            &self.targets.sea_mask_view,
-            &mut stats,
-        );
-        self.ssao_gpu
-            .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
-
-        {
-            let views: Vec<Option<&wgpu::TextureView>> =
-                self.textures.each().map(|t| t.map(|t| &t.view)).collect();
-            self.sprites_gpu
-                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
-        }
-        self.encode_lit(
-            &mut enc,
-            &prep,
-            &self.targets.hdr_view,
-            &self.targets.depth_view,
-            true,
-            &mut stats,
-        );
-
+    /// Exposure metering, bloom and the tonemap to `output`, once the HDR target is drawn.
+    fn encode_tail(&mut self, enc: &mut wgpu::CommandEncoder, output: &wgpu::TextureView, dt: f32) {
         self.exposure_gpu
-            .meter(&self.ctx.queue, &mut enc, &self.exposure, dt);
-        if profile {
-            eprintln!(
-                "shoal: prepare {:.2} ms, shadows {:.2} ms, depth+ssao+lit {:.2} ms; {} items",
-                prepared.as_secs_f64() * 1e3,
-                (shadowed - prepared).as_secs_f64() * 1e3,
-                (t_prep.elapsed() - shadowed).as_secs_f64() * 1e3,
-                items.len()
-            );
-        }
+            .meter(&self.ctx.queue, enc, &self.exposure, dt);
 
         // Bloom: down the chain, then back up adding each level into the one above.
         let levels = self.bloom.mip_views.len();
@@ -2389,26 +2126,134 @@ impl Renderer {
         }
 
         // Tonemap to the output.
+        let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("tonemap"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: output,
+                resolve_target: None,
+                depth_slice: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&self.tonemap_pipeline);
+        pass.set_bind_group(0, &self.tonemap_bind_group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    /// Record a frame to `output`: its command buffers, to submit in this order, and its
+    /// stats.
+    fn encode(
+        &mut self,
+        items: &[DrawItem],
+        cam: &Camera,
+        light: &Lighting,
+        output: &wgpu::TextureView,
+    ) -> (Vec<wgpu::CommandBuffer>, FrameStats) {
+        let clock = std::time::Instant::now();
+        let mut marks: Vec<(&str, f64)> = Vec::new();
+        let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
+        self.write_globals(cam, light);
+        self.exposure_gpu.begin(&self.ctx.queue, &self.exposure);
+        mark("globals");
+        let now = std::time::Instant::now();
+        let dt = self
+            .last_frame
+            .map(|t| (now - t).as_secs_f32().min(0.25))
+            .unwrap_or(1.0 / 60.0);
+        self.last_frame = Some(now);
+        let mut stats = FrameStats::default();
+        let aspect = self.width as f32 / self.height as f32;
+        let lf = self.lights_gpu.prepare(
+            &self.ctx.queue,
+            cam.position,
+            &cam.view(),
+            &self.view_proj,
+            cam.fov_y,
+            aspect,
+            self.width,
+            self.height,
+        );
+        stats.lights = lf.lights;
+        stats.shadowed_lights = lf.shadowed;
+        stats.shadow_faces_drawn = lf.faces.len() as u32;
+        mark("lights");
+        let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
+        let prep = self.prepare_instances(items, &lf.faces, &mut stats);
+        mark("prepared");
         {
-            let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("tonemap"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: output,
-                    resolve_target: None,
-                    depth_slice: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
+            let views: Vec<Option<&wgpu::TextureView>> =
+                self.textures.each().map(|t| t.map(|t| &t.view)).collect();
+            self.sprites_gpu
+                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
+        }
+        mark("sprites");
+        // The tail (exposure, bloom, tonemap) is cheap and writes the meter's state: recorded
+        // here, before the passes borrow the renderer, and submitted after them.
+        let mut tail = self
+            .ctx
+            .device
+            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("frame tail"),
             });
-            pass.set_pipeline(&self.tonemap_pipeline);
-            pass.set_bind_group(0, &self.tonemap_bind_group, &[]);
-            pass.draw(0..3, 0..1);
+        self.encode_tail(&mut tail, output, dt);
+        mark("tail");
+
+        // Every pass that draws the items, cut into runs recorded in parallel (ADR 0018).
+        let targets = record::PassTargets {
+            faces: &lf.faces,
+            cascades: CASCADES,
+            depth: &self.targets.depth_view,
+            mask: &self.targets.sea_mask_view,
+            color: &self.targets.hdr_view,
+            ssao_fov: Some(cam.fov_y),
+            sprites: true,
+        };
+        let plan = record::Plan::new(&prep, &targets, self.sprites_gpu.runs.len(), |a, b| {
+            self.same_buffers(a, b)
+        });
+        // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
+        let each_pass = profile && std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes");
+        let runs = if each_pass {
+            plan.each_pass()
+        } else {
+            plan.runs(self.record_jobs, self.jobs.threads())
+        };
+        let (mut cmds, times) =
+            self.record_runs(&plan, &runs, &prep, &targets, &mut stats, !each_pass);
+        mark("passes");
+        cmds.push(tail.finish());
+        mark("finished");
+        if profile {
+            let each: Vec<String> = runs
+                .iter()
+                .zip(&times)
+                .map(|(r, ms)| {
+                    let passes: Vec<String> = plan
+                        .pieces(r.clone())
+                        .map(|(p, s)| format!("{p:?}[{}..{}]", s.start, s.end))
+                        .collect();
+                    format!(
+                        "{ms:.2} ms, cost {}: {}",
+                        plan.run_cost(r.clone()),
+                        passes.join(" ")
+                    )
+                })
+                .collect();
+            eprintln!(
+                "shoal encode: {marks:?}; {} items, {} draws in {} runs (cost {})\n  {}",
+                items.len(),
+                stats.draw_calls,
+                runs.len(),
+                plan.cost(),
+                each.join("\n  ")
+            );
         }
         self.frame += 1;
-        (enc.finish(), stats)
+        (cmds, stats)
     }
 
     /// Draw a frame to the window. Returns `None` when the surface was lost (it is reconfigured).
@@ -2449,10 +2294,11 @@ impl Renderer {
             ..Default::default()
         });
         let encoding = std::time::Instant::now();
-        let (cmd, stats) = self.encode(items, cam, light, &view);
+        let (mut cmds, stats) = self.encode(items, cam, light, &view);
         self.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
-        self.ctx.queue.submit([cmd, over]);
+        cmds.push(over);
+        self.ctx.queue.submit(cmds);
         self.ctx.queue.present(frame);
         Some(stats)
     }
@@ -2511,9 +2357,9 @@ impl Renderer {
         }
         let view = self.bench_target.as_ref().expect("bench target").2.clone();
         let t0 = std::time::Instant::now();
-        let (cmd, stats) = self.encode(items, cam, light, &view);
+        let (cmds, stats) = self.encode(items, cam, light, &view);
         let cpu = t0.elapsed();
-        self.ctx.queue.submit([cmd]);
+        self.ctx.queue.submit(cmds);
         let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
         (stats, cpu, t0.elapsed())
     }
@@ -2557,10 +2403,10 @@ impl Renderer {
         if matches!(self.exposure, Exposure::Auto { .. }) {
             // One metered frame first, adapting at once, so a still is exposed for itself.
             self.exposure_gpu.snap = true;
-            let (cmd, _) = self.encode(items, cam, light, &view);
-            self.ctx.queue.submit([cmd]);
+            let (cmds, _) = self.encode(items, cam, light, &view);
+            self.ctx.queue.submit(cmds);
         }
-        let (cmd, stats) = self.encode(items, cam, light, &view);
+        let (mut cmds, stats) = self.encode(items, cam, light, &view);
         let over = self.overlay_commands(&view, overlay);
         let row = (w * 4).div_ceil(256) * 256;
         let buf = self.ctx.device.create_buffer(&wgpu::BufferDescriptor {
@@ -2591,7 +2437,9 @@ impl Renderer {
                 depth_or_array_layers: 1,
             },
         );
-        self.ctx.queue.submit([cmd, over, enc.finish()]);
+        cmds.push(over);
+        cmds.push(enc.finish());
+        self.ctx.queue.submit(cmds);
         let slice = buf.slice(..);
         slice.map_async(wgpu::MapMode::Read, |r| r.expect("map"));
         self.ctx
@@ -2685,6 +2533,17 @@ fn mip_chain(width: u32, height: u32, rgba: &[u8], srgb: bool) -> Vec<(u32, u32,
 }
 
 /// The present mode for vsync on or off.
+/// `SHOAL_SERIAL_RECORD=1` records a frame on one thread; `SHOAL_RECORD_JOBS=n` in n runs.
+fn record_jobs_from_env() -> usize {
+    if std::env::var_os("SHOAL_SERIAL_RECORD").is_some_and(|v| v != "0") {
+        return 1;
+    }
+    std::env::var("SHOAL_RECORD_JOBS")
+        .ok()
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(0)
+}
+
 fn present_mode(vsync: bool) -> wgpu::PresentMode {
     if vsync {
         wgpu::PresentMode::AutoVsync
