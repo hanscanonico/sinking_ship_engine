@@ -148,7 +148,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let fresnel = (0.02 + 0.98 * pow(1.0 - nv, 5.0)) / (1.0 + 6.0 * sigma);
     var r = reflect(-v, n);
     r.y = max(abs(r.y), mix(0.0, 0.35, clamp(sigma * 4.0, 0.0, 1.0)));
-    let reflection = sky_radiance(normalize(r));
+    let reflection = sky_with_clouds(normalize(r));
 
     // Body colour: deep water plus light scattered through wave crests facing the sun.
     let sun_up = max(l.y, 0.0);
@@ -169,6 +169,10 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let spec = g.sun_color.rgb * ggx * fresnel * nl * 0.25;
 
     var col = mix(body, reflection, fresnel) + spec;
+    // In a cloud's shadow the sun's share of the sea dims: its glitter, and its light in the water
+    // (the body's all but its ambient).
+    let shade = 1.0 - cloud_sun_shadow(i.world);
+    col -= (spec + (body - ocean.deep.rgb * ambient) * (1.0 - fresnel)) * shade;
 
     // Foam lying on the sea in patches: pale water under it, and its surface foam.
     let lying = patch_foam(rp);

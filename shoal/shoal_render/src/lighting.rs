@@ -39,6 +39,15 @@ pub struct Lighting {
     pub fog_height_falloff: f32,
     pub fog_base_height: f32,
     pub fog_max_opacity: f32,
+    /// How much of the sky the cloud layer covers: 0 clear, 1 overcast (`common.wgsl:
+    /// cloud_layer`). The clouds are drawn in the sky and the sea's mirror, and shade the sea.
+    pub cloud_cover: f32,
+    /// Optical thickness of the layer's thickest clouds: how dark their undersides and shadows.
+    pub cloud_thickness: f32,
+    /// The layer's height over the sea, metres.
+    pub cloud_height: f32,
+    /// How fast the wind carries the layer, m/s (it moves with the match clock).
+    pub cloud_wind: f32,
     pub bloom_strength: f32,
     pub vignette: f32,
 }
@@ -68,6 +77,11 @@ impl Lighting {
             fog_height_falloff: 0.06,
             fog_base_height: 0.0,
             fog_max_opacity: 0.9,
+            // Scattered fair-weather cumulus at some 1.6 km, on a stiff breeze.
+            cloud_cover: 0.4,
+            cloud_thickness: 16.0,
+            cloud_height: 1600.0,
+            cloud_wind: 9.0,
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,

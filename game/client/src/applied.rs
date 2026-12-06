@@ -100,10 +100,13 @@ impl Sun {
         (height.clamp(-10.0, 89.0), sky.sun_azimuth_deg)
     }
 
-    /// Shoal's light for the sun at a tick (see [`Sun::at`]), and the sun's height.
+    /// Shoal's light for the sun at a tick (see [`Sun::at`]) under the time of day's clouds,
+    /// and the sun's height.
     pub fn lighting(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (Lighting, f32) {
         let (height, azimuth) = self.at(tick, end_tick, length);
-        (Lighting::from_sun_elevation(height, azimuth), height)
+        let mut light = Lighting::from_sun_elevation(height, azimuth);
+        light.cloud_cover = dusk::sky(self.time, tick, end_tick, length).cloud_cover;
+        (light, height)
     }
 
     /// Nudges the sun up (or down, for a negative) by so many degrees, kept within the
@@ -204,6 +207,8 @@ mod tests {
         assert!(noon.sun_dir.y > 0.5 && evening.sun_dir.y < 0.1);
         assert!(noon.sun_color.length() > evening.sun_color.length());
         assert!(evening.sun_color.z < evening.sun_color.x * 0.8, "warm");
+        assert_eq!(noon.cloud_cover, dusk::AFTERNOON_CLOUDS);
+        assert!(evening.cloud_cover > noon.cloud_cover, "the dusk's sky closes in");
 
         // The command line's height over the time's; the nudge on top, kept to the sky's.
         let mut argued = Sun::new(TimeOfDay::Dusk, Some(20.0));

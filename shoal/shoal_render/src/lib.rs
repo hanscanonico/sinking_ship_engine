@@ -221,6 +221,7 @@ struct GlobalsU {
     cascade_splits: [f32; 4],
     shadow_params: [f32; 4],
     screen: [f32; 4],
+    clouds: [f32; 4],
 }
 
 #[repr(C)]
@@ -1969,6 +1970,12 @@ impl Renderer {
             cascade_splits: setup.splits,
             shadow_params: [1.0 / SHADOW_SIZE as f32, 0.02, CASCADES as f32, 0.0],
             screen: [w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32],
+            clouds: [
+                light.cloud_cover.clamp(0.0, 1.0),
+                light.cloud_thickness,
+                light.cloud_height,
+                light.cloud_wind,
+            ],
         };
         self.ctx
             .queue
@@ -2556,13 +2563,47 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     use super::*;
 
+    /// The frame's globals as common.wgsl lays them out (naga's layout of its `Globals`) and as
+    /// the renderer writes them: the same size, every member at the same offset.
     #[test]
     fn globals_match_the_wgsl_layout() {
-        // 3 mat4 + 5 vec4 + 9 vec4 + 4 mat4 + 3 vec4
+        use std::mem::offset_of;
+        let src = include_str!("shaders/common.wgsl");
+        let module = naga::front::wgsl::parse_str(src)
+            .unwrap_or_else(|e| panic!("common: {}", e.emit_to_string(src)));
+        let (_, ty) = module
+            .types
+            .iter()
+            .find(|(_, t)| t.name.as_deref() == Some("Globals"))
+            .expect("struct Globals");
         assert_eq!(
-            std::mem::size_of::<GlobalsU>(),
-            3 * 64 + 5 * 16 + 9 * 16 + 4 * 64 + 3 * 16
+            ty.inner.size(module.to_ctx()) as usize,
+            std::mem::size_of::<GlobalsU>()
         );
+        let naga::TypeInner::Struct { members, .. } = &ty.inner else {
+            panic!("Globals is a struct");
+        };
+        let rust = [
+            ("view_proj", offset_of!(GlobalsU, view_proj)),
+            ("inv_view_proj", offset_of!(GlobalsU, inv_view_proj)),
+            ("view", offset_of!(GlobalsU, view)),
+            ("camera_pos", offset_of!(GlobalsU, camera_pos)),
+            ("sun_dir", offset_of!(GlobalsU, sun_dir)),
+            ("sun_color", offset_of!(GlobalsU, sun_color)),
+            ("sky_params", offset_of!(GlobalsU, sky_params)),
+            ("fog", offset_of!(GlobalsU, fog)),
+            ("sh", offset_of!(GlobalsU, sh)),
+            ("cascade_vp", offset_of!(GlobalsU, cascade_vp)),
+            ("cascade_splits", offset_of!(GlobalsU, cascade_splits)),
+            ("shadow_params", offset_of!(GlobalsU, shadow_params)),
+            ("screen", offset_of!(GlobalsU, screen)),
+            ("clouds", offset_of!(GlobalsU, clouds)),
+        ];
+        assert_eq!(members.len(), rust.len(), "a member on one side only");
+        for (m, (name, offset)) in members.iter().zip(rust) {
+            assert_eq!(m.name.as_deref(), Some(name));
+            assert_eq!(m.offset as usize, offset, "{name}");
+        }
     }
 
     #[test]

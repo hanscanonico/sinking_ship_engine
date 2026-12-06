@@ -20,5 +20,8 @@ fn fs(i: SkyOut) -> @location(0) vec4<f32> {
     let dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
     var col = sky_radiance(dir);
     if (dir.y > -0.01) { col += sun_disk(dir); }
+    // The clouds in front of the sky and its sun.
+    let clouds = cloud_layer(dir, cloud_pixel());
+    col = col * clouds.a + clouds.rgb;
     return hdr_out(col);
 }
