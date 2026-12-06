@@ -38,7 +38,12 @@ Crowd frame has no time to spare.
    eye in her ship space, on the piece it stands on; hangs 48 of the rest a frame still again
    where their pull brings them; draws what stands in her rooms no further than
    `far_cull::METRES`, as her other fittings there.
-6. **Lamps.** `LampSwing` keeps Unity's model (carried with her, pulled back toward plumb) but
+6. **Hung boats.** `hung_boats::dress` sets her runs of boats down among her fittings (the
+   client's `gather_ship`, after her families: Unity hung them apart under her node), the boat,
+   its cover, blocks and falls on its hinge (`hung_boats::hinge`: a pendulum about the line
+   through its davits' heads, in no further than her boats' list limit, out as far as 60°), the
+   davits' bars standing. What swings in the open air is swung within `NEAR_OPEN` (80 m).
+7. **Lamps.** `LampSwing` keeps Unity's model (carried with her, pulled back toward plumb) but
    steps in fixed 1/120 s steps with the rest carried over, and can be pulled by what is felt
    (`step_felt`) rather than the world's down alone. Her lamps are not hung in the client yet
    (`ShipLamps::new(.., false)`): it waits for their fittings to be drawn.

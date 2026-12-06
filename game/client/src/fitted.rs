@@ -645,8 +645,9 @@ pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
 }
 
 /// Her whole set of fittings dressed with the kit (`ship_fittings::dress_beside`, families
-/// spread by `spread`) and gathered: the CPU's half of dressing her (then [`upload`] on the render thread), for any thread (a
-/// `shoal_jobs::Task` at load).
+/// spread by `spread`), her boats hung from their davits after them (`hung_boats`: Unity hung
+/// those apart from her fittings, under her node), and gathered: the CPU's half of dressing her
+/// (then [`upload`] on the render thread), for any thread (a `shoal_jobs::Task` at load).
 pub fn gather_ship<'a>(
     layout: &'a Arc<ShipLayout>,
     kit: &'a ModelKit,
@@ -659,6 +660,8 @@ pub fn gather_ship<'a>(
         fittings = fittings.with_rules(rules);
     }
     ship_fittings::dress_beside(&mut fittings, spread);
+    fittings.family = "HungBoats";
+    drawing::hung_boats::dress(&mut fittings);
     let shell = shell_of(layout);
     let fit = shell
         .as_ref()
@@ -946,13 +949,29 @@ mod tests {
                 .iter()
                 .filter_map(|part| kit.part(part).map(|p| p as u32))
                 .collect();
-            let hinged: Vec<&Instance> = g.instances.iter().filter(|i| i.hinge.is_some()).collect();
+            let boats: Vec<u32> = [drawing::boat_fittings::BOAT, drawing::boat_fittings::DAVIT]
+                .iter()
+                .filter_map(|part| kit.part(part).map(|p| p as u32))
+                .collect();
+            let hinged: Vec<&Instance> = g
+                .instances
+                .iter()
+                .filter(|i| i.hinge.is_some() && leaves.contains(&part_of(i)))
+                .collect();
             assert!(!hinged.is_empty(), "{name}'s doors swing");
             assert!(
                 g.instances
                     .iter()
-                    .all(|i| i.hinge.is_some() == leaves.contains(&part_of(i))),
-                "{name}: her leaves alone swing, every one of them"
+                    .filter(|i| leaves.contains(&part_of(i)))
+                    .all(|i| i.hinge.is_some()),
+                "{name}: every leaf of hers swings"
+            );
+            assert!(
+                g.instances
+                    .iter()
+                    .filter(|i| i.hinge.is_some())
+                    .all(|i| leaves.contains(&part_of(i)) || boats.contains(&part_of(i))),
+                "{name}: her leaves and her hung boats alone swing"
             );
             // The shapes shared anyway (a size of leaf used often) and the leaf's own pieces,
             // drawn at every other size: never a mesh to each door.
@@ -980,10 +999,10 @@ mod tests {
     }
 
     const STEAMER: Counts = Counts {
-        placements: 2247,
-        instances: 2154,
-        instanced_triangles: 425_722,
-        shape_triangles: 14_980,
+        placements: 2279,
+        instances: 2186,
+        instanced_triangles: 450_746,
+        shape_triangles: 16_092,
         chunk_items: 39,
         baked_triangles: 54_960,
     };

@@ -1,10 +1,10 @@
 //! What swings aboard her drawn swinging (`drawing::hinge_swing`): her doors' leaves on their
-//! pins, each turned about its hinge as her motion pulls it (`drawing::her_motion`), on the piece
+//! pins and her boats on their falls (`hung_boats`), each turned about its hinge as her motion pulls it (`drawing::her_motion`), on the piece
 //! of her it stands on once she parts.
 //!
 //! The items are her fittings' own (`Fitted::hinged`), a shared mesh's each, so a leaf swinging
 //! costs no draw of its own: only its transform changes. Only what stands within NEAR of the
-//! eye is swung, in fixed steps of the match's clock; the rest hangs still where its pull would
+//! eye (NEAR_OPEN out in the open air, where it is seen from further off and is seldom) is swung, in fixed steps of the match's clock; the rest hangs still where its pull would
 //! bring it to rest, HUNG_A_FRAME of them hung again each frame in turn, and what stands in her
 //! rooms is not drawn at all further than FarCull's reach (`far_cull::METRES`), as her other
 //! fittings there are not.
@@ -21,6 +21,7 @@ use std::collections::BTreeMap;
 
 /// How far from the eye, in metres of her ship space, a hinged thing is swung.
 pub const NEAR: f32 = 25.0;
+pub const NEAR_OPEN: f32 = 80.0;
 
 /// How many hinged things further off are hung still again where their pull brings them each
 /// frame, in turn.
@@ -153,7 +154,8 @@ impl Swinging {
         );
 
         for (hung, &piece) in self.hung.iter_mut().zip(&self.on) {
-            let near = hung.hinge.pin.distance(eye) < NEAR;
+            let reach = if hung.indoors { NEAR } else { NEAR_OPEN };
+            let near = hung.hinge.pin.distance(eye) < reach;
             if !near {
                 hung.near = false;
                 continue;
