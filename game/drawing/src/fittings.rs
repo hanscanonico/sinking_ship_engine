@@ -62,6 +62,12 @@ pub trait Kit: Sync {
     fn titled(&self, name: &str) -> String {
         name.to_owned()
     }
+
+    /// Words as the language played says them (C6's `Language.T`): the English given, unless
+    /// the client says otherwise.
+    fn said(&self, words: &str) -> String {
+        words.to_owned()
+    }
 }
 
 /// A kit that has every part: what a plan of her fittings is worked out with when no models

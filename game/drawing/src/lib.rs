@@ -63,6 +63,7 @@ pub mod ship_fittings;
 pub mod sign_font;
 pub mod skirt_hang;
 pub mod stair_fittings;
+pub mod vehicle_fittings;
 pub mod vent_fittings;
 pub mod waist_lids;
 
