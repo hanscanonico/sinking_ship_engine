@@ -35,6 +35,15 @@ last_one_dry --autopilot --drive scripts/playtests/autopilot.txt --speed 3   # a
 #   --log FILE (default playtest-out/log.jsonl, `-` stdout), --quit-after S, --ship, --seed, --seats
 ```
 
+The look held to a baseline (GPU): 16 fixed shots across the fleet compared pixel by pixel
+with the last accepted ones (they are deterministic: an unchanged build gives 0.00%). Run it
+before and after any change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`.
+
+```sh
+python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
+python tools/looks.py --accept     # the shots just taken become the baseline (looks-out/baseline)
+```
+
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 
 ## Working with sub-agents
