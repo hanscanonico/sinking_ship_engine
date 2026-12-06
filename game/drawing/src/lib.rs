@@ -6,6 +6,7 @@
 // Ports keep the C# loops over indices that walk several arrays at once.
 #![allow(clippy::needless_range_loop)]
 
+pub mod arm_life;
 pub mod arm_move;
 pub mod arm_pose;
 pub mod arm_poses;

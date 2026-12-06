@@ -41,8 +41,10 @@ pub const LEFT_ELBOW: Vec3 = Vec3::new(-0.08, -1.0, -0.05);
 pub const STROKE_SECONDS: f32 = 1.3;
 pub const TREAD_SECONDS: f32 = 2.2;
 
-/// How far a hand pumps fore and aft with a stride at a run's pace, and the speed that is.
-pub const SWING_AT_RUN: f32 = 0.07;
+/// How far a hand pumps fore and aft with a stride at a run's pace, and the speed that is. The
+/// swing is drawn as it is, not eased after (a pose comes in by its curve, then holds:
+/// `arm_life::coming`), so it is the swing the hands showed when they trailed it.
+pub const SWING_AT_RUN: f32 = 0.045;
 pub const RUN_PACE: f32 = 5.0;
 
 /// Metres a whole stride covers at a run's pace, a step of each foot.
@@ -53,13 +55,11 @@ pub const BOB_AT_RUN: f32 = 0.012;
 pub const SWAY_AT_RUN: f32 = 0.007;
 pub const ROLL_AT_RUN: f32 = 1.6;
 
-/// How far the arms rise and fall with a breath standing still, metres, and its seconds.
+/// How far the arms rise and fall with a breath standing still, metres, how far they come
+/// forward with it as the chest fills, and its seconds.
 pub const BREATH: f32 = 0.0035;
+pub const BREATH_AHEAD: f32 = 0.0015;
 pub const BREATH_SECONDS: f32 = 4.2;
-
-/// Seconds the arms take to catch up with the eye that turns, and the most degrees they trail.
-pub const LOOK_LAG: f32 = 0.07;
-pub const MOST_LAG: f32 = 5.0;
 
 /// Seconds the arms take to fall into a new pace, starting or stopping.
 pub const PACE_EASE: f32 = 0.18;
@@ -71,12 +71,22 @@ pub const CANVAS_HEIGHT: f32 = 1080.0;
 pub const CROSSHAIR_CLEAR: Vec2 = Vec2::new(160.0, 110.0);
 pub const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
 
+/// At rest the fists are up, closed tight: each in line with its forearm but for a little of a
+/// real fist's set at the wrist — bent back toward the back of the hand and down toward the
+/// little finger —, turned palm in and a little down and away, so the eye sees the backs of the
+/// knuckles and the thumb across them rather than the curled fingers' insides. The two are not
+/// each other's mirror: the left a little ahead, the right a little nearer and higher, turned
+/// a little more and held a shade less tight.
 fn rest() -> ArmPose {
-    ArmPose::mirrored(
-        Vec3::new(-0.16, -0.21, 0.40),
-        Vec3::new(0.3, 0.8, 0.8),
-        Vec3::new(0.8, -0.5, -0.2),
-        0.8,
+    ArmPose::new(
+        Vec3::new(-0.16, -0.21, 0.41),
+        Vec3::new(0.155, -0.20, 0.39),
+        Vec3::new(-0.12, 0.8, 0.6),
+        Vec3::new(0.09, 0.8, 0.58),
+        Vec3::new(0.83, -0.41, 0.39),
+        Vec3::new(-0.86, -0.36, 0.36),
+        1.0,
+        0.96,
         0.0,
     )
 }
@@ -239,7 +249,8 @@ pub fn pose(arm_move: ArmMove, stroke: f32) -> ArmPose {
     }
 }
 
-/// Seconds a move's pose takes to come in over the one before.
+/// Seconds the arms' size and their soaking take to come in with a move (its pose comes in by
+/// its own curve: `arm_life::coming`).
 pub fn blend(arm_move: ArmMove) -> f32 {
     match arm_move {
         ArmMove::Shove | ArmMove::Stagger => 0.04,
@@ -271,15 +282,15 @@ fn pumped(share: f32) -> Vec3 {
 /// Where the arms ride from their place about the eye at a share of the way through a stride,
 /// at a share of a run's pace, so many seconds into their breathing: dipped at each footfall —
 /// twice a stride —, swayed toward the foot down and rolled with it (degrees); and standing
-/// still, rising and falling with a breath.
+/// still, rising and falling with a breath, and coming forward a little as it is drawn in.
 pub fn ride(stride: f32, pace: f32, breathing: f32) -> (Vec3, f32) {
     let turn = stride * 2.0 * PI;
     let dip = 0.5 - (0.5 * (2.0 * turn).cos());
-    let breath = BREATH * (1.0 - pace) * (breathing * 2.0 * PI / BREATH_SECONDS).sin();
+    let breath = (1.0 - pace) * (breathing * 2.0 * PI / BREATH_SECONDS).sin();
     let offset = Vec3::new(
         SWAY_AT_RUN * pace * turn.sin(),
-        (-BOB_AT_RUN * pace * dip) + breath,
-        0.0,
+        (-BOB_AT_RUN * pace * dip) + BREATH * breath,
+        BREATH_AHEAD * breath,
     );
     (offset, ROLL_AT_RUN * pace * turn.sin())
 }
@@ -456,7 +467,7 @@ mod tests {
         let ahead = swung(&rest, 0.0, 1.0);
         let behind = swung(&rest, 0.5, 1.0);
         assert!(
-            ahead.left_hand.z - behind.left_hand.z > 0.1,
+            ahead.left_hand.z - behind.left_hand.z > 0.06,
             "the left hand pumps"
         );
         assert!(
@@ -471,9 +482,17 @@ mod tests {
         assert!(ride(0.75, 1.0, 0.0).0.y < -0.009);
         assert!(ride(0.0, 1.0, 0.0).0.y.abs() < 1e-4);
         assert!((ride(0.25, 1.0, 0.0).0.x + ride(0.75, 1.0, 0.0).0.x).abs() < 1e-4);
-        for at in 0..8 {
-            assert!(ride(at as f32 / 8.0, 0.0, at as f32 * 0.5).0.length() <= BREATH + 1e-5);
+        // Standing, a breath of a few millimetres, up and a little forward together.
+        let breath = Vec3::new(0.0, BREATH, BREATH_AHEAD).length();
+        let mut most: f32 = 0.0;
+        for at in 0..32 {
+            let (offset, roll) = ride(at as f32 / 8.0, 0.0, at as f32 * BREATH_SECONDS / 32.0);
+            assert!(offset.length() <= breath + 1e-5);
+            assert!(offset.y * offset.z >= 0.0, "forward as it rises");
+            assert_eq!(roll, 0.0);
+            most = most.max(offset.length());
         }
+        assert!(most > 0.9 * breath && most < 0.005, "{most}");
 
         assert!(!walks(ArmMove::Swim), "no stride in the sea");
         assert!(walks(ArmMove::Brace));

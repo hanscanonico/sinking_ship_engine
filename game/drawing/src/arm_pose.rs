@@ -120,6 +120,18 @@ impl ArmPose {
         )
     }
 
+    /// The way from one pose to another a share of it, the share free to pass 1 for the hands'
+    /// places (a strike reaching past its pose before it settles on it); their ways, their
+    /// closing and their spread go no further than the pose.
+    pub fn toward(from: &ArmPose, to: &ArmPose, share: f32) -> ArmPose {
+        let held = ArmPose::lerp(from, to, share);
+        ArmPose {
+            left_hand: from.left_hand + (to.left_hand - from.left_hand) * share,
+            right_hand: from.right_hand + (to.right_hand - from.right_hand) * share,
+            ..held
+        }
+    }
+
     /// The same pose with both hands moved by so much each, as a stride swings them.
     pub fn swung(&self, left: Vec3, right: Vec3) -> ArmPose {
         ArmPose {

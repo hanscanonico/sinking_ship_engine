@@ -10,7 +10,10 @@
 //!
 //! It rides the body under it: its fists pump with a stride and the arms dip at each footfall
 //! and sway with it, at the pace the seat goes across the deck, eased in and out; standing they
-//! breathe; and as the eye turns they trail it a few degrees and catch up.
+//! breathe, and each hand drifts a little on its own; as the eye turns they trail it a few
+//! degrees and catch up; they dip as the feet land and jolt back as a hit is taken; and they
+//! heave toward her low side as she heels (`arm_life`, its springs). A move's pose comes in by
+//! its own curve: a wind-up drawn in and out, the shove struck past its reach and back.
 //!
 //! It is drawn squashed toward the eye (`arm_poses::SQUASH`); swimming in the open sea as large
 //! as brings its hands under the sea's face (`arm_poses::size_of`), the sea's colour laid over
@@ -22,6 +25,7 @@
 //! right, y up, z ahead: `arm_pose`); each wrist reached to the pose's hand, turned so its
 //! fingers point and its palm faces the pose's ways, its elbow toward `ArmsFrame::hints`.
 
+use crate::arm_life::{self, ArmLife};
 use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, ArmPose};
 use crate::arm_poses;
@@ -102,7 +106,13 @@ pub struct FirstPersonArms {
     stride: f32,
     pace: f32,
     breathing: f32,
-    lag: Quat,
+    life: ArmLife,
+    /// The move whose pose is coming in, what was shown when it began, and seconds since.
+    moving: ArmMove,
+    from: ArmPose,
+    since: f32,
+    /// Her deck's up in the world, under the seat.
+    deck_up: Vec3,
     eye_was: Mat3,
     eye_seen: bool,
     shown_now: bool,
@@ -123,7 +133,11 @@ impl FirstPersonArms {
             stride: 0.0,
             pace: 0.0,
             breathing: 0.0,
-            lag: Quat::IDENTITY,
+            life: ArmLife::new(0),
+            moving: ArmMove::AtRest,
+            from: arm_poses::pose(ArmMove::AtRest, 0.0),
+            since: 0.0,
+            deck_up: Vec3::Y,
             eye_was: Mat3::IDENTITY,
             eye_seen: false,
             shown_now: false,
@@ -146,6 +160,12 @@ impl FirstPersonArms {
         self.shown_now = false;
         self.posed = false;
         self.eye_seen = false;
+    }
+
+    /// Her deck's up in the world under the seat whose arms are shown next: what they heave
+    /// with as she heels. Upright until told.
+    pub fn feel_deck(&mut self, up: Vec3) {
+        self.deck_up = up;
     }
 
     /// Shows a seat's arms at the moment a share of the way from one of its snapshot entries to
@@ -200,20 +220,45 @@ impl FirstPersonArms {
         self.stride = crate::seat_figure::repeat(self.stride + step, 1.0);
         self.breathing =
             crate::seat_figure::repeat(self.breathing + seconds, arm_poses::BREATH_SECONDS);
+        if !self.posed || self.life.seat() != seat {
+            self.life = ArmLife::new(seat);
+        }
+        self.life.feel(then, now);
         let mut wanted = arm_poses::pose(arm_move, self.stroke);
         if arm_move == ArmMove::AtRest {
             wanted = arm_poses::swung(&wanted, self.stride, self.pace);
         }
+        if matches!(arm_move, ArmMove::AtRest | ArmMove::Brace) {
+            let [left, right] = self.life.drifted(self.pace);
+            wanted = wanted.swung(left, right);
+        }
 
+        if !self.posed {
+            self.life.settle(eye.inverse() * self.deck_up);
+        }
         self.ride(seconds, eye);
         let easing = 1.0 - (-seconds / arm_poses::blend(arm_move)).exp();
         let size = arm_poses::size_of(arm_move, inside, over_sea);
         let soaked = if size > arm_poses::SQUASH { 1.0 } else { 0.0 };
         if self.posed {
-            self.shown = ArmPose::lerp(&self.shown, &wanted, easing);
+            // A new move's pose comes in over what was shown by its own curve, then holds.
+            if arm_move != self.moving {
+                self.moving = arm_move;
+                self.from = self.shown;
+                self.since = 0.0;
+            }
+            self.since += seconds.max(0.0);
+            let (ease, length) = arm_life::coming(arm_move);
+            self.shown = if self.since < length {
+                ArmPose::toward(&self.from, &wanted, ease.at(self.since / length))
+            } else {
+                wanted
+            };
             self.squash += (size - self.squash) * easing.clamp(0.0, 1.0);
             self.soaked += (soaked - self.soaked) * easing.clamp(0.0, 1.0);
         } else {
+            self.moving = arm_move;
+            self.since = f32::INFINITY;
             self.shown = wanted;
             self.squash = size;
             self.soaked = soaked;
@@ -240,38 +285,25 @@ impl FirstPersonArms {
     }
 
     /// Rides the arms on the body under them: trailing the eye as it turns — held where they
-    /// were in the world, then eased back under it, never further than MOST_LAG —, dipped and
-    /// swayed with each footfall of a stride, and breathing standing still (`arm_poses::ride`).
+    /// were in the world, then sprung back under it, never further than `arm_life::MOST_LAG` —,
+    /// jolted, heaved with her deck, dipped and swayed with each footfall of a stride, and
+    /// breathing standing still (`arm_poses::ride`).
     fn ride(&mut self, seconds: f32, eye: Mat3) {
-        if self.eye_seen && seconds > 0.0 {
-            // The eye's turn since, in its own axes: a turn whatever the axes' handedness.
-            let since = eye.inverse() * self.eye_was;
-            let mut lag = (Quat::from_mat3(&since).normalize() * self.lag).normalize();
-            lag = lag.slerp(Quat::IDENTITY, 1.0 - (-seconds / arm_poses::LOOK_LAG).exp());
-            let (axis, angle) = lag.to_axis_angle();
-            let mut degrees = angle.to_degrees();
-            if degrees > 180.0 {
-                degrees -= 360.0;
-            }
-
-            if degrees.abs() > arm_poses::MOST_LAG {
-                lag = Quat::from_axis_angle(
-                    axis,
-                    (degrees.signum() * arm_poses::MOST_LAG).to_radians(),
-                );
-            }
-
-            self.lag = lag;
+        // The eye's turn since, in its own axes: a turn whatever the axes' handedness.
+        let turned = if self.eye_seen && seconds > 0.0 {
+            Quat::from_mat3(&(eye.inverse() * self.eye_was)).normalize()
         } else {
-            self.lag = Quat::IDENTITY;
-        }
+            Quat::IDENTITY
+        };
+        self.life
+            .advance(seconds, turned, eye.inverse() * self.deck_up);
 
         self.eye_was = eye;
         self.eye_seen = true;
         let (offset, roll) = arm_poses::ride(self.stride, self.pace, self.breathing);
         self.holder = Mat4::from_rotation_translation(
-            self.lag * Quat::from_rotation_z(roll.to_radians()),
-            offset,
+            self.life.turn() * Quat::from_rotation_z((roll + self.life.roll()).to_radians()),
+            offset + self.life.offset(),
         );
     }
 
@@ -289,6 +321,8 @@ impl FirstPersonArms {
         self.holder = Mat4::IDENTITY;
         self.eye_seen = false;
         self.shown = arm_poses::pose(arm_move, stroke);
+        self.moving = arm_move;
+        self.since = f32::INFINITY;
         self.squash = arm_poses::size_of(arm_move, inside, over_sea);
         self.soaked = if self.squash > arm_poses::SQUASH {
             1.0
@@ -357,7 +391,7 @@ mod tests {
         let trailing = angle(turn);
         assert!(trailing > 1.0, "the arms keep up with a turn at once");
         assert!(
-            trailing <= arm_poses::MOST_LAG + 0.01,
+            trailing <= arm_life::MOST_LAG + 0.01,
             "the arms are left behind a turn"
         );
         let (axis, by) = turn.to_axis_angle();
@@ -372,6 +406,122 @@ mod tests {
 
         let (_, turn, _) = frame.holder.to_scale_rotation_translation();
         assert!(angle(turn) < 0.5, "the arms settle under the eye");
+    }
+
+    #[test]
+    fn a_shove_strikes_past_its_reach_and_settles_back_on_it() {
+        let rest = PlayerState::new(0).to_dict();
+        let mut seat = PlayerState::new(0);
+        seat.action = PlayerAction::Active;
+        let shove = seat.to_dict();
+        let mut arms = FirstPersonArms::new(None);
+        let step = 1.0 / 120.0;
+        let mut frame = arms.show(0, &rest, &rest, 1.0, false, step, 0.0, Mat3::IDENTITY);
+        for _ in 0..120 {
+            frame = arms.show(0, &rest, &rest, 1.0, false, step, 0.0, Mat3::IDENTITY);
+        }
+        let from = frame.pose.left_hand.z;
+        let reach = arm_poses::pose(ArmMove::Shove, 0.0).left_hand.z;
+        let mut ahead = Vec::new();
+        for _ in 0..60 {
+            frame = arms.show(0, &shove, &shove, 1.0, false, step, 0.0, Mat3::IDENTITY);
+            ahead.push((frame.pose.left_hand.z - from) / (reach - from));
+        }
+        let most = ahead.iter().copied().fold(0.0, f32::max);
+        assert!(most > 1.04 && most < 1.15, "past its reach by {most}");
+        assert!(
+            (ahead.last().unwrap() - 1.0).abs() < 1e-3,
+            "settled on it: {}",
+            ahead.last().unwrap()
+        );
+        // Not at an even pace: most of the way in the first fifth of its time.
+        let fifth = (arm_life::coming(ArmMove::Shove).1 * 0.2 / step) as usize;
+        assert!(ahead[fifth] > 0.4, "{ahead:?}");
+    }
+
+    #[test]
+    fn the_fists_at_rest_are_not_each_others_mirror() {
+        let rest = arm_poses::pose(ArmMove::AtRest, 0.0);
+        assert!((mirror(rest.left_hand) - rest.right_hand).length() > 0.01);
+        assert!(mirror(rest.left_palm).dot(rest.right_palm) < 0.999);
+        assert_ne!(rest.left_fist, rest.right_fist);
+        assert!(
+            rest.left_fist >= 0.95 && rest.right_fist >= 0.95,
+            "closed tight"
+        );
+
+        // And at rest each hand drifts on its own clock.
+        let entry = PlayerState::new(4).to_dict();
+        let mut arms = FirstPersonArms::new(None);
+        let first = arms.show(4, &entry, &entry, 1.0, false, 0.0, 0.0, Mat3::IDENTITY);
+        let mut moved: [f32; 2] = [0.0; 2];
+        let mut apart: f32 = 0.0;
+        for _ in 0..240 {
+            let frame = arms.show(
+                4,
+                &entry,
+                &entry,
+                1.0,
+                false,
+                1.0 / 60.0,
+                0.0,
+                Mat3::IDENTITY,
+            );
+            let left = frame.pose.left_hand - first.pose.left_hand;
+            let right = frame.pose.right_hand - first.pose.right_hand;
+            moved[0] = moved[0].max(left.length());
+            moved[1] = moved[1].max(right.length());
+            apart = apart.max((left - mirror(right)).length());
+        }
+        assert!(moved.iter().all(|&m| m > 0.002 && m < 0.012), "{moved:?}");
+        assert!(apart > 0.002, "the two in step");
+    }
+
+    #[test]
+    fn the_arms_ride_alike_at_any_frame_rate() {
+        // Landing on a listing deck as the eye turns: frames of a 30th and of a 120th.
+        let mut seat = PlayerState::new(2);
+        seat.body = sim::player_state::PlayerBody::Airborne;
+        seat.vel = sim::vec3::Vec3::new(0.0, -6.0, 0.0);
+        let falling = seat.to_dict();
+        seat.body = sim::player_state::PlayerBody::Grounded;
+        seat.vel = sim::vec3::Vec3::ZERO;
+        let landed = seat.to_dict();
+        let run = |frames: usize| {
+            let mut arms = FirstPersonArms::new(None);
+            arms.feel_deck(Vec3::new(0.1, 1.0, 0.0));
+            arms.show(2, &falling, &falling, 1.0, false, 0.0, 0.0, Mat3::IDENTITY);
+            arms.feel_deck(Vec3::new(0.25, 1.0, 0.0));
+            let mut seen = Vec::new();
+            let mut eye = 0.0f32;
+            for frame in 1..=frames * 12 {
+                // The eye turns 3° a 30th of a second.
+                eye += 3.0 / frames as f32;
+                let shown = arms.show(
+                    2,
+                    &falling,
+                    &landed,
+                    1.0,
+                    false,
+                    1.0 / (30.0 * frames as f32),
+                    0.0,
+                    Mat3::from_rotation_y(eye.to_radians()),
+                );
+                if frame % frames == 0 {
+                    seen.push(shown.holder);
+                }
+            }
+            seen
+        };
+        let slow = run(1);
+        let fast = run(4);
+        assert_eq!(slow.len(), fast.len());
+        for (a, b) in slow.iter().zip(&fast) {
+            let (_, ta, oa) = a.to_scale_rotation_translation();
+            let (_, tb, ob) = b.to_scale_rotation_translation();
+            assert!((oa - ob).length() < 1e-4, "{oa} {ob}");
+            assert!(angle(ta * tb.inverse()) < 0.02, "{ta} {tb}");
+        }
     }
 
     #[test]

@@ -589,6 +589,7 @@ impl People {
                         inside,
                         seconds,
                         over_sea: camera.position.y - sea_level,
+                        deck_up: view::deck_up(then, now, seat, alpha),
                         camera,
                     },
                     &self.crowd,

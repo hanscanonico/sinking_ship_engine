@@ -45,6 +45,9 @@ pub struct Own<'a> {
     pub seconds: f32,
     /// How high the eye is over the sea's face.
     pub over_sea: f32,
+    /// The up of the floors the seat stands on, in the world (`view::deck_up`): what the arms
+    /// heave with as she heels.
+    pub deck_up: Vec3,
     pub camera: &'a Camera,
 }
 
@@ -255,8 +258,8 @@ impl Rig {
 
     /// Closes a hand (its bone turned already) so far, its fingers spread so far: each finger
     /// swung aside about the palm's way, then bent toward the palm in its own plane — its own
-    /// way's and the palm's, about the line across it — each joint as far as its muscle has it
-    /// (`arms_job::closing`); the thumb bent toward the front of the closed index and middle
+    /// way's and the palm's, about the line across it — each joint as far as its muscle and the
+    /// finger have it (`arms_job::closing`); the thumb bent toward the front of the closed index and middle
     /// fingers and swung from its root to lie across them, as far as the hand is closed.
     fn close(
         &self,
@@ -289,7 +292,10 @@ impl Rig {
             // Each bone set at its angle from that line (the joints' bends summed), whatever
             // the rig's own rest curls it by.
             let mut wanted = 0.0;
-            for (j, close) in arms_job::closing(muscle.curl).into_iter().enumerate() {
+            for (j, close) in arms_job::closing(finger, muscle.curl)
+                .into_iter()
+                .enumerate()
+            {
                 wanted += close;
                 let end = if j < 2 {
                     place(globals, joints[j + 1])
@@ -392,6 +398,7 @@ impl Arms {
         palette: &mut Vec<Mat4>,
     ) {
         let axes = eye_axes(own.camera);
+        self.arms.feel_deck(own.deck_up);
         let frame = self.arms.show(
             own.seat as i32,
             own.then,
@@ -1052,6 +1059,57 @@ mod tests {
                     );
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_real_fist_at_rest_sits_on_its_wrist_as_a_real_one_does() {
+        // Each fist at rest a little bent back at the wrist and down toward its little finger,
+        // never curled in toward its palm; its palm turned from the eye, so the eye sees the
+        // backs of its knuckles; and the two hands not set alike.
+        let camera = Camera {
+            position: Vec3::ZERO,
+            yaw: 0.4,
+            pitch: -0.1,
+            ..Camera::default()
+        };
+        let axes = eye_axes(&camera);
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            let frame = settled(&PlayerState::new(0));
+            let globals = posed(figure, &rig, &frame);
+            let placed = rig.placed(&frame, camera.position, axes);
+            let mut set = Vec::new();
+            for (s, side) in rig.sides.iter().enumerate() {
+                let what = format!("{name} {}", SIDES[s]);
+                let hand = Hand::of(side, &globals);
+                let forearm = (hand.at - place(&globals, side.fore)).normalize();
+                let palm = (hand.p - forearm * hand.p.dot(forearm)).normalize();
+                let across =
+                    place(&globals, side.fingers[3][0]) - place(&globals, side.fingers[0][0]);
+                let ulnar =
+                    (across - forearm * across.dot(forearm) - palm * across.dot(palm)).normalize();
+                let back = (-hand.f.dot(palm)).atan2(hand.f.dot(forearm)).to_degrees();
+                let down = hand.f.dot(ulnar).atan2(hand.f.dot(forearm)).to_degrees();
+                assert!((3.0..25.0).contains(&back), "{what}: bent back {back:.1}");
+                assert!(
+                    (0.0..15.0).contains(&down),
+                    "{what}: toward the little finger {down:.1}"
+                );
+                let seen = placed.transform_point3(hand.at) - camera.position;
+                let facing = placed.transform_vector3(hand.p).normalize();
+                assert!(
+                    facing.dot(seen.normalize()) > 0.1,
+                    "{what}: its palm to the eye {:.2}",
+                    facing.dot(seen.normalize())
+                );
+                set.push((back, down));
+            }
+            let (left, right) = (set[0], set[1]);
+            assert!(
+                (left.0 - right.0).abs() + (left.1 - right.1).abs() > 2.0,
+                "{name}: the two fists set alike {left:?} {right:?}"
+            );
         }
     }
 }
