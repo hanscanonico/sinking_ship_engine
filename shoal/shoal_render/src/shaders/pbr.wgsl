@@ -204,6 +204,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     col += (diffuse_col * irr / PI * sky + env * env_brdf(f0, rough, nv) * horizon * horizon) * ao;
     col += mat.emissive.rgb;
 
-    col = apply_fog(col, i.world);
+    col = apply_fog_lit(col, i.world, sky);
     return hdr_out(col);
 }

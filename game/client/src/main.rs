@@ -12,6 +12,7 @@
 //! faster), F12 quits.
 
 mod body;
+mod lamps;
 mod match_loop;
 mod view;
 
@@ -35,6 +36,7 @@ struct Play {
     light: Lighting,
     body: Vec<DrawItem>,
     figures: Option<view::Figures>,
+    lamps: Option<lamps::Lamps>,
     making: Option<Task<MatchLoop>>,
     game: Option<MatchLoop>,
     /// Flying a free camera rather than looking from the seat's eyes.
@@ -145,6 +147,31 @@ impl Play {
         }
         items
     }
+
+    /// Her lamps as lights this frame, from where the camera now is.
+    fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
+        let ship = self.ship_matrix();
+        match &mut self.lamps {
+            Some(lamps) => lamps.lights(ship, &self.camera),
+            None => Vec::new(),
+        }
+    }
+
+    /// Her lamps on a tick of her match.
+    fn light_lamps(&mut self) {
+        if let (Some(game), Some(lamps)) = (&self.game, &mut self.lamps) {
+            let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
+            lamps.tick(&game.now.pose, seconds);
+        }
+    }
+}
+
+/// Her lamps, planned from her layout.
+fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
+    let t = std::time::Instant::now();
+    let lamps = lamps::Lamps::new(layout);
+    println!("{} lamps planned in {:?}", lamps.count(), t.elapsed());
+    lamps
 }
 
 impl Game for Play {
@@ -158,12 +185,14 @@ impl Game for Play {
         ));
         self.body = ship_items(r, &self.config.ship);
         self.figures = Some(view::Figures::new(r, self.config.seats as usize));
+        self.lamps = Some(plan_lamps(&self.config.ship));
     }
 
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {
         if let Some(game) = &mut self.game {
             game.step();
         }
+        self.light_lamps();
     }
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, alpha: f64) {
@@ -204,7 +233,9 @@ impl Game for Play {
         self.light = Lighting::from_sun_elevation(self.sun, 200.0);
 
         let items = self.scene();
+        let lights = self.lights();
         let r = &mut *ctx.renderer;
+        r.set_lights(&lights);
         r.time = ctx.time as f32;
         let stats = r.render(&items, &self.camera, &self.light);
         self.frames += 1;
@@ -246,6 +277,24 @@ fn ship_items(r: &mut Renderer, layout: &Arc<ShipLayout>) -> Vec<DrawItem> {
     items
 }
 
+/// Standing in the middle of the first room whose name holds `named`, at eye height, looking
+/// to her bow: a shot of her insides.
+fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
+    let room = layout
+        .rooms
+        .iter()
+        .find(|room| room.name.contains(named))
+        .unwrap_or_else(|| panic!("no room named like {named}"));
+    let middle = room.area.get_center();
+    let floor = room.floor_height as f32;
+    let eye = Vec3::new(middle.x as f32, floor + 1.6, middle.y as f32);
+    let ahead = eye + Vec3::new(4.0, -0.3, 0.0);
+    println!("in {}: {:?}", room.name, eye);
+    let mut camera = Camera::look_at(ship.transform_point3(eye), ship.transform_point3(ahead));
+    camera.near = 0.05;
+    camera
+}
+
 /// Off her starboard quarter, her whole length in view.
 fn outside_camera(layout: &ShipLayout) -> Camera {
     let (mut lo, mut hi) = (f32::MAX, f32::MIN);
@@ -284,6 +333,7 @@ fn main() {
         light: Lighting::from_sun_elevation(sun, 200.0),
         body: Vec::new(),
         figures: None,
+        lamps: None,
         making: None,
         game: None,
         free: true,
@@ -297,6 +347,7 @@ fn main() {
         r.ocean = Some(OceanSettings::default());
         play.body = ship_items(&mut r, &play.config.ship);
         play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
+        play.lamps = Some(plan_lamps(&play.config.ship));
         if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
             let seat = number("--seat", 0) as i32;
             let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
@@ -311,8 +362,14 @@ fn main() {
             );
             play.free = args.iter().any(|a| a == "--outside");
             play.game = Some(game);
+            play.light_lamps();
         }
         let items = play.scene();
+        if let Some(named) = arg("--room") {
+            play.camera = room_camera(&play.config.ship, named, play.ship_matrix());
+        }
+        let lights = play.lights();
+        r.set_lights(&lights);
         let (w, h, px, stats) = r.capture(&items, &play.camera, &play.light);
         image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
         println!("{path}: {stats:?}");

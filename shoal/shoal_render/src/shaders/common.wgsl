@@ -102,6 +102,13 @@ fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
 
 // Exponential height fog, applied in HDR. Returns (inscatter colour, transmittance).
 fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
+    return apply_fog_lit(col, world, 1.0);
+}
+
+// Height fog whose inscatter is the sky's light times `sky`: inside a ship (LAYER_INSIDE) the
+// sky barely reaches the air of her rooms (Lighting::inside_sky), and neither does its glow in
+// the haze, or a room's few metres of air would outshine her lamps.
+fn apply_fog_lit(col: vec3<f32>, world: vec3<f32>, sky: f32) -> vec3<f32> {
     let cam = g.camera_pos.xyz;
     let d = world - cam;
     let dist = length(d);
@@ -117,6 +124,6 @@ fn apply_fog(col: vec3<f32>, world: vec3<f32>) -> vec3<f32> {
     }
     let opacity = min(1.0 - exp(-max(integral, 0.0)), g.fog.w);
     let view_dir = d / max(dist, 1e-4);
-    let fog_col = sky_radiance(vec3<f32>(view_dir.x, max(view_dir.y, 0.02) * 0.3, view_dir.z));
+    let fog_col = sky_radiance(vec3<f32>(view_dir.x, max(view_dir.y, 0.02) * 0.3, view_dir.z)) * sky;
     return mix(col, fog_col, opacity);
 }
