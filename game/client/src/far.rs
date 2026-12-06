@@ -19,25 +19,27 @@ type Cell = (Vec<DrawItem>, Vec3, Vec3);
 
 /// Her fittings in her own space, binned for culling.
 pub struct FarFittings {
-    /// Always drawn: what stands in the open air.
-    kept: Vec<DrawItem>,
-    /// Each cell's items; held by `cull` in the same order.
-    cells: Vec<Vec<DrawItem>>,
+    /// Always drawn: what stands in the open air, binned by her length (x) alone.
+    kept: Vec<(f32, Vec<DrawItem>)>,
+    /// Each cell's middle along her and its items; held by `cull` in the same order.
+    cells: Vec<(f32, Vec<DrawItem>)>,
     cull: FarCull,
 }
 
 impl FarFittings {
     /// Bins `items` (in her space); `sphere` gives a mesh's bounding sphere (centre, radius).
     pub fn new(items: Vec<DrawItem>, sphere: impl Fn(&DrawItem) -> (Vec3, f32)) -> Self {
-        let mut kept = Vec::new();
+        let mut open: BTreeMap<i32, Vec<DrawItem>> = BTreeMap::new();
         let mut binned: BTreeMap<(i32, i32, i32), Cell> = BTreeMap::new();
         for item in items {
             let indoors = item.layers & LAYER_INSIDE != 0 && item.layers & LAYER_OPEN_AIR == 0;
+            let (centre, radius) = sphere(&item);
             if !indoors {
-                kept.push(item);
+                open.entry((centre.x / CELL).floor() as i32)
+                    .or_default()
+                    .push(item);
                 continue;
             }
-            let (centre, radius) = sphere(&item);
             let at = (centre / CELL).floor();
             let key = (at.x as i32, at.y as i32, at.z as i32);
             let cell = binned
@@ -51,8 +53,12 @@ impl FarFittings {
         let mut cells = Vec::with_capacity(binned.len());
         for (_, (items, low, high)) in binned {
             cull.hold(low, high);
-            cells.push(items);
+            cells.push(((low.x + high.x) * 0.5, items));
         }
+        let kept = open
+            .into_iter()
+            .map(|(x, items)| ((x as f32 + 0.5) * CELL, items))
+            .collect();
         FarFittings { kept, cells, cull }
     }
 
@@ -72,17 +78,29 @@ impl FarFittings {
         })
     }
 
-    /// What is drawn from `eye` (world) with her at `ship`: placed in the world, into `out`.
-    pub fn drawn(&mut self, ship: Mat4, eye: Vec3, out: &mut Vec<DrawItem>) {
+    /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`:
+    /// each cell under `piece(x)`, the matrix of the piece of hers standing at her `x` (her
+    /// whole matrix until she parts).
+    pub fn drawn(
+        &mut self,
+        ship: Mat4,
+        piece: impl Fn(f32) -> Mat4,
+        eye: Vec3,
+        out: &mut Vec<DrawItem>,
+    ) {
         self.cull.show(ship.inverse().transform_point3(eye), None);
-        let place = |item: &DrawItem| DrawItem {
-            transform: ship * item.transform,
-            ..*item
+        let place = |at: Mat4| {
+            move |item: &DrawItem| DrawItem {
+                transform: at * item.transform,
+                ..*item
+            }
         };
-        out.extend(self.kept.iter().map(place));
-        for (index, cell) in self.cells.iter().enumerate() {
+        for (x, items) in &self.kept {
+            out.extend(items.iter().map(place(piece(*x))));
+        }
+        for (index, (x, items)) in self.cells.iter().enumerate() {
             if !self.cull.is_off(index) {
-                out.extend(cell.iter().map(place));
+                out.extend(items.iter().map(place(piece(*x))));
             }
         }
     }
@@ -120,9 +138,22 @@ mod tests {
             item(201.0, LAYER_OPEN_AIR | LAYER_INSIDE),
         ]);
         let mut out = Vec::new();
-        f.drawn(Mat4::IDENTITY, Vec3::ZERO, &mut out);
+        f.drawn(Mat4::IDENTITY, |_| Mat4::IDENTITY, Vec3::ZERO, &mut out);
         let xs: Vec<f32> = out.iter().map(|i| i.transform.w_axis.x).collect();
         assert_eq!(xs, [200.0, 201.0, 0.0], "the far room's fitting goes");
+        let mut parted = Vec::new();
+        f.drawn(
+            Mat4::IDENTITY,
+            |x| Mat4::from_translation(Vec3::Y * if x > 100.0 { 5.0 } else { 0.0 }),
+            Vec3::ZERO,
+            &mut parted,
+        );
+        let ys: Vec<f32> = parted.iter().map(|i| i.transform.w_axis.y).collect();
+        assert_eq!(
+            ys,
+            [5.0, 5.0, 0.0],
+            "each cell under the piece it stands on"
+        );
         assert_eq!(f.counts(), (2, 1));
     }
 
@@ -132,7 +163,7 @@ mod tests {
         let ship = Mat4::from_translation(Vec3::new(-200.0, 0.0, 0.0));
         let mut out = Vec::new();
         // The eye at the world's origin stands at her x 200.
-        f.drawn(ship, Vec3::ZERO, &mut out);
+        f.drawn(ship, |_| ship, Vec3::ZERO, &mut out);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].transform.w_axis.x, 0.0, "placed by her: 200 - 200");
     }

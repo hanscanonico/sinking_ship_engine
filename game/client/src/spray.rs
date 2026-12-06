@@ -92,6 +92,17 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
     }
 }
 
+/// GashFx's foam lying on the sea as the ocean's patch.
+pub fn foam(p: &drawing::gash_fx::FoamPatch) -> shoal_render::FoamPatch {
+    shoal_render::FoamPatch {
+        middle: glam::Vec2::new(p.middle.x, p.middle.z),
+        along: glam::Vec2::new(p.along.x, p.along.z),
+        size: p.size,
+        surface: p.surface,
+        deep: p.deep,
+    }
+}
+
 /// Every look in a row before the eye, a few of each — to see the pass (`--shot … --spray`).
 pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
     let ahead = camera.forward();

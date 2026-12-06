@@ -29,6 +29,7 @@ mod paints;
 mod people;
 mod prop_models;
 mod results;
+mod sinking;
 mod spray;
 mod ui_look;
 mod view;
@@ -83,6 +84,10 @@ struct Play {
     fps: f32,
     /// Straight into a match of the config given, past the menu (`--play`).
     play_now: bool,
+    /// Her sinking drawn: her pieces, wrecks, debris, rents, fires, iceberg, spray.
+    sinking: Option<sinking::SinkingView>,
+    /// The spray's pictures, and its cards each frame.
+    spray: Option<spray::Spray>,
     /// The ship and seats her drawing was made for.
     dressed: Option<(String, i32)>,
     /// Frames shown since the start.
@@ -183,16 +188,27 @@ impl Play {
     /// What is drawn this frame, from the camera as it stands.
     fn scene(&mut self) -> Vec<DrawItem> {
         let ship = self.ship_matrix();
-        let mut items: Vec<DrawItem> = self
-            .body
-            .iter()
-            .map(|item| DrawItem {
-                transform: ship,
-                ..*item
-            })
-            .collect();
+        let whole = !self.sinking.as_ref().is_some_and(|s| s.draws_body());
+        let mut items: Vec<DrawItem> = if whole {
+            self.body
+                .iter()
+                .map(|item| DrawItem {
+                    transform: ship,
+                    ..*item
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
         if let Some(fittings) = &mut self.fittings {
-            fittings.drawn(ship, self.camera.position, &mut items);
+            match (&self.sinking, &self.game) {
+                (Some(view), Some(game)) => {
+                    let alpha = self.alpha;
+                    let piece = |x| view.matrix_along(&game.then, &game.now, alpha, x);
+                    fittings.drawn(ship, piece, self.camera.position, &mut items);
+                }
+                _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items),
+            }
         }
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
             let hidden = (!self.free).then_some(game.local_seat as usize);
@@ -275,6 +291,9 @@ impl Game for Play {
                 if let Some(audio) = &self.audio {
                     game.hearing = Some(audio.hearing());
                 }
+                if let Some(sinking) = &self.sinking {
+                    game.sinking = Some(sinking.ticker());
+                }
                 println!(
                     "match made: {} seats, you at seat {}",
                     game.now.seats.len(),
@@ -324,7 +343,7 @@ impl Game for Play {
 
         let clock = std::time::Instant::now();
         self.follow();
-        let items = self.scene();
+        let mut items = self.scene();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
             audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
             let alpha = self.alpha;
@@ -338,9 +357,32 @@ impl Game for Play {
                 },
             );
         }
-        let lights = self.lights();
-        let scened = clock.elapsed();
+        let mut lights = self.lights();
         let r = &mut *ctx.renderer;
+        let mut grains = Vec::new();
+        if let (Some(view), Some(game)) = (&mut self.sinking, &self.game) {
+            let eye = sinking::eye(
+                self.camera.position,
+                self.camera.forward(),
+                (!self.free).then_some(game.local_seat as usize),
+            );
+            view.frame(
+                r,
+                &game.then,
+                &game.now,
+                self.alpha,
+                eye,
+                &mut items,
+                &mut lights,
+                &mut grains,
+            );
+            let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
+            r.set_foam_patches(&foam);
+        }
+        if let Some(spray) = &mut self.spray {
+            spray.show(r, &grains);
+        }
+        let scened = clock.elapsed();
         r.set_lights(&lights);
         self.pose_people(r, ctx.time as f32);
         let posed = clock.elapsed();
@@ -408,7 +450,15 @@ impl Play {
             return;
         }
         self.dressed = Some(wanted);
-        self.body = ship_items(r, &self.config.ship);
+        let textures =
+            paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+        let paints = paints::materials(r, &textures);
+        self.body = ship_items(r, &self.config.ship, &paints);
+        self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
+        if self.spray.is_none() {
+            self.spray =
+                Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
+        }
         let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
         self.fittings = Some(far::FarFittings::of(r, fittings));
         self.daylight = Some(daylight);
@@ -487,10 +537,14 @@ fn waterline(layout: &ShipLayout) -> f32 {
 }
 
 /// Her body's draw items, in her own space: the frame places them.
-fn ship_items(r: &mut Renderer, layout: &Arc<ShipLayout>) -> Vec<DrawItem> {
+fn ship_items(
+    r: &mut Renderer,
+    layout: &Arc<ShipLayout>,
+    paints: &[shoal_render::MaterialHandle],
+) -> Vec<DrawItem> {
     let t = std::time::Instant::now();
     let built = body::build(layout);
-    let items = body::upload(r, &built, Mat4::IDENTITY);
+    let items = body::upload_painted(r, &built, Mat4::IDENTITY, paints);
     let (corners, triangles) = built.counts();
     let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
     println!(
@@ -611,6 +665,8 @@ fn main() {
         fps: 0.0,
         play_now: args.iter().any(|a| a == "--play"),
         dressed: None,
+        sinking: None,
+        spray: None,
         shown: 0,
         grab: arg("--grab").and_then(|n| n.parse().ok()).and_then(|n| {
             let i = args.iter().position(|a| a == "--grab")?;
@@ -620,22 +676,15 @@ fn main() {
     if let Some(path) = arg("--shot") {
         let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
         r.ocean = Some(OceanSettings::default());
-        play.body = ship_items(&mut r, &play.config.ship);
-        let (fittings, daylight) = fittings(&mut r, &play.config, &play.pool, play.sun);
-        play.fittings = Some(far::FarFittings::of(&r, fittings));
-        play.daylight = Some(daylight);
-        play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
-        play.lamps = Some(plan_lamps(&play.config.ship));
-        play.people = Some(people::People::new(
-            &mut r,
-            play.config.seats as usize,
-            (*play.config.rules).clone(),
-        ));
+        play.dress(&mut r);
         if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
             let seat = number("--seat", 0) as i32;
             let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
                 .wait()
                 .unwrap_or_else(|why| panic!("the match: {why}"));
+            if let Some(sinking) = &play.sinking {
+                game.sinking = Some(sinking.ticker());
+            }
             while game.now.tick < ticks && !game.runner.is_over() {
                 game.step();
             }
@@ -665,17 +714,77 @@ fn main() {
         if let Some(named) = arg("--room") {
             play.camera = room_camera(&play.config.ship, named, play.ship_matrix());
         }
-        let items = play.scene();
+        let (mut drawn, mut lit) = (Vec::new(), Vec::new());
+        if let (Some(view), Some(game)) = (&mut play.sinking, &play.game) {
+            // Her pieces' bodies are built beside the shot: wait for them (half a minute at most).
+            let eye = sinking::eye(play.camera.position, play.camera.forward(), None);
+            let waited = std::time::Instant::now();
+            let mut grains = Vec::new();
+            loop {
+                drawn.clear();
+                lit.clear();
+                grains.clear();
+                view.frame(
+                    &mut r,
+                    &game.now,
+                    &game.now,
+                    0.0,
+                    eye,
+                    &mut drawn,
+                    &mut lit,
+                    &mut grains,
+                );
+                if !view.settling() || waited.elapsed().as_secs() > 30 {
+                    break;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
+            r.set_foam_patches(&foam);
+            if let Some(spray) = &mut play.spray {
+                spray.show(&mut r, &grains);
+            }
+            if std::env::var_os("SPRAY_DEBUG").is_some() {
+                let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+                let mut looks = std::collections::BTreeMap::new();
+                for g in &grains {
+                    lo = lo.min(g.at);
+                    hi = hi.max(g.at);
+                    let e = looks
+                        .entry(format!("{:?}", g.look))
+                        .or_insert((0, 0.0f32, 0.0f32));
+                    e.0 += 1;
+                    e.1 += g.size;
+                    e.2 += g.colour.w * g.fade;
+                }
+                println!("grains in {lo:?}..{hi:?}");
+                for (look, (n, size, a)) in looks {
+                    println!(
+                        "  {look}: {n}, size {:.2}, alpha {:.3}",
+                        size / n as f32,
+                        a / n as f32
+                    );
+                }
+            }
+            println!(
+                "her sinking: {} sprites, body by pieces {}",
+                grains.len(),
+                view.draws_body()
+            );
+        }
+        let mut items = play.scene();
+        items.extend(drawn);
+        let mut lights = play.lights();
+        lights.extend(lit);
         if let Some(fittings) = &play.fittings {
             let (cells, off) = fittings.counts();
             println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
         }
-        let lights = play.lights();
         r.set_lights(&lights);
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
         if args.iter().any(|a| a == "--spray") {
-            let mut spray = spray::Spray::new(&mut r).unwrap_or_else(|why| panic!("spray: {why}"));
+            let spray = play.spray.as_mut().expect("the spray");
             spray.show(&mut r, &spray::sampler(&play.camera));
             r.set_foam_patches(&[spray::foam_sampler(&play.camera)]);
         }

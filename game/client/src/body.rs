@@ -39,6 +39,7 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     .builder()
 }
 
+#[allow(dead_code)]
 /// Her stretches uploaded in her paints (`paints`: their textures read from the asset cache,
 /// baked first where missing, and uploaded), placed by `pose`. See [`upload_painted`].
 pub fn upload(r: &mut Renderer, built: &MeshBuilder, pose: Mat4) -> Vec<DrawItem> {
