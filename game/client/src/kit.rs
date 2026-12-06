@@ -498,6 +498,7 @@ pub enum MeshKey {
 /// whole ship's again.
 pub struct KitGpu {
     materials: Vec<[MaterialHandle; 2]>,
+    textures: BTreeMap<u64, TextureHandle>,
     meshes: HashMap<PieceKey, MeshHandle>,
     shapes: HashMap<ShapeKey, MeshHandle>,
     pub chunks: drawing::mesh_share::MeshShare<Vec<(Finish, MeshHandle)>>,
@@ -532,6 +533,7 @@ impl KitGpu {
             .collect();
         KitGpu {
             materials,
+            textures,
             meshes: HashMap::new(),
             shapes: HashMap::new(),
             chunks: Default::default(),
@@ -555,6 +557,25 @@ impl KitGpu {
     /// A finish's material, casting a shadow or not.
     pub fn material(&self, finish: Finish, casts: bool) -> MaterialHandle {
         self.materials[finish as usize][casts as usize]
+    }
+
+    /// A finish's material, casting no shadow, glowing so bright (nits, linear RGB): a lamp's
+    /// opal lit. Made anew each time asked.
+    pub fn glowing(
+        &self,
+        r: &mut Renderer,
+        kit: &ModelKit,
+        finish: Finish,
+        emissive: Vec3,
+    ) -> MaterialHandle {
+        let [base, normal, orm] = textures_of(kit, finish);
+        let tex = |k: Option<u64>| k.and_then(|k| self.textures.get(&k).copied());
+        let mut desc = finish_desc(kit, finish, false);
+        desc.emissive = emissive;
+        desc.base_color_tex = tex(base);
+        desc.normal_tex = tex(normal);
+        desc.orm_tex = tex(orm);
+        r.add_material(&desc)
     }
 
     /// A piece's mesh, uploaded the first time it is asked for.

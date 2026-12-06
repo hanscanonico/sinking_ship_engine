@@ -216,6 +216,9 @@ pub struct Gathered {
     /// Her panes that show the day from inside her (WindowDaylight's), when gathered from a
     /// whole ship.
     pub panes: Vec<drawing::fittings::Pane>,
+    /// Her chandeliers' places, when gathered from a whole ship: they hang from her deckheads
+    /// to swing (`lamp_hang`), not drawn still.
+    pub chandeliers: Vec<Mat4>,
 }
 
 /// What one gathering holds, counted: here and apart.
@@ -677,12 +680,22 @@ pub fn gather_ship<'a>(
     ship_fittings::dress_beside(&mut fittings, spread);
     fittings.family = "HungBoats";
     drawing::hung_boats::dress(&mut fittings);
+    // Her chandeliers swing with her lamps (`lamp_hang`): taken out of what is drawn still.
+    let mut chandeliers = Vec::new();
+    fittings.placements.retain(|p| {
+        let hangs = p.part == drawing::public_fittings::CHANDELIER;
+        if hangs {
+            chandeliers.push(p.place);
+        }
+        !hangs
+    });
     let shell = shell_of(layout);
     let fit = shell
         .as_ref()
         .map(|shell| move |point: Vec3| ship_drawing::fitted(shell, point));
     let mut gathered = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
     gathered.panes = fittings.daylit.clone();
+    gathered.chandeliers = chandeliers;
     gathered
 }
 

@@ -313,6 +313,8 @@ impl Play {
             return;
         };
         let eye = self.camera.position;
+        let lamps = &self.lamps;
+        let glow = |lamp: usize| lamps.as_ref().map_or(0, |lamps| lamps.glow(lamp));
         match (&self.sinking, &self.game) {
             (Some(view), Some(game)) => {
                 let (then, now) = (&game.then, &game.now);
@@ -333,6 +335,7 @@ impl Play {
                         pieces: &pieces,
                         piece_of: &|x| view.piece_along(now, x).max(0) as usize,
                         eye,
+                        glow: &glow,
                     },
                     items,
                 );
@@ -344,6 +347,7 @@ impl Play {
                     pieces: &[ship],
                     piece_of: &|_| 0,
                     eye,
+                    glow: &glow,
                 },
                 items,
             ),
@@ -359,8 +363,11 @@ impl Play {
             (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
             _ => ship,
         };
+        // A hanging lamp's light where it swings.
+        let swinging = &self.swinging;
+        let hung = |lamp: usize| swinging.as_ref().and_then(|s| s.lamp(lamp));
         let mut lights = match &mut self.lamps {
-            Some(lamps) => lamps.lights(ship, piece, &self.camera),
+            Some(lamps) => lamps.lights(ship, piece, &self.camera, hung),
             None => Vec::new(),
         };
         if let (Some(daylight), Some(game)) = (&self.daylight, &self.game) {
@@ -767,11 +774,13 @@ impl Play {
             }
             r.record_added();
             self.body = ship_items(r, &self.config.ship, &paints);
-            let (fittings, hinged, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+            let lamps = plan_lamps(&self.config.ship);
+            let (fittings, hinged, (pendants, hung), daylight) =
+                fittings(r, &self.config, &self.pool, self.sun, &lamps);
             self.fittings = Some(far::FarFittings::of(r, fittings));
-            self.swinging = Some(swinging::Swinging::new(hinged));
+            self.swinging = Some(swinging::Swinging::new(hinged).with_lamps(pendants, hung));
             self.daylight = Some(daylight);
-            self.lamps = Some(plan_lamps(&self.config.ship));
+            self.lamps = Some(lamps);
             self.dry = dry::DryHull::of(&self.config.ship);
             println!("her hull held dry in {} boxes", self.dry.count());
             self.ship_added = Some(r.take_added());
@@ -915,16 +924,22 @@ fn ship_items(
 
 /// Her fittings dressed from the model kit (baked into the asset cache the first time): those
 /// drawn still, and those that swing on hinges (`fitted::Fitted::hinged`).
-/// Her panes show the day of a sun so high, and light her rooms by it.
+/// Her panes show the day of a sun so high, and light her rooms by it. Her lamps that hang
+/// from her deckheads, and their items, to swing (`Lamps::hanging`).
 #[allow(clippy::type_complexity)]
 fn fittings(
     r: &mut Renderer,
     config: &MatchConfig,
     pool: &JobPool,
     sun: f32,
+    lamps: &lamps::Lamps,
 ) -> (
     Vec<DrawItem>,
     Vec<(drawing::hinge_swing::Hinge, DrawItem)>,
+    (
+        Vec<drawing::lamp_hang::Pendant>,
+        Vec<(usize, swinging::LampItem)>,
+    ),
     daylight::Daylight,
 ) {
     let t = std::time::Instant::now();
@@ -939,17 +954,19 @@ fn fittings(
     let gathered_in = t.elapsed();
     let mut gpu = kit::KitGpu::new(r, &kit, drawing::window_daylight::nits(sun));
     let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
+    let hanging = lamps.hanging(r, &mut gpu, &kit, &gathered.chandeliers);
     println!(
-        "fittings: {:?}, {} meshes, {} sets apart, {} items swinging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
+        "fittings: {:?}, {} meshes, {} sets apart, {} items swinging, {} lamps hanging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
         gathered.counts(&kit),
         gpu.meshes(),
         fitted.aparts.len(),
         fitted.hinged.len(),
+        hanging.0.len(),
         t.elapsed()
     );
     let daylight = daylight::Daylight::new(gathered.panes.clone());
     println!("{} panes let the day in", daylight.count());
-    (fitted.items, fitted.hinged, daylight)
+    (fitted.items, fitted.hinged, hanging, daylight)
 }
 
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
@@ -1218,6 +1235,8 @@ fn main() {
         if let Some(swinging) = &play.swinging {
             let (hung, near) = swinging.counts();
             println!("swinging: {hung} things on hinges, {near} of them near enough to swing");
+            let (hung, near) = swinging.lamp_counts();
+            println!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
         }
         r.set_lights(&lights);
         r.set_dry_holds(&play.dry_holds());
