@@ -13,3 +13,5 @@ sim = { path = "../sim" }
 [dev-dependencies]
 bots = { path = "../bots" }
 serde_json = "1"
+# The iceberg tests read the bergs out of assets/models/icebergs.glb.
+gltf.workspace = true

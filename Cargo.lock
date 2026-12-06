@@ -503,6 +503,7 @@ dependencies = [
  "bots",
  "bytemuck",
  "glam",
+ "gltf",
  "serde_json",
  "sim",
 ]

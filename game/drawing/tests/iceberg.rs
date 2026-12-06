@@ -1,0 +1,410 @@
+//! The iceberg (C4): Unity's IcebergTests, the bergs read out of assets/models/icebergs.glb.
+
+mod common;
+mod sinking_common;
+
+use drawing::iceberg::{self, Iceberg};
+use drawing::iceberg_planner::{self as planner_mod, IcebergPlanner, Model};
+use sim::ship_layout::ShipLayout;
+use sim::sinking::iceberg_hit::IcebergHit;
+use sim::ticks::Ticks;
+use sim::vec3::Vec3;
+use std::collections::BTreeMap;
+use std::sync::OnceLock;
+
+const HIT_TICK: i32 = 1100;
+const SEED: i64 = 1701;
+const CAMERA_FAR: f64 = 800.0;
+const SHIPS: [&str; 3] = ["trawler", "steamer", "titanic"];
+
+/// Every part of icebergs.glb, by its node's name: its triangles in the part's own frame.
+fn kit() -> &'static BTreeMap<String, Model> {
+    static KIT: OnceLock<BTreeMap<String, Model>> = OnceLock::new();
+    KIT.get_or_init(|| {
+        let path = format!(
+            "{}/../../assets/models/icebergs.glb",
+            env!("CARGO_MANIFEST_DIR")
+        );
+        let (document, buffers, _) = gltf::import(path).expect("icebergs.glb");
+        let mut parts = BTreeMap::new();
+        for node in document.nodes() {
+            let Some(name) = node.name() else { continue };
+            if !planner_mod::BERGS.contains(&name) && !planner_mod::GROWLERS.contains(&name) {
+                continue;
+            }
+
+            let (mut corners, mut normals) = (Vec::new(), Vec::new());
+            gather(
+                &node,
+                glam::Mat4::IDENTITY,
+                &buffers,
+                &mut corners,
+                &mut normals,
+            );
+            parts.insert(name.to_string(), iceberg::model_of(corners, normals));
+        }
+
+        parts
+    })
+}
+
+fn gather(
+    node: &gltf::Node,
+    to_part: glam::Mat4,
+    buffers: &[gltf::buffer::Data],
+    corners: &mut Vec<Vec3>,
+    normals: &mut Vec<Vec3>,
+) {
+    if let Some(mesh) = node.mesh() {
+        for primitive in mesh.primitives() {
+            let reader = primitive.reader(|b| Some(&buffers[b.index()]));
+            let points: Vec<[f32; 3]> = reader.read_positions().unwrap().collect();
+            let facing: Vec<[f32; 3]> = reader.read_normals().unwrap().collect();
+            let order: Vec<u32> = match reader.read_indices() {
+                Some(indices) => indices.into_u32().collect(),
+                None => (0..points.len() as u32).collect(),
+            };
+            for index in order {
+                let p = to_part.transform_point3(glam::Vec3::from(points[index as usize]));
+                let n = to_part
+                    .transform_vector3(glam::Vec3::from(facing[index as usize]))
+                    .normalize();
+                corners.push(Vec3::new(p.x as f64, p.y as f64, p.z as f64));
+                normals.push(Vec3::new(n.x as f64, n.y as f64, n.z as f64));
+            }
+        }
+    }
+
+    for child in node.children() {
+        let local = glam::Mat4::from_cols_array_2d(&child.transform().matrix());
+        gather(&child, to_part * local, buffers, corners, normals);
+    }
+}
+
+fn model(name: &str) -> Model {
+    kit()
+        .get(name)
+        .cloned()
+        .unwrap_or_else(|| panic!("icebergs.glb has no {name}"))
+}
+
+/// A hit on a side of her, over the middle third of her hit zone, 0.8 m under her waterline aft
+/// and deeper forward.
+fn hit(layout: &ShipLayout, side: i32) -> IcebergHit {
+    let zone = layout.structure.as_ref().unwrap().hit_zone_x;
+    IcebergHit {
+        moment: Ticks::to_seconds(HIT_TICK),
+        side,
+        start_x: zone.x + (zone.y - zone.x) * 0.4,
+        length: (zone.y - zone.x) * 0.3,
+        depth_start: 0.8,
+        depth_end: 1.4,
+        width: 0.05,
+        bite: 0.5,
+        ..Default::default()
+    }
+}
+
+fn planner(layout: &ShipLayout, side: i32, seed: i64, sea_depth: f64) -> IcebergPlanner {
+    IcebergPlanner::new(
+        &hit(layout, side),
+        HIT_TICK,
+        layout,
+        seed,
+        &model,
+        None,
+        sea_depth,
+    )
+}
+
+fn steamer_planner(side: i32) -> IcebergPlanner {
+    planner(&common::load_ship("steamer"), side, SEED, f64::INFINITY)
+}
+
+#[test]
+fn every_berg_and_growler_is_in_the_kit() {
+    for name in planner_mod::BERGS {
+        let m = model(name);
+        assert!(m.corners.len() > 300, "{name}");
+        assert!(
+            (m.most.y - planner_mod::BERG_HEIGHT).abs() < 0.05,
+            "{name}: 10 m over the sea"
+        );
+        assert!((m.least.y + 21.0).abs() < 0.05, "{name}: 21 m under it");
+        assert!(
+            m.most.z > -m.least.z,
+            "{name}: its spur along +z, toward her"
+        );
+    }
+
+    for name in planner_mod::GROWLERS {
+        assert!(model(name).corners.len() > 100, "{name}");
+    }
+}
+
+#[test]
+fn it_looms_ahead_off_the_struck_side_and_closes_in() {
+    let layout = common::load_ship("steamer");
+    let struck = hit(&layout, 1);
+    for side in [1, -1] {
+        let p = planner(&layout, side, SEED, f64::INFINITY);
+        let fore = p.spur_at(HIT_TICK as f64);
+        let mut last = f64::INFINITY;
+        for tick in (0..HIT_TICK).step_by(50) {
+            let spur = p.spur_at(tick as f64);
+            assert!(spur.x > struck.end_x(), "ahead of the gash's fore end");
+            assert!(
+                spur.z * side as f64 > fore.z * side as f64,
+                "off her struck side"
+            );
+            assert!(
+                p.pose_at(tick as f64).origin.z * side as f64 > 0.0,
+                "the berg itself on that side"
+            );
+            let off = spur.distance_to(fore);
+            assert!(off < last, "closing in");
+            last = off;
+        }
+
+        assert!(
+            (p.spur_at(0.0).distance_to(fore) - planner_mod::LOOM_LEAST).abs() < 0.01,
+            "in sight at the start"
+        );
+        assert!(
+            p.pose_at(0.0).origin.length() < CAMERA_FAR,
+            "short of the far plane"
+        );
+    }
+}
+
+#[test]
+fn its_spur_scrapes_the_gash_fore_to_aft_through_the_strike() {
+    let layout = common::load_ship("steamer");
+    let structure = layout.structure.clone().unwrap();
+    for side in [1, -1] {
+        let struck = hit(&layout, side);
+        let p = planner(&layout, side, SEED, f64::INFINITY);
+        assert_eq!(
+            p.scrape_end - p.hit_tick,
+            Ticks::from_seconds(planner_mod::GASH_SECONDS)
+        );
+        assert!(
+            (p.spur_at(HIT_TICK as f64).x - struck.end_x()).abs() < 0.01,
+            "from its fore end"
+        );
+        assert!(
+            (p.spur_at(p.scrape_end as f64).x - struck.start_x).abs() < 0.01,
+            "to its aft"
+        );
+        let mut last = f64::INFINITY;
+        for tick in (HIT_TICK..=p.scrape_end).step_by(15) {
+            let spur = p.spur_at(tick as f64);
+            assert!(spur.x <= last, "running aft");
+            last = spur.x;
+            assert!(
+                (spur.y + struck.depth_at(spur.x)).abs() < 0.01,
+                "at the gash's depth"
+            );
+            let shell = structure
+                .section_at(spur.x)
+                .unwrap()
+                .shell_at(spur.y + structure.waterline_y, side);
+            assert!(
+                (spur.z - shell).abs() < 0.25,
+                "on her shell, as sampled every 2 m"
+            );
+            let blade = p.pose_at(tick as f64) * p.spur(spur.y);
+            assert!(blade.distance_to(spur) < 0.01, "the berg's spur is there");
+        }
+    }
+}
+
+#[test]
+fn nothing_of_it_over_the_sea_cuts_into_her() {
+    for name in SHIPS {
+        let layout = common::load_ship(name);
+        let structure = layout.structure.clone().unwrap();
+        let aft = structure
+            .sections
+            .iter()
+            .fold(f64::INFINITY, |m, s| m.min(s.x - s.length * 0.5));
+        let fore = structure
+            .sections
+            .iter()
+            .fold(f64::NEG_INFINITY, |m, s| m.max(s.x + s.length * 0.5));
+        for side in [1, -1] {
+            let p = planner(&layout, side, SEED, f64::INFINITY);
+            for tick in (0..p.scrape_end + 600).step_by(20) {
+                let pose = p.pose_at(tick as f64);
+                for &corner in p.shape().iter().filter(|c| c.y >= 0.0) {
+                    let at = pose * corner;
+                    if at.x < aft || at.x > fore {
+                        continue;
+                    }
+
+                    assert!(
+                        at.z * side as f64 > planner_mod::beam_at(&structure, at.x),
+                        "{name}: clear of her side at tick {tick}"
+                    );
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn it_drifts_astern_and_away_and_stays_in_sight() {
+    let layout = common::load_ship("steamer");
+    for side in [1, -1] {
+        let struck = hit(&layout, side);
+        let p = planner(&layout, side, SEED, f64::INFINITY);
+        let mut last = p.spur_at(p.scrape_end as f64);
+        for seconds in [1.0, 5.0, 20.0, 60.0, 300.0] {
+            let spur = p.spur_at((p.scrape_end + Ticks::from_seconds(seconds)) as f64);
+            assert!(spur.x < last.x, "falling astern");
+            assert!(spur.x < struck.start_x, "astern of the gash");
+            assert!(
+                spur.z * side as f64 > last.z * side as f64,
+                "and away from her"
+            );
+            last = spur;
+        }
+
+        let hours = p.pose_at((p.scrape_end + Ticks::from_seconds(7200.0)) as f64);
+        assert!(
+            hours.origin.length() < CAMERA_FAR * 0.75,
+            "still in sight hours on"
+        );
+        assert!(
+            hours.origin.length() > planner_mod::DRIFT_LEAST * 0.5,
+            "well astern"
+        );
+    }
+}
+
+#[test]
+fn it_goes_off_at_the_speed_it_scraped_at() {
+    for name in SHIPS {
+        let p = planner(&common::load_ship(name), 1, SEED, f64::INFINITY);
+        let end = p.scrape_end as f64;
+        let scraping = p.spur_at(end - 1.0).distance_to(p.spur_at(end));
+        let going = p.spur_at(end).distance_to(p.spur_at(end + 1.0));
+        assert!(
+            (going - scraping).abs() <= scraping * 0.05,
+            "{name}: no jolt"
+        );
+    }
+}
+
+#[test]
+fn its_pose_is_a_pure_function_of_the_tick() {
+    let ticks = [0.0, 500.0, 1099.5, 1100.0, 1180.25, 1310.0, 5000.0, 90000.0];
+    let forward = steamer_planner(1);
+    let backward = steamer_planner(1);
+    let seen: Vec<_> = ticks.iter().map(|&t| forward.pose_at(t)).collect();
+    for index in (0..ticks.len()).rev() {
+        assert_eq!(
+            backward.pose_at(ticks[index]),
+            seen[index],
+            "the same whenever it is asked"
+        );
+    }
+
+    assert_eq!(
+        backward.shape(),
+        forward.shape(),
+        "the same berg for the same seed"
+    );
+    let between = forward.spur_at(1180.5);
+    assert!(
+        between.x >= forward.spur_at(1181.0).x && between.x <= forward.spur_at(1180.0).x,
+        "drawn between"
+    );
+}
+
+#[test]
+fn it_towers_over_each_ships_deck_and_is_sized_to_her() {
+    let mut heights = Vec::new();
+    for name in SHIPS {
+        let layout = common::load_ship(name);
+        let p = planner(&layout, 1, SEED, f64::INFINITY);
+        let top = layout
+            .platforms
+            .iter()
+            .fold(f64::NEG_INFINITY, |m, pl| m.max(pl.height));
+        let waterline = layout.structure.as_ref().unwrap().waterline_y;
+        assert!(
+            p.height > (top - waterline) * 1.3,
+            "{name}: towering over her decks"
+        );
+        assert!(p.depth > p.height, "mostly under the sea");
+        heights.push(p.height);
+        let lowest = p.shape().iter().fold(f64::INFINITY, |m, c| m.min(c.y));
+        assert!(
+            (lowest + p.depth * planner_mod::FOOT).abs() < 0.01,
+            "down to its foot"
+        );
+    }
+
+    assert!(
+        heights[0] < heights[1],
+        "a trawler's berg under a steamer's"
+    );
+    assert!(heights[1] < heights[2], "a steamer's under the Titanic's");
+}
+
+#[test]
+fn it_stands_on_shallow_ground_without_going_through_it() {
+    let p = planner(&common::load_ship("steamer"), 1, SEED, 12.0);
+    assert!(p.depth <= 12.0 * planner_mod::SEA_SHARE + 1e-9);
+}
+
+#[test]
+fn a_growler_floats_awash_not_on_top_of_the_sea() {
+    let p = steamer_planner(1);
+    assert!(!p.floating().is_empty());
+    for growler in p.floating() {
+        let m = model(&growler.model);
+        let top = growler.at.y + m.most.y * growler.size;
+        let foot = growler.at.y + m.least.y * growler.size;
+        assert!(
+            (top / (top - foot) - planner_mod::GROWLER_FREEBOARD).abs() < 1e-9,
+            "{}",
+            growler.model
+        );
+    }
+}
+
+#[test]
+fn its_growlers_float_clear_of_it_on_its_side_away_from_her() {
+    let p = steamer_planner(1);
+    let growlers = p.floating();
+    let count = growlers.len() as i32;
+    assert!((planner_mod::GROWLER_COUNT_LEAST..=planner_mod::GROWLER_COUNT_MOST).contains(&count));
+    for growler in growlers {
+        assert!(growler.at.z < 0.0, "away from her, behind its spur");
+        assert!(
+            Vec3::new(growler.at.x, 0.0, growler.at.z).length() > p.radius,
+            "clear of its foot"
+        );
+    }
+
+    assert_eq!(
+        p.growler_at(0, 123.0),
+        p.growler_at(0, 123.0),
+        "rocking the same whenever asked"
+    );
+}
+
+#[test]
+fn the_berg_of_a_match_is_drawn_at_sea_level() {
+    let (config, schedule) = sinking_common::sim("steamer", "1701");
+    let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model)
+        .expect("the steamer is struck");
+    let shown = berg.show(schedule.hit_tick() as f64);
+    assert!(shown.berg.origin.y.abs() < 1e-9, "on the sea");
+    assert_eq!(shown.growlers.len(), berg.planner().floating().len());
+    let (vertices, order) = berg.berg_mesh();
+    assert_eq!(vertices.len(), berg.planner().shape().len());
+    assert_eq!(order.len(), vertices.len());
+}
