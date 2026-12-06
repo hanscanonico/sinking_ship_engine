@@ -53,6 +53,19 @@ The first start bakes the asset cache (`target/asset-cache`, about 45 s on 20 th
 
 Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to shove, right click or Shift to brace, G to grab. Tab flies a free camera, F12 quits.
 
+## The soak
+
+A bug finder: bots-only matches played to their end across the fleet, every tick checked for what must never happen (ADR 0018). No window, no GPU.
+
+```sh
+cargo run --release -p bots --example soak -- --quick                     # 5 small ships, seeds 1..4, 8 seats
+cargo run --release -p bots --example soak                                # every ship, seeds 1..3, 8 seats
+cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
+cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
+```
+
+Checked: positions and speeds finite, seats on their floors and inside her, knockouts consistent, every match over by her sinking's end + 300 s (`--max-seconds N` to cap it otherwise), no panic. Stuck bots (asking to walk, going nowhere for 20 s on a floor they grip) are reported but do not fail. Each match runs on a thread of its own and plays the same whatever `--threads` is, so a finding's repro line (`ship=… seed=… seats=… tick=… seat=…`) replays it. It writes `soak-out/report.md` and `report.json`, with the slowest ticks split into sim and bots, and exits 1 on a panic or a hard violation.
+
 ## Benchmarks
 
 ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
