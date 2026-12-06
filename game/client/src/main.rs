@@ -273,7 +273,7 @@ impl Game for Play {
         let posed = clock.elapsed();
         r.time = ctx.time as f32;
         let stats = r.render(&items, &self.camera, &self.light);
-        if std::env::var_os("PROFILE").is_some() && self.frames % 60 == 0 {
+        if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
             eprintln!(
                 "scene {:.2} ms, people {:.2} ms, render {:.2} ms",
                 scened.as_secs_f64() * 1e3,
