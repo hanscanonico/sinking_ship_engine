@@ -112,6 +112,7 @@ pub mod snapshot_digest;
 pub mod snapshot_field;
 pub mod spatial_index;
 pub mod spectate_order;
+pub mod spread;
 pub mod still_points;
 pub mod surfaces;
 pub mod swim_meters;

@@ -11,6 +11,7 @@ use crate::match_sim::MatchSim;
 use crate::sim_event::SimEvent;
 use crate::snapshot_digest::SnapshotDigest;
 use crate::snapshot_field::Snapshot;
+use crate::spread::{InOrder, SeatSlot, Spread};
 use std::sync::Arc;
 
 /// The one loop (D13). The scene, the headless tool, the tests and later the server all step a match through here: one frame per seat in seat order, the sim steps, the frames go to the log, the snapshot goes to the digest and to every source.
@@ -20,7 +21,9 @@ pub struct MatchRunner {
     pub digest: SnapshotDigest,
     /// The latest snapshot — what presentation and bots read.
     pub snapshot: Arc<Snapshot>,
-    sources: Vec<Box<dyn InputSource>>,
+    seats: Vec<SeatSlot>,
+    /// How the seats are asked and shown: in order unless a host spreads them (`set_spread`).
+    spread: Arc<dyn Spread>,
 }
 
 impl MatchRunner {
@@ -40,7 +43,8 @@ impl MatchRunner {
             input_log,
             digest,
             snapshot,
-            sources,
+            seats: sources.into_iter().map(SeatSlot::new).collect(),
+            spread: Arc::new(InOrder),
         };
         runner.show();
         runner
@@ -57,6 +61,12 @@ impl MatchRunner {
         self.show();
     }
 
+    /// Has the seats asked for their frames and shown each snapshot by `spread`: side by side
+    /// on a host's workers, say. The match plays the same whatever spreads it.
+    pub fn set_spread(&mut self, spread: Arc<dyn Spread>) {
+        self.spread = spread;
+    }
+
     pub fn is_over(&self) -> bool {
         self.sim.is_over()
     }
@@ -71,10 +81,14 @@ impl MatchRunner {
         }
 
         let tick_now = self.sim.state.tick;
-        let mut frames: Vec<Option<InputFrame>> = Vec::with_capacity(self.sources.len());
-        for source in &mut self.sources {
-            frames.push(source.next_frame(tick_now));
-        }
+        self.spread.each(&mut self.seats, &|seat: &mut SeatSlot| {
+            seat.frame = seat.source.next_frame(tick_now);
+        });
+        let frames: Vec<Option<InputFrame>> = self
+            .seats
+            .iter_mut()
+            .map(|seat| seat.frame.take())
+            .collect();
 
         self.input_log.record(tick_now, &frames);
         let events = self.sim.step(&frames);
@@ -98,8 +112,9 @@ impl MatchRunner {
     /// Shows every source the latest snapshot and the pose it stands in.
     fn show(&mut self) {
         let pose = self.sim.pose();
-        for source in &mut self.sources {
-            source.observe(&self.snapshot, &pose);
-        }
+        let snapshot = &self.snapshot;
+        self.spread.each(&mut self.seats, &|seat: &mut SeatSlot| {
+            seat.source.observe(snapshot, &pose);
+        });
     }
 }

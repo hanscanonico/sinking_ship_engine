@@ -202,6 +202,10 @@ dependencies = [
 [[package]]
 name = "bots"
 version = "0.1.0"
+dependencies = [
+ "shoal_jobs",
+ "sim",
+]
 
 [[package]]
 name = "bumpalo"

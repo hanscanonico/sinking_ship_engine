@@ -6,3 +6,5 @@ license.workspace = true
 description = "The bots, ported from the Godot game's ai/, thinking in parallel each tick."
 
 [dependencies]
+sim = { path = "../sim" }
+shoal_jobs = { path = "../../shoal/shoal_jobs" }
