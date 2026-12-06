@@ -16,3 +16,5 @@ sim = { path = "../sim" }
 bots = { path = "../bots" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }
 drawing = { path = "../drawing" }
+shell = { path = "../shell" }
+shoal_ui = { path = "../../shoal/shoal_ui" }

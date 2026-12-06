@@ -926,10 +926,12 @@ dependencies = [
  "drawing",
  "glam",
  "image",
+ "shell",
  "shoal_app",
  "shoal_asset",
  "shoal_jobs",
  "shoal_render",
+ "shoal_ui",
  "sim",
 ]
 
