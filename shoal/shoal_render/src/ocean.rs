@@ -402,8 +402,19 @@ mod tests {
         };
         let u = OceanSettings::default().uniform_with(&[patch; MAX_FOAM_PATCHES + 4]);
         assert_eq!(u.patch_count[0], MAX_FOAM_PATCHES as f32);
-        assert_eq!(u.patches[0].middle_along, [3.0, 4.0, 0.0, 1.0], "along made unit");
-        assert_eq!(u.patches[0].size_strength, [5.0, 8.0, 1.0, 0.25], "strength 0..1");
-        assert_eq!(OceanSettings::default().uniform_with(&[]).patch_count[0], 0.0);
+        assert_eq!(
+            u.patches[0].middle_along,
+            [3.0, 4.0, 0.0, 1.0],
+            "along made unit"
+        );
+        assert_eq!(
+            u.patches[0].size_strength,
+            [5.0, 8.0, 1.0, 0.25],
+            "strength 0..1"
+        );
+        assert_eq!(
+            OceanSettings::default().uniform_with(&[]).patch_count[0],
+            0.0
+        );
     }
 }

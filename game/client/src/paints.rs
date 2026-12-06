@@ -25,7 +25,7 @@ use glam::Vec4;
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
 use shoal_render::{MaterialDesc, MaterialHandle, Renderer};
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -140,9 +140,9 @@ pub fn desc(paint: ShipPaint) -> MaterialDesc {
     }
 }
 
-/// `assets/textures` of this checkout.
+/// `assets/textures` ([`crate::asset_path`]).
 pub fn textures_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/textures")
+    crate::asset_path("textures")
 }
 
 /// A map of a set (`base_color`, `normal`, `orm`), whichever picture format it was kept in.
@@ -371,7 +371,7 @@ mod tests {
 
     /// `../sinking_ship_unity` beside this checkout (or a worktree of it), if it is there.
     fn unity_materials() -> Option<PathBuf> {
-        Path::new(env!("CARGO_MANIFEST_DIR"))
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
             .ancestors()
             .map(|a| a.join("sinking_ship_unity/Assets/Art"))
             .find(|p| p.join("Materials").is_dir())

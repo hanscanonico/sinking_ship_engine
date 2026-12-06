@@ -42,7 +42,7 @@ use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread::JoinHandle;
@@ -71,9 +71,9 @@ pub fn bus_volumes(settings: &GameSettings) -> [(Bus, f32); 5] {
     ]
 }
 
-/// `assets/audio` of this checkout.
+/// `assets/audio` ([`crate::asset_path`]).
 pub fn kit_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/audio")
+    crate::asset_path("audio")
 }
 
 /// What the match thread read off the newest step, for the frames until the next.

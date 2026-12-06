@@ -8,6 +8,7 @@ members = [
     "shoal/shoal_app",
     "shoal/shoal_audio",
     "shoal/shoal_ui",
+    "shoal/shoal_paths",
     "game/sim",
     "game/drawing",
     "game/bots",
@@ -40,3 +41,9 @@ opt-level = 3
 lto = "thin"
 codegen-units = 1
 debug = "line-tables-only"
+
+# What scripts/package.ps1 ships: the release build without its line tables (127 MiB of them).
+[profile.dist]
+inherits = "release"
+debug = false
+strip = true

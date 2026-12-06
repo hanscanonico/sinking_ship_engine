@@ -102,9 +102,9 @@ pub struct ModelKit {
     pub unnamed: Vec<String>,
 }
 
-/// `assets/models` of this checkout.
+/// `assets/models` ([`crate::asset_path`]).
 pub fn models_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets/models")
+    crate::asset_path("models")
 }
 
 /// A mesh's part and finish from its node's name, `PART.FINISH`.

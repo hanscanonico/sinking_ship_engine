@@ -204,6 +204,7 @@ name = "bots"
 version = "0.1.0"
 dependencies = [
  "shoal_jobs",
+ "shoal_paths",
  "sim",
 ]
 
@@ -932,6 +933,7 @@ dependencies = [
  "shoal_asset",
  "shoal_audio",
  "shoal_jobs",
+ "shoal_paths",
  "shoal_render",
  "shoal_ui",
  "sim",
@@ -1971,6 +1973,7 @@ dependencies = [
  "gltf",
  "image",
  "serde_json",
+ "shoal_paths",
  "shoal_render",
 ]
 
@@ -1996,6 +1999,10 @@ name = "shoal_jobs"
 version = "0.1.0"
 
 [[package]]
+name = "shoal_paths"
+version = "0.1.0"
+
+[[package]]
 name = "shoal_render"
 version = "0.1.0"
 dependencies = [
@@ -2017,6 +2024,7 @@ dependencies = [
  "glam",
  "image",
  "naga",
+ "shoal_paths",
  "shoal_render",
  "ttf-parser",
  "wgpu",

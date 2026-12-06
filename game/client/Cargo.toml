@@ -14,6 +14,8 @@ image.workspace = true
 sim = { path = "../sim" }
 bots = { path = "../bots" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }
+# Its files beside a shipped executable, else this checkout's.
+shoal_paths = { path = "../../shoal/shoal_paths" }
 drawing = { path = "../drawing" }
 shell = { path = "../shell" }
 shoal_ui = { path = "../../shoal/shoal_ui" }

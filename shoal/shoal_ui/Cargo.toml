@@ -11,6 +11,7 @@ glam.workspace = true
 bytemuck.workspace = true
 ab_glyph = "0.2.32"
 ttf-parser = "0.25"
+shoal_paths = { path = "../shoal_paths" }
 
 [dev-dependencies]
 shoal_render = { path = "../shoal_render" }

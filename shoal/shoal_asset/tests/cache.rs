@@ -127,6 +127,37 @@ fn copy(from: &Path, to: &Path) {
     std::fs::copy(from, to).unwrap();
 }
 
+/// A cache moved along with its sources (a shipped game unpacked anywhere) still loads them
+/// without baking: it names its sources by their path from the cache, not their whole path.
+#[test]
+fn a_cache_moved_with_its_sources_still_loads() {
+    let Some(root) = assets() else { return };
+    let work = scratch("moved");
+    let packed = work.join("packed");
+    let glb = packed.join("assets/models/anchors.glb");
+    copy(&root.join("models/anchors.glb"), &glb);
+    for f in ["base_color.jpg", "orm.png", "normal.jpg"] {
+        copy(
+            &root.join("textures/painted_iron").join(f),
+            &packed.join("assets/textures/painted_iron").join(f),
+        );
+    }
+    bake(&glb, &packed.join("asset-cache"), FAST).unwrap();
+
+    let unpacked = work.join("somewhere/else");
+    std::fs::create_dir_all(unpacked.parent().unwrap()).unwrap();
+    std::fs::rename(&packed, &unpacked).unwrap();
+    let glb = unpacked.join("assets/models/anchors.glb");
+    let (lib, report) = load_or_bake(
+        std::slice::from_ref(&glb),
+        &unpacked.join("asset-cache"),
+        FAST,
+    )
+    .unwrap();
+    assert!(report.is_none(), "the moved cache was baked again");
+    assert_eq!(lib.models.len(), 1);
+}
+
 /// A changed source makes the cache stale; a touched but unchanged one does not.
 #[test]
 fn a_changed_source_invalidates_the_cache() {

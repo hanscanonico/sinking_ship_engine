@@ -25,9 +25,11 @@ impl Spread for JobSpread {
     }
 }
 
-/// The data folder, beside the workspace.
+/// The data folder: `data/` beside a shipped game's executable, else this checkout's.
 pub fn data_root() -> String {
-    concat!(env!("CARGO_MANIFEST_DIR"), "/../../data").to_owned()
+    shoal_paths::find("data", concat!(env!("CARGO_MANIFEST_DIR"), "/../../data"))
+        .to_string_lossy()
+        .into_owned()
 }
 
 /// A match as `make match` makes one: a ship, a seed and a number of seats, the rest the

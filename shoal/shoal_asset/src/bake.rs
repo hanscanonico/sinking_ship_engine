@@ -325,19 +325,63 @@ impl GpuModel {
 // ---------------------------------------------------------------------------------------------
 // Paths
 
-/// `target/asset-cache` of this workspace.
+/// `asset-cache` beside a shipped game's executable, else `target/asset-cache` of this
+/// workspace (`shoal_paths::made`).
 pub fn default_cache_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/asset-cache")
+    shoal_paths::made(
+        "asset-cache",
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/asset-cache"),
+    )
 }
 
 fn canonical(p: &Path) -> PathBuf {
     std::fs::canonicalize(p).unwrap_or_else(|_| p.to_path_buf())
 }
 
-/// The model file for `glb`: its stem plus a hash of its full path, so equal names in
-/// different folders do not collide.
+/// `p` made absolute and its `.` and `..` folded away, without asking the file system (the
+/// cache's folder may not be made yet).
+fn lexical(p: &Path) -> PathBuf {
+    use std::path::Component;
+    let mut out = PathBuf::new();
+    for c in std::path::absolute(p)
+        .unwrap_or_else(|_| p.to_path_buf())
+        .components()
+    {
+        match c {
+            Component::CurDir => {}
+            Component::ParentDir => {
+                out.pop();
+            }
+            c => out.push(c),
+        }
+    }
+    out
+}
+
+/// How the cache names a source: its path from the cache's folder, `/`-separated, so a cache
+/// moved along with its sources (a shipped game's) still finds them; its whole path where no
+/// path leads there from the cache (another drive).
+fn source_name(cache_dir: &Path, source: &Path) -> String {
+    let (from, to) = (lexical(cache_dir), lexical(source));
+    let (from, to): (Vec<_>, Vec<_>) = (from.components().collect(), to.components().collect());
+    let shared = from.iter().zip(&to).take_while(|(a, b)| a == b).count();
+    if shared == 0 {
+        return to
+            .iter()
+            .map(|c| c.as_os_str().to_string_lossy())
+            .collect::<Vec<_>>()
+            .join("/");
+    }
+    let up = std::iter::repeat_n("..".into(), from.len() - shared);
+    up.chain(to[shared..].iter().map(|c| c.as_os_str().to_string_lossy()))
+        .collect::<Vec<_>>()
+        .join("/")
+}
+
+/// The model file for `glb`: its stem plus a hash of its path from the cache
+/// ([`source_name`]), so equal names in different folders do not collide.
 pub fn model_cache_path(cache_dir: &Path, glb: &Path) -> PathBuf {
-    let id = hash_bytes(canonical(glb).to_string_lossy().as_bytes());
+    let id = hash_bytes(source_name(cache_dir, glb).as_bytes());
     let stem = glb.file_stem().unwrap_or_default().to_string_lossy();
     cache_dir.join(format!("{stem}-{:08x}.model", id as u32))
 }
@@ -555,7 +599,7 @@ impl ImageSource {
 
 /// Where a picture file's stamp is kept: its size, mtime and content hash.
 fn image_stamp_path(cache_dir: &Path, path: &Path) -> PathBuf {
-    let id = hash_bytes(canonical(path).to_string_lossy().as_bytes());
+    let id = hash_bytes(source_name(cache_dir, path).as_bytes());
     cache_dir.join("img").join(format!("{id:016x}.stamp"))
 }
 
@@ -579,7 +623,9 @@ fn image_hash(path: &Path, cache_dir: &Path) -> Result<(u64, Option<Vec<u8>>), A
         .iter()
         .flat_map(|v| v.to_le_bytes())
         .collect();
-    write_atomic(&stamp, &out)?;
+    // A stamp only spares the next read: a cache it cannot be written into (a game shipped
+    // into a read-only folder) still loads.
+    let _ = write_atomic(&stamp, &out);
     Ok((hash, Some(bytes)))
 }
 

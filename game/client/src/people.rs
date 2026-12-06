@@ -73,6 +73,16 @@ fn clips_of(figure: &Figure) -> FigureClips {
     FigureClips { lengths, collars }
 }
 
+/// The figures' files, `assets/figures` ([`crate::asset_path`]), in `figure_look::FIGURES`'s
+/// order.
+pub fn figure_paths() -> Vec<std::path::PathBuf> {
+    let root = crate::asset_path("figures");
+    figure_look::FIGURES
+        .iter()
+        .map(|name| root.join(format!("{name}.glb")))
+        .collect()
+}
+
 /// The layers a figure is drawn on: her indoor ones inside her, kept from the sea.
 pub fn layers(inside: bool) -> u32 {
     if inside {
@@ -469,15 +479,6 @@ impl People {
         }
         r.set_skinned(&self.items, &self.palette);
     }
-}
-
-/// The figures' files, in `figure_look::FIGURES`' order.
-pub fn figure_paths() -> Vec<std::path::PathBuf> {
-    let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets/figures");
-    figure_look::FIGURES
-        .iter()
-        .map(|name| std::path::Path::new(root).join(format!("{name}.glb")))
-        .collect()
 }
 
 /// Whether a seat's feet stand inside her, between two ticks.
