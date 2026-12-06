@@ -27,13 +27,12 @@ use std::collections::HashMap;
 /// The mirror across x between the pose's axes (Unity's) and the figure's.
 const MIRROR: Vec3 = Vec3::new(-1.0, 1.0, 1.0);
 
-/// Degrees a finger's every joint closes by from straight, from an open hand's muscle to a
-/// fist's (`arms_job::OPEN` to `CURLED`), before the fist's own `arms_job::beyond`.
-const CURL_RANGE: f32 = 70.0;
-
-/// Degrees a finger swings aside at a spread muscle of 1; and the thumb across the fist.
+/// Degrees a finger swings aside at a spread muscle of 1.
 const SPREAD: f32 = 10.0;
-const THUMB_ACROSS: f32 = 35.0;
+
+/// How far out from the palm the thumb lies over the fingers in a fist, a share of the index
+/// finger's length: the two's thickness, the thumb's middle on the fingers' backs.
+const THUMB_OVER: f32 = 0.2;
 
 /// What the arms are shown from this frame.
 pub struct Own<'a> {
@@ -94,6 +93,18 @@ fn place(globals: &[Mat4], node: usize) -> Vec3 {
     globals[node].w_axis.truncate()
 }
 
+/// The share of a finger's middle bone its end bone is long: the rig has a joint at the end
+/// bone's root and none at its tip.
+const END_BONE: f32 = 0.8;
+
+/// Where a finger's tip is (its three joints from its knuckle): past its last joint, the way
+/// that joint's bone points (its +y, toward a child), an end bone's length.
+fn tip(globals: &[Mat4], joints: &[usize; 3]) -> Vec3 {
+    let end = place(globals, joints[2]);
+    let length = (end - place(globals, joints[1])).length() * END_BONE;
+    end + rotation(&globals[joints[2]]) * Vec3::Y * length
+}
+
 fn rotation(m: &Mat4) -> Quat {
     m.to_scale_rotation_translation().1
 }
@@ -146,11 +157,13 @@ impl Rig {
                 finger("pinky")?,
             ];
             // The fingers' way from the wrist, the palm across the knuckles (FirstPersonArms.Axes):
-            // the right hand's `fingers × across`, its opposite the left's: so seen on the GPU, the
-            // other sign bending the fingers back over the hand (the tests can't tell the two apart).
+            // Unity's `fingers × across` for the right hand, the opposite for the left, is in its
+            // left-handed axes; in the figure's right-handed ones the same side is the left
+            // hand's `fingers × across` and the right's opposite. The side the real hands' fingers
+            // and thumbs curl toward at rest (`the_palm_is_the_side_a_real_hand_curls_toward`).
             let along = at(fingers[1][0]) - at(hand);
             let across = at(fingers[0][0]) - at(fingers[3][0]);
-            let palm = along.cross(across) * if left { -1.0 } else { 1.0 };
+            let palm = along.cross(across) * if left { 1.0 } else { -1.0 };
             let into = rotation(&globals[hand]).inverse();
             Some(Side {
                 upper: named("upperarm")?,
@@ -236,44 +249,99 @@ impl Rig {
                 set_turn(skeleton, pose, globals, side.hand, hand);
             }
 
-            // Each finger closes toward the palm about the knuckles' line, as far as its muscle
-            // (`arms_job::fingers`) and the fist's own closing past the rig's (`beyond`) take it;
-            // swings aside about the palm's way; the thumb curls half as far and comes across.
-            let knuckles = fingers.cross(palm).normalize_or_zero();
-            let across = place(globals, side.fingers[0][0]) - place(globals, side.fingers[3][0]);
-            let aside_sign = palm.cross(fingers).dot(across).signum();
-            let muscles = arms_job::fingers(fist, p.spread);
-            let closing = |curl: f32| (1.0 - curl) * 0.5 * CURL_RANGE;
-            for (finger, joints) in side.fingers.iter().enumerate() {
-                let muscle = muscles[finger + 1];
-                let aside =
-                    Quat::from_axis_angle(palm, (aside_sign * muscle.aside * SPREAD).to_radians());
-                turn(skeleton, pose, globals, joints[0], aside);
-                let close = (closing(muscle.curl) + arms_job::beyond(fist)).to_radians();
-                for &joint in joints {
-                    turn(
-                        skeleton,
-                        pose,
-                        globals,
-                        joint,
-                        Quat::from_axis_angle(knuckles, close),
-                    );
-                }
+            self.close(skeleton, pose, globals, side, fist, p.spread);
+        }
+    }
+
+    /// Closes a hand (its bone turned already) so far, its fingers spread so far: each finger
+    /// swung aside about the palm's way, then bent toward the palm in its own plane — its own
+    /// way's and the palm's, about the line across it — each joint as far as its muscle has it
+    /// (`arms_job::closing`); the thumb bent toward the front of the closed index and middle
+    /// fingers and swung from its root to lie across them, as far as the hand is closed.
+    fn close(
+        &self,
+        skeleton: &Skeleton,
+        pose: &mut [Trs],
+        globals: &mut Vec<Mat4>,
+        side: &Side,
+        fist: f32,
+        spread: f32,
+    ) {
+        // The hand's own ways as its bone now has them, not the pose's: what the fingers
+        // bend from.
+        let turned = rotation(&globals[side.hand]);
+        let along = turned * side.own_fingers;
+        let palm = turned * side.own_palm;
+        let across = place(globals, side.fingers[0][0]) - place(globals, side.fingers[3][0]);
+        let aside_sign = palm.cross(along).dot(across).signum();
+        let muscles = arms_job::fingers(fist, spread);
+        for (finger, joints) in side.fingers.iter().enumerate() {
+            let muscle = muscles[finger + 1];
+            let aside =
+                Quat::from_axis_angle(palm, (aside_sign * muscle.aside * SPREAD).to_radians());
+            turn(skeleton, pose, globals, joints[0], aside);
+            // Its plane: its own way and the palm's; its line straight in it, along the hand.
+            let way = place(globals, joints[1]) - place(globals, joints[0]);
+            let Some(bend) = way.cross(palm).try_normalize() else {
+                continue;
+            };
+            let straight = palm.cross(bend);
+            // Each bone set at its angle from that line (the joints' bends summed), whatever
+            // the rig's own rest curls it by.
+            let mut wanted = 0.0;
+            for (j, close) in arms_job::closing(muscle.curl).into_iter().enumerate() {
+                wanted += close;
+                let end = if j < 2 {
+                    place(globals, joints[j + 1])
+                } else {
+                    tip(globals, joints)
+                };
+                let bone = end - place(globals, joints[j]);
+                let now = bone.dot(palm).atan2(bone.dot(straight)).to_degrees();
+                let by = Quat::from_axis_angle(bend, (wanted - now).to_radians());
+                turn(skeleton, pose, globals, joints[j], by);
             }
-            let thumb = muscles[0];
-            let tuck =
-                Quat::from_axis_angle(fingers, (-aside_sign * fist * THUMB_ACROSS).to_radians());
-            turn(skeleton, pose, globals, side.thumb[0], tuck);
-            for &joint in &side.thumb {
-                let close = (closing(thumb.curl) * 0.5).to_radians();
-                turn(
-                    skeleton,
-                    pose,
-                    globals,
-                    joint,
-                    Quat::from_axis_angle(knuckles, close),
-                );
+        }
+
+        // Where the thumb's tip lies in a fist: over the middle bones of the index and middle
+        // fingers, out from the palm past the farthest of them (their middle joints in a fist,
+        // their tips on the way to one) by the two's thickness.
+        let index = &side.fingers[0];
+        let middle =
+            |joints: &[usize; 3]| (place(globals, joints[1]) + place(globals, joints[2])) * 0.5;
+        let index_length = (place(globals, index[1]) - place(globals, index[0])).length()
+            + (place(globals, index[2]) - place(globals, index[1])).length() * (1.0 + END_BONE);
+        let mid = (middle(index) + middle(&side.fingers[1])) * 0.5;
+        let front = side.fingers[..2]
+            .iter()
+            .flat_map(|joints| {
+                [
+                    place(globals, joints[1]),
+                    place(globals, joints[2]),
+                    tip(globals, joints),
+                ]
+            })
+            .map(|point| (point - mid).dot(palm))
+            .fold(0.0, f32::max);
+        let over = mid + palm * (front + index_length * THUMB_OVER);
+        let thumb = side.thumb;
+        let way = place(globals, thumb[2]) - place(globals, thumb[1]);
+        if let Some(bend) = way.cross(over - place(globals, thumb[1])).try_normalize() {
+            for (&joint, close) in thumb[1..]
+                .iter()
+                .zip(arms_job::thumb_closing(muscles[0].curl))
+            {
+                let by = Quat::from_axis_angle(bend, close.to_radians());
+                turn(skeleton, pose, globals, joint, by);
             }
+        }
+        let root = place(globals, thumb[0]);
+        let (from, to) = (tip(globals, &thumb) - root, over - root);
+        if let (Some(from), Some(to)) = (from.try_normalize(), to.try_normalize()) {
+            // It comes over late, the fingers mostly closed, so as not to cross them closing.
+            let share = fist.clamp(0.0, 1.0).powi(2);
+            let swing = Quat::IDENTITY.slerp(Quat::from_rotation_arc(from, to), share);
+            turn(skeleton, pose, globals, thumb[0], swing);
         }
     }
 }
@@ -657,5 +725,333 @@ mod tests {
     #[test]
     fn the_small_figure_has_no_arms_to_rig() {
         assert!(Rig::new(&crate::people::tests::small_figure(), 0).is_none());
+    }
+
+    // The real figures' hands (`assets/figures`, each as the crowd loads it), closed and open.
+
+    /// Every figure the arms are drawn on, by its file's name, loaded once.
+    fn real_figures() -> &'static [(String, Figure)] {
+        static FIGURES: std::sync::OnceLock<Vec<(String, Figure)>> = std::sync::OnceLock::new();
+        FIGURES.get_or_init(|| {
+            crate::people::figure_paths()
+                .iter()
+                .map(|path| {
+                    let name = path.file_stem().unwrap().to_string_lossy().into_owned();
+                    let figure = shoal_asset::figure::load_figure(path)
+                        .unwrap_or_else(|e| panic!("{}: {e:?}", path.display()));
+                    (name, figure)
+                })
+                .collect()
+        })
+    }
+
+    /// A hand's own axes as it is posed: its bone's place, the way its fingers point (f), the
+    /// side its palm faces (p) and across it (k = f × p).
+    struct Hand {
+        at: Vec3,
+        f: Vec3,
+        p: Vec3,
+        k: Vec3,
+    }
+
+    impl Hand {
+        fn of(side: &Side, globals: &[Mat4]) -> Hand {
+            let turn = rotation(&globals[side.hand]);
+            let f = turn * side.own_fingers;
+            let p = turn * side.own_palm;
+            Hand {
+                at: place(globals, side.hand),
+                f,
+                p,
+                k: f.cross(p),
+            }
+        }
+
+        /// A point in the hand's axes: (along f, along p, along k).
+        fn local(&self, point: Vec3) -> Vec3 {
+            let v = point - self.at;
+            Vec3::new(v.dot(self.f), v.dot(self.p), v.dot(self.k))
+        }
+    }
+
+    /// Each hand of a figure posed at rest closed so far and spread so far: for each side
+    /// (left, right) its four fingers and its thumb (index first, the thumb last), each as its
+    /// three joints and its tip, in the hand's axes.
+    fn hands(figure: &Figure, rig: &Rig, fist: f32, spread: f32) -> [[[Vec3; 4]; 5]; 2] {
+        let mut frame = settled(&PlayerState::new(0));
+        frame.pose.left_fist = fist;
+        frame.pose.right_fist = fist;
+        frame.pose.spread = spread;
+        let globals = posed(figure, rig, &frame);
+        std::array::from_fn(|s| {
+            let side = &rig.sides[s];
+            let hand = Hand::of(side, &globals);
+            std::array::from_fn(|finger| {
+                let joints = if finger < 4 {
+                    &side.fingers[finger]
+                } else {
+                    &side.thumb
+                };
+                let mut points = [Vec3::ZERO; 4];
+                for (point, &joint) in points.iter_mut().zip(joints) {
+                    *point = hand.local(place(&globals, joint));
+                }
+                points[3] = hand.local(tip(&globals, joints));
+                points
+            })
+        })
+    }
+
+    /// A finger's length, knuckle to tip.
+    fn length(points: &[Vec3; 4]) -> f32 {
+        points.windows(2).map(|w| (w[1] - w[0]).length()).sum()
+    }
+
+    /// How far a point is from a bone, its two ends.
+    fn from_bone(point: Vec3, a: Vec3, b: Vec3) -> f32 {
+        let t = ((point - a).dot(b - a) / (b - a).length_squared()).clamp(0.0, 1.0);
+        (point - (a + (b - a) * t)).length()
+    }
+
+    /// How far the thumb's tip is from the middle bones of the index and middle fingers, the
+    /// nearer.
+    fn over(fingers: &[[Vec3; 4]; 5]) -> f32 {
+        let thumb = fingers[4][3];
+        (0..2)
+            .map(|f| from_bone(thumb, fingers[f][1], fingers[f][2]))
+            .fold(f32::MAX, f32::min)
+    }
+
+    const NAMES: [&str; 5] = ["index", "middle", "ring", "pinky", "thumb"];
+    const SIDES: [&str; 2] = ["left", "right"];
+
+    /// The fingertips of every figure's hands at a fist of 0, 0.5 and 1, in millimetres in the
+    /// hand's axes from its wrist bone (f along the fingers, p out of the palm, k across); with
+    /// each finger's tip's distance from its knuckle as a share of its length, and the way each
+    /// of its three bones points, in degrees from f toward p (a fist's about 85, 185, 250; past
+    /// 270 the finger coils). To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
+    #[test]
+    fn fingertips_at_each_fist_printed() {
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            for fist in [0.0, 0.5, 0.8, 1.0] {
+                let hands = hands(figure, &rig, fist, 0.0);
+                for (s, fingers) in hands.iter().enumerate() {
+                    println!("{name} {} fist {fist}:", SIDES[s]);
+                    for (points, finger) in fingers.iter().zip(NAMES) {
+                        let t = points[3] * 1000.0;
+                        let reach = (points[3] - points[0]).length() / length(points);
+                        let mut ways = Vec::new();
+                        let mut last = 0.0;
+                        for w in points.windows(2) {
+                            let bone = w[1] - w[0];
+                            let mut way = bone.y.atan2(bone.x).to_degrees();
+                            // Unwound from the bone before, so a coil reads past 360.
+                            while way < last - 180.0 {
+                                way += 360.0;
+                            }
+                            ways.push(format!("{way:.0}"));
+                            last = way;
+                        }
+                        let over = if finger == "thumb" {
+                            format!(" over the fingers {:.0}", over(fingers) * 1000.0)
+                        } else {
+                            String::new()
+                        };
+                        println!(
+                            "  {finger:6} tip ({:.0} {:.0} {:.0}) reach {reach:.2} bones {}{over}",
+                            t.x,
+                            t.y,
+                            t.z,
+                            ways.join("/")
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_palm_is_the_side_a_real_hand_curls_toward() {
+        // At rest (the clip `Idle`), a hand's fingers curl a little toward its palm and its
+        // thumb stands out on the palm's side: the palm the rig reads off the knuckles is there.
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            let mut globals = Vec::new();
+            globals_into(&figure.skeleton, &rig.base, &mut globals);
+            for (s, side) in rig.sides.iter().enumerate() {
+                let hand = Hand::of(side, &globals);
+                for (finger, joints) in side.fingers.iter().chain([&side.thumb]).enumerate() {
+                    let knuckle = hand.local(place(&globals, joints[0]));
+                    let end = hand.local(tip(&globals, joints));
+                    assert!(
+                        end.y > knuckle.y,
+                        "{name} {} {}: tip {end} knuckle {knuckle}",
+                        SIDES[s],
+                        NAMES[finger]
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_real_fist_closes_onto_its_palm() {
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            let open = hands(figure, &rig, 0.0, 0.0);
+            let fist = hands(figure, &rig, 1.0, 0.0);
+            for s in 0..2 {
+                let what = |finger: usize| format!("{name} {} {}", SIDES[s], NAMES[finger]);
+                for finger in 0..4 {
+                    let [knuckle, middle, end, tip] = fist[s][finger];
+                    let length = length(&fist[s][finger]);
+                    // Its tip on the palm's side of its knuckle, back over the palm, near it.
+                    assert!(
+                        tip.y - knuckle.y > 0.05 * length,
+                        "{}: tip {tip} knuckle {knuckle} not on the palm's side",
+                        what(finger)
+                    );
+                    assert!(
+                        tip.x < knuckle.x,
+                        "{}: tip {tip} not back over the palm",
+                        what(finger)
+                    );
+                    assert!(
+                        (tip - knuckle).length() < 0.6 * length,
+                        "{}: tip {tip} {:.2} of its length from its knuckle {knuckle}",
+                        what(finger),
+                        (tip - knuckle).length() / length
+                    );
+                    // No joint of it out on the back of the hand.
+                    for point in [middle, end, tip] {
+                        assert!(
+                            point.y - knuckle.y > -0.1 * length,
+                            "{}: {point} on the back of the hand",
+                            what(finger)
+                        );
+                    }
+                    // It bends in one plane, its open way's and the palm's: no twist.
+                    let way = open[s][finger][1] - open[s][finger][0];
+                    let normal = Vec3::new(way.x, 0.0, way.z).cross(Vec3::Y).normalize();
+                    for point in [middle, end, tip] {
+                        let off = (point - knuckle).dot(normal);
+                        assert!(
+                            off.abs() < 0.12 * length,
+                            "{}: {point} {:.2} of its length out of its plane",
+                            what(finger),
+                            off / length
+                        );
+                    }
+                }
+                // The tips across the fist in the knuckles' order: none passed through another.
+                let order = (fist[s][0][0].z - fist[s][3][0].z).signum();
+                for finger in 0..3 {
+                    let gap = (fist[s][finger][3].z - fist[s][finger + 1][3].z) * order;
+                    assert!(
+                        gap > 0.0,
+                        "{} tip past the next one's across the hand: {gap}",
+                        what(finger)
+                    );
+                }
+                // The thumb across the front of the index and middle fingers' middle bones: out
+                // past them from the palm, between their knuckles and their end joints, and
+                // over them across the hand, not inside the palm nor on its back.
+                let thumb = fist[s][4][3];
+                let (index, middle) = (fist[s][0], fist[s][1]);
+                let front = (index[1].y + middle[1].y) * 0.5;
+                assert!(
+                    thumb.y > 0.8 * front,
+                    "{}: tip {thumb} behind the fingers' front {front}",
+                    what(4)
+                );
+                let back = index[2].x.min(middle[2].x) - 0.2 * length(&index);
+                assert!(
+                    thumb.x > back && thumb.x < index[0].x + 0.1 * length(&index),
+                    "{}: tip {thumb} not over the middle bones ({back} to {})",
+                    what(4),
+                    index[0].x
+                );
+                let ring = fist[s][2][0].z;
+                assert!(
+                    (thumb.z - ring) * order > 0.0
+                        && (thumb.z - index[0].z) * order < 0.2 * length(&index),
+                    "{}: tip {thumb} not across the index and middle (ring at {ring}, index at {})",
+                    what(4),
+                    index[0].z
+                );
+                // On them, not sunk into them nor standing off.
+                let on = over(&fist[s]) / length(&index);
+                assert!(
+                    (0.12..0.35).contains(&on),
+                    "{}: tip {on:.2} of the index's length off the fingers",
+                    what(4)
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn a_real_hand_closing_keeps_its_fingers_apart() {
+        // On the way to a fist (the arms at rest hold 0.8) no fingertip passes another across
+        // the hand and the thumb comes over without going through the fingers.
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            for fist in [0.25, 0.5, 0.65, 0.8, 0.9] {
+                let hands = hands(figure, &rig, fist, 0.0);
+                for (s, fingers) in hands.iter().enumerate() {
+                    let what = format!("{name} {} fist {fist}", SIDES[s]);
+                    let order = (fingers[0][0].z - fingers[3][0].z).signum();
+                    for finger in 0..3 {
+                        let gap = (fingers[finger][3].z - fingers[finger + 1][3].z) * order;
+                        assert!(gap > 0.0, "{what}: {} past the next", NAMES[finger]);
+                    }
+                    let on = over(fingers) / length(&fingers[0]);
+                    assert!(on > 0.12, "{what}: thumb {on:.2} into the fingers");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_real_open_hand_stays_open() {
+        for (name, figure) in real_figures() {
+            let rig = Rig::new(figure, 0).expect("two arms");
+            for spread in [0.0, 1.0] {
+                let open = hands(figure, &rig, 0.0, spread);
+                for s in 0..2 {
+                    let what = |finger: usize| {
+                        format!("{name} {} {} spread {spread}", SIDES[s], NAMES[finger])
+                    };
+                    for (finger, points) in open[s][..4].iter().enumerate() {
+                        let [knuckle, _, _, tip] = *points;
+                        let length = length(points);
+                        // Long, a relaxed hand's curl toward the palm and none back.
+                        assert!(
+                            (tip - knuckle).length() > 0.85 * length,
+                            "{}: tip {tip} curled",
+                            what(finger)
+                        );
+                        assert!(
+                            tip.y >= knuckle.y && tip.x > knuckle.x,
+                            "{}: tip {tip} bent back or round, knuckle {knuckle}",
+                            what(finger)
+                        );
+                    }
+                    let order = (open[s][0][0].z - open[s][3][0].z).signum();
+                    for finger in 0..3 {
+                        let gap = (open[s][finger][3].z - open[s][finger + 1][3].z) * order;
+                        assert!(gap > 0.0, "{}: tips crossed", what(finger));
+                    }
+                    // The thumb out to the index's side, not tucked.
+                    let thumb = open[s][4][3];
+                    assert!(
+                        (thumb.z - open[s][0][0].z) * order > 0.0,
+                        "{}: tip {thumb} tucked",
+                        what(4)
+                    );
+                }
+            }
+        }
     }
 }
