@@ -120,6 +120,20 @@ pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
     grains
 }
 
+/// A patch of foam on the sea ahead of the eye, to see the ocean's lying foam (`--spray`).
+pub fn foam_sampler(camera: &shoal_render::Camera) -> shoal_render::FoamPatch {
+    let ahead = camera.forward();
+    let flat = glam::Vec2::new(ahead.x, ahead.z).normalize_or(glam::Vec2::X);
+    let at = glam::Vec2::new(camera.position.x, camera.position.z) + flat * 60.0;
+    shoal_render::FoamPatch {
+        middle: at,
+        along: flat,
+        size: glam::Vec2::new(14.0, 40.0),
+        surface: 1.0,
+        deep: 1.0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

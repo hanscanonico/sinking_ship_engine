@@ -677,6 +677,7 @@ fn main() {
         if args.iter().any(|a| a == "--spray") {
             let mut spray = spray::Spray::new(&mut r).unwrap_or_else(|why| panic!("spray: {why}"));
             spray.show(&mut r, &spray::sampler(&play.camera));
+            r.set_foam_patches(&[spray::foam_sampler(&play.camera)]);
         }
         let mut overlay = overlay::Overlay::new();
         let shown = play.game.as_ref();

@@ -4,11 +4,19 @@ struct Wave {
     dir_k: vec4<f32>,      // xy direction, z wavenumber k, w angular frequency omega
     amp_q_phase: vec4<f32>, // x amplitude, y steepness Q, z phase, w unused
 };
+// Foam lying on the sea: middle (xy = world xz), along (zw, unit); size across/along (xy),
+// surface and deep foam strength (zw).
+struct FoamPatchU {
+    middle_along: vec4<f32>,
+    size_strength: vec4<f32>,
+};
 struct Ocean {
     waves: array<Wave, 12>,
     deep: vec4<f32>,        // rgb deep water colour, w = wave count
     shallow: vec4<f32>,     // rgb scatter colour, w = foam amount
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
+    patches: array<FoamPatchU, 32>,
+    patch_count: vec4<f32>, // x how many
 };
 @group(1) @binding(0) var<uniform> ocean: Ocean;
 // 1 where the nearest surface is her inside (LAYER_NO_SEA): the sea is not drawn there.
@@ -140,11 +148,37 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
 
     var col = mix(body, reflection, fresnel) + spec;
 
-    // Foam where waves fold over.
-    let foam = smoothstep(0.55, 0.95, i.foam) * ocean.shallow.w;
+    // Foam lying on the sea in patches: pale water under it, and its surface foam.
+    let lying = patch_foam(rp);
+    col = mix(col, ocean.shallow.rgb * (ambient + g.sun_color.rgb * sun_up * 0.3) * 2.0 + body * 0.5, lying.y * 0.6);
+
+    // Foam where waves fold over, and where it lies.
+    let foam = max(smoothstep(0.55, 0.95, i.foam) * ocean.shallow.w, lying.x);
     let foam_noise = 0.5 + 0.5 * sin(dot(rp, vec2<f32>(1.37, 0.71)) + sin(dot(rp, vec2<f32>(-0.53, 1.91)) + t)) * cos(dot(rp, vec2<f32>(0.83, -1.29)) - t * 0.5);
     col = mix(col, (ambient + g.sun_color.rgb * nl) * 0.8, foam * foam_noise);
 
     col = apply_fog(col, i.world);
     return hdr_out(col);
+}
+
+// How strong the lying foam is at a point of the sea: surface (x) and deep (y).
+fn patch_foam(p: vec2<f32>) -> vec2<f32> {
+    var out = vec2<f32>(0.0);
+    let count = u32(ocean.patch_count.x);
+    for (var k = 0u; k < count; k = k + 1u) {
+        let f = ocean.patches[k];
+        let along = f.middle_along.zw;
+        let across = vec2<f32>(-along.y, along.x);
+        let d = p - f.middle_along.xy;
+        let local = abs(vec2<f32>(dot(d, across), dot(d, along)));
+        let half = f.size_strength.xy * 0.5;
+        // Ragged edges: the fade, two fifths of the way in, wanders with the water.
+        let edge = max(half * 0.4, vec2<f32>(0.05));
+        let rag = 0.5 + 0.5 * sin(dot(p, vec2<f32>(0.71, 1.13)) + 1.7 * sin(dot(p, vec2<f32>(-0.37, 0.53))));
+        let reach = half * (0.85 + 0.15 * rag);
+        let inside = (1.0 - smoothstep(reach.x - edge.x, reach.x, local.x))
+            * (1.0 - smoothstep(reach.y - edge.y, reach.y, local.y));
+        out = max(out, f.size_strength.zw * inside);
+    }
+    return out;
 }

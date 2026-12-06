@@ -24,7 +24,7 @@ pub use gpu::{GpuContext, GpuInfo};
 pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use mesh::{MeshData, Vertex};
-pub use ocean::OceanSettings;
+pub use ocean::{FoamPatch, OceanSettings, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
@@ -322,6 +322,7 @@ pub struct Renderer {
     sh_cache: Option<(Vec<f32>, [Vec4; 9])>,
     ocean_gpu: ocean::OceanGpu,
     sprites_gpu: sprites::SpritesGpu,
+    foam_patches: Vec<FoamPatch>,
     skin: skinned::SkinGpu,
     /// The open sea, drawn when set.
     pub ocean: Option<OceanSettings>,
@@ -1019,6 +1020,7 @@ impl Renderer {
             sh_cache: None,
             ocean_gpu,
             sprites_gpu,
+            foam_patches: Vec::new(),
             skin,
             ocean: None,
             time: 0.0,
@@ -1397,6 +1399,13 @@ impl Renderer {
     pub fn set_sprites(&mut self, sprites: &[Sprite]) {
         self.sprites_gpu.pending.clear();
         self.sprites_gpu.pending.extend_from_slice(sprites);
+    }
+
+    /// Foam lying on the sea (at most MAX_FOAM_PATCHES, the first), kept until replaced.
+    pub fn set_foam_patches(&mut self, patches: &[FoamPatch]) {
+        self.foam_patches.clear();
+        self.foam_patches
+            .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
     }
 
     /// Local lights, kept until replaced by the next call.
@@ -1781,7 +1790,7 @@ impl Renderer {
             .queue
             .write_buffer(&self.post, 0, bytemuck::bytes_of(&p));
         if let Some(o) = &self.ocean {
-            self.ocean_gpu.write(&self.ctx.queue, o);
+            self.ocean_gpu.write(&self.ctx.queue, o, &self.foam_patches);
         }
     }
 

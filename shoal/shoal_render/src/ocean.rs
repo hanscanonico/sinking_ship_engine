@@ -4,6 +4,29 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Vec2, Vec3};
 
 pub const MAX_WAVES: usize = 12;
+
+/// The most foam patches drawn at once; more are left out.
+pub const MAX_FOAM_PATCHES: usize = 32;
+
+/// A patch of foam lying on the sea, riding its waves: an oriented rectangle round `middle`
+/// (world x, z), `size.y` long along `along` (unit, world x, z) and `size.x` across it, where
+/// the sea's surface foam shows `surface` strong and its deep foam, the pale water under it,
+/// `deep` strong (each 0…1). Its edges fade, raggedly, over the outer fifth of its size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FoamPatch {
+    pub middle: Vec2,
+    pub along: Vec2,
+    pub size: Vec2,
+    pub surface: f32,
+    pub deep: f32,
+}
+
+#[repr(C)]
+#[derive(Clone, Copy, Pod, Zeroable, Default)]
+pub(crate) struct PatchU {
+    middle_along: [f32; 4],
+    size_strength: [f32; 4],
+}
 const GRAVITY: f32 = 9.81;
 
 /// How the sea looks. Purely visual: the match's water levels come from the sim.
@@ -59,6 +82,9 @@ pub(crate) struct OceanU {
     deep: [f32; 4],
     shallow: [f32; 4],
     params: [f32; 4],
+    patches: [PatchU; MAX_FOAM_PATCHES],
+    /// x: how many patches.
+    patch_count: [f32; 4],
 }
 
 /// One Gerstner wave, as the shader sums it.
@@ -124,7 +150,19 @@ impl OceanSettings {
                 .sum::<f32>()
     }
 
-    pub(crate) fn uniform(&self) -> OceanU {
+    pub(crate) fn uniform_with(&self, foam: &[FoamPatch]) -> OceanU {
+        let mut patches = [PatchU::default(); MAX_FOAM_PATCHES];
+        let shown = foam.len().min(MAX_FOAM_PATCHES);
+        for (u, f) in patches.iter_mut().zip(foam) {
+            let along = f.along.normalize_or(Vec2::X);
+            u.middle_along = [f.middle.x, f.middle.y, along.x, along.y];
+            u.size_strength = [
+                f.size.x.max(0.0),
+                f.size.y.max(0.0),
+                f.surface.clamp(0.0, 1.0),
+                f.deep.clamp(0.0, 1.0),
+            ];
+        }
         let mut waves = [WaveU::default(); MAX_WAVES];
         let list = self.waves();
         for (u, w) in waves.iter_mut().zip(&list) {
@@ -141,6 +179,8 @@ impl OceanSettings {
                 self.fade_end,
                 self.roughness,
             ],
+            patches,
+            patch_count: [shown as f32, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -275,8 +315,12 @@ impl OceanGpu {
         }
     }
 
-    pub fn write(&self, queue: &wgpu::Queue, settings: &OceanSettings) {
-        queue.write_buffer(&self.uniform, 0, bytemuck::bytes_of(&settings.uniform()));
+    pub fn write(&self, queue: &wgpu::Queue, settings: &OceanSettings, foam: &[FoamPatch]) {
+        queue.write_buffer(
+            &self.uniform,
+            0,
+            bytemuck::bytes_of(&settings.uniform_with(foam)),
+        );
     }
 
     fn group(
@@ -345,5 +389,21 @@ mod tests {
             let n = (p[1] - p[0]).cross(p[2] - p[0]);
             assert!(n.y >= 0.0, "a sea triangle faces down");
         }
+    }
+
+    #[test]
+    fn foam_patches_are_packed_and_capped() {
+        let patch = FoamPatch {
+            middle: Vec2::new(3.0, 4.0),
+            along: Vec2::new(0.0, 2.0),
+            size: Vec2::new(5.0, 8.0),
+            surface: 1.5,
+            deep: 0.25,
+        };
+        let u = OceanSettings::default().uniform_with(&[patch; MAX_FOAM_PATCHES + 4]);
+        assert_eq!(u.patch_count[0], MAX_FOAM_PATCHES as f32);
+        assert_eq!(u.patches[0].middle_along, [3.0, 4.0, 0.0, 1.0], "along made unit");
+        assert_eq!(u.patches[0].size_strength, [5.0, 8.0, 1.0, 0.25], "strength 0..1");
+        assert_eq!(OceanSettings::default().uniform_with(&[]).patch_count[0], 0.0);
     }
 }
