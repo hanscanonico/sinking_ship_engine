@@ -15,8 +15,8 @@ msgstr ""
 
 # Credits
 
-msgid "A brawl aboard a sinking steamer, made with Unity. Every texture, model, figure, sound and typeface in it, and where it came from:"
-msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Unity. Chaque texture, modèle, personnage, son et police de caractères qu'elle contient, et d'où ils viennent :"
+msgid "A brawl aboard a sinking steamer, made with Shoal, an engine written for it in Rust. Every texture, model, figure, sound and typeface in it, and where it came from:"
+msgstr "Une bagarre à bord d'un vapeur qui sombre, faite avec Shoal, un moteur écrit pour elle en Rust. Chaque texture, modèle, personnage, son et police de caractères qu'elle contient, et d'où ils viennent :"
 
 # Settings
 
