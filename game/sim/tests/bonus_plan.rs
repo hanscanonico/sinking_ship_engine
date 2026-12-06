@@ -218,12 +218,7 @@ fn the_fast_clock_quickens_the_plan() {
     paced.bonus_rules = Some(Arc::clone(&rules));
     let quick_sea = MatchConfig::quickened(Some(&Arc::new(sims::calm_until(600.0))), 2.0)
         .expect("a quickened sea");
-    let mut fast = sims::config(
-        1,
-        Some((*quick_sea).clone()),
-        1,
-        Some(sims::below_decks(9)),
-    );
+    let mut fast = sims::config(1, Some((*quick_sea).clone()), 1, Some(sims::below_decks(9)));
     fast.bonus_rules = Some(rules);
     let slow = came_in(paced, 40.0);
     let quick = came_in(fast, 40.0);

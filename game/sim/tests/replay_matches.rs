@@ -134,7 +134,10 @@ fn a_replay_without_bonuses_plays_back_without_them() {
     let played = played(&rules, Some(plain.clone()));
     let file = ReplayFile::record(&plain, &played.input_log, RECORDED_AT, &rules);
     let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
-    assert!(!back.choices.as_ref().unwrap().bonuses, "the choice recorded");
+    assert!(
+        !back.choices.as_ref().unwrap().bonuses,
+        "the choice recorded"
+    );
     assert!(back.playable(&rules), "playable as recorded");
     let config = back.config(&rules).expect("its match");
     assert!(
@@ -162,8 +165,8 @@ fn a_replay_from_before_the_choice_plays_with_bonuses() {
     let rules = rules();
     let input_log = InputLog::new(Some(&config_of(&rules)), 0);
     let file = ReplayFile::record(&choices(), &input_log, RECORDED_AT, &rules);
-    let mut back =
-        ReplayFile::from_bytes(&bytes_before_bonuses(&file), "").expect("an older file still reads");
+    let mut back = ReplayFile::from_bytes(&bytes_before_bonuses(&file), "")
+        .expect("an older file still reads");
     assert!(back.choices.as_ref().unwrap().bonuses, "with bonuses");
     assert!(back.playable(&rules), "and plays as recorded");
     let config = back.config(&rules).expect("its match");

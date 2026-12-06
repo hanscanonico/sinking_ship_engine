@@ -483,13 +483,9 @@ fn play(
 
             let pressed = first.and_then(|first| first.get(&(seat as i32)));
             frames.push(Some(match pressed {
-                Some(&pressed) if at == 0 => InputFrame::new(
-                    seat as i32,
-                    tick,
-                    Vec2i::new(0, 0),
-                    pressed,
-                    looks[seat],
-                ),
+                Some(&pressed) if at == 0 => {
+                    InputFrame::new(seat as i32, tick, Vec2i::new(0, 0), pressed, looks[seat])
+                }
                 _ => InputFrame::new(seat as i32, tick, moves[seat], buttons, look[seat]),
             }));
         }

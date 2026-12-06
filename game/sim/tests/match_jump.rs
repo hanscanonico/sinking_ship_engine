@@ -47,10 +47,7 @@ fn seats_stand_dry_at_the_moment_jumped_to() {
     );
     let snapshot = MatchJump::snapshot(&config, tick);
     assert_eq!(field(&snapshot, "tick").as_i32(), tick);
-    assert_eq!(
-        field(&snapshot, "phase").as_i32(),
-        MatchPhase::Live as i32
-    );
+    assert_eq!(field(&snapshot, "phase").as_i32(), MatchPhase::Live as i32);
     let sim = MatchSim::from_snapshot(&snapshot, &config);
     let pose = sim.pose();
     assert!(pose.trim_deg.abs() > 2.0, "she leans by then");

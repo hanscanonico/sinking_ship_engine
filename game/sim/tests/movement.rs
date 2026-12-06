@@ -95,10 +95,7 @@ fn walking_off_the_deck_falls_into_the_sea() {
 
     let walker = &sim.state.seats[0];
     assert!(fell_at > -1, "walked off the edge");
-    assert!(
-        walker.is_out(),
-        "and into the sea, where the cold took it"
-    );
+    assert!(walker.is_out(), "and into the sea, where the cold took it");
     assert_eq!(walker.out_cause, Cause::Cold);
     assert!(walker.pos.y < 0.0, "fell below the deck first");
     assert!(walker.out_tick > fell_at);
@@ -144,10 +141,7 @@ fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     for tick in 0..30 {
         sims::step_ticks(&mut sim, 1);
         let body = &sim.state.seats[0];
-        assert!(
-            body.pos.x >= x,
-            "tick {tick}: on forward, never back out"
-        );
+        assert!(body.pos.x >= x, "tick {tick}: on forward, never back out");
         assert!(
             body.pos.x <= edge - rules.body_radius + 1e-4,
             "tick {tick}: off the edge"

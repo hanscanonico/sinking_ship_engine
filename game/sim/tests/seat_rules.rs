@@ -351,7 +351,10 @@ fn a_seats_rules_read_from_a_snapshot_follow_its_bonus() {
 #[test]
 fn a_seats_rules_read_from_a_snapshot_follow_what_it_holds() {
     let layout = common::deck::crated(
-        vec![common::deck::lifebuoy(sim::vec3::Vec3::new(2.0, 0.0, 0.0), -1)],
+        vec![common::deck::lifebuoy(
+            sim::vec3::Vec3::new(2.0, 0.0, 0.0),
+            -1,
+        )],
         None,
     );
     let mut sim = common::sims::sim(2, None, Some(layout));

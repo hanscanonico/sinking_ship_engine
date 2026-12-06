@@ -294,11 +294,7 @@ fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
         "the match's events"
     );
     assert!(last.asked >= SEATS);
-    assert!(
-        last.strays <= MATCH_STRAYS,
-        "{}",
-        last.strayed.join("; ")
-    );
+    assert!(last.strays <= MATCH_STRAYS, "{}", last.strayed.join("; "));
 }
 
 /// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as

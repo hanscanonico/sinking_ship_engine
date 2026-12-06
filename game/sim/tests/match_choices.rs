@@ -44,14 +44,26 @@ fn cli(flags: &[&str]) -> MatchChoices {
 }
 
 /// The menu's choices, as its Play hands them on: every picker set.
-fn menu(ship: &str, seats: i32, seed_text: &str, fast: bool, survival: bool, tier: &str) -> MatchChoices {
+fn menu(
+    ship: &str,
+    seats: i32,
+    seed_text: &str,
+    fast: bool,
+    survival: bool,
+    tier: &str,
+) -> MatchChoices {
     let mut choices = MatchChoices::new();
     choices.ship = ship.into();
     choices.seats = seats;
     choices.bot_tier = tier.into();
     choices.seed_text = seed_text.into();
     choices.fast = fast;
-    choices.goal = if survival { "survival" } else { "last_standing" }.into();
+    choices.goal = if survival {
+        "survival"
+    } else {
+        "last_standing"
+    }
+    .into();
     choices
 }
 
@@ -360,8 +372,18 @@ fn choices_name_their_problems() {
     let none_hit = format!("--hit={}", hits("none"));
     let sea_hit = format!("--hit={}", steamer_sea());
     let mut cases: Vec<(String, MatchChoices, Arc<MatchRules>, Vec<String>)> = vec![
-        ("a ship the fleet has not", cli(&["--ship=ark"]), &standard, vec!["no ship called ark"]),
-        ("the menu's too", menu_of("ark", 6, ""), &standard, vec!["no ship called ark"]),
+        (
+            "a ship the fleet has not",
+            cli(&["--ship=ark"]),
+            &standard,
+            vec!["no ship called ark"],
+        ),
+        (
+            "the menu's too",
+            menu_of("ark", 6, ""),
+            &standard,
+            vec!["no ship called ark"],
+        ),
         (
             "a scenario not hers",
             cli(&["--ship=trawler", "--scenario=steamer_coast"]),
@@ -374,16 +396,36 @@ fn choices_name_their_problems() {
             &standard,
             vec!["none.json is not an IcebergHit"],
         ),
-        ("a hit no fixture is called", cli(&["--hit=iceberg"]), &standard, vec!["iceberg is not"]),
+        (
+            "a hit no fixture is called",
+            cli(&["--hit=iceberg"]),
+            &standard,
+            vec!["iceberg is not"],
+        ),
         (
             "a resource that is no hit",
             cli(&[&sea_hit]),
             &standard,
             vec!["steamer_open_sea.json is not an IcebergHit"],
         ),
-        ("a goal there is not", cli(&["--goal=tag"]), &standard, vec!["tag is no goal"]),
-        ("a seed that is no number", cli(&["--seed=abc"]), &standard, vec!["abc is not a whole number"]),
-        ("a negative seed", cli(&["--seed=-3"]), &standard, vec!["-3 is not a whole number"]),
+        (
+            "a goal there is not",
+            cli(&["--goal=tag"]),
+            &standard,
+            vec!["tag is no goal"],
+        ),
+        (
+            "a seed that is no number",
+            cli(&["--seed=abc"]),
+            &standard,
+            vec!["abc is not a whole number"],
+        ),
+        (
+            "a negative seed",
+            cli(&["--seed=-3"]),
+            &standard,
+            vec!["-3 is not a whole number"],
+        ),
         (
             "the menu's seed alike",
             menu_of("steamer", 5, "sixty"),
@@ -396,12 +438,21 @@ fn choices_name_their_problems() {
             &standard,
             vec!["steamer takes 1 to 8 seats, not 9"],
         ),
-        ("the bounds are the ship's data", cli(&["--seats=5"]), &narrow, vec!["takes 6 to 6 seats, not 5"]),
+        (
+            "the bounds are the ship's data",
+            cli(&["--seats=5"]),
+            &narrow,
+            vec!["takes 6 to 6 seats, not 5"],
+        ),
         (
             "every problem at once",
             cli(&["--ship=ark", "--seed=x", "--goal=tag"]),
             &standard,
-            vec!["no ship called ark", "tag is no goal", "x is not a whole number"],
+            vec![
+                "no ship called ark",
+                "tag is no goal",
+                "x is not a whole number",
+            ],
         ),
     ]
     .into_iter()
@@ -426,7 +477,12 @@ fn choices_name_their_problems() {
 
     for (what, mut choices, rules, said) in cases {
         let problems = choices.problems(&rules);
-        assert_eq!(problems.len(), said.len(), "{what}: {}", problems.join("; "));
+        assert_eq!(
+            problems.len(),
+            said.len(),
+            "{what}: {}",
+            problems.join("; ")
+        );
         for (problem, says) in problems.iter().zip(&said) {
             assert!(problem.contains(says.as_str()), "{what}: {problem}");
         }
@@ -471,7 +527,8 @@ fn the_same_choices_make_the_same_match() {
 #[test]
 fn the_data_hash_covers_the_bonuses_when_they_are_on() {
     let standard = rules("default");
-    let changes: Vec<(&str, fn(&mut BonusRules))> = vec![
+    type Change = fn(&mut BonusRules);
+    let changes: Vec<(&str, Change)> = vec![
         ("their numbers", |rules| rules.interval += 1.0),
         ("a kind's", |rules| {
             Arc::make_mut(&mut rules.kinds[0]).radius += 0.1;
