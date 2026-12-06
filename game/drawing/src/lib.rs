@@ -84,6 +84,7 @@ pub mod hull_drawing;
 pub mod hull_gear;
 pub mod hull_shape;
 pub mod hung_boats;
+pub mod ice_carving;
 pub mod iceberg;
 pub mod iceberg_planner;
 pub mod inner_pours;

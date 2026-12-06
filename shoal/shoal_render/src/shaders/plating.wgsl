@@ -16,6 +16,8 @@ struct Plated {
     rough: f32,
     // The ambient occlusion times this.
     ao: f32,
+    // Light added as it leaves (ice.wgsl's light through it).
+    glow: vec3<f32>,
 };
 
 // PCG's output permutation.
@@ -67,7 +69,7 @@ fn plate_line(d: f32, w: f32, foot: f32) -> f32 {
 // `normal` the face's own in the world. Nothing (a slope of 0, tone 1, ao 1) for a material
 // with none.
 fn plating_at(uv: vec2<f32>, normal: vec3<f32>) -> Plated {
-    var o = Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0);
+    var o = Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0));
     let scale = mat.uv_xform.xy;
     // How many metres a pixel spans along u and v (derivatives taken before any branch).
     let fw = fwidth(uv) / max(abs(scale), vec2<f32>(1e-6));
