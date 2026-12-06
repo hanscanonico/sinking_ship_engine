@@ -50,6 +50,18 @@ pub const ROOM_STEP: f64 = 1.5;
 pub trait Kit: Sync {
     /// Whether any model has a part of this name.
     fn has(&self, part: &str) -> bool;
+
+    /// The letters her signs are set in (Unity's `ModelKit.Letters`, C1's `SignFont`): None
+    /// where none are baked, and her doorways and her notices go unsigned.
+    fn letters(&self) -> Option<&crate::sign_font::SignFont> {
+        None
+    }
+
+    /// A room's name as the language played titles it on a sign (C6's `Language.Titled`): the
+    /// name as her data has it, unless the client says otherwise.
+    fn titled(&self, name: &str) -> String {
+        name.to_owned()
+    }
 }
 
 /// A kit that has every part: what a plan of her fittings is worked out with when no models

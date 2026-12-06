@@ -13,6 +13,7 @@ pub mod bodywork;
 pub mod cabin_fittings;
 pub mod cell_shapes;
 pub mod cornices;
+pub mod corridor_fittings;
 pub mod cover;
 pub mod deck_fittings;
 pub mod deck_furniture;
