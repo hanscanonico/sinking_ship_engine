@@ -14,9 +14,12 @@
 //! | [`session`] | `SessionPoints`, `SessionTally` |
 //! | [`replays`] | `ReplayStore`, `ReplaysMenu` |
 //! | [`match_arguments`] | `MatchArguments` (less the online flags) |
+//! | [`main_menu`], [`pause_menu`], [`credits`], [`code_slots`] | `MainMenu`, `PauseMenu`, `CreditsMenu` and `CreditsText`, `CodeSlots` |
 
 #![warn(missing_docs)]
 
+pub mod code_slots;
+pub mod credits;
 pub mod dial_text;
 pub mod feed_text;
 pub mod game_settings;
@@ -24,10 +27,12 @@ pub mod hud_text;
 pub mod keys;
 pub mod knockout_feed;
 pub mod language;
+pub mod main_menu;
 pub mod match_arguments;
 pub mod match_hud;
 pub mod match_results;
 pub mod menu_text;
+pub mod pause_menu;
 pub mod po_catalog;
 pub mod replays;
 pub mod results_text;
