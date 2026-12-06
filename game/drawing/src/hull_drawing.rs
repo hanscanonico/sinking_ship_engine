@@ -86,10 +86,12 @@ pub fn into(
             let aft_top = aft_line[aft_line.len() - 1].y;
             let fore_top = fore_line[fore_line.len() - 1].y;
             let shared = aft_top.min(fore_top);
-            let (under, aft_ring, fore_ring) =
-                rings(&below(aft_line, shared), &below(fore_line, shared), boot);
-            let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, 0.0);
-            let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, 0.0);
+            let (aft_below, fore_below) = (below(aft_line, shared), below(fore_line, shared));
+            let (under, aft_ring, fore_ring) = rings(&aft_below, &fore_below, boot);
+            let aft_from = -boot_girth(&aft_below, boot);
+            let fore_from = -boot_girth(&fore_below, boot);
+            let aft_skin = Skin::new(shape, side, station, aft, &aft_ring, aft_from);
+            let fore_skin = Skin::new(shape, side, station + 1, fore, &fore_ring, fore_from);
             loft(mesh, &aft_skin, &fore_skin, under);
             tops[side] = [
                 aft_skin.points[aft_ring.len() - 1],
@@ -98,7 +100,7 @@ pub fn into(
             let halfway = (aft + fore) * 0.5;
             if aft_top > shared + STEP {
                 let over = above(aft_line, shared);
-                let girth = length(&below(aft_line, shared));
+                let girth = length(&aft_below) - boot_girth(aft_line, boot);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station, aft, &over, girth),
@@ -109,7 +111,7 @@ pub fn into(
 
             if fore_top > shared + STEP {
                 let over = above(fore_line, shared);
-                let girth = length(&below(fore_line, shared));
+                let girth = length(&fore_below) - boot_girth(fore_line, boot);
                 loft(
                     mesh,
                     &Skin::new(shape, side, station + 1, halfway, &over, girth),
@@ -133,19 +135,17 @@ pub fn into(
     }
 
     // Flat across her stern, port to starboard, where she does not round in to a point
-    // there; open where her hull parted (HullShape.TornAft).
+    // there; open where her hull parted (HullShape.TornAft). Laid out across her and up from
+    // her boot line, as her sides are.
     let (bottom, starboard_ring, port_ring) = rings(&lines[0][0], &lines[1][0], boot);
     let mut point = 0;
     while point + 1 < starboard_ring.len() && !shape.torn_aft {
-        mesh.outdoors = true;
         let paint = if point < bottom {
             ShipPaint::HullBottom
         } else {
             ShipPaint::Hull
         };
-        mesh.sheet(
-            paint.index(),
-            ShipPaint::Ceiling.index(),
+        let [a, b, c, d] = [
             axes::point_of(stations[0], port_ring[point].y, port_ring[point].x),
             axes::point_of(
                 stations[0],
@@ -158,9 +158,13 @@ pub fn into(
                 starboard_ring[point + 1].x,
             ),
             axes::point_of(stations[0], port_ring[point + 1].y, port_ring[point + 1].x),
-            -BOW,
-        );
+        ];
+        let place = |p: Vec3| GVec2::new(p.z, p.y - boot as f32);
+        mesh.outdoors = true;
+        mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
+        mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
         mesh.outdoors = false;
+        mesh.quad(ShipPaint::Ceiling.index(), a, b, c, d, BOW);
         point += 1;
     }
 
@@ -171,7 +175,9 @@ pub fn into(
 /// each — square to the ring, and leaning as her breadth at that height changes from
 /// the station before to the one after, so her plating is shaded as one skin and not
 /// as the flats it is drawn in — and where each is on her paint: how far along her,
-/// and how far round her girth from her keel.
+/// and how far round her girth over her boot line (under it below 0), so her paint's
+/// strakes run round her bilge as her plates did and her boot line is at v = 0 on every
+/// ship (ADR 0026: the scum band along it).
 struct Skin {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
@@ -331,6 +337,11 @@ fn shares(one: &[Vec2], other: &[Vec2]) -> Vec<f64> {
     }
     shares.push(1.0);
     shares
+}
+
+/// How far round a side's line from its foot her boot line is: 0 where it starts over it.
+fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
+    length(&split(line, boot).0)
 }
 
 fn length(line: &[Vec2]) -> f64 {

@@ -22,9 +22,11 @@ fn with_common(body: &str) -> String {
 fn shaders_validate() {
     let pbr = format!(
         "{}
+{}
 {}",
         include_str!("../src/shaders/pbr.wgsl"),
-        include_str!("../src/shaders/lights.wgsl")
+        include_str!("../src/shaders/lights.wgsl"),
+        include_str!("../src/shaders/plating.wgsl")
     );
     check("pbr", &with_common(&pbr));
     check(

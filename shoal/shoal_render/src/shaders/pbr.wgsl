@@ -44,6 +44,11 @@ struct Material {
     emissive: vec4<f32>,          // rgb, w = alpha cutoff (0 = opaque)
     params: vec4<f32>,            // metallic, roughness, normal scale, occlusion strength
     uv_xform: vec4<f32>,          // scale xy, offset zw
+    // Riveted plate over it (plating.wgsl, ADR 0026): strake, seam, rows, rivet; length,
+    // frame, relief, weather; grime rgb, tide. A strake of 0 is none.
+    plate: vec4<f32>,
+    plate_run: vec4<f32>,
+    grime: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
@@ -144,15 +149,16 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base = base_s * mat.base_color;
     if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
+    let plated = plating_at(i.uv, normalize(i.normal));
     // A probe face has no SSAO of its own: the texture holds the last frame's.
     let ssao = select(
         textureSampleLevel(ssao_tex, ssao_sampler, i.clip.xy * g.screen.zw, 0.0).r,
         1.0,
         capturing(),
     );
-    let ao = mix(1.0, orm.r, mat.params.w) * ssao;
+    let ao = mix(1.0, orm.r, mat.params.w) * ssao * plated.ao;
     let soaked = wetness(i.wet, i.world.y);
-    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    let rough = clamp(mix(orm.g * mat.params.y + plated.rough, WET_ROUGHNESS, soaked), 0.045, 1.0);
     let metal = clamp(orm.b * mat.params.x, 0.0, 1.0);
 
     var n = normalize(i.normal);
@@ -161,7 +167,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let b = cross(n, t) * i.tangent.w;
     // Z rebuilt from XY, so two-channel (BC5) normal maps work as well as RGB ones.
     let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
-    let tn = vec3<f32>(nxy * mat.params.z, sqrt(max(1.0 - dot(nxy, nxy), 0.0)));
+    let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
+    let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
 
     let v = normalize(g.camera_pos.xyz - i.world);
@@ -174,7 +181,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let a = rough * rough;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let albedo = mix(base.rgb, base.rgb * base.rgb, soaked);
+    let painted = mix(base.rgb * plated.tone, mat.grime.rgb, plated.grime);
+    let albedo = mix(painted, painted * painted, soaked);
     let f0 = mix(vec3<f32>(0.04), albedo, metal);
     let diffuse_col = albedo * (1.0 - metal);
 
