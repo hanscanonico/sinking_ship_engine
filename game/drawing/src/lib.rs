@@ -7,19 +7,35 @@
 #![allow(clippy::needless_range_loop)]
 
 pub mod axes;
+pub mod boat_fittings;
 pub mod cell_shapes;
 pub mod cornices;
 pub mod cover;
+pub mod deck_fittings;
+pub mod deck_furniture;
 pub mod deckhead_beams;
+pub mod door_fittings;
 pub mod drawn_apart;
 pub mod eaves;
+pub mod fittings;
+pub mod furniture_fittings;
+pub mod furniture_kind;
+pub mod gear_fittings;
+pub mod hold_fittings;
 pub mod house_trim;
 pub mod hull_drawing;
 pub mod hull_shape;
+pub mod lamp_fittings;
+pub mod lower_fittings;
+pub mod machinery;
+pub mod machinery_fittings;
+pub mod mast_fittings;
 pub mod mesh_builder;
 pub mod mesh_share;
 pub mod neighbourhood;
 pub mod paint;
+pub mod port_fittings;
+pub mod room_furniture;
 pub mod room_kind;
 pub mod room_kinds;
 pub mod room_lining;
@@ -29,6 +45,8 @@ pub mod room_walls;
 pub mod sail_rig;
 pub mod shell_lining;
 pub mod ship_drawing;
+pub mod ship_fittings;
+pub mod vent_fittings;
 
 pub use mesh_builder::{Chunk, DrawVertex, MeshBuilder};
 pub use paint::{Finish, Lining, ShipPaint};
