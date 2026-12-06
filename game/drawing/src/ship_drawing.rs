@@ -267,8 +267,12 @@ pub fn body(
         );
         if run.stern {
             mesh.outdoors = true;
-            // Her stern's gear and her hull's (SternGear.Of(layout, shape)?.Draw(mesh),
-            // HullGear.Of(layout, shape)?.Draw(mesh)) are package C2's, drawn here once ported.
+            if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
+                gear.draw(mesh);
+            }
+            if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
+                gear.draw(mesh);
+            }
             let waterline = layout
                 .structure
                 .as_ref()

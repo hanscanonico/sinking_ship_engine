@@ -34,8 +34,9 @@ const fn family(name: &'static str, dress: fn(&mut Fittings), keeps: bool) -> Fa
 }
 
 /// Her families after her doors, in the order they are set down (those ported so far).
-pub const FAMILIES: [Family; 16] = [
+pub const FAMILIES: [Family; 17] = [
     family("PortFittings", crate::port_fittings::dress, true),
+    family("HullGear", crate::hull_gear::dress, false),
     family("MastFittings", crate::mast_fittings::dress, false),
     family("BoatFittings", crate::boat_fittings::dress, false),
     family("VentFittings", crate::vent_fittings::dress, false),
@@ -54,9 +55,8 @@ pub const FAMILIES: [Family; 16] = [
 ];
 
 /// Unity's families, in its order, that `FAMILIES` does not have yet.
-pub const TO_COME: [&str; 5] = [
+pub const TO_COME: [&str; 4] = [
     "StairFittings",
-    "HullGear",
     "SteamLines",
     "EngineGratings",
     "RigFittings",
