@@ -343,7 +343,7 @@ fn iteration_order_is_deterministic() {
             SpatialIndex::new(
                 Rect2::from_xywh(0.0, 0.0, 30.0, 10.0),
                 2.0,
-                Vec2::new(f64::NEG_INFINITY, f64::INFINITY),
+                Vec2::ZERO,
                 f64::INFINITY,
                 f64::INFINITY,
             )
@@ -450,7 +450,7 @@ fn body_crossing_cells_is_found_from_both() {
     let mut index = SpatialIndex::new(
         Rect2::from_xywh(0.0, 0.0, 10.0, 10.0),
         2.0,
-        Vec2::new(everywhere.0, everywhere.1),
+        Vec2::ZERO,
         f64::INFINITY,
         f64::INFINITY,
     );
