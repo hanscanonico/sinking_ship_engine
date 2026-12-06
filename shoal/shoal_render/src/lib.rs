@@ -1,7 +1,8 @@
-//! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, cascaded sun
-//! shadows, an analytic sky with SH ambient, height fog, and instanced draws batched by
+//! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, FXAA, cascaded
+//! sun shadows, an analytic sky with SH ambient, height fog, and instanced draws batched by
 //! material and mesh.
 
+mod antialias;
 pub mod camera;
 mod cull;
 mod exposure;
@@ -20,6 +21,7 @@ mod ssao;
 mod targets;
 mod upload;
 
+pub use antialias::Antialias;
 pub use camera::Camera;
 pub use exposure::{ev100_to_exposure, Exposure};
 pub use gpu::{GpuContext, GpuInfo};
@@ -357,6 +359,9 @@ pub struct Renderer {
     pub ssao: SsaoSettings,
     /// The camera's exposure (ADR 0002).
     pub exposure: Exposure,
+    /// The anti-aliasing after the tonemap, read every frame.
+    pub antialias: Antialias,
+    fxaa: antialias::Fxaa,
     exposure_gpu: exposure::ExposureGpu,
     lights_gpu: lights::LightsGpu,
     probe_gpu: probe::ProbeGpu,
@@ -1032,6 +1037,7 @@ impl Renderer {
         );
 
         let ssao_gpu = ssao::Ssao::new(device, &globals, &targets.depth_view, width, height);
+        let fxaa = antialias::Fxaa::new(device, output_format, width, height);
         let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
         let lights_gpu = lights::LightsGpu::new(device, &instances);
         let probe_gpu = probe::ProbeGpu::new(device);
@@ -1097,6 +1103,8 @@ impl Renderer {
             ssao_gpu,
             ssao: SsaoSettings::default(),
             exposure: Exposure::default(),
+            antialias: Antialias::default(),
+            fxaa,
             exposure_gpu,
             lights_gpu,
             probe_gpu,
@@ -1342,6 +1350,7 @@ impl Renderer {
             &self.linear_clamp,
             &self.post,
         );
+        self.fxaa.resize(device, width, height);
         self.ssao_gpu.resize(
             device,
             &self.globals,
@@ -2077,7 +2086,8 @@ impl Renderer {
         a.vertices == b.vertices && a.indices == b.indices
     }
 
-    /// Exposure metering, bloom and the tonemap to `output`, once the HDR target is drawn.
+    /// Exposure metering, bloom, the tonemap and the anti-aliasing to `output`, once the HDR
+    /// target is drawn.
     fn encode_tail(&mut self, enc: &mut wgpu::CommandEncoder, output: &wgpu::TextureView, dt: f32) {
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt);
@@ -2125,11 +2135,13 @@ impl Renderer {
             pass.draw(0..3, 0..1);
         }
 
-        // Tonemap to the output.
+        // Tonemap to the output, or to FXAA's target and FXAA from there to the output.
+        let fxaa = self.antialias == Antialias::Fxaa;
+        let tonemapped = if fxaa { &self.fxaa.ldr_view } else { output };
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("tonemap"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                view: output,
+                view: tonemapped,
                 resolve_target: None,
                 depth_slice: None,
                 ops: wgpu::Operations {
@@ -2142,6 +2154,10 @@ impl Renderer {
         pass.set_pipeline(&self.tonemap_pipeline);
         pass.set_bind_group(0, &self.tonemap_bind_group, &[]);
         pass.draw(0..3, 0..1);
+        drop(pass);
+        if fxaa {
+            self.fxaa.encode(enc, output);
+        }
     }
 
     /// Record a frame to `output`: its command buffers, to submit in this order, and its
@@ -2191,8 +2207,8 @@ impl Renderer {
                 .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
         }
         mark("sprites");
-        // The tail (exposure, bloom, tonemap) is cheap and writes the meter's state: recorded
-        // here, before the passes borrow the renderer, and submitted after them.
+        // The tail (exposure, bloom, tonemap, FXAA) is cheap and writes the meter's state:
+        // recorded here, before the passes borrow the renderer, and submitted after them.
         let mut tail = self
             .ctx
             .device

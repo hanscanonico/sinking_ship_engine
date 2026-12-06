@@ -1,6 +1,32 @@
-//! Every shader parses and validates on the CPU (naga), without opening a GPU.
+//! Every shader parses and validates on the CPU (naga), without opening a GPU, put together
+//! from its files as the renderer puts it together; and no file in `src/shaders` is left out.
+
+use std::path::{Path, PathBuf};
 
 use wgpu::naga;
+
+/// Each module the renderer makes: its name and its files, in the order they are joined.
+/// `common.wgsl` first where the renderer prepends it (see `shader` in lib.rs).
+const MODULES: &[(&str, &[&str])] = &[
+    ("pbr", &["common", "pbr", "lights"]),
+    ("pbr skinned", &["common", "pbr", "lights", "skin_pbr"]),
+    ("sprites", &["common", "sprites", "lights"]),
+    ("ssao", &["common", "ssao"]),
+    ("sky", &["common", "sky"]),
+    ("ocean", &["common", "ocean"]),
+    ("skin shadow", &["skin_shadow"]),
+    ("clusters", &["clusters"]),
+    ("exposure", &["exposure"]),
+    ("shadow", &["shadow"]),
+    ("tonemap", &["tonemap"]),
+    ("fxaa", &["fxaa"]),
+    ("bloom", &["bloom"]),
+    ("probe filter", &["probe_filter"]),
+];
+
+fn shaders_dir() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shaders")
+}
 
 fn check(name: &str, src: &str) {
     let module = naga::front::wgsl::parse_str(src)
@@ -10,51 +36,38 @@ fn check(name: &str, src: &str) {
         naga::valid::Capabilities::all(),
     )
     .validate(&module)
-    .unwrap_or_else(|e| panic!("{name}: {e:?}"));
-}
-
-/// The renderer prepends common.wgsl to these (see `shader` in lib.rs).
-fn with_common(body: &str) -> String {
-    format!("{}\n{}", include_str!("../src/shaders/common.wgsl"), body)
+    .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(src)));
 }
 
 #[test]
 fn shaders_validate() {
-    let pbr = format!(
-        "{}
-{}",
-        include_str!("../src/shaders/pbr.wgsl"),
-        include_str!("../src/shaders/lights.wgsl")
-    );
-    check("pbr", &with_common(&pbr));
-    check(
-        "pbr skinned",
-        &with_common(&format!(
-            "{pbr}
-{}",
-            include_str!("../src/shaders/skin_pbr.wgsl")
-        )),
-    );
-    check(
-        "ssao",
-        &with_common(include_str!("../src/shaders/ssao.wgsl")),
-    );
-    check(
-        "skin shadow",
-        include_str!("../src/shaders/skin_shadow.wgsl"),
-    );
-    check("clusters", include_str!("../src/shaders/clusters.wgsl"));
-    check("exposure", include_str!("../src/shaders/exposure.wgsl"));
-    check("sky", &with_common(include_str!("../src/shaders/sky.wgsl")));
-    check(
-        "ocean",
-        &with_common(include_str!("../src/shaders/ocean.wgsl")),
-    );
-    check("shadow", include_str!("../src/shaders/shadow.wgsl"));
-    check("tonemap", include_str!("../src/shaders/tonemap.wgsl"));
-    check("bloom", include_str!("../src/shaders/bloom.wgsl"));
-    check(
-        "probe filter",
-        include_str!("../src/shaders/probe_filter.wgsl"),
-    );
+    for (name, files) in MODULES {
+        let src: Vec<String> = files
+            .iter()
+            .map(|f| {
+                let path = shaders_dir().join(format!("{f}.wgsl"));
+                std::fs::read_to_string(&path)
+                    .unwrap_or_else(|e| panic!("{name}: {}: {e}", path.display()))
+            })
+            .collect();
+        check(name, &src.join("\n"));
+    }
+}
+
+#[test]
+fn every_shader_file_is_validated() {
+    let mut missing = Vec::new();
+    for entry in std::fs::read_dir(shaders_dir()).expect("src/shaders") {
+        let path = entry.expect("entry").path();
+        if path.extension().is_some_and(|e| e == "wgsl") {
+            let stem = path.file_stem().unwrap().to_string_lossy().into_owned();
+            if !MODULES
+                .iter()
+                .any(|(_, files)| files.contains(&stem.as_str()))
+            {
+                missing.push(stem);
+            }
+        }
+    }
+    assert!(missing.is_empty(), "not in MODULES: {missing:?}");
 }
