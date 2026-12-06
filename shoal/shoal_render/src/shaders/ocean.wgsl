@@ -206,7 +206,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(1.0 - nv_seen, 5.0);
-    let reflection = sky_radiance(normalize(r));
+    let reflection = sky_with_clouds(normalize(r));
 
     // Light leaving the water from under its surface: the deep colour lit by the sky and the
     // sun, turning towards the scatter colour as the view grazes (its light comes from nearer
@@ -215,8 +215,9 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let sun_up = max(l.y, 0.0);
     let sky_irr = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0));
     let turbid = 0.2 * (1.0 - nv) * (1.0 - nv) + 0.3 * exp(-behind / 3.0);
-    var body = mix(ocean.deep.rgb, ocean.shallow.rgb * 0.3, turbid)
-        * (sky_irr + g.sun_color.rgb * sun_up * 0.47) / PI;
+    let tint = mix(ocean.deep.rgb, ocean.shallow.rgb * 0.3, turbid);
+    let body_sun = tint * g.sun_color.rgb * (sun_up * 0.47 / PI);
+    var body = tint * sky_irr / PI + body_sun;
     // The sun through the thin top of a wave: looking towards it, a crest standing over the
     // mean level glows in the scatter colour (forward scattering), the more the higher it
     // stands over the swell's height. It leaves by the share the reflection does not take.
@@ -235,6 +236,10 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let spec = g.sun_color.rgb * ggx * vis * f_sun * nl;
 
     var col = mix(body, reflection, fresnel) + spec;
+    // In a cloud's shadow the sun's share of the sea dims: its glitter, and its light in the water
+    // (the body's all but its ambient).
+    let shade = 1.0 - cloud_sun_shadow(i.world);
+    col -= (spec + body_sun * (1.0 - fresnel)) * shade;
 
     // Foam lying on the sea in patches: pale water under it, and its surface foam.
     let lying = patch_foam(i.rest);

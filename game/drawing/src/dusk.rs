@@ -54,6 +54,12 @@ pub const HAZE_SPAN: f64 = 30.0;
 /// The afternoon's haze (SceneAuthoring's fog mean free path), in metres.
 pub const AFTERNOON_HAZE: f64 = 9000.0;
 
+/// How much of the sky the clouds cover (Shoal's `Lighting::cloud_cover`, 0 clear to 1
+/// overcast): the afternoon's scattered fair-weather cumulus of a cold North Atlantic sky, and
+/// the dusk's more of them, closing in as the light goes.
+pub const AFTERNOON_CLOUDS: f32 = 0.4;
+pub const DUSK_CLOUDS: (f32, f32) = (0.5, 0.65);
+
 /// The open air's exposure limits, EV100, in the afternoon and at dusk (SceneAuthoring's
 /// volumes); and the indoors' (MatchView lays it over as far as the eye is inside her).
 pub const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
@@ -145,6 +151,8 @@ pub struct Sky {
     pub haze_metres: f64,
     /// The open air's automatic exposure limits, EV100.
     pub exposure_ev100: (f32, f32),
+    /// How much of the sky the clouds cover, 0 clear to 1 overcast.
+    pub cloud_cover: f32,
     /// The gloom (0 in the afternoon).
     pub gloom: f64,
 }
@@ -160,6 +168,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             sun_lux: SUN_LUX,
             haze_metres: AFTERNOON_HAZE,
             exposure_ev100: AFTERNOON_EXPOSURE,
+            cloud_cover: AFTERNOON_CLOUDS,
             gloom: 0.0,
         },
         TimeOfDay::Dusk => {
@@ -170,6 +179,8 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
                 sun_lux: SUN_LUX,
                 haze_metres: length.map_or(HAZE_METRES, haze_for),
                 exposure_ev100: DUSK_EXPOSURE,
+                cloud_cover: DUSK_CLOUDS.0
+                    + (DUSK_CLOUDS.1 - DUSK_CLOUDS.0) * (gloom / GLOOM).clamp(0.0, 1.0) as f32,
                 gloom,
             }
         }

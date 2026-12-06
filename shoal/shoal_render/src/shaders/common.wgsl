@@ -14,6 +14,7 @@ struct Globals {
     cascade_splits: vec4<f32>,  // view-space far distance of each cascade
     shadow_params: vec4<f32>,   // x = 1/shadow map size, y = normal bias (m), z = cascade count, w = debug
     screen: vec4<f32>,          // x = width, y = height, z = 1/width, w = 1/height
+    clouds: vec4<f32>,          // x = cover (0 none, 1 overcast), y = optical thickness of the thickest, z = layer height (m), w = wind (m/s)
 };
 
 @group(0) @binding(0) var<uniform> g: Globals;
@@ -83,6 +84,158 @@ fn sun_disk(dir: vec3<f32>) -> vec3<f32> {
     let r = g.sun_dir.w;
     let edge = smoothstep(cos(r * 1.2), cos(r), cos_t);
     return g.sun_color.rgb * edge * 40.0;
+}
+
+// The cloud layer: fair-weather cumulus and stratocumulus on a flat layer `g.clouds.z` metres
+// up. One ray-plane hit per pixel; its density a value-noise fbm cut by the cover; lit by the
+// sun through what lies toward it (Beer for the single scattering, a diffuse transmission for
+// the multiple, a powder term) and by the sky above it. A function of the match clock only, so
+// a shot is the same at the same moment. `sky_radiance` stays cloudless: the fog's inscatter
+// and the SH irradiance see the clear sky (a cloud's mean light is about the sky's it hides).
+
+// The width of the layer's largest octave, metres.
+const CLOUD_SCALE: f32 = 1700.0;
+// How far off the layer has faded to 1/e into the horizon's haze, metres.
+const CLOUD_HAZE: f32 = 24000.0;
+// How deep the layer is, metres: how far across it the sun's light comes in from the side.
+const CLOUD_DEPTH: f32 = 350.0;
+// The way the wind carries the layer (and across it, the way its small octaves boil).
+const CLOUD_WIND: vec2<f32> = vec2<f32>(0.83, 0.56);
+
+// A hash of a lattice point to [0, 1): integer only, the same on every GPU.
+fn cloud_hash(i: vec2<i32>) -> f32 {
+    var h = (bitcast<u32>(i.x) * 0x8da6b343u) ^ (bitcast<u32>(i.y) * 0xd8163841u);
+    h = (h ^ (h >> 16u)) * 0x7feb352du;
+    h = (h ^ (h >> 15u)) * 0x846ca68bu;
+    h = h ^ (h >> 16u);
+    return f32(h >> 8u) * (1.0 / 16777216.0);
+}
+
+// Value noise in [0, 1], quintic between lattice points (no creases on the cloud's slopes).
+fn cloud_noise(p: vec2<f32>) -> f32 {
+    let fl = floor(p);
+    let i = vec2<i32>(fl);
+    let f = p - fl;
+    let u = f * f * f * (f * (f * 6.0 - 15.0) + 10.0);
+    let a = cloud_hash(i);
+    let b = cloud_hash(i + vec2<i32>(1, 0));
+    let c = cloud_hash(i + vec2<i32>(0, 1));
+    let d = cloud_hash(i + vec2<i32>(1, 1));
+    return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// `octaves` of value noise, each half the last and turned, in [0, 1]. `foot` is a pixel's
+// footprint in the noise's units: an octave finer than a couple of pixels gives its mean
+// instead of aliasing at grazing angles. `boil` shifts each smaller octave a little further.
+fn cloud_fbm(p_in: vec2<f32>, octaves: u32, foot: f32, boil: vec2<f32>) -> f32 {
+    // Twice the size and turned 37 degrees, so no two octaves share a lattice.
+    let turn = mat2x2<f32>(1.6, 1.2, -1.2, 1.6);
+    var p = p_in;
+    var amp = 0.5;
+    var freq = 1.0;
+    var sum = 0.0;
+    var total = 0.0;
+    for (var o = 0u; o < octaves; o = o + 1u) {
+        let keep = 1.0 - smoothstep(0.25, 0.5, foot * freq);
+        if (keep > 0.0) {
+            sum += amp * mix(0.5, cloud_noise(p), keep);
+        } else {
+            sum += amp * 0.5;
+        }
+        total += amp;
+        p = turn * p + boil;
+        freq *= 2.0;
+        amp *= 0.5;
+    }
+    return sum / total;
+}
+
+// How dense the layer is at a point of it (world xz), 0 clear to 1 its thickest; `foot` the
+// footprint (m) the density is averaged over.
+fn cloud_density(xz: vec2<f32>, octaves: u32, foot: f32) -> f32 {
+    let t = g.camera_pos.w;
+    let p = (xz - CLOUD_WIND * (g.clouds.w * t)) / CLOUD_SCALE;
+    let boil = vec2<f32>(-CLOUD_WIND.y, CLOUD_WIND.x) * (t * 0.002);
+    var n = cloud_fbm(p, octaves, foot / CLOUD_SCALE, boil);
+    // Fields of cloud and clear lanes between them, some ten kilometres across.
+    n += (cloud_noise(p * 0.17 + vec2<f32>(5.3, 1.7)) - 0.5) * 0.16;
+    // The noise spreads about 0.14 round 0.5: this cut leaves about `cover` of the sky under
+    // cloud (a little more under its thin edges, a little less under its thick), soft over
+    // about one spread.
+    let cut = 0.5 + (0.5 - g.clouds.x) * 0.36;
+    return smoothstep(cut - 0.02, cut + 0.16, n);
+}
+
+// Henyey-Greenstein phase, per steradian, for an asymmetry `k`.
+fn cloud_hg(cos_t: f32, k: f32) -> f32 {
+    let k2 = k * k;
+    return (1.0 - k2) / (4.0 * PI * pow(max(1.0 + k2 - 2.0 * k * cos_t, 1e-4), 1.5));
+}
+
+// The angle one pixel spans, radians (the 70 degree lens the game sees through).
+fn cloud_pixel() -> f32 {
+    return 1.4 * g.screen.w;
+}
+
+// The cloud layer seen from the eye along `dir`: rgb the light it sends to the eye, a how much
+// of the sky behind shows through. `blur` is the angle a pixel spans, radians.
+fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
+    let clear = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    let dir = normalize(dir_in);
+    let rise = g.clouds.z - g.camera_pos.y;
+    // Nothing below the horizon, and nothing seen from above the layer.
+    if (g.clouds.x <= 0.0 || dir.y < 0.01 || rise <= 0.0) { return clear; }
+    let dist = rise / dir.y;
+    // Far off, the layer fades into the horizon's haze before its clouds shrink under a pixel.
+    let fade = exp(-dist / CLOUD_HAZE) * smoothstep(0.01, 0.07, dir.y);
+    if (fade < 0.004) { return clear; }
+    let hit = g.camera_pos.xz + dir.xz * dist;
+    // A grazing look stretches the pixel along the layer.
+    let d = cloud_density(hit, 5u, dist * blur / sqrt(dir.y));
+    if (d <= 0.0) { return clear; }
+
+    let sun = normalize(g.sun_dir.xyz);
+    let thick = g.clouds.y;
+    // What lies between this patch and the sun: itself, and the layer toward the sun (the low
+    // sun comes in from the side, so the sides facing it are lit and the far sides are not).
+    let across = sun.xz / max(sun.y, 0.12) * CLOUD_DEPTH;
+    let d1 = cloud_density(hit + across * 0.5, 3u, 150.0);
+    let d2 = cloud_density(hit + across, 3u, 300.0);
+    let tau_sun = thick * (0.4 * d + 0.35 * d1 + 0.25 * d2);
+    // The eye looks into its base: a third of the column, more at a slant.
+    let tau_view = thick * d * 0.3 * min(1.0 / dir.y, 3.0);
+    let alpha = (1.0 - exp(-tau_view)) * fade;
+
+    let cos_t = dot(dir, sun);
+    // Single scattering, mostly forward: the silver lining of thin cloud round the sun.
+    let phase = 0.75 * cloud_hg(cos_t, 0.65) + 0.25 * cloud_hg(cos_t, -0.2);
+    let single = phase * exp(-tau_sun);
+    // Multiple scattering: a cloud passes on much more of the sun than Beer says, diffusely,
+    // less as it thickens; the powder term darkens its thin edges seen away from the sun.
+    let powder = mix(1.0 - exp(-2.0 * tau_view), 1.0, 0.5 + 0.5 * cos_t);
+    let multi = (0.7 * max(sun.y, 0.0) + 0.08) / PI / (1.0 + 0.15 * tau_sun) * powder;
+    // The sky above lights its underside, less where it is thickest, and whiter for the cloud.
+    var sky = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)) / PI;
+    sky = mix(sky, vec3<f32>(dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.4) * mix(1.0, 0.45, d);
+    let light = g.sun_color.rgb * (single + multi) * 0.9 + sky;
+    return vec4<f32>(light * alpha, 1.0 - alpha);
+}
+
+// The sky behind everything with its clouds in front, for what sees the sky by reflection (the
+// sea): its clouds a little blurred, as a rippled mirror shows them.
+fn sky_with_clouds(dir: vec3<f32>) -> vec3<f32> {
+    let c = cloud_layer(dir, 3.0 * cloud_pixel());
+    return sky_radiance(dir) * c.a + c.rgb;
+}
+
+// How much of the sun reaches `p` (world, under the layer) past the clouds: their shadow, large
+// and soft, from the layer's coarse octaves where the ray to the sun crosses it.
+fn cloud_sun_shadow(p: vec3<f32>) -> f32 {
+    let sun = normalize(g.sun_dir.xyz);
+    if (g.clouds.x <= 0.0 || sun.y <= 0.02) { return 1.0; }
+    let hit = p.xz + sun.xz * ((g.clouds.z - p.y) / sun.y);
+    let d = cloud_density(hit, 3u, 250.0);
+    return 1.0 / (1.0 + 0.15 * g.clouds.y * d);
 }
 
 fn sh_irradiance(n: vec3<f32>) -> vec3<f32> {
