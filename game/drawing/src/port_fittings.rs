@@ -10,10 +10,13 @@
 //! (`breaks`, Unity's `BrokenGlass.Breaks`), at its place, its broken look is set down apart
 //! under the opening's name, for BrokenGlass to show; a pane seen from the open air with a
 //! room behind it is set down again apart under its cell's key (`lit_key`, Unity's
-//! `LitPanes.Key`), for LitPanes to light. `ports` is `house_trim::ports`.
+//! `LitPanes.Key`), for LitPanes to light. `ports` is `house_trim::ports`. A house's face her
+//! data sets no light in has a row of windows dressed the same (`house_trim::windows`, ADR
+//! 0038).
 
 use crate::axes;
 use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};
+use crate::house_trim;
 use crate::hull_shape::HullShape;
 use crate::paint::Finish;
 use glam::{Mat4, Vec3 as GVec3};
@@ -21,6 +24,7 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
@@ -105,6 +109,41 @@ pub fn dress(fittings: &mut Fittings) {
                 }
             }
         }
+    }
+    house_windows(fittings, &structure, &cells);
+}
+
+/// The windows of each house's face her data sets no light in (`house_trim::windows`, ADR
+/// 0038), dressed as hers are.
+fn house_windows(fittings: &mut Fittings, structure: &ShipStructure, cells: &CellMap) {
+    let Some(indoors) = fittings.indoors() else {
+        return;
+    };
+    let layout = fittings.layout();
+    let lights = house_trim::PortLights::new(Some(structure));
+    let mut made = Vec::new();
+    for (index, wall) in layout.blockers.iter().enumerate() {
+        for face in house_trim::faces(wall, Some(&*indoors)) {
+            let lit = house_trim::ports_in(&face, &lights);
+            for (count, along) in house_trim::windows(&face, &lit).into_iter().enumerate() {
+                let name = format!("house window {index} {} {count}", face.side);
+                made.push((
+                    house_trim::window_opening(&face, along, name),
+                    index,
+                    face.along_x,
+                ));
+            }
+        }
+    }
+    for (opening, index, along_x) in made {
+        on_a_wall(
+            fittings,
+            cells,
+            &opening,
+            &layout.blockers[index],
+            along_x,
+            false,
+        );
     }
 }
 

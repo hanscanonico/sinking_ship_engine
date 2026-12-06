@@ -16,8 +16,13 @@ struct Plated {
     rough: f32,
     // The ambient occlusion times this.
     ao: f32,
-    // Light added as it leaves (ice.wgsl's light through it).
+    // Light added as it leaves (ice.wgsl's light through it, a livery's lit ports).
     glow: vec3<f32>,
+    // A colour its picture is painted in instead of the material's (rgb), and how much (a): a
+    // livery's (livery.wgsl).
+    paint: vec4<f32>,
+    // A roughness and a metalness taken instead of the paint's (x, y), and how much (z).
+    finish: vec3<f32>,
 };
 
 // PCG's output permutation.
@@ -65,11 +70,16 @@ fn plate_line(d: f32, w: f32, foot: f32) -> f32 {
     return clamp(1.0 - abs(d) / span, 0.0, 1.0) * (w / span);
 }
 
-// The material's plating at a fragment: `uv` as the vertex stage passes it (scaled and offset),
-// `normal` the face's own in the world. Nothing (a slope of 0, tone 1, ao 1) for a material
-// with none.
-fn plating_at(uv: vec2<f32>, normal: vec3<f32>) -> Plated {
-    var o = Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0));
+// Nothing laid over a material: a slope of 0, tone 1, ao 1, its own paint.
+fn plated_none() -> Plated {
+    return Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0));
+}
+
+// The material's plating at a fragment, and its livery over it where it has one: `uv` as the
+// vertex stage passes it (scaled and offset), `normal` the face's own in the world, `hand` its
+// tangent's handedness (the way `u` runs seen from outside). Nothing for a material with none.
+fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
+    var o = plated_none();
     let scale = mat.uv_xform.xy;
     // How many metres a pixel spans along u and v (derivatives taken before any branch).
     let fw = fwidth(uv) / max(abs(scale), vec2<f32>(1e-6));
@@ -176,8 +186,13 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>) -> Plated {
 
     o.slope = slope;
     o.tone = tone;
-    o.grime = clamp(grime, 0.0, 1.0);
+    o.grime = grime;
     o.rough = rough;
     o.ao = clamp(ao, 0.0, 1.0);
+    // Her livery over it (ADR 0038), on a uniform branch.
+    if (mat.livery[1].w > 0.0) {
+        livery_over(p, fw, hand, upright, r1, &o);
+    }
+    o.grime = clamp(o.grime, 0.0, 1.0);
     return o;
 }

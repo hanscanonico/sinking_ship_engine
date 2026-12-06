@@ -22,14 +22,24 @@
 //! which are her seams, butts and frames, each plate its own, grime streaked down from the
 //! seams, a scum band at her boot line. Her shell's tile is laid wider than Unity's for it.
 //!
+//! Each ship wears her own livery over them (`drawing::livery`, ADR 0038): her type's tints
+//! where they differ from Unity's, her plate weathered as she is worn (`dressed`), and on her
+//! shell's two paints Shoal's `Livery`: her bands, ports, name, draft marks and rust.
+//!
 //! [`PaintTextures::load`] reads (baking first whatever is missing, ADR 0003) the textures on
-//! any thread; [`materials`] uploads them once and makes a material to each paint.
+//! any thread; [`upload`] uploads them once; [`ship_materials`] makes a material to each paint
+//! for the ship dressed.
 
+use drawing::livery::{ShipLivery, Srgb};
 use drawing::ShipPaint;
 use glam::{Vec3, Vec4};
 use shoal_asset::bake::{self, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
-use shoal_render::{MaterialDesc, MaterialHandle, Plating, Renderer};
+use shoal_render::{
+    Band, DraftMarks, Letters, Livery, MaterialDesc, MaterialHandle, Plating, PortRow, Renderer,
+    TextureHandle, PORT_ROWS, UP_TO_THE_SKY,
+};
+use sim::sinking::ship_power::Power;
 use std::path::PathBuf;
 
 /// A paint's look, as its `.mat` has it.
@@ -288,27 +298,179 @@ impl PaintTextures {
     }
 }
 
+/// The paints' textures on the GPU, each once: kept from ship to ship.
+pub struct Uploaded {
+    handles: Vec<TextureHandle>,
+    of: Vec<[usize; 3]>,
+}
+
+/// The paints' textures uploaded, each once. On the render thread.
+pub fn upload(r: &mut Renderer, textures: &PaintTextures) -> Uploaded {
+    Uploaded {
+        handles: textures
+            .textures
+            .iter()
+            .map(|t| bake::upload_texture(t, r))
+            .collect(),
+        of: textures.of.clone(),
+    }
+}
+
 /// The paints' textures uploaded, each once, and a material made to each paint, in
-/// `ShipPaint`'s order. On the render thread.
+/// `ShipPaint`'s order, no livery over them. On the render thread.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn materials(r: &mut Renderer, textures: &PaintTextures) -> Vec<MaterialHandle> {
-    let handles: Vec<_> = textures
-        .textures
-        .iter()
-        .map(|t| bake::upload_texture(t, r))
-        .collect();
+    let uploaded = upload(r, textures);
+    ship_materials(r, &uploaded, None)
+}
+
+/// A material made to each paint for a ship, in `ShipPaint`'s order: her livery over them
+/// where she has one (`dressed`). On the render thread.
+pub fn ship_materials(
+    r: &mut Renderer,
+    uploaded: &Uploaded,
+    livery: Option<&ShipLivery>,
+) -> Vec<MaterialHandle> {
     ShipPaint::ALL
         .iter()
-        .zip(&textures.of)
+        .zip(&uploaded.of)
         .map(|(&paint, &[base, normal, orm])| {
             r.add_material(&MaterialDesc {
-                base_color_tex: Some(handles[base]),
-                normal_tex: Some(handles[normal]),
-                orm_tex: Some(handles[orm]),
-                ..desc(paint)
+                base_color_tex: Some(uploaded.handles[base]),
+                normal_tex: Some(uploaded.handles[normal]),
+                orm_tex: Some(uploaded.handles[orm]),
+                ..dressed(paint, desc(paint), livery)
             })
         })
         .collect()
 }
+
+/// How her plate's weathering grows with her age (`Scheme::age`): so much at none, and so
+/// much more for each unit of it. A liner new from her builders (0.25) a little under Unity's,
+/// a working ship (1) half as much again, the trawler (1.7) nearly twice.
+pub const WEATHER_NEW: f32 = 0.6;
+pub const WEATHER_PER_AGE: f32 = 0.6;
+
+/// Rust's colour on her paint, sRGB.
+pub const RUST: Srgb = [0.54, 0.31, 0.17];
+
+/// A lit room's light through a port of her shell, seen from outside: as her lit panes'
+/// (`lit_panes`), in nits, once the day has gone.
+pub fn port_glow() -> Vec3 {
+    shoal_render::kelvin(drawing::ship_lamps::KELVIN)
+        * drawing::lit_panes::LINING
+        * drawing::lit_panes::NITS
+}
+
+/// A paint's material as her livery has it: her type's tint over Unity's, her plate weathered
+/// as she is worn, and on her shell's paints (her topsides and bottom) Shoal's `Livery`.
+pub fn dressed(paint: ShipPaint, mut d: MaterialDesc, livery: Option<&ShipLivery>) -> MaterialDesc {
+    let Some(livery) = livery else {
+        return d;
+    };
+    let scheme = &livery.scheme;
+    let tint = match paint {
+        ShipPaint::Hull => scheme.hull,
+        ShipPaint::HullBottom => scheme.bottom,
+        ShipPaint::House => scheme.house,
+        ShipPaint::Funnel => scheme.funnel,
+        ShipPaint::FunnelTop => scheme.funnel_top,
+        _ => None,
+    };
+    if let Some(tint) = tint {
+        let [r, g, b] = tint.map(linear);
+        d.base_color = Vec4::new(r, g, b, 1.0);
+    }
+    if let Some(plating) = d.plating.as_mut() {
+        plating.weather *= WEATHER_NEW + WEATHER_PER_AGE * scheme.age;
+    }
+    if matches!(paint, ShipPaint::Hull | ShipPaint::HullBottom) {
+        d.livery = Some(shoal_livery(livery));
+    }
+    d
+}
+
+fn linear3(srgb: Srgb) -> Vec3 {
+    Vec3::from(srgb.map(linear))
+}
+
+/// Her livery as Shoal lays it over her shell's paint: her last three bands (her sheer line
+/// over the rest), her first PORT_ROWS rows of ports, her lettering and draft marks, unlit.
+pub fn shoal_livery(livery: &ShipLivery) -> Livery {
+    let mut bands = [Band::NONE; 3];
+    let from = livery.bands.len().saturating_sub(3);
+    for (slot, band) in bands.iter_mut().zip(&livery.bands[from..]) {
+        *slot = Band {
+            from: band.from,
+            to: band.to.min(UP_TO_THE_SKY),
+            colour: linear3(band.colour),
+        };
+    }
+    let row = |r: &drawing::livery::Row| PortRow {
+        v: r.v,
+        from: r.from,
+        to: r.to,
+        pitch: r.pitch,
+        near: r.near,
+    };
+    let mut ports = [PortRow::NONE; PORT_ROWS];
+    for (slot, r) in ports.iter_mut().zip(&livery.ports) {
+        *slot = row(r);
+    }
+    let letters = |l: &Option<drawing::livery::Lettered>| {
+        l.as_ref().map_or(Letters::NONE, |l| {
+            Letters::new(&l.words, l.at, l.foot, l.height)
+        })
+    };
+    Livery {
+        bands,
+        age: livery.scheme.age,
+        rust: linear3(RUST),
+        ports,
+        port_radius: livery.port_radius,
+        port_rim: livery.port_rim,
+        glow: port_glow(),
+        lit: 0.0,
+        hawse: livery.hawse.unwrap_or([0.0; 3]),
+        scuppers: livery.scuppers.as_ref().map_or(PortRow::NONE, row),
+        bow: letters(&livery.bow),
+        stern: letters(&livery.stern),
+        port_of: letters(&livery.port_of),
+        lettering: linear3(livery.scheme.lettering),
+        draft: livery.draft.map(|d| DraftMarks {
+            fore: d.fore,
+            aft: d.aft,
+            keel: d.keel,
+            top: d.top,
+            colour: linear3(drawing::livery::DRAFT_WHITE),
+        }),
+    }
+}
+
+/// How much of a lit room's light shows through her ports from outside: as her lit panes
+/// glow (`lit_panes::glow`, none by day), on the share of her cells her lamps light (`lit`,
+/// the pose's: dimmed on her emergency power; all of them where it is empty).
+pub fn ports_lit(sun_degrees: f32, lit: &[u8]) -> f32 {
+    let day = drawing::window_daylight::nits(sun_degrees);
+    let dark = drawing::lit_panes::glow(day) / drawing::lit_panes::NITS;
+    let share = if lit.is_empty() {
+        1.0
+    } else {
+        let emergency = drawing::ship_lamps::EMERGENCY_LUMENS / drawing::ship_lamps::LUMENS;
+        lit.iter()
+            .map(|&power| match Power::from_i32(power as i32) {
+                Some(Power::Main) => 1.0,
+                Some(Power::Emergency) => emergency,
+                _ => 0.0,
+            })
+            .sum::<f32>()
+            / lit.len() as f32
+    };
+    dark * share
+}
+
+/// A change of `ports_lit` too small to write her shell's materials again for.
+pub const PORTS_SETTLED: f32 = 0.01;
 
 #[cfg(test)]
 mod tests {
@@ -669,6 +831,68 @@ mod tests {
             };
             assert_eq!(detail, look.blotches, "{paint:?}");
         }
+    }
+
+    /// Each type wears her own: the Titanic's shell carries her livery (her gold line, her
+    /// name), the steamer's funnel is red, the trawler's plate more weathered than the liner's,
+    /// and a paint off her shell takes no livery.
+    #[test]
+    fn each_ship_is_dressed_in_her_livery() {
+        let ship = |name: &str| {
+            let root = concat!(env!("CARGO_MANIFEST_DIR"), "/../../data");
+            let mut layout = sim::data::ship_loaders::ShipLoaders::read_ship_layout(
+                &sim::data::data_files::DataFiles::new(root)
+                    .file(&format!("ships/{name}.json"))
+                    .unwrap(),
+                name,
+                None,
+            )
+            .unwrap();
+            layout.resource_name = name.to_owned();
+            ShipLivery::of(&layout)
+        };
+        let titanic = ship("titanic");
+        let hull = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&titanic));
+        let l = hull.livery.expect("her shell's livery");
+        assert_eq!(l.bow.count, "TITANIC".len());
+        assert!(l.bands.iter().any(|b| b.to > b.from));
+        assert!(l.ports.iter().filter(|r| r.pitch != 0.0).count() >= 3);
+        assert_eq!(l.lit, 0.0);
+        assert!(l.glow.max_element() > 1.0);
+        assert!(
+            dressed(ShipPaint::House, desc(ShipPaint::House), Some(&titanic))
+                .livery
+                .is_none()
+        );
+        // Her black kept, the steamer's funnel red.
+        assert_eq!(hull.base_color, desc(ShipPaint::Hull).base_color);
+        let steamer = ship("steamer");
+        let funnel = dressed(ShipPaint::Funnel, desc(ShipPaint::Funnel), Some(&steamer));
+        assert!(funnel.base_color.x > 4.0 * funnel.base_color.y);
+        // Worn as she is.
+        let weather = |name: &str| {
+            dressed(ShipPaint::Hull, desc(ShipPaint::Hull), Some(&ship(name)))
+                .plating
+                .unwrap()
+                .weather
+        };
+        assert!(weather("titanic") < desc(ShipPaint::Hull).plating.unwrap().weather);
+        assert!(weather("trawler") > 1.5 * weather("titanic"));
+        // No livery, Unity's paint.
+        let plain = dressed(ShipPaint::Hull, desc(ShipPaint::Hull), None);
+        assert!(plain.livery.is_none());
+        assert_eq!(plain.plating, desc(ShipPaint::Hull).plating);
+    }
+
+    /// Her ports glow only once the day goes, on as many of her cells as her lamps light.
+    #[test]
+    fn her_ports_glow_at_night_as_her_lamps_are_lit() {
+        assert_eq!(ports_lit(40.0, &[]), 0.0);
+        let night = ports_lit(-20.0, &[]);
+        assert!((night - 1.0).abs() < 1e-6, "{night}");
+        assert!((ports_lit(-20.0, &[2, 0]) - 0.5).abs() < 1e-6);
+        let emergency = ports_lit(-20.0, &[1]);
+        assert!(emergency > 0.0 && emergency < 0.5);
     }
 
     /// Reads (and the first time bakes, which takes a while) every paint's textures.

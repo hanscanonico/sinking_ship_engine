@@ -97,6 +97,7 @@ pub mod lamp_swing;
 pub mod lens_drops;
 pub mod lettering;
 pub mod lit_panes;
+pub mod livery;
 pub mod loose_view;
 pub mod lower_fittings;
 pub mod machinery;

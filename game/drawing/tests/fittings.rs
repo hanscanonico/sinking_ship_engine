@@ -261,12 +261,13 @@ fn the_titanics_whole_set_of_fittings() {
     // Every family of hers set down, so many of each as she was dressed with when the last of
     // them, her steam pipes and her rigging, were ported (and her lamps hung her chandeliers,
     // her café's baskets and her Turkish bath's lanterns; her slack lines drawn in pieces as
-    // they hang, ADR 0025).
+    // they hang, ADR 0025; her houses' faces with no light of her data's given windows and
+    // her anchors housed a section aft of her fine stem, ADR 0038).
     let counts = [
         ("DoorFittings", 33919),
         ("StairFittings", 5460),
-        ("PortFittings", 3062),
-        ("HullGear", 1),
+        ("PortFittings", 4324),
+        ("HullGear", 3),
         ("MastFittings", 8),
         ("BoatFittings", 60),
         ("VentFittings", 11),
