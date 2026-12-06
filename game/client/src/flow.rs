@@ -19,7 +19,6 @@
 //! ```
 
 // Driven from main.rs once the lead wires it in; until then only the tests drive it.
-#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -257,6 +256,7 @@ impl Flow {
         &self.settings
     }
 
+    #[allow(dead_code)]
     /// Where the settings are kept.
     pub fn settings_path(&self) -> &Path {
         &self.settings_path
@@ -292,6 +292,7 @@ impl Flow {
         &self.credits
     }
 
+    #[allow(dead_code)]
     /// The match rules the menu's choices answer to.
     pub fn rules(&self) -> &Arc<MatchRules> {
         &self.rules
@@ -307,6 +308,7 @@ impl Flow {
         matches!(self.state, State::Making { .. })
     }
 
+    #[allow(dead_code)]
     /// Whether the pause is up (the pause's own `shown`: paused, out of the menu).
     pub fn paused(&self) -> bool {
         pause_menu::shown(self.state == State::Paused, false, false)
@@ -516,6 +518,23 @@ impl Flow {
 
     /// Plays choices: a blank seed drawn fresh, the session begun (carried on by a rematch of
     /// as many seats), the match asked for.
+    /// Straight into a match of a config made already, the local player at seat 0 (the
+    /// game's `--play`, for a benchmark or a quick look): no choices kept for Again.
+    pub fn play_config(&mut self, config: Arc<MatchConfig>) -> Vec<Effect> {
+        if let Some(session) = &self.session {
+            let mut tally = session.lock().unwrap_or_else(|e| e.into_inner());
+            tally.begin(config.seats, false);
+        }
+        self.config = Some(Arc::clone(&config));
+        self.state = State::Making { rematch: false };
+        self.menu.set_baking(&self.lang, true);
+        vec![Effect::StartMatch {
+            config,
+            local_seat: 0,
+            session: self.session.clone(),
+        }]
+    }
+
     fn play(&mut self, choices: MatchChoices, rematch: bool) -> Vec<Effect> {
         let choices = if choices.seed_text.trim().is_empty() {
             let seed = self.draw_seed();

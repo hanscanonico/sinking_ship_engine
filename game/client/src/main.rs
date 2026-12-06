@@ -77,6 +77,18 @@ struct Play {
     sun: f32,
     hud_timer: f64,
     frames: u32,
+    /// The game's flow: menu, match, pause, results (`flow.rs`).
+    flow: Option<flow::Flow>,
+    /// Frames shown in the last second.
+    fps: f32,
+    /// Straight into a match of the config given, past the menu (`--play`).
+    play_now: bool,
+    /// The ship and seats her drawing was made for.
+    dressed: Option<(String, i32)>,
+    /// Frames shown since the start.
+    shown: u64,
+    /// Save the frame of this number to this file (`--grab N path`).
+    grab: Option<(u64, String)>,
 }
 
 impl Play {
@@ -233,23 +245,24 @@ impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         let r = &mut *ctx.renderer;
         r.ocean = Some(OceanSettings::default());
-        self.audio = Some(audio::MatchAudio::new(&self.config, 0));
-        self.making = Some(MatchLoop::begin(
-            Arc::clone(&self.config),
-            Arc::clone(&self.pool),
-            0,
-        ));
-        self.body = ship_items(r, &self.config.ship);
-        let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
-        self.fittings = Some(far::FarFittings::of(r, fittings));
-        self.daylight = Some(daylight);
-        self.figures = Some(view::Figures::new(r, self.config.seats as usize));
-        self.lamps = Some(plan_lamps(&self.config.ship));
-        self.people = Some(people::People::new(
-            r,
-            self.config.seats as usize,
-            (*self.config.rules).clone(),
-        ));
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_nanos() as u64);
+        let mut flow = flow::Flow::new(flow::Setup {
+            data_root: bots::data_root().into(),
+            settings_folder: flow::settings_folder(),
+            credits: flow::credits_register(),
+            seed,
+        })
+        .unwrap_or_else(|e| panic!("the flow: {e}"));
+        let start = if self.play_now {
+            flow.play_config(Arc::clone(&self.config))
+        } else {
+            Vec::new()
+        };
+        self.flow = Some(flow);
+        self.dress(r);
+        self.perform(ctx, start);
     }
 
     /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
@@ -258,16 +271,21 @@ impl Game for Play {
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
         if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
             self.making = None;
-            let mut game = made.unwrap_or_else(|why| panic!("the match: {why}"));
-            if let Some(audio) = &self.audio {
-                game.hearing = Some(audio.hearing());
-            }
-            println!(
-                "match made: {} seats, you at seat {}",
-                game.now.seats.len(),
-                game.local_seat
-            );
-            self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
+            let result = made.map(|mut game| {
+                if let Some(audio) = &self.audio {
+                    game.hearing = Some(audio.hearing());
+                }
+                println!(
+                    "match made: {} seats, you at seat {}",
+                    game.now.seats.len(),
+                    game.local_seat
+                );
+                self.free = game.local_seat < 0;
+                self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
+                self.lit = -1;
+            });
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
+            self.perform(ctx, effects);
         }
         if let Some(ticking) = &self.ticking {
             let shown = ticking.shown();
@@ -279,15 +297,15 @@ impl Game for Play {
                 self.light_lamps();
             }
         }
+        let ending = self.game.as_ref().map(|g| g.now.ending.clone());
+        let effects = self
+            .flow
+            .as_mut()
+            .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
+        self.perform(ctx, effects);
         let input = ctx.input;
         if input.pressed(KeyCode::F12) {
             ctx.exit();
-        }
-        if input.mouse(MouseButton::Left) && !input.grabbed {
-            ctx.grab_cursor(true);
-        }
-        if input.pressed(KeyCode::Escape) {
-            ctx.grab_cursor(false);
         }
         if input.pressed(KeyCode::Tab) || self.game.is_none() {
             self.free = !self.free || self.game.is_none();
@@ -328,10 +346,30 @@ impl Game for Play {
         let posed = clock.elapsed();
         r.time = ctx.time as f32;
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
-        let shown = self.game.as_ref();
-        let stats = r.render_with(&items, &self.camera, &self.light, |target| {
-            overlay.draw(target, shown)
-        });
+        let heard = overlay::Heard::of(input);
+        let view = overlay::View {
+            flow: self.flow.as_ref(),
+            shown: self.game.as_ref(),
+            heard: &heard,
+            fps: Some(self.fps),
+        };
+        let mut presses = Vec::new();
+        self.shown += 1;
+        let stats = match &self.grab {
+            Some((at, path)) if *at == self.shown => {
+                let (w, h, px, stats) =
+                    r.capture_with(&items, &self.camera, &self.light, |target| {
+                        presses = overlay.screens(target, &view)
+                    });
+                image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
+                    .expect("the grab");
+                println!("{path}: frame {at}, {stats:?}");
+                Some(stats)
+            }
+            _ => r.render_with(&items, &self.camera, &self.light, |target| {
+                presses = overlay.screens(target, &view)
+            }),
+        };
         if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
             eprintln!(
                 "scene {:.2} ms, people {:.2} ms, render {:.2} ms (recording {:.2} ms)",
@@ -351,7 +389,91 @@ impl Game for Play {
                 stats.unwrap_or_default()
             ));
             self.hud_timer = 0.0;
+            self.fps = self.frames as f32;
             self.frames = 0;
+        }
+        for press in presses {
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
+            self.perform(ctx, effects);
+        }
+    }
+}
+
+impl Play {
+    /// Her drawing for the config, made anew only for another ship or another number of
+    /// seats. What the last ship took on the GPU stays there: the renderer frees nothing yet.
+    fn dress(&mut self, r: &mut Renderer) {
+        let wanted = (self.config.ship.resource_name.clone(), self.config.seats);
+        if self.dressed.as_ref() == Some(&wanted) {
+            return;
+        }
+        self.dressed = Some(wanted);
+        self.body = ship_items(r, &self.config.ship);
+        let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+        self.fittings = Some(far::FarFittings::of(r, fittings));
+        self.daylight = Some(daylight);
+        self.figures = Some(view::Figures::new(r, self.config.seats as usize));
+        self.lamps = Some(plan_lamps(&self.config.ship));
+        self.people = Some(people::People::new(
+            r,
+            self.config.seats as usize,
+            (*self.config.rules).clone(),
+        ));
+        self.camera = outside_camera(&self.config.ship);
+    }
+
+    /// Does what the flow asks of the window.
+    fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
+        use flow::Effect;
+        for effect in effects {
+            match effect {
+                Effect::StartMatch {
+                    config,
+                    local_seat,
+                    session,
+                } => {
+                    self.config = Arc::clone(&config);
+                    self.dress(ctx.renderer);
+                    self.audio = Some(audio::MatchAudio::new(&config, local_seat.max(0)));
+                    self.making = Some(MatchLoop::begin_in(
+                        config,
+                        Arc::clone(&self.pool),
+                        local_seat,
+                        session,
+                    ));
+                }
+                Effect::StopMatch => {
+                    self.making = None;
+                    self.ticking = None;
+                    self.game = None;
+                    self.audio = None;
+                    self.lit = -1;
+                }
+                Effect::PauseMatch(paused) => {
+                    if let Some(ticking) = &self.ticking {
+                        ticking.pause(paused);
+                    }
+                }
+                Effect::HoldInput(held) => {
+                    if let Some(ticking) = &self.ticking {
+                        ticking.hold(held);
+                    }
+                }
+                Effect::GrabCursor(grab) => ctx.grab_cursor(grab),
+                Effect::ApplySettings { window } => {
+                    let Some(settings) = self.flow.as_ref().map(|f| f.settings().clone()) else {
+                        continue;
+                    };
+                    self.camera.fov_y = settings.fov_deg.to_radians();
+                    if window {
+                        ctx.window.set_fullscreen(match settings.window {
+                            shell::game_settings::Window::Windowed => None,
+                            _ => Some(shoal_app::Fullscreen::Borderless(None)),
+                        });
+                    }
+                }
+                Effect::Quit => ctx.exit(),
+            }
         }
     }
 }
@@ -485,6 +607,15 @@ fn main() {
         sun,
         hud_timer: 0.0,
         frames: 0,
+        flow: None,
+        fps: 0.0,
+        play_now: args.iter().any(|a| a == "--play"),
+        dressed: None,
+        shown: 0,
+        grab: arg("--grab").and_then(|n| n.parse().ok()).and_then(|n| {
+            let i = args.iter().position(|a| a == "--grab")?;
+            Some((n, args.get(i + 2)?.clone()))
+        }),
     };
     if let Some(path) = arg("--shot") {
         let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
