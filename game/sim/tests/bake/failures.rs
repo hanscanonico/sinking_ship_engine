@@ -197,8 +197,7 @@ fn funnel_falls_along_world_down() {
     let falling: Option<Event> = bake
         .events()
         .into_iter()
-        .filter(|happened| happened.kind == EventKind::FunnelFalling)
-        .last();
+        .rfind(|happened| happened.kind == EventKind::FunnelFalling);
     let falling = falling.expect("the funnel falls");
     let state = bake
         .times()

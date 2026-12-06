@@ -551,8 +551,7 @@ fn a_gash_along_each_old_void_opens_a_place_people_can_be() {
         let into = damage
             .openings
             .iter()
-            .filter(|opening| opening.joins[0] == cell)
-            .last();
+            .rfind(|opening| opening.joins[0] == cell);
         let into = into.unwrap_or_else(|| panic!("the gash opens the {cell}"));
         assert!(
             steamer.layout.opens_place(into),

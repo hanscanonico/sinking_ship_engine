@@ -64,7 +64,6 @@ fn strength_of(strength: f64, weak: Vec<WeakSpot>) -> Option<Arc<GirderStrength>
         hog: strength,
         sag: strength,
         weak,
-        ..Default::default()
     }))
 }
 
