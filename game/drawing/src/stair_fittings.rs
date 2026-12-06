@@ -9,14 +9,20 @@
 //! side share no stringer and no rail between them. All of it stands inside the ramp's own
 //! rectangle. The sizes are the models' (tools/models/stairs.py).
 //!
-//! Only her body's side of it is here: which ramps share a side (`shared`) and which of her
-//! blockers are a flight's side rails her body leaves out where her stairs are dressed
-//! (`is_side_rail`, ShipDrawing::body). `Dress`, which places the models through the
-//! `Fittings` family's kit and stretcher, waits for package C2's `Fittings`.
+//! Her body's side of it: which ramps share a side (`shared`) and which of her blockers are a
+//! flight's side rails her body leaves out where her stairs are dressed (`is_side_rail`,
+//! ShipDrawing::body); and `dress`, which places the models through `Fittings`.
 
+use crate::axes;
+use crate::fittings::{stand, stand_scaled, Coats, Fittings};
+use crate::paint::Finish;
+use glam::Vec3;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_ramp::{RampAxis, ShipRamp};
+use sim::sinking::cell_map::CellMap;
+use sim::sinking::flood_cell::CellKind;
+use sim::vec3::Vec3 as SimVec3;
 
 pub const TREAD: &str = "stair_tread";
 pub const PLATE_TREAD: &str = "stair_plate_tread";
@@ -41,6 +47,182 @@ pub const MID_RAIL: f32 = 0.45;
 pub const TOP_RAIL: f32 = 0.90;
 pub const END_POST: f32 = 0.12;
 pub const POST_SPACING: f32 = 1.1;
+
+/// Her stairs dressed (Unity's `StairFittings.Dress`): for each ramp of her layout, its treads
+/// (closed by risers where people live), a stringer up each side not shared with another ramp
+/// of its flight, cut at the floor it stands on and the deck it reaches, stanchions and two
+/// rails.
+pub fn dress(fittings: &mut Fittings) {
+    let layout = fittings.layout();
+    if !fittings.kit().has(TREAD) || !fittings.kit().has(PLATE_TREAD) {
+        return;
+    }
+    let cells = layout
+        .structure
+        .as_ref()
+        .map(|structure| CellMap::new(std::sync::Arc::clone(structure)));
+    for ramp in &layout.ramps {
+        let along_x = ramp.axis == RampAxis::X;
+        let area = ramp.area;
+        let run = (if along_x { area.size.x } else { area.size.y }) as f32;
+        let wide = (if along_x { area.size.y } else { area.size.x }) as f32;
+        let rise = (ramp.end_height - ramp.start_height).abs() as f32;
+        if run < 0.3 || rise < 0.05 || wide < 2.0 * WEB + 0.3 {
+            continue;
+        }
+        let climbs = ramp.end_height > ramp.start_height;
+        let low = ramp.start_height.min(ramp.end_height);
+        let foot = match (along_x, climbs) {
+            (true, true) => area.position.x,
+            (true, false) => area.end().x,
+            (false, true) => area.position.y,
+            (false, false) => area.end().y,
+        };
+        let edge = if along_x {
+            area.position.y
+        } else {
+            area.position.x
+        };
+        let corner = if along_x {
+            axes::point_of(foot, low, edge)
+        } else {
+            axes::point_of(edge, low, foot)
+        };
+        let up = Vec3::Y;
+        let uphill = if along_x {
+            axes::point_of(1.0, 0.0, 0.0)
+        } else {
+            axes::point_of(0.0, 0.0, 1.0)
+        } * if climbs { 1.0 } else { -1.0 };
+        let across = if along_x {
+            axes::point_of(0.0, 0.0, 1.0)
+        } else {
+            axes::point_of(1.0, 0.0, 0.0)
+        };
+
+        // What it is made of, by where its middle is.
+        let middle = area.get_center();
+        let probe = SimVec3::new(middle.x, low + rise as f64 * 0.5 + 1.0, middle.y);
+        let cell = cells
+            .as_ref()
+            .map_or(CellMap::NONE, |cells| cells.cell_at(probe));
+        let inside = fittings.inside(axes::point(probe));
+        let lived = cell != CellMap::NONE
+            && layout.structure.as_ref().is_some_and(|structure| {
+                structure.cells[cell as usize].kind == CellKind::Accommodation
+            });
+        let plate = cell != CellMap::NONE && !lived;
+        let wood = lived.then_some(Finish::Wood);
+        let iron = if lived {
+            Some(Finish::Brass)
+        } else {
+            plate.then_some(Finish::Iron)
+        };
+        let side = if lived {
+            Some(Finish::Wood)
+        } else {
+            plate.then_some(Finish::Iron)
+        };
+        let painted = |finish: Option<Finish>| Coats {
+            painted: finish,
+            ..Coats::default()
+        };
+
+        let steps = 2
+            .max((rise / STEP_RISE as f32).ceil() as i32)
+            .max((run / GOING as f32).round_ties_even() as i32);
+        let going = run / steps as f32;
+        let step = rise / steps as f32;
+        let inner = wide - 2.0 * WEB;
+        let treads = corner + across * WEB;
+        let deep = Vec3::new(inner, (going + LAP) / TREAD_DEEP, 1.0);
+        for index in 0..steps {
+            let top = step * (index as f32 + 0.5);
+            let at = treads + uphill * (going * index as f32) + up * top;
+            fittings.add_coated(
+                if plate { PLATE_TREAD } else { TREAD },
+                stand_scaled(at, across, -uphill, up, deep),
+                inside,
+                painted(wood),
+            );
+            let under = if index == 0 { 0.0 } else { top - step };
+            let closes = top - TREAD_THICK - under;
+            if lived && closes > 0.01 {
+                fittings.add_coated(
+                    "stair_riser",
+                    stand_scaled(
+                        treads + uphill * (going * index as f32 + 0.012) + up * under,
+                        across,
+                        -uphill,
+                        up,
+                        Vec3::new(inner, 1.0, closes),
+                    ),
+                    inside,
+                    painted(wood),
+                );
+            }
+        }
+
+        let pitch = uphill * run + up * rise;
+        let length = pitch.length();
+        let square = (up * run - uphill * rise).normalize();
+        let posts = 2.max(((run - 2.0 * END_POST) / POST_SPACING).ceil() as i32 + 1);
+        for which in 0..2 {
+            if shared(layout, ramp, which == 1) {
+                continue;
+            }
+            let inward = if which == 0 { across } else { -across };
+            let edge_foot = corner + across * if which == 0 { 0.0 } else { wide };
+            fittings.cut_under = low as f32;
+            fittings.cut_over = low as f32 + rise;
+            fittings.add_coated(
+                "stair_stringer",
+                stand_scaled(
+                    edge_foot,
+                    pitch / length,
+                    inward,
+                    up,
+                    Vec3::new(length, 1.0, 1.0),
+                ),
+                inside,
+                painted(side),
+            );
+            fittings.cut_over = f32::NAN;
+            for post in 0..posts {
+                let along = END_POST + (run - 2.0 * END_POST) * post as f32 / (posts - 1) as f32;
+                fittings.add_coated(
+                    "stair_stanchion",
+                    stand(
+                        edge_foot + uphill * along + up * (rise * along / run),
+                        uphill,
+                        inward,
+                        up,
+                    ),
+                    inside,
+                    painted(iron),
+                );
+            }
+            fittings.cut_under = f32::NAN;
+            let span = length * (run - 2.0 * END_POST) / run;
+            let start =
+                edge_foot + inward * POST + uphill * END_POST + up * (rise * END_POST / run);
+            for (height, thick) in [(TOP_RAIL, 1.0), (MID_RAIL, 0.7)] {
+                fittings.add_coated(
+                    "stair_rail",
+                    stand_scaled(
+                        start + up * height,
+                        pitch / length,
+                        inward,
+                        square,
+                        Vec3::new(span, thick, thick),
+                    ),
+                    inside,
+                    painted(iron),
+                );
+            }
+        }
+    }
+}
 
 /// Whether a ramp's side — its far one across, or its near one — lies along another ramp of
 /// the same flight: one that runs beside it between the same two heights.

@@ -109,7 +109,7 @@ fn indoors(layout: &ShipLayout) -> Option<Indoors<'static>> {
 
 #[test]
 fn each_of_the_steamers_breakable_panes_has_its_broken_look() {
-    let layout = common::load_ship("steamer");
+    let layout = Arc::new(common::load_ship("steamer"));
     let kit = EveryPart;
     let mut fittings = Fittings::new(&kit, &layout, indoors(&layout));
     port_fittings::dress(&mut fittings);

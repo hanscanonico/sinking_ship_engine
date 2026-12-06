@@ -34,33 +34,30 @@ const fn family(name: &'static str, dress: fn(&mut Fittings), keeps: bool) -> Fa
 }
 
 /// Her families after her doors, in the order they are set down (those ported so far).
-pub const FAMILIES: [Family; 10] = [
+pub const FAMILIES: [Family; 19] = [
+    family("StairFittings", crate::stair_fittings::dress, false),
     family("PortFittings", crate::port_fittings::dress, true),
+    family("HullGear", crate::hull_gear::dress, false),
     family("MastFittings", crate::mast_fittings::dress, false),
     family("BoatFittings", crate::boat_fittings::dress, false),
     family("VentFittings", crate::vent_fittings::dress, false),
     family("FurnitureFittings", crate::furniture_fittings::dress, false),
+    family("CabinFittings", crate::cabin_fittings::dress, true),
+    family("CorridorFittings", crate::corridor_fittings::dress, true),
+    family("PublicFittings", crate::public_fittings::dress, true),
+    family("ServiceFittings", crate::service_fittings::dress, true),
     family("GearFittings", crate::gear_fittings::dress, false),
     family("DeckFittings", crate::deck_fittings::dress, false),
+    family("MooringFittings", crate::mooring_fittings::dress, false),
     family("MachineryFittings", crate::machinery_fittings::dress, false),
+    family("EngineGratings", crate::engine_gratings::dress, false),
     family("HoldFittings", crate::hold_fittings::dress, false),
     family("LowerFittings", crate::lower_fittings::dress, false),
+    family("VehicleFittings", crate::vehicle_fittings::dress, false),
 ];
 
 /// Unity's families, in its order, that `FAMILIES` does not have yet.
-pub const TO_COME: [&str; 11] = [
-    "StairFittings",
-    "HullGear",
-    "CabinFittings",
-    "CorridorFittings",
-    "PublicFittings",
-    "ServiceFittings",
-    "MooringFittings",
-    "SteamLines",
-    "EngineGratings",
-    "VehicleFittings",
-    "RigFittings",
-];
+pub const TO_COME: [&str; 2] = ["SteamLines", "RigFittings"];
 
 /// Every family of hers set down in turn, her doors first, each told to its placements.
 pub fn dress(fittings: &mut Fittings) {

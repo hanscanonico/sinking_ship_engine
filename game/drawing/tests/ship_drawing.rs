@@ -144,7 +144,7 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
         let mut heads = 0;
         for blocker in &layout.blockers {
             if blocker.shape != BlockerShape::Box
-                || !ship_drawing::deck_on(&layout, blocker)
+                || !drawing::deck_furniture::deck_on(&layout, blocker)
                 || blocker.top - blocker.bottom >= ship_drawing::GEAR_HEIGHT as f64
             {
                 continue;
