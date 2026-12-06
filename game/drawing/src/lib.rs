@@ -28,6 +28,7 @@ pub mod eye_fill;
 pub mod eye_reflection;
 pub mod fittings;
 pub mod front_mask;
+pub mod furnace_fires;
 pub mod furniture_fittings;
 pub mod furniture_kind;
 pub mod gear_fittings;
@@ -70,6 +71,7 @@ pub mod skirt_hang;
 pub mod stair_fittings;
 pub mod vent_fittings;
 pub mod waist_lids;
+pub mod wetness;
 pub mod window_daylight;
 
 pub use mesh_builder::{Chunk, DrawVertex, MeshBuilder};
