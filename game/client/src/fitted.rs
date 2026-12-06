@@ -14,7 +14,10 @@
 //!   fit change none of its corners: its pieces laid out on their paint again at that size
 //!   (`fittings::stretched`) once, in the part's own space ([`ShapeKey`]), and turned and moved
 //!   by the placement's rigid place — where the triangles so spared ([`SHARE_SAVING`]) are worth
-//!   a draw call of the shape's own.
+//!   a draw call of the shape's own;
+//! - a length of her rigging (`fittings::WIRES`) uncut and unfitted: its piece's mesh, stretched
+//!   by its place however long and thick it is, drawn as a wire (`DrawItem::wire`, ADR 0025), so
+//!   every rope and every wire of hers is one draw and none goes thinner than a pixel.
 //!
 //! **Baked where they cannot share.** The rest — cut or brought in onto her shell where that
 //! moves a corner, sheared, scaled evenly off its own size (its paint then laid on at that size,
@@ -85,6 +88,8 @@ pub struct Instance {
     pub casts: bool,
     pub inside: bool,
     pub place: Mat4,
+    /// Drawn as a wire (`fittings::WIRES`).
+    pub wire: bool,
 }
 
 /// A stretch of her baked fittings and the way it is drawn (Unity's gathering key).
@@ -192,10 +197,12 @@ pub struct Gathered {
     /// Parts placed that no model has, and how many times (none when placed with this kit,
     /// which places only what it has).
     pub missing: BTreeMap<String, usize>,
-    /// How many placements were drawn as modelled, at a shape's size, and baked; and quads.
+    /// How many placements were drawn as modelled, at a shape's size, baked, and as wires; and
+    /// quads.
     pub plain: usize,
     pub shaped: usize,
     pub baked: usize,
+    pub wires: usize,
     pub quads: usize,
     /// Her panes that show the day from inside her (WindowDaylight's), when gathered from a
     /// whole ship.
@@ -218,7 +225,7 @@ pub struct Counts {
 impl Gathered {
     pub fn counts(&self, kit: &ModelKit) -> Counts {
         let mut c = Counts {
-            placements: self.plain + self.shaped + self.baked,
+            placements: self.plain + self.shaped + self.baked + self.wires,
             instances: self.instances.len(),
             instanced_triangles: self
                 .instances
@@ -266,6 +273,8 @@ enum Form {
     Shaped([u32; 3], Mat4),
     /// Its corners placed one by one into her stretches.
     Baked,
+    /// A wire's: its pieces' own meshes, stretched by its place as it is.
+    Wire,
 }
 
 /// Whether a placement's cut takes anything off it: whether any corner of it stands under its
@@ -294,6 +303,9 @@ fn fit_bites(part: &Part, p: &Placement, fit: Option<Fit>) -> bool {
 fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
     if cut_bites(part, p) || fit_bites(part, p, fit) {
         return Form::Baked;
+    }
+    if p.wire {
+        return Form::Wire;
     }
     let scale = p.scale();
     let (largest, smallest) = (scale.max_element(), scale.min_element());
@@ -370,6 +382,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
             Form::Plain => out.plain += 1,
             Form::Shaped(..) => out.shaped += 1,
             Form::Baked => out.baked += 1,
+            Form::Wire => out.wires += 1,
         }
         let mirrored = p.mirrored();
         let largest = p.scale().max_element();
@@ -389,9 +402,10 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 casts,
                 inside: p.inside,
                 place,
+                wire: matches!(form, Form::Wire),
             };
             match form {
-                Form::Plain => {
+                Form::Plain | Form::Wire => {
                     let piece = PieceKey {
                         part,
                         piece: index,
@@ -573,7 +587,8 @@ fn upload_into(
         };
         items.push(
             DrawItem::new(mesh, gpu.material(i.finish, i.casts), i.place)
-                .with_layers(layers(i.inside)),
+                .with_layers(layers(i.inside))
+                .with_wire(i.wire),
         );
     }
     for (key, chunk) in &gathered.chunks {
@@ -827,6 +842,7 @@ mod tests {
             place,
             inside: false,
             casts: false,
+            wire: false,
             coats: Coats::default(),
             cut_under: f32::NAN,
             cut_over: f32::NAN,
@@ -902,6 +918,38 @@ mod tests {
         // Spread on a pool, the same.
         let pool = JobPool::new(4);
         assert_eq!(gather_ship(&layout, &kit, None, spread_on(&pool)), g);
+    }
+
+    /// Her rigging's ropes and wires, each piece of each line, are drawn as wires: instances of
+    /// their part's own mesh stretched by their place, none baked; nothing else is a wire.
+    #[test]
+    fn her_rigging_is_drawn_as_wires() {
+        let kit = kit();
+        let rules = BrawlRules::default();
+        for name in ["steamer", "barque"] {
+            let layout = ship(name);
+            let bare = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
+            let rigged = gather_ship(&layout, &kit, Some(&rules), ship_fittings::in_turn);
+            assert_eq!(bare.wires, 0);
+            assert!(rigged.wires > 4, "{name}: {} wires", rigged.wires);
+            let wired: Vec<&Instance> = rigged.instances.iter().filter(|i| i.wire).collect();
+            assert_eq!(wired.len(), rigged.wires, "{name}: a wire's one piece each");
+            for i in wired {
+                let MeshKey::Piece(piece) = i.mesh else {
+                    panic!("{name}: a wire drawn from a shape");
+                };
+                assert!(fittings::is_wire(&kit.at(piece.part as usize).name));
+                assert!(!i.casts && !i.inside);
+            }
+            assert!(rigged
+                .instances
+                .iter()
+                .filter(|i| !i.wire)
+                .all(|i| match i.mesh {
+                    MeshKey::Piece(piece) => !fittings::is_wire(&kit.at(piece.part as usize).name),
+                    MeshKey::Shape(shape) => !fittings::is_wire(&kit.at(shape.part as usize).name),
+                }));
+        }
     }
 
     const STEAMER: Counts = Counts {

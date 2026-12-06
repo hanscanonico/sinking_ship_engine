@@ -85,16 +85,45 @@ fn wetness(wet: vec2<f32>, height: f32) -> f32 {
     return wet.x * t * t * (3.0 - 2.0 * t);
 }
 
+// A wire (ADR 0025, lib.rs's `DrawItem::wire`) is kept this many pixels from its axis at the
+// least: over half a pixel, so its run of pixels never breaks up. lib.rs's WIRE_LEAST_PX.
+const WIRE_LEAST_PX: f32 = 0.6;
+
+// A wire's corner `p` (its mesh along +X, y and z its offset from that axis) placed by `model`
+// in the world, pushed out from its axis to at least WIRE_LEAST_PX of a pixel at the axis's
+// distance (the frame's pixel there: its distance over the projection's focal length, from
+// view_proj's second row, which is that length times a unit row of the view). Opaque, a wire
+// far off is drawn a pixel wide rather than its true fraction of one; FXAA smooths its steps.
+// Near, where it is wider than that, it is drawn as modelled.
+fn wire_widened(model: mat4x4<f32>, p: vec3<f32>) -> vec3<f32> {
+    let axis = (model * vec4<f32>(p.x, 0.0, 0.0, 1.0)).xyz;
+    let out = (model * vec4<f32>(0.0, p.y, p.z, 0.0)).xyz;
+    let reach = length(out);
+    let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
+    let distance = max((g.view_proj * vec4<f32>(axis, 1.0)).w, 0.0);
+    let least = WIRE_LEAST_PX * 2.0 * distance * g.screen.w / max(focal, 1e-6);
+    if (reach < 1e-7 || reach >= least) {
+        return axis + out;
+    }
+    return axis + out * (least / reach);
+}
+
 @vertex
 fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     let inst = instances[ii];
-    let world = inst.model * vec4<f32>(v.pos, 1.0);
+    var world = inst.model * vec4<f32>(v.pos, 1.0);
+    var uv = v.uv;
+    // A wire: widened far off, its paint laid along it in metres however far it is stretched.
+    if (inst.normal[3].w > 0.5) {
+        world = vec4<f32>(wire_widened(inst.model, v.pos), 1.0);
+        uv = uv * vec2<f32>(length(inst.model[0].xyz), length(inst.model[1].xyz));
+    }
     var o: VsOut;
     o.clip = g.view_proj * world;
     o.world = world.xyz;
     o.normal = normalize((inst.normal * vec4<f32>(v.normal, 0.0)).xyz);
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
-    o.uv = v.uv * mat.uv_xform.xy + mat.uv_xform.zw;
+    o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
     o.wet = vec2<f32>(inst.normal[3].x, inst.normal[3].z);

@@ -14,6 +14,11 @@
 //! (`Line::outside`): a shroud's foot, a bowsprit. Drawn only (D6): the masts are her data's
 //! cylinders, the rest parts of tools/models/sails.py and rigging.py (Unity's `SailRig`).
 //!
+//! Her lines hang as her steamer sisters' do (`rig_fittings::settled`, ADR 0025), each by its
+//! kind's slack here (`slack`): her stays, backstays and bobstay set up taut, her lifts a
+//! little slacker; her shrouds straight, the ratlines seized across them standing on them, and
+//! her ratlines, futtocks and chain plates straight.
+//!
 //! It also keeps the few helpers of `MastFittings` and `VentFittings` it reads, which those
 //! families take from here.
 
@@ -272,7 +277,9 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
 
     let mut whole = Vec::new();
     for line in rig(fittings.layout(), rules, Some(&mut whole)) {
-        fittings.add(line.part, rig_fittings::place(&line), false);
+        for at in rig_fittings::places(&line) {
+            fittings.add(line.part, at, false);
+        }
     }
 
     for placed in whole {
@@ -324,12 +331,24 @@ fn rig<'a>(
     }
 
     for line in all {
-        if rig_fittings::clears(layout, rules, &line) {
-            lines.push(line);
-        }
+        lines.extend(rig_fittings::settled(layout, rules, line));
     }
 
     lines
+}
+
+/// A yard's lift hangs this slack (`rig_fittings::hang`): a running line, slacker than her
+/// standing wire (`rig_fittings::TAUT`).
+pub const LIFT_SLACK: f64 = 0.012;
+
+/// How slack a line of a kind of hers hangs: her stays, backstays and bobstay taut, her lifts
+/// a little slacker, the rest straight (the module's notes).
+pub fn slack(kind: &str) -> f64 {
+    match kind {
+        "stay" | "backstay" | "bobstay" => rig_fittings::TAUT,
+        "lift" => LIFT_SLACK,
+        _ => 0.0,
+    }
 }
 
 fn make<'a>(
@@ -349,6 +368,7 @@ fn make<'a>(
         kind,
         spars: vec![mast],
         outside: outside.cloned(),
+        sag: rig_fittings::hang(from, to, slack(kind)),
     }
 }
 
@@ -465,7 +485,7 @@ fn standing<'a>(
 
         if tried.iter().all(|line| {
             (line.kind != "shroud" && line.kind != "backstay")
-                || rig_fittings::clears(layout, rules, line)
+                || rig_fittings::settled(layout, rules, line.clone()).is_some()
         }) {
             break;
         }
@@ -877,8 +897,7 @@ fn stays<'a>(
     let lower = from(level(aft, TOP_AT) - 0.3);
     let mut height = fore.bottom + 1.0;
     while height < fore_top - 0.5 {
-        let tried = stay(lower, to(height));
-        if rig_fittings::clears(layout, rules, &tried) {
+        if let Some(tried) = rig_fittings::settled(layout, rules, stay(lower, to(height))) {
             lines.push(tried);
             break;
         }

@@ -260,7 +260,8 @@ fn the_titanics_whole_set_of_fittings() {
     println!("  still to come: {:?}", ship_fittings::TO_COME);
     // Every family of hers set down, so many of each as she was dressed with when the last of
     // them, her steam pipes and her rigging, were ported (and her lamps hung her chandeliers,
-    // her café's baskets and her Turkish bath's lanterns).
+    // her café's baskets and her Turkish bath's lanterns; her slack lines drawn in pieces as
+    // they hang, ADR 0025).
     let counts = [
         ("DoorFittings", 33919),
         ("StairFittings", 5460),
@@ -281,7 +282,7 @@ fn the_titanics_whole_set_of_fittings() {
         ("SteamLines", 463),
         ("HoldFittings", 2068),
         ("LowerFittings", 5),
-        ("RigFittings", 32),
+        ("RigFittings", 100),
     ];
     for (family, count) in counts {
         assert_eq!(by.get(family).copied().unwrap_or(0), count, "her {family}");

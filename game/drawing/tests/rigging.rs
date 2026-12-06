@@ -281,3 +281,96 @@ fn she_is_rigged_by_the_rules_her_fittings_are_told() {
         }
     }
 }
+
+/// A slack line is set down as a few straight pieces along the curve it hangs in, end to end
+/// from its one end to its other, none further off that curve than SAG_KEPT and hanging its sag
+/// under the straight run at its middle; a line hanging less, and a spar however slack, in one
+/// piece.
+#[test]
+fn a_slack_line_hangs_in_pieces_along_its_curve() {
+    let mut line = Line::new(
+        Vec3::new(0.0, 30.0, 0.0),
+        Vec3::new(60.0, 32.0, 1.0),
+        0.02,
+        rig::WIRE,
+    );
+    line.sag = rig::hang(line.from, line.to, rig::AERIAL_SLACK);
+    assert!((line.sag - (rig::AERIAL_SLACK * 3601.0f64.sqrt())).abs() < 1e-9);
+    let middle = line.at(0.5);
+    assert!((middle.y - (31.0 - line.sag)).abs() < 1e-9);
+    assert!((middle.x - 30.0).abs() < 1e-9 && (middle.z - 0.5).abs() < 1e-9);
+
+    let places = rig::places(&line);
+    let count = rig::pieces(&line);
+    assert_eq!(places.len(), count);
+    assert!(count > 1 && count <= rig::MOST_PIECES);
+    let point = |share: f64| drawing::axes::point(line.at(share));
+    for (index, place) in places.iter().enumerate() {
+        let from = place.transform_point3(GVec3::ZERO);
+        let to = place.transform_point3(GVec3::X);
+        let (a, b) = (index as f64 / count as f64, (index + 1) as f64 / count as f64);
+        assert!(from.distance(point(a)) < 1e-4, "piece {index} starts on the curve");
+        assert!(to.distance(point(b)) < 1e-4, "piece {index} ends on the curve");
+        let off = ((from + to) * 0.5).distance(point((a + b) * 0.5));
+        assert!(off <= rig::SAG_KEPT as f32 + 1e-4, "piece {index} {off} m off");
+    }
+
+    line.sag = rig::SAG_KEPT * 0.5;
+    assert_eq!(rig::places(&line).len(), 1, "a line hanging so little");
+    line.sag = 3.0;
+    line.part = rig::BOOM;
+    assert_eq!(rig::places(&line).len(), 1, "a spar");
+}
+
+/// Her lines hang by their kinds (`rig::slack`, `sail_rig::slack`): her aerial's wires slack,
+/// her stays taut, a derrick's runner plumb, the barque's shrouds and ratlines straight; each
+/// no slacker than its kind, and clear of a body as it hangs.
+#[test]
+fn her_aerial_hangs_slack_and_her_stays_taut() {
+    let span = |line: &Line| {
+        let (x, z) = (line.to.x - line.from.x, line.to.z - line.from.z);
+        ((x * x) + (z * z)).sqrt()
+    };
+    for ship in ["titanic", "steamer", "barque"] {
+        let layout = common::ship(ship);
+        let lines = rig::lines(&layout, rules());
+        for line in &lines {
+            let slack = if ship == "barque" {
+                sail_rig::slack(line.kind)
+            } else {
+                rig::slack(line.kind)
+            };
+            assert!(line.sag >= 0.0 && line.sag <= (slack * span(line)) + 1e-9);
+            match line.kind {
+                "runner" | "shroud" | "ratline" | "futtock" | "chain" | "spreader" => {
+                    assert_eq!(line.sag, 0.0, "{ship}: a {} hangs straight", line.kind)
+                }
+                "stay" => assert!(line.sag <= (span(line) * rig::TAUT) + 1e-9),
+                _ => {}
+            }
+        }
+        for line in lines.iter().filter(|line| line.kind == "aerial") {
+            println!(
+                "{ship}: an aerial wire over {:.1} m hangs {:.2} m in {} pieces",
+                span(line),
+                line.sag,
+                rig::pieces(line)
+            );
+            assert!(line.sag > span(line) * rig::TAUT * 2.0, "{ship}: a slack aerial");
+            assert!(rig::pieces(line) > 2);
+        }
+        for line in lines.iter().filter(|line| line.kind == "stay") {
+            println!(
+                "{ship}: a stay over {:.1} m hangs {:.2} m in {} pieces",
+                span(line),
+                line.sag,
+                rig::pieces(line)
+            );
+        }
+    }
+    let aerials = rig::lines(&common::ship("titanic"), rules())
+        .into_iter()
+        .filter(|line| line.kind == "aerial")
+        .count();
+    assert_eq!(aerials, rig::AERIAL_WIRES.len(), "the Titanic's aerial");
+}
