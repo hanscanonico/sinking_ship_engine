@@ -70,6 +70,11 @@ impl StillPoints {
         }
     }
 
+    /// The same points with nothing yet found or read of them: what `new` makes of them.
+    pub fn unread(&self) -> Self {
+        StillPoints::new(&self.points)
+    }
+
     pub fn size(&self) -> i32 {
         self.points.len() as i32
     }

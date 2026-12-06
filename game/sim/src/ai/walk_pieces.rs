@@ -143,6 +143,20 @@ impl WalkPieces {
         pieces
     }
 
+    /// The same pieces, read over another Surfaces of the same layout and never honoured, as they were read over this one's — glued as this one was (WalkGraph::built_like).
+    pub fn over(&self, surfaces: Shared<Surfaces>) -> Self {
+        WalkPieces {
+            layout: Arc::clone(&self.layout),
+            surfaces,
+            rules: Arc::clone(&self.rules),
+            radius: self.radius,
+            lead: self.lead,
+            first: self.first,
+            rooms: self.rooms.clone(),
+            grid_of: self.grid_of.clone(),
+        }
+    }
+
     /// How many zones the pieces add after the rooms.
     pub fn extra(&self) -> i32 {
         self.rooms.len() as i32

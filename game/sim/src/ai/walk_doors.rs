@@ -103,6 +103,22 @@ impl WalkDoors {
         }
     }
 
+    /// The same doorways and depths, read over another Surfaces of the same layout and never honoured, as they were found over this one's; its graph hands it its own pieces (WalkGraph::built_like).
+    pub fn over(&self, surfaces: Shared<Surfaces>) -> Self {
+        WalkDoors {
+            layout: Arc::clone(&self.layout),
+            surfaces,
+            lead: self.lead,
+            radius: self.radius,
+            step: self.step,
+            doors: self.doors.clone(),
+            by_stairs: self.by_stairs.clone(),
+            depth_areas: self.depth_areas.clone(),
+            depth_rooms: self.depth_rooms.clone(),
+            pieces: None,
+        }
+    }
+
     /// Whether a door is among those a stair stands in front of (_byStairs): one of the stairs' areas, sorted into the stretches they reach, comes within a body's width out past its line.
     fn by_stairs_of(door: &ship_room::Door, stairs: &IndexMap<i32, Vec<Rect2>>, lead: f64) -> bool {
         let mut past = Rect2::new(door.from, Vec2::ZERO).expand(door.to);

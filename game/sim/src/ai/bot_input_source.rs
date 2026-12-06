@@ -68,7 +68,7 @@ impl BotInputSource {
         BotInputSource { brain, view }
     }
 
-    /// The floors a config's bots find their way on, her decks' walk graph first: the one a ShapeWarmer built ahead (ShapeStock), claimed by the first floors made, else built here. Built from the same data either way, it is the same graph (D4).
+    /// The floors a config's bots find their way on, her decks' walk graph first: the one a ShapeWarmer built ahead (ShapeStock), claimed by the first floors made, else a copy of the one built for them all (DecksGraph). Built from the same data either way, it is the same graph (D4).
     pub fn floors_of(config: &Arc<MatchConfig>) -> Shared<BotFloors> {
         let claimed = config
             .shapes()
@@ -79,15 +79,32 @@ impl BotInputSource {
         Shared::new(BotFloors::new(deck, Arc::clone(config)))
     }
 
-    /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares her decks' in the stock (ShapeStock.DeckOf): on a liner, every square of her rooms asked of it, a second and more.
+    /// The key of her decks' walk graph as built in a match's ShapeStock: a prototype no bot walks, which each bot's own is copied from (DecksLike). What is kept under it is a `WalkGraph`.
+    pub fn decks_walk_like() -> String {
+        ShapeStock::key("walk-like", 0)
+    }
+
+    /// Her decks' walk graph for a config's bots, over a Surfaces of their own that shares her decks' in the stock (ShapeStock.DeckOf): a copy of the one built for them all (DecksLike), a small part of building it again (ADR 0008).
     pub fn decks_graph(config: &Arc<MatchConfig>) -> Shared<WalkGraph> {
+        let like = Self::decks_like(config);
+        Shared::new(WalkGraph::built_like(&like, Self::decks_surfaces(config)))
+    }
+
+    /// Her decks' walk graph as built for a config's bots, once a config and kept in its stock: the prototype every bot's own is a copy of (DecksGraph), which none walks or honours, so it stands as it was built, read by every copy at once (ADR 0005). Built by the first to ask for it — on a liner, every square of her rooms asked of a Surfaces, a third of a second and more; asked side by side, before any is kept, each builds it and the first kept is the one (ShapeStock.Take).
+    pub fn decks_like(config: &Arc<MatchConfig>) -> Arc<WalkGraph> {
+        config.shapes().take(&Self::decks_walk_like(), || {
+            WalkGraph::new(
+                Arc::clone(&config.ship),
+                Self::decks_surfaces(config),
+                Arc::clone(&config.rules),
+            )
+        })
+    }
+
+    /// A Surfaces of her decks of the bots' own, never honoured, that shares her decks' in the stock (ShapeStock.DeckOf).
+    fn decks_surfaces(config: &Arc<MatchConfig>) -> Shared<Surfaces> {
         let deck = ShapeStock::deck_of(&config.shapes(), &config.ship, &config.grid());
-        let surfaces = Surfaces::new(Arc::clone(&config.ship), None, Some(&deck));
-        Shared::new(WalkGraph::new(
-            Arc::clone(&config.ship),
-            Shared::new(surfaces),
-            Arc::clone(&config.rules),
-        ))
+        Shared::new(Surfaces::new(Arc::clone(&config.ship), None, Some(&deck)))
     }
 
     /// One bot source per seat from a first seat to the match's last; none, and no floors made, past it. Each with floors of its own (the module's note).

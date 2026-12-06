@@ -422,6 +422,58 @@ impl WalkGraph {
         graph
     }
 
+    /// The graph `new` builds over a Surfaces, made by copying one already built over another — of the same layout's shape and never honoured either (ShapeStock.DeckOf's like): its zones, portals, doorways and pieces read as they were read over that one, and nothing yet known of any pose, as `new` leaves it. Building reads only what a Surfaces is built with, never what a pose or a crate does to it, so the two are the same graph; the copy shares nothing that changes, and costs a small part of a build (ADR 0008). What `like` has been asked since it was built makes no difference.
+    pub fn built_like(like: &WalkGraph, surfaces: Shared<Surfaces>) -> Self {
+        let pieces = Shared::new(like.pieces.borrow().over(surfaces.clone()));
+        let mut doors = like.doors.over(surfaces.clone());
+        doors.pieces = Some(pieces.clone());
+        let leaves = surfaces.borrow().doors.clone();
+        let zones = like.zone_count as usize;
+        let count = like.portals.len();
+        WalkGraph {
+            layout: Arc::clone(&like.layout),
+            ramps: like.ramps.clone(),
+            decks: like.decks.clone(),
+            zone_count: like.zone_count,
+            portals: like.portals.clone(),
+            // A copy of its own, as a graph built here has: a search clones it as it starts.
+            ways: Arc::new((*like.ways).clone()),
+            ramp_zones: like.ramp_zones.clone(),
+            ramp_portals: like.ramp_portals.clone(),
+            lead: like.lead,
+            body_radius: like.body_radius,
+            step: like.step,
+            zone_platforms: like.zone_platforms.clone(),
+            platform_rooms: like.platform_rooms.clone(),
+            doors,
+            pieces,
+            room_zones: like.room_zones,
+            pose_known: None,
+            flooded: vec![0; zones],
+            doomed: vec![0; zones],
+            portal_wet: vec![0; count],
+            platform_flooded: Vec::new(),
+            portal_shut: vec![0; count],
+            portals_closed: [None, None, None, None],
+            shut_doors: IndexMap::new(),
+            shut_opened: IndexMap::new(),
+            shut_felled: Vec::new(),
+            door_leaves: like.door_leaves.over(leaves),
+            heights: vec![0.0; zones],
+            lowest: vec![0.0; zones],
+            flooded_share: f64::NAN,
+            ends: like.ends.unread(),
+            middles: like.middles.unread(),
+            centres: like.centres.unread(),
+            corners: like.corners.unread(),
+            zone_corners: like.zone_corners.clone(),
+            heights_known: false,
+            lowest_known: false,
+            own_search: WalkSearch::new(0),
+            surfaces,
+        }
+    }
+
     /// The doors it reads as it puts a point in a zone (WalkDoors.FindDepths adds to them as it reads it).
     pub(crate) fn doors(&self) -> &WalkDoors {
         &self.doors
