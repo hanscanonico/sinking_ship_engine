@@ -124,11 +124,11 @@ pub struct BotFloors {
     /// The pieces whose faces were asked for: those a ShapeWarmer built ahead taken.
     claimed: IndexSet<i32>,
     /// Per snapshot tick, what FactsOf worked out from it.
-    facts: IndexMap<i32, Facts>,
+    facts: IndexMap<i32, Arc<Facts>>,
     /// How many snapshots' facts are kept: one for every tick from the newest a bot reading these floors reads to the oldest the slowest of them does (ReadsBack).
     kept: i32,
     /// The facts last worked out, whose crates the next may share (Facts).
-    newest: Option<Facts>,
+    newest: Option<Arc<Facts>>,
     /// Per footing honoured on its decks, its Surfaces, the pose and the facts it was last honoured with: honoured again with the same, it is left as it stands — the bots of one reaction read one snapshot, and a laid saloon is stood once for them all.
     honoured: IndexMap<i32, Honoured>,
     worked_out: i32,
@@ -267,7 +267,7 @@ impl BotFloors {
     }
 
     /// The railings a snapshot has broken and its crates, worked out once for every bot reading that snapshot: its tick names it, and its own railing and crate arrays, which every perceived copy of it shares (BotView), tell it from another snapshot of the same tick. The oldest tick kept gives way to a new one: bots read ticks forward, so it is the one none reads again. Read only, both ways: every bot is handed the same facts, and a snapshot's railing_hp and props must not be edited in place once read.
-    pub fn facts_of(&mut self, seen: &Snapshot) -> Facts {
+    pub fn facts_of(&mut self, seen: &Snapshot) -> Arc<Facts> {
         let tick = match seen.get("tick") {
             Some(SnapValue::Int(tick)) => *tick,
             other => panic!("a snapshot's tick: {other:?}"),
@@ -275,7 +275,7 @@ impl BotFloors {
         let kept = self.facts.get(&tick);
         if let Some(kept) = kept {
             if kept.of(seen) {
-                return kept.clone();
+                return Arc::clone(kept);
             }
         }
 
@@ -285,10 +285,13 @@ impl BotFloors {
         }
 
         self.worked_out += 1;
-        let mut made = Facts::new(seen, self.newest.as_ref());
+        let mut made = Facts::new(seen, self.newest.as_deref());
         made.made = self.worked_out;
-        self.facts.insert(tick, made.clone());
-        self.newest = Some(made.clone());
+        // Kept whole and handed out by reference, as the C# hands out its one object: a
+        // liner's hundreds of crates are never copied for a reading (ADR 0015).
+        let made = Arc::new(made);
+        self.facts.insert(tick, Arc::clone(&made));
+        self.newest = Some(Arc::clone(&made));
         made
     }
 

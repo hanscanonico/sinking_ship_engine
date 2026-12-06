@@ -428,6 +428,14 @@ impl BotBrain {
         self.replans
     }
 
+    /// How much work its next decision looks to be (InputSource::weight): a think, the most;
+    /// a look for its way over the floor; else a step along what it has. Read, never acted on.
+    pub fn weight(&self) -> u32 {
+        let thinks = if self.think_in <= 0 { 2 } else { 0 };
+        let looks = u32::from(self.floor_way.looks_next());
+        thinks + looks
+    }
+
     /// What it knows of the props aboard: for the tests that read it (C#'s reflection on `_props`).
     #[doc(hidden)]
     pub fn props(&self) -> &BotProps {

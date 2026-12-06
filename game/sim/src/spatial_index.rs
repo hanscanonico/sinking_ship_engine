@@ -56,6 +56,20 @@ struct Kept {
     blocks: IndexMap<(i32, i32, i32, i32), Arc<Vec<i32>>>,
 }
 
+/// What a Near() question reaches: every item, or a block of cells — its corner cells, its
+/// bands (both 0 when it reads the plane's columns) and its key among the kept blocks.
+enum Reach<'a> {
+    All,
+    Cells {
+        cells: &'a [Arc<Vec<i32>>],
+        low: Vec2i,
+        high: Vec2i,
+        first: i32,
+        last: i32,
+        block: (i32, i32, i32, i32),
+    },
+}
+
 /// A grid of the same cells as this one, with its blocks kept as this one's are now.
 impl Clone for SpatialIndex {
     fn clone(&self) -> Self {
@@ -260,33 +274,16 @@ impl SpatialIndex {
 
     /// Near(), the list itself: a cell's own, a block kept or every item.
     pub fn near_shared(&self, box_: Rect2, bottom: f64, top: f64) -> Arc<Vec<i32>> {
-        let low = self.cell_of(box_.position);
-        let high = self.cell_of(box_.end());
-        let mut first = self.band_of(bottom - Self::ROUNDING);
-        let mut last = self.band_of(top + Self::ROUNDING);
-        let reached = (high.x - low.x + 1) * (high.y - low.y + 1) * (last - first + 1);
-        if reached as f64 > self.scan_over {
-            return Arc::clone(&self.all);
-        }
-
-        let block = (
-            (low.y * self.size.x) + low.x,
-            (high.y * self.size.x) + high.x,
+        let Reach::Cells {
+            cells,
+            low,
+            high,
             first,
             last,
-        );
-        let mut whole_columns = self.bands == 1;
-        if last - first + 1 == self.bands {
-            // Every band over a cell holds nothing its column does not.
-            whole_columns = true;
-            first = 0;
-            last = 0;
-        }
-
-        let cells = if whole_columns {
-            &self.columns
-        } else {
-            &self.cells
+            block,
+        } = self.reach(box_, bottom, top)
+        else {
+            return Arc::clone(&self.all);
         };
         if low == high && first == last {
             let cell = (((first * self.size.y) + low.y) * self.size.x) + low.x;
@@ -323,6 +320,121 @@ impl SpatialIndex {
             kept.blocks.insert(block, Arc::clone(&found));
         }
         found
+    }
+
+    /// The cells and bands a box (x/z) from a bottom up to a top reaches, as Near() reads them:
+    /// every item, past scan_over cells; else a block of cells, of the plane's columns where
+    /// every band is reached.
+    fn reach(&self, box_: Rect2, bottom: f64, top: f64) -> Reach<'_> {
+        let low = self.cell_of(box_.position);
+        let high = self.cell_of(box_.end());
+        let mut first = self.band_of(bottom - Self::ROUNDING);
+        let mut last = self.band_of(top + Self::ROUNDING);
+        let reached = (high.x - low.x + 1) * (high.y - low.y + 1) * (last - first + 1);
+        if reached as f64 > self.scan_over {
+            return Reach::All;
+        }
+
+        let block = (
+            (low.y * self.size.x) + low.x,
+            (high.y * self.size.x) + high.x,
+            first,
+            last,
+        );
+        let mut whole_columns = self.bands == 1;
+        if last - first + 1 == self.bands {
+            // Every band over a cell holds nothing its column does not.
+            whole_columns = true;
+            first = 0;
+            last = 0;
+        }
+
+        let cells = if whole_columns {
+            &self.columns
+        } else {
+            &self.cells
+        };
+        Reach::Cells {
+            cells,
+            low,
+            high,
+            first,
+            last,
+            block,
+        }
+    }
+
+    /// Whether any item Near() would hand for a box answers yes: each item of each cell the
+    /// box reaches asked straight from the cell's list — an item over several cells asked once
+    /// for each — with nothing gathered, sorted or kept. The same items as Near()'s, so a
+    /// question whose answer is the same whatever order its items are met in, and however
+    /// often, answers as it would over Near()'s list (ADR 0015).
+    pub fn any_near(
+        &self,
+        box_: Rect2,
+        bottom: f64,
+        top: f64,
+        item: &mut impl FnMut(i32) -> bool,
+    ) -> bool {
+        let Reach::Cells {
+            cells,
+            low,
+            high,
+            first,
+            last,
+            ..
+        } = self.reach(box_, bottom, top)
+        else {
+            return self.all.iter().any(|&found| item(found));
+        };
+        for band in first..=last {
+            for row in low.y..=high.y {
+                for column in low.x..=high.x {
+                    let cell = (((band * self.size.y) + row) * self.size.x) + column;
+                    if cells[cell as usize].iter().any(|&found| item(found)) {
+                        return true;
+                    }
+                }
+            }
+        }
+
+        false
+    }
+
+    /// Along(), asked as AnyNear() is: whether any item that may reach the line answers yes,
+    /// stretch by stretch as Along() gathers them, the first yes the answer. For a question
+    /// any one item answers (a line of sight), it is Along()'s answer without its lists.
+    pub fn any_along(
+        &self,
+        start: Vec2,
+        end: Vec2,
+        bottom: f64,
+        top: f64,
+        mut item: impl FnMut(i32) -> bool,
+    ) -> bool {
+        let stretches =
+            SimMath::ceil_to_int(start.distance_to(end) / (self.side * Self::STRETCH_CELLS));
+        if stretches <= 1 {
+            return self.any_near(
+                Rect2::new(start, Vec2::ZERO).expand(end),
+                bottom,
+                top,
+                &mut item,
+            );
+        }
+
+        for stretch in 0..stretches {
+            let from = start.lerp(end, stretch as f64 / stretches as f64);
+            let to = start.lerp(end, (stretch + 1) as f64 / stretches as f64);
+            let box_ = Rect2::new(from, Vec2::ZERO)
+                .expand(to)
+                .grow(Self::STRETCH_SLACK);
+            if self.any_near(box_, bottom, top, &mut item) {
+                return true;
+            }
+        }
+
+        false
     }
 
     /// What Near() keeps, if no other thread is reading it now.

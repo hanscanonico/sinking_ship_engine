@@ -29,6 +29,7 @@ use crate::sinking::ship_power::Power;
 use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
 use crate::ticks::Ticks;
+use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::collections::VecDeque;
 use std::sync::Arc;
@@ -55,11 +56,12 @@ pub struct BotView {
     own_piece: i32,
     own_frame: i32,
     own_stale: bool,
-    /// Per seat: the tick of the snapshot the next look at it is due on.
-    look_due: IndexMap<i32, i32>,
-    /// Per seat: its entry when last perceived — marked Remembered once it no longer is — and the tick it was.
-    memory: IndexMap<i32, Arc<Snapshot>>,
-    memory_tick: IndexMap<i32, i32>,
+    /// Per seat, by its number: the tick of the snapshot the next look at it is due on, `i32::MIN` before the first.
+    look_due: Vec<i32>,
+    /// Per seat, by its number: its entry when last perceived — marked Remembered once it no longer is — and the tick it was.
+    memory: Vec<Option<(Arc<Snapshot>, i32)>>,
+    /// Within one Perceive(), the share of a body's height the bot's own eyes stand at, once asked (Sees).
+    my_share: Option<f64>,
 }
 
 impl BotView {
@@ -86,9 +88,9 @@ impl BotView {
             own_piece: 0,
             own_frame: 0,
             own_stale: true,
-            look_due: IndexMap::new(),
-            memory: IndexMap::new(),
-            memory_tick: IndexMap::new(),
+            look_due: Vec::new(),
+            memory: Vec::new(),
+            my_share: None,
         }
     }
 
@@ -196,38 +198,46 @@ impl BotView {
         };
 
         let tick = snap::int(delayed, "tick");
-        let mut seats = Vec::new();
+        let all = snap::records(delayed, "seats");
+        let most = all.iter().map(|entry| snap::int(entry, "seat")).max();
+        let room = most.map_or(0, |most| most as usize + 1);
+        if self.memory.len() < room {
+            self.memory.resize(room, None);
+            self.look_due.resize(room, i32::MIN);
+        }
+
+        // Its own eyes stand where they stand for every look of this one perceiving (Sees).
+        self.my_share = None;
+        let my_pos = snap::vec3(&me, "pos");
+        let mut seats = Vec::with_capacity(all.len());
         let mut whole = true;
-        for entry in snap::records(delayed, "seats").iter() {
+        for entry in all.iter() {
             let seat = snap::int(entry, "seat");
             if seat == self.seat
                 || snap::flag(entry, "out")
-                || self.hears(&me, entry)
-                || self.sees(&me, entry, tick)
+                || self.hears(my_pos, entry)
+                || self.sees(my_pos, entry, seat, tick)
             {
                 seats.push(Arc::clone(entry));
-                self.memory.insert(seat, Arc::clone(entry));
-                self.memory_tick.insert(seat, tick);
+                self.memory[seat as usize] = Some((Arc::clone(entry), tick));
                 continue;
             }
 
             whole = false;
-            let recalled = self
-                .memory_tick
-                .get(&seat)
-                .is_some_and(|&seen| tick - seen <= self.memory_ticks);
-            if let (true, Some(last)) = (recalled, self.memory.get(&seat).cloned()) {
-                let last = if last.contains_key(Self::REMEMBERED) {
-                    last
-                } else {
-                    let mut kept = (*last).clone();
-                    kept.insert(Self::REMEMBERED.to_string(), SnapValue::Bool(true));
-                    let kept = Arc::new(kept);
-                    self.memory.insert(seat, Arc::clone(&kept));
-                    kept
-                };
-                seats.push(last);
+            let Some((last, seen)) = &mut self.memory[seat as usize] else {
+                continue;
+            };
+            if tick - *seen > self.memory_ticks {
+                continue;
             }
+
+            if !last.contains_key(Self::REMEMBERED) {
+                let mut kept = (**last).clone();
+                kept.insert(Self::REMEMBERED.to_string(), SnapValue::Bool(true));
+                *last = Arc::new(kept);
+            }
+
+            seats.push(Arc::clone(last));
         }
 
         if whole {
@@ -240,32 +250,33 @@ impl BotView {
         Arc::new(perceived)
     }
 
-    fn hears(&self, me: &Snapshot, entry: &Snapshot) -> bool {
-        snap::vec3(me, "pos").distance_to(snap::vec3(entry, "pos")) <= self.hearing
+    fn hears(&self, my_pos: Vec3, entry: &Snapshot) -> bool {
+        my_pos.distance_to(snap::vec3(entry, "pos")) <= self.hearing
     }
 
-    fn sees(&mut self, me: &Snapshot, entry: &Snapshot, tick: i32) -> bool {
-        let seat = snap::int(entry, "seat");
-        if self.look_due.get(&seat).is_some_and(|&due| tick < due) {
+    /// Whether the bot, its feet at a point, sees a seat's entry, if a look at it is due.
+    fn sees(&mut self, my_pos: Vec3, entry: &Snapshot, seat: i32, tick: i32) -> bool {
+        if tick < self.look_due[seat as usize] {
             return false;
         }
 
         // Spread over the period, so that every bot does not look at every body at once.
         let offset = (seat + self.seat) % self.look_every;
-        self.look_due.insert(
-            seat,
-            tick + self.look_every - SimMath::pos_mod(tick - offset, self.look_every),
-        );
+        self.look_due[seat as usize] =
+            tick + self.look_every - SimMath::pos_mod(tick - offset, self.look_every);
         let piece = self.piece();
         let frame = self.frame();
         let eye = Faces::axis(frame) * self.eye;
-        let my_pos = snap::vec3(me, "pos");
         let their_pos = snap::vec3(entry, "pos");
         let mut mine = my_pos + eye;
         let mut theirs = their_pos + eye;
         if frame == Up::Deck as i32 {
             let mut floors = self.floors.borrow_mut();
-            mine = my_pos + (eye * floors.height_share(my_pos, piece));
+            let my_share = match self.my_share {
+                Some(share) => share,
+                None => *self.my_share.insert(floors.height_share(my_pos, piece)),
+            };
+            mine = my_pos + (eye * my_share);
             theirs = their_pos + (eye * floors.height_share(their_pos, piece));
         }
 

@@ -15,13 +15,19 @@ use sim::match_sim::MatchSim;
 use sim::spread::{SeatSlot, Spread};
 use std::sync::Arc;
 
-/// A match's seats spread over a job pool, a seat to a job.
+/// A match's seats spread over a job pool, a seat to a job, the heaviest handed out first
+/// (ADR 0015): a seat about to think costs many times one stepping along its route, and one
+/// started last holds the whole tick up. The order is the workers' alone; every seat's answer
+/// is its own and gathered by seat, so the match plays the same.
 pub struct JobSpread(pub Arc<JobPool>);
 
 impl Spread for JobSpread {
     fn each(&self, seats: &mut [SeatSlot], work: &(dyn Fn(&mut SeatSlot) + Sync)) {
+        let mut order: Vec<&mut SeatSlot> = seats.iter_mut().collect();
+        // Stable: of seats as heavy, the lower first.
+        order.sort_by_key(|seat| std::cmp::Reverse(seat.weight()));
         self.0
-            .par_chunks_mut(seats, 1, |_, seat| work(&mut seat[0]));
+            .par_chunks_mut(&mut order, 1, |_, seat| work(&mut *seat[0]));
     }
 }
 
