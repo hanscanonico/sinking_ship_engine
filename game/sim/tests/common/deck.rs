@@ -128,6 +128,24 @@ pub fn crate_at(at: Vec3) -> ShipProp {
     made
 }
 
+/// TestData.Lifebuoy: a ring as the data's kind makes one, hung on a railing's span or none.
+pub fn lifebuoy(at: Vec3, railing: i32) -> ShipProp {
+    let kinds = Arc::new(PropKinds::new(&root()));
+    let kind = kinds.named("lifebuoy").expect("the lifebuoy kind");
+    ShipProp {
+        kinds: Some(Arc::clone(&kinds)),
+        kind: "lifebuoy".into(),
+        railing,
+        pos: at,
+        radius: kind.radius,
+        height: kind.height,
+        mass: 2.5,
+        grip_angle_deg: 20.0,
+        friction: 3.0,
+        ..ShipProp::default()
+    }
+}
+
 /// TestData.Crated: the flat deck — or a layout — carrying some crates.
 pub fn crated(crates: Vec<ShipProp>, layout: Option<ShipLayout>) -> ShipLayout {
     let mut loaded = layout.unwrap_or_else(|| self::layout("flat_deck"));
