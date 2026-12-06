@@ -37,6 +37,7 @@ impl Daylight {
         &self,
         pose: &ShipPose,
         ship: Mat4,
+        piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
         sun_degrees: f32,
     ) -> Vec<LocalLight> {
@@ -48,20 +49,23 @@ impl Daylight {
         self.panes
             .show(pose, eye, nits)
             .into_iter()
-            .map(|lit| LocalLight {
-                id: FIRST_ID + lit.pane as u64,
-                kind: LightKind::Spot {
-                    inner_cos: 30f32.to_radians().cos(),
-                    outer_cos: 85f32.to_radians().cos(),
-                },
-                position: ship.transform_point3(lit.at),
-                direction: ship.transform_vector3(lit.inward).normalize_or_zero(),
-                color: SKY,
-                intensity: lit.nits * lit.wide * lit.high,
-                range: window_daylight::RANGE,
-                radius: 0.5 * (lit.wide * lit.wide + lit.high * lit.high).sqrt(),
-                shadow: None,
-                layers: LAYER_INSIDE,
+            .map(|lit| {
+                let on = piece(lit.at.x);
+                LocalLight {
+                    id: FIRST_ID + lit.pane as u64,
+                    kind: LightKind::Spot {
+                        inner_cos: 30f32.to_radians().cos(),
+                        outer_cos: 85f32.to_radians().cos(),
+                    },
+                    position: on.transform_point3(lit.at),
+                    direction: on.transform_vector3(lit.inward).normalize_or_zero(),
+                    color: SKY,
+                    intensity: lit.nits * lit.wide * lit.high,
+                    range: window_daylight::RANGE,
+                    radius: 0.5 * (lit.wide * lit.wide + lit.high * lit.high).sqrt(),
+                    shadow: None,
+                    layers: LAYER_INSIDE,
+                }
             })
             .collect()
     }

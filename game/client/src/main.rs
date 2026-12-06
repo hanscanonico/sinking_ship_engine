@@ -243,12 +243,18 @@ impl Play {
     /// Her lamps as lights this frame, from where the camera now is.
     fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
         let ship = self.ship_matrix();
+        let alpha = self.alpha;
+        // Each light on the piece of her it hangs in, once she parts.
+        let piece = |x: f32| match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
+            _ => ship,
+        };
         let mut lights = match &mut self.lamps {
-            Some(lamps) => lamps.lights(ship, &self.camera),
+            Some(lamps) => lamps.lights(ship, piece, &self.camera),
             None => Vec::new(),
         };
         if let (Some(daylight), Some(game)) = (&self.daylight, &self.game) {
-            lights.extend(daylight.lights(&game.now.pose, ship, &self.camera, self.sun));
+            lights.extend(daylight.lights(&game.now.pose, ship, piece, &self.camera, self.sun));
         }
         lights
     }
@@ -816,7 +822,10 @@ fn main() {
                 "tick {}: pose origin {:?}",
                 game.now.tick, game.now.pose.transform.origin
             );
-            play.free = args.iter().any(|a| a == "--outside");
+            // A camera not at the seat's eyes draws the seat whole, not its arms.
+            play.free = ["--outside", "--room", "--near"]
+                .iter()
+                .any(|flag| args.iter().any(|a| a == flag));
             play.game = Some(Shown::of(&game));
             play.light_lamps();
         }

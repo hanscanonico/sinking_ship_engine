@@ -45,7 +45,15 @@ impl Lamps {
 
     /// Her lamps this frame as lights in the world, `ship` her matrix as drawn, those near the
     /// eye shadowed.
-    pub fn lights(&mut self, ship: Mat4, camera: &Camera) -> Vec<LocalLight> {
+    ///
+    /// `ship` is her matrix as a whole (which lamps the eye is near); `piece` the matrix of the
+    /// piece of her an x along her lies on, which each lamp is placed by once she parts.
+    pub fn lights(
+        &mut self,
+        ship: Mat4,
+        piece: impl Fn(f32) -> Mat4,
+        camera: &Camera,
+    ) -> Vec<LocalLight> {
         let to_ship = ship.inverse();
         let eye = to_ship.transform_point3(camera.position);
         let facing = to_ship
@@ -53,7 +61,6 @@ impl Lamps {
             .normalize_or_zero();
         let (_, turn, _) = ship.to_scale_rotation_translation();
         self.lamps.shade(sim(eye), sim(facing), turn);
-        let down = ship.transform_vector3(-Vec3::Y).normalize_or_zero();
         let warm = kelvin(ship_lamps::KELVIN);
         let half = (ship_lamps::SPREAD * 0.5).to_radians();
         let mut lights = Vec::new();
@@ -62,7 +69,10 @@ impl Lamps {
                 continue;
             }
             let lamp = self.lamps.lamp(index);
-            let position = ship.transform_point3(glam(lamp.place));
+            let local = glam(lamp.place);
+            let on = piece(local.x);
+            let position = on.transform_point3(local);
+            let down = on.transform_vector3(-Vec3::Y).normalize_or_zero();
             let shadow = self.lamps.casts_shadow(index).then(|| LightShadow {
                 frame: self.lamps.drawn_at(index),
                 version: self.lamps.shadow_version(index),
