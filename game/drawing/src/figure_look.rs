@@ -231,6 +231,44 @@ pub struct FigureLook {
     chin: i32,
 }
 
+/// What a material slot of a figure is made of, for how it is lit (ADR 0039): skin, hair, an
+/// eye, a cloth's weave, or plain (leather, horn, anything else, lit as the standard).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Matter {
+    Skin,
+    Hair,
+    Eye,
+    Wool,
+    Cotton,
+    Linen,
+    Silk,
+    Felt,
+    Plain,
+}
+
+/// What a material slot is made of, by its name as `FigureLook::tint` reads it (the word after
+/// the dot): the same on every figure and every seat.
+pub fn matter_of(slot: &str) -> Matter {
+    let part = match slot.find('.') {
+        Some(dot) => &slot[dot + 1..],
+        None => slot,
+    };
+    match part {
+        SKIN_SLOT => Matter::Skin,
+        "Eyes" => Matter::Eye,
+        "Hair" | "HairUp" | "HairCrop" | "HairSlick" | "Brows" | MOUSTACHE => Matter::Hair,
+        // A coat, a jacket's or a suit's, a hand's trousers, a waistcoat, a walking skirt and a
+        // flat cap of tweed: woollen cloth.
+        "Coat" | "Trousers" | "Skirt" | "Waistcoat" | "Cap" => Matter::Wool,
+        // Shirts and a blouse's bodice, the braces' webbing, lisle stockings.
+        "Shirt" | "Bodice" | "Braces" | "Stockings" => Matter::Cotton,
+        "Collar" => Matter::Linen,
+        "Tie" | "Ribbon" | "Hatband" => Matter::Silk,
+        "Hat" | BOWLER => Matter::Felt,
+        _ => Matter::Plain,
+    }
+}
+
 /// Unity's `Color.grayscale`.
 pub fn grayscale(colour: Vec4) -> f32 {
     (0.299 * colour.x) + (0.587 * colour.y) + (0.114 * colour.z)
@@ -526,5 +564,49 @@ mod tests {
         let tint = linear(FigureLook::over(wanted)) * GREY;
         assert!((tint.x - linear(wanted).x).abs() < 1e-4);
         assert!((tint.z - linear(wanted).z).abs() < 1e-4);
+    }
+
+    /// Every slot of the figures' files (`assets/figures/*.glb`, their materials' names) made
+    /// of what it is: the skin, the eyes, every head of hair, brows and moustache, and every
+    /// piece of clothing a weave; only leather and horn plain.
+    #[test]
+    fn each_slot_is_made_of_its_matter() {
+        let slots = [
+            ("Skin", Matter::Skin),
+            ("Eyes", Matter::Eye),
+            ("Brows", Matter::Hair),
+            ("Hair", Matter::Hair),
+            ("HairUp", Matter::Hair),
+            ("HairCrop", Matter::Hair),
+            ("HairSlick", Matter::Hair),
+            ("Moustache", Matter::Hair),
+            ("Hand.Shirt", Matter::Cotton),
+            ("Jacket.Shirt", Matter::Cotton),
+            ("Suit.Shirt", Matter::Cotton),
+            ("Blouse.Bodice", Matter::Cotton),
+            ("Braces", Matter::Cotton),
+            ("Stockings", Matter::Cotton),
+            ("Hand.Trousers", Matter::Wool),
+            ("Jacket.Trousers", Matter::Wool),
+            ("Suit.Trousers", Matter::Wool),
+            ("Jacket.Coat", Matter::Wool),
+            ("Suit.Coat", Matter::Wool),
+            ("Waistcoat", Matter::Wool),
+            ("Skirt", Matter::Wool),
+            ("Cap", Matter::Wool),
+            ("Collar", Matter::Linen),
+            ("Tie", Matter::Silk),
+            ("Ribbon", Matter::Silk),
+            ("Hatband", Matter::Silk),
+            ("Hat", Matter::Felt),
+            ("Bowler", Matter::Felt),
+            ("Boots.Leather", Matter::Plain),
+            ("Shoes.Leather", Matter::Plain),
+            ("Buttons", Matter::Plain),
+            ("Anything", Matter::Plain),
+        ];
+        for (slot, matter) in slots {
+            assert_eq!(matter_of(slot), matter, "{slot}");
+        }
     }
 }

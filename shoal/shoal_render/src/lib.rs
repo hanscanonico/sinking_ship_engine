@@ -21,6 +21,7 @@ mod probe;
 mod probe_sh;
 mod record;
 mod screen;
+mod shading;
 mod skinned;
 mod slots;
 mod sprites;
@@ -41,6 +42,7 @@ pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCH
 pub use overlay::OverlayTarget;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use screen::{IndirectQuality, IndirectSettings};
+pub use shading::{Cloth, Eye, Shading};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
 pub use upload::{Added, BcFormat};
@@ -90,6 +92,9 @@ pub struct MaterialDesc {
     /// Opaque, or seen through (ADR 0028): drawn after the opaque scene, the sea and the sky,
     /// back to front. Opaque by default.
     pub surface: Surface,
+    /// How its light is worked out (ADR 0039): standard GGX by default; skin, hair, cloth and
+    /// eyes their own.
+    pub shading: Shading,
 }
 
 /// Whether a material hides what is behind it (ADR 0028).
@@ -353,6 +358,7 @@ impl Default for MaterialDesc {
             plating: None,
             surface: Surface::Opaque,
             ice: None,
+            shading: Shading::Standard,
         }
     }
 }
@@ -526,6 +532,8 @@ struct MaterialU {
     plate: [[f32; 4]; 3],
     /// `Surface::packed`.
     see: [[f32; 4]; 3],
+    /// `Shading::packed`.
+    shading: [[f32; 4]; 2],
 }
 
 #[repr(C)]
@@ -759,12 +767,13 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
 }
 
 /// The forward PBR shader with its local-light functions, its plating, its windows and the
-/// screen-space indirect light it reads (ADR 0036).
+/// screen-space indirect light it reads (ADR 0036), and the people's material models (ADR 0039).
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
+        include_str!("shaders/shading_models.wgsl"),
         include_str!("shaders/plating.wgsl"),
         include_str!("shaders/ice.wgsl"),
         include_str!("shaders/window.wgsl"),
@@ -1977,6 +1986,7 @@ impl Renderer {
                 .as_ref()
                 .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
             see: m.surface.packed(),
+            shading: m.shading.packed(),
         };
         let device = &self.ctx.device;
         let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
@@ -3270,6 +3280,8 @@ mod tests {
             ("see_absorb", see),
             ("see_scatter", see + 16),
             ("see_shape", see + 32),
+            ("shading", offset_of!(MaterialU, shading)),
+            ("shading_more", offset_of!(MaterialU, shading) + 16),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -3349,8 +3361,9 @@ mod tests {
 
     #[test]
     fn a_material_matches_the_wgsl_layout() {
-        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 (pbr.wgsl's Material).
-        assert_eq!(std::mem::size_of::<MaterialU>(), 10 * 16);
+        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 + the shading's 2 vec4
+        // (pbr.wgsl's Material).
+        assert_eq!(std::mem::size_of::<MaterialU>(), 12 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,

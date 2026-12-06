@@ -25,6 +25,7 @@ mod body;
 mod daylight;
 mod dry;
 mod far;
+mod figure_shading;
 mod fitted;
 mod flow;
 mod hud;

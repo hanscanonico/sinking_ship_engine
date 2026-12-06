@@ -55,6 +55,9 @@ struct Material {
     see_absorb: vec4<f32>,
     see_scatter: vec4<f32>,
     see_shape: vec4<f32>,
+    // How it is lit (shading_models.wgsl, ADR 0039): the kind and its own. Standard is zeros.
+    shading: vec4<f32>,
+    shading_more: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
@@ -200,7 +203,7 @@ struct DepthOut {
 @fragment
 fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> DepthOut {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
-    if (mat.emissive.w > 0.0 && a < mat.emissive.w) { discard; }
+    if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
     var o: DepthOut;
     o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
@@ -211,7 +214,7 @@ fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> DepthOut {
 fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base_s = textureSample(t_base, s_mat, i.uv);
     let base = base_s * mat.base_color;
-    if (mat.emissive.w > 0.0 && base.a < mat.emissive.w) { discard; }
+    if (mat.emissive.w > 0.0 && base.a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     let ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
@@ -228,7 +231,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
     let tn = vec3<f32>(nxy * mat.params.z - plated.slope * tz, tz);
     n = normalize(t * tn.x + b * tn.y + n * tn.z);
-    let rough = spec_aa_roughness(n, rough_surface);
+    n = shade_begin(mat.shading, mat.shading_more, mat.uv_xform, n, normalize(i.normal), i.tangent, i.world, i.uv);
+    let rough = shade_roughness(spec_aa_roughness(n, rough_surface));
     // GTAO, the screen's reflections and bounced light, the contact shadows (ADR 0036).
     let scr = screen_indirect(i.clip.xy, n);
 
@@ -243,20 +247,20 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
     let painted = mix(base.rgb * plated.tone, mat.grime.rgb, plated.grime);
-    let albedo = mix(painted, painted * painted, soaked);
-    let f0 = mix(vec3<f32>(0.04), albedo, metal);
+    let albedo = shade_albedo(mix(painted, painted * painted, soaked));
+    let f0 = shade_f0(mix(vec3<f32>(0.04), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
 
     var col = vec3<f32>(0.0);
-    if (nl > 0.0) {
-        var sh = shadow_factor(i.world, normalize(i.normal), i.view_z);
+    if (nl > 0.0 || shade_wraps()) {
+        var sh = shadow_factor(i.world, shade_shadow_normal(normalize(i.normal), l), i.view_z);
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).
         if (sh > 0.0) { sh *= cloud_sun_shadow(i.world); }
-        sh = min(sh, scr.contact.x);
+        sh = min(sh, shade_contact(scr.contact.x, normalize(i.normal), l));
         let f = f_schlick(f0, vh);
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
-        col += (kd + spec) * g.sun_color.rgb * nl * sh;
+        col += shade_direct((kd + spec) * nl, n, normalize(i.normal), v, l, f0, diffuse_col, rough) * g.sun_color.rgb * shade_shadow(sh);
     }
     lamp_contact = scr.contact.y;
     lamp_contact_at = ss.lamp;
@@ -281,7 +285,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     // A window's glass (window.wgsl) in the open air mirrors the open air as it is.
     let window = window_kind();
     if (window && !inside) { env = window_mirrored(i.world, r, rough); }
-    let spec = env_brdf(f0, rough, nv) * horizon * horizon;
+    let spec = shade_env(env_brdf(f0, rough, nv) * horizon * horizon, nv, albedo);
     col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao);
     col += mat.emissive.rgb;
     // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
