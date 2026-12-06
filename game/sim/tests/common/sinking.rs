@@ -3,14 +3,18 @@
 
 #![allow(dead_code)]
 
+use std::collections::HashMap;
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, Mutex, OnceLock};
 
 use sim::data::{DataFiles, ShipLoaders, SinkingLoaders};
+use sim::ship_blocker::BlockerShape;
 use sim::sink_event::EventKind;
+use sim::sinking::must_sink::{Choice, MustSink};
 use sim::sinking::{HitBands, IcebergHit, SeaPhysics};
 use sim::{BrawlRules, Fleet, MatchConfig, MatchRules, PropKinds, ShipLayout, SinkEvent};
-use sim::{SinkKeyframe, SinkScenario};
+use sim::{IndexRules, Rect2, SeedStreams, SinkKeyframe, SinkScenario, SinkSchedule, Surfaces};
+use sim::{Vec2, Vec3};
 
 /// The Data folder, as a path the loaders take.
 pub fn root() -> String {
@@ -197,20 +201,172 @@ pub fn config(
     )
 }
 
-/// TestData.PinnedSeed: a pinned seed by its name (tests/fixtures/pinned_seeds.json).
-pub fn pinned_seed(name: &str) -> i64 {
-    let path = fixture_root().join("pinned_seeds.json");
-    let text = std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
-    let value = sim::data::Json::parse(&text).unwrap_or_else(|error| panic!("{error}"));
-    let seeds = value.field("seeds").expect("the pinned seeds");
-    for pair in &seeds.items {
-        if pair.items[0].text == name {
-            return pair.items[1].text.parse().expect("a whole seed");
+/// The spatial indexes' cells as the Data folder has them.
+pub fn grid() -> Arc<IndexRules> {
+    Arc::new(IndexRules::load_default(&root()).unwrap_or_else(|error| panic!("{error}")))
+}
+
+/// SimFixtures.match_hit: the steamer's match hit on a seed in her open sea, as the must-sink
+/// rule chooses it; worked out once per seed for every test of the binary.
+pub fn match_hit(seed: i64) -> Arc<Choice> {
+    static MATCH_HITS: OnceLock<Mutex<HashMap<i64, Arc<Choice>>>> = OnceLock::new();
+    let hits = MATCH_HITS.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut hits = hits.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(hits.entry(seed).or_insert_with(|| {
+        MustSink::choose(
+            &Arc::new(super::flooding::structure("steamer")),
+            &Arc::new(scenario("steamer_open_sea")),
+            &SeedStreams::derive(seed, "sink"),
+            &Arc::new(sea()),
+        )
+    }))
+}
+
+/// TestData.MatchSchedule: a layout's schedule as a match builds it — on her structure, the
+/// Data folder's sea, a choice when given, her funnels' falls placed — calm unless a sinking
+/// is (C#'s default seed is 1).
+pub fn match_schedule(
+    layout: &Arc<ShipLayout>,
+    sinking: Option<SinkScenario>,
+    seed: i64,
+    chosen: Option<Arc<Choice>>,
+) -> SinkSchedule {
+    let mut schedule = SinkSchedule::new(
+        Arc::new(sinking.unwrap_or_else(calm)),
+        layout.freeboard,
+        Some(SeedStreams::derive(seed, "sink")),
+        layout.structure.clone(),
+        None,
+        chosen,
+        Some(root()),
+    );
+    schedule.place_falls(layout, rules().railing_height, &grid());
+    schedule
+}
+
+/// SimFixtures.platform_named: the index of a layout's platform by its name.
+pub fn platform_named(layout: &ShipLayout, platform_name: &str) -> i32 {
+    layout
+        .platforms
+        .iter()
+        .position(|platform| platform.name == platform_name)
+        .map_or(Surfaces::NONE, |index| index as i32)
+}
+
+/// TestData.SurfacePoints: the corners of every surface of a layout — each platform's and
+/// blocker's top, each ramp's end edges — at their heights.
+pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
+    let mut feet = Vec::new();
+    let mut heights = Vec::new();
+    for platform in &layout.platforms {
+        feet.push(platform.area);
+        heights.push(platform.height);
+    }
+
+    for blocker in &layout.blockers {
+        let reach = Vec2::new(blocker.radius, blocker.radius).held();
+        let corner = (blocker.centre - reach).held();
+        feet.push(if blocker.shape == BlockerShape::Box {
+            blocker.area
+        } else {
+            Rect2::new(corner, reach * 2.0)
+        });
+        heights.push(blocker.top);
+    }
+
+    let mut points = Vec::new();
+    for (area, &height) in feet.iter().zip(&heights) {
+        for corner in [
+            area.position,
+            area.end(),
+            Vec2::new(area.position.x, area.end().y),
+            Vec2::new(area.end().x, area.position.y),
+        ] {
+            points.push(Vec3::new(corner.x, height, corner.y).held());
         }
     }
 
-    panic!("no pinned seed called {name}");
+    for ramp in &layout.ramps {
+        for end in 0..2 {
+            for corner in ramp.end_edge(end) {
+                points.push(Vec3::new(corner.x, ramp.end_point(end).y, corner.y).held());
+            }
+        }
+    }
+
+    points
+}
+
+/// TestData.WeakChoice: the weak hull's (steamer_weak) match hit on a pinned seed in her open
+/// sea, as the must-sink rule chooses it; worked out once per seed for every test of the binary.
+pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
+    static WEAK_CHOICES: OnceLock<Mutex<HashMap<String, Arc<Choice>>>> = OnceLock::new();
+    let choices = WEAK_CHOICES.get_or_init(|| Mutex::new(HashMap::new()));
+    let mut choices = choices
+        .lock()
+        .unwrap_or_else(|poisoned| poisoned.into_inner());
+    Arc::clone(choices.entry(seed_name.to_string()).or_insert_with(|| {
+        MustSink::choose(
+            &Arc::new(super::flooding::fixture_structure("steamer_weak")),
+            &Arc::new(scenario("steamer_open_sea")),
+            &SeedStreams::derive(pinned_seed(seed_name), "sink"),
+            &Arc::new(sea()),
+        )
+    }))
+}
+
+/// TestData.BreakingSchedule (SimFixtures.breaking's schedule): the weak hull's match on her
+/// pinned breaks_in_two seed, which parts her in two, as a MatchConfig of hers has its schedule
+/// — over a layout of hers.
+pub fn breaking_schedule(layout: &Arc<ShipLayout>) -> SinkSchedule {
+    let scenario = fleet()
+        .scenario("steamer_weak")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("her scenario");
+    match_schedule(
+        layout,
+        Some(scenario),
+        pinned_seed("breaks_in_two"),
+        Some(weak_choice("breaks_in_two")),
+    )
+}
+
+/// The weak hull's layout, as the fleet has it.
+pub fn weak() -> ShipLayout {
+    fleet()
+        .layout("steamer_weak")
+        .unwrap_or_else(|error| panic!("{error}"))
+        .expect("the weak hull")
+}
+
+/// TestData.Bake (SimFixtures.bake): the bake of an explicit hit on the steamer, its width
+/// scaled.
+pub fn bake(hit: &IcebergHit, scale: f64) -> sim::sinking::SinkTimeline {
+    let mut struck = hit.clone();
+    struck.width = hit.width * scale;
+    let structure = Arc::new(super::flooding::structure("steamer"));
+    let scenario = scenario("steamer_open_sea");
+    let sea = Arc::new(sea());
+    let damage = sim::sinking::HitMapper::map_explicit(
+        &Arc::new(struck),
+        &structure,
+        scenario.hit.as_ref().expect("her bands"),
+    );
+    let stepper = sim::sinking::SinkStepper::new(structure, damage, Arc::clone(&sea));
+    sim::sinking::SinkTimeline::bake(sim::shared::Shared::new(stepper), &sea, scenario.bake_cap)
+}
+
+/// TestData.PinnedSeed: a pinned seed by its name (tests/fixtures/pinned_seeds.json).
+pub fn pinned_seed(name: &str) -> i64 {
+    let file = "pinned_seeds.json";
+    let value = DataFiles::new(fixture_root()).file(file).expect(file);
+    let seeds = value.field("seeds").expect("its seeds");
+    seeds
+        .items
+        .iter()
+        .find(|pair| pair.items[0].text == name)
+        .map(|pair| pair.items[1].text.parse().expect("a whole number"))
+        .unwrap_or_else(|| panic!("no pinned seed called {name}"))
 }
 
 /// Sims.Breaking: a match of the weak hull on her pinned breaks_in_two seed, which parts her in

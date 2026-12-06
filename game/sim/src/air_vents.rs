@@ -92,6 +92,12 @@ impl AirVents {
         &self.openings
     }
 
+    /// An opening's box, by index as WayOut names it. C# keeps it private; its golden test
+    /// reads it by reflection, so here it is the narrowest door for that test.
+    pub fn span(&self, index: i32) -> Aabb {
+        self.spans[index as usize]
+    }
+
     /// The way a cell's air goes out under a pose — its piece's: the index of the opening of the cell, not shut — or given way — whose top stands highest in the world, the first of those as high; -1 for none.
     pub fn way_out(&self, cell: i32, pose: &Arc<ShipPose>) -> i32 {
         if cell < 0 || cell >= self.touching.len() as i32 {

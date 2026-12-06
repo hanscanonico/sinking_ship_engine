@@ -3,10 +3,14 @@
 //! beyond which its floor holds no water (WetAt false, WaterHeight its floor) until a front
 //! covers it.
 //!
-//! Not yet here: SameSeedSameFrontsAndARestoredMatchGoesOnTheSame, which plays a match (and
-//! bakes her sinking).
+//! SameSeedSameFrontsAndARestoredMatchGoesOnTheSame is two tests here: the schedule's half,
+//! and the match it plays.
+
+mod common;
 
 use std::sync::Arc;
+
+use sim::{InputFrame, MatchConfig, MatchJump, MatchSim};
 
 use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{CellMap, FloodCell, ShipOpening, ShipStructure, SinkTimeline, WaterFronts};
@@ -311,5 +315,68 @@ fn water_there_at_the_hit_is_everywhere() {
     assert!(
         (posed.water_height(Vec3::new(15.0, 0.0, 0.0)) - FILM).abs() <= 1e-9,
         "its level"
+    );
+}
+
+/// The steamer's open sea on seed 1, for two seats, as SameSeedSameFronts' config.
+fn steamer_config() -> Arc<MatchConfig> {
+    Arc::new(common::sinking::config(
+        2,
+        Some(common::sinking::scenario("steamer_open_sea")),
+        1,
+        Some(common::sinking::layout("steamer")),
+    ))
+}
+
+/// The first whole second after her hit at which some cell spreads.
+fn first_spreading(config: &MatchConfig) -> i32 {
+    let schedule = config.schedule();
+    assert!(schedule.water_fronts().is_some(), "her flooding spreads");
+    let mut tick = schedule.hit_tick() + 1;
+    while tick < schedule.end_tick() {
+        if !schedule.pose_at(tick).spreading.is_empty() {
+            return tick;
+        }
+
+        tick += Ticks::RATE;
+    }
+
+    -1
+}
+
+#[test]
+fn same_seed_same_fronts() {
+    let config = steamer_config();
+    let spreading = first_spreading(&config);
+    assert!(spreading > 0, "some cell spreading at some tick");
+    let pose = config.schedule().pose_at(spreading);
+    let other = steamer_config().schedule().pose_at(spreading);
+    assert_eq!(other.spreading, pose.spreading, "the same cells spread");
+    assert_eq!(other.reaches, pose.reaches, "their fronts as far");
+}
+
+#[test]
+fn a_restored_match_goes_on_the_same() {
+    let config = steamer_config();
+    let again = steamer_config();
+    let spreading = first_spreading(&config);
+    let idle: Vec<Option<InputFrame>> = (0..config.seats)
+        .map(|seat| Some(InputFrame::new(seat, 0, Vec2i::ZERO, 0, 0)))
+        .collect();
+    let mut played = MatchSim::from_snapshot(&MatchJump::snapshot(&config, spreading), &config);
+    let mut restored = MatchSim::from_snapshot(&played.snapshot(), &again);
+    for _ in 0..Ticks::RATE {
+        played.step(&idle);
+        restored.step(&idle);
+    }
+
+    assert_eq!(
+        restored.pose().reaches,
+        played.pose().reaches,
+        "the fronts run on the same"
+    );
+    assert!(
+        common::snapshots::same(&restored.snapshot(), &played.snapshot()),
+        "the match goes on"
     );
 }
