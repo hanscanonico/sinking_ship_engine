@@ -523,6 +523,23 @@ fn the_same_match_carves_the_same_ice() {
     }
 }
 
+#[test]
+fn making_the_berg_leaves_its_carving_to_a_thread_of_its_own() {
+    // The match's first step makes it: it must not wait the fifth of a second the carving takes
+    // (the models read first, as the client reads them at load).
+    let (config, schedule) = sinking_common::sim("titanic", "1701");
+    kit();
+    let started = std::time::Instant::now();
+    let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model).unwrap();
+    let made = started.elapsed();
+    while !berg.carved() {
+        std::thread::yield_now();
+    }
+    let carved = started.elapsed();
+    assert!(made * 4 < carved, "made in {made:?}, carved in {carved:?}");
+    assert!(!berg.berg_mesh().0.is_empty());
+}
+
 /// Over the sea, how many faces of a mesh fold back on a neighbour (their fronts more than
 /// `FOLD_DEG` apart) and how many are slivers (their height off their longest edge under
 /// `SLIVER` of it): what a carving stepped round a rim makes. Faces near the spur's blade

@@ -49,6 +49,7 @@ use crate::match_loop::Seen;
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::gash_fx::{FoamPatch, Sprite};
+use drawing::iceberg::Iceberg;
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec3};
 use plan::{Bergs, SinkingPlan};
@@ -185,6 +186,8 @@ pub struct SinkingView {
     pub show: SinkingShow,
     gpu: gpu::SinkingGpu,
     building: Option<JoinHandle<Bodies>>,
+    /// The berg of her plan while it is being carved: uploaded once it is.
+    berg: Option<Arc<Iceberg>>,
 }
 
 impl SinkingView {
@@ -199,6 +202,7 @@ impl SinkingView {
             show: SinkingShow::new(config, bergs),
             gpu: gpu::SinkingGpu::new(r, paints),
             building: None,
+            berg: None,
         }
     }
 
@@ -207,9 +211,13 @@ impl SinkingView {
         self.show.ticker()
     }
 
-    /// Whether her pieces' bodies are still being built or uploaded (a shot waits for them).
+    /// Whether her pieces' bodies, or the berg, are still being built or uploaded (a shot waits
+    /// for them).
     pub fn settling(&self) -> bool {
-        self.building.is_some() || self.gpu.uploading() || self.show.scene.water.waiting()
+        self.building.is_some()
+            || self.berg.is_some()
+            || self.gpu.uploading()
+            || self.show.scene.water.waiting()
     }
 
     /// Whether her body is drawn here, piece by piece (`frame` adds it): the client stops
@@ -243,9 +251,7 @@ impl SinkingView {
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
-            if let Some(berg) = &plan.iceberg {
-                self.gpu.take_iceberg(r, berg);
-            }
+            self.berg = plan.iceberg.clone();
             if plan.redraws_body() {
                 let plan = Arc::clone(&plan);
                 self.building = std::thread::Builder::new()
@@ -253,6 +259,10 @@ impl SinkingView {
                     .spawn(move || Bodies::of(&plan, &bodies::half_threads))
                     .ok();
             }
+        }
+        // The berg is carved off the match's and the window's threads; drawn once it is.
+        if let Some(berg) = self.berg.take_if(|berg| berg.carved()) {
+            self.gpu.take_iceberg(r, &berg);
         }
         if self.building.as_ref().is_some_and(JoinHandle::is_finished) {
             if let Some(Ok(bodies)) = self.building.take().map(JoinHandle::join) {

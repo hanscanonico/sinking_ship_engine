@@ -7,10 +7,12 @@
 //! **Client glue.** At load, read each part of assets/models/icebergs.glb named in
 //! `iceberg_planner::BERGS` and `GROWLERS` into a `Model` (`model_of`: its triangles' corners
 //! and normals in the part's own frame, the file's axes as they are), and call `Iceberg::make`;
-//! none, draw nothing (`make` carves its meshes, some tens of milliseconds: call it off the
-//! drawing thread). Upload `berg_mesh()` and each `growler_mesh(i)` (carved out of their models,
+//! none, draw nothing. `make` plans it at once and starts carving its meshes on a thread of
+//! their own (a fifth of a second or so), so no step of the match waits for them. Once
+//! `carved()` holds, upload `berg_mesh()` and each `growler_mesh(i)` (carved out of their models,
 //! `ice_carving`) in an ice paint (shoal_render's `Ice`, its strengths `ice_carving::ICE_*`), on
-//! the open-air layer.
+//! the open-air layer; draw nothing of it till then. Asked for sooner, the meshes wait for the
+//! carving.
 //! Each frame call `show(tick)` with the drawn tick (a fraction between two) and draw the berg at
 //! the returned world transform and each growler at the berg's transform times its own.
 
@@ -24,13 +26,21 @@ use sim::sink_schedule::SinkSchedule;
 use sim::transform3d::Transform3D;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
+use std::sync::{Mutex, OnceLock, PoisonError};
+use std::thread::JoinHandle;
 
 pub struct Iceberg {
     planner: IcebergPlanner,
     /// From the sea's frame to the world's: her x and z as she lay when it struck, level, the
     /// sea at y = 0.
     sea_to_world: Transform3D,
-    /// Its mesh and each growler's, carved as it is made.
+    /// Its mesh and each growler's, once carved; the thread carving them till then.
+    carved: OnceLock<Carved>,
+    carving: Mutex<Option<JoinHandle<Carved>>>,
+}
+
+/// The berg's mesh and each growler's.
+struct Carved {
     berg: Mesh,
     growlers: Vec<Mesh>,
 }
@@ -79,18 +89,75 @@ impl Iceberg {
                     .clone()
             })
             .collect();
-        let berg = carve_berg(&planner, match_seed);
-        let growlers = growler_models
+        let berg = BergToCarve {
+            shape: planner.shape().to_vec(),
+            normals: planner.normals().to_vec(),
+            carving: berg_carving(&planner),
+        };
+        let growlers: Vec<(Vec<Vec3>, Vec<Vec3>, Carving)> = growler_models
             .iter()
             .enumerate()
-            .map(|(index, model)| carve_growler(&planner, model, index, match_seed))
+            .map(|(index, model)| growler_to_carve(&planner, model, index))
             .collect();
+        let carve = move || Carved {
+            berg: berg.carve(match_seed),
+            growlers: growlers
+                .iter()
+                .enumerate()
+                .map(|(index, (corners, normals, carving))| {
+                    let mut rng = SeedStreams::derive(match_seed, &format!("growler ice {index}"));
+                    ice_carving::carve(corners, normals, carving, &mut rng)
+                })
+                .collect(),
+        };
+        let carved = OnceLock::new();
+        // Carved on a thread of its own; where none can be had, here.
+        let carving = match std::thread::Builder::new()
+            .name("berg ice".into())
+            .spawn(carve.clone())
+        {
+            Ok(thread) => Some(thread),
+            Err(_) => {
+                let _ = carved.set(carve());
+                None
+            }
+        };
         Some(Iceberg {
             planner,
             sea_to_world,
-            berg,
-            growlers,
+            carved,
+            carving: Mutex::new(carving),
         })
+    }
+
+    /// Whether its meshes are carved, without waiting for them.
+    pub fn carved(&self) -> bool {
+        self.ready(false).is_some()
+    }
+
+    /// Its meshes: carved, or once carved if `wait`. A carving that failed leaves them empty.
+    fn ready(&self, wait: bool) -> Option<&Carved> {
+        if let Some(carved) = self.carved.get() {
+            return Some(carved);
+        }
+        let mut carving = self.carving.lock().unwrap_or_else(PoisonError::into_inner);
+        if wait || carving.as_ref().is_some_and(JoinHandle::is_finished) {
+            if let Some(thread) = carving.take() {
+                let carved = thread.join().unwrap_or_else(|_| Carved {
+                    berg: (Vec::new(), Vec::new()),
+                    growlers: vec![(Vec::new(), Vec::new()); self.planner.floating().len()],
+                });
+                let _ = self.carved.set(carved);
+            }
+        }
+        self.carved.get()
+    }
+
+    fn meshes(&self) -> &Carved {
+        match self.ready(true) {
+            Some(carved) => carved,
+            None => unreachable!("joined, or carved where made"),
+        }
     }
 
     pub fn planner(&self) -> &IcebergPlanner {
@@ -112,32 +179,54 @@ impl Iceberg {
 
     /// The berg's mesh: its faces in its own frame, carved (`ice_carving`), its spur's blade
     /// left where the planner has it.
+    /// Waits for the carving if it is not done (`carved`).
     pub fn berg_mesh(&self) -> (&[DrawVertex], &[u32]) {
-        (&self.berg.0, &self.berg.1)
+        let (vertices, order) = &self.meshes().berg;
+        (vertices, order)
     }
 
-    /// A growler's mesh, at its size, in its own frame, carved (`ice_carving`).
+    /// A growler's mesh, at its size, in its own frame, carved (`ice_carving`). Waits for the
+    /// carving if it is not done (`carved`).
     pub fn growler_mesh(&self, index: usize) -> (&[DrawVertex], &[u32]) {
-        let (vertices, order) = &self.growlers[index];
+        let (vertices, order) = &self.meshes().growlers[index];
         (vertices, order)
     }
 }
 
-/// The berg's faces carved, with the match's own stream.
-fn carve_berg(planner: &IcebergPlanner, match_seed: i64) -> Mesh {
-    let carving = Carving {
+/// The berg's faces and how they are carved, handed to the carving's thread.
+#[derive(Clone)]
+struct BergToCarve {
+    shape: Vec<Vec3>,
+    normals: Vec<Vec3>,
+    carving: Carving,
+}
+
+impl BergToCarve {
+    /// Carved, with the match's own stream.
+    fn carve(&self, match_seed: i64) -> Mesh {
+        let mut rng = SeedStreams::derive(match_seed, "berg ice");
+        ice_carving::carve(&self.shape, &self.normals, &self.carving, &mut rng)
+    }
+}
+
+/// How the berg is carved.
+fn berg_carving(planner: &IcebergPlanner) -> Carving {
+    Carving {
         sea: 0.0,
         height: planner.height,
         above: planner.height,
         blade: Some(planner.spur(0.0).z),
         growler: false,
-    };
-    let mut rng = SeedStreams::derive(match_seed, "berg ice");
-    ice_carving::carve(planner.shape(), planner.normals(), &carving, &mut rng)
+    }
 }
 
-/// A growler's faces at its size carved, each growler with its own stream.
-fn carve_growler(planner: &IcebergPlanner, model: &Model, index: usize, match_seed: i64) -> Mesh {
+/// A growler's faces at its size and how they are carved (each growler with its own stream,
+/// "growler ice N").
+fn growler_to_carve(
+    planner: &IcebergPlanner,
+    model: &Model,
+    index: usize,
+) -> (Vec<Vec3>, Vec<Vec3>, Carving) {
     let growler = &planner.floating()[index];
     let size = growler.size;
     let corners: Vec<Vec3> = model.corners.iter().map(|&c| c * size).collect();
@@ -148,8 +237,7 @@ fn carve_growler(planner: &IcebergPlanner, model: &Model, index: usize, match_se
         blade: None,
         growler: true,
     };
-    let mut rng = SeedStreams::derive(match_seed, &format!("growler ice {index}"));
-    ice_carving::carve(&corners, &model.normals, &carving, &mut rng)
+    (corners, model.normals.clone(), carving)
 }
 
 /// A model from a part's triangles: corners three a face, each with its normal, in the glTF's

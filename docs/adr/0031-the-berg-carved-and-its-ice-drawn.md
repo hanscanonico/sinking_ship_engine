@@ -14,10 +14,13 @@ wear into it; and light coming through its thin edges blue-green.
 
 ## Decision
 
-1. **Carved once, on the CPU, as it is made** (`drawing::ice_carving`, called by
+1. **Carved once, on the CPU, on a thread of its own** (`drawing::ice_carving`, started by
    `Iceberg::make`, which the client runs on the match thread in `SinkingPlan::of`; some 150–250 ms
-   for a berg, 5 ms a growler). Deterministic: the match's seed, streams "berg ice" and
-   "growler ice N".
+   for a berg, 5 ms a growler). `make` only plans it (some 8 ms) and hands the carving to a
+   thread ("berg ice"); the window uploads the meshes once `carved()` holds and draws nothing of
+   the berg till then, and a shot waits for them (`SinkingView::settling`). Deterministic: the
+   match's seed, streams "berg ice" and "growler ice N"; when it is done changes only when it
+   is first drawn.
    - **Cut finer where seen**: every edge longer than 2.2 % of the berg's height (5 % on a
      growler; half that within 6 % of its height of the sea) is split at its middle, for both its
      faces, so nothing cracks open; faces deeper than a quarter of its height under the sea are
@@ -89,7 +92,9 @@ ice.wgsl (`ICE_THROUGH`, `ICE_WRAP`, `ICE_GATHER`).
   material uniform is unchanged in size.
 - Memory: a berg of 54,000 faces drawn flat, three corners a face, some 8 MB of vertices; each
   growler under 0.3 MB. Its shadow is drawn from the same faces.
-- The berg is carved on the match thread at its first step (with the rest of `SinkingPlan`),
-  not on the drawing thread.
+- The berg is carved on a thread of its own, started at the match's first step (with the rest of
+  `SinkingPlan`): no step waits for it (carved there, it made the first step 288 ms, against
+  37 ms without it). It is not drawn for the first fifth of a second or so of a match (longer
+  on a busy machine). Its meshes are uploaded in one frame on the window thread once carved.
 - The kit's `Finish::Ice` (kit.rs's plain look, for a part painted ice) is not this paint.
 - The looks' baseline (`tools/looks.py`) changes wherever the berg is seen (`titanic-crowd`).
