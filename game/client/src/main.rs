@@ -431,6 +431,7 @@ impl Game for Play {
             );
         }
         let mut items = self.scene();
+        let drawn_at = clock.elapsed();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
             audio.set_listener_seat((!self.free).then_some(game.local_seat as usize));
             let alpha = self.alpha;
@@ -444,7 +445,9 @@ impl Game for Play {
                 },
             );
         }
+        let heard_at = clock.elapsed();
         let mut lights = self.lights();
+        let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
         let mut grains = Vec::new();
         if let (Some(view), Some(game)) = (&mut self.sinking, &self.game) {
@@ -466,6 +469,7 @@ impl Game for Play {
             let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
             r.set_foam_patches(&foam);
         }
+        let sunk_at = clock.elapsed();
         r.set_dry_holds(&self.dry_holds());
         if let Some(spray) = &mut self.spray {
             spray.show(r, &grains);
@@ -501,9 +505,15 @@ impl Game for Play {
             }),
         };
         if std::env::var_os("PROFILE").is_some() && self.frames.is_multiple_of(60) {
+            let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             eprintln!(
-                "scene {:.2} ms, people {:.2} ms, render {:.2} ms (recording {:.2} ms)",
-                scened.as_secs_f64() * 1e3,
+                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms)",
+                ms(scened),
+                ms(drawn_at),
+                ms(heard_at - drawn_at),
+                ms(lit_at - heard_at),
+                ms(sunk_at - lit_at),
+                ms(scened - sunk_at),
                 (posed - scened).as_secs_f64() * 1e3,
                 (clock.elapsed() - posed).as_secs_f64() * 1e3,
                 r.encoded_in.as_secs_f64() * 1e3

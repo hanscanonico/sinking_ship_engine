@@ -195,7 +195,7 @@ impl SinkingView {
 
     /// Whether her pieces' bodies are still being built or uploaded (a shot waits for them).
     pub fn settling(&self) -> bool {
-        self.building.is_some() || self.gpu.uploading()
+        self.building.is_some() || self.gpu.uploading() || self.show.scene.water.waiting()
     }
 
     /// Whether her body is drawn here, piece by piece (`frame` adds it): the client stops

@@ -1,6 +1,6 @@
 //! The water inside her (Unity's `InnerWater`), the water pouring through her openings and her
 //! pockets' air (`InnerPours`, `PourPlan`, `PocketPlan`), per piece of her standing, made again
-//! every frame from the levels drawn between two ticks — the CPU half: what comes out is plain
+//! on a thread of its own from the levels drawn between two ticks — the CPU half: what comes out is plain
 //! meshes in each piece's ship space (`WaterMeshes`), which `WaterGpu` rewrites into the
 //! renderer (`Renderer::update_mesh`, ADR 0016) and draws under the piece.
 //!
@@ -73,37 +73,172 @@ pub struct WaterMeshes {
     pub pours: Vec<MeshData>,
 }
 
+/// One piece's part of a build: its cells' levels drawn and the piece as it stands.
+struct PieceJob {
+    index: usize,
+    levels: Vec<f64>,
+    up: sim::Vec3,
+    rise: f64,
+    then: Arc<sim::ship_pose::ShipPose>,
+    now: Arc<sim::ship_pose::ShipPose>,
+    alpha: f64,
+    /// The eye in the piece's ship space.
+    seen: sim::Vec3,
+}
+
+/// A frame's water to make: the pieces standing, at the match's seconds, the pours aged by
+/// `poured` (or cleared first, a replay sought back).
+struct Job {
+    pieces: Vec<PieceJob>,
+    seconds: f64,
+    poured: f32,
+    clear_pours: bool,
+}
+
+/// What a build made: each piece's meshes, and the pocket the eye is in (its piece, its point
+/// in that piece's ship space, its reach).
+struct Built {
+    meshes: Vec<(usize, WaterMeshes)>,
+    pocket: Option<(usize, sim::Vec3, f64)>,
+}
+
+/// Where her water is made: on a thread of its own (the game: a Titanic's flooded cells take
+/// milliseconds to sheet, too long for a frame), or in turn on the caller's (the tests).
+enum Builder {
+    InTurn(Vec<Option<PieceWater>>),
+    Aside {
+        jobs: std::sync::mpsc::Sender<Job>,
+        built: std::sync::mpsc::Receiver<Built>,
+        /// A job sent and not yet built: none is sent until it is.
+        busy: bool,
+    },
+}
+
+impl Builder {
+    /// A thread of its own making the jobs sent it, the newest first: one waiting behind
+    /// another is dropped for it. It ends when the water is dropped.
+    fn aside(mut pieces: Vec<Option<PieceWater>>) -> Builder {
+        let (jobs, inbox) = std::sync::mpsc::channel::<Job>();
+        let (outbox, built) = std::sync::mpsc::channel();
+        let _ = std::thread::Builder::new()
+            .name("her water".into())
+            .spawn(move || {
+                while let Ok(mut job) = inbox.recv() {
+                    while let Ok(newer) = inbox.try_recv() {
+                        job = newer;
+                    }
+                    if outbox.send(build(&mut pieces, job)).is_err() {
+                        break;
+                    }
+                }
+            });
+        Builder::Aside {
+            jobs,
+            built,
+            busy: false,
+        }
+    }
+}
+
+/// Makes a frame's water: what `SinkingWater::show` did on the window thread before.
+fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
+    if job.clear_pours {
+        for piece in pieces.iter_mut().flatten() {
+            piece.pours.clear();
+        }
+    }
+    let mut built = Built {
+        meshes: Vec::with_capacity(job.pieces.len()),
+        pocket: None,
+    };
+    for piece in job.pieces {
+        let Some(Some(water)) = pieces.get_mut(piece.index) else {
+            continue;
+        };
+        water.water.show(
+            &piece.levels,
+            piece.up,
+            piece.rise,
+            Some(&piece.now),
+            Some(&piece.then),
+            piece.alpha,
+            job.seconds,
+            Some(piece.seen),
+        );
+        water.pours.show(
+            &piece.levels,
+            &piece.then,
+            &piece.now,
+            piece.up,
+            piece.rise,
+            job.poured,
+        );
+        let mut meshes = WaterMeshes::default();
+        let (vertices, parts) = water.water.mesh().to_mesh();
+        split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
+        pour_meshes(&water.pours.pours().placed, &mut meshes.pours);
+        if built.pocket.is_none() {
+            if let Some((at, reach)) = water.pours.light_pocket(piece.seen) {
+                built.pocket = Some((piece.index, at, reach));
+            }
+        }
+        built.meshes.push((piece.index, meshes));
+    }
+    built
+}
+
 /// Her water inside, per piece of her.
 #[derive(Default)]
 pub struct SinkingWater {
-    pieces: Vec<Option<PieceWater>>,
+    builder: Option<Builder>,
+    /// Per piece, whether it has water of its own (a structure).
+    has: Vec<bool>,
     /// Per piece, its meshes as last made.
     pub meshes: Vec<WaterMeshes>,
+    /// How many builds have come back: the GPU rewrites the meshes when it moves.
+    pub made: u64,
     /// The pieces drawn this frame and each one's world matrix.
     pub drawn: Vec<(usize, Mat4)>,
     /// The light cast up into the pocket the eye is in, in the world, and its reach.
     pub pocket: Option<(Vec3, f32)>,
+    /// The pocket as last built: its piece, its point in that piece's ship space, its reach.
+    pocket_in: Option<(usize, sim::Vec3, f64)>,
     /// The match's seconds last drawn, the pours aged from there.
     poured_at: Option<f64>,
 }
 
 impl SinkingWater {
-    /// Each piece's water as her plan has it: none for a piece without a structure.
+    /// Each piece's water as her plan has it: none for a piece without a structure. Made on a
+    /// thread of its own, but in the tests.
     pub fn of(plan: &SinkingPlan) -> SinkingWater {
         let pieces: Vec<Option<PieceWater>> = plan
             .waters
             .iter()
             .map(|of| of.as_ref().map(piece_water))
             .collect();
+        let has = pieces.iter().map(Option::is_some).collect();
+        let meshes = pieces.iter().map(|_| WaterMeshes::default()).collect();
+        let builder = if cfg!(test) {
+            Builder::InTurn(pieces)
+        } else {
+            Builder::aside(pieces)
+        };
         SinkingWater {
-            meshes: pieces.iter().map(|_| WaterMeshes::default()).collect(),
-            pieces,
+            builder: Some(builder),
+            has,
+            meshes,
             ..Default::default()
         }
     }
 
+    /// Whether a build is wanted and none has come back yet (a shot waits for it).
+    pub fn waiting(&self) -> bool {
+        self.made == 0 && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
+    }
+
     /// A frame: each piece standing's water at its cells' levels `alpha` of the way from `then`
-    /// to `now`, on the piece as drawn (`matrices`, by piece), seen from `eye` (world).
+    /// to `now`, on the piece as drawn (`matrices`, by piece), seen from `eye` (world). The
+    /// meshes drawn are the last build's: on its thread, a build or two behind the frame.
     pub fn show(
         &mut self,
         then: &Seen,
@@ -115,23 +250,21 @@ impl SinkingWater {
     ) {
         let tick = then.tick as f64 + alpha * (now.tick - then.tick) as f64;
         let seconds = tick * Ticks::SECONDS_PER_TICK;
-        let poured = match self.poured_at {
-            Some(at) if seconds < at - super::scene::SEEK => {
-                for piece in self.pieces.iter_mut().flatten() {
-                    piece.pours.clear();
-                }
-                0.0
-            }
-            Some(at) => (seconds - at).clamp(0.0, MOST_POURED),
-            None => 0.0,
+        let (poured, clear_pours) = match self.poured_at {
+            Some(at) if seconds < at - super::scene::SEEK => (0.0, true),
+            Some(at) => ((seconds - at).clamp(0.0, MOST_POURED), false),
+            None => (0.0, false),
         };
-        self.poured_at = Some(seconds);
         self.drawn.clear();
-        self.pocket = None;
+        let mut job = Job {
+            pieces: Vec::new(),
+            seconds,
+            poured: poured as f32,
+            clear_pours,
+        };
         for &piece in standing {
             let index = piece.max(0) as usize;
-            let (Some(Some(water)), Some(&matrix)) =
-                (self.pieces.get_mut(index), matrices.get(index))
+            let (Some(true), Some(&matrix)) = (self.has.get(index).copied(), matrices.get(index))
             else {
                 continue;
             };
@@ -150,34 +283,57 @@ impl SinkingWater {
                 })
                 .collect();
             let to_ship = matrix.inverse();
-            let up = sim_of(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y));
-            let rise = matrix.w_axis.y as f64;
-            let seen = sim_of(to_ship.transform_point3(eye));
-            water.water.show(
-                &levels,
-                up,
-                rise,
-                Some(&piece_now),
-                Some(&piece_then),
+            job.pieces.push(PieceJob {
+                index,
+                levels,
+                up: sim_of(to_ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y)),
+                rise: matrix.w_axis.y as f64,
+                then: piece_then,
+                now: piece_now,
                 alpha,
-                seconds,
-                Some(seen),
-            );
-            water
-                .pours
-                .show(&levels, &piece_then, &piece_now, up, rise, poured as f32);
-
-            let meshes = &mut self.meshes[index];
-            let (vertices, parts) = water.water.mesh().to_mesh();
-            split(bytemuck::cast_slice(&vertices), &parts, &mut meshes.sheets);
-            pour_meshes(&water.pours.pours().placed, &mut meshes.pours);
-            if self.pocket.is_none() {
-                if let Some((at, reach)) = water.pours.light_pocket(seen) {
-                    self.pocket = Some((matrix.transform_point3(glam_of(at)), reach as f32));
-                }
-            }
+                seen: sim_of(to_ship.transform_point3(eye)),
+            });
             self.drawn.push((index, matrix));
         }
+
+        // Sent only when the last has come back: the pours are aged from the seconds sent.
+        let mut came = Vec::new();
+        let sent = match self.builder.as_mut() {
+            Some(Builder::InTurn(pieces)) => {
+                came.push(build(pieces, job));
+                true
+            }
+            Some(Builder::Aside { jobs, built, busy }) => {
+                while let Ok(done) = built.try_recv() {
+                    came.push(done);
+                    *busy = false;
+                }
+                let send = !*busy && !job.pieces.is_empty();
+                if send && jobs.send(job).is_ok() {
+                    *busy = true;
+                    true
+                } else {
+                    false
+                }
+            }
+            None => false,
+        };
+        if sent {
+            self.poured_at = Some(seconds);
+        }
+        for done in came {
+            for (index, meshes) in done.meshes {
+                if let Some(slot) = self.meshes.get_mut(index) {
+                    *slot = meshes;
+                }
+            }
+            self.pocket_in = done.pocket;
+            self.made += 1;
+        }
+        self.pocket = self.pocket_in.and_then(|(piece, at, reach)| {
+            let matrix = matrices.get(piece)?;
+            Some((matrix.transform_point3(glam_of(at)), reach as f32))
+        });
     }
 
     /// The light cast up into the pocket the eye is in, as Shoal's (InnerPours' client glue):
@@ -308,6 +464,8 @@ pub struct WaterGpu {
     sheets: [MaterialHandle; inner_water::PAINTS],
     pours: [MaterialHandle; 2],
     meshes: Vec<Option<(Vec<MeshHandle>, Vec<MeshHandle>)>>,
+    /// The water's builds already rewritten into the meshes (`SinkingWater::made`).
+    uploaded: u64,
 }
 
 impl WaterGpu {
@@ -348,6 +506,7 @@ impl WaterGpu {
             sheets,
             pours,
             meshes: Vec::new(),
+            uploaded: 0,
         }
     }
 
@@ -357,8 +516,12 @@ impl WaterGpu {
         if self.meshes.len() < water.meshes.len() {
             self.meshes.resize_with(water.meshes.len(), || None);
         }
+        // Rewritten when a build has come back since the last frame (or a piece is new).
+        let built = water.made != self.uploaded;
+        self.uploaded = water.made;
         for &(piece, matrix) in &water.drawn {
             let made = &water.meshes[piece];
+            let fresh = built || self.meshes[piece].is_none();
             let (sheets, pours) = self.meshes[piece].get_or_insert_with(|| {
                 let empty = MeshData::default();
                 (
@@ -369,7 +532,9 @@ impl WaterGpu {
                 )
             });
             for (paint, (&mesh, data)) in sheets.iter().zip(&made.sheets).enumerate() {
-                r.update_mesh(mesh, data);
+                if fresh {
+                    r.update_mesh(mesh, data);
+                }
                 if !data.indices.is_empty() {
                     out.push(
                         DrawItem::new(mesh, self.sheets[paint], matrix)
@@ -378,7 +543,9 @@ impl WaterGpu {
                 }
             }
             for (kind, (&mesh, data)) in pours.iter().zip(&made.pours).enumerate() {
-                r.update_mesh(mesh, data);
+                if fresh {
+                    r.update_mesh(mesh, data);
+                }
                 if !data.indices.is_empty() {
                     let layers = if kind >= OUTDOOR {
                         LAYER_OPEN_AIR
