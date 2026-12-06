@@ -142,6 +142,11 @@ impl Default for Wet {
 pub const WET_EDGE: f32 = 0.05;
 pub const WET_ROUGHNESS: f32 = 0.12;
 
+/// How far from its axis, in pixels, the lit passes keep every corner of a wire (ADR 0025):
+/// over half a pixel, so an eight-sided wire's narrowest silhouette still spans one and its
+/// run of pixels never breaks up (pbr.wgsl's `WIRE_LEAST_PX`).
+pub const WIRE_LEAST_PX: f32 = 0.6;
+
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawItem {
@@ -152,6 +157,14 @@ pub struct DrawItem {
     pub layers: u32,
     /// How wet it is: dry by default.
     pub wet: Wet,
+    /// Drawn as a wire (ADR 0025): its mesh modelled along its +X, each corner's y and z its
+    /// offset from that axis, its paint's u along X and v round it in units of its own space.
+    /// Far off, the lit passes push each corner out from the axis to `WIRE_LEAST_PX` of a
+    /// pixel, so a stay or an aerial thinner than a pixel is still drawn whole, a pixel wide,
+    /// rather than broken into dashes or lost; near, it is drawn as modelled. Its paint is laid
+    /// on in metres however far its transform stretches it. Shadows are cast at its true
+    /// thickness.
+    pub wire: bool,
 }
 
 impl DrawItem {
@@ -163,6 +176,7 @@ impl DrawItem {
             transform,
             layers: LAYER_OPEN_AIR,
             wet: Wet::DRY,
+            wire: false,
         }
     }
 
@@ -173,6 +187,11 @@ impl DrawItem {
 
     pub fn with_wet(mut self, wet: Wet) -> Self {
         self.wet = wet;
+        self
+    }
+
+    pub fn with_wire(mut self, wire: bool) -> Self {
+        self.wire = wire;
         self
     }
 }
@@ -435,13 +454,14 @@ fn add_to_batches(
 
 /// The forward PBR shader with its local-light functions.
 /// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
-/// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y) and its wetness's height (z).
-fn instance_normal(transform: &Mat4, layers: u32, wet: Wet) -> [[f32; 4]; 4] {
+/// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y), its wetness's height (z)
+/// and whether it is a wire (w: 1 for one, else 0).
+fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32; 4]; 4] {
     let mut normal = transform.inverse().transpose().to_cols_array_2d();
     normal[3][0] = wet.amount.clamp(0.0, 1.0);
     normal[3][1] = layers as f32;
     normal[3][2] = wet.below.min(1e30);
-    normal[3][3] = 1.0;
+    normal[3][3] = if wire { 1.0 } else { 0.0 };
     normal
 }
 
@@ -1682,7 +1702,7 @@ impl Renderer {
                     }
                 }
             }
-            let normal = instance_normal(&it.transform, it.layers, it.wet);
+            let normal = instance_normal(&it.transform, it.layers, it.wet, it.wire);
             Seen {
                 sphere,
                 mesh: it.mesh,
@@ -2587,6 +2607,37 @@ fn present_mode(vsync: bool) -> wgpu::PresentMode {
 mod tests {
     use super::*;
 
+    /// A wire's least reach from its axis as pbr.wgsl's `wire_widened` works it out from the
+    /// frame's view_proj and height alone (its distance over the focal length in its second
+    /// row) is WIRE_LEAST_PX of the frame's pixels there, whichever way the eye looks; and the
+    /// shader keeps the renderer's constant.
+    #[test]
+    fn a_wires_least_reach_is_so_many_of_the_frames_pixels() {
+        let (w, h) = (1600.0f32, 900.0f32);
+        for (eye, target) in [
+            (Vec3::new(3.0, 12.0, -40.0), Vec3::new(20.0, 18.0, 30.0)),
+            (Vec3::new(-80.0, 30.0, 5.0), Vec3::new(0.0, 25.0, 0.0)),
+        ] {
+            let cam = Camera::look_at(eye, target);
+            let view = cam.view();
+            let vp = cam.proj(w / h) * view;
+            let focal = Vec3::new(vp.x_axis.y, vp.y_axis.y, vp.z_axis.y).length();
+            let axis = target + Vec3::new(1.0, -2.0, 0.5);
+            let distance = (vp * axis.extend(1.0)).w;
+            let least = WIRE_LEAST_PX * 2.0 * distance / (focal * h);
+            // Pushed so far across the eye's view, a corner stands so many pixels off its axis.
+            let up = view.inverse().transform_vector3(Vec3::Y);
+            let screen_y = |p: Vec3| {
+                let clip = vp * p.extend(1.0);
+                clip.y / clip.w * h * 0.5
+            };
+            let pixels = screen_y(axis + up * least) - screen_y(axis);
+            assert!((pixels - WIRE_LEAST_PX).abs() < 1e-3, "{pixels} pixels");
+        }
+        let wgsl = include_str!("shaders/pbr.wgsl");
+        assert!(wgsl.contains(&format!("const WIRE_LEAST_PX: f32 = {WIRE_LEAST_PX};")));
+    }
+
     /// The frame's globals as common.wgsl lays them out (naga's layout of its `Globals`) and as
     /// the renderer writes them: the same size, every member at the same offset.
     #[test]
@@ -2642,7 +2693,7 @@ mod tests {
     }
 
     #[test]
-    fn an_instance_carries_its_layers_and_wetness_beside_its_normal_matrix() {
+    fn an_instance_carries_its_layers_wetness_and_wire_beside_its_normal_matrix() {
         let model = Mat4::from_scale_rotation_translation(
             Vec3::new(1.0, 2.0, 0.5),
             glam::Quat::from_rotation_y(0.7),
@@ -2652,14 +2703,15 @@ mod tests {
             amount: 0.8,
             below: 0.6,
         };
-        let normal = Mat4::from_cols_array_2d(&instance_normal(&model, 6, wet));
+        let normal = Mat4::from_cols_array_2d(&instance_normal(&model, 6, wet, true));
         let n = Vec3::new(0.3, 0.9, -0.2).normalize();
         let want = model.inverse().transpose().transform_vector3(n);
         assert!(normal.transform_vector3(n).abs_diff_eq(want, 1e-5));
         assert_eq!(normal.w_axis, Vec4::new(0.8, 6.0, 0.6, 1.0));
-        let all = instance_normal(&model, 1, Wet::all(2.0));
+        let all = instance_normal(&model, 1, Wet::all(2.0), false);
+        assert_eq!(all[3][3], 0.0, "no wire");
         assert_eq!(all[3][0], 1.0);
         assert!(all[3][2].is_finite() && all[3][2] > 1e29);
-        assert_eq!(instance_normal(&model, 1, Wet::DRY)[3][0], 0.0);
+        assert_eq!(instance_normal(&model, 1, Wet::DRY, false)[3][0], 0.0);
     }
 }

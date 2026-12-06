@@ -13,6 +13,14 @@
 //! a barque instead (SailRig), its lines and spars drawn the same way. Drawn only (D6)
 //! (Unity's `RigFittings`).
 //!
+//! A line hangs (ADR 0025): it sags under the straight run between its ends by its kind's
+//! slack (`slack`) of how far apart they are across her plan — her stays set up taut, her
+//! aerial's light wire and her halyards' rope slack, a runner plumb under its hook — as a
+//! parabola (a catenary this shallow is one), drawn as a few straight pieces along it
+//! (`places`); it hangs less where hanging so low would come into a body's way (`settled`).
+//! The client draws a rope's and a wire's pieces as wires (`fittings::WIRES`): never thinner
+//! than a pixel.
+//!
 //! It reads the match's rules (a body's height, jump and radius): `dress` takes them as
 //! Unity's did; `dress_by_rules`, the family `ship_fittings::FAMILIES` sets down, reads them
 //! off the fittings (`Fittings::with_rules`) and rigs nothing where they were given none.
@@ -71,6 +79,22 @@ pub const FUNNEL_UNDER: f64 = 0.12;
 pub const AERIAL_UNDER: f64 = 0.8;
 pub const AERIAL_WIRES: [f64; 4] = [-0.6, -0.2, 0.2, 0.6];
 
+/// How far a line hangs under the straight run between its ends at its middle, as a share of
+/// how far apart they are across her plan: standing wire set up taut, an aerial's light wire
+/// and a signal halyard's rope slack.
+pub const TAUT: f64 = 0.005;
+pub const AERIAL_SLACK: f64 = 0.025;
+pub const HALYARD_SLACK: f64 = 0.06;
+
+/// A hanging line is drawn in straight pieces no further off its curve than this, metres, and
+/// in no more pieces than MOST_PIECES.
+pub const SAG_KEPT: f64 = 0.02;
+pub const MOST_PIECES: usize = 12;
+
+/// How many times a line hanging into a body's way is tried hanging half as low, before it is
+/// drawn straight (`settled`).
+pub const EASED: usize = 3;
+
 /// How near the face of a spar it is fixed to a line may come, and how far apart along it its
 /// points are tried.
 pub const TOLERANCE: f64 = 0.12;
@@ -109,10 +133,12 @@ pub struct Line<'a> {
     /// Where on her plan no body stands for the line to keep clear of — outboard of her rail
     /// —, or None.
     pub outside: Option<Outside<'a>>,
+    /// How far it hangs under the straight run between its ends at its middle, metres.
+    pub sag: f64,
 }
 
 impl<'a> Line<'a> {
-    /// A line of a part between two points, so thick, of no kind and fixed to no spar.
+    /// A line of a part between two points, so thick, of no kind, fixed to no spar, straight.
     pub fn new(from: Vec3, to: Vec3, thickness: f64, part: &'static str) -> Line<'a> {
         Line {
             from,
@@ -122,7 +148,34 @@ impl<'a> Line<'a> {
             kind: "",
             spars: Vec::new(),
             outside: None,
+            sag: 0.0,
         }
+    }
+
+    /// The point a share of the way along it, from its first end (0) to its other (1), as it
+    /// hangs: a parabola under the straight run, `sag` under it at its middle.
+    pub fn at(&self, share: f64) -> Vec3 {
+        let straight = self.from + ((self.to - self.from) * share);
+        straight - Vec3::new(0.0, 4.0 * self.sag * share * (1.0 - share), 0.0)
+    }
+}
+
+/// How far a line between two points hangs at its middle, a share `slack` of how far apart
+/// they are across her plan: a line straight up and down hangs straight.
+pub fn hang(from: Vec3, to: Vec3, slack: f64) -> f64 {
+    let (x, z) = (to.x - from.x, to.z - from.z);
+    slack * ((x * x) + (z * z)).sqrt()
+}
+
+/// How slack a line of a kind of hers hangs (`hang`): her stays and a derrick's topping lift
+/// taut, her aerial's wires and her signal halyards slack, the rest (a derrick's runner plumb
+/// under its hook, the spreaders and spars) straight.
+pub fn slack(kind: &str) -> f64 {
+    match kind {
+        "stay" | "lift" => TAUT,
+        "aerial" => AERIAL_SLACK,
+        "halyard" => HALYARD_SLACK,
+        _ => 0.0,
     }
 }
 
@@ -136,6 +189,7 @@ impl std::fmt::Debug for Line<'_> {
             .field("kind", &self.kind)
             .field("spars", &self.spars.len())
             .field("outside", &self.outside.is_some())
+            .field("sag", &self.sag)
             .finish()
     }
 }
@@ -156,8 +210,41 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     }
 
     for line in lines(fittings.shared(), rules) {
-        fittings.add(line.part, place(&line), false);
+        for at in places(&line) {
+            fittings.add(line.part, at, false);
+        }
     }
+}
+
+/// How many straight pieces a line is drawn in: one where it hangs straight, else enough that
+/// none stands further than SAG_KEPT off its curve (a parabola's chord in n stands its sag over
+/// n² off it), at most MOST_PIECES. A spar is never bent.
+pub fn pieces(line: &Line) -> usize {
+    if line.sag <= SAG_KEPT || (line.part != ROPE && line.part != WIRE) {
+        return 1;
+    }
+    ((line.sag / SAG_KEPT).sqrt().ceil() as usize).clamp(1, MOST_PIECES)
+}
+
+/// Where each straight piece of a line is set down (`place`), from its first end to its other
+/// along the curve it hangs in.
+pub fn places(line: &Line) -> Vec<Mat4> {
+    let count = pieces(line);
+    if count == 1 {
+        return vec![place(line)];
+    }
+
+    (0..count)
+        .map(|index| {
+            let piece = Line::new(
+                line.at(index as f64 / count as f64),
+                line.at((index + 1) as f64 / count as f64),
+                line.thickness,
+                line.part,
+            );
+            place(&piece)
+        })
+        .collect()
 }
 
 /// Her rigging set down by the rules the fittings were given (`Fittings::with_rules`): none
@@ -310,7 +397,7 @@ pub fn lines<'a>(shared: &'a Arc<ShipLayout>, rules: &BrawlRules) -> Vec<Line<'a
 
     let mut clear: Vec<Line<'a>> = lines
         .into_iter()
-        .filter(|line| clears(layout, rules, line))
+        .filter_map(|line| settled(layout, rules, line))
         .collect();
     let mut worked: Vec<(&ShipBlocker, &ShipBlocker)> = Vec::new();
     // Her deck furniture sorted indoors or out over her whole drawing, as DeckFurniture.Of
@@ -375,6 +462,7 @@ fn make<'a>(
         kind,
         spars: spars.to_vec(),
         outside: None,
+        sag: hang(from, to, slack(kind)),
     }
 }
 
@@ -552,30 +640,62 @@ fn derrick_over<'a>(
             &[mast],
         ),
     ];
-    for line in &lines {
-        if line.kind != "gooseneck" && !clears(layout, rules, line) {
-            return Vec::new();
+    let mut settled_lines = Vec::with_capacity(lines.len());
+    for line in lines {
+        if line.kind == "gooseneck" {
+            settled_lines.push(line);
+            continue;
+        }
+
+        match settled(layout, rules, line) {
+            Some(line) => settled_lines.push(line),
+            None => return Vec::new(),
         }
     }
 
-    lines
+    settled_lines
 }
 
 fn exact_tan(degrees: f64) -> f64 {
     SimMath::tan(SimMath::deg_to_rad(degrees))
 }
 
-/// Whether every point of a line stands within TOLERANCE of the face of a spar it is fixed to,
-/// where no body stands (`Line::outside`), or a body's height and jump over every top a body
-/// can stand on under it.
+/// Whether every point of a line as it hangs stands within TOLERANCE of the face of a spar it
+/// is fixed to, where no body stands (`Line::outside`), or a body's height and jump over every
+/// top a body can stand on under it.
 pub fn clears(layout: &ShipLayout, rules: &BrawlRules, line: &Line) -> bool {
+    let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
+    clears_tops(rules, &tops, line)
+}
+
+/// A line as it hangs where it clears a body (`clears`): hanging half as low where its sag
+/// would bring it into a body's way, EASED times, then straight; None where even straight it
+/// does not clear. The tops under it are found once: a line hangs straight down from its ends'
+/// plan, never out past it.
+pub fn settled<'a>(layout: &ShipLayout, rules: &BrawlRules, line: Line<'a>) -> Option<Line<'a>> {
+    let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
+    let mut line = line;
+    for _ in 0..EASED {
+        if clears_tops(rules, &tops, &line) {
+            return Some(line);
+        }
+        if line.sag == 0.0 {
+            return None;
+        }
+        line.sag *= 0.5;
+    }
+
+    line.sag = 0.0;
+    clears_tops(rules, &tops, &line).then_some(line)
+}
+
+fn clears_tops(rules: &BrawlRules, tops: &[(Rect2, f64)], line: &Line) -> bool {
     let half = line.thickness * 0.5;
     let headroom = rules.body_height + rules.jump_height;
-    let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
     let length = (line.to - line.from).length();
     let steps = 1.max((length / STEP).ceil() as i32);
     for step in 0..=steps {
-        let point = line.from + ((line.to - line.from) * (step as f64 / steps as f64));
+        let point = line.at(step as f64 / steps as f64);
         let at = Vec2::new(point.x, point.z);
         let mut held = false;
         for spar in &line.spars {
@@ -587,7 +707,7 @@ pub fn clears(layout: &ShipLayout, rules: &BrawlRules, line: &Line) -> bool {
         }
 
         let mut highest = f64::NEG_INFINITY;
-        for &(area, height) in &tops {
+        for &(area, height) in tops {
             if height > highest && area.has_point(at) {
                 highest = height;
             }

@@ -161,6 +161,18 @@ pub fn casts(part: &str) -> bool {
     CASTING.contains(&part)
 }
 
+/// The parts drawn as wires (ADR 0025): a rope's or a wire's length of her rigging, modelled
+/// along its +X from its pivot, each corner's other two its offset from its axis, its paint
+/// laid on in units of its own space, u along it. The client draws each placement of one at
+/// its place, stretched as it is, one shared mesh for them all, and the renderer keeps it at
+/// least about a pixel thick however far off (`shoal_render::DrawItem::wire`).
+pub const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
+
+/// Whether a part is drawn as a wire (`WIRES`).
+pub fn is_wire(part: &str) -> bool {
+    WIRES.contains(&part)
+}
+
 /// Which way a part is drawn: inside her, on the layer her lamps light (and kept out of the
 /// sea, `LAYER_NO_SEA`), or in the open air.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -264,6 +276,8 @@ pub struct Placement {
     pub inside: bool,
     /// Whether it casts a shadow (`CASTING`); its glass never does.
     pub casts: bool,
+    /// Whether it is drawn as a wire (`WIRES`).
+    pub wire: bool,
     pub coats: Coats,
     /// Cut off under the first height and over the second, in her ship space (NaN for no cut):
     /// a stair's stringer ends on the floor it stands on and at the deck it reaches.
@@ -682,11 +696,13 @@ impl<'a> Fittings<'a> {
         }
         *self.counts.entry(part.clone()).or_insert(0) += 1;
         let casts = casts(&part);
+        let wire = is_wire(&part);
         self.placements.push(Placement {
             part,
             place,
             inside,
             casts,
+            wire,
             coats,
             cut_under: self.cut_under,
             cut_over: self.cut_over,
