@@ -35,6 +35,7 @@ pub mod bonus_rules;
 pub mod bonus_state;
 pub mod brawl_rules;
 pub mod byte_cursor;
+pub mod crowd;
 pub mod currents;
 pub mod door_leaves;
 pub mod exact_math;

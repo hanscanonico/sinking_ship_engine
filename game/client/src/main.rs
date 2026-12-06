@@ -7,6 +7,8 @@
 //! `--ticks N` of the match from seat `--seat S`'s eyes, or from off her starboard quarter
 //! with `--outside` (or with no `--ticks`, her alone, before any match).
 //!
+//! `PROFILE=1` prints the frame's parts (scene, people, render) once a second.
+//!
 //! Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
 //! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
 //! faster), F12 quits.
@@ -18,7 +20,7 @@ mod people;
 mod view;
 
 use glam::{Mat4, Vec3};
-use match_loop::{MatchLoop, PITCH_LIMIT};
+use match_loop::{MatchLoop, Shown, Ticking, PITCH_LIMIT};
 use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode, MouseButton};
 use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
@@ -40,7 +42,14 @@ struct Play {
     lamps: Option<lamps::Lamps>,
     people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
-    game: Option<MatchLoop>,
+    /// The match on its own thread (ADR 0007), once made.
+    ticking: Option<Ticking>,
+    /// What this frame draws of it.
+    game: Option<Shown>,
+    /// The tick her lamps were last lit for.
+    lit: i32,
+    /// How long each of the match's ticks took to step, in milliseconds.
+    steps: Arc<std::sync::Mutex<Vec<f32>>>,
     /// Flying a free camera rather than looking from the seat's eyes.
     free: bool,
     alpha: f64,
@@ -205,15 +214,10 @@ impl Game for Play {
         ));
     }
 
-    fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {
-        if let Some(game) = &mut self.game {
-            game.step();
-        }
-        self.light_lamps();
-    }
+    /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
+    fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
 
-    fn frame(&mut self, ctx: &mut Ctx, dt: f64, alpha: f64) {
-        self.alpha = alpha;
+    fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
         if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
             self.making = None;
             let game = made.unwrap_or_else(|why| panic!("the match: {why}"));
@@ -222,7 +226,17 @@ impl Game for Play {
                 game.now.seats.len(),
                 game.local_seat
             );
-            self.game = Some(game);
+            self.ticking = Some(Ticking::start(game, Arc::clone(&self.steps)));
+        }
+        if let Some(ticking) = &self.ticking {
+            let shown = ticking.shown();
+            self.alpha = shown.alpha;
+            let tick = shown.now.tick;
+            self.game = Some(shown);
+            if tick != self.lit {
+                self.lit = tick;
+                self.light_lamps();
+            }
         }
         let input = ctx.input;
         if input.pressed(KeyCode::F12) {
@@ -249,13 +263,24 @@ impl Game for Play {
         }
         self.light = Lighting::from_sun_elevation(self.sun, 200.0);
 
+        let clock = std::time::Instant::now();
         let items = self.scene();
         let lights = self.lights();
+        let scened = clock.elapsed();
         let r = &mut *ctx.renderer;
         r.set_lights(&lights);
         self.pose_people(r, ctx.time as f32);
+        let posed = clock.elapsed();
         r.time = ctx.time as f32;
         let stats = r.render(&items, &self.camera, &self.light);
+        if std::env::var_os("PROFILE").is_some() && self.frames % 60 == 0 {
+            eprintln!(
+                "scene {:.2} ms, people {:.2} ms, render {:.2} ms",
+                scened.as_secs_f64() * 1e3,
+                (posed - scened).as_secs_f64() * 1e3,
+                (clock.elapsed() - posed).as_secs_f64() * 1e3
+            );
+        }
         self.frames += 1;
         self.hud_timer += dt;
         if self.hud_timer >= 1.0 {
@@ -343,7 +368,8 @@ fn main() {
     let config = bots::config(ship, number("--seed", 1701), number("--seats", 8) as usize);
     println!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let pool = Arc::new(JobPool::new(threads));
+    // The window and the match threads keep a core each; the bots think on the rest.
+    let pool = Arc::new(JobPool::new(threads.saturating_sub(2).max(1)));
     let mut play = Play {
         camera: outside_camera(&config.ship),
         config,
@@ -354,7 +380,10 @@ fn main() {
         lamps: None,
         people: None,
         making: None,
+        ticking: None,
         game: None,
+        lit: -1,
+        steps: Arc::default(),
         free: true,
         alpha: 0.0,
         sun,
@@ -385,7 +414,7 @@ fn main() {
                 game.now.tick, game.now.pose.transform.origin
             );
             play.free = args.iter().any(|a| a == "--outside");
-            play.game = Some(game);
+            play.game = Some(Shown::of(&game));
             play.light_lamps();
         }
         let items = play.scene();
@@ -415,6 +444,7 @@ fn main() {
         println!("{path}: {stats:?}");
         return;
     }
+    let steps = Some(Arc::clone(&play.steps));
     let times = shoal_app::run(
         AppConfig {
             title: "Last One Dry".into(),
@@ -425,4 +455,18 @@ fn main() {
     );
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
+    if let Some(steps) = steps {
+        let mut steps = steps.lock().unwrap().clone();
+        steps.sort_by(f32::total_cmp);
+        if !steps.is_empty() {
+            let at = |q: f64| steps[((steps.len() - 1) as f64 * q) as usize];
+            println!(
+                "ticks: {} stepped, median {:.2} ms, p99 {:.2} ms, max {:.2} ms",
+                steps.len(),
+                at(0.5),
+                at(0.99),
+                at(1.0)
+            );
+        }
+    }
 }

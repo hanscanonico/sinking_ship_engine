@@ -33,6 +33,16 @@ pub fn data_root() -> String {
 /// A match as `make match` makes one: a ship, a seed and a number of seats, the rest the
 /// data's default match. Panics with every problem where the choices make none.
 pub fn config(ship: &str, seed: u64, seats: usize) -> Arc<MatchConfig> {
+    if seats as i32 >= sim::crowd::FEWEST {
+        // Crowd mode (ADR 0006): her match at her own most seats, then crowded.
+        let own = config(ship, seed, 0);
+        let most = own.ship.max_seats as usize;
+        let own = config(ship, seed, most);
+        return Arc::new(
+            sim::crowd::crowd_config(&own, seats as i32)
+                .unwrap_or_else(|| panic!("no crowd of {seats} on {ship}")),
+        );
+    }
     let args = MatchArgs::parse(&[
         format!("--ship={ship}"),
         format!("--seed={seed}"),

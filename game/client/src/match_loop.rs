@@ -128,10 +128,6 @@ impl MatchLoop {
         self.runner.step();
         self.then = std::mem::replace(&mut self.now, seen(&self.runner));
     }
-
-    pub fn wish(&self) -> std::sync::MutexGuard<'_, Wish> {
-        self.wish.lock().unwrap_or_else(|e| e.into_inner())
-    }
 }
 
 /// What the runner's match shows now.
@@ -165,4 +161,134 @@ fn seen(runner: &MatchRunner) -> Seen {
 /// Axes.Ahead): on her decks, flat; on a wall she has rolled onto, across her.
 pub fn ahead(up: i32, yaw: f64) -> Vec3 {
     Faces::to_ship(up) * Vec3::new(yaw.cos(), 0.0, yaw.sin())
+}
+
+/// What the window draws a frame from (ADR 0007): the last two ticks the match thread
+/// published, how far the clock has gone from the newer towards the next, and the local seat's
+/// wish to write into.
+pub struct Shown {
+    pub then: Seen,
+    pub now: Seen,
+    pub local_seat: i32,
+    pub alpha: f64,
+    wish: Arc<Mutex<Wish>>,
+}
+
+impl Shown {
+    /// A match stepped on this thread, drawn at its last tick (a shot).
+    pub fn of(game: &MatchLoop) -> Self {
+        Shown {
+            then: game.then.clone(),
+            now: game.now.clone(),
+            local_seat: game.local_seat,
+            alpha: 0.0,
+            wish: Arc::clone(&game.wish),
+        }
+    }
+
+    pub fn wish(&self) -> std::sync::MutexGuard<'_, Wish> {
+        self.wish.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+/// The last two ticks published, and when the newer was.
+struct Published {
+    then: Seen,
+    now: Seen,
+    at: std::time::Instant,
+}
+
+/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a tick that
+/// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
+/// clock; one that falls more than a quarter second behind starts its clock again from now
+/// rather than racing to catch up.
+pub struct Ticking {
+    published: Arc<Mutex<Published>>,
+    wish: Arc<Mutex<Wish>>,
+    local_seat: i32,
+    stop: Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Ticking {
+    pub fn start(mut game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>) -> Self {
+        use std::sync::atomic::Ordering;
+        use std::time::{Duration, Instant};
+        let published = Arc::new(Mutex::new(Published {
+            then: game.then.clone(),
+            now: game.now.clone(),
+            at: Instant::now(),
+        }));
+        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
+        let thread = {
+            let (published, stop, steps) = (
+                Arc::clone(&published),
+                Arc::clone(&stop),
+                Arc::clone(&steps),
+            );
+            std::thread::Builder::new()
+                .name("match".into())
+                .spawn(move || {
+                    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK);
+                    let mut due = Instant::now() + tick;
+                    while !stop.load(Ordering::Relaxed) {
+                        let now = Instant::now();
+                        if now < due {
+                            std::thread::sleep((due - now).min(Duration::from_millis(5)));
+                            continue;
+                        }
+                        if game.runner.is_over() {
+                            std::thread::sleep(Duration::from_millis(20));
+                            continue;
+                        }
+                        let started = Instant::now();
+                        game.step();
+                        steps
+                            .lock()
+                            .unwrap()
+                            .push(started.elapsed().as_secs_f32() * 1000.0);
+                        *published.lock().unwrap() = Published {
+                            then: game.then.clone(),
+                            now: game.now.clone(),
+                            at: Instant::now(),
+                        };
+                        due += tick;
+                        if Instant::now() > due + Duration::from_millis(250) {
+                            due = Instant::now() + tick;
+                        }
+                    }
+                })
+                .expect("the match thread")
+        };
+        Ticking {
+            published,
+            wish,
+            local_seat,
+            stop,
+            thread: Some(thread),
+        }
+    }
+
+    /// What to draw this frame.
+    pub fn shown(&self) -> Shown {
+        let published = self.published.lock().unwrap();
+        let since = published.at.elapsed().as_secs_f64();
+        Shown {
+            then: published.then.clone(),
+            now: published.now.clone(),
+            local_seat: self.local_seat,
+            alpha: (since / sim::ticks::Ticks::SECONDS_PER_TICK).clamp(0.0, 1.0),
+            wish: Arc::clone(&self.wish),
+        }
+    }
+}
+
+impl Drop for Ticking {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(thread) = self.thread.take() {
+            let _ = thread.join();
+        }
+    }
 }
