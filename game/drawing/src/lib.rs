@@ -73,6 +73,7 @@ pub mod sail_rig;
 pub mod seat_charge;
 pub mod seat_figure;
 pub mod seat_figures;
+pub mod seat_marks;
 pub mod seat_place;
 pub mod shell_lining;
 pub mod ship_drawing;
