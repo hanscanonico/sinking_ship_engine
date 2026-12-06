@@ -13,6 +13,7 @@
 //! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
 //! faster), F12 quits.
 
+mod arms;
 mod audio;
 mod body;
 mod daylight;
