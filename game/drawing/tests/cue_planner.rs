@@ -1,0 +1,272 @@
+//! What CuePlanner hears (Unity's PieceSoundTests and SoundTests' APlayedMatchIsHeard): once
+//! her hull parts and as the sea crosses her decks — the freighter on a seed that parts her,
+//! and the trawler, whose decks go under — the sinking alone stepped tick by tick, no seat
+//! aboard, so every cue is hers. Each cue is on the piece of her it happens on; her water is
+//! heard on her pieces; her breaking is heard from where she breaks; and an open deck floods
+//! out loud as the sea comes over it. And a match played by bots is heard.
+
+mod sinking_common;
+
+use drawing::cue_planner::CuePlanner;
+use drawing::fx_pieces;
+use drawing::sinking_fx::whole;
+use drawing::sound_cue::{CueKind, SoundCue};
+use sim::match_args::RunMatch;
+use sim::match_config::MatchConfig;
+use sim::match_sim::MatchSim;
+use sim::match_state::MatchPhase;
+use sim::ship_pose::ShipPose;
+use sim::sim_event::EventKind;
+use sim::sink_schedule::SinkSchedule;
+use sim::sinking::cell_map::CellMap;
+use sim::snapshot_field::{SnapValue, Snapshot};
+use sim::ticks::Ticks;
+use sim::vec3::Vec3;
+use std::collections::{BTreeMap, HashSet};
+use std::sync::Arc;
+
+/// A live snapshot holding its tick and nothing aboard.
+fn snapshot(tick: i32) -> Snapshot {
+    let mut snapshot = sinking_common::at_tick(tick);
+    snapshot.insert("phase".into(), SnapValue::Int(MatchPhase::Live as i32));
+    snapshot
+}
+
+/// Every cue her sinking makes from one tick to another, each with the pose of its tick and
+/// the events of that tick.
+fn heard(
+    config: &MatchConfig,
+    schedule: &Arc<SinkSchedule>,
+    from: i32,
+    to: i32,
+) -> Vec<(SoundCue, Arc<ShipPose>)> {
+    let mut planner = CuePlanner::new(
+        config,
+        config.ship.platforms.len() as i32,
+        Arc::clone(schedule),
+        -1,
+    );
+    let mut heard = Vec::new();
+    let mut before = snapshot(from);
+    for tick in from + 1..=to {
+        let now = snapshot(tick);
+        let events = schedule.events_at(tick);
+        let pose = schedule.pose_at(tick);
+        for cue in planner.plan(&before, &now, &events) {
+            heard.push((cue, Arc::clone(&pose)));
+        }
+
+        before = now;
+    }
+
+    heard
+}
+
+fn first_tick(schedule: &SinkSchedule, kind: EventKind) -> i32 {
+    for tick in schedule.hit_tick()..=schedule.end_tick() {
+        if schedule.events_at(tick).iter().any(|e| e.kind == kind) {
+            return tick;
+        }
+    }
+
+    -1
+}
+
+fn told(heard: &[(SoundCue, Arc<ShipPose>)]) -> String {
+    heard
+        .iter()
+        .map(|(cue, _)| cue.describe())
+        .collect::<Vec<_>>()
+        .join("; ")
+}
+
+#[test]
+fn her_hull_is_heard_breaking_where_she_breaks() {
+    let (config, schedule) = sinking_common::sim("freighter", "1656700529");
+    let hinging = first_tick(&schedule, EventKind::HullHinging);
+    let parted = first_tick(&schedule, EventKind::HullParted);
+    assert!(hinging > 0, "her seed hinges her");
+    assert!(parted > hinging, "and parts her");
+    let after = schedule.pose_at(parted + Ticks::RATE);
+    let fore = *after.standing.last().unwrap();
+    let cut = schedule.span_of(fore).x;
+
+    let at_hinge = heard(&config, &schedule, hinging - 1, hinging);
+    assert!(
+        at_hinge
+            .iter()
+            .any(|(cue, _)| cue.kind == CueKind::Groan && cue.heavy && cue.position.x == cut),
+        "a heavy groan from under the hinge: {}",
+        told(&at_hinge)
+    );
+
+    let at_part = heard(&config, &schedule, parted - 1, parted);
+    let tearing = at_part
+        .iter()
+        .find(|(cue, _)| cue.kind == CueKind::Collapse)
+        .map(|(cue, _)| cue.clone())
+        .unwrap_or_else(|| panic!("her parting tears: {}", told(&at_part)));
+    assert_eq!(tearing.position.x, cut, "where she parts");
+    assert_eq!(tearing.gain, 1.0, "at full");
+    let groan = at_part
+        .iter()
+        .find(|(cue, _)| cue.kind == CueKind::Groan)
+        .map(|(cue, _)| cue.clone())
+        .expect("a groan");
+    assert!(
+        tearing.position.y > groan.position.y,
+        "the tearing through her decks, the groan from her keel"
+    );
+    assert!(
+        at_part
+            .iter()
+            .any(|(cue, _)| cue.kind == CueKind::Groan && cue.heavy && cue.position.x == cut),
+        "and a heavy groan under it"
+    );
+}
+
+#[test]
+fn once_she_has_parted_every_cue_is_on_the_piece_it_happens_on() {
+    let (config, schedule) = sinking_common::sim("freighter", "1656700529");
+    let parted = first_tick(&schedule, EventKind::HullParted);
+    let end = schedule.end_tick().min(parted + 240 * Ticks::RATE);
+    let heard_all = heard(&config, &schedule, parted - Ticks::RATE, end);
+    let mut broken: BTreeMap<String, i32> = BTreeMap::new();
+    let mut pieces = HashSet::new();
+    for (cue, pose) in &heard_all {
+        if whole(pose) {
+            assert_eq!(
+                cue.piece,
+                0,
+                "while she is whole, on the whole ship: {}",
+                cue.describe()
+            );
+            continue;
+        }
+
+        assert!(
+            pose.standing.contains(&cue.piece),
+            "on a piece of her standing: {}",
+            cue.describe()
+        );
+        if cue.kind != CueKind::Creak && cue.kind != CueKind::Groan {
+            assert_eq!(
+                cue.piece,
+                fx_pieces::along(&pose.standing, &schedule, cue.position.x),
+                "the one its point lies along: {}",
+                cue.describe()
+            );
+        }
+
+        *broken.entry(cue.sound().to_owned()).or_default() += 1;
+        pieces.insert(cue.piece);
+    }
+
+    let told = format!("{broken:?}");
+    assert!(
+        broken.contains_key("Flood"),
+        "her pieces' water is heard: {told}"
+    );
+    assert!(
+        broken.contains_key("Groan") || broken.contains_key("Creak"),
+        "her pieces strain: {told}"
+    );
+    assert!(
+        pieces.len() > 1,
+        "from more than one piece of her: {pieces:?}"
+    );
+}
+
+#[test]
+fn an_open_deck_is_heard_as_the_sea_crosses_it() {
+    let (config, schedule) = sinking_common::sim_on("trawler", "7", true);
+    let layout = &config.ship;
+    let map = CellMap::new(Arc::clone(layout.structure.as_ref().unwrap()));
+    let mut open_decks: Vec<(Vec3, usize)> = Vec::new();
+    for (platform, deck) in layout.platforms.iter().enumerate() {
+        let middle = deck.area.get_center();
+        let at = Vec3::new(middle.x, deck.height, middle.y);
+        if map.cell_at(Vec3::new(middle.x, deck.height + CellMap::DRY, middle.y)) == CellMap::NONE {
+            open_decks.push((at, platform));
+        }
+    }
+
+    assert!(!open_decks.is_empty(), "the trawler has open decks");
+    let end = if schedule.gone_tick() > 0 {
+        schedule.gone_tick()
+    } else {
+        schedule.end_tick()
+    };
+    let heard_all = heard(&config, &schedule, schedule.hit_tick(), end);
+    let sim = MatchSim::create(&config);
+    let surfaces = sim.surfaces.borrow();
+    let mut floods: BTreeMap<usize, i32> = BTreeMap::new();
+    for (cue, pose) in &heard_all {
+        if cue.kind != CueKind::Flood {
+            continue;
+        }
+
+        if let Some(&(_, platform)) = open_decks.iter().find(|(at, _)| *at == cue.position) {
+            *floods.entry(platform).or_default() += 1;
+            assert!(
+                surfaces.flooded(platform as i32, pose),
+                "heard as the sea stands over its middle: {}",
+                layout.platforms[platform].name
+            );
+        }
+    }
+
+    assert!(!floods.is_empty(), "an open deck is heard going under");
+    for (platform, count) in floods {
+        assert!(
+            count <= 2,
+            "once as it comes, not on every wave over it: {}",
+            layout.platforms[platform].name
+        );
+    }
+}
+
+#[test]
+fn a_played_match_is_heard() {
+    let (config, _) = sinking_common::sim_on("trawler", "7", true);
+    let mut runner = RunMatch::bots_only(&config);
+    let schedule = Arc::clone(&runner.sim.schedule);
+    let platforms = runner.sim.surfaces.borrow().platform_count();
+    let mut planner = CuePlanner::new(&config, platforms, schedule, -1);
+    let mut heard: BTreeMap<String, i32> = BTreeMap::new();
+    let mut splashes = 0;
+    let mut entered = 0;
+    while !runner.is_over() && runner.tick() < 120 * Ticks::RATE {
+        let before = Arc::clone(&runner.snapshot);
+        let events = runner.step();
+        entered += events
+            .iter()
+            .filter(|e| e.kind == EventKind::EnteredWater)
+            .count();
+        for cue in planner.plan(&before, &runner.snapshot, &events) {
+            *heard.entry(cue.sound().to_owned()).or_default() += 1;
+            if cue.kind == CueKind::Splash && cue.seat >= 0 && cue.gain == 1.0 {
+                splashes += 1;
+            }
+
+            assert!(
+                cue.positional,
+                "with no seat listening, every sound of the world is from a place: {}",
+                cue.describe()
+            );
+        }
+    }
+
+    let told = format!("{heard:?}");
+    assert!(heard.contains_key("Footstep"), "bots walk: {told}");
+    assert!(heard.contains_key("Grunt"), "bots shove: {told}");
+    assert!(
+        heard.contains_key("Creak"),
+        "she strains as she sinks: {told}"
+    );
+    assert!(heard.contains_key("Holed"), "the iceberg is heard: {told}");
+    assert!(
+        splashes >= entered,
+        "each going into the sea splashes: {told}"
+    );
+}
