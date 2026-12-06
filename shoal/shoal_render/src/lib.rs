@@ -13,6 +13,7 @@ pub mod ocean;
 mod overlay;
 mod probe;
 mod skinned;
+mod slots;
 mod sprites;
 mod ssao;
 mod targets;
@@ -30,7 +31,7 @@ pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
 pub use ssao::SsaoSettings;
-pub use upload::BcFormat;
+pub use upload::{Added, BcFormat};
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3, Vec4};
@@ -103,6 +104,41 @@ pub const LAYER_NO_SEA: u32 = 4;
 /// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
+/// How wet an item is (ADR 0016): `amount` (0 dry … 1 soaked) of its faces lower than the
+/// world height `below` — a band fading over `WET_EDGE` metres there — darkened and made glossy
+/// as wet paint, steel and wood are (Lagarde's wet surfaces: albedo toward its square, roughness
+/// toward `WET_ROUGHNESS`). `below` infinite wets it all (a soaked deck).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wet {
+    pub amount: f32,
+    pub below: f32,
+}
+
+impl Wet {
+    pub const DRY: Wet = Wet {
+        amount: 0.0,
+        below: 0.0,
+    };
+
+    /// Wet all over, so much.
+    pub fn all(amount: f32) -> Wet {
+        Wet {
+            amount,
+            below: f32::MAX,
+        }
+    }
+}
+
+impl Default for Wet {
+    fn default() -> Self {
+        Wet::DRY
+    }
+}
+
+/// How far, in metres, a wet band fades out over its `below`, and how rough a soaked face is.
+pub const WET_EDGE: f32 = 0.05;
+pub const WET_ROUGHNESS: f32 = 0.12;
+
 /// One mesh drawn once with one material at one place.
 #[derive(Clone, Copy, Debug)]
 pub struct DrawItem {
@@ -111,6 +147,8 @@ pub struct DrawItem {
     pub transform: Mat4,
     /// `LAYER_*` bits: which lights reach it, and whether the sky does.
     pub layers: u32,
+    /// How wet it is: dry by default.
+    pub wet: Wet,
 }
 
 impl DrawItem {
@@ -121,11 +159,17 @@ impl DrawItem {
             material,
             transform,
             layers: LAYER_OPEN_AIR,
+            wet: Wet::DRY,
         }
     }
 
     pub fn with_layers(mut self, layers: u32) -> Self {
         self.layers = layers;
+        self
+    }
+
+    pub fn with_wet(mut self, wet: Wet) -> Self {
+        self.wet = wet;
         self
     }
 }
@@ -201,7 +245,16 @@ pub(crate) struct GpuMesh {
     pub(crate) index_count: u32,
 }
 
-struct GpuMaterial {
+/// A mesh as the renderer keeps it: its buffers and range, its triangles, its bounding sphere
+/// in its own space, and how much its buffers hold.
+pub(crate) struct MeshSlot {
+    pub(crate) gpu: GpuMesh,
+    pub(crate) triangles: u32,
+    pub(crate) bounds: Vec4,
+    pub(crate) room: slots::Room,
+}
+
+pub(crate) struct GpuMaterial {
     bind_group: wgpu::BindGroup,
     casts_shadow: bool,
     /// What it was made from, for a copy made with a change (`material_desc`).
@@ -304,9 +357,8 @@ pub struct Renderer {
     bloom_up: wgpu::RenderPipeline,
     bloom_layout: wgpu::BindGroupLayout,
 
-    meshes: Vec<GpuMesh>,
-    mesh_triangles: Vec<u32>,
-    mesh_bounds: Vec<Vec4>,
+    /// Meshes, materials and textures by handle; a removed one's slot is taken again (ADR 0016).
+    meshes: slots::Slots<MeshSlot>,
     /// The pool culling and batching run on.
     jobs: std::sync::Arc<shoal_jobs::JobPool>,
     /// Whether the sun gives any light: below the horizon its cascades are skipped.
@@ -314,8 +366,8 @@ pub struct Renderer {
     /// Last frame's cascade view-projections, for culling shadow casters.
     cascade_mats: [Mat4; CASCADES],
     view_proj: Mat4,
-    materials: Vec<GpuMaterial>,
-    textures: Vec<GpuTexture>,
+    materials: slots::Slots<GpuMaterial>,
+    textures: slots::Slots<GpuTexture>,
     default_white: TextureHandle,
     default_normal: TextureHandle,
 
@@ -331,6 +383,17 @@ pub struct Renderer {
 }
 
 /// The forward PBR shader with its local-light functions.
+/// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
+/// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y) and its wetness's height (z).
+fn instance_normal(transform: &Mat4, layers: u32, wet: Wet) -> [[f32; 4]; 4] {
+    let mut normal = transform.inverse().transpose().to_cols_array_2d();
+    normal[3][0] = wet.amount.clamp(0.0, 1.0);
+    normal[3][1] = layers as f32;
+    normal[3][2] = wet.below.min(1e30);
+    normal[3][3] = 1.0;
+    normal
+}
+
 pub(crate) fn pbr_source() -> String {
     format!(
         "{}\n{}",
@@ -1004,17 +1067,15 @@ impl Renderer {
             bloom_down,
             bloom_up,
             bloom_layout,
-            meshes: Vec::new(),
-            mesh_triangles: Vec::new(),
-            mesh_bounds: Vec::new(),
+            meshes: slots::Slots::default(),
             jobs: std::sync::Arc::new(shoal_jobs::JobPool::new(
                 std::thread::available_parallelism().map_or(4, |n| n.get()),
             )),
             sun_casts: true,
             cascade_mats: [Mat4::IDENTITY; CASCADES],
             view_proj: Mat4::IDENTITY,
-            materials: Vec::new(),
-            textures: Vec::new(),
+            materials: slots::Slots::default(),
+            textures: slots::Slots::default(),
             default_white: TextureHandle(0),
             default_normal: TextureHandle(0),
             sh_cache: None,
@@ -1316,8 +1377,7 @@ impl Renderer {
             );
         }
         let view = texture.create_view(&Default::default());
-        self.textures.push(GpuTexture { view });
-        TextureHandle(self.textures.len() as u32 - 1)
+        TextureHandle(self.textures.insert(GpuTexture { view }))
     }
 
     pub fn add_material(&mut self, m: &MaterialDesc) -> MaterialHandle {
@@ -1339,7 +1399,11 @@ impl Renderer {
             usage: wgpu::BufferUsages::UNIFORM,
         });
         let tex = |h: Option<TextureHandle>, d: TextureHandle| {
-            &self.textures[h.unwrap_or(d).0 as usize].view
+            &self
+                .textures
+                .get(h.unwrap_or(d).0)
+                .expect("a material's texture removed")
+                .view
         };
         let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("material"),
@@ -1376,23 +1440,23 @@ impl Renderer {
                 },
             ],
         });
-        self.materials.push(GpuMaterial {
+        MaterialHandle(self.materials.insert(GpuMaterial {
             bind_group,
             casts_shadow: m.casts_shadow,
             desc: m.clone(),
-        });
-        MaterialHandle(self.materials.len() as u32 - 1)
+        }))
     }
 
     /// A mesh's bounding sphere in its own space: centre (xyz) and radius (w).
+    /// Panics for a mesh removed.
     pub fn mesh_sphere(&self, mesh: MeshHandle) -> Vec4 {
-        self.mesh_bounds[mesh.0 as usize]
+        self.mesh_slot(mesh).bounds
     }
 
     /// What a material was made from, its textures included: a game makes a copy with a
     /// change (a figure's clothes in a seat's colour) by adding the changed description.
     pub fn material_desc(&self, material: MaterialHandle) -> &MaterialDesc {
-        &self.materials[material.0 as usize].desc
+        &self.material_gpu(material).desc
     }
 
     pub fn add_skinned_mesh(
@@ -1474,8 +1538,24 @@ impl Renderer {
         } else {
             Vec::new()
         };
-        let casts: Vec<bool> = self.materials.iter().map(|m| m.casts_shadow).collect();
-        let bounds = &self.mesh_bounds;
+        // A removed mesh or material is drawn nowhere (and panics in a debug build: ADR 0016);
+        // a mesh with nothing in it is drawn nowhere either.
+        debug_assert!(
+            items
+                .iter()
+                .all(|it| self.meshes.live(it.mesh.0) && self.materials.live(it.material.0)),
+            "a draw item of a removed mesh or material"
+        );
+        let casts: Vec<Option<bool>> = self
+            .materials
+            .each()
+            .map(|m| m.map(|m| m.casts_shadow))
+            .collect();
+        let bounds: Vec<Option<Vec4>> = self
+            .meshes
+            .each()
+            .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds))
+            .collect();
         struct Seen {
             sphere: Vec4,
             mask: u8,
@@ -1483,8 +1563,17 @@ impl Renderer {
             inst: InstanceU,
         }
         let seen: Vec<Seen> = self.jobs.par_map(items, 256, |it| {
-            let sphere = cull::world_sphere(bounds[it.mesh.0 as usize], &it.transform);
-            let casts = casts[it.material.0 as usize];
+            let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
+            let casts = casts.get(it.material.0 as usize).copied().flatten();
+            let (Some(bound), Some(casts)) = (drawn, casts) else {
+                return Seen {
+                    sphere: Vec4::ZERO,
+                    mask: 0,
+                    casts: false,
+                    inst: InstanceU::zeroed(),
+                };
+            };
+            let sphere = cull::world_sphere(bound, &it.transform);
             let mut mask = cam_f.sees(sphere) as u8;
             if casts {
                 for (c, f) in cascade_f.iter().enumerate() {
@@ -1493,9 +1582,7 @@ impl Renderer {
                     }
                 }
             }
-            let mut normal = it.transform.inverse().transpose().to_cols_array_2d();
-            // Column 3 of an affine normal matrix is (0, 0, 0, 1): free for the layers.
-            normal[3][1] = it.layers as f32;
+            let normal = instance_normal(&it.transform, it.layers, it.wet);
             Seen {
                 sphere,
                 mask,
@@ -1631,7 +1718,11 @@ impl Renderer {
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
         sk.sort_by_key(|it| (it.material, it.mesh));
         let mut skin_batches: Vec<SkinBatch> = Vec::new();
-        for it in &sk {
+        debug_assert!(
+            sk.iter().all(|it| self.materials.live(it.material.0)),
+            "a skinned item of a removed material"
+        );
+        for it in sk.iter().filter(|it| self.materials.live(it.material.0)) {
             let mut normal = [[0.0f32; 4]; 4];
             normal[3][0] = it.palette_offset as f32;
             normal[3][1] = it.layers as f32;
@@ -1941,7 +2032,7 @@ impl Renderer {
                 let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
                 pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
                 for b in &prep.faces[k] {
-                    let m = &self.meshes[b.mesh.0 as usize];
+                    let m = self.mesh_gpu(b.mesh);
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                     pass.draw_indexed(
@@ -1972,7 +2063,7 @@ impl Renderer {
             pass.set_pipeline(&self.shadow_pipeline);
             pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
             for b in &prep.shadow[c] {
-                let m = &self.meshes[b.mesh.0 as usize];
+                let m = self.mesh_gpu(b.mesh);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -1987,7 +2078,7 @@ impl Renderer {
                 pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
                 pass.set_bind_group(1, &self.skin.palette_group, &[]);
                 for b in skin_batches {
-                    if !self.materials[b.material.0 as usize].casts_shadow {
+                    if !self.material_gpu(b.material).casts_shadow {
                         continue;
                     }
                     let m = &self.skin.meshes[b.mesh.0 as usize];
@@ -2042,10 +2133,10 @@ impl Renderer {
             let mut bound: Option<MaterialHandle> = None;
             for b in batches {
                 if bound != Some(b.material) {
-                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                     bound = Some(b.material);
                 }
-                let m = &self.meshes[b.mesh.0 as usize];
+                let m = self.mesh_gpu(b.mesh);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -2060,7 +2151,7 @@ impl Renderer {
                 pass.set_bind_group(0, &self.frame_bind_group, &[]);
                 pass.set_bind_group(2, &self.skin.palette_group, &[]);
                 for b in skin_batches {
-                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -2114,10 +2205,10 @@ impl Renderer {
             let mut bound: Option<MaterialHandle> = None;
             for b in batches {
                 if bound != Some(b.material) {
-                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                     bound = Some(b.material);
                 }
-                let m = &self.meshes[b.mesh.0 as usize];
+                let m = self.mesh_gpu(b.mesh);
                 pass.set_vertex_buffer(0, m.vertices.slice(..));
                 pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
                 pass.draw_indexed(
@@ -2127,14 +2218,14 @@ impl Renderer {
                 );
                 stats.draw_calls += 1;
                 stats.instances += b.count;
-                stats.triangles += self.mesh_triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+                stats.triangles += self.mesh_slot(b.mesh).triangles as u64 * b.count as u64;
             }
             if !skin_batches.is_empty() {
                 pass.set_pipeline(&self.skin.pbr);
                 pass.set_bind_group(0, &self.frame_bind_group, &[]);
                 pass.set_bind_group(2, &self.skin.palette_group, &[]);
                 for b in skin_batches {
-                    pass.set_bind_group(1, &self.materials[b.material.0 as usize].bind_group, &[]);
+                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
                     let m = &self.skin.meshes[b.mesh.0 as usize];
                     pass.set_vertex_buffer(0, m.vertices.slice(..));
                     pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
@@ -2217,7 +2308,8 @@ impl Renderer {
             .encode(&self.ctx.queue, &mut enc, &self.ssao, cam.fov_y);
 
         {
-            let views: Vec<&wgpu::TextureView> = self.textures.iter().map(|t| &t.view).collect();
+            let views: Vec<Option<&wgpu::TextureView>> =
+                self.textures.each().map(|t| t.map(|t| &t.view)).collect();
             self.sprites_gpu
                 .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
         }
@@ -2612,5 +2704,27 @@ mod tests {
         assert!(m
             .iter()
             .all(|(_, _, d)| d.iter().all(|&v| (v as i32 - 200).abs() <= 1)));
+    }
+
+    #[test]
+    fn an_instance_carries_its_layers_and_wetness_beside_its_normal_matrix() {
+        let model = Mat4::from_scale_rotation_translation(
+            Vec3::new(1.0, 2.0, 0.5),
+            glam::Quat::from_rotation_y(0.7),
+            Vec3::new(3.0, -1.0, 4.0),
+        );
+        let wet = Wet {
+            amount: 0.8,
+            below: 0.6,
+        };
+        let normal = Mat4::from_cols_array_2d(&instance_normal(&model, 6, wet));
+        let n = Vec3::new(0.3, 0.9, -0.2).normalize();
+        let want = model.inverse().transpose().transform_vector3(n);
+        assert!(normal.transform_vector3(n).abs_diff_eq(want, 1e-5));
+        assert_eq!(normal.w_axis, Vec4::new(0.8, 6.0, 0.6, 1.0));
+        let all = instance_normal(&model, 1, Wet::all(2.0));
+        assert_eq!(all[3][0], 1.0);
+        assert!(all[3][2].is_finite() && all[3][2] > 1e29);
+        assert_eq!(instance_normal(&model, 1, Wet::DRY)[3][0], 0.0);
     }
 }

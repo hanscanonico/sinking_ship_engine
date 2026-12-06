@@ -7,14 +7,20 @@
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
 use drawing::furnace_fires::Fire;
+use drawing::hull_shape::HullShape;
 use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
+use sim::air_vents::AirVents;
+use sim::funnel_fall::FunnelFall;
+use sim::funnel_rest::FunnelRest;
 use sim::match_config::MatchConfig;
 use sim::pieces::Pieces;
 use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::piece_structure::PieceStructure;
+use sim::sinking::ship_fitting::ShipFitting;
+use sim::sinking::ship_opening::ShipOpening;
 use sim::vec2::Vec2;
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -48,8 +54,8 @@ pub struct SinkingPlan {
     pub spans: Vec<Vec2>,
     /// Per piece, its layout as her drawing cuts it; the first hers.
     pub layouts: Vec<Arc<ShipLayout>>,
-    /// Per piece, what of it is left out of its body: the decks that collapse. Her funnels
-    /// stay in her body (their falls are not drawn yet).
+    /// Per piece, what of it is left out of its body: the decks that collapse and the funnels
+    /// that fall (the funnels that never fall stay in her body).
     pub apart: Vec<DrawnApart>,
     /// The decks that collapse, in her layout's order.
     pub decks: Vec<DeckPlan>,
@@ -57,6 +63,36 @@ pub struct SinkingPlan {
     pub fires: Vec<Fire>,
     /// The berg she strikes; none without a hit or the models.
     pub iceberg: Option<Arc<Iceberg>>,
+    /// Per piece, what her water inside it is drawn from (`water`); none for a layout without
+    /// a structure.
+    pub waters: Vec<Option<WaterOf>>,
+    /// Her funnels that fall, in her layout's order of blockers.
+    pub funnels: Vec<FunnelPlan>,
+}
+
+/// A funnel of hers the schedule fells (StructureView's `Funnel`): drawn apart from her body,
+/// its casing below where it breaks off standing, the rest turned about its rim there as its
+/// fall has it (`scene::funnel_turned`).
+#[derive(Clone, Debug)]
+pub struct FunnelPlan {
+    /// Its blocker in her layout.
+    pub blocker: usize,
+    pub fall: FunnelFall,
+    /// How high it breaks off (`FunnelRest::breaks_at`, held to its blocker), and how far over
+    /// it comes to rest, in degrees (`FunnelRest::resting`).
+    pub foot: f64,
+    pub rest: f64,
+}
+
+/// What a piece's water, pours and pockets are drawn from (Unity's `MatchView` making
+/// `InnerWater`, `PourPlan` and `PocketPlan` per piece): its layout, its shell as drawn, and the
+/// openings water and air pass through — her whole ship every one, a piece those it keeps
+/// (`AirVents::kept`).
+pub struct WaterOf {
+    pub layout: Arc<ShipLayout>,
+    pub shell: Arc<HullShape>,
+    pub passages: Vec<ShipOpening>,
+    pub failing: Vec<ShipOpening>,
 }
 
 impl SinkingPlan {
@@ -96,16 +132,46 @@ impl SinkingPlan {
                 }
             })
             .collect();
+        // Her funnels the schedule fells are drawn apart (StructureView); the rest stay in
+        // her body.
+        let whole = DrawnApart::of(layout, Some(schedule));
+        let ending = schedule.pose_at(schedule.end_tick());
+        let funnels: Vec<FunnelPlan> = whole
+            .funnels
+            .iter()
+            .filter_map(|(&blocker, fitting)| {
+                let fall = ending
+                    .falls
+                    .iter()
+                    .find(|fall| fall.fitting.name == fitting.name)?
+                    .clone();
+                let standing = &layout.blockers[blocker];
+                let foot = FunnelRest::breaks_at(layout, fitting)
+                    .clamp(standing.bottom, standing.top.max(standing.bottom));
+                Some(FunnelPlan {
+                    blocker,
+                    rest: FunnelRest::resting(layout, &fall, foot),
+                    foot,
+                    fall,
+                })
+            })
+            .collect();
+        let felled = |fitting: &ShipFitting| {
+            funnels
+                .iter()
+                .any(|funnel| funnel.fall.fitting.name == fitting.name)
+        };
         let apart = layouts
             .iter()
             .map(|part| {
                 let mut apart = DrawnApart::of(part, Some(schedule));
-                apart.blockers.clear();
-                apart.funnels.clear();
+                apart.funnels.retain(|_, fitting| felled(fitting));
+                let kept: Vec<usize> = apart.funnels.keys().copied().collect();
+                apart.blockers.retain(|blocker| kept.contains(blocker));
                 apart
             })
             .collect();
-        let decks = DrawnApart::of(layout, Some(schedule))
+        let decks = whole
             .collapses
             .iter()
             .map(|(&index, scheduled)| {
@@ -117,6 +183,26 @@ impl SinkingPlan {
                     middle: platform.area.get_center().x,
                     platform,
                 }
+            })
+            .collect();
+        let waters = layouts
+            .iter()
+            .enumerate()
+            .map(|(piece, layout)| {
+                let structure = layout.structure.as_ref()?;
+                let mut passages = schedule.passages();
+                let mut failing = schedule.failing().to_vec();
+                if piece != 0 {
+                    let span = schedule.span_of(piece as i32);
+                    passages = AirVents::kept(&passages, structure, span);
+                    failing = AirVents::kept(&failing, structure, span);
+                }
+                Some(WaterOf {
+                    layout: Arc::clone(layout),
+                    shell: Arc::new(HullShape::of(layout)),
+                    passages,
+                    failing,
+                })
             })
             .collect();
         let iceberg = bergs.and_then(|bergs| {
@@ -131,6 +217,8 @@ impl SinkingPlan {
             decks,
             fires: drawing::furnaces::fires(layout),
             iceberg,
+            waters,
+            funnels,
         }
     }
 
@@ -142,7 +230,7 @@ impl SinkingPlan {
     /// Whether her body must be drawn by pieces of her own (`bodies`): she parts, or a deck of
     /// hers collapses and is left out of it. Otherwise the body the client drew at load is hers.
     pub fn redraws_body(&self) -> bool {
-        self.pieces() > 1 || !self.decks.is_empty()
+        self.pieces() > 1 || !self.decks.is_empty() || !self.funnels.is_empty()
     }
 
     /// Of the pieces standing, aft to fore, the one an x along her lies on (`fx_pieces::along`

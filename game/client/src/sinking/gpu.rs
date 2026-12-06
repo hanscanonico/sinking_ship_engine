@@ -1,12 +1,14 @@
 //! The thin GPU side of her sinking: what `scene` and `bodies` work out, uploaded once (her
-//! pieces' bodies, her decks' wrecks, the debris', the wreckage's and the berg's meshes) or as
-//! it comes (each rent as it is torn), and a frame's `Frame` made into draw items and lights.
+//! pieces' bodies, her decks' wrecks, her falling funnels, the debris', the wreckage's and the
+//! berg's meshes), as it comes (each rent as it is torn, its old meshes freed) or every frame
+//! (her water, `water::WaterGpu`), and a frame's `Frame` made into draw items and lights.
 //! Layers as ADR 0004 has them: what looks into her on `LAYER_INSIDE | LAYER_NO_SEA` (her
 //! body's indoor faces, a rent on her lining), the rest in the open air; her fires light
 //! only what is inside her.
 
 use super::bodies::{Bodies, DeckMeshes};
 use super::scene::Frame;
+use super::water::{self, WaterGpu};
 use crate::{body, paints};
 use drawing::fx_cue::Piece;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
@@ -47,10 +49,16 @@ pub struct SinkingGpu {
     /// Per piece of her, its body's items once uploaded (in her ship space).
     bodies: Vec<Option<Vec<DrawItem>>>,
     decks: Vec<DeckItems>,
+    /// Per falling funnel, its casing's items and its standing part's (in her ship space).
+    funnels: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
     /// The bodies worked out, waiting to be uploaded a piece a frame.
     waiting: Option<Bodies>,
     ice: MaterialHandle,
     berg: Option<(Parts, Vec<Parts>)>,
+    /// Her water inside, her pours (`water`).
+    pub water: WaterGpu,
+    /// The looks of the debris and the wreckage, its own to free.
+    own: Vec<MaterialHandle>,
 }
 
 impl SinkingGpu {
@@ -128,10 +136,69 @@ impl SinkingGpu {
             rents: Vec::new(),
             bodies: Vec::new(),
             decks: Vec::new(),
+            funnels: Vec::new(),
             waiting: None,
             ice,
             berg: None,
+            water: WaterGpu::new(r),
+            own: vec![tread, deck, white, red],
         }
+    }
+
+    /// Frees every mesh and look it made (not her paints, which it was given).
+    pub fn free(&mut self, r: &mut Renderer) {
+        let mut meshes: Vec<MeshHandle> = Vec::new();
+        let parts = |meshes: &mut Vec<MeshHandle>, parts: &Parts| {
+            meshes.extend(parts.iter().map(|&(mesh, _)| mesh));
+        };
+        let items = |meshes: &mut Vec<MeshHandle>, items: &[DrawItem]| {
+            meshes.extend(items.iter().map(|item| item.mesh));
+        };
+        parts(&mut meshes, &self.splinter);
+        parts(&mut meshes, &self.chunk);
+        for each in &self.flotsam {
+            parts(&mut meshes, each);
+        }
+        for (each, _) in self.rents.drain(..).flatten() {
+            parts(&mut meshes, &each);
+        }
+        for body in self.bodies.drain(..).flatten() {
+            items(&mut meshes, &body);
+        }
+        for (casing, standing) in self.funnels.drain(..) {
+            items(&mut meshes, &casing);
+            items(&mut meshes, &standing);
+        }
+        for deck in self.decks.drain(..) {
+            items(&mut meshes, &deck.rim);
+            for shard in &deck.shards {
+                items(&mut meshes, shard);
+            }
+            items(&mut meshes, &deck.loose);
+            items(&mut meshes, &deck.torn);
+        }
+        if let Some((berg, growlers)) = self.berg.take() {
+            parts(&mut meshes, &berg);
+            for growler in &growlers {
+                parts(&mut meshes, growler);
+            }
+        }
+        meshes.sort_unstable();
+        meshes.dedup();
+        for mesh in meshes {
+            r.remove_mesh(mesh);
+        }
+        self.splinter.clear();
+        self.chunk.clear();
+        self.flotsam.iter_mut().for_each(Vec::clear);
+        self.waiting = None;
+        for material in [self.flash, self.lip, self.hole, self.ice]
+            .into_iter()
+            .chain(self.own.drain(..))
+        {
+            r.remove_material(material);
+        }
+        self.water.free(r);
     }
 
     /// Her pieces' bodies and decks worked out: uploaded from the next frame on, a piece a frame.
@@ -181,7 +248,23 @@ impl SinkingGpu {
             return;
         }
         let decks = std::mem::take(&mut waiting.decks);
+        let funnels = std::mem::take(&mut waiting.funnels);
         self.waiting = None;
+        self.funnels = funnels
+            .into_iter()
+            .map(|funnel| {
+                let casing = funnel
+                    .casing
+                    .map(|casing| body::upload_painted(r, &casing, Mat4::IDENTITY, &self.paints))
+                    .unwrap_or_default();
+                let standing = if funnel.standing.is_empty() {
+                    Vec::new()
+                } else {
+                    body::upload_painted(r, &funnel.standing, Mat4::IDENTITY, &self.paints)
+                };
+                (casing, standing)
+            })
+            .collect();
         self.decks = decks
             .into_iter()
             .map(|deck| self.deck_items(r, deck))
@@ -212,6 +295,12 @@ impl SinkingGpu {
             if self.rents.len() <= slot {
                 self.rents.resize_with(slot + 1, || None);
             }
+            // The rent laid again in its slot: its old meshes go (ADR 0016).
+            if let Some((old, _)) = self.rents[slot].take() {
+                for (mesh, _) in old {
+                    r.remove_mesh(mesh);
+                }
+            }
             let layers = if rent.inside {
                 LAYER_INSIDE
                     | if rent.kept_from_sea() {
@@ -237,6 +326,7 @@ impl SinkingGpu {
                 if let Some(Some(items)) = self.bodies.get(piece as usize) {
                     out.extend(items.iter().map(|item| DrawItem {
                         transform: matrix,
+                        wet: water::sea_wet(item.layers),
                         ..*item
                     }));
                 }
@@ -262,6 +352,14 @@ impl SinkingGpu {
                 if shown.torn {
                     out.extend(deck.torn.iter().map(|item| flash(item, shown.piece)));
                 }
+            }
+            for shown in &frame.funnels {
+                let Some((casing, standing)) = self.funnels.get(shown.funnel) else {
+                    continue;
+                };
+                let at = |transform: Mat4| move |item: &DrawItem| DrawItem { transform, ..*item };
+                out.extend(casing.iter().map(at(shown.piece)));
+                out.extend(standing.iter().map(at(shown.standing)));
             }
         }
 

@@ -1,14 +1,19 @@
-//! Her sinking as drawn (Unity's `SinkingFx`, `GashFx`, `StructureView`'s decks, `DeckDebris`,
-//! `Flotsam`, `GashRents`, `FurnaceFires`, the iceberg, and `MatchView`'s pieces): what happens
+//! Her sinking as drawn (Unity's `SinkingFx`, `GashFx`, `StructureView`'s decks and funnels,
+//! `DeckDebris`, `Flotsam`, `GashRents`, `FurnaceFires`, `InnerWater`, `InnerPours`, the iceberg,
+//! and `MatchView`'s pieces): what happens
 //! to her as she goes down, over the body the client draws whole.
 //!
 //! - Her body piece by piece once she parts: every piece of her the schedule has, the whole
 //!   ship first, drawn from its own layout as her drawing cuts it (`Pieces.Drawn`), each under
 //!   its own pose; only the pieces standing are drawn, each once. Her body is redrawn so for a
-//!   ship that parts or whose decks collapse (the collapsing decks left out of it and drawn
+//!   ship that parts, whose decks collapse or whose funnels fall (those left out of it and drawn
 //!   apart); until it is uploaded, and for any other ship, the body drawn at load stands.
 //! - Her collapsing decks (`DeckWreck`): blinking while warned, falling, breaking up on the
 //!   floor beneath, torn ends left on the walls.
+//! - Her funnels that fall (`ShipPose::falls`): the casing below where each breaks off stays on
+//!   her, the funnel over it leans, shudders and goes over about its rim (`scene::funnel_turned`).
+//! - Her water inside, her pours and her pockets' air (`water`), made again every frame and
+//!   rewritten into the renderer (`Renderer::update_mesh`, ADR 0016).
 //! - The cues of her sinking (`SinkingFx`, her machinery's from `MachineryPlanner`), each on
 //!   the piece of her it is on: particles (`GashFx`, out as `Sprite`s, and the sea's foam as
 //!   `FoamPatch`es), planks raining and gear sliding on her decks and her decks' planks falling
@@ -25,7 +30,8 @@
 //! - [`SinkingView`], on the window thread: takes what was published, plays it on her as she
 //!   is drawn this frame (`scene`, CPU only, by the match's clock), and makes draw items,
 //!   lights and sprites of it (`gpu`). Her pieces' bodies are worked out on a thread of their
-//!   own once her plan comes, and uploaded a piece a frame.
+//!   own once her plan comes, and uploaded a piece a frame. What it uploads it frees
+//!   (`SinkingView::free`), and a rent torn again frees its old meshes.
 
 // Until main.rs hooks SinkingView in (the lead's), only the tests reach most of it.
 
@@ -34,6 +40,7 @@ pub mod gpu;
 pub mod plan;
 pub mod scene;
 pub mod tick;
+pub mod water;
 
 #[cfg(test)]
 mod tests;
@@ -236,6 +243,19 @@ impl SinkingView {
         let frame = &self.show.scene.frame;
         self.gpu.items(frame, out, lights);
         sprites.extend_from_slice(&frame.sprites);
+        let water = &self.show.scene.water;
+        self.gpu.water.draw(r, water, out);
+        lights.extend(water.pocket_light());
+    }
+
+    /// Frees everything it put on the GPU (ADR 0016): her pieces' bodies, her decks, the rents,
+    /// the debris', the wreckage's, the berg's and her water's meshes and its own looks — not
+    /// her paints, which were given it. Call it before dropping it for another ship's.
+    pub fn free(mut self, r: &mut Renderer) {
+        if let Some(building) = self.building.take() {
+            let _ = building.join();
+        }
+        self.gpu.free(r);
     }
 
     /// The foam lying on the sea this frame, for the ocean to draw.

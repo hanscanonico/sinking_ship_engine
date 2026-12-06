@@ -113,6 +113,8 @@ struct Play {
     dressed: Option<(String, i32)>,
     /// Her paints' materials (`paints::materials`), made once: no ship's own.
     paints: Option<Vec<shoal_render::MaterialHandle>>,
+    /// What the GPU was given for the ship dressed (her body and fittings), freed for the next.
+    ship_added: Option<shoal_render::Added>,
     /// Frames shown since the start.
     shown: u64,
     /// The frame the first match was made on, for the frame times at exit (0: none yet).
@@ -215,6 +217,7 @@ impl Play {
                 .iter()
                 .map(|item| DrawItem {
                     transform: ship,
+                    wet: sinking::water::sea_wet(item.layers),
                     ..*item
                 })
                 .collect()
@@ -531,13 +534,23 @@ impl Play {
                 Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
         }
         if ship_too {
+            // The last ship's body, fittings and their materials and textures freed: what was
+            // added while she was dressed (her paints were made before, and are kept).
+            if let Some(last) = self.ship_added.take() {
+                r.free_added(&last);
+            }
+            r.record_added();
             self.body = ship_items(r, &self.config.ship, &paints);
             let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
             self.fittings = Some(far::FarFittings::of(r, fittings));
             self.daylight = Some(daylight);
             self.lamps = Some(plan_lamps(&self.config.ship));
+            self.ship_added = Some(r.take_added());
         }
         // Her sinking is the match's (its seats' too: who stands on which piece).
+        if let Some(last) = self.sinking.take() {
+            last.free(r);
+        }
         self.sinking = Some(sinking::SinkingView::new(r, &self.config, paints));
         if seats_too {
             let seats = self.config.seats as usize;
@@ -794,6 +807,7 @@ fn main() {
         play_now: args.iter().any(|a| a == "--play"),
         dressed: None,
         paints: None,
+        ship_added: None,
         sinking: None,
         spray: None,
         shown: 0,

@@ -385,7 +385,7 @@ fn a_bot_match_shows_her_sinking() {
         berg |= show.scene.frame.iceberg.is_some();
     }
     let plan = show.scene.plan().expect("her plan");
-    assert!(!plan.redraws_body(), "a trawler stays whole");
+    assert_eq!(plan.pieces(), 1, "a trawler stays whole");
     assert!(game.now.tick > hit, "struck: tick {}", game.now.tick);
     assert!(sprites > 0, "her sinking seen");
     assert!(berg, "the iceberg drawn");
@@ -411,4 +411,259 @@ fn a_step_taken_before_its_tick_is_drawn_clears_nothing() {
     let (held, ..) = alone.show.scene.counts();
     assert!(held > 0, "nothing cleared: {grains} grains, {held} held");
     assert!(alone.show.scene.rents.count() > 0, "her rents kept");
+}
+
+/// Each mesh's indices name its own corners, and every corner is a point.
+fn sound(mesh: &shoal_render::MeshData) -> bool {
+    mesh.indices.len().is_multiple_of(3)
+        && mesh
+            .indices
+            .iter()
+            .all(|&i| (i as usize) < mesh.vertices.len())
+        && mesh
+            .vertices
+            .iter()
+            .all(|v| Vec3::from(v.pos).is_finite() && Vec3::from(v.normal).is_finite())
+}
+
+#[test]
+fn her_water_inside_is_made_again_every_tick_as_she_floods() {
+    let config = config("trawler", 1701, true);
+    let schedule = config.schedule();
+    let hit = schedule.hit_tick();
+    let mut alone = Alone::new(&config, hit - 1);
+    let (mut most_sheets, mut most_pours, mut changed) = (0, 0, 0);
+    let mut last = Vec::new();
+    let end = (hit + 60 * Ticks::RATE).min(schedule.end_tick());
+    while alone.now.tick < end {
+        alone.step(off_her());
+        let water = &alone.show.scene.water;
+        assert!(!water.drawn.is_empty(), "her whole ship's water drawn");
+        let mut sheets = 0;
+        let mut pours = 0;
+        for &(piece, matrix) in &water.drawn {
+            assert!(matrix.is_finite());
+            let meshes = &water.meshes[piece];
+            assert_eq!(meshes.sheets.len(), drawing::inner_water::PAINTS);
+            assert_eq!(meshes.pours.len(), water::POURS);
+            for mesh in meshes.sheets.iter().chain(&meshes.pours) {
+                assert!(sound(mesh), "a sound mesh at tick {}", alone.now.tick);
+            }
+            sheets += meshes.sheets.iter().map(|m| m.indices.len()).sum::<usize>();
+            pours += meshes.pours.iter().map(|m| m.indices.len()).sum::<usize>();
+        }
+        let now: Vec<usize> = water.meshes[0]
+            .sheets
+            .iter()
+            .map(|m| m.vertices.len())
+            .collect();
+        if now != last {
+            changed += 1;
+            last = now;
+        }
+        most_sheets = most_sheets.max(sheets);
+        most_pours = most_pours.max(pours);
+    }
+    println!("water: {most_sheets} sheet indices, {most_pours} pour indices, {changed} changes");
+    assert!(most_sheets > 0, "water stands in her cells");
+    assert!(most_pours > 0, "water pours through her openings");
+    assert!(
+        changed > 10,
+        "her water's mesh changes as she floods: {changed}"
+    );
+}
+
+#[test]
+fn a_mesh_split_by_paint_keeps_only_its_own_corners() {
+    let corner = |x: f32| shoal_render::Vertex {
+        pos: [x, 0.0, 0.0],
+        ..Default::default()
+    };
+    let vertices: Vec<_> = (0..6).map(|i| corner(i as f32)).collect();
+    let parts = vec![vec![4, 5, 3], Vec::new(), vec![0, 1, 2, 2, 1, 4]];
+    let mut out = Vec::new();
+    water::split(&vertices, &parts, &mut out);
+    assert_eq!(out.len(), 3);
+    let xs = |m: &shoal_render::MeshData| m.vertices.iter().map(|v| v.pos[0]).collect::<Vec<_>>();
+    assert_eq!(xs(&out[0]), [4.0, 5.0, 3.0]);
+    assert_eq!(out[0].indices, [0, 1, 2]);
+    assert!(out[1].vertices.is_empty() && out[1].indices.is_empty());
+    assert_eq!(xs(&out[2]), [0.0, 1.0, 2.0, 4.0]);
+    assert_eq!(out[2].indices, [0, 1, 2, 2, 1, 3]);
+    // Reused: what was there goes.
+    water::split(&vertices, &parts[..1], &mut out);
+    assert_eq!(out.len(), 1);
+    assert_eq!(out[0].indices, [0, 1, 2]);
+}
+
+#[test]
+fn a_pour_is_bent_out_by_its_throw_and_drawn_from_both_faces() {
+    use drawing::inner_pours::{Placed, Shape};
+    let fall = Placed {
+        shape: Shape::Fall,
+        opening: 0,
+        at: sim::Vec3::new(10.0, 2.0, 0.0),
+        right: sim::Vec3::new(0.0, 0.0, 1.0),
+        up: sim::Vec3::new(0.0, 1.0, 0.0),
+        forward: sim::Vec3::new(-1.0, 0.0, 0.0),
+        size: sim::Vec3::new(0.8, 2.0, 1.0),
+        kind: 0.0,
+        extent: [0.8, 2.0],
+        strength: 1.0,
+        thrown: sim::Vec3::new(0.0, 0.0, 0.5),
+        burst: -1.0,
+        room: drawing::pour_plan::ANYWHERE,
+        outdoor: false,
+    };
+    let froth = Placed {
+        shape: Shape::Patch,
+        outdoor: true,
+        ..fall
+    };
+    let mut out = Vec::new();
+    water::pour_meshes(&[fall, froth], &mut out);
+    assert_eq!(out.len(), water::POURS);
+    let sheet = &out[water::FALL];
+    let (corners, _, triangles) = drawing::inner_pours::fall();
+    assert_eq!(sheet.vertices.len(), corners.len() * 2, "both faces");
+    assert_eq!(sheet.indices.len(), triangles.len() * 2);
+    assert!(sound(sheet));
+    // Its top edge hangs where it leaves, its foot thrown out along its forward (-x) by 0.5.
+    let xs: Vec<f32> = sheet.vertices.iter().map(|v| v.pos[0]).collect();
+    let top = sheet
+        .vertices
+        .iter()
+        .map(|v| v.pos[1])
+        .fold(f32::MIN, f32::max);
+    assert!((top - 3.0).abs() < 1e-5);
+    assert!(xs.iter().any(|&x| (x - 10.0).abs() < 1e-5));
+    assert!(xs.iter().any(|&x| (x - 9.5).abs() < 1e-5));
+    assert!(
+        out[water::FROTH].indices.is_empty(),
+        "froth in the open air"
+    );
+    assert_eq!(out[water::FROTH + water::OUTDOOR].indices.len(), 6);
+    assert!(out[water::FALL + water::OUTDOOR].indices.is_empty());
+}
+
+/// The first fall of a funnel her schedule has.
+fn first_fall(schedule: &SinkSchedule) -> Option<sim::funnel_fall::FunnelFall> {
+    schedule.pose_at(schedule.end_tick()).falls.first().cloned()
+}
+
+#[test]
+fn a_funnel_turns_about_its_rim_to_lie_where_it_rests() {
+    let config = config("steamer", 1701, true);
+    let schedule = config.schedule();
+    let fall = first_fall(&schedule).expect("her funnel falls");
+    let foot = fall.fitting.base.y + 1.0;
+    let rim = sim::funnel_rest::FunnelRest::rim(&fall, foot);
+    let rim = Vec3::new(rim.x as f32, rim.y as f32, rim.z as f32);
+    let top = Vec3::new(
+        fall.fitting.base.x as f32,
+        (fall.fitting.base.y + fall.fitting.height) as f32,
+        fall.fitting.base.z as f32,
+    );
+    let before = scene::funnel_turned(&fall, fall.warned_at as f64 - 1.0, 90.0, foot);
+    assert!(
+        before.abs_diff_eq(Mat4::IDENTITY, 1e-6),
+        "upright before its creak"
+    );
+    let creaking = scene::funnel_turned(&fall, fall.falls_at as f64, 90.0, foot);
+    let landed = scene::funnel_turned(&fall, fall.lands_at as f64 + 5.0, 90.0, foot);
+    for turned in [creaking, landed] {
+        assert!(
+            turned.transform_point3(rim).abs_diff_eq(rim, 1e-4),
+            "about its rim"
+        );
+    }
+    let along = Vec3::new(fall.along.x as f32, 0.0, fall.along.y as f32);
+    let leant = creaking.transform_point3(top) - top;
+    assert!(leant.dot(along) > 0.0, "leaning the way it falls");
+    let lies = landed.transform_point3(top);
+    assert!(
+        (lies.y - rim.y).abs() < fall.fitting.radius as f32 + 0.05,
+        "lying flat at its foot: {lies}"
+    );
+    assert!(
+        (lies - rim).dot(along) > top.y - foot as f32 - 0.1,
+        "out along its fall"
+    );
+    let half = scene::funnel_turned(
+        &fall,
+        0.5 * (fall.falls_at + fall.lands_at) as f64,
+        90.0,
+        foot,
+    );
+    assert!(
+        half.transform_point3(top).y > lies.y,
+        "not down before it lands"
+    );
+}
+
+#[test]
+fn her_falling_funnel_is_drawn_apart_from_her_body() {
+    let config = config("steamer", 1701, true);
+    let schedule = config.schedule();
+    let fall = first_fall(&schedule).expect("her funnel falls");
+    let mut alone = Alone::new(&config, fall.warned_at - 3);
+    alone.step(off_her());
+    let plan = alone.plan();
+    let index = plan
+        .funnels
+        .iter()
+        .position(|f| f.fall.fitting.name == fall.fitting.name)
+        .expect("planned");
+    let funnel = &plan.funnels[index];
+    assert!(plan.redraws_body(), "her body redrawn without it");
+    assert!(plan.apart[0].blockers.contains(&funnel.blocker));
+    let blocker = &plan.layouts[0].blockers[funnel.blocker];
+    let meshes = bodies::funnel_meshes(blocker, funnel.foot);
+    assert!(!meshes.standing.is_empty());
+    let shown = |alone: &Alone| {
+        *alone
+            .show
+            .scene
+            .frame
+            .funnels
+            .iter()
+            .find(|f| f.funnel == index)
+            .expect("shown")
+    };
+    let upright = shown(&alone);
+    assert!(upright.standing.abs_diff_eq(upright.piece, 1e-5));
+    through(
+        &mut alone,
+        fall.lands_at + Ticks::RATE,
+        off_her(),
+        |_, _| {},
+    );
+    let down = shown(&alone);
+    let top = Vec3::new(
+        blocker.centre.x as f32,
+        blocker.top as f32,
+        blocker.centre.y as f32,
+    );
+    let in_ship = down.piece.inverse() * down.standing;
+    let tick = alone.now.tick as f64;
+    let rested = scene::funnel_turned(&funnel.fall, tick, funnel.rest, funnel.foot);
+    assert!(in_ship.abs_diff_eq(rested, 1e-3), "where it rests");
+    assert!(funnel.rest > scene::LEAN_DEG && funnel.rest <= 90.0);
+    let lies = in_ship.transform_point3(top);
+    assert!(lies.y < top.y - 0.2, "come down: {lies} from {top}");
+    let along = Vec3::new(fall.along.x as f32, 0.0, fall.along.y as f32);
+    assert!((lies - top).dot(along) > 1.0, "over the way it falls");
+}
+
+#[test]
+fn her_plating_is_wet_to_the_sea_s_reach_and_her_inside_dry() {
+    use shoal_render::{LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR};
+    let outside = water::sea_wet(LAYER_OPEN_AIR);
+    assert_eq!(outside.amount, 1.0);
+    let reach = drawing::wetness::hull::REACH as f32;
+    assert!((outside.below - (water::SEA_LEVEL + reach)).abs() < 1e-6);
+    assert_eq!(
+        water::sea_wet(LAYER_INSIDE | LAYER_NO_SEA),
+        shoal_render::Wet::DRY
+    );
 }
