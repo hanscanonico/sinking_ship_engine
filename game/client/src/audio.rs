@@ -464,7 +464,7 @@ mod tests {
     /// A match of bots at every seat, stepped as the match thread steps it.
     fn bots_match(config: &Arc<MatchConfig>) -> MatchLoop {
         let runner = bots::bots_only(config, None);
-        MatchLoop::of(runner, 0, Arc::new(Mutex::new(Wish::default())))
+        MatchLoop::of(runner, 0, Arc::new(Mutex::new(Wish::default())), None)
     }
 
     #[test]

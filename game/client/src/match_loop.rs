@@ -2,20 +2,26 @@
 //! steps the match, at the sim's 30 Hz, the local seat's frames made from what the window's
 //! keys and mouse say and every other seat a bot thinking on the job pool. It keeps what the
 //! last two ticks showed — her pose and each seat's piece, frame, feet and facing — for the
-//! view to draw between them. It decides nothing of the match: a frame is a request.
+//! view to draw between them, and how the match stands towards its end (its stats, the out
+//! plate, the results). It decides nothing of the match: a frame is a request.
 
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
+use shell::match_results::{self, OutModel, ResultsModel};
+use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_jobs::{JobPool, Task};
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
+use sim::match_rules::MatchGoal;
 use sim::match_runner::MatchRunner;
+use sim::match_stats::MatchStats;
 use sim::player_state::PlayerBody;
 use sim::ship_pose::ShipPose;
 use sim::{Vec2, Vec3};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// How far the look may tip up or down from the horizon (LocalInputSource.PitchLimit).
@@ -90,53 +96,117 @@ pub struct Seen {
     pub hud: Option<Arc<HudModel>>,
     /// The knockout feed's lines as of this tick.
     pub feed: Arc<Vec<FeedLine>>,
+    /// How the match stands towards its end: the out plate, the results.
+    #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
+    pub ending: Ending,
 }
 
-/// What the HUD and the feed are worded and kept with, on the match thread: the shell's
-/// MatchHud needs the sim itself, so its model is made where the sim is (ADR 0007).
+/// How the match stands towards its end as of a tick, made on the match thread from its
+/// `MatchStats` and the sim (ADR 0007): the out plate once the seat played is out, the
+/// results once it is over. Cheap to copy: the models are shared.
+#[derive(Clone, Debug, Default)]
+pub struct Ending {
+    /// The match is over.
+    pub over: bool,
+    /// The out plate is due: the seat played is out and the match goes on
+    /// (`match_results::out_due`).
+    pub out_due: bool,
+    /// The out plate's model, made as the seat played went out.
+    pub out: Option<Arc<OutModel>>,
+    /// The results, made once as the match ended (its session counted first).
+    pub results: Option<Arc<ResultsModel>>,
+}
+
+/// What the HUD, the feed and the match's end are worded and kept with, on the match thread:
+/// the shell's MatchHud and its results need the sim itself, so their models are made where
+/// the sim is (ADR 0007).
 pub struct Shell {
     lang: Language,
     keys: KeyWords,
     seats: Seats,
     hud: MatchHud,
     feed: KnockoutFeed,
+    stats: MatchStats,
+    survival: bool,
+    /// The session the match is counted in at its end, shared with the window's flow.
+    session: Option<Arc<Mutex<SessionTally>>>,
+    ending: Ending,
 }
 
 impl Shell {
-    fn new(seat_count: i32) -> Self {
+    fn new(
+        config: &MatchConfig,
+        local_seat: i32,
+        session: Option<Arc<Mutex<SessionTally>>>,
+    ) -> Self {
         let lang = Language::english();
         let keys = KeyWords::keyboard(&lang);
-        let seats = Seats::offline();
+        let seats = if local_seat < 0 {
+            Seats::watching()
+        } else {
+            Seats {
+                local: local_seat,
+                names: None,
+            }
+        };
         let mut feed = KnockoutFeed::new();
-        feed.setup(&Words::new(&lang, &keys, &seats), seat_count);
+        feed.setup(&Words::new(&lang, &keys, &seats), config.seats);
         Shell {
             lang,
             keys,
             seats,
             hud: MatchHud::new(),
             feed,
+            stats: MatchStats::new(config.seats, config.countdown_ticks),
+            survival: config.goal == MatchGoal::Survival,
+            session,
+            ending: Ending::default(),
         }
     }
 
-    /// A tick's HUD and feed, from its sim, its snapshot and its events.
+    /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
     fn tick(
         &mut self,
         runner: &MatchRunner,
         events: &[sim::sim_event::SimEvent],
-        local_seat: i32,
-    ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>) {
+    ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending) {
         let words = Words::new(&self.lang, &self.keys, &self.seats);
+        let local_seat = self.seats.local;
         let snapshot = &runner.snapshot;
+        self.stats.add(events);
         self.feed.add(&words, Some(&runner.sim), snapshot, events);
         self.feed.tick(sim::ticks::Ticks::SECONDS_PER_TICK as f32);
         let view = HudView {
-            eye_seat: local_seat,
-            viewed: local_seat,
+            eye_seat: local_seat.max(0),
+            viewed: local_seat.max(0),
             ..HudView::default()
         };
         let hud = MatchHud::shown(snapshot, &view)
             .then(|| Arc::new(self.hud.model(&words, &runner.sim, snapshot, &view)));
-        (hud, Arc::new(self.feed.lines().to_vec()))
+
+        let ending = &mut self.ending;
+        ending.out_due = match_results::out_due(Some(&self.stats), local_seat);
+        if ending.out_due && ending.out.is_none() {
+            let plate = words.out_plate(&self.stats, self.survival, false);
+            ending.out = Some(Arc::new(plate));
+        }
+        if runner.is_over() && !ending.over {
+            ending.over = true;
+            ending.out_due = false;
+            let session = self.session.as_ref().map(|tally| {
+                let mut tally = tally.lock().unwrap_or_else(|e| e.into_inner());
+                let names = match_results::session_names(self.stats.seats.len());
+                tally.count(&self.stats, &names);
+                tally.clone()
+            });
+            let results = words.results(&runner.sim, &self.stats, session.as_ref(), false);
+            ending.results = Some(Arc::new(results));
+        }
+        (
+            hud,
+            Arc::new(self.feed.lines().to_vec()),
+            self.ending.clone(),
+        )
     }
 }
 
@@ -144,6 +214,7 @@ impl Shell {
 pub struct MatchLoop {
     pub runner: MatchRunner,
     shell: Shell,
+    /// The seat played here; -1 where every seat is a bot's (watched).
     pub local_seat: i32,
     pub wish: Arc<Mutex<Wish>>,
     pub then: Seen,
@@ -157,25 +228,47 @@ impl MatchLoop {
     /// task of its own (her sinking baked, her bots' floors made on the pool) while the
     /// window draws her.
     pub fn begin(config: Arc<MatchConfig>, pool: Arc<JobPool>, local_seat: i32) -> Task<Self> {
+        Self::begin_in(config, pool, local_seat, None)
+    }
+
+    /// [`MatchLoop::begin`], counted at its end in a session's tally (which the window keeps
+    /// across matches and begins before each). A local seat of -1 plays nobody here: every
+    /// seat a bot (the menu's Watch).
+    pub fn begin_in(
+        config: Arc<MatchConfig>,
+        pool: Arc<JobPool>,
+        local_seat: i32,
+        session: Option<Arc<Mutex<SessionTally>>>,
+    ) -> Task<Self> {
         Task::spawn("match", move || {
             let wish = Arc::new(Mutex::new(Wish::default()));
-            let local = LocalInputSource {
-                seat: local_seat,
-                wish: Arc::clone(&wish),
-            };
-            let runner = bots::with_seats(&config, &pool, vec![(local_seat, Box::new(local))]);
-            MatchLoop::of(runner, local_seat, wish)
+            let mut played: Vec<(i32, Box<dyn InputSource>)> = Vec::new();
+            if local_seat >= 0 {
+                let local = LocalInputSource {
+                    seat: local_seat,
+                    wish: Arc::clone(&wish),
+                };
+                played.push((local_seat, Box::new(local)));
+            }
+            let runner = bots::with_seats(&config, &pool, played);
+            MatchLoop::of(runner, local_seat, wish, session)
         })
     }
 
-    /// A runner's match, stepped from here, the local seat's wish turned the way it faces.
-    pub fn of(runner: MatchRunner, local_seat: i32, wish: Arc<Mutex<Wish>>) -> Self {
-        let now = seen(&runner, None, Arc::default());
-        if let Some(me) = now.seats.get(local_seat as usize) {
+    /// A runner's match, stepped from here, the local seat's wish turned the way it faces (a
+    /// seat of -1 watches), counted at its end in `session`.
+    pub fn of(
+        runner: MatchRunner,
+        local_seat: i32,
+        wish: Arc<Mutex<Wish>>,
+        session: Option<Arc<Mutex<SessionTally>>>,
+    ) -> Self {
+        let now = seen(&runner, None, Arc::default(), Ending::default());
+        if let Some(me) = now.seats.get(local_seat.max(0) as usize) {
             wish.lock().unwrap_or_else(|e| e.into_inner()).yaw = me.facing;
         }
         MatchLoop {
-            shell: Shell::new(runner.sim.config.seats),
+            shell: Shell::new(&Arc::clone(&runner.sim.config), local_seat, session),
             runner,
             local_seat,
             wish,
@@ -191,8 +284,8 @@ impl MatchLoop {
             return;
         }
         let events = self.runner.step();
-        let (hud, feed) = self.shell.tick(&self.runner, &events, self.local_seat);
-        self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed));
+        let (hud, feed, ending) = self.shell.tick(&self.runner, &events);
+        self.then = std::mem::replace(&mut self.now, seen(&self.runner, hud, feed, ending));
         if let Some(hearing) = &mut self.hearing {
             hearing.on_tick(&self.then, &self.now, &events);
         }
@@ -204,6 +297,7 @@ pub(crate) fn seen(
     runner: &MatchRunner,
     hud: Option<Arc<HudModel>>,
     feed: Arc<Vec<FeedLine>>,
+    ending: Ending,
 ) -> Seen {
     let state = &runner.sim.state;
     let seats = state
@@ -229,6 +323,7 @@ pub(crate) fn seen(
         snapshot: Arc::clone(&runner.snapshot),
         hud,
         feed,
+        ending,
     }
 }
 
@@ -244,6 +339,7 @@ pub fn ahead(up: i32, yaw: f64) -> Vec3 {
 pub struct Shown {
     pub then: Seen,
     pub now: Seen,
+    /// The seat played here; -1 where the match is watched.
     pub local_seat: i32,
     pub alpha: f64,
     wish: Arc<Mutex<Wish>>,
@@ -276,30 +372,33 @@ struct Published {
 /// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a tick that
 /// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
 /// clock; one that falls more than a quarter second behind starts its clock again from now
-/// rather than racing to catch up.
+/// rather than racing to catch up. Paused, it stands still (an offline match waits for its
+/// pause, as the Unity game's does).
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
     local_seat: i32,
-    stop: Arc<std::sync::atomic::AtomicBool>,
+    stop: Arc<AtomicBool>,
+    paused: Arc<AtomicBool>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
 impl Ticking {
     pub fn start(mut game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>) -> Self {
-        use std::sync::atomic::Ordering;
         use std::time::{Duration, Instant};
         let published = Arc::new(Mutex::new(Published {
             then: game.then.clone(),
             now: game.now.clone(),
             at: Instant::now(),
         }));
-        let stop = Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stop = Arc::new(AtomicBool::new(false));
+        let paused = Arc::new(AtomicBool::new(false));
         let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
         let thread = {
-            let (published, stop, steps) = (
+            let (published, stop, paused, steps) = (
                 Arc::clone(&published),
                 Arc::clone(&stop),
+                Arc::clone(&paused),
                 Arc::clone(&steps),
             );
             std::thread::Builder::new()
@@ -308,13 +407,14 @@ impl Ticking {
                     let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK);
                     let mut due = Instant::now() + tick;
                     while !stop.load(Ordering::Relaxed) {
+                        if paused.load(Ordering::Relaxed) || game.runner.is_over() {
+                            std::thread::sleep(Duration::from_millis(10));
+                            due = Instant::now() + tick;
+                            continue;
+                        }
                         let now = Instant::now();
                         if now < due {
                             std::thread::sleep((due - now).min(Duration::from_millis(5)));
-                            continue;
-                        }
-                        if game.runner.is_over() {
-                            std::thread::sleep(Duration::from_millis(20));
                             continue;
                         }
                         let started = Instant::now();
@@ -341,6 +441,7 @@ impl Ticking {
             wish,
             local_seat,
             stop,
+            paused,
             thread: Some(thread),
         }
     }
@@ -357,11 +458,23 @@ impl Ticking {
             wish: Arc::clone(&self.wish),
         }
     }
+
+    /// Stands the match still (paused) or lets it go on.
+    #[allow(dead_code)] // The flow's PauseMatch, once main.rs performs it.
+    pub fn pause(&self, paused: bool) {
+        self.paused.store(paused, Ordering::Relaxed);
+    }
+
+    /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
+    #[allow(dead_code)] // The flow's HoldInput, once main.rs performs it.
+    pub fn hold(&self, held: bool) {
+        self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
+    }
 }
 
 impl Drop for Ticking {
     fn drop(&mut self) {
-        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
             let _ = thread.join();
         }

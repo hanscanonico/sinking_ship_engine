@@ -18,6 +18,7 @@ mod body;
 mod daylight;
 mod far;
 mod fitted;
+mod flow;
 mod hud;
 mod kit;
 mod lamps;

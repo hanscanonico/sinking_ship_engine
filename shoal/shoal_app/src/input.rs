@@ -16,6 +16,12 @@ pub struct Input {
     pub mouse_delta: (f64, f64),
     pub scroll: f32,
     pub grabbed: bool,
+    /// The pointer in the window, physical pixels from its top-left; `None` when outside it.
+    pub cursor: Option<(f64, f64)>,
+    /// The text typed since the last frame (printable characters only), for text fields.
+    pub typed: String,
+    /// Backspace was pressed since the last frame (repeats included), for text fields.
+    pub backspace: bool,
 }
 
 fn button_id(b: MouseButton) -> u8 {
@@ -51,6 +57,14 @@ impl Input {
     pub(crate) fn window_event(&mut self, ev: &WindowEvent) {
         match ev {
             WindowEvent::KeyboardInput { event, .. } => {
+                if event.state == ElementState::Pressed {
+                    if let Some(text) = &event.text {
+                        self.typed.extend(text.chars().filter(|c| !c.is_control()));
+                    }
+                    if event.physical_key == PhysicalKey::Code(KeyCode::Backspace) {
+                        self.backspace = true;
+                    }
+                }
                 if let PhysicalKey::Code(code) = event.physical_key {
                     match event.state {
                         ElementState::Pressed => {
@@ -84,6 +98,10 @@ impl Input {
                     winit::event::MouseScrollDelta::PixelDelta(p) => p.y as f32 / 40.0,
                 };
             }
+            WindowEvent::CursorMoved { position, .. } => {
+                self.cursor = Some((position.x, position.y));
+            }
+            WindowEvent::CursorLeft { .. } => self.cursor = None,
             WindowEvent::Focused(false) => {
                 self.down.clear();
                 self.buttons.clear();
@@ -110,5 +128,7 @@ impl Input {
         self.pressed_frame.clear();
         self.mouse_delta = (0.0, 0.0);
         self.scroll = 0.0;
+        self.typed.clear();
+        self.backspace = false;
     }
 }

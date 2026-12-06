@@ -16,6 +16,8 @@ pub use winit::event::MouseButton;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
 use winit::event_loop::{ActiveEventLoop, ControlFlow, EventLoop};
 pub use winit::keyboard::KeyCode;
+/// For `ctx.window.set_fullscreen` (the settings' window mode).
+pub use winit::window::Fullscreen;
 use winit::window::{CursorGrabMode, Window, WindowId};
 
 /// What the loop hands the game each call.
