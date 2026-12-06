@@ -783,7 +783,7 @@ impl Dresser<'_> {
         let lamps: Vec<Vec2> = self.lamps.map_or(Vec::new(), |lamps| {
             lamps(room)
                 .iter()
-                .map(|hung| Vec2::new(hung.mount.x as f64, hung.mount.z as f64))
+                .map(|hung| Vec2::new(hung.mount.x, hung.mount.z))
                 .collect()
         });
         // C#'s Math.Round: to even.
