@@ -49,6 +49,11 @@ struct Material {
     plate: vec4<f32>,
     plate_run: vec4<f32>,
     grime: vec4<f32>,
+    // Seen through (clear.wgsl, ADR 0028): absorb rgb, kind (0 opaque, 1 glass, 2 water);
+    // scatter rgb, murk; refraction, ripple slope, ripple length, contact. Opaque is zeros.
+    see_absorb: vec4<f32>,
+    see_scatter: vec4<f32>,
+    see_shape: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;

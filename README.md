@@ -23,20 +23,20 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 
 **The engine (`shoal/`)**
 - `shoal_jobs`: a work-stealing pool whose results never depend on the thread count. `shoal_ecs`: an archetype ECS with deterministic parallel queries.
-- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, SSAO, bloom, fog, AgX, and FXAA with specular anti-aliasing ([ADR 0022](docs/adr/0022-anti-aliasing.md)). It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)).
+- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, SSAO, bloom, fog, AgX, and FXAA with specular anti-aliasing ([ADR 0022](docs/adr/0022-anti-aliasing.md)). It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)). See-through glass and water are drawn back to front after the sea, water bending, tinting and blurring the scene behind it ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
 - `shoal_asset`: glTF, baked offline into a cache of GPU-ready meshes and BC7/BC5 textures, loaded with one read per file ([ADR 0003](docs/adr/0003-baked-asset-cache.md)).
 - `shoal_audio`: a lock-free mixer with buses and 3D voices. `shoal_ui`: text, panels and menu widgets. `shoal_app`: the window, input and frame loop.
 
 **The presentation (`game/drawing`, `game/sound`, `game/shell`, `game/client`)**
 - Her hull, rooms and fittings are drawn from her data, in the Unity materials ([ADR 0009](docs/adr/0009-her-paints-from-unity-materials.md)).
 - The seats are MakeHuman people with Quaternius animations, each with its own skin and face; far figures are drawn thinner and posed less often ([ADR 0012](docs/adr/0012-crowd-figures-by-size.md)). You see your own arms.
-- Her sinking is drawn: the iceberg, her heel and trim, her break with her pieces apart, falling funnels, debris, spray and foam on the sea, and the water inside her and pouring through her openings.
+- Her sinking is drawn: the iceberg, her heel and trim, her break with her pieces apart, falling funnels, debris, spray and foam on the sea, and the water inside her (murky and see-through: her floors and the legs in it show under it) and pouring through her openings.
 - The match is heard through the Unity game's MatchAudio ([ADR 0008](docs/adr/0008-match-audio.md)). The HUD, the knockout feed, the menus and the results are ported from the Unity game.
 
 **Not yet**
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
 - Replays play at 1× only: no seek bar, speed or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
-- Her water inside is opaque: Shoal has no pass for see-through meshes yet.
+- Her pours are still opaque sheets, and her portholes and windows dark glass with no hole behind them ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
 - Crowd mode's frame p99 (17.1 ms) is still just over the 16.7 ms target.
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
 

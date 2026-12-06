@@ -10,6 +10,7 @@ use wgpu::naga;
 const MODULES: &[(&str, &[&str])] = &[
     ("pbr", &["common", "pbr", "lights", "plating"]),
     ("pbr skinned", &["common", "pbr", "lights", "plating", "skin_pbr"]),
+    ("clear", &["common", "pbr", "lights", "plating", "clear"]),
     ("sprites", &["common", "sprites", "lights"]),
     ("ssao", &["common", "ssao"]),
     ("sky", &["common", "sky"]),

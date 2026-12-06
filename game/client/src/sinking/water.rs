@@ -4,13 +4,15 @@
 //! meshes in each piece's ship space (`WaterMeshes`), which `WaterGpu` rewrites into the
 //! renderer (`Renderer::update_mesh`, ADR 0016) and draws under the piece.
 //!
-//! The look is a first step: Shoal has no transparent mesh pass (its sprites are cards), so her
-//! water is opaque PBR, dark and glossy, in Unity's four paints (shallow, deep, a front's lip,
-//! under a pocket — which glows the sea's light), and a pour is its unit sheet bent by its
-//! throw on the CPU (Unity's `Pour.hlsl` vertex arc) in a pale water, its froth matte white.
-//! What Unity's pour shader was told besides (strength as opacity, the streaks' scroll, the
-//! room fragments are kept to) waits for a transparent pass. All on `LAYER_INSIDE |
-//! LAYER_NO_SEA`, a pour out in the open air on `LAYER_OPEN_AIR`; none casts a shadow.
+//! Her water's sheets, shallow and deep alike, are see-through water (`Surface::Water`, ADR
+//! 0028): the floor, her furniture and the legs standing in it are seen through it, bent by its
+//! ripples and lost green-blue the deeper they lie (`INNER_WATER`); under a pocket it glows
+//! faintly with the sea's light besides. A front's lip of white water stays opaque, as does a
+//! pour: its unit sheet bent by its throw on the CPU (Unity's `Pour.hlsl` vertex arc) in a pale
+//! water, its froth matte white. What Unity's pour shader was told besides (strength as
+//! opacity, the streaks' scroll, the room fragments are kept to) is not drawn. All on
+//! `LAYER_INSIDE | LAYER_NO_SEA`, a pour out in the open air on `LAYER_OPEN_AIR`; none casts a
+//! shadow.
 
 use super::plan::{SinkingPlan, WaterOf};
 use crate::match_loop::Seen;
@@ -22,7 +24,7 @@ use drawing::pour_plan::PourPlan;
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshData,
-    MeshHandle, Renderer, Vertex, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    MeshHandle, Renderer, Surface, Vertex, Water, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::ticks::Ticks;
 use std::sync::Arc;
@@ -51,6 +53,11 @@ pub fn sea_wet(layers: u32) -> Wet {
         Wet::DRY
     }
 }
+
+/// Her water inside: the sea come in through her plating, murky North-Atlantic green-blue
+/// (`Water::MURKY`), its still face as smooth as Unity's (smoothness 0.96).
+pub const INNER_WATER: Water = Water::MURKY;
+pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
 
 /// The meshes a pour's sheets are drawn in: a fall or froth, inside her or in the open air.
 pub const POURS: usize = 4;
@@ -487,14 +494,25 @@ impl WaterGpu {
                 ..Default::default()
             })
         };
-        // Unity's InnerWaterShallow, InnerWater, InnerWaterLip (froth) and InnerWaterPocket
-        // (1.5 nits of the sea's light), their alpha left out; smoothness 0.96 for the water.
+        // Shallow and deep are the same see-through water (how deep it is shows through it),
+        // a material each so each is freed once; under a pocket it glows besides with 1.5 nits
+        // of the sea's light (Unity's InnerWaterPocket); a front's lip is Unity's
+        // InnerWaterLip, opaque froth.
+        let see_through = |r: &mut Renderer, emissive: Vec3| {
+            r.add_material(&MaterialDesc {
+                roughness: INNER_WATER_ROUGHNESS,
+                emissive,
+                casts_shadow: false,
+                surface: Surface::Water(INNER_WATER),
+                ..Default::default()
+            })
+        };
         let pocket_glow = Vec3::from(inner_pours::POCKET_COLOUR) * 1.5;
         let sheets = [
-            water(r, [0.06, 0.13, 0.12], 0.08, Vec3::ZERO),
-            water(r, [0.03, 0.09, 0.085], 0.05, Vec3::ZERO),
+            see_through(r, Vec3::ZERO),
+            see_through(r, Vec3::ZERO),
             water(r, [0.7, 0.76, 0.76], 0.85, Vec3::ZERO),
-            water(r, [0.03, 0.09, 0.09], 0.05, pocket_glow),
+            see_through(r, pocket_glow),
         ];
         // Pour.hlsl's water and foam halfway for a fall (streaked white in Unity), its foam for
         // the froth.

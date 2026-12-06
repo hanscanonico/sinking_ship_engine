@@ -344,8 +344,9 @@ impl Kit for ModelKit {
 /// scaled at run time).
 pub const DAYLIGHT_NITS: f32 = 2500.0;
 
-/// What is left of glass's own colour once drawn opaque: Shoal has no see-through pass yet, so
-/// a pane is drawn as dark polished glass, its reflections its look.
+/// What is left of glass's own colour once drawn opaque: her panes are fittings on a wall with no
+/// hole cut behind them, so Shoal's see-through glass (ADR 0028) would show the wall; a pane is
+/// drawn as dark polished glass, its reflections its look.
 pub const GLASS_SHOWS: f32 = 0.08;
 
 /// A finish's look where no model carries a material of its name (Unity's

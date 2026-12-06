@@ -222,6 +222,9 @@ impl SinkingView {
         sprites: &mut Vec<Sprite>,
     ) {
         let t0 = std::time::Instant::now();
+        // Her water's ripples run on the match's clock, so a moment of it always shows the same.
+        let tick = then.tick as f64 + alpha * (now.tick - then.tick) as f64;
+        r.clock = (tick * sim::ticks::Ticks::SECONDS_PER_TICK) as f32;
         let swell = r.ocean.as_ref().map(swell_of);
         self.show.scene.set_sea(swell, r.time);
         let shown = self.show.show(then, now, alpha, eye);
