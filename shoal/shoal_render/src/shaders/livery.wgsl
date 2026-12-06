@@ -153,11 +153,17 @@ fn lettered_at(p: vec2<f32>, foot: f32, hand: f32, words: vec4<f32>, at: f32, lo
     return lettered(vec4<u32>(words), u32(count), along, p.y - low, high, foot);
 }
 
-// A character's code put into a line's words at `i`.
+// A character's code put into a line's words at `i`. Each word is chosen by a select, not
+// written at a computed index: D3D's FXC cannot write a vector at one inside a loop.
 fn with_code(words: vec4<u32>, i: u32, code: u32) -> vec4<u32> {
-    var w = words;
-    w[i / 4u] = w[i / 4u] | (code << (6u * (i % 4u)));
-    return w;
+    let bits = code << (6u * (i % 4u));
+    let word = i / 4u;
+    return words | vec4<u32>(
+        select(0u, bits, word == 0u),
+        select(0u, bits, word == 1u),
+        select(0u, bits, word == 2u),
+        select(0u, bits, word == 3u),
+    );
 }
 
 // The draft mark a column at `u` shows at a fragment: the Roman numeral of each foot over her
