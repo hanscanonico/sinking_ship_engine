@@ -15,20 +15,40 @@ wear into it; and light coming through its thin edges blue-green.
 ## Decision
 
 1. **Carved once, on the CPU, as it is made** (`drawing::ice_carving`, called by
-   `Iceberg::make`, which the client runs on the match thread in `SinkingPlan::of`; some 60–80 ms
-   for a berg, 2–4 ms a growler). Deterministic: the match's seed, streams "berg ice" and
+   `Iceberg::make`, which the client runs on the match thread in `SinkingPlan::of`; some 150–250 ms
+   for a berg, 5 ms a growler). Deterministic: the match's seed, streams "berg ice" and
    "growler ice N".
    - **Cut finer where seen**: every edge longer than 2.2 % of the berg's height (5 % on a
      growler; half that within 6 % of its height of the sea) is split at its middle, for both its
      faces, so nothing cracks open; faces deeper than a quarter of its height under the sea are
-     left as modelled. Longest edges first, up to 48,000 faces a berg and 2,000 a growler.
-   - **Carved inward only**, along each corner's normal: under 56 fracture planes (7 on a
-     growler), each struck at a random point of the surface seen, leaning off it, cutting up to
-     5 % of the height under it within 28 % of it — flat facets meeting at sharp edges; down 5
-     crevasses from its top; into a notch at the waterline on its upright faces; and roughened by
-     value noise (not on the cut facets, which stay flat). Inward only, the drawn berg never
-     reaches further toward her than its shape, and the spur's blade, and what stands within
-     12 % of its height of it, are left as the planner has them (tested).
+     left as modelled. Longest edges first, up to 88 % of 54,000 faces a berg and 2,400 a
+     growler (`CUT_ROOM` is kept for the fracture planes' own splits).
+   - **Sliced by fracture planes**, up to 56 (7 on a growler), each struck at a face seen
+     (picked by area), leaning off it, 1.25–5 % of the height under it. A plane is a real slice:
+     what lies beyond it and is joined to where it was struck (a flood over the welded mesh) is
+     laid flat on it; each edge crossing the plane is split where it crosses, or, crossing
+     within 20 % of its corner short of the plane, that corner is laid on the plane too, so no
+     sliver is left along the ridge. Each facet is flat, its normal the plane's, and meets the
+     surface round it along a straight ridge. A plane is put aside (and tried at half the depth,
+     up to 4 times; up to 10 strikes a cut) if what it lays flat would reach the spur's blade,
+     come nearer her, overhang it (a normal under 0.6 along it), lie deeper than 2.5 cuts or
+     further than 35 % of the height round its point, be a ring round a hollow (its points less
+     its edges plus its faces not 1: a ring laid flat would leave the hollow a dish in it), or
+     cut past the budget.
+   - **Then carved inward only**, along its normals spread over their neighbours (`SOFTEN`):
+     down 5 crevasses from its top; into a notch at the waterline on its upright faces (no
+     steeper than `NOTCH_STEEP`); and roughened by value noise, faded out round the facets so
+     they stay flat. No point goes in further than a quarter of the radius its normals turn round
+     there (`BEND`), past which an offset surface folds over itself. Inward only, the drawn berg
+     never reaches further toward her than its shape, and the spur's blade, and what stands
+     within 12 % of its height of it, are left as the planner has them (tested).
+   - **No stepped rims, folds or slivers** (tested over every ship's berg and growlers): faces
+     above the sea whose neighbour turns more than 100° from them stay under 0.5 % (a growler
+     1 %), and faces thinner than 0.05 (twice their area over their longest edge squared) under
+     0.75 % (a growler 4 %). The first carving cut each plane's reach off at a radius, with a cap
+     on depth: its rim stood as a cliff stepped at the mesh's resolution, a bowl ringed with
+     terraces that read as a doughnut from afar (about 2,600 folds and 1,100 slivers a berg;
+     now about 50–80 and 110–140, against 17 and 15 on the model's 2,900 faces).
    - **Each corner's curve** (−1 deep in a crease, a crevasse or a vein of clear ice; 1 a thin
      sharp edge) from how its neighbours stand off its plane, spread over them, rides in its
      tangent's w as 2 + curve. Faces are drawn flat across a facet and smooth where they meet at
@@ -54,8 +74,9 @@ wear into it; and light coming through its thin edges blue-green.
    0.22, 0.45) in creases.
 
 Tuning, all named: the shape in `drawing::ice_carving` (`BERG_EDGE`, `BERG_TRIANGLES`,
-`BERG_CUTS`, `CUT_DEPTH`, `CUT_REACH`, `CUT_LEAN`, `CRACKS`, `CRACK_DEPTH`, `NOTCH`,
-`NOTCH_HALF`, `ROUGH`, `VEINS`, `CURVE_FULL`, `CRACK_BLUE`, `CREASE_DEG` …), the paint's
+`BERG_CUTS`, `CUT_DEPTH`, `CUT_LEAN`, `CUT_MOST`, `CUT_REACH`, `CUT_STEEPEST`, `CUT_TRIES`,
+`CROSS_SNAP`, `CUT_ROOM`, `CRACKS`, `CRACK_DEPTH`, `NOTCH`, `NOTCH_HALF`, `NOTCH_STEEP`, `SOFTEN`,
+`BEND`, `ROUGH`, `VEINS`, `CURVE_FULL`, `CRACK_BLUE`, `CREASE_DEG` …), the paint's
 strengths there too (`ICE_GRAIN`, `ICE_RELIEF`, `ICE_BLUE`, `ICE_GLAZE`, `ICE_BAND`, `ICE_WET`,
 `ICE_THROUGH`, `ICE_SNOW`, `ICE_DEEP`, `ICE_WHITE`, `ICE_ROUGHNESS`), made into the material by
 the client (`sinking::gpu::ice_look`); the colour light comes through in and how it gathers in
@@ -66,7 +87,7 @@ ice.wgsl (`ICE_THROUGH`, `ICE_WRAP`, `ICE_GATHER`).
 - Cost on the GPU: one more uniform branch on every PBR fragment (`detail_at`); on the berg's
   and growlers' few draws three value noises with gradients, two plain ones and a `pow`. The
   material uniform is unchanged in size.
-- Memory: a berg of 48,000 faces drawn flat, three corners a face, some 7 MB of vertices; each
+- Memory: a berg of 54,000 faces drawn flat, three corners a face, some 8 MB of vertices; each
   growler under 0.3 MB. Its shadow is drawn from the same faces.
 - The berg is carved on the match thread at its first step (with the rest of `SinkingPlan`),
   not on the drawing thread.

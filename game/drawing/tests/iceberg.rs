@@ -441,7 +441,7 @@ fn the_drawn_ice_is_carved_within_its_budget_and_faceted() {
             .chunks(3)
             .filter(|c| near(c[0].normal, c[1].normal) && near(c[1].normal, c[2].normal))
             .count();
-        assert!(flat * 4 > faces, "{name}: {flat} of {faces} faces flat");
+        assert!(flat * 6 > faces, "{name}: {flat} of {faces} faces flat");
         for v in vertices {
             assert!(v
                 .pos
@@ -514,10 +514,95 @@ fn the_carving_never_reaches_further_toward_her_and_keeps_the_spur() {
 fn the_same_match_carves_the_same_ice() {
     let (config, schedule) = sinking_common::sim("steamer", "1701");
     let make = || Iceberg::make(&schedule, &config.ship, config.match_seed, &model).unwrap();
-    let (a, b) = (make(), make());
+    let a = make();
+    let b = make();
     let bytes = |m: (&[drawing::DrawVertex], &[u32])| bytemuck::cast_slice::<_, u8>(m.0).to_vec();
     assert_eq!(bytes(a.berg_mesh()), bytes(b.berg_mesh()));
     for index in 0..a.planner().floating().len() {
         assert_eq!(bytes(a.growler_mesh(index)), bytes(b.growler_mesh(index)));
+    }
+}
+
+/// Over the sea, how many faces of a mesh fold back on a neighbour (their fronts more than
+/// `FOLD_DEG` apart) and how many are slivers (their height off their longest edge under
+/// `SLIVER` of it): what a carving stepped round a rim makes. Faces near the spur's blade
+/// (drawn out to it by the planner) are left out. And how many faces were looked at.
+fn folds_and_slivers(
+    vertices: &[drawing::DrawVertex],
+    blade: Option<(f32, f32)>,
+) -> (usize, usize, usize) {
+    const FOLD_DEG: f32 = 100.0;
+    const SLIVER: f32 = 0.05;
+    let point = |v: &drawing::DrawVertex| glam::Vec3::from(v.pos);
+    let key = |v: &drawing::DrawVertex| v.pos.map(f32::to_bits);
+    let mut sides: BTreeMap<([u32; 3], [u32; 3]), Vec<usize>> = BTreeMap::new();
+    let mut fronts = Vec::new();
+    let mut looked = Vec::new();
+    for (face, c) in vertices.chunks(3).enumerate() {
+        let [a, b, d] = [point(&c[0]), point(&c[1]), point(&c[2])];
+        fronts.push((b - a).cross(d - a).normalize_or_zero());
+        let middle = (a + b + d) / 3.0;
+        let near_blade = blade.is_some_and(|(reach, keep)| {
+            (middle.x * middle.x + (reach - middle.z).powi(2)).sqrt() < keep
+        });
+        looked.push(middle.y > 0.0 && !near_blade);
+        for (p, q) in [(0, 1), (1, 2), (2, 0)] {
+            let (kp, kq) = (key(&c[p]), key(&c[q]));
+            sides
+                .entry((kp.min(kq), kp.max(kq)))
+                .or_default()
+                .push(face);
+        }
+    }
+    let fold = FOLD_DEG.to_radians().cos();
+    let folds = sides
+        .values()
+        .filter(|f| f.len() == 2 && looked[f[0]] && looked[f[1]])
+        .filter(|f| fronts[f[0]].dot(fronts[f[1]]) < fold)
+        .count();
+    let slivers = vertices
+        .chunks(3)
+        .enumerate()
+        .filter(|(face, _)| looked[*face])
+        .filter(|(_, c)| {
+            let [a, b, d] = [point(&c[0]), point(&c[1]), point(&c[2])];
+            let longest = (b - a).length().max((d - b).length()).max((a - d).length());
+            (b - a).cross(d - a).length() / (longest * longest) < SLIVER
+        })
+        .count();
+    (folds, slivers, looked.iter().filter(|&&l| l).count())
+}
+
+#[test]
+fn the_carving_leaves_no_stepped_rim_folds_or_slivers() {
+    // A cut falling off at a radius left a dish with a ring of stair-steps round it: some 6 % of
+    // the faces seen folded back on their neighbours and 2.6 % slivers. Sliced flat, under
+    // 0.5 % fold and 0.75 % are slivers (about 0.2 % and 0.3 %, near the model's 0.6 % and
+    // 0.5 %); a growler under 1 % and 4 % (its model alone has up to 4 % slivers).
+    for (name, berg) in drawn_bergs() {
+        let reach = berg.planner().spur(0.0).z as f32;
+        let keep = (ice_carving::KEEP * berg.planner().height) as f32;
+        let (vertices, _) = berg.berg_mesh();
+        let (folds, slivers, looked) = folds_and_slivers(vertices, Some((reach, keep)));
+        assert!(
+            folds * 200 < looked,
+            "{name}: {folds} of {looked} faces folded"
+        );
+        assert!(
+            slivers * 133 < looked,
+            "{name}: {slivers} of {looked} faces slivers"
+        );
+        for index in 0..berg.planner().floating().len() {
+            let (vertices, _) = berg.growler_mesh(index);
+            let (folds, slivers, looked) = folds_and_slivers(vertices, None);
+            assert!(
+                folds * 100 < looked,
+                "{name} growler {index}: {folds} folded"
+            );
+            assert!(
+                slivers * 25 < looked,
+                "{name} growler {index}: {slivers} slivers"
+            );
+        }
     }
 }
