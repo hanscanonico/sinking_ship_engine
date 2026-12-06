@@ -490,8 +490,9 @@ impl Game for Play {
         if input.pressed(KeyCode::Tab) || self.game.is_none() {
             self.free = !self.free || self.game.is_none();
         }
-        // A playtest's seat is its script's or its bot's, not the keys'.
-        if self.playtest.is_none() {
+        // A playtest's seat is its script's or its bot's, not the keys', until it holds a
+        // key: then the keys drive it through the bindings, as a player's.
+        if self.playtest.as_ref().is_none_or(playtest::Playtest::keyed) {
             self.wish(input);
         }
         self.spectate(input);

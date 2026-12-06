@@ -22,7 +22,7 @@
 //! | `free` / `follow` | the eye flies free / goes back behind the seat's eyes |
 //! | `next` / `previous` | once out, the eyes of the next / previous dry seat (Q / E) |
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
-//! | `hold_key NAME` / `release_key NAME` | a key held down / let go |
+//! | `hold_key NAME` / `release_key NAME` | a key held down / let go; from the first held, the keys drive the seat through the player's bindings (and `move`, `hold` no longer do) |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is |
 //! | `labels` | every word on screen logged, with where it would be pressed |
@@ -297,6 +297,9 @@ pub struct Playtest {
     clicking: Option<((f64, f64), bool)>,
     /// Random hands: the generator's state, and when they next change.
     chaos: Option<(u64, f64)>,
+    /// A key has been held (`hold_key`): from then on the keys, through the player's
+    /// bindings, drive the seat, as they do a player's.
+    keyed: bool,
     /// Held by `until`: the words waited for, since when, and for at most how long.
     until: Option<(String, f64, f64)>,
     /// Fighting: the seat chased last, and the clock the shove was last pressed at.
@@ -369,6 +372,7 @@ impl Playtest {
             chaos: None,
             fight: None,
             until: None,
+            keyed: false,
         })
     }
 
@@ -501,6 +505,7 @@ impl Playtest {
                     break;
                 }
                 Command::HoldKey(key, down) => {
+                    self.keyed = true;
                     self.held_keys.retain(|k| *k != key);
                     if down {
                         self.held_keys.push(key);
@@ -680,6 +685,12 @@ impl Playtest {
             self.event(seconds, "end", &summary);
         }
         asked
+    }
+
+    /// Whether the keys drive the seat: once the script has held one (`hold_key`). Until
+    /// then the seat is the script's commands' or the bot's alone.
+    pub fn keyed(&self) -> bool {
+        self.keyed
     }
 
     /// The frame's input as the script has it: the window's own, with the keys the script
