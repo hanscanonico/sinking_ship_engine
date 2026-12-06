@@ -14,6 +14,7 @@ pub mod axes;
 pub mod boat_fittings;
 pub mod body_run;
 pub mod bodywork;
+pub mod cell_overlay;
 pub mod cell_shapes;
 pub mod charge_look;
 pub mod cornices;
