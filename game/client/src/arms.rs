@@ -146,10 +146,11 @@ impl Rig {
                 finger("pinky")?,
             ];
             // The fingers' way from the wrist, the palm across the knuckles (FirstPersonArms.Axes):
-            // in a right-handed figure, `fingers × across` for the left hand, its opposite the right's.
+            // the right hand's `fingers × across`, its opposite the left's: so seen on the GPU, the
+            // other sign bending the fingers back over the hand (the tests can't tell the two apart).
             let along = at(fingers[1][0]) - at(hand);
             let across = at(fingers[0][0]) - at(fingers[3][0]);
-            let palm = along.cross(across) * if left { 1.0 } else { -1.0 };
+            let palm = along.cross(across) * if left { -1.0 } else { 1.0 };
             let into = rotation(&globals[hand]).inverse();
             Some(Side {
                 upper: named("upperarm")?,

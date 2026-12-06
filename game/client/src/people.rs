@@ -372,21 +372,8 @@ impl People {
 
     /// Every seat still in the match but `hidden`, posed for this frame, into Shoal's skinned
     /// items and their joints, at a clock (seconds; the step is taken from the last frame's).
-    /// Every seat is drawn whole: [`People::draw_seen`] draws the crowd for the camera.
-    pub fn draw(
-        &mut self,
-        r: &mut Renderer,
-        then: &Seen,
-        now: &Seen,
-        alpha: f64,
-        hidden: Option<usize>,
-        clock: f32,
-    ) {
-        self.draw_seen(r, then, now, alpha, hidden, clock, None);
-    }
-
-    /// As [`People::draw`], the crowd drawn for a camera (`figure_detail`): and the seat
-    /// `hidden` looked out of draws its own arms before it (`arms`).
+    /// With a camera, the crowd is drawn for it (`figure_detail`), and the seat `hidden` looked
+    /// out of draws its own arms before it (`arms`); without one every seat is drawn whole.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_seen(
         &mut self,

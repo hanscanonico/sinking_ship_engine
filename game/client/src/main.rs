@@ -237,7 +237,15 @@ impl Play {
     fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
         if let (Some(game), Some(people)) = (&self.game, &mut self.people) {
             let hidden = (!self.free).then_some(game.local_seat as usize);
-            people.draw(r, &game.then, &game.now, self.alpha, hidden, seconds);
+            people.draw_seen(
+                r,
+                &game.then,
+                &game.now,
+                self.alpha,
+                hidden,
+                seconds,
+                Some(&self.camera),
+            );
         }
     }
 
