@@ -11,8 +11,8 @@
 //! `key_bindings.json` in the settings folder, as the Unity game's file:
 //! `{"jump": {"key": "KeyJ"}, "shove": {"mouse": "Middle"}}` (winit's names for the keys).
 //!
-//! Not here: the Unity game's refusal of a view switch on a replay's key (replays are not
-//! played in this game yet), and a pad's buttons.
+//! Not here: the Unity game's refusal of a view switch on a replay's key (Space, ADR 0019),
+//! and a pad's buttons.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

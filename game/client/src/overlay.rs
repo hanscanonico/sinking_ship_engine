@@ -7,7 +7,7 @@
 //! drawn, for the target's format.
 
 use crate::bindings::KeyInput;
-use crate::flow::{Flow, Press, State};
+use crate::flow::{Flow, Press, ReplayPress, State, WatchedFrom};
 use crate::hud;
 use crate::match_loop::Shown;
 use crate::menus::{self, MenuView, Screen, Typed};
@@ -37,6 +37,10 @@ pub struct Heard {
     pub quit: bool,
     /// The primary button is held with the pointer free: a click on the world takes it.
     pub click: bool,
+    /// Space was pressed: a replay's pause.
+    pub space: bool,
+    /// The mouse wheel turned this frame (lines, up positive): a list's scroll.
+    pub wheel: f32,
     /// The keys and mouse buttons pressed this frame: a key's row waiting binds the first
     /// that may be bound, and the pause answers to its key as bound.
     pub pressed: Vec<KeyInput>,
@@ -76,6 +80,8 @@ impl Heard {
             again: pressed(&[KeyCode::KeyR]),
             quit: pressed(&[KeyCode::KeyQ]),
             click: left && !input.grabbed,
+            space: pressed(&[KeyCode::Space]),
+            wheel: input.scroll,
             pressed: {
                 let mut pressed: Vec<KeyInput> = input.pressed_keys().map(KeyInput::Key).collect();
                 // Several at once (rare): the same one each run.
@@ -113,6 +119,7 @@ enum Up {
     Pause,
     Results,
     Out,
+    Replays,
 }
 
 pub struct Overlay {
@@ -123,6 +130,7 @@ pub struct Overlay {
     credits_scroll: f32,
     /// The screen's size in the UI's logical pixels at the last frame.
     screen: (f32, f32),
+    replays_scroll: f32,
 }
 
 impl Overlay {
@@ -156,6 +164,7 @@ impl Overlay {
             up: None,
             credits_scroll: 0.0,
             screen: (0.0, 0.0),
+            replays_scroll: 0.0,
         }
     }
 
@@ -204,11 +213,18 @@ impl Overlay {
                 Some(Up::Pause) => Some(menus::first_focus(Screen::Pause)),
                 Some(Up::Results) => Some(results::button_id(ResultsPress::Again)),
                 Some(Up::Out) => Some(results::out_button_id(ResultsPress::Pause)),
+                Some(Up::Replays) => {
+                    let rows = view.flow.map_or(0, |flow| flow.replays().rows.len());
+                    Some(menus::replays_focus(rows))
+                }
                 None => None,
             };
             self.ctx.set_focus(focus);
             if up == Some(Up::Credits) {
                 self.credits_scroll = 0.0;
+            }
+            if up == Some(Up::Replays) {
+                self.replays_scroll = 0.0;
             }
         }
         // While a key's row waits, the key or click heard is the row's, not the screen's:
@@ -280,6 +296,39 @@ impl Overlay {
                         presses.push(Press::CreditsBack);
                     }
                 }
+                State::Replays => {
+                    if let Some(choice) = menus::draw_replays(
+                        &mut ui,
+                        look,
+                        lang,
+                        flow.replays(),
+                        &mut self.replays_scroll,
+                        heard.wheel,
+                    ) {
+                        presses.push(Press::Replays(choice));
+                    }
+                }
+                State::Replaying => {
+                    if let (Some(replay), Some(shown)) = (flow.watching(), view.shown) {
+                        let plate = menus::ReplayPlate::of(
+                            lang,
+                            flow.keys(),
+                            replay,
+                            shown.now.tick,
+                            shown.now.eyes,
+                            flow.replay_paused(),
+                            flow.watched_from() == Some(WatchedFrom::List),
+                        );
+                        if let Some(press) = menus::draw_replay_plate(&mut ui, look, lang, &plate) {
+                            presses.push(Press::Replay(press));
+                        }
+                    }
+                    if heard.escape {
+                        presses.push(Press::Replay(ReplayPress::Leave));
+                    } else if heard.space {
+                        presses.push(Press::Replay(ReplayPress::Pause));
+                    }
+                }
                 State::Settings { .. } => {
                     let keys = flow.keys();
                     let controls = flow.settings_menu().controls(
@@ -339,7 +388,7 @@ impl Overlay {
                                 .unwrap_or_default(),
                             ready: screen.ready(now),
                             baking,
-                            replay_playable: false,
+                            replay_playable: flow.replay_playable() && !baking,
                         };
                         if let Some(press) =
                             results::draw_results(&mut ui, look, lang, &shown, &results_view)
@@ -376,6 +425,8 @@ fn screen_up(flow: &Flow) -> Option<Up> {
             flow.results_screen().shown().then_some(Up::Results)
         }
         State::Playing => flow.results_screen().out_up().then_some(Up::Out),
+        State::Replays => Some(Up::Replays),
+        State::Replaying => None,
     }
 }
 
@@ -468,6 +519,123 @@ mod tests {
         assert!(!list.vertices.is_empty(), "the settings are drawn");
         let (_, presses) = build(&mut overlay, &flow, &escape);
         assert!(matches!(presses[..], [Press::Settings(_)]));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The Replays screen: opened on its newest row's Watch, Enter watches it; the replay's
+    /// plate over its HUD hears Space and Escape; Escape on the list is Back.
+    #[test]
+    fn the_replays_list_and_a_replays_plate_are_drawn_and_heard() {
+        use crate::match_loop::{MatchLoop, Recording, Shown};
+        use shell::replays::ReplaysChoice;
+        use sim::match_choices::MatchChoices;
+
+        let folder = std::env::temp_dir().join(format!(
+            "last_one_dry-overlay-replays-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&folder);
+        let mut flow = Flow::new(Setup {
+            data_root: PathBuf::from(bots::data_root()),
+            settings_folder: folder.clone(),
+            credits: crate::flow::credits_register(),
+            seed: 3,
+        })
+        .expect("the flow");
+        let mut overlay = Overlay::new();
+        let quiet = Heard::default();
+        let enter = Heard {
+            nav: Nav {
+                activate: true,
+                ..Nav::default()
+            },
+            ..Heard::default()
+        };
+        let escape = Heard {
+            nav: Nav {
+                back: true,
+                ..Nav::default()
+            },
+            escape: true,
+            ..Heard::default()
+        };
+
+        // None kept: the list says so, and opens on Back.
+        flow.press(Press::Menu(MenuInput::Replays));
+        assert_eq!(flow.state(), State::Replays);
+        let (list, _) = build(&mut overlay, &flow, &quiet);
+        assert!(!list.vertices.is_empty(), "the empty list is drawn");
+        let (_, presses) = build(&mut overlay, &flow, &enter);
+        assert_eq!(presses, [Press::Replays(ReplaysChoice::Back)]);
+        flow.press(Press::Replays(ReplaysChoice::Back));
+        build(&mut overlay, &flow, &quiet);
+
+        // One kept: a watched tug match left after a second.
+        let mut choices = MatchChoices::new().with_seed("5");
+        choices.ship = "tug".into();
+        choices.watch = true;
+        let config = crate::flow::config_of(flow.rules(), &choices).expect("the tug");
+        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
+        let mut game = MatchLoop::begin_in(config, pool, -1, None)
+            .wait()
+            .expect("the match made");
+        game.recording = Some(Recording {
+            choices,
+            rules: std::sync::Arc::clone(flow.rules()),
+            store: flow.replay_store().clone(),
+            keep_newest: 20,
+        });
+        for _ in 0..30 {
+            game.step();
+        }
+        drop(game);
+
+        flow.press(Press::Menu(MenuInput::Replays));
+        assert_eq!(flow.replays().rows.len(), 1);
+        build(&mut overlay, &flow, &quiet);
+        let (_, presses) = build(&mut overlay, &flow, &enter);
+        assert_eq!(presses, [Press::Replays(ReplaysChoice::Watch(0))]);
+        let effects = flow.press(presses[0].clone());
+        let (config, replay) = effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::WatchReplay { config, replay } => {
+                    Some((std::sync::Arc::clone(config), std::sync::Arc::clone(replay)))
+                }
+                _ => None,
+            })
+            .expect("a replay asked for");
+        let mut game = MatchLoop::replaying(&config, &replay);
+        game.step();
+        flow.made(Ok(()));
+        assert_eq!(flow.state(), State::Replaying);
+        let shown = Shown::of(&game);
+        let mut frame = |heard: &Heard| {
+            overlay.build(
+                SIZE,
+                &View {
+                    flow: Some(&flow),
+                    shown: Some(&shown),
+                    heard,
+                    fps: None,
+                },
+            )
+        };
+        let (list, presses) = frame(&quiet);
+        assert!(!list.vertices.is_empty(), "its HUD and plate are drawn");
+        assert!(presses.is_empty());
+        let space = Heard {
+            space: true,
+            ..Heard::default()
+        };
+        assert_eq!(frame(&space).1, [Press::Replay(ReplayPress::Pause)]);
+        assert_eq!(frame(&escape).1, [Press::Replay(ReplayPress::Leave)]);
+        flow.press(Press::Replay(ReplayPress::Leave));
+        assert_eq!(flow.state(), State::Replays);
+
+        // Escape on the list is Back.
+        let (_, presses) = build(&mut overlay, &flow, &escape);
+        assert_eq!(presses, [Press::Replays(ReplaysChoice::Back)]);
         let _ = std::fs::remove_dir_all(&folder);
     }
 }
