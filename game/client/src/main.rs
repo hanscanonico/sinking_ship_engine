@@ -464,6 +464,7 @@ impl Game for Play {
         let was_free = self.free;
         let mut shots = Vec::new();
         let mut injected = None;
+        let mut placed = false;
         if let Some(playtest) = &mut self.playtest {
             let note = playtest::FrameNote {
                 fps: self.fps,
@@ -477,6 +478,22 @@ impl Game for Play {
             shots = asked.shots;
             if let Some(free) = asked.free {
                 self.free = free || self.game.is_none();
+            }
+            placed = asked.place.is_some();
+            match asked.place {
+                Some(playtest::Place::Outside) => {
+                    self.camera = Camera {
+                        fov_y: self.camera.fov_y,
+                        ..outside_camera(&self.config.ship)
+                    };
+                }
+                Some(playtest::Place::At(at, to)) => {
+                    self.camera = Camera {
+                        fov_y: self.camera.fov_y,
+                        ..Camera::look_at(Vec3::from(at), Vec3::from(to))
+                    };
+                }
+                None => {}
             }
             if asked.quit {
                 ctx.exit();
@@ -499,7 +516,7 @@ impl Game for Play {
         if let Some(game) = &self.game {
             game.wish().free = self.free;
         }
-        if self.free && !was_free && self.game.is_some() {
+        if self.free && !was_free && self.game.is_some() && !placed {
             // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
             let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
             self.camera.position -= back;

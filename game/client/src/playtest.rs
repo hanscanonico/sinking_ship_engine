@@ -26,6 +26,8 @@
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is |
 //! | `labels` | every word on screen logged, with where it would be pressed |
+//! | `outside` | the free eye off her quarter, all of her in view (as `--outside`) |
+//! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
 //! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows waits as long |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
@@ -73,6 +75,8 @@ enum Command {
     /// The pointer at a place, as fractions of the window across and down, and clicked.
     Click(f64, f64),
     Point(f64, f64),
+    /// The free eye put somewhere.
+    Place(Place),
     /// The button (or tab, or anything pressable) the UI last drew these words on, clicked.
     Press(String),
     /// Every word the UI last drew, logged.
@@ -197,6 +201,11 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "log" => push(Command::Log),
                 "press" if !rest.is_empty() => push(Command::Press(rest.join(" "))),
                 "labels" => push(Command::Labels),
+                "outside" => push(Command::Place(Place::Outside)),
+                "camera" => push(Command::Place(Place::At(
+                    [num(0)? as f32, num(1)? as f32, num(2)? as f32],
+                    [num(3)? as f32, num(4)? as f32, num(5)? as f32],
+                ))),
                 "until" if !rest.is_empty() => {
                     // A last word that is a number is the most it waits (else 600 s).
                     let (words, most) = match rest.last().and_then(|w| w.parse::<f64>().ok()) {
@@ -243,7 +252,18 @@ pub struct Asked {
     pub shots: Vec<String>,
     /// The eye to fly free (`Some(true)`) or follow the seat (`Some(false)`).
     pub free: Option<bool>,
+    /// The free eye put somewhere ([`Place`]).
+    pub place: Option<Place>,
     pub quit: bool,
+}
+
+/// Where `outside` and `camera` put the free eye.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Place {
+    /// Off her quarter, the whole of her in view (`--outside`'s).
+    Outside,
+    /// At a point, looking at another, in her space (metres; y up from her keel's line).
+    At([f32; 3], [f32; 3]),
 }
 
 /// How the frame went, for the log.
@@ -495,6 +515,10 @@ impl Playtest {
                 Command::Log => self.logged_at = f64::NEG_INFINITY,
                 Command::Every(s) => self.every = s,
                 Command::Free(free) => asked.free = Some(free),
+                Command::Place(place) => {
+                    asked.free = Some(true);
+                    asked.place = Some(place);
+                }
                 Command::Cycle(step) => {
                     seat(&mut |w| w.cycle += step);
                     asked.free = Some(false);

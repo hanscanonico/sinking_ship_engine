@@ -1,0 +1,11 @@
+# Her whole sinking from outside her quarter, a shot every 100-300 s (run with --autopilot --speed 6).
+outside
+at 60; shot playtest-out/sink/01.png
+at 300; shot playtest-out/sink/05.png
+at 500; shot playtest-out/sink/08.png
+at 600; shot playtest-out/sink/10.png
+at 700; shot playtest-out/sink/11.png
+at 800; shot playtest-out/sink/13.png
+at 900; shot playtest-out/sink/15.png
+at 1000; shot playtest-out/sink/16.png
+at 1100; quit
