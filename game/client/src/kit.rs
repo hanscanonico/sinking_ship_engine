@@ -11,7 +11,6 @@
 //! corners and material factors only, for work on the CPU and the tests.
 
 // Hooked into the game by the lead (main.rs); until then only the tests read all of it.
-#![allow(dead_code)]
 
 use drawing::fittings::Kit;
 use drawing::paint::Finish;
@@ -75,6 +74,7 @@ impl Piece {
 /// A part of the kit: its pieces, a finish each, and its box in its own space.
 #[derive(Clone, Debug)]
 pub struct Part {
+    #[cfg_attr(not(test), allow(dead_code))]
     pub name: String,
     pub pieces: Vec<Piece>,
     pub min: Vec3,
@@ -187,6 +187,7 @@ impl ModelKit {
 
     /// Every model of `dir` read straight from its glTF: corners and material factors, no
     /// picture (`shoal_asset::load_gltf_meshes`). For the CPU's work and the tests.
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn read(dir: &Path) -> Result<ModelKit, AssetError> {
         let glbs = bake::find_models(dir);
         let models = std::thread::scope(|s| {
@@ -307,6 +308,7 @@ impl ModelKit {
         self.index.get(name).copied()
     }
 
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn parts(&self) -> &[Part] {
         &self.parts
     }
@@ -322,6 +324,7 @@ impl ModelKit {
     }
 
     /// How many baked textures the looks use (none when read from the glTF alone).
+    #[cfg_attr(not(test), allow(dead_code))]
     pub fn texture_count(&self) -> usize {
         self.textures.len()
     }
@@ -500,8 +503,9 @@ pub struct KitGpu {
 }
 
 impl KitGpu {
-    /// The finishes' materials made, and the textures they use uploaded. On the render thread.
-    pub fn new(r: &mut Renderer, kit: &ModelKit) -> KitGpu {
+    /// The finishes' materials made, and the textures they use uploaded, a pane showing the
+    /// day as bright as `daylight` nits (WindowDaylight's `nits`). On the render thread.
+    pub fn new(r: &mut Renderer, kit: &ModelKit, daylight: f32) -> KitGpu {
         let mut keys: Vec<u64> = kit.textures.keys().copied().collect();
         keys.sort_unstable();
         let textures: BTreeMap<u64, TextureHandle> = keys
@@ -515,6 +519,9 @@ impl KitGpu {
                 let tex = |k: Option<u64>| k.and_then(|k| textures.get(&k).copied());
                 [false, true].map(|casts| {
                     let mut desc = finish_desc(kit, finish, casts);
+                    if finish == Finish::Daylight {
+                        desc.emissive = desc.emissive / DAYLIGHT_NITS * daylight;
+                    }
                     desc.base_color_tex = tex(base);
                     desc.normal_tex = tex(normal);
                     desc.orm_tex = tex(orm);

@@ -14,6 +14,7 @@
 //! faster), F12 quits.
 
 mod body;
+mod daylight;
 mod fitted;
 mod kit;
 mod lamps;
@@ -41,8 +42,11 @@ struct Play {
     camera: Camera,
     light: Lighting,
     body: Vec<DrawItem>,
+    /// Her fittings from the model kit, each in her own space at its place.
+    fittings: Vec<DrawItem>,
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
+    daylight: Option<daylight::Daylight>,
     people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
     /// The match on its own thread (ADR 0007), once made.
@@ -148,6 +152,10 @@ impl Play {
                 ..*item
             })
             .collect();
+        items.extend(self.fittings.iter().map(|item| DrawItem {
+            transform: ship * item.transform,
+            ..*item
+        }));
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
             let seat = game.local_seat as usize;
             let hidden = (!self.free).then_some(seat);
@@ -167,10 +175,14 @@ impl Play {
     /// Her lamps as lights this frame, from where the camera now is.
     fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
         let ship = self.ship_matrix();
-        match &mut self.lamps {
+        let mut lights = match &mut self.lamps {
             Some(lamps) => lamps.lights(ship, &self.camera),
             None => Vec::new(),
+        };
+        if let (Some(daylight), Some(game)) = (&self.daylight, &self.game) {
+            lights.extend(daylight.lights(&game.now.pose, ship, &self.camera, self.sun));
         }
+        lights
     }
 
     /// The people this frame, posed into the renderer's skinned items.
@@ -208,6 +220,9 @@ impl Game for Play {
             0,
         ));
         self.body = ship_items(r, &self.config.ship);
+        let (fittings, daylight) = fittings(r, &self.config, &self.pool, self.sun);
+        self.fittings = fittings;
+        self.daylight = Some(daylight);
         self.figures = Some(view::Figures::new(r, self.config.seats as usize));
         self.lamps = Some(plan_lamps(&self.config.ship));
         self.people = Some(people::People::new(
@@ -323,6 +338,38 @@ fn ship_items(r: &mut Renderer, layout: &Arc<ShipLayout>) -> Vec<DrawItem> {
     items
 }
 
+/// Her fittings dressed from the model kit (baked into the asset cache the first time).
+/// Her panes show the day of a sun so high, and light her rooms by it.
+fn fittings(
+    r: &mut Renderer,
+    config: &MatchConfig,
+    pool: &JobPool,
+    sun: f32,
+) -> (Vec<DrawItem>, daylight::Daylight) {
+    let t = std::time::Instant::now();
+    let kit = kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
+    let read = t.elapsed();
+    let gathered = fitted::gather_ship(
+        &config.ship,
+        &kit,
+        Some(&config.rules),
+        fitted::spread_on(pool),
+    );
+    let gathered_in = t.elapsed();
+    let mut gpu = kit::KitGpu::new(r, &kit, drawing::window_daylight::nits(sun));
+    let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
+    println!(
+        "fittings: {:?}, {} meshes, {} sets apart; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
+        gathered.counts(&kit),
+        gpu.meshes(),
+        fitted.aparts.len(),
+        t.elapsed()
+    );
+    let daylight = daylight::Daylight::new(gathered.panes.clone());
+    println!("{} panes let the day in", daylight.count());
+    (fitted.items, daylight)
+}
+
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
 /// to her bow: a shot of her insides.
 fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
@@ -379,8 +426,10 @@ fn main() {
         pool,
         light: Lighting::from_sun_elevation(sun, 200.0),
         body: Vec::new(),
+        fittings: Vec::new(),
         figures: None,
         lamps: None,
+        daylight: None,
         people: None,
         making: None,
         ticking: None,
@@ -397,6 +446,9 @@ fn main() {
         let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
         r.ocean = Some(OceanSettings::default());
         play.body = ship_items(&mut r, &play.config.ship);
+        let (fittings, daylight) = fittings(&mut r, &play.config, &play.pool, play.sun);
+        play.fittings = fittings;
+        play.daylight = Some(daylight);
         play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
         play.lamps = Some(plan_lamps(&play.config.ship));
         play.people = Some(people::People::new(

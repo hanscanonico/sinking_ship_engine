@@ -32,7 +32,6 @@
 //! (`Kit::letters`, C1's `SignFont`).
 
 // Hooked into the game by the lead (main.rs); until then only the tests read all of it.
-#![allow(dead_code)]
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad};
@@ -46,6 +45,7 @@ use shoal_jobs::JobPool;
 use shoal_render::{
     DrawItem, MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
+use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -197,6 +197,9 @@ pub struct Gathered {
     pub shaped: usize,
     pub baked: usize,
     pub quads: usize,
+    /// Her panes that show the day from inside her (WindowDaylight's), when gathered from a
+    /// whole ship.
+    pub panes: Vec<drawing::fittings::Pane>,
 }
 
 /// What one gathering holds, counted: here and apart.
@@ -617,32 +620,27 @@ pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
 }
 
 /// Her whole set of fittings dressed with the kit (`ship_fittings::dress_beside`, families
-/// spread by `spread`) and gathered: the CPU's half of [`dress`], for any thread (a
+/// spread by `spread`) and gathered: the CPU's half of dressing her (then [`upload`] on the render thread), for any thread (a
 /// `shoal_jobs::Task` at load).
 pub fn gather_ship<'a>(
     layout: &'a Arc<ShipLayout>,
     kit: &'a ModelKit,
+    rules: Option<&'a BrawlRules>,
     spread: impl Fn(&mut [Fittings<'a>], &[Family]),
 ) -> Gathered {
     let mut fittings = Fittings::new(kit, layout, ship_drawing::indoors(layout));
+    if let Some(rules) = rules {
+        // Her rigging is dressed by the rules' reach (RigFittings): none without them.
+        fittings = fittings.with_rules(rules);
+    }
     ship_fittings::dress_beside(&mut fittings, spread);
     let shell = shell_of(layout);
     let fit = shell
         .as_ref()
         .map(|shell| move |point: Vec3| ship_drawing::fitted(shell, point));
-    gather(kit, &fittings, fit.as_ref().map(|f| f as Fit))
-}
-
-/// Her fittings dressed, gathered and uploaded: draw items in her ship space.
-pub fn dress<'a>(
-    r: &mut Renderer,
-    gpu: &mut KitGpu,
-    layout: &'a Arc<ShipLayout>,
-    kit: &'a ModelKit,
-    spread: impl Fn(&mut [Fittings<'a>], &[Family]),
-) -> Fitted {
-    let gathered = gather_ship(layout, kit, spread);
-    upload(r, gpu, kit, &gathered)
+    let mut gathered = gather(kit, &fittings, fit.as_ref().map(|f| f as Fit));
+    gathered.panes = fittings.daylit.clone();
+    gathered
 }
 
 #[cfg(test)]
@@ -884,7 +882,7 @@ mod tests {
     fn the_steamers_fittings_gather_to_a_stable_count() {
         let kit = kit();
         let layout = ship("steamer");
-        let g = gather_ship(&layout, &kit, ship_fittings::in_turn);
+        let g = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
         let c = g.counts(&kit);
         println!(
             "steamer: {} plain, {} shaped, {} baked, {} quads; {c:?}; {} shapes, {} chunks, \
@@ -899,11 +897,11 @@ mod tests {
         );
         assert!(g.missing.is_empty(), "the kit places only what it has");
         assert_eq!(c, STEAMER, "the steamer's fittings gathered");
-        let again = gather_ship(&layout, &kit, ship_fittings::in_turn);
+        let again = gather_ship(&layout, &kit, None, ship_fittings::in_turn);
         assert_eq!(again, g, "gathered alike");
         // Spread on a pool, the same.
         let pool = JobPool::new(4);
-        assert_eq!(gather_ship(&layout, &kit, spread_on(&pool)), g);
+        assert_eq!(gather_ship(&layout, &kit, None, spread_on(&pool)), g);
     }
 
     const STEAMER: Counts = Counts {

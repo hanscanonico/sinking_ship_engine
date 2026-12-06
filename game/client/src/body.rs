@@ -17,9 +17,26 @@ use std::sync::Arc;
 const STRETCH_ALONG: f32 = 16.0;
 const STRETCH_UP: f32 = 6.0;
 
-/// Her faces, gathered on every core.
+/// Her faces, gathered on every core: her stairs drawn, but not her boats, vents or the boxes
+/// her furniture stands in, which the model kit draws (`fitted`).
 pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
-    drawing::ship_drawing::body_builder(layout, &drawing::bodywork::threads)
+    let furnished: std::collections::HashSet<usize> =
+        drawing::furniture_fittings::furnished(layout)
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, furnished)| furnished.then_some(index))
+            .collect();
+    drawing::bodywork::Bodywork::of(
+        layout,
+        None,
+        true,
+        false,
+        false,
+        Some(&furnished),
+        None,
+        &drawing::bodywork::threads,
+    )
+    .builder()
 }
 
 /// A paint's look, for the block-out.
