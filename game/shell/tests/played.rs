@@ -1,0 +1,125 @@
+//! A played match through the HUD, the feed and the results: the steamer, seed 1701, eight
+//! bots, played to its end with every tick's events fed in as the client will.
+
+use shell::knockout_feed::KnockoutFeed;
+use shell::match_hud::{HudView, MatchHud};
+use shell::match_results::{self, ResultsScreen};
+use shell::session::{SessionPoints, SessionTally};
+use shell::{KeyWords, Language, Seats, Words};
+use sim::match_args::RunMatch;
+use sim::match_stats::MatchStats;
+use sim::sim_event::EventKind;
+use sim::snapshot_field::field;
+
+#[test]
+fn a_played_match_is_shown_fed_and_resulted() {
+    let config = bots::config("steamer", 1701, 8);
+    let mut runner = RunMatch::bots_only(&config);
+    let lang = Language::english();
+    let keys = KeyWords::keyboard(&lang);
+    let seats = Seats::offline();
+    let words = Words::new(&lang, &keys, &seats);
+    let mut feed = KnockoutFeed::new();
+    feed.setup(&words, config.seats);
+    let mut hud = MatchHud::new();
+    let mut stats = MatchStats::new(config.seats, config.countdown_ticks);
+    let mut screen = ResultsScreen::new();
+    let mut banners = Vec::new();
+    let mut seat_outs = 0;
+    let mut fed = 0;
+    let mut out_plate = None;
+    let max_ticks = 30 * 60 * 15;
+    while !runner.is_over() && runner.tick() < max_ticks {
+        let events = runner.step();
+        stats.add(&events);
+        seat_outs += events
+            .iter()
+            .filter(|e| e.kind == EventKind::SeatOut)
+            .count();
+        let snapshot = runner.snapshot.clone();
+        feed.add(&words, Some(&runner.sim), &snapshot, &events);
+        if events.iter().any(|e| e.kind == EventKind::SeatOut) {
+            let newest = feed.lines().last().expect("a seat going out is posted");
+            assert_eq!(newest.age, 0.0);
+            fed += 1;
+        }
+        feed.tick(1.0 / 30.0);
+        let view = HudView {
+            eye_seat: 0,
+            viewed: 0,
+            ..HudView::default()
+        };
+        let tick = field(&snapshot, "tick").as_i32();
+        if MatchHud::shown(&snapshot, &view) {
+            let model = hud.model(&words, &runner.sim, &snapshot, &view);
+            assert_eq!(model.tick, tick);
+            assert!(
+                model.seats_left.starts_with("Seats left "),
+                "{}",
+                model.seats_left
+            );
+            assert!(model.dials.heel_text.starts_with("Heel "));
+            if !model.banner.is_empty() && banners.last() != Some(&model.banner) {
+                banners.push(model.banner.clone());
+            }
+            if tick < config.countdown_ticks {
+                assert!(
+                    !model.countdown.is_empty()
+                        && !model.goal.is_empty()
+                        && !model.controls.is_empty()
+                );
+            }
+            let mine_out = field(&field(&snapshot, "seats").as_records()[0], "out").as_bool();
+            assert_eq!(
+                model.readouts.is_some(),
+                !mine_out,
+                "the readouts are the eyes' while in"
+            );
+            assert_eq!(
+                !model.spectating.is_empty(),
+                mine_out,
+                "the line along the bottom once out"
+            );
+        }
+        screen.update(
+            tick as f64 / 30.0,
+            match_results::out_due(Some(&stats), 0),
+            stats.ended,
+        );
+        if screen.out_up() && out_plate.is_none() {
+            out_plate = Some(words.out_plate(&stats, false, false));
+        }
+    }
+    assert!(runner.is_over(), "the match ends within {max_ticks} ticks");
+    assert!(stats.ended);
+    assert!(seat_outs >= 7, "every seat but at most one goes out");
+    assert!(fed >= 1, "the feed posts the seats going out");
+    assert!(!banners.is_empty(), "her sinking's phases are bannered");
+    assert!(screen.shown(), "the results are up once it is over");
+    let mut session = SessionTally::new(SessionPoints::load(&std::path::PathBuf::from(
+        bots::data_root(),
+    )));
+    session.begin(config.seats, false);
+    session.count(&stats, &match_results::session_names(stats.seats.len()));
+    session.begin(config.seats, true);
+    session.count(&stats, &match_results::session_names(stats.seats.len()));
+    let results = words.results(&runner.sim, &stats, Some(&session), false);
+    assert!(!results.title.is_empty());
+    assert_eq!(results.headings[0], "Place");
+    assert_eq!(results.rows.len(), 8);
+    assert_eq!(results.rows.iter().filter(|row| row.local).count(), 1);
+    assert_eq!(results.rows[0].cells[0], "1st");
+    assert!(results.fate.starts_with("Steamer · "), "{}", results.fate);
+    let (title, headings, rows) = results.session.expect("two matches make a session");
+    assert_eq!(title, "Session · match 2");
+    assert_eq!(headings, ["Rank", "Seat", "Points"]);
+    assert_eq!(rows.len(), 8);
+    assert_eq!(rows[0].cells[2], "20", "the winner twice");
+    if let Some(plate) = out_plate {
+        assert!(
+            plate.title.contains(" of 8") || plate.title.contains("dry"),
+            "{}",
+            plate.title
+        );
+    }
+}

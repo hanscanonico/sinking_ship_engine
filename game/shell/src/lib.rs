@@ -8,6 +8,7 @@
 //! | [`keys`] | what `InputPrompts.Word`/`.Both` say, handed in by the client's bindings |
 //! | [`hud_text`], [`dial_text`], [`feed_text`], [`results_text`], [`menu_text`] | `HudText`, `DialText`, `FeedText`, `ResultsText`, `MenuText` |
 //! | [`knockout_feed`] | `KnockoutFeed` |
+//! | [`match_hud`] | `MatchHud` (and `SwimVeil`'s shares) |
 //! | [`match_results`] | `MatchResults` |
 //! | [`game_settings`] | `GameSettings` |
 //! | [`session`] | `SessionPoints`, `SessionTally` |
@@ -21,6 +22,7 @@ pub mod hud_text;
 pub mod keys;
 pub mod knockout_feed;
 pub mod language;
+pub mod match_hud;
 pub mod match_results;
 pub mod menu_text;
 pub mod po_catalog;
