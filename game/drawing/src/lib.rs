@@ -8,7 +8,12 @@
 
 pub mod axes;
 pub mod boat_fittings;
+pub mod deck_fittings;
+pub mod deck_furniture;
 pub mod door_fittings;
+pub mod furniture_fittings;
+pub mod furniture_kind;
+pub mod room_furniture;
 pub mod lamp_fittings;
 pub mod mast_fittings;
 pub mod port_fittings;
