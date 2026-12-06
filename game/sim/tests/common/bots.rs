@@ -182,16 +182,22 @@ impl BotMatch {
 
     /// MatchRunner.Step.
     pub fn step(&mut self) {
+        self.step_events();
+    }
+
+    /// MatchRunner.Step, with the tick's events.
+    pub fn step_events(&mut self) -> Vec<sim::SimEvent> {
         if self.sim.is_over() {
-            return;
+            return Vec::new();
         }
 
         let tick = self.sim.state.tick;
         let mut frames = vec![None; self.sim.config.seats as usize];
         frames[0] = self.bot.next_frame(tick);
-        self.sim.step(&frames);
+        let events = self.sim.step(&frames);
         let snapshot = self.sim.snapshot();
         self.bot.observe(&snapshot, &self.sim.pose());
+        events
     }
 
     /// The bot's seat.
