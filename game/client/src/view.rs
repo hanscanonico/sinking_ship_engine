@@ -43,7 +43,7 @@ pub fn matrix(at: DVec3, turn: DQuat) -> Mat4 {
 
 /// A seat's feet and facing between two ticks, in its piece's ship space: drawn where it
 /// was and is, unless it changed piece or frame, when it is drawn where it is now.
-fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3, f64) {
+pub fn seat_between(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> (DVec3, f64) {
     let (a, b) = (&then.seats[seat], &now.seats[seat]);
     if a.piece != b.piece || a.up != b.up {
         return (dvec(b.feet), b.facing);

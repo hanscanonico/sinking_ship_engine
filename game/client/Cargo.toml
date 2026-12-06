@@ -8,6 +8,7 @@ description = "Last One Dry: the game, drawn by Shoal."
 [dependencies]
 shoal_app = { path = "../../shoal/shoal_app" }
 shoal_render = { path = "../../shoal/shoal_render" }
+shoal_asset = { path = "../../shoal/shoal_asset" }
 glam.workspace = true
 bytemuck.workspace = true
 image.workspace = true

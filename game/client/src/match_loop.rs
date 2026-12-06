@@ -81,6 +81,8 @@ pub struct Seen {
     pub tick: i32,
     pub pose: Arc<ShipPose>,
     pub seats: Vec<SeatSeen>,
+    /// The tick's snapshot, what the figures are posed from (D5).
+    pub snapshot: Arc<sim::snapshot_field::Snapshot>,
 }
 
 /// The match, stepped.
@@ -155,6 +157,7 @@ fn seen(runner: &MatchRunner) -> Seen {
         tick: state.tick,
         pose: runner.sim.pose(),
         seats,
+        snapshot: Arc::clone(&runner.snapshot),
     }
 }
 

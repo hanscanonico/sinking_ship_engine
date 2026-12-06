@@ -14,6 +14,7 @@
 mod body;
 mod lamps;
 mod match_loop;
+mod people;
 mod view;
 
 use glam::{Mat4, Vec3};
@@ -37,6 +38,7 @@ struct Play {
     body: Vec<DrawItem>,
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
+    people: Option<people::People>,
     making: Option<Task<MatchLoop>>,
     game: Option<MatchLoop>,
     /// Flying a free camera rather than looking from the seat's eyes.
@@ -137,7 +139,9 @@ impl Play {
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
             let seat = game.local_seat as usize;
             let hidden = (!self.free).then_some(seat);
-            items.extend(figures.items(&game.then, &game.now, self.alpha, hidden));
+            if self.people.is_none() {
+                items.extend(figures.items(&game.then, &game.now, self.alpha, hidden));
+            }
             if !self.free {
                 let wish = *game.wish();
                 self.camera = view::eye(
@@ -154,6 +158,14 @@ impl Play {
         match &mut self.lamps {
             Some(lamps) => lamps.lights(ship, &self.camera),
             None => Vec::new(),
+        }
+    }
+
+    /// The people this frame, posed into the renderer's skinned items.
+    fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
+        if let (Some(game), Some(people)) = (&self.game, &mut self.people) {
+            let hidden = (!self.free).then_some(game.local_seat as usize);
+            people.draw(r, &game.then, &game.now, self.alpha, hidden, seconds);
         }
     }
 
@@ -186,6 +198,11 @@ impl Game for Play {
         self.body = ship_items(r, &self.config.ship);
         self.figures = Some(view::Figures::new(r, self.config.seats as usize));
         self.lamps = Some(plan_lamps(&self.config.ship));
+        self.people = Some(people::People::new(
+            r,
+            self.config.seats as usize,
+            (*self.config.rules).clone(),
+        ));
     }
 
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {
@@ -236,6 +253,7 @@ impl Game for Play {
         let lights = self.lights();
         let r = &mut *ctx.renderer;
         r.set_lights(&lights);
+        self.pose_people(r, ctx.time as f32);
         r.time = ctx.time as f32;
         let stats = r.render(&items, &self.camera, &self.light);
         self.frames += 1;
@@ -334,6 +352,7 @@ fn main() {
         body: Vec::new(),
         figures: None,
         lamps: None,
+        people: None,
         making: None,
         game: None,
         free: true,
@@ -348,6 +367,11 @@ fn main() {
         play.body = ship_items(&mut r, &play.config.ship);
         play.figures = Some(view::Figures::new(&mut r, play.config.seats as usize));
         play.lamps = Some(plan_lamps(&play.config.ship));
+        play.people = Some(people::People::new(
+            &mut r,
+            play.config.seats as usize,
+            (*play.config.rules).clone(),
+        ));
         if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
             let seat = number("--seat", 0) as i32;
             let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
@@ -365,11 +389,27 @@ fn main() {
             play.light_lamps();
         }
         let items = play.scene();
+        if let (Some(seat), Some(game)) = (
+            arg("--near").and_then(|n| n.parse::<usize>().ok()),
+            &play.game,
+        ) {
+            let shown = &game.now.seats[seat];
+            let (at, turn) = view::place(&game.now, &game.now, shown.piece, 0.0);
+            let feet =
+                (at + turn * glam::DVec3::new(shown.feet.x, shown.feet.y, shown.feet.z)).as_vec3();
+            let ahead = Vec3::new(shown.facing.cos() as f32, 0.0, shown.facing.sin() as f32);
+            let eye = feet + ahead * 2.6 + Vec3::new(0.4, 1.5, 0.0);
+            play.camera = Camera::look_at(eye, feet + Vec3::Y * 1.0);
+            play.camera.near = 0.05;
+            println!("near seat {seat}: {:?}, {:?}", feet, shown.body);
+        }
         if let Some(named) = arg("--room") {
             play.camera = room_camera(&play.config.ship, named, play.ship_matrix());
         }
         let lights = play.lights();
         r.set_lights(&lights);
+        let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
+        play.pose_people(&mut r, seconds);
         let (w, h, px, stats) = r.capture(&items, &play.camera, &play.light);
         image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
         println!("{path}: {stats:?}");
