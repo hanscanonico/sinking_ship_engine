@@ -5,9 +5,13 @@
 //! same digest on 1 thread or 20 (`tests/parallel.rs`).
 
 use shoal_jobs::JobPool;
+use sim::ai::bot_input_source::BotInputSource;
+use sim::ai::bot_profile::BotProfile;
+use sim::input_source::InputSource;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
+use sim::match_sim::MatchSim;
 use sim::spread::{SeatSlot, Spread};
 use std::sync::Arc;
 
@@ -40,11 +44,37 @@ pub fn config(ship: &str, seed: u64, seats: usize) -> Arc<MatchConfig> {
         .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
 }
 
-/// A runner of a config's match, every seat a bot, its seats spread over `pool` when given.
+/// A runner of a config's match, every seat a bot, its seats spread over `pool` when given:
+/// each bot's floors made side by side with the others' (their walk graph of her decks, a
+/// third of a second each on a liner), then its thinking and its watching, tick after tick.
+/// What it makes is what `RunMatch::bots_only` makes in turn: each bot's world is its own,
+/// and its floors are what any one of them would have built (ShapeStock), so the match plays
+/// the same whichever bot claims a floor warmed ahead.
 pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRunner {
-    let mut runner = RunMatch::bots_only(config);
-    if let Some(pool) = pool {
-        runner.set_spread(Arc::new(JobSpread(Arc::clone(pool))));
-    }
+    let Some(pool) = pool else {
+        return RunMatch::bots_only(config);
+    };
+    let sim = MatchSim::create(config);
+    let profile = Arc::new(
+        BotProfile::for_tier(&config.data_root, &config.bot_tier)
+            .expect("the bot profiles")
+            .expect("the match's bot tier"),
+    );
+    let seats: Vec<i32> = (0..config.seats).collect();
+    let floors = pool.par_map(&seats, 1, |_| BotInputSource::floors_of(config));
+    let sources: Vec<Box<dyn InputSource>> = seats
+        .iter()
+        .zip(floors)
+        .map(|(&seat, floors)| {
+            Box::new(BotInputSource::new(
+                seat,
+                Arc::clone(&profile),
+                Arc::clone(config),
+                Some(floors),
+            )) as Box<dyn InputSource>
+        })
+        .collect();
+    let mut runner = MatchRunner::new(sim, sources);
+    runner.set_spread(Arc::new(JobSpread(Arc::clone(pool))));
     runner
 }

@@ -206,6 +206,17 @@ impl ShipStructure {
         }
     }
 
+    /// Her sections as they stand now, to be read by reference: SectionAt()'s answers for as
+    /// long as nothing changes them, with no lock taken and no section copied at each call. A
+    /// CellMap, holding her behind an `Arc` nobody can change her through, reads her cells'
+    /// points with it — millions of them, from as many threads as bots think on (#312).
+    pub fn standing_sections(&self) -> StandingSections {
+        StandingSections {
+            ends: self.section_ends(),
+            sections: self.sections.clone(),
+        }
+    }
+
     /// SectionAt() by walking every section in order: its answer, for any x and any sections.
     pub fn section_at_by_scan(&self, x: f64) -> Option<HullSection> {
         by_scan(&self.sections, x)
@@ -511,11 +522,36 @@ impl ShipStructure {
     }
 }
 
+/// A structure's sections as they stood when taken (ShipStructure::standing_sections).
+#[derive(Debug, Clone)]
+pub struct StandingSections {
+    ends: Option<Arc<Ends>>,
+    sections: Vec<HullSection>,
+}
+
+impl StandingSections {
+    /// The section standing for the hull at an x, or none past her ends: SectionAt()'s answer.
+    pub fn at(&self, x: f64) -> Option<&HullSection> {
+        match &self.ends {
+            Some(ends) => held_ref(ends, x),
+            None => self.sections.iter().find(|section| {
+                let half = section.length * 0.5;
+                x >= section.x - half && x < section.x + half
+            }),
+        }
+    }
+}
+
 /// The section that holds x by her ends: both run aft to fore, so the sections whose fore end
 /// is past x are a tail of them, and its first is the only one that can hold x before any
 /// other does.
-#[allow(clippy::neg_cmp_op_on_partial_ord)]
 fn held(ends: &Ends, x: f64) -> Option<HullSection> {
+    held_ref(ends, x).cloned()
+}
+
+/// Held(), the section itself rather than a copy of it.
+#[allow(clippy::neg_cmp_op_on_partial_ord)]
+fn held_ref(ends: &Ends, x: f64) -> Option<&HullSection> {
     let fore = &ends.fore;
     let mut low = 0;
     let mut high = fore.len();
@@ -532,7 +568,7 @@ fn held(ends: &Ends, x: f64) -> Option<HullSection> {
         return None;
     }
 
-    Some(ends.held[low].clone())
+    Some(&ends.held[low])
 }
 
 fn by_scan(sections: &[HullSection], x: f64) -> Option<HullSection> {

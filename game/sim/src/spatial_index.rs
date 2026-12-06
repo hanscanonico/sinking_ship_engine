@@ -54,8 +54,6 @@ pub struct SpatialIndex {
 struct Kept {
     /// The items of each block of cells Near() has gathered, by its corner cells and its bands, until anything goes in or is cleared.
     blocks: IndexMap<(i32, i32, i32, i32), Arc<Vec<i32>>>,
-    /// A block's cells' items as Near() gathers them, before they are sorted: kept from one block to the next.
-    gathered: Vec<i32>,
 }
 
 /// A grid of the same cells as this one, with its blocks kept as this one's are now.
@@ -64,7 +62,6 @@ impl Clone for SpatialIndex {
         let mut made = self.sharing();
         made.kept = Mutex::new(Kept {
             blocks: self.kept().blocks.clone(),
-            gathered: Vec::new(),
         });
         made
     }
@@ -296,13 +293,17 @@ impl SpatialIndex {
             return Arc::clone(&cells[cell as usize]);
         }
 
-        let mut kept = self.kept();
-        if let Some(found) = kept.blocks.get(&block) {
-            return Arc::clone(found);
+        // The kept blocks are a cache, shared by whoever reads her decks (a bot's walk graph
+        // asks of them side by side with the others'): a question finding it busy gathers its
+        // block itself rather than wait, and the lock is never held while a block is gathered.
+        // What a block holds is the same whoever gathers it, so nothing depends on who won.
+        if let Some(kept) = self.kept_if_free() {
+            if let Some(found) = kept.blocks.get(&block) {
+                return Arc::clone(found);
+            }
         }
 
-        let Kept { blocks, gathered } = &mut *kept;
-        gathered.clear();
+        let mut gathered = Vec::new();
         for band in first..=last {
             for row in low.y..=high.y {
                 for column in low.x..=high.x {
@@ -313,20 +314,24 @@ impl SpatialIndex {
         }
 
         gathered.sort_unstable();
-        let mut found = Vec::new();
-        for &item in gathered.iter() {
-            if found.last() != Some(&item) {
-                found.push(item);
+        gathered.dedup();
+        let found = Arc::new(gathered);
+        if let Some(mut kept) = self.kept_if_free() {
+            if kept.blocks.len() >= Self::KEPT_BLOCKS as usize {
+                kept.blocks.clear();
             }
+            kept.blocks.insert(block, Arc::clone(&found));
         }
-
-        if blocks.len() == Self::KEPT_BLOCKS as usize {
-            blocks.clear();
-        }
-
-        let found = Arc::new(found);
-        blocks.insert(block, Arc::clone(&found));
         found
+    }
+
+    /// What Near() keeps, if no other thread is reading it now.
+    fn kept_if_free(&self) -> Option<MutexGuard<'_, Kept>> {
+        match self.kept.try_lock() {
+            Ok(kept) => Some(kept),
+            Err(std::sync::TryLockError::Poisoned(kept)) => Some(kept.into_inner()),
+            Err(std::sync::TryLockError::WouldBlock) => None,
+        }
     }
 
     /// What Near() keeps, locked for one question: a lock never held across another.

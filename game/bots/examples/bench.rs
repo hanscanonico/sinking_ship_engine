@@ -34,7 +34,7 @@ fn run(ship: &str, seats: usize, ticks: i32, seed: u64, pool: Option<&Arc<JobPoo
     let made = Instant::now();
     let config = bots::config(ship, seed, seats);
     let configured = made.elapsed();
-    let mut runner = bots::bots_only(&config, None);
+    let mut runner = bots::bots_only(&config, pool);
     let load = made.elapsed();
     let inner: Arc<dyn Spread> = match pool {
         Some(pool) => Arc::new(bots::JobSpread(Arc::clone(pool))),

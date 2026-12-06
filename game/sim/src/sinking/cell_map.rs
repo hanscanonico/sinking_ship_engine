@@ -12,7 +12,7 @@ use crate::basis::Basis;
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
 use crate::sinking::hull_section::HullSection;
-use crate::sinking::ship_structure::ShipStructure;
+use crate::sinking::ship_structure::{ShipStructure, StandingSections};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::cmp::Ordering;
@@ -34,8 +34,12 @@ pub struct CellMap {
     /// From the frame's points to ship-local ones, and whether it is any other than hers.
     to_ship: Basis,
     framed: bool,
-    /// Her sections as they stood when these were made (ShipStructure.SectionsAsTheyStand), for cells read while nothing changes her structure; null to find them as ShipStructure.SectionAt() does, held to her sections at every call.
-    sections: Option<Arc<dyn Fn(f64) -> Option<HullSection> + Send + Sync>>,
+    /// Her sections as they stood when these were made (ShipStructure.SectionsAsTheyStand).
+    /// The C# map held to her sections at every call unless told they stand; here the map
+    /// holds her behind an `Arc` nothing can change her through, so they always stand, and
+    /// every map reads them so: the same answers, without the lock and the walk over her
+    /// sections each call took, which every bot's thread queued on (#312).
+    sections: StandingSections,
 }
 
 impl CellMap {
@@ -61,13 +65,9 @@ impl CellMap {
     }
 
     /// A structure's cells, read in her own frame, her sections found as they stand now when standing (ShipStructure.SectionsAsTheyStand): the same answers for as long as nothing changes her sections, without walking every one of them each time a point is in a cell that pokes out of her hull — most of what finding a point's cell cost her drawing, which asks it of millions of points (#312).
-    pub fn new_standing(structure: Arc<ShipStructure>, standing: bool) -> Self {
-        let mut made = Self::new_to_ship(structure.clone(), Basis::IDENTITY);
-        if standing {
-            made.sections = Some(structure.sections_as_they_stand());
-        }
-
-        made
+    /// Every map's sections stand now (the field's note), so `standing` changes nothing.
+    pub fn new_standing(structure: Arc<ShipStructure>, _standing: bool) -> Self {
+        Self::new_to_ship(structure, Basis::IDENTITY)
     }
 
     /// A structure's cells, read in the frame a basis takes to ship space.
@@ -83,7 +83,7 @@ impl CellMap {
             inside_starboard: Vec::new(),
             framed: to_ship != Basis::IDENTITY,
             to_ship,
-            sections: None,
+            sections: structure.standing_sections(),
             structure: structure.clone(),
         };
         let to_frame = to_ship.transposed();
@@ -235,7 +235,7 @@ impl CellMap {
             column.push(index);
         }
 
-        let mut section: Option<HullSection> = None;
+        let mut section: Option<&HullSection> = None;
         let mut sought = false;
         let mut under = ship_point;
         let mut cell = 0;
@@ -269,7 +269,7 @@ impl CellMap {
                                 sought = true;
                             }
 
-                            if !in_section(section.as_ref(), ship) {
+                            if !in_section(section, ship) {
                                 continue;
                             }
                         }
@@ -362,15 +362,12 @@ impl CellMap {
         }
     }
 
-    fn section_at(&self, x: f64) -> Option<HullSection> {
-        match &self.sections {
-            Some(sections) => sections(x),
-            None => self.structure.section_at(x),
-        }
+    fn section_at(&self, x: f64) -> Option<&HullSection> {
+        self.sections.at(x)
     }
 
     fn in_hull(&self, ship_point: Vec3) -> bool {
-        in_section(self.section_at(ship_point.x).as_ref(), ship_point)
+        in_section(self.section_at(ship_point.x), ship_point)
     }
 }
 
