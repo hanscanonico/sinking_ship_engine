@@ -49,10 +49,11 @@ use crate::match_loop::Seen;
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::gash_fx::{FoamPatch, Sprite};
+use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec3};
 use plan::{Bergs, SinkingPlan};
 use scene::{Eye, SinkingScene};
-use shoal_render::{DrawItem, LocalLight, MaterialHandle, Renderer};
+use shoal_render::{DrawItem, LocalLight, MaterialHandle, OceanSettings, Renderer};
 use sim::match_config::MatchConfig;
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};
@@ -221,6 +222,8 @@ impl SinkingView {
         sprites: &mut Vec<Sprite>,
     ) {
         let t0 = std::time::Instant::now();
+        let swell = r.ocean.as_ref().map(swell_of);
+        self.show.scene.set_sea(swell, r.time);
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
@@ -282,6 +285,29 @@ impl SinkingView {
     /// See [`SinkingShow::matrix_along`].
     pub fn matrix_along(&self, then: &Seen, now: &Seen, alpha: f64, x: f32) -> Mat4 {
         self.show.matrix_along(then, now, alpha, x)
+    }
+}
+
+/// The ocean's waves as the wreckage afloat rides them (`drawing::swell`): the renderer's own,
+/// copied.
+pub fn swell_of(ocean: &OceanSettings) -> Swell {
+    Swell {
+        level: ocean.sea_level,
+        wind: ocean.wind_dir.normalize_or(glam::Vec2::X),
+        waves: ocean
+            .waves()
+            .iter()
+            .map(|w| Wave {
+                dir: w.dir,
+                k: w.k,
+                omega: w.omega,
+                amplitude: w.amplitude,
+                steepness: w.steepness,
+                phase: w.phase,
+            })
+            .collect(),
+        fade_start: ocean.fade_start,
+        fade_end: ocean.fade_end,
     }
 }
 

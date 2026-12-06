@@ -4,7 +4,8 @@
 //! her side and drifting off downwind; foam lying on the sea along it, thinning out, churning
 //! white over it; steam off her vents and soot belched from her funnel; dust and splinters
 //! where a body lands or a railing breaks, dust, soot and wreckage where something heavy
-//! comes down; and round a first-person eye the plunge's spray raining, the grit of a deck
+//! comes down; a splash and a patch of foam where a body or a piece of wreckage comes down on
+//! the sea; and round a first-person eye the plunge's spray raining, the grit of a deck
 //! giving way blowing past, and runnels of water streaming down the planks. Spray thrown inside
 //! her (`FxCue::inside`) goes to copies of the water, stream, churn and mist with no glow, in
 //! the sea's grey-green.
@@ -66,6 +67,8 @@
 //!   `drift(from, eye)` as a collapse behind the eye throws its grit; `runnels(..)` down the run
 //!   a slide returns, held by the deck's node (`Holder`), and `hold_runnels` with that node's
 //!   transform every frame while it streams;
+//! - `splash(at, strength, size)` for each piece of wreckage come down on the sea
+//!   (`Flotsam::take_entries`);
 //! - `advance(seconds)` with the match seconds gone by (zero while paused);
 //! - `sprites(&mut out)` and `foam(&mut patches)`, and draw them.
 //!
@@ -154,6 +157,22 @@ pub const WASH_CLEAR: f32 = 4.0;
 /// Grains of spray where a waterline meets a deck's edge, and of a splash, at full.
 pub const SPRAY_GRAINS: f32 = 70.0;
 pub const SPLASH_GRAINS: f32 = 50.0;
+
+/// A piece of wreckage coming down on the sea (`splash`) throws ENTRY_GRAINS at full, a crate's
+/// size, ENTRY_RISE_LEAST to ENTRY_RISE_MOST metres up as it comes down harder.
+pub const ENTRY_GRAINS: f32 = 26.0;
+pub const ENTRY_RISE_LEAST: f32 = 0.35;
+pub const ENTRY_RISE_MOST: f32 = 1.1;
+
+/// Where a body or a piece comes down on the sea a patch of foam lies, SPLASH_FOAM_LEAST to
+/// SPLASH_FOAM_MOST metres across at a body's size as it came down harder, for
+/// SPLASH_FOAM_SECONDS_LEAST to SPLASH_FOAM_SECONDS_MOST, thinning; at most SPLASHES_LYING at
+/// once, apart from the gash's own PATCHES. No churn over them: they are small.
+pub const SPLASH_FOAM_LEAST: f32 = 1.2;
+pub const SPLASH_FOAM_MOST: f32 = 2.6;
+pub const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
+pub const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
+pub const SPLASHES_LYING: usize = 8;
 
 /// The wash along a waterline: puffs WASH_PUFF across, WASH_LIFT over the sea, WASH_RATE a
 /// second for each metre of it at full, living WASH_LIFE seconds and drifting up the deck
@@ -738,6 +757,8 @@ struct Laying {
     seconds: f32,
     left: f32,
     owed: f32,
+    /// Left where something came down on the sea: counted apart, and never churning.
+    splash: bool,
 }
 
 type SeaAt = Box<dyn Fn(Vec3) -> f32 + Send + Sync>;
@@ -888,6 +909,9 @@ impl GashFx {
             Kind::Splash => {
                 let grains = round_to_int(SPLASH_GRAINS * lerp(0.5, 1.0, strength));
                 self.burst(at, at, Vec3::Y, strength, rise, grains, 30.0);
+                if cue.on_sea && !cue.inside {
+                    self.ring(at, strength, 1.0);
+                }
             }
             Kind::Wash => self.wash(at, to, level(toward), strength),
             Kind::Jet => self.jet(
@@ -989,6 +1013,10 @@ impl GashFx {
 
             thin(lay);
             lay.patch.middle += lay.off * (FROTH_DRIFT * seconds);
+            if lay.splash {
+                continue;
+            }
+
             lay.owed += seconds * CHURN_RATE * lay.patch.surface;
             while self.laying[index].owed >= 1.0 {
                 let lay = self.laying[index];
@@ -1135,9 +1163,20 @@ impl GashFx {
         }
     }
 
-    /// The patches of foam lying on the sea now.
+    /// The patches of foam lying on the sea now: the gash's and her decks', then the splashes'.
     pub fn foam(&self, out: &mut Vec<FoamPatch>) {
-        out.extend(self.laying.iter().map(|lay| lay.patch));
+        out.extend(self.laying.iter().filter(|l| !l.splash).map(|l| l.patch));
+        out.extend(self.laying.iter().filter(|l| l.splash).map(|l| l.patch));
+    }
+
+    /// Something come down on the sea at a world point on its face, so hard (0…1) and so big
+    /// (a crate's 1): a splash of its size thrown up there, and a patch of foam left lying.
+    pub fn splash(&mut self, at: Vec3, strength: f32, size: f32) {
+        self.inside = false;
+        let grains = round_to_int(ENTRY_GRAINS * lerp(0.4, 1.0, strength) * size);
+        let rise = lerp(ENTRY_RISE_LEAST, ENTRY_RISE_MOST, strength) * lerp(0.6, 1.0, size);
+        self.burst(at, at, Vec3::Y, strength, rise, grains, 30.0);
+        self.ring(at, strength, size * 0.6);
     }
 
     /// The grains asked of a system emitted together, each given what it was asked with; a
@@ -1162,7 +1201,8 @@ impl GashFx {
     /// A patch of foam laid on the sea for a cue: its middle, the way along it, how big across
     /// and along, and the way it drifts off; none when every patch lies.
     fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, cue: &FxCue) {
-        if self.laying.len() >= PATCHES || cue.seconds <= 0.0 {
+        let lying = self.laying.iter().filter(|lay| !lay.splash).count();
+        if lying >= PATCHES || cue.seconds <= 0.0 {
             return;
         }
 
@@ -1181,6 +1221,40 @@ impl GashFx {
             seconds: cue.seconds as f32,
             left: cue.seconds as f32,
             owed: 0.0,
+            splash: false,
+        };
+        thin(&mut lay);
+        self.laying.push(lay);
+    }
+
+    /// The foam left where something came down on the sea, so hard (0…1), so big (a body's
+    /// 1): round it, still, thinning away; none when SPLASHES_LYING lie.
+    fn ring(&mut self, at: Vec3, strength: f32, size: f32) {
+        if self.laying.iter().filter(|lay| lay.splash).count() >= SPLASHES_LYING {
+            return;
+        }
+
+        let across = lerp(SPLASH_FOAM_LEAST, SPLASH_FOAM_MOST, strength) * size;
+        let seconds = lerp(
+            SPLASH_FOAM_SECONDS_LEAST,
+            SPLASH_FOAM_SECONDS_MOST,
+            strength,
+        );
+        let mut lay = Laying {
+            patch: FoamPatch {
+                middle: Vec3::new(at.x, 0.0, at.z),
+                along: axes::BOW,
+                across: axes::STARBOARD,
+                size: Vec2::splat(across),
+                surface: 0.0,
+                deep: 0.0,
+            },
+            off: Vec3::ZERO,
+            strength: lerp(0.45, 0.85, strength),
+            seconds,
+            left: seconds,
+            owed: 0.0,
+            splash: true,
         };
         thin(&mut lay);
         self.laying.push(lay);

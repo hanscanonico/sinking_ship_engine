@@ -7,6 +7,8 @@
 //!
 //! Time is the match's, never the wall's (Unity's `SinkingFx.To`): a step's grains start at the
 //! tick before it, and a frame flies everything on to the time it draws, between its two ticks.
+//! The one thing on another clock is the wreckage afloat: it rides the sea as drawn, at the
+//! time the ocean is drawn at (`set_sea`), which runs on while the match stands still.
 //! A time back from the last by more than `SEEK` is a seek, and clears what is going; less, it
 //! is held. Unity took half a tick, but there the loop stepped between frames: here a step's
 //! cues can be taken while the frame still draws the tick before it (ADR 0007), a tick back.
@@ -24,6 +26,7 @@ use drawing::fx_cue::{Kind, Piece};
 use drawing::gash_fx::{FoamPatch, GashFx, Holder, Sprite};
 use drawing::gash_rents::GashRents;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
+use drawing::swell::Swell;
 use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
 use sim::funnel_fall::FunnelFall;
@@ -136,6 +139,8 @@ pub struct SinkingScene {
     /// Rent slots laid since `take_laid`, whose meshes are new.
     laid: Vec<usize>,
     flotsam: Flotsam,
+    /// The time the ocean is drawn at this frame, by its own clock.
+    sea_time: f32,
     /// Per piece of her, its debris, and its cells (whether a point is under cover).
     debris: Vec<DeckDebris>,
     cells: Vec<Option<CellMap>>,
@@ -162,7 +167,8 @@ impl SinkingScene {
             fx: GashFx::new(seed, None),
             rents: GashRents::new(),
             laid: Vec::new(),
-            flotsam: Flotsam::new(None),
+            flotsam: Flotsam::new(),
+            sea_time: 0.0,
             debris: Vec::new(),
             cells: Vec::new(),
             wrecks: Vec::new(),
@@ -213,6 +219,17 @@ impl SinkingScene {
     /// The decks' wrecks, in the plan's order.
     pub fn wrecks(&self) -> &[DeckWreck] {
         &self.wrecks
+    }
+
+    /// The sea as the ocean draws it this frame: its waves, and the time it is drawn at. The
+    /// wreckage afloat rides it.
+    pub fn set_sea(&mut self, swell: Option<Swell>, time: f32) {
+        if let Some(swell) = swell {
+            if self.flotsam.swell() != &swell {
+                self.flotsam.set_swell(swell);
+            }
+        }
+        self.sea_time = time;
     }
 
     /// The rent slots laid since last asked: their meshes are to be uploaded again.
@@ -278,7 +295,12 @@ impl SinkingScene {
             }
         }
         self.to(seconds);
-        self.flotsam.settle();
+        // The wreckage afloat on to the sea's time, and a splash where each piece came down.
+        self.flotsam.see_from(eye.at);
+        self.flotsam.ride(self.sea_time);
+        for entry in self.flotsam.take_entries() {
+            self.fx.splash(entry.at, entry.strength, entry.size);
+        }
         if let (true, Some(piece)) = (self.fx.streams(), self.runnels_on) {
             let to_world = matrices.get(piece as usize).copied().unwrap_or(matrices[0]);
             self.fx.hold_runnels(Affine3A::from_mat4(to_world));

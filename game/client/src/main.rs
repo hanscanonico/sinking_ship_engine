@@ -562,6 +562,8 @@ impl Game for Play {
         let mut lights = self.lights();
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
+        // The sea's time set before her sinking is shown: the wreckage afloat rides it.
+        r.time = ctx.time as f32;
         let mut grains = Vec::new();
         if let (Some(view), Some(game)) = (&mut self.sinking, &self.game) {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
@@ -587,7 +589,6 @@ impl Game for Play {
         r.set_lights(&lights);
         self.pose_people(r, ctx.time as f32);
         let posed = clock.elapsed();
-        r.time = ctx.time as f32;
         let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
         let heard = overlay::Heard::of(input);
         let view = overlay::View {
