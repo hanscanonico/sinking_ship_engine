@@ -23,18 +23,21 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results a
 
 **The engine (`shoal/`)**
 - `shoal_jobs`: a work-stealing pool whose results never depend on the thread count. `shoal_ecs`: an archetype ECS with deterministic parallel queries.
-- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, SSAO, bloom, fog and AgX. It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, and lit sprites ([ADR 0011](docs/adr/0011-sprites.md)).
+- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, SSAO, bloom, fog and AgX. It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)).
 - `shoal_asset`: glTF, baked offline into a cache of GPU-ready meshes and BC7/BC5 textures, loaded with one read per file ([ADR 0003](docs/adr/0003-baked-asset-cache.md)).
 - `shoal_audio`: a lock-free mixer with buses and 3D voices. `shoal_ui`: text, panels and menu widgets. `shoal_app`: the window, input and frame loop.
 
 **The presentation (`game/drawing`, `game/sound`, `game/shell`, `game/client`)**
 - Her hull, rooms and fittings are drawn from her data, in the Unity materials ([ADR 0009](docs/adr/0009-her-paints-from-unity-materials.md)).
-- The seats are MakeHuman people with Quaternius animations.
+- The seats are MakeHuman people with Quaternius animations, each with its own skin and face; far figures are drawn thinner and posed less often ([ADR 0012](docs/adr/0012-crowd-figures-by-size.md)). You see your own arms.
+- Her sinking is drawn: the iceberg, her heel and trim, her break with her pieces apart, falling funnels, debris, spray and foam on the sea, and the water inside her and pouring through her openings.
 - The match is heard through the Unity game's MatchAudio ([ADR 0008](docs/adr/0008-match-audio.md)). The HUD, the knockout feed, the menus and the results are ported from the Unity game.
 
 **Not yet**
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
 - The replays' list is not drawn in the menu yet.
+- Her water inside is opaque: Shoal has no pass for see-through meshes yet.
+- Crowd mode's frame p99 (20 ms) is over the 16.7 ms target.
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
 
 ## Running it
@@ -56,12 +59,12 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
 | Metric | Target | Godot | Unity | Shoal |
 |---|---|---|---|---|
-| Cold load (process start to match ready) | < 10 s | 95–153 s | ~170 s | *to fill (GPU run)* |
-| Frame time p99 | ≤ 16.7 ms | — | 86 ms | *to fill (GPU run)* |
-| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | 1.92 ms (median 1.01 ms) |
-| Sim + bots tick p99 (in the game) | < 8 ms | 21 ms | — | *to fill (GPU run)* |
-| Crowd mode, 128 seats: frame p99 | ≤ 16.7 ms | — | — | *to fill (GPU run)* |
-| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 27.4 ms (median 12.3 ms) |
+| Cold load (process start to match ready) | < 10 s | 95–153 s | ~170 s | **5.84 s** |
+| Frame time p99 | ≤ 16.7 ms | — | 86 ms | **15.47 ms** (median 12.45 ms) |
+| Sim + bots tick p99 (CPU bench) | < 8 ms | 21 ms | — | **1.20 ms** (median 0.71 ms) |
+| Sim + bots tick p99 (in the game) | < 8 ms | 21 ms | — | **3.16 ms** (median 1.19 ms) |
+| Crowd mode, 128 seats: frame p99 | ≤ 16.7 ms | — | — | 19.97 ms (median 15.75 ms): **not met yet** |
+| Crowd mode, 128 seats: tick p99 (CPU bench) | — | — | — | 6.91 ms (median 4.57 ms) |
 
 ### CPU: match load and ticks
 
@@ -69,14 +72,14 @@ ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
 | Ship | Seats | Config | Schedule | Sim & bots made | Load | First tick | Ticks | Tick median | Tick p99 | Tick max | Bots p99 | Sim p99 |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| titanic | 8 | 0.10 s | 2.59 s | 0.41 s | **3.10 s** | 11.2 ms | 3450 | 1.01 ms | **1.92 ms** | 6.7 ms | 1.67 ms | 0.39 ms |
-| titanic | 64 | 0.19 s | 2.48 s | 0.48 s | **3.16 s** | 35.6 ms | 3450 | 4.22 ms | **9.54 ms** | 35.4 ms | 8.54 ms | 1.55 ms |
-| titanic | 128 | 0.21 s | 2.91 s | 0.63 s | **3.75 s** | 126.6 ms | 3450 | 12.28 ms | **27.39 ms** | 52.3 ms | 23.35 ms | 3.62 ms |
-| steamer | 8 | 0.00 s | 0.04 s | 0.01 s | **0.06 s** | 1.1 ms | 3450 | 0.19 ms | **0.72 ms** | 24.9 ms | 0.60 ms | 0.14 ms |
+| titanic | 8 | 0.10 s | 2.49 s | 0.41 s | **3.00 s** | 11.1 ms | 3450 | 0.71 ms | **1.20 ms** | 32.2 ms | 0.99 ms | 0.37 ms |
+| titanic | 64 | 0.20 s | 2.48 s | 0.45 s | **3.13 s** | 20.7 ms | 3450 | 2.02 ms | **3.86 ms** | 14.7 ms | 2.95 ms | 1.04 ms |
+| titanic | 128 | 0.20 s | 2.47 s | 0.49 s | **3.16 s** | 39.7 ms | 3450 | 4.57 ms | **6.91 ms** | 22.4 ms | 5.33 ms | 2.02 ms |
+| steamer | 8 | 0.01 s | 0.04 s | 0.01 s | **0.06 s** | 0.6 ms | 3450 | 0.13 ms | **0.55 ms** | 13.2 ms | 0.48 ms | 0.09 ms |
 
 Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bots on a pool of 18 threads (hardware threads - 2, as the game sizes it).
 
-*Measured on 2026-12-06 with no other build running, though the machine was not otherwise idle. A fork-join tick over 18 threads waits for its slowest thread, so another busy process inflates the p99 and max columns first. An earlier run, made while other builds held the CPU at 100%, gave p99s of 27.6, 17.3, 32.1 and 20.1 ms for the same four cases.*
+*Measured on 2026-12-06 at commit 42ed35e with nothing else building. A fork-join tick over 18 threads waits for its slowest thread, so another busy process inflates the p99 and max columns first. Before the crowd's tick was reworked (ADR 0015) the same machine gave a 128-seat p99 of 14.07 ms quiet and 27.4 ms under load.*
 
 ### The game (GPU)
 
@@ -84,10 +87,10 @@ Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bo
 
 | Seats | Cold load | Frame median | Frame p99 | Frame max | Tick median | Tick p99 | Tick max |
 |---:|---:|---:|---:|---:|---:|---:|---:|
-| 8 | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* |
-| 128 | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* | *to fill* |
+| 8 | **5.84 s** | 12.45 ms | **15.47 ms** | 31.93 ms | 1.19 ms | **3.16 ms** | 34.21 ms |
+| 128 | **6.07 s** | 15.75 ms | **19.97 ms** | 37.26 ms | 6.60 ms | **8.89 ms** | 65.82 ms |
 
-GPU: *to fill* (target: RTX 5070 Laptop GPU).
+GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machine as the CPU table, 2026-12-06. Cold load had the asset cache baked (as the release ships it) and the operating system's file cache warm from earlier runs; a first start after a reboot reads the same 400 MiB from disk. Most of a frame is the renderer recording its passes' commands on one thread (9–10 ms at 8 seats, 10–15 ms at 128): recording them in parallel is the next step for the crowd's frame p99.
 
 ## Release build
 
