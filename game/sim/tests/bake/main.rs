@@ -13,5 +13,6 @@ mod failures;
 mod iceberg_hit;
 mod must_sink;
 mod sink_timeline;
+mod titanic_night;
 mod titanic_sisters;
 mod titanic_static;
