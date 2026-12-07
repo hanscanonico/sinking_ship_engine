@@ -249,8 +249,30 @@ fn a_crowded_frame_is_timed() {
         let x = -100.0 + (k % 120) as f32 * 1.6;
         let cam = Camera::look_at(Vec3::new(x, 4.6, 0.0), Vec3::new(x + 10.0, 3.0, 3.0));
         let (stats, cpu, _) = r.bench_frame(&items, &cam, &light);
-        (stats, cpu.as_secs_f64() * 1e3, r.prepared_in.as_secs_f64() * 1e3)
+        // The noop backend's staging memory is a fresh zeroed allocation, where D3D12 hands
+        // out placed memory: the frame and its batching are given without it.
+        let staged = r.staged_in.as_secs_f64() * 1e3;
+        (
+            stats,
+            cpu.as_secs_f64() * 1e3 - staged,
+            r.prepared_in.as_secs_f64() * 1e3 - staged,
+        )
     };
+    // `SHOAL_BENCH_TICK=ms`: a match's tick beside the frames, as in the game, all its bots'
+    // threads busy so many ms every 33 ms; `SHOAL_BENCH_TICK_PRIORITY=background` lowers them
+    // as the game does (ADR 0044).
+    let _tick = std::env::var("SHOAL_BENCH_TICK")
+        .ok()
+        .and_then(|ms| ms.parse::<f64>().ok())
+        .map(|ms| {
+            let background = std::env::var("SHOAL_BENCH_TICK_PRIORITY")
+                .is_ok_and(|p| p == "background");
+            println!(
+                "a tick of {ms} ms every 33 ms beside, its threads {}",
+                if background { "below the frame's" } else { "as the frame's" }
+            );
+            TickLoad::start(ms, background)
+        });
     let par = r.record_jobs;
     for (name, jobs) in [("parallel", par), ("serial", 1)] {
         r.record_jobs = jobs;
@@ -274,7 +296,7 @@ fn a_crowded_frame_is_timed() {
             v[((v.len() - 1) as f64 * p).round() as usize]
         };
         println!(
-            "{name}: {} items, {} draws, {} instances lit, {} shadow instances: frame median {:.2} ms p90 {:.2} p99 {:.2}; prepare median {:.2} ms p90 {:.2}, of a new list {:.2}",
+            "{name}: {} items, {} draws, {} instances lit, {} shadow instances: frame median {:.2} ms p90 {:.2} p99 {:.2}; prepare median {:.2} ms p90 {:.2}, of a new list {:.2} (staging apart)",
             her.len(),
             last.draw_calls,
             last.instances,
@@ -286,5 +308,67 @@ fn a_crowded_frame_is_timed() {
             q(&mut prep, 0.9),
             q(&mut sorted, 0.5),
         );
+    }
+}
+
+/// A match's tick emulated beside the bench's frames: a pool of all threads but two (the
+/// game's bots' pool), every one of them busy for so many ms every 33 ms, on a thread of its
+/// own (the match's), until dropped.
+struct TickLoad {
+    stop: std::sync::Arc<std::sync::atomic::AtomicBool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl TickLoad {
+    fn start(ms: f64, background: bool) -> TickLoad {
+        use std::sync::atomic::Ordering;
+        use std::time::{Duration, Instant};
+        let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+        let stopping = std::sync::Arc::clone(&stop);
+        let thread = std::thread::spawn(move || {
+            let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+            let threads = threads.saturating_sub(2).max(1);
+            let priority = if background {
+                shoal_jobs::Priority::Background
+            } else {
+                shoal_jobs::Priority::Normal
+            };
+            let pool = shoal_jobs::JobPool::with_priority(threads, priority);
+            let busy = Duration::from_secs_f64(ms / 1e3);
+            let period = Duration::from_millis(33);
+            let mut next = Instant::now();
+            while !stopping.load(Ordering::Relaxed) {
+                // Each thread's share of the tick as small jobs, as bots' thinking is.
+                let jobs = threads * 20;
+                let each = busy * threads as u32 / jobs as u32;
+                pool.par_for(0..jobs, 1, |_| {
+                    let t = Instant::now();
+                    let mut x = 1u64;
+                    while t.elapsed() < each {
+                        x = std::hint::black_box(x.wrapping_mul(6_364_136_223_846_793_005));
+                    }
+                });
+                next += period;
+                let now = Instant::now();
+                if next > now {
+                    std::thread::sleep(next - now);
+                } else {
+                    next = now;
+                }
+            }
+        });
+        TickLoad {
+            stop,
+            thread: Some(thread),
+        }
+    }
+}
+
+impl Drop for TickLoad {
+    fn drop(&mut self) {
+        self.stop.store(true, std::sync::atomic::Ordering::Relaxed);
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
     }
 }

@@ -672,6 +672,12 @@ pub struct Renderer {
     /// How much of that the last frame's culling, batching and instance upload took
     /// (`prepare_instances`).
     pub prepared_in: std::time::Duration,
+    /// How much of that the queue took to hand out the instances' staging memory (on wgpu's
+    /// noop backend a fresh zeroed allocation; on D3D12 placed memory).
+    pub staged_in: std::time::Duration,
+    /// How long the last frame `render_with` drew took to submit its command buffers and
+    /// present (wgpu's checks of the buffers' resources and the backend's submission).
+    pub submitted_in: std::time::Duration,
     /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
     /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
     /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
@@ -881,6 +887,10 @@ struct Scratch {
     casters: Vec<u32>,
     /// Last frame's models of the prepass's instances.
     prev: Vec<[[f32; 4]; 4]>,
+    /// Each item's (material << 16 | mesh), in the list's order, and the keys the batch
+    /// order is sorted on (ADR 0044).
+    pairs: Vec<u32>,
+    sort: SortScratch,
 }
 
 /// The item at place `k` of the batch order appended to a pass: `k` kept in `slots` for its
@@ -906,23 +916,78 @@ fn add_to_batches(
     }
 }
 
-/// The items' batch order: by material then mesh, the item index breaking ties. Sorted as
-/// one 64-bit key apiece while every handle is under 2^16 (as in the game, and twice as fast
-/// as two words), else as 128-bit keys; the order is the same either way.
+/// What the batch order needs of a list, gathered in one pass over its items (ADR 0044).
+struct ListKeys {
+    /// The list's meshes and materials in order, hashed: the same list hashes the same.
+    hash: u64,
+    /// Whether every handle is under 2^16.
+    narrow: bool,
+    /// One more than the highest mesh handle.
+    meshes: u32,
+}
+
+/// One pass over `items`: the list's hash and keys, and each item's (material << 16 | mesh)
+/// into `pairs` while the handles are narrow.
+fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
+    pairs.clear();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
+    let (mut wide, mut meshes) = (0u32, 0u32);
+    for it in items {
+        let (mesh, material) = (it.mesh.0, it.material.0);
+        hash = (hash ^ ((u64::from(material) << 32) | u64::from(mesh)))
+            .wrapping_mul(0x0000_0100_0000_01b3);
+        wide |= (mesh | material) >> 16;
+        meshes = meshes.max(mesh + 1);
+        pairs.push((material << 16) | (mesh & 0xffff));
+    }
+    ListKeys {
+        hash,
+        narrow: wide == 0,
+        meshes,
+    }
+}
+
+/// The items' batch order: by material then mesh, the item index breaking ties.
+#[cfg(test)]
 fn batch_order(items: &[DrawItem]) -> Vec<u32> {
-    let narrow = items
-        .iter()
-        .all(|it| it.material.0 < 1 << 16 && it.mesh.0 < 1 << 16);
-    if narrow {
-        let mut keys: Vec<u64> = items
-            .iter()
-            .enumerate()
-            .map(|(i, it)| {
-                (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
-            })
-            .collect();
-        keys.sort_unstable();
-        keys.iter().map(|k| *k as u32).collect()
+    let mut pairs = Vec::new();
+    let keys = list_keys(items, &mut pairs);
+    let mut order = Vec::new();
+    order_into(items, &keys, &pairs, &mut Default::default(), &mut order);
+    order
+}
+
+/// The keys a radix sort moves between, kept from frame to frame: a fresh list of a crowd's
+/// size is mapped and its pages faulted in anew on Windows, which costs as much as the sort.
+#[derive(Default)]
+struct SortScratch {
+    keys: Vec<u64>,
+    spare: Vec<u64>,
+}
+
+/// The batch order (by material then mesh, the item index breaking ties) into `order`, from
+/// the list's keys. While every handle is under 2^16 (as in the game) each item is one 64-bit
+/// key, its index in the low word and its (material, mesh) packed into as few bits as the
+/// list needs in the high, radix-sorted (ADR 0044); else 128-bit keys, compared. The order is
+/// the same either way.
+fn order_into(
+    items: &[DrawItem],
+    keys: &ListKeys,
+    pairs: &[u32],
+    sort: &mut SortScratch,
+    order: &mut Vec<u32>,
+) {
+    order.clear();
+    if keys.narrow {
+        // material * meshes + mesh orders as (material, mesh) does, and is under 2^32.
+        let meshes = keys.meshes;
+        sort.keys.clear();
+        sort.keys.extend(pairs.iter().enumerate().map(|(i, &p)| {
+            let high = (p >> 16) * meshes + (p & 0xffff);
+            (u64::from(high) << 32) | i as u64
+        }));
+        radix_sort_high(&mut sort.keys, &mut sort.spare);
+        order.extend(sort.keys.iter().map(|k| *k as u32));
     } else {
         let mut keys: Vec<u128> = items
             .iter()
@@ -932,7 +997,56 @@ fn batch_order(items: &[DrawItem]) -> Vec<u32> {
             })
             .collect();
         keys.sort_unstable();
-        keys.iter().map(|k| *k as u32).collect()
+        order.extend(keys.iter().map(|k| *k as u32));
+    }
+}
+
+/// Bits a pass of [`radix_sort_high`] sorts on, at most: its counts (4,096 of them) stay in
+/// the cache beside a crowd's 64,000 keys.
+const RADIX_BITS: u32 = 12;
+
+/// `keys` sorted, when their low words already rise along the list (an item's index): a
+/// stable least-significant-digit radix sort on the high word, in as few passes of at most
+/// [`RADIX_BITS`] as its highest key needs (two for a crowd's), a pass where every key has
+/// the same digit skipped. Equal high words keep their order, so the low words break the ties
+/// as a full comparison would: the result is `sort_unstable`'s.
+fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
+    debug_assert!(keys.windows(2).all(|w| (w[0] as u32) < (w[1] as u32)));
+    let n = keys.len();
+    let highest = keys.iter().map(|k| k >> 32).max().unwrap_or(0);
+    let bits = 64 - highest.leading_zeros();
+    if bits == 0 {
+        return;
+    }
+    let passes = bits.div_ceil(RADIX_BITS);
+    let width = bits.div_ceil(passes);
+    let buckets = 1usize << width;
+    let mask = buckets as u64 - 1;
+    let mut counts = vec![0u32; buckets * passes as usize];
+    for &k in keys.iter() {
+        let high = k >> 32;
+        for (d, c) in counts.chunks_exact_mut(buckets).enumerate() {
+            c[((high >> (width * d as u32)) & mask) as usize] += 1;
+        }
+    }
+    spare.resize(n, 0);
+    let mut at = vec![0u32; buckets];
+    for (d, c) in counts.chunks_exact(buckets).enumerate() {
+        if c.iter().any(|&m| m as usize == n) {
+            continue;
+        }
+        let mut sum = 0;
+        for (a, &m) in at.iter_mut().zip(c) {
+            *a = sum;
+            sum += m;
+        }
+        let shift = 32 + width * d as u32;
+        for &k in keys.iter() {
+            let b = ((k >> shift) & mask) as usize;
+            spare[at[b] as usize] = k;
+            at[b] += 1;
+        }
+        std::mem::swap(keys, spare);
     }
 }
 
@@ -1765,6 +1879,8 @@ impl Renderer {
             ctx,
             encoded_in: std::time::Duration::ZERO,
             prepared_in: std::time::Duration::ZERO,
+            staged_in: std::time::Duration::ZERO,
+            submitted_in: std::time::Duration::ZERO,
             record_jobs: record_jobs_from_env(),
             surface_config,
             output_format,
@@ -2476,13 +2592,14 @@ impl Renderer {
             .collect();
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
-        let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
-        for it in items {
-            hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
-                .wrapping_mul(0x0000_0100_0000_01b3);
-        }
+        // The list read once for its hash and its keys (ADR 0044); sorted only when it is
+        // not last frame's.
+        let keys = list_keys(items, &mut self.scratch.pairs);
+        let hash = keys.hash;
         if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
-            self.order_cache = (hash, batch_order(items));
+            let s = &mut self.scratch;
+            order_into(items, &keys, &s.pairs, &mut s.sort, &mut self.order_cache.1);
+            self.order_cache.0 = hash;
         }
         let order = std::mem::take(&mut self.order_cache.1);
         mark("sorted");
@@ -2722,11 +2839,13 @@ impl Renderer {
             // read an instance's normal matrix and the shadow passes its model alone
             // (`shaders/shadow.wgsl`): a shadow pass's instance is written its model only, and
             // the normal matrix is worked out only for what the camera draws (ADR 0040).
+            let staging = std::time::Instant::now();
             let mut view = self
                 .ctx
                 .queue
                 .write_buffer_with(&self.instances, 0, size)
                 .expect("the instance buffer holds this frame's instances");
+            self.staged_in = staging.elapsed();
             mark("staged");
             let (mut rest, skinned) = view.slice(..).split_at(placed * INSTANCE_SIZE);
             let mut pieces = Vec::new();
@@ -3328,8 +3447,10 @@ impl Renderer {
         self.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
         cmds.push(over);
+        let submitting = std::time::Instant::now();
         self.ctx.queue.submit(cmds);
         self.ctx.queue.present(frame);
+        self.submitted_in = submitting.elapsed();
         Some(stats)
     }
 
@@ -3796,6 +3917,123 @@ mod tests {
         let mut wide = narrow.clone();
         wide.push(item(1 << 20, 0));
         assert_eq!(batch_order(&wide), vec![2, 5, 1, 3, 0, 4]);
+    }
+
+    /// The radix sort orders a list as a comparison sort does, whatever bytes its high words
+    /// share (ADR 0044).
+    #[test]
+    fn the_radix_sort_is_a_comparison_sorts_order() {
+        let mut seed = 99u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for (n, high_mask) in [
+            (0, 0xffff_ffff),
+            (1, 0xffff_ffff),
+            (7, 0),
+            (5000, 0xffff_ffff),
+            (5000, 0x00ff_00ff),
+            (5000, 0x0003_0fff),
+            (65_000, 0x00ff_ffff),
+        ] {
+            let keys: Vec<u64> = (0..n as u64)
+                .map(|i| ((rnd() & high_mask) << 32) | i)
+                .collect();
+            let mut sorted = keys.clone();
+            sorted.sort_unstable();
+            let mut keys = keys;
+            radix_sort_high(&mut keys, &mut Vec::new());
+            assert_eq!(keys, sorted, "{n} keys under {high_mask:#x}");
+        }
+    }
+
+    /// A crowd's batch order timed, compared and radix-sorted: run with `cargo test --release
+    /// -p shoal_render --lib -- --ignored the_batch_order_is_timed --nocapture`.
+    #[test]
+    #[ignore = "a benchmark"]
+    fn the_batch_order_is_timed() {
+        let mut seed = 7u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        // 64,000 items over 300 paints and 20,000 meshes, in runs of a mesh as a ship lists them.
+        let mut items = Vec::new();
+        while items.len() < 64_000 {
+            let (mesh, material) = ((rnd() % 20_000) as u32, (rnd() % 300) as u32);
+            for _ in 0..1 + rnd() % 8 {
+                items.push(DrawItem::new(
+                    MeshHandle(mesh),
+                    MaterialHandle(material),
+                    Mat4::IDENTITY,
+                ));
+            }
+        }
+        let time = |f: &dyn Fn() -> Vec<u32>| {
+            let mut ms: Vec<f64> = (0..50)
+                .map(|_| {
+                    let t = std::time::Instant::now();
+                    std::hint::black_box(f());
+                    t.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            ms[25]
+        };
+        // As it was: the list hashed, then read again for its keys, compared.
+        let before = time(&|| {
+            let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
+            for it in &items {
+                hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
+                    .wrapping_mul(0x0000_0100_0000_01b3);
+            }
+            std::hint::black_box(hash);
+            let mut keys: Vec<u64> = items
+                .iter()
+                .enumerate()
+                .map(|(i, it)| {
+                    (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
+                })
+                .collect();
+            keys.sort_unstable();
+            keys.iter().map(|k| *k as u32).collect()
+        });
+        let mut pairs = Vec::new();
+        let kept = std::cell::RefCell::new(Vec::new());
+        let read = time(&|| {
+            std::hint::black_box(list_keys(&items, &mut kept.borrow_mut()).hash);
+            Vec::new()
+        });
+        let keys = list_keys(&items, &mut pairs);
+        let sort = std::cell::RefCell::new((SortScratch::default(), Vec::new()));
+        let sorted = time(&|| {
+            let (scratch, order) = &mut *sort.borrow_mut();
+            order_into(&items, &keys, &pairs, scratch, order);
+            Vec::new()
+        });
+        assert_eq!(batch_order(&items), before_order(&items));
+        println!(
+            "{} items, median of 50: before (hashed, keyed, compared) {before:.3} ms; now read {read:.3} ms + radix-sorted {sorted:.3} ms",
+            items.len()
+        );
+    }
+
+    /// The batch order as it was sorted before ADR 0044.
+    fn before_order(items: &[DrawItem]) -> Vec<u32> {
+        let mut keys: Vec<u64> = items
+            .iter()
+            .enumerate()
+            .map(|(i, it)| {
+                (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
+            })
+            .collect();
+        keys.sort_unstable();
+        keys.iter().map(|k| *k as u32).collect()
     }
 
     /// A shadow pass's instances are written their model alone (ADR 0040): the shader the sun's

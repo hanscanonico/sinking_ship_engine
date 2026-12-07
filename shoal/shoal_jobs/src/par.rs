@@ -151,6 +151,52 @@ impl JobPool {
         out
     }
 
+    /// Appends `n` items to `out` in parallel: the items at places `range` of
+    /// the `n` (counted from the first appended) are what `f(range)` yields, in
+    /// order. The ranges are consecutive chunks of `grain` places (0 is treated
+    /// as 1), whatever the thread count, so `out` is the same as `out.extend(f(0..n))`
+    /// whenever `f`'s items depend only on their places. Nothing is copied
+    /// twice: each item is written straight into `out`'s spare room.
+    ///
+    /// # Panics
+    ///
+    /// If `f(range)` yields fewer than `range.len()` items, or `f` panics; then
+    /// `out` keeps only what it had (the items already written are leaked).
+    ///
+    /// ```
+    /// let pool = shoal_jobs::JobPool::new(4);
+    /// let mut v = vec![7u32];
+    /// pool.par_extend(&mut v, 5, 2, |r| r.map(|i| i as u32 * 10));
+    /// assert_eq!(v, [7, 0, 10, 20, 30, 40]);
+    /// ```
+    pub fn par_extend<T, I, F>(&self, out: &mut Vec<T>, n: usize, grain: usize, f: F)
+    where
+        T: Send,
+        I: Iterator<Item = T>,
+        F: Fn(Range<usize>) -> I + Sync,
+    {
+        let grain = grain.max(1);
+        out.reserve(n);
+        let len = out.len();
+        // SAFETY: `reserve` made room for `n` more past `len`.
+        let base = SendPtr(unsafe { out.as_mut_ptr().add(len) });
+        self.run_chunks(chunk_count(n, grain), |c| {
+            let range = chunk_range(c, n, grain);
+            let mut items = f(range.clone());
+            for i in range {
+                let item = items
+                    .next()
+                    .expect("par_extend: f(range) yields an item for every place of its range");
+                // SAFETY: `i < n`, inside the reserved room, and each place belongs
+                // to exactly one chunk, claimed by exactly one thread.
+                unsafe { base.get().add(i).write(item) };
+            }
+        });
+        // SAFETY: `run_chunks` returned normally, so every chunk ran to completion
+        // and all `n` places past `len` were written.
+        unsafe { out.set_len(len + n) };
+    }
+
     /// Splits `items` into consecutive chunks of `chunk_size` elements (the
     /// last may be shorter; 0 is treated as 1) and calls `f(chunk_index,
     /// chunk)` on each, in parallel. Chunk boundaries depend only on

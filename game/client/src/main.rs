@@ -55,7 +55,7 @@ use bindings::{KeyBindings, KeyInput};
 use glam::{Mat4, Vec3};
 use match_loop::{MatchLoop, Shown, Ticking};
 use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode};
-use shoal_jobs::{JobPool, Task};
+use shoal_jobs::{JobPool, Priority, Task};
 use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
@@ -1232,8 +1232,13 @@ fn main() {
     let config = bots::config(ship, seed, seats);
     println!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The window and the match threads keep a core each; the bots think on the rest.
-    let pool = Arc::new(JobPool::new(threads.saturating_sub(2).max(1)));
+    // The window and the match threads keep a core each; the bots think on the rest, below
+    // the frame's threads: a tick has 33 ms, a frame 16.7, and a frame's jobs are never kept
+    // waiting behind a bot's time slice (ADR 0044).
+    let pool = Arc::new(JobPool::with_priority(
+        threads.saturating_sub(2).max(1),
+        Priority::Background,
+    ));
     let autopilot = args.iter().any(|a| a == "--autopilot");
     let playtest = (autopilot || arg("--drive").is_some()).then(|| {
         playtest::Playtest::new(
