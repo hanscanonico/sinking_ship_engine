@@ -17,6 +17,7 @@
 //! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
 //! faster), F12 quits.
 
+mod afloat;
 mod applied;
 mod arms;
 mod audio;
@@ -160,6 +161,8 @@ struct Play {
     ship_added: Option<shoal_render::Added>,
     /// Her hull as the boxes the sea is held off in.
     dry: dry::DryHull,
+    /// Her hull's plan at the waterline, as the sea meets it (ADR 0048).
+    afloat: afloat::HullPlan,
     /// Frames shown since the start.
     shown: u64,
     /// The frame the first match was made on, for the frame times at exit (0: none yet).
@@ -453,6 +456,25 @@ impl Play {
             (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
             _ => ship,
         })
+    }
+
+    /// Her hull afloat this frame (ADR 0048): where she is drawn, and, in a match, how she moves
+    /// through the sea and where it has stood on her, off her track at the tick drawn. None
+    /// once she has parted (her pieces move apart; the sea's foam round her is her whole hull's).
+    fn hull_afloat(&self) -> Option<shoal_render::HullAfloat> {
+        let ship = self.ship_matrix();
+        match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => {
+                if !drawing::wetness::whole(&game.now.pose) {
+                    return None;
+                }
+                let tick =
+                    game.then.tick as f64 + (game.now.tick - game.then.tick) as f64 * self.alpha;
+                self.afloat
+                    .afloat(ship, view.track().map(|track| (track, tick)))
+            }
+            _ => self.afloat.afloat(ship, None),
+        }
     }
 
     /// The people this frame, posed into the renderer's skinned items.
@@ -785,6 +807,7 @@ impl Game for Play {
         }
         let sunk_at = clock.elapsed();
         r.set_dry_holds(&self.dry_holds());
+        r.set_hull_afloat(self.hull_afloat());
         let scened = clock.elapsed();
         r.set_lights(&lights);
         self.light_rooms(r);
@@ -951,6 +974,7 @@ impl Play {
             self.lamps = Some(lamps);
             self.dry = dry::DryHull::of(&self.config.ship);
             println!("her hull held dry in {} boxes", self.dry.count());
+            self.afloat = afloat::HullPlan::of(&self.config.ship);
             self.ship_added = Some(r.take_added());
         }
         self.fresh_sinking(r);
@@ -1322,6 +1346,7 @@ fn main() {
         lit_with_her_ports: Vec::new(),
         ship_added: None,
         dry: dry::DryHull::default(),
+        afloat: afloat::HullPlan::default(),
         sinking: None,
         spray: None,
         shown: 0,
@@ -1472,6 +1497,7 @@ fn main() {
         r.set_lights(&lights);
         play.light_rooms(&mut r);
         r.set_dry_holds(&play.dry_holds());
+        r.set_hull_afloat(play.hull_afloat());
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
         if args.iter().any(|a| a == "--spray") {

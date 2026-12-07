@@ -190,7 +190,8 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     let tn = vec3<f32>(nxy * mat.params.z, tz);
     let sn = normalize(t * tn.x + b * tn.y + n * tn.z);
     let orm = textureSample(t_orm, s_mat, i.uv);
-    let soaked = wetness(i.wet, i.world.y);
+    // The sea's cascades are summed after the prepass: its mean level stands for them here.
+    let soaked = wetness(i.wet, i.world, i.view_z, false);
     let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
     return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
 }

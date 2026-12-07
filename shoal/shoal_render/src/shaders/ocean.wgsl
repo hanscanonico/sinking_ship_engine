@@ -156,7 +156,10 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // and choppier water a few metres out where the sea slaps against it.
     let breath = 1.0 + 0.3 * sin(t * 1.7 + dot(i.rest, vec2<f32>(0.9, 0.6)));
     let hug = 1.0 - smoothstep(0.35 * breath, 1.5 * breath, behind);
-    let near = 1.0 - smoothstep(1.0, 5.0, behind);
+    // Round her waterline, from her plan (ADR 0048): seen from every side, wider and whiter as
+    // she pushes into the sea, over her where it closes on her.
+    let skirt = hull_skirt(i.world, t);
+    let near = max(1.0 - smoothstep(1.0, 5.0, behind), skirt.churn);
     let chop = 1.0 + 1.5 * near;
 
     // The cascades at this pixel, each from the mip as wide as its reach: the slopes, the
@@ -254,12 +257,23 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // in clumps where the wave groups run steepest, and the lace they leave behind.
     let breaking = clamp(folds, 0.0, 1.0) * ocean.shallow.w;
     let pale = ocean.shallow.rgb * (sky_irr / PI + g.sun_color.rgb * sun_up * 0.3) * 2.0 + body * 0.5;
-    col = mix(col, pale, max(lying.y, breaking * 0.5) * 0.6);
+    col = mix(col, pale, max(max(lying.y, breaking * 0.5), skirt.churn * SKIRT_PALE) * 0.6);
     // The foam itself, white and matte, where any of them lies, and hugging what stands in the
-    // sea.
-    let cover = max(max(breaking, lying.x), hug);
+    // sea and her waterline.
+    let cover = max(max(max(breaking, lying.x), hug), skirt.cover);
     if (cover > 0.002) {
-        let foam = foam_at(i.rest, t, cover, foot);
+        var foam = 0.0;
+        if (skirt.cover > 0.002) {
+            // Streaming out from her: the pattern carried along her flow, two phases half a
+            // period apart, each faded out as it starts again, so it never stretches.
+            let phase = fract(t / SKIRT_FLOW_PERIOD);
+            let a = foam_at(i.rest - skirt.flow * (phase * SKIRT_FLOW_PERIOD), t, cover, foot);
+            let later = fract(phase + 0.5);
+            let b = foam_at(i.rest - skirt.flow * (later * SKIRT_FLOW_PERIOD) + vec2<f32>(7.3, 1.9), t, cover, foot);
+            foam = mix(a, b, abs(2.0 * phase - 1.0));
+        } else {
+            foam = foam_at(i.rest, t, cover, foot);
+        }
         col = mix(col, 0.85 * (sky_irr + g.sun_color.rgb * nl) / PI, foam);
     }
 
@@ -319,6 +333,82 @@ fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32
     let f = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
     let candela = air.glow_light.rgb * len;
     return body + candela * (ggx * norm * vis * f * nl / d2 * SEA_GLOW_GLINT);
+}
+
+// The foam round her waterline (ADR 0048), from her plan in the frame's `sea_contact`:
+// - at rest a ragged band of lace SKIRT_WIDTH out from her side, SKIRT_REST of a sheet;
+// - where she pushes into the sea (settling, heeling, trimming or drifting into it there; or
+//   rising out of it, the water pouring off her, by RISE_SHARE) it churns, `1 - e^(-push /
+//   CHURN_SPEED)` (a Titanic settles at 0.01 m/s mid-sinking, 0.04 just after the hit and
+//   0.3–0.7 as she plunges: about a third, nine tenths and all of it): it widens toward
+//   SKIRT_MOST and whitens to a sheet, the water under it pale with air (SKIRT_PALE), and
+//   streams out from her at SKIRT_FLOW m/s;
+// - over her, where the sea has closed on her deck, it boils for OVER_REACH metres deep (more
+//   as she churns), most where the sea crosses her sheer;
+// - none where she stands clear over the sea (her keel lifted out of it).
+const SKIRT_WIDTH: f32 = 2.2;
+const SKIRT_MOST: f32 = 10.0;
+const SKIRT_REST: f32 = 0.5;
+const SKIRT_RAGGED: f32 = 0.45;
+const CHURN_SPEED: f32 = 0.02;
+const RISE_SHARE: f32 = 0.5;
+const SKIRT_PALE: f32 = 0.8;
+const SKIRT_FLOW: f32 = 0.5;
+const SKIRT_FLOW_PERIOD: f32 = 4.0;
+const OVER_REACH: f32 = 1.5;
+const CROSSING: f32 = 0.6;
+
+struct Skirt {
+    // How much foam lies (0…1), the way it streams (world xz, m/s), how hard the sea churns
+    // there (0…1).
+    cover: f32,
+    flow: vec2<f32>,
+    churn: f32,
+};
+
+fn hull_skirt(p: vec3<f32>, t: f32) -> Skirt {
+    var s = Skirt(0.0, vec2<f32>(0.0), 0.0);
+    if (!hull_given() || capturing()) { return s; }
+    let q = hull_local(p);
+    let ends = sea_contact.ends;
+    let dx = max(ends.x - q.x, q.x - ends.y);
+    if (dx > SKIRT_MOST) { return s; }
+    let section = hull_section(q.x);
+    let dz = abs(q.z) - section.x;
+    if (dz > SKIRT_MOST) { return s; }
+    // How far out from her side (or her ends) the sea is; under 0 within her lines.
+    let d = length(max(vec2<f32>(dx, dz), vec2<f32>(0.0))) + min(max(dx, dz), 0.0);
+    // Outward from her there (the way her lines' distance grows), in the world.
+    let mid = 0.5 * (ends.x + ends.y);
+    let way = vec2<f32>(select(-1.0, 1.0, q.x >= mid), select(-1.0, 1.0, q.z >= 0.0));
+    let e = max(vec2<f32>(dx, dz), vec2<f32>(0.0));
+    var out_local = vec3<f32>(0.0, 0.0, way.y);
+    if (length(e) > 1e-3) {
+        let n = e / length(e);
+        out_local = vec3<f32>(way.x * n.x, 0.0, way.y * n.y);
+    } else if (dx > dz) {
+        out_local = vec3<f32>(way.x, 0.0, 0.0);
+    }
+    let out_w = hull_to_world_dir(out_local).xz;
+    let outward = out_w / max(length(out_w), 1e-4);
+    // How hard she pushes into the sea here.
+    let v = hull_velocity(p);
+    let push = max(-v.y, 0.0) + RISE_SHARE * max(v.y, 0.0) + max(dot(v.xz, outward), 0.0);
+    let churn = 1.0 - exp(-push / CHURN_SPEED);
+    // The band, ragged along her and slowly breathing.
+    let rag = contact_noise(q.x * 0.21 + 0.05 * t) * 0.6 + contact_noise(q.x * 0.9 - 0.11 * t + 31.0) * 0.4;
+    let width = mix(SKIRT_WIDTH, SKIRT_MOST, churn) * (1.0 - SKIRT_RAGGED + 2.0 * SKIRT_RAGGED * rag);
+    var band = 1.0 - smoothstep(0.0, width, max(d, 0.0));
+    // Where her sheer is under the sea (it closes over her deck), and where her keel is out of it.
+    let over = q.y - section.y;
+    let drowned = 1.0 - smoothstep(0.0, OVER_REACH * (1.0 + 2.0 * churn), over);
+    let lifted = 1.0 - smoothstep(0.0, 1.0, section.z - q.y);
+    band *= drowned * lifted;
+    let crossing = exp(-over * over) * churn * CROSSING;
+    s.cover = clamp(band * (mix(SKIRT_REST, 1.0, churn) + crossing), 0.0, 1.0);
+    s.flow = outward * (SKIRT_FLOW * (0.3 + 0.7 * churn)) * band;
+    s.churn = churn * band;
+    return s;
 }
 
 // How strong the lying foam is at a point of the sea: surface (x) and deep (y).

@@ -220,6 +220,11 @@ impl SinkingView {
             || self.show.scene.water.waiting()
     }
 
+    /// Where her whole ship stands tick by tick (ADR 0048), once her plan has come.
+    pub fn track(&self) -> Option<&plan::Track> {
+        self.show.scene.plan().map(|plan| &plan.track)
+    }
+
     /// Whether her body is drawn here, piece by piece (`frame` adds it): the client stops
     /// drawing the body it drew at load once this holds.
     pub fn draws_body(&self) -> bool {

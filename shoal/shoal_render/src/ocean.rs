@@ -311,6 +311,15 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
     (verts, idx)
 }
 
+/// The sea's shader after `common.wgsl`: where it meets her (ADR 0048), then the sea.
+pub(crate) fn ocean_source() -> String {
+    format!(
+        "{}\n{}",
+        include_str!("shaders/sea_contact.wgsl"),
+        include_str!("shaders/ocean.wgsl")
+    )
+}
+
 /// How far the sea's grid reaches, metres: far enough that the sky shows under its rim for
 /// less than a pixel from any height the eye goes to (the horizon is blended into the sky in
 /// the shader, `HORIZON_BLEND`).
@@ -402,7 +411,7 @@ impl OceanGpu {
             &sim,
             &sampler,
         );
-        let module = crate::shader(device, "ocean", include_str!("shaders/ocean.wgsl"));
+        let module = crate::shader(device, "ocean", &ocean_source());
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ocean"),
             bind_group_layouts: &[Some(frame_layout), Some(&layout)],
@@ -549,6 +558,16 @@ impl OceanGpu {
         );
     }
 
+    /// The cascades' displacement, every mip (the frame's binding 35, ADR 0048).
+    pub fn disp_view(&self) -> &wgpu::TextureView {
+        &self.sim.disp_view
+    }
+
+    /// Linear and repeating, as the cascades tile (the frame's binding 36).
+    pub fn sampler(&self) -> &wgpu::Sampler {
+        &self.sampler
+    }
+
     pub fn draw(&self, pass: &mut wgpu::RenderPass<'_>, frame: &wgpu::BindGroup) {
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, frame, &[]);
@@ -613,7 +632,7 @@ mod tests {
         let src = format!(
             "{}\n{}",
             include_str!("shaders/common.wgsl"),
-            include_str!("shaders/ocean.wgsl")
+            ocean_source()
         );
         let module = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("ocean: {}", e.emit_to_string(&src)));

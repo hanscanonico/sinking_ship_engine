@@ -15,8 +15,10 @@ fn main() {
         .unwrap_or_else(|| "captures/seascape.png".into());
     let elevation: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(20.0);
     let time: f32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(10.0);
+    let width: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(1600);
+    let height: u32 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(900);
     let ctx = GpuContext::new(None);
-    let mut r = Renderer::new(ctx, 1600, 900);
+    let mut r = Renderer::new(ctx, width, height);
     r.ocean = Some(OceanSettings::default());
     r.time = time;
 
@@ -57,17 +59,43 @@ fn main() {
     let pose = Mat4::from_translation(Vec3::new(0.0, 0.0, -60.0))
         * Mat4::from_rotation_z(0.04)
         * Mat4::from_rotation_x(0.03);
+    // Afloat (ADR 0048): her plating wet against the sea; settling by her stern (-x), whose end
+    // goes down a tenth of a metre a second; and over the last two minutes trimmed down by the
+    // stern, so her bow has risen out of the sea and dries.
+    let wet = Wet::sea(1.0, 0.6);
+    let at = |up: f32, trim: f32| {
+        Mat4::from_translation(Vec3::new(0.0, up, -60.0))
+            * Mat4::from_rotation_z(trim)
+            * Mat4::from_rotation_x(0.03)
+    };
+    let inverse = pose.inverse();
+    r.set_hull_afloat(Some(HullAfloat {
+        to_hull: inverse,
+        aft: -60.0,
+        fore: 60.0,
+        half_breadth: [9.0; HULL_STATIONS],
+        sheer: [7.25; HULL_STATIONS],
+        keel: [-2.0; HULL_STATIONS],
+        moved: at(0.05, 0.0375) * inverse,
+        span: 2.0,
+        past: [5.0f32, 15.0, 30.0, 60.0, 90.0, 120.0, 150.0]
+            .iter()
+            .map(|&age| (age, at(0.02 * age, 0.04 - 0.0005 * age) * inverse))
+            .collect(),
+    }));
     let mut items = vec![
         DrawItem::new(
             hull,
             hull_mat,
             pose * Mat4::from_translation(Vec3::new(0.0, 2.5, 0.0)),
-        ),
+        )
+        .with_wet(wet),
         DrawItem::new(
             boot,
             red,
             pose * Mat4::from_translation(Vec3::new(0.0, -0.5, 0.0)),
-        ),
+        )
+        .with_wet(wet),
         DrawItem::new(
             deckm,
             deck,
