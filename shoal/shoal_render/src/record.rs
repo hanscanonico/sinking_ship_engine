@@ -121,12 +121,14 @@ pub(crate) struct Plan {
 
 impl Plan {
     /// The passes `t` asks for over the batches of `prep`, with `sprite_runs` sprite draws;
-    /// `shared(a, b)` says whether meshes `a` and `b` draw from the same buffers.
+    /// `shared(a, b)` says whether meshes `a` and `b` draw from the same buffers; `multi_draw`
+    /// whether the batches are drawn as multi-draws (ADR 0047).
     pub fn new(
         prep: &Prepared,
         t: &Shape,
         sprite_runs: usize,
         shared: impl Fn(MeshHandle, MeshHandle) -> bool,
+        multi_draw: bool,
     ) -> Plan {
         let mut plan = Plan {
             passes: Vec::new(),
@@ -135,8 +137,12 @@ impl Plan {
         // Costs in about 0.05 µs, as timed pass by pass on the software adapter
         // (`SHOAL_PROFILE=passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
         // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
+        // A batch in a multi-draw costs about 1 in any pass (wgpu's check of its arguments), on
+        // the noop backend (ADR 0047); a new multi-draw is begun where the buffers or the
+        // material change, which their binding's cost covers.
         let skin = prep.skin.len() as u32;
         let costs = |batches: &[crate::Batch], draw: u32| -> Vec<u32> {
+            let draw = if multi_draw { 1 } else { draw };
             let mut last: Option<&crate::Batch> = None;
             batches
                 .iter()
@@ -280,13 +286,19 @@ impl<'a> Bound<'a> {
 fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::GpuMesh, b: &crate::Batch) {
     pass.draw_indexed(
         m.first_index..m.first_index + m.index_count,
-        0,
+        m.base_vertex,
         b.start..b.start + b.count,
     );
 }
 
+/// Whether two meshes draw from the same buffers.
+fn same_buffers(a: &crate::GpuMesh, b: &crate::GpuMesh) -> bool {
+    a.vertices == b.vertices && a.indices == b.indices
+}
+
 impl Renderer {
-    /// Records the pieces of `plan` in `run` into `enc`, counting what they draw in `stats`.
+    /// Records the pieces of `plan` in `run` into `enc`, counting what they draw in `stats`;
+    /// returns how many draw commands the batches took (a multi-draw counted once).
     pub(crate) fn record_run(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -295,13 +307,14 @@ impl Renderer {
         prep: &Prepared,
         t: &PassTargets,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
+        let mut commands = 0;
         for (pass, steps) in plan.pieces(run) {
             match pass {
                 Pass::Clusters => self.lights_gpu.build_clusters(enc),
-                Pass::Faces => self.record_faces(enc, t.faces, prep, steps, stats),
-                Pass::Cascade(c) => self.record_cascade(enc, c, prep, steps, stats),
-                Pass::Depth => self.record_depth(enc, prep, t, steps, stats),
+                Pass::Faces => commands += self.record_faces(enc, t.faces, prep, steps, stats),
+                Pass::Cascade(c) => commands += self.record_cascade(enc, c, prep, steps, stats),
+                Pass::Depth => commands += self.record_depth(enc, prep, t, steps, stats),
                 Pass::Screen => {
                     if self.ocean.is_some() || (t.draws_clear(prep) && prep.refracts) {
                         self.targets.copy_depth(enc);
@@ -313,19 +326,74 @@ impl Renderer {
                     self.screen_gpu.encode(enc, &self.indirect);
                 }
                 Pass::Air => self.air.record(enc),
-                Pass::Lit => self.record_lit(enc, prep, t, steps, stats),
-                Pass::Clear => self.record_clear(enc, prep, t, steps, stats),
+                Pass::Lit => commands += self.record_lit(enc, prep, t, steps, stats),
+                Pass::Clear => commands += self.record_clear(enc, prep, t, steps, stats),
                 Pass::History => {
                     self.screen_gpu
                         .encode_history(enc, &self.indirect, &self.exposure_gpu.state)
                 }
             }
         }
+        commands
+    }
+
+    /// Draws `batches`, a stretch of one pass's (their draw arguments one after another), into
+    /// `pass`; with `materials`, binding each one's material (group 1) as it changes. As
+    /// multi-draws (ADR 0047) when on: each run of batches of one material over the same buffers
+    /// is one, the same draws in the same order. Returns the draw commands recorded.
+    fn draw_batches<'a>(
+        &'a self,
+        pass: &mut wgpu::RenderPass<'_>,
+        bound: &mut Bound<'a>,
+        batches: &[crate::Batch],
+        materials: bool,
+    ) -> u32 {
+        let mut material: Option<MaterialHandle> = None;
+        let mut commands = 0;
+        let mut k = 0;
+        while k < batches.len() {
+            let b = &batches[k];
+            if materials && material != Some(b.material) {
+                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
+                material = Some(b.material);
+            }
+            let m = self.mesh_gpu(b.mesh);
+            bound.mesh(pass, m);
+            if self.multi_draw {
+                let mut end = k + 1;
+                while end < batches.len() {
+                    let next = &batches[end];
+                    if (materials && next.material != b.material)
+                        || !same_buffers(self.mesh_gpu(next.mesh), m)
+                    {
+                        break;
+                    }
+                    end += 1;
+                }
+                debug_assert_eq!(
+                    batches[end - 1].draw - b.draw,
+                    (end - k - 1) as u32,
+                    "a pass's batches' draw arguments follow one another"
+                );
+                pass.multi_draw_indexed_indirect(
+                    &self.draw_args,
+                    u64::from(b.draw) * crate::DRAW_ARGS_SIZE,
+                    (end - k) as u32,
+                );
+                k = end;
+            } else {
+                draw(pass, m, b);
+                k += 1;
+            }
+            commands += 1;
+        }
+        commands
     }
 
     /// Records every run of `plan`, each on an encoder of its own, the runs in parallel on the
     /// renderer's pool (or one after another on this thread, to time them alone); returns
-    /// their command buffers in row order, what they drew, and each run's recording time.
+    /// their command buffers in row order, what they drew, the batches' draw commands, and each
+    /// run's recording time.
     pub(crate) fn record_runs(
         &self,
         plan: &Plan,
@@ -334,7 +402,7 @@ impl Renderer {
         t: &PassTargets,
         stats: &mut FrameStats,
         parallel: bool,
-    ) -> (Vec<wgpu::CommandBuffer>, Vec<f64>) {
+    ) -> (Vec<wgpu::CommandBuffer>, u32, Vec<f64>) {
         let record = |run: &Range<usize>| {
             let clock = std::time::Instant::now();
             let mut enc = self
@@ -344,11 +412,11 @@ impl Renderer {
                     label: Some("frame passes"),
                 });
             let mut drawn = FrameStats::default();
-            self.record_run(&mut enc, plan, run.clone(), prep, t, &mut drawn);
+            let commands = self.record_run(&mut enc, plan, run.clone(), prep, t, &mut drawn);
             // wgpu checks and encodes a pass's commands when its encoder is finished: that
             // is most of the work, so it is done here, on this run's thread.
             let cmd = enc.finish();
-            (cmd, drawn, clock.elapsed().as_secs_f64() * 1e3)
+            (cmd, drawn, commands, clock.elapsed().as_secs_f64() * 1e3)
         };
         let recorded = if parallel {
             self.jobs.par_map(runs, 1, record)
@@ -357,12 +425,14 @@ impl Renderer {
         };
         let mut cmds = Vec::with_capacity(recorded.len());
         let mut times = Vec::with_capacity(recorded.len());
-        for (cmd, drawn, ms) in recorded {
+        let mut all = 0;
+        for (cmd, drawn, commands, ms) in recorded {
             stats.add_drawn(&drawn);
             cmds.push(cmd);
+            all += commands;
             times.push(ms);
         }
-        (cmds, times)
+        (cmds, all, times)
     }
 
     /// Cube faces `steps` of the faces due this frame.
@@ -373,7 +443,8 @@ impl Renderer {
         prep: &Prepared,
         steps: Range<usize>,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
+        let mut commands = 0;
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("point shadows"),
             color_attachments: &[],
@@ -398,13 +469,11 @@ impl Renderer {
             pass.set_pipeline(&self.point_shadow_pipeline);
             let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
             pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
-            for b in &prep.faces[k] {
-                let m = self.mesh_gpu(b.mesh);
-                bound.mesh(&mut pass, m);
-                draw(&mut pass, m, b);
-                stats.draw_calls += 1;
-            }
+            let batches = &prep.faces[k];
+            commands += self.draw_batches(&mut pass, &mut bound, batches, false);
+            stats.draw_calls += batches.len() as u32;
         }
+        commands
     }
 
     /// Steps `steps` of sun cascade `c`: its batches, then its skinned casters.
@@ -415,7 +484,7 @@ impl Renderer {
         prep: &Prepared,
         steps: Range<usize>,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
         let batches = &prep.shadow[c];
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("shadow"),
@@ -437,12 +506,9 @@ impl Renderer {
         pass.set_pipeline(&self.shadow_pipeline);
         pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
         let mut bound = Bound::default();
-        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
-            let m = self.mesh_gpu(b.mesh);
-            bound.mesh(&mut pass, m);
-            draw(&mut pass, m, b);
-            stats.draw_calls += 1;
-        }
+        let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
+        let mut commands = self.draw_batches(&mut pass, &mut bound, mine, false);
+        stats.draw_calls += mine.len() as u32;
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.shadow);
             pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
@@ -460,8 +526,10 @@ impl Renderer {
                     b.start..b.start + b.count,
                 );
                 stats.draw_calls += 1;
+                commands += 1;
             }
         }
+        commands
     }
 
     /// Steps `steps` of the depth prepass (opaque depth, the sea mask and the normals for the
@@ -473,7 +541,7 @@ impl Renderer {
         t: &PassTargets,
         steps: Range<usize>,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
         let batches = &prep.main;
         let first = steps.start == 0;
         let colour = |view, clear| {
@@ -523,18 +591,10 @@ impl Renderer {
         });
         pass.set_pipeline(&self.pbr_depth_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
-        let mut material: Option<MaterialHandle> = None;
         let mut bound = Bound::default();
-        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
-            if material != Some(b.material) {
-                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                material = Some(b.material);
-            }
-            let m = self.mesh_gpu(b.mesh);
-            bound.mesh(&mut pass, m);
-            draw(&mut pass, m, b);
-            stats.draw_calls += 1;
-        }
+        let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
+        let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
+        stats.draw_calls += mine.len() as u32;
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.depth);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -550,8 +610,10 @@ impl Renderer {
                     b.start..b.start + b.count,
                 );
                 stats.draw_calls += 1;
+                commands += 1;
             }
         }
+        commands
     }
 
     /// Steps `steps` of the lit pass over the prepass depth: opaque batches, then the
@@ -563,7 +625,7 @@ impl Renderer {
         t: &PassTargets,
         steps: Range<usize>,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
         let batches = &prep.main;
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("main"),
@@ -592,23 +654,12 @@ impl Renderer {
         });
         pass.set_pipeline(&self.pbr_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
-        let mut material: Option<MaterialHandle> = None;
         let mut bound = Bound::default();
-        for b in &batches[steps.start.min(batches.len())..steps.end.min(batches.len())] {
-            if material != Some(b.material) {
-                pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                material = Some(b.material);
-            }
-            let slot = self.mesh_slot(b.mesh);
-            let m = &slot.gpu;
-            bound.mesh(&mut pass, m);
-            draw(&mut pass, m, b);
-            stats.draw_calls += 1;
-            stats.instances += b.count;
-            stats.triangles += slot.triangles as u64 * b.count as u64;
-        }
+        let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
+        let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
+        self.count_drawn(mine, stats);
         if steps.end <= batches.len() {
-            return;
+            return commands;
         }
         if !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.pbr);
@@ -627,6 +678,7 @@ impl Renderer {
                 stats.draw_calls += 1;
                 stats.instances += b.count;
                 stats.triangles += self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
+                commands += 1;
             }
         }
         if self.ocean.is_some() {
@@ -637,6 +689,16 @@ impl Renderer {
         pass.draw(0..3, 0..1);
         if t.sprites && !t.draws_clear(prep) {
             self.record_sprites(&mut pass, stats, false);
+        }
+        commands
+    }
+
+    /// Counts `batches`' draws, instances and triangles.
+    fn count_drawn(&self, batches: &[crate::Batch], stats: &mut FrameStats) {
+        for b in batches {
+            stats.draw_calls += 1;
+            stats.instances += b.count;
+            stats.triangles += self.mesh_slot(b.mesh).triangles as u64 * b.count as u64;
         }
     }
 
@@ -664,7 +726,8 @@ impl Renderer {
         t: &PassTargets,
         steps: Range<usize>,
         stats: &mut FrameStats,
-    ) {
+    ) -> u32 {
+        let mut commands = 0;
         if steps.start == 0 && prep.refracts {
             self.targets.copy_color(enc);
         }
@@ -717,25 +780,16 @@ impl Renderer {
             pass.set_pipeline(&self.clear_pipeline);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.clear_group, &[]);
-            let mut material: Option<MaterialHandle> = None;
             let mut bound = Bound::default();
-            for b in &batches[from..to] {
-                if material != Some(b.material) {
-                    pass.set_bind_group(1, &self.material_gpu(b.material).bind_group, &[]);
-                    material = Some(b.material);
-                }
-                let slot = self.mesh_slot(b.mesh);
-                let m = &slot.gpu;
-                bound.mesh(&mut pass, m);
-                draw(&mut pass, m, b);
-                stats.draw_calls += 1;
-                stats.instances += b.count;
-                stats.triangles += slot.triangles as u64 * b.count as u64;
-            }
+            let mine = &batches[from..to];
+            // Back to front: a multi-draw keeps its draws' order.
+            commands += self.draw_batches(&mut pass, &mut bound, mine, true);
+            self.count_drawn(mine, stats);
         }
         if steps.end > batches.len() + 1 && t.sprites {
             self.record_sprites(&mut pass, stats, true);
         }
+        commands
     }
 }
 
@@ -803,6 +857,7 @@ mod tests {
             material: MaterialHandle(0),
             start: k as u32,
             count: 1,
+            draw: k as u32,
         };
         Prepared {
             main: (0..main).map(batch).collect(),
@@ -833,7 +888,7 @@ mod tests {
             air: true,
         };
         let prep = prepared(5, 2);
-        let plan = Plan::new(&prep, &frame, 1, |a, b| a == b);
+        let plan = Plan::new(&prep, &frame, 1, |a, b| a == b, false);
         let c = Pass::Cascade;
         assert_eq!(
             order(&plan),
@@ -856,7 +911,7 @@ mod tests {
             history: false,
             ..frame
         };
-        let plan = Plan::new(&prep, &unread, 1, |a, b| a == b);
+        let plan = Plan::new(&prep, &unread, 1, |a, b| a == b, false);
         assert_eq!(
             order(&plan)[5..],
             [Pass::Depth, Pass::Screen, Pass::Air, Pass::Lit]
@@ -870,7 +925,7 @@ mod tests {
             air: false,
             ..frame
         };
-        let plan = Plan::new(&prep, &probe_face, 0, |a, b| a == b);
+        let plan = Plan::new(&prep, &probe_face, 0, |a, b| a == b, false);
         assert_eq!(
             order(&plan),
             vec![Pass::Clusters, c(0), Pass::Depth, Pass::Lit]
