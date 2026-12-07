@@ -152,3 +152,7 @@ hold to 16.7 ms.
 (The "after" columns also carry ADR 0045's rooms and 0046's stowage.) Below normal starved the
 ticks: the bots' pool is `Priority::Normal` again. The crowd's p99 was not the profiler's: it is
 23 ms without `SHOAL_PROFILE=passes` too, so the goal (16.7 ms) is still open.
+
+The bots' pool is cut to half the threads (10 of 20 here): the crowd's frames playing went to
+median 14.8 / p99 21.8 ms (two runs), its ticks to median 12.1 / p99 15–17 ms, inside a tick's
+33 ms.
