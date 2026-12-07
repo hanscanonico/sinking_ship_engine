@@ -277,7 +277,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
 
 // The long glow's light in the water and its glitter on it, as shares of what they are.
 const SEA_GLOW_BODY: f32 = 1.0;
-const SEA_GLOW_GLINT: f32 = 1.0;
+const SEA_GLOW_GLINT: f32 = 0.7;
 
 // What the sea at `p` sends the eye (along `v`) of a lit ship's long glow (ADR 0042): its light
 // falling into the water and coming back out in the water's colour (`tint`), past the surface's

@@ -126,3 +126,10 @@ client glue: from outside, only her hull's ports (ADR 0038's `ports_lit`) glowed
   frame with a glow and the rods' shift, and the seascape example's `_night` view was drawn on
   WARP (D3D12's software adapter), which compiles every pipeline through FXC. Every strength is
   a named constant for the lead to tune on the GPU.
+
+## Amendment (2026-12-07, tuned on the GPU)
+
+At `FOG_GLOW_GAIN` 1 her glow lit the whole of the night's 9 km haze: her black hull read beige
+through it and the sky went brown. It is 0.4 now: a halo round her that sets her funnels off
+against it, a blue-black sky over. `SEA_GLOW_GLINT` is 0.7: at 1 her streak down the water
+outshone her own ports.

@@ -175,7 +175,7 @@ pub const FOG_ALBEDO: f32 = 1.0;
 pub const FOG_SUN_GAIN: f32 = 1.0;
 pub const FOG_LAMP_GAIN: f32 = 1.0;
 /// The long glow's light in the fog (`Lighting::glow`, ADR 0042), as a share of what it is.
-pub const FOG_GLOW_GAIN: f32 = 1.0;
+pub const FOG_GLOW_GAIN: f32 = 0.4;
 
 /// The moon's angular radius, radians.
 pub const MOON_RADIUS: f32 = 0.0045;
