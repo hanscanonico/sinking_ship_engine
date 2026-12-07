@@ -252,10 +252,19 @@ fn a_crowded_frame_is_timed() {
         // The noop backend's staging memory is a fresh zeroed allocation, where D3D12 hands
         // out placed memory: the frame and its batching are given without it.
         let staged = r.staged_in.as_secs_f64() * 1e3;
+        // Each phase of the batching on its own, the staging apart from "staged".
+        let mut phases = Vec::new();
+        let mut from = 0.0;
+        for &(name, at) in &r.prepare_marks {
+            let ms = at - from;
+            phases.push((name, if name == "staged" { ms - staged } else { ms }));
+            from = at;
+        }
         (
             stats,
             cpu.as_secs_f64() * 1e3 - staged,
             r.prepared_in.as_secs_f64() * 1e3 - staged,
+            phases,
         )
     };
     // `SHOAL_BENCH_TICK=ms`: a match's tick beside the frames, as in the game, all its bots'
@@ -280,14 +289,21 @@ fn a_crowded_frame_is_timed() {
             frame(&mut r, k);
         }
         let (mut all, mut prep, mut sorted) = (Vec::new(), Vec::new(), Vec::new());
+        let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
         let mut last = FrameStats::default();
         for k in 0..frames {
-            let (stats, ms, prep_ms) = frame(&mut r, k);
+            let (stats, ms, prep_ms, marks) = frame(&mut r, k);
             all.push(ms);
             prep.push(prep_ms);
             // The frames whose list is not last frame's: the eighth and the one after.
             if k % 8 < 2 {
                 sorted.push(prep_ms);
+            }
+            for (name, ms) in marks {
+                match phases.iter_mut().find(|(n, _)| *n == name) {
+                    Some((_, v)) => v.push(ms),
+                    None => phases.push((name, vec![ms])),
+                }
             }
             last = stats;
         }
@@ -308,6 +324,11 @@ fn a_crowded_frame_is_timed() {
             q(&mut prep, 0.9),
             q(&mut sorted, 0.5),
         );
+        let each: Vec<String> = phases
+            .iter_mut()
+            .map(|(name, v)| format!("{name} {:.3}", q(v, 0.5)))
+            .collect();
+        println!("  batching's phases, median ms: {}", each.join(", "));
     }
 }
 

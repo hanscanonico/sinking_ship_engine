@@ -657,7 +657,6 @@ struct SkinBatch {
     count: u32,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Batch {
     mesh: MeshHandle,
     material: MaterialHandle,
@@ -679,6 +678,9 @@ pub struct Renderer {
     /// How long the last frame `render_with` drew took to submit its command buffers and
     /// present (wgpu's checks of the buffers' resources and the backend's submission).
     pub submitted_in: std::time::Duration,
+    /// The last batching's phases (`prepare_instances`), each the ms from its start to the
+    /// phase's end, as `SHOAL_PROFILE=1` prints them: for benches.
+    pub prepare_marks: Vec<(&'static str, f64)>,
     /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
     /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
     /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
@@ -804,8 +806,6 @@ const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
 const MODEL_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
 /// Items one job of the culling works through.
 const SEEN_PER_JOB: usize = 1024;
-/// Places of the batch order one job scans for a pass's batches (ADR 0044).
-const SCANNED_PER_JOB: usize = 8192;
 
 /// Bits of an item's mask beside its passes (bit 0 the camera, bit 1 + c shadow cascade c):
 /// whether it casts at all, whether the camera sees it as a see-through item (which no other
@@ -887,8 +887,6 @@ struct Scratch {
     last_models: Vec<[[f32; 4]; 4]>,
     /// The camera's pass and each cascade's: their places and batches.
     passes: Vec<(Vec<u32>, Vec<Batch>)>,
-    /// The same, a stretch of the batch order at a time: each pass's stretches in order.
-    stretches: Vec<(Vec<u32>, Vec<Batch>)>,
     casters: Vec<u32>,
     /// Last frame's models of the prepass's instances.
     prev: Vec<[[f32; 4]; 4]>,
@@ -921,97 +919,40 @@ fn add_to_batches(
     }
 }
 
-/// What the batch order needs of a list, gathered in one pass over its items (ADR 0044).
+/// A list's meshes and materials in order, hashed: the same list hashes the same, and keeps
+/// last frame's batch order.
+fn list_hash(items: &[DrawItem]) -> u64 {
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
+    for it in items {
+        hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
+            .wrapping_mul(0x0000_0100_0000_01b3);
+    }
+    hash
+}
+
+/// What the batch order needs of a new list (ADR 0044), in one pass over its items.
 struct ListKeys {
-    /// The list's meshes and materials in order, hashed: the same list hashes the same.
-    hash: u64,
     /// Whether every handle is under 2^16.
     narrow: bool,
     /// One more than the highest mesh handle.
     meshes: u32,
 }
 
-/// One pass over `items`: the list's hash and keys, and each item's (material << 16 | mesh)
-/// into `pairs` while the handles are narrow.
+/// The list's keys, and each item's (material << 16 | mesh) into `pairs` (its low 16 bits of
+/// each while the handles are not narrow).
 fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
     pairs.clear();
-    let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
     let (mut wide, mut meshes) = (0u32, 0u32);
-    for it in items {
+    pairs.extend(items.iter().map(|it| {
         let (mesh, material) = (it.mesh.0, it.material.0);
-        hash = (hash ^ ((u64::from(material) << 32) | u64::from(mesh)))
-            .wrapping_mul(0x0000_0100_0000_01b3);
         wide |= (mesh | material) >> 16;
         meshes = meshes.max(mesh + 1);
-        pairs.push((material << 16) | (mesh & 0xffff));
-    }
+        (material << 16) | (mesh & 0xffff)
+    }));
     ListKeys {
-        hash,
         narrow: wide == 0,
         meshes,
     }
-}
-
-/// The camera's pass and each cascade's (bit `p` of an item's mask, `p` 0 the camera's) into
-/// `passes`: each the places of the items it draws, in batch order, and its batches; a shadow
-/// pass's batches then sorted by mesh. Each pass is scanned a stretch of the order at a time,
-/// the stretches side by side (ADR 0044), then laid end to end: a stretch's first batch joins
-/// the one before when they draw the same mesh and material, so the batches are the ones a
-/// scan of the whole order makes.
-fn scan_passes(
-    jobs: &shoal_jobs::JobPool,
-    masks: &[u8],
-    seen: &[Seen],
-    stretches: &mut Vec<(Vec<u32>, Vec<Batch>)>,
-    passes: &mut Vec<(Vec<u32>, Vec<Batch>)>,
-) {
-    let n = masks.len();
-    passes.resize_with(1 + CASCADES, Default::default);
-    let per_pass = n.div_ceil(SCANNED_PER_JOB).max(1);
-    stretches.resize_with((1 + CASCADES) * per_pass, Default::default);
-    jobs.par_chunks_mut(stretches, 1, |j, part| {
-        let (slots, batches) = &mut part[0];
-        slots.clear();
-        batches.clear();
-        let (p, c) = (j / per_pass, j % per_pass);
-        let bit = 1u8 << p;
-        let from = c * SCANNED_PER_JOB;
-        let to = (from + SCANNED_PER_JOB).min(n);
-        for (k, &mask) in masks[from..to].iter().enumerate() {
-            if mask & bit != 0 {
-                let k = from + k;
-                let s = &seen[k];
-                add_to_batches(slots, batches, s.mesh, s.material, k as u32);
-            }
-        }
-    });
-    let parts = &*stretches;
-    jobs.par_chunks_mut(passes, 1, |p, pass| {
-        let (slots, batches) = &mut pass[0];
-        slots.clear();
-        batches.clear();
-        for (part_slots, part_batches) in &parts[p * per_pass..(p + 1) * per_pass] {
-            let base = slots.len() as u32;
-            slots.extend_from_slice(part_slots);
-            let mut rest = part_batches.iter();
-            if let (Some(last), Some(first)) = (batches.last_mut(), part_batches.first()) {
-                if last.mesh == first.mesh && last.material == first.material {
-                    last.count += first.count;
-                    rest.next();
-                }
-            }
-            batches.extend(rest.map(|b| Batch {
-                start: b.start + base,
-                ..*b
-            }));
-        }
-        // A shadow pass draws depth only, so its draws may go in any order: by mesh, the
-        // parts of one `add_mesh_parts` (sharing buffers) follow one another and are bound
-        // once (ADR 0018).
-        if p > 0 {
-            batches.sort_unstable_by_key(|b| b.mesh.0);
-        }
-    });
 }
 
 /// The items' batch order: by material then mesh, the item index breaking ties.
@@ -1948,6 +1889,7 @@ impl Renderer {
             prepared_in: std::time::Duration::ZERO,
             staged_in: std::time::Duration::ZERO,
             submitted_in: std::time::Duration::ZERO,
+            prepare_marks: Vec::new(),
             record_jobs: record_jobs_from_env(),
             surface_config,
             output_format,
@@ -2665,12 +2607,11 @@ impl Renderer {
             .collect();
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
-        // The list read once for its hash and its keys (ADR 0044); sorted only when it is
-        // not last frame's.
-        let keys = list_keys(items, &mut self.scratch.pairs);
-        let hash = keys.hash;
+        let hash = list_hash(items);
         if self.order_cache.0 != hash || self.order_cache.1.len() != items.len() {
+            // A new list: its keys read and radix-sorted (ADR 0044).
             let s = &mut self.scratch;
+            let keys = list_keys(items, &mut s.pairs);
             order_into(items, &keys, &s.pairs, &mut s.sort, &mut self.order_cache.1);
             self.order_cache.0 = hash;
         }
@@ -2731,13 +2672,28 @@ impl Renderer {
         // straight into the upload, at the end.
         scratch.masks.clear();
         scratch.masks.extend(seen.iter().map(|v| v.mask));
-        scan_passes(
-            &self.jobs,
-            &scratch.masks,
-            &scratch.seen,
-            &mut scratch.stretches,
-            &mut scratch.passes,
-        );
+        scratch.passes.resize_with(1 + CASCADES, Default::default);
+        {
+            let (masks, seen) = (&scratch.masks, &scratch.seen);
+            self.jobs.par_chunks_mut(&mut scratch.passes, 1, |p, pass| {
+                let (slots, batches) = &mut pass[0];
+                slots.clear();
+                batches.clear();
+                let bit = 1u8 << p;
+                for (k, &mask) in masks.iter().enumerate() {
+                    if mask & bit != 0 {
+                        let s = &seen[k];
+                        add_to_batches(slots, batches, s.mesh, s.material, k as u32);
+                    }
+                }
+                // A shadow pass draws depth only, so its draws may go in any order: by mesh,
+                // the parts of one `add_mesh_parts` (sharing buffers) follow one another and
+                // are bound once (ADR 0018).
+                if p > 0 {
+                    batches.sort_unstable_by_key(|b| b.mesh.0);
+                }
+            });
+        }
         mark("passes");
         // Cube faces being redrawn this frame: what casts within the light's reach (found
         // once for the six faces of a light) and in the face's frustum, over the casters only.
@@ -2976,6 +2932,8 @@ impl Renderer {
         if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
         }
+        self.prepare_marks.clear();
+        self.prepare_marks.extend_from_slice(&marks);
         Prepared {
             main,
             shadow,
@@ -4008,51 +3966,6 @@ mod tests {
         }
     }
 
-    /// The passes scanned a stretch at a time make the batches a scan of the whole order
-    /// makes (ADR 0044), however the stretches fall on a batch.
-    #[test]
-    fn the_passes_scanned_in_stretches_are_the_whole_scans() {
-        let mut seed = 3u64;
-        let mut rnd = move || {
-            seed ^= seed << 13;
-            seed ^= seed >> 7;
-            seed ^= seed << 17;
-            seed
-        };
-        let pool = shoal_jobs::JobPool::new(5);
-        for n in [0, 1, SCANNED_PER_JOB, 3 * SCANNED_PER_JOB + 17] {
-            // Long runs of one mesh and paint, so that runs cross the stretches' ends.
-            let mut seen = Vec::with_capacity(n);
-            while seen.len() < n {
-                let (mesh, material) = (rnd() % 40, rnd() % 6);
-                for _ in 0..(1 + rnd() % 3000).min((n - seen.len()) as u64) {
-                    seen.push(Seen {
-                        mesh: MeshHandle(mesh as u32),
-                        material: MaterialHandle(material as u32),
-                        mask: if rnd() % 10 == 0 { 0 } else { rnd() as u8 & 31 | 1 },
-                        ..Seen::NONE
-                    });
-                }
-            }
-            let masks: Vec<u8> = seen.iter().map(|s| s.mask).collect();
-            let (mut stretches, mut passes) = (Vec::new(), Vec::new());
-            scan_passes(&pool, &masks, &seen, &mut stretches, &mut passes);
-            for (p, (slots, batches)) in passes.iter().enumerate() {
-                let (mut whole_slots, mut whole) = (Vec::new(), Vec::new());
-                for (k, s) in seen.iter().enumerate() {
-                    if s.mask & (1 << p) != 0 {
-                        add_to_batches(&mut whole_slots, &mut whole, s.mesh, s.material, k as u32);
-                    }
-                }
-                if p > 0 {
-                    whole.sort_unstable_by_key(|b| b.mesh.0);
-                }
-                assert_eq!(slots, &whole_slots, "{n} items, pass {p}");
-                assert_eq!(batches, &whole, "{n} items, pass {p}");
-            }
-        }
-    }
-
     /// A crowd's batch order timed, compared and radix-sorted: run with `cargo test --release
     /// -p shoal_render --lib -- --ignored the_batch_order_is_timed --nocapture`.
     #[test]
@@ -4065,65 +3978,54 @@ mod tests {
             seed ^= seed << 17;
             seed
         };
-        // 64,000 items over 300 paints and 20,000 meshes, in runs of a mesh as a ship lists them.
-        let mut items = Vec::new();
-        while items.len() < 64_000 {
-            let (mesh, material) = ((rnd() % 20_000) as u32, (rnd() % 300) as u32);
-            for _ in 0..1 + rnd() % 8 {
-                items.push(DrawItem::new(
-                    MeshHandle(mesh),
-                    MaterialHandle(material),
-                    Mat4::IDENTITY,
-                ));
+        // 64,000 items over 300 paints and 20,000 meshes: in runs of a mesh and paint (a
+        // fitting placed again and again) as a ship lists them, then each item its own.
+        for longest in [8, 1] {
+            let mut items = Vec::new();
+            while items.len() < 64_000 {
+                let (mesh, material) = ((rnd() % 20_000) as u32, (rnd() % 300) as u32);
+                for _ in 0..1 + rnd() % longest {
+                    items.push(DrawItem::new(
+                        MeshHandle(mesh),
+                        MaterialHandle(material),
+                        Mat4::IDENTITY,
+                    ));
+                }
             }
+            let time = |f: &dyn Fn()| {
+                let mut ms: Vec<f64> = (0..50)
+                    .map(|_| {
+                        let t = std::time::Instant::now();
+                        f();
+                        t.elapsed().as_secs_f64() * 1e3
+                    })
+                    .collect();
+                ms.sort_by(f64::total_cmp);
+                ms[25]
+            };
+            // As it was: the list hashed, then read again for its keys, compared.
+            let before = time(&|| {
+                std::hint::black_box(list_hash(&items));
+                std::hint::black_box(before_order(&items));
+            });
+            let kept = std::cell::RefCell::new(Vec::new());
+            let read = time(&|| {
+                std::hint::black_box(list_hash(&items));
+                std::hint::black_box(list_keys(&items, &mut kept.borrow_mut()).meshes);
+            });
+            let mut pairs = Vec::new();
+            let keys = list_keys(&items, &mut pairs);
+            let sort = std::cell::RefCell::new((SortScratch::default(), Vec::new()));
+            let sorted = time(&|| {
+                let (scratch, order) = &mut *sort.borrow_mut();
+                order_into(&items, &keys, &pairs, scratch, order);
+            });
+            assert_eq!(batch_order(&items), before_order(&items));
+            println!(
+                "{} items in runs of 1 to {longest}, median of 50: before (hashed, keyed, compared) {before:.3} ms; now hashed and keyed {read:.3} ms + radix-sorted {sorted:.3} ms",
+                items.len()
+            );
         }
-        let time = |f: &dyn Fn() -> Vec<u32>| {
-            let mut ms: Vec<f64> = (0..50)
-                .map(|_| {
-                    let t = std::time::Instant::now();
-                    std::hint::black_box(f());
-                    t.elapsed().as_secs_f64() * 1e3
-                })
-                .collect();
-            ms.sort_by(f64::total_cmp);
-            ms[25]
-        };
-        // As it was: the list hashed, then read again for its keys, compared.
-        let before = time(&|| {
-            let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
-            for it in &items {
-                hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
-                    .wrapping_mul(0x0000_0100_0000_01b3);
-            }
-            std::hint::black_box(hash);
-            let mut keys: Vec<u64> = items
-                .iter()
-                .enumerate()
-                .map(|(i, it)| {
-                    (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
-                })
-                .collect();
-            keys.sort_unstable();
-            keys.iter().map(|k| *k as u32).collect()
-        });
-        let mut pairs = Vec::new();
-        let kept = std::cell::RefCell::new(Vec::new());
-        let read = time(&|| {
-            std::hint::black_box(list_keys(&items, &mut kept.borrow_mut()).hash);
-            Vec::new()
-        });
-        let keys = list_keys(&items, &mut pairs);
-        let sort = std::cell::RefCell::new((SortScratch::default(), Vec::new()));
-        let sorted = time(&|| {
-            let (scratch, order) = &mut *sort.borrow_mut();
-            order_into(&items, &keys, &pairs, scratch, order);
-            Vec::new()
-        });
-        assert_eq!(batch_order(&items), before_order(&items));
-        println!(
-            "{} items, median of 50: before (hashed, keyed, compared) {before:.3} ms; now read {read:.3} ms + radix-sorted {sorted:.3} ms",
-            items.len()
-        );
     }
 
     /// The batch order as it was sorted before ADR 0044.
