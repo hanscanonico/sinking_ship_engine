@@ -1,8 +1,8 @@
 // The fog over the eye's frustum (ADR 0035): the height fog over the sea lit by the sun past the
 // shadow cascades and the clouds (shafts through her rigging and her smoke), by the sky's light
-// from every side and by the lamps of the open air, put into froxels (`inject`); then each column
-// blurred a little across and added up from the eye (`integrate`) into what fog_lit and
-// sky_fogged read. Joined after common.wgsl and lights.wgsl. Lit values are pre-exposed (the
+// from every side, by the lamps of the open air and by a lit ship's long glow (ADR 0042), put
+// into froxels (`inject`); then each column blurred a little across and added up from the eye
+// (`integrate`) into what fog_lit and sky_fogged read. Joined after common.wgsl and lights.wgsl. Lit values are pre-exposed (the
 // lamps' glow and the sun's forward glare would overflow a half float in nits).
 
 @group(0) @binding(2) var shadow_map: texture_depth_2d_array;
@@ -119,6 +119,13 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     // The sky from every side: its mean radiance (the SH's first band).
     light += air_sh[0].rgb * (0.282095 / PI);
     light += fog_lamps(uv * g.screen.xy, z, p, to_eye) * air.fog_light.w;
+    // The long glow of a lit ship (ADR 0042): its light along it, through the phase toward its
+    // nearest point.
+    if (glow_on()) {
+        let toward = normalize(glow_nearest(p) - p + vec3<f32>(0.0, 1e-4, 0.0));
+        let phase = cloud_hg(dot(toward, ray.xyz), air.fog_light.x);
+        light += glow_fluence(p) * (phase * air.glow_to.w);
+    }
     let scatter = density * air.fog_light.y;
     textureStore(fog_scatter_out, id, vec4<f32>(light * (scatter * pre_exposure()), density));
 }

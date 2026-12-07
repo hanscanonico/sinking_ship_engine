@@ -109,6 +109,10 @@ const CLOUD_MS_ECCENTRICITY: f32 = 0.5;
 // The sun's light in the layer and the sky's on its underside, as shares of what they are.
 const CLOUD_SUN_GAIN: f32 = 1.0;
 const CLOUD_SKY_GAIN: f32 = 1.0;
+// The long glow's light on the layer's underside (a lit ship under a cloud, ADR 0042), as a
+// share of what it is; and how much of it the cloud sends back down.
+const CLOUD_GLOW_GAIN: f32 = 1.0;
+const CLOUD_GLOW_ALBEDO: f32 = 0.8;
 
 // The width of the layer's largest octave, metres.
 const CLOUD_SCALE: f32 = 1700.0;
@@ -246,7 +250,12 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     // The sky above lights its underside, less where it is thickest, and whiter for the cloud.
     var sky = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)) / PI;
     sky = mix(sky, vec3<f32>(dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.4) * mix(1.0, 0.45, d);
-    let light = sun_light * scattered * powder + sky * CLOUD_SKY_GAIN;
+    var light = sun_light * scattered * powder + sky * CLOUD_SKY_GAIN;
+    // A lit ship under it lights its underside, the thinner more through it.
+    if (glow_on()) {
+        let under = glow_fluence(vec3<f32>(hit.x, g.clouds.z, hit.y));
+        light += under * (CLOUD_GLOW_GAIN * CLOUD_GLOW_ALBEDO / PI);
+    }
     return vec4<f32>(light * alpha, 1.0 - alpha);
 }
 
@@ -257,10 +266,14 @@ fn sky_with_clouds(dir: vec3<f32>) -> vec3<f32> {
 }
 
 // The sky and its clouds as a rough mirror sees them: its slopes spread the reflected rays about
-// `spread` radians, so the clouds in it are as blurred as that, not drawn sharp.
+// `spread` radians, so the clouds in it are as blurred as that, not drawn sharp. The night's
+// stars and Milky Way are in it behind the clouds (ADR 0042), each star no wider than
+// STAR_MOST_WIDE: a rippled mirror breaks a star into glints, it does not smear it out; nothing
+// by day.
 fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
     let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);
-    return sky_radiance(dir) * c.a + c.rgb;
+    let stars = night_stars(dir, cloud_pixel() + spread) * STAR_MIRRORED;
+    return (sky_radiance(dir) + stars) * c.a + c.rgb;
 }
 
 // How much of the sun reaches `p` (world, under the layer) past the clouds: their shadow, large
@@ -357,6 +370,9 @@ struct Air {
     moon_look: vec4<f32>,   // x = its angular radius
     volume: vec4<f32>,      // x = fog near, y = fog far, z = aerial perspective far (m), w = fog slices
     fog_light: vec4<f32>,   // x = the fog's phase asymmetry, y = its albedo, z = the sun's gain in it, w = the lamps'
+    glow_from: vec4<f32>,   // the long glow (ADR 0042): xyz one end, w how near it lights (m)
+    glow_to: vec4<f32>,     // xyz its other end, w its gain in the fog
+    glow_light: vec4<f32>,  // rgb its candela a metre of its length, w 1 when there is one
 };
 @group(0) @binding(22) var<uniform> air: Air;
 @group(0) @binding(23) var air_transmittance: texture_2d<f32>;
@@ -593,6 +609,11 @@ const STAR_LUX_MAG0: f32 = 2.54e-6;
 // A star's width (its Gaussian's deviation), pixels; and how much it twinkles.
 const STAR_PX: f32 = 0.7;
 const STAR_TWINKLE: f32 = 0.35;
+// The widest a star is drawn (its Gaussian's deviation), radians: about half a cell, so the
+// 3 x 3 cells searched hold all of it. A mirror's spread wider than this is the ripples'.
+const STAR_MOST_WIDE: f32 = 0.002;
+// How much of the stars a mirror shows (the sea's and the panes', with their Fresnel), a share.
+const STAR_MIRRORED: f32 = 1.0;
 // The Milky Way at its brightest away from its bulge, nits; and its pole, in the world.
 const MILKY_WAY_NITS: f32 = 0.0003;
 const MILKY_WAY_POLE: vec3<f32> = vec3<f32>(0.36, 0.55, -0.75);
@@ -651,7 +672,7 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
         uv = dir.xy / a.z;
     }
     let base = floor((uv * 0.5 + 0.5) * STAR_CELLS);
-    let sigma = max(pixel * STAR_PX, 1e-5);
+    let sigma = clamp(pixel * STAR_PX, 1e-5, STAR_MOST_WIDE);
     let cells = 6.0 * STAR_CELLS * STAR_CELLS;
     var light = vec3<f32>(0.0);
     for (var dy = -1; dy <= 1; dy = dy + 1) {
@@ -676,4 +697,37 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
     }
     let r = air_eye_r();
     return (light + milky_way(dir)) * shown * air_t(r, max(dir.y, air_horizon_mu(r) + 1e-4));
+}
+
+// ---- The long glow (ADR 0042) -------------------------------------------------------------------
+// A line of light standing over the sea from `air.glow_from.xyz` to `air.glow_to.xyz`, sending
+// `air.glow_light.rgb` candela a metre of it every way, no nearer than `air.glow_from.w` metres:
+// a lit ship's ports, windows and deck lamps seen as one (`Lighting::glow`). It lights the fog
+// round it (fog_volume.wgsl), the sea under it (ocean.wgsl) and the clouds over it
+// (`cloud_layer`). None where `air.glow_light.w` is 0.
+
+fn glow_on() -> bool {
+    return air.glow_light.w > 0.5;
+}
+
+// The light reaching `p` from every way along the line (lux, rgb): each metre's candela over
+// its distance squared, summed along it in closed form (never nearer than its reach).
+fn glow_fluence(p: vec3<f32>) -> vec3<f32> {
+    let a = air.glow_from.xyz;
+    let ab = air.glow_to.xyz - a;
+    let len = max(length(ab), 1e-3);
+    let along = ab / len;
+    let ap = p - a;
+    let t = dot(ap, along);
+    let near = air.glow_from.w;
+    let d = sqrt(max(dot(ap, ap) - t * t, 0.0) + near * near);
+    return air.glow_light.rgb * ((atan((len - t) / d) + atan(t / d)) / d);
+}
+
+// The point of the line nearest `p`.
+fn glow_nearest(p: vec3<f32>) -> vec3<f32> {
+    let a = air.glow_from.xyz;
+    let ab = air.glow_to.xyz - a;
+    let t = clamp(dot(p - a, ab) / max(dot(ab, ab), 1e-6), 0.0, 1.0);
+    return a + ab * t;
 }

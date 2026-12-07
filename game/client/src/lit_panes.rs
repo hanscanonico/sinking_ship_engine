@@ -1,0 +1,158 @@
+//! Her lit panes (C3's LitPanes, its client glue): the panes `port_fittings` sets down apart a
+//! hair proud of her dark glass where a room of hers lies behind them, one group to a cell, each
+//! drawn while the pose has its cell lit and glowing as its room's walls do
+//! (`drawing::lit_panes::light`), and hidden once its water or the sea stands at its lowest
+//! pane. Three materials serve them all, one to a power (her generator's, her emergency's, none:
+//! the day's light in the room alone), written again only when the day or her mains change
+//! their glow (ADR 0042: at night her mains fail at the end of her sinking, `dusk::mains`).
+
+use crate::fitted::Gathered;
+use drawing::lit_panes;
+use glam::{Mat4, Vec3};
+use shoal_render::{DrawItem, MaterialDesc, MaterialHandle, Renderer};
+use sim::ship_pose::ShipPose;
+use sim::sinking::ship_power::Power;
+use std::collections::BTreeMap;
+
+/// A change of a glow, in nits, too small to write the panes' materials again for.
+pub const SETTLED: f32 = 0.05;
+
+/// One cell's lit panes: their items in her ship space, the cell, and the lowest pane's place.
+struct Group {
+    items: Vec<DrawItem>,
+    cell: i32,
+    lowest: Vec3,
+}
+
+pub struct LitPanesView {
+    groups: Vec<Group>,
+    /// Her generator's, her emergency's and the day's alone, in `Power`'s order backwards.
+    materials: [MaterialHandle; 3],
+    base: MaterialDesc,
+    /// The glows last written, in the materials' order; none before the first.
+    written: Option<[Vec3; 3]>,
+}
+
+/// The lowest point of what a gathering places (its instances' places, its baked corners), in
+/// her ship space; and of what it set down apart in turn.
+fn lowest(gathered: &Gathered) -> Option<Vec3> {
+    let placed = gathered
+        .instances
+        .iter()
+        .map(|instance| instance.place.w_axis.truncate());
+    let baked = gathered
+        .chunks
+        .values()
+        .flat_map(|chunk| chunk.vertices.iter().map(|v| Vec3::from(v.pos)));
+    let deeper = gathered.aparts.values().filter_map(lowest);
+    placed
+        .chain(baked)
+        .chain(deeper)
+        .min_by(|a, b| a.y.total_cmp(&b.y))
+}
+
+impl LitPanesView {
+    /// Her lit panes from what her fittings set down apart (`fitted::Fitted::aparts`, uploaded)
+    /// and what gathered them, drawn in `lamplit` (the kit's Finish::Lamplit) made three ways.
+    pub fn new(
+        r: &mut Renderer,
+        aparts: &BTreeMap<String, Vec<DrawItem>>,
+        gathered: &Gathered,
+        lamplit: MaterialHandle,
+    ) -> LitPanesView {
+        let mut groups = Vec::new();
+        for (name, items) in aparts {
+            let (Some(cell), Some(gathering)) =
+                (lit_panes::cell_of(name), gathered.aparts.get(name))
+            else {
+                continue;
+            };
+            let Some(lowest) = lowest(gathering) else {
+                continue;
+            };
+            if items.is_empty() {
+                continue;
+            }
+            groups.push(Group {
+                items: items.clone(),
+                cell,
+                lowest,
+            });
+        }
+        let base = r.material_desc(lamplit).clone();
+        let dark = MaterialDesc {
+            emissive: Vec3::ZERO,
+            ..base.clone()
+        };
+        let materials = [
+            r.add_material(&dark),
+            r.add_material(&dark),
+            r.add_material(&dark),
+        ];
+        LitPanesView {
+            groups,
+            materials,
+            base,
+            written: None,
+        }
+    }
+
+    pub fn count(&self) -> usize {
+        self.groups.len()
+    }
+
+    /// Lights the panes' materials for a sun so high (degrees) and her mains at `mains` of their
+    /// light (1 but at the end of a night's sinking), when their glow has changed.
+    pub fn light(&mut self, r: &mut Renderer, sun_degrees: f32, mains: f32) {
+        let day = drawing::window_daylight::nits(sun_degrees);
+        let glow = lit_panes::glow(day) * mains.clamp(0.0, 1.0);
+        let day_glow = lit_panes::day_glow(day);
+        let filament = shoal_render::kelvin(drawing::ship_lamps::KELVIN);
+        let glows = [Power::Main, Power::Emergency, Power::Dark]
+            .map(|power| lit_panes::light(power, false, glow, day_glow, filament));
+        let settled = self.written.is_some_and(|written| {
+            written
+                .iter()
+                .zip(&glows)
+                .all(|(a, b)| (*a - *b).abs().max_element() < SETTLED)
+        });
+        if settled {
+            return;
+        }
+        self.written = Some(glows);
+        for (material, glow) in self.materials.iter().zip(glows) {
+            let desc = MaterialDesc {
+                emissive: glow,
+                ..self.base.clone()
+            };
+            r.update_material(*material, &desc);
+        }
+    }
+
+    /// Her lit panes drawn under a pose, each group on the piece of her its lowest pane is on
+    /// (`piece`, by x along her), in its power's glow; none flooded, and none glowing nothing.
+    pub fn drawn(&self, pose: &ShipPose, piece: impl Fn(f32) -> Mat4, items: &mut Vec<DrawItem>) {
+        let Some(written) = self.written else {
+            return;
+        };
+        for group in &self.groups {
+            let at = drawing::axes::to_sim(group.lowest);
+            let power = lit_panes::power_of(pose, group.cell, at);
+            let tier = match power {
+                Power::Main => 0,
+                Power::Emergency => 1,
+                Power::Dark if lit_panes::flooded(pose, group.cell, at) => continue,
+                Power::Dark => 2,
+            };
+            if written[tier].max_element() <= 0.0 {
+                continue;
+            }
+            let on = piece(group.lowest.x);
+            items.extend(group.items.iter().map(|item| DrawItem {
+                transform: on * item.transform,
+                material: self.materials[tier],
+                ..*item
+            }));
+        }
+    }
+}

@@ -23,6 +23,7 @@ mod audio;
 mod bindings;
 mod body;
 mod daylight;
+mod deck_lamps;
 mod dry;
 mod far;
 mod figure_shading;
@@ -31,9 +32,11 @@ mod flow;
 mod hud;
 mod kit;
 mod lamps;
+mod lit_panes;
 mod match_loop;
 mod menu_view;
 mod menus;
+mod night;
 mod overlay;
 mod paints;
 mod people;
@@ -88,6 +91,18 @@ struct Play {
     figures: Option<view::Figures>,
     lamps: Option<lamps::Lamps>,
     daylight: Option<daylight::Daylight>,
+    /// Her panes glowing as her rooms behind them are lit, and the lights on her open decks.
+    lit_panes: Option<lit_panes::LitPanesView>,
+    deck_lamps: Option<deck_lamps::DeckLamps>,
+    /// Her glow's line at night (ADR 0042), in her ship space.
+    glow_line: Option<night::GlowLine>,
+    /// Whether her lit panes, her deck lights and the night's glow and exposure are shown: every
+    /// frame of the window; a shot's only with `--time` argued, so the looks' others stand.
+    lit_shown: bool,
+    /// The share of their light her mains give this frame (`drawing::dusk::mains`).
+    mains: f32,
+    /// The time of day argued (`--time=`), over the settings'.
+    time_argued: Option<drawing::dusk::TimeOfDay>,
     overlay: Option<overlay::Overlay>,
     /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
     audio: Option<audio::MatchAudio>,
@@ -310,6 +325,9 @@ impl Play {
                 _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items),
             }
         }
+        if self.lit_shown {
+            self.lit_and_lamps(ship, &mut items);
+        }
         self.swing(ship, &mut items);
         if let (Some(game), Some(figures)) = (&self.game, &self.figures) {
             let hidden = self.eyes();
@@ -318,6 +336,25 @@ impl Play {
             }
         }
         items
+    }
+
+    /// Her lit panes and her deck lights drawn, each on the piece of her it stands on; under
+    /// her pose, or before a match her resting on her waterline.
+    fn lit_and_lamps(&self, ship: Mat4, items: &mut Vec<DrawItem>) {
+        let alpha = self.alpha;
+        let piece = |x: f32| match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
+            _ => ship,
+        };
+        if let Some(lamps) = &self.deck_lamps {
+            lamps.drawn(piece, self.mains, items);
+        }
+        if let Some(panes) = &self.lit_panes {
+            match &self.game {
+                Some(game) => panes.drawn(&game.now.pose, piece, items),
+                None => panes.drawn(&resting(&self.config.ship), piece, items),
+            }
+        }
     }
 
     /// Her fittings that swing on hinges, swung on to the time drawn and drawn, each on the
@@ -387,6 +424,9 @@ impl Play {
         if let (Some(daylight), Some(game)) = (&self.daylight, &self.game) {
             lights.extend(daylight.lights(&game.now.pose, ship, piece, &self.camera, self.sun));
         }
+        if let (Some(deck), true) = (&self.deck_lamps, self.lit_shown) {
+            lights.extend(deck.lights(piece, &self.camera, self.mains));
+        }
         lights
     }
 
@@ -428,6 +468,10 @@ impl Play {
             self.sky.nudge_by(nudge, tick, end, length);
         }
         (self.light, self.sun) = self.sky.lighting(tick, end, length);
+        self.mains = drawing::dusk::mains(self.sky.time, tick, end);
+        if let Some(lamps) = &mut self.lamps {
+            lamps.set_mains(self.mains);
+        }
     }
 
     /// Her shell's ports lit as her lamps are and the day has gone: her shell's two materials
@@ -437,12 +481,16 @@ impl Play {
         let Some(paints) = &self.paints else {
             return;
         };
+        self.lit_shown = true;
+        if let Some(panes) = &mut self.lit_panes {
+            panes.light(r, self.sun, self.mains);
+        }
         let lit = paints::ports_lit(
             self.sun,
             self.game
                 .as_ref()
                 .map_or(&[][..], |game| &game.now.pose.lit[..]),
-        );
+        ) * self.mains;
         if (lit - self.ports_lit).abs() < paints::PORTS_SETTLED {
             return;
         }
@@ -464,10 +512,39 @@ impl Play {
 
     /// Her lamps on a tick of her match.
     fn light_lamps(&mut self) {
-        if let (Some(game), Some(lamps)) = (&self.game, &mut self.lamps) {
+        if let Some(game) = &self.game {
             let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
-            lamps.tick(&game.now.pose, seconds);
+            if let Some(lamps) = &mut self.lamps {
+                lamps.tick(&game.now.pose, seconds);
+            }
+            if let Some(deck) = &mut self.deck_lamps {
+                deck.tick(&game.now.pose, seconds);
+            }
         }
+    }
+
+    /// The night's exposure and her glow over the sea (ADR 0042): the time of day's exposure
+    /// range, and at night her glow's line lit by the share of her rooms her lamps light and
+    /// her mains; none by day.
+    fn light_night(&mut self, r: &mut Renderer) {
+        r.exposure = applied::exposure(self.sky.time);
+        if self.sky.time != drawing::dusk::TimeOfDay::Night {
+            return;
+        }
+        let ship = self.ship_matrix();
+        let alpha = self.alpha;
+        let piece = |x: f32| match (&self.sinking, &self.game) {
+            (Some(view), Some(game)) => view.matrix_along(&game.then, &game.now, alpha, x),
+            _ => ship,
+        };
+        let line = self.glow_line.and_then(|line| line.placed(piece));
+        let lit = paints::ports_lit(
+            self.sun,
+            self.game
+                .as_ref()
+                .map_or(&[][..], |game| &game.now.pose.lit[..]),
+        ) * self.mains;
+        night::glow(&mut self.light, line, lit);
     }
 }
 
@@ -671,6 +748,7 @@ impl Game for Play {
         }
         self.seen_from = Some(from);
         self.light_ports(r);
+        self.light_night(r);
         // The sea's time set before her sinking is shown: the wreckage afloat rides it.
         r.time = ctx.time as f32;
         let mut grains = Vec::new();
@@ -834,10 +912,22 @@ impl Play {
             self.ports_lit = -1.0;
             self.body = ship_items(r, &self.config.ship, &paints);
             let lamps = plan_lamps(&self.config.ship);
-            let (fittings, hinged, (pendants, hung), daylight, lit_with_her_ports) =
+            let (fittings, hinged, (pendants, hung), daylight, lit_with_her_ports, panes) =
                 fittings(r, &self.config, &self.pool, &lamps);
             self.lit_with_her_ports = lit_with_her_ports;
             self.fittings = Some(far::FarFittings::of(r, fittings));
+            println!("{} cells' panes glow as they are lit", panes.count());
+            self.lit_panes = Some(panes);
+            let mut deck = deck_lamps::DeckLamps::new(
+                r,
+                &self.config.ship,
+                self.config.rules.railing_height,
+            );
+            // Lit as she rests, before any match.
+            deck.tick(&resting(&self.config.ship), 0.0);
+            println!("{} lights on her open decks", deck.count());
+            self.deck_lamps = Some(deck);
+            self.glow_line = night::GlowLine::of(&self.config.ship);
             self.swinging = Some(swinging::Swinging::new(hinged).with_lamps(pendants, hung));
             self.daylight = Some(daylight);
             self.lamps = Some(lamps);
@@ -925,7 +1015,7 @@ impl Play {
                         continue;
                     };
                     self.camera.fov_y = settings.fov_deg.to_radians();
-                    self.sky.time = settings.time_of_day();
+                    self.sky.time = self.time_argued.unwrap_or(settings.time_of_day());
                     self.light_sky(0.0);
                     if let Some(audio) = &mut self.audio {
                         audio.set_volumes(&settings);
@@ -1003,6 +1093,7 @@ fn fittings(
     ),
     daylight::Daylight,
     Vec<(shoal_render::MaterialHandle, Vec3)>,
+    lit_panes::LitPanesView,
 ) {
     let t = std::time::Instant::now();
     let kit = kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
@@ -1028,13 +1119,39 @@ fn fittings(
     );
     let daylight = daylight::Daylight::new(gathered.panes.clone());
     println!("{} panes let the day in", daylight.count());
+    let lamplit = gpu.material(drawing::paint::Finish::Lamplit, false);
+    let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, &gathered, lamplit);
     (
         fitted.items,
         fitted.hinged,
         hanging,
         daylight,
         gpu.lit_with_her_ports(),
+        panes,
     )
+}
+
+/// Her pose resting on her waterline, before any match: lit throughout, dry.
+fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
+    sim::ship_pose::ShipPose::new(
+        0.0,
+        0.0,
+        0.0,
+        sim::transform3d::Transform3D::new(
+            sim::basis::Basis::IDENTITY,
+            sim::Vec3::new(0.0, -waterline(layout) as f64, 0.0),
+        ),
+    )
+}
+
+/// The time of day argued on the command line, `--time=night` or `--time night`.
+fn time_argued(args: &[String]) -> Option<drawing::dusk::TimeOfDay> {
+    let at = args.iter().position(|a| a == "--time" || a.starts_with("--time="))?;
+    let value = match args[at].strip_prefix("--time=") {
+        Some(value) => value,
+        None => args.get(at + 1)?.as_str(),
+    };
+    drawing::dusk::parse(Some(value))
 }
 
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
@@ -1143,6 +1260,12 @@ fn main() {
         figures: None,
         lamps: None,
         daylight: None,
+        lit_panes: None,
+        deck_lamps: None,
+        glow_line: None,
+        lit_shown: false,
+        mains: 1.0,
+        time_argued: time_argued(&args),
         overlay: None,
         audio: None,
         people: None,
@@ -1156,7 +1279,10 @@ fn main() {
         seen_from: None,
         alpha: 0.0,
         sun,
-        sky: applied::Sun::new(drawing::dusk::TimeOfDay::Afternoon, sun_argued),
+        sky: applied::Sun::new(
+            time_argued(&args).unwrap_or(drawing::dusk::TimeOfDay::Afternoon),
+            sun_argued,
+        ),
         hud_timer: 0.0,
         frames: 0,
         flow: None,
@@ -1220,6 +1346,13 @@ fn main() {
                 .any(|flag| args.iter().any(|a| a == flag));
             play.game = Some(Shown::of(&game));
             play.light_lamps();
+        }
+        if play.time_argued.is_some() {
+            // The time of day's sky, her lit panes, her deck lights, her ports, and at night
+            // her glow and the night's exposure (the shots without `--time` keep their 20°).
+            play.light_sky(0.0);
+            play.light_ports(&mut r);
+            play.light_night(&mut r);
         }
         play.follow();
         if let (Some(seat), Some(game)) = (

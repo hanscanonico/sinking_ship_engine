@@ -77,6 +77,8 @@ fn a_change_is_kept_to_its_range_and_asks_to_be_applied() {
     assert_eq!(settings.max_fps, 144);
     menu.input(&mut settings, SettingsInput::List(Setting::TimeOfDay, 1));
     assert_eq!(settings.time_of_day, "dusk");
+    menu.input(&mut settings, SettingsInput::List(Setting::TimeOfDay, 2));
+    assert_eq!(settings.time_of_day, "night");
     assert_eq!(
         menu.input(&mut settings, SettingsInput::List(Setting::Language, 1)),
         Some(SettingsAction::UseLanguage("fr".into()))

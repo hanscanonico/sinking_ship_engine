@@ -243,6 +243,10 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // (the body's all but its ambient).
     let shade = 1.0 - cloud_sun_shadow(i.world);
     col -= (spec + body_sun * (1.0 - fresnel)) * shade;
+    // A lit ship's long glow (ADR 0042): its light in the water and its glitter on it.
+    if (glow_on()) {
+        col += sea_glow(i.world, n, v, alpha, tint, fresnel);
+    }
 
     // Foam lying on the sea in patches: pale water under it, and its surface foam.
     let lying = patch_foam(i.rest);
@@ -269,6 +273,52 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
         }
     }
     return hdr_out(col);
+}
+
+// The long glow's light in the water and its glitter on it, as shares of what they are.
+const SEA_GLOW_BODY: f32 = 1.0;
+const SEA_GLOW_GLINT: f32 = 1.0;
+
+// What the sea at `p` sends the eye (along `v`) of a lit ship's long glow (ADR 0042): its light
+// falling into the water and coming back out in the water's colour (`tint`), past the surface's
+// Fresnel; and its glitter, GGX over the sea's roughness `alpha` from the point of the line
+// nearest the mirrored ray (Karis's tube light), the lobe widened by the line's reach and then
+// by its length as the water sees it, each normalised by as much. The glitter is a streak down
+// the water under each stretch of her, as long as the waves are rough.
+fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32>, fresnel: f32) -> vec3<f32> {
+    let to_near = glow_nearest(p) - p;
+    let falling = glow_fluence(p) * max(dot(n, normalize(to_near + vec3<f32>(0.0, 1e-4, 0.0))), 0.0);
+    let body = tint * falling * ((1.0 - fresnel) / PI) * SEA_GLOW_BODY;
+
+    let a = air.glow_from.xyz - p;
+    let ab = air.glow_to.xyz - air.glow_from.xyz;
+    let len = max(length(ab), 1e-3);
+    let r = reflect(-v, n);
+    let r_ab = dot(r, ab);
+    let t = clamp((dot(r, a) * r_ab - dot(a, ab)) / max(dot(ab, ab) - r_ab * r_ab, 1e-6), 0.0, 1.0);
+    let to_l = a + ab * t;
+    let d2 = max(dot(to_l, to_l), 1e-4);
+    let dist = sqrt(d2);
+    let l = to_l / dist;
+    let nl = dot(n, l);
+    if (nl <= 0.0) { return body; }
+    let nv = max(dot(n, v), 1e-3);
+    let h = normalize(v + l);
+    let nh = max(dot(n, h), 0.0);
+    let vh = max(dot(v, h), 0.0);
+    let a_near = min(alpha + air.glow_from.w / (2.0 * dist), 1.0);
+    let across = dot(ab / len, l);
+    let seen = len * sqrt(max(1.0 - across * across, 0.0));
+    let a_long = min(a_near + seen / (2.0 * dist), 1.0);
+    let norm = (alpha / a_near) * (alpha / a_near) * (a_near / a_long);
+    let a2 = a_near * a_near;
+    let dd = nh * nh * (a2 - 1.0) + 1.0;
+    let ggx = a2 / (PI * dd * dd);
+    let s2 = alpha * alpha;
+    let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - s2) + s2) + nv * sqrt(nl * nl * (1.0 - s2) + s2) + 1e-5);
+    let f = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
+    let candela = air.glow_light.rgb * len;
+    return body + candela * (ggx * norm * vis * f * nl / d2 * SEA_GLOW_GLINT);
 }
 
 // How strong the lying foam is at a point of the sea: surface (x) and deep (y).

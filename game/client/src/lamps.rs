@@ -9,6 +9,10 @@
 //! its bulb and its downlight thrown the way it hangs, and its kept shadow is drawn again once
 //! its light has swung SWAY_REDRAW off where it was drawn from, SWAYED_A_FRAME of them a frame.
 //! The rest are lit where ShipLamps plans them, with no fitting drawn.
+//!
+//! At the end of a night's sinking her mains fail (`drawing::dusk::mains`, ADR 0042): every
+//! lamp gives that share of its light, and its glass glows as on her emergency power while they
+//! sag past MAINS_DIM, and goes dark once they are out (`mains_power`).
 
 use crate::kit::{KitGpu, ModelKit, PieceKey};
 use crate::swinging::LampItem;
@@ -23,6 +27,7 @@ use shoal_render::{
 };
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::sinking::ship_power::Power;
 use std::f32::consts::PI;
 use std::sync::Arc;
 
@@ -32,12 +37,29 @@ use std::sync::Arc;
 pub const SWAY_REDRAW: f32 = 0.02;
 pub const SWAYED_A_FRAME: usize = 2;
 
+/// Under this share of her mains' light a lamp's glass glows as on her emergency power.
+pub const MAINS_DIM: f32 = 0.4;
+
+/// The power a lamp's glass is shown on under her mains at `mains` of their light: its own, no
+/// more than her emergency's while they sag under MAINS_DIM, none once they are out.
+pub fn mains_power(power: Power, mains: f32) -> Power {
+    if mains <= 0.0 {
+        Power::Dark
+    } else if mains < MAINS_DIM {
+        power.min(Power::Emergency)
+    } else {
+        power
+    }
+}
+
 pub struct Lamps {
     lamps: ShipLamps,
     /// Per lamp, where its light was (in the space of the piece it hangs on) when its kept
     /// shadow was last drawn, and that shadow's version.
     drawn_from: Vec<Vec3>,
     drawn_version: Vec<u64>,
+    /// The share of their light her mains give (1 but at the end of a night's sinking).
+    mains: f32,
 }
 
 fn sim(v: Vec3) -> sim::Vec3 {
@@ -66,6 +88,7 @@ impl Lamps {
             lamps,
             drawn_from: vec![Vec3::ZERO; count],
             drawn_version: vec![0; count],
+            mains: 1.0,
         }
     }
 
@@ -73,9 +96,15 @@ impl Lamps {
         self.lamps.count()
     }
 
-    /// The power a lamp is shown on now, flickering as it fails: `Power`'s number.
+    /// The power a lamp is shown on now, flickering as it fails, and as her mains give:
+    /// `Power`'s number.
     pub fn glow(&self, index: usize) -> usize {
-        self.lamps.power(index) as usize
+        mains_power(self.lamps.power(index), self.mains) as usize
+    }
+
+    /// The share of their light her mains give now (`drawing::dusk::mains`).
+    pub fn set_mains(&mut self, mains: f32) {
+        self.mains = mains.clamp(0.0, 1.0);
     }
 
     /// A tick of her match: which lamps her power still lights.
@@ -174,8 +203,9 @@ impl Lamps {
             .normalize_or_zero();
         let (_, turn, _) = ship.to_scale_rotation_translation();
         self.lamps.shade(sim(eye), sim(facing), turn);
+        let mains = self.mains;
         let lit: Vec<(usize, Vec3, Quat, Mat4)> = (0..self.lamps.count())
-            .filter(|&index| self.lamps.lamp_on(index))
+            .filter(|&index| self.lamps.lamp_on(index) && mains > 0.0)
             .map(|index| {
                 let rest = glam(self.lamps.lamp(index).place);
                 let (local, hang) = hung(index).unwrap_or((rest, Quat::IDENTITY));
@@ -201,7 +231,7 @@ impl Lamps {
                 position,
                 direction: down,
                 color,
-                intensity: lumens_to_candela(self.lamps.lamp_lumens(index)),
+                intensity: lumens_to_candela(self.lamps.lamp_lumens(index) * mains),
                 range: lamp.range,
                 radius: lamp.radius,
                 shadow,
@@ -217,7 +247,7 @@ impl Lamps {
                     position,
                     direction: down,
                     color,
-                    intensity: lumens_to_candela(self.lamps.down_lumens(index)),
+                    intensity: lumens_to_candela(self.lamps.down_lumens(index) * mains),
                     range: lamp.range,
                     radius: lamp.radius,
                     shadow,

@@ -48,6 +48,7 @@ SHOTS = [
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),
     ("small-titanic-deck", ["--ship", "small_titanic", "--ticks", "200"], "the small Titanic"),
     ("titanic-dusk", ["--ship", "titanic", "--ticks", "200", "--sun", "4"], "the boat deck at dusk"),
+    ("titanic-night", ["--ship", "titanic", "--ticks", "9000", "--outside", "--time=night"], "her down by the head at night, every lamp lit"),
 ]
 
 

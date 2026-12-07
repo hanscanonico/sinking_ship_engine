@@ -165,7 +165,7 @@ fn the_menu_offers_the_fleet_the_tiers_and_the_seats_a_ship_takes() {
     let layout = menu.picked_layout().expect("her layout").clone();
     assert_eq!(menu.seat_counts.first(), Some(&layout.min_seats));
     assert_eq!(menu.seat_counts.last(), Some(&layout.max_seats));
-    assert_eq!(menu.times(&en).shown, ["Afternoon", "Dusk"]);
+    assert_eq!(menu.times(&en).shown, ["Afternoon", "Dusk", "Night"]);
     assert!(!menu.custom_open, "nothing custom, the fold is shut");
     assert_eq!(menu.fold(&en), "+ Custom match");
 }

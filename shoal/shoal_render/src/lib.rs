@@ -590,7 +590,8 @@ struct PostU {
     /// 1 when the grade's table is read.
     graded: f32,
     lut_size: f32,
-    pad: f32,
+    /// How far the rods take over where the frame is dim (`Lighting::purkinje`).
+    purkinje: f32,
 }
 
 pub(crate) struct GpuMesh {
@@ -1211,6 +1212,7 @@ impl Renderer {
                 sampler_entry(2, wgpu::SamplerBindingType::Filtering),
                 uniform_entry(3, wgpu::ShaderStages::FRAGMENT),
                 texture_entry(4, wgpu::TextureViewDimension::D3),
+                storage_entry(5, wgpu::ShaderStages::FRAGMENT),
             ],
         });
         let bloom_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1747,6 +1749,7 @@ impl Renderer {
             &linear_clamp,
             &post,
             &grade_lut,
+            &exposure_gpu.state,
         );
 
         let ocean_gpu = ocean::OceanGpu::new(
@@ -2076,6 +2079,7 @@ impl Renderer {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn make_tonemap_bind_group(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
@@ -2084,6 +2088,7 @@ impl Renderer {
         sampler: &wgpu::Sampler,
         post: &wgpu::Buffer,
         grade: &post::GradeLut,
+        exposure: &wgpu::Buffer,
     ) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some("tonemap"),
@@ -2108,6 +2113,10 @@ impl Renderer {
                 wgpu::BindGroupEntry {
                     binding: 4,
                     resource: wgpu::BindingResource::TextureView(&grade.view),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: exposure.as_entire_binding(),
                 },
             ],
         })
@@ -2173,6 +2182,7 @@ impl Renderer {
             &self.linear_clamp,
             &self.post,
             &self.grade_lut,
+            &self.exposure_gpu.state,
         );
         self.fxaa.resize(device, width, height);
         self.exposure_gpu
@@ -2928,7 +2938,7 @@ impl Renderer {
             grain: self.post_fx.grain.max(0.0),
             graded: if self.grade.is_neutral() { 0.0 } else { 1.0 },
             lut_size: post::LUT_SIZE as f32,
-            pad: 0.0,
+            purkinje: light.purkinje.clamp(0.0, 1.0),
         };
         self.ctx
             .queue

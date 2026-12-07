@@ -6,7 +6,7 @@
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
-use shoal_render::{Antialias, IndirectQuality, IndirectSettings, Lighting};
+use shoal_render::{Antialias, Exposure, IndirectQuality, IndirectSettings, Lighting};
 
 use crate::match_loop::PITCH_LIMIT;
 
@@ -100,6 +100,34 @@ pub fn indirect(settings: &GameSettings) -> IndirectSettings {
     }
 }
 
+/// The lowest and highest the sun is drawn, in degrees: the night's sun stands far under the
+/// horizon (`dusk::NIGHT_DEG`).
+pub const SUN_LOWEST: f32 = -30.0;
+pub const SUN_HIGHEST: f32 = 89.0;
+
+/// The camera's exposure in a time of day: the night's own range (`dusk::NIGHT_EXPOSURE`, ADR
+/// 0042), metered as the default's otherwise; by day and at dusk Shoal's default.
+pub fn exposure(time: TimeOfDay) -> Exposure {
+    match (time, Exposure::default()) {
+        (
+            TimeOfDay::Night,
+            Exposure::Auto {
+                compensation,
+                speed_up,
+                speed_down,
+                ..
+            },
+        ) => Exposure::Auto {
+            min_ev: dusk::NIGHT_EXPOSURE.0,
+            max_ev: dusk::NIGHT_EXPOSURE.1,
+            compensation,
+            speed_up,
+            speed_down,
+        },
+        (_, default) => default,
+    }
+}
+
 /// The sun of the time of day (`drawing::dusk::sky`), or of `--sun`; nudged by hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sun {
@@ -127,23 +155,28 @@ impl Sun {
     pub fn at(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (f32, f32) {
         let sky = dusk::sky(self.time, tick, end_tick, length);
         let height = self.argued.unwrap_or(sky.sun_elevation_deg) + self.nudge;
-        (height.clamp(-10.0, 89.0), sky.sun_azimuth_deg)
+        (height.clamp(SUN_LOWEST, SUN_HIGHEST), sky.sun_azimuth_deg)
     }
 
     /// Shoal's light for the sun at a tick (see [`Sun::at`]) under the time of day's clouds,
-    /// and the sun's height.
+    /// with the eye's rods as its dark asks, and the sun's height.
     pub fn lighting(&self, tick: i32, end_tick: i32, length: Option<f64>) -> (Lighting, f32) {
         let (height, azimuth) = self.at(tick, end_tick, length);
         let mut light = Lighting::from_sun_elevation(height, azimuth);
-        light.cloud_cover = dusk::sky(self.time, tick, end_tick, length).cloud_cover;
+        let sky = dusk::sky(self.time, tick, end_tick, length);
+        light.cloud_cover = sky.cloud_cover;
+        if let Some(thickness) = sky.cloud_thickness {
+            light.cloud_thickness = thickness;
+        }
+        light.purkinje = sky.purkinje;
         (light, height)
     }
 
     /// Nudges the sun up (or down, for a negative) by so many degrees, kept within the
-    /// heights the sky draws (-10…89 degrees in all).
+    /// heights the sky draws (SUN_LOWEST…SUN_HIGHEST in all).
     pub fn nudge_by(&mut self, degrees: f32, tick: i32, end_tick: i32, length: Option<f64>) {
         let base = self.at(tick, end_tick, length).0 - self.nudge;
-        self.nudge = (self.nudge + degrees).clamp(-10.0 - base, 89.0 - base);
+        self.nudge = (self.nudge + degrees).clamp(SUN_LOWEST - base, SUN_HIGHEST - base);
     }
 }
 
@@ -278,6 +311,31 @@ mod tests {
         argued.nudge_by(500.0, 0, 9000, None);
         assert_eq!(argued.at(0, 9000, None).0, 89.0);
         argued.nudge_by(-500.0, 0, 9000, None);
-        assert_eq!(argued.at(0, 9000, None).0, -10.0);
+        assert_eq!(argued.at(0, 9000, None).0, SUN_LOWEST);
+    }
+
+    #[test]
+    fn the_night_is_its_own_sun_clouds_and_exposure() {
+        let night = Sun::new(TimeOfDay::Night, None);
+        let (height, _) = night.at(4000, 9000, Some(269.0));
+        assert_eq!(height, dusk::NIGHT_DEG);
+        let (light, _) = night.lighting(4000, 9000, Some(269.0));
+        assert_eq!(light.sun_color, glam::Vec3::ZERO, "no sun");
+        assert_eq!(light.cloud_cover, dusk::NIGHT_CLOUDS);
+        assert_eq!(light.cloud_thickness, dusk::NIGHT_CLOUD_THICKNESS);
+        assert_eq!(light.moon_lux, 0.0, "moonless");
+        assert!(light.purkinje > 0.0);
+        let (day, _) = Sun::new(TimeOfDay::Afternoon, None).lighting(0, -1, None);
+        assert_eq!(day.purkinje, 0.0);
+        assert_eq!(day.cloud_thickness, Lighting::default().cloud_thickness);
+
+        match exposure(TimeOfDay::Night) {
+            Exposure::Auto { min_ev, max_ev, .. } => {
+                assert_eq!((min_ev, max_ev), dusk::NIGHT_EXPOSURE)
+            }
+            fixed => panic!("{fixed:?}"),
+        }
+        assert_eq!(exposure(TimeOfDay::Afternoon), Exposure::default());
+        assert_eq!(exposure(TimeOfDay::Dusk), Exposure::default());
     }
 }
