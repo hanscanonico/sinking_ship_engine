@@ -74,3 +74,44 @@ fn par_for_writes_by_index_are_identical_for_every_thread_count() {
         }
     }
 }
+
+#[test]
+fn a_background_pool_computes_what_a_normal_one_does() {
+    use shoal_jobs::Priority;
+    let items: Vec<u64> = (0..5_000).map(|i| i * 2_654_435_761 % 1_000_003).collect();
+    let normal = JobPool::new(7);
+    let background = JobPool::with_priority(7, Priority::Background);
+    let a = reduce_by_index(&normal, &items);
+    let b = reduce_by_index(&background, &items);
+    assert_eq!(a.to_bits(), b.to_bits());
+}
+
+#[test]
+fn par_extend_appends_what_a_serial_extend_does() {
+    let f = |r: std::ops::Range<usize>| r.map(|i| think(&(i as u64)));
+    let bits = |v: &[f64]| v.iter().map(|x| x.to_bits()).collect::<Vec<_>>();
+    for n in [0usize, 1, 5, 1000, 4097] {
+        let mut serial = vec![1.0f64, 2.0];
+        serial.extend(f(0..n));
+        for threads in THREADS {
+            let pool = JobPool::new(threads);
+            for grain in [0, 1, 64, 5000] {
+                let mut out = vec![1.0f64, 2.0];
+                pool.par_extend(&mut out, n, grain, f);
+                assert_eq!(
+                    bits(&out),
+                    bits(&serial),
+                    "{n} items, {threads} threads, grain {grain}"
+                );
+            }
+        }
+    }
+}
+
+#[test]
+#[should_panic(expected = "yields an item for every place")]
+fn par_extend_refuses_a_short_chunk() {
+    let pool = JobPool::new(4);
+    let mut out: Vec<u32> = Vec::new();
+    pool.par_extend(&mut out, 100, 10, |r| r.skip(1).map(|i| i as u32));
+}

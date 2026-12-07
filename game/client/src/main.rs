@@ -55,7 +55,7 @@ use bindings::{KeyBindings, KeyInput};
 use glam::{Mat4, Vec3};
 use match_loop::{MatchLoop, Shown, Ticking};
 use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode};
-use shoal_jobs::{JobPool, Task};
+use shoal_jobs::{JobPool, Priority, Task};
 use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
@@ -302,8 +302,9 @@ impl Play {
         }
     }
 
-    /// What is drawn this frame, from the camera as it stands.
-    fn scene(&mut self) -> Vec<DrawItem> {
+    /// What is drawn this frame, from the camera as it stands; her fittings placed on `pool`'s
+    /// threads (the renderer's, idle while the frame is made: ADR 0044).
+    fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
         let ship = self.ship_matrix();
         let whole = !self.sinking.as_ref().is_some_and(|s| s.draws_body());
         let mut items = std::mem::take(&mut self.drawn);
@@ -320,9 +321,9 @@ impl Play {
                 (Some(view), Some(game)) => {
                     let alpha = self.alpha;
                     let piece = |x| view.matrix_along(&game.then, &game.now, alpha, x);
-                    fittings.drawn(ship, piece, self.camera.position, &mut items);
+                    fittings.drawn(ship, piece, self.camera.position, &mut items, pool);
                 }
-                _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items),
+                _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items, pool),
             }
         }
         if self.lit_shown {
@@ -734,7 +735,8 @@ impl Game for Play {
                 w as f32 / h.max(1) as f32,
             );
         }
-        let mut items = self.scene();
+        let pool = Arc::clone(ctx.renderer.job_pool());
+        let mut items = self.scene(Some(&pool));
         let drawn_at = clock.elapsed();
         let eyes = self.eyes();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
@@ -839,7 +841,7 @@ impl Game for Play {
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             eprintln!(
-                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms)",
+                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms), submitted {:.2} ms",
                 ms(scened),
                 ms(drawn_at),
                 ms(heard_at - drawn_at),
@@ -849,7 +851,8 @@ impl Game for Play {
                 (posed - scened).as_secs_f64() * 1e3,
                 (clock.elapsed() - posed).as_secs_f64() * 1e3,
                 r.encoded_in.as_secs_f64() * 1e3,
-                r.prepared_in.as_secs_f64() * 1e3
+                r.prepared_in.as_secs_f64() * 1e3,
+                r.submitted_in.as_secs_f64() * 1e3
             );
         }
         self.frames += 1;
@@ -1248,8 +1251,13 @@ fn main() {
     let config = bots::config(ship, seed, seats);
     println!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The window and the match threads keep a core each; the bots think on the rest.
-    let pool = Arc::new(JobPool::new(threads.saturating_sub(2).max(1)));
+    // The window and the match threads keep a core each; the bots think on the rest, below
+    // the frame's threads: a tick has 33 ms, a frame 16.7, and a frame's jobs are never kept
+    // waiting behind a bot's time slice (ADR 0044).
+    let pool = Arc::new(JobPool::with_priority(
+        threads.saturating_sub(2).max(1),
+        Priority::Background,
+    ));
     let autopilot = args.iter().any(|a| a == "--autopilot");
     let playtest = (autopilot || arg("--drive").is_some()).then(|| {
         playtest::Playtest::new(
@@ -1446,7 +1454,7 @@ fn main() {
                 view.draws_body()
             );
         }
-        let mut items = play.scene();
+        let mut items = play.scene(None);
         items.extend(drawn);
         let mut lights = play.lights();
         lights.extend(lit);
@@ -1502,6 +1510,14 @@ fn main() {
             playing.frames.len(),
             made + 60
         );
+        if std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes") {
+            // One frame in 60 is recorded a pass at a time, on one thread: more than one in a
+            // hundred frames is slow by that alone (ADR 0044).
+            println!(
+                "  (SHOAL_PROFILE=passes records every 60th frame's passes one by one: the p99 is \
+                 theirs; time the frames without it)"
+            );
+        }
     }
     if let Some(steps) = steps {
         let mut steps = steps.lock().unwrap().clone();

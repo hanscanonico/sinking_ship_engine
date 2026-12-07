@@ -179,7 +179,44 @@ impl Shared {
     }
 }
 
-fn worker_main(shared: Arc<Shared>, index: usize) {
+/// How a pool's worker threads are scheduled beside the process's other threads.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Priority {
+    /// As every other thread.
+    #[default]
+    Normal,
+    /// Just below the process's other threads: when every core is taken, a ready thread of
+    /// normal priority (a frame's, its renderer's pool) runs before this pool's workers, and is
+    /// never kept waiting for one of them to use up its time slice. Work that has a deadline far
+    /// off (a match's tick, 33 ms) beside work that has a near one (a frame). Windows only;
+    /// elsewhere the same as [`Priority::Normal`]. The thread that calls into the pool keeps
+    /// its own priority.
+    Background,
+}
+
+/// Lowers the calling thread's priority as `priority` asks.
+fn set_priority(priority: Priority) {
+    #[cfg(windows)]
+    if priority == Priority::Background {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetCurrentThread() -> *mut std::ffi::c_void;
+            fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
+        }
+        const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
+        // SAFETY: `GetCurrentThread` returns the calling thread's pseudo-handle, always valid
+        // on that thread and never closed; `SetThreadPriority` only changes its scheduling.
+        // A failure leaves the thread as it was, which is harmless.
+        unsafe {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+        }
+    }
+    #[cfg(not(windows))]
+    let _ = priority;
+}
+
+fn worker_main(shared: Arc<Shared>, index: usize, priority: Priority) {
+    set_priority(priority);
     WORKER.with(|w| w.set((Arc::as_ptr(&shared), index)));
     let me = Some(index);
     loop {
@@ -233,6 +270,16 @@ impl JobPool {
     ///
     /// If `threads` is 0 or a worker thread cannot be spawned.
     pub fn new(threads: usize) -> Self {
+        Self::with_priority(threads, Priority::Normal)
+    }
+
+    /// [`JobPool::new`], its worker threads scheduled as `priority` says. What the pool
+    /// computes is the same either way; only when it is computed changes.
+    ///
+    /// # Panics
+    ///
+    /// If `threads` is 0 or a worker thread cannot be spawned.
+    pub fn with_priority(threads: usize, priority: Priority) -> Self {
         assert!(threads > 0, "a JobPool needs at least one thread");
         let workers = threads - 1;
         let shared = Arc::new(Shared {
@@ -252,7 +299,7 @@ impl JobPool {
                 let shared = Arc::clone(&shared);
                 thread::Builder::new()
                     .name(format!("shoal-worker-{index}"))
-                    .spawn(move || worker_main(shared, index))
+                    .spawn(move || worker_main(shared, index, priority))
                     .expect("failed to spawn a shoal_jobs worker thread")
             })
             .collect();

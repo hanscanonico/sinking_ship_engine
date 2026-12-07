@@ -63,6 +63,7 @@ use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
+use shoal_jobs::JobPool;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -288,9 +289,6 @@ pub struct Crowd {
     palettes: Vec<Vec<Mat4>>,
     frame: u64,
     standing: Vec<bool>,
-    pose: Vec<Trs>,
-    blended: Vec<Trs>,
-    globals: Vec<Mat4>,
     placed: Vec<Placed>,
     palette: Vec<Mat4>,
     posed: usize,
@@ -379,9 +377,6 @@ impl Crowd {
             palettes: vec![Vec::new(); seats],
             frame: 0,
             standing: vec![false; seats],
-            pose: Vec::new(),
-            blended: Vec::new(),
-            globals: Vec::new(),
             placed: Vec::new(),
             palette: Vec::new(),
             posed: 0,
@@ -451,8 +446,25 @@ impl Crowd {
 
     /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
     /// and poses those the eye sees (every one at its whole detail without one); each looks
-    /// about among the heads given (`Head`).
+    /// about among the heads given (`Head`): [`Crowd::pose_on`] on this thread alone.
+    #[cfg(test)]
     pub fn pose(&mut self, stands: &[Stand], heads: &[Head], eye: Option<&Eye>, seconds: f32) {
+        self.pose_on(stands, heads, eye, seconds, None);
+    }
+
+    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
+    /// and poses those the eye sees (every one at its whole detail without one); each looks
+    /// about among the heads given (`Head`). With a `pool`, the figures due a pose are posed
+    /// side by side on it (ADR 0044): each figure's pose is its own, so the crowd is posed the
+    /// same either way.
+    pub fn pose_on(
+        &mut self,
+        stands: &[Stand],
+        heads: &[Head],
+        eye: Option<&Eye>,
+        seconds: f32,
+        pool: Option<&JobPool>,
+    ) {
         self.frame += 1;
         self.heads.fill(None);
         self.shoving.clear();
@@ -479,7 +491,11 @@ impl Crowd {
             }
         }
 
-        for stand in stands {
+        // Each seat stood and moved on, in order: its figure's frame, its place and its detail,
+        // and whether it is posed anew.
+        let mut shown = Vec::with_capacity(stands.len());
+        let mut due = Vec::new();
+        for (k, stand) in stands.iter().enumerate() {
             let seat = stand.seat;
             let around = self.around(stand);
             let frame = self.seats.show(
@@ -505,30 +521,41 @@ impl Crowd {
             if !detail.drawn() {
                 continue;
             }
-
             if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
-                let which = self.looks[seat].figure.min(self.figures.len() - 1);
-                let figure = &self.figures[which];
-                blend(figure, &frame.clips, &mut self.pose, &mut self.blended);
-                bend_into(
-                    &figure.skeleton,
-                    &self.bones[which],
-                    &frame.bend,
-                    &mut self.blended,
-                );
-                palette_into(
-                    &figure.skeleton,
-                    &self.blended,
-                    &mut self.globals,
-                    &mut self.palettes[seat],
-                );
-                self.marks[seat] = Some(marks_of(
-                    &self.globals,
-                    &self.bones[which],
-                    self.rest_heads[which],
-                ));
-                self.posed += 1;
+                due.push(shown.len());
             }
+            shown.push((k, frame, transform, detail));
+        }
+
+        // The figures due a pose, each into its own palette and marks.
+        self.posed = due.len();
+        let pose_one = |&d: &usize| {
+            let (k, frame, _, _) = &shown[d];
+            let seat = stands[*k].seat;
+            let which = self.looks[seat].figure.min(self.figures.len() - 1);
+            let figure = &self.figures[which];
+            let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
+            let mut palette = Vec::new();
+            blend(figure, &frame.clips, &mut pose, &mut blended);
+            bend_into(&figure.skeleton, &self.bones[which], &frame.bend, &mut blended);
+            palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
+            let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
+            (seat, palette, marks)
+        };
+        let posed = match pool {
+            Some(pool) if due.len() > 1 => pool.par_map(&due, 1, pose_one),
+            _ => due.iter().map(pose_one).collect(),
+        };
+        for (seat, palette, marks) in posed {
+            self.palettes[seat] = palette;
+            self.marks[seat] = Some(marks);
+        }
+
+        // Each figure drawn, in order: its palette laid in the crowd's, and near the eye its
+        // water and its breath.
+        for (k, frame, transform, detail) in shown {
+            let stand = &stands[k];
+            let seat = stand.seat;
             let palette_offset = self.palette.len() as u32;
             self.palette.extend_from_slice(&self.palettes[seat]);
             self.placed.push(Placed {
@@ -539,7 +566,6 @@ impl Crowd {
                 inside: stand.inside,
             });
 
-            // Near the eye, its water and its breath.
             let root = transform.w_axis.truncate();
             let distance = eye.map_or(0.0, |eye| eye.position.distance(root));
             if let (Some(marks), true) = (
@@ -728,7 +754,9 @@ impl People {
                 width as f32 / height.max(1) as f32,
             )
         });
-        self.crowd.pose(&stands, &heads, eye.as_ref(), seconds);
+        let pool = Arc::clone(r.job_pool());
+        self.crowd
+            .pose_on(&stands, &heads, eye.as_ref(), seconds, Some(&pool));
         self.stir(then, now, alpha, hidden, camera, seconds);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
             eprintln!(
@@ -1477,17 +1505,26 @@ pub(crate) mod tests {
 
     #[test]
     fn the_crowd_poses_the_same_every_time() {
-        let run = || {
+        let run = |pool: Option<&JobPool>| {
             let mut crowd = Crowd::new(vec![small_figure()], 24, rules());
             let stands = row(24, 6);
             let mut seen = Vec::new();
             for frame in 0..10 {
-                crowd.pose(&stands, &[], Some(&eye()), 0.013 + frame as f32 * 0.001);
-                seen.push((crowd.placed().to_vec(), crowd.palette().to_vec()));
+                let seconds = 0.013 + frame as f32 * 0.001;
+                crowd.pose_on(&stands, &[], Some(&eye()), seconds, pool);
+                seen.push((
+                    crowd.placed().to_vec(),
+                    crowd.palette().to_vec(),
+                    crowd.bodies().to_vec(),
+                    crowd.posed(),
+                ));
             }
             seen
         };
-        assert_eq!(run(), run());
+        let serial = run(None);
+        assert_eq!(serial, run(None));
+        // Posed side by side on a pool (ADR 0044), the same.
+        assert_eq!(serial, run(Some(&JobPool::new(5))));
     }
 
     #[test]
@@ -1569,10 +1606,12 @@ pub(crate) mod tests {
             });
         }
         let frames = 240;
-        let run = |eye: Option<Eye>, old: bool| {
+        let pool = JobPool::new(std::thread::available_parallelism().map_or(4, |n| n.get()));
+        let run = |eye: Option<Eye>, old: bool, pool: Option<&JobPool>| {
             let mut crowd = Crowd::new(figures.clone(), seats, rules());
             let mut joints = Vec::new();
             let mut palette = Vec::new();
+            let (mut pose, mut blended) = (Vec::new(), Vec::new());
             let started = std::time::Instant::now();
             let (mut posed, mut triangles, mut drawn) = (0, 0, 0);
             for _ in 0..frames {
@@ -1591,8 +1630,8 @@ pub(crate) mod tests {
                             1.0 / 60.0,
                         );
                         let figure = &crowd.figures[crowd.figure_of(stand.seat)];
-                        blend(figure, &frame.clips, &mut crowd.pose, &mut crowd.blended);
-                        figure.skeleton.palette(&crowd.blended, &mut joints);
+                        blend(figure, &frame.clips, &mut pose, &mut blended);
+                        figure.skeleton.palette(&blended, &mut joints);
                         palette.extend_from_slice(&joints);
                     }
                     posed += seats;
@@ -1608,7 +1647,7 @@ pub(crate) mod tests {
                         })
                         .sum::<usize>();
                 } else {
-                    crowd.pose(&stands, &[], eye.as_ref(), 1.0 / 60.0);
+                    crowd.pose_on(&stands, &[], eye.as_ref(), 1.0 / 60.0, pool);
                     posed += crowd.posed();
                     drawn += crowd.placed().len();
                     triangles += crowd.triangles();
@@ -1643,9 +1682,12 @@ pub(crate) mod tests {
                 beats[0], beats[1], bones.hands, bones.neck, bones.head
             );
         }
-        report("before: every seat whole", run(None, true));
-        report("all whole, palette kept", run(None, false));
-        report("LOD, eye at the crowd's end", run(Some(along), false));
-        report("LOD, eye amid the crowd", run(Some(amid), false));
+        report("before: every seat whole", run(None, true, None));
+        report("all whole, palette kept", run(None, false, None));
+        report("LOD, eye at the crowd's end", run(Some(along), false, None));
+        report("LOD, eye amid the crowd", run(Some(amid), false, None));
+        report("all whole, on a pool", run(None, false, Some(&pool)));
+        report("LOD, crowd's end, on a pool", run(Some(along), false, Some(&pool)));
+        report("LOD, amid, on a pool", run(Some(amid), false, Some(&pool)));
     }
 }
