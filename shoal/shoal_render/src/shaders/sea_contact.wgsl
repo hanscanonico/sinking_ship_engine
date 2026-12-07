@@ -38,10 +38,9 @@ const CONTACT_LAST_MIP: f32 = 8.0;
 // A cascade's texel `i` holds the sea `i` texels from the origin (ocean.wgsl's cascade_uv).
 const CONTACT_HALF_TEXEL: f32 = 0.001953125;
 
-// Her plating is wet this far over the sea's face where it laps her (Unity's HullWetness
-// REACH) ...
-const WET_REACH: f32 = 0.6;
-// ... and up to so much of the sea's significant height more where its waves run up her.
+// Her plating is wet its item's reach over the sea's face (`Wet::sea`, Unity's HullWetness
+// REACH, 0.6 m), and up to so much of the sea's significant height more where its waves run
+// up her.
 const WET_RUN_UP: f32 = 0.5;
 // The top of the wet band wanders along her, so much of its height (streaks run down her).
 const WET_RAGGED: f32 = 0.45;
@@ -129,8 +128,7 @@ fn contact_noise(x: f32) -> f32 {
     return mix(contact_hash(c), contact_hash(c + 1), u);
 }
 
-// How wet a point of her plating is (0…1): within `reach` (WET_REACH, as her draw item has it)
-// and a share of the waves' height over the live sea here, its top edge ragged along her; and
+// How wet a point of her plating is (0…1): within `reach` (as her draw item has it) and a share of the waves' height over the live sea here, its top edge ragged along her; and
 // where the sea has stood on her over the last WET_DRY_SECONDS, drying since (her past, given
 // by the client off her schedule). `live` reads the cascades (not in the depth prepass, which
 // runs before they are summed: there the mean sea stands for them). `foot` is a pixel's reach.

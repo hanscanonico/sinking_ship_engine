@@ -71,9 +71,9 @@ by the client each frame (`Renderer::set_hull_afloat(Option<HullAfloat>)`).
    ticks from tick 0 to her end, read off her schedule with her plan on the match thread
    (`placed_at`, the timeline alone, else `pose_at`). The window thread reads her motion
    (`afloat::MOTION_SPAN`, 2 s) and her past (`afloat::PAST_AGES`: 2, 5, 10, 20, 40, 70, 110,
-   150 s) off it at the tick drawn: a function of the tick, so a shot of tick 9000 shows her
-   drying stern however it was reached, and a replay sought is right at once. No state kept on
-   the client.
+   150 s) off it at the tick drawn: a function of the tick, so a shot of a tick shows her past
+   as of that tick however it was reached, and a replay sought is right at once. No state kept
+   on the client.
 5. **Her plan** (`afloat::HullPlan`): from her drawn shell (`HullShape`), at each station the
    widest she is at her waterline and a quarter and half way up to her sheer (where the sea
    meets her as she settles), her sheer and her keel.
