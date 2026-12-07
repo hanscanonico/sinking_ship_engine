@@ -495,8 +495,14 @@ impl OceanGpu {
 
     /// Records the waves' sum at `time` of the sea's clock: once a frame, before the sea is
     /// drawn.
-    pub fn simulate(&self, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder, time: f32) {
-        self.sim.simulate(queue, enc, time);
+    pub fn simulate(
+        &self,
+        queue: &wgpu::Queue,
+        enc: &mut wgpu::CommandEncoder,
+        time: f32,
+        timer: &crate::timing::GpuTimer,
+    ) {
+        self.sim.simulate(queue, enc, time, timer);
     }
 
     fn group(

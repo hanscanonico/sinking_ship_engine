@@ -20,6 +20,7 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("overlay"),
             });
+        let step = self.timer.begin_step(&mut encoder, "overlay");
         overlay(&mut OverlayTarget {
             device: &self.ctx.device,
             queue: &self.ctx.queue,
@@ -28,6 +29,7 @@ impl Renderer {
             format: self.output_format,
             size: (self.width, self.height),
         });
+        self.timer.end_step(&mut encoder, step);
         encoder.finish()
     }
 }

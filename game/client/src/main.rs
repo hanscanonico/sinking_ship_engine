@@ -863,19 +863,33 @@ impl Game for Play {
             && (self.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+            // The render split (ADR 0050): waiting for the window's target is the GPU (or the
+            // swap chain) behind; recording and submitting are the CPU's.
+            let render = clock.elapsed() - posed;
+            let rest = render.saturating_sub(r.acquired_in + r.encoded_in + r.submitted_in);
+            let gpu = r.gpu_summary().map_or(String::new(), |g| {
+                format!(
+                    "; gpu busy {:.2} ms, frame to frame {:.2} ms",
+                    g.busy_ms, g.period_ms
+                )
+            });
             eprintln!(
-                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms), submitted {:.2} ms",
+                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (target {:.2} ms, recording {:.2} ms, its batching {:.2} ms, submitted {:.2} ms: submit {:.2}, present {:.2}; overlay and rest {:.2} ms){gpu}",
                 ms(scened),
                 ms(drawn_at),
                 ms(heard_at - drawn_at),
                 ms(lit_at - heard_at),
                 ms(sunk_at - lit_at),
                 ms(scened - sunk_at),
-                (posed - scened).as_secs_f64() * 1e3,
-                (clock.elapsed() - posed).as_secs_f64() * 1e3,
-                r.encoded_in.as_secs_f64() * 1e3,
-                r.prepared_in.as_secs_f64() * 1e3,
-                r.submitted_in.as_secs_f64() * 1e3
+                ms(posed - scened),
+                ms(render),
+                ms(r.acquired_in),
+                ms(r.encoded_in),
+                ms(r.prepared_in),
+                ms(r.submitted_in),
+                ms(r.queued_in),
+                ms(r.presented_in),
+                ms(rest),
             );
         }
         self.frames += 1;
@@ -1537,7 +1551,9 @@ fn main() {
             playing.frames.len(),
             made + 60
         );
-        if std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes") {
+        if std::env::var_os("SHOAL_PROFILE")
+            .is_some_and(|v| v.to_string_lossy().split(',').any(|w| w.trim() == "passes"))
+        {
             // One frame in 60 is recorded a pass at a time, on one thread: more than one in a
             // hundred frames is slow by that alone (ADR 0044).
             println!(

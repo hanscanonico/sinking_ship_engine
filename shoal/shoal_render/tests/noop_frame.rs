@@ -5,8 +5,14 @@
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::*;
 
-/// A context on the noop backend, with the limits the real device asks for.
+/// A context on the noop backend, with the limits and features the real device asks for.
 fn noop_context() -> GpuContext {
+    noop_context_with(false)
+}
+
+/// A context on the noop backend; with `timestamps`, given the GPU timing's features too (as
+/// `SHOAL_PROFILE=gpu` asks of a GPU, ADR 0050).
+fn noop_context_with(timestamps: bool) -> GpuContext {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
@@ -15,9 +21,13 @@ fn noop_context() -> GpuContext {
         ..Default::default()
     }))
     .expect("the noop adapter");
+    let mut features = shoal_render::gpu::wanted_features(adapter.features());
+    if timestamps {
+        features |= timing_features(adapter.features());
+    }
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("noop"),
-        required_features: shoal_render::gpu::wanted_features(adapter.features()),
+        required_features: features,
         required_limits: shoal_render::gpu::required_limits(&adapter.limits()),
         ..Default::default()
     }))
@@ -143,6 +153,90 @@ fn a_frame_is_recorded_against_every_layout() {
         r.clock = r.time;
         let (w, h, _, _) = r.capture(&items, &cam, &light);
         assert_eq!((w, h), (320, 180));
+    }
+}
+
+/// The GPU timed (ADR 0050): every pass's `timestamp_writes`, every step's stamps on its
+/// encoder and every part's inside its pass are checked by wgpu as a GPU's would be, over frames
+/// with every pass (cube faces, the sea, the transparent pass, TAA and FXAA, a room probe's
+/// refresh), the runs cut finely so passes are split. The noop backend's stamps read 0, so no
+/// times come of them. A device without the features times nothing, and draws the same.
+#[test]
+fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
+    for timestamps in [true, false] {
+        let mut r = Renderer::new(noop_context_with(timestamps), 320, 180);
+        if std::env::var_os("SHOAL_PROFILE").is_none() {
+            assert!(!r.gpu_timing(), "off unless asked");
+        }
+        assert_eq!(r.set_gpu_timing(true), timestamps);
+        r.record_jobs = 5;
+        r.ocean = Some(OceanSettings::default());
+        let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+        let paint = r.add_material(&MaterialDesc::default());
+        let water = r.add_material(&MaterialDesc {
+            surface: Surface::Water(Water::default()),
+            ..Default::default()
+        });
+        let items: Vec<DrawItem> = (0..40)
+            .map(|k| {
+                let at = Vec3::new((k % 8) as f32 * 1.5 - 6.0, 1.0, -6.0 - (k / 8) as f32);
+                let m = if k % 9 == 0 { water } else { paint };
+                DrawItem::new(ball, m, Mat4::from_translation(at))
+            })
+            .collect();
+        r.set_lights(&[LocalLight {
+            id: 1,
+            kind: LightKind::Point,
+            position: Vec3::new(0.0, 3.0, -7.0),
+            direction: Vec3::NEG_Y,
+            color: kelvin(2900.0),
+            intensity: lumens_to_candela(900.0),
+            range: 8.0,
+            radius: 0.05,
+            shadow: Some(LightShadow {
+                frame: glam::Quat::IDENTITY,
+                version: 0,
+            }),
+            layers: LAYER_OPEN_AIR,
+        }]);
+        r.set_room_probe(Some(RoomProbe {
+            capture: Vec3::new(0.0, 1.6, -6.0),
+            box_min: Vec3::new(-4.0, 0.0, -10.0),
+            box_max: Vec3::new(4.0, 3.0, -2.0),
+            blend: 0.5,
+        }));
+        let cam = Camera {
+            position: Vec3::new(0.0, 2.0, 0.0),
+            ..Default::default()
+        };
+        let light = Lighting::from_sun_elevation(30.0, 200.0);
+        for k in 0..12 {
+            r.antialias = if k % 4 == 3 {
+                Antialias::Fxaa
+            } else {
+                Antialias::Taa
+            };
+            if k % 5 == 0 {
+                r.refresh_room_probe(&items, &light);
+            }
+            r.time += 1.0 / 60.0;
+            let (stats, _, _) = r.bench_frame(&items, &cam, &light);
+            assert!(stats.draw_calls > 0);
+            // Every pass two, every step two, every part one, and the starts of the parts.
+            let stamps = r.gpu_queries_last_frame();
+            assert!(
+                if timestamps { stamps > 60 } else { stamps == 0 },
+                "frame {k}: {stamps} timestamps"
+            );
+        }
+        // A still between frames: drawn as ever, its stamps (if a frame is open) its own.
+        let (w, h, _, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), (320, 180));
+        r.bench_frame(&items, &cam, &light);
+        assert_eq!(r.gpu_timing(), timestamps);
+        assert_eq!(r.gpu_summary(), None, "the noop backend's stamps are all 0");
+        assert!(!r.set_gpu_timing(false));
+        r.bench_frame(&items, &cam, &light);
     }
 }
 

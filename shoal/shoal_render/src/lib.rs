@@ -37,6 +37,7 @@ mod ssgi;
 mod ssr;
 pub mod taa;
 mod targets;
+mod timing;
 mod upload;
 
 pub use antialias::Antialias;
@@ -62,6 +63,7 @@ pub use shading::{Cloth, Eye, Shading};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
+pub use timing::{timing_features, GpuSummary};
 pub use upload::{Added, BcFormat};
 
 use bytemuck::{Pod, Zeroable};
@@ -711,8 +713,16 @@ pub struct Renderer {
     /// noop backend a fresh zeroed allocation; on D3D12 placed memory).
     pub staged_in: std::time::Duration,
     /// How long the last frame `render_with` drew took to submit its command buffers and
-    /// present (wgpu's checks of the buffers' resources and the backend's submission).
+    /// present (wgpu's checks of the buffers' resources and the backend's submission):
+    /// `queued_in` and `presented_in` together.
     pub submitted_in: std::time::Duration,
+    /// How long the last frame `render_with` drew waited for its target
+    /// (`Surface::get_current_texture`): long when the GPU or the swap chain is behind.
+    pub acquired_in: std::time::Duration,
+    /// How long its `Queue::submit` took.
+    pub queued_in: std::time::Duration,
+    /// How long its `Queue::present` took.
+    pub presented_in: std::time::Duration,
     /// The last batching's phases (`prepare_instances`), each the ms from its start to the
     /// phase's end, as `SHOAL_PROFILE=1` prints them: for benches.
     pub prepare_marks: Vec<(&'static str, f64)>,
@@ -723,6 +733,10 @@ pub struct Renderer {
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     output_format: wgpu::TextureFormat,
+    /// What `SHOAL_PROFILE` asks for, read once.
+    profile: timing::Profile,
+    /// The GPU's timestamps (`SHOAL_PROFILE=gpu`, ADR 0050).
+    timer: timing::GpuTimer,
     width: u32,
     height: u32,
     frame: u64,
@@ -1958,16 +1972,23 @@ impl Renderer {
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
         let draw_args = Self::make_draw_args_buffer(device, 1024);
         let multi_draw_supported = multi_draw_supported(&ctx);
+        let profile = timing::Profile::from_env();
+        let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
         let mut r = Self {
             ctx,
             encoded_in: std::time::Duration::ZERO,
             prepared_in: std::time::Duration::ZERO,
             staged_in: std::time::Duration::ZERO,
             submitted_in: std::time::Duration::ZERO,
+            acquired_in: std::time::Duration::ZERO,
+            queued_in: std::time::Duration::ZERO,
+            presented_in: std::time::Duration::ZERO,
             prepare_marks: Vec::new(),
             record_jobs: record_jobs_from_env(),
             surface_config,
             output_format,
+            profile,
+            timer,
             width,
             height,
             frame: 0,
@@ -2081,6 +2102,33 @@ impl Renderer {
     /// Whether the device can draw the batches as multi-draws.
     pub fn multi_draw_supported(&self) -> bool {
         self.multi_draw_supported
+    }
+
+    /// Times the GPU's passes with timestamp queries (ADR 0050), when the device was given
+    /// `TIMESTAMP_QUERY` ([`timing_features`]; `GpuContext::new` asks for it under
+    /// `SHOAL_PROFILE=gpu`, which also turns this on), or stops. Every 60 frames read, the
+    /// averages are printed to stderr. Returns whether the GPU is timed now.
+    pub fn set_gpu_timing(&mut self, on: bool) -> bool {
+        if on != self.timer.on() {
+            self.timer = timing::GpuTimer::new(&self.ctx.device, &self.ctx.queue, on);
+        }
+        self.timer.on()
+    }
+
+    /// Whether the GPU's passes are timed (ADR 0050).
+    pub fn gpu_timing(&self) -> bool {
+        self.timer.on()
+    }
+
+    /// How many timestamps the last frame timed wrote (0 when the GPU is not timed): for tests.
+    #[doc(hidden)]
+    pub fn gpu_queries_last_frame(&self) -> u32 {
+        self.timer.last_used()
+    }
+
+    /// The GPU's times as last printed (`SHOAL_PROFILE=gpu`): `None` until 60 frames were read.
+    pub fn gpu_summary(&self) -> Option<GpuSummary> {
+        self.timer.summary()
     }
 
     fn make_draw_args_buffer(device: &wgpu::Device, capacity: u64) -> wgpu::Buffer {
@@ -3115,7 +3163,7 @@ impl Renderer {
         self.scratch = scratch;
         self.order_cache.1 = order;
         mark("written");
-        if std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60) {
+        if self.profile.encode && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
         }
         self.prepare_marks.clear();
@@ -3329,6 +3377,9 @@ impl Renderer {
             1.0,
             0.05,
         );
+        // Its passes are timed with the frame drawn next, apart (ADR 0050).
+        self.timer.open(&self.ctx.device);
+        self.timer.set_probe(true);
         // Off while capturing, so the probe does not mirror its own old image.
         self.probe_gpu.write(&self.ctx.queue, false);
         for (face, (fwd, up)) in probe::FACES.iter().enumerate() {
@@ -3392,8 +3443,11 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("probe filter"),
             });
-        self.probe_gpu.filter(&self.ctx.queue, &mut enc);
-        self.probe_sh.encode(&mut enc);
+        self.timer.step(&mut enc, "probe filter", |enc| {
+            self.probe_gpu.filter(&self.ctx.queue, enc, &self.timer);
+            self.probe_sh.encode(enc, &self.timer);
+        });
+        self.timer.set_probe(false);
         self.ctx.queue.submit([enc.finish()]);
         self.probe_gpu.write(&self.ctx.queue, true);
     }
@@ -3421,10 +3475,10 @@ impl Renderer {
                 &self.post_fx,
                 (self.width, self.height),
             );
-            self.taa.encode(enc, &self.targets.hdr_view);
+            self.taa.encode(enc, &self.targets.hdr_view, &self.timer);
         }
         self.exposure_gpu
-            .meter(&self.ctx.queue, enc, &self.exposure, dt);
+            .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);
 
         // Bloom: down the chain, then back up adding each level into the one above.
         let levels = self.bloom.mip_views.len();
@@ -3440,6 +3494,7 @@ impl Renderer {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes: self.timer.render("bloom down"),
                 ..Default::default()
             });
             pass.set_pipeline(if i == 0 {
@@ -3462,6 +3517,7 @@ impl Renderer {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes: self.timer.render("bloom up"),
                 ..Default::default()
             });
             pass.set_pipeline(&self.bloom_up);
@@ -3489,6 +3545,7 @@ impl Renderer {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            timestamp_writes: self.timer.render("tonemap"),
             ..Default::default()
         });
         pass.set_pipeline(&self.tonemap_pipeline);
@@ -3496,7 +3553,7 @@ impl Renderer {
         pass.draw(0..3, 0..1);
         drop(pass);
         if fxaa {
-            self.fxaa.encode(enc, output);
+            self.fxaa.encode(enc, output, &self.timer);
         }
     }
 
@@ -3555,7 +3612,7 @@ impl Renderer {
             cam.position,
             &self.lights_gpu.lights,
         );
-        let profile = std::env::var_os("SHOAL_PROFILE").is_some() && self.frame.is_multiple_of(60);
+        let profile = self.profile.encode && self.frame.is_multiple_of(60);
         let preparing = std::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
         self.prepared_in = preparing.elapsed();
@@ -3576,7 +3633,9 @@ impl Renderer {
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
                 label: Some("frame tail"),
             });
+        let tail_step = self.timer.begin_step(&mut tail, "tail");
         self.encode_tail(&mut tail, output, dt, &taa_frame);
+        self.timer.end_step(&mut tail, tail_step);
         mark("tail");
 
         // Every pass that draws the items, cut into runs recorded in parallel (ADR 0018).
@@ -3604,7 +3663,7 @@ impl Renderer {
             self.multi_draw,
         );
         // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
-        let each_pass = profile && std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes");
+        let each_pass = profile && self.profile.passes;
         let runs = if each_pass {
             plan.each_pass()
         } else {
@@ -3670,7 +3729,10 @@ impl Renderer {
             .surface
             .as_ref()
             .expect("render() needs a window; use capture()");
-        let frame = match surface.get_current_texture() {
+        let acquiring = std::time::Instant::now();
+        let acquired = surface.get_current_texture();
+        self.acquired_in = acquiring.elapsed();
+        let frame = match acquired {
             wgpu::CurrentSurfaceTexture::Success(f)
             | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             _ => {
@@ -3685,14 +3747,20 @@ impl Renderer {
             ..Default::default()
         });
         let encoding = std::time::Instant::now();
+        self.timer.open(&self.ctx.device);
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
         self.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
         cmds.push(over);
+        cmds.extend(self.timer.close(&self.ctx.device));
         let submitting = std::time::Instant::now();
         self.ctx.queue.submit(cmds);
+        self.queued_in = submitting.elapsed();
+        self.timer.submitted();
+        let presenting = std::time::Instant::now();
         self.ctx.queue.present(frame);
-        self.submitted_in = submitting.elapsed();
+        self.presented_in = presenting.elapsed();
+        self.submitted_in = self.queued_in + self.presented_in;
         Some(stats)
     }
 
@@ -3750,9 +3818,12 @@ impl Renderer {
         }
         let view = self.bench_target.as_ref().expect("bench target").2.clone();
         let t0 = std::time::Instant::now();
-        let (cmds, stats) = self.encode(items, cam, light, &view);
+        self.timer.open(&self.ctx.device);
+        let (mut cmds, stats) = self.encode(items, cam, light, &view);
         let cpu = t0.elapsed();
+        cmds.extend(self.timer.close(&self.ctx.device));
         self.ctx.queue.submit(cmds);
+        self.timer.submitted();
         let _ = self.ctx.device.poll(wgpu::PollType::wait_indefinitely());
         (stats, cpu, t0.elapsed())
     }

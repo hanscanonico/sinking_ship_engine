@@ -100,10 +100,10 @@ impl ProbeSh {
     }
 
     /// Projects the capture just filtered.
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder) {
+    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("probe sh"),
-            timestamp_writes: None,
+            timestamp_writes: timer.compute("probe sh"),
         });
         pass.set_pipeline(&self.pipeline);
         pass.set_bind_group(0, &self.group, &[]);

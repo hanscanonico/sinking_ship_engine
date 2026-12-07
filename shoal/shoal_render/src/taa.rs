@@ -432,7 +432,12 @@ impl Taa {
     }
 
     /// The resolve into the next history, then the finishing pass from it into `hdr`.
-    pub fn encode(&mut self, enc: &mut wgpu::CommandEncoder, hdr: &wgpu::TextureView) {
+    pub fn encode(
+        &mut self,
+        enc: &mut wgpu::CommandEncoder,
+        hdr: &wgpu::TextureView,
+        timer: &crate::timing::GpuTimer,
+    ) {
         let next = self.next;
         {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -446,6 +451,7 @@ impl Taa {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes: timer.render("taa resolve"),
                 ..Default::default()
             });
             pass.set_pipeline(&self.resolve);
@@ -463,6 +469,7 @@ impl Taa {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            timestamp_writes: timer.render("taa finish"),
             ..Default::default()
         });
         pass.set_pipeline(&self.finish);

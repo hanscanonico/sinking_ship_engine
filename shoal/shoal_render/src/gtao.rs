@@ -5,6 +5,7 @@
 //! specular lobe for the specular occlusion (`indirect.wgsl`).
 
 use crate::screen::{run, target, Common, Kit};
+use crate::timing::GpuTimer;
 
 /// The radius the hemisphere is searched over, metres.
 pub const AO_RADIUS: f32 = 0.6;
@@ -68,19 +69,34 @@ impl Gtao {
         &self.a
     }
 
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, p: &Pipes, on: bool) {
+    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &GpuTimer, p: &Pipes, on: bool) {
         if !on {
-            run(enc, "gtao", &self.a, None, NONE);
+            run(enc, timer, "gtao", &self.a, None, NONE);
             return;
         }
-        run(enc, "gtao", &self.a, Some((&p.trace, &self.trace)), NONE);
         run(
             enc,
+            timer,
+            "gtao",
+            &self.a,
+            Some((&p.trace, &self.trace)),
+            NONE,
+        );
+        run(
+            enc,
+            timer,
             "gtao blur",
             &self.b,
             Some((&p.blur, &self.across)),
             NONE,
         );
-        run(enc, "gtao blur", &self.a, Some((&p.blur, &self.down)), NONE);
+        run(
+            enc,
+            timer,
+            "gtao blur",
+            &self.a,
+            Some((&p.blur, &self.down)),
+            NONE,
+        );
     }
 }

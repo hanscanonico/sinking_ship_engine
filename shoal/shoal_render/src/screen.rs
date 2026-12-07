@@ -10,6 +10,7 @@
 //! pattern its blurs take out, so a still view stays still with no temporal filter, and the same
 //! frames give the same pictures.
 
+use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
 use wgpu::util::DeviceExt;
@@ -475,7 +476,8 @@ fn fullscreen(
 /// One fullscreen pass into `target`, or only its clear to `clear` with no draw.
 pub(crate) fn run(
     enc: &mut wgpu::CommandEncoder,
-    label: &str,
+    timer: &GpuTimer,
+    label: &'static str,
     target: &wgpu::TextureView,
     draw: Option<(&wgpu::RenderPipeline, &wgpu::BindGroup)>,
     clear: wgpu::Color,
@@ -491,6 +493,7 @@ pub(crate) fn run(
                 store: wgpu::StoreOp::Store,
             },
         })],
+        timestamp_writes: timer.render(label),
         ..Default::default()
     });
     if let Some((pipe, group)) = draw {
@@ -773,11 +776,12 @@ impl ScreenGpu {
     /// The step after the depth prepass: the pyramid, then GTAO, the reflections, the bounce
     /// and the contact shadows (each cleared to none when off, or the reflections and the
     /// bounce with no history to read).
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, s: &IndirectSettings) {
+    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, s: &IndirectSettings, timer: &GpuTimer) {
         let z = &self.sized;
         let black = wgpu::Color::TRANSPARENT;
         run(
             enc,
+            timer,
             "hiz",
             &z.hiz.mips[0],
             Some((&self.pipes.hiz_first, &z.hiz_first)),
@@ -786,6 +790,7 @@ impl ScreenGpu {
         for (m, group) in z.hiz_down.iter().enumerate() {
             run(
                 enc,
+                timer,
                 "hiz",
                 &z.hiz.mips[m + 1],
                 Some((&self.pipes.hiz_down, group)),
@@ -794,12 +799,18 @@ impl ScreenGpu {
         }
         let t = s.quality.tier();
         let history = self.prev.is_some();
-        z.gtao.encode(enc, &self.pipes.gtao, s.ao);
-        z.ssr.encode(enc, &self.pipes.ssr, s.reflections && history);
-        z.ssgi
-            .encode(enc, &self.pipes.ssgi, s.bounce && history, t.gi_blurs);
+        z.gtao.encode(enc, timer, &self.pipes.gtao, s.ao);
+        z.ssr
+            .encode(enc, timer, &self.pipes.ssr, s.reflections && history);
+        z.ssgi.encode(
+            enc,
+            timer,
+            &self.pipes.ssgi,
+            s.bounce && history,
+            t.gi_blurs,
+        );
         z.contact
-            .encode(enc, &self.pipes.contact, s.contact_shadows);
+            .encode(enc, timer, &self.pipes.contact, s.contact_shadows);
     }
 
     /// The frame's last step: its HDR colour and distances into the history and down its mips,
@@ -809,6 +820,7 @@ impl ScreenGpu {
         enc: &mut wgpu::CommandEncoder,
         s: &IndirectSettings,
         exposure: &wgpu::Buffer,
+        timer: &GpuTimer,
     ) {
         if !s.reads_history() {
             return;
@@ -817,6 +829,7 @@ impl ScreenGpu {
         let black = wgpu::Color::TRANSPARENT;
         run(
             enc,
+            timer,
             "history",
             &z.history.mips[0],
             Some((&self.pipes.history_first, &z.history_first)),
@@ -825,6 +838,7 @@ impl ScreenGpu {
         for (m, group) in z.history_down.iter().enumerate() {
             run(
                 enc,
+                timer,
                 "history",
                 &z.history.mips[m + 1],
                 Some((&self.pipes.history_down, group)),

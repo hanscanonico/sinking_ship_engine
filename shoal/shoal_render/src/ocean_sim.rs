@@ -313,7 +313,13 @@ impl OceanSim {
 
     /// Records the sea's sum at `time` of its clock into `enc`, once a frame, before the sea
     /// is drawn. Nothing before the first `prepare`.
-    pub fn simulate(&self, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder, time: f32) {
+    pub fn simulate(
+        &self,
+        queue: &wgpu::Queue,
+        enc: &mut wgpu::CommandEncoder,
+        time: f32,
+        timer: &crate::timing::GpuTimer,
+    ) {
         let mut kept = self.kept.lock().unwrap_or_else(|e| e.into_inner());
         let Some(s) = kept.strengths else {
             return;
@@ -332,23 +338,28 @@ impl OceanSim {
         let layers = CASCADES as u32;
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("ocean sim"),
-            timestamp_writes: None,
+            timestamp_writes: timer.compute("ocean sim"),
         });
+        let mut laps = timer.laps(&mut pass);
         pass.set_bind_group(0, &self.group, &[]);
         pass.set_pipeline(&self.spectrum_at);
         pass.dispatch_workgroups(n / 16, n / 16, layers);
+        laps.lap(&mut pass, "ocean sim: spectrum");
         pass.set_pipeline(&self.fft_rows);
         pass.dispatch_workgroups(n, layers, 1);
         pass.set_pipeline(&self.fft_cols);
         pass.dispatch_workgroups(n, layers, 1);
+        laps.lap(&mut pass, "ocean sim: fft");
         pass.set_pipeline(&self.resolve);
         pass.dispatch_workgroups(n / 16, n / 16, layers);
+        laps.lap(&mut pass, "ocean sim: resolve");
         pass.set_pipeline(&self.downsample);
         for (m, group) in self.mips.iter().enumerate() {
             let side = (n >> (m + 1)).max(1);
             pass.set_bind_group(0, group, &[]);
             pass.dispatch_workgroups(side.div_ceil(8), side.div_ceil(8), layers);
         }
+        laps.lap(&mut pass, "ocean sim: mips");
     }
 }
 
