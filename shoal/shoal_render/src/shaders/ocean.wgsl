@@ -74,9 +74,9 @@ const CASCADE_FOAM: vec3<f32> = vec3<f32>(1.0, 1.0, 0.0);
 // the ice's albedo under the sea; and how much nearer than round her the foam hugs it (a
 // growler is washed by the swell, not ringed).
 const SEA_ICE_FROM: f32 = 0.125;
-const SEA_ICE_DOWN: vec3<f32> = vec3<f32>(0.45, 0.09, 0.07);
-const SEA_ICE_SEEN: vec3<f32> = vec3<f32>(0.5, 0.14, 0.11);
-const SEA_ICE_ALBEDO: vec3<f32> = vec3<f32>(0.6, 0.8, 0.85);
+const SEA_ICE_DOWN: vec3<f32> = vec3<f32>(0.6, 0.16, 0.12);
+const SEA_ICE_SEEN: vec3<f32> = vec3<f32>(0.9, 0.3, 0.24);
+const SEA_ICE_ALBEDO: vec3<f32> = vec3<f32>(0.45, 0.62, 0.66);
 const SEA_ICE_HUG: f32 = 0.45;
 
 struct VsOut {

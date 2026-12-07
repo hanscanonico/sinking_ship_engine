@@ -127,3 +127,10 @@ modules) and validate under naga (`tests/shaders.rs`).
   softer.
 - The sea is still opaque: the ice under it is not refracted or rippled, only seen through the
   water's colour where the sea lies over it.
+
+## Amendment (2026-12-07, seen on the GPU)
+
+The growlers' foot under the sea read as a glowing cyan pebble with a hard edge: the water's
+extinction was a clear tropical sea's. It is the North Atlantic's now, murkier
+(`SEA_ICE_DOWN` 0.6, 0.16, 0.12; `SEA_ICE_SEEN` 0.9, 0.3, 0.24 a metre) and the ice under it
+duller (`SEA_ICE_ALBEDO` 0.45, 0.62, 0.66): a turquoise body fading into the water.
