@@ -129,8 +129,15 @@ fn a_frame_is_recorded_against_every_layout() {
         position: Vec3::new(0.0, 3.0, 0.0),
         ..Default::default()
     };
-    for elevation in [38.0, 4.0, -1.5, -14.0] {
-        let light = Lighting::from_sun_elevation(elevation, 215.0);
+    for elevation in [38.0, 4.0, -1.5, -14.0, -28.0] {
+        let mut light = Lighting::from_sun_elevation(elevation, 215.0);
+        if elevation < -20.0 {
+            // The night (ADR 0042): a lit ship's glow over the sea, the rods' shift.
+            light.glow_from = Vec3::new(-20.0, 4.0, -30.0);
+            light.glow_to = Vec3::new(20.0, 4.0, -30.0);
+            light.glow = kelvin(2700.0) * 20_000.0;
+            light.purkinje = 0.5;
+        }
         r.time += 1.0 / 60.0;
         r.clock = r.time;
         let (w, h, _, _) = r.capture(&items, &cam, &light);

@@ -174,6 +174,8 @@ pub const FOG_PHASE_G: f32 = 0.6;
 pub const FOG_ALBEDO: f32 = 1.0;
 pub const FOG_SUN_GAIN: f32 = 1.0;
 pub const FOG_LAMP_GAIN: f32 = 1.0;
+/// The long glow's light in the fog (`Lighting::glow`, ADR 0042), as a share of what it is.
+pub const FOG_GLOW_GAIN: f32 = 1.0;
 
 /// The moon's angular radius, radians.
 pub const MOON_RADIUS: f32 = 0.0045;
@@ -262,6 +264,28 @@ pub(crate) struct AirU {
     pub volume: [f32; 4],
     /// The fog's phase asymmetry, albedo, the sun's gain in it, the lamps' gain in it.
     pub fog_light: [f32; 4],
+    /// The long glow (`Lighting::glow`): xyz one end, w how near it lights (m).
+    pub glow_from: [f32; 4],
+    /// xyz its other end, w its gain in the fog (`FOG_GLOW_GAIN`).
+    pub glow_to: [f32; 4],
+    /// rgb its candela a metre of its length, w 1 when there is one.
+    pub glow_light: [f32; 4],
+}
+
+/// The long glow's ends, how near it lights, and its candela a metre (rgb): its lumens all round
+/// spread evenly along it. None (all zero) for a black glow.
+fn glow_of(light: &Lighting) -> ([f32; 4], [f32; 4], [f32; 4]) {
+    let lumens = light.glow.max(Vec3::ZERO);
+    if lumens.max_element() <= 0.0 {
+        return ([0.0; 4], [0.0; 4], [0.0; 4]);
+    }
+    let length = light.glow_from.distance(light.glow_to).max(0.01);
+    let per_metre = lumens / (4.0 * std::f32::consts::PI * length);
+    (
+        light.glow_from.extend(light.glow_radius.max(0.01)).into(),
+        light.glow_to.extend(FOG_GLOW_GAIN).into(),
+        per_metre.extend(1.0).into(),
+    )
 }
 
 /// The air's uniform for `light`, seen from an eye at `eye_height` metres over the sea.
@@ -272,6 +296,7 @@ pub(crate) fn air_uniform(light: &Lighting, eye_height: f32) -> AirU {
     let moon = light.moon_dir.normalize_or(Vec3::Y);
     // The stars come out as the sun goes down; by day they are lost in the sky anyway.
     let stars = light.stars * smoothstep(2.0, -4.0, elevation);
+    let (glow_from, glow_to, glow_light) = glow_of(light);
     AirU {
         rayleigh: a.rayleigh_scattering.extend(a.rayleigh_height_km).into(),
         mie: [a.mie_scattering, a.mie_absorption, a.mie_height_km, a.mie_g],
@@ -296,6 +321,9 @@ pub(crate) fn air_uniform(light: &Lighting, eye_height: f32) -> AirU {
         moon_look: [MOON_RADIUS, 0.0, 0.0, 0.0],
         volume: [FOG_NEAR, FOG_FAR, AERIAL_FAR, FOG_SIZE.2 as f32],
         fog_light: [FOG_PHASE_G, FOG_ALBEDO, FOG_SUN_GAIN, FOG_LAMP_GAIN],
+        glow_from,
+        glow_to,
+        glow_light,
     }
 }
 
@@ -956,6 +984,24 @@ mod tests {
         }
     }
 
+    /// A black glow is none; a lit one spreads its lumens evenly along its line, all round.
+    #[test]
+    fn the_long_glow_is_its_lumens_along_its_line() {
+        let mut light = Lighting::from_sun_elevation(-28.0, 134.0);
+        let dark = air_uniform(&light, 10.0);
+        assert_eq!(dark.glow_light, [0.0; 4]);
+        light.glow_from = Vec3::new(-50.0, 6.0, 0.0);
+        light.glow_to = Vec3::new(50.0, 6.0, 0.0);
+        light.glow = Vec3::new(1.0, 0.8, 0.5) * 60_000.0;
+        light.glow_radius = 8.0;
+        let lit = air_uniform(&light, 10.0);
+        let per_metre = 60_000.0 / (4.0 * std::f32::consts::PI * 100.0);
+        assert!((lit.glow_light[0] - per_metre).abs() < 1e-3, "{:?}", lit.glow_light);
+        assert_eq!(lit.glow_light[3], 1.0);
+        assert_eq!(lit.glow_from, [-50.0, 6.0, 0.0, 8.0]);
+        assert_eq!(lit.glow_to[3], FOG_GLOW_GAIN);
+    }
+
     /// The air's uniform as common.wgsl lays out its `Air` (naga's layout), field by field.
     #[test]
     fn the_air_uniform_matches_the_wgsl_layout() {
@@ -983,6 +1029,9 @@ mod tests {
             ("moon_look", offset_of!(AirU, moon_look)),
             ("volume", offset_of!(AirU, volume)),
             ("fog_light", offset_of!(AirU, fog_light)),
+            ("glow_from", offset_of!(AirU, glow_from)),
+            ("glow_to", offset_of!(AirU, glow_to)),
+            ("glow_light", offset_of!(AirU, glow_light)),
         ];
         assert_eq!(members.len(), ours.len());
         for (m, (name, offset)) in members.iter().zip(ours) {

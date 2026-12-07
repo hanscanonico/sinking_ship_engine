@@ -61,6 +61,18 @@ pub struct Lighting {
     /// How bright the stars and the Milky Way are (1: as they are); they come out as the sun
     /// goes down.
     pub stars: f32,
+    /// A long glow standing over the sea: a lit ship's ports, windows and deck lamps seen as one
+    /// line of light from `glow_from` to `glow_to`, sending `glow` lumens (linear rgb) all round
+    /// along it, never nearer than `glow_radius` metres. It lights the fog round it, the sea
+    /// under it (its glitter on the water) and the clouds over it (ADR 0042). None (black) by
+    /// default, and then it costs nothing.
+    pub glow_from: Vec3,
+    pub glow_to: Vec3,
+    pub glow: Vec3,
+    pub glow_radius: f32,
+    /// How far the eye's rods take over in the dark, 0 none to 1 fully: the Purkinje shift,
+    /// toward blue and grey where the frame is dim (ADR 0042). None by default.
+    pub purkinje: f32,
     pub bloom_strength: f32,
     pub vignette: f32,
 }
@@ -104,6 +116,11 @@ impl Lighting {
             moon_dir: Vec3::new(-0.6, 0.25, 0.75),
             moon_lux: 0.0,
             stars: 1.0,
+            glow_from: Vec3::ZERO,
+            glow_to: Vec3::ZERO,
+            glow: Vec3::ZERO,
+            glow_radius: 1.0,
+            purkinje: 0.0,
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,

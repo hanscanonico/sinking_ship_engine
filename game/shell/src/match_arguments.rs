@@ -151,7 +151,7 @@ impl MatchArguments {
                     if dusk::parse(Some(value)).is_none() {
                         parsed
                             .warnings
-                            .push(format!("--time takes afternoon or dusk, not {value}"));
+                            .push(format!("--time takes afternoon, dusk or night, not {value}"));
                     }
                     parsed.time = value.to_string();
                 }

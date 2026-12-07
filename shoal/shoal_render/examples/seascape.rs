@@ -1,5 +1,8 @@
 //! Headless capture of the open sea with a block-out ship:
-//! `cargo run -p shoal_render --example seascape -- out.png [sun_elevation] [time]`.
+//! `cargo run -p shoal_render --example seascape -- out.png [sun_elevation] [time]`. Two views
+//! by the sun given, and a third, `_night`, of the night she sank on (ADR 0042): the sun far
+//! under, the stars, her ports lit in a row, two deck lamps, her glow over the sea and the
+//! night's exposure.
 
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::*;
@@ -103,4 +106,57 @@ fn main() {
         image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8).expect("save png");
         println!("wrote {path}: {stats:?}");
     }
+
+    // The night: a row of lit ports along her side, two lamps on her deck, her glow over the
+    // sea, the night's exposure and the rods' shift.
+    let ports = r.add_material(&MaterialDesc {
+        base_color: Vec4::new(0.02, 0.02, 0.02, 1.0),
+        roughness: 0.1,
+        emissive: kelvin(2700.0) * 35.0,
+        casts_shadow: false,
+        ..Default::default()
+    });
+    let row = block(&mut r, Vec3::new(110.0, 0.5, 18.1));
+    items.push(DrawItem::new(
+        row,
+        ports,
+        pose * Mat4::from_translation(Vec3::new(0.0, 4.5, 0.0)),
+    ));
+    let lamps: Vec<LocalLight> = [-30.0f32, 25.0]
+        .iter()
+        .enumerate()
+        .map(|(k, &x)| LocalLight {
+            id: k as u64,
+            kind: LightKind::Point,
+            position: pose.transform_point3(Vec3::new(x, 9.5, 8.0)),
+            direction: Vec3::NEG_Y,
+            color: kelvin(2700.0),
+            intensity: lumens_to_candela(400.0),
+            range: 8.0,
+            radius: 0.05,
+            shadow: None,
+            layers: LAYER_OPEN_AIR,
+        })
+        .collect();
+    r.set_lights(&lamps);
+    r.exposure = Exposure::Auto {
+        min_ev: -5.0,
+        max_ev: 8.0,
+        compensation: 1.0,
+        speed_up: 3.0,
+        speed_down: 1.2,
+    };
+    let mut night = Lighting::from_sun_elevation(-28.0, 134.0);
+    night.cloud_cover = 0.12;
+    night.cloud_thickness = 5.0;
+    night.purkinje = 0.5;
+    night.glow_from = pose.transform_point3(Vec3::new(-60.0, 5.0, 0.0));
+    night.glow_to = pose.transform_point3(Vec3::new(60.0, 5.0, 0.0));
+    night.glow = kelvin(2700.0) * (600.0 * 120.0);
+    night.glow_radius = 8.0;
+    let cam = Camera::look_at(Vec3::new(-90.0, 5.0, 60.0), Vec3::new(10.0, 12.0, -60.0));
+    let (w, h, px, stats) = r.capture(&items, &cam, &night);
+    let path = out.replace(".png", "_night.png");
+    image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8).expect("save png");
+    println!("wrote {path}: {stats:?}");
 }

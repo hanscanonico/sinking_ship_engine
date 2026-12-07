@@ -160,6 +160,9 @@ msgstr "Tarde"
 msgid "Dusk"
 msgstr "Crepúsculo"
 
+msgid "Night"
+msgstr "Noche"
+
 msgid "The light matches are played in: a clear afternoon, or a dusk that darkens as she goes down"
 msgstr "La luz en que se juegan las partidas: una tarde despejada, o un crepúsculo que se oscurece a medida que el barco se hunde"
 
