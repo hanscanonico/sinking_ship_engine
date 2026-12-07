@@ -34,6 +34,8 @@ mod hud;
 mod kit;
 mod lamps;
 mod lit_panes;
+#[cfg(test)]
+mod lod_counts;
 mod match_loop;
 mod menu_view;
 mod menus;
