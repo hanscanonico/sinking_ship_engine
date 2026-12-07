@@ -25,6 +25,7 @@ pub mod post;
 mod probe;
 mod probe_sh;
 mod record;
+pub mod rooms;
 mod screen;
 mod shading;
 mod skinned;
@@ -52,6 +53,7 @@ pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCH
 pub use overlay::OverlayTarget;
 pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
+pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use shading::{Cloth, Eye, Shading};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
@@ -746,6 +748,7 @@ pub struct Renderer {
     exposure_gpu: exposure::ExposureGpu,
     lights_gpu: lights::LightsGpu,
     probe_gpu: probe::ProbeGpu,
+    rooms_gpu: rooms::RoomsGpu,
     point_shadow_pipeline: wgpu::RenderPipeline,
     tile_clear_pipeline: wgpu::RenderPipeline,
     last_frame: Option<std::time::Instant>,
@@ -961,10 +964,11 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
 
 /// The forward PBR shader with its local-light functions, the people's material models (ADR
 /// 0039), its plating and livery (ADR 0038), its windows, the screen-space indirect light it reads (ADR 0036), its
-/// motion for TAA and its soft sun shadows (ADR 0037).
+/// motion for TAA, its soft sun shadows (ADR 0037) and her rooms lit through their openings
+/// (ADR 0045).
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/shading_models.wgsl"),
@@ -975,7 +979,8 @@ pub(crate) fn pbr_source() -> String {
         include_str!("shaders/screen.wgsl"),
         include_str!("shaders/indirect.wgsl"),
         include_str!("shaders/motion.wgsl"),
-        include_str!("shaders/shadows.wgsl")
+        include_str!("shaders/shadows.wgsl"),
+        include_str!("shaders/rooms.wgsl")
     )
 }
 
@@ -1180,6 +1185,8 @@ impl Renderer {
                 uniform_entry(30, wgpu::ShaderStages::VERTEX),
                 storage_entry(31, wgpu::ShaderStages::VERTEX),
                 texture_entry(32, wgpu::TextureViewDimension::D2),
+                // Her rooms lit through their openings (ADR 0045): binding 33.
+                uniform_entry(33, wgpu::ShaderStages::FRAGMENT),
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1695,6 +1702,7 @@ impl Renderer {
         let lights_gpu = lights::LightsGpu::new(device, &instances);
         let probe_gpu = probe::ProbeGpu::new(device);
         probe_gpu.write(&ctx.queue, false);
+        let rooms_gpu = rooms::RoomsGpu::new(device);
         let motion = motion::MotionGpu::new(device, &ctx.queue, instance_capacity);
         let taa = taa::Taa::new(
             device,
@@ -1737,7 +1745,7 @@ impl Renderer {
             &probe_gpu,
             (&screen_gpu, &probe_sh),
             &air,
-            &motion,
+            (&motion, &rooms_gpu),
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -1815,6 +1823,7 @@ impl Renderer {
             exposure_gpu,
             lights_gpu,
             probe_gpu,
+            rooms_gpu,
             point_shadow_pipeline,
             tile_clear_pipeline,
             last_frame: None,
@@ -1880,7 +1889,7 @@ impl Renderer {
         probe: &probe::ProbeGpu,
         (screen, probe_sh): (&screen::ScreenGpu, &probe_sh::ProbeSh),
         air: &atmosphere::AirGpu,
-        motion: &motion::MotionGpu,
+        (motion, rooms): (&motion::MotionGpu, &rooms::RoomsGpu),
     ) -> wgpu::BindGroup {
         let view = |binding, v| wgpu::BindGroupEntry {
             binding,
@@ -1978,6 +1987,11 @@ impl Renderer {
                     resource: motion.prev_models.as_entire_binding(),
                 },
                 view(32, &motion.noise_view),
+                // Her rooms (ADR 0045).
+                wgpu::BindGroupEntry {
+                    binding: 33,
+                    resource: rooms.buffer.as_entire_binding(),
+                },
             ],
         })
     }
@@ -2014,7 +2028,7 @@ impl Renderer {
             &self.probe_gpu,
             (&self.screen_gpu, &self.probe_sh),
             &self.air,
-            &self.motion,
+            (&self.motion, &self.rooms_gpu),
         );
     }
 
@@ -2398,6 +2412,16 @@ impl Renderer {
         self.dry_holds.clear();
         self.dry_holds
             .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
+    }
+
+    /// Her rooms lit through their openings (ADR 0045), at most MAX_ROOMS and MAX_APERTURES
+    /// (the first): what a face inside her (`LAYER_INSIDE`) in a room's box takes in place of
+    /// the sky's dimmed irradiance. Kept until replaced; none lights nothing.
+    pub fn set_rooms(&mut self, rooms: &[RoomLight], apertures: &[Aperture]) {
+        self.rooms_gpu.rooms.clear();
+        self.rooms_gpu.rooms.extend_from_slice(rooms);
+        self.rooms_gpu.apertures.clear();
+        self.rooms_gpu.apertures.extend_from_slice(apertures);
     }
 
     /// Local lights, kept until replaced by the next call.
@@ -2924,6 +2948,8 @@ impl Renderer {
         self.ctx
             .queue
             .write_buffer(&self.globals, 0, bytemuck::bytes_of(&g));
+        self.rooms_gpu
+            .write(&self.ctx.queue, light, &self.lights_gpu.lights);
         self.grade_lut.write(&self.ctx.queue, &self.grade);
         let p = PostU {
             // Luminance arrives pre-exposed (ADR 0002).

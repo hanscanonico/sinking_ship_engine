@@ -283,8 +283,13 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     var env = spec_env * sky;
-    // Inside, the room probe mirrors the room (Unity's EyeReflection), fading out at its box.
+    // Inside, the room it is in lit through its openings and by its own bounce (rooms.wgsl,
+    // ADR 0045), and over that the room probe mirroring the room (Unity's EyeReflection),
+    // fading out at their boxes.
+    var room = RoomLit(vec3<f32>(0.0), vec3<f32>(0.0), 0.0);
     if (inside) {
+        room = room_lit(i.world, geo, scr.bent, r);
+        env = mix(env, room.env, room.w);
         let pr = probe_reflection(i.world, r, rough);
         env = mix(env, pr.rgb, pr.a);
     }
@@ -292,7 +297,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let window = window_kind();
     if (window && !inside) { env = window_mirrored(i.world, r, rough); }
     let spec = shade_env(env_brdf(f0, rough, nv) * horizon * horizon, nv, albedo);
-    col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao);
+    col += indirect_light(scr, i.world, n, v, albedo, diffuse_col, env, spec, rough, inside, sky, ao, vec4<f32>(room.irr, room.w));
     col += mat.emissive.rgb;
     // Inside her it shows the open air beyond it, as the eye adapted to it sees it.
     if (window && inside) {
