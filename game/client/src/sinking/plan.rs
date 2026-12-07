@@ -10,6 +10,7 @@ use drawing::furnace_fires::Fire;
 use drawing::hull_shape::HullShape;
 use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
+use glam::{DQuat, DVec3};
 use sim::air_vents::AirVents;
 use sim::funnel_fall::FunnelFall;
 use sim::funnel_rest::FunnelRest;
@@ -68,6 +69,56 @@ pub struct SinkingPlan {
     pub waters: Vec<Option<WaterOf>>,
     /// Her funnels that fall, in her layout's order of blockers.
     pub funnels: Vec<FunnelPlan>,
+    /// Where her whole ship stands, tick by tick (`crate::afloat`, ADR 0048).
+    pub track: Track,
+}
+
+/// Her whole ship's place in the world every TRACK_EVERY ticks from the match's first tick to
+/// her end (ADR 0048): how she moves through the water and where the sea has stood on her, read
+/// on the window thread without the schedule. Empty for a ship whose schedule has no end.
+#[derive(Clone, Debug, Default)]
+pub struct Track {
+    pub every: i32,
+    pub places: Vec<(DVec3, DQuat)>,
+}
+
+/// Ticks between two places of her track: half a second.
+pub const TRACK_EVERY: i32 = 15;
+
+impl Track {
+    /// Off her schedule: each place as `placed_at` has it (the timeline alone), else her pose.
+    pub fn of(schedule: &SinkSchedule) -> Track {
+        let end = schedule.end_tick();
+        if end < 0 {
+            return Track::default();
+        }
+        let places = (0..=end / TRACK_EVERY + 1)
+            .map(|k| {
+                let tick = k * TRACK_EVERY;
+                let pose = schedule
+                    .placed_at(tick)
+                    .unwrap_or_else(|| schedule.pose_at(tick));
+                crate::view::parts(&pose.transform)
+            })
+            .collect();
+        Track {
+            every: TRACK_EVERY,
+            places,
+        }
+    }
+
+    /// Her place at a fractional tick, between the two about it (held at her track's ends);
+    /// none for an empty track.
+    pub fn at(&self, tick: f64) -> Option<(DVec3, DQuat)> {
+        let last = self.places.len().checked_sub(1)?;
+        let s = (tick / self.every.max(1) as f64).clamp(0.0, last as f64);
+        let i = (s.floor() as usize).min(last.saturating_sub(1));
+        let j = (i + 1).min(last);
+        let f = (s - i as f64).clamp(0.0, 1.0);
+        let (a_at, a_turn) = self.places[i];
+        let (b_at, b_turn) = self.places[j];
+        Some((a_at.lerp(b_at, f), a_turn.slerp(b_turn, f)))
+    }
 }
 
 /// A funnel of hers the schedule fells (StructureView's `Funnel`): drawn apart from her body,
@@ -219,6 +270,7 @@ impl SinkingPlan {
             iceberg,
             waters,
             funnels,
+            track: Track::of(schedule),
         }
     }
 

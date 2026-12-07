@@ -81,8 +81,9 @@ struct VsOut {
     @location(3) uv: vec2<f32>,
     @location(4) view_z: f32,
     @location(5) @interpolate(flat) layers: u32,
-    // How wet (x), below what world height (y): `Wet` (ADR 0016).
-    @location(6) @interpolate(flat) wet: vec2<f32>,
+    // How wet (x), below what world height (y): `Wet` (ADR 0016); z 1 where it is wet against
+    // the sea drawn instead, y then its reach over it (`Wet::sea`, ADR 0048).
+    @location(6) @interpolate(flat) wet: vec3<f32>,
     // Its place this frame and last, unjittered (motion.wgsl): the prepass's velocity.
     @location(7) now: vec4<f32>,
     @location(8) was: vec4<f32>,
@@ -92,9 +93,17 @@ struct VsOut {
 const WET_EDGE: f32 = 0.05;
 const WET_ROUGHNESS: f32 = 0.12;
 
-// How wet a point is: its item's amount below its height, fading over the edge.
+// How wet a point is: its item's amount below its height, fading over the edge; or, wet
+// against the sea, within its reach of the sea there and where the sea has stood on her
+// (sea_contact.wgsl), the live sea read only where `live` (not in the depth prepass). `view_z`
+// is the point's distance along the view, for the pixel's reach on the sea.
 // (A smoothstep by hand: `below` may be 1e30, where its edges would round to one point.)
-fn wetness(wet: vec2<f32>, height: f32) -> f32 {
+fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
+    if (wet.z > 0.5) {
+        if (wet.x <= 0.0) { return 0.0; }
+        return wet.x * sea_wetness(world, wet.y, view_z * 2.0 * g.screen.w, live);
+    }
+    let height = world.y;
     let t = clamp((wet.y + WET_EDGE - height) / (2.0 * WET_EDGE), 0.0, 1.0);
     return wet.x * t * t * (3.0 - 2.0 * t);
 }
@@ -142,7 +151,7 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
-    o.wet = vec2<f32>(inst.normal[3].x, inst.normal[3].z);
+    o.wet = vec3<f32>(inst.normal[3].x, inst.normal[3].z, inst.normal[0].w);
     return o;
 }
 
@@ -212,7 +221,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
     let ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
-    let soaked = wetness(i.wet, i.world.y);
+    let soaked = wetness(i.wet, i.world, i.view_z, true);
     let rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
     let rough_surface = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
     let metal = clamp(mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z), 0.0, 1.0);

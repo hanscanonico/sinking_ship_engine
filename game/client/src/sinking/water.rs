@@ -35,20 +35,15 @@ pub const MOST_POURED: f64 = 0.1;
 /// The light cast up into the pocket the eye is in: its id, clear of her fires' (`gpu`).
 pub const POCKET_LIGHT_ID: u64 = 1 << 42;
 
-/// The world height of the sea's mean face (the ocean's `sea_level`).
-pub const SEA_LEVEL: f32 = 0.0;
-
-/// How wet an item of her body is (Unity's `HullWetness` and `DeckWetness`, as a first step):
-/// what stands in the open air is soaked up to `hull::REACH` over the sea's face, the band
-/// following her draft, her heel and her trim, a deck dipping under soaked with it; inside her
-/// is dry (her water there is drawn). Not yet their memory: plating the sea leaves is dry at
-/// once, not over `hull::DRY_SECONDS`.
+/// How wet an item of her body is (Unity's `HullWetness` and `DeckWetness`; ADR 0048): what
+/// stands in the open air is soaked up to `hull::REACH` over the sea's face as drawn (its
+/// waves at each point, and a share of their height more where they run up her), the band
+/// following her draft, her heel and her trim, a deck dipping under soaked with it; and where
+/// the sea has stood on her it dries over `hull::DRY_SECONDS` (the renderer, from her past
+/// `afloat` gives it). Inside her is dry (her water there is drawn).
 pub fn sea_wet(layers: u32) -> Wet {
     if layers & LAYER_OPEN_AIR != 0 {
-        Wet {
-            amount: 1.0,
-            below: SEA_LEVEL + drawing::wetness::hull::REACH as f32,
-        }
+        Wet::sea(1.0, drawing::wetness::hull::REACH as f32)
     } else {
         Wet::DRY
     }

@@ -663,7 +663,8 @@ fn her_plating_is_wet_to_the_sea_s_reach_and_her_inside_dry() {
     let outside = water::sea_wet(LAYER_OPEN_AIR);
     assert_eq!(outside.amount, 1.0);
     let reach = drawing::wetness::hull::REACH as f32;
-    assert!((outside.below - (water::SEA_LEVEL + reach)).abs() < 1e-6);
+    assert!(outside.sea, "wet against the sea drawn");
+    assert!((outside.below - reach).abs() < 1e-6);
     assert_eq!(
         water::sea_wet(LAYER_INSIDE | LAYER_NO_SEA),
         shoal_render::Wet::DRY
@@ -723,4 +724,57 @@ fn wreckage_thrown_from_her_rides_the_swell_drawn_and_splashes_in() {
             at.y
         );
     }
+}
+
+#[test]
+fn her_track_is_her_pose_and_tells_how_she_settles() {
+    // The Titanic down by the head (the looks' sinking shot's tick): her track off her schedule
+    // agrees with her pose at its places, and her bow pushes down into the sea.
+    let config = config("titanic", 1, false);
+    let schedule = config.schedule();
+    let clock = std::time::Instant::now();
+    let track = plan::Track::of(&schedule);
+    let made = clock.elapsed();
+    assert!(!track.places.is_empty());
+    for tick in [0, 3000, 9000] {
+        let (at, turn) = crate::view::parts(&schedule.pose_at(tick).transform);
+        let (t_at, t_turn) = track.at(tick as f64).expect("a place");
+        assert!((at - t_at).length() < 1e-6, "tick {tick}: {at} {t_at}");
+        assert!(turn.dot(t_turn).abs() > 1.0 - 1e-9, "tick {tick}");
+    }
+    let tick = 9000;
+    let ship = {
+        let (at, turn) = crate::view::parts(&schedule.pose_at(tick).transform);
+        crate::view::matrix(at, turn)
+    };
+    let afloat = crate::afloat::HullPlan::of(&config.ship)
+        .afloat(ship, Some((&track, tick as f64)))
+        .expect("her plan");
+    let speed = |x: f32| {
+        let p = ship.transform_point3(Vec3::new(x, 0.0, 0.0));
+        (p - afloat.moved.transform_point3(p)) / afloat.span
+    };
+    let (bow, stern) = (speed(afloat.fore), speed(afloat.aft));
+    println!(
+        "track of {} places made in {made:?}; at tick {tick} her bow moves {bow} m/s, her stern {stern} m/s",
+        track.places.len()
+    );
+    assert!(bow.y < 0.0, "her bow goes down: {bow}");
+    // How fast her ends go down over her sinking, a minute at a time (the foam's CHURN_FULL is
+    // tuned to them).
+    let plan = crate::afloat::HullPlan::of(&config.ship);
+    let speeds: Vec<String> = (1..=schedule.end_tick() / 1800)
+        .map(|minute| {
+            let tick = minute * 1800;
+            let (at, turn) = crate::view::parts(&schedule.pose_at(tick).transform);
+            let ship = crate::view::matrix(at, turn);
+            let a = plan.afloat(ship, Some((&track, tick as f64))).unwrap();
+            let down = |x: f32| {
+                let p = ship.transform_point3(Vec3::new(x, 0.0, 0.0));
+                (p - a.moved.transform_point3(p)).y / a.span
+            };
+            format!("{minute}m {:.3}/{:.3}", down(a.fore), down(a.aft))
+        })
+        .collect();
+    println!("bow/stern m/s by minute: {}", speeds.join(", "));
 }

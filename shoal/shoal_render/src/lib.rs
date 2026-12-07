@@ -28,6 +28,7 @@ mod probe_sh;
 mod record;
 pub mod rooms;
 mod screen;
+mod sea_contact;
 mod shading;
 mod skinned;
 mod slots;
@@ -56,6 +57,7 @@ pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
 pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
+pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
 pub use shading::{Cloth, Eye, Shading};
 pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
 pub use sprites::{Sprite, SpriteShape};
@@ -397,16 +399,23 @@ pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8U
 /// world height `below` — a band fading over `WET_EDGE` metres there — darkened and made glossy
 /// as wet paint, steel and wood are (Lagarde's wet surfaces: albedo toward its square, roughness
 /// toward `WET_ROUGHNESS`). `below` infinite wets it all (a soaked deck).
+///
+/// With `sea` set (`Wet::sea`, ADR 0048) `below` is a reach over the sea as drawn instead: wet
+/// up to that far, and a share of the waves' height more, over the live sea's face at each
+/// point, its top edge ragged; and, for her (`Renderer::set_hull_afloat`), wherever the sea has
+/// stood on her over the last minutes, drying since.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wet {
     pub amount: f32,
     pub below: f32,
+    pub sea: bool,
 }
 
 impl Wet {
     pub const DRY: Wet = Wet {
         amount: 0.0,
         below: 0.0,
+        sea: false,
     };
 
     /// Wet all over, so much.
@@ -414,6 +423,16 @@ impl Wet {
         Wet {
             amount,
             below: f32::MAX,
+            sea: false,
+        }
+    }
+
+    /// Wet so much up to `reach` metres over the sea drawn, and where the sea has stood on her.
+    pub fn sea(amount: f32, reach: f32) -> Wet {
+        Wet {
+            amount,
+            below: reach,
+            sea: true,
         }
     }
 }
@@ -813,6 +832,9 @@ pub struct Renderer {
     /// The sky, the atmosphere and the fog's tables and volumes (ADR 0035).
     air: atmosphere::AirGpu,
     ocean_gpu: ocean::OceanGpu,
+    /// Where the sea meets her (ADR 0048): the frame's bindings 34 to 36, and the hull given.
+    sea_contact_gpu: sea_contact::SeaContactGpu,
+    hull_afloat: Option<HullAfloat>,
     sprites_gpu: sprites::SpritesGpu,
     foam_patches: Vec<FoamPatch>,
     dry_holds: Vec<DryHold>,
@@ -1102,9 +1124,11 @@ fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32)>) -> Vec<u32
 
 /// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
 /// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y), its wetness's height (z)
-/// and whether it is a wire (w: 1 for one, else 0).
+/// and whether it is a wire (w: 1 for one, else 0). Its row 3 is never read (normals are
+/// turned as directions): column 0's w carries whether it is wet against the sea (`Wet::sea`).
 fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32; 4]; 4] {
     let mut normal = transform.inverse().transpose().to_cols_array_2d();
+    normal[0][3] = if wet.sea { 1.0 } else { 0.0 };
     normal[3][0] = wet.amount.clamp(0.0, 1.0);
     normal[3][1] = layers as f32;
     normal[3][2] = wet.below.min(1e30);
@@ -1118,7 +1142,7 @@ fn instance_normal(transform: &Mat4, layers: u32, wet: Wet, wire: bool) -> [[f32
 /// (ADR 0045).
 pub(crate) fn pbr_source() -> String {
     format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
+        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
         include_str!("shaders/pbr.wgsl"),
         include_str!("shaders/lights.wgsl"),
         include_str!("shaders/shading_models.wgsl"),
@@ -1130,7 +1154,8 @@ pub(crate) fn pbr_source() -> String {
         include_str!("shaders/indirect.wgsl"),
         include_str!("shaders/motion.wgsl"),
         include_str!("shaders/shadows.wgsl"),
-        include_str!("shaders/rooms.wgsl")
+        include_str!("shaders/rooms.wgsl"),
+        include_str!("shaders/sea_contact.wgsl")
     )
 }
 
@@ -1337,6 +1362,10 @@ impl Renderer {
                 texture_entry(32, wgpu::TextureViewDimension::D2),
                 // Her rooms lit through their openings (ADR 0045): binding 33.
                 uniform_entry(33, wgpu::ShaderStages::FRAGMENT),
+                // Where the sea meets her (ADR 0048): bindings 34 to 36.
+                uniform_entry(34, wgpu::ShaderStages::FRAGMENT),
+                texture_entry(35, wgpu::TextureViewDimension::D2Array),
+                sampler_entry(36, wgpu::SamplerBindingType::Filtering),
             ],
         });
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -1882,6 +1911,14 @@ impl Renderer {
             },
             (width, height),
         );
+        // The sea before the frame's group: its cascades are bound there too (ADR 0048).
+        let ocean_gpu = ocean::OceanGpu::new(
+            device,
+            &frame_layout,
+            &targets.sea_mask_view,
+            &targets.scene_depth_view,
+        );
+        let sea_contact_gpu = sea_contact::SeaContactGpu::new(device);
         let frame_bind_group = Self::make_frame_bind_group(
             device,
             &frame_layout,
@@ -1896,6 +1933,7 @@ impl Renderer {
             (&screen_gpu, &probe_sh),
             &air,
             (&motion, &rooms_gpu),
+            (&sea_contact_gpu, &ocean_gpu),
         );
         let shadow_bind_groups =
             Self::make_shadow_bind_groups(device, &shadow_layout, &shadow_uniforms, &instances);
@@ -1910,12 +1948,6 @@ impl Renderer {
             &exposure_gpu.state,
         );
 
-        let ocean_gpu = ocean::OceanGpu::new(
-            device,
-            &frame_layout,
-            &targets.sea_mask_view,
-            &targets.scene_depth_view,
-        );
         let clear_group = Self::make_clear_group(device, &clear_layout, &targets, &linear_clamp);
         let sprites_gpu = sprites::SpritesGpu::new(device, &frame_layout);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
@@ -2011,6 +2043,8 @@ impl Renderer {
             default_normal: TextureHandle(0),
             air,
             ocean_gpu,
+            sea_contact_gpu,
+            hull_afloat: None,
             sprites_gpu,
             foam_patches: Vec::new(),
             dry_holds: Vec::new(),
@@ -2077,6 +2111,7 @@ impl Renderer {
         (screen, probe_sh): (&screen::ScreenGpu, &probe_sh::ProbeSh),
         air: &atmosphere::AirGpu,
         (motion, rooms): (&motion::MotionGpu, &rooms::RoomsGpu),
+        (contact, ocean): (&sea_contact::SeaContactGpu, &ocean::OceanGpu),
     ) -> wgpu::BindGroup {
         let view = |binding, v| wgpu::BindGroupEntry {
             binding,
@@ -2179,6 +2214,16 @@ impl Renderer {
                     binding: 33,
                     resource: rooms.buffer.as_entire_binding(),
                 },
+                // Where the sea meets her (ADR 0048).
+                wgpu::BindGroupEntry {
+                    binding: 34,
+                    resource: contact.uniform.as_entire_binding(),
+                },
+                view(35, ocean.disp_view()),
+                wgpu::BindGroupEntry {
+                    binding: 36,
+                    resource: wgpu::BindingResource::Sampler(ocean.sampler()),
+                },
             ],
         })
     }
@@ -2216,6 +2261,7 @@ impl Renderer {
             (&self.screen_gpu, &self.probe_sh),
             &self.air,
             (&self.motion, &self.rooms_gpu),
+            (&self.sea_contact_gpu, &self.ocean_gpu),
         );
     }
 
@@ -2599,6 +2645,14 @@ impl Renderer {
         self.dry_holds.clear();
         self.dry_holds
             .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
+    }
+
+    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, more
+    /// as she moves through it, and her plating wet against the sea (`Wet::sea`) dries where
+    /// the sea has left her. None: no foam of hers, and her plating wet against the sea as it
+    /// stands only.
+    pub fn set_hull_afloat(&mut self, hull: Option<HullAfloat>) {
+        self.hull_afloat = hull;
     }
 
     /// Her rooms lit through their openings (ADR 0045), at most MAX_ROOMS and MAX_APERTURES
@@ -3235,6 +3289,11 @@ impl Renderer {
             self.ocean_gpu
                 .write(&self.ctx.queue, o, &self.foam_patches, &self.dry_holds);
         }
+        self.sea_contact_gpu.write(
+            &self.ctx.queue,
+            self.ocean.as_ref(),
+            self.hull_afloat.as_ref(),
+        );
     }
 
     /// Mirror `probe`'s room in what is inside (`LAYER_INSIDE`), or nothing with `None`.
@@ -4336,12 +4395,20 @@ mod tests {
         let wet = Wet {
             amount: 0.8,
             below: 0.6,
+            sea: false,
         };
         let normal = Mat4::from_cols_array_2d(&instance_normal(&model, 6, wet, true));
         let n = Vec3::new(0.3, 0.9, -0.2).normalize();
         let want = model.inverse().transpose().transform_vector3(n);
         assert!(normal.transform_vector3(n).abs_diff_eq(want, 1e-5));
         assert_eq!(normal.w_axis, Vec4::new(0.8, 6.0, 0.6, 1.0));
+        assert_eq!(normal.x_axis.w, 0.0, "not wet against the sea");
+        // Wet against the sea: flagged in column 0's w, the normals turned as before.
+        let sea = instance_normal(&model, 1, Wet::sea(1.0, 0.6), false);
+        assert_eq!(sea[0][3], 1.0);
+        assert_eq!((sea[3][0], sea[3][2]), (1.0, 0.6));
+        let normal = Mat4::from_cols_array_2d(&sea);
+        assert!(normal.transform_vector3(n).abs_diff_eq(want, 1e-5));
         let all = instance_normal(&model, 1, Wet::all(2.0), false);
         assert_eq!(all[3][3], 0.0, "no wire");
         assert_eq!(all[3][0], 1.0);

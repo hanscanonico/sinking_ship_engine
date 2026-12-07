@@ -415,7 +415,7 @@ mod tests {
             ("pbr", crate::pbr_source()),
             ("skin", skin),
             ("sprites", sprites),
-            ("ocean", include_str!("shaders/ocean.wgsl").to_string()),
+            ("ocean", crate::ocean::ocean_source()),
         ] {
             let src = format!(
                 "{common}

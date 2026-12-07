@@ -15,7 +15,7 @@ use sim::{Basis, Faces};
 pub const EYE_HEIGHT: f64 = 1.6;
 
 /// A transform of hers (ship space to the world) as glam's double-precision parts.
-fn parts(t: &Transform3D) -> (DVec3, DQuat) {
+pub fn parts(t: &Transform3D) -> (DVec3, DQuat) {
     (
         dvec(t.origin),
         DQuat::from_mat3(&dmat(&t.basis)).normalize(),
