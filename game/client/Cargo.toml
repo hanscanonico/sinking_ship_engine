@@ -26,3 +26,8 @@ sound = { path = "../sound" }
 shoal_audio = { path = "../../shoal/shoal_audio" }
 # The key bindings' file (src/bindings.rs); the kit's tests read assets/manifest.json.
 serde_json = "1"
+
+[dev-dependencies]
+# The noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).
+wgpu = { workspace = true, features = ["noop"] }
+pollster.workspace = true
