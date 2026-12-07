@@ -258,13 +258,31 @@ impl RoomDaylight {
                 if there == here {
                     continue;
                 }
-                let corner = axes::point(doorway.point(doorway.from, face, doorway.sill));
-                let end = axes::point(doorway.point(doorway.to, face, doorway.sill));
+                let mut corner = axes::point(doorway.point(doorway.from, face, doorway.sill));
+                let along = axes::point(doorway.point(doorway.to, face, doorway.sill)) - corner;
+                // A gap open through several decks lets light only over the height the rooms
+                // it joins share.
+                let mut low = corner.y;
+                let mut high = corner.y + (doorway.head - doorway.sill) as f32;
+                for k in [Some(room), match there {
+                    Beyond::Room(k) => Some(k),
+                    Beyond::Open => None,
+                }]
+                .into_iter()
+                .flatten()
+                {
+                    low = low.max(boxes[k].min.y);
+                    high = high.min(boxes[k].max.y);
+                }
+                if high <= low {
+                    continue;
+                }
+                corner.y = low;
                 openings.push(Opening {
                     room,
                     corner,
-                    along: end - corner,
-                    up: Vec3::Y * (doorway.head - doorway.sill) as f32,
+                    along,
+                    up: Vec3::Y * (high - low),
                     beyond: there,
                     through: 1.0,
                     gate: gate.clone(),
