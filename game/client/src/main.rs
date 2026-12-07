@@ -1251,12 +1251,12 @@ fn main() {
     let config = bots::config(ship, seed, seats);
     println!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The window and the match threads keep a core each; the bots think on the rest, below
-    // the frame's threads: a tick has 33 ms, a frame 16.7, and a frame's jobs are never kept
-    // waiting behind a bot's time slice (ADR 0044).
+    // The window and the match threads keep a core each; the bots think on the rest, at the
+    // frame's own priority: below it, their ticks' p99 went from 13 to 32 ms on the GPU for no
+    // gain in the frame's (ADR 0044, amended).
     let pool = Arc::new(JobPool::with_priority(
         threads.saturating_sub(2).max(1),
-        Priority::Background,
+        Priority::Normal,
     ));
     let autopilot = args.iter().any(|a| a == "--autopilot");
     let playtest = (autopilot || arg("--drive").is_some()).then(|| {

@@ -139,3 +139,16 @@ hold to 16.7 ms.
 - The renderer's pool is shared with the client's scene and people between frames; a game
   that keeps it busy elsewhere while a frame records would slow the frame.
 - `Renderer::job_pool` and `JobPool::par_extend` are new engine API.
+
+## Amendment (2026-12-07, measured on the GPU, PROFILE=1 alone, 1800 frames, idle machine)
+
+| | before 0044 | bots below normal | bots normal (kept) |
+|---|---|---|---|
+| 128 seats, frames playing median / p99 | 15.76 / 23.43 ms | 15.58 / 23.07 | 15.12 / 23.36 |
+| 128 seats, ticks median / p99 | 9.63 / 13.12 | 7.77 / 31.97 | 8.00 / 12.98 |
+| 8 seats, frames playing median / p99 | 10.45 / 13.97 | 10.63 / 16.23 | 10.14 / 14.84 |
+| 8 seats, ticks median / p99 | 1.67 / 5.07 | 1.11 / 24.78 | 1.19 / 10.62 |
+
+(The "after" columns also carry ADR 0045's rooms and 0046's stowage.) Below normal starved the
+ticks: the bots' pool is `Priority::Normal` again. The crowd's p99 was not the profiler's: it is
+23 ms without `SHOAL_PROFILE=passes` too, so the goal (16.7 ms) is still open.

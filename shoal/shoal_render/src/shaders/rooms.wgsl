@@ -39,7 +39,7 @@ const ROOM_PUSH: f32 = 0.1;
 const BOUNCE_LEAN: f32 = 0.3;
 // Strengths, for tuning: the light straight through the openings, and the bounce.
 const ROOM_DAYLIGHT: f32 = 1.0;
-const ROOM_BOUNCE: f32 = 1.0;
+const ROOM_BOUNCE: f32 = 0.5;
 
 struct RoomLit {
     // The irradiance on the face (diffuse), and the light a rough mirror of it sees along its

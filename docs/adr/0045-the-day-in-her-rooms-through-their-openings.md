@@ -115,3 +115,16 @@ Tuning constants (the lead tunes on the GPU): in `rooms.rs` `SUN_IN` 0.6, `SUN_C
   stray openings left out, grouping and caps, a turned room's frame, determinism; the lining's
   albedo; naga validates `rooms.wgsl` with `pbr`, `pbr skinned` and `clear`; FXC compiles it
   on WARP.
+
+## Amendment (2026-12-07, seen on the GPU)
+
+- `ROOM_BOUNCE` is 0.5: a room's box takes no account of the machinery and furniture in it, and
+  an integrating sphere's ρ/(1−ρ) over-lights a cluttered room (the Titanic's engine room went
+  flat and sepia at 1).
+- A doorway opening onto a room lit only through itself, seen from a sunlit deck (`tug-deck`),
+  still reads black: its walls are some seven stops under the sunlit bulkhead beside it, under
+  the tonemap's floor at the open air's exposure. From its threshold the room reads lit, green
+  walls and the sun's patch. That is the light as it is, not a fault; a local exposure (not
+  done) would be what lifts it.
+- A doorway open through several decks (the Titanic's rooms 900/907 and 953, 8.7 m) is clipped
+  to the height the rooms it joins share.
