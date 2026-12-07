@@ -44,7 +44,7 @@ pub const CUT_ROOM: f64 = 0.12;
 /// surface there; and, at most, how deep under the surface (in cuts' depths) and how far from
 /// that point (a share of the height) what it lays flat may lie.
 pub const BERG_CUTS: usize = 56;
-pub const GROWLER_CUTS: usize = 7;
+pub const GROWLER_CUTS: usize = 14;
 pub const CUT_DEPTH: f64 = 0.05;
 pub const CUT_LEAN: f64 = 0.3;
 pub const CUT_MOST: f64 = 2.5;
@@ -121,7 +121,7 @@ pub const CREASE_DEG: f64 = 25.0;
 pub const ICE_GRAIN: f32 = 0.05;
 pub const ICE_RELIEF: f32 = 1.0;
 pub const ICE_BLUE: f32 = 0.85;
-pub const ICE_GLAZE: f32 = 0.6;
+pub const ICE_GLAZE: f32 = 0.8;
 pub const ICE_BAND: f32 = 1.0;
 pub const ICE_WET: f32 = 0.6;
 pub const ICE_THROUGH: f32 = 0.6;
@@ -130,6 +130,12 @@ pub const ICE_DEEP: [f32; 3] = [0.03, 0.22, 0.45];
 pub const ICE_WHITE: [f32; 3] = [0.84, 0.87, 0.9];
 /// Its roughness where neither snow nor glazed (the paint moves it each way from here).
 pub const ICE_ROUGHNESS: f32 = 0.5;
+/// How much its flakes sparkle in the sun (ADR 0049).
+pub const ICE_SPARKLE: f32 = 1.0;
+/// A growler's own (ADR 0049): it stands a metre or two out of the sea, washed by the swell, so
+/// its wet band is lower (metres) and little snow lies on it.
+pub const GROWLER_BAND: f32 = 0.35;
+pub const GROWLER_SNOW: f32 = 0.3;
 
 /// What to carve, and where.
 #[derive(Clone, Copy, Debug)]

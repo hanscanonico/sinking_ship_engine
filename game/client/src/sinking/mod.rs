@@ -37,6 +37,7 @@
 
 pub mod bodies;
 pub mod gpu;
+pub mod ice_look;
 pub mod plan;
 pub mod scene;
 pub mod tick;

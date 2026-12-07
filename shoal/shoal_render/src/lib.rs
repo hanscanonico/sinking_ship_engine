@@ -322,17 +322,21 @@ impl Plating {
     }
 }
 
-/// An iceberg's ice laid over a material by its fragment stage (ADR 0031, ice.wgsl), over its
-/// base colour (the white of its fresh snow): snow on what faces up, granular (bumps `grain`
-/// metres across and finer, leaning its normal by `relief`) and rough; bare ice on steep and
-/// overhanging faces, smoother and toward `deep` by `glaze`; creases and crevasses toward `deep`
-/// by `blue`, shaded; wet up to `band` metres over the sea (world y = 0), darker by `wet` and
-/// smooth; and light coming through it, blue-green, by `through`. `snow` (0…1) is how much what
-/// faces up is snow. Strengths 0 to about 1.
+/// An iceberg's ice laid over a material by its fragment stage (ADR 0031, 0049, ice.wgsl), over
+/// its base colour (the white of its fresh snow): snow on what faces up, granular (bumps `grain`
+/// metres across and finer, leaning its normal by `relief`) and rough; bare glacial ice on steep
+/// and overhanging faces, glossy, pale blue-cyan by `glaze`; creases and crevasses toward `deep`
+/// by `blue`, shaded; wet up to `band` metres over the sea (world y = 0), darker and bluer by
+/// `wet`, nearly a mirror; light coming through it by `through`, cyan through thin ice and blue
+/// through thick (its path through the ice read off the sun's shadow map); and flakes that
+/// sparkle in the sun by `sparkle`. `snow` (0…1) is how much what faces up is snow. Strengths 0
+/// to about 1.
 ///
 /// Its mesh lays it out in metres on its `uv`, and carries each corner's curve in its tangent's
 /// w: 2 plus a number from −1 (deep in a crease) to 1 (a thin, sharp edge), its bitangent
-/// (n × t) along `v`. A material with ice has no normal map (`normal_scale` 0).
+/// (n × t) along `v`. A material with ice has no normal map (`normal_scale` 0). Under the sea
+/// the ocean shows it through the water as a pale turquoise body (ocean.wgsl, the sea mask's
+/// `SEA_MASK_ICE`).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ice {
     pub grain: f32,
@@ -345,6 +349,7 @@ pub struct Ice {
     pub snow: f32,
     /// Linear colour.
     pub deep: Vec3,
+    pub sparkle: f32,
 }
 
 impl Ice {
@@ -354,7 +359,7 @@ impl Ice {
         [
             [-self.grain.max(1e-4), self.relief, self.blue, self.glaze],
             [self.band, self.wet, self.through, self.snow],
-            self.deep.extend(0.0).into(),
+            self.deep.extend(self.sparkle).into(),
         ]
     }
 }
@@ -4359,13 +4364,14 @@ mod tests {
             through: 0.6,
             snow: 1.0,
             deep: Vec3::new(0.1, 0.2, 0.4),
+            sparkle: 0.7,
         };
         assert_eq!(
             ice.packed(),
             [
                 [-0.05, 1.0, 0.8, 0.6],
                 [1.0, 0.5, 0.6, 1.0],
-                [0.1, 0.2, 0.4, 0.0]
+                [0.1, 0.2, 0.4, 0.7]
             ]
         );
         assert!(

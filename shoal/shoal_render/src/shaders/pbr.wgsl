@@ -193,7 +193,8 @@ fn env_brdf(f0: vec3<f32>, rough: f32, nv: f32) -> vec3<f32> {
 // What the depth prepass writes beside the depth: the sea mask, the normals and roughness the
 // screen-space passes read (ADR 0036), and the pixel's velocity (ADR 0037).
 struct PrepassOut {
-    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA).
+    // The sea mask: whether the nearest surface keeps the sea off (LAYER_NO_SEA, 1), or is ice
+    // that the sea shows through it (SEA_MASK_ICE), or neither (0).
     @location(0) mask: vec4<f32>,
     // The shading normal and roughness (indirect.wgsl).
     @location(1) normal: vec4<f32>,
@@ -201,13 +202,17 @@ struct PrepassOut {
     @location(2) velocity: vec4<f32>,
 };
 
+// The sea mask's value for ice (ice.wgsl, ADR 0049): under the sea, ocean.wgsl shows it through
+// the water. Under the half that holds the sea off. ocean.wgsl's.
+const SEA_MASK_ICE: f32 = 0.25;
+
 // Depth prepass: alpha-tested materials discard here; every pixel's normal and motion are written.
 @fragment
 fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     let a = textureSample(t_base, s_mat, i.uv).a * mat.base_color.a;
     if (mat.emissive.w > 0.0 && a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
     var o: PrepassOut;
-    o.mask = vec4<f32>(select(0.0, 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
+    o.mask = vec4<f32>(select(select(0.0, SEA_MASK_ICE, mat.plate.x < 0.0), 1.0, (i.layers & 4u) != 0u), 0.0, 0.0, 0.0);
     o.normal = prepass_normal(i, front);
     o.velocity = vec4<f32>(velocity_of(i.now, i.was), 0.0, 0.0);
     return o;
@@ -273,6 +278,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
         let spec = d_ggx(nh, a) * v_smith(nv, nl, a) * f;
         let kd = (vec3<f32>(1.0) - f) * diffuse_col / PI;
         col += shade_direct((kd + spec) * nl, n, geo, v, l, f0, diffuse_col, rough) * g.sun_color.rgb * shade_shadow(sh);
+        // Ice's sparkle (ice.wgsl): its flakes caught by the sun.
+        col += plated.glint * g.sun_color.rgb * sh;
     }
     lamp_contact = scr.contact.y;
     lamp_contact_at = ss.lamp;
