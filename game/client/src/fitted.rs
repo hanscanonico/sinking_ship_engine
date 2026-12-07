@@ -1074,14 +1074,15 @@ mod tests {
     }
 
     /// With the window her deckhouse's face without a light of her data's has (ADR 0038), and
-    /// her houses' deck lamps and benches (ADR 0043).
+    /// her houses' deck lamps and benches (ADR 0043), and her holds and stores stowed (ADR 0046:
+    /// 123 placements, 68 instances, 7 baked chunk items).
     const STEAMER: Counts = Counts {
-        placements: 2287,
-        instances: 2207,
-        instanced_triangles: 466_618,
+        placements: 2410,
+        instances: 2275,
+        instanced_triangles: 530_010,
         shape_triangles: 16_092,
-        chunk_items: 39,
-        baked_triangles: 54_960,
+        chunk_items: 46,
+        baked_triangles: 63_156,
     };
 
     /// The Titanic's whole set gathered, timed (run with --release --nocapture), with what the

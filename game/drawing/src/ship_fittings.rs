@@ -36,7 +36,7 @@ const fn family(name: &'static str, dress: fn(&mut Fittings), keeps: bool) -> Fa
 }
 
 /// Her families after her doors, in the order they are set down, her rigging last.
-pub const FAMILIES: [Family; 22] = [
+pub const FAMILIES: [Family; 23] = [
     family("StairFittings", crate::stair_fittings::dress, false),
     family("PortFittings", crate::port_fittings::dress, true),
     family("HullGear", crate::hull_gear::dress, false),
@@ -58,6 +58,7 @@ pub const FAMILIES: [Family; 22] = [
     family("HoldFittings", crate::hold_fittings::dress, false),
     family("LowerFittings", crate::lower_fittings::dress, false),
     family("VehicleFittings", crate::vehicle_fittings::dress, false),
+    family("HoldDressing", crate::hold_dressing::dress, true),
     family("RigFittings", crate::rig_fittings::dress_by_rules, false),
 ];
 

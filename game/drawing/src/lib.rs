@@ -78,6 +78,7 @@ pub mod graphics_quality;
 pub mod head_knee;
 pub mod her_motion;
 pub mod hinge_swing;
+pub mod hold_dressing;
 pub mod hold_fittings;
 pub mod house_dressing;
 pub mod house_trim;
