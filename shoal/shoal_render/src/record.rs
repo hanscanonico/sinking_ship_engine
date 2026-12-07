@@ -139,16 +139,17 @@ impl Plan {
         // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
         // A batch in a multi-draw costs about 1 in any pass (wgpu's check of its arguments), on
         // the noop backend (ADR 0047); a new multi-draw is begun where the buffers or the
-        // material change, which their binding's cost covers.
+        // material change (a shadow pass or cube face binds none), which their binding covers.
         let skin = prep.skin.len() as u32;
-        let costs = |batches: &[crate::Batch], draw: u32| -> Vec<u32> {
+        let costs = |batches: &[crate::Batch], draw: u32, binds_material: bool| -> Vec<u32> {
             let draw = if multi_draw { 1 } else { draw };
             let mut last: Option<&crate::Batch> = None;
             batches
                 .iter()
                 .map(|b| {
                     let mesh = last.is_none_or(|l| !shared(l.mesh, b.mesh));
-                    let material = last.is_none_or(|l| l.material != b.material);
+                    let material = (binds_material || !multi_draw)
+                        && last.is_none_or(|l| l.material != b.material);
                     last = Some(b);
                     draw + 9 * mesh as u32 + 4 * material as u32
                 })
@@ -159,18 +160,18 @@ impl Plan {
             let faces = prep.faces[..t.faces].iter();
             plan.push(
                 Pass::Faces,
-                faces.map(|f| 8 + costs(f, 2).iter().sum::<u32>()),
+                faces.map(|f| 8 + costs(f, 2, false).iter().sum::<u32>()),
             );
         }
         for (c, batches) in prep.shadow.iter().enumerate().take(t.cascades) {
             plan.push(
                 Pass::Cascade(c),
-                costs(batches, 2).into_iter().chain([2 + 11 * skin]),
+                costs(batches, 2, false).into_iter().chain([2 + 11 * skin]),
             );
         }
         plan.push(
             Pass::Depth,
-            costs(&prep.main, 3).into_iter().chain([2 + 16 * skin]),
+            costs(&prep.main, 3, true).into_iter().chain([2 + 16 * skin]),
         );
         if t.screen {
             // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
@@ -182,13 +183,13 @@ impl Plan {
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
         let clear = t.clear;
         let tail = 20 + 22 * skin + if clear { 0 } else { sprites };
-        plan.push(Pass::Lit, costs(&prep.main, 9).into_iter().chain([tail]));
+        plan.push(Pass::Lit, costs(&prep.main, 9, true).into_iter().chain([tail]));
         if clear {
             // The copy and the pass begun, each see-through batch, then the sprites.
             plan.push(
                 Pass::Clear,
                 [10].into_iter()
-                    .chain(costs(&prep.clear, 9))
+                    .chain(costs(&prep.clear, 9, true))
                     .chain([2 + sprites]),
             );
         }
