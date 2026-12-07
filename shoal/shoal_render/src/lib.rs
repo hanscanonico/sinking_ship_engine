@@ -2699,9 +2699,26 @@ impl Renderer {
             .each()
             .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page))
             .collect();
-        let by_buffers = |b: &Batch| {
-            let page = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
-            (u64::from(page) << 32) | u64::from(b.mesh.0)
+        // Each mesh's index count, first index and base vertex, for its draws' arguments.
+        let ranges: Vec<[u32; 3]> = if self.multi_draw {
+            self.meshes
+                .each()
+                .map(|m| {
+                    m.map_or([0; 3], |m| {
+                        [m.gpu.index_count, m.gpu.first_index, m.gpu.base_vertex as u32]
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // Sorts a depth-only pass's batches by page, then mesh: each batch's page is looked up
+        // once and kept in its `draw` (numbered only once the lists are laid).
+        let by_buffers = |batches: &mut Vec<Batch>| {
+            for b in batches.iter_mut() {
+                b.draw = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
+            }
+            batches.sort_unstable_by_key(|b| (u64::from(b.draw) << 32) | u64::from(b.mesh.0));
         };
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
@@ -2788,7 +2805,7 @@ impl Renderer {
                 // pool's page, then by mesh, the parts of one `add_mesh_parts` (sharing
                 // buffers) follow one another and are bound once (ADR 0018, 0047).
                 if p > 0 {
-                    batches.sort_unstable_by_key(by_buffers);
+                    by_buffers(batches);
                 }
             });
         }
@@ -2837,7 +2854,7 @@ impl Renderer {
                                 add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
                             }
                         }
-                        batches.sort_unstable_by_key(by_buffers);
+                        by_buffers(&mut batches);
                         (slots, batches)
                     })
                     .collect()
@@ -2875,8 +2892,9 @@ impl Renderer {
             draw += 1;
         }
         if self.multi_draw {
-            self.write_draw_args(&lists, draw as u64);
+            self.write_draw_args(&lists, draw as u64, &ranges);
         }
+        mark("args");
         let mut lists = lists.into_iter();
         let main = lists.next().unwrap_or_default();
         let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
@@ -3054,8 +3072,9 @@ impl Renderer {
     }
 
     /// Each batch's draw arguments into `draw_args` at its `draw`: `lists` holds `count` batches
-    /// in all, their `draw` numbering them in order.
-    fn write_draw_args(&mut self, lists: &[Vec<Batch>], count: u64) {
+    /// in all, their `draw` numbering them in order; `ranges` each mesh's index count, first
+    /// index and base vertex.
+    fn write_draw_args(&mut self, lists: &[Vec<Batch>], count: u64, ranges: &[[u32; 3]]) {
         if count > self.draw_args_capacity {
             self.draw_args_capacity = count.next_power_of_two();
             self.draw_args = Self::make_draw_args_buffer(&self.ctx.device, self.draw_args_capacity);
@@ -3066,36 +3085,14 @@ impl Renderer {
         let Some(mut view) = self.ctx.queue.write_buffer_with(&self.draw_args, 0, size) else {
             return;
         };
-        // A job per list (the larger ones cut in stretches), side by side.
-        let mut rest = view.slice(..);
-        let mut pieces = Vec::new();
-        for piece in lists.iter().flat_map(|l| l.chunks(INSTANCES_PER_UPLOAD_JOB)) {
-            let (head, tail) = rest.split_at(piece.len() * DRAW_ARGS_SIZE as usize);
-            pieces.push((piece, head));
-            rest = tail;
+        let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
+        for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
+            // A batch's mesh is held (culling draws nothing of a removed one).
+            let [index_count, first_index, base_vertex] =
+                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 3]);
+            let a = [index_count, b.count, first_index, base_vertex, b.start];
+            out.write(bytemuck::cast(a));
         }
-        let meshes = &self.meshes;
-        self.jobs.scope(|s| {
-            for (piece, slice) in pieces {
-                s.spawn(move |_| {
-                    let (args, _) = slice.into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
-                    for (out, b) in args.into_iter().zip(piece) {
-                        // A batch's mesh is held (culling drew nothing of a removed one).
-                        let a: [u32; 5] = match meshes.get(b.mesh.0) {
-                            Some(slot) => [
-                                slot.gpu.index_count,
-                                b.count,
-                                slot.gpu.first_index,
-                                slot.gpu.base_vertex as u32,
-                                b.start,
-                            ],
-                            None => [0; 5],
-                        };
-                        out.write(bytemuck::cast(a));
-                    }
-                });
-            }
-        });
     }
 
     /// The globals and the motion uniform for a frame seen by `cam`, its projection jittered
