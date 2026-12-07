@@ -23,6 +23,9 @@ struct Plated {
     paint: vec4<f32>,
     // A roughness and a metalness taken instead of the paint's (x, y), and how much (z).
     finish: vec3<f32>,
+    // The sun's light sent back as sparkle, times the sun's light past her shadows (ice.wgsl's
+    // flakes).
+    glint: f32,
 };
 
 // PCG's output permutation.
@@ -72,7 +75,7 @@ fn plate_line(d: f32, w: f32, foot: f32) -> f32 {
 
 // Nothing laid over a material: a slope of 0, tone 1, ao 1, its own paint.
 fn plated_none() -> Plated {
-    return Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0));
+    return Plated(vec2<f32>(0.0), 1.0, 0.0, 0.0, 1.0, vec3<f32>(0.0), vec4<f32>(0.0), vec3<f32>(0.0), 0.0);
 }
 
 // The material's plating at a fragment, and its livery over it where it has one: `uv` as the

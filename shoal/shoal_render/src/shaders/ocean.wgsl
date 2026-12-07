@@ -67,6 +67,18 @@ const HORIZON_BLEND: f32 = 3.0;
 // How much each cascade's folds foam: the swell's and the chop's; the ripples' none.
 const CASCADE_FOAM: vec3<f32> = vec3<f32>(1.0, 1.0, 0.0);
 
+// Ice under the sea seen through it (ADR 0049): the sea mask's value where the nearest surface
+// is ice (pbr.wgsl's SEA_MASK_ICE, 0.25); how much of the light each channel loses a metre
+// on its way down to it and back up the view through the water (linear rgb, per metre: red
+// first, so the ice shows pale turquoise near the surface and fades to the sea's blue deeper);
+// the ice's albedo under the sea; and how much nearer than round her the foam hugs it (a
+// growler is washed by the swell, not ringed).
+const SEA_ICE_FROM: f32 = 0.125;
+const SEA_ICE_DOWN: vec3<f32> = vec3<f32>(0.45, 0.09, 0.07);
+const SEA_ICE_SEEN: vec3<f32> = vec3<f32>(0.5, 0.14, 0.11);
+const SEA_ICE_ALBEDO: vec3<f32> = vec3<f32>(0.6, 0.8, 0.85);
+const SEA_ICE_HUG: f32 = 0.45;
+
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) world: vec3<f32>,
@@ -131,9 +143,15 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // here): a probe below her waterline mirrors the sea's surface across the room.
     // Not where the sea in front of her inside lies outside her (`held_dry`): a deckhouse gone
     // under is under the sea.
-    if (!capturing() && textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r > 0.5 && held_dry(i.world)) {
+    // Ice behind (SEA_ICE_FROM up to the half): seen through the water.
+    var mask = 0.0;
+    if (!capturing()) {
+        mask = textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r;
+    }
+    if (mask > 0.5 && held_dry(i.world)) {
         discard;
     }
+    let ice_behind = mask > SEA_ICE_FROM && mask < 0.5;
     let t = g.camera_pos.w;
     let to_eye = g.camera_pos.xyz - i.world;
     let dist = length(to_eye);
@@ -144,17 +162,20 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // water the view crosses before it; nothing (far) where only the sky is behind. A probe's
     // capture has none: the copy is the frame's.
     var behind = 1e4;
+    var behind_at = i.world;
     if (!capturing()) {
         let z = textureLoad(scene_depth, vec2<i32>(i.clip.xy), 0);
         if (z > 0.0) {
             let ndc = vec2<f32>(i.clip.x * g.screen.z * 2.0 - 1.0, 1.0 - i.clip.y * g.screen.w * 2.0);
             let h = g.inv_view_proj * vec4<f32>(ndc, z, 1.0);
-            behind = max(distance(g.camera_pos.xyz, h.xyz / h.w) - dist, 0.0);
+            behind_at = h.xyz / h.w;
+            behind = max(distance(g.camera_pos.xyz, behind_at) - dist, 0.0);
         }
     }
     // Hugging it: a band of foam within a metre or so, its reach breathing with the swell,
     // and choppier water a few metres out where the sea slaps against it.
-    let breath = 1.0 + 0.3 * sin(t * 1.7 + dot(i.rest, vec2<f32>(0.9, 0.6)));
+    let breath = (1.0 + 0.3 * sin(t * 1.7 + dot(i.rest, vec2<f32>(0.9, 0.6))))
+        * select(1.0, SEA_ICE_HUG, ice_behind);
     let hug = 1.0 - smoothstep(0.35 * breath, 1.5 * breath, behind);
     let near = 1.0 - smoothstep(1.0, 5.0, behind);
     let chop = 1.0 + 1.5 * near;
@@ -226,6 +247,16 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let through = crest * ocean.wind.w;
     body_sun += ocean.shallow.rgb * g.sun_color.rgb * ((forward * 0.1 + sun_up * 0.01) * through);
     body += ocean.shallow.rgb * sky_irr / PI * (0.15 * through) + body_sun;
+    // Ice under the surface: lit by the sun and the sky through the water above it, seen back
+    // up through the water before it, the sea's own light filling in what the water hides.
+    if (ice_behind) {
+        let down = exp(-SEA_ICE_DOWN * max(ocean.params.x - behind_at.y, 0.0));
+        let seen = exp(-SEA_ICE_SEEN * behind);
+        let ice_sun = SEA_ICE_ALBEDO * g.sun_color.rgb * (sun_up * 0.9 / PI) * down;
+        let ice_sky = SEA_ICE_ALBEDO * sky_irr / PI * down;
+        body = body * (1.0 - seen) + (ice_sun + ice_sky) * seen;
+        body_sun = body_sun * (1.0 - seen) + ice_sun * seen;
+    }
 
     // The sun's glitter: GGX over the same roughness (never finer than the sun's disc), with
     // Smith's height-correlated masking.
