@@ -446,13 +446,17 @@ impl Crowd {
 
     /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
     /// and poses those the eye sees (every one at its whole detail without one); each looks
-    /// about among the heads given (`Head`).
+    /// about among the heads given (`Head`): [`Crowd::pose_on`] on this thread alone.
+    #[cfg(test)]
     pub fn pose(&mut self, stands: &[Stand], heads: &[Head], eye: Option<&Eye>, seconds: f32) {
         self.pose_on(stands, heads, eye, seconds, None);
     }
 
-    /// [`Crowd::pose`], the figures due a pose posed side by side on `pool` (ADR 0044): each
-    /// figure's pose is its own, so the crowd is posed the same either way.
+    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
+    /// and poses those the eye sees (every one at its whole detail without one); each looks
+    /// about among the heads given (`Head`). With a `pool`, the figures due a pose are posed
+    /// side by side on it (ADR 0044): each figure's pose is its own, so the crowd is posed the
+    /// same either way.
     pub fn pose_on(
         &mut self,
         stands: &[Stand],

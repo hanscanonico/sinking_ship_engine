@@ -37,10 +37,9 @@ Four things stood out.
 ## Decision
 
 1. **The batch order is radix-sorted** (`order_into`, `radix_sort_high`) when the list is new;
-   the list is hashed first, as before, and its keys read only then. Each run of items side by
-   side with the same mesh and material (a fitting placed again and again) is one 64-bit key:
-   (material, mesh) packed into as few bits as the list needs (`material * meshes + mesh`, two
-   passes of 12 bits for a crowd) over the run's first index. A stable least-significant-digit
+   the list is hashed first, as before, and its keys read only then. Each item is one 64-bit
+   key: (material, mesh) packed into as few bits as the list needs (`material * meshes + mesh`,
+   two passes of 12 bits for a crowd) over its index. A stable least-significant-digit
    radix sort keeps equal keys in the list's order, so the result is the comparison sort's,
    item for item (a test holds it to `sort_unstable` on random lists; the 128-bit path, for
    handles over 2^16, is unchanged). Its lists are kept from frame to frame (`SortScratch`):
@@ -67,8 +66,8 @@ Four things stood out.
    phases); the noop bench gives each phase's median, its frames without the noop backend's
    staging (a fresh zeroed allocation where D3D12 hands out placed memory), and with
    `SHOAL_BENCH_TICK=ms` (and `SHOAL_BENCH_TICK_PRIORITY=background`) a tick's load beside the
-   frames, as in the game. The game's end of run says when `SHOAL_PROFILE=passes` was on that
-   its p99 is the profiled frames'.
+   frames, as in the game. The game's `PROFILE=1` line gains "submitted" (`submitted_in`); its
+   end of run says, when `SHOAL_PROFILE=passes` was on, that its p99 is the profiled frames'.
 
 ADR 0018's knobs (`record_jobs`, `SHOAL_SERIAL_RECORD`, `SHOAL_RECORD_JOBS`,
 `SHOAL_PROFILE=1|passes`) are unchanged. Nothing drawn changes: the same items in the same
@@ -76,6 +75,11 @@ order, the same batches, the same instances.
 
 ## Evaluated, not done
 
+- **Runs of a mesh and paint sorted as one key** (a fitting placed again and again): the sort
+  of a list in runs of 1–8 went from 0.58 to 0.48 ms, but of a list with no runs from 0.58 to
+  0.98 (finding the runs and laying them out item by item). Taken out again. A radix sort cut
+  across the pool's threads (each pass counted and scattered a stretch at a time) would take
+  most of the 0.58 ms left; not done.
 - **The passes' scans cut into stretches side by side** (each of the five passes scanned 8,192
   places at a time, the stretches' batches joined): the "passes" phase was the same within the
   noise (0.65–0.83 ms before, 0.65–0.99 after), its cost the shadow cascades' batch sorts and
@@ -95,15 +99,15 @@ order, the same batches, the same instances.
 
 ## Measured
 
-On the CPU, without the GPU: i7-13650HX (20 threads). The machine was not quiet: another
-agent's WARP example held every core (100 % load) throughout, so each bench ran at High priority
+On the CPU, without the GPU: i7-13650HX (20 threads). The machine was not quiet: other
+processes held every core (100 % load) throughout, so each bench ran at High priority
 (above that load) and before and after were alternated; even so p99s of a few hundred frames
 are noise (16–44 ms in every configuration, the tick or none).
 
 | | before | after |
 |---|---|---|
-| batch order of 64,000 items in runs of 1–8 (hash, keys, sort; median of 50) | 1.36 ms | RUNS8 |
-| the same, no two items alike side by side | RUNS1B | RUNS1A |
+| batch order of 64,000 items in runs of 1–8 (hash, keys, sort; median of 50) | 1.36 ms | 0.79 ms (0.21 hash and keys, 0.58 sort) |
+| the same, no two items alike side by side | 1.36 ms | 0.87 ms |
 | her fittings placed, 26,475 of 44,000 (median of 200) | 0.46 ms | 0.10 ms (pool of 20) |
 | 128 figures posed, eye at the crowd's end (125 drawn, 38 posed) | 0.59 ms | 0.32 ms |
 | the same, eye amid the crowd (61 drawn, 23 posed) | 0.42 ms | 0.28 ms |
@@ -111,18 +115,25 @@ are noise (16–44 ms in every configuration, the tick or none).
 
 `a_crowded_frame_is_timed` (40,800 items, a new list every eighth frame), parallel, three runs
 each, alternated: the batching's phases are the same but for a new list's sort (prepare of a new
-list 4.71–5.00 ms before, NEWLIST after, staging apart). With a tick beside (18 threads busy
+list 4.61–4.89 ms before, 3.94–4.16 after, staging apart; frame median 6.38–6.93 ms before,
+5.95–6.26 after). With a tick beside (18 threads busy
 10 ms every 33 ms), the same build, bots' threads as the frame's against below them: frame
-median 6.51–7.23 ms against 5.87–6.15, p90 11.5–15.7 against 9.8–11.0.
+median 6.51–7.23 ms against 5.87–6.15, p90 11.5–15.7 against 9.8–11.0; the p99s (16.0–22.8
+against 25.8–43.8, three runs of a few hundred frames each, on that loaded machine) went the
+other way, unexplained: the lead's GPU run is the judge (see Consequences).
 
-Expected in the game (64,000 instances, 44,000 items): about 1 ms off the batching on a frame
-whose list is new (most of a crowd's), 1–1.5 ms off the scene's items, 0.3 ms off the people,
-and fewer frames stretched by a tick.
+Expected in the game (64,000 instances, 44,000 items): 0.6–0.8 ms off the batching on a frame
+whose list is new (most of a crowd's, by its "sorted" phase), about 0.5 ms off the scene's items
+(her fittings' share of them), 0.2–0.3 ms off the people, and fewer frames stretched by a tick:
+some 1.5 ms off a frame's median. The p99 measured without `SHOAL_PROFILE=passes` is the one to
+hold to 16.7 ms.
 
 ## Consequences
 
 - To time the game's frames, run it with `PROFILE=1` alone; `SHOAL_PROFILE=passes` is for the
   per-pass times, and its run's p99 is the profiled frames'.
+- If the game's frame p99 is worse with the bots' pool below normal (against a build with
+  `Priority::Normal` in `game/client/src/main.rs`, one line), put it back: the rest stands alone.
 - A tick may take a little longer while a frame's jobs run (its workers wait for the cores the
   frame leaves); the game's end-of-run "ticks:" line shows it. Its results are the same.
 - The renderer's pool is shared with the client's scene and people between frames; a game

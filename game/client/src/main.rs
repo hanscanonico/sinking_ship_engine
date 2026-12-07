@@ -826,7 +826,7 @@ impl Game for Play {
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
             eprintln!(
-                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms)",
+                "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (recording {:.2} ms, its batching {:.2} ms), submitted {:.2} ms",
                 ms(scened),
                 ms(drawn_at),
                 ms(heard_at - drawn_at),
@@ -836,7 +836,8 @@ impl Game for Play {
                 (posed - scened).as_secs_f64() * 1e3,
                 (clock.elapsed() - posed).as_secs_f64() * 1e3,
                 r.encoded_in.as_secs_f64() * 1e3,
-                r.prepared_in.as_secs_f64() * 1e3
+                r.prepared_in.as_secs_f64() * 1e3,
+                r.submitted_in.as_secs_f64() * 1e3
             );
         }
         self.frames += 1;
