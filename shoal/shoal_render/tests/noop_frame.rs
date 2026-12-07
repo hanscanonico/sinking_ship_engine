@@ -17,7 +17,7 @@ fn noop_context() -> GpuContext {
     .expect("the noop adapter");
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("noop"),
-        required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
+        required_features: shoal_render::gpu::wanted_features(adapter.features()),
         required_limits: shoal_render::gpu::required_limits(&adapter.limits()),
         ..Default::default()
     }))
@@ -146,16 +146,100 @@ fn a_frame_is_recorded_against_every_layout() {
     }
 }
 
+/// Meshes in the pool (ADR 0047) drawn, rewritten and freed, every frame drawn as multi-draws and
+/// one by one: wgpu checks each draw's buffers, ranges and arguments against what is bound.
+#[test]
+fn pooled_meshes_are_drawn_rewritten_and_freed() {
+    let mut r = Renderer::new(noop_context(), 160, 90);
+    assert!(r.multi_draw_supported() && r.multi_draw() && r.pool_meshes);
+    let paint = r.add_material(&MaterialDesc::default());
+    let pane = r.add_material(&MaterialDesc {
+        surface: Surface::Window(Window::default()),
+        ..Default::default()
+    });
+    let ball = MeshData::sphere(0.5, 6, 8);
+    let cube = MeshData::cuboid(Vec3::ONE);
+    let lists: Vec<&[u32]> = (0..3).map(|_| &cube.indices[..]).collect();
+    let parts = r.add_mesh_parts(&ball.vertices, &[&ball.indices[..], &ball.indices[..6]]);
+    let stretch = r.add_mesh_parts(&cube.vertices, &lists);
+    let a = r.add_mesh(&ball);
+    let b = r.add_mesh(&cube);
+    let empty = r.add_mesh(&MeshData::default());
+    let item = |m: MeshHandle, material, x: f32| {
+        DrawItem::new(
+            m,
+            material,
+            Mat4::from_translation(Vec3::new(x, 1.0, -6.0)),
+        )
+    };
+    let cam = Camera {
+        position: Vec3::new(0.0, 2.0, 0.0),
+        ..Default::default()
+    };
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let draw = |r: &mut Renderer, items: &[DrawItem]| {
+        let mut drawn = Vec::new();
+        for multi in [true, false] {
+            r.set_multi_draw(multi);
+            let (_, _, _, stats) = r.capture(items, &cam, &light);
+            drawn.push((stats.draw_calls, stats.instances, stats.triangles));
+        }
+        assert_eq!(drawn[0], drawn[1], "the same draws either way");
+        r.set_multi_draw(true);
+    };
+    let mut items = vec![
+        item(a, paint, -2.0),
+        item(b, paint, 0.0),
+        item(b, paint, 0.5),
+        item(parts[0], paint, 1.0),
+        item(parts[1], pane, 1.5),
+        item(stretch[0], paint, 2.0),
+        item(stretch[2], pane, 3.0),
+    ];
+    draw(&mut r, &items);
+    // A pooled mesh rewritten takes buffers of its own; one freed leaves its place to the next;
+    // an empty one filled; a part freed while its fellows draw on.
+    r.update_mesh(b, &ball);
+    r.remove_mesh(a);
+    let c = r.add_mesh(&cube);
+    r.remove_mesh(stretch[1]);
+    r.update_mesh(empty, &cube);
+    items.retain(|it| it.mesh != a);
+    items.extend([item(c, paint, -2.0), item(empty, pane, 4.0)]);
+    draw(&mut r, &items);
+    for m in [b, c, empty, parts[0], parts[1], stretch[0], stretch[2]] {
+        r.remove_mesh(m);
+    }
+    // The pool's places all given back, taken again from the start.
+    let d = r.add_mesh(&cube);
+    draw(&mut r, &[item(d, paint, 0.0)]);
+}
+
 /// What a frame of a crowded match costs to prepare and record on the CPU, wgpu's own checks
 /// and encoding included (the backend's are not): a ship of some 41,000 items rocking a little
 /// every frame, 200 lamps whose 36 cube faces due are redrawn every frame, the eye walking
 /// along her, and every eighth frame a different list. Run with `cargo test --release -p
 /// shoal_render --test noop_frame -- --ignored --nocapture`; `SHOAL_PROFILE=1` adds the phases
-/// every 60th frame (ADR 0040).
+/// every 60th frame (ADR 0040). The meshes are pooled and the batches drawn as multi-draws (ADR
+/// 0047); `SHOAL_BENCH_WAYS=all` times the frame again with the batches drawn one by one, then
+/// without the pool as well (as before ADR 0047).
 #[test]
 #[ignore = "a benchmark"]
 fn a_crowded_frame_is_timed() {
+    crowded_frames("pooled, multi-draws", true, true, true);
+    if std::env::var("SHOAL_BENCH_WAYS").is_ok_and(|w| w == "all") {
+        crowded_frames("pooled, draws one by one", true, false, false);
+        crowded_frames("no pool, draws one by one", false, false, false);
+    }
+}
+
+/// The crowded frame timed with its meshes in the pool or not, its batches as multi-draws or
+/// not, in parallel and (with `serial`) on one thread.
+fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     let mut r = Renderer::new(noop_context(), 1920, 1080);
+    r.pool_meshes = pool;
+    r.set_multi_draw(multi_draw);
+    assert_eq!(r.multi_draw(), multi_draw, "the noop device draws multi-draws");
     r.ocean = Some(OceanSettings::default());
     let mut seed = 12345u64;
     let mut rnd = move || {
@@ -248,7 +332,7 @@ fn a_crowded_frame_is_timed() {
         r.set_lights(&lamps);
         let x = -100.0 + (k % 120) as f32 * 1.6;
         let cam = Camera::look_at(Vec3::new(x, 4.6, 0.0), Vec3::new(x + 10.0, 3.0, 3.0));
-        let (stats, cpu, _) = r.bench_frame(&items, &cam, &light);
+        let (stats, cpu, wall) = r.bench_frame(&items, &cam, &light);
         // The noop backend's staging memory is a fresh zeroed allocation, where D3D12 hands
         // out placed memory: the frame and its batching are given without it.
         let staged = r.staged_in.as_secs_f64() * 1e3;
@@ -260,11 +344,18 @@ fn a_crowded_frame_is_timed() {
             phases.push((name, if name == "staged" { ms - staged } else { ms }));
             from = at;
         }
+        // The passes recorded (the encoders finished), and the submission (wgpu's checks of
+        // the command buffers' resources; on noop nothing waits for a GPU).
+        let prepared = r.prepared_in.as_secs_f64() * 1e3;
+        let cpu = cpu.as_secs_f64() * 1e3;
+        let recorded = cpu - prepared;
+        let submitted = (wall.as_secs_f64() * 1e3) - cpu;
         (
             stats,
-            cpu.as_secs_f64() * 1e3 - staged,
-            r.prepared_in.as_secs_f64() * 1e3 - staged,
+            cpu - staged,
+            prepared - staged,
             phases,
+            (recorded, submitted, r.recorded_draws),
         )
     };
     // `SHOAL_BENCH_TICK=ms`: a match's tick beside the frames, as in the game, all its bots'
@@ -283,18 +374,27 @@ fn a_crowded_frame_is_timed() {
             TickLoad::start(ms, background)
         });
     let par = r.record_jobs;
-    for (name, jobs) in [("parallel", par), ("serial", 1)] {
+    let ways: &[(&str, usize)] = if serial {
+        &[("parallel", par), ("serial", 1)]
+    } else {
+        &[("parallel", par)]
+    };
+    for &(name, jobs) in ways {
         r.record_jobs = jobs;
         for k in 0..10 {
             frame(&mut r, k);
         }
         let (mut all, mut prep, mut sorted) = (Vec::new(), Vec::new(), Vec::new());
+        let (mut recorded, mut submitted, mut commands) = (Vec::new(), Vec::new(), 0);
         let mut phases: Vec<(&str, Vec<f64>)> = Vec::new();
         let mut last = FrameStats::default();
         for k in 0..frames {
-            let (stats, ms, prep_ms, marks) = frame(&mut r, k);
+            let (stats, ms, prep_ms, marks, (rec, sub, cmds)) = frame(&mut r, k);
             all.push(ms);
             prep.push(prep_ms);
+            recorded.push(rec);
+            submitted.push(sub);
+            commands = cmds;
             // The frames whose list is not last frame's: the eighth and the one after.
             if k % 8 < 2 {
                 sorted.push(prep_ms);
@@ -312,7 +412,7 @@ fn a_crowded_frame_is_timed() {
             v[((v.len() - 1) as f64 * p).round() as usize]
         };
         println!(
-            "{name}: {} items, {} draws, {} instances lit, {} shadow instances: frame median {:.2} ms p90 {:.2} p99 {:.2}; prepare median {:.2} ms p90 {:.2}, of a new list {:.2} (staging apart)",
+            "{way}, {name}: {} items, {} draws in {commands} draw commands, {} instances lit, {} shadow instances: frame median {:.2} ms p90 {:.2} p99 {:.2}; prepare median {:.2} ms p90 {:.2}, of a new list {:.2} (staging apart); passes recorded median {:.2} ms p90 {:.2}; submitted median {:.2} ms",
             her.len(),
             last.draw_calls,
             last.instances,
@@ -323,6 +423,9 @@ fn a_crowded_frame_is_timed() {
             q(&mut prep, 0.5),
             q(&mut prep, 0.9),
             q(&mut sorted, 0.5),
+            q(&mut recorded, 0.5),
+            q(&mut recorded, 0.9),
+            q(&mut submitted, 0.5),
         );
         let each: Vec<String> = phases
             .iter_mut()

@@ -289,6 +289,7 @@ impl SkinGpu {
             indices,
             first_index: 0,
             index_count: idx.len() as u32,
+            base_vertex: 0,
         });
         self.triangles.push(idx.len() as u32 / 3);
         SkinnedMeshHandle(self.meshes.len() as u32 - 1)

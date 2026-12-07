@@ -53,9 +53,58 @@ impl Renderer {
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
     }
 
-    /// Upload a mesh from borrowed slices (e.g. straight out of a baked file).
+    /// Upload a mesh from borrowed slices (e.g. straight out of a baked file): into the mesh
+    /// pool (ADR 0047), or buffers of its own when the pool is off or the mesh is empty.
     pub fn add_mesh_slices(&mut self, vertices: &[Vertex], indices: &[u32]) -> MeshHandle {
+        let bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
+        let room = Room {
+            vertices: vertices.len() as u64,
+            indices: indices.len() as u64,
+            shared: false,
+        };
+        let (gpu, pooled) = self.mesh_buffers(vertices, indices, 1);
+        MeshHandle(self.meshes.insert(MeshSlot {
+            gpu: GpuMesh {
+                index_count: indices.len() as u32,
+                ..gpu
+            },
+            triangles: indices.len() as u32 / 3,
+            bounds,
+            room: Room {
+                // A pooled mesh rewritten takes buffers of its own.
+                shared: pooled.is_some(),
+                ..room
+            },
+            pooled,
+        }))
+    }
+
+    /// Buffers for `users` meshes over these corners and indices: a place in the pool when it
+    /// is on and they are not empty, else buffers of their own; and the place taken.
+    fn mesh_buffers(
+        &mut self,
+        vertices: &[Vertex],
+        indices: &[u32],
+        users: u32,
+    ) -> (GpuMesh, Option<(u32, u32)>) {
         let device = &self.ctx.device;
+        if self.pool_meshes {
+            if let Some(p) =
+                self.mesh_pool
+                    .add(device, &self.ctx.queue, vertices, indices, users)
+            {
+                return (
+                    GpuMesh {
+                        vertices: p.vertices,
+                        indices: p.indices,
+                        first_index: p.first_index,
+                        index_count: 0,
+                        base_vertex: p.base_vertex,
+                    },
+                    Some((p.taken, p.page)),
+                );
+            }
+        }
         let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
             label: Some("vertices"),
             contents: bytemuck::cast_slice(vertices),
@@ -66,56 +115,44 @@ impl Renderer {
             contents: bytemuck::cast_slice(indices),
             usage: MESH_USAGE | wgpu::BufferUsages::INDEX,
         });
-        MeshHandle(self.meshes.insert(MeshSlot {
-            gpu: GpuMesh {
+        (
+            GpuMesh {
                 vertices: vb,
                 indices: ib,
                 first_index: 0,
-                index_count: indices.len() as u32,
+                index_count: 0,
+                base_vertex: 0,
             },
-            triangles: indices.len() as u32 / 3,
-            bounds: crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos)),
-            room: Room {
-                vertices: vertices.len() as u64,
-                indices: indices.len() as u64,
-                shared: false,
-            },
-        }))
+            None,
+        )
     }
 
     /// Upload one set of corners and several index lists over them, a mesh handle to each —
-    /// a stretch of a ship with a list per paint: the parts share one vertex buffer and one
-    /// index buffer, each drawn from its own range and culled by the corners it uses.
+    /// a stretch of a ship with a list per paint: the parts share one range of corners and one
+    /// of indices (in the pool, or buffers of their own), each drawn from its own stretch of
+    /// the indices and culled by the corners it uses.
     pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
-        let device = &self.ctx.device;
-        let vb = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("part vertices"),
-            contents: bytemuck::cast_slice(vertices),
-            usage: MESH_USAGE | wgpu::BufferUsages::VERTEX,
-        });
         let all: Vec<u32> = parts.iter().flat_map(|p| p.iter().copied()).collect();
-        let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("part indices"),
-            contents: bytemuck::cast_slice(&all),
-            usage: MESH_USAGE | wgpu::BufferUsages::INDEX,
-        });
-        let mut first = 0u32;
+        let (gpu, pooled) = self.mesh_buffers(vertices, &all, parts.len() as u32);
+        let mut first = gpu.first_index;
         let mut handles = Vec::with_capacity(parts.len());
         for part in parts {
             let slot = self.meshes.insert(MeshSlot {
                 gpu: GpuMesh {
-                    vertices: vb.clone(),
-                    indices: ib.clone(),
+                    vertices: gpu.vertices.clone(),
+                    indices: gpu.indices.clone(),
                     first_index: first,
                     index_count: part.len() as u32,
+                    base_vertex: gpu.base_vertex,
                 },
                 triangles: part.len() as u32 / 3,
                 bounds: crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)),
                 room: Room {
                     vertices: vertices.len() as u64,
                     indices: all.len() as u64,
-                    shared: parts.len() > 1,
+                    shared: parts.len() > 1 || pooled.is_some(),
                 },
+                pooled,
             });
             first += part.len() as u32;
             handles.push(MeshHandle(slot));
@@ -150,6 +187,11 @@ impl Renderer {
                 mapped_at_creation: false,
             })
         };
+        // A pooled mesh rewritten leaves its place in the pool (its room is shared, so it gets
+        // buffers of its own just below).
+        if let Some((taken, _)) = slot.pooled.take() {
+            self.mesh_pool.release(taken);
+        }
         if let Some(room) = rewrite.vertices {
             slot.gpu.vertices = buffer(
                 room,
@@ -169,6 +211,7 @@ impl Renderer {
         }
         slot.room = slot.room.after(rewrite);
         slot.gpu.first_index = 0;
+        slot.gpu.base_vertex = 0;
         slot.gpu.index_count = indices.len() as u32;
         slot.triangles = indices.len() as u32 / 3;
         slot.bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
@@ -179,7 +222,15 @@ impl Renderer {
     /// the next mesh added's. An item drawing it after is skipped (a panic in a debug build).
     /// Removing it twice does nothing.
     pub fn remove_mesh(&mut self, mesh: MeshHandle) {
-        self.meshes.remove(mesh.0);
+        if let Some(MeshSlot {
+            pooled: Some((taken, _)),
+            ..
+        }) = self.meshes.remove(mesh.0)
+        {
+            // Its place in the pool is taken again once its last part goes; the frames already
+            // submitted that drew it are done before anything written there next.
+            self.mesh_pool.release(taken);
+        }
     }
 
     /// Free a material, as [`Renderer::remove_mesh`] frees a mesh. Its textures stay.

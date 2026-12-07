@@ -21,6 +21,7 @@ pub mod ocean;
 mod ocean_sim;
 pub mod ocean_spectrum;
 mod overlay;
+mod pool;
 pub mod post;
 mod probe;
 mod probe_sh;
@@ -599,10 +600,12 @@ struct PostU {
 pub(crate) struct GpuMesh {
     pub(crate) vertices: wgpu::Buffer,
     pub(crate) indices: wgpu::Buffer,
-    /// A part of a mesh whose parts share their buffers ([`Renderer::add_mesh_parts`]): where
-    /// its indices start in them.
+    /// A mesh in the pool, or a part of a mesh whose parts share their buffers
+    /// ([`Renderer::add_mesh_parts`]): where its indices start in them.
     pub(crate) first_index: u32,
     pub(crate) index_count: u32,
+    /// Where its corners start in its vertex buffer: 0 but in the pool (ADR 0047).
+    pub(crate) base_vertex: i32,
 }
 
 /// A mesh as the renderer keeps it: its buffers and range, its triangles, its bounding sphere
@@ -612,6 +615,9 @@ pub(crate) struct MeshSlot {
     pub(crate) triangles: u32,
     pub(crate) bounds: Vec4,
     pub(crate) room: slots::Room,
+    /// The place it holds in the mesh pool (`MeshPool::release` when it goes or is rewritten),
+    /// and the pool's page it is in.
+    pub(crate) pooled: Option<(u32, u32)>,
 }
 
 pub(crate) struct GpuMaterial {
@@ -664,6 +670,9 @@ struct Batch {
     material: MaterialHandle,
     start: u32,
     count: u32,
+    /// Its draw's arguments' place in the frame's (`Renderer::draw_args`): a pass's batches
+    /// follow one another there, so a stretch of them is one multi-draw (ADR 0047).
+    draw: u32,
 }
 
 pub struct Renderer {
@@ -701,6 +710,22 @@ pub struct Renderer {
     post: wgpu::Buffer,
     instances: wgpu::Buffer,
     instance_capacity: u64,
+    /// Each batch's draw arguments this frame, by `Batch::draw` (ADR 0047), and how many the
+    /// buffer holds.
+    draw_args: wgpu::Buffer,
+    draw_args_capacity: u64,
+    /// Whether the batches of a pass are drawn as multi-draws (ADR 0047), and whether the
+    /// device can (`multi_draw_supported`).
+    multi_draw: bool,
+    multi_draw_supported: bool,
+    /// Static meshes sub-allocated in a few large buffers (ADR 0047).
+    mesh_pool: pool::MeshPool,
+    /// Whether meshes added from now on go into the pool (`SHOAL_MESH_POOL=0` turns it off):
+    /// a run of draws then binds no buffers between them.
+    pub pool_meshes: bool,
+    /// How many draw commands the last frame's passes recorded, a multi-draw counted once
+    /// (`FrameStats::draw_calls` counts the draws it holds).
+    pub recorded_draws: u32,
     /// The last frame's batch order and a hash of the (material, mesh) of each item it was
     /// worked out for: a frame drawing the same items in the same order reuses it.
     order_cache: (u64, Vec<u32>),
@@ -803,6 +828,8 @@ pub struct Renderer {
 
 /// An instance's bytes in the instance buffer.
 const INSTANCE_SIZE: usize = std::mem::size_of::<InstanceU>();
+/// A draw's arguments in `Renderer::draw_args` (`wgpu::util::DrawIndexedIndirectArgs`).
+const DRAW_ARGS_SIZE: u64 = 20;
 /// Instances one job of the upload copies.
 const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
 /// A model matrix's bytes: the first half of an instance, all a shadow pass reads of it.
@@ -918,6 +945,7 @@ fn add_to_batches(
             material,
             start: n,
             count: 1,
+            draw: 0,
         }),
     }
 }
@@ -1891,6 +1919,8 @@ impl Renderer {
         let clear_group = Self::make_clear_group(device, &clear_layout, &targets, &linear_clamp);
         let sprites_gpu = sprites::SpritesGpu::new(device, &frame_layout);
         let skin = skinned::SkinGpu::new(device, &frame_layout, &material_layout, &shadow_layout);
+        let draw_args = Self::make_draw_args_buffer(device, 1024);
+        let multi_draw_supported = multi_draw_supported(&ctx);
         let mut r = Self {
             ctx,
             encoded_in: std::time::Duration::ZERO,
@@ -1910,6 +1940,13 @@ impl Renderer {
             post,
             instances,
             instance_capacity,
+            draw_args,
+            draw_args_capacity: 1024,
+            multi_draw: multi_draw_supported && !env_off("SHOAL_MULTI_DRAW"),
+            multi_draw_supported,
+            mesh_pool: pool::MeshPool::default(),
+            pool_meshes: !env_off("SHOAL_MESH_POOL"),
+            recorded_draws: 0,
             order_cache: (0, Vec::new()),
             scratch: Scratch::default(),
             frame_layout,
@@ -1989,6 +2026,31 @@ impl Renderer {
 
     pub fn size(&self) -> (u32, u32) {
         (self.width, self.height)
+    }
+
+    /// Whether the batches are drawn as multi-draws (ADR 0047).
+    pub fn multi_draw(&self) -> bool {
+        self.multi_draw
+    }
+
+    /// Draws the batches as multi-draws, when the device can (`multi_draw_supported`), or one
+    /// by one. What is drawn is the same either way. `SHOAL_MULTI_DRAW=0` starts it off.
+    pub fn set_multi_draw(&mut self, on: bool) {
+        self.multi_draw = on && self.multi_draw_supported;
+    }
+
+    /// Whether the device can draw the batches as multi-draws.
+    pub fn multi_draw_supported(&self) -> bool {
+        self.multi_draw_supported
+    }
+
+    fn make_draw_args_buffer(device: &wgpu::Device, capacity: u64) -> wgpu::Buffer {
+        device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("draw arguments"),
+            size: capacity * DRAW_ARGS_SIZE,
+            usage: wgpu::BufferUsages::INDIRECT | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        })
     }
 
     fn make_instance_buffer(device: &wgpu::Device, capacity: u64) -> wgpu::Buffer {
@@ -2629,6 +2691,35 @@ impl Renderer {
             .each()
             .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds))
             .collect();
+        // Each mesh's page of the pool (ADR 0047), past them all when it has buffers of its own:
+        // a depth-only pass's batches are sorted by it first, so a page's draws follow one
+        // another and are one multi-draw.
+        let pages: Vec<u32> = self
+            .meshes
+            .each()
+            .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page))
+            .collect();
+        // Each mesh's index count, first index and base vertex, for its draws' arguments.
+        let ranges: Vec<[u32; 3]> = if self.multi_draw {
+            self.meshes
+                .each()
+                .map(|m| {
+                    m.map_or([0; 3], |m| {
+                        [m.gpu.index_count, m.gpu.first_index, m.gpu.base_vertex as u32]
+                    })
+                })
+                .collect()
+        } else {
+            Vec::new()
+        };
+        // Sorts a depth-only pass's batches by page, then mesh: each batch's page is looked up
+        // once and kept in its `draw` (numbered only once the lists are laid).
+        let by_buffers = |batches: &mut Vec<Batch>| {
+            for b in batches.iter_mut() {
+                b.draw = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
+            }
+            batches.sort_unstable_by_key(|b| (u64::from(b.draw) << 32) | u64::from(b.mesh.0));
+        };
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
         let hash = list_hash(items);
@@ -2698,7 +2789,7 @@ impl Renderer {
         scratch.masks.extend(seen.iter().map(|v| v.mask));
         scratch.passes.resize_with(1 + CASCADES, Default::default);
         {
-            let (masks, seen) = (&scratch.masks, &scratch.seen);
+            let (masks, seen, by_buffers) = (&scratch.masks, &scratch.seen, &by_buffers);
             self.jobs.par_chunks_mut(&mut scratch.passes, 1, |p, pass| {
                 let (slots, batches) = &mut pass[0];
                 slots.clear();
@@ -2710,11 +2801,11 @@ impl Renderer {
                         add_to_batches(slots, batches, s.mesh, s.material, k as u32);
                     }
                 }
-                // A shadow pass draws depth only, so its draws may go in any order: by mesh,
-                // the parts of one `add_mesh_parts` (sharing buffers) follow one another and
-                // are bound once (ADR 0018).
+                // A shadow pass draws depth only, so its draws may go in any order: by the
+                // pool's page, then by mesh, the parts of one `add_mesh_parts` (sharing
+                // buffers) follow one another and are bound once (ADR 0018, 0047).
                 if p > 0 {
-                    batches.sort_unstable_by_key(|b| b.mesh.0);
+                    by_buffers(batches);
                 }
             });
         }
@@ -2739,6 +2830,7 @@ impl Renderer {
                 _ => lights_of.push(k..k + 1),
             }
         }
+        let by_buffers = &by_buffers;
         let mut per_light: Vec<Vec<(Vec<u32>, Vec<Batch>)>> =
             self.jobs.par_map(&lights_of, 1, |r| {
                 let light = &faces[r.start];
@@ -2762,7 +2854,7 @@ impl Renderer {
                                 add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
                             }
                         }
-                        batches.sort_unstable_by_key(|b| b.mesh.0);
+                        by_buffers(&mut batches);
                         (slots, batches)
                     })
                     .collect()
@@ -2792,6 +2884,17 @@ impl Renderer {
             .iter()
             .map(|(slots, _)| slots.len() as u32)
             .sum::<u32>();
+        // Each batch's draw arguments, the lists one after another (ADR 0047): a stretch of a
+        // pass's batches is a stretch of them, one multi-draw.
+        let mut draw = 0u32;
+        for b in lists.iter_mut().flatten() {
+            b.draw = draw;
+            draw += 1;
+        }
+        if self.multi_draw {
+            self.write_draw_args(&lists, draw as u64, &ranges);
+        }
+        mark("args");
         let mut lists = lists.into_iter();
         let main = lists.next().unwrap_or_default();
         let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
@@ -2965,6 +3068,30 @@ impl Renderer {
             skin: skin_batches,
             clear,
             refracts,
+        }
+    }
+
+    /// Each batch's draw arguments into `draw_args` at its `draw`: `lists` holds `count` batches
+    /// in all, their `draw` numbering them in order; `ranges` each mesh's index count, first
+    /// index and base vertex.
+    fn write_draw_args(&mut self, lists: &[Vec<Batch>], count: u64, ranges: &[[u32; 3]]) {
+        if count > self.draw_args_capacity {
+            self.draw_args_capacity = count.next_power_of_two();
+            self.draw_args = Self::make_draw_args_buffer(&self.ctx.device, self.draw_args_capacity);
+        }
+        let Some(size) = wgpu::BufferSize::new(count * DRAW_ARGS_SIZE) else {
+            return;
+        };
+        let Some(mut view) = self.ctx.queue.write_buffer_with(&self.draw_args, 0, size) else {
+            return;
+        };
+        let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
+        for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
+            // A batch's mesh is held (culling draws nothing of a removed one).
+            let [index_count, first_index, base_vertex] =
+                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 3]);
+            let a = [index_count, b.count, first_index, base_vertex, b.start];
+            out.write(bytemuck::cast(a));
         }
     }
 
@@ -3184,9 +3311,15 @@ impl Renderer {
                 air: false,
             };
             let shape = targets.shape(&prep, false);
-            let plan = record::Plan::new(&prep, &shape, 0, |a, b| self.same_buffers(a, b));
+            let plan = record::Plan::new(
+                &prep,
+                &shape,
+                0,
+                |a, b| self.same_buffers(a, b),
+                self.multi_draw,
+            );
             let runs = plan.runs(self.record_jobs, self.jobs.threads());
-            let (cmds, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+            let (cmds, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
             self.ctx.queue.submit(cmds);
         }
         let mut enc = self
@@ -3201,7 +3334,8 @@ impl Renderer {
         self.probe_gpu.write(&self.ctx.queue, true);
     }
 
-    /// Whether meshes `a` and `b` draw from the same buffers (parts of one `add_mesh_parts`).
+    /// Whether meshes `a` and `b` draw from the same buffers (parts of one `add_mesh_parts`, or
+    /// meshes in one page of the pool).
     fn same_buffers(&self, a: MeshHandle, b: MeshHandle) -> bool {
         let (a, b) = (self.mesh_gpu(a), self.mesh_gpu(b));
         a.vertices == b.vertices && a.indices == b.indices
@@ -3403,6 +3537,7 @@ impl Renderer {
             &targets.shape(&prep, self.indirect.reads_history()),
             self.sprites_gpu.runs.len(),
             |a, b| self.same_buffers(a, b),
+            self.multi_draw,
         );
         // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
         let each_pass = profile && std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes");
@@ -3411,8 +3546,9 @@ impl Renderer {
         } else {
             plan.runs(self.record_jobs, self.jobs.threads())
         };
-        let (mut cmds, times) =
+        let (mut cmds, commands, times) =
             self.record_runs(&plan, &runs, &prep, &targets, &mut stats, !each_pass);
+        self.recorded_draws = commands;
         mark("passes");
         self.screen_gpu
             .advance(&self.indirect, self.view_proj, cam.position);
@@ -3747,6 +3883,31 @@ fn mip_chain(width: u32, height: u32, rgba: &[u8], srgb: bool) -> Vec<(u32, u32,
 }
 
 /// The present mode for vsync on or off.
+/// Whether an environment variable turns a thing off (set to 0).
+fn env_off(name: &str) -> bool {
+    std::env::var_os(name).is_some_and(|v| v == "0")
+}
+
+/// Whether the device can draw a pass's batches as multi-draws (ADR 0047): indirect draws, and
+/// a first instance in their arguments (each batch's instances are found by it). On D3D12 the
+/// shader's instance index takes the first instance of an indirect draw only through wgpu's
+/// checks of the arguments, which write it beside them; they are on unless
+/// `WGPU_VALIDATION_INDIRECT_CALL=0`.
+fn multi_draw_supported(ctx: &GpuContext) -> bool {
+    let first_instance = ctx
+        .device
+        .features()
+        .contains(wgpu::Features::INDIRECT_FIRST_INSTANCE);
+    let indirect = ctx
+        .adapter
+        .get_downlevel_capabilities()
+        .flags
+        .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
+    let checked = ctx.adapter.get_info().backend != wgpu::Backend::Dx12
+        || !env_off("WGPU_VALIDATION_INDIRECT_CALL");
+    first_instance && indirect && checked
+}
+
 /// `SHOAL_SERIAL_RECORD=1` records a frame on one thread; `SHOAL_RECORD_JOBS=n` in n runs.
 fn record_jobs_from_env() -> usize {
     if std::env::var_os("SHOAL_SERIAL_RECORD").is_some_and(|v| v != "0") {

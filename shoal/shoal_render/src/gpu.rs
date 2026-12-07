@@ -19,6 +19,14 @@ pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
+/// The optional features the renderer asks of a device whose adapter offers `offered`: BC
+/// textures (baked textures are BC7/BC5 when the GPU takes them; every desktop GPU does), and a
+/// first instance in indirect draws (the multi-draws of ADR 0047; without it they are drawn one
+/// by one).
+pub fn wanted_features(offered: wgpu::Features) -> wgpu::Features {
+    offered & (wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::INDIRECT_FIRST_INSTANCE)
+}
+
 /// What was opened, for logs and benchmarks.
 #[derive(Debug, Clone)]
 pub struct GpuInfo {
@@ -63,8 +71,7 @@ impl GpuContext {
         };
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("shoal"),
-            // Baked textures are BC7/BC5 when the GPU takes them (every desktop GPU does).
-            required_features: adapter.features() & wgpu::Features::TEXTURE_COMPRESSION_BC,
+            required_features: wanted_features(adapter.features()),
             required_limits: required_limits(&adapter.limits()),
             ..Default::default()
         }))

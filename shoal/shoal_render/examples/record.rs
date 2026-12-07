@@ -7,8 +7,10 @@
 //!
 //! `SHOAL_FALLBACK_ADAPTER=1` runs it on the software adapter (WARP), without the GPU;
 //! `SHOAL_PROFILE=1` prints each run's share every 60th frame. `SHOAL_RECORD_DUMP=dir` writes
-//! each shot's bytes there (`place{k}_{n}.rgba`, n 0 and 1 serial, 2 parallel), to compare two
-//! builds byte for byte (ADR 0040).
+//! each shot's bytes there (`place{k}_{n}.rgba`, n 0 and 1 serial, 2 parallel, 3 serial with the
+//! batches drawn one by one rather than as multi-draws), to compare two builds byte for byte
+//! (ADR 0040, 0047). `SHOAL_MULTI_DRAW=0` draws them one by one throughout, `SHOAL_MESH_POOL=0`
+//! keeps every mesh in buffers of its own.
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
@@ -23,7 +25,13 @@ fn main() {
     let (width, height) = (arg(5, 960) as u32, arg(6, 540) as u32);
     let shots = arg(7, 3);
     let mut r = Renderer::new(GpuContext::new(None), width, height);
-    println!("{} ({})", r.ctx.info.name, r.ctx.info.backend);
+    println!(
+        "{} ({}), multi-draws {}",
+        r.ctx.info.name,
+        r.ctx.info.backend,
+        if r.multi_draw() { "on" } else { "off" }
+    );
+    let multi = r.multi_draw();
 
     let mut seed = 12345u64;
     let mut rnd = move || {
@@ -181,7 +189,9 @@ fn main() {
         .take(shots)
     {
         let mut shots = Vec::new();
-        for (n, jobs) in [1, 1, par].into_iter().enumerate() {
+        // The last serial again with the batches drawn one by one (when they are multi-draws).
+        let ways = [(1, multi), (1, multi), (par, multi), (1, false)];
+        for (n, (jobs, multi_now)) in ways.into_iter().enumerate() {
             if n > 0 {
                 // The tonemap dithers by the frame number mod 1024: empty frames bring it
                 // round again.
@@ -190,6 +200,7 @@ fn main() {
                 }
             }
             r.record_jobs = jobs;
+            r.set_multi_draw(multi_now);
             bump(&mut r, &mut lights);
             shots.push(r.capture(&items, &cam_at(k), &light));
             if let Some(dir) = std::env::var_os("SHOAL_RECORD_DUMP") {
@@ -207,10 +218,12 @@ fn main() {
             )
         };
         println!(
-            "place {k}: {} draws; serial against serial: {}; serial against parallel: {}",
+            "place {k}: {} draws; serial against serial: {}; serial against parallel: {}; multi-draws against one by one: {}",
             shots[0].3.draw_calls,
             differ(&shots[0].2, &shots[1].2),
             differ(&shots[1].2, &shots[2].2),
+            differ(&shots[1].2, &shots[3].2),
         );
+        r.set_multi_draw(multi);
     }
 }

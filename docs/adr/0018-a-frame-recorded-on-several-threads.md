@@ -138,3 +138,4 @@ The pictures are the same:
   The two can contend while the bots think.
 - A shared mesh buffer for the camera's passes (or a draw order by buffer where equal depths
   cannot meet) would cut the lit and depth passes' rebinding. That is left for later.
+  (Done in ADR 0047: the mesh pool, and multi-draws.)
