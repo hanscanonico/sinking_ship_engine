@@ -283,6 +283,10 @@ pub struct LodSettings {
     /// A sun cascade leaves out a caster whose bounding sphere is narrower than this many of
     /// its texels: its shadow would be under a texel of the map. 0 leaves none out.
     pub cull_texels: f32,
+    /// The nearest this many cascades draw every caster at its depth chain's LOD0 (the same
+    /// depth as before, from welded corners) and leave none out: the shadows near the eye are
+    /// exactly what they were.
+    pub exact_cascades: u8,
 }
 
 impl Default for LodSettings {
@@ -292,6 +296,7 @@ impl Default for LodSettings {
             pixels: 0.5,
             texels: 0.5,
             cull_texels: 1.0,
+            exact_cascades: 1,
         }
     }
 }
@@ -303,10 +308,11 @@ impl LodSettings {
         pixels: 0.0,
         texels: 0.0,
         cull_texels: 0.0,
+        exact_cascades: crate::CASCADES as u8,
     };
 
     /// The defaults, or as `SHOAL_LOD=0` (off) and `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS`,
-    /// `SHOAL_LOD_CULL_TEXELS` set them.
+    /// `SHOAL_LOD_CULL_TEXELS`, `SHOAL_LOD_EXACT_CASCADES` set them.
     pub fn from_env() -> LodSettings {
         if crate::env_off("SHOAL_LOD") {
             return LodSettings::OFF;
@@ -324,6 +330,8 @@ impl LodSettings {
             pixels: number("SHOAL_LOD_PIXELS", d.pixels),
             texels: number("SHOAL_LOD_TEXELS", d.texels),
             cull_texels: number("SHOAL_LOD_CULL_TEXELS", d.cull_texels),
+            exact_cascades: number("SHOAL_LOD_EXACT_CASCADES", f32::from(d.exact_cascades))
+                .min(crate::CASCADES as f32) as u8,
         }
     }
 }
@@ -361,7 +369,7 @@ impl Choosing {
         fixed: bool,
     ) -> Choice {
         let s = &self.settings;
-        if !s.select {
+        if !s.select || (p > 0 && p <= usize::from(s.exact_cascades)) {
             return Choice::Level(0);
         }
         if p > 0 {
@@ -573,6 +581,22 @@ mod tests {
         assert_eq!(choosing.choose(4, speck, 0.04, &chain, false), Choice::Out);
         assert_eq!(
             choosing.choose(1, speck, 0.04, &chain, false),
+            Choice::Level(0)
+        );
+        // A cascade kept exact draws LOD0 and leaves nothing out.
+        let exact = Choosing {
+            settings: LodSettings {
+                exact_cascades: 4,
+                ..LodSettings::default()
+            },
+            ..choosing
+        };
+        assert_eq!(
+            exact.choose(4, speck, 0.04, &chain, false),
+            Choice::Level(0)
+        );
+        assert_eq!(
+            exact.choose(4, at(2.0), 1.0, &chain, false),
             Choice::Level(0)
         );
         // Off: LOD0 everywhere, nothing left out.

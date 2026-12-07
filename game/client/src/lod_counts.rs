@@ -176,6 +176,22 @@ fn meshes_by_weight(r: &Renderer, items: &[DrawItem]) {
             .collect();
         println!("  the whole in the {name} chain: {}", each.join(", "));
     }
+    // The indices these meshes keep, each once: LOD0, and every level of both chains (a depth
+    // chain that is the camera's LOD0 again is not laid out twice).
+    let (mut lod0, mut all) = (0u64, 0u64);
+    for r in &rows {
+        lod0 += u64::from(r.2[0].0);
+        all += r.2.iter().map(|l| u64::from(l.0)).sum::<u64>();
+        if r.3.len() > 1 || r.3[0] != r.2[0] {
+            all += r.3.iter().map(|l| u64::from(l.0)).sum::<u64>();
+        }
+    }
+    let mb = |t: u64| (t * 12) as f64 / (1024.0 * 1024.0);
+    println!(
+        "  their indices: LOD0 {:.1} MB, with every level {:.1} MB",
+        mb(lod0),
+        mb(all)
+    );
     let show = |levels: &Levels| -> String {
         let each: Vec<String> = levels
             .iter()
@@ -206,7 +222,6 @@ fn lod_counts() {
     for levels in [false, true] {
         let mut r = noop_renderer(width, height);
         r.lod_levels = levels;
-        r.lod_reorder = levels;
         r.lod = if levels {
             LodSettings::from_env()
         } else {
@@ -244,15 +259,53 @@ fn lod_counts() {
         for (name, cam) in eyes {
             let items = her.items(cam.position);
             r.bench_frame(&items, &cam, &light);
-            let t = std::time::Instant::now();
-            let (stats, _, _) = r.bench_frame(&items, &cam, &light);
-            let frame_ms = t.elapsed().as_secs_f64() * 1e3;
-            let prepared = r.prepared_in.as_secs_f64() * 1e3;
-            println!(
-                "{name}: {} items; frame {frame_ms:.1} ms, batching {prepared:.2} ms; {:?}",
-                items.len(),
-                r.prepare_marks
-            );
+            // The median of some frames: the whole frame on the CPU, its batching, and the
+            // passes' scan (where each item's level is chosen). With levels, frames choosing
+            // them and frames not (every item at LOD0) alternate on the same renderer.
+            let chosen = r.lod;
+            let ways: &[LodSettings] = if levels {
+                &[LodSettings::OFF, chosen]
+            } else {
+                &[chosen]
+            };
+            let mut times: Vec<Vec<[f64; 3]>> = vec![Vec::new(); ways.len()];
+            let mut stats = None;
+            for _ in 0..21 {
+                for (w, &way) in ways.iter().enumerate() {
+                    r.lod = way;
+                    let t = std::time::Instant::now();
+                    stats = Some(r.bench_frame(&items, &cam, &light).0);
+                    let mark = |name: &str| {
+                        r.prepare_marks
+                            .iter()
+                            .find(|m| m.0 == name)
+                            .map_or(0.0, |m| m.1)
+                    };
+                    times[w].push([
+                        t.elapsed().as_secs_f64() * 1e3,
+                        r.prepared_in.as_secs_f64() * 1e3,
+                        mark("passes") - mark("seen"),
+                    ]);
+                }
+            }
+            let stats = stats.expect("a frame");
+            let median = |w: usize, k: usize| {
+                let mut v: Vec<f64> = times[w].iter().map(|t| t[k]).collect();
+                v.sort_by(f64::total_cmp);
+                v[v.len() / 2]
+            };
+            for (w, way) in ways.iter().enumerate() {
+                println!(
+                    "{name}: {} items, levels {}chosen; frame {:.2} ms, batching {:.2} ms, the \
+                     passes' scan {:.3} ms (medians of {})",
+                    items.len(),
+                    if way.select { "" } else { "not " },
+                    median(w, 0),
+                    median(w, 1),
+                    median(w, 2),
+                    times[w].len()
+                );
+            }
             println!("{}", row("camera", &stats.camera));
             for (c, g) in stats.cascades.iter().enumerate() {
                 println!("{}", row(&format!("c{c}"), g));
