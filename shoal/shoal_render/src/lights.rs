@@ -621,10 +621,10 @@ impl LightsGpu {
         }
     }
 
-    pub fn build_clusters(&self, enc: &mut wgpu::CommandEncoder) {
+    pub fn build_clusters(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("light clusters"),
-            timestamp_writes: None,
+            timestamp_writes: timer.compute("light clusters"),
         });
         pass.set_pipeline(&self.cluster_pipeline);
         pass.set_bind_group(0, &self.cluster_group, &[]);

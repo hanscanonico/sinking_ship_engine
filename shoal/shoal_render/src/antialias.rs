@@ -114,7 +114,12 @@ impl Fxaa {
     }
 
     /// The FXAA pass from the tonemapped frame to `output`.
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, output: &wgpu::TextureView) {
+    pub fn encode(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        timer: &crate::timing::GpuTimer,
+    ) {
         let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("fxaa"),
             color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -126,6 +131,7 @@ impl Fxaa {
                     store: wgpu::StoreOp::Store,
                 },
             })],
+            timestamp_writes: timer.render("fxaa"),
             ..Default::default()
         });
         pass.set_pipeline(&self.pipeline);

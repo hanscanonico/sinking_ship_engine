@@ -239,6 +239,7 @@ impl ExposureGpu {
         enc: &mut wgpu::CommandEncoder,
         e: &Exposure,
         dt: f32,
+        timer: &crate::timing::GpuTimer,
     ) {
         let Exposure::Auto {
             min_ev,
@@ -267,14 +268,17 @@ impl ExposureGpu {
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("exposure"),
-            timestamp_writes: None,
+            timestamp_writes: timer.compute("exposure"),
         });
+        let mut laps = timer.laps(&mut pass);
         pass.set_bind_group(0, &self.group, &[]);
         pass.set_pipeline(&self.build);
         let (w, h) = (self.size.0.div_ceil(2), self.size.1.div_ceil(2));
         pass.dispatch_workgroups(w.div_ceil(16), h.div_ceil(16), 1);
+        laps.lap(&mut pass, "exposure: histogram");
         pass.set_pipeline(&self.average);
         pass.dispatch_workgroups(1, 1, 1);
+        laps.lap(&mut pass, "exposure: average");
     }
 }
 

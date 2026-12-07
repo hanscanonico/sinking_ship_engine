@@ -69,9 +69,14 @@ impl GpuContext {
             name: ai.name.clone(),
             backend: format!("{:?}", ai.backend),
         };
+        // `SHOAL_PROFILE=gpu`: timestamp queries too (ADR 0050); not asked otherwise.
+        let mut features = wanted_features(adapter.features());
+        if crate::timing::wanted() {
+            features |= crate::timing::timing_features(adapter.features());
+        }
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
             label: Some("shoal"),
-            required_features: wanted_features(adapter.features()),
+            required_features: features,
             required_limits: required_limits(&adapter.limits()),
             ..Default::default()
         }))

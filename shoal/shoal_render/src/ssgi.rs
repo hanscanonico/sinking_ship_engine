@@ -6,6 +6,7 @@
 //! carries the last frame's bounce, so light bounces again frame after frame.
 
 use crate::screen::{run, target, Common, Kit};
+use crate::timing::GpuTimer;
 
 /// How much of the bounce shows, 0 to 1.
 pub const GI_STRENGTH: f32 = 1.0;
@@ -76,13 +77,27 @@ impl Ssgi {
         &self.a
     }
 
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, p: &Pipes, on: bool, blurs: u32) {
+    pub fn encode(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        timer: &GpuTimer,
+        p: &Pipes,
+        on: bool,
+        blurs: u32,
+    ) {
         let none = wgpu::Color::TRANSPARENT;
         if !on {
-            run(enc, "ssgi", &self.a, None, none);
+            run(enc, timer, "ssgi", &self.a, None, none);
             return;
         }
-        run(enc, "ssgi", &self.a, Some((&p.trace, &self.trace)), none);
+        run(
+            enc,
+            timer,
+            "ssgi",
+            &self.a,
+            Some((&p.trace, &self.trace)),
+            none,
+        );
         for (k, group) in self
             .blurs
             .iter()
@@ -90,7 +105,7 @@ impl Ssgi {
             .enumerate()
         {
             let into = if k % 2 == 0 { &self.b } else { &self.a };
-            run(enc, "ssgi blur", into, Some((&p.blur, group)), none);
+            run(enc, timer, "ssgi blur", into, Some((&p.blur, group)), none);
         }
     }
 }

@@ -766,16 +766,19 @@ impl AirGpu {
     /// The frame's air step: the tables when due, the sky-view table, the sky's SH, the aerial
     /// perspective and the fog. After the sun's shadow cascades and the lamps' clusters, before
     /// the lit pass.
-    pub fn record(&self, enc: &mut wgpu::CommandEncoder) {
+    pub fn record(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("air"),
-            timestamp_writes: None,
+            timestamp_writes: timer.compute("air"),
         });
-        let mut run = |p: &Pass, groups: (u32, u32, u32)| {
+        // Each dispatch a part of the air's time (ADR 0050).
+        let mut laps = timer.laps(&mut pass);
+        let mut run = |p: &Pass, groups: (u32, u32, u32), label: &'static str| {
             pass.set_pipeline(&p.pipeline);
             pass.set_bind_group(0, &p.groups[0], &[]);
             pass.set_bind_group(1, &p.groups[1], &[]);
             pass.dispatch_workgroups(groups.0, groups.1, groups.2);
+            laps.lap(&mut pass, label);
         };
         let p = &self.passes;
         if self.bake {
@@ -786,18 +789,25 @@ impl AirGpu {
                     TRANSMITTANCE_SIZE.1.div_ceil(8),
                     1,
                 ),
+                "air: transmittance",
             );
             // A workgroup a texel, a thread a direction.
-            run(&p.multi, (MULTI_SIZE, MULTI_SIZE, 1));
+            run(
+                &p.multi,
+                (MULTI_SIZE, MULTI_SIZE, 1),
+                "air: multiple scattering",
+            );
         }
         run(
             &p.sky_view,
             (SKY_VIEW_SIZE.0.div_ceil(8), SKY_VIEW_SIZE.1.div_ceil(8), 1),
+            "air: sky view",
         );
-        run(&p.sky_sh, (1, 1, 1));
+        run(&p.sky_sh, (1, 1, 1), "air: sky sh");
         run(
             &p.aerial,
             (AERIAL_SIZE.0.div_ceil(8), AERIAL_SIZE.1.div_ceil(8), 1),
+            "air: aerial perspective",
         );
         run(
             &p.inject,
@@ -806,10 +816,12 @@ impl AirGpu {
                 FOG_SIZE.1.div_ceil(4),
                 FOG_SIZE.2.div_ceil(4),
             ),
+            "air: fog inject",
         );
         run(
             &p.integrate,
             (FOG_SIZE.0.div_ceil(8), FOG_SIZE.1.div_ceil(8), 1),
+            "air: fog integrate",
         );
     }
 }

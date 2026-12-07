@@ -5,6 +5,7 @@
 //! stand on where the shadow maps are too coarse to show it.
 
 use crate::screen::{run, target, Common, Kit};
+use crate::timing::GpuTimer;
 
 /// How dark the contact shadows are, 0 to 1.
 pub const CONTACT_STRENGTH: f32 = 1.0;
@@ -51,9 +52,9 @@ impl Contact {
         &self.out
     }
 
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, p: &Pipes, on: bool) {
+    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &GpuTimer, p: &Pipes, on: bool) {
         let lit = wgpu::Color::WHITE;
         let draw = on.then_some((&p.march, &self.group));
-        run(enc, "contact shadows", &self.out, draw, lit);
+        run(enc, timer, "contact shadows", &self.out, draw, lit);
     }
 }

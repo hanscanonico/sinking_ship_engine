@@ -47,6 +47,31 @@ pub(crate) enum Pass {
     History,
 }
 
+impl Pass {
+    /// Its name among the GPU's steps (ADR 0050).
+    pub(crate) fn label(self) -> &'static str {
+        match self {
+            Pass::Clusters => "light clusters",
+            Pass::Faces => "cube faces",
+            Pass::Cascade(0) => "cascade 0",
+            Pass::Cascade(1) => "cascade 1",
+            Pass::Cascade(2) => "cascade 2",
+            Pass::Cascade(_) => "cascade 3+",
+            Pass::Depth => "depth prepass",
+            Pass::Screen => "screen (depth copy, sea sum, hiz, gtao, ssr, ssgi, contact)",
+            Pass::Air => "air",
+            Pass::Lit => "lit",
+            Pass::Clear => "clear (colour copy, see-through, sprites)",
+            Pass::History => "history",
+        }
+    }
+
+    /// Its render pass's name among the GPU's passes, for a cascade.
+    fn cascade_label(c: usize) -> &'static str {
+        ["shadow c0", "shadow c1", "shadow c2", "shadow c3+"][c.min(3)]
+    }
+}
+
 /// Where a frame's passes draw, and what they draw beside the items.
 pub(crate) struct PassTargets<'a> {
     pub faces: &'a [lights::FaceJob],
@@ -310,9 +335,12 @@ impl Renderer {
         stats: &mut FrameStats,
     ) -> u32 {
         let mut commands = 0;
+        let timer = &self.timer;
         for (pass, steps) in plan.pieces(run) {
+            // Each piece is a step of the GPU's times (ADR 0050).
+            let step = timer.begin_step(enc, pass.label());
             match pass {
-                Pass::Clusters => self.lights_gpu.build_clusters(enc),
+                Pass::Clusters => self.lights_gpu.build_clusters(enc, timer),
                 Pass::Faces => commands += self.record_faces(enc, t.faces, prep, steps, stats),
                 Pass::Cascade(c) => commands += self.record_cascade(enc, c, prep, steps, stats),
                 Pass::Depth => commands += self.record_depth(enc, prep, t, steps, stats),
@@ -322,18 +350,22 @@ impl Renderer {
                     }
                     // The sea's waves summed for this frame (ADR 0033), before the lit pass.
                     if self.ocean.is_some() {
-                        self.ocean_gpu.simulate(&self.ctx.queue, enc, self.time);
+                        self.ocean_gpu
+                            .simulate(&self.ctx.queue, enc, self.time, timer);
                     }
-                    self.screen_gpu.encode(enc, &self.indirect);
+                    self.screen_gpu.encode(enc, &self.indirect, timer);
                 }
-                Pass::Air => self.air.record(enc),
+                Pass::Air => self.air.record(enc, timer),
                 Pass::Lit => commands += self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => commands += self.record_clear(enc, prep, t, steps, stats),
-                Pass::History => {
-                    self.screen_gpu
-                        .encode_history(enc, &self.indirect, &self.exposure_gpu.state)
-                }
+                Pass::History => self.screen_gpu.encode_history(
+                    enc,
+                    &self.indirect,
+                    &self.exposure_gpu.state,
+                    timer,
+                ),
             }
+            timer.end_step(enc, step);
         }
         commands
     }
@@ -457,6 +489,7 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.render("point shadows"),
             ..Default::default()
         });
         let mut bound = Bound::default();
@@ -502,14 +535,17 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.render(Pass::cascade_label(c)),
             ..Default::default()
         });
+        let mut laps = self.timer.laps(&mut pass);
         pass.set_pipeline(&self.shadow_pipeline);
         pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
         let mut commands = self.draw_batches(&mut pass, &mut bound, mine, false);
         stats.draw_calls += mine.len() as u32;
+        laps.lap(&mut pass, "shadows: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.shadow);
             pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
@@ -529,6 +565,7 @@ impl Renderer {
                 stats.draw_calls += 1;
                 commands += 1;
             }
+            laps.lap(&mut pass, "shadows: people");
         }
         commands
     }
@@ -588,14 +625,17 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.render("depth prepass"),
             ..Default::default()
         });
+        let mut laps = self.timer.laps(&mut pass);
         pass.set_pipeline(&self.pbr_depth_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
         let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
         stats.draw_calls += mine.len() as u32;
+        laps.lap(&mut pass, "depth prepass: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.depth);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
@@ -613,6 +653,7 @@ impl Renderer {
                 stats.draw_calls += 1;
                 commands += 1;
             }
+            laps.lap(&mut pass, "depth prepass: people");
         }
         commands
     }
@@ -651,14 +692,17 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.render("main"),
             ..Default::default()
         });
+        let mut laps = self.timer.laps(&mut pass);
         pass.set_pipeline(&self.pbr_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
         let mut commands = self.draw_batches(&mut pass, &mut bound, mine, true);
         self.count_drawn(mine, stats);
+        laps.lap(&mut pass, "main: items");
         if steps.end <= batches.len() {
             return commands;
         }
@@ -681,15 +725,19 @@ impl Renderer {
                 stats.triangles += self.skin.triangles[b.mesh.0 as usize] as u64 * b.count as u64;
                 commands += 1;
             }
+            laps.lap(&mut pass, "main: people");
         }
         if self.ocean.is_some() {
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
+            laps.lap(&mut pass, "main: sea");
         }
         pass.set_pipeline(&self.sky_pipeline);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.draw(0..3, 0..1);
+        laps.lap(&mut pass, "main: sky");
         if t.sprites && !t.draws_clear(prep) {
             self.record_sprites(&mut pass, stats, false);
+            laps.lap(&mut pass, "main: sprites");
         }
         commands
     }
@@ -769,6 +817,7 @@ impl Renderer {
                 }),
                 stencil_ops: None,
             }),
+            timestamp_writes: self.timer.render("clear"),
             ..Default::default()
         });
         // Step 0 is the copy; step 1 + b batch b; the last the sprites.

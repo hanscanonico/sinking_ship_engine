@@ -129,7 +129,8 @@ The pictures are the same:
 
 - `SHOAL_PROFILE=1` prints, every 60th frame, the encode's phases and each run's time, cost
   and passes, beside the batching's phases. `SHOAL_PROFILE=passes` records those frames a
-  pass at a time, to time each pass.
+  pass at a time, to time each pass. (The GPU's time for each pass: `SHOAL_PROFILE=gpu`,
+  ADR 0050.)
 - A small frame (a menu, a probe face of a few rooms) stays one run.
 - The room probe's faces go through the same runs.
 - The step costs were weighed on the software adapter. If a run stands out in the profile on

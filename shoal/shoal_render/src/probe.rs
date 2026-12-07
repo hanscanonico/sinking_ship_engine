@@ -322,7 +322,12 @@ impl ProbeGpu {
     }
 
     /// After the six faces are captured: mips of the raw capture, then the filtered cube.
-    pub fn filter(&self, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder) {
+    pub fn filter(
+        &self,
+        queue: &wgpu::Queue,
+        enc: &mut wgpu::CommandEncoder,
+        timer: &crate::timing::GpuTimer,
+    ) {
         let mut params = vec![0u8; (FILTER_STRIDE * 6 * PROBE_MIPS as u64 * 2) as usize];
         let mut slot = 0usize;
         let mut put = |u: FilterU| {
@@ -392,6 +397,7 @@ impl ProbeGpu {
                         store: wgpu::StoreOp::Store,
                     },
                 })],
+                timestamp_writes: timer.render("probe filter"),
                 ..Default::default()
             });
             pass.set_pipeline(pipe);

@@ -6,6 +6,7 @@
 //! screen's edges, on misses and toward the roughest faces it reflects on.
 
 use crate::screen::{run, target, Common, Kit};
+use crate::timing::GpuTimer;
 
 /// How much of the reflection shows, 0 to 1.
 pub const SSR_STRENGTH: f32 = 1.0;
@@ -66,15 +67,23 @@ impl Ssr {
         &self.a
     }
 
-    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, p: &Pipes, on: bool) {
+    pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &GpuTimer, p: &Pipes, on: bool) {
         let none = wgpu::Color::TRANSPARENT;
         if !on {
-            run(enc, "ssr", &self.a, None, none);
+            run(enc, timer, "ssr", &self.a, None, none);
             return;
         }
-        run(enc, "ssr", &self.b, Some((&p.trace, &self.trace)), none);
         run(
             enc,
+            timer,
+            "ssr",
+            &self.b,
+            Some((&p.trace, &self.trace)),
+            none,
+        );
+        run(
+            enc,
+            timer,
             "ssr filter",
             &self.a,
             Some((&p.filter, &self.filter)),
