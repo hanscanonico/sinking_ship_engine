@@ -141,7 +141,11 @@ fn sea_wetness(p: vec3<f32>, reach: f32, foot: f32, live: bool) -> f32 {
     if (hull_given()) {
         along = hull_local(p).x;
     }
-    let rag = contact_noise(along * 2.3) * 0.6 + contact_noise(along * 7.1 + 13.0) * 0.4;
+    // Streaks a metre or two and a third of a metre apart, each settling to its mean as a
+    // pixel grows toward it (no shimmer far off).
+    let coarse = mix(0.5, contact_noise(along * 0.6), 1.0 - smoothstep(0.3, 1.2, foot));
+    let fine = mix(0.5, contact_noise(along * 2.3 + 13.0), 1.0 - smoothstep(0.08, 0.3, foot));
+    let rag = coarse * 0.6 + fine * 0.4;
     let top = (reach + run_up) * (1.0 - WET_RAGGED + 2.0 * WET_RAGGED * rag);
     var surface = level;
     if (live && sea_drawn() && p.y < level + 2.0 * sea_contact.sea.z + top + 1.0) {
