@@ -421,13 +421,27 @@ impl Play {
             Some(lamps) => lamps.lights(ship, piece, &self.camera, hung),
             None => Vec::new(),
         };
-        if let (Some(daylight), Some(game)) = (&self.daylight, &self.game) {
-            lights.extend(daylight.lights(&game.now.pose, ship, piece, &self.camera, self.sun));
-        }
         if let (Some(deck), true) = (&self.deck_lamps, self.lit_shown) {
             lights.extend(deck.lights(piece, &self.camera, self.mains));
         }
         lights
+    }
+
+    /// Her rooms lit through their openings this frame (ADR 0045), each on the piece of her it
+    /// is in; none with no match shown.
+    fn light_rooms(&self, r: &mut Renderer) {
+        let (Some(daylight), Some(game)) = (&self.daylight, &self.game) else {
+            daylight::none(r);
+            return;
+        };
+        let ship = self.ship_matrix();
+        let alpha = self.alpha;
+        let piece = |x: f32| match &self.sinking {
+            Some(view) => view.matrix_along(&game.then, &game.now, alpha, x),
+            None => ship,
+        };
+        let (rooms, apertures) = daylight.lights(&game.now.pose, ship, piece, &self.camera);
+        r.set_rooms(&rooms, &apertures);
     }
 
     /// Her hull's boxes the sea is held off in this frame, each on the piece of her it is in.
@@ -771,6 +785,7 @@ impl Game for Play {
         r.set_dry_holds(&self.dry_holds());
         let scened = clock.elapsed();
         r.set_lights(&lights);
+        self.light_rooms(r);
         self.pose_people(r, ctx.time as f32);
         // The people's spray and breath drawn with her grains; their wakes lie from the next frame.
         if let Some(people) = &self.people {
@@ -1117,8 +1132,9 @@ fn fittings(
         hanging.0.len(),
         t.elapsed()
     );
-    let daylight = daylight::Daylight::new(gathered.panes.clone());
-    println!("{} panes let the day in", daylight.count());
+    let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
+    let (rooms, openings) = daylight.count();
+    println!("{rooms} rooms let the day in by {openings} openings");
     let lamplit = gpu.material(drawing::paint::Finish::Lamplit, false);
     let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, &gathered, lamplit);
     (
@@ -1445,6 +1461,7 @@ fn main() {
             println!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
         }
         r.set_lights(&lights);
+        play.light_rooms(&mut r);
         r.set_dry_holds(&play.dry_holds());
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);

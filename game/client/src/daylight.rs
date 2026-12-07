@@ -1,72 +1,79 @@
-//! The day let in through her panes (C3's WindowDaylight, its client glue): each frame the pool
-//! of panes nearest the eye that are over the sea and their room's water, each a light facing
-//! into her room as bright as the day through its glass, lighting only what is inside her and
-//! casting no shadow. Unity's were HDRP rectangle lights in nits; Shoal has points and spots,
-//! so each is a wide soft spot at its glass of `nits × wide × high` candela, a Lambertian
-//! panel's on its axis, its radius the glass's half diagonal.
+//! The day let into her rooms through their openings, and their own light bounced round them
+//! (ADR 0045; `drawing::room_daylight`, its client glue): each frame the rooms nearest the eye
+//! and their openings open at her pose, each room's box and each opening's rectangle set in the
+//! world on the piece of her the room is on (`Renderer::set_rooms`). Shoal lights a face inside
+//! her by them in place of the sky's dimmed irradiance: what each opening sends it, the sky
+//! through it or the next room's lining, and its room's lining's radiosity from all that comes
+//! in (the sky, the sun through what faces it, its lamps). This replaces the spot a pane stood
+//! at (ADR 0034's `WindowDaylight` glue): a pane is one opening among the rest.
 
 use drawing::fittings::Pane;
-use drawing::window_daylight::{self, WindowDaylight};
-use glam::{Mat4, Vec3};
-use shoal_render::{Camera, LightKind, LocalLight, LAYER_INSIDE};
+use drawing::room_daylight::RoomDaylight;
+use glam::Mat4;
+use shoal_render::{Aperture, Beyond, Camera, Renderer, RoomLight};
+use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
-
-/// The day's colour through her glass: a pale overcast sky's.
-const SKY: Vec3 = Vec3::new(0.8, 0.9, 1.0);
-
-/// Lights' ids from here up are the panes' (her lamps' are under).
-const FIRST_ID: u64 = 1 << 40;
+use std::sync::Arc;
 
 pub struct Daylight {
-    panes: WindowDaylight,
+    rooms: RoomDaylight,
 }
 
 impl Daylight {
-    pub fn new(panes: Vec<Pane>) -> Self {
+    pub fn new(layout: &Arc<ShipLayout>, panes: Vec<Pane>) -> Self {
         Self {
-            panes: WindowDaylight::new(panes),
+            rooms: RoomDaylight::new(layout, panes),
         }
     }
 
-    pub fn count(&self) -> usize {
-        self.panes.count()
+    /// How many rooms and openings she has.
+    pub fn count(&self) -> (usize, usize) {
+        (self.rooms.boxes().len(), self.rooms.openings().len())
     }
 
-    /// This frame's pane lights, `ship` her matrix as drawn, under the sun so high.
+    /// This frame's rooms and openings, `ship` her matrix as drawn, `piece` the matrix of the
+    /// piece of her at a length along her.
     pub fn lights(
         &self,
         pose: &ShipPose,
         ship: Mat4,
         piece: impl Fn(f32) -> Mat4,
         camera: &Camera,
-        sun_degrees: f32,
-    ) -> Vec<LocalLight> {
-        let nits = window_daylight::nits(sun_degrees);
-        if nits <= 0.0 {
-            return Vec::new();
-        }
+    ) -> (Vec<RoomLight>, Vec<Aperture>) {
         let eye = ship.inverse().transform_point3(camera.position);
-        self.panes
-            .show(pose, eye, nits)
-            .into_iter()
-            .map(|lit| {
-                let on = piece(lit.at.x);
-                LocalLight {
-                    id: FIRST_ID + lit.pane as u64,
-                    kind: LightKind::Spot {
-                        inner_cos: 30f32.to_radians().cos(),
-                        outer_cos: 85f32.to_radians().cos(),
-                    },
-                    position: on.transform_point3(lit.at),
-                    direction: on.transform_vector3(lit.inward).normalize_or_zero(),
-                    color: SKY,
-                    intensity: lit.nits * lit.wide * lit.high,
-                    range: window_daylight::RANGE,
-                    radius: 0.5 * (lit.wide * lit.wide + lit.high * lit.high).sqrt(),
-                    shadow: None,
-                    layers: LAYER_INSIDE,
+        let (shown, openings) = self.rooms.show(pose, eye);
+        let on: Vec<Mat4> = shown
+            .iter()
+            .map(|room| piece((room.min.x + room.max.x) * 0.5))
+            .collect();
+        let rooms = shown
+            .iter()
+            .zip(&on)
+            .map(|(room, on)| RoomLight {
+                place: *on * Mat4::from_translation((room.min + room.max) * 0.5),
+                half: (room.max - room.min) * 0.5,
+                albedo: room.albedo,
+            })
+            .collect();
+        let apertures = openings
+            .iter()
+            .map(|opening| {
+                let on = on[opening.room];
+                Aperture {
+                    room: opening.room,
+                    corner: on.transform_point3(opening.corner),
+                    along: on.transform_vector3(opening.along),
+                    up: on.transform_vector3(opening.up),
+                    beyond: opening.beyond.map_or(Beyond::Open, Beyond::Room),
+                    through: opening.through,
                 }
             })
-            .collect()
+            .collect();
+        (rooms, apertures)
     }
+}
+
+/// None: no rooms lit (no match shown).
+pub fn none(r: &mut Renderer) {
+    r.set_rooms(&[], &[]);
 }

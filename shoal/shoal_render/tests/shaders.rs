@@ -23,6 +23,7 @@ const MODULES: &[(&str, &[&str])] = &[
             "indirect",
             "motion",
             "shadows",
+            "rooms",
         ],
     ),
     (
@@ -40,6 +41,7 @@ const MODULES: &[(&str, &[&str])] = &[
             "indirect",
             "motion",
             "shadows",
+            "rooms",
             "skin_pbr",
         ],
     ),
@@ -58,6 +60,7 @@ const MODULES: &[(&str, &[&str])] = &[
             "indirect",
             "motion",
             "shadows",
+            "rooms",
             "clear",
         ],
     ),
