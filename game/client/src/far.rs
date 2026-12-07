@@ -8,11 +8,15 @@
 
 use drawing::far_cull::FarCull;
 use glam::{Mat4, Vec3};
+use shoal_jobs::JobPool;
 use shoal_render::{DrawItem, Renderer, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::BTreeMap;
 
 /// How big a cell of her rooms is, metres: well under FarCull's reach, so a cell goes whole.
 pub const CELL: f32 = 12.0;
+
+/// Items placed by one job of a pool: some tens of microseconds' work.
+const PLACED_PER_JOB: usize = 4096;
 
 /// A cell's items and the box round them.
 type Cell = (Vec<DrawItem>, Vec3, Vec3);
@@ -24,6 +28,11 @@ pub struct FarFittings {
     /// Each cell's middle along her and its items; held by `cull` in the same order.
     cells: Vec<(f32, Vec<DrawItem>)>,
     cull: FarCull,
+    /// This frame's bins and cells drawn (by their index among the bins, then the cells) and
+    /// the matrix each is placed by, and where each starts among the items placed; kept from
+    /// frame to frame.
+    shown: Vec<(usize, Mat4)>,
+    starts: Vec<usize>,
 }
 
 impl FarFittings {
@@ -59,7 +68,13 @@ impl FarFittings {
             .into_iter()
             .map(|(x, items)| ((x as f32 + 0.5) * CELL, items))
             .collect();
-        FarFittings { kept, cells, cull }
+        FarFittings {
+            kept,
+            cells,
+            cull,
+            shown: Vec::new(),
+            starts: Vec::new(),
+        }
     }
 
     /// Bins her fittings with the renderer's mesh bounds.
@@ -80,28 +95,62 @@ impl FarFittings {
 
     /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`:
     /// each cell under `piece(x)`, the matrix of the piece of hers standing at her `x` (her
-    /// whole matrix until she parts).
+    /// whole matrix until she parts). With a pool, the items are placed on its threads
+    /// (ADR 0044); `out` is the same either way.
     pub fn drawn(
         &mut self,
         ship: Mat4,
         piece: impl Fn(f32) -> Mat4,
         eye: Vec3,
         out: &mut Vec<DrawItem>,
+        pool: Option<&JobPool>,
     ) {
         self.cull.show(ship.inverse().transform_point3(eye), None);
-        let place = |at: Mat4| {
-            move |item: &DrawItem| DrawItem {
-                transform: at * item.transform,
-                ..*item
+        // Each bin and cell drawn, with the matrix it is placed by, and where it starts among
+        // the items placed.
+        self.shown.clear();
+        self.starts.clear();
+        let mut total = 0;
+        let cells = self.cells.iter().enumerate();
+        let drawn = cells.filter(|(index, _)| !self.cull.is_off(*index));
+        for (k, (x, items)) in self.kept.iter().enumerate().chain(drawn) {
+            self.shown.push((k, piece(*x)));
+            self.starts.push(total);
+            total += items.len();
+        }
+        let kept = self.kept.len();
+        let (shown, starts) = (&self.shown, &self.starts);
+        let (bins, cells) = (&self.kept, &self.cells);
+        let items_of = |s: usize| -> &[DrawItem] {
+            let (k, _) = shown[s];
+            if s < kept {
+                &bins[k].1
+            } else {
+                &cells[k].1
             }
         };
-        for (x, items) in &self.kept {
-            out.extend(items.iter().map(place(piece(*x))));
-        }
-        for (index, (x, items)) in self.cells.iter().enumerate() {
-            if !self.cull.is_off(index) {
-                out.extend(items.iter().map(place(piece(*x))));
+        // The items at places `range` of those placed this frame.
+        let placed = |range: std::ops::Range<usize>| {
+            let first = starts.partition_point(|&start| start <= range.start) - 1;
+            let skip = range.start - starts[first];
+            (first..shown.len())
+                .flat_map(move |s| {
+                    let items = items_of(s);
+                    let items = if s == first { &items[skip..] } else { items };
+                    let at = shown[s].1;
+                    items.iter().map(move |item| DrawItem {
+                        transform: at * item.transform,
+                        ..*item
+                    })
+                })
+                .take(range.len())
+        };
+        match pool {
+            Some(pool) if total >= PLACED_PER_JOB * 2 => {
+                pool.par_extend(out, total, PLACED_PER_JOB, placed)
             }
+            _ if total > 0 => out.extend(placed(0..total)),
+            _ => {}
         }
     }
 
@@ -138,7 +187,7 @@ mod tests {
             item(201.0, LAYER_OPEN_AIR | LAYER_INSIDE),
         ]);
         let mut out = Vec::new();
-        f.drawn(Mat4::IDENTITY, |_| Mat4::IDENTITY, Vec3::ZERO, &mut out);
+        f.drawn(Mat4::IDENTITY, |_| Mat4::IDENTITY, Vec3::ZERO, &mut out, None);
         let xs: Vec<f32> = out.iter().map(|i| i.transform.w_axis.x).collect();
         assert_eq!(xs, [200.0, 201.0, 0.0], "the far room's fitting goes");
         let mut parted = Vec::new();
@@ -147,6 +196,7 @@ mod tests {
             |x| Mat4::from_translation(Vec3::Y * if x > 100.0 { 5.0 } else { 0.0 }),
             Vec3::ZERO,
             &mut parted,
+            None,
         );
         let ys: Vec<f32> = parted.iter().map(|i| i.transform.w_axis.y).collect();
         assert_eq!(
@@ -163,8 +213,100 @@ mod tests {
         let ship = Mat4::from_translation(Vec3::new(-200.0, 0.0, 0.0));
         let mut out = Vec::new();
         // The eye at the world's origin stands at her x 200.
-        f.drawn(ship, |_| ship, Vec3::ZERO, &mut out);
+        f.drawn(ship, |_| ship, Vec3::ZERO, &mut out, None);
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].transform.w_axis.x, 0.0, "placed by her: 200 - 200");
+    }
+
+    /// A ship's worth of fittings: rooms along 270 m of her on six decks, and what stands in
+    /// the open air, `n` items in all.
+    fn her_fittings(n: usize) -> FarFittings {
+        let mut seed = 5u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            (seed % 1_000_000) as f32 / 1_000_000.0
+        };
+        let items = (0..n)
+            .map(|k| {
+                let at = Vec3::new(
+                    rnd() * 270.0 - 135.0,
+                    (rnd() * 6.0).floor() * 3.0,
+                    rnd() * 28.0 - 14.0,
+                );
+                let turn = glam::Quat::from_rotation_y(rnd() * 6.0);
+                let layers = if k % 5 == 0 {
+                    LAYER_OPEN_AIR
+                } else {
+                    LAYER_INSIDE
+                };
+                DrawItem::new(
+                    MeshHandle(k as u32 % 700),
+                    MaterialHandle(k as u32 % 90),
+                    Mat4::from_rotation_translation(turn, at),
+                )
+                .with_layers(layers)
+            })
+            .collect();
+        far(items)
+    }
+
+    /// The pieces she has parted into, by her x.
+    fn parted(x: f32) -> Mat4 {
+        Mat4::from_rotation_z(x * 1e-3) * Mat4::from_translation(Vec3::Y * x.signum())
+    }
+
+    #[test]
+    fn placed_on_a_pool_they_are_the_same_items() {
+        let mut f = her_fittings(30_000);
+        let ship = Mat4::from_rotation_x(0.03);
+        let pool = JobPool::new(7);
+        let mut serial = vec![item(1.0, LAYER_INSIDE)];
+        let mut pooled = serial.clone();
+        for eye in [Vec3::ZERO, Vec3::new(120.0, 3.0, 0.0), Vec3::new(500.0, 0.0, 0.0)] {
+            serial.truncate(1);
+            pooled.truncate(1);
+            f.drawn(ship, parted, eye, &mut serial, None);
+            f.drawn(ship, parted, eye, &mut pooled, Some(&pool));
+            assert!(serial.len() > 6_000, "{} drawn", serial.len());
+            assert_eq!(serial.len(), pooled.len());
+            for (a, b) in serial.iter().zip(&pooled) {
+                assert_eq!((a.mesh, a.material, a.layers), (b.mesh, b.material, b.layers));
+                assert_eq!(
+                    a.transform.to_cols_array().map(f32::to_bits),
+                    b.transform.to_cols_array().map(f32::to_bits)
+                );
+            }
+        }
+    }
+
+    /// Her fittings placed for a frame, on one thread and on a pool: run with `cargo test
+    /// --release -p last_one_dry -- --ignored her_fittings_placed_are_timed --nocapture`.
+    #[test]
+    #[ignore = "a benchmark"]
+    fn her_fittings_placed_are_timed() {
+        let mut f = her_fittings(44_000);
+        let pool = JobPool::new(std::thread::available_parallelism().map_or(4, |n| n.get()));
+        let mut out = Vec::new();
+        let eye = Vec3::new(20.0, 3.0, 0.0);
+        let mut time = |pool: Option<&JobPool>| {
+            let mut ms: Vec<f64> = (0..200)
+                .map(|k| {
+                    out.clear();
+                    let ship = Mat4::from_rotation_x(0.01 * k as f32);
+                    let t = std::time::Instant::now();
+                    f.drawn(ship, parted, eye, &mut out, pool);
+                    t.elapsed().as_secs_f64() * 1e3
+                })
+                .collect();
+            ms.sort_by(f64::total_cmp);
+            (ms[100], ms[198], out.len())
+        };
+        let (serial, serial_p99, n) = time(None);
+        let (pooled, pooled_p99, _) = time(Some(&pool));
+        println!(
+            "{n} fittings placed: one thread median {serial:.3} ms (p99 {serial_p99:.3}), on a pool {pooled:.3} ms (p99 {pooled_p99:.3})"
+        );
     }
 }

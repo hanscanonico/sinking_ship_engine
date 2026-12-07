@@ -657,6 +657,7 @@ struct SkinBatch {
     count: u32,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 struct Batch {
     mesh: MeshHandle,
     material: MaterialHandle,
@@ -803,6 +804,8 @@ const INSTANCES_PER_UPLOAD_JOB: usize = 4096;
 const MODEL_SIZE: usize = std::mem::size_of::<[[f32; 4]; 4]>();
 /// Items one job of the culling works through.
 const SEEN_PER_JOB: usize = 1024;
+/// Places of the batch order one job scans for a pass's batches (ADR 0044).
+const SCANNED_PER_JOB: usize = 8192;
 
 /// Bits of an item's mask beside its passes (bit 0 the camera, bit 1 + c shadow cascade c):
 /// whether it casts at all, whether the camera sees it as a see-through item (which no other
@@ -884,6 +887,8 @@ struct Scratch {
     last_models: Vec<[[f32; 4]; 4]>,
     /// The camera's pass and each cascade's: their places and batches.
     passes: Vec<(Vec<u32>, Vec<Batch>)>,
+    /// The same, a stretch of the batch order at a time: each pass's stretches in order.
+    stretches: Vec<(Vec<u32>, Vec<Batch>)>,
     casters: Vec<u32>,
     /// Last frame's models of the prepass's instances.
     prev: Vec<[[f32; 4]; 4]>,
@@ -945,6 +950,68 @@ fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
         narrow: wide == 0,
         meshes,
     }
+}
+
+/// The camera's pass and each cascade's (bit `p` of an item's mask, `p` 0 the camera's) into
+/// `passes`: each the places of the items it draws, in batch order, and its batches; a shadow
+/// pass's batches then sorted by mesh. Each pass is scanned a stretch of the order at a time,
+/// the stretches side by side (ADR 0044), then laid end to end: a stretch's first batch joins
+/// the one before when they draw the same mesh and material, so the batches are the ones a
+/// scan of the whole order makes.
+fn scan_passes(
+    jobs: &shoal_jobs::JobPool,
+    masks: &[u8],
+    seen: &[Seen],
+    stretches: &mut Vec<(Vec<u32>, Vec<Batch>)>,
+    passes: &mut Vec<(Vec<u32>, Vec<Batch>)>,
+) {
+    let n = masks.len();
+    passes.resize_with(1 + CASCADES, Default::default);
+    let per_pass = n.div_ceil(SCANNED_PER_JOB).max(1);
+    stretches.resize_with((1 + CASCADES) * per_pass, Default::default);
+    jobs.par_chunks_mut(stretches, 1, |j, part| {
+        let (slots, batches) = &mut part[0];
+        slots.clear();
+        batches.clear();
+        let (p, c) = (j / per_pass, j % per_pass);
+        let bit = 1u8 << p;
+        let from = c * SCANNED_PER_JOB;
+        let to = (from + SCANNED_PER_JOB).min(n);
+        for (k, &mask) in masks[from..to].iter().enumerate() {
+            if mask & bit != 0 {
+                let k = from + k;
+                let s = &seen[k];
+                add_to_batches(slots, batches, s.mesh, s.material, k as u32);
+            }
+        }
+    });
+    let parts = &*stretches;
+    jobs.par_chunks_mut(passes, 1, |p, pass| {
+        let (slots, batches) = &mut pass[0];
+        slots.clear();
+        batches.clear();
+        for (part_slots, part_batches) in &parts[p * per_pass..(p + 1) * per_pass] {
+            let base = slots.len() as u32;
+            slots.extend_from_slice(part_slots);
+            let mut rest = part_batches.iter();
+            if let (Some(last), Some(first)) = (batches.last_mut(), part_batches.first()) {
+                if last.mesh == first.mesh && last.material == first.material {
+                    last.count += first.count;
+                    rest.next();
+                }
+            }
+            batches.extend(rest.map(|b| Batch {
+                start: b.start + base,
+                ..*b
+            }));
+        }
+        // A shadow pass draws depth only, so its draws may go in any order: by mesh, the
+        // parts of one `add_mesh_parts` (sharing buffers) follow one another and are bound
+        // once (ADR 0018).
+        if p > 0 {
+            batches.sort_unstable_by_key(|b| b.mesh.0);
+        }
+    });
 }
 
 /// The items' batch order: by material then mesh, the item index breaking ties.
@@ -2541,6 +2608,12 @@ impl Renderer {
         self.jobs = pool;
     }
 
+    /// The pool the renderer culls, batches and records on: idle between frames, so a game
+    /// may make its frame's items on it too (ADR 0044).
+    pub fn job_pool(&self) -> &std::sync::Arc<shoal_jobs::JobPool> {
+        &self.jobs
+    }
+
     /// Sort the items into batches and fill the instance buffer; with `motion` (a frame's, not
     /// a probe face's), last frame's models beside the instances the depth prepass draws.
     fn prepare_instances(
@@ -2658,28 +2731,13 @@ impl Renderer {
         // straight into the upload, at the end.
         scratch.masks.clear();
         scratch.masks.extend(seen.iter().map(|v| v.mask));
-        scratch.passes.resize_with(1 + CASCADES, Default::default);
-        {
-            let (masks, seen) = (&scratch.masks, &scratch.seen);
-            self.jobs.par_chunks_mut(&mut scratch.passes, 1, |p, pass| {
-                let (slots, batches) = &mut pass[0];
-                slots.clear();
-                batches.clear();
-                let bit = 1u8 << p;
-                for (k, &mask) in masks.iter().enumerate() {
-                    if mask & bit != 0 {
-                        let s = &seen[k];
-                        add_to_batches(slots, batches, s.mesh, s.material, k as u32);
-                    }
-                }
-                // A shadow pass draws depth only, so its draws may go in any order: by mesh,
-                // the parts of one `add_mesh_parts` (sharing buffers) follow one another and
-                // are bound once (ADR 0018).
-                if p > 0 {
-                    batches.sort_unstable_by_key(|b| b.mesh.0);
-                }
-            });
-        }
+        scan_passes(
+            &self.jobs,
+            &scratch.masks,
+            &scratch.seen,
+            &mut scratch.stretches,
+            &mut scratch.passes,
+        );
         mark("passes");
         // Cube faces being redrawn this frame: what casts within the light's reach (found
         // once for the six faces of a light) and in the face's frustum, over the casters only.
@@ -3947,6 +4005,51 @@ mod tests {
             let mut keys = keys;
             radix_sort_high(&mut keys, &mut Vec::new());
             assert_eq!(keys, sorted, "{n} keys under {high_mask:#x}");
+        }
+    }
+
+    /// The passes scanned a stretch at a time make the batches a scan of the whole order
+    /// makes (ADR 0044), however the stretches fall on a batch.
+    #[test]
+    fn the_passes_scanned_in_stretches_are_the_whole_scans() {
+        let mut seed = 3u64;
+        let mut rnd = move || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        let pool = shoal_jobs::JobPool::new(5);
+        for n in [0, 1, SCANNED_PER_JOB, 3 * SCANNED_PER_JOB + 17] {
+            // Long runs of one mesh and paint, so that runs cross the stretches' ends.
+            let mut seen = Vec::with_capacity(n);
+            while seen.len() < n {
+                let (mesh, material) = (rnd() % 40, rnd() % 6);
+                for _ in 0..(1 + rnd() % 3000).min((n - seen.len()) as u64) {
+                    seen.push(Seen {
+                        mesh: MeshHandle(mesh as u32),
+                        material: MaterialHandle(material as u32),
+                        mask: if rnd() % 10 == 0 { 0 } else { rnd() as u8 & 31 | 1 },
+                        ..Seen::NONE
+                    });
+                }
+            }
+            let masks: Vec<u8> = seen.iter().map(|s| s.mask).collect();
+            let (mut stretches, mut passes) = (Vec::new(), Vec::new());
+            scan_passes(&pool, &masks, &seen, &mut stretches, &mut passes);
+            for (p, (slots, batches)) in passes.iter().enumerate() {
+                let (mut whole_slots, mut whole) = (Vec::new(), Vec::new());
+                for (k, s) in seen.iter().enumerate() {
+                    if s.mask & (1 << p) != 0 {
+                        add_to_batches(&mut whole_slots, &mut whole, s.mesh, s.material, k as u32);
+                    }
+                }
+                if p > 0 {
+                    whole.sort_unstable_by_key(|b| b.mesh.0);
+                }
+                assert_eq!(slots, &whole_slots, "{n} items, pass {p}");
+                assert_eq!(batches, &whole, "{n} items, pass {p}");
+            }
         }
     }
 

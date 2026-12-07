@@ -302,8 +302,9 @@ impl Play {
         }
     }
 
-    /// What is drawn this frame, from the camera as it stands.
-    fn scene(&mut self) -> Vec<DrawItem> {
+    /// What is drawn this frame, from the camera as it stands; her fittings placed on `pool`'s
+    /// threads (the renderer's, idle while the frame is made: ADR 0044).
+    fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
         let ship = self.ship_matrix();
         let whole = !self.sinking.as_ref().is_some_and(|s| s.draws_body());
         let mut items = std::mem::take(&mut self.drawn);
@@ -320,9 +321,9 @@ impl Play {
                 (Some(view), Some(game)) => {
                     let alpha = self.alpha;
                     let piece = |x| view.matrix_along(&game.then, &game.now, alpha, x);
-                    fittings.drawn(ship, piece, self.camera.position, &mut items);
+                    fittings.drawn(ship, piece, self.camera.position, &mut items, pool);
                 }
-                _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items),
+                _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items, pool),
             }
         }
         if self.lit_shown {
@@ -720,7 +721,8 @@ impl Game for Play {
                 w as f32 / h.max(1) as f32,
             );
         }
-        let mut items = self.scene();
+        let pool = Arc::clone(ctx.renderer.job_pool());
+        let mut items = self.scene(Some(&pool));
         let drawn_at = clock.elapsed();
         let eyes = self.eyes();
         if let (Some(audio), Some(game)) = (&mut self.audio, &self.game) {
@@ -1435,7 +1437,7 @@ fn main() {
                 view.draws_body()
             );
         }
-        let mut items = play.scene();
+        let mut items = play.scene(None);
         items.extend(drawn);
         let mut lights = play.lights();
         lights.extend(lit);
@@ -1490,6 +1492,14 @@ fn main() {
             playing.frames.len(),
             made + 60
         );
+        if std::env::var_os("SHOAL_PROFILE").is_some_and(|v| v == "passes") {
+            // One frame in 60 is recorded a pass at a time, on one thread: more than one in a
+            // hundred frames is slow by that alone (ADR 0044).
+            println!(
+                "  (SHOAL_PROFILE=passes records every 60th frame's passes one by one: the p99 is \
+                 theirs; time the frames without it)"
+            );
+        }
     }
     if let Some(steps) = steps {
         let mut steps = steps.lock().unwrap().clone();
