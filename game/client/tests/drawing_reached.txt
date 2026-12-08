@@ -16,7 +16,6 @@ brawl_marks::Braced::of — missing feature: Feeds BrawlMarks.show from a seat's
 brawl_marks::BrawlMarks::decal — missing feature: The decal a client would draw each frame (Unity's MatchView drives the DecalProjector through BrawlMarks); client has no scuff decals
 brawl_marks::BrawlMarks::new — missing feature: Unity's MatchView.cs:629 makes the brace scuffs (BrawlMarks); no brawl_marks reference anywhere in client/src
 brawl_marks::picture — missing feature: Unity's BrawlMarks ctor bakes the scuff texture with Picture; the client never makes the scuff decal
-broken_glass::BrokenGlass::new — missing feature: Unity's MatchView.cs:1175 gives each piece a BrokenGlass that shows panes' broken looks; client gathers the aparts but never shows them
 cell_overlay::CellOverlay::new — missing feature: Unity's MatchHud.cs:245 builds the cells overlay (a debug tool) under the cells flag; shell parses `--observer-cells` but the client ignores it
 cell_overlay::CellOverlay::picture — missing feature: What Unity's CellOverlay draws each frame (cell boxes, names, water levels); the client draws no cell overlay
 correction_smoother::CorrectionSmoother::absorb — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1151 smooths server corrections with it, online only
@@ -35,7 +34,6 @@ lamp_fittings::hang — missing feature: Unity's DeckLights hangs a door lamp's 
 lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries the lens each frame. The client has no lens-drops pass at all.
 lens_drops::LensDrops::new — missing feature: Unity's MatchView makes the lens drops (LensDrops.Make). The client never creates them or draws the full-screen pass.
 lens_drops::LensDrops::show_eye — missing feature: Unity's MatchView.ShowLens calls it every frame (_lens.ShowEye(eye, EyeUnder())). The client never wets the lens.
-lit_panes::is_lit — missing feature: Unity uses LitPanes.Is in LitPanes.Others so MatchView can feed the remaining aparts to BrokenGlass; the client draws no broken panes.
 room_text::aboard — missing feature: Unity RoomScreen sets its "Aboard · n of m" heading with RoomText.Aboard. The Rust client has no online room screen (ADR 0001 defers online).
 room_text::quick_ends_ms — missing feature: Unity RoomScreen calls RoomText.QuickEndsMs for the quick-game countdown. The Rust client has no room screen (online deferred).
 room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.SecondsUntil for the quick-game countdown. The Rust client has no room screen (online deferred).
@@ -65,7 +63,6 @@ arm_poses::on_canvas — tooling: Called only by Unity's FirstPersonArmsTests, a
 bodywork::serial — tooling: The single-thread Spread (Unity's Bodywork Runs=1 default); the client passes `bodywork::threads` (client/src/body.rs). A legitimate fallback/test spread
 brawl_marks::BrawlMarks::fit — tooling: Unity's Fit is read only by BrawlMarksTests; a test accessor
 broken_glass::BrokenGlass::broken — tooling: Unity reads it only in MatchView.GlassAndPockets, the capture's self-report (CaptureRun tooling)
-broken_glass::BrokenGlass::is_broken — tooling: Unity's IsBroken is called only by BrokenGlassTests
 broken_glass::BrokenGlass::set_staged — tooling: Unity's MatchView.StagedGlass setter, driven only by CaptureRun to photograph broken panes
 broken_glass::BrokenGlass::staged — tooling: Getter partner of Staged, which only CaptureRun tooling uses
 deck_debris::DeckDebris::falling — tooling: Unity's DeckDebris.Falling is read only by DeckDebrisTests; a test accessor
