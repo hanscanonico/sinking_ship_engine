@@ -442,6 +442,11 @@ fn hull_skirt(p: vec3<f32>, t: f32) -> Skirt {
     return s;
 }
 
+// A lying patch's corners rounded off: the power of its superellipse (2 an ellipse).
+const PATCH_ROUND: f32 = 3.0;
+// How far in from its rim a lying patch fades in, as a share of its reach.
+const PATCH_FADE: f32 = 0.45;
+
 // How strong the lying foam is at a point of the sea: surface (x) and deep (y).
 fn patch_foam(p: vec2<f32>) -> vec2<f32> {
     var out = vec2<f32>(0.0);
@@ -452,13 +457,17 @@ fn patch_foam(p: vec2<f32>) -> vec2<f32> {
         let across = vec2<f32>(-along.y, along.x);
         let d = p - f.middle_along.xy;
         let local = abs(vec2<f32>(dot(d, across), dot(d, along)));
-        let half = f.size_strength.xy * 0.5;
-        // Ragged edges: the fade, two fifths of the way in, wanders with the water.
-        let edge = max(half * 0.4, vec2<f32>(0.05));
-        let rag = 0.5 + 0.5 * sin(dot(p, vec2<f32>(0.71, 1.13)) + 1.7 * sin(dot(p, vec2<f32>(-0.37, 0.53))));
-        let reach = half * (0.85 + 0.15 * rag);
-        let inside = (1.0 - smoothstep(reach.x - edge.x, reach.x, local.x))
-            * (1.0 - smoothstep(reach.y - edge.y, reach.y, local.y));
+        let half = max(f.size_strength.xy * 0.5, vec2<f32>(0.05));
+        // Its shape: a rounded box, no corners (a superellipse of PATCH_ROUND, 1 at its
+        // rectangle's edges), so a splash's round lies round and a stretch along a gash lies
+        // long. Its rim wanders with the water, in and out by a fifth of its reach, and the
+        // fade runs over PATCH_FADE of it inside that.
+        let q = local / half;
+        let r = pow(pow(q.x, PATCH_ROUND) + pow(q.y, PATCH_ROUND) + 1e-6, 1.0 / PATCH_ROUND);
+        let rag = value_noise(p * 0.9 + f.middle_along.xy) * 0.6
+            + value_noise(p * 2.3 + vec2<f32>(5.2, 1.3)) * 0.4;
+        let reach = 0.8 + 0.2 * rag;
+        let inside = 1.0 - smoothstep(reach - PATCH_FADE, reach, r);
         out = max(out, f.size_strength.zw * inside);
     }
     return out;

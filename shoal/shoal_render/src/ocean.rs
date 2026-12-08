@@ -48,7 +48,8 @@ pub const MAX_FOAM_PATCHES: usize = 32;
 /// A patch of foam lying on the sea, riding its waves: an oriented rectangle round `middle`
 /// (world x, z), `size.y` long along `along` (unit, world x, z) and `size.x` across it, where
 /// the sea's surface foam shows `surface` strong and its deep foam, the pale water under it,
-/// `deep` strong (each 0…1). Its edges fade, raggedly, over the outer fifth of its size.
+/// `deep` strong (each 0…1). It lies as a box with its corners rounded off, its rim
+/// wandering with the water, fading in over the outer part of its reach.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FoamPatch {
     pub middle: Vec2,
