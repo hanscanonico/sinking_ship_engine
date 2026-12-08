@@ -1,7 +1,7 @@
 //! What must hold of a seat every tick of a match, asked one way by the soak
 //! (`examples/soak.rs`, ADR 0020) and the replay checker (`examples/replay_check.rs`): how far
 //! it stands outside her decks, whether a seat on its feet is on its floor, and whether its eye
-//! is in her solids (`sim::eye_clearance`, ADR 0051). Each answers of the match as a tick has
+//! is in her solids (`sim::eye_clearance`, ADR 0054). Each answers of the match as a tick has
 //! left it and changes nothing of it.
 
 use sim::eye_clearance::{self, Clip, EyeRoom};

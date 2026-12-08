@@ -1,4 +1,4 @@
-//! Where a seat's eye stands over its feet, and whether her solids clip it (ADR 0051): the one
+//! Where a seat's eye stands over its feet, and whether her solids clip it (ADR 0054): the one
 //! answer the client's eye, the layout's headroom test, the soak and the replay checker share.
 //! The sim's own bodies meet her as its rules have her (a deck's underside at its height, a
 //! stair a solid wedge); the eye meets her as she is drawn — a deck a slab `deck_thickness`

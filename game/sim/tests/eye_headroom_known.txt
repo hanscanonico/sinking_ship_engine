@@ -1,4 +1,4 @@
-# Places where the eye has too little headroom (tests/eye_headroom.rs, ADR 0051):
+# Places where the eye has too little headroom (tests/eye_headroom.rs, ADR 0054):
 # ship, place, worst headroom in metres (needed: eye height + near plane), and a note.
 # Only ever shrinks: fix the data, then take the line out.
 barque ramp 4 1.528  # under platform 25 "tween deck" (beside the eye), at 0.65 m along its 2.80 m run (feet (-0.35, -4.23, -0.91))

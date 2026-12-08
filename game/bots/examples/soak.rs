@@ -38,7 +38,7 @@
 //!   on a floor steeper than it grips most of the time, which the slope may pin (Movement).
 //! - **eye_in_solid** (soft): a seat on its feet, not climbing, whose eye — `EYE_HEIGHT` over
 //!   its feet along the world's up — is in or within the camera's near plane of a deck's slab,
-//!   a stair or a blocker as they are drawn (`sim::eye_clearance`, ADR 0051): the camera sees
+//!   a stair or a blocker as they are drawn (`sim::eye_clearance`, ADR 0054): the camera sees
 //!   through her there. Counted once a match a place (what it stands on, what its eye is in,
 //!   crawling or not), and listed in the report by place across matches, each with a repro.
 //! - **unended** (hard): the match was not over at the cap.
@@ -1443,7 +1443,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     if !eyes.is_empty() {
         let _ = writeln!(
             r,
-            "## The eye in her solids (soft), by place\n\nWhat a seat stands on -> what its eye is in: seat-ticks, matches, how far at most the eye went through the solid's underside (below nought: under it, within the near plane), and the first time (ADR 0051).\n"
+            "## The eye in her solids (soft), by place\n\nWhat a seat stands on -> what its eye is in: seat-ticks, matches, how far at most the eye went through the solid's underside (below nought: under it, within the near plane), and the first time (ADR 0054).\n"
         );
         for ((ship, place), (ticks, matches, deepest, first)) in &eyes {
             let _ = writeln!(

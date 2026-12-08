@@ -12,7 +12,7 @@ use sim::transform3d::Transform3D;
 use sim::{Basis, Faces};
 
 /// How high a seat's eyes are over its feet (MatchView.EyeHeight): the sim's, which the
-/// soak's eye check and the layout's headroom test hold her to (ADR 0051).
+/// soak's eye check and the layout's headroom test hold her to (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
 
 /// A transform of hers (ship space to the world) as glam's double-precision parts.

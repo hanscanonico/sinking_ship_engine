@@ -1,4 +1,4 @@
-//! The eye's headroom over every place a seat stands on her stairs and decks (ADR 0051): the
+//! The eye's headroom over every place a seat stands on her stairs and decks (ADR 0054): the
 //! eye stands `EYE_HEIGHT` over the feet and sees nothing nearer than `NEAR`, so wherever a
 //! deck's slab, a stair or a blocker is drawn lower than that over a floor a body walks, the
 //! camera goes through it. Every ship in `data/ships/` is walked: each stair densely along and
@@ -288,7 +288,7 @@ fn scan() -> Found {
 /// The list as the scan finds it, in the known list's own words.
 fn listed(found: &Found) -> String {
     let mut text = String::from(
-        "# Places where the eye has too little headroom (tests/eye_headroom.rs, ADR 0051):\n\
+        "# Places where the eye has too little headroom (tests/eye_headroom.rs, ADR 0054):\n\
          # ship, place, worst headroom in metres (needed: eye height + near plane), and a note.\n\
          # Only ever shrinks: fix the data, then take the line out.\n",
     );

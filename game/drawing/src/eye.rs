@@ -14,13 +14,13 @@ use sim::ship_pose::ShipPose;
 use sim::surfaces::Surfaces;
 use sim::vec3::Vec3 as SimVec3;
 
-/// How high over its feet a seat's eye stands, in metres: the sim's (ADR 0051).
+/// How high over its feet a seat's eye stands, in metres: the sim's (ADR 0054).
 pub const EYE_HEIGHT: f32 = sim::eye_clearance::EYE_HEIGHT as f32;
 
 /// The field of view a station's picture is taken through, horizontally, in degrees.
 pub const HORIZONTAL_FOV: f32 = 90.0;
 
-/// The eye's near plane, in metres: the sim's, which its eye check reckons with (ADR 0051).
+/// The eye's near plane, in metres: the sim's, which its eye check reckons with (ADR 0054).
 pub const NEAR: f32 = sim::eye_clearance::NEAR as f32;
 
 /// An eye in the world.

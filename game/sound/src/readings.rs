@@ -23,7 +23,7 @@ use crate::ambience::Surroundings;
 use crate::events::Cue;
 use crate::kit::{CueKind, Ground};
 
-/// How high a seat's eyes are over its feet (MatchView.EyeHeight): the sim's (ADR 0051).
+/// How high a seat's eyes are over its feet (MatchView.EyeHeight): the sim's (ADR 0054).
 pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
 
 /// A snapshot's records under a key; none where it has none.

@@ -1,7 +1,7 @@
 //! A recorded replay played back on the CPU, every tick checked as the soak checks a match
 //! (`bots::checks`: outside her decks, off its floor, the eye in her solids), and one seat
 //! followed: a line each second, and each time its body, piece, surface or room changes.
-//! The eye in her solids (ADR 0051) is a line each time a seat's eye goes into one, with what
+//! The eye in her solids (ADR 0054) is a line each time a seat's eye goes into one, with what
 //! it stands on, what its eye is in and how deep, and a summary by place at the end.
 //!
 //! ```sh
