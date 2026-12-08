@@ -357,6 +357,9 @@ pub enum SpriteLook {
     Runnel,
     /// A breath's vapour in the cold (`people_fx`): a puff ageing through the sheet.
     Breath,
+    /// A charge's spark or speed line (`seat_charge`): a drop streaked along its flight,
+    /// glowing in its own colour (its glow is the client's, from the grain's colour).
+    Spark,
 }
 
 /// How a look blends.
@@ -372,9 +375,11 @@ impl SpriteLook {
     /// Its picture, under `assets/`.
     pub fn texture(self) -> &'static str {
         match self {
-            SpriteLook::Water | SpriteLook::Stream | SpriteLook::Rain | SpriteLook::Splinter => {
-                "textures/drop/base_color.png"
-            }
+            SpriteLook::Water
+            | SpriteLook::Stream
+            | SpriteLook::Rain
+            | SpriteLook::Splinter
+            | SpriteLook::Spark => "textures/drop/base_color.png",
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -427,9 +432,11 @@ impl SpriteLook {
             SpriteLook::Steam => Vec3::splat(SPRAY_GLOW),
             SpriteLook::Soot => SOOT_COLOUR * SOOT_GLOW,
             SpriteLook::Breath => Vec3::splat(BREATH_GLOW),
-            SpriteLook::Dust | SpriteLook::Splinter | SpriteLook::Grit | SpriteLook::Runnel => {
-                Vec3::ZERO
-            }
+            SpriteLook::Dust
+            | SpriteLook::Splinter
+            | SpriteLook::Grit
+            | SpriteLook::Runnel
+            | SpriteLook::Spark => Vec3::ZERO,
         }
     }
 }

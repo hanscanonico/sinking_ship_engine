@@ -29,7 +29,6 @@ door_fittings::slide — missing feature: Unity's StructureView.cs:390 slides wa
 eye::vertical_fov — missing feature: Unity's MatchView.Look converts the horizontal fovDeg to a vertical FOV; client/src/main.rs:1073 sets `camera.fov_y = settings.fov_deg` unconverted
 eye_water::EyeWater::new — missing feature: Unity's MatchView.cs:458 builds EyeWater (murk, fog and exposure when the eye is under a cell's water); the client has no underwater-eye look
 eye_water::under_cell — missing feature: Unity's MatchView.cs:2060/2090 decides with it whether the eye is under its cell's water; the client never asks
-first_person_arms::FirstPersonArms::charge — missing feature: Unity's own arms show a shove's hand glow and sparks (SeatCharge). Client arms.rs never reads charge(), so they aren't drawn.
 ghost_walk::GhostWalk::feet — missing feature: Unity's MatchView sets the ghost view's eye over ghost.Feet(). The client has no ghost walk; its B "spectate_ghost" binding does nothing.
 graphics_quality::look — missing feature: Unity's GraphicsLook.LateUpdate sets preset, render scale and cap. The client applies preset and cap but never the render scale.
 lamp_fittings::hang — missing feature: Unity's ShipLamps and DeckLights hang the caged well-glass fittings with it. The client draws globes only; door lamps are a bare glowing sphere.
@@ -41,12 +40,10 @@ room_text::aboard — missing feature: Unity RoomScreen sets its "Aboard · n of
 room_text::quick_ends_ms — missing feature: Unity RoomScreen calls RoomText.QuickEndsMs for the quick-game countdown. The Rust client has no room screen (online deferred).
 room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.SecondsUntil for the quick-game countdown. The Rust client has no room screen (online deferred).
 room_text::status — missing feature: Unity RoomScreen shows the room's waiting line with RoomText.Status. The Rust client has no lobby or room screen.
-seat_charge::Particle::streak — missing feature: Unity SeatCharge stretches its spark and speed-line billboards (velocityScale); the client draws no charge sparks or lines.
 seat_charge::SeatCharge::hands_emissive — missing feature: Unity SeatCharge.Show sets this emissive on the skin slots (charging hands glow); the client draws no hand glow.
 seat_charge::SeatCharge::through_skin — missing feature: Unity SeatCharge sets _AlbedoAffectEmissive to ThroughSkin on the skin slots. The client draws no hand glow.
 seat_charge::band_colours — missing feature: Unity SeatCharge.Wear colours and lights each bonus band round the chest. The client draws no bands.
 seat_charge::band_mesh — missing feature: Unity SeatCharge.MakeBand builds the chest band mesh for held bonuses. The client draws no bands.
-seat_figures::SeatFigures::charge — missing feature: Unity SeatFigures.Show calls _seats[seat].Charge every frame (hand glow, sparks, lines). client/src/people.rs never draws the charge.
 seat_marks::Mark::chevron — missing feature: Unity's SeatMarks.Draw (MatchHud.Update → _marks.Show) draws this triangle over each brawler; the client draws no chevrons
 seat_marks::Mark::name_at — missing feature: SeatMarks.Show places each brawler's name label over its ring with it; the client draws no names over brawlers
 seat_marks::chevrons — missing feature: MatchHud.Update → SeatMarks.Show draws chevron, stamina/cold ring and name over brawlers in sight; client has none

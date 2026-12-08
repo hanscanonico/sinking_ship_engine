@@ -15,7 +15,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 12] = [
+const LOOKS: [SpriteLook; 13] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -28,6 +28,7 @@ const LOOKS: [SpriteLook; 12] = [
     SpriteLook::Grit,
     SpriteLook::Runnel,
     SpriteLook::Breath,
+    SpriteLook::Spark,
 ];
 
 impl Spray {
@@ -79,7 +80,12 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         size: g.size,
         rotation: g.rotation,
         colour: Vec4::new(g.colour.x, g.colour.y, g.colour.z, g.colour.w * g.fade),
-        glow: g.look.glow(g.inside),
+        // A charge's spark glows in its own colour, as bright as its colour has it (in and
+        // out of her: it is its own light).
+        glow: match g.look {
+            SpriteLook::Spark => g.colour.truncate() * (g.colour.w * g.fade),
+            look => look.glow(g.inside),
+        },
         shape,
         texture: picture,
         tile,

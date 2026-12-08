@@ -44,10 +44,10 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
-use drawing::gash_fx::Sprite;
+use drawing::gash_fx::{Sprite, SpriteLook};
 use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
 use drawing::seat_figure::FigureClips;
-use drawing::seat_figures::SeatFigures;
+use drawing::seat_figures::{PosedParts, SeatFigures};
 use drawing::seat_place;
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
@@ -83,13 +83,18 @@ const BEAT_SAMPLES: usize = 48;
 const SHOULDERS: f32 = 0.35;
 
 /// A figure's parts its breath and strokes come from, in its own space as last posed: its
-/// collar (its neck bone), its head bone and the head's turn from its rest, its hands.
+/// collar (its neck bone), its head bone and the head's turn from its rest, its hands; and
+/// those a charge streams off and runs past (`seat_charge`): its upper arms, its chest, its
+/// hips.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Marks {
     neck: Vec3,
     head: Vec3,
     head_turn: Quat,
     hands: [Vec3; 2],
+    shoulders: [Vec3; 2],
+    chest: Vec3,
+    hips: Vec3,
 }
 
 /// A posed figure's marks, from each node's place in it; any it lacks guessed from its neck.
@@ -108,11 +113,17 @@ fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
     };
     let side = [Vec3::X * SHOULDERS, Vec3::NEG_X * SHOULDERS];
     let hands = [0, 1].map(|hand| at(bones.hands[hand]).unwrap_or(neck + side[hand]));
+    let shoulders = [0, 1].map(|arm| at(bones.arms[arm]).unwrap_or(neck + side[arm]));
+    let chest = at(bones.spine.last().copied()).unwrap_or(neck - Vec3::Y * 0.2);
+    let hips = at(bones.spine.first().copied()).unwrap_or(neck - Vec3::Y * 0.5);
     Marks {
         neck,
         head,
         head_turn,
         hands,
+        shoulders,
+        chest,
+        hips,
     }
 }
 
@@ -326,6 +337,9 @@ pub struct Crowd {
     beats: Vec<[[f32; 2]; 2]>,
     /// Each seat's marks as last posed.
     marks: Vec<Option<Marks>>,
+    /// Each seat's holder this frame (world): its feet, its ahead +X, up +Y, its right +Z;
+    /// what its charge's sparks and lines fly in (`seat_charge`).
+    holders: Vec<Mat4>,
     /// The figures drawn near the eye this frame, for their water and breath.
     bodies: Vec<Body>,
 }
@@ -392,6 +406,7 @@ impl Crowd {
             rest_heads,
             beats,
             marks: vec![None; seats],
+            holders: vec![Mat4::IDENTITY; seats],
             bodies: Vec::new(),
             bones,
             figures,
@@ -605,6 +620,28 @@ impl Crowd {
                 inside: stand.inside,
             });
 
+            // Its charge, stepped as its figure was shown: its fists and shoulders, its chest,
+            // hips and neck in its holder's space.
+            let holder = stand.piece * Mat4::from_rotation_translation(stand.stands, stand.feet);
+            self.holders[seat] = holder;
+            if let Some(marks) = self.marks[seat] {
+                let into = holder.inverse() * transform;
+                let to = |point: Vec3| into.transform_point3(point);
+                let parts = PosedParts {
+                    points: vec![
+                        to(marks.hands[0]),
+                        to(marks.hands[1]),
+                        to(marks.shoulders[0]),
+                        to(marks.shoulders[1]),
+                    ],
+                    chest: Some(to(marks.chest)),
+                    hips: to(marks.hips),
+                    neck: to(marks.neck),
+                    ahead: Vec3::X,
+                };
+                self.seats.charge(seat, &parts);
+            }
+
             let root = transform.w_axis.truncate();
             let distance = eye.map_or(0.0, |eye| eye.position.distance(root));
             if let (Some(marks), true) = (
@@ -633,6 +670,58 @@ impl Crowd {
                     velocity: stand.piece.transform_vector3(velocity),
                     state: State::of(&stand.entry, &self.rules),
                 });
+            }
+        }
+    }
+
+    /// The sparks off the fists and shoulders of each figure drawn with a charge held, and the
+    /// speed lines running back past it once it walks (Unity's `SeatCharge`): each a streak
+    /// along its flight, glowing in its colour.
+    pub fn charge_grains(&self, out: &mut Vec<Sprite>) {
+        use drawing::seat_charge::{SHRINKING, SPARKS_BRIGHT, SWELLING};
+        for placed in &self.placed {
+            let charge = &self.seats.seat(placed.seat).charge;
+            let holder = self.holders[placed.seat];
+            let flying = [
+                (
+                    &charge.sparks,
+                    &SHRINKING,
+                    charge.sparks_scale,
+                    charge.sparks_colour,
+                ),
+                (
+                    &charge.lines,
+                    &SWELLING,
+                    charge.lines_scale,
+                    charge.lines_colour,
+                ),
+            ];
+            for (particles, curve, scale, colour) in flying {
+                // Its emissive colour a share of white on the screen: a spark at its hottest a
+                // little under white.
+                let colour = (colour.truncate() / SPARKS_BRIGHT).extend(1.0);
+                for particle in particles {
+                    let size = particle.size(curve);
+                    if size <= 0.0 {
+                        continue;
+                    }
+                    let way = holder
+                        .transform_vector3(particle.velocity)
+                        .normalize_or_zero();
+                    let length = particle.streak(scale).max(size);
+                    out.push(Sprite {
+                        at: holder.transform_point3(particle.position),
+                        size,
+                        rotation: 0.0,
+                        colour,
+                        fade: 1.0,
+                        look: SpriteLook::Spark,
+                        stretch: (way != Vec3::ZERO).then_some(way * length),
+                        lying: None,
+                        frame: None,
+                        inside: placed.inside,
+                    });
+                }
             }
         }
     }
@@ -745,6 +834,7 @@ impl People {
     /// The spray and breath round the figures this frame, as the sinking's grains are drawn.
     pub fn grains(&self, out: &mut Vec<Sprite>) {
         self.fx.sprites(out);
+        self.crowd.charge_grains(out);
     }
 
     /// The patches of the swimmers' wakes laid this frame, for the sea's foam (`GashFx::wake`).
@@ -1458,6 +1548,39 @@ pub(crate) mod tests {
             70f32.to_radians(),
             16.0 / 9.0,
         )
+    }
+
+    #[test]
+    fn a_charge_held_streams_sparks_round_its_figure_in_the_world() {
+        let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
+        let mut state = PlayerState::new(0);
+        state.action = PlayerAction::Charge;
+        state.charge = 60;
+        let mut stands = row(1, 0);
+        // Standing 4 m before the eye, turned a quarter to port: the sparks go where it stands.
+        stands[0].feet = Vec3::new(0.5, 0.0, -4.0);
+        stands[0].stands = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        stands[0].entry = Arc::new(state.to_dict());
+        let mut sparks = Vec::new();
+        for _ in 0..30 {
+            crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
+            sparks.clear();
+            crowd.charge_grains(&mut sparks);
+        }
+        assert!(!sparks.is_empty(), "a charge held sparks");
+        for spark in &sparks {
+            assert_eq!(spark.look, SpriteLook::Spark);
+            assert!(
+                spark.at.distance(Vec3::new(0.5, 1.0, -4.0)) < 2.5,
+                "round its figure: {:?}",
+                spark.at
+            );
+            assert!(spark.colour.truncate().max_element() > 0.0);
+        }
+        crowd.pose(&[], &[], Some(&eye()), 1.0 / 60.0);
+        sparks.clear();
+        crowd.charge_grains(&mut sparks);
+        assert!(sparks.is_empty(), "none off a figure not drawn");
     }
 
     #[test]
