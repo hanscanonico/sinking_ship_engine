@@ -10,6 +10,7 @@
 //! ([`MatchLoop::begin_replay`]) is a match made from a replay's config and stepped from its
 //! input log, every seat fed from it, to the log's last frame (ADR 0019).
 
+use drawing::seat_marks::{self, Prompt};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
 use shell::match_results::{self, OutModel, ResultsModel};
@@ -18,6 +19,7 @@ use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_jobs::{JobPool, Task};
 use sim::faces::Faces;
+use sim::grab_reach::GrabReach;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_choices::MatchChoices;
@@ -30,6 +32,7 @@ use sim::player_state::PlayerBody;
 use sim::replay_file::ReplayFile;
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
+use sim::snapshot_field::field;
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -115,6 +118,10 @@ pub struct Seen {
     pub hud: Option<Arc<HudModel>>,
     /// The knockout feed's lines as of this tick.
     pub feed: Arc<Vec<FeedLine>>,
+    /// The prompt under the crosshair (`seat_marks::prompt`, worded by `Words::grab` or
+    /// `Words::climb`): what a Grab press would do, or that pressing on would climb out;
+    /// empty for nothing, and while the eyes are not the local seat's.
+    pub prompt: Arc<str>,
     /// How the match stands towards its end: the out plate, the results.
     #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
@@ -166,6 +173,8 @@ pub struct Shell {
     /// The session the match is counted in at its end, shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
     ending: Ending,
+    /// What a Grab press would reach, made at the first prompt asked and kept.
+    reach: Option<GrabReach>,
 }
 
 impl Shell {
@@ -222,6 +231,7 @@ impl Shell {
             survival: config.goal == MatchGoal::Survival,
             session,
             ending: Ending::default(),
+            reach: None,
         }
     }
 
@@ -285,6 +295,48 @@ impl Shell {
             self.ending.clone(),
             eyes,
         )
+    }
+
+    /// The prompt under the crosshair (Unity's `SeatMarks.Prompt`): while the eyes are the
+    /// local seat's, dry and not flying free, what a Grab press would do on deck looking along
+    /// `yaw`, or that pressing on would climb out of the sea; empty otherwise.
+    fn prompt(&mut self, runner: &MatchRunner, eyes: i32, free: bool, yaw: f64) -> Arc<str> {
+        let local = self.seats.local;
+        if free || self.replay || local < 0 || eyes != local {
+            return Arc::from("");
+        }
+        let snapshot = &runner.snapshot;
+        let seats = field(snapshot, "seats").as_records();
+        let Some(me) = seats.get(local as usize) else {
+            return Arc::from("");
+        };
+        if field(me, "out").as_bool() {
+            return Arc::from("");
+        }
+        let sim = &runner.sim;
+        let config = &sim.config;
+        let pose = sim.pose();
+        let surfaces = sim.surfaces.borrow();
+        let words = Words::new(&self.lang, &self.keys, &self.seats);
+        let text = match seat_marks::prompt(
+            config,
+            snapshot,
+            me,
+            &pose,
+            yaw,
+            &surfaces,
+            &mut self.reach,
+        ) {
+            Prompt::None => String::new(),
+            Prompt::Climb => words.climb(),
+            Prompt::Grab(press) => words.grab(
+                &press,
+                snapshot,
+                &config.ship,
+                config.bonus_rules.as_deref(),
+            ),
+        };
+        Arc::from(text)
     }
 
     /// Whose eyes the view is in as the runner's match stands, `cycle` steps on from where
@@ -502,9 +554,9 @@ impl MatchLoop {
 
     /// The steps through the seats asked for since they were last taken, and whether the eye
     /// flies free.
-    fn take_cycle(&self) -> (i32, bool) {
+    fn take_cycle(&self) -> (i32, bool, f64) {
         let mut wish = self.wish.lock().unwrap_or_else(|e| e.into_inner());
-        (std::mem::take(&mut wish.cycle), wish.free)
+        (std::mem::take(&mut wish.cycle), wish.free, wish.yaw)
     }
 
     /// A runner's match, stepped from here, the local seat's wish turned the way it faces (a
@@ -546,10 +598,12 @@ impl MatchLoop {
             self.shell.ending.replay = self.record();
         }
         let t1 = std::time::Instant::now();
-        let (cycle, free) = self.take_cycle();
+        let (cycle, free, yaw) = self.take_cycle();
         let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
+        let prompt = self.shell.prompt(&self.runner, eyes, free, yaw);
         let t2 = std::time::Instant::now();
-        let now = seen(&self.runner, hud, feed, ending, eyes);
+        let mut now = seen(&self.runner, hud, feed, ending, eyes);
+        now.prompt = prompt;
         self.then = std::mem::replace(&mut self.now, now);
         let t3 = std::time::Instant::now();
         if let Some(hearing) = &mut self.hearing {
@@ -579,7 +633,7 @@ impl MatchLoop {
         if !self.is_replay() {
             return false;
         }
-        let (cycle, free) = self.take_cycle();
+        let (cycle, free, _) = self.take_cycle();
         if cycle == 0 {
             return false;
         }
@@ -630,6 +684,7 @@ pub(crate) fn seen(
         snapshot: Arc::clone(&runner.snapshot),
         hud,
         feed,
+        prompt: Arc::from(""),
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),

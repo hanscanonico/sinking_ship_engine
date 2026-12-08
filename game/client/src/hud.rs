@@ -742,8 +742,6 @@ fn svg_path(data: &str) -> Vec<Vec<Vec2>> {
 }
 
 /// The prompt 60 px under the middle (`.prompt`): what a grab or a climb would do.
-// Not drawn yet: `seat_marks::prompt` in tests/drawing_reached.txt.
-#[allow(dead_code)]
 pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
     if text.is_empty() {
         return;

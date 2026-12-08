@@ -47,6 +47,7 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         snapshot: Arc::new(snapshot),
         hud: None,
         feed: Arc::default(),
+        prompt: Arc::from(""),
         ending: Default::default(),
         end_tick: schedule.end_tick(),
         eyes: -1,

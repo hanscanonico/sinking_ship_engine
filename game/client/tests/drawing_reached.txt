@@ -54,7 +54,6 @@ seat_figures::SeatFigures::charge — missing feature: Unity SeatFigures.Show ca
 seat_marks::Mark::chevron — missing feature: Unity's SeatMarks.Draw (MatchHud.Update → _marks.Show) draws this triangle over each brawler; the client draws no chevrons
 seat_marks::Mark::name_at — missing feature: SeatMarks.Show places each brawler's name label over its ring with it; the client draws no names over brawlers
 seat_marks::chevrons — missing feature: MatchHud.Update → SeatMarks.Show draws chevron, stamina/cold ring and name over brawlers in sight; client has none
-seat_marks::prompt — missing feature: SeatMarks.Show writes the Grab/Climb prompt under the crosshair; client hud::draw_prompt exists but nothing calls it
 seat_marks::wedges — missing feature: SeatMarks.Draw paints edge wedges for shoves winding up off-screen; the client draws no shove warnings
 ship_drawing::props — missing feature: Unity's MatchView.ShowProps draws loose crates/tables/chairs with it; client draws no props (prop_models.rs is dead_code)
 ship_drawing::props_moved — missing feature: MatchView.ShowProps re-meshes a prop chunk and recaches shadows on it; tied to undrawn props (maybe moot if per-frame items)
