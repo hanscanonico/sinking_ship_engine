@@ -762,6 +762,49 @@ pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
     );
 }
 
+/// The warnings of shoves coming from outside the view (`seat_marks::Wedge`, Unity's
+/// `SeatMarks.Draw`): each a wedge on the screen's edge in its seat's colour, filled at 0.55
+/// of its alpha, its edge stroked 4 pixels wide.
+pub fn draw_wedges(ui: &mut Ui, wedges: &[drawing::seat_marks::Wedge]) {
+    let screen = ui.screen();
+    let size = glam::Vec2::new(screen.w, screen.h);
+    for wedge in wedges {
+        let c = wedge.colour;
+        let fill = color([c.x, c.y, c.z, c.w * 0.55]);
+        let stroke = color([c.x, c.y, c.z, c.w]);
+        let (corners, edge) = wedge.shape(size);
+        let root = (edge[0] + edge[1]) * 0.5;
+        let tip = corners[2];
+        let deep = (tip - root).length();
+        if deep < 1.0 {
+            continue;
+        }
+        let inward = (tip - root) / deep;
+        let half = (edge[0] - root).length();
+        // Filled in strips a pixel deep along the edge it stands on (a side or the bottom):
+        // none overlaps another, so the fill keeps its alpha.
+        let strips = deep.ceil() as usize;
+        for strip in 0..strips {
+            let (from, to) = (strip as f32, (strip as f32 + 1.0).min(deep));
+            let middle = (from + to) * 0.5;
+            let wide = 2.0 * half * (1.0 - middle / deep);
+            let at = root + inward * middle;
+            let extent = if inward.x.abs() > inward.y.abs() {
+                Vec2::new(to - from, wide)
+            } else {
+                Vec2::new(wide, to - from)
+            };
+            ui.rect(Rect::centered(Vec2::new(at.x, at.y), extent), fill, 0.0);
+        }
+        ui.line(
+            Vec2::new(edge[0].x, edge[0].y),
+            Vec2::new(edge[1].x, edge[1].y),
+            4.0,
+            stroke,
+        );
+    }
+}
+
 /// The frame rate, top-left (`.fps`).
 pub fn draw_fps(ui: &mut Ui, look: &UiLook, fps: f32) {
     let style = TextStyle::new(look.sans, 13.0, Color::rgba_f(255, 255, 255, 0.75));

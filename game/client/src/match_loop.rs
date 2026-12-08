@@ -122,6 +122,9 @@ pub struct Seen {
     /// `Words::climb`): what a Grab press would do, or that pressing on would climb out;
     /// empty for nothing, and while the eyes are not the local seat's.
     pub prompt: Arc<str>,
+    /// The match's brawl rules: how far a shove reaches, for the HUD's warnings of one coming
+    /// (`seat_marks::wedges`).
+    pub rules: Arc<sim::brawl_rules::BrawlRules>,
     /// How the match stands towards its end: the out plate, the results.
     #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
@@ -685,6 +688,7 @@ pub(crate) fn seen(
         hud,
         feed,
         prompt: Arc::from(""),
+        rules: Arc::clone(&runner.sim.config.rules),
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),
@@ -749,6 +753,27 @@ pub struct Shown {
 }
 
 impl Shown {
+    /// A wedge at the screen's edge for each shove coming from outside a view `fov_deg` across
+    /// (Unity's `SeatMarks.Wedges`): from the eyes the view is in, while they are a dry seat's
+    /// and the eye does not fly free, looking along the local seat's look or the seat's facing.
+    pub fn wedges(&self, fov_deg: f32) -> Vec<drawing::seat_marks::Wedge> {
+        let wish = *self.wish();
+        let eyes = self.now.eyes;
+        let seats = field(&self.now.snapshot, "seats").as_records();
+        let Some(me) = usize::try_from(eyes).ok().and_then(|seat| seats.get(seat)) else {
+            return Vec::new();
+        };
+        if wish.free || field(me, "out").as_bool() {
+            return Vec::new();
+        }
+        let yaw = if eyes == self.local_seat {
+            wish.yaw
+        } else {
+            field(me, "facing").as_f64()
+        };
+        seat_marks::wedges(&self.now.rules, seats, eyes, yaw, fov_deg as f64)
+    }
+
     /// A match stepped on this thread, drawn at its last tick (a shot).
     pub fn of(game: &MatchLoop) -> Self {
         Shown {
