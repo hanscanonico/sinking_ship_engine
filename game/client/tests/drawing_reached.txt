@@ -1,0 +1,193 @@
+# The pub functions of game/drawing that the game does not reach, each with why it stays so.
+# Held to the code by drawing_reached.rs (beside this file): a function reached by nothing but
+# tests must be listed here, and a line whose function is now reached, or gone, must go.
+#
+# One line per function: `module::name` or `module::Type::name`, an em dash between spaces, a
+# reason. The reasons start with what kind of unreached it is:
+#   missing feature: Unity calls it to draw or do something the Rust client does not do (yet);
+#   tooling:         a test, capture, diagnostic or parity helper with a reason to stay unreached;
+#   dead:            superseded: the client does the same by other code, or Unity never called it.
+# Triaged against ../sinking_ship_unity/Assets/Game on 2026-12-08.
+
+# Missing features: wire these into the client, or decide not to
+
+bake_hold::BakeHold::new — missing feature: Unity's MainMenu and MatchHud build a BakeHold (held countdown number plus a fill bar) while the sinking bakes; client only sets the menu's `baking` text
+brawl_marks::Braced::of — missing feature: Feeds BrawlMarks.show from a seat's snapshot entry; Unity's MatchView builds its own BrawlMarks; the client draws no brace scuffs at all
+brawl_marks::BrawlMarks::decal — missing feature: The decal a client would draw each frame (Unity's MatchView drives the DecalProjector through BrawlMarks); client has no scuff decals
+brawl_marks::BrawlMarks::new — missing feature: Unity's MatchView.cs:629 makes the brace scuffs (BrawlMarks); no brawl_marks reference anywhere in client/src
+brawl_marks::picture — missing feature: Unity's BrawlMarks ctor bakes the scuff texture with Picture; the client never makes the scuff decal
+broken_glass::BrokenGlass::new — missing feature: Unity's MatchView.cs:1175 gives each piece a BrokenGlass that shows panes' broken looks; client gathers the aparts but never shows them
+cell_overlay::CellOverlay::new — missing feature: Unity's MatchHud.cs:245 builds the cells overlay (a debug tool) under the cells flag; shell parses `--observer-cells` but the client ignores it
+cell_overlay::CellOverlay::picture — missing feature: What Unity's CellOverlay draws each frame (cell boxes, names, water levels); the client draws no cell overlay
+correction_smoother::CorrectionSmoother::absorb — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1151 smooths server corrections with it, online only
+correction_smoother::CorrectionSmoother::new — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1114 builds it for an online session only
+deck_lids::placed — missing feature: Part of DeckLids (#234), the lids that keep the sea off dry open decks; Unity's MatchView lids each tile; the client draws no lids
+deck_lids::shown — missing feature: Unity shows or hides each lid every frame by WaistLids.Kept; the client has no deck lids, so the sea's face can draw across dry open planks
+deck_lids::square — missing feature: The one lid mesh Unity's DeckLids draws per tile; the client has no lids (it draws only her indoor body on LAYER_NO_SEA)
+deck_lids::tiles — missing feature: Unity's MatchView.cs:1049 and DrawingWork.cs:219 call DeckLids.Tiles to lid open decks; no deck_lids use in client/src
+door_fittings::slide — missing feature: Unity's StructureView.cs:390 slides watertight door leaves shut as the pose has them (DoorLeaves); the client draws no sliding watertight leaves
+eye::inside_body — missing feature: Unity's MatchView.ShowSeats hides ANY body the eye stands in (free/observer camera too); client hides only the looked-out-of seat
+eye::vertical_fov — missing feature: Unity's MatchView.Look converts the horizontal fovDeg to a vertical FOV; client/src/main.rs:1073 sets `camera.fov_y = settings.fov_deg` unconverted
+eye_water::EyeWater::new — missing feature: Unity's MatchView.cs:458 builds EyeWater (murk, fog and exposure when the eye is under a cell's water); the client has no underwater-eye look
+eye_water::under_cell — missing feature: Unity's MatchView.cs:2060/2090 decides with it whether the eye is under its cell's water; the client never asks
+first_person_arms::FirstPersonArms::charge — missing feature: Unity's own arms show a shove's hand glow and sparks (SeatCharge). Client arms.rs never reads charge(), so they aren't drawn.
+ghost_walk::GhostWalk::feet — missing feature: Unity's MatchView sets the ghost view's eye over ghost.Feet(). The client has no ghost walk; its B "spectate_ghost" binding does nothing.
+graphics_quality::look — missing feature: Unity's GraphicsLook.LateUpdate sets preset, render scale and cap. The client applies preset and cap but never the render scale.
+lamp_fittings::hang — missing feature: Unity's ShipLamps and DeckLights hang the caged well-glass fittings with it. The client draws globes only; door lamps are a bare glowing sphere.
+lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries the lens each frame. The client has no lens-drops pass at all.
+lens_drops::LensDrops::new — missing feature: Unity's MatchView makes the lens drops (LensDrops.Make). The client never creates them or draws the full-screen pass.
+lens_drops::LensDrops::show_eye — missing feature: Unity's MatchView.ShowLens calls it every frame (_lens.ShowEye(eye, EyeUnder())). The client never wets the lens.
+lit_panes::is_lit — missing feature: Unity uses LitPanes.Is in LitPanes.Others so MatchView can feed the remaining aparts to BrokenGlass; the client draws no broken panes.
+loose_view::bonuses — missing feature: Unity LooseView.LateUpdate→ShowBonuses draws bonus cylinders and badges aboard; the client shows bonuses only as HUD badges.
+loose_view::ring_mesh — missing feature: Unity LooseView.Make builds lifebuoy rings with LooseView.Ring; the client draws no lifebuoys (ship_drawing::props skips LIFEBUOY).
+loose_view::rings — missing feature: Unity LooseView.ShowRings places lifebuoys (hung, held, loose); no client code draws lifebuoys.
+room_text::aboard — missing feature: Unity RoomScreen sets its "Aboard · n of m" heading with RoomText.Aboard. The Rust client has no online room screen (ADR 0001 defers online).
+room_text::quick_ends_ms — missing feature: Unity RoomScreen calls RoomText.QuickEndsMs for the quick-game countdown. The Rust client has no room screen (online deferred).
+room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.SecondsUntil for the quick-game countdown. The Rust client has no room screen (online deferred).
+room_text::status — missing feature: Unity RoomScreen shows the room's waiting line with RoomText.Status. The Rust client has no lobby or room screen.
+seat_charge::Particle::streak — missing feature: Unity SeatCharge stretches its spark and speed-line billboards (velocityScale); the client draws no charge sparks or lines.
+seat_charge::SeatCharge::hands_emissive — missing feature: Unity SeatCharge.Show sets this emissive on the skin slots (charging hands glow); the client draws no hand glow.
+seat_charge::SeatCharge::through_skin — missing feature: Unity SeatCharge sets _AlbedoAffectEmissive to ThroughSkin on the skin slots. The client draws no hand glow.
+seat_charge::band_colours — missing feature: Unity SeatCharge.Wear colours and lights each bonus band round the chest. The client draws no bands.
+seat_charge::band_mesh — missing feature: Unity SeatCharge.MakeBand builds the chest band mesh for held bonuses. The client draws no bands.
+seat_figures::SeatFigures::charge — missing feature: Unity SeatFigures.Show calls _seats[seat].Charge every frame (hand glow, sparks, lines). client/src/people.rs never draws the charge.
+seat_marks::Mark::chevron — missing feature: Unity's SeatMarks.Draw (MatchHud.Update → _marks.Show) draws this triangle over each brawler; the client draws no chevrons
+seat_marks::Mark::name_at — missing feature: SeatMarks.Show places each brawler's name label over its ring with it; the client draws no names over brawlers
+seat_marks::chevrons — missing feature: MatchHud.Update → SeatMarks.Show draws chevron, stamina/cold ring and name over brawlers in sight; client has none
+seat_marks::prompt — missing feature: SeatMarks.Show writes the Grab/Climb prompt under the crosshair; client hud::draw_prompt exists but nothing calls it
+seat_marks::wedges — missing feature: SeatMarks.Draw paints edge wedges for shoves winding up off-screen; the client draws no shove warnings
+ship_drawing::props — missing feature: Unity's MatchView.ShowProps draws loose crates/tables/chairs with it; client draws no props (prop_models.rs is dead_code)
+ship_drawing::props_moved — missing feature: MatchView.ShowProps re-meshes a prop chunk and recaches shadows on it; tied to undrawn props (maybe moot if per-frame items)
+ship_drawing::railings — wired by uncommitted client/src/railings.rs — remove this line after merge
+ship_lamps::ShipLamps::recache — missing feature: MatchView recaches all lamp shadows after railings rebuild (span broken)/KeepingStill; client only redraws swung lamps
+ship_lamps::ShipLamps::recache_near — missing feature: MatchView.Update/FarCulling call Recache(near) for moved props and far-cull groups redrawn; client far.rs never does
+skirt_hang::hang — missing feature: Unity's SeatFigure.Show calls _skirt.Hang each pose; client never hangs skirt bones (woman/fuller/slender.glb have them)
+view_cameras::ViewCameras::detached — missing feature: MatchView/MatchHud read it to switch to observer/free view; client has only main.rs's own bare fly camera
+view_cameras::ViewCameras::new — missing feature: MatchView builds ViewCameras (observer, deck-bounded free cam, ghost walk); client lacks observer, follow, ghost
+view_cameras::ViewCameras::walking — missing feature: MatchView/MatchHud read it for the ghost walked on her decks (B); client has no ghost walk
+view_kick::ViewKick::set_strength — missing feature: MatchView.Update sets _kick.Strength from viewKick and kicks/shakes the eye; client has setting, no kick
+view_kick::ViewKick::strength — missing feature: the getter for the same setting; client never makes a ViewKick, so hits and the sinking never kick or shake the view
+waist_lids::lids — missing feature: MatchView builds WaistLids for a sail ship's bulwarked waist (#222); client draws no lids, so sea can sheet inside bulwarks
+waist_lids::shown — missing feature: WaistLids shows each lid per frame while clear of the sea; client has no waist lids (nor DeckLids)
+
+# Tooling: tests, capture runs, diagnostics, parity accessors
+
+arm_poses::clear — tooling: Called only by Unity's FirstPersonArmsTests (a check that the arms stay clear of the crosshair and readouts); no game code calls it
+arm_poses::on_canvas — tooling: Called only by Unity's FirstPersonArmsTests, as the projection helper for that arms-vs-HUD check
+bodywork::serial — tooling: The single-thread Spread (Unity's Bodywork Runs=1 default); the client passes `bodywork::threads` (client/src/body.rs). A legitimate fallback/test spread
+brawl_marks::BrawlMarks::fit — tooling: Unity's Fit is read only by BrawlMarksTests; a test accessor
+broken_glass::BrokenGlass::broken — tooling: Unity reads it only in MatchView.GlassAndPockets, the capture's self-report (CaptureRun tooling)
+broken_glass::BrokenGlass::is_broken — tooling: Unity's IsBroken is called only by BrokenGlassTests
+broken_glass::BrokenGlass::set_staged — tooling: Unity's MatchView.StagedGlass setter, driven only by CaptureRun to photograph broken panes
+broken_glass::BrokenGlass::staged — tooling: Getter partner of Staged, which only CaptureRun tooling uses
+deck_debris::DeckDebris::falling — tooling: Unity's DeckDebris.Falling is read only by DeckDebrisTests; a test accessor
+deck_debris::DeckDebris::lying — tooling: Unity's DeckDebris.Lying() is called only by DeckDebrisTests; a test accessor
+far_cull::FarCull::group — tooling: Rust-only test accessor. Unity's FarCull keeps its bounds private, and client far.rs holds its own cell boxes.
+figure_detail::distance_at — tooling: Rust-only helper for the reader and the tests (no FigureDetail.cs; Unity used a LODGroup). The client uses figure_detail::detail.
+first_person_arms::FirstPersonArms::stage — tooling: Only MatchView.ShowArms calls it, for a CaptureRun station's staged picture. The client has no capture stations.
+fittings::Fittings::by_family — tooling: Rust-only diagnostic sibling of counts(), used by the fittings tests.
+fittings::Fittings::digest — tooling: Determinism digest. Unity's Fittings.Digest is read only by FittingsTests.
+fittings::Fittings::told — tooling: Diagnostic line. Unity calls it only to Debug.Log it (MatchView) and in BenchRun.
+flotsam::Flot::tilt — tooling: Rust-only test accessor (Unity's Flotsam has none). The client draws flot.turn, which already holds the tilt.
+flotsam::Flot::velocity — tooling: Rust-only test accessor. The client draws flot.at and flot.turn only, as Unity's Flotsam needs no read-out.
+furnace_fires::FurnaceFires::burning — tooling: Parity accessor for Unity's FurnaceFires.Burning(int), which nothing calls (tests use static Furnaces.Burning).
+fx_cue::FxCue::describe — tooling: Test/diagnostic text. Unity's FxCue.Describe is used only in GashTests, MachineryPlannerTests and SeaPlannerTests assert messages.
+gash_fx::GashFx::asked — tooling: Test accessor. Unity's GashFx.Asked is read only by GashTests.
+gash_fx::GashFx::lying — tooling: Test accessor. Unity's GashFx.Lying is read only by GashTests.
+gash_fx::SpriteLook::blend — tooling: Constant contract descriptor (always Alpha, as HDRP/Lit was). The client's sprite cards alpha-blend anyway.
+gash_fx::SpriteLook::soft — tooling: Constant contract descriptor (always false: no soft particles). The client's sprites match it by construction.
+gash_planner::GashPlanner::big — tooling: Parity accessor for Unity's GashPlanner.Big, which nothing in Unity reads, not even its tests.
+ghost_walk::GhostWalk::body — tooling: Unity reads walk.Body only in CaptureRun's capture log. The client has no capture run.
+her_motion::HerMotion::spin_rate — tooling: Rust-only test accessor (no Unity file). The client uses felt(), which already includes the spin rate.
+hinge_swing::Swing::still — tooling: Rust-only test predicate (rate == 0). No Unity counterpart.
+hull_drawing::draw — tooling: Stands in for C# HullDrawing.Into's default arguments. ship_drawing calls hull_drawing::into with its shares (as Unity's ShipDrawing does).
+inner_pours::InnerPours::pouring — tooling: Test accessor. Unity keeps _pouring private.
+lamp_swing::LampSwing::swinging — tooling: Parity with Unity's LampSwing.Swing property, which nothing reads. The client turns lamps by hang().
+lens_drops::LensDrops::hold_wet — tooling: Capture helper. Unity calls it only from CaptureRun (view.Lens?.HoldWet).
+lens_drops::LensDrops::release — tooling: Capture helper. Unity calls it only from CaptureRun (view.Lens?.Release) between shots.
+livery::Row::middles — tooling: Rust-only (ADR 0038, no Unity counterpart). Mirrors how Shoal's PortRow shader counts ports, so tests can check them.
+machinery_planner::MachineryPlanner::rooms — tooling: test accessor. Unity's MachineryPlanner.Rooms is also read only by MachineryPlannerTests.
+machinery_planner::MachineryPlanner::vents_of — tooling: test accessor. Unity's VentsOf has no non-test caller either.
+mesh_builder::MeshBuilder::digest — tooling: determinism digest. Unity's MeshBuilder.Digest is called only by BodyworkTests.
+paint::ShipPaint::from_index — tooling: Rust-only inverse of the used index(), for tests. C# just casts ints to the enum.
+particles::Grain::plain — tooling: test helper copying Unity's Emit(count) defaults. gash_fx always builds full Grains for emit/emit_one.
+people_fx::PeopleFx::chosen — tooling: diagnostic counter, Rust-only (ADR 0030 has no Unity class). A sibling of counts()/made().
+people_fx::State::resting — tooling: test fixture. The client builds every body's State with State::of(entry, rules) (client/src/people.rs).
+pour_plan::PourPlan::off_shell_of — tooling: test accessor; the plan reads off_shell internally. Unity's OffShellOf has no non-test caller either.
+room_text::Player::new — tooling: convenience constructor for a struct with pub fields. Tests use it; it belongs to the online roster stand-in.
+room_text::english — tooling: identity `tr` for callers with no translation. Tests use it; no Unity counterpart (Unity used Language).
+seat_figure::SeatFigure::figure_move — tooling: Rust-only test accessor. The client reads the move from the FigureFrame that show/pose return.
+seat_figure::SeatFigure::stride_of — tooling: test accessor. Unity's SeatFigure.StrideOf has no non-test caller either.
+seat_figures::SeatFigures::charge_staged — tooling: Unity's staged charge is drawn for CaptureRun screenshot stations only. The Rust client has no capture run.
+seat_figures::SeatFigures::stage — tooling: Unity MatchView calls _figures.Stage to pose CaptureRun's people in screenshots. That tool is not ported to the Rust client.
+seat_figures::SeatFigures::staged — tooling: accessor for the staged figures, which only the unported CaptureRun uses. Read by tests.
+seat_figures::Staged::new — tooling: Unity builds SeatFigures.Staged only in CaptureRun (its Women stations and so on), a screenshot tool not ported.
+ship_fittings::in_turn — tooling: single-thread `spread` for dress_beside, used by client tests; the game spreads on a job pool (fitted.rs spread_on)
+ship_lamps::ShipLamps::tilt — tooling: test observable: Unity reads Tilt only in LampSwingTests
+sound_cue::SoundCue::describe — tooling: log/diagnostic line (Unity's AudioCue.ToString); nothing in the game needs it
+
+# Dead: superseded; candidates for deletion
+
+cue_planner::CuePlanner::hums — dead: Unity's MatchAudio.cs:312 uses it; replaced by client/src/audio.rs (readings::aboard) plus sound/src/bonus.rs (KeepHumming port)
+deck_lights::DeckLights::glow_nits — dead: Unity works this out inline in DeckLights.Show; the client has its own copy, `glass_nits` in client/src/deck_lamps.rs
+deck_lights::door_hung — dead: Unity's DeckLights.cs:78 hangs the door lamp's fitting; client/src/deck_lamps.rs deliberately draws only a glass globe (GLASS_RADIUS)
+dusk::chosen — dead: Unity's SkyClock.cs:40 calls it; client main.rs does `time_argued(args).unwrap_or(settings.time_of_day())` instead (no capture branch)
+eye::Eye::from_view — dead: Plays the role of Unity's eyes.transform.TransformPoint; the client never builds an Eye and places the arms itself (client/src/arms.rs `camera.position + axes*held`)
+eye::Eye::yaw_pitch — dead: Rust-only (Shoal's camera angles); the client keeps the free camera's yaw and pitch itself (applied::flown) and builds a shoal Camera directly
+eye::look — dead: Port of Unity's MatchView.Look; replaced by client/src/view.rs `eye()` (its own EYE_HEIGHT, eye hold via Seen::eye_hold from match_loop)
+eye_reflection::EyeReflection::new — dead: Unity's MatchView.cs:1179 puts a reflection probe in each piece's room; replaced by room_daylight (ADR 0045: "the client sets none")
+eye_reflection::multiplier — dead: Unity sets the probe intensity with it (EyeReflection.cs:87/92); the client sets no room probe, room_daylight's specular replaces it (ADR 0045)
+figure_look::FigureLook::morphs — dead: Rust-only. Superseded by client people.rs, which weights each glTF morph with look.face(name), as Unity's SeatFigure does with Face.
+figure_look::FigureLook::worn — dead: Rust-only. Superseded by client people::worn_parts, which filters meshes with look.wears(), as Unity's SeatFigure does with Wears.
+figure_move::FigureMove::from_index — dead: Stands in for C#'s (FigureMove)int cast in SeatFigure's loops. The client iterates FigureMove::ALL instead.
+first_person_arms::ArmsFrame::root — dead: Unity sets root.localPosition = Shoulders - _shoulders. Client arms.rs has its own mirrored root() in its place.
+first_person_arms::ArmsFrame::soak — dead: Unity's FirstPersonArms.Soak eases the tint. The client swaps between two pre-tinted material sets at soaked > 0.5.
+fittings::Fittings::add_sign — dead: No Unity counterpart. Superseded by corridor_fittings::letter, which bakes quads with lettering::line. fitted.rs:40's comment is stale.
+fittings::Placement::stretch — dead: Unity works out its stretch inline in Fittings.Add's gathering. The client bins placements by far.rs's own CELL (12 m).
+ghost_walk::GhostWalk::stature — dead: Unity's GhostWalk.Stature is never called, not even by its tests. Only Rust tests use it.
+graphics_quality::fps_text — dead: Unity's GraphicsLook.ShowFps uses FpsText. Superseded by client hud::draw_fps, which formats "{n} fps" itself, untranslated.
+graphics_quality::governed — dead: Unity's GraphicsLook.Apply uses it for HDRP's frame-settings mask. Superseded by client applied.rs reading turns_off/row per part.
+hinge_swing::Swing::hanging — dead: Rust-only. Superseded by client swinging.rs, which uses Swing::default() then settle() to hang things still.
+hung_boats::swing_step — dead: Unity's BoatSwing.LateUpdate steps it. Superseded by the client swinging boats as hinge_swing pendulums (BOAT feel) in swinging.rs.
+iceberg::model_of — dead: Unity's Iceberg.ModelOf reads the kit. The client's sinking/plan.rs calls iceberg_planner::Model::new directly.
+lit_panes::LitPanes::new — dead: superseded: client/src/lit_panes.rs LitPanesView::new builds its own groups from fitted aparts via cell_of. Unity's ctor is MatchView's.
+machinery_fittings::front_coats — dead: superseded: place() passes Some(Finish::Fire) to add_probed itself. Unity has no FrontCoats either (it passes Finish.Fire inline).
+mesh_builder::MeshBuilder::sheet_triangle — dead: Unity never calls its 3-point Sheet overload. Every Sheet call (HullDrawing, ShipDrawing) is the quad form.
+observer_camera::ObserverCamera::side_named — dead: superseded: shell/src/match_arguments.rs ObserverSide::named parses --observer-side (Unity: MatchArguments→SideNamed).
+particles::Curve::linear — dead: Unity uses AnimationCurve.Linear only for the sheet's frameOverTime (GashFx/StructureView); Rust has that linear ramp built into Sheet::frame.
+sea_planner::crossing_platform — dead: SeaPlanner uses crossing(area, height, pose) per stretch. Unity's whole-platform Crossing overload is likewise only called by tests.
+seat_figure::move_towards — dead: superseded: Rust eases clip weights with figure_spring (a damped spring) where Unity's SeatFigure.Show used Mathf.MoveTowards.
+seat_place::PiecePlace::between — dead: Unity MatchView.Place counterpart; superseded by client view::place (its own lerp/slerp of the piece pose)
+seat_place::SeatPlace::between — dead: Unity MatchView.ShowSeats reckoning; superseded by client view::seat_between, which people.rs/inside_at use
+seat_place::SeatPlace::in_frame — dead: feet in frame for height_at; client match_loop/playtest call Faces::to_frame directly instead
+seat_place::SeatPlace::stands — dead: method wrapper; client people.rs calls the free fn seat_place::stands(up, facing) instead
+ship_drawing::Sorting::neighbourhood — dead: Unity's Sorting.Neighbourhood is read by ShipDrawing.Body; Rust body uses the private Sorting::parts()
+ship_drawing::body_builder — dead: Rust-only convenience with no Unity counterpart; client body.rs calls Bodywork::of(..).builder() itself
+ship_drawing::indoors_in — dead: Unity ShipFittings.OnAWorker/Fittings use Indoors(layout, frame); Rust dress_beside hands families fittings.indoors()
+ship_drawing::line — dead: Unity's public ShipDrawing.Line(layout, mesh) has no callers either; Sorting::of uses line_over internally
+ship_lamps::Given::lux — dead: Unity ShipLamps lit HDRP bounce boxes internally; replaced by room_daylight's room radiosity from lamps (ADR 0045)
+ship_lamps::ShipLamps::day — dead: MatchView.Update calls Lamps.Day for daylight bounce; client lights rooms by RoomDaylight (ADR 0045, daylight.rs)
+ship_lamps::ShipLamps::given — dead: feeds Unity's per-room bounce box lights; superseded by RoomDaylight + Renderer::set_rooms (ADR 0045)
+ship_lamps::ShipLamps::glaze — dead: MatchView.MakePiece calls Lamps.Glaze(fittings.Daylit); panes now feed RoomDaylight::new (ADR 0045)
+ship_lamps::ShipLamps::glazed — dead: count for glaze, read only by Unity's ShipLampsTests; glaze itself superseded by RoomDaylight
+ship_lamps::ShipLamps::glow_colour — dead: Unity tinted globe glow inside ShipLamps; client lamps.rs makes its own emergency/main glowing materials
+ship_lamps::ShipLamps::glow_nits — dead: superseded by client lamps.rs's own glow_nits(lumens) over GLOBE_RADIUS for the opal materials
+ship_lamps::ShipLamps::shaded — dead: MatchView shades before first Show if !Shaded; client Lamps::lights shades every frame before reading lamp_on
+ship_lamps::away — dead: Unity's ShipLamps.Away is called only by tests; shading uses the STOREY-weighted `seen` (#273) instead
+sinking_fx::SinkingFx::cues — dead: Unity's SinkingFx.Cues has no readers; client sinking/tick.rs uses the slice SinkingFx::step returns
+sound_cue::SoundCue::sound — dead: Rust-only alias of kind.name(); sound/readings.rs and client audio.rs call cue.kind.name() directly
+swim_veil::breath_left — dead: Unity MatchHud.Update uses it; superseded by shell/src/match_hud.rs's own breath_left
+swim_veil::cold_gone — dead: Unity MatchHud.Update uses it; superseded by shell/src/match_hud.rs's own cold_gone
+swim_veil::dark — dead: Unity MatchHud paints SwimVeil.Dark; superseded by client/src/veil.rs's VeilImages, drawn by hud::draw_veil
+swim_veil::frost — dead: Unity MatchHud paints SwimVeil.Frost; superseded by client/src/veil.rs's VeilImages, drawn by hud::draw_veil
+wetness::DeckWetness::deck_pixels — dead: Unity WetDecks decal picture; superseded by the shader's sea wetness from her past (ADR 0048, sea_wet)
+wetness::DeckWetness::decks — dead: read by Unity's WetDecks; deck soaking now done in sea_contact.wgsl from her past (ADR 0048)
+wetness::DeckWetness::decks_mut — dead: for clearing `changed` as WetDecks did; superseded by ADR 0048's shader wetness
+wetness::DeckWetness::new — dead: Unity MatchView builds it for WetDecks; ADR 0048 wets open-air items in the shader instead
+wetness::HullWetness::hull_pixels — dead: Unity WetHull decal picture; ADR 0048 says HullWetness was "ported but never drawn", replaced by shader
+wetness::HullWetness::new — dead: Unity MatchView builds it for WetHull; superseded by ADR 0048's sea_wet + afloat.rs past wetness
+wetness::HullWetness::sides — dead: read by Unity's WetHull; superseded by ADR 0048's shader wetness
+wetness::HullWetness::sides_mut — dead: for clearing `changed` as WetHull did; superseded by ADR 0048's shader wetness
+wetness::stretch — dead: Unity's WetDecks.Stretch for decal placement per piece; no decals since ADR 0048
+window_daylight::WindowDaylight::new — dead: MatchView built WindowDaylight per piece; client daylight.rs says RoomDaylight replaces it (ADR 0045)
+window_daylight::WindowDaylight::panes — dead: accessor of the same superseded pane-light pool; panes now go to RoomDaylight::new
