@@ -47,6 +47,9 @@ pub struct SinkingGpu {
     splinter: Parts,
     chunk: Parts,
     flotsam: [Parts; 4],
+    /// A lifebuoy of hers (`loose_view::ring_mesh`), in its two paints; nothing for a ship
+    /// with none.
+    ring: Parts,
     lip: MaterialHandle,
     hole: MaterialHandle,
     /// Per rent slot, its parts and the layers it is drawn on.
@@ -75,7 +78,8 @@ pub struct SinkingGpu {
 impl SinkingGpu {
     /// The meshes and looks that need nothing of her plan, `paints` her paints' materials in
     /// `ShipPaint`'s order (`paints::materials`).
-    pub fn new(r: &mut Renderer, paints: Vec<MaterialHandle>) -> Self {
+    /// `ring` her lifebuoys' size, as `ring_size` reads it from her layout.
+    pub fn new(r: &mut Renderer, paints: Vec<MaterialHandle>, ring: Option<(f32, f32)>) -> Self {
         let plain = |r: &mut Renderer, paint: ShipPaint| {
             let [red, green, blue] = paints::look(paint).tint.map(paints::linear);
             r.add_material(&MaterialDesc {
@@ -133,12 +137,27 @@ impl SinkingGpu {
             upload(r, &chair, &[deck]),
             upload(r, &belt, &[white, red]),
         ];
+        // Unity's Lifebuoy and LifebuoyBand materials: sRGB, smoothness 0.35.
+        let ring_paint = |r: &mut Renderer, colour: [f32; 3]| {
+            let [red, green, blue] = colour.map(paints::linear);
+            r.add_material(&MaterialDesc {
+                base_color: Vec4::new(red, green, blue, 1.0),
+                roughness: 0.65,
+                ..Default::default()
+            })
+        };
+        let ring_white = ring_paint(r, RING_WHITE);
+        let ring_band = ring_paint(r, RING_BAND);
+        let ring = ring.map_or_else(Vec::new, |(radius, tube)| {
+            upload(r, &ring_builder(radius, tube), &[ring_white, ring_band])
+        });
         SinkingGpu {
             paints,
             flash,
             splinter,
             chunk,
             flotsam,
+            ring,
             lip,
             hole,
             rents: Vec::new(),
@@ -152,7 +171,7 @@ impl SinkingGpu {
             growler_ice,
             berg: None,
             water: WaterGpu::new(r),
-            own: vec![tread, deck, white, red],
+            own: vec![tread, deck, white, red, ring_white, ring_band],
         }
     }
 
@@ -170,6 +189,7 @@ impl SinkingGpu {
         for each in &self.flotsam {
             parts(&mut meshes, each);
         }
+        parts(&mut meshes, &self.ring);
         for (each, _) in self.rents.drain(..).flatten() {
             parts(&mut meshes, &each);
         }
@@ -420,6 +440,9 @@ impl SinkingGpu {
         for &(piece, at) in &frame.flotsam {
             place(out, &self.flotsam[flotsam_index(piece)], at, LAYER_OPEN_AIR);
         }
+        for &(at, inside) in &frame.rings {
+            place(out, &self.ring, at, crate::fitted::layers(inside));
+        }
         if let (Some((at, growlers)), Some((berg, kept))) = (&frame.iceberg, &self.berg) {
             place(out, berg, *at, LAYER_OPEN_AIR);
             for (parts, at) in kept.iter().zip(growlers) {
@@ -471,6 +494,39 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
             },
         ]
     })
+}
+
+/// A lifebuoy's two paints (Unity's `Lifebuoy` and `LifebuoyBand`), sRGB.
+pub const RING_WHITE: [f32; 3] = [0.86, 0.85, 0.8];
+pub const RING_BAND: [f32; 3] = [0.7, 0.1, 0.07];
+
+/// Her lifebuoys' size, from the first of her layout's props that is one (Unity's
+/// `LooseView`: a ring of the prop's radius less its height, its tube the height); `None` for
+/// a ship with none.
+pub fn ring_size(layout: &sim::ship_layout::ShipLayout) -> Option<(f32, f32)> {
+    layout
+        .props
+        .iter()
+        .find(|prop| prop.kind == drawing::ship_drawing::LIFEBUOY)
+        .map(|prop| ((prop.radius - prop.height) as f32, prop.height as f32))
+}
+
+/// `loose_view::ring_mesh` as a builder of its two paints, each corner with its own normal.
+fn ring_builder(radius: f32, tube: f32) -> MeshBuilder {
+    let (points, normals, bands) = drawing::loose_view::ring_mesh(radius, tube);
+    let mut built = MeshBuilder::new(2);
+    for (paint, band) in bands.iter().enumerate() {
+        for triangle in band.chunks(3) {
+            let corner = |k: usize| triangle[k] as usize;
+            built.curved(
+                paint,
+                [0, 1, 2].map(|k| points[corner(k)]),
+                [0, 1, 2].map(|k| normals[corner(k)]),
+                [glam::Vec2::ZERO; 3],
+            );
+        }
+    }
+    built
 }
 
 fn flotsam_index(piece: Piece) -> usize {

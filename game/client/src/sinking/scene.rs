@@ -31,6 +31,7 @@ use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
 use sim::funnel_fall::FunnelFall;
 use sim::funnel_rest::FunnelRest;
+use sim::match_config::MatchConfig;
 use sim::sinking::cell_map::CellMap;
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
@@ -122,6 +123,9 @@ pub struct Frame {
     pub rents: Vec<(usize, Mat4)>,
     /// The wreckage afloat: what each is, and its world matrix.
     pub flotsam: Vec<(Piece, Mat4)>,
+    /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
+    /// one of her cells (drawn indoors, the sea kept off it).
+    pub rings: Vec<(Mat4, bool)>,
     /// Her furnaces' fires lit near the eye.
     pub fires: Vec<FireShown>,
     /// The particles (`GashFx::sprites`) and the foam lying on the sea (`GashFx::foam`).
@@ -317,6 +321,67 @@ impl SinkingScene {
         self.draw(&standing, &matrices, tick, now, &seen);
         self.water
             .show(then, now, alpha, &standing, &matrices, eye.at);
+    }
+
+    /// Her lifebuoys as drawn between two ticks (Unity's `LooseView.ShowRings`): hung on their
+    /// railings, held before their holders, lying loose; each under the piece of her it hangs
+    /// on, indoors where one of that piece's cells covers it. A ring held by the seat whose
+    /// eyes these are turns with the eye's own look, as the local seat's wish does.
+    pub fn place_rings(
+        &mut self,
+        config: &MatchConfig,
+        then: &Seen,
+        now: &Seen,
+        alpha: f64,
+        eye: &Eye,
+    ) {
+        self.frame.rings.clear();
+        // Her sinking shown alone (the tests', a still's before any match) has no props.
+        if then.snapshot.get("props").is_none() || now.snapshot.get("props").is_none() {
+            return;
+        }
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let matrix = |piece: i32| {
+            let piece = if piece >= 0 && (piece as usize) < count {
+                piece
+            } else {
+                0
+            };
+            (piece, piece_matrix(then, now, piece, alpha))
+        };
+        let local = eye.seat.and_then(|seat| {
+            let piece = now.seats.get(seat)?.piece;
+            let to_ship = matrix(piece).1.inverse();
+            let ahead = to_ship.transform_vector3(eye.looking);
+            (ahead.x.abs() + ahead.z.abs() > 1e-4)
+                .then(|| (seat as i32, (ahead.z as f64).atan2(ahead.x as f64)))
+        });
+        let standing = standing(now);
+        let rings = drawing::loose_view::rings(
+            &config.ship,
+            &config.rules,
+            &then.snapshot,
+            &now.snapshot,
+            alpha,
+            local,
+        );
+        for ring in rings.into_iter().flatten() {
+            let on = match ring.hang {
+                drawing::loose_view::Hang::Piece(piece) => piece,
+                drawing::loose_view::Hang::Along => self
+                    .plan
+                    .as_ref()
+                    .map_or(0, |plan| plan.along(&standing, ring.middle.x)),
+            };
+            let (on, ship) = matrix(on);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                ring.middle,
+            );
+            let at = ship
+                * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
+            self.frame.rings.push((at, inside));
+        }
     }
 
     /// The eye in the space of the piece it looks from, and whether it is out on an open deck

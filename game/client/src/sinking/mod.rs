@@ -154,6 +154,7 @@ impl SinkingShow {
             self.scene.set_plan(Arc::clone(plan));
         }
         self.scene.show(&self.steps, then, now, alpha, eye);
+        self.scene.place_rings(&self.config, then, now, alpha, &eye);
         fresh
     }
 
@@ -201,7 +202,7 @@ impl SinkingView {
         }
         SinkingView {
             show: SinkingShow::new(config, bergs),
-            gpu: gpu::SinkingGpu::new(r, paints),
+            gpu: gpu::SinkingGpu::new(r, paints, gpu::ring_size(&config.ship)),
             building: None,
             berg: None,
         }
