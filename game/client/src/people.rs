@@ -852,7 +852,9 @@ pub struct People {
     /// copy of her surfaces made from the match's config (the sim's are its own thread's), and
     /// this frame's as cards lying on her decks.
     marks: BrawlMarks,
-    ground: Option<(Arc<MatchConfig>, Surfaces)>,
+    /// Made off the frame (a Titanic's takes some 30 ms), none shown till it is.
+    ground: Option<(Arc<MatchConfig>, shoal_jobs::Task<Surfaces>)>,
+    surfaces: Option<Surfaces>,
     scuffs: Vec<Sprite>,
 }
 
@@ -910,6 +912,7 @@ impl People {
             band_coats: HashMap::new(),
             marks,
             ground: None,
+            surfaces: None,
             scuffs: Vec::new(),
         }
     }
@@ -1058,14 +1061,26 @@ impl People {
             .is_some_and(|(made, _)| Arc::ptr_eq(made, config))
         {
             // A new match: her surfaces made afresh, as MatchSim makes hers, its marks cleared.
-            let stock = config.shapes();
-            let grid = config.grid();
-            let deck = ShapeStock::deck_of(&stock, &config.ship, &grid);
-            let surfaces = Surfaces::new(Arc::clone(&config.ship), Some(grid), Some(&deck));
-            self.ground = Some((Arc::clone(config), surfaces));
+            let made = Arc::clone(config);
+            let task = shoal_jobs::Task::spawn("scuffs' surfaces", move || {
+                let stock = made.shapes();
+                let grid = made.grid();
+                let deck = ShapeStock::deck_of(&stock, &made.ship, &grid);
+                Surfaces::new(Arc::clone(&made.ship), Some(grid), Some(&deck))
+            });
+            self.ground = Some((Arc::clone(config), task));
+            self.surfaces = None;
             self.marks.clear();
         }
-        let Some((_, surfaces)) = &self.ground else {
+        if let Some((_, task)) = &self.ground {
+            if let Some(made) = task.take() {
+                match made {
+                    Ok(surfaces) => self.surfaces = Some(surfaces),
+                    Err(why) => eprintln!("the scuffs' surfaces: {why}"),
+                }
+            }
+        }
+        let Some(surfaces) = &self.surfaces else {
             return;
         };
         let entries = field(&now.snapshot, "seats").as_records();
