@@ -56,6 +56,9 @@ pub struct SinkingGpu {
     /// kind of the match's bonuses its coat (its mark, lit from within).
     bonus: Option<MeshHandle>,
     bonus_coats: Vec<MaterialHandle>,
+    /// A watertight door's leaf: a unit box in her steel paint (Unity's StructureView, where the
+    /// kit has no sliding leaf of its own).
+    leaf: Parts,
     lip: MaterialHandle,
     hole: MaterialHandle,
     /// Per rent slot, its parts and the layers it is drawn on.
@@ -183,6 +186,15 @@ impl SinkingGpu {
             built.cylinder(0, Vec3::new(0.0, -0.5, 0.0), 1.0, 1.0, BONUS_SIDES, false);
             upload(r, &built, &[bonus_coats[0]])[0].0
         });
+        let leaf = {
+            let mut built = MeshBuilder::new(drawing::paint::ShipPaint::COUNT);
+            built.cuboid(
+                drawing::paint::ShipPaint::Steel as usize,
+                Vec3::splat(-0.5),
+                Vec3::splat(0.5),
+            );
+            upload(r, &built, &paints)
+        };
         let mut own = vec![tread, deck, white, red, ring_white, ring_band];
         own.extend_from_slice(&bonus_coats);
         SinkingGpu {
@@ -194,6 +206,7 @@ impl SinkingGpu {
             ring,
             bonus,
             bonus_coats,
+            leaf,
             lip,
             hole,
             rents: Vec::new(),
@@ -226,6 +239,7 @@ impl SinkingGpu {
             parts(&mut meshes, each);
         }
         parts(&mut meshes, &self.ring);
+        parts(&mut meshes, &self.leaf);
         meshes.extend(self.bonus.take());
         for (each, _) in self.rents.drain(..).flatten() {
             parts(&mut meshes, &each);
@@ -479,6 +493,9 @@ impl SinkingGpu {
         }
         for &(at, inside) in &frame.rings {
             place(out, &self.ring, at, crate::fitted::layers(inside));
+        }
+        for &(at, inside) in &frame.leaves {
+            place(out, &self.leaf, at, crate::fitted::layers(inside));
         }
         if let Some(mesh) = self.bonus {
             for &(at, kind, inside) in &frame.bonuses {

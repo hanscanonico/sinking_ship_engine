@@ -156,6 +156,7 @@ impl SinkingShow {
         self.scene.show(&self.steps, then, now, alpha, eye);
         self.scene.place_rings(&self.config, then, now, alpha, &eye);
         self.scene.place_bonuses(&self.config, then, now, alpha);
+        self.scene.place_leaves(&self.config, then, now, alpha);
         fresh
     }
 

@@ -129,6 +129,9 @@ pub struct Frame {
     /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its cylinder's
     /// middle, scaled to its kind's size), its kind, and whether it is inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
+    /// Her watertight doors' leaves as far across their doorways as they are shut: each a unit
+    /// box's world matrix, and whether it is inside one of her cells.
+    pub leaves: Vec<(Mat4, bool)>,
     /// Her furnaces' fires lit near the eye.
     pub fires: Vec<FireShown>,
     /// The particles (`GashFx::sprites`) and the foam lying on the sea (`GashFx::foam`).
@@ -425,6 +428,57 @@ impl SinkingScene {
                     drawing::axes::point(bonus.middle),
                 );
             self.frame.bonuses.push((at, bonus.kind, inside));
+        }
+    }
+
+    /// Her watertight doors' leaves (Unity's `StructureView.ShowLeaves`): each as far across
+    /// its doorway as the poses between the two ticks have it shut (`DoorLeaves::shut_in`), a
+    /// steel slab `LEAF_THICKNESS` thick from the jamb it slides from, under the piece its
+    /// doorway lies along, indoors where one of that piece's cells covers it. None shut at all,
+    /// or burst, is not drawn.
+    pub fn place_leaves(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
+        use sim::door_leaves::DoorLeaves;
+        self.frame.leaves.clear();
+        let Some(structure) = &config.ship.structure else {
+            return;
+        };
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let standing = standing(now);
+        for door in structure.openings.iter().filter(|door| door.shuts_at_hit) {
+            let was = DoorLeaves::shut_in(&then.pose, &door.name);
+            let is = DoorLeaves::shut_in(&now.pose, &door.name);
+            let burst = now
+                .pose
+                .opened
+                .get(&door.name)
+                .is_some_and(|&opened| opened >= 2);
+            let shut = was + (is - was) * alpha;
+            if shut <= 0.0 || burst {
+                continue;
+            }
+            let leaf = DoorLeaves::leaf(door, shut.min(1.0), LEAF_THICKNESS);
+            let middle = leaf.get_center();
+            let along = self
+                .plan
+                .as_ref()
+                .map_or(0, |plan| plan.along(&standing, middle.x));
+            let on = if along >= 0 && (along as usize) < count {
+                along
+            } else {
+                0
+            };
+            let ship = piece_matrix(then, now, on, alpha);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                middle,
+            );
+            let at = ship
+                * Mat4::from_scale_rotation_translation(
+                    drawing::axes::point(leaf.size).abs(),
+                    Quat::IDENTITY,
+                    drawing::axes::point(middle),
+                );
+            self.frame.leaves.push((at, inside));
         }
     }
 
@@ -790,6 +844,9 @@ struct Seen_ {
 }
 
 /// The pieces of her standing at a tick, aft to fore: her whole ship while she is whole.
+/// How thick a watertight door's leaf is drawn, in metres (Unity's `StructureView.LeafThickness`).
+pub const LEAF_THICKNESS: f64 = 0.06;
+
 pub fn standing(seen: &Seen) -> Vec<i32> {
     if seen.pose.pieces.is_empty() || seen.pose.standing.is_empty() {
         vec![0]
