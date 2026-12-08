@@ -41,15 +41,7 @@ pub fn hang(fittings: &mut Fittings, hung: &Hung) -> Option<Glow> {
         return swinging(fittings, hung);
     }
     let glows = Finish::Glow;
-
-    // The caged fitting stands out of its face — a part's mesh has the wall it stands on
-    // behind it —, its cable's way in uppermost on a wall and toward her bow on a deckhead.
-    let up = if hung.out.y.abs() > 0.9 {
-        crate::axes::BOW
-    } else {
-        Vec3::Y
-    };
-    let place = facing(axes::point(hung.mount), axes::point(hung.out), up);
+    let place = caged_place(hung);
     let inside = fittings.inside(axes::point(hung.light));
     fittings.add_coated(part, place, inside, Coats::but(glows));
     Some(Glow {
@@ -59,6 +51,18 @@ pub fn hang(fittings: &mut Fittings, hung: &Hung) -> Option<Glow> {
         inside,
         swings: false,
     })
+}
+
+/// Where the caged fitting stands, in her ship space: out of its face — a part's mesh has the
+/// wall it stands on behind it —, its cable's way in uppermost on a wall and toward her bow on
+/// a deckhead.
+pub fn caged_place(hung: &Hung) -> Mat4 {
+    let up = if hung.out.y.abs() > 0.9 {
+        crate::axes::BOW
+    } else {
+        Vec3::Y
+    };
+    facing(axes::point(hung.mount), axes::point(hung.out), up)
 }
 
 /// A globe hung whole — its brass gallery and its opal glass — under a node at its mounting

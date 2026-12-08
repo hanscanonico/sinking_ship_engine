@@ -318,7 +318,7 @@ impl Swinging {
         );
         for (lamp, &piece) in self.lamps.iter_mut().zip(&self.lamp_on) {
             let pivot = lamp.pendant.pivot;
-            if pivot.distance(eye) >= NEAR {
+            if !lamp.pendant.swings() || pivot.distance(eye) >= NEAR {
                 lamp.near = false;
                 continue;
             }
@@ -347,7 +347,7 @@ impl Swinging {
             let index = self.lamp_cursor;
             self.lamp_cursor = (self.lamp_cursor + 1) % count;
             let lamp = &mut self.lamps[index];
-            if lamp.near {
+            if lamp.near || !lamp.pendant.swings() {
                 continue;
             }
             let piece = self.lamp_on[index];
@@ -571,6 +571,36 @@ mod tests {
             .transform_point3(-Vec3::Y * lamp_hang::CHANDELIER_LIGHT);
         assert!((drawn - ship.transform_point3(light)).length() < 1e-5);
         assert!(turn != Quat::IDENTITY, "turned off her deckhead's square");
+    }
+
+    #[test]
+    fn a_caged_fitting_stands_still_on_her_wall_as_she_rolls_its_bulb_lit_as_its_lamp_is() {
+        // On a wall at x 0, standing out toward +z, its lamp the third of hers.
+        let place = Mat4::from_translation(Vec3::new(0.0, 2.0, -1.0));
+        let caged = Pendant {
+            lamp: Some(2),
+            fitting: lamp_hang::Fitting::Caged(place),
+            pivot: Vec3::new(0.0, 2.0, -1.0),
+            light: Vec3::new(0.0, 2.0, -0.9),
+            cord: 0.0,
+            length: 0.0,
+        };
+        let item = DrawItem::new(MeshHandle(0), MaterialHandle(0), place);
+        let glows = Some([MaterialHandle(10), MaterialHandle(11), MaterialHandle(12)]);
+        let mut swinging =
+            Swinging::new(Vec::new()).with_lamps(vec![caged], vec![(0, LampItem { item, glows })]);
+        let eye = Vec3::new(1.0, 1.6, 0.0);
+        let mut out = Vec::new();
+        for frame in 0..90 {
+            out = rolling(&mut swinging, 1.0 + frame as f64 / 30.0, eye);
+            let (light, turn) = swinging.lamp(2).expect("its lamp lit where it is");
+            assert_eq!(turn, Quat::IDENTITY, "frame {frame}: square to her wall");
+            assert_eq!(light, Vec3::new(0.0, 2.0, -0.9));
+        }
+        assert_eq!(out.len(), 1);
+        let ship = rolled(1.0 + 89.0 / 30.0);
+        assert!((out[0].transform - ship * place).abs_diff_eq(Mat4::ZERO, 1e-5));
+        assert_eq!(out[0].material, MaterialHandle(12), "lit as its lamp is");
     }
 
     fn frame_lamps(swinging: &mut Swinging, seconds: f64, ship: Mat4, eye: Vec3) -> Vec<DrawItem> {

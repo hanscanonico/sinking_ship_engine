@@ -31,7 +31,7 @@ eye_water::EyeWater::new — missing feature: Unity's MatchView.cs:458 builds Ey
 eye_water::under_cell — missing feature: Unity's MatchView.cs:2060/2090 decides with it whether the eye is under its cell's water; the client never asks
 ghost_walk::GhostWalk::feet — missing feature: Unity's MatchView sets the ghost view's eye over ghost.Feet(). The client has no ghost walk; its B "spectate_ghost" binding does nothing.
 graphics_quality::look — missing feature: Unity's GraphicsLook.LateUpdate sets preset, render scale and cap. The client applies preset and cap but never the render scale.
-lamp_fittings::hang — missing feature: Unity's ShipLamps and DeckLights hang the caged well-glass fittings with it. The client draws globes only; door lamps are a bare glowing sphere.
+lamp_fittings::hang — missing feature: Unity's DeckLights hangs a door lamp's caged well-glass fitting with it; the client draws that lamp's glass alone, a bare glowing sphere. Her rooms' caged fittings are drawn (lamp_hang::caged, at caged_place).
 lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries the lens each frame. The client has no lens-drops pass at all.
 lens_drops::LensDrops::new — missing feature: Unity's MatchView makes the lens drops (LensDrops.Make). The client never creates them or draws the full-screen pass.
 lens_drops::LensDrops::show_eye — missing feature: Unity's MatchView.ShowLens calls it every frame (_lens.ShowEye(eye, EyeUnder())). The client never wets the lens.

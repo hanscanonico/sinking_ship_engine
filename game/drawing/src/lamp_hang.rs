@@ -53,6 +53,9 @@ pub enum Fitting {
     Globe,
     /// A chandelier, at its place as she was dressed with it.
     Chandelier(Mat4),
+    /// The caged well-glass fitting (`lamp_fittings::CAGED`) at its place on a wall or flat to
+    /// a deckhead (`lamp_fittings::caged_place`): it does not swing.
+    Caged(Mat4),
 }
 
 /// A lamp hung from her deckhead to swing, in her ship space as it hangs plumb to her deckhead.
@@ -93,6 +96,26 @@ pub fn globe(index: usize, lamp: &Lamp) -> Option<Pendant> {
         light,
         cord,
         length: pivot.y - light.y,
+    })
+}
+
+/// A lamp's caged fitting where its fitting is one (no globe), still on her, its light where
+/// ShipLamps lights it; None for a globe or no fitting. Drawn with the hanging lamps so its
+/// bulb glows as its lamp is lit; it never swings (`Pendant::swings`).
+pub fn caged(index: usize, lamp: &Lamp) -> Option<Pendant> {
+    let hung = &lamp.hung;
+    if hung.globe || !hung.fitted {
+        return None;
+    }
+    let place = crate::lamp_fittings::caged_place(hung);
+    let light = axes::point(lamp.place);
+    Some(Pendant {
+        lamp: Some(index),
+        fitting: Fitting::Caged(place),
+        pivot: place.w_axis.truncate(),
+        light,
+        cord: 0.0,
+        length: 0.0,
     })
 }
 
@@ -157,6 +180,11 @@ pub fn turn(hang: Vec3) -> Quat {
 
 impl Pendant {
     /// A pendulum for it, hanging as long as it does.
+    /// Whether it swings: a caged fitting stands still on her.
+    pub fn swings(&self) -> bool {
+        !matches!(self.fitting, Fitting::Caged(_))
+    }
+
     pub fn swing(&self) -> LampSwing {
         LampSwing::on_cord(self.length)
     }
@@ -185,7 +213,7 @@ impl Pendant {
     pub fn fitting(&self) -> Mat4 {
         match self.fitting {
             Fitting::Globe => Mat4::from_translation(self.light + Vec3::Y * GLOBE_DROP as f32),
-            Fitting::Chandelier(place) => place,
+            Fitting::Chandelier(place) | Fitting::Caged(place) => place,
         }
     }
 
