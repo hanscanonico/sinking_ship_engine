@@ -38,7 +38,6 @@ lens_drops::LensDrops::dry — missing feature: Unity's LensDrops.Update dries t
 lens_drops::LensDrops::new — missing feature: Unity's MatchView makes the lens drops (LensDrops.Make). The client never creates them or draws the full-screen pass.
 lens_drops::LensDrops::show_eye — missing feature: Unity's MatchView.ShowLens calls it every frame (_lens.ShowEye(eye, EyeUnder())). The client never wets the lens.
 lit_panes::is_lit — missing feature: Unity uses LitPanes.Is in LitPanes.Others so MatchView can feed the remaining aparts to BrokenGlass; the client draws no broken panes.
-loose_view::bonuses — missing feature: Unity LooseView.LateUpdate→ShowBonuses draws bonus cylinders and badges aboard; the client shows bonuses only as HUD badges.
 room_text::aboard — missing feature: Unity RoomScreen sets its "Aboard · n of m" heading with RoomText.Aboard. The Rust client has no online room screen (ADR 0001 defers online).
 room_text::quick_ends_ms — missing feature: Unity RoomScreen calls RoomText.QuickEndsMs for the quick-game countdown. The Rust client has no room screen (online deferred).
 room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.SecondsUntil for the quick-game countdown. The Rust client has no room screen (online deferred).

@@ -18,6 +18,8 @@ use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
     Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
+use sim::bonus_kind::BonusKind;
+use std::sync::Arc;
 
 /// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).
 pub const FIRST_FIRE_ID: u64 = 1 << 41;
@@ -50,6 +52,10 @@ pub struct SinkingGpu {
     /// A lifebuoy of hers (`loose_view::ring_mesh`), in its two paints; nothing for a ship
     /// with none.
     ring: Parts,
+    /// A bonus aboard: an upright cylinder a metre high and a metre round its middle, and per
+    /// kind of the match's bonuses its coat (its mark, lit from within).
+    bonus: Option<MeshHandle>,
+    bonus_coats: Vec<MaterialHandle>,
     lip: MaterialHandle,
     hole: MaterialHandle,
     /// Per rent slot, its parts and the layers it is drawn on.
@@ -78,8 +84,14 @@ pub struct SinkingGpu {
 impl SinkingGpu {
     /// The meshes and looks that need nothing of her plan, `paints` her paints' materials in
     /// `ShipPaint`'s order (`paints::materials`).
-    /// `ring` her lifebuoys' size, as `ring_size` reads it from her layout.
-    pub fn new(r: &mut Renderer, paints: Vec<MaterialHandle>, ring: Option<(f32, f32)>) -> Self {
+    /// `ring` her lifebuoys' size, as `ring_size` reads it from her layout; `kinds` the match's
+    /// bonus kinds.
+    pub fn new(
+        r: &mut Renderer,
+        paints: Vec<MaterialHandle>,
+        ring: Option<(f32, f32)>,
+        kinds: &[Arc<BonusKind>],
+    ) -> Self {
         let plain = |r: &mut Renderer, paint: ShipPaint| {
             let [red, green, blue] = paints::look(paint).tint.map(paints::linear);
             r.add_material(&MaterialDesc {
@@ -151,6 +163,28 @@ impl SinkingGpu {
         let ring = ring.map_or_else(Vec::new, |(radius, tube)| {
             upload(r, &ring_builder(radius, tube), &[ring_white, ring_band])
         });
+        // A bonus is its kind's mark, lit from within (Unity's LooseView: the mark as its base,
+        // the mark in linear times BONUS_GLOW as its light).
+        let bonus_coats: Vec<MaterialHandle> = kinds
+            .iter()
+            .map(|kind| {
+                let mark =
+                    [kind.mark.x, kind.mark.y, kind.mark.z].map(|c| paints::linear(c as f32));
+                r.add_material(&MaterialDesc {
+                    base_color: Vec4::new(mark[0], mark[1], mark[2], 1.0),
+                    roughness: 0.5,
+                    emissive: Vec3::from(mark) * drawing::loose_view::BONUS_GLOW,
+                    ..Default::default()
+                })
+            })
+            .collect();
+        let bonus = (!kinds.is_empty()).then(|| {
+            let mut built = MeshBuilder::new(1);
+            built.cylinder(0, Vec3::new(0.0, -0.5, 0.0), 1.0, 1.0, BONUS_SIDES, false);
+            upload(r, &built, &[bonus_coats[0]])[0].0
+        });
+        let mut own = vec![tread, deck, white, red, ring_white, ring_band];
+        own.extend_from_slice(&bonus_coats);
         SinkingGpu {
             paints,
             flash,
@@ -158,6 +192,8 @@ impl SinkingGpu {
             chunk,
             flotsam,
             ring,
+            bonus,
+            bonus_coats,
             lip,
             hole,
             rents: Vec::new(),
@@ -171,7 +207,7 @@ impl SinkingGpu {
             growler_ice,
             berg: None,
             water: WaterGpu::new(r),
-            own: vec![tread, deck, white, red, ring_white, ring_band],
+            own,
         }
     }
 
@@ -190,6 +226,7 @@ impl SinkingGpu {
             parts(&mut meshes, each);
         }
         parts(&mut meshes, &self.ring);
+        meshes.extend(self.bonus.take());
         for (each, _) in self.rents.drain(..).flatten() {
             parts(&mut meshes, &each);
         }
@@ -443,6 +480,15 @@ impl SinkingGpu {
         for &(at, inside) in &frame.rings {
             place(out, &self.ring, at, crate::fitted::layers(inside));
         }
+        if let Some(mesh) = self.bonus {
+            for &(at, kind, inside) in &frame.bonuses {
+                if let Some(&coat) = self.bonus_coats.get(kind) {
+                    out.push(
+                        DrawItem::new(mesh, coat, at).with_layers(crate::fitted::layers(inside)),
+                    );
+                }
+            }
+        }
         if let (Some((at, growlers)), Some((berg, kept))) = (&frame.iceberg, &self.berg) {
             place(out, berg, *at, LAYER_OPEN_AIR);
             for (parts, at) in kept.iter().zip(growlers) {
@@ -495,6 +541,9 @@ pub fn fire_lights(frame: &Frame) -> impl Iterator<Item = LocalLight> + '_ {
         ]
     })
 }
+
+/// How many sides a bonus's cylinder is drawn with.
+const BONUS_SIDES: usize = 24;
 
 /// A lifebuoy's two paints (Unity's `Lifebuoy` and `LifebuoyBand`), sRGB.
 pub const RING_WHITE: [f32; 3] = [0.86, 0.85, 0.8];

@@ -126,6 +126,9 @@ pub struct Frame {
     /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
     /// one of her cells (drawn indoors, the sea kept off it).
     pub rings: Vec<(Mat4, bool)>,
+    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its cylinder's
+    /// middle, scaled to its kind's size), its kind, and whether it is inside one of her cells.
+    pub bonuses: Vec<(Mat4, usize, bool)>,
     /// Her furnaces' fires lit near the eye.
     pub fires: Vec<FireShown>,
     /// The particles (`GashFx::sprites`) and the foam lying on the sea (`GashFx::foam`).
@@ -381,6 +384,47 @@ impl SinkingScene {
             let at = ship
                 * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
             self.frame.rings.push((at, inside));
+        }
+    }
+
+    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each an
+    /// upright cylinder of its kind's size on its spot, under the piece of her its spot lies
+    /// along, indoors where one of that piece's cells covers it.
+    pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
+        self.frame.bonuses.clear();
+        let Some(rules) = &config.bonus_rules else {
+            return;
+        };
+        let placed = drawing::loose_view::bonuses(
+            &now.snapshot,
+            &[],
+            &rules.kinds,
+            &config.ship.bonus_spots,
+        );
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let standing = standing(now);
+        for bonus in placed.into_iter().flatten() {
+            let along = self
+                .plan
+                .as_ref()
+                .map_or(0, |plan| plan.along(&standing, bonus.middle.x));
+            let on = if along >= 0 && (along as usize) < count {
+                along
+            } else {
+                0
+            };
+            let ship = piece_matrix(then, now, on, alpha);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                bonus.middle,
+            );
+            let at = ship
+                * Mat4::from_scale_rotation_translation(
+                    Vec3::new(bonus.radius, bonus.height, bonus.radius),
+                    Quat::IDENTITY,
+                    drawing::axes::point(bonus.middle),
+                );
+            self.frame.bonuses.push((at, bonus.kind, inside));
         }
     }
 
