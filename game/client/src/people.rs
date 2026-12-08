@@ -241,7 +241,14 @@ pub struct Bones {
     legs: [Option<usize>; 2],
     /// Its hands, left and right: where a swimmer's strokes splash.
     hands: [Option<usize>; 2],
+    /// A woman's skirt (`skirt_hang`): each of its bones and the bone at its hem, round her
+    /// from her front, and her legs, the left's thigh, calf and foot, then the right's; none
+    /// on a figure without them.
+    skirt: Option<Skirt>,
 }
+
+/// A skirt's bones, each with its hem's, and the legs it hangs round (`Bones::skirt`).
+type Skirt = (Vec<(usize, usize)>, [usize; 6]);
 
 impl Bones {
     pub fn of(skeleton: &Skeleton) -> Bones {
@@ -261,8 +268,26 @@ impl Bones {
             arms: [node("upperarm_l"), node("upperarm_r")],
             legs: [node("thigh_l"), node("thigh_r")],
             hands: [node("hand_l"), node("hand_r")],
+            skirt: skirt_of(&node),
         }
     }
+}
+
+/// A figure's skirt as Unity's `SkirtHang.Of` finds it: `skirt_00` on, each with its hem bone,
+/// at least three, and both legs' thigh, calf and foot.
+fn skirt_of(node: &dyn Fn(&str) -> Option<usize>) -> Option<Skirt> {
+    use drawing::skirt_hang::{HEM, PREFIX};
+    let mut bones = Vec::new();
+    while let Some(bone) = node(&format!("{PREFIX}{:02}", bones.len())) {
+        let hem = node(&format!("{PREFIX}{:02}{HEM}", bones.len()))?;
+        bones.push((bone, hem));
+    }
+    let names = ["thigh_l", "calf_l", "foot_l", "thigh_r", "calf_r", "foot_r"];
+    let mut legs = [0; 6];
+    for (leg, name) in legs.iter_mut().zip(names) {
+        *leg = node(name)?;
+    }
+    (bones.len() >= 3).then_some((bones, legs))
 }
 
 /// A seat's figure as drawn this frame.
@@ -530,7 +555,7 @@ impl Crowd {
         // The figures due a pose, each into its own palette and marks.
         self.posed = due.len();
         let pose_one = |&d: &usize| {
-            let (k, frame, _, _) = &shown[d];
+            let (k, frame, transform, _) = &shown[d];
             let seat = stands[*k].seat;
             let which = self.looks[seat].figure.min(self.figures.len() - 1);
             let figure = &self.figures[which];
@@ -542,6 +567,15 @@ impl Crowd {
                 &self.bones[which],
                 &frame.bend,
                 &mut blended,
+            );
+            let afloat = matches!(frame.figure_move, FigureMove::Swim | FigureMove::Tread);
+            hang_skirt(
+                &figure.skeleton,
+                &self.bones[which],
+                *transform,
+                afloat,
+                &mut blended,
+                &mut globals,
             );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
@@ -1016,6 +1050,41 @@ pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Tr
         if let Some(node) = *bone {
             turn_at(skeleton, pose, node, by);
         }
+    }
+}
+
+/// A woman's skirt hung from her hips as cloth hangs (`skirt_hang`, Unity's `SkirtHang.Hang`
+/// after each pose): its bones put back at rest, read in the world as her figure stands
+/// (`world`), and each turned so its hem hangs down the world on her feet, down her legs
+/// afloat. A figure without a skirt is left as it is.
+fn hang_skirt(
+    skeleton: &Skeleton,
+    bones: &Bones,
+    world: Mat4,
+    afloat: bool,
+    pose: &mut [Trs],
+    globals: &mut Vec<Mat4>,
+) {
+    let Some((skirt, legs)) = &bones.skirt else {
+        return;
+    };
+    for &(bone, _) in skirt {
+        pose[bone] = skeleton.rest[bone];
+    }
+    globals_into(skeleton, pose, globals);
+    let at = |node: usize| world.transform_point3(globals[node].w_axis.truncate());
+    let hems: Vec<Vec3> = skirt.iter().map(|&(_, hem)| at(hem)).collect();
+    let first = skirt[0].0;
+    let posed = drawing::skirt_hang::Posed {
+        origin: at(first),
+        hems: &hems,
+        legs: legs.map(at),
+        scale: (world * globals[first]).y_axis.truncate().length(),
+    };
+    let (_, turn, _) = world.to_scale_rotation_translation();
+    let back = turn.inverse();
+    for (&(bone, _), by) in skirt.iter().zip(drawing::skirt_hang::hang(&posed, afloat)) {
+        turn_at(skeleton, pose, bone, back * by * turn);
     }
 }
 
@@ -1752,5 +1821,46 @@ pub(crate) mod tests {
             "an eye in seat 2's chest stands it not, whoever's eyes the view is in"
         );
         assert_eq!(stood(Some(chest + Vec3::Y * 40.0)), vec![1, 2, 3]);
+    }
+
+    #[test]
+    fn a_womans_skirt_hangs_down_the_world_as_she_leans() {
+        let (library, _) = load_or_bake_figures(
+            &figure_paths(),
+            &default_cache_dir(),
+            BakeOptions::default(),
+        )
+        .unwrap();
+        let mut skirted = 0;
+        for figure in library.figures.iter().map(|f| &f.figure) {
+            let skeleton = &figure.skeleton;
+            let bones = Bones::of(skeleton);
+            let Some((skirt, _)) = &bones.skirt else {
+                continue;
+            };
+            skirted += 1;
+            // Leaning 30° to her side, as on a heeled deck.
+            let world = Mat4::from_rotation_z(30f32.to_radians());
+            let (mut pose, mut globals) = (skeleton.rest.clone(), Vec::new());
+            let hangs = |globals: &[Mat4]| -> f32 {
+                let at = |node: usize| world.transform_point3(globals[node].w_axis.truncate());
+                let origin = at(skirt[0].0);
+                let mean: Vec3 = skirt.iter().map(|&(_, hem)| at(hem) - origin).sum();
+                mean.normalize().dot(Vec3::NEG_Y)
+            };
+            globals_into(skeleton, &pose, &mut globals);
+            let leaning = hangs(&globals);
+            hang_skirt(skeleton, &bones, world, false, &mut pose, &mut globals);
+            globals_into(skeleton, &pose, &mut globals);
+            let hung = hangs(&globals);
+            // Down the world, drawn after her legs (which lean with her) by at most MOVE.
+            assert!(
+                hung > leaning + 0.03,
+                "her skirt hangs down the world: {leaning:.3} leaning, {hung:.3} hung"
+            );
+            let scale = (world * globals[skirt[0].0]).y_axis.truncate().length();
+            assert!((0.5..2.0).contains(&scale), "her skirt's scale {scale}");
+        }
+        assert_eq!(skirted, 3, "the three women's builds wear skirts");
     }
 }

@@ -55,7 +55,6 @@ ship_drawing::props_moved — missing feature: MatchView.ShowProps re-meshes a p
 ship_drawing::railings — wired by uncommitted client/src/railings.rs — remove this line after merge
 ship_lamps::ShipLamps::recache — missing feature: MatchView recaches all lamp shadows after railings rebuild (span broken)/KeepingStill; client only redraws swung lamps
 ship_lamps::ShipLamps::recache_near — missing feature: MatchView.Update/FarCulling call Recache(near) for moved props and far-cull groups redrawn; client far.rs never does
-skirt_hang::hang — missing feature: Unity's SeatFigure.Show calls _skirt.Hang each pose; client never hangs skirt bones (woman/fuller/slender.glb have them)
 view_cameras::ViewCameras::detached — missing feature: MatchView/MatchHud read it to switch to observer/free view; client has only main.rs's own bare fly camera
 view_cameras::ViewCameras::new — missing feature: MatchView builds ViewCameras (observer, deck-bounded free cam, ghost walk); client lacks observer, follow, ghost
 view_cameras::ViewCameras::walking — missing feature: MatchView/MatchHud read it for the ghost walked on her decks (B); client has no ghost walk
