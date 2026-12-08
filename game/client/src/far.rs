@@ -187,7 +187,13 @@ mod tests {
             item(201.0, LAYER_OPEN_AIR | LAYER_INSIDE),
         ]);
         let mut out = Vec::new();
-        f.drawn(Mat4::IDENTITY, |_| Mat4::IDENTITY, Vec3::ZERO, &mut out, None);
+        f.drawn(
+            Mat4::IDENTITY,
+            |_| Mat4::IDENTITY,
+            Vec3::ZERO,
+            &mut out,
+            None,
+        );
         let xs: Vec<f32> = out.iter().map(|i| i.transform.w_axis.x).collect();
         assert_eq!(xs, [200.0, 201.0, 0.0], "the far room's fitting goes");
         let mut parted = Vec::new();
@@ -264,7 +270,11 @@ mod tests {
         let pool = JobPool::new(7);
         let mut serial = vec![item(1.0, LAYER_INSIDE)];
         let mut pooled = serial.clone();
-        for eye in [Vec3::ZERO, Vec3::new(120.0, 3.0, 0.0), Vec3::new(500.0, 0.0, 0.0)] {
+        for eye in [
+            Vec3::ZERO,
+            Vec3::new(120.0, 3.0, 0.0),
+            Vec3::new(500.0, 0.0, 0.0),
+        ] {
             serial.truncate(1);
             pooled.truncate(1);
             f.drawn(ship, parted, eye, &mut serial, None);
@@ -272,7 +282,10 @@ mod tests {
             assert!(serial.len() > 6_000, "{} drawn", serial.len());
             assert_eq!(serial.len(), pooled.len());
             for (a, b) in serial.iter().zip(&pooled) {
-                assert_eq!((a.mesh, a.material, a.layers), (b.mesh, b.material, b.layers));
+                assert_eq!(
+                    (a.mesh, a.material, a.layers),
+                    (b.mesh, b.material, b.layers)
+                );
                 assert_eq!(
                     a.transform.to_cols_array().map(f32::to_bits),
                     b.transform.to_cols_array().map(f32::to_bits)

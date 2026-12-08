@@ -3364,11 +3364,8 @@ impl Renderer {
             let same = !self.reset
                 && self.motion.same_items(hash, items.len())
                 && scratch.last_models.len() == n;
-            let (main_slots, models, last) = (
-                &scratch.passes[0].0,
-                &scratch.models,
-                &scratch.last_models,
-            );
+            let (main_slots, models, last) =
+                (&scratch.passes[0].0, &scratch.models, &scratch.last_models);
             scratch.prev.clear();
             scratch.prev.extend(
                 main_slots
@@ -4610,7 +4607,10 @@ mod tests {
     #[test]
     fn the_shadow_passes_read_an_instances_model_alone() {
         let src = include_str!("shaders/shadow.wgsl");
-        let reads: Vec<&str> = src.match_indices("instances[").map(|(at, _)| &src[at..]).collect();
+        let reads: Vec<&str> = src
+            .match_indices("instances[")
+            .map(|(at, _)| &src[at..])
+            .collect();
         assert!(!reads.is_empty());
         for read in reads {
             assert!(read.starts_with("instances[ii].model "), "{}", &read[..40]);

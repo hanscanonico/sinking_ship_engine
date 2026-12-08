@@ -54,6 +54,7 @@ use shoal_asset::bake::{
     self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,
 };
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
+use shoal_jobs::JobPool;
 use shoal_render::ocean::Wave;
 use shoal_render::{
     Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE,
@@ -63,7 +64,6 @@ use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
-use shoal_jobs::JobPool;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -537,7 +537,12 @@ impl Crowd {
             let (mut pose, mut blended, mut globals) = (Vec::new(), Vec::new(), Vec::new());
             let mut palette = Vec::new();
             blend(figure, &frame.clips, &mut pose, &mut blended);
-            bend_into(&figure.skeleton, &self.bones[which], &frame.bend, &mut blended);
+            bend_into(
+                &figure.skeleton,
+                &self.bones[which],
+                &frame.bend,
+                &mut blended,
+            );
             palette_into(&figure.skeleton, &blended, &mut globals, &mut palette);
             let marks = marks_of(&globals, &self.bones[which], self.rest_heads[which]);
             (seat, palette, marks)
@@ -1687,7 +1692,10 @@ pub(crate) mod tests {
         report("LOD, eye at the crowd's end", run(Some(along), false, None));
         report("LOD, eye amid the crowd", run(Some(amid), false, None));
         report("all whole, on a pool", run(None, false, Some(&pool)));
-        report("LOD, crowd's end, on a pool", run(Some(along), false, Some(&pool)));
+        report(
+            "LOD, crowd's end, on a pool",
+            run(Some(along), false, Some(&pool)),
+        );
         report("LOD, amid, on a pool", run(Some(amid), false, Some(&pool)));
     }
 }

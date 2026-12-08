@@ -264,10 +264,13 @@ impl RoomDaylight {
                 // it joins share.
                 let mut low = corner.y;
                 let mut high = corner.y + (doorway.head - doorway.sill) as f32;
-                for k in [Some(room), match there {
-                    Beyond::Room(k) => Some(k),
-                    Beyond::Open => None,
-                }]
+                for k in [
+                    Some(room),
+                    match there {
+                        Beyond::Room(k) => Some(k),
+                        Beyond::Open => None,
+                    },
+                ]
                 .into_iter()
                 .flatten()
                 {
@@ -324,7 +327,8 @@ impl RoomDaylight {
             if !deck_hole || opening.size.y != 0.0 {
                 continue;
             }
-            if opening.kind == OpeningKind::Vent && opening.size.x.min(opening.size.z) < VENT_LEAST {
+            if opening.kind == OpeningKind::Vent && opening.size.x.min(opening.size.z) < VENT_LEAST
+            {
                 continue;
             }
             let c = opening.centre;
@@ -341,11 +345,8 @@ impl RoomDaylight {
             let (Some(below), Some(above)) = (below, above) else {
                 continue;
             };
-            let corner = axes::point_of(
-                c.x - opening.size.x * 0.5,
-                c.y,
-                c.z - opening.size.z * 0.5,
-            );
+            let corner =
+                axes::point_of(c.x - opening.size.x * 0.5, c.y, c.z - opening.size.z * 0.5);
             let along = Vec3::X * opening.size.x as f32;
             let up = Vec3::Z * opening.size.z as f32;
             for (here, there) in [(below, above), (above, below)] {
@@ -430,7 +431,8 @@ impl RoomDaylight {
             return 0.0;
         }
         // Onto the open air, the sea over it lets no day in.
-        if opening.beyond == Beyond::Open && pose.world_height(axes::to_sim(opening.middle())) <= 0.0
+        if opening.beyond == Beyond::Open
+            && pose.world_height(axes::to_sim(opening.middle())) <= 0.0
         {
             return 0.0;
         }
@@ -533,7 +535,12 @@ mod tests {
 
     #[test]
     fn a_lining_is_as_light_as_its_paints_by_their_areas() {
-        let plain = Lining::new(ShipPaint::CabinWall, ShipPaint::CabinWall, ShipPaint::CabinWall, None);
+        let plain = Lining::new(
+            ShipPaint::CabinWall,
+            ShipPaint::CabinWall,
+            ShipPaint::CabinWall,
+            None,
+        );
         let a = lining_albedo(&plain, Vec3::ZERO, Vec3::new(4.0, 2.5, 3.0));
         assert!((a - albedo(ShipPaint::CabinWall)).abs() < 1e-5);
         let dark = lining_albedo(&room_lining::HOLD, Vec3::ZERO, Vec3::new(4.0, 2.5, 3.0));

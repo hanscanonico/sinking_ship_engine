@@ -260,11 +260,7 @@ fn pooled_meshes_are_drawn_rewritten_and_freed() {
     let b = r.add_mesh(&cube);
     let empty = r.add_mesh(&MeshData::default());
     let item = |m: MeshHandle, material, x: f32| {
-        DrawItem::new(
-            m,
-            material,
-            Mat4::from_translation(Vec3::new(x, 1.0, -6.0)),
-        )
+        DrawItem::new(m, material, Mat4::from_translation(Vec3::new(x, 1.0, -6.0)))
     };
     let cam = Camera {
         position: Vec3::new(0.0, 2.0, 0.0),
@@ -402,7 +398,11 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     let mut r = Renderer::new(noop_context(), 1920, 1080);
     r.pool_meshes = pool;
     r.set_multi_draw(multi_draw);
-    assert_eq!(r.multi_draw(), multi_draw, "the noop device draws multi-draws");
+    assert_eq!(
+        r.multi_draw(),
+        multi_draw,
+        "the noop device draws multi-draws"
+    );
     r.ocean = Some(OceanSettings::default());
     let mut seed = 12345u64;
     let mut rnd = move || {
@@ -438,10 +438,13 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     for c in 0..400 {
         let lists: Vec<&[u32]> = (0..12).map(|_| &cube.indices[..]).collect();
         let at = place(&mut rnd);
-        for (p, h) in r.add_mesh_parts(&cube.vertices, &lists).into_iter().enumerate() {
+        for (p, h) in r
+            .add_mesh_parts(&cube.vertices, &lists)
+            .into_iter()
+            .enumerate()
+        {
             her.push(
-                DrawItem::new(h, paints[(c * 5 + p) % paints.len()], at)
-                    .with_layers(LAYER_INSIDE),
+                DrawItem::new(h, paints[(c * 5 + p) % paints.len()], at).with_layers(LAYER_INSIDE),
             );
         }
     }
@@ -484,7 +487,11 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         items.clear();
         // Every eighth frame a cell of her rooms goes undrawn, far off (as `far.rs` leaves
         // them): the list is not last frame's, and its batch order is sorted afresh.
-        let shown = if k.is_multiple_of(8) { her.len() - 120 } else { her.len() };
+        let shown = if k.is_multiple_of(8) {
+            her.len() - 120
+        } else {
+            her.len()
+        };
         items.extend(her[..shown].iter().map(|it| DrawItem {
             transform: ship * it.transform,
             ..*it
@@ -528,11 +535,15 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         .ok()
         .and_then(|ms| ms.parse::<f64>().ok())
         .map(|ms| {
-            let background = std::env::var("SHOAL_BENCH_TICK_PRIORITY")
-                .is_ok_and(|p| p == "background");
+            let background =
+                std::env::var("SHOAL_BENCH_TICK_PRIORITY").is_ok_and(|p| p == "background");
             println!(
                 "a tick of {ms} ms every 33 ms beside, its threads {}",
-                if background { "below the frame's" } else { "as the frame's" }
+                if background {
+                    "below the frame's"
+                } else {
+                    "as the frame's"
+                }
             );
             TickLoad::start(ms, background)
         });

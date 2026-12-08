@@ -1008,7 +1008,11 @@ mod tests {
         light.glow_radius = 8.0;
         let lit = air_uniform(&light, 10.0);
         let per_metre = 60_000.0 / (4.0 * std::f32::consts::PI * 100.0);
-        assert!((lit.glow_light[0] - per_metre).abs() < 1e-3, "{:?}", lit.glow_light);
+        assert!(
+            (lit.glow_light[0] - per_metre).abs() < 1e-3,
+            "{:?}",
+            lit.glow_light
+        );
         assert_eq!(lit.glow_light[3], 1.0);
         assert_eq!(lit.glow_from, [-50.0, 6.0, 0.0, 8.0]);
         assert_eq!(lit.glow_to[3], FOG_GLOW_GAIN);

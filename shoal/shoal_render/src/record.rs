@@ -196,7 +196,9 @@ impl Plan {
         }
         plan.push(
             Pass::Depth,
-            costs(&prep.main, 3, true).into_iter().chain([2 + 16 * skin]),
+            costs(&prep.main, 3, true)
+                .into_iter()
+                .chain([2 + 16 * skin]),
         );
         if t.screen {
             // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
@@ -208,7 +210,10 @@ impl Plan {
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
         let clear = t.clear;
         let tail = 20 + 22 * skin + if clear { 0 } else { sprites };
-        plan.push(Pass::Lit, costs(&prep.main, 9, true).into_iter().chain([tail]));
+        plan.push(
+            Pass::Lit,
+            costs(&prep.main, 9, true).into_iter().chain([tail]),
+        );
         if clear {
             // The copy and the pass begun, each see-through batch, then the sprites.
             plan.push(

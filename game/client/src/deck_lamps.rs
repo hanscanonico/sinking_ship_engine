@@ -62,7 +62,9 @@ pub struct DeckLamps {
 fn boxed(middle: Vec3, facing: Vec3, size: Vec3) -> Mat4 {
     let z = Vec3::new(facing.x, 0.0, facing.z).normalize_or(Vec3::Z);
     let x = Vec3::Y.cross(z);
-    Mat4::from_translation(middle) * Mat4::from_mat3(Mat3::from_cols(x, Vec3::Y, z)) * Mat4::from_scale(size)
+    Mat4::from_translation(middle)
+        * Mat4::from_mat3(Mat3::from_cols(x, Vec3::Y, z))
+        * Mat4::from_scale(size)
 }
 
 fn plain(r: &mut Renderer, colour: Vec3, roughness: f32, glow: Vec3) -> MaterialHandle {
@@ -175,15 +177,19 @@ impl DeckLamps {
                 self.cube
             };
             let at = self.lights.placed()[body.light].mount.x as f32;
-            items.push(
-                DrawItem::new(mesh, material, piece(at) * local).with_layers(LAYER_OPEN_AIR),
-            );
+            items
+                .push(DrawItem::new(mesh, material, piece(at) * local).with_layers(LAYER_OPEN_AIR));
         }
     }
 
     /// Her deck lights burning now within `deck_lights::REACH` of the eye, as lights in the
     /// world: a door's lamp a point, a lantern a spot across its arc; at her mains' share.
-    pub fn lights(&self, piece: impl Fn(f32) -> Mat4, camera: &Camera, mains: f32) -> Vec<LocalLight> {
+    pub fn lights(
+        &self,
+        piece: impl Fn(f32) -> Mat4,
+        camera: &Camera,
+        mains: f32,
+    ) -> Vec<LocalLight> {
         let mut out = Vec::new();
         if mains <= 0.0 {
             return out;
@@ -202,7 +208,14 @@ impl DeckLamps {
         out
     }
 
-    fn light(&self, index: usize, light: &Light, on: Mat4, position: Vec3, mains: f32) -> LocalLight {
+    fn light(
+        &self,
+        index: usize,
+        light: &Light,
+        on: Mat4,
+        position: Vec3,
+        mains: f32,
+    ) -> LocalLight {
         let kind = match deck_lights::arc(light.kind) {
             Some(arc) => {
                 let half = (arc * 0.5).to_radians();
@@ -240,4 +253,3 @@ fn glass_nits(kind: Kind, lumens: f32) -> f32 {
     };
     lumens / (4.0 * PI) / area
 }
-

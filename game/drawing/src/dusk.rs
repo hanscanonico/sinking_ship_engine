@@ -319,7 +319,10 @@ mod tests {
     #[test]
     fn the_night_is_moonless_and_dark_and_the_sun_far_under() {
         let night = sky(TimeOfDay::Night, 4500, 9000, Some(269.0));
-        assert!(night.sun_elevation_deg < -18.0, "past astronomical twilight");
+        assert!(
+            night.sun_elevation_deg < -18.0,
+            "past astronomical twilight"
+        );
         assert!(
             night.exposure_ev100.0 < DUSK_EXPOSURE.0 - 8.0,
             "the eye opens far wider"

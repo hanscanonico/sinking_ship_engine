@@ -36,23 +36,70 @@ fn main() {
     let out = LAYER_OPEN_AIR;
     let inn = LAYER_INSIDE | LAYER_NO_SEA;
     // The deck round it, and the room's floor.
-    slab(&mut r, Vec3::new(-15.0, -0.2, -15.0), Vec3::new(15.0, 0.0, 15.0), deck, out);
-    slab(&mut r, Vec3::new(0.0, 0.0, -2.0), Vec3::new(6.0, 0.02, 2.0), boards, inn);
+    slab(
+        &mut r,
+        Vec3::new(-15.0, -0.2, -15.0),
+        Vec3::new(15.0, 0.0, 15.0),
+        deck,
+        out,
+    );
+    slab(
+        &mut r,
+        Vec3::new(0.0, 0.0, -2.0),
+        Vec3::new(6.0, 0.02, 2.0),
+        boards,
+        inn,
+    );
     // Its walls, each an outer slab in the open air and an inner one inside, 0.2 m in all; the
     // door in its aft wall (x = 0), 1.1 wide and 2 high.
     let (top, door_half, door_head) = (2.6, 0.55, 2.0);
     let walls: [(Vec3, Vec3, Vec3, Vec3); 7] = [
         // aft wall: either side of the door, and over it
-        (Vec3::new(-0.1, 0.0, -2.1), Vec3::new(0.0, top, -door_half), Vec3::new(0.0, 0.0, -2.0), Vec3::new(0.1, top, -door_half)),
-        (Vec3::new(-0.1, 0.0, door_half), Vec3::new(0.0, top, 2.1), Vec3::new(0.0, 0.0, door_half), Vec3::new(0.1, top, 2.0)),
-        (Vec3::new(-0.1, door_head, -door_half), Vec3::new(0.0, top, door_half), Vec3::new(0.0, door_head, -door_half), Vec3::new(0.1, top, door_half)),
+        (
+            Vec3::new(-0.1, 0.0, -2.1),
+            Vec3::new(0.0, top, -door_half),
+            Vec3::new(0.0, 0.0, -2.0),
+            Vec3::new(0.1, top, -door_half),
+        ),
+        (
+            Vec3::new(-0.1, 0.0, door_half),
+            Vec3::new(0.0, top, 2.1),
+            Vec3::new(0.0, 0.0, door_half),
+            Vec3::new(0.1, top, 2.0),
+        ),
+        (
+            Vec3::new(-0.1, door_head, -door_half),
+            Vec3::new(0.0, top, door_half),
+            Vec3::new(0.0, door_head, -door_half),
+            Vec3::new(0.1, top, door_half),
+        ),
         // fore wall
-        (Vec3::new(6.0, 0.0, -2.1), Vec3::new(6.1, top, 2.1), Vec3::new(5.9, 0.0, -2.0), Vec3::new(6.0, top, 2.0)),
+        (
+            Vec3::new(6.0, 0.0, -2.1),
+            Vec3::new(6.1, top, 2.1),
+            Vec3::new(5.9, 0.0, -2.0),
+            Vec3::new(6.0, top, 2.0),
+        ),
         // sides
-        (Vec3::new(-0.1, 0.0, -2.1), Vec3::new(6.1, top, -2.0), Vec3::new(0.1, 0.0, -2.0), Vec3::new(5.9, top, -1.9)),
-        (Vec3::new(-0.1, 0.0, 2.0), Vec3::new(6.1, top, 2.1), Vec3::new(0.1, 0.0, 1.9), Vec3::new(5.9, top, 2.0)),
+        (
+            Vec3::new(-0.1, 0.0, -2.1),
+            Vec3::new(6.1, top, -2.0),
+            Vec3::new(0.1, 0.0, -2.0),
+            Vec3::new(5.9, top, -1.9),
+        ),
+        (
+            Vec3::new(-0.1, 0.0, 2.0),
+            Vec3::new(6.1, top, 2.1),
+            Vec3::new(0.1, 0.0, 1.9),
+            Vec3::new(5.9, top, 2.0),
+        ),
         // roof: its top in the open air, its deckhead inside
-        (Vec3::new(-0.1, top + 0.1, -2.1), Vec3::new(6.1, top + 0.2, 2.1), Vec3::new(0.0, top, -2.0), Vec3::new(6.0, top + 0.1, 2.0)),
+        (
+            Vec3::new(-0.1, top + 0.1, -2.1),
+            Vec3::new(6.1, top + 0.2, 2.1),
+            Vec3::new(0.0, top, -2.0),
+            Vec3::new(6.0, top + 0.1, 2.0),
+        ),
     ];
     for (k, (olo, ohi, ilo, ihi)) in walls.into_iter().enumerate() {
         slab(&mut r, olo, ohi, white, out);
@@ -87,8 +134,14 @@ fn main() {
     // The sun high on her quarter, the door in the shade of its own wall.
     let light = Lighting::from_sun_elevation(38.0, 200.0);
     let views = [
-        ("outside", Camera::look_at(Vec3::new(-5.0, 1.7, 0.6), Vec3::new(3.0, 1.1, 0.0))),
-        ("inside", Camera::look_at(Vec3::new(5.6, 1.6, 1.5), Vec3::new(0.0, 0.9, -0.3))),
+        (
+            "outside",
+            Camera::look_at(Vec3::new(-5.0, 1.7, 0.6), Vec3::new(3.0, 1.1, 0.0)),
+        ),
+        (
+            "inside",
+            Camera::look_at(Vec3::new(5.6, 1.6, 1.5), Vec3::new(0.0, 0.9, -0.3)),
+        ),
     ];
     std::fs::create_dir_all("captures").ok();
     for (name, cam) in views {
@@ -99,7 +152,10 @@ fn main() {
                 r.set_rooms(&[], &[]);
             }
             let (w, h, px, _) = r.capture(&items, &cam, &light);
-            let path = format!("captures/rooms_{name}_{}.png", if on { "on" } else { "off" });
+            let path = format!(
+                "captures/rooms_{name}_{}.png",
+                if on { "on" } else { "off" }
+            );
             image::save_buffer(&path, &px, w, h, image::ExtendedColorType::Rgba8).unwrap();
             println!("wrote {path}");
         }

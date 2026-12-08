@@ -15,8 +15,8 @@ use drawing::fx_cue::Piece;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle,
-    MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
+    Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 
 /// Her furnaces' lights' ids, clear of her lamps' (`lamps`) and her panes' (`daylight`).

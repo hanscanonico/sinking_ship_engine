@@ -308,11 +308,23 @@ fn a_slack_line_hangs_in_pieces_along_its_curve() {
     for (index, place) in places.iter().enumerate() {
         let from = place.transform_point3(GVec3::ZERO);
         let to = place.transform_point3(GVec3::X);
-        let (a, b) = (index as f64 / count as f64, (index + 1) as f64 / count as f64);
-        assert!(from.distance(point(a)) < 1e-4, "piece {index} starts on the curve");
-        assert!(to.distance(point(b)) < 1e-4, "piece {index} ends on the curve");
+        let (a, b) = (
+            index as f64 / count as f64,
+            (index + 1) as f64 / count as f64,
+        );
+        assert!(
+            from.distance(point(a)) < 1e-4,
+            "piece {index} starts on the curve"
+        );
+        assert!(
+            to.distance(point(b)) < 1e-4,
+            "piece {index} ends on the curve"
+        );
         let off = ((from + to) * 0.5).distance(point((a + b) * 0.5));
-        assert!(off <= rig::SAG_KEPT as f32 + 1e-4, "piece {index} {off} m off");
+        assert!(
+            off <= rig::SAG_KEPT as f32 + 1e-4,
+            "piece {index} {off} m off"
+        );
     }
 
     line.sag = rig::SAG_KEPT * 0.5;
@@ -356,7 +368,10 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
                 line.sag,
                 rig::pieces(line)
             );
-            assert!(line.sag > span(line) * rig::TAUT * 2.0, "{ship}: a slack aerial");
+            assert!(
+                line.sag > span(line) * rig::TAUT * 2.0,
+                "{ship}: a slack aerial"
+            );
             assert!(rig::pieces(line) > 2);
         }
         for line in lines.iter().filter(|line| line.kind == "stay") {

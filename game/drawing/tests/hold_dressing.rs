@@ -49,7 +49,15 @@ fn of(counts: &BTreeMap<(Stowage, &'static str), usize>, stowage: Stowage, part:
 #[test]
 fn her_working_spaces_are_stowed() {
     let mut told = Vec::new();
-    for name in ["trawler", "steamer", "barque", "ferry", "tug", "small_titanic", "freighter"] {
+    for name in [
+        "trawler",
+        "steamer",
+        "barque",
+        "ferry",
+        "tug",
+        "small_titanic",
+        "freighter",
+    ] {
         let counts = tally(name);
         let total: usize = counts.values().sum();
         println!("{name}: {total} pieces {counts:?}");
@@ -57,19 +65,46 @@ fn her_working_spaces_are_stowed() {
     }
     let get = |name: &str| &told.iter().find(|(n, _, _)| *n == name).unwrap().1;
     let trawler = get("trawler");
-    assert!(of(trawler, Stowage::Fish, hold_dressing::STANCHION) >= 6, "the trawler's stanchions");
-    assert!(of(trawler, Stowage::Fish, hold_dressing::HEAP) >= 4, "the trawler's pounds of ice");
-    assert!(of(trawler, Stowage::Fish, hold_dressing::CRATE) >= 12, "the trawler's fish boxes");
+    assert!(
+        of(trawler, Stowage::Fish, hold_dressing::STANCHION) >= 6,
+        "the trawler's stanchions"
+    );
+    assert!(
+        of(trawler, Stowage::Fish, hold_dressing::HEAP) >= 4,
+        "the trawler's pounds of ice"
+    );
+    assert!(
+        of(trawler, Stowage::Fish, hold_dressing::CRATE) >= 12,
+        "the trawler's fish boxes"
+    );
     let steamer = get("steamer");
-    assert!(of(steamer, Stowage::Cargo, hold_dressing::CRATE) > 0, "the steamer's cargo");
+    assert!(
+        of(steamer, Stowage::Cargo, hold_dressing::CRATE) > 0,
+        "the steamer's cargo"
+    );
     let barque = get("barque");
-    assert!(of(barque, Stowage::Cargo, hold_dressing::CRATE) > 0, "the barque's hold");
-    assert!(of(barque, Stowage::Sails, hold_dressing::BUNDLE) > 0, "the barque's sail locker");
-    assert!(of(barque, Stowage::Chests, hold_dressing::CRATE) > 0, "the barque's sea chests");
+    assert!(
+        of(barque, Stowage::Cargo, hold_dressing::CRATE) > 0,
+        "the barque's hold"
+    );
+    assert!(
+        of(barque, Stowage::Sails, hold_dressing::BUNDLE) > 0,
+        "the barque's sail locker"
+    );
+    assert!(
+        of(barque, Stowage::Chests, hold_dressing::CRATE) > 0,
+        "the barque's sea chests"
+    );
     let ferry = get("ferry");
-    assert!(of(ferry, Stowage::Cars, hold_dressing::CHAIN) >= 10, "the ferry's lashing chains");
+    assert!(
+        of(ferry, Stowage::Cars, hold_dressing::CHAIN) >= 10,
+        "the ferry's lashing chains"
+    );
     let small = get("small_titanic");
-    assert!(of(small, Stowage::Coal, hold_dressing::HEAP) > 0, "the small Titanic's bunkers");
+    assert!(
+        of(small, Stowage::Coal, hold_dressing::HEAP) > 0,
+        "the small Titanic's bunkers"
+    );
     // The freighter's holds are no rooms of hers (shut under her hatches): nothing.
     assert!(get("freighter").is_empty());
 }
@@ -78,7 +113,14 @@ fn her_working_spaces_are_stowed() {
 /// floors, her doorways and her rails: the middle of each piece's foot kept out of them.
 #[test]
 fn every_piece_keeps_clear_of_her_ways() {
-    for name in ["trawler", "steamer", "barque", "ferry", "tug", "small_titanic"] {
+    for name in [
+        "trawler",
+        "steamer",
+        "barque",
+        "ferry",
+        "tug",
+        "small_titanic",
+    ] {
         let layout = common::ship(name);
         for piece in pieces(&layout) {
             let room = &layout.rooms[piece.room];
@@ -104,7 +146,10 @@ fn every_piece_keeps_clear_of_her_ways() {
                     && ramp.area.intersects(room.area, false)
                 {
                     assert!(
-                        !ramp.area.grow(hold_dressing::STAIR_CLEAR - 0.1).has_point(foot),
+                        !ramp
+                            .area
+                            .grow(hold_dressing::STAIR_CLEAR - 0.1)
+                            .has_point(foot),
                         "{name}: {} on a stair in {}",
                         piece.part,
                         room.name
@@ -153,7 +198,11 @@ fn the_trawlers_hold_keeps_its_alley() {
         let at = piece.place.w_axis;
         let foot = Vec2::new(at.x as f64, at.z as f64);
         assert!(!door.has_point(foot), "{} before the door", piece.part);
-        assert!(!alley.has_point(foot), "{} in the alley at {foot:?}", piece.part);
+        assert!(
+            !alley.has_point(foot),
+            "{} in the alley at {foot:?}",
+            piece.part
+        );
     }
 }
 
@@ -171,7 +220,11 @@ fn the_same_every_time() {
         assert_eq!(fittings.placements.len(), a.len(), "{name}");
         for placement in &fittings.placements {
             assert!(placement.place.is_finite());
-            assert!(placement.place.determinant() > 0.0, "{} mirrored", placement.part);
+            assert!(
+                placement.place.determinant() > 0.0,
+                "{} mirrored",
+                placement.part
+            );
         }
     }
 }

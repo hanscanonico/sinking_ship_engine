@@ -116,8 +116,7 @@ impl Layout {
                 let k = self.pages.len().min(16) as u32;
                 let rv = (PAGE_FIRST_VERTICES << k).min(PAGE_MOST_VERTICES).max(v);
                 let ri = (PAGE_FIRST_INDICES << k).min(PAGE_MOST_INDICES).max(i);
-                self.pages
-                    .push((Ranges::new(rv), Ranges::new(ri), rv, ri));
+                self.pages.push((Ranges::new(rv), Ranges::new(ri), rv, ri));
                 (self.pages.len() - 1, Some((rv, ri)))
             }
         };
