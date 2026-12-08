@@ -26,7 +26,6 @@ deck_lids::shown — missing feature: Unity shows or hides each lid every frame 
 deck_lids::square — missing feature: The one lid mesh Unity's DeckLids draws per tile; the client has no lids (it draws only her indoor body on LAYER_NO_SEA)
 deck_lids::tiles — missing feature: Unity's MatchView.cs:1049 and DrawingWork.cs:219 call DeckLids.Tiles to lid open decks; no deck_lids use in client/src
 door_fittings::slide — missing feature: Unity's StructureView.cs:390 slides watertight door leaves shut as the pose has them (DoorLeaves); the client draws no sliding watertight leaves
-eye::inside_body — missing feature: Unity's MatchView.ShowSeats hides ANY body the eye stands in (free/observer camera too); client hides only the looked-out-of seat
 eye::vertical_fov — missing feature: Unity's MatchView.Look converts the horizontal fovDeg to a vertical FOV; client/src/main.rs:1073 sets `camera.fov_y = settings.fov_deg` unconverted
 eye_water::EyeWater::new — missing feature: Unity's MatchView.cs:458 builds EyeWater (murk, fog and exposure when the eye is under a cell's water); the client has no underwater-eye look
 eye_water::under_cell — missing feature: Unity's MatchView.cs:2060/2090 decides with it whether the eye is under its cell's water; the client never asks

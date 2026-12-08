@@ -749,6 +749,7 @@ impl People {
             self.crowd.count(),
             hidden,
             swell,
+            camera.map(|camera| camera.position),
         );
         let eye = camera.map(|camera| {
             let (width, height) = r.size();
@@ -882,7 +883,10 @@ fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
 
 /// Every seat still in the match but `hidden`, as it stands between two ticks, and every
 /// one's head, `hidden`'s too. A swimmer in the open rides the swell of the sea's waves at a
-/// clock (`swell`).
+/// clock (`swell`). A body the eye (world) stands inside is not stood either, whoever's eyes
+/// the view looks from or none (Unity's `MatchView.ShowSeats`): it would fill the view with
+/// its inside.
+#[allow(clippy::too_many_arguments)]
 fn stands(
     then: &Seen,
     now: &Seen,
@@ -891,6 +895,7 @@ fn stands(
     count: usize,
     hidden: Option<usize>,
     swell: Option<(&[Wave], f32)>,
+    eye: Option<Vec3>,
 ) -> (Vec<Stand>, Vec<Head>) {
     let entries = field(&now.snapshot, "seats").as_records().clone();
     let mut stands = Vec::new();
@@ -919,6 +924,20 @@ fn stands(
         if Some(seat) == hidden {
             continue;
         }
+        let turned = seat_place::stands(shown.up, facing);
+        if eye.is_some_and(|eye| {
+            drawing::eye::inside_body(
+                eye,
+                world,
+                piece
+                    .transform_vector3(turned * Vec3::Y)
+                    .normalize_or(Vec3::Y),
+                rules.body_radius as f32,
+                rules.body_height as f32,
+            )
+        }) {
+            continue;
+        }
         let piece_pose = now.pose.of_piece(shown.piece);
         let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
         let inside = piece_pose.cell_at(sim_feet) >= 0;
@@ -936,7 +955,7 @@ fn stands(
             seat,
             piece,
             feet: feet.as_vec3(),
-            stands: seat_place::stands(shown.up, facing),
+            stands: turned,
             entry,
             sea,
             inside,
@@ -1697,5 +1716,41 @@ pub(crate) mod tests {
             run(Some(along), false, Some(&pool)),
         );
         report("LOD, amid, on a pool", run(Some(amid), false, Some(&pool)));
+    }
+
+    #[test]
+    fn a_body_the_eye_stands_inside_is_not_stood() {
+        use crate::match_loop::{MatchLoop, Wish};
+        use sim::match_args::{MatchArgs, RunMatch};
+        let args = MatchArgs::parse(&[
+            "--ship=trawler".to_owned(),
+            "--seed=1701".to_owned(),
+            "--seats=4".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let mut problems = Vec::new();
+        let config = RunMatch::chosen_config(&args, &mut problems).expect("a match");
+        let runner = bots::bots_only(&config, None);
+        let game = MatchLoop::of(
+            runner,
+            0,
+            Arc::new(std::sync::Mutex::new(Wish::default())),
+            None,
+        );
+        let (then, now) = (&game.then, &game.now);
+        let stood = |eye: Option<Vec3>| -> Vec<usize> {
+            let (stands, _) = stands(then, now, 1.0, &config.rules, 4, Some(0), None, eye);
+            stands.iter().map(|stand| stand.seat).collect()
+        };
+        assert_eq!(stood(None), vec![1, 2, 3], "all but the seat looked out of");
+        let (at, turn) = view::place(then, now, now.seats[2].piece, 1.0);
+        let (feet, _) = view::seat_between(then, now, 2, 1.0);
+        let chest = view::matrix(at, turn).transform_point3(feet.as_vec3()) + Vec3::Y * 1.2;
+        assert_eq!(
+            stood(Some(chest)),
+            vec![1, 3],
+            "an eye in seat 2's chest stands it not, whoever's eyes the view is in"
+        );
+        assert_eq!(stood(Some(chest + Vec3::Y * 40.0)), vec![1, 2, 3]);
     }
 }
