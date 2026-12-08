@@ -139,6 +139,11 @@ struct Play {
     fps: f32,
     /// Straight into a match of the config given, past the menu (`--play`).
     play_now: bool,
+    /// Straight into a replay, past the menu: the file's bytes (`--replay FILE`).
+    replay_file: Option<Vec<u8>>,
+    /// The replay stepped at once to this tick, in this seat's eyes (`--at MM:SS[.s]`,
+    /// `--seat N`), and whether it stands still there (paused where `--at` is given).
+    replay_at: Option<(i32, i32, bool)>,
     /// A run timed or grabbed (`--frames`, `--grab`): kept in a window, its frames neither
     /// waiting on the screen nor capped, whatever the settings say.
     scripted: bool,
@@ -608,8 +613,14 @@ impl Game for Play {
             seed,
         })
         .unwrap_or_else(|e| panic!("the flow: {e}"));
-        // Straight into the match, or the menu over the ship it offers.
-        let start = if self.play_now {
+        // Straight into a replay or the match, or the menu over the ship it offers.
+        let start = if let Some(bytes) = self.replay_file.take() {
+            flow.watch_file(&bytes, self.replay_at.is_some_and(|(_, _, paused)| paused))
+                .unwrap_or_else(|why| {
+                    eprintln!("--replay: {why}");
+                    std::process::exit(2)
+                })
+        } else if self.play_now {
             flow.play_config(Arc::clone(&self.config))
         } else {
             flow.menu_ship()
@@ -631,11 +642,21 @@ impl Game for Play {
         if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
             self.making = None;
             let result = made.map(|mut game| {
-                if let Some(audio) = &self.audio {
-                    game.hearing = Some(audio.hearing());
-                }
                 if let Some(sinking) = &self.sinking {
                     game.sinking = Some(sinking.ticker());
+                }
+                // `--replay --at`: stepped there before it is heard, so no sound is owed.
+                if let Some((tick, seat, _)) = self.replay_at.take() {
+                    let skipping = std::time::Instant::now();
+                    game.skip_to(tick, seat);
+                    println!(
+                        "replay: at tick {} in seat {seat}'s eyes, stepped in {:.1} s",
+                        game.now.tick,
+                        skipping.elapsed().as_secs_f64()
+                    );
+                }
+                if let Some(audio) = &self.audio {
+                    game.hearing = Some(audio.hearing());
                 }
                 // The HUD and the feed in the menu's language, with the player's keys.
                 if let Some(flow) = &self.flow {
@@ -975,11 +996,8 @@ impl Play {
             self.fittings = Some(far::FarFittings::of(r, fittings));
             println!("{} cells' panes glow as they are lit", panes.count());
             self.lit_panes = Some(panes);
-            let mut deck = deck_lamps::DeckLamps::new(
-                r,
-                &self.config.ship,
-                self.config.rules.railing_height,
-            );
+            let mut deck =
+                deck_lamps::DeckLamps::new(r, &self.config.ship, self.config.rules.railing_height);
             // Lit as she rests, before any match.
             deck.tick(&resting(&self.config.ship), 0.0);
             println!("{} lights on her open decks", deck.count());
@@ -1205,7 +1223,9 @@ fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
 
 /// The time of day argued on the command line, `--time=night` or `--time night`.
 fn time_argued(args: &[String]) -> Option<drawing::dusk::TimeOfDay> {
-    let at = args.iter().position(|a| a == "--time" || a.starts_with("--time="))?;
+    let at = args
+        .iter()
+        .position(|a| a == "--time" || a.starts_with("--time="))?;
     let value = match args[at].strip_prefix("--time=") {
         Some(value) => value,
         None => args.get(at + 1)?.as_str(),
@@ -1308,6 +1328,10 @@ fn main() {
             arg("--log").map_or("playtest-out/log.jsonl", |s| s.as_str()),
             arg("--quit-after").and_then(|n| n.parse().ok()),
         )
+        .map(|p| match arg("--replay") {
+            Some(_) => p.timed_from_match_shown(),
+            None => p,
+        })
         .unwrap_or_else(|why| {
             eprintln!("the playtest's script: {why}");
             std::process::exit(2)
@@ -1354,6 +1378,18 @@ fn main() {
         fps: 0.0,
         play_now: args.iter().any(|a| a == "--play")
             || (playtest.is_some() && !args.iter().any(|a| a == "--menu")),
+        replay_file: arg("--replay").map(|path| {
+            std::fs::read(path).unwrap_or_else(|why| {
+                eprintln!("--replay {path}: {why}");
+                std::process::exit(2)
+            })
+        }),
+        replay_at: arg("--replay").map(|_| {
+            let seconds =
+                arg("--at").map_or(0.0, |at| sim::match_args::MatchArgs::clock_seconds(at));
+            let tick = (seconds * sim::ticks::Ticks::RATE as f64).round() as i32;
+            (tick, number("--seat", 0) as i32, arg("--at").is_some())
+        }),
         scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
         dressed: None,
         uploaded: None,

@@ -1,0 +1,17 @@
+#!/bin/sh
+# The staged Rust files, as rustfmt would write them: CI's `cargo fmt --all --check` fails on
+# any drift. Each file's staged content is checked alone (through stdin: rustfmt then follows
+# no `mod` into other files), so someone else's unstaged work never blocks a commit.
+# Installed by tools/hooks/install.sh.
+export PATH="$HOME/.cargo/bin:$PATH"
+bad=""
+for f in $(git diff --cached --name-only --diff-filter=ACMR -- '*.rs' | grep -v '^vendor/'); do
+    # `--check` on stdin exits 0 even on a diff: compare rustfmt's output instead.
+    staged=$(git show ":$f")
+    formatted=$(printf '%s
+' "$staged" | rustfmt --edition 2021 --emit stdout 2>/dev/null)         && [ "$staged" = "$formatted" ] || bad="$bad $f"
+done
+[ -z "$bad" ] && exit 0
+echo "pre-commit: not rustfmt-clean:$bad" >&2
+echo "run: rustfmt --edition 2021$bad   (then stage the result)" >&2
+exit 1

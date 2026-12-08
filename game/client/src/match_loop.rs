@@ -443,6 +443,23 @@ impl MatchLoop {
         self.replay_end.is_some()
     }
 
+    /// A replay stepped on at once to `tick` (or its end), its eyes in `seat`'s
+    /// (`--replay FILE --at MM:SS --seat N`). Every tick is stepped: what she shows there
+    /// (her pieces, her water) is what watching to it shows.
+    pub fn skip_to(&mut self, tick: i32, seat: i32) {
+        if !self.is_replay() {
+            return;
+        }
+        self.shell.chosen = seat.clamp(0, (self.runner.sim.config.seats - 1).max(0));
+        while self.now.tick < tick && !self.done() {
+            self.step();
+        }
+        let (hud, eyes) = self.shell.view(&self.runner, 0, false);
+        let feed = Arc::clone(&self.now.feed);
+        self.now = seen(&self.runner, hud, feed, self.now.ending.clone(), eyes);
+        self.then = self.now.clone();
+    }
+
     /// Nothing more to step: the match is over, or a replay's log is used up.
     pub fn done(&self) -> bool {
         self.runner.is_over() || self.replay_end.is_some_and(|end| self.runner.tick() >= end)

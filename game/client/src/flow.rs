@@ -293,6 +293,8 @@ pub struct Flow {
     watching: Option<(Arc<ReplayFile>, WatchedFrom)>,
     /// The replay watched stands still.
     replay_paused: bool,
+    /// The replay being made stands still once made (`--replay --at`).
+    replay_starts_paused: bool,
 }
 
 impl Flow {
@@ -333,6 +335,7 @@ impl Flow {
             replay: None,
             watching: None,
             replay_paused: false,
+            replay_starts_paused: false,
             state: State::Menu,
             data_root: setup.data_root,
             rules,
@@ -569,9 +572,9 @@ impl Flow {
         if self.watching.is_some() {
             // Nobody plays a replay: the pointer stays free for its plate.
             self.state = State::Replaying;
-            self.replay_paused = false;
+            self.replay_paused = std::mem::take(&mut self.replay_starts_paused);
             return vec![
-                Effect::PauseMatch(false),
+                Effect::PauseMatch(self.replay_paused),
                 Effect::HoldInput(true),
                 Effect::GrabCursor(false),
             ];
@@ -811,6 +814,19 @@ impl Flow {
         }
         effects.push(Effect::WatchReplay { config, replay });
         effects
+    }
+
+    /// Straight into a replay read from a file (`--replay FILE`), as if chosen on the list
+    /// (leaving it shows the list), standing still once made where `paused`. Why not, where
+    /// the file is no replay or no longer makes its match.
+    pub fn watch_file(&mut self, bytes: &[u8], paused: bool) -> Result<Vec<Effect>, String> {
+        let replay = ReplayFile::from_bytes(bytes, "").ok_or("not a replay this game reads")?;
+        let effects = self.watch(Arc::new(replay), WatchedFrom::List);
+        if effects.is_empty() {
+            return Err("its match can no longer be made from today's data".into());
+        }
+        self.replay_starts_paused = paused;
+        Ok(effects)
     }
 
     /// Plays choices: a blank seed drawn fresh, the session begun (carried on by a rematch of

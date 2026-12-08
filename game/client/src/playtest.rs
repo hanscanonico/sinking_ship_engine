@@ -35,7 +35,9 @@
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
 //! With `--menu` the run starts at the menu and the script runs by the wall clock throughout
-//! (a match made from the menu by its keys or clicks, paused, left).
+//! (a match made from the menu by its keys or clicks, paused, left). With
+//! `--replay FILE [--at MM:SS] [--seat N]` (a replay opened at a moment, paused there) it runs
+//! by the wall clock from the moment the replay is shown.
 //! | `quit` | the game ends |
 //!
 //! Whatever the script, the log gets the match's events as they come: the seat's body changing
@@ -313,6 +315,9 @@ pub struct Playtest {
     eyes: i32,
     /// The script runs from the menu, by the wall clock until a match is shown.
     menu: bool,
+    /// The script waits for the match shown, and runs by the wall clock from then (a replay
+    /// opened paused, `--replay`).
+    wall_from_match: bool,
     started: std::time::Instant,
     /// The script's clock last frame.
     clock: f64,
@@ -336,6 +341,14 @@ pub struct Playtest {
 }
 
 impl Playtest {
+    /// The script held until the match is shown, then run by the wall clock from there: a
+    /// replay opened paused (`--replay`), whose match clock stands still.
+    pub fn timed_from_match_shown(mut self) -> Playtest {
+        self.menu = true;
+        self.wall_from_match = true;
+        self
+    }
+
     /// A playtest from the command line's script (a file's path, or the commands themselves),
     /// logged to `log` (`-` the standard output).
     pub fn new(
@@ -392,6 +405,7 @@ impl Playtest {
             shot_taken: false,
             eyes: i32::MIN,
             menu,
+            wall_from_match: false,
             started: std::time::Instant::now(),
             clock: 0.0,
             held_keys: Vec::new(),
@@ -436,6 +450,13 @@ impl Playtest {
             .take()
             .filter(|c| c.1)
             .map(|(at, _)| (at, false));
+        if self.wall_from_match {
+            if game.is_none() {
+                return asked;
+            }
+            self.wall_from_match = false;
+            self.started = std::time::Instant::now();
+        }
         let wall = self.started.elapsed().as_secs_f64();
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
         // From the menu the script keeps to the wall clock throughout (a pause stops the
