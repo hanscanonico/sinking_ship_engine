@@ -128,6 +128,9 @@ pub struct Seen {
     /// The match's kinds of bonus, if it has any: the colours of the bands round the chests of
     /// those holding them (`seat_charge::band_colours`).
     pub bonuses: Option<Arc<sim::bonus_rules::BonusRules>>,
+    /// The match's config: what the people's own copy of her surfaces is made from (the
+    /// scuffs of a brace, `brawl_marks`); none in a scene staged without one.
+    pub config: Option<Arc<sim::match_config::MatchConfig>>,
     /// How the match stands towards its end: the out plate, the results.
     #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
@@ -693,6 +696,7 @@ pub(crate) fn seen(
         prompt: Arc::from(""),
         rules: Arc::clone(&runner.sim.config.rules),
         bonuses: runner.sim.config.bonus_rules.clone(),
+        config: Some(Arc::clone(&runner.sim.config)),
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),

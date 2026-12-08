@@ -40,6 +40,7 @@ use crate::arms::Arms;
 use crate::figure_shading;
 use crate::match_loop::Seen;
 use crate::view;
+use drawing::brawl_marks::{Braced, BrawlMarks};
 use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
@@ -61,9 +62,12 @@ use shoal_render::{
     LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
+use sim::match_config::MatchConfig;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
+use sim::shape_stock::ShapeStock;
 use sim::snapshot_field::{field, Snapshot};
+use sim::surfaces::Surfaces;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -345,6 +349,22 @@ pub struct Crowd {
     bands: Vec<Vec<Mat4>>,
     /// The figures drawn near the eye this frame, for their water and breath.
     bodies: Vec<Body>,
+}
+
+/// How far over the deck a scuff lies, metres: clear of the planks' own depth.
+const SCUFF_LIFT: f32 = 0.01;
+
+/// The turn a card lying in the plane of `normal` is given for its picture's top to run toward
+/// `top` (in that plane): as the renderer lays a lying card (its x along normal × z, its y
+/// along normal × x, both turned by the rotation; the picture's top row toward its +y).
+fn lying_turn(normal: Vec3, top: Vec3) -> f32 {
+    let mut t = normal.cross(Vec3::Z);
+    if t.length_squared() < 1e-6 {
+        t = normal.cross(Vec3::X);
+    }
+    let t = t.normalize();
+    let b = normal.cross(t);
+    (-top.dot(t)).atan2(top.dot(b))
 }
 
 /// The band's mesh (`seat_charge::band_mesh`), every point on the one joint that places it.
@@ -828,6 +848,12 @@ pub struct People {
     /// of the palette placing it; and its coat for each kind of bonus, made as first worn.
     band: SkinnedMeshHandle,
     band_coats: HashMap<i32, MaterialHandle>,
+    /// Each seat's scuffs on the deck while it braces (`brawl_marks`), over the people's own
+    /// copy of her surfaces made from the match's config (the sim's are its own thread's), and
+    /// this frame's as cards lying on her decks.
+    marks: BrawlMarks,
+    ground: Option<(Arc<MatchConfig>, Surfaces)>,
+    scuffs: Vec<Sprite>,
 }
 
 impl People {
@@ -866,6 +892,7 @@ impl People {
             baked.len(),
             made.elapsed()
         );
+        let marks = BrawlMarks::new(seats, &rules);
         Self {
             arms: Arms::new(Some(rules.clone())),
             crowd,
@@ -881,6 +908,9 @@ impl People {
             match_clock: None,
             band: band_mesh(r),
             band_coats: HashMap::new(),
+            marks,
+            ground: None,
+            scuffs: Vec::new(),
         }
     }
 
@@ -889,6 +919,7 @@ impl People {
         self.fx.sprites(out);
         self.crowd.charge_grains(out);
         self.arms.grains(out);
+        out.extend_from_slice(&self.scuffs);
     }
 
     /// The patches of the swimmers' wakes laid this frame, for the sea's foam (`GashFx::wake`).
@@ -942,6 +973,7 @@ impl People {
         self.crowd
             .pose_on(&stands, &heads, eye.as_ref(), seconds, Some(&pool));
         self.stir(then, now, alpha, hidden, camera, seconds);
+        self.scuff(then, now, alpha, hidden);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
             eprintln!(
                 "people: {} drawn, {} posed, {:.2}M triangles",
@@ -1010,6 +1042,78 @@ impl People {
         }
         self.wear_bands(r, now);
         r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// Each seat bracing on her deck scuffs the planks round its feet over its brace's arc
+    /// (Unity's `BrawlMarks`): a card lying on the deck a hair over it, its picture's top toward
+    /// the seat's back; none on the seat whose eyes the view is in.
+    fn scuff(&mut self, then: &Seen, now: &Seen, alpha: f64, hidden: Option<usize>) {
+        self.scuffs.clear();
+        let Some(config) = &now.config else {
+            return;
+        };
+        if !self
+            .ground
+            .as_ref()
+            .is_some_and(|(made, _)| Arc::ptr_eq(made, config))
+        {
+            // A new match: her surfaces made afresh, as MatchSim makes hers, its marks cleared.
+            let stock = config.shapes();
+            let grid = config.grid();
+            let deck = ShapeStock::deck_of(&stock, &config.ship, &grid);
+            let surfaces = Surfaces::new(Arc::clone(&config.ship), Some(grid), Some(&deck));
+            self.ground = Some((Arc::clone(config), surfaces));
+            self.marks.clear();
+        }
+        let Some((_, surfaces)) = &self.ground else {
+            return;
+        };
+        let entries = field(&now.snapshot, "seats").as_records();
+        let (at, turn) = view::place(then, now, 0, alpha);
+        let ship = view::matrix(at, turn);
+        let up = ship.transform_vector3(Vec3::Y).normalize_or(Vec3::Y);
+        let count = now
+            .seats
+            .len()
+            .min(then.seats.len())
+            .min(self.marks.count());
+        for seat in 0..count {
+            let shown = &now.seats[seat];
+            let Some(entry) = MatchState::entry_of(entries, seat as i32) else {
+                continue;
+            };
+            let (feet, facing) = view::seat_between(then, now, seat, alpha);
+            let feet = sim::Vec3::new(feet.x, feet.y, feet.z);
+            let shows = self.marks.show(
+                seat as i32,
+                &Braced::of(&entry),
+                shown.piece,
+                shown.up,
+                feet,
+                facing,
+                Some(seat) == hidden,
+                surfaces,
+                &now.pose,
+            );
+            let Some(decal) = self.marks.decal(seat).filter(|_| shows) else {
+                continue;
+            };
+            let back = -ship
+                .transform_vector3(drawing::axes::point(decal.ahead))
+                .normalize_or_zero();
+            self.scuffs.push(Sprite {
+                at: ship.transform_point3(drawing::axes::point(decal.at)) + up * SCUFF_LIFT,
+                size: decal.size,
+                rotation: lying_turn(up, back),
+                colour: glam::Vec4::ONE,
+                fade: 1.0,
+                look: SpriteLook::Scuff,
+                stretch: None,
+                lying: Some(up),
+                frame: None,
+                inside: now.pose.cell_at(feet) >= 0,
+            });
+        }
     }
 
     /// A band round each drawn figure's chest for each kind of bonus it holds, glowing in the
@@ -1641,6 +1745,34 @@ pub(crate) mod tests {
             70f32.to_radians(),
             16.0 / 9.0,
         )
+    }
+
+    #[test]
+    fn a_lying_card_is_turned_for_its_pictures_top_to_run_the_way_asked() {
+        // As sprites.wgsl lays a lying card: its corner (0, 1/2), the top of its picture,
+        // turned by the rotation into the plane's t and b.
+        let laid = |normal: Vec3, rotation: f32| {
+            let mut t = normal.cross(Vec3::Z);
+            if t.length_squared() < 1e-6 {
+                t = normal.cross(Vec3::X);
+            }
+            let t = t.normalize();
+            let b = normal.cross(t);
+            let (sin, cos) = rotation.sin_cos();
+            t * -sin + b * cos
+        };
+        let tilted = Vec3::new(0.1, 1.0, -0.2).normalize();
+        for normal in [Vec3::Y, tilted] {
+            for degrees in (0..360).step_by(30) {
+                let way = Quat::from_axis_angle(normal, (degrees as f32).to_radians())
+                    * normal.cross(Vec3::X).normalize();
+                let top = laid(normal, lying_turn(normal, way));
+                assert!(
+                    top.distance(way) < 1e-4,
+                    "{normal} {degrees}°: {top} for {way}"
+                );
+            }
+        }
     }
 
     #[test]

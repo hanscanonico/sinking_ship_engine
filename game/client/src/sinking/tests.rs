@@ -50,6 +50,7 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         prompt: Arc::from(""),
         rules: Arc::default(),
         bonuses: None,
+        config: None,
         ending: Default::default(),
         end_tick: schedule.end_tick(),
         eyes: -1,

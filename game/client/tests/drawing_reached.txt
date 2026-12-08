@@ -12,10 +12,6 @@
 # Missing features: wire these into the client, or decide not to
 
 bake_hold::BakeHold::new — missing feature: Unity's MainMenu and MatchHud build a BakeHold (held countdown number plus a fill bar) while the sinking bakes; client only sets the menu's `baking` text
-brawl_marks::Braced::of — missing feature: Feeds BrawlMarks.show from a seat's snapshot entry; Unity's MatchView builds its own BrawlMarks; the client draws no brace scuffs at all
-brawl_marks::BrawlMarks::decal — missing feature: The decal a client would draw each frame (Unity's MatchView drives the DecalProjector through BrawlMarks); client has no scuff decals
-brawl_marks::BrawlMarks::new — missing feature: Unity's MatchView.cs:629 makes the brace scuffs (BrawlMarks); no brawl_marks reference anywhere in client/src
-brawl_marks::picture — missing feature: Unity's BrawlMarks ctor bakes the scuff texture with Picture; the client never makes the scuff decal
 cell_overlay::CellOverlay::new — missing feature: Unity's MatchHud.cs:245 builds the cells overlay (a debug tool) under the cells flag; shell parses `--observer-cells` but the client ignores it
 cell_overlay::CellOverlay::picture — missing feature: What Unity's CellOverlay draws each frame (cell boxes, names, water levels); the client draws no cell overlay
 correction_smoother::CorrectionSmoother::absorb — missing feature: online play, deferred (ADR 0001): Unity's MatchLoop.cs:1151 smooths server corrections with it, online only

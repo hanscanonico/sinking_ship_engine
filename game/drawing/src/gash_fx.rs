@@ -314,6 +314,9 @@ pub const MIST_COLOUR: Vec3 = Vec3::new(0.86, 0.9, 0.92);
 /// the screen whatever the exposure (SceneAuthoring's SprayGlow and DropGlow).
 pub const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
 pub const SPRAY_GLOW: f32 = 0.22;
+
+/// What `SpriteLook::Scuff`'s picture is known by: not a file, it is baked at load.
+pub const SCUFF_PICTURE: &str = "baked:brawl_marks";
 pub const DROP_GLOW: f32 = 0.55;
 
 /// How white a breath's vapour glows whatever the exposure: hardly at all, lit as it is.
@@ -360,6 +363,9 @@ pub enum SpriteLook {
     /// A charge's spark or speed line (`seat_charge`): a drop streaked along its flight,
     /// glowing in its own colour (its glow is the client's, from the grain's colour).
     Spark,
+    /// A bracing body's scuffs on the deck (`brawl_marks`): lying on the planks, its picture
+    /// baked at load (`brawl_marks::picture`) rather than read from a file.
+    Scuff,
 }
 
 /// How a look blends.
@@ -380,6 +386,7 @@ impl SpriteLook {
             | SpriteLook::Rain
             | SpriteLook::Splinter
             | SpriteLook::Spark => "textures/drop/base_color.png",
+            SpriteLook::Scuff => SCUFF_PICTURE,
             SpriteLook::Mist
             | SpriteLook::Churn
             | SpriteLook::Steam
@@ -436,7 +443,8 @@ impl SpriteLook {
             | SpriteLook::Splinter
             | SpriteLook::Grit
             | SpriteLook::Runnel
-            | SpriteLook::Spark => Vec3::ZERO,
+            | SpriteLook::Spark
+            | SpriteLook::Scuff => Vec3::ZERO,
         }
     }
 }
