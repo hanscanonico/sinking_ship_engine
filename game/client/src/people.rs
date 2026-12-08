@@ -344,6 +344,57 @@ pub struct Crowd {
     bodies: Vec<Body>,
 }
 
+/// A charge's sparks and speed lines, flying in the space of a holder (world), as sprites:
+/// each a streak along its flight, glowing in its colour (its emissive colour a share of white
+/// on the screen: a spark at its hottest a little under white).
+pub fn charge_sprites(
+    charge: &drawing::seat_charge::SeatCharge,
+    holder: Mat4,
+    inside: bool,
+    out: &mut Vec<Sprite>,
+) {
+    use drawing::seat_charge::{SHRINKING, SPARKS_BRIGHT, SWELLING};
+    let flying = [
+        (
+            &charge.sparks,
+            &SHRINKING,
+            charge.sparks_scale,
+            charge.sparks_colour,
+        ),
+        (
+            &charge.lines,
+            &SWELLING,
+            charge.lines_scale,
+            charge.lines_colour,
+        ),
+    ];
+    for (particles, curve, scale, colour) in flying {
+        let colour = (colour.truncate() / SPARKS_BRIGHT).extend(1.0);
+        for particle in particles {
+            let size = particle.size(curve);
+            if size <= 0.0 {
+                continue;
+            }
+            let way = holder
+                .transform_vector3(particle.velocity)
+                .normalize_or_zero();
+            let length = particle.streak(scale).max(size);
+            out.push(Sprite {
+                at: holder.transform_point3(particle.position),
+                size,
+                rotation: 0.0,
+                colour,
+                fade: 1.0,
+                look: SpriteLook::Spark,
+                stretch: (way != Vec3::ZERO).then_some(way * length),
+                lying: None,
+                frame: None,
+                inside,
+            });
+        }
+    }
+}
+
 /// The parts of a figure a look wears near (its whole meshes) and far: each thinned mesh
 /// (PART_LOD1) of a part it wears, and each part it wears that has none as it is — a cap, a
 /// hat (SeatFigure's LODGroup). The braces' thinned mesh is made at load (`straps`).
@@ -675,54 +726,11 @@ impl Crowd {
     }
 
     /// The sparks off the fists and shoulders of each figure drawn with a charge held, and the
-    /// speed lines running back past it once it walks (Unity's `SeatCharge`): each a streak
-    /// along its flight, glowing in its colour.
+    /// speed lines running back past it once it walks (Unity's `SeatCharge`).
     pub fn charge_grains(&self, out: &mut Vec<Sprite>) {
-        use drawing::seat_charge::{SHRINKING, SPARKS_BRIGHT, SWELLING};
         for placed in &self.placed {
             let charge = &self.seats.seat(placed.seat).charge;
-            let holder = self.holders[placed.seat];
-            let flying = [
-                (
-                    &charge.sparks,
-                    &SHRINKING,
-                    charge.sparks_scale,
-                    charge.sparks_colour,
-                ),
-                (
-                    &charge.lines,
-                    &SWELLING,
-                    charge.lines_scale,
-                    charge.lines_colour,
-                ),
-            ];
-            for (particles, curve, scale, colour) in flying {
-                // Its emissive colour a share of white on the screen: a spark at its hottest a
-                // little under white.
-                let colour = (colour.truncate() / SPARKS_BRIGHT).extend(1.0);
-                for particle in particles {
-                    let size = particle.size(curve);
-                    if size <= 0.0 {
-                        continue;
-                    }
-                    let way = holder
-                        .transform_vector3(particle.velocity)
-                        .normalize_or_zero();
-                    let length = particle.streak(scale).max(size);
-                    out.push(Sprite {
-                        at: holder.transform_point3(particle.position),
-                        size,
-                        rotation: 0.0,
-                        colour,
-                        fade: 1.0,
-                        look: SpriteLook::Spark,
-                        stretch: (way != Vec3::ZERO).then_some(way * length),
-                        lying: None,
-                        frame: None,
-                        inside: placed.inside,
-                    });
-                }
-            }
+            charge_sprites(charge, self.holders[placed.seat], placed.inside, out);
         }
     }
 
@@ -835,6 +843,7 @@ impl People {
     pub fn grains(&self, out: &mut Vec<Sprite>) {
         self.fx.sprites(out);
         self.crowd.charge_grains(out);
+        self.arms.grains(out);
     }
 
     /// The patches of the swimmers' wakes laid this frame, for the sea's foam (`GashFx::wake`).
