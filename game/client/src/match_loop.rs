@@ -125,6 +125,9 @@ pub struct Seen {
     /// The match's brawl rules: how far a shove reaches, for the HUD's warnings of one coming
     /// (`seat_marks::wedges`).
     pub rules: Arc<sim::brawl_rules::BrawlRules>,
+    /// The match's kinds of bonus, if it has any: the colours of the bands round the chests of
+    /// those holding them (`seat_charge::band_colours`).
+    pub bonuses: Option<Arc<sim::bonus_rules::BonusRules>>,
     /// How the match stands towards its end: the out plate, the results.
     #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
@@ -689,6 +692,7 @@ pub(crate) fn seen(
         feed,
         prompt: Arc::from(""),
         rules: Arc::clone(&runner.sim.config.rules),
+        bonuses: runner.sim.config.bonus_rules.clone(),
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),

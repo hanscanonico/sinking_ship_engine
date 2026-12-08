@@ -42,8 +42,6 @@ room_text::seconds_until — missing feature: Unity RoomScreen calls RoomText.Se
 room_text::status — missing feature: Unity RoomScreen shows the room's waiting line with RoomText.Status. The Rust client has no lobby or room screen.
 seat_charge::SeatCharge::hands_emissive — missing feature: Unity SeatCharge.Show sets this emissive on the skin slots (charging hands glow); the client draws no hand glow.
 seat_charge::SeatCharge::through_skin — missing feature: Unity SeatCharge sets _AlbedoAffectEmissive to ThroughSkin on the skin slots. The client draws no hand glow.
-seat_charge::band_colours — missing feature: Unity SeatCharge.Wear colours and lights each bonus band round the chest. The client draws no bands.
-seat_charge::band_mesh — missing feature: Unity SeatCharge.MakeBand builds the chest band mesh for held bonuses. The client draws no bands.
 seat_marks::Mark::chevron — missing feature: Unity's SeatMarks.Draw (MatchHud.Update → _marks.Show) draws this triangle over each brawler; the client draws no chevrons
 seat_marks::Mark::name_at — missing feature: SeatMarks.Show places each brawler's name label over its ring with it; the client draws no names over brawlers
 seat_marks::chevrons — missing feature: MatchHud.Update → SeatMarks.Show draws chevron, stamina/cold ring and name over brawlers in sight; client has none

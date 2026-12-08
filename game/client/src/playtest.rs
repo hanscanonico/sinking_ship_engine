@@ -903,6 +903,12 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote) -> String {
             wish.yaw.to_degrees(),
             wish.pitch.to_degrees()
         );
+        // The bonuses it holds, by kind (empty for none): when its bands are on its chest.
+        let entries = sim::snapshot_field::field(&game.now.snapshot, "seats").as_records();
+        if let Some(entry) = sim::match_state::MatchState::entry_of(entries, seat as i32) {
+            let held = sim::snapshot_field::field(&entry, "bonuses").as_ints();
+            let _ = write!(line, ",\"bonuses\":{held:?}");
+        }
     }
     let out = game
         .now

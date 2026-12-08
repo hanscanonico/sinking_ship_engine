@@ -57,8 +57,8 @@ use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
 use shoal_render::ocean::Wave;
 use shoal_render::{
-    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, LAYER_INSIDE,
-    LAYER_NO_SEA, LAYER_OPEN_AIR,
+    Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex,
+    LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
@@ -340,8 +340,31 @@ pub struct Crowd {
     /// Each seat's holder this frame (world): its feet, its ahead +X, up +Y, its right +Z;
     /// what its charge's sparks and lines fly in (`seat_charge`).
     holders: Vec<Mat4>,
+    /// Each seat's bands this frame (world): one round its chest for each kind of bonus it
+    /// holds, in the order of `SeatCharge::bands`.
+    bands: Vec<Vec<Mat4>>,
     /// The figures drawn near the eye this frame, for their water and breath.
     bodies: Vec<Body>,
+}
+
+/// The band's mesh (`seat_charge::band_mesh`), every point on the one joint that places it.
+fn band_mesh(r: &mut Renderer) -> SkinnedMeshHandle {
+    let (points, normals, faces) = drawing::seat_charge::band_mesh();
+    let vertices: Vec<SkinnedVertex> = points
+        .iter()
+        .zip(&normals)
+        .map(|(point, normal)| SkinnedVertex {
+            base: shoal_render::Vertex {
+                pos: point.to_array(),
+                normal: normal.to_array(),
+                tangent: [1.0, 0.0, 0.0, 1.0],
+                uv: [0.0, 0.0],
+            },
+            joints: [0; 4],
+            weights: [1.0, 0.0, 0.0, 0.0],
+        })
+        .collect();
+    r.add_skinned_mesh(&vertices, &faces)
 }
 
 /// A charge's sparks and speed lines, flying in the space of a holder (world), as sprites:
@@ -458,6 +481,7 @@ impl Crowd {
             beats,
             marks: vec![None; seats],
             holders: vec![Mat4::IDENTITY; seats],
+            bands: vec![Vec::new(); seats],
             bodies: Vec::new(),
             bones,
             figures,
@@ -691,6 +715,14 @@ impl Crowd {
                     ahead: Vec3::X,
                 };
                 self.seats.charge(seat, &parts);
+                // Its bands as Unity's hang under its root: scaled as its figure is.
+                let person = self.seats.seat(seat);
+                let scale = Mat4::from_scale(Vec3::splat(person.look.height));
+                self.bands[seat] = person
+                    .bands(&parts)
+                    .into_iter()
+                    .map(|band| holder * band * scale)
+                    .collect();
             }
 
             let root = transform.w_axis.truncate();
@@ -732,6 +764,13 @@ impl Crowd {
             let charge = &self.seats.seat(placed.seat).charge;
             charge_sprites(charge, self.holders[placed.seat], placed.inside, out);
         }
+    }
+
+    /// The bands round a drawn seat's chest this frame (world), each with the kind of bonus it
+    /// shows.
+    pub fn bands(&self, seat: usize) -> impl Iterator<Item = (Mat4, i32)> + '_ {
+        let kinds = self.seats.seat(seat).charge.bands();
+        self.bands[seat].iter().copied().zip(kinds.iter().copied())
     }
 
     /// What is round a seat as it stands, in its piece's space: the world's up there, where who
@@ -785,6 +824,10 @@ pub struct People {
     /// The water and breath round the figures, and the match's time it last went on to.
     fx: PeopleFx,
     match_clock: Option<f64>,
+    /// The band worn round the chest for a bonus held (`seat_charge::band_mesh`), one joint
+    /// of the palette placing it; and its coat for each kind of bonus, made as first worn.
+    band: SkinnedMeshHandle,
+    band_coats: HashMap<i32, MaterialHandle>,
 }
 
 impl People {
@@ -836,6 +879,8 @@ impl People {
             palette: Vec::new(),
             fx: PeopleFx::new(seats as u64),
             match_clock: None,
+            band: band_mesh(r),
+            band_coats: HashMap::new(),
         }
     }
 
@@ -963,7 +1008,46 @@ impl People {
             }
             None => self.arms.hide(),
         }
+        self.wear_bands(r, now);
         r.set_skinned(&self.items, &self.palette);
+    }
+
+    /// A band round each drawn figure's chest for each kind of bonus it holds, glowing in the
+    /// kind's colour (Unity's `SeatCharge.Wear`): each its own joint of the palette, laid after
+    /// the figures', casting no shadow.
+    fn wear_bands(&mut self, r: &mut Renderer, now: &Seen) {
+        let Some(kinds) = now.bonuses.as_deref().map(|rules| &rules.kinds) else {
+            return;
+        };
+        for placed in self.crowd.placed() {
+            for (band, kind) in self.crowd.bands(placed.seat) {
+                let Some(of) = usize::try_from(kind).ok().and_then(|at| kinds.get(at)) else {
+                    continue;
+                };
+                let material = *self.band_coats.entry(kind).or_insert_with(|| {
+                    let (colour, glow) = drawing::seat_charge::band_colours(of.mark);
+                    r.add_material(&shoal_render::MaterialDesc {
+                        base_color: drawing::figure_look::linear(colour),
+                        roughness: 0.4,
+                        // As bright as a bonus lying aboard is drawn (`BONUS_GLOW`): Unity's
+                        // BAND_GLOW blows out to white on Shoal's exposure, as the bonus did.
+                        emissive: glow.truncate()
+                            * (drawing::loose_view::BONUS_GLOW / drawing::seat_charge::BAND_GLOW),
+                        casts_shadow: false,
+                        ..Default::default()
+                    })
+                });
+                let palette_offset = self.palette.len() as u32;
+                self.palette.push(band);
+                self.items.push(SkinnedItem {
+                    mesh: self.band,
+                    material,
+                    transform: Mat4::IDENTITY,
+                    palette_offset,
+                    layers: layers(placed.inside),
+                });
+            }
+        }
     }
 
     /// The water and breath round the figures posed, and the eye's own seat's breath, gone on
@@ -1557,6 +1641,39 @@ pub(crate) mod tests {
             70f32.to_radians(),
             16.0 / 9.0,
         )
+    }
+
+    #[test]
+    fn a_seat_holding_bonuses_wears_a_band_of_each_kind_round_its_chest() {
+        let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
+        let mut state = PlayerState::new(0);
+        state.bonuses = vec![0, 2, 2];
+        let mut stands = row(1, 0);
+        stands[0].feet = Vec3::new(0.5, 0.0, -4.0);
+        stands[0].entry = Arc::new(state.to_dict());
+        crowd.pose(&stands, &[], Some(&eye()), 1.0 / 60.0);
+        let bands: Vec<(Mat4, i32)> = crowd.bands(0).collect();
+        assert_eq!(
+            bands.iter().map(|(_, kind)| *kind).collect::<Vec<_>>(),
+            [0, 2],
+            "a band a kind"
+        );
+        let height = |band: &Mat4| band.w_axis.y;
+        assert!(
+            height(&bands[0].0) > height(&bands[1].0),
+            "the next one under the last"
+        );
+        for (band, _) in &bands {
+            let at = band.w_axis.truncate();
+            assert!(
+                at.distance(Vec3::new(0.5, at.y, -4.0)) < 0.4 && (0.6..1.8).contains(&at.y),
+                "round its chest: {at}"
+            );
+            assert!(
+                band.transform_vector3(Vec3::Y).normalize().y > 0.9,
+                "level round a body standing"
+            );
+        }
     }
 
     #[test]
