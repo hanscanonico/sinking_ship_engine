@@ -11,7 +11,6 @@ use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::tilted_box::sort_doubles;
-use std::sync::Arc;
 
 /// Her hull held level (§5b.1, SH26: heave only): the volume under a level sea at any height, and the height at which she displaces a given volume. Built once from her sections: each section's breadth runs straight between the heights of its outline's corners, so the hull's volume is exact and quadratic between those heights, and inverting it takes one square root — no search, no Vec3, no sine (D4, R21). The Godot game's NativeLevelHull and native_off are not here: this is the path they stood in for.
 #[derive(Clone, Debug)]

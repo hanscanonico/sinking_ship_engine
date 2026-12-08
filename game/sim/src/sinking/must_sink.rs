@@ -103,23 +103,6 @@ enum Source {
     Out = 4,
 }
 
-impl Source {
-    /// How many values it has (C#'s `...Count` beside an enum).
-    pub const COUNT: i32 = 5;
-
-    /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
-    pub fn from_i32(value: i32) -> Option<Source> {
-        match value {
-            0 => Some(Source::Given),
-            1 => Some(Source::Drawing),
-            2 => Some(Source::Rungs),
-            3 => Some(Source::Sure),
-            4 => Some(Source::Out),
-            _ => None,
-        }
-    }
-}
-
 /// The must-sink rule's bakes, one after another or side by side (R20). The rule bakes hits in a fixed order: draw a hit; throw it out when the quick check finds her afloat; bake the one that passes, and draw again while the bake leaves her afloat, within quick_redraws and bakes; then the fallback's rungs, the first the quick check founders on baked; then the sure hit, with every door and porthole shut. An explicit hit is baked once, as given. It takes the first of its bakes that is played. How a bake ends never changes what the rule draws, only whether it draws again: so each of its bakes is made before the one before it has ended (Next), as the rule makes it were every bake before it to leave her afloat, run to its end wherever its caller runs it — on a worker, beside the others — and weighed in the rule's order once it is handed back (Baked). Work() runs them one after another, as many of their steps as it is given, so a scene can spread the rule across frames, and Choose() runs it straight through. Every way, the same draws, the same bakes and the same choice, to the bit: a bake is a pure function of its hit, and its bakes share only what none of them changes. The rule itself is asked of one thread at a time.
 #[derive(Clone, Debug)]
 pub struct Choosing {

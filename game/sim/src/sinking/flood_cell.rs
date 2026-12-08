@@ -8,7 +8,6 @@
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_opening::ShipOpening;
 use crate::vec3::Vec3;
-use std::sync::Arc;
 
 /// C# `FloodCell.CellKind`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]

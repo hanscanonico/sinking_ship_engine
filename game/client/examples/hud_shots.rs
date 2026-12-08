@@ -9,14 +9,18 @@
 //! `cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]`
 
 #[path = "../src/hud.rs"]
+#[allow(dead_code)]
 mod hud;
 #[path = "../src/menus.rs"]
+#[allow(dead_code)]
 mod menus;
 #[path = "../src/results.rs"]
+#[allow(dead_code)]
 mod results;
 #[path = "../../../shoal/shoal_ui/examples/hud/soft.rs"]
 mod soft;
 #[path = "../src/ui_look.rs"]
+#[allow(dead_code)]
 mod ui_look;
 #[path = "../src/veil.rs"]
 #[allow(dead_code)]

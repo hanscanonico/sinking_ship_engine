@@ -12,7 +12,6 @@ use crate::sinking::sink_air::SinkAir;
 use crate::sinking::sink_failures::SinkFailures;
 use crate::sinking::sink_stepper::SinkStepper;
 use crate::vec2i::Vec2i;
-use std::sync::Arc;
 
 /// The openings water can pass in her, as SinkStepper reads them (§5b.1): compiled once from her structure and the hit, in her openings' order then the gash's, each added to her air (SinkAir) and, once it can fail, watched by her failures (SinkFailures). Ship- local metres.
 #[derive(Clone, Debug, Default)]

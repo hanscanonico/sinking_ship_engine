@@ -9,9 +9,6 @@
 // TODO: remove once the port is complete (docs/port-plan.md): the skeleton's `todo!()`
 // bodies leave parameters, fields and private items unused.
 #![allow(
-    dead_code,
-    unused_variables,
-    unused_imports,
     clippy::too_many_arguments,
     clippy::ptr_arg,
     clippy::new_without_default,

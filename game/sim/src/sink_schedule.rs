@@ -189,27 +189,27 @@ impl Default for PoseCache {
 /// (MatchConfig.ScheduleAs) or `SinkSchedule::with_hooks`.
 pub trait SinkScheduleHooks: Send + Sync {
     /// Posed: her pose at a tick, built afresh.
-    fn posed(&self, schedule: &SinkSchedule, tick: i32) -> Option<ShipPose> {
+    fn posed(&self, _schedule: &SinkSchedule, _tick: i32) -> Option<ShipPose> {
         None
     }
 
     /// PhysicsTick: the match tick so many seconds of physics after the hit.
-    fn physics_tick(&self, schedule: &SinkSchedule, seconds: f64) -> Option<i32> {
+    fn physics_tick(&self, _schedule: &SinkSchedule, _seconds: f64) -> Option<i32> {
         None
     }
 
     /// PieceGoneTick: the tick a piece of her is wholly under and going down.
-    fn piece_gone_tick(&self, schedule: &SinkSchedule, piece: i32) -> Option<i32> {
+    fn piece_gone_tick(&self, _schedule: &SinkSchedule, _piece: i32) -> Option<i32> {
         None
     }
 
     /// Passages: the openings water can pass after the hit.
-    fn passages(&self, schedule: &SinkSchedule) -> Option<Vec<ShipOpening>> {
+    fn passages(&self, _schedule: &SinkSchedule) -> Option<Vec<ShipOpening>> {
         None
     }
 
     /// Timeline: the bake, `Some(None)` for none.
-    fn timeline(&self, schedule: &SinkSchedule) -> Option<Option<Arc<SinkTimeline>>> {
+    fn timeline(&self, _schedule: &SinkSchedule) -> Option<Option<Arc<SinkTimeline>>> {
         None
     }
 }

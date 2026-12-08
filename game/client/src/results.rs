@@ -3,8 +3,6 @@
 //! buttons are answered with a [`ResultsPress`] for [`shell::match_results::ResultsScreen`]
 //! to turn into what the game does; nothing here acts on it.
 
-#![allow(dead_code)]
-
 use shell::language::Arg;
 use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row};
 use shell::Language;

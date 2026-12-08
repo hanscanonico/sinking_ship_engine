@@ -25,7 +25,6 @@ use std::sync::Arc;
 /// A replay played back a tick at a time, and sought to any tick of it (R2, #210): the match's sim run again from its ReplayFile's log through the one loop (MatchRunner, D13). A position is the sim's tick — the next to be stepped — from the log's first tick to one past its last, the state after the last frame. Stepping forward keeps a keyframe — the sim's snapshot — every keyframe_every ticks of ReplayRules, the first tick included. Seek() restores the latest keyframe at or before its target (MatchSim.Restore, D5) and steps on to it, keeping keyframes as it goes past the furthest kept; the events of those steps are dropped, since presentation resyncs from the snapshot. Keyframes are bounded by the log: at 60 ticks between them an 8-seat steamer match keeps one snapshot of about 20 kB every two seconds, some 600 kB a minute of match, however often it is sought.
 pub struct ReplayTimeline {
     pub file: ReplayFile,
-    config: Arc<MatchConfig>,
     // C# `_sim`: the runner's (`runner.sim`): a MatchSim has one owner (docs/sim-architecture.md)
     // C# `_sources`: the runner's: its input sources move into each runner made
     runner: MatchRunner,
@@ -48,7 +47,6 @@ impl ReplayTimeline {
         let runner = MatchRunner::new(sim, sources);
         let mut timeline = ReplayTimeline {
             file: replay.clone(),
-            config,
             runner,
             every,
             keyframes: IndexMap::new(),

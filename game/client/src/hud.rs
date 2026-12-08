@@ -54,8 +54,6 @@
 //! `results::button_id(ResultsPress::Again)`) so keys and a pad work at once. The menus'
 //! own words go through `lang.t`, the shell's language.
 
-#![allow(dead_code)]
-
 use shell::knockout_feed::FeedLine;
 use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
 use shoal_ui::{Align, Color, Rect, TextStyle, Ui, VAlign, Vec2};
@@ -744,6 +742,8 @@ fn svg_path(data: &str) -> Vec<Vec<Vec2>> {
 }
 
 /// The prompt 60 px under the middle (`.prompt`): what a grab or a climb would do.
+// Not drawn yet: `seat_marks::prompt` in tests/drawing_reached.txt.
+#[allow(dead_code)]
 pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
     if text.is_empty() {
         return;

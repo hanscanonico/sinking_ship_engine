@@ -11,8 +11,6 @@
 //! click on the left chevron steps back, anywhere else forward; with the focus on it, left
 //! and right step it, Enter steps forward.
 
-#![allow(dead_code)]
-
 use shell::credits::Kind;
 use shell::main_menu::{MainMenu, MenuInput, Pick};
 use shell::pause_menu::{PauseChoice, PauseModel};

@@ -48,26 +48,10 @@ pub(crate) fn vec3(record: &Snapshot, key: &str) -> Vec3 {
     }
 }
 
-/// `(string)record[key]`.
-pub(crate) fn name<'a>(record: &'a Snapshot, key: &str) -> &'a str {
-    match value(record, key) {
-        SnapValue::Name(found) => found,
-        found => wrong(key, found),
-    }
-}
-
 /// `(List<int>)record[key]`.
 pub(crate) fn ints<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<i32>> {
     match value(record, key) {
         SnapValue::Ints(found) => found,
-        found => wrong(key, found),
-    }
-}
-
-/// `(double[])record[key]`.
-pub(crate) fn amounts<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<f64>> {
-    match value(record, key) {
-        SnapValue::Amounts(found) => found,
         found => wrong(key, found),
     }
 }
