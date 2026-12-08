@@ -27,7 +27,7 @@ pub const SKY: f32 = 0.0003;
 pub const AGAIN: f32 = 4.0;
 
 /// How high over the room's floor the probe sees from: an eye's.
-pub const EYE_HEIGHT: f32 = 1.6;
+pub const EYE_HEIGHT: f32 = crate::eye::EYE_HEIGHT;
 
 /// How far in from its walls the probe's reflection fades out, in metres.
 pub const BLEND: f32 = 0.25;
