@@ -36,6 +36,11 @@
 //!   moved under `--stuck-metres` over `--stuck-seconds` of match: it is held against something.
 //!   A bot standing still of its own will (bracing, guarding a high spot) is not stuck, nor one
 //!   on a floor steeper than it grips most of the time, which the slope may pin (Movement).
+//! - **eye_in_solid** (soft): a seat on its feet, not climbing, whose eye — `EYE_HEIGHT` over
+//!   its feet along the world's up — is in or within the camera's near plane of a deck's slab,
+//!   a stair or a blocker as they are drawn (`sim::eye_clearance`, ADR 0051): the camera sees
+//!   through her there. Counted once a match a place (what it stands on, what its eye is in,
+//!   crawling or not), and listed in the report by place across matches, each with a repro.
 //! - **unended** (hard): the match was not over at the cap.
 //! - **panic** (hard): the match panicked; the message, where, and the tick it was stepping.
 //! - **leak** (hard): over 4 MB still held on the match's thread once all of it was dropped (an
@@ -45,10 +50,11 @@
 //! Writes `report.md` (a summary per ship and seats, and the first few repro lines of each kind)
 //! and `report.json` (every match). Exits 1 on any panic or hard violation.
 
+use bots::checks::{self, EyeCheck, OFF_FLOOR_TICKS};
 use sim::ai::bot_brain::Intent;
 use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
-use sim::faces::{Faces, Up};
+use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
@@ -56,12 +62,11 @@ use sim::match_rules::MatchGoal;
 use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
-use sim::player_state::{PlayerBody, PlayerState};
+use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
-use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
 use sim::vec2::Vec2;
@@ -450,6 +455,19 @@ struct Outcome {
     /// When her sinking is over, in seconds of match (-1 for never).
     sunk_s: i32,
     memory: Memory,
+    /// The eye in her solids, by place (`EyeHit::place`).
+    eyes: BTreeMap<String, EyePlace>,
+}
+
+/// A place where a seat's eye was in her solids during a match: seat-ticks there, the first
+/// time and seat, and the deepest the eye went through an underside.
+#[derive(Clone)]
+struct EyePlace {
+    ticks: u64,
+    first_tick: i32,
+    first_seat: i32,
+    deepest: f64,
+    detail: String,
 }
 
 /// A match's memory, in bytes its thread held: once loaded, at its most, at its end; what its
@@ -610,94 +628,34 @@ struct Checker {
     max_ticks: i32,
     watch: Vec<Watch>,
     left: i32,
+    eye: EyeCheck,
 }
-
-/// Ticks a seat must be off its floor on end before it counts: a shove or a step may leave
-/// feet a tick or two off what they stand on, the next tick's grounding settles them.
-const OFF_FLOOR_TICKS: i32 = 15;
 
 fn intent_name(i: usize) -> String {
     format!("{:?}", Intent::from_i32(i as i32).unwrap_or_default())
 }
 
-fn place(config: &MatchConfig, p: &PlayerState) -> String {
-    let room = config.ship.room_at(p.pos, 0.5);
-    let room = if room >= 0 {
-        config.ship.rooms[room as usize].name.clone()
-    } else {
-        "-".to_owned()
-    };
-    format!(
-        "pos=({:.2},{:.2},{:.2}) piece={} surface={} room={}",
-        p.pos.x, p.pos.y, p.pos.z, p.piece, p.surface, room
-    )
-}
-
 impl Checker {
     fn new(config: &MatchConfig, stuck_seconds: f64, stuck_metres: f64, max_ticks: i32) -> Self {
-        let mut hull: Option<Rect2> = None;
-        let areas = config
-            .ship
-            .platforms
-            .iter()
-            .map(|p| p.area)
-            .chain(config.ship.ramps.iter().map(|r| r.area));
-        for area in areas {
-            hull = Some(hull.map_or(area, |h| h.merge(area)));
-        }
         Checker {
-            hull: hull.unwrap_or_default(),
+            hull: checks::hull_of(&config.ship),
             stuck_ticks: (stuck_seconds * Ticks::RATE as f64).round() as i32,
             stuck_metres,
             max_ticks,
             watch: vec![Watch::new(); config.seats as usize],
             left: config.seats,
+            eye: EyeCheck::new(),
         }
-    }
-
-    /// How far a point stands outside her decks' outline, in x/z (0 inside it).
-    fn outside(hull: Rect2, pos: Vec3) -> f64 {
-        let end = hull.end();
-        let dx = (hull.position.x - pos.x).max(pos.x - end.x).max(0.0);
-        let dz = (hull.position.y - pos.z).max(pos.z - end.y).max(0.0);
-        dx.max(dz)
-    }
-
-    /// Why a Grounded seat is off its floor, or `None` when it stands on it.
-    fn off_floor(sim: &MatchSim, p: &PlayerState) -> Option<String> {
-        let up = *sim.state.up.get(p.piece as usize)?;
-        let faces = sim.pieces.borrow_mut().faces(p.piece);
-        let surfaces = faces.borrow_mut().surfaces(up, None);
-        let surfaces: &Surfaces = &surfaces.borrow();
-        let mut framed = p.clone();
-        if up != Up::Deck as i32 {
-            Faces::into(&mut framed, up);
-        }
-        let feet = framed.pos;
-        // Past `count()` are the crates' lids, which `height_at` reads too.
-        if p.surface < 0 {
-            return Some(format!("on no surface ({})", p.surface));
-        }
-        let height = surfaces.height_at(p.surface, feet);
-        if (height - feet.y).abs() > 0.5 {
-            return Some(format!(
-                "feet {:.2} m off its surface {} (at {:.2}, up {up})",
-                feet.y - height,
-                p.surface,
-                height
-            ));
-        }
-        if surfaces.under(feet, 0.5, -1) == Surfaces::NONE {
-            return Some(format!(
-                "nothing under its feet (surface {}, up {up})",
-                p.surface
-            ));
-        }
-        None
     }
 
     /// Checks the match as a tick has left it.
-    fn check(&mut self, runner: &MatchRunner, seen: &[Seen], out: &mut Findings) {
+    fn check(
+        &mut self,
+        runner: &MatchRunner,
+        seen: &[Seen],
+        out: &mut Findings,
+        eyes: &mut BTreeMap<String, EyePlace>,
+    ) {
         let sim = &runner.sim;
         let state = &sim.state;
         let tick = state.tick - 1; // the tick just stepped
@@ -813,13 +771,13 @@ impl Checker {
                 continue;
             }
 
-            let outside = Self::outside(self.hull, p.pos);
+            let outside = checks::outside(self.hull, p.pos);
             if outside > 1000.0 || p.pos.y.abs() > 500.0 {
                 add(
                     "left_world",
                     true,
                     seat,
-                    format!("{:?} {}", p.body, place(&sim.config, p)),
+                    format!("{:?} {}", p.body, checks::place(&sim.config, p)),
                 );
                 continue;
             }
@@ -832,14 +790,14 @@ impl Checker {
                     seat,
                     format!(
                         "{outside:.2} m outside her decks, {}",
-                        place(&sim.config, p)
+                        checks::place(&sim.config, p)
                     ),
                 );
             }
 
             // Off its floor, for OFF_FLOOR_TICKS on end.
             let off = if grounded && !p.is_climbing() {
-                Self::off_floor(sim, p)
+                checks::off_floor(sim, p)
             } else {
                 None
             };
@@ -857,12 +815,45 @@ impl Checker {
                             seat,
                             format!(
                                 "{why}, for {OFF_FLOOR_TICKS} ticks; {}",
-                                place(&sim.config, p)
+                                checks::place(&sim.config, p)
                             ),
                         );
                     }
                 }
                 None => w.off_floor = 0,
+            }
+
+            // The eye in her solids: once a match a place, and every tick counted by place.
+            if let Some(hit) = self.eye.check(sim, p) {
+                let detail = format!(
+                    "{}, {}; eye=({:.2},{:.2},{:.2}) {}",
+                    hit.place,
+                    hit.depth(),
+                    hit.eye.x,
+                    hit.eye.y,
+                    hit.eye.z,
+                    checks::place(&sim.config, p)
+                );
+                let deep = hit.clip.over_underside;
+                match eyes.get_mut(&hit.place) {
+                    Some(e) => {
+                        e.ticks += 1;
+                        e.deepest = e.deepest.max(deep);
+                    }
+                    None => {
+                        add("eye_in_solid", false, seat, detail.clone());
+                        eyes.insert(
+                            hit.place.clone(),
+                            EyePlace {
+                                ticks: 1,
+                                first_tick: tick,
+                                first_seat: seat,
+                                deepest: deep,
+                                detail,
+                            },
+                        );
+                    }
+                }
             }
 
             // Stuck: grounded, asking to walk, going nowhere.
@@ -911,7 +902,7 @@ impl Checker {
                             s.does,
                             s.target,
                             p.body,
-                            place(&sim.config, p)
+                            checks::place(&sim.config, p)
                         ),
                     );
                 }
@@ -1046,6 +1037,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         worst: Vec::new(),
         sunk_s: -1,
         memory: Memory::default(),
+        eyes: BTreeMap::new(),
     };
     let seats = match panic::catch_unwind(|| takes(ship, seats)) {
         Ok(Ok(played)) => played,
@@ -1130,7 +1122,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
             if let Some((from, to)) = o.trace {
                 trace(&runner, &seen, from, to, &o.trace_seats);
             }
-            checker.check(&runner, &seen, &mut outcome.findings);
+            checker.check(&runner, &seen, &mut outcome.findings, &mut outcome.eyes);
         }
         checker.finish(&runner, &mut outcome.findings);
         outcome.ticks = runner.tick();
@@ -1421,6 +1413,45 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
             }
             r.push('\n');
         }
+    }
+
+    // The eye in her solids, by ship and place across the matches: a line a place.
+    let mut eyes: BTreeMap<(&str, &str), (u64, usize, f64, String)> = BTreeMap::new();
+    for m in &played {
+        for (place, e) in &m.eyes {
+            let line = eyes
+                .entry((m.ship.as_str(), place.as_str()))
+                .or_insert_with(|| {
+                    (
+                        0,
+                        0,
+                        f64::NEG_INFINITY,
+                        format!(
+                            "`{} tick={} seat={}` {}",
+                            m.repro(),
+                            e.first_tick,
+                            e.first_seat,
+                            e.detail
+                        ),
+                    )
+                });
+            line.0 += e.ticks;
+            line.1 += 1;
+            line.2 = line.2.max(e.deepest);
+        }
+    }
+    if !eyes.is_empty() {
+        let _ = writeln!(
+            r,
+            "## The eye in her solids (soft), by place\n\nWhat a seat stands on -> what its eye is in: seat-ticks, matches, how far at most the eye went through the solid's underside (below nought: under it, within the near plane), and the first time (ADR 0051).\n"
+        );
+        for ((ship, place), (ticks, matches, deepest, first)) in &eyes {
+            let _ = writeln!(
+                r,
+                "- {ship}: {place}: {ticks} seat-ticks in {matches} matches, at most {deepest:.2} m through; first {first}"
+            );
+        }
+        r.push('\n');
     }
 
     let mut worst: Vec<(&Outcome, &Slow)> = played
