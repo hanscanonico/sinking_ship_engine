@@ -1419,6 +1419,18 @@ impl Surfaces {
         self.is_blocker_top(surface) && self.blocker_ref(surface).shape != BlockerShape::Box
     }
 
+    /// The top a blocker of her layout (by its index among the blockers) stands to as the last
+    /// pose honoured has it: a fallen funnel's where it broke off (`FallenFunnels::top_of`),
+    /// any other's its own.
+    pub fn blocker_top(&self, blocker: usize) -> f64 {
+        self.tops[self.first_top as usize + blocker]
+    }
+
+    /// The layout it was made of.
+    pub fn layout(&self) -> &Arc<ShipLayout> {
+        &self.layout
+    }
+
     pub fn blocker_of(&self, surface: i32) -> ShipBlocker {
         self.blocker_ref(surface).clone()
     }

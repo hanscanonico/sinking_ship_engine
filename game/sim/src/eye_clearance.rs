@@ -140,6 +140,11 @@ pub fn footprint(layout: &ShipLayout, solid: Solid) -> Rect2 {
     }
 }
 
+/// A blocker's top as her layout has it: every one standing whole.
+fn as_laid(_: usize, top: f64) -> f64 {
+    top
+}
+
 fn holds(area: Rect2, x: f64, z: f64) -> bool {
     let end = area.end();
     x >= area.position.x && x <= end.x && z >= area.position.y && z <= end.y
@@ -147,8 +152,16 @@ fn holds(area: Rect2, x: f64, z: f64) -> bool {
 
 /// Where a solid stands at a point, grown by a margin all round: its underside and its top
 /// there, or `None` where its footprint, so grown, is not over the point. A stair grown is
-/// as low and as high as it is within the margin along its run.
-fn span(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> Option<(f64, f64)> {
+/// as low and as high as it is within the margin along its run. A blocker stands to the top
+/// `top_of` gives it (its index, its layout's top), never under its bottom.
+fn span(
+    layout: &ShipLayout,
+    solid: Solid,
+    x: f64,
+    z: f64,
+    grow: f64,
+    top_of: &dyn Fn(usize, f64) -> f64,
+) -> Option<(f64, f64)> {
     match solid {
         Solid::Platform(i) => {
             let deck = &layout.platforms[i];
@@ -178,7 +191,8 @@ fn span(layout: &ShipLayout, solid: Solid, x: f64, z: f64, grow: f64) -> Option<
                     Vec2::new(x, z).distance_to(blocker.centre) <= blocker.radius + grow
                 }
             };
-            over.then_some((blocker.bottom - grow, blocker.top + grow))
+            let top = top_of(i, blocker.top).max(blocker.bottom);
+            over.then_some((blocker.bottom - grow, top + grow))
         }
     }
 }
@@ -264,7 +278,8 @@ impl EyeRoom {
     pub fn headroom(&self, feet: Vec3, underfoot: f64) -> Option<Overhead> {
         let mut lowest: Option<Overhead> = None;
         for &solid in self.near(feet.x, feet.z) {
-            let Some((underside, _)) = span(&self.layout, solid, feet.x, feet.z, 0.0) else {
+            let Some((underside, _)) = span(&self.layout, solid, feet.x, feet.z, 0.0, &as_laid)
+            else {
                 continue;
             };
             let room = underside - feet.y;
@@ -282,8 +297,15 @@ impl EyeRoom {
     /// layout's space): what the camera would draw from inside, or cut open. `None` where the
     /// eye is clear of all of them.
     pub fn clipped(&self, eye: Vec3) -> Option<Clip> {
+        self.clipped_with(eye, &as_laid)
+    }
+
+    /// [`clipped`](Self::clipped) with each blocker standing to the top `top_of` gives it (its
+    /// index, its layout's top): as a pose has her funnels, a fallen one's blocker standing
+    /// only to where it broke off (`Surfaces::blocker_top`, `FallenFunnels::top_of`).
+    pub fn clipped_with(&self, eye: Vec3, top_of: &dyn Fn(usize, f64) -> f64) -> Option<Clip> {
         for &solid in self.near(eye.x, eye.z) {
-            let Some((low, high)) = span(&self.layout, solid, eye.x, eye.z, NEAR) else {
+            let Some((low, high)) = span(&self.layout, solid, eye.x, eye.z, NEAR, top_of) else {
                 continue;
             };
             if eye.y >= low && eye.y <= high {
@@ -379,6 +401,25 @@ mod tests {
             Some(Solid::Blocker(0))
         );
         assert!(l.clipped(Vec3::new(8.6, 1.6, 8.0)).is_none());
+    }
+
+    #[test]
+    fn a_blocker_cut_down_clips_only_to_its_top_as_given() {
+        // A fallen funnel's blocker stands only to where it broke off: an eye in what was its
+        // round is clear of it over that (the soak's freighter and small Titanic, 2026-12-08).
+        let l = room();
+        let eye = Vec3::new(8.0, 1.6, 8.0);
+        assert_eq!(l.clipped(eye).map(|c| c.solid), Some(Solid::Blocker(0)));
+        let broken_at = |blocker: usize, top: f64| if blocker == 0 { 0.5 } else { top };
+        assert!(l.clipped_with(eye, &broken_at).is_none());
+        let low = Vec3::new(8.0, 0.4, 8.0);
+        assert_eq!(
+            l.clipped_with(low, &broken_at).map(|c| c.solid),
+            Some(Solid::Blocker(0))
+        );
+        // Never cut under its bottom.
+        let gone = |_: usize, _: f64| -100.0;
+        assert!(l.clipped_with(eye, &gone).is_none());
     }
 
     #[test]

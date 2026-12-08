@@ -52,3 +52,7 @@ its height, so a body stands there with 1.8 m over it.
 - The eye check reports the upright eye; the client leans it toward her high side as far as
   no wall stands (`eye_hold`), so on a listing ship the drawn eye may differ by its lean.
 - A collapsed deck is still solid to the check (the layout does not know the pose).
+- A fallen funnel's blocker stands, to the check, only to where it broke off, as the sim has
+  it (`Surfaces::blocker_top`, `EyeRoom::clipped_with`; amended 2026-12-08): bodies walk
+  through the stump's round, and the first soak of every ship reported their eyes "in" the
+  freighter's blocker 60 and the small Titanic's funnel (blocker 36) until it did.

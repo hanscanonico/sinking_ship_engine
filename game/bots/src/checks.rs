@@ -192,10 +192,21 @@ impl EyeCheck {
                 ways.push(now);
             }
         }
-        let (eye, clip) = ways
-            .iter()
-            .find_map(|&eye| room.clipped(eye).map(|clip| (eye, clip)))?;
+        // Her blockers as the sim stands them now: a fallen funnel's only to where it broke off.
         let surfaces = faces.borrow_mut().surfaces(up, None);
+        let (eye, clip) = {
+            let held = surfaces.borrow();
+            let same = Arc::ptr_eq(held.layout(), &layout);
+            let top_of = |blocker: usize, top: f64| {
+                if same {
+                    held.blocker_top(blocker)
+                } else {
+                    top
+                }
+            };
+            ways.iter()
+                .find_map(|&eye| room.clipped_with(eye, &top_of).map(|clip| (eye, clip)))?
+        };
         let rules = &sim.config.rules;
         let crawling = rules.height_at(&surfaces.borrow(), feet) < rules.body_height;
         let frame = if up == Up::Deck as i32 {
