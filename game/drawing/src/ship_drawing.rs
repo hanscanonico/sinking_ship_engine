@@ -77,7 +77,7 @@ pub const SHELL_INSET: f32 = 0.08;
 
 pub const STEP_RISE: f32 = 0.2;
 pub const TREAD_THICKNESS: f32 = 0.04;
-pub const STRINGER_DEPTH: f32 = 0.25;
+pub const STRINGER_DEPTH: f32 = sim::eye_clearance::STAIR_DEPTH as f32;
 pub const RAIL_THICKNESS: f32 = 0.045;
 pub const POST_SPACING: f32 = 1.5;
 

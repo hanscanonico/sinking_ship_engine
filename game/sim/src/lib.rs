@@ -39,6 +39,7 @@ pub mod crowd;
 pub mod currents;
 pub mod door_leaves;
 pub mod exact_math;
+pub mod eye_clearance;
 pub mod faces;
 pub mod fallen_funnels;
 pub mod falls;
