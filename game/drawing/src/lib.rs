@@ -148,6 +148,7 @@ pub mod sign_font;
 pub mod sinking_fx;
 pub mod skirt_hang;
 pub mod sound_cue;
+pub mod sprites;
 pub mod stair_fittings;
 pub mod steam_lines;
 pub mod stern_gear;

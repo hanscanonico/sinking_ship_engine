@@ -19,7 +19,7 @@
 //! splashes' own cap (`gash_fx::SPLASHES_LYING`, at most `WAKES_LYING` of it).
 //!
 //! The spray is the sinking's own water drops (`SpriteLook::Water`); the vapour is a puff of
-//! the smoke's sheet (`SpriteLook::Breath`), lit and hardly glowing. Both are `gash_fx::Sprite`s.
+//! the smoke's sheet (`SpriteLook::Breath`), lit and hardly glowing. Both are `sprites::Sprite`s.
 //!
 //! # Client glue
 //!
@@ -32,12 +32,13 @@
 use crate::axes;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
-use crate::gash_fx::{self, Sprite, SpriteLook, System, GRAVITY, SMOKE_FRAMES};
+use crate::gash_fx::{System, GRAVITY};
 use crate::maths::{lerp, linear, Draws};
 use crate::particles::{
     Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet,
 };
 use crate::seat_figure::SWIM_LINE;
+use crate::sprites::{self, wind, Sprite, SpriteLook, SMOKE_FRAMES};
 use glam::{Quat, Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::{PlayerAction, PlayerBody};
@@ -752,7 +753,7 @@ impl PeopleFx {
         let at = Vec3::new(body.hands[hand].x, body.surface(), body.hands[hand].z);
         let spread = STROKE_SPREAD + (STRUGGLE_SPREAD * struggle);
         for _ in 0..grains {
-            let way = gash_fx::spread(Vec3::Y, spread, &mut self.random);
+            let way = sprites::spread(Vec3::Y, spread, &mut self.random);
             let velocity = (way * (up * lerp(0.5, 1.0, self.next()))) + (body.velocity * 0.3);
             let off = Vec3::new(self.next() - 0.5, 0.0, self.next() - 0.5) * 0.16;
             let size = STROKE_DROP * lerp(0.6, 1.2, self.next()) * (1.0 + (0.4 * struggle));
@@ -796,7 +797,7 @@ impl PeopleFx {
             Held::Breath
         };
         for _ in 0..puffs {
-            let out = gash_fx::spread(body.breathes, 15.0, &mut self.random)
+            let out = sprites::spread(body.breathes, 15.0, &mut self.random)
                 * (BREATH_OUT * lerp(0.7, 1.1, self.next()) * (1.0 + (0.6 * hard)));
             let grain = Grain {
                 position: body.mouth + (self.jitter() * 0.015),
@@ -829,7 +830,7 @@ impl PeopleFx {
         for _ in 0..puffs {
             let grain = Grain {
                 position: at + (self.jitter() * 0.02),
-                velocity: gash_fx::spread(looking, 12.0, &mut self.random)
+                velocity: sprites::spread(looking, 12.0, &mut self.random)
                     * (0.25 * lerp(0.8, 1.1, self.next()))
                     - (up * 0.05),
                 size: OWN_PUFF * lerp(0.85, 1.15, self.next()),
@@ -867,18 +868,9 @@ impl PeopleFx {
             };
             let colour: Vec4 = linear(colour);
             for particle in system.particles() {
-                out.push(Sprite {
-                    at: particle.position,
-                    size: particle.size(settings),
-                    rotation: particle.rotation.to_radians(),
-                    colour,
-                    fade: particle.colour(settings).w,
-                    look,
-                    stretch: None,
-                    lying: None,
-                    frame: particle.frame(settings),
-                    inside,
-                });
+                out.push(Sprite::of(
+                    particle, settings, None, None, colour, look, inside,
+                ));
             }
         }
     }
@@ -930,8 +922,7 @@ fn settings(held: Held, seed: u64) -> Settings {
                 alpha: vec![(0.0, 0.0), (0.12, 1.0), (0.5, 0.55), (1.0, 0.0)],
             });
             breath.rotation_over_lifetime = Some((-0.5, 0.5));
-            breath.force_over_lifetime =
-                Some((gash_fx::wind() * BREATH_DRIFT) + (Vec3::Y * BREATH_RISE));
+            breath.force_over_lifetime = Some((wind() * BREATH_DRIFT) + (Vec3::Y * BREATH_RISE));
             breath.limit_velocity = Some(Limit {
                 limit: Amount::Constant(BREATH_SLOW),
                 dampen: 0.1,

@@ -1,7 +1,7 @@
 //! An engine-free particle system: the modules of Unity's `ParticleSystem` that `GashFx`
 //! configures, and no others, stepped by the match's clock. Unity's ran in its engine; here a
 //! system is data — its settings and its grains — and the client draws what `GashFx` makes of
-//! them (`gash_fx::Sprite`).
+//! them (`sprites::Sprite`).
 //!
 //! What it copies of Unity's modules, as `GashFx` set them up:
 //! - **Main**: simulation space (world, or a holder's own space: Unity's `Custom`), the most

@@ -21,40 +21,7 @@
 //! way round, so the way it names is the same (her right is `along × up`); where the sign
 //! could only pick one side of a spread symmetrical about it, it is left as it falls.
 //!
-//! # The `Sprite` contract
-//!
-//! Each frame `sprites` yields one `Sprite` a grain; `foam` yields the patches lying. A sprite
-//! is a card of `size` metres across at `at` (world): turned to the eye and by `rotation`
-//! radians about the line of sight, or — `stretch` given — a card `size` wide along that world
-//! vector (its full length, centred on `at`), turned about it to face the eye; or — `lying`
-//! given — a square lying flat in the plane whose normal that is, turned by `rotation` about
-//! it. `colour` is the system's material colour, linear, straight alpha (its alpha how strong
-//! that kind shows: HDRP's lit material took no colour from a particle). `fade` is what the
-//! system's colour-over-lifetime module asks of the grain's alpha now (1 where it has none):
-//! Unity's material ignored it, so the look it was tuned to is `colour` alone; multiply `fade`
-//! in to draw the fade the modules were written for. `frame` is the tile of the look's sheet it
-//! shows, for a look that plays one. `inside` is spray thrown inside her: give it no glow.
-//!
-//! Every look was Unity's `HDRP/Lit` (`Assets/Art/Materials/Spray.mat`, `Drops.mat`,
-//! `Puffs.mat`, copied per system): transparent, blend mode Alpha (shader premultiplied: source
-//! One, destination OneMinusSrcAlpha), no depth write, lit by the sky, the sun and her lamps
-//! (the rendering layers of both open air and inside: `LAYER_OPEN_AIR | LAYER_INSIDE`),
-//! receiving shadows, casting none, fogged, matte (smoothness 0.1, no metal), no normal map,
-//! single-sided, **no soft particles** (HDRP/Lit has none). On top of the light each glows
-//! `SpriteLook::glow` — a share of white on the screen whatever the exposure (Unity's emissive
-//! with exposure weight 0, not taken by the texture: add it before pre-exposure is undone, as
-//! `seat_charge`'s sparks are) — and none inside her. The texture's alpha times `colour.w`
-//! (times `fade`, if taken) is the card's coverage. Textures, under `assets/`:
-//! - `Water`, `Stream`, `Rain`, `Splinter`: `textures/drop/base_color.png` (a soft round drop);
-//! - `Mist`, `Churn`, `Steam`, `Soot`, `Breath`: `textures/smoke/trail.png`, a 4×4 sheet of the
-//!   funnel smoke's puff ageing, each tile fainter (`frame`, read across then down);
-//! - `Dust`, `Grit`, `Runnel`: `textures/smoke/base_color.png` (one puff).
-//!
-//! Unity sorted none of them; draw them back to front with the rest of the transparent pass.
-//!
-//! A `FoamPatch` is the sea's own foam (Unity's `WaterDecal`, a copy of her wash with no
-//! amplitude): an oriented rectangle on the sea, riding its waves, where the ocean draws its
-//! surface foam `surface` strong and its deep foam `deep` strong (each 0…1, Unity's dimmers).
+//! What it makes is drawn as `sprites::Sprite`s and `sprites::FoamPatch`es.
 //!
 //! # Client glue
 //!
@@ -81,10 +48,11 @@ use crate::fx_cue::{FxCue, Kind};
 use crate::gash_planner;
 use crate::maths::{lerp, linear, Draws};
 use crate::particles::{
-    Amount, Curve, Drawn, Gradient, Grain, Limit, Particle, ParticleSystem, Settings, Sheet, Space,
+    Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet, Space,
 };
 use crate::people_fx::Wake;
-use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
+use crate::sprites::{spread, wind, FoamPatch, Sprite, SpriteLook, SMOKE_FRAMES, SOOT_COLOUR};
+use glam::{Affine3A, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
 
 /// The most sheets, mists and stretches of foam one strike has (GashPlanner).
@@ -270,8 +238,8 @@ pub const SPLINTER_SIZE: f32 = 0.05;
 /// Steam: STEAM_RATE puffs a second at full, STEAM_PUFF across, rising STEAM_RISE metres a
 /// second, swelling to STEAM_GROWN times their size over STEAM_LIFE seconds — a quick white
 /// burst, gone as it spreads (#276). A belch: SOOT_PUFFS puffs at once, SOOT_PUFF across,
-/// thrown up SOOT_RISE a second, lasting SOOT_LIFE, swelling to SOOT_GROWN times; SOOT_COLOUR
-/// their coal smoke's grey-brown.
+/// thrown up SOOT_RISE a second, lasting SOOT_LIFE, swelling to SOOT_GROWN times, in
+/// `sprites::SOOT_COLOUR`.
 pub const STEAM_RATE: f32 = 22.0;
 pub const STEAM_PUFF: f32 = 1.3;
 pub const STEAM_RISE: f32 = 3.5;
@@ -284,10 +252,6 @@ pub const SOOT_RISE: f32 = 3.5;
 pub const SOOT_LIFE: f32 = 5.0;
 pub const SOOT_GROWN: f32 = 3.0;
 pub const SOOT_OPACITY: f32 = 0.3;
-pub const SOOT_COLOUR: Vec3 = Vec3::new(0.3, 0.27, 0.23);
-
-/// How much of its own colour soot gives off whatever the light, as spray glows white (#276).
-pub const SOOT_GLOW: f32 = 0.5;
 
 /// Steam inside her, off a boiler front as its fire goes out, in puffs STEAM_INSIDE the size of
 /// the open air's and rising as much slower: under 1.6 m, under a stokehold's height (#227).
@@ -305,185 +269,11 @@ pub const DEBRIS_PIECES: usize = 40;
 /// How much bigger a wisp of mist or churn is at its end than at its fullest.
 pub const MIST_SPREAD: f32 = 1.3;
 
-/// How brightly mist glows of the spray's own glow, and its cool grey (sRGB).
-pub const MIST_GLOW: f32 = 0.3;
+/// Mist's cool grey (sRGB).
 pub const MIST_COLOUR: Vec3 = Vec3::new(0.86, 0.9, 0.92);
 
-/// The spray's and the drops' own colour (their materials', sRGB), and how white each glows on
-/// the screen whatever the exposure (SceneAuthoring's SprayGlow and DropGlow).
+/// The spray's and the drops' own colour (their materials', sRGB).
 pub const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
-pub const SPRAY_GLOW: f32 = 0.22;
-
-/// What `SpriteLook::Scuff`'s picture is known by: not a file, it is baked at load.
-pub const SCUFF_PICTURE: &str = "baked:brawl_marks";
-pub const DROP_GLOW: f32 = 0.55;
-
-/// How white a breath's vapour glows whatever the exposure: hardly at all, lit as it is.
-pub const BREATH_GLOW: f32 = 0.02;
-
-/// The wind the smoke and spray drift in, in the sim's axes, as an acceleration (Unity's
-/// `StructureView.SmokeWind`, taken unit).
-pub const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
-
-/// The tiles along a side of the puffs' sheet (Unity's `StructureView.SmokeFrames`).
-pub const SMOKE_FRAMES: u32 = 4;
-
-/// The wind, unit.
-pub fn wind() -> Vec3 {
-    SMOKE_WIND.normalize()
-}
-
-/// How a sprite is drawn: which picture and how it shines (see the module header).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SpriteLook {
-    /// White water thrown up: a round drop.
-    Water,
-    /// The sea jetting in: a drop streaked along its flight.
-    Stream,
-    /// The plunge's spray raining before the eye: a thin streak.
-    Rain,
-    /// Spray mist and the churn over foam: a puff ageing through the sheet.
-    Mist,
-    Churn,
-    /// Steam off a vent: a puff ageing through the sheet.
-    Steam,
-    /// Soot belched from her funnel: a puff ageing through the sheet.
-    Soot,
-    /// A landing's dust: a flat-coloured puff.
-    Dust,
-    /// Splinters: a flat-coloured drop.
-    Splinter,
-    /// The grit blowing past the eye: a flat-coloured puff.
-    Grit,
-    /// Water streaming down the planks: a puff lying flat on them.
-    Runnel,
-    /// A breath's vapour in the cold (`people_fx`): a puff ageing through the sheet.
-    Breath,
-    /// A charge's spark or speed line (`seat_charge`): a drop streaked along its flight,
-    /// glowing in its own colour (its glow is the client's, from the grain's colour).
-    Spark,
-    /// A bracing body's scuffs on the deck (`brawl_marks`): lying on the planks, its picture
-    /// baked at load (`brawl_marks::picture`) rather than read from a file.
-    Scuff,
-}
-
-/// How a look blends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Blend {
-    /// Over what is behind it by its alpha (premultiplied in the shader).
-    Alpha,
-    /// Added to what is behind it.
-    Additive,
-}
-
-impl SpriteLook {
-    /// Its picture, under `assets/`.
-    pub fn texture(self) -> &'static str {
-        match self {
-            SpriteLook::Water
-            | SpriteLook::Stream
-            | SpriteLook::Rain
-            | SpriteLook::Splinter
-            | SpriteLook::Spark => "textures/drop/base_color.png",
-            SpriteLook::Scuff => SCUFF_PICTURE,
-            SpriteLook::Mist
-            | SpriteLook::Churn
-            | SpriteLook::Steam
-            | SpriteLook::Soot
-            | SpriteLook::Breath => "textures/smoke/trail.png",
-            SpriteLook::Dust | SpriteLook::Grit | SpriteLook::Runnel => {
-                "textures/smoke/base_color.png"
-            }
-        }
-    }
-
-    /// Its picture's tiles across and down, for a look that ages through a sheet.
-    pub fn sheet(self) -> Option<(u32, u32)> {
-        matches!(
-            self,
-            SpriteLook::Mist
-                | SpriteLook::Churn
-                | SpriteLook::Steam
-                | SpriteLook::Soot
-                | SpriteLook::Breath
-        )
-        .then_some((SMOKE_FRAMES, SMOKE_FRAMES))
-    }
-
-    /// Every look was HDRP/Lit transparent, blend mode Alpha.
-    pub fn blend(self) -> Blend {
-        Blend::Alpha
-    }
-
-    /// Lit by the sky, the sun and her lamps: every look.
-    pub fn lit(self) -> bool {
-        true
-    }
-
-    /// Faded where it meets what is behind it: none was (HDRP/Lit has no soft particles).
-    pub fn soft(self) -> bool {
-        false
-    }
-
-    /// How it glows on the screen whatever the exposure, linear, as a share of white; none
-    /// inside her (her lamps light it, nothing else).
-    pub fn glow(self, inside: bool) -> Vec3 {
-        if inside {
-            return Vec3::ZERO;
-        }
-
-        match self {
-            SpriteLook::Water | SpriteLook::Stream | SpriteLook::Rain => Vec3::splat(DROP_GLOW),
-            SpriteLook::Mist | SpriteLook::Churn => Vec3::splat(SPRAY_GLOW * MIST_GLOW),
-            SpriteLook::Steam => Vec3::splat(SPRAY_GLOW),
-            SpriteLook::Soot => SOOT_COLOUR * SOOT_GLOW,
-            SpriteLook::Breath => Vec3::splat(BREATH_GLOW),
-            SpriteLook::Dust
-            | SpriteLook::Splinter
-            | SpriteLook::Grit
-            | SpriteLook::Runnel
-            | SpriteLook::Spark
-            | SpriteLook::Scuff => Vec3::ZERO,
-        }
-    }
-}
-
-/// A grain as the renderer draws it (see the module header).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sprite {
-    /// World.
-    pub at: Vec3,
-    /// Metres across.
-    pub size: f32,
-    /// Radians about the line of sight (or the normal it lies on).
-    pub rotation: f32,
-    /// Linear, straight alpha.
-    pub colour: Vec4,
-    /// What its colour-over-lifetime module asks of its alpha now (not in `colour`).
-    pub fade: f32,
-    pub look: SpriteLook,
-    /// World: drawn stretched along this, its whole length.
-    pub stretch: Option<Vec3>,
-    /// World, unit: drawn lying flat in the plane of this normal.
-    pub lying: Option<Vec3>,
-    /// The tile of its look's sheet.
-    pub frame: Option<u32>,
-    pub inside: bool,
-}
-
-/// A patch of foam lying on the sea (Unity's `WaterDecal`): its middle on the sea's mean plane
-/// (world, y 0), its way along and across (world, unit, level), how big across and along, and
-/// how strong its surface and deep foam are, 0…1.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FoamPatch {
-    pub middle: Vec3,
-    pub along: Vec3,
-    pub across: Vec3,
-    /// Across (x) and along (y), in metres.
-    pub size: Vec2,
-    pub surface: f32,
-    pub deep: f32,
-}
 
 /// Its particle systems, by the names Unity's had.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -1149,52 +939,16 @@ impl GashFx {
                 }
             });
             for particle in system.particles() {
-                out.push(self.sprite(which, settings, particle, colour, lying, held));
+                out.push(Sprite::of(
+                    particle,
+                    settings,
+                    held.then_some(&self.runnel_to_world),
+                    lying,
+                    colour,
+                    which.look(),
+                    which.inside(),
+                ));
             }
-        }
-    }
-
-    fn sprite(
-        &self,
-        which: System,
-        settings: &Settings,
-        particle: &Particle,
-        colour: Vec4,
-        lying: Option<Vec3>,
-        held: bool,
-    ) -> Sprite {
-        let (at, velocity) = if held {
-            (
-                self.runnel_to_world.transform_point3(particle.position),
-                self.runnel_to_world.transform_vector3(particle.velocity),
-            )
-        } else {
-            (particle.position, particle.velocity)
-        };
-        let size = particle.size(settings);
-        let stretch = match settings.drawn {
-            Drawn::Stretch {
-                velocity_scale,
-                length_scale,
-            } => {
-                let speed = velocity.length();
-                (speed > 0.0).then(|| {
-                    velocity * (((size * length_scale) + (speed * velocity_scale)) / speed)
-                })
-            }
-            _ => None,
-        };
-        Sprite {
-            at,
-            size,
-            rotation: particle.rotation.to_radians(),
-            colour,
-            fade: particle.colour(settings).w,
-            look: which.look(),
-            stretch,
-            lying,
-            frame: particle.frame(settings),
-            inside: which.inside(),
         }
     }
 
@@ -1897,23 +1651,6 @@ pub fn level(way: Vec3) -> Vec3 {
     } else {
         axes::BOW
     }
-}
-
-/// A way within so many degrees of another, unit, drawn from a stream: turned off it by up to
-/// that much, then round it by any amount.
-pub fn spread(way: Vec3, degrees: f32, draws: &mut Draws) -> Vec3 {
-    let around = draws.share() * 360.0;
-    let off = draws.share() * degrees;
-    let side = way.cross(axes::STARBOARD);
-    let side = if side.length_squared() > 1e-4 {
-        side.normalize()
-    } else {
-        axes::BOW
-    };
-    let axis = way.normalize_or(axes::BOW);
-    let turn = Quat::from_axis_angle(axis, around.to_radians())
-        * Quat::from_axis_angle(side, off.to_radians());
-    (turn * way).normalize_or_zero()
 }
 
 /// Unity's `Mathf.RoundToInt`: halves to even; never below none.

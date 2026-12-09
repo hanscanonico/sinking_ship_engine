@@ -391,7 +391,7 @@ impl Arms {
 
     /// The sparks off its fists while a charge is held, flying away from the eye (Unity's
     /// `SeatCharge`, own), as the crowd's are drawn.
-    pub fn grains(&self, out: &mut Vec<drawing::gash_fx::Sprite>) {
+    pub fn grains(&self, out: &mut Vec<drawing::sprites::Sprite>) {
         if let Some((holder, inside)) = self.held {
             people::charge_sprites(self.arms.charge(), holder, inside, out);
         }

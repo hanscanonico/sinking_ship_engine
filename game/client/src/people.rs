@@ -45,11 +45,11 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
-use drawing::gash_fx::{Sprite, SpriteLook};
 use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{PosedParts, SeatFigures};
 use drawing::seat_place;
+use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
     self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,

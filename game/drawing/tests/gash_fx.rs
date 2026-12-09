@@ -7,9 +7,10 @@
 mod sinking_common;
 
 use drawing::fx_cue::{FxCue, Kind};
-use drawing::gash_fx::{self as fx, GashFx, Holder, Sprite, SpriteLook, System};
+use drawing::gash_fx::{self as fx, GashFx, Holder, System};
 use drawing::gash_planner::{self as gash, GashPlanner};
 use drawing::particles::{Drawn, Grain, Space};
+use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Affine3A, Quat, Vec3};
 use sim::vec3::Vec3 as SimVec3;
 use sinking_common::sim;
@@ -379,10 +380,11 @@ fn runnels_keep_to_their_deck_as_she_moves() {
 /// white burst (#276).
 #[test]
 fn soot_is_grey_brown_and_steam_a_quick_burst() {
-    let grey =
-        (0.299 * fx::SOOT_COLOUR.x) + (0.587 * fx::SOOT_COLOUR.y) + (0.114 * fx::SOOT_COLOUR.z);
+    let grey = (0.299 * drawing::sprites::SOOT_COLOUR.x)
+        + (0.587 * drawing::sprites::SOOT_COLOUR.y)
+        + (0.114 * drawing::sprites::SOOT_COLOUR.z);
     assert!(grey > 0.2, "a belch of soot drawn as a black ball");
-    const { assert!(fx::SOOT_GLOW > 0.0) };
+    const { assert!(drawing::sprites::SOOT_GLOW > 0.0) };
     const { assert!(fx::STEAM_LIFE <= 2.0, "steam that hangs as a puff") };
     const { assert!(fx::STEAM_GROWN >= 4.0, "steam that does not spread") };
 }
