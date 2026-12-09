@@ -235,6 +235,7 @@ impl SinkingWater {
     }
 
     /// Whether a build is wanted and none has come back yet (a shot waits for it).
+    #[cfg(feature = "dev")]
     pub fn waiting(&self) -> bool {
         self.made == 0 && self.has.iter().any(|&has| has) && !self.drawn.is_empty()
     }

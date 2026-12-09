@@ -1,0 +1,456 @@
+//! The game's command line, read strictly (ADR 0057): every flag known, its value after it or
+//! after `=`, typed; anything else an error naming it, with the [`usage`]. The developer's
+//! flags exist only in a build with `dev`.
+
+use std::collections::BTreeMap;
+use std::path::PathBuf;
+
+use drawing::dusk::TimeOfDay;
+
+/// How many values a flag takes.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Takes {
+    Nothing,
+    One,
+    Two,
+}
+
+/// A flag: its name, what it takes (as the usage names it), whether only a dev build knows it,
+/// and what it does.
+struct Flag {
+    name: &'static str,
+    takes: Takes,
+    shown: &'static str,
+    dev: bool,
+    does: &'static str,
+}
+
+const fn flag(
+    name: &'static str,
+    takes: Takes,
+    shown: &'static str,
+    dev: bool,
+    does: &'static str,
+) -> Flag {
+    Flag {
+        name,
+        takes,
+        shown,
+        dev,
+        does,
+    }
+}
+
+use Takes::{Nothing, One, Two};
+
+const FLAGS: &[Flag] = &[
+    flag("--help", Nothing, "", false, "this, and nothing else"),
+    flag(
+        "--play",
+        Nothing,
+        "",
+        false,
+        "straight into a match, past the menu",
+    ),
+    flag(
+        "--ship",
+        One,
+        "NAME",
+        false,
+        "the ship (data/ships; titanic)",
+    ),
+    flag("--seed", One, "N", false, "the match's seed (1701)"),
+    flag(
+        "--seats",
+        One,
+        "N",
+        false,
+        "seats, 8 or her most; past her most, a crowd",
+    ),
+    flag(
+        "--time",
+        One,
+        "afternoon|dusk|night",
+        false,
+        "the time of day, over the settings'",
+    ),
+    flag(
+        "--sun",
+        One,
+        "DEG",
+        false,
+        "the sun's height, over the time of day's",
+    ),
+    flag("--replay", One, "FILE", false, "watch a replay"),
+    flag(
+        "--at",
+        One,
+        "MM:SS[.s]",
+        false,
+        "the replay opened at this moment, paused",
+    ),
+    flag(
+        "--seat",
+        One,
+        "N",
+        false,
+        "whose eyes the replay (or a shot) is seen through",
+    ),
+    flag(
+        "--settings",
+        One,
+        "DIR",
+        false,
+        "the settings kept in DIR, not the player's",
+    ),
+    flag(
+        "--frames",
+        One,
+        "N",
+        false,
+        "quit after N frames (a timed run)",
+    ),
+    flag(
+        "--bake",
+        Nothing,
+        "",
+        false,
+        "fill the asset cache and quit, no window",
+    ),
+    flag(
+        "--shot",
+        One,
+        "PATH",
+        true,
+        "one frame drawn off screen into a PNG, and quit",
+    ),
+    flag(
+        "--ticks",
+        One,
+        "N",
+        true,
+        "the shot after N ticks of the match",
+    ),
+    flag(
+        "--outside",
+        Nothing,
+        "",
+        true,
+        "the shot from off her starboard quarter",
+    ),
+    flag(
+        "--room",
+        One,
+        "NAME",
+        true,
+        "the shot inside the first room named like NAME",
+    ),
+    flag("--near", One, "SEAT", true, "the shot close to a seat"),
+    flag(
+        "--spray",
+        Nothing,
+        "",
+        true,
+        "the shot shows the spray's sampler",
+    ),
+    flag("--grab", Two, "N PATH", true, "frame N saved to PATH"),
+    flag(
+        "--drive",
+        One,
+        "SCRIPT",
+        true,
+        "a playtest: a script file, or commands",
+    ),
+    flag(
+        "--autopilot",
+        Nothing,
+        "",
+        true,
+        "a playtest: a bot plays your seat",
+    ),
+    flag("--menu", Nothing, "", true, "a playtest starts at the menu"),
+    flag(
+        "--log",
+        One,
+        "FILE",
+        true,
+        "a playtest's log (playtest-out/log.jsonl; - stdout)",
+    ),
+    flag(
+        "--quit-after",
+        One,
+        "S",
+        true,
+        "a playtest quits after S seconds of match",
+    ),
+    flag("--speed", One, "X", true, "the match at X times its pace"),
+];
+
+/// The flags this build knows.
+fn known() -> impl Iterator<Item = &'static Flag> {
+    FLAGS.iter().filter(|f| cfg!(feature = "dev") || !f.dev)
+}
+
+/// How the game is started, as the usage says it.
+pub fn usage() -> String {
+    let mut text = String::from("last_one_dry [FLAGS]\n\n");
+    for flag in known() {
+        let head = format!("{} {}", flag.name, flag.shown);
+        text.push_str(&format!("  {head:<34}{}\n", flag.does));
+    }
+    text.push_str("\nA value goes after its flag or after an equals sign: --seed 7, --seed=7.\n");
+    text
+}
+
+/// The command line, read.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Args {
+    pub help: bool,
+    pub bake: bool,
+    pub play: bool,
+    pub ship: Option<String>,
+    pub seed: Option<u64>,
+    pub seats: Option<usize>,
+    pub time: Option<TimeOfDay>,
+    pub sun: Option<f32>,
+    pub replay: Option<PathBuf>,
+    /// `--at`, in seconds.
+    pub at: Option<f64>,
+    pub seat: Option<usize>,
+    pub settings: Option<PathBuf>,
+    pub frames: Option<u64>,
+    pub shot: Option<String>,
+    pub ticks: Option<i32>,
+    pub outside: bool,
+    pub room: Option<String>,
+    pub near: Option<usize>,
+    pub spray: bool,
+    pub grab: Option<(u64, String)>,
+    pub drive: Option<String>,
+    pub autopilot: bool,
+    pub menu: bool,
+    pub log: Option<String>,
+    pub quit_after: Option<f64>,
+    pub speed: Option<f64>,
+}
+
+/// A value read as a type, or why not.
+fn read<T: std::str::FromStr>(name: &str, value: &str, what: &str) -> Result<T, String> {
+    value
+        .trim()
+        .parse()
+        .map_err(|_| format!("{name} takes {what}, not \"{value}\""))
+}
+
+/// `MM:SS[.s]`, `H:MM:SS` or seconds, as seconds.
+fn clock(value: &str) -> Result<f64, String> {
+    let fine = value
+        .split(':')
+        .all(|part| part.trim().parse::<f64>().is_ok_and(|n| n >= 0.0));
+    if !fine {
+        return Err(format!("--at takes a moment as MM:SS[.s], not \"{value}\""));
+    }
+    Ok(sim::match_args::MatchArgs::clock_seconds(value))
+}
+
+impl Args {
+    /// The arguments after the program's name.
+    pub fn parse<S: AsRef<str>>(args: &[S]) -> Result<Args, String> {
+        let mut given: BTreeMap<&'static str, Vec<String>> = BTreeMap::new();
+        let mut at = 0;
+        while at < args.len() {
+            let arg = args[at].as_ref();
+            at += 1;
+            let (name, inline) = match arg.split_once('=') {
+                Some((name, value)) if name.starts_with("--") => (name, Some(value.to_string())),
+                _ => (arg, None),
+            };
+            let Some(flag) = known().find(|f| f.name == name) else {
+                return Err(if name.starts_with("--") {
+                    format!("{name} is no flag of the game's")
+                } else {
+                    format!("\"{arg}\" is no flag (they start with --)")
+                });
+            };
+            let wanted = match flag.takes {
+                Nothing => 0,
+                One => 1,
+                Two => 2,
+            };
+            if wanted == 0 && inline.is_some() {
+                return Err(format!("{name} takes no value"));
+            }
+            let mut values: Vec<String> = inline.into_iter().collect();
+            while values.len() < wanted {
+                match args.get(at).map(AsRef::as_ref) {
+                    Some(next) if !next.starts_with("--") => {
+                        values.push(next.to_string());
+                        at += 1;
+                    }
+                    _ => return Err(format!("{name} needs {}", flag.shown)),
+                }
+            }
+            if given.insert(flag.name, values).is_some() {
+                return Err(format!("{name} is given twice"));
+            }
+        }
+        Args::of(&given)
+    }
+
+    fn of(given: &BTreeMap<&'static str, Vec<String>>) -> Result<Args, String> {
+        let on = |name: &str| given.contains_key(name);
+        let one = |name: &str| given.get(name).map(|v| v[0].clone());
+        let whole = |name: &str| one(name).map(|v| read::<u64>(name, &v, "a whole number"));
+        let number = |name: &str| one(name).map(|v| read::<f64>(name, &v, "a number"));
+        let seats = whole("--seats").transpose()?;
+        if seats == Some(0) {
+            return Err("--seats takes 1 or more".into());
+        }
+        let speed = number("--speed").transpose()?;
+        if speed.is_some_and(|s| s <= 0.0 || !s.is_finite()) {
+            return Err("--speed takes a pace over 0".into());
+        }
+        let time = one("--time")
+            .map(|v| {
+                drawing::dusk::parse(Some(&v))
+                    .ok_or_else(|| format!("--time takes afternoon, dusk or night, not \"{v}\""))
+            })
+            .transpose()?;
+        let grab = match given.get("--grab") {
+            Some(v) => Some((
+                read::<u64>("--grab", &v[0], "a frame number")?,
+                v[1].clone(),
+            )),
+            None => None,
+        };
+        let parsed = Args {
+            help: on("--help"),
+            bake: on("--bake"),
+            play: on("--play"),
+            ship: one("--ship"),
+            seed: whole("--seed").transpose()?,
+            seats: seats.map(|n| n as usize),
+            time,
+            sun: number("--sun").transpose()?.map(|n| n as f32),
+            replay: one("--replay").map(PathBuf::from),
+            at: one("--at").map(|v| clock(&v)).transpose()?,
+            seat: whole("--seat").transpose()?.map(|n| n as usize),
+            settings: one("--settings").map(PathBuf::from),
+            frames: one("--frames")
+                .map(|v| read::<u64>("--frames", &v, "a whole number"))
+                .transpose()?,
+            shot: one("--shot"),
+            ticks: one("--ticks")
+                .map(|v| read::<i32>("--ticks", &v, "a whole number"))
+                .transpose()?,
+            outside: on("--outside"),
+            room: one("--room"),
+            near: whole("--near").transpose()?.map(|n| n as usize),
+            spray: on("--spray"),
+            grab,
+            drive: one("--drive"),
+            autopilot: on("--autopilot"),
+            menu: on("--menu"),
+            log: one("--log"),
+            quit_after: number("--quit-after").transpose()?,
+            speed,
+        };
+        if parsed.at.is_some() && parsed.replay.is_none() {
+            return Err("--at is a moment of a replay: give --replay FILE too".into());
+        }
+        Ok(parsed)
+    }
+
+    /// A playtest drives the run (`--drive`, `--autopilot`).
+    pub fn playtest(&self) -> bool {
+        self.drive.is_some() || self.autopilot
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn parsed(line: &str) -> Result<Args, String> {
+        let args: Vec<&str> = line.split_whitespace().collect();
+        Args::parse(&args)
+    }
+
+    #[test]
+    fn a_value_goes_after_its_flag_or_after_an_equals_sign() {
+        let spaced = parsed("--ship steamer --seed 7 --seats 6 --time night").unwrap();
+        let equals = parsed("--ship=steamer --seed=7 --seats=6 --time=night").unwrap();
+        assert_eq!(spaced, equals);
+        assert_eq!(spaced.ship.as_deref(), Some("steamer"));
+        assert_eq!(spaced.seed, Some(7));
+        assert_eq!(spaced.seats, Some(6));
+        assert_eq!(spaced.time, Some(TimeOfDay::Night));
+        assert_eq!(parsed("").unwrap(), Args::default());
+    }
+
+    #[test]
+    fn what_is_wrong_is_said_by_name() {
+        let wrong = |line: &str| parsed(line).unwrap_err();
+        assert!(wrong("--sed 7").contains("--sed is no flag"));
+        assert!(wrong("titanic").contains("no flag"));
+        assert!(wrong("--seed seven").contains("--seed takes a whole number"));
+        assert!(wrong("--seed").contains("--seed needs N"));
+        assert!(wrong("--ship --play").contains("--ship needs NAME"));
+        assert!(wrong("--play=1").contains("takes no value"));
+        assert!(wrong("--time noon").contains("afternoon, dusk or night"));
+        assert!(wrong("--seats 0").contains("1 or more"));
+        assert!(wrong("--seed 1 --seed 2").contains("twice"));
+        assert!(wrong("--at 1:00").contains("--replay"));
+        assert!(wrong("--replay a.replay --at 1:x").contains("MM:SS"));
+    }
+
+    #[test]
+    fn a_replay_opens_at_a_moment() {
+        let args = parsed("--replay C:/r.replay --at 01:01.5 --seat 3").unwrap();
+        assert_eq!(args.at, Some(61.5));
+        assert_eq!(args.seat, Some(3));
+        assert_eq!(args.replay, Some(PathBuf::from("C:/r.replay")));
+    }
+
+    #[test]
+    fn the_usage_names_every_flag_this_build_knows() {
+        let usage = usage();
+        for flag in known() {
+            assert!(usage.contains(flag.name), "{}", flag.name);
+        }
+        assert_eq!(usage.contains("--drive"), cfg!(feature = "dev"));
+    }
+
+    /// Every flag the repository's scripts and documents give the game is one it reads.
+    #[cfg(feature = "dev")]
+    #[test]
+    fn the_flags_the_scripts_and_docs_use_are_read() {
+        let lines = [
+            "--drive scripts/playtests/walkabout.txt",
+            "--autopilot --drive scripts/playtests/autopilot.txt --speed 3 --log - --quit-after 60",
+            "--menu --drive scripts/playtests/flow.txt --autopilot --speed 4 --ship tug --seed 7 --seats 6",
+            "--replay F.replay --at 01:01.5 --seat 0 --drive wait",
+            "--shot a.png --ship titanic --ticks 200 --room engine --near 3 --outside",
+            "--shot a.png --ticks 9000 --outside --time=night --sun 4 --spray",
+            "--play --frames 600 --seats 128",
+            "--settings playtest-out/s --grab 30 a.png",
+            "--bake",
+        ];
+        for line in lines {
+            parsed(line).unwrap_or_else(|why| panic!("{line}: {why}"));
+        }
+    }
+
+    #[test]
+    fn a_playtests_inline_script_is_one_value() {
+        let args = Args::parse(&["--drive", "move 0 -1; wait 3; shot a.png; quit"]);
+        if cfg!(feature = "dev") {
+            assert_eq!(
+                args.unwrap().drive.as_deref(),
+                Some("move 0 -1; wait 3; shot a.png; quit")
+            );
+        } else {
+            assert!(args.unwrap_err().contains("--drive is no flag"));
+        }
+    }
+}

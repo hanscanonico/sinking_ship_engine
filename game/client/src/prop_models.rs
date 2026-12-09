@@ -10,7 +10,7 @@
 //! item of each of its part's shared meshes (`KitGpu::mesh`), placed afresh every frame for the
 //! cost of a matrix: `ship_drawing::props` hands each modelled prop to [`items`].
 
-// Hooked into the game by the lead (main.rs); until then only the tests read all of it.
+// Ported and tested, not drawn yet: her props are `ship_drawing::props`' boxes till wired.
 #![allow(dead_code)]
 
 use crate::fitted::layers;

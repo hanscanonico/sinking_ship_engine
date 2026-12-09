@@ -329,6 +329,7 @@ impl SinkingGpu {
 
     /// A piece of her body or a deck uploaded, while any wait.
     /// Whether built bodies or decks wait to be uploaded.
+    #[cfg(feature = "dev")]
     pub fn uploading(&self) -> bool {
         self.waiting.is_some() || self.piece_up.is_some()
     }

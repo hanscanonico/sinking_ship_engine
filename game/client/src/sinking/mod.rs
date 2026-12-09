@@ -201,7 +201,7 @@ impl SinkingView {
     pub fn new(r: &mut Renderer, config: &Arc<MatchConfig>, paints: Vec<MaterialHandle>) -> Self {
         let bergs = plan::read_bergs(&crate::kit::models_dir());
         if bergs.is_none() {
-            eprintln!("sinking: no icebergs.glb, no iceberg drawn");
+            log::warn!("sinking: no icebergs.glb, no iceberg drawn");
         }
         SinkingView {
             show: SinkingShow::new(config, bergs),
@@ -226,6 +226,7 @@ impl SinkingView {
 
     /// Whether her pieces' bodies, or the berg, are still being built or uploaded (a shot waits
     /// for them).
+    #[cfg(feature = "dev")]
     pub fn settling(&self) -> bool {
         self.building.is_some()
             || self.berg.is_some()
@@ -301,7 +302,7 @@ impl SinkingView {
         lights.extend(water.pocket_light());
         let t5 = t0.elapsed();
         if t5.as_secs_f64() > 0.02 && std::env::var_os("PROFILE").is_some() {
-            eprintln!(
+            log::info!(
                 "sinking frame: show {t1:?}, plan {:?}, upload {:?}, rents {:?}, items+water {:?}",
                 t2 - t1,
                 t3 - t2,

@@ -155,6 +155,7 @@ impl FarFittings {
     }
 
     /// Cells held, and how many are undrawn now.
+    #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.cull.count(), self.cull.culled())
     }
