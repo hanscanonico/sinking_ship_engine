@@ -56,10 +56,10 @@ const PARTS: [&str; 10] = [
 
 /// Each wall fitting's reach along its wall either side of its pivot, as made
 /// (tools/models/cabins.py): a washstand's towel rail on its right.
-pub const WASH_LEFT: f64 = 0.3;
+pub const WASH_LEFT: f64 = 0.31;
 pub const WASH_RIGHT: f64 = 0.5;
 pub const LOCKER_HALF: f64 = 0.32;
-pub const COAT_HALF: f64 = 0.25;
+pub const COAT_HALF: f64 = 0.28;
 pub const RACK_HALF: f64 = 0.55;
 pub const RACK_TOP: f64 = 2.27;
 pub const PICTURE_HALF: f64 = 0.15;

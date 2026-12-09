@@ -140,8 +140,8 @@ pub const SACK_TOP: f64 = 0.46;
 
 /// The wheel's stand's half width and its top, the chart case's half width and top; a voice
 /// pipe's mouth's height.
-pub const WHEEL_HALF: f64 = 0.7;
-pub const WHEEL_TOP: f64 = 1.42;
+pub const WHEEL_HALF: f64 = 0.77;
+pub const WHEEL_TOP: f64 = 1.48;
 pub const CASE_HALF: f64 = 0.52;
 pub const CASE_TOP: f64 = 1.76;
 pub const PIPE_MOUTH: f64 = 1.5;
