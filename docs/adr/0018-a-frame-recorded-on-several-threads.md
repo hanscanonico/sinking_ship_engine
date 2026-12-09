@@ -1,6 +1,6 @@
 # 0018 — A frame's passes recorded on several threads
 
-Status: accepted (2026-12-06); revised by 0036
+Status: accepted (2026-12-06); revised by 0036, 0063
 
 ## Context
 

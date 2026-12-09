@@ -1,37 +1,25 @@
-//! Material models for people (ADR 0039): how a material's light is worked out where the
-//! standard metallic-roughness GGX draws skin as rubber, hair as a helmet and cloth as paint.
-//! A material picks one ([`Shading`], `MaterialDesc::shading`); shading_models.wgsl lights it.
-//! The models' shapes and strengths are the named constants at the top of that file; what
-//! differs from one material to another (a cloth's sheen, an eye's iris) rides in its uniform.
+//! Material models for people (ADR 0039), where metallic-roughness GGX draws skin as rubber,
+//! hair as a helmet and cloth as paint. shading_models.wgsl lights them, its constants the
+//! models' shapes; what differs per material (a cloth's sheen, an eye's iris) is in its uniform.
 
 use glam::Vec2;
 
-/// How a material is lit (ADR 0039). Standard by default; the others cost only their own
-/// pixels. On a see-through surface it is ignored.
-///
-/// - **Skin**: pre-integrated diffuse (Penner): the light wraps further round a curved or
-///   thin part, red furthest, so the terminator is warm and soft; light through thin parts
-///   (ears, fingers, the nose) from behind, red; two GGX lobes (rough 0.35 and 0.6) over an F0
-///   of 0.028; and pores in its normal up close. Its mesh may carry how thin it is at each
-///   corner in its tangent's w: 2 plus 0 (thick) to 1 (thin); a tangent's w under 1.5 is
-///   read as thick. Its base colour is kept as it is (the skin's tone).
-/// - **Hair**: two highlights along the strand (Kajiya–Kay, as Scheuermann shifted them): a
-///   white one tilted toward the root and a broader one in the hair's colour toward the tip;
-///   light wrapped through it; its edges dithered about its alpha cutoff. Its mesh carries the
-///   strand's way, root to tip, in its tangent and, in its tangent's w, 2 plus how near the
-///   root it is (1 at the root, 0 at the tip), the root darker; a tangent's w under 1.5 has the
-///   strand run down the surface and no root.
-/// - **Cloth**: [`Cloth`]: a sheen at grazing angles (Charlie, Estevez and Kulla's, as HDRP's
-///   fabric), a wrapped diffuse and as much of the GGX gloss as the weave has.
-/// - **Eye**: [`Eye`]: a wet cornea's sharp highlight and mirror over the eye, and a dark
-///   limbal ring round each iris.
+/// How a material is lit (ADR 0039); the non-standard models cost only their own pixels.
+/// Ignored on see-through surfaces.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Shading {
+    /// Metallic-roughness GGX.
     #[default]
     Standard,
+    /// Pre-integrated diffuse (Penner), red light through thin parts, two GGX lobes, pores.
+    /// Thinness in the tangent's w: 2 plus 0 (thick) to 1 (thin); under 1.5 reads as thick.
     Skin,
+    /// Kajiya–Kay's two shifted highlights, dithered edges. Tangent: the strand, root to tip;
+    /// its w 2 plus nearness to the root (1 root, 0 tip); under 1.5, no root.
     Hair,
+    /// A Charlie sheen (Estevez and Kulla) at grazing angles, wrapped diffuse, some GGX gloss.
     Cloth(Cloth),
+    /// A wet cornea's highlight and mirror, and a dark limbal ring round the iris.
     Eye(Eye),
 }
 

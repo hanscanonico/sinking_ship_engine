@@ -16,6 +16,7 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
+    let flags = desc.flags;
     let instance = wgpu::Instance::new(desc);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         ..Default::default()
@@ -34,6 +35,7 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     .expect("the noop device");
     GpuContext {
         instance,
+        flags,
         adapter,
         device,
         queue,
@@ -45,9 +47,14 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     }
 }
 
+/// The pool the renderer works on: the machine's threads, as a game's frame pool.
+fn frame_pool() -> std::sync::Arc<JobPool> {
+    shoal_render::pool_per_core()
+}
+
 #[test]
 fn a_frame_is_recorded_against_every_layout() {
-    let mut r = Renderer::new(noop_context(), 320, 180);
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let cube = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
     let paint = r.add_material(&MaterialDesc {
@@ -156,18 +163,112 @@ fn a_frame_is_recorded_against_every_layout() {
     }
 }
 
-/// The GPU timed (ADR 0050): every pass's `timestamp_writes`, every step's stamps on its
-/// encoder and every part's inside its pass are checked by wgpu as a GPU's would be, over frames
-/// with every pass (cube faces, the sea, the transparent pass, TAA and FXAA, a room probe's
-/// refresh), the runs cut finely so passes are split. The noop backend's stamps read 0, so no
-/// times come of them. A device without the features times nothing, and draws the same.
+/// The scene drawn at a share of the window's size and brought up to it (ADR 0063): the frames
+/// and the captures are the window's size whatever the scale, with TAA, FXAA and none, across a
+/// resize, and back at 1 the scene is the window's own again.
+#[test]
+fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
+    let config = RendererConfig {
+        render_scale: 0.5,
+        ..Default::default()
+    };
+    let mut r = Renderer::with_config(noop_context(), 320, 180, frame_pool(), &config);
+    assert_eq!((r.size(), r.scene_size()), ((320, 180), (160, 90)));
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    for (k, aa) in [Antialias::Taa, Antialias::Fxaa, Antialias::Off]
+        .into_iter()
+        .enumerate()
+    {
+        r.antialias = aa;
+        r.bench_frame(&items, &cam, &light);
+        let (w, h, _, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), r.size(), "{aa:?}");
+        if k == 1 {
+            r.resize(250, 140);
+            assert_eq!(r.scene_size(), (125, 70));
+            r.set_render_scale(0.3);
+            assert_eq!(r.scene_size(), (75, 42));
+        }
+    }
+    assert_eq!(r.size(), (250, 140));
+    r.set_render_scale(1.0);
+    assert_eq!(r.scene_size(), r.size());
+    r.capture(&items, &cam, &light);
+}
+
+/// A scene drawn at a share of an odd window's size makes nothing again frame to frame: its
+/// targets and the frame's group are made once for a size and a scale, whatever the rounding.
+#[test]
+fn a_scaled_scene_is_not_made_again_every_frame() {
+    let mut r = Renderer::new(noop_context(), 1601, 899, frame_pool());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    for (size, scale) in [((1601, 899), 0.75), ((1601, 899), 0.6), ((1366, 767), 0.9)] {
+        r.resize(size.0, size.1);
+        r.set_render_scale(scale);
+        r.bench_frame(&items, &cam, &light);
+        let made = r.remade();
+        for _ in 0..8 {
+            r.set_render_scale(scale);
+            r.resize(size.0, size.1);
+            r.bench_frame(&items, &cam, &light);
+        }
+        assert_eq!(r.remade(), made, "{size:?} at {scale}");
+    }
+}
+
+/// The Low preset's switches (ADR 0063): the fog without its volume, water without the screen's
+/// reflections, bloom at 0 without its passes; a frame of each is recorded against its layouts,
+/// and turned on again the next frame is as before.
+#[test]
+fn the_dear_parts_switch_off_and_on() {
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
+    r.ocean = Some(OceanSettings::default());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let water = r.add_material(&MaterialDesc {
+        surface: Surface::Water(Water::default()),
+        ..Default::default()
+    });
+    let items = [DrawItem::new(
+        ball,
+        water,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let mut light = Lighting::from_sun_elevation(10.0, 200.0);
+    for on in [false, true, false] {
+        r.volumetrics = on;
+        r.indirect.transparent_reflections = on;
+        light.bloom_strength = if on { 0.06 } else { 0.0 };
+        r.bench_frame(&items, &cam, &light);
+        let (w, h, _, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), (320, 180));
+    }
+}
+
+/// The GPU timed (ADR 0050): every timestamp write is checked by wgpu over frames with every
+/// pass, the runs cut finely so passes split (the noop stamps read 0). A device without the
+/// features times nothing and draws the same.
 #[test]
 fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     for timestamps in [true, false] {
-        let mut r = Renderer::new(noop_context_with(timestamps), 320, 180);
-        if std::env::var_os("SHOAL_PROFILE").is_none() {
-            assert!(!r.gpu_timing(), "off unless asked");
-        }
+        let mut r = Renderer::new(noop_context_with(timestamps), 320, 180, frame_pool());
+        assert!(!r.gpu_timing(), "off unless asked");
         assert_eq!(r.set_gpu_timing(true), timestamps);
         r.record_jobs = 5;
         r.ocean = Some(OceanSettings::default());
@@ -244,7 +345,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
 /// one by one: wgpu checks each draw's buffers, ranges and arguments against what is bound.
 #[test]
 fn pooled_meshes_are_drawn_rewritten_and_freed() {
-    let mut r = Renderer::new(noop_context(), 160, 90);
+    let mut r = Renderer::new(noop_context(), 160, 90, frame_pool());
     assert!(r.multi_draw_supported() && r.multi_draw() && r.pool_meshes());
     let paint = r.add_material(&MaterialDesc::default());
     let pane = r.add_material(&MaterialDesc {
@@ -317,7 +418,7 @@ fn far_items_are_drawn_at_coarser_levels() {
     };
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let frame = |levels: bool, lod: LodSettings| {
-        let mut r = Renderer::new(noop_context(), 320, 180);
+        let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
         r.set_lod_levels(levels);
         r.lod = lod;
         let paint = r.add_material(&MaterialDesc::default());
@@ -374,14 +475,9 @@ fn far_items_are_drawn_at_coarser_levels() {
     assert!(shadows(&chosen) < shadows(&held));
 }
 
-/// What a frame of a crowded match costs to prepare and record on the CPU, wgpu's own checks
-/// and encoding included (the backend's are not): a ship of some 41,000 items rocking a little
-/// every frame, 200 lamps whose 36 cube faces due are redrawn every frame, the eye walking
-/// along her, and every eighth frame a different list. Run with `cargo test --release -p
-/// shoal_render --test noop_frame -- --ignored --nocapture`; `SHOAL_PROFILE=1` adds the phases
-/// every 60th frame (ADR 0040). The meshes are pooled and the batches drawn as multi-draws (ADR
-/// 0047); `SHOAL_BENCH_WAYS=all` times the frame again with the batches drawn one by one, then
-/// without the pool as well (as before ADR 0047).
+/// A crowded match's frame on the CPU, wgpu's checks included: ~41,000 items rocking, 200 lamps,
+/// the eye walking. Run in release with `--ignored --nocapture`; `SHOAL_PROFILE=1` adds phases
+/// (ADR 0040), `SHOAL_BENCH_WAYS=all` the batches one by one and unpooled (ADR 0047).
 #[test]
 #[ignore = "a benchmark"]
 fn a_crowded_frame_is_timed() {
@@ -395,7 +491,9 @@ fn a_crowded_frame_is_timed() {
 /// The crowded frame timed with its meshes in the pool or not, its batches as multi-draws or
 /// not, in parallel and (with `serial`) on one thread.
 fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
-    let mut r = Renderer::new(noop_context(), 1920, 1080);
+    // `SHOAL_PROFILE` and the rest as a developer's build reads them (ADR 0063).
+    let config = RendererConfig::from_env();
+    let mut r = Renderer::with_config(noop_context(), 1920, 1080, frame_pool(), &config);
     r.set_pool_meshes(pool);
     r.set_multi_draw(multi_draw);
     assert_eq!(
@@ -675,7 +773,7 @@ impl Drop for TickLoad {
 /// new size against every layout; a size of zero (a minimised window) is ignored.
 #[test]
 fn a_resized_renderer_records_at_its_new_size() {
-    let mut r = Renderer::new(noop_context(), 320, 180);
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
     let paint = r.add_material(&MaterialDesc::default());
@@ -703,7 +801,7 @@ fn a_resized_renderer_records_at_its_new_size() {
 /// panic.
 #[test]
 fn a_lost_device_is_a_failure_not_a_panic() {
-    let r = Renderer::new(noop_context(), 64, 64);
+    let r = Renderer::new(noop_context(), 64, 64, frame_pool());
     assert_eq!(r.device_failure(), None);
     r.ctx.device.destroy();
     let _ = r.ctx.device.poll(wgpu::PollType::wait_indefinitely());
@@ -714,7 +812,7 @@ fn a_lost_device_is_a_failure_not_a_panic() {
 /// What is given past the GPU's tables is counted in the frame's stats, not lost unseen.
 #[test]
 fn what_the_tables_cannot_hold_is_counted() {
-    let mut r = Renderer::new(noop_context(), 64, 64);
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let patch = FoamPatch {
         middle: glam::Vec2::ZERO,
@@ -743,4 +841,57 @@ fn what_the_tables_cannot_hold_is_counted() {
     r.set_dry_holds(&[]);
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(stats.dropped, Dropped::default());
+}
+
+/// A handle kept after its mesh or texture was removed is stale (ADR 0063): with its slot taken
+/// again it names nothing, removing by it frees nothing, and drawing with it is skipped and
+/// counted in the frame's stats (a panic in a debug build).
+#[test]
+fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
+    let paint = r.add_material(&MaterialDesc::default());
+    let old = r.add_mesh(&MeshData::sphere(1.0, 6, 8));
+    r.remove_mesh(old);
+    let new = r.add_mesh(&MeshData::cuboid(Vec3::ONE));
+    assert_eq!(old.index(), new.index());
+    assert_ne!(old, new);
+    r.remove_mesh(old);
+    assert_eq!(r.held().0, 1, "the stale handle freed nothing");
+    assert_eq!(r.mesh_sphere(new).w, Vec3::splat(0.5).length());
+    let old_picture = r.add_texture_rgba8(1, 1, &[255; 4], true);
+    r.remove_texture(old_picture);
+    let _new_picture = r.add_texture_rgba8(1, 1, &[0; 4], true);
+    let at = Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0));
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let (_, _, _, stats) = r.capture(&[DrawItem::new(new, paint, at)], &cam, &light);
+    assert_eq!((stats.stale, stats.camera.instances), (0, 1));
+    r.set_sprites(&[Sprite {
+        at: Vec3::new(0.0, 1.0, -5.0),
+        size: 1.0,
+        rotation: 0.0,
+        colour: Vec4::ONE,
+        glow: Vec3::ZERO,
+        shape: SpriteShape::Facing,
+        texture: old_picture,
+        tile: Sprite::WHOLE,
+        layers: LAYER_OPEN_AIR,
+    }]);
+    let stale = [
+        DrawItem::new(new, paint, at),
+        DrawItem::new(old, paint, at),
+        DrawItem::new(MeshHandle::placeholder(0), paint, at),
+    ];
+    let drawn = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        r.capture(&stale, &cam, &light).3
+    }));
+    if cfg!(debug_assertions) {
+        assert!(drawn.is_err(), "a stale handle panics in a debug build");
+    } else {
+        let stats = drawn.expect("a stale handle skipped");
+        assert_eq!(
+            (stats.stale, stats.camera.instances, stats.sprites),
+            (3, 1, 0)
+        );
+    }
 }

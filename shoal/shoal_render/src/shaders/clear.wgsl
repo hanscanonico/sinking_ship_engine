@@ -1,12 +1,6 @@
-// See-through surfaces (ADR 0028), with pbr.wgsl's vertex stage, material, sun, sky, probe and
-// lamps. Drawn after the opaque scene, the sea and the sky, back to front, the depth tested and
-// never written, premultiplied alpha over the HDR target.
-//
-// Water reads the scene behind it from copies of the lit pass's colour and the prepass's depth:
-// it bends the view through its rippled face, takes away what the water the view crosses
-// absorbs (Beer-Lambert), adds the light its body scatters, and mirrors the room and the sky by
-// Fresnel; it writes its whole pixel. Glass is thin: its body covers base_color.a of what is
-// behind it, and what it mirrors is added over that, not scaled by the cover.
+// See-through surfaces (ADR 0028) on pbr.wgsl's stages, back to front, premultiplied over the
+// HDR target, depth tested, never written. Water refracts and absorbs the lit pass's copy and
+// writes its whole pixel; glass covers base_color.a, its mirror added on top, not scaled by it.
 
 #import pbr
 #import common
@@ -70,10 +64,9 @@ struct Ripples {
     lost: f32,
 };
 
-// The ripples on still water at `xz` (world) at `t` seconds of the match: RIPPLES waves, the
-// first `longest` metres long, each next one 0.62 as long, 0.85 as steep and turned by the
-// golden angle, running as capillary-gravity waves do; together about `steep` at their steepest. A wave from a tenth to a quarter of its length a
-// pixel (`foot`, metres) fades out and gives its slopes to the roughness instead (as the sea's).
+// Ripples on still water at world `xz`, `t` s into the match: RIPPLES capillary-gravity waves,
+// the first `longest` m, each next 0.62 as long, 0.85 as steep, turned by the golden angle,
+// about `steep` at most; fading into roughness as a pixel (`foot`) nears a quarter of one.
 fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ripples {
     var r: Ripples;
     r.slope = vec2<f32>(0.0);
@@ -151,9 +144,9 @@ const WATER_MIRROR_STEPS: u32 = 48u;
 
 // What water mirrors on the screen (ADR 0036): its reflection marched through the nearest-depth
 // pyramid and read from the lit pass's colour (rgb, as lit, not pre-exposed), and how far to
-// believe it (a); none off the screen, on the sky or with the screen's reflections off.
+// believe it (a); none off the screen, on the sky or with the transparent reflections off.
 fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
-    if (ss.on.y <= 0.0 || capturing()) {
+    if (ss.clear.x <= 0.0 || capturing()) {
         return vec4<f32>(0.0);
     }
     let s0 = ss_project(world);
@@ -170,13 +163,12 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let c = textureSampleLevel(scene_color, scene_sampler, hit.xy, 0.0).rgb / pre_exposure();
-    return vec4<f32>(c, met.w * ss.on.y);
+    return vec4<f32>(c, met.w * ss.clear.x);
 }
 
-// Flowing water (ADR 0055; lib.rs's `Flow`). Its ripples and whitewater are carried by a flow
-// map: two copies, each carried downstream from where it started for FLOW_PERIOD seconds and
-// then started again, blended so the one starting again weighs nothing; never carried faster
-// than FLOW_CARRIED_MOST m/s (faster water only chops more), so neither is carried far.
+// Flowing water (ADR 0055; lib.rs's `Flow`): a flow map's two copies, each carried downstream
+// for FLOW_PERIOD s then restarted while it weighs nothing, never faster than
+// FLOW_CARRIED_MOST m/s (faster water only chops more), so neither is carried far.
 const FLOW_PERIOD: f32 = 1.6;
 const FLOW_CARRIED_MOST: f32 = 2.5;
 // At FLOW_CHOPPY m/s and over, its ripples are half as long as still water's and FLOW_STEEPER

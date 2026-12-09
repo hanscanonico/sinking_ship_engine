@@ -1,13 +1,17 @@
-//! The sea kept out of an open hold: a 10 x 6 m box, open on top, sunk 2.5 m through the
-//! sea's surface. Its inner faces are `LAYER_NO_SEA`, so the sea is drawn round it and not
-//! across it. Writes `captures/excluder.png` and, with the mask off, `excluder_off.png`.
+//! The sea kept out of an open hold: a 10 x 6 m box sunk 2.5 m, its inner faces `LAYER_NO_SEA`.
+//! Writes `captures/excluder.png` and, with the mask off, `excluder_off.png`.
 //! `cargo run --release -p shoal_render --example excluder`
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
 
 fn main() {
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1600, 900);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        1600,
+        900,
+        shoal_render::pool_per_core(),
+    );
     r.ocean = Some(OceanSettings::default());
     let plane = r.add_mesh(&MeshData::plane(1.0, 1.0));
     let paint = |r: &mut Renderer, c: Vec4| {

@@ -10,7 +10,7 @@ use crate::{far, paints};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, Renderer};
-use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry};
+use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry, RendererConfig};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 
@@ -19,6 +19,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
+    let flags = desc.flags;
     let instance = wgpu::Instance::new(desc);
     let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
         .expect("the noop adapter");
@@ -31,6 +32,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
     .expect("the noop device");
     let ctx = GpuContext {
         instance,
+        flags,
         adapter,
         device,
         queue,
@@ -40,7 +42,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
             backend: "noop".into(),
         },
     };
-    Renderer::new(ctx, width, height)
+    Renderer::new(ctx, width, height, shoal_render::pool_per_core())
 }
 
 /// Her items as the game draws them at rest, dressed into `r`: her body's, and her fittings (far
@@ -135,17 +137,16 @@ type Levels = Vec<(u32, u32, f32)>;
 /// their two chains (triangles, corners, error in mm), and what the whole comes to at each level
 /// of each chain (as a share of LOD0's triangles and corners).
 fn meshes_by_weight(r: &Renderer, items: &[DrawItem]) {
-    let mut count: std::collections::BTreeMap<u32, u64> = Default::default();
+    let mut count: std::collections::BTreeMap<shoal_render::MeshHandle, u64> = Default::default();
     for it in items {
-        *count.entry(it.mesh.0).or_default() += 1;
+        *count.entry(it.mesh).or_default() += 1;
     }
     let rows: Vec<(u64, u32, Levels, Levels, f32)> = count
         .into_iter()
-        .map(|(m, n)| {
-            let mesh = shoal_render::MeshHandle(m);
+        .map(|(mesh, n)| {
             (
                 n,
-                m,
+                mesh.index(),
                 r.mesh_levels(mesh, false),
                 r.mesh_levels(mesh, true),
                 r.mesh_sphere(mesh).w,
@@ -227,7 +228,7 @@ fn lod_counts() {
         let mut r = noop_renderer(width, height);
         r.set_lod_levels(levels);
         r.lod = if levels {
-            LodSettings::from_env()
+            RendererConfig::from_env().lod
         } else {
             LodSettings::OFF
         };

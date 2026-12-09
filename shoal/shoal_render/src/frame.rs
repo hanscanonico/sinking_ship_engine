@@ -104,7 +104,8 @@ impl Renderer {
             (true, Some(k)) => k,
             (true, None) => (self.frame % 64) as u32,
         };
-        let ndc = taa::jitter_ndc(jitter, self.width, self.height);
+        // The jitter is a share of the scene's pixel; the picture keeps the window's shape.
+        let ndc = taa::jitter_ndc(jitter, self.scene.0, self.scene.1);
         let aspect = self.width as f32 / self.height as f32;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
         let sun = light.sun_dir.normalize();
@@ -123,7 +124,7 @@ impl Renderer {
                 position: cam.position,
                 cascades: mats,
                 splits: [splits[0], splits[1], splits[2], splits[3]],
-                size: (self.width, self.height),
+                size: self.scene,
                 capture: false,
                 jitter: ndc,
                 noise_frame: noise_frame as f32,
@@ -394,8 +395,8 @@ impl Renderer {
             &self.view.view_proj,
             cam.fov_y,
             aspect,
-            self.width,
-            self.height,
+            self.scene.0,
+            self.scene.1,
         );
         stats.lights = lf.lights;
         stats.dropped = Dropped {
@@ -420,10 +421,13 @@ impl Renderer {
         self.reset = false;
         mark("prepared");
         let textures = &self.tables.textures;
-        self.sprites_gpu
-            .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |i| {
-                textures.get(i).map(|t| &t.view)
-            });
+        let stale_sprites =
+            self.sprites_gpu
+                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |h| {
+                    textures.get(h.key()).map(|t| &t.view)
+                });
+        debug_assert!(stale_sprites == 0, "a sprite of a removed texture");
+        stats.stale += stale_sprites;
         mark("sprites");
         // The tail (exposure, bloom, tonemap, FXAA) is cheap and writes the meter's state:
         // recorded here, before the passes borrow the renderer, and submitted after them.
@@ -434,7 +438,13 @@ impl Renderer {
                 label: Some("frame tail"),
             });
         let tail_step = self.timer.begin_step(&mut tail, "tail");
-        self.encode_tail(&mut tail, output, dt, &taa_frame);
+        self.encode_tail(
+            &mut tail,
+            output,
+            dt,
+            &taa_frame,
+            light.bloom_strength != 0.0,
+        );
         self.timer.end_step(&mut tail, tail_step);
         mark("tail");
 
@@ -462,7 +472,7 @@ impl Renderer {
             |a, b| self.same_buffers(a, b),
             self.multi_draw,
         );
-        // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
+        // `Profile::passes`: the profiled frames record a pass at a time, to time each.
         let each_pass = profile && self.profile.passes;
         let runs = if each_pass {
             plan.each_pass()
@@ -574,7 +584,8 @@ impl Renderer {
         self.ctx.queue.present(frame);
         self.timings.presented_in = presenting.elapsed();
         self.timings.submitted_in = self.timings.queued_in + self.timings.presented_in;
-        if suboptimal {
+        let set_up = self.surface_config.as_ref().map(set_up_of);
+        if suboptimal && once_per_set_up(&mut self.suboptimal_for, set_up) {
             self.reconfigure_surface();
         }
         Some(stats)
@@ -588,9 +599,39 @@ impl Renderer {
     }
 }
 
+/// What a surface is configured to: its size, format and present mode.
+pub(crate) type SurfaceSetUp = (u32, u32, wgpu::TextureFormat, wgpu::PresentMode);
+
+fn set_up_of(c: &wgpu::SurfaceConfiguration) -> SurfaceSetUp {
+    (c.width, c.height, c.format, c.present_mode)
+}
+
+/// Whether a suboptimal surface configured to `now` is reconfigured: the first time for a
+/// set-up, `last` remembering it.
+fn once_per_set_up(last: &mut Option<SurfaceSetUp>, now: Option<SurfaceSetUp>) -> bool {
+    if now.is_none() || *last == now {
+        return false;
+    }
+    *last = now;
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_suboptimal_surface_is_reconfigured_once_per_set_up() {
+        let fifo = wgpu::PresentMode::Fifo;
+        let at = |w| Some((w, 600, wgpu::TextureFormat::Bgra8UnormSrgb, fifo));
+        let mut last = None;
+        let asked: Vec<bool> = [at(800), at(800), at(800), at(1024), at(1024), at(800)]
+            .into_iter()
+            .map(|now| once_per_set_up(&mut last, now))
+            .collect();
+        assert_eq!(asked, [true, false, false, true, false, true]);
+        assert!(!once_per_set_up(&mut last, None));
+    }
 
     /// The frame's globals as common.wgsl lays them out (naga's layout of its `Globals`) and as
     /// the renderer writes them: the same size, every member at the same offset.

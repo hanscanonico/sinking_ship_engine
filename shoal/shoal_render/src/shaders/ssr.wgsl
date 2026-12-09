@@ -1,10 +1,6 @@
-// Screen-space reflections at half size (ADR 0036): the view mirrored in the prepass's shading
-// normal, marched through the nearest-depth pyramid (screen.wgsl's ss_trace), and what it meets
-// read from the last frame's colour where that point stood then, at the mip of the cone the
-// face's roughness spreads the mirror over that far. Writes the reflection premultiplied by how
-// far to believe it (rgb) and that weight (a): faded at the screen's edges, behind thick
-// surfaces, on surfaces met from behind, toward the roughest faces it reflects on, and where the
-// history held something else. The lit pass lays it over the room probe and the sky.
+// Screen-space reflections at half size (ADR 0036): the view mirrored in the shading normal,
+// marched (screen.wgsl's ss_trace) and read from last frame's colour at the roughness cone's
+// mip. Writes the reflection premultiplied by its weight (rgb) and the weight (a).
 
 #import common
 #import screen

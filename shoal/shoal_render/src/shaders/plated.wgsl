@@ -48,10 +48,9 @@ fn plate_noise(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, s.x), mix(d, e, s.x), s.y);
 }
 
-// A row of rivet heads along a line, `pitch` apart: `x` along it, `d` off it, `r` a head's
-// radius (metres). Its height's gradient (x along the line, y off it) and its occlusion (z): a
-// dome half a radius high, h = r/2 (1 - q)², q the squared share of the radius out from its
-// middle, shaded in a ring round its foot.
+// A row of rivet heads along a line, `pitch` apart (`x` along it, `d` off it, `r` a head's
+// radius, metres): height gradient (xy) and occlusion (z) of a dome h = r/2 (1 - q)², q the
+// squared share of the radius out, shaded in a ring round its foot.
 fn plate_rivets(x: f32, d: f32, r: f32, pitch: f32) -> vec3<f32> {
     let dx = (fract(x / pitch + 0.5) - 0.5) * pitch;
     let q = (dx * dx + d * d) / (r * r);

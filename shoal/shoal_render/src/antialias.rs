@@ -1,8 +1,6 @@
-//! Anti-aliasing. TAA (taa.rs, ADR 0037) works on the HDR picture before the exposure meter,
-//! bloom and the tonemap. FXAA, the fallback, runs after the tonemap and before any overlay, so a
-//! UI drawn over the frame stays sharp: the tonemap draws into a target of the output's format,
-//! and one fullscreen FXAA pass (`shaders/fxaa.wgsl`) reads it and writes the output. Either
-//! runs wherever the frame goes: the window, a capture, a benchmark target.
+//! Anti-aliasing: TAA (taa.rs, ADR 0037) on the HDR picture before exposure, bloom and the
+//! tonemap; or FXAA (`shaders/fxaa.wgsl`) after the tonemap and before any overlay, so a UI
+//! drawn over the frame stays sharp.
 
 /// Which anti-aliasing a frame gets.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

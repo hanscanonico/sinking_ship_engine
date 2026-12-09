@@ -1,7 +1,6 @@
-// Skinned variant of the PBR vertex stage: joints from a palette, offset per instance.
-// The instance's normal matrix is unused for skinned draws; its 4th column holds the
-// palette offset (x) instead. Last frame's palette (`prev_palette`, at the same offset) and
-// model (motion.wgsl's `prev_models`) place the point where it was, for its motion.
+// Skinned variant of the PBR vertex stage: joints from a palette at a per-instance offset, held
+// in the unused normal matrix's 4th column (x). Last frame's palette (`prev_palette`, same
+// offset) and model (motion.wgsl's `prev_models`) place the point where it was, for its motion.
 
 #import pbr
 #import common

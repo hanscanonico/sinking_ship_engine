@@ -57,7 +57,7 @@ pub(crate) fn skin_hash<'a>(
     for it in items {
         for v in [
             u64::from(it.mesh.0),
-            u64::from(it.material.0),
+            u64::from(it.material.index()) | u64::from(it.material.key().generation) << 32,
             u64::from(it.palette_offset),
         ] {
             hash = (hash ^ v).wrapping_mul(0x0000_0100_0000_01b3);
@@ -273,11 +273,9 @@ impl SkinGpu {
         self.last.hash = u64::MAX;
     }
 
-    /// Upload the pending palette, growing the buffers when needed, and last frame's palette
-    /// beside it; returns each skinned instance's model last frame. `hash` is this frame's
-    /// [`skin_hash`] and `models` its instances' models: where the figures are not last frame's
-    /// (one came or went), last frame is taken to be this one, with no motion. With `motion`
-    /// false (a probe's face) the frame is not kept as the next one's last.
+    /// Upload the pending palette (growing buffers) and last frame's beside it; returns each
+    /// skinned instance's last-frame model, this frame's where the figures changed ([`skin_hash`]).
+    /// With `motion` false (a probe's face) the frame is not kept as the next one's last.
     pub fn upload_palette(
         &mut self,
         device: &wgpu::Device,
@@ -331,7 +329,7 @@ mod tests {
     fn item(mesh: u32, offset: u32) -> SkinnedItem {
         SkinnedItem {
             mesh: SkinnedMeshHandle(mesh),
-            material: MaterialHandle(1),
+            material: MaterialHandle::placeholder(1),
             transform: Mat4::IDENTITY,
             palette_offset: offset,
             layers: 1,

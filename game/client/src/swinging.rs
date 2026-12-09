@@ -379,8 +379,8 @@ mod tests {
         let pin = Vec3::new(x, 1.0, 0.0);
         let hinge = Hinge::leaf(pin, Vec3::NEG_Y, Vec3::X, 0.0, 0.5, hinge_swing::DOOR);
         let item = DrawItem::new(
-            MeshHandle(0),
-            MaterialHandle(0),
+            MeshHandle::placeholder(0),
+            MaterialHandle::placeholder(0),
             Mat4::from_translation(pin),
         )
         .with_layers(LAYER_INSIDE);
@@ -458,9 +458,17 @@ mod tests {
         for (index, &x) in xs.iter().enumerate() {
             let place = Mat4::from_translation(Vec3::new(x, 3.0, 0.0));
             pendants.push(lamp_hang::chandelier(place, Some(index)));
-            let item =
-                DrawItem::new(MeshHandle(0), MaterialHandle(0), place).with_layers(LAYER_INSIDE);
-            let glows = Some([MaterialHandle(10), MaterialHandle(11), MaterialHandle(12)]);
+            let item = DrawItem::new(
+                MeshHandle::placeholder(0),
+                MaterialHandle::placeholder(0),
+                place,
+            )
+            .with_layers(LAYER_INSIDE);
+            let glows = Some([
+                MaterialHandle::placeholder(10),
+                MaterialHandle::placeholder(11),
+                MaterialHandle::placeholder(12),
+            ]);
             items.push((index, LampItem { item, glows }));
         }
         Swinging::new(Vec::new()).with_lamps(pendants, items)
@@ -549,7 +557,7 @@ mod tests {
         }
         // Drawn as it hangs, glowing as its lamp is lit; the one far off not drawn.
         assert_eq!(out.len(), 1);
-        assert_eq!(out[0].material, MaterialHandle(10));
+        assert_eq!(out[0].material, MaterialHandle::placeholder(10));
         let (light, turn) = swinging.lamp(0).expect("it hangs");
         let drawn = out[0]
             .transform
@@ -570,8 +578,16 @@ mod tests {
             cord: 0.0,
             length: 0.0,
         };
-        let item = DrawItem::new(MeshHandle(0), MaterialHandle(0), place);
-        let glows = Some([MaterialHandle(10), MaterialHandle(11), MaterialHandle(12)]);
+        let item = DrawItem::new(
+            MeshHandle::placeholder(0),
+            MaterialHandle::placeholder(0),
+            place,
+        );
+        let glows = Some([
+            MaterialHandle::placeholder(10),
+            MaterialHandle::placeholder(11),
+            MaterialHandle::placeholder(12),
+        ]);
         let mut swinging =
             Swinging::new(Vec::new()).with_lamps(vec![caged], vec![(0, LampItem { item, glows })]);
         let eye = Vec3::new(1.0, 1.6, 0.0);
@@ -585,7 +601,11 @@ mod tests {
         assert_eq!(out.len(), 1);
         let ship = rolled(1.0 + 89.0 / 30.0);
         assert!((out[0].transform - ship * place).abs_diff_eq(Mat4::ZERO, 1e-5));
-        assert_eq!(out[0].material, MaterialHandle(12), "lit as its lamp is");
+        assert_eq!(
+            out[0].material,
+            MaterialHandle::placeholder(12),
+            "lit as its lamp is"
+        );
     }
 
     fn frame_lamps(swinging: &mut Swinging, seconds: f64, ship: Mat4, eye: Vec3) -> Vec<DrawItem> {

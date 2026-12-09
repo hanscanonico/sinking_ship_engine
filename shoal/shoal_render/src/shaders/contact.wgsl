@@ -1,8 +1,6 @@
-// Contact shadows at full size (ADR 0036): from each pixel a short march toward the sun and one
-// toward the lamp the frame picked, through the prepass's depth; where something stands in
-// front of the march (no thicker than a hand), the pixel is in its shadow. What the cascades and
-// the cube shadows are too coarse to show: a cup on a table, a boot on the deck, a chair's legs.
-// Writes the sun's visibility (r) and the lamp's (g).
+// Contact shadows at full size (ADR 0036): from each pixel a short march through the prepass's
+// depth toward the sun and the frame's lamp, shadowed by anything no thicker than a hand: what
+// the shadow maps are too coarse for. Writes the sun's visibility (r) and the lamp's (g).
 
 #import common
 #import screen
@@ -52,13 +50,9 @@ fn fs_contact(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let world = ss_world(uv, d);
     let n = ss_normal(p);
     let zd = ss_view_depth(d);
-    // Where along its steps the pixel's march samples: its place in the Bayer matrix, moved on
-    // by one place each frame of the TAA sequence (`g.clock.y`; 0 without TAA). Each march is a
-    // yes or no at a few points, so an occluder thinner than a step (a finger near the eye) is
-    // met by some pixels' offsets and not their neighbours': held still, that is a stipple TAA
-    // cannot average (lit dots in the shadow, a dithered edge; ADR 0039). Moved on, any 16
-    // frames in a row see every pixel's march at each of the 16 offsets once: a still's 16
-    // samples average them exactly, alike for every pixel.
+    // The march's offset: its Bayer place, moved on one each TAA frame (`g.clock.y`), so an
+    // occluder thinner than a step isn't a fixed stipple TAA cannot average (ADR 0039); any 16
+    // frames see each of the 16 offsets once, so a still's 16 samples average them exactly.
     let noise = (f32((bayer4(vec2<u32>(p)) + u32(g.clock.y)) & 15u) + 0.5) / 16.0;
     var sun = 1.0;
     var lamp = 1.0;

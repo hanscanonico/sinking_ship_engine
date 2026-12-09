@@ -1,43 +1,6 @@
-//! Levels of detail (ADR 0051): each static mesh's coarser index lists, made when it is added,
-//! and which of them a pass draws an item at.
-//!
-//! **Two chains to a mesh, made at load.** Each is a list of levels, LOD0 first; a level is an
-//! index list over the mesh's own corners (none moved or added), drawn from the same base vertex
-//! out of the same place in the mesh pool (ADR 0047), its indices after the mesh's own.
-//!
-//! - **The camera's chain** (the depth prepass and the lit pass, which read every attribute):
-//!   LOD0 is the mesh's own triangles; each coarser level is meshoptimizer's edge collapse
-//!   (`meshopt-pure`, its pure Rust port) of LOD0 to half the last level's triangles, keeping
-//!   attribute seams (a corner's normal and paint stay its face's), small disconnected pieces
-//!   going whole (`SIMPLIFY_PRUNE`), none straying more than [`CAMERA_MOST_ERROR`] of the
-//!   mesh's bounding radius. The parts of one `add_mesh_parts` keep their borders
-//!   (`SIMPLIFY_LOCK_BORDER`): her body's stretches and her baked fittings' meet their
-//!   neighbours there, which may be drawn at another level.
-//! - **The depth chain** (the sun's cascades and the lamps' cube faces, which read a corner's
-//!   position alone, `shaders/shadow.wgsl`): LOD0 is the mesh's triangles over its corners
-//!   *welded by position* — each index turned to the first corner at the same place — so the
-//!   same triangles at the same places, drawing the same depth bit for bit, from far fewer
-//!   corners (her kit is faceted: most corners are split by their faces' normals). Its coarser
-//!   levels are simplified from that, with no seams to keep and no border locked, up to
-//!   [`DEPTH_MOST_ERROR`] of the radius.
-//!
-//! Each level keeps the simplifier's error, in metres of the mesh's own space: how far its
-//! surface strays from LOD0's. A level is kept only when it spares a fifth of the last one's
-//! triangles. The simplifier is deterministic: the same mesh gives the same levels on every
-//! machine and run.
-//!
-//! **Reordered for the vertex cache** (`optimize_vertex_cache`): every level of both chains but
-//! the camera's LOD0, so fewer corners are shaded twice (depth is the nearest whatever the order
-//! drawn; far levels' ties matter little). The camera's LOD0 keeps the order given, so what is
-//! drawn near the eye is what was before, bit for bit: reordered, where two of its triangles lie
-//! in the same plane the later one drawn would win the lit pass's tie. `SHOAL_LOD_REORDER=1`
-//! reorders it too.
-//!
-//! **Chosen per item, per pass** ([`Chain::pick`]): the coarsest level whose error, carried into
-//! the world by the item's scale, is under what the pass can show. The camera's passes (one
-//! choice for both) allow `LodSettings::pixels` of a pixel at the item's nearest point; a sun
-//! cascade allows `LodSettings::texels` of its texel, whatever the distance. The choice holds no
-//! state from frame to frame: the same eye picks the same.
+//! Levels of detail (ADR 0051): per static mesh, a camera chain (meshoptimizer's edge collapse,
+//! seams and part borders kept) and a depth chain welded by position; [`Chain::pick`] takes the
+//! coarsest level whose error, carried into the world, is under what the pass can show.
 
 use crate::Vertex;
 
@@ -102,7 +65,8 @@ impl Chain {
 pub(crate) struct Making {
     /// Coarser levels made, and the depth chain.
     pub levels: bool,
-    /// The camera's LOD0 reordered for the vertex cache too.
+    /// The camera's LOD0 reordered for the vertex cache too; off by default, as reordering changes
+    /// which of two coplanar triangles wins the lit pass's depth tie.
     pub reorder: bool,
 }
 
@@ -310,30 +274,6 @@ impl LodSettings {
         cull_texels: 0.0,
         exact_cascades: crate::CASCADES as u8,
     };
-
-    /// The defaults, or as `SHOAL_LOD=0` (off) and `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS`,
-    /// `SHOAL_LOD_CULL_TEXELS`, `SHOAL_LOD_EXACT_CASCADES` set them.
-    pub fn from_env() -> LodSettings {
-        if crate::env_off("SHOAL_LOD") {
-            return LodSettings::OFF;
-        }
-        let number = |name: &str, or: f32| {
-            std::env::var(name)
-                .ok()
-                .and_then(|v| v.parse::<f32>().ok())
-                .filter(|v| v.is_finite() && *v >= 0.0)
-                .unwrap_or(or)
-        };
-        let d = LodSettings::default();
-        LodSettings {
-            select: true,
-            pixels: number("SHOAL_LOD_PIXELS", d.pixels),
-            texels: number("SHOAL_LOD_TEXELS", d.texels),
-            cull_texels: number("SHOAL_LOD_CULL_TEXELS", d.cull_texels),
-            exact_cascades: number("SHOAL_LOD_EXACT_CASCADES", f32::from(d.exact_cascades))
-                .min(crate::CASCADES as f32) as u8,
-        }
-    }
 }
 
 /// What a frame's passes choose levels by: the camera's eye and pixels per metre at a metre's

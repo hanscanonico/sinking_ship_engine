@@ -12,7 +12,7 @@ fn main() {
     let elevation: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(30.0);
     let ctx = GpuContext::new(None).expect("a GPU");
     println!("GPU {} ({})", ctx.info.name, ctx.info.backend);
-    let mut r = Renderer::new(ctx, 1600, 900);
+    let mut r = Renderer::new(ctx, 1600, 900, shoal_render::pool_per_core());
 
     let sphere = r.add_mesh(&MeshData::sphere(0.45, 32, 64));
     let ground = r.add_mesh(&MeshData::plane(200.0, 1.0));

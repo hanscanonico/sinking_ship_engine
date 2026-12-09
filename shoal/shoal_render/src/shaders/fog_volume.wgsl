@@ -129,10 +129,9 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(fog_scatter_out, id, vec4<f32>(light * (scatter * pre_exposure()), density));
 }
 
-// A column of froxels added up from the eye: each slice its 3 x 3 neighbours' tent across, its
-// light integrated exactly over its own extinction along the ray (not the view axis); texel s
-// holds the light and the transmittance from the eye to its far side. The fog hides no more than
-// its most opacity (`g.fog.w`).
+// A column of froxels summed from the eye, each slice tent-filtered over its 3 x 3 neighbours
+// and integrated over its own extinction along the ray: texel s holds light and transmittance
+// to its far side. The fog hides no more than `g.fog.w`.
 @compute @workgroup_size(8, 8, 1)
 fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(fog_out);
@@ -157,6 +156,40 @@ fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
         let ext = max(v.a, 1e-9);
         let step_t = clamp(max(exp(-v.a * (z1 - z0) * stretch), least / max(through, 1e-6)), 0.0, 1.0);
         light += through * v.rgb * (1.0 - step_t) / ext;
+        through *= step_t;
+        textureStore(fog_out, vec3<u32>(id.xy, s), vec4<f32>(light, through));
+        z0 = z1;
+    }
+}
+
+// The fog without its volume (`Renderer::volumetrics` off, ADR 0063): each column summed in one
+// pass from a sample at each slice's middle, lit by the unshadowed sun and the sky alone, into
+// the volume `integrate` would have written, so what reads it is unchanged.
+@compute @workgroup_size(8, 8, 1)
+fn flat(@builtin(global_invocation_id) id: vec3<u32>) {
+    let size = textureDimensions(fog_out);
+    if (id.x >= size.x || id.y >= size.y) { return; }
+    let ray = air_froxel_ray((vec2<f32>(id.xy) + 0.5) / vec2<f32>(size.xy));
+    let sun = normalize(g.sun_dir.xyz);
+    let sun_on = max(g.sun_color.r, max(g.sun_color.g, g.sun_color.b)) > 0.0;
+    let phase = cloud_hg(dot(sun, ray.xyz), air.fog_light.x);
+    let sky = air_sh[0].rgb * (0.282095 / PI);
+    let least = 1.0 - g.fog.w;
+    var light = vec3<f32>(0.0);
+    var through = 1.0;
+    var z0 = 0.0;
+    for (var s = 0u; s < size.z; s = s + 1u) {
+        let z1 = air_fog_slice_depth(f32(s + 1u));
+        let p = g.camera_pos.xyz + ray.xyz * (air_fog_slice_depth(f32(s) + 0.5) * ray.w);
+        let density = fog_density(p);
+        var lit = sky;
+        if (sun_on) {
+            let tau = density / (max(g.fog.y, 1e-4) * max(sun.y, 0.02));
+            lit += g.sun_color.rgb * (exp(-tau) * phase * air.fog_light.z);
+        }
+        let scatter = lit * (density * air.fog_light.y * pre_exposure());
+        let step_t = clamp(max(exp(-density * (z1 - z0) * ray.w), least / max(through, 1e-6)), 0.0, 1.0);
+        light += through * scatter * (1.0 - step_t) / max(density, 1e-9);
         through *= step_t;
         textureStore(fog_out, vec3<u32>(id.xy, s), vec4<f32>(light, through));
         z0 = z1;

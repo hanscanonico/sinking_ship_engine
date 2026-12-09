@@ -1,14 +1,6 @@
-//! The screen-space indirect light (ADR 0036): GTAO with bent normals (`gtao.rs`), reflections
-//! (`ssr.rs`), one bounce of diffuse light (`ssgi.rs`) and contact shadows (`contact.rs`), worked
-//! out between the depth prepass and the lit pass, which reads them where it lays its ambient
-//! light (`indirect.wgsl`). What they share is here: the settings, their uniform, the
-//! nearest-depth pyramid built from the prepass's depth, and the history, the last frame's HDR
-//! colour with its mips, which the reflections and the bounce read where their rays meet the
-//! scene (reprojected by the last frame's camera, checked against the distance it held).
-//!
-//! Nothing in it changes from frame to frame but what it is drawn from: its noise is a fixed 4x4
-//! pattern its blurs take out, so a still view stays still with no temporal filter, and the same
-//! frames give the same pictures.
+//! Screen-space indirect light (ADR 0036): GTAO, reflections, a diffuse bounce and contact
+//! shadows, worked out between the prepass and the lit pass; here what they share (settings,
+//! nearest-depth pyramid, last frame's HDR history). Fixed 4x4 noise: a still view stays still.
 
 use crate::timing::GpuTimer;
 use bytemuck::{Pod, Zeroable};
@@ -48,6 +40,9 @@ pub struct IndirectSettings {
     pub bounce: bool,
     /// Short shadows where things touch, toward the sun and the nearest strong lamp.
     pub contact_shadows: bool,
+    /// The screen's reflections on water in the transparent pass too, where `reflections` are on
+    /// (ADR 0063).
+    pub transparent_reflections: bool,
 }
 
 impl Default for IndirectSettings {
@@ -58,6 +53,7 @@ impl Default for IndirectSettings {
             reflections: true,
             bounce: true,
             contact_shadows: true,
+            transparent_reflections: true,
         }
     }
 }
@@ -70,6 +66,7 @@ impl IndirectSettings {
             reflections: false,
             bounce: false,
             contact_shadows: false,
+            transparent_reflections: false,
             ..Self::default()
         }
     }
@@ -163,6 +160,7 @@ pub(crate) struct ScreenU {
     pub gi: [f32; 4],
     pub contact: [f32; 4],
     pub lamp: [f32; 4],
+    pub clear: [f32; 4],
 }
 
 /// What a frame's uniform is packed from.
@@ -236,19 +234,25 @@ pub(crate) fn pack(s: &IndirectSettings, f: &FrameView) -> ScreenU {
             Some(p) if s.contact_shadows => p.extend(1.0).into(),
             _ => [0.0; 4],
         },
+        clear: [
+            on(
+                s.reflections && s.transparent_reflections,
+                ssr::SSR_STRENGTH,
+            ),
+            0.0,
+            0.0,
+            0.0,
+        ],
     }
 }
 
-/// How near the eye a lamp may be and still cast the contact shadows, metres. A light at the eye
-/// (a fill carried with it) throws every shadow straight back behind what casts it, out of
-/// sight, and its march toward the lamp runs along the view, not across the screen: it only
-/// blackens a ragged rim round whatever is near the eye.
+/// How near the eye a lamp may be and still cast contact shadows, metres: one at the eye (a
+/// carried fill) casts every shadow straight behind, only blackening a ragged rim near the eye.
 pub(crate) const CONTACT_LAMP_OFF_EYE: f32 = 0.5;
 
-/// The lamp a frame's contact shadows are cast from: of the lamps whose reach holds the eye, the
-/// one whose light there is strongest (candela times its brightest channel over the square of
-/// its distance, no nearer than a metre); the first of equals. None with no lamp in reach. A
-/// lamp within `CONTACT_LAMP_OFF_EYE` of the eye is passed over.
+/// The lamp a frame's contact shadows are cast from: of the lamps reaching the eye and not
+/// within `CONTACT_LAMP_OFF_EYE` of it, the strongest there (candela × brightest channel over
+/// distance², no nearer than 1 m); the first of equals. None with no lamp in reach.
 pub(crate) fn contact_lamp(lights: &[LocalLight], eye: Vec3) -> Option<Vec3> {
     let mut best: Option<(f32, Vec3)> = None;
     for l in lights {
@@ -940,6 +944,18 @@ mod tests {
         let all = pack(&IndirectSettings::default(), &frame(None));
         assert!(all.on.iter().all(|&k| k > 0.0));
         assert_eq!(all.lamp, [1.0, 2.0, 3.0, 1.0]);
+        // Water's reflections as strong as the opaque ones, unless either is off.
+        assert_eq!((u.clear[0], all.clear[0]), (0.0, all.on[1]));
+        let opaque_only = IndirectSettings {
+            transparent_reflections: false,
+            ..Default::default()
+        };
+        assert_eq!(pack(&opaque_only, &frame(None)).clear[0], 0.0);
+        let unreflected = IndirectSettings {
+            reflections: false,
+            ..Default::default()
+        };
+        assert_eq!(pack(&unreflected, &frame(None)).clear[0], 0.0);
     }
 
     #[test]
@@ -1035,6 +1051,7 @@ mod tests {
             ("gi", offset_of!(ScreenU, gi)),
             ("contact", offset_of!(ScreenU, contact)),
             ("lamp", offset_of!(ScreenU, lamp)),
+            ("clear", offset_of!(ScreenU, clear)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {

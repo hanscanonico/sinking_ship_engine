@@ -33,6 +33,8 @@ struct ScreenU {
     contact: vec4<f32>,
     // The lamp contact shadows are cast from (xyz), w 1 when there is one.
     lamp: vec4<f32>,
+    // How strongly water shows the screen's reflections (x; 0 off).
+    clear: vec4<f32>,
 };
 
 @group(0) @binding(15) var<uniform> ss: ScreenU;
@@ -125,13 +127,9 @@ fn bayer4(p: vec2<u32>) -> u32 {
     return m[(p.y & 3u) * 4u + (p.x & 3u)];
 }
 
-// A ray across the screen from `origin` along `dir` (uv and reverse-Z depth, both linear along
-// it there; t = 1 goes the whole of `dir`), marched through the nearest-depth pyramid from mip
-// `first` (AMD FidelityFX SSSR's hierarchical march): it steps a cell at a time, climbing a mip
-// each time it crosses a whole cell in front of everything in it and coming down one where it
-// would pass behind the nearest surface in it, until it comes down below `first`. xyz where it
-// stopped; w 1 when it came to a surface within `steps` steps and `reach` of t, 0 when it left
-// the screen, went past the far plane or ran out.
+// A screen ray from `origin` along `dir` (uv and reverse-Z depth, linear along it; t = 1 the
+// whole of `dir`), marched through the nearest-depth pyramid from mip `first` (FidelityFX SSSR's
+// hierarchical march). xyz where it stopped; w 1 on a surface within `steps` and `reach`, else 0.
 fn ss_trace(origin: vec3<f32>, dir_in: vec3<f32>, first: i32, steps: u32, reach: f32) -> vec4<f32> {
     let top = max(i32(ss.counts.x) - 1, first);
     let dir = select(dir_in, vec3<f32>(1e-12), abs(dir_in) < vec3<f32>(1e-12));
@@ -180,10 +178,9 @@ fn ss_trace(origin: vec3<f32>, dir_in: vec3<f32>, first: i32, steps: u32, reach:
     return vec4<f32>(pos, 0.0);
 }
 
-// How far to believe where a march stopped (`hit`, from a ray that left the screen at
-// `from_uv`): the point of the surface there (xyz) and a weight (w), 0 off the screen, on the
-// sky, in the pixel it set out from, or further behind the surface than `thickness` metres,
-// fading toward the screen's edges.
+// How far to believe a march's stop `hit` (from a ray leaving at `from_uv`): the surface's point
+// (xyz) and a weight (w), 0 off screen, on the sky, in its own pixel or deeper than `thickness`
+// metres behind, fading toward the screen's edges.
 fn ss_hit(hit: vec3<f32>, from_uv: vec2<f32>, thickness: f32) -> vec4<f32> {
     if (any(hit.xy < vec2<f32>(0.0)) || any(hit.xy > vec2<f32>(1.0))) {
         return vec4<f32>(0.0);

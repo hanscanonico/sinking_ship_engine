@@ -1,22 +1,6 @@
-//! The air (ADR 0035): a physically based atmosphere after Hillaire (2020), "A Scalable and
-//! Production Ready Sky and Atmosphere Rendering Technique", and the fog over the eye's frustum.
-//!
-//! On the GPU, in the frame's air step (`record.rs`, `Pass::Air`), before the lit pass:
-//! - the **transmittance** table (256 x 64) and the **multiple-scattering** table (32 x 32), worked
-//!   out again only when the atmosphere's make-up changes;
-//! - the **sky-view** table (192 x 108): the sky as the eye sees it, for the sun where it stands,
-//!   every frame; the sky pass, the sea's mirror and every reflection read it (`sky_radiance`);
-//! - the sky's **irradiance** as nine spherical harmonics, from the sky-view table and the sea under
-//!   it, for every ambient term (`sh_irradiance`);
-//! - the **aerial perspective** (32 x 32 x 32 over the frustum, to 32 km): the atmosphere's light
-//!   and its transmittance between the eye and what it sees;
-//! - the **fog** (160 x 90 x 64 over the frustum, to 20 km): the height fog over the sea lit by the
-//!   sun past the shadow cascades and the clouds, by the sky and by the lamps in the open air,
-//!   integrated front to back. The aerial perspective and the fog lie over every opaque face, the
-//!   sea, the sprites and the see-through (`fog_lit`), the fog over the sky as well.
-//!
-//! On the CPU: the sun's light at the sea, through the same atmosphere (`Lighting::sun_color`).
-//! Everything here is a function of the frame's inputs: no clock but the one it is given.
+//! The air (ADR 0035): Hillaire (2020), "A Scalable and Production Ready Sky and Atmosphere
+//! Rendering Technique": transmittance, multiple-scattering, sky-view and aerial-perspective
+//! tables, SH sky irradiance and froxel height fog, on the GPU before the lit pass.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;
@@ -123,9 +107,8 @@ impl Atmosphere {
     }
 
     /// The sun's light (lux, linear RGB) at `altitude_m` over the sea, for a sun of `sun_lux`
-    /// outside the atmosphere standing `elevation_rad` over the horizontal: its light through the
-    /// air, and as much of its disc (`disc_radius` radians) as stands over the sea's edge, lifted
-    /// AIR_REFRACTION by the air's bending of it.
+    /// outside the air at `elevation_rad`: through the air, and as much of its disc (`disc_radius`
+    /// rad) as stands over the sea's edge, lifted AIR_REFRACTION by refraction.
     pub fn sun_light(
         &self,
         sun_lux: f32,
@@ -361,6 +344,8 @@ struct Passes {
     aerial: Pass,
     inject: Pass,
     integrate: Pass,
+    /// The fog without its volume, in `inject` and `integrate`'s place.
+    flat: Pass,
 }
 
 /// What a compute pass binds, by binding number.
@@ -658,6 +643,18 @@ impl AirGpu {
                 ],
                 &[(1, Bind::Texture(&scatter, D3)), (2, Bind::Store(&fog, D3))],
             ),
+            flat: compute_pass(
+                device,
+                &fog_module,
+                "flat",
+                &[
+                    (0, Bind::Uniform(globals)),
+                    (6, Bind::Storage(exposure_state, false)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_SH, Bind::Storage(&sh, false)),
+                ],
+                &[(2, Bind::Store(&fog, D3))],
+            ),
         };
         Self {
             uniform,
@@ -765,8 +762,13 @@ impl AirGpu {
 
     /// The frame's air step: the tables when due, the sky-view table, the sky's SH, the aerial
     /// perspective and the fog. After the sun's shadow cascades and the lamps' clusters, before
-    /// the lit pass.
-    pub fn record(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
+    /// the lit pass. Without `volumetrics` the fog is the height fog summed in one pass.
+    pub fn record(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        timer: &crate::timing::GpuTimer,
+        volumetrics: bool,
+    ) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("air"),
             timestamp_writes: timer.compute("air"),
@@ -809,6 +811,11 @@ impl AirGpu {
             (AERIAL_SIZE.0.div_ceil(8), AERIAL_SIZE.1.div_ceil(8), 1),
             "air: aerial perspective",
         );
+        if !volumetrics {
+            let columns = (FOG_SIZE.0.div_ceil(8), FOG_SIZE.1.div_ceil(8), 1);
+            run(&p.flat, columns, "air: fog flat");
+            return;
+        }
         run(
             &p.inject,
             (

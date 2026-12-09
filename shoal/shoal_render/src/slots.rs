@@ -1,92 +1,182 @@
-//! The renderer's tables of meshes, materials and textures (ADR 0016): a handle is a slot's
-//! number, a freed slot is taken again by the next thing added, and a mesh's buffers know how
-//! much they hold so a mesh rewritten every frame is written in place while it fits. Plain
-//! bookkeeping, no device: the tests run on the CPU.
+//! The renderer's tables of meshes, materials and textures (ADR 0016, 0063): handles are a slot
+//! and its generation, a freed slot reused under a new one; a mesh rewritten every frame is
+//! written in place while it fits. Plain bookkeeping, no device.
 
-/// Things by slot: a removed thing leaves its slot free, and the next added takes the slot
-/// freed last.
+/// A slot and its generation when its thing was put there: names that thing only, never one
+/// put in the same slot after it was removed.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub(crate) struct Key {
+    pub(crate) index: u32,
+    pub(crate) generation: u32,
+}
+
+impl Key {
+    /// The generation no slot ever reaches: a key with it names nothing.
+    pub(crate) const DETACHED: u32 = u32::MAX;
+}
+
+/// A public handle over a [`Key`]: its fields private, so a game holds only what a renderer
+/// gave it (or [`placeholder`](MeshHandle::placeholder)s, which name nothing).
+macro_rules! handle {
+    ($(#[$doc:meta])* $name:ident) => {
+        $(#[$doc])*
+        #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+        pub struct $name {
+            index: u32,
+            generation: u32,
+        }
+
+        impl $name {
+            /// A handle no renderer gave and none will take: for tests of code that only
+            /// carries handles. Drawn, it is a stale handle (skipped and counted).
+            pub const fn placeholder(index: u32) -> Self {
+                Self {
+                    index,
+                    generation: $crate::slots::Key::DETACHED,
+                }
+            }
+
+            /// Its slot's number: unique among the things held at one time, taken again after.
+            pub const fn index(self) -> u32 {
+                self.index
+            }
+
+            pub(crate) const fn key(self) -> $crate::slots::Key {
+                $crate::slots::Key {
+                    index: self.index,
+                    generation: self.generation,
+                }
+            }
+
+            pub(crate) const fn of(key: $crate::slots::Key) -> Self {
+                Self {
+                    index: key.index,
+                    generation: key.generation,
+                }
+            }
+        }
+    };
+}
+pub(crate) use handle;
+
+/// Things by slot: a removed thing leaves its slot free, its generation moved on, and the next
+/// added takes the slot freed last.
 pub(crate) struct Slots<T> {
     items: Vec<Option<T>>,
+    /// Each slot's generation: what its thing's key holds, one more once it is removed.
+    generations: Vec<u32>,
     free: Vec<u32>,
-    /// While recording, the slots taken since, less those removed since.
-    recorded: Option<Vec<u32>>,
+    held: usize,
+    /// While recording, the keys given since, less those removed since.
+    recorded: Option<Vec<Key>>,
 }
 
 impl<T> Default for Slots<T> {
     fn default() -> Self {
         Slots {
             items: Vec::new(),
+            generations: Vec::new(),
             free: Vec::new(),
+            held: 0,
             recorded: None,
         }
     }
 }
 
 impl<T> Slots<T> {
-    /// Puts a thing in a free slot, or a new one: its slot.
-    pub fn insert(&mut self, item: T) -> u32 {
-        let slot = self.place(item);
+    /// Puts a thing in a free slot, or a new one: its key.
+    pub fn insert(&mut self, item: T) -> Key {
+        let key = self.place(item);
         if let Some(recorded) = &mut self.recorded {
-            recorded.push(slot);
+            recorded.push(key);
         }
-        slot
+        key
     }
 
-    fn place(&mut self, item: T) -> u32 {
-        match self.free.pop() {
-            Some(slot) => {
-                debug_assert!(self.items[slot as usize].is_none());
-                self.items[slot as usize] = Some(item);
-                slot
+    fn place(&mut self, item: T) -> Key {
+        self.held += 1;
+        let index = match self.free.pop() {
+            Some(index) => {
+                debug_assert!(self.items[index as usize].is_none());
+                self.items[index as usize] = Some(item);
+                index
             }
             None => {
                 self.items.push(Some(item));
+                self.generations.push(0);
                 self.items.len() as u32 - 1
             }
+        };
+        Key {
+            index,
+            generation: self.generations[index as usize],
         }
     }
 
-    /// Takes a thing out, freeing its slot; nothing for a slot already free or never given.
-    pub fn remove(&mut self, slot: u32) -> Option<T> {
-        let item = self.items.get_mut(slot as usize)?.take()?;
-        self.free.push(slot);
+    /// Takes a thing out, freeing its slot; nothing for a key stale or never given. A slot
+    /// whose generations are spent (4 billion removals) is never given again.
+    pub fn remove(&mut self, key: Key) -> Option<T> {
+        if !self.live(key) {
+            return None;
+        }
+        let i = key.index as usize;
+        let item = self.items[i].take();
+        self.held -= 1;
+        self.generations[i] += 1;
+        if self.generations[i] != Key::DETACHED {
+            self.free.push(key.index);
+        }
         if let Some(recorded) = &mut self.recorded {
-            recorded.retain(|&s| s != slot);
+            recorded.retain(|&k| k != key);
         }
-        Some(item)
+        item
     }
 
-    /// Starts noting the slots taken (a recording already going starts again).
+    /// Starts noting the keys given (a recording already going starts again).
     pub fn record(&mut self) {
         self.recorded = Some(Vec::new());
     }
 
-    /// The slots taken since `record`, and still held: the recording stops.
-    pub fn take_recorded(&mut self) -> Vec<u32> {
+    /// The keys given since `record`, and still held: the recording stops.
+    pub fn take_recorded(&mut self) -> Vec<Key> {
         self.recorded.take().unwrap_or_default()
     }
 
-    pub fn get(&self, slot: u32) -> Option<&T> {
-        self.items.get(slot as usize)?.as_ref()
+    pub fn get(&self, key: Key) -> Option<&T> {
+        if self.generation(key.index) != Some(key.generation) {
+            return None;
+        }
+        self.items[key.index as usize].as_ref()
     }
 
-    pub fn get_mut(&mut self, slot: u32) -> Option<&mut T> {
-        self.items.get_mut(slot as usize)?.as_mut()
+    pub fn get_mut(&mut self, key: Key) -> Option<&mut T> {
+        if self.generation(key.index) != Some(key.generation) {
+            return None;
+        }
+        self.items[key.index as usize].as_mut()
     }
 
-    /// Whether a slot holds a thing.
-    pub fn live(&self, slot: u32) -> bool {
-        self.get(slot).is_some()
+    /// Whether a key names a thing held: not removed, its slot not taken again since.
+    pub fn live(&self, key: Key) -> bool {
+        self.get(key).is_some()
+    }
+
+    /// A slot's generation now: a key of it with another is stale.
+    pub fn generation(&self, index: u32) -> Option<u32> {
+        self.generations.get(index as usize).copied()
     }
 
     /// How many things are held.
     pub fn count(&self) -> usize {
-        self.items.len() - self.free.len()
+        self.held
     }
 
-    /// Each slot's thing, or none where it is free, by slot.
-    pub fn each(&self) -> impl Iterator<Item = Option<&T>> {
-        self.items.iter().map(Option::as_ref)
+    /// Each slot's generation and thing, or none where it is free, by slot.
+    pub fn each(&self) -> impl Iterator<Item = (u32, Option<&T>)> {
+        self.generations
+            .iter()
+            .copied()
+            .zip(self.items.iter().map(Option::as_ref))
     }
 }
 
@@ -111,10 +201,9 @@ pub(crate) struct Rewrite {
 pub(crate) const LEAST_ROOM: u64 = 64;
 
 impl Room {
-    /// What rewriting the mesh with so many corners and indices takes: in place where they fit
-    /// its own buffers; else buffers grown to the next power of two (a mesh redrawn every frame
-    /// that grows a little does not reallocate every frame). A shared part always gets buffers
-    /// of its own.
+    /// What rewriting the mesh with so many corners and indices takes: in place where they fit;
+    /// else buffers grown to the next power of two, so a slowly growing mesh does not reallocate
+    /// every frame. A shared part always gets buffers of its own.
     pub fn rewrite(&self, vertices: u64, indices: u64) -> Rewrite {
         let grow = |had: u64, need: u64| {
             (self.shared || need > had).then(|| need.max(LEAST_ROOM).next_power_of_two())
@@ -140,20 +229,43 @@ mod tests {
     use super::*;
 
     #[test]
-    fn a_freed_slot_is_taken_again_last_freed_first() {
+    fn a_freed_slot_is_taken_again_last_freed_first_under_a_new_generation() {
         let mut slots = Slots::default();
         let [a, b, c] = ["a", "b", "c"].map(|s| slots.insert(s));
-        assert_eq!([a, b, c], [0, 1, 2]);
+        assert_eq!([a.index, b.index, c.index], [0, 1, 2]);
         assert_eq!(slots.remove(b), Some("b"));
         assert_eq!(slots.remove(a), Some("a"));
         assert!(!slots.live(a) && !slots.live(b) && slots.live(c));
         assert_eq!(slots.count(), 1);
         assert_eq!(slots.each().count(), 3);
-        assert_eq!(slots.insert("d"), a);
-        assert_eq!(slots.insert("e"), b);
-        assert_eq!(slots.insert("f"), 3);
-        assert_eq!(slots.get(a), Some(&"d"));
+        let d = slots.insert("d");
+        let e = slots.insert("e");
+        assert_eq!((d.index, e.index), (a.index, b.index));
+        assert_eq!((d.generation, e.generation), (1, 1));
+        assert_eq!(slots.insert("f").index, 3);
+        assert_eq!(slots.get(d), Some(&"d"));
         assert_eq!(slots.count(), 4);
+    }
+
+    #[test]
+    fn a_stale_key_names_nothing_once_its_slot_is_taken_again() {
+        let mut slots = Slots::default();
+        let old = slots.insert(1);
+        slots.remove(old);
+        let new = slots.insert(2);
+        assert_eq!(old.index, new.index);
+        assert_eq!(slots.get(old), None);
+        assert!(!slots.live(old));
+        assert_eq!(slots.get_mut(old), None);
+        // Removing by the stale key leaves the new holder be.
+        assert_eq!(slots.remove(old), None);
+        assert_eq!(slots.get(new), Some(&2));
+        assert_eq!(slots.generation(new.index), Some(new.generation));
+        let detached = Key {
+            index: new.index,
+            generation: Key::DETACHED,
+        };
+        assert!(!slots.live(detached));
     }
 
     #[test]
@@ -162,12 +274,30 @@ mod tests {
         let a = slots.insert(1);
         assert_eq!(slots.remove(a), Some(1));
         assert_eq!(slots.remove(a), None);
-        assert_eq!(slots.remove(7), None);
+        let never = Key {
+            index: 7,
+            generation: 0,
+        };
+        assert_eq!(slots.remove(never), None);
         // The slot was freed once, so it is given once.
-        assert_eq!(slots.insert(2), a);
-        assert_eq!(slots.insert(3), 1);
-        let each: Vec<_> = slots.each().map(|s| s.copied()).collect();
+        assert_eq!(slots.insert(2).index, a.index);
+        assert_eq!(slots.insert(3).index, 1);
+        let each: Vec<_> = slots.each().map(|(_, s)| s.copied()).collect();
         assert_eq!(each, [Some(2), Some(3)]);
+    }
+
+    #[test]
+    fn a_slot_whose_generations_are_spent_is_not_given_again() {
+        let mut slots = Slots::default();
+        let a = slots.insert(1);
+        slots.generations[0] = Key::DETACHED - 1;
+        let worn = Key {
+            index: a.index,
+            generation: Key::DETACHED - 1,
+        };
+        assert_eq!(slots.remove(worn), Some(1));
+        assert_eq!(slots.insert(2).index, 1);
+        assert_eq!(slots.count(), 1);
     }
 
     #[test]
@@ -179,13 +309,13 @@ mod tests {
         let a = slots.insert(2);
         slots.remove(gone);
         let b = slots.insert(3);
-        assert_eq!(b, gone);
+        assert_eq!(b.index, gone.index);
         let c = slots.insert(4);
         slots.remove(c);
         assert_eq!(slots.take_recorded(), [a, b]);
         assert!(slots.take_recorded().is_empty());
-        for slot in [a, b] {
-            slots.remove(slot);
+        for key in [a, b] {
+            slots.remove(key);
         }
         assert_eq!(slots.count(), 1);
         assert!(slots.live(kept));

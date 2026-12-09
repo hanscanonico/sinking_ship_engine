@@ -1,10 +1,6 @@
 // Ground-truth ambient occlusion (Jimenez et al. 2016, "Practical Real-Time Strategies for
-// Accurate Indirect Occlusion"), after Intel's XeGTAO, at half size (ADR 0036). For each pixel,
-// slices of the hemisphere round the view: along each, the highest horizon either side found in
-// the nearest-depth pyramid, the visible arc between them integrated against the cosine of the
-// shading normal projected into the slice, and the bent normal (the mean unoccluded direction)
-// with it. Writes the bent normal (rgb, world, 0..1) and the visibility (a); two edge-aware
-// blurs after it take out the 4x4 noise.
+// Accurate Indirect Occlusion"), after XeGTAO, at half size (ADR 0036). Writes the bent normal
+// (rgb, world, 0..1) and the visibility (a); two edge-aware blurs take out the 4x4 noise.
 
 #import common
 #import screen

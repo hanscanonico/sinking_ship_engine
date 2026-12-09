@@ -1,11 +1,6 @@
-// Screen-space global illumination at half size (ADR 0036): one bounce of the light the last
-// frame showed. A few rays a pixel, cosine-distributed round the prepass's normal, each marched
-// a few metres through the nearest-depth pyramid (from its mip 1); what one meets is read from
-// the history at the mip of the cone the ray stands for, so a sunlit floor, a lamp's pool on the
-// panelling or a bright doorway lights what faces it in its own colour. Writes the mean of what
-// the rays met (rgb, pre-exposed by this frame) and the share of them that met something (a);
-// the lit pass takes the rest from the room probe or the sky. Its light was itself lit by the
-// frame before, so bounces add up over frames. Four edge-aware blurs after it take out the noise.
+// Screen-space global illumination at half size (ADR 0036): a few cosine rays a pixel marched
+// from the pyramid's mip 1, read from the history at the cone's mip. Writes the mean met (rgb,
+// pre-exposed by this frame) and the share that met something (a); the lit pass takes the rest.
 
 #import common
 #import screen

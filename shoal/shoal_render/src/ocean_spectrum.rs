@@ -1,23 +1,6 @@
-//! The sea's spectrum, made on the CPU (ADR 0033): a JONSWAP wind sea with a fetch and a long
-//! swell, cut into three cascades of plane waves on square patches, each wave's complex height
-//! at rest (`h0`) drawn from a seeded hash. The GPU turns them on with time and sums them by an
-//! inverse FFT each frame (`ocean_sim.wgsl`); the CPU sums the first cascade's waves itself
-//! (`Spectrum::shared`, a few hundred at most), so what floats rides the sea drawn.
-//!
-//! Conventions, shared with the shader:
-//! - Texel `(x, y)` of a cascade of patch `L` holds the wave of wavevector `2π/L (n, m)`, `n`
-//!   and `m` the signed indices (`signed`): 0…N/2−1, then −N/2…−1. The rows and columns at
-//!   −N/2 are left empty, so every wave has its opposite in the grid.
-//! - The sea is `η(x, t) = Σ_k 2 Re(h0(k) e^{i(k·x − ω t)})`, every `k` of every cascade: each
-//!   texel one wave running along its `k`, `2|h0|` high (crest over the mean).
-//! - Its spectrum at time `t`, the one the FFT sums, is `h(k, t) = h0(k) e^{−iωt} +
-//!   conj(h0(−k)) e^{iωt}`; the FFT's output at texel `(x, y)` is the sea at world
-//!   `(L x/N, L y/N)`, no scale.
-//! - The sideways (choppy) shift is `D = Σ_k 2 Re(λ i k̂ h0 e^{iθ})`: toward each crest, as a
-//!   Gerstner wave's (`λ` the choppiness, a Gerstner wave's steepness).
-//! - `ω` is rounded to a whole number of turns in `SEA_PERIOD`, so the sea repeats exactly
-//!   after it and its phases can be taken from the period's fraction gone, never from a large
-//!   time.
+//! The sea's spectrum on the CPU (ADR 0033): a JONSWAP wind sea with fetch and swell, in three
+//! cascades whose waves at rest (`h0`) come from a seeded hash; the GPU sums them by FFT. With
+//! `ocean_sim.wgsl`: `η = Σ_k 2 Re(h0 e^{i(k·x − ωt)})`, chop `D = Σ_k 2 Re(λ i k̂ h0 e^{iθ})`.
 
 use std::f64::consts::{PI, TAU};
 use std::sync::{Arc, Mutex};
@@ -107,7 +90,9 @@ pub struct Component {
     pub phase: f32,
 }
 
-/// One cascade's waves at rest, texel by texel (row-major, `y * SIZE + x`).
+/// One cascade's waves at rest, texel by texel (row-major, `y * SIZE + x`). Texel `(x, y)` holds
+/// the wave `2π/patch · (signed(x), signed(y))`; the −N/2 row and column stay empty, so every
+/// wave has its opposite.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Cascade {
     pub patch: f32,
@@ -310,13 +295,9 @@ impl Drawn {
     }
 }
 
-/// Makes the sea for a state: the same state always gives the same sea, to the bit.
-///
-/// The first cascade is sparse: of its lattice's waves only the `SHARED_WAVES` largest are
-/// kept, each grown by the variance of the waves nearest to it in wavevector that are not
-/// (their heights' variance is kept, and nearly their spectrum's shape). Those are the waves
-/// the CPU sums too, so the CPU and the GPU agree on every wave longer than the first band's
-/// end (about 6 m); what the CPU leaves out is the other two cascades (`unshared_rms`).
+/// Makes the sea for a state, the same to the bit for the same state. The first cascade keeps
+/// only its `SHARED_WAVES` largest waves, each grown by the variance of its dropped neighbours,
+/// so CPU and GPU agree on every wave over ~6 m (the rest is `unshared_rms`).
 pub fn build(state: &SeaState) -> Spectrum {
     let mut cascades = Vec::with_capacity(CASCADES);
     let mut all: Vec<(f64, f64)> = Vec::new(); // (k, variance) of every wave kept

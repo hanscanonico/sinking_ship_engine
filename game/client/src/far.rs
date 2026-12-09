@@ -163,8 +163,8 @@ mod tests {
 
     fn item(x: f32, layers: u32) -> DrawItem {
         DrawItem::new(
-            MeshHandle(0),
-            MaterialHandle(0),
+            MeshHandle::placeholder(0),
+            MaterialHandle::placeholder(0),
             Mat4::from_translation(Vec3::new(x, 0.0, 0.0)),
         )
         .with_layers(layers)
@@ -244,8 +244,8 @@ mod tests {
                     LAYER_INSIDE
                 };
                 DrawItem::new(
-                    MeshHandle(k as u32 % 700),
-                    MaterialHandle(k as u32 % 90),
+                    MeshHandle::placeholder(k as u32 % 700),
+                    MaterialHandle::placeholder(k as u32 % 90),
                     Mat4::from_rotation_translation(turn, at),
                 )
                 .with_layers(layers)

@@ -1,9 +1,6 @@
-//! Screen-space global illumination (ADR 0036): one bounce of diffuse light at half size. A few
-//! cosine-distributed rays a pixel marched a few metres through the nearest-depth pyramid; what
-//! they meet read from the history at the mip of the cone each stands for; four edge-aware
-//! blurs (two at Low). The lit pass takes the bounce where the rays met something and the sky's
-//! or the room probe's irradiance (`probe_sh.rs`) for the share that met nothing. The history
-//! carries the last frame's bounce, so light bounces again frame after frame.
+//! Screen-space global illumination (ADR 0036): one diffuse bounce at half size, a few cosine
+//! rays a pixel marched through the depth pyramid and read from the history (which holds last
+//! frame's bounce, so light bounces on); the sky's or probe's irradiance takes the misses.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;

@@ -1,16 +1,9 @@
-//! What recording a frame costs on the CPU, its passes on one thread against several (ADR
-//! 0018): a ship-sized scene of many meshes and paints, and lamps whose cube shadows are
-//! redrawn every frame. Each camera place is drawn both ways; their stats must agree, and a
-//! few places are captured both ways and compared pixel for pixel.
-//!
-//! `cargo run --release -p shoal_render --example record -- [chunks] [fittings] [lamps] [places] [width] [height] [shots]`
-//!
-//! `SHOAL_FALLBACK_ADAPTER=1` runs it on the software adapter (WARP), without the GPU;
-//! `SHOAL_PROFILE=1` prints each run's share every 60th frame. `SHOAL_RECORD_DUMP=dir` writes
-//! each shot's bytes there (`place{k}_{n}.rgba`, n 0 and 1 serial, 2 parallel, 3 serial with the
-//! batches drawn one by one rather than as multi-draws), to compare two builds byte for byte
-//! (ADR 0040, 0047). `SHOAL_MULTI_DRAW=0` draws them one by one throughout, `SHOAL_MESH_POOL=0`
-//! keeps every mesh in buffers of its own.
+//! What recording a frame costs on the CPU, one thread against several (ADR 0018), on a
+//! ship-sized scene: stats must agree both ways, and some places are compared pixel for pixel.
+//! `SHOAL_FALLBACK_ADAPTER=1`: WARP; `SHOAL_RECORD_DUMP=dir`: each shot's bytes (ADR 0040).
+//! ```text
+//! cargo run --release -p shoal_render --example record -- [chunks] [fittings] [lamps] [places] [width] [height] [shots]
+//! ```
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
@@ -24,7 +17,14 @@ fn main() {
     let places = arg(4, 40);
     let (width, height) = (arg(5, 960) as u32, arg(6, 540) as u32);
     let shots = arg(7, 3);
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), width, height);
+    // The `SHOAL_*` variables as the game's developer's build reads them (ADR 0063).
+    let mut r = Renderer::with_config(
+        GpuContext::with_options(None, GpuOptions::from_env()).expect("a GPU"),
+        width,
+        height,
+        shoal_render::pool_per_core(),
+        &RendererConfig::from_env(),
+    );
     println!(
         "{} ({}), multi-draws {}",
         r.ctx.info.name,

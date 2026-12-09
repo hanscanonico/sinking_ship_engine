@@ -11,15 +11,9 @@ const SHADE_HAIR: u32 = 2u;
 const SHADE_CLOTH: u32 = 3u;
 const SHADE_EYE: u32 = 4u;
 
-// Skin. Pre-integrated diffuse (Penner 2011), fitted rather than looked up: each channel's
-// light wraps SKIN_WRAP times the spread past the terminator, ((n.l + w) / (1 + w))^(1 + w),
-// which is Lambert's at no spread and 1 facing the light (so the skin's own tone is kept), red
-// reaching furthest round. The spread is how far light travels under the skin against the size
-// of the part it lights: the curvature times SKIN_SPREAD_RADIUS (metres; a part curved that
-// tightly spreads it wholly), the mesh's thinness times SKIN_THIN_SPREAD, and SKIN_SPREAD_LEAST
-// on flat, thick skin. The channels in the proportions of HDRP's default skin diffusion
-// profile's scattering distances (about 1 : 0.42 : 0.26), red's kept modest so the wrap's band
-// stays a warm edge, not a red one, under a low sun.
+// Skin: pre-integrated diffuse (Penner 2011) fitted, ((n.l + w) / (1 + w))^(1 + w) per channel
+// with w = SKIN_WRAP × the spread (curvature × SKIN_SPREAD_RADIUS, thinness × SKIN_THIN_SPREAD,
+// at least SKIN_SPREAD_LEAST); ratios after HDRP's default skin profile, red kept modest.
 const SKIN_WRAP: vec3<f32> = vec3<f32>(0.42, 0.18, 0.11);
 const SKIN_SPREAD_RADIUS: f32 = 0.008;
 const SKIN_THIN_SPREAD: f32 = 0.8;
@@ -27,10 +21,9 @@ const SKIN_SPREAD_LEAST: f32 = 0.2;
 // Penner's penumbra: the sun's shadow share s lets s^SKIN_PENUMBRA of each channel through, so
 // red bleeds into the shadow's soft edge (a little: an orange dusk sun reddens it already).
 const SKIN_PENUMBRA: vec3<f32> = vec3<f32>(0.78, 0.93, 1.0);
-// Light through a thin part lit from behind (ears, fingers, the nose's wings): a mesh's
-// thinness k (the client bakes exp(-thickness / SKIN_THIN_METRES)) lets k^SKIN_THROUGH_POWER of
-// each channel through (Beer–Lambert at 100, 300 and 500 per metre), times SKIN_THROUGH, its
-// back face lit by the light wrapped SKIN_THROUGH_WRAP.
+// Light through a thin part lit from behind: thinness k (the client bakes
+// exp(-thickness / SKIN_THIN_METRES)) lets k^SKIN_THROUGH_POWER through (Beer–Lambert, 100, 300
+// and 500 per metre), times SKIN_THROUGH, its back face lit wrapped SKIN_THROUGH_WRAP.
 const SKIN_THIN_METRES: f32 = 0.01;
 const SKIN_THROUGH_POWER: vec3<f32> = vec3<f32>(1.0, 3.0, 5.0);
 const SKIN_THROUGH: f32 = 1.0;
@@ -53,14 +46,9 @@ const SKIN_PORE_CELLS: f32 = 2400.0;
 const SKIN_PORE_SLOPE: f32 = 0.12;
 const SKIN_PORE_FADE: vec2<f32> = vec2<f32>(0.25, 0.6);
 
-// Hair (Kajiya and Kay, two highlights shifted along the strand as Scheuermann's): the light
-// reflected off the strand's surface, white, its tangent leant toward the normal by
-// HAIR_PRIMARY_SHIFT; and the light through it and back, broader and in the hair's colour
-// (its square root), leant by HAIR_SECONDARY_SHIFT. Each sin(t, h)^exponent times its
-// strength. Its diffuse wrapped HAIR_WRAP round (light through the strands). The root (the
-// mesh's root share) darker by HAIR_ROOT_DARK; its gloss from the sky as rough as HAIR_ENV_ROUGH,
-// over an F0 of HAIR_F0. Its alpha cut dithered HAIR_DITHER either side of the cutoff, a new
-// pattern each TAA frame, so its edges thin out rather than stop.
+// Hair: Kajiya–Kay with Scheuermann's shifted highlights, sin(t, h)^exp × strength: a white one
+// off the surface (PRIMARY) and a broader one in the hair's colour's square root (SECONDARY).
+// Root darker by HAIR_ROOT_DARK; the alpha cut dithered HAIR_DITHER either side, per TAA frame.
 const HAIR_PRIMARY: f32 = 0.18;
 const HAIR_PRIMARY_EXP: f32 = 140.0;
 const HAIR_PRIMARY_SHIFT: f32 = -0.08;
@@ -133,11 +121,9 @@ fn shade_noise_slope(p: vec2<f32>) -> vec2<f32> {
     return du * vec2<f32>(b - a + k * u.y, c - a + k * u.x);
 }
 
-// Begins a pixel's model from its material (`p`, `q` its shading, `uv_xform` its uv's scale
-// and offset): `n` its shading normal, `geo` its face's, `tangent` and `uv` as the vertex stage
-// gave them. Returns the shading normal, with skin's pores in it. Call it where every pixel of
-// the quad is (it takes screen-space derivatives); `p` must be the material's (uniform), as
-// a standard material leaves before it takes any, so the rest of the scene does not pay.
+// Begins a pixel's model from its material (`p`, `q` its shading, `uv_xform` its uv's scale and
+// offset), returning the shading normal with skin's pores. Call it where the whole quad runs
+// (derivatives); `p` must be uniform, as a standard material leaves early and pays nothing.
 fn shade_begin(
     p: vec4<f32>, q: vec4<f32>, uv_xform: vec4<f32>, n: vec3<f32>, geo: vec3<f32>,
     tangent: vec4<f32>, world: vec3<f32>, uv: vec2<f32>,
@@ -276,10 +262,9 @@ fn shade_thin_through(geo: vec3<f32>, l: vec3<f32>) -> bool {
     return shade.kind == SHADE_SKIN && shade.thin > 0.0 && dot(geo, l) < 0.0;
 }
 
-// Where a light's shadow is looked up for such a face: through a thin part of skin to its far
-// face (its thickness and SKIN_THROUGH_PUSH more), so the light through it is shadowed by what
-// stands beyond the part and not by the part itself; for light wrapped round a thicker one,
-// SHADE_WRAP_LIFT toward the light, off the body's own shadow. Anywhere else where it is.
+// Where a light's shadow is looked up for such a face: through a thin part to its far face
+// (+SKIN_THROUGH_PUSH), so the part does not shadow itself; for light wrapped round a thicker
+// one, SHADE_WRAP_LIFT toward the light. Anywhere else where it is.
 fn shade_shadow_from(world: vec3<f32>, geo: vec3<f32>, l: vec3<f32>) -> vec3<f32> {
     if (shade_thin_through(geo, l)) {
         let thickness = -log(max(shade.thin, 1e-4)) * SKIN_THIN_METRES;
@@ -426,11 +411,9 @@ fn shade_env(spec: vec3<f32>, nv: f32, albedo: vec3<f32>) -> vec3<f32> {
     return spec;
 }
 
-// An alpha cutoff, for the model: hair's dithered about it by the pixel's blue noise
-// (lights.wgsl's tile), stepped each frame by the golden ratio along the TAA sequence
-// (`g.clock.y`, as the shadows' discs are), so TAA averages the cut into a soft edge; a still
-// pattern without TAA. `kind` is the material's `shading.x`. A frame's depth prepass and lit
-// pass cut alike.
+// An alpha cutoff for the model: hair's dithered by the pixel's blue noise, stepped each frame
+// by the golden ratio along the TAA sequence (`g.clock.y`), so TAA softens the cut. `kind` is
+// the material's `shading.x`; the depth prepass and the lit pass cut alike.
 fn shade_cutoff(cutoff: f32, kind: f32, frag: vec2<f32>) -> f32 {
     if (u32(kind + 0.5) != SHADE_HAIR) {
         return cutoff;

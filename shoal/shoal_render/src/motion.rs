@@ -1,9 +1,6 @@
 //! What the depth prepass works each pixel's motion from (ADR 0037, `shaders/motion.wgsl`):
-//! this frame's and last frame's unjittered view-projections, and each instance's model last
-//! frame. An item is known again by its place in the batch order when the frame's list holds the
-//! same meshes and materials in the same order as last frame's (a hash of them, as the batch
-//! order's cache keeps): the same list sorts to the same order. Otherwise last frame is taken to
-//! be this one and nothing moves for a frame.
+//! this and last frame's unjittered view-projections and each instance's last model, matched by
+//! batch order when the list hashes the same as last frame's, else nothing moves for a frame.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;

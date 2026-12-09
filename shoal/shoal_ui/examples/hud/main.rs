@@ -82,7 +82,12 @@ fn main() {
         return;
     }
 
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), size[0], size[1]);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        size[0],
+        size[1],
+        shoal_render::pool_per_core(),
+    );
     let mut gpu = UiRenderer::new(&r.ctx.device, r.output_format());
     let badge = gpu.add_image_rgba8(
         &r.ctx.device,

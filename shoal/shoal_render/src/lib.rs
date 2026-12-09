@@ -1,13 +1,13 @@
 //! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, TAA (FXAA as a
-//! fallback), soft cascaded sun shadows, a physically based sky and atmosphere with SH ambient
-//! and volumetric fog (ADR 0035), colour grading, and instanced draws batched by material and
-//! mesh.
+//! fallback), soft cascaded sun shadows, a physical sky with SH ambient and volumetric fog
+//! (ADR 0035), colour grading, and instanced draws batched by material and mesh.
 
 mod antialias;
 mod atmosphere;
 mod batch;
 mod camera;
 mod capture;
+mod config;
 mod contact;
 mod cull;
 mod exposure;
@@ -49,13 +49,15 @@ mod tail;
 mod targets;
 mod timing;
 mod upload;
+mod upscale;
 mod wgsl;
 
 pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
 pub use camera::Camera;
+pub use config::RendererConfig;
 pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
-pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo};
+pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use livery::{
@@ -77,11 +79,14 @@ pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
 pub use shading::{Cloth, Eye, Shading};
+/// The pool a renderer works on (ADR 0063): its caller's.
+pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
-pub use timing::{timing_features, GpuSummary};
+pub use timing::{timing_features, GpuSummary, Profile};
 pub use upload::{Added, BcFormat};
+pub use upscale::LEAST_RENDER_SCALE;
 
 use std::time::Duration;
 
@@ -101,12 +106,20 @@ pub const SHADOW_SIZE: u32 = 2048;
 pub const CASCADES: usize = 4;
 const SHADOW_DISTANCE: f32 = 160.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MeshHandle(pub u32);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MaterialHandle(pub u32);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TextureHandle(pub u32);
+slots::handle!(
+    /// A mesh the renderer holds: its slot and the slot's generation (ADR 0016, 0063). Kept
+    /// after the mesh is removed, it is stale: drawn, it is skipped and counted
+    /// (`FrameStats::stale`), and panics in a debug build.
+    MeshHandle
+);
+slots::handle!(
+    /// A material the renderer holds, as [`MeshHandle`] a mesh.
+    MaterialHandle
+);
+slots::handle!(
+    /// A texture the renderer holds, as [`MeshHandle`] a mesh.
+    TextureHandle
+);
 
 /// Rendering layers (bit masks), as HDRP's: what stands in the open air, and what is inside
 /// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
@@ -119,15 +132,9 @@ pub const LAYER_NO_SEA: u32 = 4;
 /// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
-/// How wet an item is (ADR 0016): `amount` (0 dry … 1 soaked) of its faces lower than the
-/// world height `below` — a band fading over `WET_EDGE` metres there — darkened and made glossy
-/// as wet paint, steel and wood are (Lagarde's wet surfaces: albedo toward its square, roughness
-/// toward `WET_ROUGHNESS`). `below` infinite wets it all (a soaked deck).
-///
-/// With `sea` set (`Wet::sea`, ADR 0048) `below` is a reach over the sea as drawn instead: wet
-/// up to that far, and a share of the waves' height more, over the live sea's face at each
-/// point, its top edge ragged; and, for her (`Renderer::set_hull_afloat`), wherever the sea has
-/// stood on her over the last minutes, drying since.
+/// How wet an item is (ADR 0016): `amount` (0 dry … 1 soaked) of its faces under world height
+/// `below` (infinite: all of it), fading over `WET_EDGE` metres; darkened and glossed after
+/// Lagarde's wet surfaces. With `sea` set (ADR 0048), `below` is a reach over the live sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wet {
     pub amount: f32,
@@ -186,13 +193,9 @@ pub struct DrawItem {
     pub layers: u32,
     /// How wet it is: dry by default.
     pub wet: Wet,
-    /// Drawn as a wire (ADR 0025): its mesh modelled along its +X, each corner's y and z its
-    /// offset from that axis, its paint's u along X and v round it in units of its own space.
-    /// Far off, the lit passes push each corner out from the axis to `WIRE_LEAST_PX` of a
-    /// pixel, so a stay or an aerial thinner than a pixel is still drawn whole, a pixel wide,
-    /// rather than broken into dashes or lost; near, it is drawn as modelled. Its paint is laid
-    /// on in metres however far its transform stretches it. Shadows are cast at its true
-    /// thickness.
+    /// Drawn as a wire (ADR 0025): modelled along +X, corners' y and z their offset from the axis,
+    /// paint's u along X and v round it, in metres. Far off, corners are pushed out to
+    /// `WIRE_LEAST_PX` so a sub-pixel stay is drawn whole, not dashed; shadows keep its thickness.
     pub wire: bool,
 }
 
@@ -250,6 +253,9 @@ pub struct FrameStats {
     pub faces: PassGeometry,
     /// What was given but left out for want of room in the GPU's tables.
     pub dropped: Dropped,
+    /// Draw items, skinned items and sprites given with a stale handle (a mesh, material or
+    /// texture removed since): not drawn, and a panic in a debug build (ADR 0063).
+    pub stale: u32,
 }
 
 /// What a frame left out of what it was given, for want of room: foam patches past
@@ -332,7 +338,7 @@ pub(crate) struct MeshSlot {
     pub(crate) room: slots::Room,
     /// The place it holds in the mesh pool (`MeshPool::release` when it goes or is rewritten),
     /// and the pool's page it is in.
-    pub(crate) pooled: Option<(u32, u32)>,
+    pub(crate) pooled: Option<(slots::Key, u32)>,
     /// Its levels of detail (ADR 0051): the camera's chain, LOD0 its `gpu` range, and the depth
     /// chain the depth-only passes draw (its corners welded by position); their index ranges in
     /// the same buffers after LOD0's. Without levels, both LOD0 alone.
@@ -389,7 +395,7 @@ pub struct FrameTimings {
     pub presented_in: Duration,
     pub submitted_in: Duration,
     /// The batching's phases, each the ms from its start to the phase's end
-    /// (`SHOAL_PROFILE=1` prints them).
+    /// (`Profile::encode` prints them).
     pub prepare_marks: Vec<(&'static str, f64)>,
     /// Draw commands the passes recorded, a multi-draw counted once (`FrameStats::draw_calls`
     /// counts the draws it holds).
@@ -401,20 +407,30 @@ pub struct Renderer {
     timings: FrameTimings,
     /// How many runs a frame's passes are recorded in, in parallel (ADR 0018): 1 on the calling
     /// thread, n > 1 exactly n, 0 (the default) one per pool thread (at most 8) worth one.
-    /// `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     /// The device's loss or fatal error, once it has had one (`gpu::watch`).
     failure: gpu::Failure,
     /// The last acquire found the surface lost: it wants making again ([`Renderer::set_surface`]).
     surface_lost: bool,
+    /// The surface's set-up last reconfigured for being suboptimal: once per set-up, not
+    /// every frame a surface stays so.
+    suboptimal_for: Option<frame::SurfaceSetUp>,
+    /// How often the targets and the frame's group were made again since the renderer was.
+    remade: (u32, u32),
     output_format: wgpu::TextureFormat,
-    /// What `SHOAL_PROFILE` asks for, read once.
+    /// What is printed of the frame's times (`RendererConfig::profile`).
     profile: timing::Profile,
-    /// The GPU's timestamps (`SHOAL_PROFILE=gpu`, ADR 0050).
+    /// The GPU's timestamps (ADR 0050).
     timer: timing::GpuTimer,
+    /// The window's size (what is shown and the overlay drawn over), and the scene's: the
+    /// window's at a render scale of 1, else a share of it brought up to it (ADR 0063).
     width: u32,
     height: u32,
+    render_scale: f32,
+    scene: (u32, u32),
+    upscale_pipe: Option<upscale::UpscalePipe>,
+    upscale: Option<upscale::Upscale>,
     frame: u64,
 
     targets: Targets,
@@ -432,7 +448,7 @@ pub struct Renderer {
     /// Whether meshes added from now on go into the pool (`set_pool_meshes`).
     pool_meshes: bool,
     /// Which level of detail each pass draws an item at, and which casters a cascade leaves out
-    /// (ADR 0051): read every frame. `SHOAL_LOD=0` starts it `LodSettings::OFF`.
+    /// (ADR 0051): read every frame.
     pub lod: LodSettings,
     /// What meshes added from now on are given (`set_lod_levels`, `set_lod_reorder`).
     lod_levels: bool,
@@ -463,6 +479,9 @@ pub struct Renderer {
     pub exposure: Exposure,
     /// The anti-aliasing, read every frame: TAA by default, FXAA the fallback.
     pub antialias: Antialias,
+    /// The fog's volume (ADR 0035), lit by the shadowed sun, the lamps and a ship's glow; off,
+    /// the height fog lit by the sun and the sky alone, for less (ADR 0063). Read every frame.
+    pub volumetrics: bool,
     fxaa: antialias::Fxaa,
     taa: taa::Taa,
     /// The anti-aliasing the last frame had: a switch to TAA starts its history afresh.
@@ -488,7 +507,7 @@ pub struct Renderer {
     bench_target: Option<(u32, u32, wgpu::TextureView)>,
 
     tables: SceneTables,
-    /// The pool culling and batching run on.
+    /// The pool culling, batching and recording run on: its caller's (ADR 0063).
     jobs: std::sync::Arc<shoal_jobs::JobPool>,
 
     /// The sky, the atmosphere and the fog's tables and volumes (ADR 0035).
@@ -511,10 +530,29 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// A renderer drawing to the context's surface, or offscreen (for captures) when it has none.
-    pub fn new(ctx: GpuContext, width: u32, height: u32) -> Self {
+    /// A renderer drawing to the context's surface, or offscreen (for captures) when it has none,
+    /// culling, batching and recording on `jobs`, as tuned (`RendererConfig::default`).
+    pub fn new(
+        ctx: GpuContext,
+        width: u32,
+        height: u32,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+    ) -> Self {
+        Self::with_config(ctx, width, height, jobs, &RendererConfig::default())
+    }
+
+    /// [`Renderer::new`], made as `config` says.
+    pub fn with_config(
+        ctx: GpuContext,
+        width: u32,
+        height: u32,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+        config: &RendererConfig,
+    ) -> Self {
         let width = width.max(1);
         let height = height.max(1);
+        let render_scale = upscale::held(config.render_scale);
+        let scene = upscale::scene_size((width, height), render_scale);
         let device = &ctx.device;
         let (surface_config, output_format) = configure_surface(&ctx, width, height);
         let failure = gpu::watch(device);
@@ -547,16 +585,23 @@ impl Renderer {
         });
         let shadow = shadow::ShadowGpu::new(device, &layouts.shadow, &instances.buffer);
 
-        let targets = Targets::new(device, width, height);
+        let targets = Targets::new(device, scene.0, scene.1);
+        // FXAA follows the tonemap, at the window's size.
         let fxaa = antialias::Fxaa::new(device, output_format, width, height);
-        let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
+        let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, scene.0, scene.1);
+        let upscale_pipe = (scene != (width, height)).then(|| upscale::UpscalePipe::new(device));
+        let upscale = upscale_pipe.as_ref().map(|pipe| {
+            let view = &targets.hdr_view;
+            upscale::Upscale::new(device, pipe, view, &linear_clamp, (width, height))
+        });
         let post_gpu = tail::PostGpu::new(
             device,
             output_format,
             &targets,
+            upscale.as_ref().map(|u| &u.view),
             &linear_clamp,
             &exposure_gpu.state,
-            (width, height),
+            scene,
         );
         let lights_gpu = lights::LightsGpu::new(device, &instances.buffer);
         let probe_gpu = probe::ProbeGpu::new(device);
@@ -566,8 +611,8 @@ impl Renderer {
         let taa = taa::Taa::new(
             device,
             &Self::taa_inputs(&targets, &linear_clamp, &exposure_gpu),
-            width,
-            height,
+            scene.0,
+            scene.1,
         );
         let air = atmosphere::AirGpu::new(
             device,
@@ -588,7 +633,7 @@ impl Renderer {
                 normal: &targets.normal_view,
                 hdr: &targets.hdr_view,
             },
-            (width, height),
+            scene,
         );
         // The sea before the frame's group: its cascades are bound there too (ADR 0048).
         let ocean_gpu = ocean::OceanGpu::new(
@@ -624,29 +669,35 @@ impl Renderer {
         let skin =
             skinned::SkinGpu::new(device, &layouts.frame, &layouts.material, &layouts.shadow);
         let multi_draw_supported = multi_draw_supported(&ctx);
-        let profile = timing::Profile::from_env();
+        let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
         let mut r = Self {
             ctx,
             timings: FrameTimings::default(),
             dropped: Dropped::default(),
             dropped_warned: [false; 5],
-            record_jobs: record_jobs_from_env(),
+            record_jobs: config.record_jobs,
             surface_config,
             failure,
             surface_lost: false,
+            suboptimal_for: None,
+            remade: (0, 0),
             output_format,
             profile,
             timer,
             width,
             height,
+            render_scale,
+            scene,
+            upscale_pipe,
+            upscale,
             frame: 0,
             targets,
             globals,
             instances,
-            multi_draw: multi_draw_supported && !env_off("SHOAL_MULTI_DRAW"),
+            multi_draw: multi_draw_supported && config.multi_draw,
             multi_draw_supported,
-            pool_meshes: !env_off("SHOAL_MESH_POOL"),
+            pool_meshes: config.pool_meshes,
             order_cache: (0, Vec::new()),
             scratch: batch::Scratch::default(),
             layouts,
@@ -662,6 +713,7 @@ impl Renderer {
             probe_sh,
             exposure: Exposure::default(),
             antialias: Antialias::default(),
+            volumetrics: true,
             fxaa,
             taa,
             last_antialias: Antialias::default(),
@@ -681,16 +733,14 @@ impl Renderer {
                 meshes: slots::Slots::default(),
                 materials: slots::Slots::default(),
                 textures: slots::Slots::default(),
-                default_white: TextureHandle(0),
-                default_normal: TextureHandle(0),
+                default_white: TextureHandle::placeholder(0),
+                default_normal: TextureHandle::placeholder(0),
                 mesh_pool: pool::MeshPool::default(),
             },
-            lod: LodSettings::from_env(),
-            lod_levels: !env_off("SHOAL_LOD"),
-            lod_reorder: std::env::var_os("SHOAL_LOD_REORDER").is_some_and(|v| v == "1"),
-            jobs: std::sync::Arc::new(shoal_jobs::JobPool::new(
-                std::thread::available_parallelism().map_or(4, |n| n.get()),
-            )),
+            lod: config.lod,
+            lod_levels: config.lod_levels,
+            lod_reorder: config.lod_reorder,
+            jobs,
             air,
             ocean_gpu,
             sea_contact_gpu,
@@ -718,7 +768,7 @@ impl Renderer {
     }
 
     /// Draws the batches as multi-draws, when the device can (`multi_draw_supported`), or one
-    /// by one. What is drawn is the same either way. `SHOAL_MULTI_DRAW=0` starts it off.
+    /// by one. What is drawn is the same either way.
     pub fn set_multi_draw(&mut self, on: bool) {
         self.multi_draw = on && self.multi_draw_supported;
     }
@@ -728,10 +778,9 @@ impl Renderer {
         self.multi_draw_supported
     }
 
-    /// Times the GPU's passes with timestamp queries (ADR 0050), when the device was given
-    /// `TIMESTAMP_QUERY` ([`timing_features`]; `GpuContext::new` asks for it under
-    /// `SHOAL_PROFILE=gpu`, which also turns this on), or stops. Every 60 frames read, the
-    /// averages are printed to stderr. Returns whether the GPU is timed now.
+    /// Times the GPU's passes with timestamp queries (ADR 0050) when the device has
+    /// `TIMESTAMP_QUERY` ([`timing_features`]), printing averages to stderr every 60 frames, or
+    /// stops. Returns whether the GPU is timed now.
     pub fn set_gpu_timing(&mut self, on: bool) -> bool {
         if on != self.timer.on() {
             self.timer = timing::GpuTimer::new(&self.ctx.device, &self.ctx.queue, on);
@@ -750,7 +799,7 @@ impl Renderer {
         self.timer.last_used()
     }
 
-    /// The GPU's times as last printed (`SHOAL_PROFILE=gpu`): `None` until 60 frames were read.
+    /// The GPU's times as last printed: `None` until 60 frames were read.
     pub fn gpu_summary(&self) -> Option<GpuSummary> {
         self.timer.summary()
     }
@@ -829,8 +878,7 @@ impl Renderer {
     }
 
     /// Whether meshes added from now on go into the shared pool, so that a run of draws binds
-    /// no buffers between them (ADR 0047); meshes already added stay where they are. On unless
-    /// `SHOAL_MESH_POOL=0`.
+    /// no buffers between them (ADR 0047); meshes already added stay where they are.
     pub fn set_pool_meshes(&mut self, pool: bool) {
         self.pool_meshes = pool;
     }
@@ -840,15 +888,13 @@ impl Renderer {
     }
 
     /// Whether meshes added from now on get coarser levels and a depth chain (ADR 0051);
-    /// meshes already added keep theirs. Without, each is drawn as given by every pass. On
-    /// unless `SHOAL_LOD=0`.
+    /// meshes already added keep theirs. Without, each is drawn as given by every pass.
     pub fn set_lod_levels(&mut self, levels: bool) {
         self.lod_levels = levels;
     }
 
     /// Whether meshes added from now on have their LOD0 reordered for the vertex cache too
-    /// (what is drawn near the eye then changes in its triangles' order). Off unless
-    /// `SHOAL_LOD_REORDER=1`.
+    /// (what is drawn near the eye then changes in its triangles' order).
     pub fn set_lod_reorder(&mut self, reorder: bool) {
         self.lod_reorder = reorder;
     }
@@ -859,13 +905,57 @@ impl Renderer {
         }
         self.width = width;
         self.height = height;
-        let device = &self.ctx.device;
         if let (Some(surface), Some(config)) = (&self.ctx.surface, &mut self.surface_config) {
             config.width = width;
             config.height = height;
-            surface.configure(device, config);
+            surface.configure(&self.ctx.device, config);
         }
-        self.targets = Targets::new(device, width, height);
+        self.remake_targets();
+    }
+
+    /// The share of the window's size across and down the scene is drawn at, brought up to the
+    /// window's before the tonemap (ADR 0063): held to `LEAST_RENDER_SCALE` ..= 1. The overlay
+    /// is drawn at the window's size whatever it is. A change starts the history afresh.
+    pub fn set_render_scale(&mut self, scale: f32) {
+        let scale = upscale::held(scale);
+        if scale == self.render_scale {
+            return;
+        }
+        self.render_scale = scale;
+        if upscale::scene_size((self.width, self.height), scale) != self.scene {
+            self.remake_targets();
+            self.reset = true;
+        }
+    }
+
+    pub fn render_scale(&self) -> f32 {
+        self.render_scale
+    }
+
+    /// How often the screen's targets and the frame's bind group were made again since the
+    /// renderer was made: a size or a scale changed, the instances outgrew their buffer.
+    pub fn remade(&self) -> (u32, u32) {
+        self.remade
+    }
+
+    /// The size the scene is drawn at: the window's ([`Renderer::size`]) at a render scale of 1.
+    pub fn scene_size(&self) -> (u32, u32) {
+        self.scene
+    }
+
+    /// Every target sized by the window or the scene made again at their sizes now.
+    fn remake_targets(&mut self) {
+        self.remade.0 += 1;
+        let (width, height) = (self.width, self.height);
+        let scene = upscale::scene_size((width, height), self.render_scale);
+        self.scene = scene;
+        let device = &self.ctx.device;
+        self.targets = Targets::new(device, scene.0, scene.1);
+        self.upscale = (scene != (width, height)).then(|| {
+            let pipe = (self.upscale_pipe).get_or_insert_with(|| upscale::UpscalePipe::new(device));
+            let view = &self.targets.hdr_view;
+            upscale::Upscale::new(device, pipe, view, &self.linear_clamp, (width, height))
+        });
         self.ocean_gpu.set_targets(
             device,
             &self.targets.sea_mask_view,
@@ -880,18 +970,19 @@ impl Renderer {
         self.post_gpu.resize(
             device,
             &self.targets,
+            self.upscale.as_ref().map(|u| &u.view),
             &self.linear_clamp,
             &self.exposure_gpu.state,
-            (width, height),
+            scene,
         );
         self.fxaa.resize(device, width, height);
         self.exposure_gpu
-            .resize(device, &self.targets.hdr_view, width, height);
+            .resize(device, &self.targets.hdr_view, scene.0, scene.1);
         self.taa.resize(
             device,
             &Self::taa_inputs(&self.targets, &self.linear_clamp, &self.exposure_gpu),
-            width,
-            height,
+            scene.0,
+            scene.1,
         );
         self.screen_gpu.resize(
             device,
@@ -902,7 +993,7 @@ impl Renderer {
                 normal: &self.targets.normal_view,
                 hdr: &self.targets.hdr_view,
             },
-            (width, height),
+            scene,
         );
         self.remake_frame_bind_group();
     }
@@ -951,10 +1042,9 @@ impl Renderer {
             .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
     }
 
-    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, more
-    /// as she moves through it, and her plating wet against the sea (`Wet::sea`) dries where
-    /// the sea has left her. None: no foam of hers, and her plating wet against the sea as it
-    /// stands only.
+    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, and her
+    /// plating wet against the sea (`Wet::sea`) dries where it has left her. None: no foam, and
+    /// that plating wet against the sea as it stands only.
     pub fn set_hull_afloat(&mut self, hull: Option<HullAfloat>) {
         self.hull_afloat = hull;
     }
@@ -989,12 +1079,6 @@ impl Renderer {
         self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
     }
 
-    /// Run culling and batching on `pool` (by default the renderer owns one sized to the
-    /// machine), so a game can share one pool between its systems.
-    pub fn set_job_pool(&mut self, pool: std::sync::Arc<shoal_jobs::JobPool>) {
-        self.jobs = pool;
-    }
-
     /// The pool the renderer culls, batches and records on: idle between frames, so a game
     /// may make its frame's items on it too (ADR 0044).
     pub fn job_pool(&self) -> &std::sync::Arc<shoal_jobs::JobPool> {
@@ -1002,16 +1086,16 @@ impl Renderer {
     }
 }
 
-/// Whether an environment variable turns a thing off (set to 0).
-fn env_off(name: &str) -> bool {
-    std::env::var_os(name).is_some_and(|v| v == "0")
+/// A pool of a thread per core, for a caller with none of its own to share (tools, examples):
+/// a game makes one pool for its frame and hands it to the renderer and its own work alike.
+pub fn pool_per_core() -> std::sync::Arc<JobPool> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::sync::Arc::new(JobPool::new(threads))
 }
 
-/// Whether the device can draw a pass's batches as multi-draws (ADR 0047): indirect draws, and
-/// a first instance in their arguments (each batch's instances are found by it). On D3D12 the
-/// shader's instance index takes the first instance of an indirect draw only through wgpu's
-/// checks of the arguments, which write it beside them; they are on unless
-/// `WGPU_VALIDATION_INDIRECT_CALL=0`.
+/// Whether the device can draw batches as multi-draws (ADR 0047): indirect draws with a first
+/// instance. On D3D12 that first instance reaches the shader only through wgpu's
+/// `VALIDATION_INDIRECT_CALL` (on unless `WGPU_VALIDATION_INDIRECT_CALL=0`).
 fn multi_draw_supported(ctx: &GpuContext) -> bool {
     let first_instance = ctx
         .device
@@ -1023,19 +1107,10 @@ fn multi_draw_supported(ctx: &GpuContext) -> bool {
         .flags
         .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
     let checked = ctx.adapter.get_info().backend != wgpu::Backend::Dx12
-        || !env_off("WGPU_VALIDATION_INDIRECT_CALL");
+        || ctx
+            .flags
+            .contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
     first_instance && indirect && checked
-}
-
-/// `SHOAL_SERIAL_RECORD=1` records a frame on one thread; `SHOAL_RECORD_JOBS=n` in n runs.
-fn record_jobs_from_env() -> usize {
-    if std::env::var_os("SHOAL_SERIAL_RECORD").is_some_and(|v| v != "0") {
-        return 1;
-    }
-    std::env::var("SHOAL_RECORD_JOBS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
 }
 
 /// The surface configured for the frame's size, and the format drawn to (an offscreen
@@ -1075,10 +1150,8 @@ mod tests {
     use super::*;
     use glam::Vec3;
 
-    /// A wire's least reach from its axis as pbr.wgsl's `wire_widened` works it out from the
-    /// frame's view_proj and height alone (its distance over the focal length in its second
-    /// row) is WIRE_LEAST_PX of the frame's pixels there, whichever way the eye looks; and the
-    /// shader keeps the renderer's constant.
+    /// pbr.wgsl's `wire_widened`, from the frame's view_proj and height alone, reaches
+    /// WIRE_LEAST_PX of the frame's pixels whichever way the eye looks, and keeps the constant.
     #[test]
     fn a_wires_least_reach_is_so_many_of_the_frames_pixels() {
         let (w, h) = (1600.0f32, 900.0f32);

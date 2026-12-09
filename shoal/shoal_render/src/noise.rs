@@ -1,8 +1,6 @@
-//! A tile of blue noise made at start (ADR 0037): a rank for each pixel of a 64 x 64 tile that
-//! wraps, ranks spread so that every threshold of them is an even scatter of points with no
-//! clumps and no gaps (Ulichney's void and cluster). The shadows turn their sample discs by it
-//! pixel by pixel, so their few samples' error is fine-grained noise TAA averages away rather
-//! than bands. The same tile every run: no randomness but a fixed hash.
+//! A 64 x 64 wrapping tile of blue noise made at start (ADR 0037) by Ulichney's void and
+//! cluster: the shadows turn their sample discs by it per pixel, so their error is fine noise
+//! TAA averages away rather than bands. Deterministic: no randomness but a fixed hash.
 
 /// The tile's side in pixels.
 pub const NOISE_SIZE: usize = 64;

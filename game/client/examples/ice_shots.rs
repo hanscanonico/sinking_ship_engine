@@ -87,7 +87,7 @@ fn main() {
     println!("ice carved in {:.0?}", start.elapsed());
 
     let ctx = GpuContext::new(None).expect("a GPU");
-    let mut r = Renderer::new(ctx, width, height);
+    let mut r = Renderer::new(ctx, width, height, shoal_render::pool_per_core());
     println!(
         "{} ({}): renderer made at {:.0?}",
         r.ctx.info.name,
