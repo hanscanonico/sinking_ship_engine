@@ -102,17 +102,17 @@ pub const WHITE: Srgb = [1.0, 0.99, 0.95];
 /// Gold-leaf yellow: a White Star liner's sheer line and name.
 pub const GOLD: Srgb = [0.86, 0.66, 0.24];
 /// A name's and a sheer line's white.
-pub const LETTER_WHITE: Srgb = [0.92, 0.91, 0.86];
+pub(crate) const LETTER_WHITE: Srgb = [0.92, 0.91, 0.86];
 /// Red funnels: a coaster's and a tug's.
 pub const FUNNEL_RED: Srgb = [0.62, 0.15, 0.08];
 /// A funnel's black top, a black funnel.
-pub const FUNNEL_BLACK: Srgb = [0.12, 0.12, 0.12];
+pub(crate) const FUNNEL_BLACK: Srgb = [0.12, 0.12, 0.12];
 /// A tramp's company colour.
-pub const FUNNEL_BROWN: Srgb = [0.42, 0.2, 0.1];
+pub(crate) const FUNNEL_BROWN: Srgb = [0.42, 0.2, 0.1];
 /// Copper sheathing gone dull, on a sailing ship's bottom.
 pub const COPPER: Srgb = [0.56, 0.37, 0.23];
 /// A ferry's dark blue hull.
-pub const NAVY: Srgb = [0.07, 0.1, 0.2];
+pub(crate) const NAVY: Srgb = [0.07, 0.1, 0.2];
 /// A draft mark's white.
 pub const DRAFT_WHITE: Srgb = [0.9, 0.9, 0.86];
 
@@ -205,45 +205,45 @@ pub fn scheme(name: &str) -> Scheme {
 }
 
 /// How high a liner's name stands for her length (a Titanic's 0.46 m), and the least and most.
-pub const NAME_PER_LENGTH: f64 = 0.0017;
-pub const NAME_LEAST: f64 = 0.28;
-pub const NAME_MOST: f64 = 0.46;
+pub(crate) const NAME_PER_LENGTH: f64 = 0.0017;
+pub(crate) const NAME_LEAST: f64 = 0.28;
+pub(crate) const NAME_MOST: f64 = 0.46;
 /// How far aft of her stem her name's middle stands, in her length.
-pub const NAME_FROM_STEM: f64 = 0.045;
+pub(crate) const NAME_FROM_STEM: f64 = 0.045;
 /// How far under her sheer her name's capitals' top stands, in their height, and at least.
-pub const NAME_UNDER_SHEER: f64 = 2.0;
-pub const NAME_UNDER_LEAST: f64 = 0.35;
+pub(crate) const NAME_UNDER_SHEER: f64 = 2.0;
+pub(crate) const NAME_UNDER_LEAST: f64 = 0.35;
 /// How far clear of her flat stern's edges her stern name keeps.
-pub const TRANSOM_CLEAR: f64 = 0.3;
+pub(crate) const TRANSOM_CLEAR: f64 = 0.3;
 /// Lettering this near her waterline is not drawn.
-pub const OVER_WATER: f64 = 0.5;
+pub(crate) const OVER_WATER: f64 = 0.5;
 
 /// A port of the kit's: its glass and its rim, so the rows drawn far match the models near.
-pub const PORT_RADIUS: f32 = 0.2;
-pub const PORT_RIM: f32 = 0.045;
+pub(crate) const PORT_RADIUS: f32 = 0.2;
+pub(crate) const PORT_RIM: f32 = 0.045;
 /// Rows of ports drawn where she has rooms behind her side but no portholes of her data:
 /// their middles over the room's floor, how far apart, and how near her side a room must
 /// come (her breadth there less this) to have them.
-pub const PORT_UP: f64 = 1.35;
-pub const PORT_PITCH: f32 = 2.2;
-pub const SIDE_REACH: f64 = 1.2;
+pub(crate) const PORT_UP: f64 = 1.35;
+pub(crate) const PORT_PITCH: f32 = 2.2;
+pub(crate) const SIDE_REACH: f64 = 1.2;
 /// A row of ports this near her boot line, or her black's top, is not drawn.
 pub const PORT_CLEAR: f64 = 0.6;
 /// Two rows of ports worked out from her rooms this near in height are one.
-pub const ROW_MERGE: f64 = 0.3;
+pub(crate) const ROW_MERGE: f64 = 0.3;
 /// How many runs of ports her livery holds (Shoal's PORT_ROWS).
 pub const ROWS: usize = 40;
 /// A port of her data this near where its run's pitch puts the next is the next of that run.
-pub const RUN_SNAP: f64 = 0.002;
+pub(crate) const RUN_SNAP: f64 = 0.002;
 
 /// Her scuppers: how far under her black's top, how far apart, and how far in from her ends.
-pub const SCUPPER_DOWN: f64 = 0.12;
-pub const SCUPPER_PITCH: f32 = 4.5;
-pub const SCUPPER_IN: f64 = 3.0;
+pub(crate) const SCUPPER_DOWN: f64 = 0.12;
+pub(crate) const SCUPPER_PITCH: f32 = 4.5;
+pub(crate) const SCUPPER_IN: f64 = 3.0;
 
 /// Draft marks: from where her breadth at her waterline is this, up to this over it.
-pub const DRAFT_BREADTH: f64 = 0.4;
-pub const DRAFT_ABOVE: f64 = 1.6;
+pub(crate) const DRAFT_BREADTH: f64 = 0.4;
+pub(crate) const DRAFT_ABOVE: f64 = 1.6;
 
 /// What she wears from outside.
 #[derive(Clone, Debug, PartialEq)]
@@ -478,8 +478,8 @@ fn stern_names(
 
 /// Shoal's PORT_LINE and PORT_LINE_UNDER (livery.wgsl's): her port's capitals as a share of her
 /// stern name's height, their foot under the name's in its height.
-pub const PORT_LINE: f32 = 0.6;
-pub const PORT_LINE_UNDER: f32 = 1.1;
+pub(crate) const PORT_LINE: f32 = 0.6;
+pub(crate) const PORT_LINE_UNDER: f32 = 1.1;
 
 /// Her draft marks, fore and aft where her breadth at her waterline is DRAFT_BREADTH.
 fn draft(shape: &HullShape, keel: f64, waterline: f64, boot: f64) -> Option<Draft> {

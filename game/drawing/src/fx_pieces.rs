@@ -64,7 +64,7 @@ pub fn cut(area: Rect2, stretch: Vec2) -> Option<Rect2> {
 }
 
 /// The whole of her plane, for a pose that has her whole.
-pub fn everywhere() -> Vec2 {
+pub(crate) fn everywhere() -> Vec2 {
     Vec2::new(f64::NEG_INFINITY, f64::INFINITY)
 }
 

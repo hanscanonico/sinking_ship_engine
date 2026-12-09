@@ -30,57 +30,57 @@ pub const GASH_SECONDS: f64 = 7.0;
 /// How far off the gash's fore end it first looms, at least and in her lengths; and how far off
 /// her bow line it bears as it closes in, in degrees.
 pub const LOOM_LEAST: f64 = 150.0;
-pub const LOOM_LENGTHS: f64 = 1.4;
-pub const LOOM_BEARING_DEG: f64 = 22.0;
+pub(crate) const LOOM_LENGTHS: f64 = 1.4;
+pub(crate) const LOOM_BEARING_DEG: f64 = 22.0;
 /// How far astern of the gash's aft end it drifts off to, at least and in her lengths; its
 /// bearing off her stern line; the least speed it gathers toward, in metres a second; and how
 /// far it turns as it goes, in degrees.
 pub const DRIFT_LEAST: f64 = 110.0;
-pub const DRIFT_LENGTHS: f64 = 1.0;
-pub const DRIFT_BEARING_DEG: f64 = 18.0;
-pub const DRIFT_SPEED: f64 = 2.5;
-pub const DRIFT_TURN_DEG: f64 = 35.0;
+pub(crate) const DRIFT_LENGTHS: f64 = 1.0;
+pub(crate) const DRIFT_BEARING_DEG: f64 = 18.0;
+pub(crate) const DRIFT_SPEED: f64 = 2.5;
+pub(crate) const DRIFT_TURN_DEG: f64 = 35.0;
 /// How high it towers over the sea, as a share of her top deck's height over it, at least and
 /// at most; how deep it goes under, as a share of its height, never deeper than `SEA_SHARE` of
 /// the sea there; and how far its foot stands under that depth.
-pub const TOWERS_LEAST: f64 = 1.4;
-pub const TOWERS_MOST: f64 = 1.8;
-pub const DRAUGHT: f64 = 2.0;
+pub(crate) const TOWERS_LEAST: f64 = 1.4;
+pub(crate) const TOWERS_MOST: f64 = 1.8;
+pub(crate) const DRAUGHT: f64 = 2.0;
 pub const SEA_SHARE: f64 = 0.9;
 pub const FOOT: f64 = 1.05;
 /// The least height of her top deck over the sea it is measured against, in metres.
-pub const DECK_LEAST: f64 = 3.0;
+pub(crate) const DECK_LEAST: f64 = 3.0;
 /// The bergs, one picked a match, each modelled `BERG_HEIGHT` metres over the sea.
 pub const BERGS: [&str; 3] = ["berg_tabular", "berg_drydock", "berg_wedge"];
 pub const BERG_HEIGHT: f64 = 10.0;
 /// How near two of a model's points along +z stand to be its spur's blade, in metres.
-pub const BLADE_NEAR: f64 = 0.01;
+pub(crate) const BLADE_NEAR: f64 = 0.01;
 /// The spur: how far over the gash's shallowest point and under its deepest its blade runs, how
 /// close it lies to the sea at most, and how far its body stands off her shell.
-pub const BLADE_OVER: f64 = 0.4;
-pub const BLADE_UNDER: f64 = 1.0;
-pub const BLADE_TOP: f64 = -0.3;
+pub(crate) const BLADE_OVER: f64 = 0.4;
+pub(crate) const BLADE_UNDER: f64 = 1.0;
+pub(crate) const BLADE_TOP: f64 = -0.3;
 pub const CLEAR: f64 = 0.4;
 /// The growlers: their models, the span of one at most at `BERG_HEIGHT`'s measure, how much
 /// bigger or smaller than the berg's scale, how many, how far out as a share of the most a berg
 /// spreads, and how far round from straight away from her, either way, in degrees.
 pub const GROWLERS: [&str; 3] = ["growler_a", "growler_b", "growler_c"];
-pub const GROWLER_SPAN: f64 = 2.4;
-pub const GROWLER_SIZE_LEAST: f64 = 0.6;
-pub const GROWLER_SIZE_MOST: f64 = 1.5;
+pub(crate) const GROWLER_SPAN: f64 = 2.4;
+pub(crate) const GROWLER_SIZE_LEAST: f64 = 0.6;
+pub(crate) const GROWLER_SIZE_MOST: f64 = 1.5;
 pub const GROWLER_COUNT_LEAST: i32 = 5;
 pub const GROWLER_COUNT_MOST: i32 = 8;
-pub const GROWLER_OUT_LEAST: f64 = 1.45;
-pub const GROWLER_OUT_MOST: f64 = 2.4;
-pub const GROWLER_ARC_DEG: f64 = 80.0;
-pub const SPREAD_MOST: f64 = 0.85;
+pub(crate) const GROWLER_OUT_LEAST: f64 = 1.45;
+pub(crate) const GROWLER_OUT_MOST: f64 = 2.4;
+pub(crate) const GROWLER_ARC_DEG: f64 = 80.0;
+pub(crate) const SPREAD_MOST: f64 = 0.85;
 /// How much of a growler's height stands over the sea (#232).
 pub const GROWLER_FREEBOARD: f64 = 0.2;
 /// How far a growler rocks on the swell, in degrees, how often, in hertz, and how much faster
 /// or slower one rocks than the next, at most, as a share.
-pub const GROWLER_ROCK_DEG: f64 = 4.0;
-pub const GROWLER_ROCK_HZ: f64 = 0.2;
-pub const GROWLER_ROCK_SPREAD: f64 = 0.25;
+pub(crate) const GROWLER_ROCK_DEG: f64 = 4.0;
+pub(crate) const GROWLER_ROCK_HZ: f64 = 0.2;
+pub(crate) const GROWLER_ROCK_SPREAD: f64 = 0.25;
 
 /// A berg or a growler as modelled: its faces, three corners each, in its own frame at
 /// `BERG_HEIGHT`'s measure; each corner's normal; and its bounds. From a glTF part of
@@ -111,12 +111,12 @@ impl Model {
     }
 
     /// Its spur's blade: the corners furthest along +z.
-    pub fn blade_z(&self) -> f64 {
+    pub(crate) fn blade_z(&self) -> f64 {
         self.most.z
     }
 
     /// Halfway up the blade.
-    pub fn blade_middle(&self) -> f64 {
+    pub(crate) fn blade_middle(&self) -> f64 {
         let (mut low, mut high) = (f64::INFINITY, f64::NEG_INFINITY);
         for corner in &self.corners {
             if corner.z > self.blade_z() - BLADE_NEAR {
@@ -243,7 +243,7 @@ impl IcebergPlanner {
 
     /// The berg of a schedule's hit on her layout in the match of a seed, along the gash it
     /// struck; none when nothing strikes her.
-    pub fn for_match(
+    pub(crate) fn for_match(
         schedule: &SinkSchedule,
         layout: &ShipLayout,
         match_seed: i64,

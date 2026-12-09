@@ -26,21 +26,21 @@ pub const MIDDLE: f32 = 0.85;
 pub const REACH: f32 = 1.3;
 
 /// The share of the window's height under which a figure is not drawn at all: a few pixels.
-pub const GONE_AT: f32 = 0.005;
+pub(crate) const GONE_AT: f32 = 0.005;
 
 /// The share of the window's height under which a thinned figure is posed only every
 /// `DISTANT_EVERY` frames rather than `FAR_EVERY`.
-pub const DISTANT_AT: f32 = 0.06;
+pub(crate) const DISTANT_AT: f32 = 0.06;
 
 /// How far either side of a line a figure's detail holds: a share of the line.
 pub const HOLD: f32 = 0.1;
 
 /// Metres within which a figure out of the view is still drawn, thinned, for its shadow.
-pub const SHADOW_KEEP: f32 = 6.0;
+pub(crate) const SHADOW_KEEP: f32 = 6.0;
 
 /// Every how many frames a figure drawn thinned is posed anew: in the view, far, and further.
-pub const FAR_EVERY: u64 = 2;
-pub const DISTANT_EVERY: u64 = 4;
+pub(crate) const FAR_EVERY: u64 = 2;
+pub(crate) const DISTANT_EVERY: u64 = 4;
 
 /// What of a figure is drawn.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -129,7 +129,7 @@ impl Eye {
 
     /// Whether any of a ball (its middle, its radius) can be in the view: a cone round the way
     /// the eye looks wide enough to hold the window's corners, widened by the ball.
-    pub fn sees(&self, middle: Vec3, radius: f32) -> bool {
+    pub(crate) fn sees(&self, middle: Vec3, radius: f32) -> bool {
         let to = middle - self.position;
         let distance = to.length();
         if distance <= radius {

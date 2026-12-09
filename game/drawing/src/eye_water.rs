@@ -20,9 +20,9 @@ use sim::sinking::ship_power::Power;
 /// What the murk is lit to, in nits (linear RGB), by what lights the eye's cell: lamplight
 /// scattered in water that has come in through her hold, a dim red on her emergency power, and
 /// on nothing only what the eye's own fill lends the water before it.
-pub const MAIN_MURK: [f32; 3] = [2.4, 7.0, 6.4];
-pub const EMERGENCY_MURK: [f32; 3] = [3.6, 2.0, 1.6];
-pub const DARK_MURK: [f32; 3] = [0.75, 2.1, 1.95];
+pub(crate) const MAIN_MURK: [f32; 3] = [2.4, 7.0, 6.4];
+pub(crate) const EMERGENCY_MURK: [f32; 3] = [3.6, 2.0, 1.6];
+pub(crate) const DARK_MURK: [f32; 3] = [0.75, 2.1, 1.95];
 /// The light through the water, filtered and dulled toward a grey green.
 pub const FILTER: [f32; 3] = [0.74, 0.86, 0.8];
 pub const SATURATION: f32 = -45.0;

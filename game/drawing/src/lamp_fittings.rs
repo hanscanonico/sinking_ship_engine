@@ -56,7 +56,7 @@ pub fn hang(fittings: &mut Fittings, hung: &Hung) -> Option<Glow> {
 /// Where the caged fitting stands, in her ship space: out of its face — a part's mesh has the
 /// wall it stands on behind it —, its cable's way in uppermost on a wall and toward her bow on
 /// a deckhead.
-pub fn caged_place(hung: &Hung) -> Mat4 {
+pub(crate) fn caged_place(hung: &Hung) -> Mat4 {
     let up = if hung.out.y.abs() > 0.9 {
         crate::axes::BOW
     } else {

@@ -21,7 +21,7 @@ pub struct Quad {
 }
 
 /// A place on the font's picture as Unity baked it (v up) as wgpu reads it (v down).
-pub fn flipped(u: f32, v: f32) -> Vec2 {
+pub(crate) fn flipped(u: f32, v: f32) -> Vec2 {
     Vec2::new(u, 1.0 - v)
 }
 

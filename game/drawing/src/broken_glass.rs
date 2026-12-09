@@ -15,7 +15,7 @@ use sim::sinking::ship_opening::{OpeningKind, OpeningStart, ShipOpening};
 use std::collections::BTreeMap;
 
 /// What `ShipPose::opened` has for an opening given way: 1 is only leaking.
-pub const GIVEN_WAY: i32 = 2;
+pub(crate) const GIVEN_WAY: i32 = 2;
 
 /// Whether the sinking can break an opening's glass: a porthole or a window, shut as she is
 /// built, that can leak or give way.

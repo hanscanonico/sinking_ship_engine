@@ -114,7 +114,7 @@ impl ViewCameras {
 
     /// Every platform's area of a ship, merged: her decks in the ship plane, x along her, y
     /// across.
-    pub fn deck_bounds(layout: &ShipLayout) -> Rect2 {
+    pub(crate) fn deck_bounds(layout: &ShipLayout) -> Rect2 {
         let mut bounds = layout.platforms[0].area;
         for platform in &layout.platforms {
             bounds = bounds.merge(platform.area);

@@ -35,7 +35,7 @@ pub const NITS: f32 = 35.0;
 pub const LINING: GVec3 = GVec3::new(0.95, 0.88, 0.76);
 
 /// How bright the walls of a room are by day against the day through its panes.
-pub const DAY_SHARE: f32 = 0.015;
+pub(crate) const DAY_SHARE: f32 = 0.015;
 
 /// A change of the glow, in nits, small enough not to light the panes again for.
 const SETTLED: f32 = 0.1;

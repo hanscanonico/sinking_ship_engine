@@ -22,20 +22,20 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 
-pub const CLOTH: &str = "table_cloth";
+pub(crate) const CLOTH: &str = "table_cloth";
 pub const BARE: &str = "table_board";
-pub const LEG: &str = "table_leg";
-pub const CARD_TABLE: &str = "card_table";
-pub const DESK: &str = "writing_desk";
-pub const MESS: &str = "mess_table";
-pub const SEAT: &str = "bench_seat";
-pub const BENCH_END: &str = "bench_end";
-pub const SETTEE: &str = "settee";
-pub const ARMCHAIR: &str = "armchair";
-pub const COUNTER: &str = "counter_bay";
+pub(crate) const LEG: &str = "table_leg";
+pub(crate) const CARD_TABLE: &str = "card_table";
+pub(crate) const DESK: &str = "writing_desk";
+pub(crate) const MESS: &str = "mess_table";
+pub(crate) const SEAT: &str = "bench_seat";
+pub(crate) const BENCH_END: &str = "bench_end";
+pub(crate) const SETTEE: &str = "settee";
+pub(crate) const ARMCHAIR: &str = "armchair";
+pub(crate) const COUNTER: &str = "counter_bay";
 pub const RANGE: &str = "range_bay";
 pub const CRATE: &str = "stores_crate";
-pub const APPARATUS: &str = "apparatus";
+pub(crate) const APPARATUS: &str = "apparatus";
 pub const BERTH: &str = "berth";
 const PARTS: [&str; 15] = [
     CLOTH, BARE, LEG, CARD_TABLE, DESK, MESS, SEAT, BENCH_END, SETTEE, ARMCHAIR, COUNTER, RANGE,
@@ -65,12 +65,12 @@ pub const CLOTH_HEM: f32 = 0.15;
 pub const LEG_MADE: f32 = 0.16;
 
 /// How far a laid table's cloth falls from its top; how thick a mess table's bare board is.
-pub const DROP: f32 = 0.16;
-pub const BOARD: f32 = 0.045;
+pub(crate) const DROP: f32 = 0.16;
+pub(crate) const BOARD: f32 = 0.045;
 
 /// The words in a room's name that lay its tables with a cloth: where passengers dine or sit.
 /// Every other table is a bare board.
-pub const LAID_WORDS: [&str; 10] = [
+pub(crate) const LAID_WORDS: [&str; 10] = [
     "saloon",
     "lounge",
     "dining",
@@ -91,16 +91,16 @@ pub fn laid(room: &ShipRoom) -> bool {
 
 /// A table's legs: how far in from its cloth's corners, how thick, and how far apart along a
 /// long one at most.
-pub const LEG_INSET: f64 = 0.05;
-pub const LEG_SIDE: f64 = 0.06;
-pub const LEG_SPAN: f64 = 2.0;
+pub(crate) const LEG_INSET: f64 = 0.05;
+pub(crate) const LEG_SIDE: f64 = 0.06;
+pub(crate) const LEG_SPAN: f64 = 2.0;
 
 /// A bench's standards: how far in from its ends and how far apart at most.
-pub const END_IN: f64 = 0.05;
-pub const END_SPAN: f64 = 1.8;
+pub(crate) const END_IN: f64 = 0.05;
+pub(crate) const END_SPAN: f64 = 1.8;
 
 /// A laid table's cloth in white damask (Finish::Damask), where the model has plain linen.
-pub const DAMASKED: [(Finish, Finish); 1] = [(Finish::Linen, Finish::Damask)];
+pub(crate) const DAMASKED: [(Finish, Finish); 1] = [(Finish::Linen, Finish::Damask)];
 
 /// One part set down: which, where, in what covering, for which piece.
 #[derive(Clone, Debug)]

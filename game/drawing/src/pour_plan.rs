@@ -31,7 +31,7 @@ pub const SHOWS: f64 = 0.02;
 /// The least difference across an opening that pours, in metres, and the fall at which a pour
 /// is a solid sheet where the pose has no flow through it.
 pub const POURS: f64 = 0.03;
-pub const FLOOD: f64 = 1.0;
+pub(crate) const FLOOD: f64 = 1.0;
 /// The water through an opening, in m³ a second per metre of its width, at which its pour is a
 /// solid sheet; and the least strength one is drawn at.
 pub const FLOW_FULL: f64 = 2.0;
@@ -46,16 +46,16 @@ pub const MOST_THROW: f64 = 1.6;
 pub const TRICKLE: f64 = 0.12;
 /// The froth where a pour lands: how far out along its fall it spreads, at the least and at a
 /// full flood; how much wider than the pour; how far over the water.
-pub const LANDING_LEAST: f64 = 0.5;
-pub const LANDING_MOST: f64 = 1.1;
-pub const LANDING_WIDER: f64 = 0.4;
+pub(crate) const LANDING_LEAST: f64 = 0.5;
+pub(crate) const LANDING_MOST: f64 = 1.1;
+pub(crate) const LANDING_WIDER: f64 = 0.4;
 pub const FROTH_LIFT: f64 = 0.015;
 /// The air a cell blows out through an opening as its water reaches the top: a burst this wide,
 /// standing this far into the side it comes out of.
-pub const BURST_WIDTH: f64 = 1.4;
-pub const BURST_IN: f64 = 0.4;
+pub(crate) const BURST_WIDTH: f64 = 1.4;
+pub(crate) const BURST_IN: f64 = 0.4;
 /// How far under both poses' heights an opening's middle may stand on the ship drawn between them.
-pub const TICK_SLACK: f64 = 0.05;
+pub(crate) const TICK_SLACK: f64 = 0.05;
 /// The cell a side of an opening has for the sea or the sky.
 pub const SEA: i32 = -1;
 /// The room of a pour that falls into the sea: everywhere.
@@ -516,7 +516,7 @@ impl PourPlan {
     }
 
     /// A point of hers moved along the world's up to a world height on the ship as drawn.
-    pub fn at_height(&self, point: Vec3, height: f64) -> Vec3 {
+    pub(crate) fn at_height(&self, point: Vec3, height: f64) -> Vec3 {
         point + self.up * (height - self.height(point))
     }
 

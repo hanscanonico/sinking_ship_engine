@@ -30,13 +30,13 @@ use std::sync::Arc;
 /// stagger a landing that hard costs.
 pub const LEAST_RISE: f64 = 0.6;
 pub const MOST_RISE: f64 = 1.8;
-pub const BURST_HEAD: f64 = 2.0;
-pub const BURST_SPLINTERS: f64 = 16.0;
+pub(crate) const BURST_HEAD: f64 = 2.0;
+pub(crate) const BURST_SPLINTERS: f64 = 16.0;
 /// How far a funnel landing's dust spreads and its wreckage rains round, and how high it
 /// throws the sea up over the side, in metres.
 pub const LANDING_DUST: f64 = 2.5;
-pub const LANDING_DEBRIS: f64 = 4.0;
-pub const LANDING_SPRAY: f64 = 3.0;
+pub(crate) const LANDING_DEBRIS: f64 = 4.0;
+pub(crate) const LANDING_SPRAY: f64 = 3.0;
 
 pub struct FailurePlanner {
     structure: Option<Arc<ShipStructure>>,

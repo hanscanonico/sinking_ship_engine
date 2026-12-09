@@ -20,36 +20,36 @@ use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
 /// How fast it flies level and climbs, in metres per second.
-pub const SPEED: f64 = 8.0;
-pub const CLIMB_SPEED: f64 = 6.0;
+pub(crate) const SPEED: f64 = 8.0;
+pub(crate) const CLIMB_SPEED: f64 = 6.0;
 
 /// How far it may look up or down, short of straight.
-pub const PITCH_LIMIT_DEG: f64 = 80.0;
+pub(crate) const PITCH_LIMIT_DEG: f64 = 80.0;
 
 /// How far past the decks' edges, and under the deepest her hull goes, it may fly; how high
 /// over the sea; and how far over a sea's bottom it keeps, in metres.
-pub const MARGIN: f64 = 20.0;
-pub const CEILING: f64 = 40.0;
-pub const BED_CLEARANCE: f64 = 1.0;
+pub(crate) const MARGIN: f64 = 20.0;
+pub(crate) const CEILING: f64 = 40.0;
+pub(crate) const BED_CLEARANCE: f64 = 1.0;
 
 /// How far over the sea it opens (start), whatever the seat it opens at.
-pub const SEA_CLEARANCE: f64 = 1.0;
+pub(crate) const SEA_CLEARANCE: f64 = 1.0;
 
 /// Where it starts: this far behind and over the seat it was watching, looking at it.
-pub const START_BACK: f64 = 6.0;
-pub const START_RISE: f64 = 4.0;
+pub(crate) const START_BACK: f64 = 6.0;
+pub(crate) const START_RISE: f64 = 4.0;
 
 /// How it frames the whole ship (frame_ship), as the observer camera does.
-pub const FRAME_PITCH_DEG: f64 = 50.0;
-pub const FRAME_DISTANCE: f64 = 24.0;
+pub(crate) const FRAME_PITCH_DEG: f64 = 50.0;
+pub(crate) const FRAME_DISTANCE: f64 = 24.0;
 
 /// How quickly following closes on where it trails the seat, per second.
-pub const FOLLOW_RATE: f64 = 6.0;
+pub(crate) const FOLLOW_RATE: f64 = 6.0;
 
 const EPSILON: f64 = 1e-5;
 
 /// C#'s `Math.IEEERemainder`.
-pub fn ieee_remainder(x: f64, y: f64) -> f64 {
+pub(crate) fn ieee_remainder(x: f64, y: f64) -> f64 {
     x - (y * (x / y).round_ties_even())
 }
 
@@ -104,14 +104,14 @@ impl FreeCamera {
 
     /// Back to a seat's eyes, the view cycled to another seat — unless it follows, when it goes
     /// on to trail the seat cycled to.
-    pub fn leave(&mut self) {
+    pub(crate) fn leave(&mut self) {
         self.active = self.following;
     }
 
     /// Keeps it within MARGIN of a deck — every platform's area in the ship plane, x along her
     /// and y across, taken as the world's x and z — between a floor in the world (floor_of) and
     /// the ceiling.
-    pub fn set_bounds(&mut self, deck: Rect2, bottom: f64) {
+    pub(crate) fn set_bounds(&mut self, deck: Rect2, bottom: f64) {
         let area = deck.grow(MARGIN);
         let end = area.end();
         self.low = Vec3::new(area.position.x, bottom, area.position.y);
@@ -127,7 +127,7 @@ impl FreeCamera {
     /// How low it may go, in the world, round a hull that goes so many metres under the sea
     /// where the sea is so deep: MARGIN under the deepest she goes, or BED_CLEARANCE over a
     /// shallower bottom — never over the surface. A depth of 0 or less is no bottom.
-    pub fn floor_under(reach: f64, sea_depth: f64) -> f64 {
+    pub(crate) fn floor_under(reach: f64, sea_depth: f64) -> f64 {
         let deepest = -(reach + MARGIN);
         if sea_depth <= 0.0 || sea_depth.is_nan() {
             return deepest;
@@ -139,7 +139,7 @@ impl FreeCamera {
     /// How far under the sea the lowest point of a structure's hull can stand while the physics
     /// follows her sinking: the depth her highest point is let go at and, under it, no more
     /// than the diagonal of the box her sections fill. 0 for a ship without a structure.
-    pub fn reach_of(structure: Option<&ShipStructure>, gone_depth: f64) -> f64 {
+    pub(crate) fn reach_of(structure: Option<&ShipStructure>, gone_depth: f64) -> f64 {
         let Some(structure) = structure.filter(|structure| !structure.sections.is_empty()) else {
             return 0.0;
         };
@@ -182,7 +182,7 @@ impl FreeCamera {
     /// Stands it over the sea off her starboard side, looking down at the middle of a deck from
     /// far enough off to frame her whole, its box grown to hold it there: where a watcher's free
     /// camera opens.
-    pub fn frame_ship(&mut self, deck: Rect2) {
+    pub(crate) fn frame_ship(&mut self, deck: Rect2) {
         let long_hull = deck.size.x > FRAME_DISTANCE * observer_camera::LONG_HULL;
         let distance = if long_hull {
             deck.size.x * observer_camera::LONG_HULL_DISTANCE
@@ -205,7 +205,7 @@ impl FreeCamera {
 
     /// Starts trailing a target at the offset it stands from it now; or, following already,
     /// lets go. Only the free camera follows.
-    pub fn toggle_follow(&mut self, target: Vec3) {
+    pub(crate) fn toggle_follow(&mut self, target: Vec3) {
         self.following = self.active && !self.following;
         self.offset = self.position - target;
     }
@@ -254,7 +254,7 @@ pub fn step(yaw: f64, fly_move: Vec2, rise: f64, delta: f64) -> Vec3 {
 }
 
 /// A point held inside a box.
-pub fn clamped(at: Vec3, low: Vec3, high: Vec3) -> Vec3 {
+pub(crate) fn clamped(at: Vec3, low: Vec3, high: Vec3) -> Vec3 {
     at.max(low).min(high)
 }
 

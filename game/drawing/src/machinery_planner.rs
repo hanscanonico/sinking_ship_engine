@@ -39,22 +39,22 @@ use std::sync::Arc;
 
 /// Steam from a machinery room: as the sea first reaches its floor, and as it drowns the
 /// machine, in seconds at full.
-pub const STEAM_FIRST: f64 = 4.0;
-pub const STEAM_DROWNED: f64 = 6.0;
+pub(crate) const STEAM_FIRST: f64 = 4.0;
+pub(crate) const STEAM_DROWNED: f64 = 6.0;
 
 /// The funnel belches as its top comes down to this height over the sea, in metres.
-pub const FUNNEL_DIP: f64 = 6.0;
+pub(crate) const FUNNEL_DIP: f64 = 6.0;
 
 /// How many vents a machinery room breathes through, at most.
-pub const VENTS: usize = 2;
+pub(crate) const VENTS: usize = 2;
 
 /// The puff of steam out of a boiler front as its fire goes out: for how many seconds, how hard.
 pub const FIRE_OUT: f64 = 2.5;
-pub const FIRE_OUT_STRENGTH: f64 = 0.5;
+pub(crate) const FIRE_OUT_STRENGTH: f64 = 0.5;
 
 /// Where a machinery room's machine is taken to stand to when no box of her data stands in it,
 /// over its floor, in metres.
-pub const MACHINE_HEIGHT: f64 = 1.5;
+pub(crate) const MACHINE_HEIGHT: f64 = 1.5;
 
 pub struct MachineryPlanner {
     schedule: Arc<SinkSchedule>,

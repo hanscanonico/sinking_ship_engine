@@ -26,11 +26,11 @@ use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
 use sim::vec3::Vec3 as SimVec3;
 
-pub const TREAD: &str = "stair_tread";
-pub const PLATE_TREAD: &str = "stair_plate_tread";
+pub(crate) const TREAD: &str = "stair_tread";
+pub(crate) const PLATE_TREAD: &str = "stair_plate_tread";
 
 /// The highest step, and the going a shallow stair is given steps for.
-pub const STEP_RISE: f64 = 0.2;
+pub(crate) const STEP_RISE: f64 = 0.2;
 pub const GOING: f64 = 0.28;
 
 /// A tread model's depth with its nosing, how much of a tread lies under the next, and how
@@ -44,15 +44,15 @@ pub const TREAD_THICK: f32 = 0.04;
 pub const STRINGER_DEEP: f32 = 0.25;
 
 /// How far in from the stair's edge its treads start, and its stanchions and rails stand.
-pub const WEB: f32 = 0.06;
-pub const POST: f32 = 0.028;
+pub(crate) const WEB: f32 = 0.06;
+pub(crate) const POST: f32 = 0.028;
 
 /// How high over the pitch line the two rails run, how far from each end of the run the first
 /// and last stanchions stand, and how far apart at the most.
-pub const MID_RAIL: f32 = 0.45;
-pub const TOP_RAIL: f32 = 0.90;
-pub const END_POST: f32 = 0.12;
-pub const POST_SPACING: f32 = 1.1;
+pub(crate) const MID_RAIL: f32 = 0.45;
+pub(crate) const TOP_RAIL: f32 = 0.90;
+pub(crate) const END_POST: f32 = 0.12;
+pub(crate) const POST_SPACING: f32 = 1.1;
 
 /// Her stairs dressed (Unity's `StairFittings.Dress`): for each ramp of her layout, its treads
 /// (closed by risers where people live), a stringer up each side not shared with another ramp
@@ -284,10 +284,10 @@ pub fn shared(layout: &ShipLayout, ramp: &ShipRamp, far: bool) -> bool {
 
 /// A flight's side rail is no thicker than this, lies this near its ramp's side, and stands
 /// this far over the ramp's slope at its middle at the least and the most.
-pub const RAIL_THICK: f64 = 0.15;
-pub const RAIL_NEAR: f64 = 0.15;
-pub const RAIL_OVER_LEAST: f64 = 0.6;
-pub const RAIL_OVER_MOST: f64 = 1.6;
+pub(crate) const RAIL_THICK: f64 = 0.15;
+pub(crate) const RAIL_NEAR: f64 = 0.15;
+pub(crate) const RAIL_OVER_LEAST: f64 = 0.6;
+pub(crate) const RAIL_OVER_MOST: f64 = 1.6;
 
 /// Whether a blocker is one of a flight's side rails (the Godot game's
 /// ShipArt.FLIGHT_SIDE_RAIL, which its data names and this port's does not): a thin box along
@@ -341,9 +341,9 @@ pub fn rail_ramp<'a>(layout: &'a ShipLayout, blocker: &ShipBlocker) -> Option<(&
 
 /// How thick a side rail's handrail and its stanchion are, and how far under the stair's slope
 /// the stanchion is footed: on the stringer, not standing on air over the treads' line.
-pub const SIDE_RAIL_BAR: f32 = 0.04;
-pub const SIDE_STANCHION: f32 = 0.035;
-pub const SIDE_FOOT: f32 = 0.1;
+pub(crate) const SIDE_RAIL_BAR: f32 = 0.04;
+pub(crate) const SIDE_STANCHION: f32 = 0.035;
+pub(crate) const SIDE_FOOT: f32 = 0.1;
 
 /// One step of a flight's side rail as a ship's stair has it, for her body drawn with no kit
 /// of models (ShipDrawing::body drawing her stairs itself): a handrail at the step's top over

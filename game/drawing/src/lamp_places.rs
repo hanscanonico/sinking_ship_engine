@@ -21,14 +21,14 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 /// How far under its base on the deckhead the middle of the globe hangs.
-pub const GLOBE_DROP: f64 = 0.159;
+pub(crate) const GLOBE_DROP: f64 = 0.159;
 
 /// How far out of its mounting face the middle of the caged fitting's lamp is.
 pub const LAMP_OUT: f64 = 0.115;
 
 /// The radius of the opal globe, and of the caged fitting's bulb: what glows.
 pub const GLOBE_RADIUS: f64 = 0.085;
-pub const BULB_RADIUS: f64 = 0.030;
+pub(crate) const BULB_RADIUS: f64 = 0.030;
 
 /// A deckhead is one a lamp hangs from when it is at least this far over the floor, and within
 /// reach when no further.
@@ -38,8 +38,8 @@ pub const REACH: f64 = 3.2;
 /// How high over the floor a lamp on a wall is, how much wall it needs to each side of it, and
 /// how thick a wall may be.
 pub const ON_WALL: f64 = 2.0;
-pub const WALL_CLEAR: f64 = 0.12;
-pub const WALL_THICK: f64 = 0.5;
+pub(crate) const WALL_CLEAR: f64 = 0.12;
+pub(crate) const WALL_THICK: f64 = 0.5;
 
 const SHARES: [f64; 5] = [0.0, 0.5, -0.5, 0.8, -0.8];
 
@@ -78,7 +78,7 @@ impl Hung {
     }
 
     /// The same lamp with so many bulbs, lighting so far.
-    pub fn carrying(&self, bulbs: i32, reach: f64) -> Hung {
+    pub(crate) fn carrying(&self, bulbs: i32, reach: f64) -> Hung {
         Hung {
             bulbs,
             reach,
@@ -130,7 +130,7 @@ const WITHIN: [(f64, f64); 17] = [
 /// Never more than MOST_BULBS, nor further than REACH_MOST.
 pub const LIGHTING: f64 = 90.0;
 pub const MOST_BULBS: i32 = 16;
-pub const MARGIN: f64 = 1.4;
+pub(crate) const MARGIN: f64 = 1.4;
 pub const REACH_MOST: f64 = 12.0;
 
 /// Whether a room of a kind is a great room, lit by electroliers.
@@ -324,7 +324,7 @@ impl Overhead {
     pub const CELL: f64 = 4.0;
 
     /// How far past a wall's reach (WALL_CLEAR) the blockers about a point are asked for.
-    pub const SLACK: f64 = 0.01;
+    pub(crate) const SLACK: f64 = 0.01;
 
     pub fn new(layout: &ShipLayout) -> Overhead {
         let bounds = SpatialIndex::bounds_of(layout);
@@ -349,7 +349,7 @@ impl Overhead {
     }
 
     /// The platforms that may stand over a point, by number, ascending.
-    pub fn platforms_over(&self, point: Vec2) -> Vec<i32> {
+    pub(crate) fn platforms_over(&self, point: Vec2) -> Vec<i32> {
         self.platforms.near(
             Rect2::new(point, Vec2::ZERO),
             f64::NEG_INFINITY,
@@ -358,7 +358,7 @@ impl Overhead {
     }
 
     /// The box blockers that may reach a box, by number, ascending.
-    pub fn blockers_near(&self, area: Rect2) -> Vec<i32> {
+    pub(crate) fn blockers_near(&self, area: Rect2) -> Vec<i32> {
         self.blockers.near(area, f64::NEG_INFINITY, f64::INFINITY)
     }
 }

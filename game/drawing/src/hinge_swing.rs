@@ -18,11 +18,11 @@ pub const STEP: f32 = 1.0 / 120.0;
 
 /// The most steps a frame takes: a longer gap (a stall, a skip) hangs what swings still
 /// where its pull brings it (`Clock::advance`).
-pub const MOST_STEPS: u32 = 60;
+pub(crate) const MOST_STEPS: u32 = 60;
 
 /// How slow a swing coming off a stop, or turning under a pull its friction holds, stops dead,
 /// in radians a second.
-pub const STILL: f32 = 0.04;
+pub(crate) const STILL: f32 = 0.04;
 
 /// How a hinged thing swings: how fast the air and its pins damp a swing (per second), how hard
 /// a pull its pins' friction holds still (rad/s²), and the share of its speed it comes back off a
@@ -84,7 +84,14 @@ impl Hinge {
     }
 
     /// A weight hung so far out from its axis (`arm`, square to it), all of it there.
-    pub fn pendulum(pin: Vec3, axis: Vec3, arm: Vec3, low: f32, high: f32, feel: Feel) -> Hinge {
+    pub(crate) fn pendulum(
+        pin: Vec3,
+        axis: Vec3,
+        arm: Vec3,
+        low: f32,
+        high: f32,
+        feel: Feel,
+    ) -> Hinge {
         Hinge {
             pin,
             axis: axis.normalize(),
@@ -247,7 +254,7 @@ impl Clock {
     }
 
     /// The step a time of the match falls in.
-    pub fn step_of(seconds: f64) -> i64 {
+    pub(crate) fn step_of(seconds: f64) -> i64 {
         (seconds / STEP as f64 + 1e-6).floor() as i64
     }
 

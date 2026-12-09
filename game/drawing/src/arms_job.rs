@@ -8,11 +8,11 @@
 
 /// The finger muscle's value of a finger curled into a fist, and of one held open: long, with a
 /// little of a relaxed hand's curl.
-pub const CURLED: f32 = -1.0;
-pub const OPEN: f32 = 0.5;
+pub(crate) const CURLED: f32 = -1.0;
+pub(crate) const OPEN: f32 = 0.5;
 
 /// The thumb's spread muscle in a fist: swung across its front, over the index finger.
-pub const THUMB_TUCKED: f32 = 1.0;
+pub(crate) const THUMB_TUCKED: f32 = 1.0;
 
 /// Degrees each joint of each of the four fingers is bent by in a fist (index, middle, ring,
 /// little), from its knuckle out, each bone from the one before it and the first from the
@@ -23,7 +23,7 @@ pub const THUMB_TUCKED: f32 = 1.0;
 /// fist's front slopes back from the index the way a real one does. Unity closed its rig's
 /// fingers by its avatar's muscle ranges and then each joint 28° more
 /// (`FirstPersonArms.FistBeyond`); here, with no avatar, a real fist's angles are given.
-pub const FIST_JOINTS: [[f32; 3]; 4] = [
+pub(crate) const FIST_JOINTS: [[f32; 3]; 4] = [
     [92.0, 90.0, 60.0],
     [94.0, 92.0, 62.0],
     [96.0, 94.0, 64.0],
@@ -33,19 +33,19 @@ pub const FIST_JOINTS: [[f32; 3]; 4] = [
 /// How late each joint of a finger starts to close, a share of the way to a fist, from its
 /// knuckle out: the knuckle leads and the end joint follows, so a closing hand rolls its
 /// fingers in from the root.
-pub const CLOSING_LEAD: [f32; 3] = [0.0, 0.1, 0.2];
+pub(crate) const CLOSING_LEAD: [f32; 3] = [0.0, 0.1, 0.2];
 
 /// How far each finger swings toward the index in a fist, as a spread muscle (thumb, index,
 /// middle, ring, little): the ring and little fingers come in toward the thumb's root, as a
 /// fist's fingers do.
-pub const CONVERGE: [f32; 5] = [0.0, 0.0, 0.0, 0.25, 0.5];
+pub(crate) const CONVERGE: [f32; 5] = [0.0, 0.0, 0.0, 0.25, 0.5];
 
 /// The same of an open hand (`OPEN`): long, a little of a relaxed hand's curl.
-pub const OPEN_JOINTS: [f32; 3] = [10.0, 10.0, 5.0];
+pub(crate) const OPEN_JOINTS: [f32; 3] = [10.0, 10.0, 5.0];
 
 /// Degrees the thumb's two outer joints (its knuckle and its end) are bent by in a fist past
 /// the rig's own, onto the fingers' front; an open hand's thumb is the rig's.
-pub const THUMB_JOINTS: [f32; 2] = [35.0, 45.0];
+pub(crate) const THUMB_JOINTS: [f32; 2] = [35.0, 45.0];
 
 /// One finger as a hand so closed and so spread holds it: its three joints' curl (all one
 /// value) and its swing aside, as muscle values.

@@ -20,13 +20,13 @@ use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
 
 pub const SKYLIGHT_BAY: &str = "skylight_bay";
-pub const SKYLIGHT_END: &str = "skylight_end";
-pub const LOCKER_BAY: &str = "locker_bay";
+pub(crate) const SKYLIGHT_END: &str = "skylight_end";
+pub(crate) const LOCKER_BAY: &str = "locker_bay";
 pub const BENCH: &str = "deck_bench";
 pub const HATCH: &str = "hatch_cover";
-pub const CLEAT: &str = "hatch_cleat";
-pub const POST: &str = "towing_post";
-pub const CASING: &str = "skylight_casing";
+pub(crate) const CLEAT: &str = "hatch_cleat";
+pub(crate) const POST: &str = "towing_post";
+pub(crate) const CASING: &str = "skylight_casing";
 const PARTS: [&str; 8] = [
     SKYLIGHT_BAY,
     SKYLIGHT_END,
@@ -49,23 +49,23 @@ pub const CASING_BOX: GVec3 = GVec3::new(1.0, 1.0, 0.5);
 
 /// A skylight's box taller than this is a raised skylight: a casing up to its skylight,
 /// SKYLIGHT_BOX's height under the box's top.
-pub const RAISED: f32 = 0.8;
+pub(crate) const RAISED: f32 = 0.8;
 
 /// How far a hatch's cleats stand out of its coaming, how far apart they are at most and how
 /// far in from its corners.
-pub const CLEAT_OUT: f32 = 0.05;
-pub const CLEAT_SPAN: f32 = 0.8;
-pub const CLEAT_IN: f32 = 0.25;
+pub(crate) const CLEAT_OUT: f32 = 0.05;
+pub(crate) const CLEAT_SPAN: f32 = 0.8;
+pub(crate) const CLEAT_IN: f32 = 0.25;
 
 /// How far a hatch's bay runs on under the next, at a join.
-pub const BAY_LAP: f32 = 0.05;
+pub(crate) const BAY_LAP: f32 = 0.05;
 
 /// How far under the coaming's top its battens' foot is, on the model's coaming.
-pub const BATTEN_FOOT: f32 = 0.175;
+pub(crate) const BATTEN_FOOT: f32 = 0.175;
 
 /// A hatch's canvas in tarred tarpaulin, its coaming and battens painted white as her houses;
 /// its cleats left dark.
-pub const TARRED: [(Finish, Finish); 2] = [
+pub(crate) const TARRED: [(Finish, Finish); 2] = [
     (Finish::Canvas, Finish::Tarpaulin),
     (Finish::Iron, Finish::White),
 ];

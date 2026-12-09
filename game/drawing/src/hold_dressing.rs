@@ -52,97 +52,97 @@ use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 
 pub const CRATE: &str = "stores_crate";
-pub const SACK: &str = "mail_sack";
+pub(crate) const SACK: &str = "mail_sack";
 pub const COIL: &str = "rope_coil";
 pub const CHAIN: &str = "chain_cable";
 pub const BUNDLE: &str = "furled_sail";
 pub const STANCHION: &str = "hold_frame";
-pub const BOARD: &str = "stair_riser";
+pub(crate) const BOARD: &str = "stair_riser";
 pub const HEAP: &str = "growler_a";
 const PARTS: [&str; 8] = [CRATE, SACK, COIL, CHAIN, BUNDLE, STANCHION, BOARD, HEAP];
 
 /// The models' sizes at their own scale (across, out of the wall, up), in metres.
-pub const CRATE_SIZE: GVec3 = GVec3::new(0.7, 0.7, 0.6);
-pub const SACK_SIZE: GVec3 = GVec3::new(0.26, 0.25, 0.46);
-pub const BUNDLE_SIZE: GVec3 = GVec3::new(1.0, 0.34, 0.28);
+pub(crate) const CRATE_SIZE: GVec3 = GVec3::new(0.7, 0.7, 0.6);
+pub(crate) const SACK_SIZE: GVec3 = GVec3::new(0.26, 0.25, 0.46);
+pub(crate) const BUNDLE_SIZE: GVec3 = GVec3::new(1.0, 0.34, 0.28);
 /// A heap's model: across, out, and up over its foot (the growler's waterline).
-pub const HEAP_SIZE: GVec3 = GVec3::new(2.4, 1.78, 0.6);
+pub(crate) const HEAP_SIZE: GVec3 = GVec3::new(2.4, 1.78, 0.6);
 /// A board's thickness, the model's (its face 1 by 1).
-pub const BOARD_THICK: f32 = 0.02;
-pub const STANCHION_SIZE: GVec3 = GVec3::new(0.1, 0.06, 1.0);
+pub(crate) const BOARD_THICK: f32 = 0.02;
+pub(crate) const STANCHION_SIZE: GVec3 = GVec3::new(0.1, 0.06, 1.0);
 
 /// How far off a side's face a stow's back stands, and off her shell (clear of her frames and
 /// stringers, `hold_fittings`).
-pub const WALL_OFF: f64 = 0.04;
-pub const SHELL_OFF: f64 = 0.12;
+pub(crate) const WALL_OFF: f64 = 0.04;
+pub(crate) const SHELL_OFF: f64 = 0.12;
 
 /// How far from a side's ends a stow keeps; how far apart along a side a stow is looked for.
-pub const SIDE_END: f64 = 0.05;
+pub(crate) const SIDE_END: f64 = 0.05;
 pub const STEP: f64 = 0.1;
 
 /// How far before a doorway (or a side with no wall) nothing stands, and how far either side of
 /// it along the side.
-pub const DOORWAY_CLEAR: f64 = 1.3;
-pub const DOORWAY_ASIDE: f64 = 0.4;
+pub(crate) const DOORWAY_CLEAR: f64 = 1.3;
+pub(crate) const DOORWAY_ASIDE: f64 = 0.4;
 
 /// How far from a stair (in plan) and a hatch in the floor nothing stands; from a rail or a
 /// ladder; from one of the match's props (past its radius).
 pub const STAIR_CLEAR: f64 = 0.6;
 /// A stair whose foot stands this far over a room's floor or more is over its deckhead.
 pub const STAIR_OVER: f64 = 2.0;
-pub const HOLE_CLEAR: f64 = 0.4;
-pub const RAIL_CLEAR: f64 = 0.25;
-pub const PROP_CLEAR: f64 = 0.4;
+pub(crate) const HOLE_CLEAR: f64 = 0.4;
+pub(crate) const RAIL_CLEAR: f64 = 0.25;
+pub(crate) const PROP_CLEAR: f64 = 0.4;
 
 /// How far under her deckhead the top of a stow keeps at least.
-pub const UNDER_DECKHEAD: f64 = 0.1;
+pub(crate) const UNDER_DECKHEAD: f64 = 0.1;
 
 /// A fish hold's pounds: a bay between two stanchions, its depth off the side, its boards' top
 /// over the floor in POUND_BOARDS boards; the ice in it filled to between the least and the most
 /// of its boards' height.
-pub const BAY: f64 = 1.25;
-pub const POUND_DEEP: f64 = 0.7;
-pub const POUND_HIGH: f64 = 0.95;
-pub const POUND_BOARDS: usize = 3;
-pub const ICE_LEAST: f64 = 0.45;
-pub const ICE_MOST: f64 = 0.82;
+pub(crate) const BAY: f64 = 1.25;
+pub(crate) const POUND_DEEP: f64 = 0.7;
+pub(crate) const POUND_HIGH: f64 = 0.95;
+pub(crate) const POUND_BOARDS: usize = 3;
+pub(crate) const ICE_LEAST: f64 = 0.45;
+pub(crate) const ICE_MOST: f64 = 0.82;
 
 /// A fish box: along the side, out from it, high.
-pub const FISH_BOX: GVec3 = GVec3::new(0.6, 0.4, 0.24);
+pub(crate) const FISH_BOX: GVec3 = GVec3::new(0.6, 0.4, 0.24);
 /// The most boxes in a stack, and the highest a stack stands.
-pub const BOXES_MOST: usize = 6;
-pub const STACK_HIGHEST: f64 = 1.5;
+pub(crate) const BOXES_MOST: usize = 6;
+pub(crate) const STACK_HIGHEST: f64 = 1.5;
 
 /// A cargo stow's slot along a side, its depth, and the gap left between two.
-pub const CARGO_SLOT: f64 = 1.5;
-pub const CARGO_DEEP: f64 = 0.8;
-pub const CARGO_GAP: f64 = 0.3;
+pub(crate) const CARGO_SLOT: f64 = 1.5;
+pub(crate) const CARGO_DEEP: f64 = 0.8;
+pub(crate) const CARGO_GAP: f64 = 0.3;
 /// The highest a cargo stow stands.
-pub const CARGO_HIGH: f64 = 1.85;
+pub(crate) const CARGO_HIGH: f64 = 1.85;
 
 /// A coal heap: its slot and depth, and its height at the least and the most.
-pub const COAL_SLOT: f64 = 2.0;
-pub const COAL_DEEP: f64 = 1.1;
-pub const COAL_LEAST: f64 = 0.45;
-pub const COAL_MOST: f64 = 0.9;
+pub(crate) const COAL_SLOT: f64 = 2.0;
+pub(crate) const COAL_DEEP: f64 = 1.1;
+pub(crate) const COAL_LEAST: f64 = 0.45;
+pub(crate) const COAL_MOST: f64 = 0.9;
 
 /// A sail locker's stow of bundles: its slot, depth, and how long a bundle.
-pub const SAIL_SLOT: f64 = 2.6;
-pub const SAIL_DEEP: f64 = 0.75;
-pub const SAIL_LONG: f32 = 2.4;
+pub(crate) const SAIL_SLOT: f64 = 2.6;
+pub(crate) const SAIL_DEEP: f64 = 0.75;
+pub(crate) const SAIL_LONG: f32 = 2.4;
 
 /// A car deck's stow at the foot of a side: its slot, its depth (inside the lashing points), the
 /// gap between two.
-pub const CAR_SLOT: f64 = 2.4;
-pub const CAR_DEEP: f64 = 0.3;
-pub const CAR_GAP: f64 = 2.2;
+pub(crate) const CAR_SLOT: f64 = 2.4;
+pub(crate) const CAR_DEEP: f64 = 0.3;
+pub(crate) const CAR_GAP: f64 = 2.2;
 /// A wheel chock: along, out, high.
-pub const CHOCK: GVec3 = GVec3::new(0.32, 0.22, 0.14);
+pub(crate) const CHOCK: GVec3 = GVec3::new(0.32, 0.22, 0.14);
 
 /// A sea chest: along, out, high; its slot and the gap between two.
 pub const CHEST: GVec3 = GVec3::new(0.85, 0.45, 0.42);
-pub const CHEST_SLOT: f64 = 0.95;
-pub const CHEST_GAP: f64 = 0.35;
+pub(crate) const CHEST_SLOT: f64 = 0.95;
+pub(crate) const CHEST_GAP: f64 = 0.35;
 
 /// What a working space of hers holds.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

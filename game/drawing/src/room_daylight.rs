@@ -42,16 +42,16 @@ use std::sync::Arc;
 /// how many openings each lets light in by at most (its largest).
 pub const MOST: usize = 32;
 pub const REACH: f32 = 30.0;
-pub const MOST_OPENINGS: usize = 12;
+pub(crate) const MOST_OPENINGS: usize = 12;
 
 /// How far either side of a wall or a deck a room is looked for.
-pub const SIDE: f64 = 0.4;
+pub(crate) const SIDE: f64 = 0.4;
 /// How high over a doorway's sill its sides are looked at.
-pub const SIDE_HEIGHT: f64 = 1.0;
+pub(crate) const SIDE_HEIGHT: f64 = 1.0;
 /// A vent smaller than this across lets no light in worth the having (a pipe).
-pub const VENT_LEAST: f64 = 0.3;
+pub(crate) const VENT_LEAST: f64 = 0.3;
 /// How near a deck or a cover's foot must lie to a deck opening's height to close it.
-pub const COVER_NEAR: f64 = 0.1;
+pub(crate) const COVER_NEAR: f64 = 0.1;
 
 /// The albedo of a lining's paint, as its picture and tint come to on average (luminance).
 pub fn albedo(paint: ShipPaint) -> f32 {
@@ -76,7 +76,7 @@ pub fn albedo(paint: ShipPaint) -> f32 {
 
 /// A box's lining's mean albedo: its floor, its deckhead and its walls (a dado under its rail)
 /// by their areas.
-pub fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
+pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
     let s = max - min;
     let floor = s.x * s.z;
     let walls = 2.0 * (s.x + s.z) * s.y;
@@ -409,7 +409,7 @@ impl RoomDaylight {
 
     /// How much of its light an opening lets in at a pose: none under the sea or its room's
     /// water, a watertight door as far as it stands open, one shut as built once it gives way.
-    pub fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
+    pub(crate) fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
         let open = match &opening.gate {
             Gate::Open => 1.0,
             Gate::Leaf(name) => 1.0 - pose.doors_shut.get(name).copied().unwrap_or(0.0) as f32,

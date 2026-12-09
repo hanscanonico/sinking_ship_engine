@@ -39,33 +39,33 @@ pub const MOST_AREA: f64 = 3.0;
 /// The strike's white water, from the least gash to the most: how hard, how high over the sea
 /// it climbs, and how long a sheet of it is along the gash, each thrown up `GASH_OFF` outboard
 /// of her shell.
-pub const LEAST_STRENGTH: f64 = 0.45;
-pub const MOST_STRENGTH: f64 = 1.0;
+pub(crate) const LEAST_STRENGTH: f64 = 0.45;
+pub(crate) const MOST_STRENGTH: f64 = 1.0;
 pub const LEAST_RISE: f64 = 2.4;
 pub const MOST_RISE: f64 = 6.0;
-pub const LEAST_SHEET: f64 = 4.0;
-pub const MOST_SHEET: f64 = 1.4;
-pub const GASH_OFF: f64 = 0.25;
+pub(crate) const LEAST_SHEET: f64 = 4.0;
+pub(crate) const MOST_SHEET: f64 = 1.4;
+pub(crate) const GASH_OFF: f64 = 0.25;
 /// A stretch of the gash `GASH_DEEP` or more under the sea throws `DEEP_SHARE` as hard and as
 /// high as one at the sea.
-pub const GASH_DEEP: f64 = 1.2;
+pub(crate) const GASH_DEEP: f64 = 1.2;
 pub const DEEP_SHARE: f64 = 0.75;
 /// Spray mist billows up as high as these, leaning `MIST_LEAN` out from her a metre climbed.
-pub const LEAST_MIST: f64 = 6.0;
-pub const MOST_MIST: f64 = 7.5;
-pub const MIST_LEAN: f64 = 0.55;
+pub(crate) const LEAST_MIST: f64 = 6.0;
+pub(crate) const MOST_MIST: f64 = 7.5;
+pub(crate) const MIST_LEAN: f64 = 0.55;
 /// Foam lies on the sea along the gash in stretches `FROTH_STRETCH` long, as thick as these.
-pub const FROTH_STRETCH: f64 = 4.0;
-pub const LEAST_FROTH: f64 = 0.6;
-pub const MOST_FROTH: f64 = 1.0;
+pub(crate) const FROTH_STRETCH: f64 = 4.0;
+pub(crate) const LEAST_FROTH: f64 = 0.6;
+pub(crate) const MOST_FROTH: f64 = 1.0;
 /// A burst after the strike climbs `FOLLOW_UP` as high as the strike did there; over a stretch
 /// `GASH_DEEP` under, the boil spits between `LEAST_SPIT` and `MOST_SPIT` high instead. The sea
 /// boils over the gash where it runs deeper than `GASH_BOILS`, in up to `BOILS_ALONG` places.
-pub const FOLLOW_UP: f64 = 0.6;
-pub const LEAST_SPIT: f64 = 0.5;
-pub const MOST_SPIT: f64 = 1.4;
-pub const GASH_BOILS: f64 = 0.3;
-pub const BOILS_ALONG: i32 = 3;
+pub(crate) const FOLLOW_UP: f64 = 0.6;
+pub(crate) const LEAST_SPIT: f64 = 0.5;
+pub(crate) const MOST_SPIT: f64 = 1.4;
+pub(crate) const GASH_BOILS: f64 = 0.3;
+pub(crate) const BOILS_ALONG: i32 = 3;
 /// Inside her, every `BREACH_TICKS` from the strike, the sea comes in through each stretch of
 /// the gash that opens a place people can be so long as the sea outside stands `LEAST_HEAD` or
 /// more over the room's water there. It jets in while that head stays over `JET_SHARE` of the
@@ -73,23 +73,23 @@ pub const BOILS_ALONG: i32 = 3;
 /// `LEAST_JET` to `MOST_JET` thick, thrown at least `JET_LEAST` across; under that it boils up
 /// on the room's water `BOIL_IN` in from her shell, `OFF_SHELL` inboard of it.
 pub const BREACH_TICKS: i32 = 6;
-pub const LEAST_HEAD: f64 = 0.05;
-pub const JET_SHARE: f64 = 0.5;
-pub const FULL_HEAD: f64 = 1.5;
+pub(crate) const LEAST_HEAD: f64 = 0.05;
+pub(crate) const JET_SHARE: f64 = 0.5;
+pub(crate) const FULL_HEAD: f64 = 1.5;
 pub const LEAST_JET: f64 = 0.06;
 pub const MOST_JET: f64 = 0.7;
 pub const JET_LEAST: f64 = 1.5;
-pub const BOIL_IN: f64 = 0.3;
+pub(crate) const BOIL_IN: f64 = 0.3;
 pub const OFF_SHELL: f64 = 0.4;
 /// The rent in her plating along each stretch of the gash: on the room's lining `RENT_PROUD`
 /// in front of the wall between the room and her shell, or `RENT_IN` in from her shell where
 /// none stands, and on her hull `RENT_OUT` out from it, never less than `RENT_LEAST` tall. A
 /// wall is a box no thicker than `WALL_MOST`.
-pub const RENT_IN: f64 = 0.3;
-pub const RENT_PROUD: f64 = 0.02;
-pub const RENT_OUT: f64 = 0.03;
+pub(crate) const RENT_IN: f64 = 0.3;
+pub(crate) const RENT_PROUD: f64 = 0.02;
+pub(crate) const RENT_OUT: f64 = 0.03;
 pub const RENT_LEAST: f64 = 0.4;
-pub const WALL_MOST: f64 = 0.3;
+pub(crate) const WALL_MOST: f64 = 0.3;
 
 /// The most strike sheets, mist stretches and froth stretches a strike throws (Unity's
 /// `GashFx.Strikes`, `Mists`, `Froths`: its particle systems).
@@ -236,7 +236,7 @@ impl GashPlanner {
 
     /// The world height the water in a cell pushes back from under a pose: its level, and over
     /// it the squeeze of the air trapped in it.
-    pub fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
+    pub(crate) fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
         let mut level = pose.levels[cell];
         if cell < pose.pockets.len() && pose.pockets[cell] > 0.0 {
             level += (pose.pockets[cell] - self.atmosphere).max(0.0);

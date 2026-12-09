@@ -24,21 +24,21 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 
-pub const ENGINE_BAY: &str = "engine_bay";
-pub const CONTROLS: &str = "engine_controls";
-pub const AUXILIARY: &str = "aux_machine";
-pub const CONDENSER: &str = "condenser";
-pub const SHELL: &str = "boiler_shell";
+pub(crate) const ENGINE_BAY: &str = "engine_bay";
+pub(crate) const CONTROLS: &str = "engine_controls";
+pub(crate) const AUXILIARY: &str = "aux_machine";
+pub(crate) const CONDENSER: &str = "condenser";
+pub(crate) const SHELL: &str = "boiler_shell";
 pub const FRONT: &str = "boiler_front";
-pub const UPTAKE: &str = "boiler_uptake";
-pub const SIDE_PIPE: &str = "side_pipe";
-pub const BRACKET: &str = "pipe_bracket";
-pub const FLANGE: &str = "pipe_flange";
-pub const GAUGE_BOARD: &str = "gauge_board";
+pub(crate) const UPTAKE: &str = "boiler_uptake";
+pub(crate) const SIDE_PIPE: &str = "side_pipe";
+pub(crate) const BRACKET: &str = "pipe_bracket";
+pub(crate) const FLANGE: &str = "pipe_flange";
+pub(crate) const GAUGE_BOARD: &str = "gauge_board";
 pub const BUCKETS: &str = "fire_buckets";
-pub const COAL: &str = "coal_face";
-pub const TOOLS: &str = "stoking_tools";
-pub const TURBINE: &str = "lp_turbine";
+pub(crate) const COAL: &str = "coal_face";
+pub(crate) const TOOLS: &str = "stoking_tools";
+pub(crate) const TURBINE: &str = "lp_turbine";
 const PARTS: [&str; 15] = [
     ENGINE_BAY,
     CONTROLS,
@@ -75,32 +75,32 @@ pub const FRONT_CIRCLE: f32 = 4.7;
 /// How far a boiler set in a bulkhead stands out of it before its front, in metres: the end of
 /// its shell, on the ends of its saddles, the shell model drawn that short (its length as made
 /// between its flat ends).
-pub const STUB: f32 = 0.09;
+pub(crate) const STUB: f32 = 0.09;
 pub const SHELL_MADE: f32 = 5.76;
 
 /// How far a boiler set in a bulkhead stands out of it, front and all, at a radius.
-pub fn set_in_depth(radius: f64) -> f64 {
+pub(crate) fn set_in_depth(radius: f64) -> f64 {
     STUB as f64 + radius * FRONT_DEPTH as f64 * 2.0 / FRONT_CIRCLE as f64
 }
 
 /// The controls are made for an engine this broad and this high, and drawn smaller on a smaller
 /// one; they stand on its after face over its crankcase.
-pub const CONTROLS_BREADTH: f32 = 1.4;
-pub const CONTROLS_DEEP: f32 = 0.1;
-pub const CASE_SHARE: f32 = 0.24;
+pub(crate) const CONTROLS_BREADTH: f32 = 1.4;
+pub(crate) const CONTROLS_DEEP: f32 = 0.1;
+pub(crate) const CASE_SHARE: f32 = 0.24;
 
 /// The pipe along a side her shell is beyond: its height over the floor at most, clear of the
 /// deck over it, a bracket every BRACKET_SPAN, a flange every FLANGE_SPAN.
-pub const PIPE_HEIGHT: f64 = 2.1;
-pub const PIPE_CLEAR: f64 = 0.04;
-pub const BRACKET_SPAN: f64 = 1.5;
-pub const FLANGE_SPAN: f64 = 4.0;
+pub(crate) const PIPE_HEIGHT: f64 = 2.1;
+pub(crate) const PIPE_CLEAR: f64 = 0.04;
+pub(crate) const BRACKET_SPAN: f64 = 1.5;
+pub(crate) const FLANGE_SPAN: f64 = 4.0;
 
 /// The coal heaped against a bunker's face: how high, in tiles of COAL_TILE, and the stoking
 /// tools' width.
-pub const COAL_HEAP: f64 = 2.6;
-pub const COAL_TILE: f64 = 1.0;
-pub const TOOLS_WIDTH: f64 = 0.6;
+pub(crate) const COAL_HEAP: f64 = 2.6;
+pub(crate) const COAL_TILE: f64 = 1.0;
+pub(crate) const TOOLS_WIDTH: f64 = 0.6;
 
 /// One part set down: which, where, the room it dresses, and the box it dresses (its index), or
 /// None for one on a wall.

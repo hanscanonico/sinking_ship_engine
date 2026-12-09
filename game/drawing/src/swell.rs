@@ -26,11 +26,11 @@ use glam::Vec2;
 pub const MAX_WAVES: usize = 160;
 
 /// Rounds of taking the sideways shift back off a point to find the face over it.
-pub const SHIFTS: usize = 2;
+pub(crate) const SHIFTS: usize = 2;
 
 /// How many of the largest waves the shift is taken back off by (the waves are listed largest
 /// first).
-pub const SHIFT_WAVES: usize = 40;
+pub(crate) const SHIFT_WAVES: usize = 40;
 
 /// One wave as the shader sums it: the way it runs (world x, z, unit), its wave number and
 /// angular frequency, its height, how sharp its crests are (0…1) and its phase.

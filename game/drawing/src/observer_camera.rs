@@ -13,12 +13,12 @@ use std::f64::consts::PI;
 
 /// A hull longer than this many times the rig's distance is framed whole, from this share of
 /// her length away.
-pub const LONG_HULL: f64 = 3.0;
-pub const LONG_HULL_DISTANCE: f64 = 0.8;
+pub(crate) const LONG_HULL: f64 = 3.0;
+pub(crate) const LONG_HULL_DISTANCE: f64 = 0.8;
 
 /// A wheel notch's zoom, as a share of the distance, and the nearest it comes, in metres.
-pub const ZOOM_STEP: f64 = 0.88;
-pub const NEAREST: f64 = 2.0;
+pub(crate) const ZOOM_STEP: f64 = 0.88;
+pub(crate) const NEAREST: f64 = 2.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub enum Beam {
@@ -120,7 +120,7 @@ impl ObserverCamera {
 
     /// Brings the camera so many notches in (positive) or out, between NEAREST and where reset
     /// put it.
-    pub fn zoom(&mut self, notches: f64) {
+    pub(crate) fn zoom(&mut self, notches: f64) {
         self.off = (self.off * ZOOM_STEP.powf(notches))
             .min(self.opened)
             .max(NEAREST);

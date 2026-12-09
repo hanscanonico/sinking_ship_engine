@@ -38,7 +38,7 @@ pub const STEP: f32 = 1.0 / 30.0;
 
 /// The rate the limit's damping is given at: Unity's `dampen` is the share of the excess speed
 /// taken off a thirtieth of a second.
-pub const DAMPEN_RATE: f32 = 30.0;
+pub(crate) const DAMPEN_RATE: f32 = 30.0;
 
 /// A curve over a grain's age, 0…1 (Unity's `AnimationCurve`).
 #[derive(Clone, Debug, PartialEq)]
@@ -51,7 +51,7 @@ pub struct Curve {
 
 impl Curve {
     /// Keys made as `new Keyframe(time, value)` makes them: flat tangents, eased between.
-    pub fn eased(keys: &[(f32, f32)]) -> Curve {
+    pub(crate) fn eased(keys: &[(f32, f32)]) -> Curve {
         Curve {
             keys: keys.to_vec(),
             straight: false,
@@ -123,7 +123,7 @@ pub struct Gradient {
 }
 
 impl Gradient {
-    pub fn alpha_at(&self, age: f32) -> f32 {
+    pub(crate) fn alpha_at(&self, age: f32) -> f32 {
         Curve {
             keys: self.alpha.clone(),
             straight: true,
@@ -345,7 +345,7 @@ impl ParticleSystem {
     }
 
     /// Its settings to change (a holder's space taken or given up, say).
-    pub fn settings_mut(&mut self) -> &mut Settings {
+    pub(crate) fn settings_mut(&mut self) -> &mut Settings {
         &mut self.settings
     }
 
@@ -355,7 +355,7 @@ impl ParticleSystem {
     }
 
     /// Its grains, to be written back (Unity's `GetParticles` and `SetParticles`).
-    pub fn particles_mut(&mut self) -> &mut [Particle] {
+    pub(crate) fn particles_mut(&mut self) -> &mut [Particle] {
         &mut self.particles
     }
 
@@ -395,7 +395,7 @@ impl ParticleSystem {
     }
 
     /// Emits one grain (Unity's `Emit(EmitParams, 1)`); whether there was room for it.
-    pub fn emit_one(&mut self, grain: Grain) -> bool {
+    pub(crate) fn emit_one(&mut self, grain: Grain) -> bool {
         self.emit(std::slice::from_ref(&grain)) == 1
     }
 

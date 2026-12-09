@@ -21,12 +21,12 @@ pub const BOAT: &str = "stowed_boat";
 pub const DAVIT: &str = "boat_davit";
 
 /// The box the boat model is made to: long, high and across, with the BOAT_OFF it leaves at the edge.
-pub const STOWED: Vec3 = Vec3::new(9.0, 1.5, 3.15);
-pub const BOAT_BEAM: f32 = 2.7;
-pub const BOAT_OFF: f32 = 0.45;
+pub(crate) const STOWED: Vec3 = Vec3::new(9.0, 1.5, 3.15);
+pub(crate) const BOAT_BEAM: f32 = 2.7;
+pub(crate) const BOAT_OFF: f32 = 0.45;
 
 /// How far in from each end of the box a davit stands.
-pub const DAVIT_IN: f32 = 0.7;
+pub(crate) const DAVIT_IN: f32 = 0.7;
 
 /// How near a deck's edge or height has to be to the box's to be its.
 pub const SLIVER: f64 = 1e-6;

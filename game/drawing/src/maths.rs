@@ -6,7 +6,7 @@ use glam::Vec4;
 
 /// The sea's gravity, the sim's (`data/physics/sea.json`), m/s².
 pub const GRAVITY_F64: f64 = 9.81;
-pub const GRAVITY: f32 = GRAVITY_F64 as f32;
+pub(crate) const GRAVITY: f32 = GRAVITY_F64 as f32;
 
 /// A seeded stream of numbers (xorshift64*), presentation only.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -25,7 +25,7 @@ impl Draws {
 
     /// A stream from its state as it is, unmixed: what a module seeded by hand draws (a zero
     /// state, which would draw zeros for ever, is taken as `new`'s).
-    pub fn from_state(state: u64) -> Draws {
+    pub(crate) fn from_state(state: u64) -> Draws {
         Draws(if state == 0 {
             0x2545_F491_4F6C_DD1D
         } else {
@@ -34,7 +34,7 @@ impl Draws {
     }
 
     /// The next 64 bits.
-    pub fn next_u64(&mut self) -> u64 {
+    pub(crate) fn next_u64(&mut self) -> u64 {
         self.0 ^= self.0 >> 12;
         self.0 ^= self.0 << 25;
         self.0 ^= self.0 >> 27;
@@ -47,7 +47,7 @@ impl Draws {
     }
 
     /// The next share, 0 to under 1, to a double's 53 bits.
-    pub fn share_f64(&mut self) -> f64 {
+    pub(crate) fn share_f64(&mut self) -> f64 {
         (self.next_u64() >> 11) as f64 / (1u64 << 53) as f64
     }
 }
@@ -65,7 +65,7 @@ pub fn unit(stream: u32, index: i64) -> f64 {
 }
 
 /// A 32-bit hash of a few numbers (FNV-1a over their bits).
-pub fn fnv1a(values: &[u64]) -> u32 {
+pub(crate) fn fnv1a(values: &[u64]) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
     for value in values {
         for byte in value.to_le_bytes() {
@@ -78,7 +78,7 @@ pub fn fnv1a(values: &[u64]) -> u32 {
 
 /// The `most` first of some items in an order, as sorting them all would put them: the rest
 /// are left unordered behind them.
-pub fn first_of<T>(
+pub(crate) fn first_of<T>(
     items: &mut [T],
     most: usize,
     order: impl Fn(&T, &T) -> std::cmp::Ordering + Copy,
@@ -101,19 +101,19 @@ pub fn clamp01(value: f64) -> f64 {
 }
 
 /// A smooth ease from 0 at `from` to 1 at `to` (Hermite); `to` under `from` eases down.
-pub fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
+pub(crate) fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
     let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - (2.0 * t))
 }
 
 /// `smoothstep` in doubles.
-pub fn smoothstep_f64(from: f64, to: f64, x: f64) -> f64 {
+pub(crate) fn smoothstep_f64(from: f64, to: f64, x: f64) -> f64 {
     let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
     t * t * (3.0 - (2.0 * t))
 }
 
 /// Unity's `Mathf.GammaToLinearSpace`: the sRGB curve.
-pub fn gamma_to_linear(value: f32) -> f32 {
+pub(crate) fn gamma_to_linear(value: f32) -> f32 {
     if value <= 0.04045 {
         value / 12.92
     } else if value < 1.0 {
@@ -124,7 +124,7 @@ pub fn gamma_to_linear(value: f32) -> f32 {
 }
 
 /// Unity's `Mathf.LinearToGammaSpace`.
-pub fn linear_to_gamma(value: f32) -> f32 {
+pub(crate) fn linear_to_gamma(value: f32) -> f32 {
     if value <= 0.0 {
         0.0
     } else if value <= 0.003_130_8 {
@@ -147,7 +147,7 @@ pub fn linear(colour: Vec4) -> Vec4 {
 }
 
 /// Unity's `Color.gamma`.
-pub fn gamma(colour: Vec4) -> Vec4 {
+pub(crate) fn gamma(colour: Vec4) -> Vec4 {
     Vec4::new(
         linear_to_gamma(colour.x),
         linear_to_gamma(colour.y),
@@ -157,7 +157,7 @@ pub fn gamma(colour: Vec4) -> Vec4 {
 }
 
 /// Unity's `Color.Lerp`: the share clamped, every channel.
-pub fn lerp_colour(from: Vec4, to: Vec4, share: f32) -> Vec4 {
+pub(crate) fn lerp_colour(from: Vec4, to: Vec4, share: f32) -> Vec4 {
     from.lerp(to, share.clamp(0.0, 1.0))
 }
 

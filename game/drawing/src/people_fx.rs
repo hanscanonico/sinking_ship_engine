@@ -47,119 +47,119 @@ use sim::snapshot_field::{field, Snapshot};
 /// Only the SWIMMERS nearest the eye within WATER_RANGE metres throw water and lay foam; only
 /// the BREATHERS nearest within BREATH_RANGE breathe where it shows.
 pub const WATER_RANGE: f32 = 35.0;
-pub const SWIMMERS: usize = 8;
+pub(crate) const SWIMMERS: usize = 8;
 pub const BREATH_RANGE: f32 = 15.0;
-pub const BREATHERS: usize = 12;
+pub(crate) const BREATHERS: usize = 12;
 
 /// The most grains each system holds: the strokes' spray, the breath in the open air and inside
 /// her, and the eye's own breath.
-pub const SPRAY_MOST: usize = 240;
-pub const BREATH_MOST: usize = 72;
-pub const BREATH_INSIDE_MOST: usize = 36;
-pub const OWN_BREATH_MOST: usize = 12;
+pub(crate) const SPRAY_MOST: usize = 240;
+pub(crate) const BREATH_MOST: usize = 72;
+pub(crate) const BREATH_INSIDE_MOST: usize = 36;
+pub(crate) const OWN_BREATH_MOST: usize = 12;
 
 /// The longest step taken at once, in seconds: a stall is not a flurry.
 pub const LONGEST_STEP: f32 = 0.25;
 
 /// A swimmer's speed at full stroke, m/s (the rules' `swim_speed`): its share of it is how hard
 /// it swims.
-pub const SWIM_SPEED: f32 = 2.2;
+pub(crate) const SWIM_SPEED: f32 = 2.2;
 
 /// A swimmer lays a patch of wake every WAKE_SPACING metres it swims: WAKE_BREADTH across and
 /// WAKE_LENGTH along its way, its middle WAKE_BEHIND behind its collar, WAKE_LEAST to WAKE_MOST
 /// strong and lying WAKE_SECONDS_LEAST to WAKE_SECONDS_MOST as it swims harder.
-pub const WAKE_SPACING: f32 = 1.5;
-pub const WAKE_BREADTH: f32 = 0.9;
-pub const WAKE_LENGTH: f32 = 2.2;
-pub const WAKE_BEHIND: f32 = 0.6;
-pub const WAKE_LEAST: f32 = 0.25;
-pub const WAKE_MOST: f32 = 0.55;
-pub const WAKE_SECONDS_LEAST: f32 = 1.6;
-pub const WAKE_SECONDS_MOST: f32 = 2.8;
+pub(crate) const WAKE_SPACING: f32 = 1.5;
+pub(crate) const WAKE_BREADTH: f32 = 0.9;
+pub(crate) const WAKE_LENGTH: f32 = 2.2;
+pub(crate) const WAKE_BEHIND: f32 = 0.6;
+pub(crate) const WAKE_LEAST: f32 = 0.25;
+pub(crate) const WAKE_MOST: f32 = 0.55;
+pub(crate) const WAKE_SECONDS_LEAST: f32 = 1.6;
+pub(crate) const WAKE_SECONDS_MOST: f32 = 2.8;
 
 /// The most ground a swimmer is taken to cover between two frames, in metres: more is a seat put
 /// somewhere else, not swum.
-pub const MOST_SWUM: f32 = 3.0;
+pub(crate) const MOST_SWUM: f32 = 3.0;
 
 /// A treader stirs a round patch TREAD_RING across round its shoulders every TREAD_EVERY
 /// seconds of the match, TREAD_FOAM strong, lying TREAD_SECONDS.
-pub const TREAD_RING: f32 = 1.5;
-pub const TREAD_EVERY: f32 = 1.6;
-pub const TREAD_FOAM: f32 = 0.3;
-pub const TREAD_SECONDS: f32 = 2.4;
+pub(crate) const TREAD_RING: f32 = 1.5;
+pub(crate) const TREAD_EVERY: f32 = 1.6;
+pub(crate) const TREAD_FOAM: f32 = 0.3;
+pub(crate) const TREAD_SECONDS: f32 = 2.4;
 
 /// Each hand coming down on a stroke throws STROKE_GRAINS drops at full speed (fewer slower), a
 /// treader's sculling hand TREAD_GRAINS; thrown STROKE_RISE_LEAST to STROKE_RISE_MOST up as it
 /// swims harder, within STROKE_SPREAD degrees of straight up, each STROKE_DROP across.
-pub const STROKE_GRAINS: f32 = 6.0;
-pub const TREAD_GRAINS: f32 = 1.0;
-pub const STROKE_RISE_LEAST: f32 = 0.15;
-pub const STROKE_RISE_MOST: f32 = 0.35;
-pub const STROKE_SPREAD: f32 = 35.0;
-pub const STROKE_DROP: f32 = 0.07;
+pub(crate) const STROKE_GRAINS: f32 = 6.0;
+pub(crate) const TREAD_GRAINS: f32 = 1.0;
+pub(crate) const STROKE_RISE_LEAST: f32 = 0.15;
+pub(crate) const STROKE_RISE_MOST: f32 = 0.35;
+pub(crate) const STROKE_SPREAD: f32 = 35.0;
+pub(crate) const STROKE_DROP: f32 = 0.07;
 
 /// A swimmer struggles under STRUGGLE_WARMTH of its warmth (all out at none), for KNOCKED_IN
 /// seconds after it comes into the water, and for SHOVED seconds after a shove lands on it
 /// afloat: each hand's stroke then throws up to STRUGGLE_GRAINS more, STRUGGLE_RISE higher and
 /// STRUGGLE_SPREAD degrees wider, and its wake and ring lie up to STRUGGLE_FOAM stronger.
-pub const STRUGGLE_WARMTH: f32 = 0.35;
-pub const KNOCKED_IN: f32 = 2.5;
-pub const SHOVED: f32 = 1.5;
-pub const STRUGGLE_GRAINS: f32 = 10.0;
-pub const STRUGGLE_RISE: f32 = 0.45;
-pub const STRUGGLE_SPREAD: f32 = 25.0;
-pub const STRUGGLE_FOAM: f32 = 0.25;
+pub(crate) const STRUGGLE_WARMTH: f32 = 0.35;
+pub(crate) const KNOCKED_IN: f32 = 2.5;
+pub(crate) const SHOVED: f32 = 1.5;
+pub(crate) const STRUGGLE_GRAINS: f32 = 10.0;
+pub(crate) const STRUGGLE_RISE: f32 = 0.45;
+pub(crate) const STRUGGLE_SPREAD: f32 = 25.0;
+pub(crate) const STRUGGLE_FOAM: f32 = 0.25;
 
 /// A breath every BREATH_CALM seconds standing about, every BREATH_HARD at the hardest (running,
 /// fighting, swimming, spent); each figure is OWN_PACE quicker or slower of its own, and SHIVER
 /// quicker chilled through; never quicker than BREATH_FASTEST nor slower than BREATH_SLOWEST.
-pub const BREATH_CALM: f32 = 3.6;
-pub const BREATH_HARD: f32 = 1.4;
-pub const OWN_PACE: f32 = 0.12;
-pub const SHIVER: f32 = 0.8;
-pub const BREATH_FASTEST: f32 = 1.1;
-pub const BREATH_SLOWEST: f32 = 4.2;
+pub(crate) const BREATH_CALM: f32 = 3.6;
+pub(crate) const BREATH_HARD: f32 = 1.4;
+pub(crate) const OWN_PACE: f32 = 0.12;
+pub(crate) const SHIVER: f32 = 0.8;
+pub(crate) const BREATH_FASTEST: f32 = 1.1;
+pub(crate) const BREATH_SLOWEST: f32 = 4.2;
 
 /// How long a figure takes to lose its breath, or get it back, in seconds.
-pub const WINDED_SECONDS: f32 = 1.2;
+pub(crate) const WINDED_SECONDS: f32 = 1.2;
 
 /// A breath out: BREATH_GRAINS puffs over EXHALE seconds from the mouth, each BREATH_PUFF across
 /// growing to BREATH_SPREAD times that, blown BREATH_OUT m/s ahead of the mouth (more breathing
 /// hard), carried on with CARRIED of the body's own going, slowed by the air to BREATH_SLOW m/s,
 /// drifting downwind BREATH_DRIFT and rising BREATH_RISE m/s², gone in BREATH_LIFE seconds.
-pub const BREATH_GRAINS: f32 = 3.0;
-pub const EXHALE: f32 = 0.4;
-pub const BREATH_PUFF: f32 = 0.16;
-pub const BREATH_SPREAD: f32 = 2.2;
-pub const BREATH_OUT: f32 = 0.4;
-pub const CARRIED: f32 = 0.8;
-pub const BREATH_SLOW: f32 = 0.25;
-pub const BREATH_DRIFT: f32 = 0.35;
-pub const BREATH_RISE: f32 = 0.06;
-pub const BREATH_LIFE: f32 = 1.5;
+pub(crate) const BREATH_GRAINS: f32 = 3.0;
+pub(crate) const EXHALE: f32 = 0.4;
+pub(crate) const BREATH_PUFF: f32 = 0.16;
+pub(crate) const BREATH_SPREAD: f32 = 2.2;
+pub(crate) const BREATH_OUT: f32 = 0.4;
+pub(crate) const CARRIED: f32 = 0.8;
+pub(crate) const BREATH_SLOW: f32 = 0.25;
+pub(crate) const BREATH_DRIFT: f32 = 0.35;
+pub(crate) const BREATH_RISE: f32 = 0.06;
+pub(crate) const BREATH_LIFE: f32 = 1.5;
 
 /// The vapour's grey (sRGB), and how strong it shows in the open air and inside her, where it is
 /// less cold.
-pub const BREATH_COLOUR: Vec3 = Vec3::new(0.9, 0.92, 0.94);
-pub const BREATH_OPACITY: f32 = 0.2;
-pub const BREATH_INSIDE: f32 = 0.1;
+pub(crate) const BREATH_COLOUR: Vec3 = Vec3::new(0.9, 0.92, 0.94);
+pub(crate) const BREATH_OPACITY: f32 = 0.2;
+pub(crate) const BREATH_INSIDE: f32 = 0.1;
 
 /// The mouth: MOUTH_AHEAD before the head bone and MOUTH_UP over it, as the head is turned.
-pub const MOUTH_AHEAD: f32 = 0.11;
-pub const MOUTH_UP: f32 = 0.04;
+pub(crate) const MOUTH_AHEAD: f32 = 0.11;
+pub(crate) const MOUTH_UP: f32 = 0.04;
 
 /// How cold it is inside her, of the open air's 1.
-pub const INSIDE_CHILL: f32 = 0.5;
+pub(crate) const INSIDE_CHILL: f32 = 0.5;
 
 /// The eye's own breath: only standing still where it is OWN_COLD cold or more (the open air,
 /// or chilled through), a puff OWN_PUFF across OWN_AHEAD before the eye and OWN_BELOW under
 /// it, low in the view and never over it, OWN_OPACITY strong, gone in OWN_LIFE seconds.
-pub const OWN_COLD: f32 = 0.8;
-pub const OWN_PUFF: f32 = 0.09;
-pub const OWN_AHEAD: f32 = 0.45;
-pub const OWN_BELOW: f32 = 0.2;
-pub const OWN_OPACITY: f32 = 0.07;
-pub const OWN_LIFE: f32 = 1.1;
+pub(crate) const OWN_COLD: f32 = 0.8;
+pub(crate) const OWN_PUFF: f32 = 0.09;
+pub(crate) const OWN_AHEAD: f32 = 0.45;
+pub(crate) const OWN_BELOW: f32 = 0.2;
+pub(crate) const OWN_OPACITY: f32 = 0.07;
+pub(crate) const OWN_LIFE: f32 = 1.1;
 
 /// What a seat's entry says of it, for its water and its breath.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -224,7 +224,7 @@ impl State {
 /// How hard a body is going, 0…1: on its feet its speed's share of a run up to 0.7, swimming
 /// 0.45 and up to 0.9 at full stroke; fighting (a shove wound up, loosed, or taken) at least
 /// 0.85, climbing 0.8, spent (exhausted, or under a quarter of its stamina) all out.
-pub fn exertion(
+pub(crate) fn exertion(
     speed: f32,
     walk_speed: f32,
     swimming: bool,
@@ -252,7 +252,7 @@ pub fn exertion(
 /// Seconds between two breaths of a figure going so hard (0…1), its own share of the pace
 /// (0…1, from its seat), chilled so far through (0…1): bounded by BREATH_FASTEST and
 /// BREATH_SLOWEST.
-pub fn breath_period(hard: f32, own: f32, chilled: f32) -> f32 {
+pub(crate) fn breath_period(hard: f32, own: f32, chilled: f32) -> f32 {
     let pace = lerp(BREATH_CALM, BREATH_HARD, hard);
     let own = 1.0 + (OWN_PACE * ((own.clamp(0.0, 1.0) * 2.0) - 1.0));
     let shiver = lerp(1.0, SHIVER, chilled);
@@ -261,7 +261,7 @@ pub fn breath_period(hard: f32, own: f32, chilled: f32) -> f32 {
 
 /// How hard a swimmer struggles, 0…1: chilled under STRUGGLE_WARMTH, so many seconds after it
 /// came into the water, so many after a shove landed on it there.
-pub fn struggle(warmth: f32, afloat_for: f32, shoved: f32) -> f32 {
+pub(crate) fn struggle(warmth: f32, afloat_for: f32, shoved: f32) -> f32 {
     let cold = ((STRUGGLE_WARMTH - warmth) / STRUGGLE_WARMTH).clamp(0.0, 1.0);
     let fresh = (1.0 - (afloat_for / KNOCKED_IN)).clamp(0.0, 1.0);
     let knocked = (1.0 - (shoved / SHOVED)).clamp(0.0, 1.0);

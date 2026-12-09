@@ -33,12 +33,12 @@ pub enum Make {
 }
 
 /// How deep a machinery's beams stand under the deck's top (Unity's `Machinery.Beams`, C2).
-pub const MACHINERY_BEAMS: f64 = 0.2;
+pub(crate) const MACHINERY_BEAMS: f64 = 0.2;
 
 /// How far apart a hold's frames are, and those of the spaces under her lower decks (Unity's
 /// `HoldFittings.FrameSpacing` and `LowerSpacing`, C2).
 pub const FRAME_SPACING: f64 = 1.1;
-pub const LOWER_SPACING: f64 = 0.6;
+pub(crate) const LOWER_SPACING: f64 = 0.6;
 
 /// A metre apart where no frames of a room are drawn to say otherwise (ShipArt.BEAM_SPACING).
 pub const SPACING: f64 = 1.0;
@@ -47,31 +47,31 @@ pub const SPACING: f64 = 1.0;
 pub const DEPTH: f64 = MACHINERY_BEAMS - ship_drawing::DECK_THICKNESS as f64;
 
 /// A steel beam: its web's thickness, its flange's width and thickness.
-pub const WEB: f64 = 0.012;
-pub const FLANGE: f64 = 0.085;
-pub const FLANGE_THICK: f64 = 0.014;
+pub(crate) const WEB: f64 = 0.012;
+pub(crate) const FLANGE: f64 = 0.085;
+pub(crate) const FLANGE_THICK: f64 = 0.014;
 
 /// A timber beam's width, and a cased one's.
-pub const TIMBER: f64 = 0.16;
-pub const CASED: f64 = 0.22;
+pub(crate) const TIMBER: f64 = 0.16;
+pub(crate) const CASED: f64 = 0.22;
 
 /// A beam keeps this far off a lamp hung under the deckhead (LampPlaces), and is no shorter
 /// than this.
-pub const LAMP_CLEAR: f64 = 0.12;
-pub const SHORTEST: f64 = 0.3;
+pub(crate) const LAMP_CLEAR: f64 = 0.12;
+pub(crate) const SHORTEST: f64 = 0.3;
 
 /// How far apart across a room the deck over a beam is looked at.
 pub const STEP: f64 = 0.1;
 
 /// A beam keeps this far off a wall that runs beside it, and runs beside one when they share
 /// this much of their length.
-pub const WALL_CLEAR: f64 = 0.03;
-pub const BESIDE: f64 = 0.3;
+pub(crate) const WALL_CLEAR: f64 = 0.03;
+pub(crate) const BESIDE: f64 = 0.3;
 
 /// The mounts of the lamps hung fitted under a room's deckhead, looking down (Unity's
 /// `LampPlaces.All`, its hung lamps that are fitted and whose out is down), asked of the
 /// layout near the room, the room and her cells.
-pub type HungLamps<'a> = &'a dyn Fn(&ShipLayout, &ShipRoom, &CellMap) -> Vec<Vec3>;
+pub(crate) type HungLamps<'a> = &'a dyn Fn(&ShipLayout, &ShipRoom, &CellMap) -> Vec<Vec3>;
 
 /// One beam: its footprint in her plan, the underside of the deck over it, its own underside,
 /// how it is made and painted.
@@ -86,7 +86,7 @@ pub struct Beam {
 }
 
 /// How a room of a kind makes its beams.
-pub fn for_kind(kind: RoomKind) -> Make {
+pub(crate) fn for_kind(kind: RoomKind) -> Make {
     match kind {
         RoomKind::Hold => Make::Timber,
         RoomKind::Dining | RoomKind::Public | RoomKind::Staircase | RoomKind::FirstCorridor => {
@@ -181,7 +181,7 @@ fn corner(area: Rect2, at: usize) -> Vec2 {
 }
 
 /// Where two rectangles of her plan overlap; empty-sized where they do not.
-pub fn overlap(one: Rect2, other: Rect2) -> Rect2 {
+pub(crate) fn overlap(one: Rect2, other: Rect2) -> Rect2 {
     let x = one.position.x.max(other.position.x);
     let z = one.position.y.max(other.position.y);
     let to_x = one.end().x.min(other.end().x);

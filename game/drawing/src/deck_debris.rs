@@ -54,22 +54,22 @@ pub const CAP: usize = 24;
 
 /// Pieces a collapse rains round it, and how many of them come down before the eye, this far
 /// ahead of it at least and at most, in metres, spread so far round its way, in radians.
-pub const RAIN: usize = 12;
+pub(crate) const RAIN: usize = 12;
 pub const RAIN_ON_EYE: usize = 8;
-pub const BEFORE_EYE_LEAST: f64 = 2.0;
+pub(crate) const BEFORE_EYE_LEAST: f64 = 2.0;
 pub const BEFORE_EYE_MOST: f64 = 6.0;
-pub const EYE_SPREAD: f64 = 0.7;
+pub(crate) const EYE_SPREAD: f64 = 0.7;
 
 /// Pieces a slide sends down the deck, how far ahead of the eye they start at least and at
 /// most, how much clear deck before what stands in its way it needs at least and is looked
 /// for at most, in steps of how far; how long the slide's beat is, and how long a piece slides
 /// at most before it lies still whatever its speed.
-pub const SLIDES: usize = 6;
-pub const SLIDE_AHEAD_LEAST: f64 = 1.5;
-pub const SLIDE_AHEAD_MOST: f64 = 7.0;
+pub(crate) const SLIDES: usize = 6;
+pub(crate) const SLIDE_AHEAD_LEAST: f64 = 1.5;
+pub(crate) const SLIDE_AHEAD_MOST: f64 = 7.0;
 pub const SLIDE_REACH: f64 = 2.2;
 pub const SLIDE_LEAST: f64 = 0.5;
-pub const SLIDE_STEP: f64 = 0.25;
+pub(crate) const SLIDE_STEP: f64 = 0.25;
 pub const SLIDE_SECONDS: f64 = 1.3;
 pub const SLIDE_MOST_SECONDS: f64 = 4.0;
 
@@ -77,32 +77,32 @@ pub const SLIDE_MOST_SECONDS: f64 = 4.0;
 /// as a share of that; the jolt a lurch starts loose gear off with, at least and at most, in
 /// m/s; the share of its speed it knocks back with off what stands in its way; how slow, in
 /// m/s, counts as still; and how far it turns about the up a metre slid, radians at most.
-pub const GRIP_LEAST: f64 = 0.3;
-pub const GRIP_MOST: f64 = 0.45;
-pub const STICK: f64 = 1.25;
-pub const KICK_LEAST: f64 = 0.8;
+pub(crate) const GRIP_LEAST: f64 = 0.3;
+pub(crate) const GRIP_MOST: f64 = 0.45;
+pub(crate) const STICK: f64 = 1.25;
+pub(crate) const KICK_LEAST: f64 = 0.8;
 pub const KICK_MOST: f64 = 1.8;
-pub const KNOCK: f64 = 0.2;
-pub const STILL: f64 = 0.02;
-pub const SPIN: f64 = 0.9;
+pub(crate) const KNOCK: f64 = 0.2;
+pub(crate) const STILL: f64 = 0.02;
+pub(crate) const SPIN: f64 = 0.9;
 /// Seconds a piece come down takes to lie flat from its tumble.
-pub const LIE_DOWN: f64 = 0.12;
+pub(crate) const LIE_DOWN: f64 = 0.12;
 
 /// A piece come down before the eye skitters on the way it flew, this far at most, from this
 /// fast, in metres and m/s, until friction stops it.
-pub const SKITTER: f64 = 1.8;
-pub const SKITTER_SPEED: f64 = 3.0;
+pub(crate) const SKITTER: f64 = 1.8;
+pub(crate) const SKITTER_SPEED: f64 = 3.0;
 
 /// How high over its start a thrown piece climbs, at least and at most, in metres.
-pub const APEX_LEAST: f64 = 1.2;
-pub const APEX_MOST: f64 = 3.0;
+pub(crate) const APEX_LEAST: f64 = 1.2;
+pub(crate) const APEX_MOST: f64 = 3.0;
 
 /// A landing piece keeps this share of its fall speed as it bounces, this many times, in place
 /// where it was aimed: the Godot game's kept a twentieth of its speed across the deck too,
 /// which could bounce it off the edge of the deck it was aimed at, or skitter it on from there
 /// over no deck at all.
 pub const BOUNCE: f64 = 0.3;
-pub const BOUNCES: i32 = 2;
+pub(crate) const BOUNCES: i32 = 2;
 
 /// A piece comes down only where the deck it lands on reaches this far round it.
 pub const FOOTING: f64 = 0.4;
@@ -114,18 +114,18 @@ pub const SHRINK: f64 = 0.5;
 /// A splinter of plank (ship axes: along her, up, across), and how fast it tumbles in the air,
 /// radians a second.
 pub const PIECE: Vec3 = Vec3::new(0.3, 0.05, 0.11);
-pub const TUMBLE: f64 = 9.0;
+pub(crate) const TUMBLE: f64 = 9.0;
 
 /// Tries at finding a clear place for a piece before giving it up.
-pub const TRIES: usize = 6;
+pub(crate) const TRIES: usize = 6;
 
 /// A deck's own wreckage falling to the floor beneath it (the Godot game's CHUNKS, there a
 /// particle burst): CHUNK_COUNT planks of CHUNK thrown up off the deck at CHUNK_SPEED least to
 /// most, gone as they reach the floor, at most CHUNK_SECONDS in the air.
-pub const CHUNK_COUNT: usize = 20;
-pub const CHUNK: Vec3 = Vec3::new(1.2, 0.1, 0.22);
-pub const CHUNK_SPEED_LEAST: f64 = 0.4;
-pub const CHUNK_SPEED_MOST: f64 = 2.0;
+pub(crate) const CHUNK_COUNT: usize = 20;
+pub(crate) const CHUNK: Vec3 = Vec3::new(1.2, 0.1, 0.22);
+pub(crate) const CHUNK_SPEED_LEAST: f64 = 0.4;
+pub(crate) const CHUNK_SPEED_MOST: f64 = 2.0;
 pub const CHUNK_SECONDS: f64 = 1.6;
 
 /// A hair's height, as the layout's decks are compared, in metres.
@@ -331,7 +331,7 @@ impl DeckDebris {
     /// reach round it, and some on the deck before an eye at a ship point, so high over its
     /// feet (`EYE_HEIGHT` as Unity's default), looking along a way (ship plane, unit; x along
     /// her, y across); no eye for none. Ship-local throughout.
-    pub fn rain_from(
+    pub(crate) fn rain_from(
         &mut self,
         from: Vec3,
         reach: f64,

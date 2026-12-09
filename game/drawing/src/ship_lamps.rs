@@ -68,7 +68,7 @@ pub const RANGE: f32 = 6.0;
 pub const GLOBE: f32 = 0.12;
 
 /// How far from the eye a lamp still casts shadows.
-pub const SHADOW_REACH: f32 = 14.0;
+pub(crate) const SHADOW_REACH: f32 = 14.0;
 
 /// How many lamps cast shadows at once, the nearest the eye within SHADOW_REACH.
 pub const SHADOWED: usize = 32;
@@ -94,14 +94,14 @@ pub const SPREAD: f32 = 150.0;
 pub const BOUNCE: f32 = 0.6;
 
 /// How far over the floor the box of bounced light starts, and how far past the lamp it reaches up.
-pub const BOUNCE_FLOOR: f64 = 0.02;
-pub const BOUNCE_OVER: f64 = 0.4;
+pub(crate) const BOUNCE_FLOOR: f64 = 0.02;
+pub(crate) const BOUNCE_OVER: f64 = 0.4;
 
 /// How far past the deckhead the box of bounced light reaches.
-pub const BOUNCE_PAST: f64 = 0.15;
+pub(crate) const BOUNCE_PAST: f64 = 0.15;
 
 /// How near the eye a room's lamp is for its walls to be given their light.
-pub const WALL_REACH: f32 = SHADOW_REACH;
+pub(crate) const WALL_REACH: f32 = SHADOW_REACH;
 
 /// How many times over the height between the eye and a room counts in how far it is (`seen`),
 /// and how many of the lights nearest the eye are lit at once (#220, #273).
@@ -113,7 +113,7 @@ pub const MOST_WALLED: usize = 4;
 /// How many times as far a lamp or room behind the eye counts, and how far behind the eye it
 /// must lie to count so.
 pub const BEHIND: f64 = 3.0;
-pub const LEEWAY: f64 = 4.0;
+pub(crate) const LEEWAY: f64 = 4.0;
 
 /// How high over its room's floor a lamp hangs with no fittings.
 pub const HEIGHT: f64 = 2.12;
@@ -123,7 +123,7 @@ pub const EMERGENCY: GVec3 = GVec3::new(1.0, 0.16, 0.08);
 
 /// How many times a second a failing lamp may change its mind, and for how many seconds after its
 /// power drops it flickers between the two (the Godot game's ShipLamp).
-pub const FLICKER_RATE: f64 = 9.0;
+pub(crate) const FLICKER_RATE: f64 = 9.0;
 pub const FAILING: f64 = 0.8;
 
 /// How far into her room from a pane a point is asked which room the pane lets the day into.
@@ -183,7 +183,7 @@ pub fn seen(room: &RoomBox, point: Vec3) -> f64 {
 
 /// How far a lamp in a room is from the eye as the eye sees her: along her deck to the lamp, and
 /// STOREY times the height between the eye and its room.
-pub fn seen_lamp(room: &RoomBox, lamp: Vec3, point: Vec3) -> f64 {
+pub(crate) fn seen_lamp(room: &RoomBox, lamp: Vec3, point: Vec3) -> f64 {
     let x = lamp.x - point.x;
     let z = lamp.z - point.z;
     let y = STOREY * f64::max(0.0, f64::max(room.floor - point.y, point.y - room.top));

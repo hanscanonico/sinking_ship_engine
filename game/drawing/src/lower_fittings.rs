@@ -17,11 +17,11 @@ use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 
 pub const SHAFT: &str = "shaft_run";
-pub const PLUMMER: &str = "plummer_block";
-pub const COUPLING: &str = "shaft_coupling";
-pub const STEERING: &str = "steering_engine";
+pub(crate) const PLUMMER: &str = "plummer_block";
+pub(crate) const COUPLING: &str = "shaft_coupling";
+pub(crate) const STEERING: &str = "steering_engine";
 pub const BIN: &str = "chain_bin";
-pub const TANK: &str = "tank_body";
+pub(crate) const TANK: &str = "tank_body";
 const PARTS: [&str; 6] = [SHAFT, PLUMMER, COUPLING, STEERING, BIN, TANK];
 
 /// The box each part is made to: long (its X), deep (its Y) and high (tools/models/holds.py).
@@ -32,9 +32,9 @@ pub const BIN_BOX: GVec3 = GVec3::new(2.6, 0.45, 3.0);
 pub const TANK_BOX: GVec3 = GVec3::new(2.0, 2.0, 1.5);
 
 /// The shaft's axis this far under its box's top; its plummer blocks and couplings apart.
-pub const SHAFT_AXIS: f64 = 0.22;
-pub const PLUMMER_SPACING: f64 = 2.4;
-pub const COUPLING_SPACING: f64 = 4.0;
+pub(crate) const SHAFT_AXIS: f64 = 0.22;
+pub(crate) const PLUMMER_SPACING: f64 = 2.4;
+pub(crate) const COUPLING_SPACING: f64 = 4.0;
 
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {

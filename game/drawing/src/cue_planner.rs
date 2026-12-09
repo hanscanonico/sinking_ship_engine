@@ -89,7 +89,7 @@ pub const SETTLE_STRAIN: f64 = 0.004;
 /// How far round the listener a creak sounds from, and how far under her lowest deck she
 /// groans from.
 pub const CREAK_SPREAD: f64 = 6.0;
-pub const KEEL_BELOW: f64 = 0.8;
+pub(crate) const KEEL_BELOW: f64 = 0.8;
 /// Metres a crate slides between two scrapes, and the speed it scrapes loudest at.
 pub const SCRAPE_STRIDE: f64 = 0.4;
 pub const SCRAPE_LOUD: f64 = 3.0;
@@ -106,10 +106,10 @@ pub const SHOWS: f64 = 0.02;
 pub const POURS: f64 = 0.03;
 /// Seconds a cell heard flooding must stand dry, and an opening heard pouring stand still,
 /// before it is heard again.
-pub const CELL_REARM: f64 = 10.0;
-pub const POUR_REARM: f64 = 5.0;
+pub(crate) const CELL_REARM: f64 = 10.0;
+pub(crate) const POUR_REARM: f64 = 5.0;
 /// The most of the water's cues heard in one tick, the nearest the listener's ears.
-pub const WATER_CUES: usize = 6;
+pub(crate) const WATER_CUES: usize = 6;
 
 /// A slot's off-since while its water is on.
 const ON: i32 = -1;

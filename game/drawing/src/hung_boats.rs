@@ -38,37 +38,37 @@ pub const HEADROOM: f64 = 2.4;
 
 /// A hung boat's length over its stems, and how far apart they hang; a deck takes boats only if
 /// it is half a metre longer than one.
-pub const LENGTH: f64 = 4.0;
+pub(crate) const LENGTH: f64 = 4.0;
 pub const SPACING: f64 = 5.0;
 
 /// A boat's model drawn at a lifeboat's length.
-pub const BOAT_SCALE: f32 = (LENGTH / 9.0) as f32;
+pub(crate) const BOAT_SCALE: f32 = (LENGTH / 9.0) as f32;
 
 /// How far out of the deck's edge a davit's foot stands, and how far out from it its head
 /// reaches, over the boat's middle, and how high over the deck it stands: the Godot game's
 /// davit's reach, the boat davit's model (its head 1.8 m out and 3.4 m up) drawn to it, and up
 /// as tall as keeps a boat's cover over a jump off the deck.
-pub const DAVIT_OUT: f64 = 0.065;
-pub const HEAD_OUT: f64 = 0.785;
-pub const DAVIT_UP: f32 = 0.6;
-pub const HEAD_UP: f64 = 3.4 * DAVIT_UP as f64;
+pub(crate) const DAVIT_OUT: f64 = 0.065;
+pub(crate) const HEAD_OUT: f64 = 0.785;
+pub(crate) const DAVIT_UP: f32 = 0.6;
+pub(crate) const HEAD_UP: f64 = 3.4 * DAVIT_UP as f64;
 
 /// The boat davit model's scale along its own across, up and reach (Unity's mesh x, y, z).
-pub const DAVIT_SCALE: GVec3 = GVec3::new(0.5, DAVIT_UP, (HEAD_OUT / 1.8) as f32);
+pub(crate) const DAVIT_SCALE: GVec3 = GVec3::new(0.5, DAVIT_UP, (HEAD_OUT / 1.8) as f32);
 
 /// How far out past a boat's side the air must be open: a little room for it to swing in.
-pub const CLEARANCE: f64 = 0.14;
+pub(crate) const CLEARANCE: f64 = 0.14;
 
 /// How far in from each stem a davit stands.
-pub const DAVIT_IN: f64 = 0.35;
+pub(crate) const DAVIT_IN: f64 = 0.35;
 
 /// Where the boat model's gunwale stands over its pivot amidships, and the boat's half beam, at
 /// the model's size.
-pub const GUNWALE: f64 = 1.24;
-pub const HALF_BEAM: f64 = 1.35;
+pub(crate) const GUNWALE: f64 = 1.24;
+pub(crate) const HALF_BEAM: f64 = 1.35;
 
 /// How high over the deck a hung boat's gunwale hangs, at its falls' hooks.
-pub const HOOKED: f64 = 1.5 * DAVIT_UP as f64 - 0.02;
+pub(crate) const HOOKED: f64 = 1.5 * DAVIT_UP as f64 - 0.02;
 
 /// How near two heights are to be one.
 pub const SLIVER: f64 = 1e-4;
@@ -83,7 +83,7 @@ pub const LONGEST_STEP: f64 = 0.05;
 
 /// How far out over her side a boat swings at the most, in radians off her own down: past
 /// any list she floats at.
-pub const OUT_MOST: f32 = 1.05;
+pub(crate) const OUT_MOST: f32 = 1.05;
 
 /// A run of boats on one side of a deck.
 #[derive(Clone, Debug, PartialEq)]

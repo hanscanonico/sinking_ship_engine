@@ -42,9 +42,9 @@ use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
 
 pub const LEAF: &str = "wood_leaf";
-pub const FRAME_BAR: &str = "wood_frame_bar";
-pub const FRAME_BLOCK: &str = "wood_frame_block";
-pub const SILL: &str = "wood_sill";
+pub(crate) const FRAME_BAR: &str = "wood_frame_bar";
+pub(crate) const FRAME_BLOCK: &str = "wood_frame_block";
+pub(crate) const SILL: &str = "wood_sill";
 pub const LAMP: &str = crate::lamp_fittings::CAGED;
 pub const BUCKETS: &str = crate::machinery_fittings::BUCKETS;
 const PARTS: [&str; 12] = [
@@ -66,100 +66,100 @@ const PARTS: [&str; 12] = [
 /// end face must be for one in its middle, and how long a face along her for one every
 /// DOOR_PITCH; how far either way from where it is wanted it may go to find a clear place.
 pub const DOOR_WIDE: f64 = 0.85;
-pub const DOOR_HIGH: f64 = 2.0;
-pub const DOOR_WALL: f64 = 2.25;
-pub const DOOR_END: f64 = 2.4;
-pub const DOOR_PITCH: f64 = 9.0;
-pub const DOOR_SHIFT: f64 = 1.1;
+pub(crate) const DOOR_HIGH: f64 = 2.0;
+pub(crate) const DOOR_WALL: f64 = 2.25;
+pub(crate) const DOOR_END: f64 = 2.4;
+pub(crate) const DOOR_PITCH: f64 = 9.0;
+pub(crate) const DOOR_SHIFT: f64 = 1.1;
 
 /// How far proud of the wall a shut leaf's back stands: the wooden leaf is modelled behind its
 /// hinge's plane, as it lies in a doorway.
-pub const LEAF_BACK: f32 = 0.055;
+pub(crate) const LEAF_BACK: f32 = 0.055;
 
 /// How far a casing's window keeps from a door's jamb.
-pub const WINDOW_DOOR_GAP: f64 = 0.3;
+pub(crate) const WINDOW_DOOR_GAP: f64 = 0.3;
 
 /// The blind behind a casing's pane: how far proud of the wall (in front of the pane's glass,
 /// behind its frame), and how far down the glass it is drawn, at the least and the most (each
 /// window's own, by a hash of its place).
-pub const BLIND_OUT: f32 = 0.0075;
-pub const BLIND_LEAST: f32 = 0.2;
-pub const BLIND_MOST: f32 = 0.65;
+pub(crate) const BLIND_OUT: f32 = 0.0075;
+pub(crate) const BLIND_LEAST: f32 = 0.2;
+pub(crate) const BLIND_MOST: f32 = 0.65;
 
 /// The window frame's glass, across and high (its Dark mesh).
-pub const GLASS_WIDE: f32 = 0.55;
-pub const GLASS_HIGH: f32 = 0.6;
+pub(crate) const GLASS_WIDE: f32 = 0.55;
+pub(crate) const GLASS_HIGH: f32 = 0.6;
 
 /// A deck lamp on a house's wall: its middle this high over the deck, or LAMP_UNDER_TOP under
 /// the wall's top where that is lower, and none lower than LAMP_LOWEST; one every LAMP_PITCH of
 /// a face at least LAMP_FACE long.
-pub const LAMP_UP: f64 = 2.2;
-pub const LAMP_UNDER_TOP: f64 = 0.3;
-pub const LAMP_LOWEST: f64 = 1.95;
-pub const LAMP_PITCH: f64 = 5.0;
-pub const LAMP_FACE: f64 = 2.0;
+pub(crate) const LAMP_UP: f64 = 2.2;
+pub(crate) const LAMP_UNDER_TOP: f64 = 0.3;
+pub(crate) const LAMP_LOWEST: f64 = 1.95;
+pub(crate) const LAMP_PITCH: f64 = 5.0;
+pub(crate) const LAMP_FACE: f64 = 2.0;
 
 /// A bench against a face along her length: the model's length and depth, one every
 /// BENCH_PITCH of a face at least BENCH_FACE long, BENCH_END at least from its ends, and the
 /// way kept clear before it for a body to pass (a body's radius is 0.4).
-pub const BENCH_LONG: f64 = 1.8;
+pub(crate) const BENCH_LONG: f64 = 1.8;
 pub const BENCH_DEEP: f64 = 0.55;
-pub const BENCH_FACE: f64 = 4.0;
-pub const BENCH_PITCH: f64 = 6.0;
-pub const BENCH_END: f64 = 1.2;
+pub(crate) const BENCH_FACE: f64 = 4.0;
+pub(crate) const BENCH_PITCH: f64 = 6.0;
+pub(crate) const BENCH_END: f64 = 1.2;
 pub const CLEAR_WAY: f64 = 0.9;
 
 /// The ships whose decks are a passenger's promenade, and have benches: her data's name.
-pub const BENCHED: [&str; 4] = ["titanic", "small_titanic", "steamer", "ferry"];
+pub(crate) const BENCHED: [&str; 4] = ["titanic", "small_titanic", "steamer", "ferry"];
 
 /// Fire buckets on a casing's end face at least BUCKETS_FACE long: so far aside of its middle
 /// (its door's), and the rack's height (its half length is `wall_dresser::BUCKETS_HALF`).
-pub const BUCKETS_FACE: f64 = 5.0;
-pub const BUCKETS_ASIDE: f64 = 1.4;
-pub const BUCKETS_TOP: f64 = 1.35;
+pub(crate) const BUCKETS_FACE: f64 = 5.0;
+pub(crate) const BUCKETS_ASIDE: f64 = 1.4;
+pub(crate) const BUCKETS_TOP: f64 = 1.35;
 
 /// How far before a face nothing may stand for a window, a door, a lamp, the buckets.
 pub const WINDOW_BEFORE: f64 = 0.8;
 pub const DOOR_BEFORE: f64 = 1.0;
-pub const LAMP_BEFORE: f64 = 0.35;
-pub const BUCKETS_BEFORE: f64 = 0.45;
+pub(crate) const LAMP_BEFORE: f64 = 0.35;
+pub(crate) const BUCKETS_BEFORE: f64 = 0.45;
 
 /// A casing's face too low over its deck for a window (WINDOW_WALL) and at least PORT_WALL high
 /// has round ports, the kit's at their own size (PORT_HALF across the rim): their middles
 /// PORT_UNDER_TOP under its top, PORT_PITCH apart, PORT_END at least from its ends.
-pub const PORT_WALL: f64 = 1.1;
-pub const PORT_UNDER_TOP: f64 = 0.45;
-pub const PORT_PITCH: f64 = 1.4;
-pub const PORT_END: f64 = 0.6;
-pub const PORT_HALF: f64 = 0.21;
+pub(crate) const PORT_WALL: f64 = 1.1;
+pub(crate) const PORT_UNDER_TOP: f64 = 0.45;
+pub(crate) const PORT_PITCH: f64 = 1.4;
+pub(crate) const PORT_END: f64 = 0.6;
+pub(crate) const PORT_HALF: f64 = 0.21;
 
 /// How far over the deck her wall stands on a raised roof round it may lie, to be the deck
 /// before its face.
-pub const RAISED_MOST: f64 = 1.5;
+pub(crate) const RAISED_MOST: f64 = 1.5;
 
 /// How near a face's ends nothing is set.
-pub const FACE_END: f64 = 0.4;
+pub(crate) const FACE_END: f64 = 0.4;
 
 /// A roof dressed: its narrower side at least; how far in from its edges and how far clear of
 /// what stands on it anything set on it keeps.
-pub const ROOF_NARROWEST: f64 = 1.8;
+pub(crate) const ROOF_NARROWEST: f64 = 1.8;
 pub const ROOF_EDGE: f64 = 0.35;
-pub const ROOF_CLEAR: f64 = 0.3;
+pub(crate) const ROOF_CLEAR: f64 = 0.3;
 
 /// A roof's skylights: so many bays of the kit's (1 m each) between two ends, one every
 /// SKYLIGHT_PITCH of the roof's length left between its cowls.
-pub const SKYLIGHT_BAYS: usize = 2;
-pub const SKYLIGHT_PITCH: f64 = 7.0;
+pub(crate) const SKYLIGHT_BAYS: usize = 2;
+pub(crate) const SKYLIGHT_PITCH: f64 = 7.0;
 
 /// How far from where a skylight is wanted it is looked for, in turn, where something stands
 /// there.
-pub const SKYLIGHT_SHIFTS: [f64; 7] = [0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5];
+pub(crate) const SKYLIGHT_SHIFTS: [f64; 7] = [0.0, 1.5, -1.5, 3.0, -3.0, 4.5, -4.5];
 
 /// A roof's cowl vents: at its ends where it is COWL_ROOF long, the kit's cowl at COWL_SCALE of
 /// its size, its mouth to her bow; and a mushroom vent (the kit's size) at each corner.
-pub const COWL_ROOF: f64 = 5.0;
-pub const COWL_SCALE: f32 = 0.6;
-pub const MUSHROOM_HALF: f64 = 0.37;
+pub(crate) const COWL_ROOF: f64 = 5.0;
+pub(crate) const COWL_SCALE: f32 = 0.6;
+pub(crate) const MUSHROOM_HALF: f64 = 0.37;
 
 /// What one face of a house is dressed with, each by where along the face it stands.
 #[derive(Clone, Debug, Default, PartialEq)]

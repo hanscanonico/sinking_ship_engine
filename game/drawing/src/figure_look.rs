@@ -22,9 +22,9 @@ use crate::maths::{gamma, lerp_colour, linear};
 use glam::Vec4;
 
 /// The linear grey a tinted part's map is written about.
-pub const GREY: f32 = 0.5;
+pub(crate) const GREY: f32 = 0.5;
 
-pub const SKIN_SLOT: &str = "Skin";
+pub(crate) const SKIN_SLOT: &str = "Skin";
 
 /// The figures, by their files' names (`assets/figures/NAME.glb`), in this order.
 pub const FIGURES: [&str; 7] = [
@@ -34,13 +34,13 @@ pub const FIGURES: [&str; 7] = [
 /// How many seats there are before a look comes round again: as many as a ship has at most.
 pub const ROUND: i32 = 16;
 
-pub const MAN: usize = 0;
-pub const WOMAN: usize = 1;
+pub(crate) const MAN: usize = 0;
+pub(crate) const WOMAN: usize = 1;
 pub const STOUT: usize = 2;
 pub const SLIGHT: usize = 3;
-pub const BROAD: usize = 4;
-pub const FULLER: usize = 5;
-pub const SLENDER: usize = 6;
+pub(crate) const BROAD: usize = 4;
+pub(crate) const FULLER: usize = 5;
+pub(crate) const SLENDER: usize = 6;
 
 /// What a thinned mesh's name ends on (`SeatFigure.Far`): PART_LOD1 is PART with fewer faces.
 pub const FAR: &str = "_LOD1";
@@ -51,17 +51,17 @@ pub fn woman_of(figure: usize) -> bool {
 }
 
 /// The sets of clothes a man may wear, by their mesh's name in his file.
-pub const OUTFITS: [&str; 3] = ["Hand", "Jacket", "Suit"];
+pub(crate) const OUTFITS: [&str; 3] = ["Hand", "Jacket", "Suit"];
 
 /// What each of a man's outfits is buttoned up with, each a mesh named for its outfit and the
 /// piece (HandFront, SuitCollar).
-pub const PIECES: [&str; 6] = ["Front", "Band", "Collar", "Tie", "Waistcoat", "Cuffs"];
+pub(crate) const PIECES: [&str; 6] = ["Front", "Band", "Collar", "Tie", "Waistcoat", "Cuffs"];
 
 /// What a first-class man wears where another wears a flat cap.
 pub const BOWLER: &str = "Bowler";
 
 /// The hand's shirt and trousers again with the shirt cut away where a waistcoat covers it.
-pub const VESTED: &str = "Vested";
+pub(crate) const VESTED: &str = "Vested";
 
 /// A woman's: her blouse, and the long skirt made for it.
 pub const BLOUSE: &str = "Blouse";
@@ -71,7 +71,7 @@ pub const SKIRT: &str = "Skirt";
 pub const BALD: &str = "Bald";
 
 /// A man's heads of hair, each a mesh of his file (and the same again cut under a cap, CAPPED).
-pub const HAIR_STYLES: [&str; 4] = ["Hair", "HairCrop", "HairSlick", BALD];
+pub(crate) const HAIR_STYLES: [&str; 4] = ["Hair", "HairCrop", "HairSlick", BALD];
 
 /// What hair under a cap is cut to: the same hair less what the cap covers.
 pub const CAPPED: &str = "Capped";
@@ -105,7 +105,7 @@ const fn rgb(r: f32, g: f32, b: f32) -> Vec4 {
 }
 
 /// The seats' colours, each a dye of the time.
-pub const COLOURS: [Vec4; 8] = [
+pub(crate) const COLOURS: [Vec4; 8] = [
     rgb(0.55, 0.16, 0.12),
     rgb(0.13, 0.25, 0.45),
     rgb(0.62, 0.50, 0.18),
@@ -271,7 +271,7 @@ pub fn matter_of(slot: &str) -> Matter {
 }
 
 /// Unity's `Color.grayscale`.
-pub fn grayscale(colour: Vec4) -> f32 {
+pub(crate) fn grayscale(colour: Vec4) -> f32 {
     (0.299 * colour.x) + (0.587 * colour.y) + (0.114 * colour.z)
 }
 
@@ -414,7 +414,7 @@ impl FigureLook {
 
     /// Whether a mesh is one of the pieces its outfit is buttoned up with (PIECES): a hand's
     /// waistcoat only on a hand who wears one.
-    pub fn is_piece(&self, part: &str) -> bool {
+    pub(crate) fn is_piece(&self, part: &str) -> bool {
         if self.is_woman || !part.starts_with(self.outfit) || part.len() == self.outfit.len() {
             return false;
         }

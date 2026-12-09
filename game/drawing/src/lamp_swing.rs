@@ -25,21 +25,21 @@ use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
 /// How hard the hang pulls back toward plumb, and how fast a swing dies, per second.
-pub const STIFFNESS: f32 = 26.0;
+pub(crate) const STIFFNESS: f32 = 26.0;
 pub const DAMPING: f32 = 1.4;
 
 /// Below this a swing, and how far it hangs off plumb, are still.
-pub const STILL: f32 = 2e-3;
+pub(crate) const STILL: f32 = 2e-3;
 
 /// The step it is swung by, in seconds: a frame is stepped in as many as it holds, the rest
 /// carried to the next.
 pub const STEP: f32 = 1.0 / 120.0;
 
 /// The longest a call steps it by, in seconds: a stall does not fling it.
-pub const LONGEST: f32 = 0.5;
+pub(crate) const LONGEST: f32 = 0.5;
 
 /// How far a lamp is drawn tilted off her deckhead's square at the most, in degrees.
-pub const MOST_TILT: f32 = 14.0;
+pub(crate) const MOST_TILT: f32 = 14.0;
 
 /// One pendulum: where it hangs and how fast that turns, in the space of the frame it hangs from.
 #[derive(Clone, Copy, Debug)]
@@ -71,7 +71,7 @@ impl Default for LampSwing {
 impl LampSwing {
     /// One whose pivot is so far over its weight's middle (metres): it swings as a pendulum
     /// that long, slower the longer it hangs.
-    pub fn on_cord(length: f32) -> LampSwing {
+    pub(crate) fn on_cord(length: f32) -> LampSwing {
         LampSwing {
             stiffness: GRAVITY / length.max(0.05),
             ..LampSwing::default()

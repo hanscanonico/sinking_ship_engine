@@ -73,21 +73,21 @@ pub const CRATE_SIDE: f64 = 0.85;
 pub const LIFEBUOY: &str = "lifebuoy";
 
 /// How far inside her shell a corner that stood past it is drawn.
-pub const SHELL_INSET: f32 = 0.08;
+pub(crate) const SHELL_INSET: f32 = 0.08;
 
-pub const STEP_RISE: f32 = 0.2;
-pub const TREAD_THICKNESS: f32 = 0.04;
-pub const STRINGER_DEPTH: f32 = sim::eye_clearance::STAIR_DEPTH as f32;
-pub const RAIL_THICKNESS: f32 = 0.045;
-pub const POST_SPACING: f32 = 1.5;
+pub(crate) const STEP_RISE: f32 = 0.2;
+pub(crate) const TREAD_THICKNESS: f32 = 0.04;
+pub(crate) const STRINGER_DEPTH: f32 = sim::eye_clearance::STAIR_DEPTH as f32;
+pub(crate) const RAIL_THICKNESS: f32 = 0.045;
+pub(crate) const POST_SPACING: f32 = 1.5;
 
 /// The share of a funnel's height, from its top, that is black.
 pub const FUNNEL_TOP: f32 = 0.2;
 
 /// A face looks this far up or down at the least to be a floor or a deckhead.
 pub const LEVEL: f32 = 0.7;
-pub const LADDER_THICKNESS: f32 = 0.05;
-pub const RUNG_SPACING: f32 = 0.35;
+pub(crate) const LADDER_THICKNESS: f32 = 0.05;
+pub(crate) const RUNG_SPACING: f32 = 0.35;
 
 /// How far a ladder hangs under its deck when her freeboard does not say.
 pub const LADDER_DRAFT: f32 = 2.0;
@@ -482,13 +482,13 @@ impl Sorting {
 /// A wall is a box at least this high — a house's plating, or a block of hers as the casing
 /// aft of her verandah café —; a face of it parts indoors from out where points this far
 /// either side of it are sorted apart, asked at most every SEAM_EVERY along it.
-pub const SEAM_HIGH: f64 = 1.0;
-pub const SEAM_PROBE: f64 = 0.05;
-pub const SEAM_EVERY: f64 = 2.0;
+pub(crate) const SEAM_HIGH: f64 = 1.0;
+pub(crate) const SEAM_PROBE: f64 = 0.05;
+pub(crate) const SEAM_EVERY: f64 = 2.0;
 
 /// How far over or under a wall's top or foot a face is cut at the wall's seam: a deck on it,
 /// the deckhead over it.
-pub const SEAM_REACH: f32 = DECK_THICKNESS + 0.05;
+pub(crate) const SEAM_REACH: f32 = DECK_THICKNESS + 0.05;
 
 /// A face of a wall of hers that parts what is indoors from the open air: its plane, where it
 /// runs, and how high.
@@ -622,7 +622,7 @@ fn cutting(seams: Vec<Seam>) -> Option<SeamsFn> {
 
 /// How far past the end of a face a seam's run may stop and still cut it: a wall meeting
 /// another at its corner.
-pub const SEAM_TOUCH: f32 = 0.01;
+pub(crate) const SEAM_TOUCH: f32 = 0.01;
 
 /// The shares of the way along a level edge from a corner the seams cross it at, added to
 /// cuts, where the face the edge and its other edge span lies across a seam's run.
@@ -796,12 +796,17 @@ fn indoors_over(
 }
 
 /// How far under a deck a point must lie to be under it: a hand, so a well's bulwark is not.
-pub const DECK_OVER: f64 = 0.1;
+pub(crate) const DECK_OVER: f64 = 0.1;
 
 /// The cell a point of her drawn inside lies in: the sim's (CellMap), else, under her sheer,
 /// inside her drawn side and under a deck, the first of her hull-shaped cells whose box holds
 /// it — a point her drawn shell holds that the sim's hull does not; NONE for none.
-pub fn drawn_cell_at(layout: &ShipLayout, cells: &CellMap, shell: &HullShape, at: SimVec3) -> i32 {
+pub(crate) fn drawn_cell_at(
+    layout: &ShipLayout,
+    cells: &CellMap,
+    shell: &HullShape,
+    at: SimVec3,
+) -> i32 {
     drawn_cell_found(layout, cells, shell, at, cells.cell_at(at))
 }
 
@@ -1233,7 +1238,7 @@ pub fn roofed(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
 
 /// How far a roof's rim stands proud of the walls under it, in metres: past their faces and
 /// over their tops, so the two never share a plane.
-pub const RIM_PROUD: f32 = 0.005;
+pub(crate) const RIM_PROUD: f32 = 0.005;
 
 /// Whether a wall of hers rises to a rim's foot from under it: a box under its bottom, through
 /// it, across its footprint.

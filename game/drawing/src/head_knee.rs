@@ -14,13 +14,13 @@ use std::f64::consts::PI;
 
 /// How far forward of her stem the knee reaches at her stemhead, and how far at its foot.
 pub const REACH: f64 = 0.9;
-pub const FOOT_REACH: f64 = 0.12;
+pub(crate) const FOOT_REACH: f64 = 0.12;
 
 /// How far under her waterline its foot is, how thick it is, and how wide its scroll curls
 /// under her stemhead.
 pub const UNDER: f64 = 0.4;
-pub const THICKNESS: f64 = 0.4;
-pub const CURL: f64 = 0.3;
+pub(crate) const THICKNESS: f64 = 0.4;
+pub(crate) const CURL: f64 = 0.3;
 
 const STEPS: usize = 14;
 
@@ -71,7 +71,7 @@ pub fn outline(shape: &HullShape, waterline: f64) -> Vec<Vec2> {
 }
 
 /// Where along her its fore edge stands at a height; NaN past its foot or head.
-pub fn fore_at(shape: &HullShape, waterline: f64, y: f64) -> f64 {
+pub(crate) fn fore_at(shape: &HullShape, waterline: f64, y: f64) -> f64 {
     let foot = waterline - UNDER;
     if !shape.clipper() || y < foot || y > shape.stem_head() {
         return f64::NAN;

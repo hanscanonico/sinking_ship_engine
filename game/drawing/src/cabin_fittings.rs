@@ -42,13 +42,13 @@ pub use crate::wall_dresser::Placed;
 
 pub const WASHSTAND: &str = "washstand";
 pub const LOCKER: &str = "locker";
-pub const CURTAINS: &str = "curtains";
-pub const COAT: &str = "coat";
+pub(crate) const CURTAINS: &str = "curtains";
+pub(crate) const COAT: &str = "coat";
 pub const RACK: &str = "luggage_rack";
 pub const PICTURE: &str = "picture";
 pub const FOLDED: &str = "folded_berth";
 pub const CHAIN: &str = "berth_chain";
-pub const POST: &str = "berth_post";
+pub(crate) const POST: &str = "berth_post";
 
 const PARTS: [&str; 10] = [
     WASHSTAND, LOCKER, CURTAINS, COAT, RACK, PICTURE, FOLDED, CHAIN, POST, BERTH,
@@ -63,41 +63,41 @@ pub const COAT_HALF: f64 = 0.28;
 pub const RACK_HALF: f64 = 0.55;
 pub const RACK_TOP: f64 = 2.27;
 pub const PICTURE_HALF: f64 = 0.15;
-pub const PICTURE_HEIGHT: f64 = 1.45;
+pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
 /// The curtains as made: their inner edges this far either side of their middle, their rod this
 /// far over it and their hems this far under; how far past a window's glass its frame reaches.
-pub const CURTAIN_INNER: f64 = 0.2;
-pub const CURTAIN_ROD: f64 = 0.3;
+pub(crate) const CURTAIN_INNER: f64 = 0.2;
+pub(crate) const CURTAIN_ROD: f64 = 0.3;
 pub const CURTAIN_HEM: f64 = 0.3;
-pub const FRAME_CLEAR: f64 = 0.1;
+pub(crate) const FRAME_CLEAR: f64 = 0.1;
 
 /// An upper berth's foot over its floor (CabinDressing); a berth's box is room_furniture's.
-pub const UPPER_BOTTOM: f64 = 1.72;
+pub(crate) const UPPER_BOTTOM: f64 = 1.72;
 pub const POST_SIDE: f64 = 0.05;
 
 /// Where a slung berth's chains meet it, from its middle: along it, out of its wall and over
 /// its foot.
-pub const EYE_ALONG: f64 = 0.9;
-pub const EYE_OUT: f64 = 0.64;
-pub const EYE_UP: f64 = 0.4;
+pub(crate) const EYE_ALONG: f64 = 0.9;
+pub(crate) const EYE_OUT: f64 = 0.64;
+pub(crate) const EYE_UP: f64 = 0.4;
 
 /// A slung berth's board stands this far under its deckhead at least, for its chains
 /// (LinerBerths.SLUNG).
-pub const SLUNG: f64 = 0.5;
+pub(crate) const SLUNG: f64 = 0.5;
 
 /// Berths along a wall (LinerBerths): this far apart, on a stretch this long at least, this
 /// clear of a corner and of a doorway; a washstand and a locker under every FITTED-th.
-pub const PITCH: f64 = BERTH_LENGTH + 0.3;
-pub const SHORTEST: f64 = BERTH_LENGTH + 0.1;
+pub(crate) const PITCH: f64 = BERTH_LENGTH + 0.3;
+pub(crate) const SHORTEST: f64 = BERTH_LENGTH + 0.1;
 pub const CORNER: f64 = BERTH_WIDTH + 0.05;
-pub const DOORWAY_CLEAR: f64 = 0.15;
-pub const FITTED: usize = 3;
+pub(crate) const DOORWAY_CLEAR: f64 = 0.15;
+pub(crate) const FITTED: usize = 3;
 
 /// How far either side of a pane's middle a fitting keeps clear of it, how much wall a folded
 /// berth takes beyond its length.
-pub const GLASS_CLEAR: f64 = 0.45;
-pub const FOLD_CLEAR: f64 = 0.1;
+pub(crate) const GLASS_CLEAR: f64 = 0.45;
+pub(crate) const FOLD_CLEAR: f64 = 0.1;
 
 /// The names of the traced staterooms, and the counts a name's first word gives
 /// (CabinDressing.STATEROOMS, BERTH_COUNTS).
@@ -181,7 +181,7 @@ pub fn berths_named(room: &ShipRoom) -> i32 {
 }
 
 /// Whether a blocker is a berth's box: a berth's footprint, BERTH_RISE tall.
-pub fn is_berth(blocker: &ShipBlocker) -> bool {
+pub(crate) fn is_berth(blocker: &ShipBlocker) -> bool {
     let size = blocker.area.size;
     blocker.shape == BlockerShape::Box
         && (size.x.max(size.y) - BERTH_LENGTH).abs() < SLIVER

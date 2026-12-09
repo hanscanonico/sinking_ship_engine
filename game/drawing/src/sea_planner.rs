@@ -32,58 +32,58 @@ use std::sync::Arc;
 
 /// The sea climbing a deck this fast, in m/s, throws its whitest water; a waterline that
 /// hardly moves still shows `WASH_LEAST` of it.
-pub const RUSH_SPEED: f64 = 0.2;
+pub(crate) const RUSH_SPEED: f64 = 0.2;
 pub const WASH_LEAST: f64 = 0.3;
 /// Bursts of spray a second where a waterline meets a deck's edge, at full.
-pub const SPRAY_RATE: f64 = 2.5;
+pub(crate) const SPRAY_RATE: f64 = 2.5;
 /// How high spray climbs over the sea, in metres, at least and at most by its strength; a
 /// splash, by how hard the body came down.
-pub const LEAST_SPRAY_RISE: f64 = 0.6;
-pub const MOST_SPRAY_RISE: f64 = 1.6;
+pub(crate) const LEAST_SPRAY_RISE: f64 = 0.6;
+pub(crate) const MOST_SPRAY_RISE: f64 = 1.6;
 pub const LEAST_SPLASH_RISE: f64 = 0.5;
 pub const MOST_SPLASH_RISE: f64 = 1.2;
 /// How fast a falling body comes down, in m/s, that splashes hardest, and the least a splash is.
-pub const SPLASH_FALL: f64 = 6.0;
+pub(crate) const SPLASH_FALL: f64 = 6.0;
 pub const SPLASH_LEAST: f64 = 0.35;
 /// Seconds of bubbles over a deck that has just gone under.
-pub const BUBBLES_SECONDS: f64 = 5.0;
+pub(crate) const BUBBLES_SECONDS: f64 = 5.0;
 /// The plunge: everything the sea does is `PLUNGE_BOOST` harder; it breaks over her sides from
 /// `SWALLOW` under a deck's edge to `SWALLOW` over it, every `SWALLOW_TICKS`, `PLUNGE_RISE`
 /// high, leaning `PLUNGE_LEAN` back over her; a lurch slaps it `LURCH_RISE` up her low side.
 /// Sheets of it run her length `LURCH_SPACING` apart, `SHEET_CLEAR` outside her shell.
-pub const PLUNGE_BOOST: f64 = 1.6;
-pub const SWALLOW: f64 = 0.8;
-pub const SWALLOW_TICKS: i32 = 24;
-pub const PLUNGE_RISE: f64 = 4.5;
-pub const PLUNGE_LEAN: f64 = 0.3;
-pub const LURCH_RISE: f64 = 2.4;
-pub const LURCH_SPACING: f64 = 6.0;
-pub const SHEET_CLEAR: f64 = 0.3;
+pub(crate) const PLUNGE_BOOST: f64 = 1.6;
+pub(crate) const SWALLOW: f64 = 0.8;
+pub(crate) const SWALLOW_TICKS: i32 = 24;
+pub(crate) const PLUNGE_RISE: f64 = 4.5;
+pub(crate) const PLUNGE_LEAN: f64 = 0.3;
+pub(crate) const LURCH_RISE: f64 = 2.4;
+pub(crate) const LURCH_SPACING: f64 = 6.0;
+pub(crate) const SHEET_CLEAR: f64 = 0.3;
 /// All through the plunge, every `ASTERN_TICKS`, air blown out of her boils up on the sea off
 /// her stern; once every deck is under, the sea boils where she went for `BOIL_SECONDS`.
-pub const ASTERN_TICKS: i32 = 50;
-pub const CLEAR_ASTERN: f64 = 3.0;
-pub const ASTERN: f64 = 14.0;
-pub const QUARTER: f64 = 4.0;
-pub const ASTERN_SPREAD: f64 = 10.0;
-pub const ASTERN_BOIL: f64 = 2.0;
-pub const ASTERN_SECONDS: f64 = 3.0;
-pub const BOIL_SECONDS: f64 = 14.0;
+pub(crate) const ASTERN_TICKS: i32 = 50;
+pub(crate) const CLEAR_ASTERN: f64 = 3.0;
+pub(crate) const ASTERN: f64 = 14.0;
+pub(crate) const QUARTER: f64 = 4.0;
+pub(crate) const ASTERN_SPREAD: f64 = 10.0;
+pub(crate) const ASTERN_BOIL: f64 = 2.0;
+pub(crate) const ASTERN_SECONDS: f64 = 3.0;
+pub(crate) const BOIL_SECONDS: f64 = 14.0;
 /// Wreckage: a piece thrown overboard comes down `OVERBOARD` past the deck's edge; she leaves
 /// `WRECKAGE` pieces where she went down. Furniture is not thrown: it stands till the water
 /// takes it.
-pub const OVERBOARD: f64 = 1.2;
+pub(crate) const OVERBOARD: f64 = 1.2;
 /// The seconds of the plunge over which the spray blown over her gathers to its worst.
 pub const RAIN_GATHER: f64 = 8.0;
 /// How hard a breaking railing's splinters fly, as the ticks of stagger a landing that hard costs.
-pub const LANDING_SPLINTERS: f64 = 20.0;
+pub(crate) const LANDING_SPLINTERS: f64 = 20.0;
 pub const WRECKAGE: i32 = 6;
-pub const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
+pub(crate) const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
 /// How far past a deck's plane every corner must stand from the sea to be passed over, in metres.
-pub const CLEAR_OF_SEA: f64 = 0.01;
+pub(crate) const CLEAR_OF_SEA: f64 = 0.01;
 
 /// A snapshot's tick.
-pub fn tick_of(snapshot: &Snapshot) -> i32 {
+pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
 }
 
@@ -728,7 +728,7 @@ pub fn crossing(area: Rect2, height: f64, pose: &ShipPose) -> Option<(Vec3, Vec3
 }
 
 /// Uphill on her decks under a pose, in ship space, level with them: the way the sea climbs.
-pub fn uphill(pose: &ShipPose) -> Vec3 {
+pub(crate) fn uphill(pose: &ShipPose) -> Vec3 {
     let basis = pose.transform.basis;
     // A deck's world height rises along x by basis.x.y and along z by basis.z.y: uphill is that way.
     let up = Vec3::new(basis.x().y, 0.0, basis.z().y);

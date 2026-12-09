@@ -7,7 +7,7 @@ use glam::{Quat, Vec3};
 use sim::{Basis, Vec3 as SimVec3};
 
 /// Her bow, in the drawing's axes (Unity's `Vector3.forward`).
-pub const BOW: Vec3 = Vec3::X;
+pub(crate) const BOW: Vec3 = Vec3::X;
 /// Her starboard side (Unity's `Vector3.right`).
 pub const STARBOARD: Vec3 = Vec3::Z;
 

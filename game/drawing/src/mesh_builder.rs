@@ -20,17 +20,17 @@ use std::sync::Arc;
 pub type IndoorsFn = Arc<dyn Fn(Vec3) -> bool + Send + Sync>;
 /// The paint a face sorted indoors takes: by the point it looks at, the way it looks, the
 /// paint it was given and the height of its highest corner.
-pub type CoatFn = Arc<dyn Fn(Vec3, Vec3, usize, f32) -> usize + Send + Sync>;
+pub(crate) type CoatFn = Arc<dyn Fn(Vec3, Vec3, usize, f32) -> usize + Send + Sync>;
 /// The height of the dado rail of the room a point looks into, NaN for none.
-pub type DadoFn = Arc<dyn Fn(Vec3) -> f32 + Send + Sync>;
+pub(crate) type DadoFn = Arc<dyn Fn(Vec3) -> f32 + Send + Sync>;
 /// The paint of the rail a wall cut at its dado carries, by the point the wall looks at and
 /// its paint; `None` for no rail.
-pub type DadoRailFn = Arc<dyn Fn(Vec3, usize) -> Option<usize> + Send + Sync>;
+pub(crate) type DadoRailFn = Arc<dyn Fn(Vec3, usize) -> Option<usize> + Send + Sync>;
 /// Where a corner is drawn, for a builder that keeps what it draws inside her shell.
-pub type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
+pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
 /// Where a face is cut besides its `FIT_STEP` grid: given its corner and its two edges from
 /// it, it adds the shares of the way along each edge where it is cut.
-pub type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
+pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
 
 /// One corner as Shoal's `Vertex` lays it out (position, normal, tangent, uv).
 #[repr(C)]
@@ -122,16 +122,16 @@ pub struct MeshBuilder {
 /// How far in front of a face the point `indoors` is asked about lies.
 pub const PROBE: f32 = 0.05;
 /// The longest edge of a piece a face is cut in where its corners are fitted.
-pub const FIT_STEP: f32 = 0.5;
+pub(crate) const FIT_STEP: f32 = 0.5;
 /// The nearest two cuts of a face stand, in metres.
-pub const SEAM_NEAR: f32 = 0.01;
+pub(crate) const SEAM_NEAR: f32 = 0.01;
 /// A wall no steeper off the upright than this is cut at its room's dado rail.
-pub const DADO_SLOPE: f32 = 0.3;
+pub(crate) const DADO_SLOPE: f32 = 0.3;
 /// How near a corner's height a rail is no cut, in metres.
 const DADO_SLIVER: f32 = 0.01;
 /// A rail along a dado cut is drawn on a wall at least this high over it and this deep under it.
-pub const RAIL_WALL: f32 = 0.8;
-pub const RAIL_FLOOR: f32 = 0.5;
+pub(crate) const RAIL_WALL: f32 = 0.8;
+pub(crate) const RAIL_FLOOR: f32 = 0.5;
 /// How far from a skin triangle's middle to its highest corner `looking` probes, as a share.
 const TIP_SHARE: f32 = 0.8;
 
@@ -183,7 +183,7 @@ impl MeshBuilder {
 
     /// Draws with whatever modes `draw` sets, then puts back the modes the builder had: a mode
     /// set for one part never leaks into what is drawn after it.
-    pub fn keeping_modes<R>(&mut self, draw: impl FnOnce(&mut MeshBuilder) -> R) -> R {
+    pub(crate) fn keeping_modes<R>(&mut self, draw: impl FnOnce(&mut MeshBuilder) -> R) -> R {
         let indoors = self.indoors.clone();
         let coat = self.coat.clone();
         let dado = self.dado.clone();
@@ -204,7 +204,7 @@ impl MeshBuilder {
 
     /// Draws with `outdoors` as given, then puts it back: cheaper than `keeping_modes` for a
     /// face at a time.
-    pub fn with_outdoors<R>(
+    pub(crate) fn with_outdoors<R>(
         &mut self,
         outdoors: bool,
         draw: impl FnOnce(&mut MeshBuilder) -> R,
@@ -500,7 +500,7 @@ impl MeshBuilder {
     /// away from the anchor; its ends closed, when capped, by a fan from the anchor. Never
     /// cut at a dado itself.
     #[allow(clippy::too_many_arguments)]
-    pub fn moulding(
+    pub(crate) fn moulding(
         &mut self,
         paint: usize,
         from: Vec3,
@@ -730,7 +730,7 @@ impl MeshBuilder {
     }
 
     /// A box square to the axes, its top in one paint and the rest in another.
-    pub fn box_topped(&mut self, paint: usize, top_paint: usize, low: Vec3, high: Vec3) {
+    pub(crate) fn box_topped(&mut self, paint: usize, top_paint: usize, low: Vec3, high: Vec3) {
         let centre = (low + high) * 0.5;
         let half = (high - low) * 0.5;
         // Unity's right, up, forward: her starboard, up, her bow.
@@ -750,7 +750,7 @@ impl MeshBuilder {
     }
 
     /// A box about a centre, given half its extent along each of its three edges.
-    pub fn block_topped(
+    pub(crate) fn block_topped(
         &mut self,
         paint: usize,
         top_paint: usize,
@@ -767,7 +767,14 @@ impl MeshBuilder {
         self.side(paint, centre - forward, right, up, -forward);
     }
 
-    pub fn block(&mut self, paint: usize, centre: Vec3, right: Vec3, up: Vec3, forward: Vec3) {
+    pub(crate) fn block(
+        &mut self,
+        paint: usize,
+        centre: Vec3,
+        right: Vec3,
+        up: Vec3,
+        forward: Vec3,
+    ) {
         self.block_topped(paint, paint, centre, right, up, forward);
     }
 
@@ -796,7 +803,7 @@ impl MeshBuilder {
 
     /// A round bar from one point to another, its sides smooth and its ends open: a rail, a
     /// stanchion, a rung. Sorted indoors or out by its middle.
-    pub fn rod(&mut self, paint: usize, from: Vec3, to: Vec3, thickness: f32, sides: usize) {
+    pub(crate) fn rod(&mut self, paint: usize, from: Vec3, to: Vec3, thickness: f32, sides: usize) {
         let along = to - from;
         let length = along.length();
         if length < 1e-5 {
@@ -907,7 +914,7 @@ impl MeshBuilder {
     }
 
     /// Room made at once for what others hold, to be appended.
-    pub fn reserve(&mut self, others: &[&MeshBuilder]) {
+    pub(crate) fn reserve(&mut self, others: &[&MeshBuilder]) {
         let points: usize = others.iter().map(|o| o.points.len()).sum();
         self.points.reserve(points);
         self.normals.reserve(points);
@@ -925,7 +932,7 @@ impl MeshBuilder {
 
     /// Each corner's tangent from the `from`th on made again from its point and the tangent it
     /// has: what a water's flow is carried in (ADR 0055).
-    pub fn retangent(&mut self, from: usize, mut tangent: impl FnMut(Vec3, Vec4) -> Vec4) {
+    pub(crate) fn retangent(&mut self, from: usize, mut tangent: impl FnMut(Vec3, Vec4) -> Vec4) {
         for at in from..self.points.len() {
             self.tangents[at] = tangent(self.points[at], self.tangents[at]);
         }

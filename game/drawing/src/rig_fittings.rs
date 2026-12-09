@@ -41,42 +41,42 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
-pub const ROPE: &str = "rig_rope";
+pub(crate) const ROPE: &str = "rig_rope";
 pub const WIRE: &str = "rig_wire";
 pub const BOOM: &str = "derrick_boom";
-pub const HOOK: &str = "hook_block";
+pub(crate) const HOOK: &str = "hook_block";
 pub const BAND: &str = "gooseneck_band";
-pub const SPREADER: &str = "aerial_spreader";
+pub(crate) const SPREADER: &str = "aerial_spreader";
 
 const PARTS: [&str; 6] = [ROPE, WIRE, BOOM, HOOK, BAND, SPREADER];
 
 /// The thickness each part is made at (rigging.py), and its mast's for a band.
 pub const LINE_MADE: f64 = 0.025;
 pub const BOOM_MADE: f64 = 0.14;
-pub const BAND_MADE: f64 = 0.2;
+pub(crate) const BAND_MADE: f64 = 0.2;
 pub const SPREADER_MADE: f64 = 0.08;
 
 /// Each line's thickness: a halyard's rope, a stay's wire, an aerial's wire and its spreader.
-pub const HALYARD: f64 = 0.025;
-pub const STAY: f64 = 0.04;
-pub const AERIAL_WIRE: f64 = 0.02;
-pub const AERIAL_SPREADER: f64 = 0.08;
+pub(crate) const HALYARD: f64 = 0.025;
+pub(crate) const STAY: f64 = 0.04;
+pub(crate) const AERIAL_WIRE: f64 = 0.02;
+pub(crate) const AERIAL_SPREADER: f64 = 0.08;
 
 /// A halyard is rove through the crosstree's arm this far in from its end, and leads down the
 /// mast this far off its face.
-pub const HALYARD_INBOARD: f64 = 0.05;
-pub const HALYARD_OFF: f64 = 0.06;
+pub(crate) const HALYARD_INBOARD: f64 = 0.05;
+pub(crate) const HALYARD_OFF: f64 = 0.06;
 
 /// How far past a mast of MastFittings::MADE_FOR's radius its crosstree's arms reach (masts.py's
 /// REACH).
 pub const CROSSTREE_REACH: f64 = 1.1;
 
 /// A stay is made fast this far under a mast's top, on its face; on a funnel this far under its top.
-pub const STAY_UNDER: f64 = 0.3;
-pub const FUNNEL_UNDER: f64 = 0.12;
+pub(crate) const STAY_UNDER: f64 = 0.3;
+pub(crate) const FUNNEL_UNDER: f64 = 0.12;
 
 /// The aerial's spreaders under the mastheads, and its wires either side of her centre line.
-pub const AERIAL_UNDER: f64 = 0.8;
+pub(crate) const AERIAL_UNDER: f64 = 0.8;
 pub const AERIAL_WIRES: [f64; 4] = [-0.6, -0.2, 0.2, 0.6];
 
 /// How far a line hangs under the straight run between its ends at its middle, as a share of
@@ -84,7 +84,7 @@ pub const AERIAL_WIRES: [f64; 4] = [-0.6, -0.2, 0.2, 0.6];
 /// and a signal halyard's rope slack.
 pub const TAUT: f64 = 0.005;
 pub const AERIAL_SLACK: f64 = 0.025;
-pub const HALYARD_SLACK: f64 = 0.06;
+pub(crate) const HALYARD_SLACK: f64 = 0.06;
 
 /// A hanging line is drawn in straight pieces no further off its curve than this, metres, and
 /// in no more pieces than MOST_PIECES.
@@ -93,7 +93,7 @@ pub const MOST_PIECES: usize = 12;
 
 /// How many times a line hanging into a body's way is tried hanging half as low, before it is
 /// drawn straight (`settled`).
-pub const EASED: usize = 3;
+pub(crate) const EASED: usize = 3;
 
 /// How near the face of a spar it is fixed to a line may come, and how far apart along it its
 /// points are tried.
@@ -102,19 +102,19 @@ pub const STEP: f64 = 0.1;
 
 /// A derrick works a hatch on its mast's line this far fore or aft of it; its boom, its band,
 /// its topping and its gear.
-pub const DERRICK_NEAR: f64 = 3.0;
-pub const DERRICK_FAR: f64 = 12.0;
-pub const DERRICK: f64 = 0.14;
+pub(crate) const DERRICK_NEAR: f64 = 3.0;
+pub(crate) const DERRICK_FAR: f64 = 12.0;
+pub(crate) const DERRICK: f64 = 0.14;
 pub const GOOSENECK_TALL: f64 = 0.16;
-pub const DERRICK_TOPPED: f64 = 25.0;
-pub const LIFT_UNDER: f64 = 0.6;
+pub(crate) const DERRICK_TOPPED: f64 = 25.0;
+pub(crate) const LIFT_UNDER: f64 = 0.6;
 pub const LIFT: f64 = 0.03;
-pub const RUNNER: f64 = 0.025;
+pub(crate) const RUNNER: f64 = 0.025;
 pub const HOOK_TALL: f64 = 0.25;
-pub const HOOK_THICK: f64 = 0.12;
+pub(crate) const HOOK_THICK: f64 = 0.12;
 
 /// How long a slice of a stair's run is taken as one top, as high as its upper end.
-pub const RAMP_SLICE: f64 = 0.25;
+pub(crate) const RAMP_SLICE: f64 = 0.25;
 
 /// Where on her plan no body stands for a line to keep clear of — outboard of her rail.
 pub type Outside<'a> = Arc<dyn Fn(Vec2) -> bool + Send + Sync + 'a>;

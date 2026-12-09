@@ -32,28 +32,28 @@ pub enum Piece {
 }
 
 /// A room whose name has this in it holds a turbine: its largest machinery box.
-pub const TURBINE_NAME: &str = "turbine";
+pub(crate) const TURBINE_NAME: &str = "turbine";
 
 /// A box taller than this on a room's floor is machinery (ShipSpace.FURNITURE_HEIGHT).
 pub const FURNITURE_HEIGHT: f64 = 1.2;
 
 /// An engine: at least this long, and this broad, else smaller machinery.
-pub const ENGINE_LENGTH: f64 = 2.0;
-pub const ENGINE_BREADTH: f64 = 1.4;
+pub(crate) const ENGINE_LENGTH: f64 = 2.0;
+pub(crate) const ENGINE_BREADTH: f64 = 1.4;
 
 /// A box of smaller machinery this many times as long as it is broad, or more, is a condenser.
-pub const CONDENSER_SHAPE: f64 = 2.5;
+pub(crate) const CONDENSER_SHAPE: f64 = 2.5;
 
 /// A boiler's end is fired where the aisle before it is wider than this.
-pub const AISLE_LEAST: f64 = 1.0;
+pub(crate) const AISLE_LEAST: f64 = 1.0;
 
 /// The boiler fronts set in a bulkhead, their radii, largest first (EngineRoom.BOILER_FRONTS).
 pub const FRONTS: [f64; 4] = [1.0, 0.85, 0.65, 0.5];
 
 /// Boilers stand along a bulkhead this far apart at least past their breadth, and keep this
 /// clear of its ends.
-pub const BOILER_GAP: f64 = 0.6;
-pub const BOILER_ENDS: f64 = 0.2;
+pub(crate) const BOILER_GAP: f64 = 0.6;
+pub(crate) const BOILER_ENDS: f64 = 0.2;
 
 /// How deep a deck and its beams are under its height, over a boiler set in a bulkhead.
 pub const BEAMS: f64 = 0.2;
@@ -197,13 +197,13 @@ pub fn alike(machine: &ShipBlocker, other: &ShipBlocker) -> bool {
 
 /// How many cylinders' bays an engine is drawn in along its length: as near square each as
 /// they come.
-pub fn bays(machine: &ShipBlocker) -> i32 {
+pub(crate) fn bays(machine: &ShipBlocker) -> i32 {
     let size = machine.area.size;
     ((size.x.max(size.y) / size.x.min(size.y)).round() as i32).max(1)
 }
 
 /// The largest boiler front no larger than a radius, or NaN where even the least is.
-pub fn front_for(room_for: f64) -> f64 {
+pub(crate) fn front_for(room_for: f64) -> f64 {
     FRONTS
         .iter()
         .copied()

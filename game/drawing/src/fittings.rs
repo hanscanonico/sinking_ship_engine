@@ -40,11 +40,11 @@ use std::sync::Arc;
 pub const PROBE: f32 = 0.05;
 
 /// Her stretches: a mesh to each so far along her length and so high (Unity's `Along`, `Deck`).
-pub const ALONG: f32 = 6.0;
-pub const DECK: f32 = 2.6;
+pub(crate) const ALONG: f32 = 6.0;
+pub(crate) const DECK: f32 = 2.6;
 
 /// How far off a room's floor a placement's probe may be to stand in it (`Placement::room`).
-pub const ROOM_STEP: f64 = 1.5;
+pub(crate) const ROOM_STEP: f64 = 1.5;
 
 /// The models the placing reads: whether a model has a part (Unity's `ModelKit.Has`). The
 /// client implements it over the baked models (ADR 0003), each glTF node `PART` with its
@@ -99,7 +99,7 @@ pub type Indoors<'a> = Arc<dyn Fn(Vec3) -> bool + Send + Sync + 'a>;
 
 /// The parts big enough for their shadow to be seen: a stair's treads and stringers, a
 /// door's leaf. A rim, a hinge, a rail or a lamp's guard casts none.
-pub const CASTING: &[&str] = &[
+pub(crate) const CASTING: &[&str] = &[
     "stair_tread",
     "stair_plate_tread",
     "stair_riser",
@@ -167,7 +167,7 @@ pub fn casts(part: &str) -> bool {
 /// laid on in units of its own space, u along it. The client draws each placement of one at
 /// its place, stretched as it is, one shared mesh for them all, and the renderer keeps it at
 /// least about a pixel thick however far off (`shoal_render::DrawItem::wire`).
-pub const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
+pub(crate) const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
 
 /// Whether a part is drawn as a wire (`WIRES`).
 pub fn is_wire(part: &str) -> bool {
@@ -230,7 +230,7 @@ impl Coats {
         }
     }
 
-    pub fn recoated(pairs: &[(Finish, Finish)]) -> Coats {
+    pub(crate) fn recoated(pairs: &[(Finish, Finish)]) -> Coats {
         Coats {
             recoated: pairs.to_vec(),
             ..Coats::default()
@@ -492,7 +492,7 @@ impl<'a> Fittings<'a> {
 
     /// Sets down with whatever cuts and fitting `set` gives, then puts back those it had: a
     /// cut made for one part never reaches the next.
-    pub fn keeping_cuts<R>(&mut self, set: impl FnOnce(&mut Self) -> R) -> R {
+    pub(crate) fn keeping_cuts<R>(&mut self, set: impl FnOnce(&mut Self) -> R) -> R {
         let (under, over, fit) = (self.cut_under, self.cut_over, self.fit_to_shell);
         let set_down = set(self);
         (self.cut_under, self.cut_over, self.fit_to_shell) = (under, over, fit);
@@ -546,7 +546,7 @@ impl<'a> Fittings<'a> {
     /// The same, for a family that keeps clear of no leaf, begun before her doors' leaves are
     /// laid out (DoorFittings::lay): asking for its leaves panics, so a family that comes to
     /// keep clear of them is not dressed blind of them (ShipFittings).
-    pub fn beside_unlaid(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
+    pub(crate) fn beside_unlaid(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = self.beside(indoors);
         beside.leaves_unlaid = true;
         beside
@@ -670,7 +670,7 @@ impl<'a> Fittings<'a> {
 
     /// A part set down for good, but its meshes of one finish if told: sorted indoors or out by
     /// the point given.
-    pub fn add_probed(
+    pub(crate) fn add_probed(
         &mut self,
         part: impl Into<Cow<'static, str>>,
         place: Mat4,
@@ -696,7 +696,7 @@ impl<'a> Fittings<'a> {
     }
 
     /// A part set down for good, indoors or out as told, its finishes as told (`Coats`).
-    pub fn add_coated(
+    pub(crate) fn add_coated(
         &mut self,
         part: impl Into<Cow<'static, str>>,
         place: Mat4,
@@ -739,7 +739,7 @@ impl<'a> Fittings<'a> {
 
     /// A part set down to swing on a hinge as she moves (`Placement::hinge`), indoors or out as
     /// told, its finishes as told.
-    pub fn add_hinged(
+    pub(crate) fn add_hinged(
         &mut self,
         part: impl Into<Cow<'static, str>>,
         place: Mat4,
@@ -756,7 +756,7 @@ impl<'a> Fittings<'a> {
 
     /// A flat quad of a finish's own picture (`Quad`).
     #[allow(clippy::too_many_arguments)]
-    pub fn add_quad(
+    pub(crate) fn add_quad(
         &mut self,
         corners: [Vec3; 4],
         places: [Vec2; 4],

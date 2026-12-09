@@ -39,23 +39,23 @@ use sim::vec3::Vec3;
 /// The rim over the walls; how far the shards keep in along x from the after wall and from the
 /// forward one, and how far apart they draw along z.
 pub const RIM: f64 = 0.2;
-pub const SLIDE: Vec2 = Vec2::new(0.01, 0.15);
+pub(crate) const SLIDE: Vec2 = Vec2::new(0.01, 0.15);
 pub const GAP: f64 = 0.07;
 
 /// The jagged breaks: a tooth every TOOTH along them, standing out up to JAGGED.
-pub const TOOTH: f64 = 0.22;
-pub const JAGGED: f64 = 0.07;
+pub(crate) const TOOTH: f64 = 0.22;
+pub(crate) const JAGGED: f64 = 0.07;
 
 /// How far each shard tips up across the ship (after, forward port, forward starboard), and
 /// how far the forward ones clear the after one as they ride up onto it.
-pub const TIPS: Vec3 = Vec3::new(0.03, 0.015, 0.015);
-pub const RIDE_CLEAR: f64 = 0.01;
+pub(crate) const TIPS: Vec3 = Vec3::new(0.03, 0.015, 0.015);
+pub(crate) const RIDE_CLEAR: f64 = 0.01;
 
 /// Splinters off a break: one every SPLINTER apart or so, up to SPLINTER_REACH out; a torn end
 /// on a wall's top droops up to DROOP.
-pub const SPLINTER: f64 = 0.22;
-pub const SPLINTER_REACH: f64 = 0.18;
-pub const DROOP: f64 = 0.25;
+pub(crate) const SPLINTER: f64 = 0.22;
+pub(crate) const SPLINTER_REACH: f64 = 0.18;
+pub(crate) const DROOP: f64 = 0.25;
 
 /// How far into the fall (0…1) the shards begin to come apart.
 pub const BREAK_AT: f64 = 0.5;
@@ -65,8 +65,8 @@ pub const PLANK: f64 = ship_drawing::DECK_THICKNESS as f64;
 
 /// StructureView's: a fallen deck comes to rest this far above the floor beneath it, and tips
 /// by up to this much (radians) about her length on its way down.
-pub const WRECK_LIFT: f64 = 0.18;
-pub const WRECK_TILT: f64 = 0.25;
+pub(crate) const WRECK_LIFT: f64 = 0.18;
+pub(crate) const WRECK_TILT: f64 = 0.25;
 
 pub struct DeckWreck {
     platform: ShipPlatform,
@@ -548,7 +548,7 @@ fn along(inner: Rect2, from: Vec2) -> Vec<Vec2> {
 }
 
 /// A fixed jag (-1…1) for a tooth: alternating, uneven.
-pub fn jag(index: i32) -> f64 {
+pub(crate) fn jag(index: i32) -> f64 {
     let sign = if index % 2 == 0 { 1.0 } else { -1.0 };
     sign * (0.45 + (0.55 * crate::maths::unit(2, index as i64)))
 }

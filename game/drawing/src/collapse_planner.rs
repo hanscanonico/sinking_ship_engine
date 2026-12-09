@@ -28,7 +28,7 @@ use std::sync::Arc;
 pub const SLIDE_TICKS: i32 = 75;
 /// The dust a deck giving way throws up billows from this far over it, in metres; the bits of
 /// it thrown up rain down this far round it.
-pub const CLOUD_LIFT: f64 = 0.8;
+pub(crate) const CLOUD_LIFT: f64 = 0.8;
 pub const DEBRIS_REACH: f64 = 7.0;
 /// A deck whose highest corner stands this little over the sea has nothing loose left to
 /// slide, in metres.

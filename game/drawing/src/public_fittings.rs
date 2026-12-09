@@ -44,18 +44,18 @@ use std::sync::Arc;
 
 pub use crate::wall_dresser::{Placed, BUCKETS, BUCKETS_FOOT, BUCKETS_HALF, BUCKETS_HIGH};
 
-pub const BASE: &str = "pilaster_base";
+pub(crate) const BASE: &str = "pilaster_base";
 pub const SHAFT: &str = "pilaster_shaft";
 pub const CAPITAL: &str = "capital";
 pub const SCONCE: &str = "sconce";
 pub const MIRROR: &str = "wall_mirror";
 pub const BOOKCASE: &str = "bookcase";
-pub const CLOCK: &str = "wall_clock";
+pub(crate) const CLOCK: &str = "wall_clock";
 pub const CLOCK_PANEL: &str = "clock_panel";
-pub const SIDEBOARD: &str = "sideboard";
+pub(crate) const SIDEBOARD: &str = "sideboard";
 pub const HATCH: &str = "serving_hatch";
 pub const NOTICES: &str = "notice_board";
-pub const BASKET: &str = "hanging_basket";
+pub(crate) const BASKET: &str = "hanging_basket";
 pub const CHANDELIER: &str = "chandelier";
 pub const DOME: &str = "dome";
 
@@ -116,7 +116,7 @@ pub const PILASTER_HALF: f64 = 0.15;
 pub const BASE_HEIGHT: f64 = 0.15;
 pub const CAPITAL_HEIGHT: f64 = 0.16;
 pub const SCONCE_HALF: f64 = 0.16;
-pub const SCONCE_HEIGHT: f64 = 1.7;
+pub(crate) const SCONCE_HEIGHT: f64 = 1.7;
 pub const MIRROR_HALF: f64 = 0.49;
 pub const MIRROR_HEIGHT: f64 = 1.55;
 pub const MIRROR_TOP: f64 = 2.31;
@@ -128,9 +128,9 @@ pub const PANEL_TOP: f64 = 2.55;
 pub const SIDEBOARD_HALF: f64 = 0.9;
 pub const SIDEBOARD_TOP: f64 = 1.15;
 pub const HATCH_HALF: f64 = 0.65;
-pub const HATCH_HEIGHT: f64 = 1.3;
+pub(crate) const HATCH_HEIGHT: f64 = 1.3;
 pub const NOTICES_HALF: f64 = 0.33;
-pub const NOTICES_HEIGHT: f64 = 1.45;
+pub(crate) const NOTICES_HEIGHT: f64 = 1.45;
 pub const BASKET_DROP: f64 = 0.67;
 pub const BASKET_REACH: f64 = 0.3;
 pub const CHANDELIER_DROP: f64 = 0.44;
@@ -138,22 +138,22 @@ pub const CHANDELIER_REACH: f64 = 0.55;
 pub const DOME_REACH: f64 = 1.92;
 
 /// A public room's picture is the cabins' drawn this much larger, its middle this high.
-pub const PICTURE_SCALE: f32 = 2.0;
-pub const PICTURE_HEIGHT: f64 = 1.45;
+pub(crate) const PICTURE_SCALE: f32 = 2.0;
+pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
 /// The Godot game's pitches: the first-class saloon's pilasters, the others', the public rooms'
 /// pilasters, sconces, mirrors and baskets.
-pub const FIRST_PITCH: f64 = 3.0;
-pub const PLAIN_PITCH: f64 = 4.0;
-pub const PILASTER_PITCH: f64 = 2.5;
-pub const SCONCE_PITCH: f64 = 3.0;
-pub const MIRROR_PITCH: f64 = 2.5;
-pub const BASKET_PITCH: f64 = 3.0;
+pub(crate) const FIRST_PITCH: f64 = 3.0;
+pub(crate) const PLAIN_PITCH: f64 = 4.0;
+pub(crate) const PILASTER_PITCH: f64 = 2.5;
+pub(crate) const SCONCE_PITCH: f64 = 3.0;
+pub(crate) const MIRROR_PITCH: f64 = 2.5;
+pub(crate) const BASKET_PITCH: f64 = 3.0;
 
 /// A sideboard stands on an inside wall this long at least; a bookcase's bay is this wide at
 /// most.
-pub const SIDEBOARD_RUN: f64 = 3.0;
-pub const BAY: f64 = 1.3;
+pub(crate) const SIDEBOARD_RUN: f64 = 3.0;
+pub(crate) const BAY: f64 = 1.3;
 
 /// The lamps hung in a room of hers, by its index (C3's `LampPlaces.All`).
 pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
@@ -226,7 +226,7 @@ pub fn style_of(room: &ShipRoom) -> Style {
 }
 
 /// What a public room of a name, any case, is dressed as.
-pub fn style_named(name: &str) -> Style {
+pub(crate) fn style_named(name: &str) -> Style {
     let named = name.to_lowercase();
     STYLES
         .iter()

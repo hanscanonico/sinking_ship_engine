@@ -33,8 +33,8 @@ pub const GLOW: GVec3 = GVec3::new(1.0, 0.3, 0.04);
 /// The light a front's fire throws back onto it: in lumens, how far before its mouth and under it
 /// it stands, how wide its cone and how far it reaches.
 pub const WASH_LUMENS: f32 = 450.0;
-pub const WASH_OUT: f64 = 1.2;
-pub const WASH_DOWN: f64 = 0.3;
+pub(crate) const WASH_OUT: f64 = 1.2;
+pub(crate) const WASH_DOWN: f64 = 0.3;
 pub const WASH_ANGLE: f32 = 120.0;
 pub const WASH_RANGE: f32 = 3.0;
 

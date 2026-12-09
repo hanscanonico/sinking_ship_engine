@@ -20,28 +20,28 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 pub const FRAME: &str = "hold_frame";
-pub const STRINGER: &str = "hold_stringer";
+pub(crate) const STRINGER: &str = "hold_stringer";
 pub const RACK: &str = "cargo_rack";
 const PARTS: [&str; 3] = [FRAME, STRINGER, RACK];
 
 /// A hold's frames and stringers apart, a lower space's frames.
 pub const FRAME_SPACING: f64 = 1.1;
-pub const STRINGER_SPACING: f64 = 0.9;
-pub const LOWER_SPACING: f64 = 0.6;
+pub(crate) const STRINGER_SPACING: f64 = 0.9;
+pub(crate) const LOWER_SPACING: f64 = 0.6;
 
 /// How far under the deck over it a frame ends, and how far under it a stringer stops at most.
 pub const PLANK: f64 = 0.05;
-pub const STRINGER_UNDER: f64 = 0.3;
+pub(crate) const STRINGER_UNDER: f64 = 0.3;
 
 /// A rack: its board's top over the floor, how much room its stowage needs over it, its length,
 /// and how far short of a stair it stops.
-pub const RACK_SHELF: f64 = HEADROOM + 0.05;
-pub const RACK_STOW: f64 = 0.45;
+pub(crate) const RACK_SHELF: f64 = HEADROOM + 0.05;
+pub(crate) const RACK_STOW: f64 = 0.45;
 pub const RACK_LENGTH: f64 = 1.8;
-pub const RACK_CLEAR: f64 = 0.4;
+pub(crate) const RACK_CLEAR: f64 = 0.4;
 
 /// How far up a side a frame's foot is looked for inside her shell.
-pub const FOOT_STEP: f64 = 0.2;
+pub(crate) const FOOT_STEP: f64 = 0.2;
 
 #[derive(Clone, Debug)]
 pub struct Placed<'a> {

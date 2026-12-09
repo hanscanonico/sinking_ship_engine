@@ -19,10 +19,10 @@ pub const LUMENS: f32 = 200.0;
 pub const RANGE: f32 = 6.5;
 
 /// Its share on her emergency power, whose dim red lamps still light the room some.
-pub const EMERGENCY_SHARE: f32 = 0.5;
+pub(crate) const EMERGENCY_SHARE: f32 = 0.5;
 
 /// How much of it is lent under the water (#280).
-pub const UNDER_SHARE: f32 = 0.35;
+pub(crate) const UNDER_SHARE: f32 = 0.35;
 
 /// How many seconds a whole share takes to come up or go down.
 pub const FADE: f32 = 0.8;
@@ -51,7 +51,7 @@ pub fn faded(from: f32, to: f32, seconds: f32) -> f32 {
 }
 
 /// How many lumens the fill burns at a share: eased (Unity's `Mathf.SmoothStep`).
-pub fn lumens_at(share: f32) -> f32 {
+pub(crate) fn lumens_at(share: f32) -> f32 {
     let t = share.clamp(0.0, 1.0);
     LUMENS * (-2.0 * t * t * t + 3.0 * t * t)
 }

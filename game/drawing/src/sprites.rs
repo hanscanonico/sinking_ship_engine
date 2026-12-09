@@ -8,14 +8,14 @@ use crate::particles::{Drawn, Particle, Settings};
 use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
 
 /// What `SpriteLook::Scuff`'s picture is known by: not a file, it is baked at load.
-pub const SCUFF_PICTURE: &str = "baked:brawl_marks";
+pub(crate) const SCUFF_PICTURE: &str = "baked:brawl_marks";
 
 /// How white each look glows on the screen whatever the exposure (SceneAuthoring's SprayGlow
 /// and DropGlow): mist a share of the spray's, a breath's vapour hardly at all, lit as it is.
-pub const DROP_GLOW: f32 = 0.55;
-pub const SPRAY_GLOW: f32 = 0.22;
-pub const MIST_GLOW: f32 = 0.3;
-pub const BREATH_GLOW: f32 = 0.02;
+pub(crate) const DROP_GLOW: f32 = 0.55;
+pub(crate) const SPRAY_GLOW: f32 = 0.22;
+pub(crate) const MIST_GLOW: f32 = 0.3;
+pub(crate) const BREATH_GLOW: f32 = 0.02;
 
 /// Soot's own colour (sRGB), and how much of it soot gives off whatever the light, as spray
 /// glows white (#276).
@@ -24,10 +24,10 @@ pub const SOOT_GLOW: f32 = 0.5;
 
 /// The wind the smoke and spray drift in, in the sim's axes, as an acceleration (Unity's
 /// `StructureView.SmokeWind`, taken unit).
-pub const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
+pub(crate) const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
 
 /// The tiles along a side of the puffs' sheet (Unity's `StructureView.SmokeFrames`).
-pub const SMOKE_FRAMES: u32 = 4;
+pub(crate) const SMOKE_FRAMES: u32 = 4;
 
 /// The wind, unit.
 pub fn wind() -> Vec3 {

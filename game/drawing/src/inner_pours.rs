@@ -28,8 +28,8 @@ use sim::vec3::Vec3;
 use std::sync::Arc;
 
 /// How many bursts of air break the water at once at most, and how long one takes, in seconds.
-pub const BURSTS: usize = 4;
-pub const BURST_SECONDS: f32 = 2.2;
+pub(crate) const BURSTS: usize = 4;
+pub(crate) const BURST_SECONDS: f32 = 2.2;
 /// How many rows a fall is cut into down its fall, so it can arc.
 pub const ROWS: usize = 10;
 /// How far a fall's bounds reach round it.
@@ -228,7 +228,7 @@ pub fn falling_speed(fall: f64) -> f64 {
 }
 
 /// The slowest a pour comes down where it lands, in m/s.
-pub const LANDS_LEAST: f64 = 0.5;
+pub(crate) const LANDS_LEAST: f64 = 0.5;
 
 /// Hangs opening index's pour, its crossing and its landing as the sheet has them.
 fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {

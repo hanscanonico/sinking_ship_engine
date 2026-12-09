@@ -41,7 +41,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 /// The most ticks one frame walks it: a hitch never runs it far on its own.
-pub const MOST_TICKS: i32 = 4;
+pub(crate) const MOST_TICKS: i32 = 4;
 
 pub struct GhostWalk {
     /// Whether the view is the ghost's.
@@ -166,7 +166,7 @@ impl GhostWalk {
     }
 
     /// Back to a seat's eyes, or on to another view.
-    pub fn leave(&mut self) {
+    pub(crate) fn leave(&mut self) {
         self.active = false;
     }
 
