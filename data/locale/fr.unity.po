@@ -24,6 +24,64 @@ msgctxt "settings"
 msgid "Reset to defaults"
 msgstr "Rétablir les réglages par défaut"
 
+# Replays: a month as a replay's row shortens it
+
+msgctxt "month"
+msgid "Jan"
+msgstr "janv."
+
+msgctxt "month"
+msgid "Feb"
+msgstr "févr."
+
+msgctxt "month"
+msgid "Mar"
+msgstr "mars"
+
+msgctxt "month"
+msgid "Apr"
+msgstr "avr."
+
+msgctxt "month"
+msgid "May"
+msgstr "mai"
+
+msgctxt "month"
+msgid "Jun"
+msgstr "juin"
+
+msgctxt "month"
+msgid "Jul"
+msgstr "juil."
+
+msgctxt "month"
+msgid "Aug"
+msgstr "août"
+
+msgctxt "month"
+msgid "Sep"
+msgstr "sept."
+
+msgctxt "month"
+msgid "Oct"
+msgstr "oct."
+
+msgctxt "month"
+msgid "Nov"
+msgstr "nov."
+
+msgctxt "month"
+msgid "Dec"
+msgstr "déc."
+
+# Main menu: the match thread stopped by a bug
+
+msgid "The match stopped on an error. Its report:"
+msgstr "La partie s'est arrêtée sur une erreur. Son rapport :"
+
+msgid "The match stopped on an error:"
+msgstr "La partie s'est arrêtée sur une erreur :"
+
 # Pause
 
 msgid "%s / %s to switch once you are out"

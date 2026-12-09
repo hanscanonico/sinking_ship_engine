@@ -223,6 +223,8 @@ pub struct HudModel {
     pub readouts: Option<Readouts>,
     /// The veils.
     pub veil: Veil,
+    /// The breath bar's name, in the language.
+    pub breath: String,
 }
 
 /// A veil's step for a share come so far (SwimVeil.Step).
@@ -418,6 +420,7 @@ impl MatchHud {
             blink: tick / BLINK_TICKS % 2 == 1,
             readouts,
             veil,
+            breath: words.lang.t("Breath"),
         }
     }
 

@@ -87,6 +87,19 @@ fn saved_settings_read_back() {
 }
 
 #[test]
+fn the_settings_say_their_version_and_a_file_without_one_reads_as_ever() {
+    let file = TempFile::new("version");
+    GameSettings::default().save(file.path()).unwrap();
+    let saved: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(file.path()).unwrap()).unwrap();
+    assert_eq!(saved["version"], game_settings::VERSION);
+    file.write("{\"music\": 0.3, \"invertY\": true}");
+    let read = GameSettings::read(file.path());
+    assert_eq!(read.music, 0.3);
+    assert!(read.invert_y);
+}
+
+#[test]
 fn a_setting_out_of_its_range_is_kept_to_it() {
     let file = TempFile::new("range");
     file.write("{\"master\": 4, \"fovDeg\": 10, \"mouseDegPerPixel\": -1, \"window\": 9}");
