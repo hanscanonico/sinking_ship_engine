@@ -1,4 +1,0 @@
-# Windows builds link with llvm-mingw (see docs/adr/0001-foundations.md, decision 10).
-# Only used when the gnullvm host is active (this PC); CI uses MSVC/Linux defaults.
-[target.x86_64-pc-windows-gnullvm]
-linker = "C:/Users/hacan/.local/llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"
