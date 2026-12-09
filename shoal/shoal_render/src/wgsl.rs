@@ -1,4 +1,4 @@
-//! The shaders' files and how a module is put together from them (ADR 0059). A file names
+//! The shaders' files and how a module is put together from them (ADR 0061). A file names
 //! each file it uses on a line of its own, `#import name`; that file's text (its own imports
 //! put in the same way) goes where the line stands, the first time only.
 
