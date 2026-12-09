@@ -2,7 +2,7 @@
 
 mod sinking_common;
 
-use drawing::brawl_marks::{self, Braced, BrawlMarks};
+use drawing::brawl_marks::{self, Braced, BrawlMarks, Standing};
 use sim::faces::Up;
 use sim::match_sim::MatchSim;
 use sim::player_state::PlayerBody;
@@ -15,6 +15,16 @@ fn match_sim() -> MatchSim {
 }
 
 /// A seat's entry of a snapshot, braced on the floor under its feet.
+/// Standing on a piece and face, at a facing of 0.
+fn at(piece: i32, up: i32, feet: Vec3) -> Standing {
+    Standing {
+        piece,
+        up,
+        feet,
+        facing: 0.0,
+    }
+}
+
 fn braced(sim: &mut MatchSim, feet: Vec3) -> Braced {
     let snapshot = sim.snapshot();
     let seats = snapshot["seats"].as_records();
@@ -166,7 +176,7 @@ fn one_mark_to_a_seat_shown_while_it_braces_and_gone_on_a_seek() {
     let deck = Up::Deck as i32;
     for seat in 0..seats as i32 {
         assert!(
-            marks.show(seat, &entry, 0, deck, open, 0.0, false, &surfaces, &pose),
+            marks.show(seat, &entry, at(0, deck, open), false, &surfaces, &pose),
             "every seat bracing has its own"
         );
     }
@@ -175,10 +185,7 @@ fn one_mark_to_a_seat_shown_while_it_braces_and_gone_on_a_seek() {
         !marks.show(
             seats as i32,
             &entry,
-            0,
-            deck,
-            open,
-            0.0,
+            at(0, deck, open),
             false,
             &surfaces,
             &pose
@@ -190,15 +197,15 @@ fn one_mark_to_a_seat_shown_while_it_braces_and_gone_on_a_seek() {
     assert!((decal.size - (2.0 * brawl_marks::SCUFF_REACH) as f32).abs() < 1e-4);
     assert_eq!(decal.at, open, "at the feet, in her ship space");
     assert!(
-        !marks.show(1, &entry, 0, deck, open, 0.0, true, &surfaces, &pose),
+        !marks.show(1, &entry, at(0, deck, open), true, &surfaces, &pose),
         "never the eyes' own"
     );
     assert!(
-        !marks.show(2, &entry, 1, deck, open, 0.0, false, &surfaces, &pose),
+        !marks.show(2, &entry, at(1, deck, open), false, &surfaces, &pose),
         "never once she has broken"
     );
     assert!(
-        !marks.show(3, &entry, 0, deck + 1, open, 0.0, false, &surfaces, &pose),
+        !marks.show(3, &entry, at(0, deck + 1, open), false, &surfaces, &pose),
         "never on another face"
     );
     let unbraced = Braced {
@@ -206,13 +213,13 @@ fn one_mark_to_a_seat_shown_while_it_braces_and_gone_on_a_seek() {
         ..entry
     };
     assert!(
-        !marks.show(0, &unbraced, 0, deck, open, 0.0, false, &surfaces, &pose),
+        !marks.show(0, &unbraced, at(0, deck, open), false, &surfaces, &pose),
         "gone as the brace ends"
     );
     assert!(marks.decal(0).is_none());
 
     // Planted against the deckhouse's wall, the mark is fitted short of it, at once.
-    assert!(marks.show(4, &at_wall, 0, deck, wall, 0.0, false, &surfaces, &pose));
+    assert!(marks.show(4, &at_wall, at(0, deck, wall), false, &surfaces, &pose));
     assert!(marks.fit(4) < 1.0, "fitted again as the body is moved");
     marks.clear();
     for seat in 0..seats {

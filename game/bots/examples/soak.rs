@@ -323,6 +323,7 @@ fn live_bytes() -> i64 {
 // note that never allocates.
 unsafe impl std::alloc::GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: std::alloc::Layout) -> *mut u8 {
+        // SAFETY: the caller's layout, passed on unchanged.
         let made = unsafe { std::alloc::System.alloc(layout) };
         if !made.is_null() {
             count(layout.size() as i64);
@@ -331,6 +332,7 @@ unsafe impl std::alloc::GlobalAlloc for Counting {
     }
 
     unsafe fn alloc_zeroed(&self, layout: std::alloc::Layout) -> *mut u8 {
+        // SAFETY: the caller's layout, passed on unchanged.
         let made = unsafe { std::alloc::System.alloc_zeroed(layout) };
         if !made.is_null() {
             count(layout.size() as i64);
@@ -339,11 +341,13 @@ unsafe impl std::alloc::GlobalAlloc for Counting {
     }
 
     unsafe fn dealloc(&self, at: *mut u8, layout: std::alloc::Layout) {
+        // SAFETY: the caller's pointer and layout, passed on unchanged.
         unsafe { std::alloc::System.dealloc(at, layout) };
         count(-(layout.size() as i64));
     }
 
     unsafe fn realloc(&self, at: *mut u8, layout: std::alloc::Layout, size: usize) -> *mut u8 {
+        // SAFETY: the caller's pointer, layout and size, passed on unchanged.
         let made = unsafe { std::alloc::System.realloc(at, layout, size) };
         if !made.is_null() {
             count(size as i64 - layout.size() as i64);

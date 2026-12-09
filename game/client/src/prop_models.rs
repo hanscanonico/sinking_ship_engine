@@ -69,20 +69,27 @@ pub fn place(kit: &ModelKit, prop: &ShipProp, pos: SimVec3, index: usize) -> Opt
     ))
 }
 
+/// A prop as it stands now: the prop, the point of her ship space it has been moved to, and
+/// its number among her props (which way it drifts as it turns).
+#[derive(Clone, Copy)]
+pub struct PropAt<'p> {
+    pub prop: &'p ShipProp,
+    pub pos: SimVec3,
+    pub index: usize,
+}
+
 /// A modelled prop's draw items, in her ship space (the frame lays her pose on them): an item
 /// of each of its part's pieces' shared meshes, inside her or in the open air as told, casting
 /// a shadow.
-#[allow(clippy::too_many_arguments)]
 pub fn items(
     r: &mut Renderer,
     gpu: &mut KitGpu,
     kit: &ModelKit,
-    prop: &ShipProp,
-    pos: SimVec3,
-    index: usize,
+    at: PropAt,
     inside: bool,
     out: &mut Vec<DrawItem>,
 ) {
+    let PropAt { prop, pos, index } = at;
     let (Some(place), Some(part)) = (
         place(kit, prop, pos, index),
         part_of(&prop.kind).and_then(|p| kit.part(p)),

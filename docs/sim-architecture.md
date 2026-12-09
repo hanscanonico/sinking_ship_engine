@@ -37,7 +37,7 @@ mutable object to several holders that each keep it:
 > Surfaces, Faces, Pieces, Hazards, Movement, Currents, Falls, DoorLeaves, FunnelStays,
 > ShipMotion, ShipPower, SinkAir, SinkFailures, SinkStepper (a piece's, held by its
 > BakePiece and the bake), FloodWatch, MustSink.Choosing, MatchStats, and in a bot's world
-> BotFloors, BotFooting, WalkGraph, WalkPieces.
+> BotFloors, BotFooting, WalkGraph (its own copy), WalkPieces.
 
 - A constructor that keeps one takes `Shared<T>`; a method that only uses it takes `&T` or
   `&mut T` (the caller borrows). Borrow for one call, never across a call that may borrow
@@ -48,8 +48,9 @@ mutable object to several holders that each keep it:
   threads at once**. A bot's world (its `BotInputSource`: brain, view, floors, footing, its
   own `Surfaces` and walk graphs) belongs to that bot. C# shares one `BotFloors` among the
   bots of a match (`BotInputSource.FloorsOf`); here each bot has its own, since C# says the
-  sharing "shares what each tick costs, never a decision". What bots do share is immutable
-  and comes through `Arc<MatchConfig>` → `ShapeStock` (below).
+  sharing "shares what each tick costs, never a decision".
+- What bots do share is immutable and comes through `Arc<MatchConfig>` → `ShapeStock`
+  (below), such as the walk graph a frame's bots each copy (`BotFloors::like_in`, ADR 0010).
 
 **3. Everything else is owned.** Values (`FloodState`, `PlayerState`, `PropState`,
 `SimEvent`, `InputFrame`, the data parts) are plain structs, `Clone` where C# copies them.
@@ -60,9 +61,12 @@ index): `MatchSim.grabbing`, `Hazards.loose/unhung/stepped/stirring` are `Vec<i3
 
 - `MatchConfig` is owned and mutable while a match is set up (its pub fields, `share_sinking`,
   `receive_sinking`), then `Arc<MatchConfig>` for the sim, the runner, the bots and the
-  replay. What it works out on first asking — `sea`, `grid`, `kinds`, `schedule`, `shapes`,
-  `choosing` — sits in `OnceLock`s, the kept data hash in a `Mutex`, so every getter is
-  `&self` and the config is `Sync`.
+  replay. Its sea, grid (`IndexRules`) and pacing are read as it is made (`Loaded`): what did
+  not read is among its problems, and they are in its data hash.
+- What the config works out on first asking — `kinds`, `schedule`, `shapes`, `choosing` —
+  sits in `OnceLock`s, as do a sea and a grid a test gives it first (`give_sea`,
+  `give_grid`); the kept data hash is in a `Mutex`. So every getter is `&self` and the config
+  is `Sync`.
 - `SinkSchedule` is built by `MatchConfig::schedule()` and shared as `Arc<SinkSchedule>`.
   Its pose cache (kept poses, shared flow rows, water fronts) is behind a `Mutex<PoseCache>`
   so `pose_at(&self)` works on the shared schedule; only the sim's thread asks it. Poses are
@@ -77,7 +81,18 @@ index): `MatchSim.grabbing`, `Hazards.loose/unhung/stepped/stirring` are `Vec<i3
   shapes (C#'s `object`), each built whole by its first asker with the lock released, then
   handed to every asker as `Arc<T>` (`take`). This is how a bot's thread reads a cache: it
   takes an immutable `Arc` from the stock; nothing in the stock is changed in place.
+  `ShapeWarmer` (`shape_warmer.rs`) fills it ahead of the readers, on any thread, so the
+  tick she breaks or parts need not build them (ADR 0067).
 - `InputLog` is owned by the runner; a replay's sources hold `Arc<InputLog>`.
+
+## A bot's tick, where it lives
+
+On its worker, a bot's `BotBrain::decide` (`ai/bot_brain.rs`) runs `stand`, then `think` on
+its own beat, then `steer` and `buttons`. `think` runs its steps in order (`note_headway`,
+`read_ground`, `take_choices`, `climb_or_not`, `press`, `arbitrate`, `set_goal`, `route`,
+`round_when_stalled`), handing one `Ground` along. `WalkGraph::new` (`ai/walk_graph.rs`)
+builds in steps too: `platform_rooms`, `link_decks`, `find_zones`, `find_portals`,
+`keep_portals`, `keep_still_points`. A bot's tick changes nothing outside its own world.
 
 ## Caches and lazies
 
@@ -85,6 +100,9 @@ index): `MatchSim.grabbing`, `Hazards.loose/unhung/stepped/stirring` are `Vec<i3
 - First-asking caches on shared objects: `OnceLock` when set once; a `Mutex` when they
   change (pose cache, shape stock, kept hash). Lock for the shortest span, never call out
   with a lock held.
+- `StillPoints` (`still_points.rs`) keep what a `CellMap` finds of them for every copy of a
+  walk graph: a `Mutex` over a few maps, each find a `OnceLock`, maps alike sharing one
+  (`CellMap::same`).
 - Caches on owned objects stay plain fields behind `&mut self` (C#'s scratch buffers in
   `Surfaces`, `SinkStepper`, `WalkSearch` queries: `&mut self`).
 - Loading everything eagerly is fine where it is cheap: `PropKinds` reads every kind when

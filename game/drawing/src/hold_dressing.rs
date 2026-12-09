@@ -16,6 +16,7 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
+use std::ops::Range;
 
 pub const CRATE: &str = "stores_crate";
 pub(crate) const SACK: &str = "mail_sack";
@@ -509,10 +510,12 @@ impl<'a> Stow<'a> {
                 Stowage::Fish => self.row(
                     side,
                     number,
-                    0.7,
-                    0.85,
-                    STACK_HIGHEST,
-                    0.1,
+                    Slots {
+                        long: 0.7,
+                        deep: 0.85,
+                        high: STACK_HIGHEST,
+                        gap: 0.1,
+                    },
                     pieces,
                     Self::fish_end,
                 ),
@@ -523,36 +526,51 @@ impl<'a> Stow<'a> {
                         _ => Self::cargo,
                     };
                     self.row(
-                        side, number, CARGO_SLOT, CARGO_DEEP, CARGO_HIGH, CARGO_GAP, pieces, fill,
+                        side,
+                        number,
+                        Slots {
+                            long: CARGO_SLOT,
+                            deep: CARGO_DEEP,
+                            high: CARGO_HIGH,
+                            gap: CARGO_GAP,
+                        },
+                        pieces,
+                        fill,
                     )
                 }
                 Stowage::Coal => self.row(
                     side,
                     number,
-                    COAL_SLOT,
-                    COAL_DEEP,
-                    COAL_MOST,
-                    0.4,
+                    Slots {
+                        long: COAL_SLOT,
+                        deep: COAL_DEEP,
+                        high: COAL_MOST,
+                        gap: 0.4,
+                    },
                     pieces,
                     Self::coal,
                 ),
                 Stowage::Sails => self.row(
                     side,
                     number,
-                    SAIL_SLOT,
-                    SAIL_DEEP,
-                    0.9,
-                    0.3,
+                    Slots {
+                        long: SAIL_SLOT,
+                        deep: SAIL_DEEP,
+                        high: 0.9,
+                        gap: 0.3,
+                    },
                     pieces,
                     Self::sails,
                 ),
                 Stowage::Cars if along_her => self.row(
                     side,
                     number,
-                    CAR_SLOT,
-                    CAR_DEEP,
-                    0.35,
-                    CAR_GAP,
+                    Slots {
+                        long: CAR_SLOT,
+                        deep: CAR_DEEP,
+                        high: 0.35,
+                        gap: CAR_GAP,
+                    },
                     pieces,
                     Self::cars,
                 ),
@@ -560,10 +578,12 @@ impl<'a> Stow<'a> {
                 Stowage::Chests => self.row(
                     side,
                     number,
-                    CHEST_SLOT,
-                    CHEST.y as f64 + 0.02,
-                    0.5,
-                    CHEST_GAP,
+                    Slots {
+                        long: CHEST_SLOT,
+                        deep: CHEST.y as f64 + 0.02,
+                        high: 0.5,
+                        gap: CHEST_GAP,
+                    },
                     pieces,
                     Self::chest,
                 ),
@@ -571,20 +591,21 @@ impl<'a> Stow<'a> {
         }
     }
 
-    /// A side walked for slots so long and deep, each clear up to the height given a stow of
-    /// `fill`'s, so far apart at least.
-    #[allow(clippy::too_many_arguments)]
+    /// A side walked for `slots`, each clear given a stow of `fill`'s.
     fn row(
         &mut self,
         side: &Side,
         number: usize,
-        long: f64,
-        deep: f64,
-        high: f64,
-        gap: f64,
+        slots: Slots,
         pieces: &mut Vec<Piece>,
         fill: Fill<'a>,
     ) {
+        let Slots {
+            long,
+            deep,
+            high,
+            gap,
+        } = slots;
         let off = if side.hull { SHELL_OFF } else { WALL_OFF };
         let mut from = side.from + SIDE_END;
         let mut count = 0u64;
@@ -641,8 +662,7 @@ impl<'a> Stow<'a> {
                 pieces.push(board(
                     side,
                     room,
-                    a + 0.05,
-                    b - 0.05,
+                    a + 0.05..b - 0.05,
                     front,
                     up,
                     board_high,
@@ -662,10 +682,12 @@ impl<'a> Stow<'a> {
                         let middle = inner_from + long * (column as f64 + 0.5);
                         let levels = 2 + (seed >> (4 + column)) as usize % 2;
                         boxes(
-                            side,
-                            room,
-                            middle,
-                            off + 0.04,
+                            Spot {
+                                side,
+                                room,
+                                middle,
+                                off: off + 0.04,
+                            },
                             levels,
                             headroom,
                             seed ^ column as u32,
@@ -678,10 +700,12 @@ impl<'a> Stow<'a> {
                     let share = ((seed >> 8) % 1000) as f64 / 1000.0;
                     let fill = ICE_LEAST + (ICE_MOST - ICE_LEAST) * share;
                     pieces.push(heap(
-                        side,
-                        room,
-                        (inner_from + inner_to) * 0.5,
-                        off + 0.02,
+                        Spot {
+                            side,
+                            room,
+                            middle: (inner_from + inner_to) * 0.5,
+                            off: off + 0.02,
+                        },
                         inner_to - inner_from,
                         POUND_DEEP - 0.08,
                         fill * POUND_HIGH,
@@ -737,20 +761,24 @@ impl<'a> Stow<'a> {
         let middle = (slot.from + slot.to) * 0.5;
         match seed % 6 {
             0 => coils(
-                &slot.side,
-                room,
-                middle,
-                slot.off + 0.4,
+                Spot {
+                    side: &slot.side,
+                    room,
+                    middle,
+                    off: slot.off + 0.4,
+                },
                 2 + (seed >> 4) as usize % 2,
                 seed,
                 Finish::Tarpaulin,
                 pieces,
             ),
             1 => pieces.push(heap(
-                &slot.side,
-                room,
-                middle,
-                slot.off,
+                Spot {
+                    side: &slot.side,
+                    room,
+                    middle,
+                    off: slot.off,
+                },
                 0.68,
                 slot.deep - 0.05,
                 0.35 + 0.15 * ((seed >> 6) % 3) as f64 / 2.0,
@@ -762,10 +790,12 @@ impl<'a> Stow<'a> {
                 for row in 0..2 {
                     let levels = 3 + (seed >> (3 + 2 * row)) as usize % (BOXES_MOST - 2);
                     boxes(
-                        &slot.side,
-                        room,
-                        middle,
-                        slot.off + row as f64 * (FISH_BOX.y as f64 + 0.03),
+                        Spot {
+                            side: &slot.side,
+                            room,
+                            middle,
+                            off: slot.off + row as f64 * (FISH_BOX.y as f64 + 0.03),
+                        },
                         levels,
                         slot.headroom,
                         seed.rotate_left(5 * row as u32 + 1),
@@ -785,10 +815,12 @@ impl<'a> Stow<'a> {
             6 => {
                 crates(&slot.half(true), self.index, seed, None, pieces);
                 coils(
-                    &slot.side,
-                    self.index,
-                    slot.middle() + 0.4,
-                    slot.off + 0.35,
+                    Spot {
+                        side: &slot.side,
+                        room: self.index,
+                        middle: slot.middle() + 0.4,
+                        off: slot.off + 0.35,
+                    },
                     2,
                     seed,
                     Finish::Canvas,
@@ -805,20 +837,24 @@ impl<'a> Stow<'a> {
             1 => tarpaulin(slot, self.index, seed, pieces),
             _ => {
                 coils(
-                    &slot.side,
-                    self.index,
-                    slot.middle() - 0.38,
-                    slot.off + 0.35,
+                    Spot {
+                        side: &slot.side,
+                        room: self.index,
+                        middle: slot.middle() - 0.38,
+                        off: slot.off + 0.35,
+                    },
                     3,
                     seed,
                     Finish::Canvas,
                     pieces,
                 );
                 coils(
-                    &slot.side,
-                    self.index,
-                    slot.middle() + 0.4,
-                    slot.off + 0.35,
+                    Spot {
+                        side: &slot.side,
+                        room: self.index,
+                        middle: slot.middle() + 0.4,
+                        off: slot.off + 0.35,
+                    },
                     2,
                     seed >> 3,
                     Finish::Tarpaulin,
@@ -840,10 +876,12 @@ impl<'a> Stow<'a> {
         let high =
             (COAL_LEAST + (COAL_MOST - COAL_LEAST) * share).min(slot.headroom - UNDER_DECKHEAD);
         pieces.push(heap(
-            &slot.side,
-            self.index,
-            slot.middle(),
-            slot.off,
+            Spot {
+                side: &slot.side,
+                room: self.index,
+                middle: slot.middle(),
+                off: slot.off,
+            },
             slot.to - slot.from,
             slot.deep,
             high,
@@ -950,6 +988,25 @@ impl<'a> Stow<'a> {
 /// What fills a slot: the room, the slot, its seed, the pieces it adds to.
 type Fill<'a> = fn(&Stow<'a>, &Slot, u32, &mut Vec<Piece>);
 
+/// The slots a side is walked for: so long and deep, each clear up to so high, so far apart at
+/// least.
+#[derive(Clone, Copy)]
+struct Slots {
+    long: f64,
+    deep: f64,
+    high: f64,
+    gap: f64,
+}
+
+/// A spot along a side of a room: its middle so far along the side, its back so far off it.
+#[derive(Clone, Copy)]
+struct Spot<'s> {
+    side: &'s Side,
+    room: usize,
+    middle: f64,
+    off: f64,
+}
+
 /// A slot along a side a stow fills.
 #[derive(Clone, Debug)]
 struct Slot {
@@ -1039,17 +1096,16 @@ fn plan(side: &Side, from: f64, to: f64, near: f64, far: f64) -> Rect2 {
 
 /// A board standing on its edge along a side, from one distance along it to another, its face
 /// so far off the side, its foot so high, so high and so thick.
-#[allow(clippy::too_many_arguments)]
 fn board(
     side: &Side,
     room: usize,
-    from: f64,
-    to: f64,
+    along: Range<f64>,
     off: f64,
     up: f64,
     high: f64,
     thick: f32,
 ) -> Piece {
+    let (from, to) = (along.start, along.end);
     let (across, inward) = frame(side);
     let start = if side.sign() > 0.0 { from } else { to };
     Piece {
@@ -1067,14 +1123,10 @@ fn board(
     }
 }
 
-/// A heap (ice, coal, net) over a stretch of a side so long and deep, its back so far off the
-/// side, so high over the floor; cut at the floor, turned end for end by the seed.
-#[allow(clippy::too_many_arguments)]
+/// A heap (ice, coal, net) about a spot so long and deep, its back the spot's off the side, so
+/// high over the floor; cut at the floor, turned end for end by the seed.
 fn heap(
-    side: &Side,
-    room: usize,
-    middle: f64,
-    off: f64,
+    spot: Spot,
     long: f64,
     deep: f64,
     high: f64,
@@ -1082,6 +1134,12 @@ fn heap(
     seed: u32,
     finish: Finish,
 ) -> Piece {
+    let Spot {
+        side,
+        room,
+        middle,
+        off,
+    } = spot;
     let (across, inward) = frame(side);
     let at = point(side, middle, off + deep * 0.5, 0.0);
     let flip = if seed & 1 == 0 { 1.0 } else { -1.0 };
@@ -1099,19 +1157,15 @@ fn heap(
     }
 }
 
-/// A stack of fish boxes so many high (under the deckhead and STACK_HIGHEST), its back so far
-/// off a side, its middle so far along it; each box a little turned and shifted by the seed.
-#[allow(clippy::too_many_arguments)]
-fn boxes(
-    side: &Side,
-    room: usize,
-    middle: f64,
-    off: f64,
-    levels: usize,
-    headroom: f64,
-    seed: u32,
-    pieces: &mut Vec<Piece>,
-) {
+/// A stack of fish boxes so many high (under the deckhead and STACK_HIGHEST) at a spot, its
+/// back the spot's off the side; each box a little turned and shifted by the seed.
+fn boxes(spot: Spot, levels: usize, headroom: f64, seed: u32, pieces: &mut Vec<Piece>) {
+    let Spot {
+        side,
+        room,
+        middle,
+        off,
+    } = spot;
     let (across, _) = frame(side);
     let high = FISH_BOX.z as f64;
     let most = ((STACK_HIGHEST.min(headroom - UNDER_DECKHEAD)) / high)
@@ -1143,18 +1197,14 @@ fn boxes(
     }
 }
 
-/// Coils of rope laid one on another, so far along a side and off it.
-#[allow(clippy::too_many_arguments)]
-fn coils(
-    side: &Side,
-    room: usize,
-    middle: f64,
-    off: f64,
-    count: usize,
-    seed: u32,
-    finish: Finish,
-    pieces: &mut Vec<Piece>,
-) {
+/// Coils of rope laid one on another at a spot.
+fn coils(spot: Spot, count: usize, seed: u32, finish: Finish, pieces: &mut Vec<Piece>) {
+    let Spot {
+        side,
+        room,
+        middle,
+        off,
+    } = spot;
     let (across, _) = frame(side);
     for level in 0..count {
         let turn = ((seed.rotate_left(7 * level as u32) % 628) as f32) / 100.0;

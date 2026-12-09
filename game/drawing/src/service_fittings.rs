@@ -9,7 +9,7 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
+use crate::wall_dresser::{Pane, WallDresser, WallPart, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -298,7 +298,7 @@ impl Work<'_> {
         let mut longest: Option<Wall> = None;
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
-                if self.clear(&wall, a, b, 0.0, 1.3, glass, GLASS_CLEAR) {
+                if self.clear(&wall, a..b, 0.0..1.3, glass, GLASS_CLEAR) {
                     self.put(
                         COURSE,
                         room,
@@ -313,10 +313,8 @@ impl Work<'_> {
             }
             if self.clear(
                 &wall,
-                wall.middle() - 0.16,
-                wall.middle() + 0.16,
-                1.85,
-                2.25,
+                wall.middle() - 0.16..wall.middle() + 0.16,
+                1.85..2.25,
                 glass,
                 GLASS_CLEAR,
             ) && self.head_over(&wall, wall.middle()) > 2.25
@@ -417,7 +415,7 @@ impl Work<'_> {
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
                 let along = (a + b) * 0.5;
-                if !self.clear(&wall, a, b, 0.0, DADO_HEIGHT, glass, GLASS_CLEAR) {
+                if !self.clear(&wall, a..b, 0.0..DADO_HEIGHT, glass, GLASS_CLEAR) {
                     continue;
                 }
                 self.put(
@@ -454,10 +452,8 @@ impl Work<'_> {
                 if self.head_over(&wall, along) > NICHE_TOP
                     && self.clear(
                         &wall,
-                        along - NICHE_HALF,
-                        along + NICHE_HALF,
-                        0.0,
-                        NICHE_TOP,
+                        along - NICHE_HALF..along + NICHE_HALF,
+                        0.0..NICHE_TOP,
                         glass,
                         GLASS_CLEAR,
                     )
@@ -635,7 +631,7 @@ impl Work<'_> {
         }
         for wall in &around {
             for (a, b) in bays(wall) {
-                if self.clear(wall, a, b, 0.0, 1.3, glass, GLASS_CLEAR) {
+                if self.clear(wall, a..b, 0.0..1.3, glass, GLASS_CLEAR) {
                     self.put(
                         COURSE,
                         room,
@@ -731,7 +727,7 @@ impl Work<'_> {
                 let mut at = wall.from + half;
                 while at <= wall.to - half + 1e-9 {
                     if self.head_over(&wall, at) > 2.36
-                        && self.clear(&wall, at - half, at + half, 0.0, 2.28, glass, BAR_GLASS)
+                        && self.clear(&wall, at - half..at + half, 0.0..2.28, glass, BAR_GLASS)
                     {
                         spots.push(at);
                         at += BAR_BAY + 0.02;
@@ -773,37 +769,43 @@ impl Work<'_> {
                 if to - left >= 1.6 {
                     let spot = left + 0.4;
                     self.wall_part(
-                        public::NOTICES,
+                        WallPart {
+                            part: public::NOTICES,
+                            height: public::NOTICES_HEIGHT,
+                            half: public::NOTICES_HALF,
+                            low: 1.15,
+                            high: 1.75,
+                            scale: GVec3::ONE,
+                        },
                         &wall,
                         spot,
-                        public::NOTICES_HEIGHT,
-                        public::NOTICES_HALF,
-                        1.15,
-                        1.75,
                         glass,
-                        GVec3::ONE,
                     );
                     self.wall_part(
-                        public::CLOCK,
+                        WallPart {
+                            part: public::CLOCK,
+                            height: 2.05,
+                            half: public::CLOCK_RADIUS,
+                            low: 1.85,
+                            high: 2.25,
+                            scale: GVec3::ONE,
+                        },
                         &wall,
                         spot,
-                        2.05,
-                        public::CLOCK_RADIUS,
-                        1.85,
-                        2.25,
                         glass,
-                        GVec3::ONE,
                     );
                     self.wall_part(
-                        PLAQUE,
+                        WallPart {
+                            part: PLAQUE,
+                            height: 1.5,
+                            half: 0.2,
+                            low: 1.3,
+                            high: 1.7,
+                            scale: GVec3::ONE,
+                        },
                         &wall,
                         spot + 0.8,
-                        1.5,
-                        0.2,
-                        1.3,
-                        1.7,
                         glass,
-                        GVec3::ONE,
                     );
                 }
             }
@@ -834,27 +836,31 @@ impl Work<'_> {
             if *wall == board
                 && to - from >= 2.2
                 && self.wall_part(
-                    public::NOTICES,
+                    WallPart {
+                        part: public::NOTICES,
+                        height: public::NOTICES_HEIGHT,
+                        half: public::NOTICES_HALF,
+                        low: 1.15,
+                        high: 1.75,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     from + 0.45,
-                    public::NOTICES_HEIGHT,
-                    public::NOTICES_HALF,
-                    1.15,
-                    1.75,
                     glass,
-                    GVec3::ONE,
                 )
             {
                 self.wall_part(
-                    public::CLOCK,
+                    WallPart {
+                        part: public::CLOCK,
+                        height: 2.05,
+                        half: public::CLOCK_RADIUS,
+                        low: 1.85,
+                        high: 2.25,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     from + 0.45,
-                    2.05,
-                    public::CLOCK_RADIUS,
-                    1.85,
-                    2.25,
                     glass,
-                    GVec3::ONE,
                 );
                 from += 0.95;
             }
@@ -862,15 +868,17 @@ impl Work<'_> {
             let first = (from + to) * 0.5 - (bays - 1) as f64 * HOLE_BAY * 0.5;
             for index in 0..bays {
                 self.wall_part(
-                    PIGEONHOLES,
+                    WallPart {
+                        part: PIGEONHOLES,
+                        height: 0.0,
+                        half: HOLE_BAY * 0.5,
+                        low: 0.9,
+                        high: 1.8,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     first + index as f64 * HOLE_BAY,
-                    0.0,
-                    HOLE_BAY * 0.5,
-                    0.9,
-                    1.8,
                     glass,
-                    GVec3::ONE,
                 );
             }
         }
@@ -920,15 +928,17 @@ impl Work<'_> {
                     for at in [wall.middle() - off, wall.middle() + off] {
                         if wheel.is_nan()
                             && self.wall_part(
-                                WHEEL,
+                                WallPart {
+                                    part: WHEEL,
+                                    height: 0.0,
+                                    half: WHEEL_HALF,
+                                    low: 0.0,
+                                    high: WHEEL_TOP,
+                                    scale: GVec3::ONE,
+                                },
                                 &wall,
                                 at,
-                                0.0,
-                                WHEEL_HALF,
-                                0.0,
-                                WHEEL_TOP,
                                 &[],
-                                GVec3::ONE,
                             )
                         {
                             wheel = at;
@@ -940,15 +950,17 @@ impl Work<'_> {
                     continue;
                 }
                 self.wall_part(
-                    public::CLOCK,
+                    WallPart {
+                        part: public::CLOCK,
+                        height: 1.75,
+                        half: public::CLOCK_RADIUS,
+                        low: 1.55,
+                        high: 1.95,
+                        scale: GVec3::ONE,
+                    },
                     &wall,
                     wheel,
-                    1.75,
-                    public::CLOCK_RADIUS,
-                    1.55,
-                    1.95,
                     glass,
-                    GVec3::ONE,
                 );
                 for beside in [wheel - WHEEL_HALF - 0.12, wheel + WHEEL_HALF + 0.12] {
                     let head = self.head_over(&wall, beside);
@@ -956,10 +968,8 @@ impl Work<'_> {
                         && head > PIPE_MOUTH + 0.2
                         && self.clear(
                             &wall,
-                            beside - 0.06,
-                            beside + 0.06,
-                            PIPE_MOUTH - 0.1,
-                            head - 0.05,
+                            beside - 0.06..beside + 0.06,
+                            PIPE_MOUTH - 0.1..head - 0.05,
                             glass,
                             GLASS_CLEAR,
                         )
@@ -978,15 +988,17 @@ impl Work<'_> {
                 }
             } else if wall.side == 3 {
                 self.wall_part(
-                    CHART_CASE,
+                    WallPart {
+                        part: CHART_CASE,
+                        height: 0.0,
+                        half: CASE_HALF,
+                        low: 0.4,
+                        high: CASE_TOP,
+                        scale: GVec3::ONE,
+                    },
                     &wall,
                     wall.middle(),
-                    0.0,
-                    CASE_HALF,
-                    0.4,
-                    CASE_TOP,
                     glass,
-                    GVec3::ONE,
                 );
             }
         }
@@ -999,7 +1011,7 @@ impl Work<'_> {
         let mut start = f64::NAN;
         let mut at = wall.from + 0.1;
         while at <= wall.to - 0.1 + 1e-9 {
-            let clear = self.clear(wall, at - 0.05, at + 0.05, low, high, glass, GLASS_CLEAR);
+            let clear = self.clear(wall, at - 0.05..at + 0.05, low..high, glass, GLASS_CLEAR);
             if clear && start.is_nan() {
                 start = at - 0.05;
             }

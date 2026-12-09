@@ -3,7 +3,7 @@
 //! swing). The rest is baked per stretch of her and way of drawing, kept by what it holds.
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
-use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad};
+use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad, Stretch};
 use drawing::hinge_swing::Hinge;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_share::{Hasher, Key};
@@ -404,10 +404,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                             &piece.points,
                             &piece.normals,
                             &piece.indices,
-                            key.place(),
-                            f32::NAN,
-                            f32::NAN,
-                            None,
+                            Stretch::at(key.place()),
                             &mut corners,
                             &mut triangles,
                         );
@@ -432,10 +429,12 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                     &piece.points,
                     &piece.normals,
                     &piece.indices,
-                    p.place,
-                    p.cut_under,
-                    p.cut_over,
-                    fitted.map(|f| f as &dyn Fn(Vec3) -> Vec3),
+                    Stretch {
+                        place: p.place,
+                        under: p.cut_under,
+                        over: p.cut_over,
+                        fit: fitted.map(|f| f as &dyn Fn(Vec3) -> Vec3),
+                    },
                     &mut corners,
                     &mut triangles,
                 );
@@ -803,10 +802,7 @@ mod tests {
             &source.points,
             &source.normals,
             &source.indices,
-            at(4.0, Vec3::new(1.0, 3.0, 1.0)),
-            f32::NAN,
-            f32::NAN,
-            None,
+            Stretch::at(at(4.0, Vec3::new(1.0, 3.0, 1.0))),
             &mut corners,
             &mut tris,
         );
@@ -865,10 +861,7 @@ mod tests {
                 &source.points,
                 &source.normals,
                 &source.indices,
-                place,
-                f32::NAN,
-                f32::NAN,
-                None,
+                Stretch::at(place),
                 &mut c,
                 &mut t,
             );

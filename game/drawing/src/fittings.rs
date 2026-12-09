@@ -722,7 +722,6 @@ impl<'a> Fittings<'a> {
     }
 
     /// A flat quad of a finish's own picture (`Quad`).
-    #[allow(clippy::too_many_arguments)]
     pub(crate) fn add_quad(
         &mut self,
         corners: [Vec3; 4],
@@ -741,27 +740,12 @@ impl<'a> Fittings<'a> {
         });
     }
 
-    /// A line of lettering (`Sign`), for the client to set with the kit's letters.
-    #[allow(clippy::too_many_arguments)]
-    pub fn add_sign(
-        &mut self,
-        words: &str,
-        centre: Vec3,
-        across: Vec3,
-        normal: Vec3,
-        em: f32,
-        inside: bool,
-        finish: Finish,
-    ) {
+    /// A line of lettering (`Sign`), for the client to set with the kit's letters: of the family
+    /// being set down, whatever the sign's own says.
+    pub fn add_sign(&mut self, sign: Sign) {
         self.signs.push(Sign {
-            words: words.to_owned(),
-            centre,
-            across,
-            normal,
-            em,
-            inside,
-            finish,
             family: self.family,
+            ..sign
         });
     }
 
@@ -874,21 +858,45 @@ pub struct Corner {
     pub place: Vec2,
 }
 
+/// How a piece of a stretched part is set down: placed, cut under `under` and over `over` (NaN
+/// for none), and its corners fitted where `fit` says.
+#[derive(Clone, Copy)]
+pub struct Stretch<'a> {
+    pub place: Mat4,
+    pub under: f32,
+    pub over: f32,
+    pub fit: Option<&'a dyn Fn(Vec3) -> Vec3>,
+}
+
+impl Stretch<'_> {
+    /// Placed, uncut and unfitted.
+    pub fn at(place: Mat4) -> Self {
+        Stretch {
+            place,
+            under: f32::NAN,
+            over: f32::NAN,
+            fit: None,
+        }
+    }
+}
+
 /// A piece of a `Placement::stretched` part scaled along its own axes, each face laid out again
-/// along the two axes it lies nearest, a metre to a unit (kit.py's box_uv); cut under `under` and
-/// over `over` (NaN for none). Gives how many triangles were appended, wound as the model's own.
-#[allow(clippy::too_many_arguments)]
+/// along the two axes it lies nearest, a metre to a unit (kit.py's box_uv); set down as `stretch`
+/// says. Gives how many triangles were appended, wound as the model's own.
 pub fn stretched(
     points: &[Vec3],
     normals: &[Vec3],
     corners: &[u32],
-    place: Mat4,
-    under: f32,
-    over: f32,
-    fit: Option<&dyn Fn(Vec3) -> Vec3>,
+    stretch: Stretch,
     into: &mut Vec<Corner>,
     triangles: &mut Vec<u32>,
 ) -> usize {
+    let Stretch {
+        place,
+        under,
+        over,
+        fit,
+    } = stretch;
     let scale = Vec3::new(
         place.x_axis.truncate().length(),
         place.y_axis.truncate().length(),
@@ -1064,10 +1072,12 @@ mod tests {
             &points,
             &normals,
             &corners,
-            place,
-            f32::NAN,
-            1.5,
-            None,
+            Stretch {
+                place,
+                under: f32::NAN,
+                over: 1.5,
+                fit: None,
+            },
             &mut into,
             &mut triangles,
         );
@@ -1090,10 +1100,7 @@ mod tests {
             &points,
             &normals,
             &corners[..3],
-            Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0)),
-            f32::NAN,
-            f32::NAN,
-            None,
+            Stretch::at(Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
             &mut mirrored,
             &mut wound,
         );

@@ -98,6 +98,14 @@ pub struct SeatSeen {
     pub body: PlayerBody,
 }
 
+/// A moment between two ticks shown: `alpha` of the way from `then` to `now`.
+#[derive(Clone, Copy)]
+pub struct Between<'s> {
+    pub then: &'s Seen,
+    pub now: &'s Seen,
+    pub alpha: f64,
+}
+
 /// What one tick showed: her pose and her seats.
 #[derive(Clone)]
 pub struct Seen {

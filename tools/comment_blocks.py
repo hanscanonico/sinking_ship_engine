@@ -3,8 +3,10 @@
 
 A block is a run of lines holding nothing but comments (`//`, `///`, `//!`, `/* */`); a line
 wider than --width counts as the lines it would wrap to, so a one-line paragraph is caught.
-Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in doc comments.
-Prints `path:line: N lines` per block; exits 1 if any.
+Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in doc comments,
+and markdown table rows in doc comments (a table parts the prose around it into blocks of their
+own; the blank lines at its edges are not counted). Prints `path:line: N lines` per block; exits
+1 if any. `--staged` checks what is staged of the staged files (the pre-commit hook).
 """
 
 import argparse
@@ -92,7 +94,7 @@ def blocks(text, width=100):
 
     def close():
         if run:
-            found.append((run[0][0], counted(run, width)))
+            found.extend(counted(run, width))
         run.clear()
 
     for number, comment in enumerate(comment_lines(text), 1):
@@ -105,11 +107,14 @@ def blocks(text, width=100):
 
 
 def counted(run, width):
+    """(first line, counted lines) per block of a run of comment lines: one, or one per stretch of
+    prose between tables."""
     if any("SAFETY:" in c for _, c in run):
-        return 0
-    total = 0
-    fenced = safety = False
-    for _, comment in run:
+        return [(run[0][0], 0)]
+    found = []
+    first, total, blank = run[0][0], 0, 0
+    fenced = safety = after_table = False
+    for number, comment in run:
         body = comment.lstrip("/!").strip()
         if body.startswith("```"):
             fenced = not fenced
@@ -118,17 +123,39 @@ def counted(run, width):
             continue
         if body.startswith("#"):
             safety = body.lstrip("#").strip().lower() == "safety"
-        if not safety:
-            total += max(1, -(-len(comment) // width)) if width else 1
-    return total
+        if safety:
+            continue
+        if comment.startswith(("///", "//!")) and body.startswith("|"):
+            # A table row: the prose before it is a block of its own, its blank margin dropped.
+            if total:
+                found.append((first, total))
+            total, blank, after_table = 0, 0, True
+            continue
+        if not body:
+            if not after_table:
+                blank += 1
+            continue
+        if after_table:
+            first, after_table = number, False
+        total += blank + (max(1, -(-len(comment) // width)) if width else 1)
+        blank = 0
+    if not after_table:
+        found.append((first, total + blank))
+    return found
 
 
-def tracked(paths):
-    names = subprocess.run(
-        ["git", "ls-files", "-z", "--", "*.rs", "*.wgsl"],
-        capture_output=True,
-        check=True,
-    ).stdout.decode().split("\0")
+def git(*args):
+    return subprocess.run(["git", *args], capture_output=True, check=True).stdout
+
+
+def tracked(paths, staged=False):
+    """The tracked .rs and .wgsl files (or the staged ones) under `paths`, vendor/ left out."""
+    kinds = ["--", "*.rs", "*.wgsl"]
+    if staged:
+        listed = git("diff", "--cached", "--name-only", "--diff-filter=ACMR", "-z", *kinds)
+    else:
+        listed = git("ls-files", "-z", *kinds)
+    names = listed.decode().split("\0")
     roots = [p.replace("\\", "/").rstrip("/") + "/" for p in paths or []]
     for name in sorted(filter(None, names)):
         if name.startswith("vendor/") or "/vendor/" in name:
@@ -145,10 +172,16 @@ def main():
         "--width", type=int, default=100, help="a wider line counts as several (100; 0: off)"
     )
     parser.add_argument("--paths", nargs="*", help="only files under these folders")
+    parser.add_argument(
+        "--staged", action="store_true", help="the staged files, as staged (the pre-commit hook)"
+    )
     args = parser.parse_args()
     over = 0
-    for name in tracked(args.paths):
-        text = Path(name).read_text(encoding="utf-8", errors="replace")
+    for name in tracked(args.paths, args.staged):
+        if args.staged:
+            text = git("show", f":{name}").decode("utf-8", errors="replace")
+        else:
+            text = Path(name).read_text(encoding="utf-8", errors="replace")
         for line, size in blocks(text, args.width):
             if size > args.max:
                 print(f"{name}:{line}: {size} lines")

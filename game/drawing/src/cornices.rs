@@ -5,7 +5,7 @@
 use crate::axes;
 use crate::deckhead_beams;
 use crate::drawn_apart::DrawnApart;
-use crate::mesh_builder::MeshBuilder;
+use crate::mesh_builder::{MeshBuilder, Section};
 use crate::neighbourhood::Neighbourhood;
 use crate::paint::ShipPaint;
 use crate::room_kind::RoomKind;
@@ -68,17 +68,15 @@ pub fn has(kind: RoomKind) -> bool {
 }
 
 /// Every run of cornice of her rooms, room by room in her layout's order; only those of the
-/// rooms from `from_room` and short of `to_room` (BodyRun), what stands near each found in the
+/// rooms in `rooms` (BodyRun's; past her last room ignored), what stands near each found in the
 /// neighbourhood given (one per worker) or made for it.
-#[allow(clippy::too_many_arguments)]
 pub fn of(
     layout: &Arc<ShipLayout>,
     linings: &mut RoomLining,
     cells: &CellMap,
     indoors: Option<&dyn Fn(glam::Vec3) -> bool>,
     apart: Option<&DrawnApart>,
-    from_room: usize,
-    to_room: usize,
+    rooms: std::ops::Range<usize>,
     neighbourhood: Option<&mut Neighbourhood>,
 ) -> Vec<Run> {
     let mut runs = Vec::new();
@@ -90,7 +88,7 @@ pub fn of(
             &mut made
         }
     };
-    for index in from_room..to_room.min(layout.rooms.len()) {
+    for index in rooms.start..rooms.end.min(layout.rooms.len()) {
         if !has(linings.kinds()[index]) {
             continue;
         }
@@ -206,8 +204,10 @@ pub fn draw(mesh: &mut MeshBuilder, runs: &[Run]) {
                 axes::point(run.from),
                 axes::point(run.to),
                 axes::point(Vec3::new(run.inward.x, 0.0, run.inward.y)),
-                &PROFILE,
-                GVec2::ZERO,
+                Section {
+                    profile: &PROFILE,
+                    anchor: GVec2::ZERO,
+                },
                 true,
             );
         }

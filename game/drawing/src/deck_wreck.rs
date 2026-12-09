@@ -296,10 +296,12 @@ impl DeckWreck {
                     into,
                     reach + (RIM * 0.6),
                     count,
-                    paint,
-                    DROOP,
+                    Torn {
+                        paint,
+                        droop: DROOP,
+                        width: 0.12,
+                    },
                     anywhere,
-                    0.12,
                 );
                 // C#'s for-loop step, taken with the count as it now stands.
                 at += 0.28 + (0.3 * jag(count + 5).abs());
@@ -348,10 +350,12 @@ impl DeckWreck {
                     Vec3::new(out.x, 0.0, out.y),
                     reach,
                     count,
-                    ShipPaint::Tread,
-                    droop,
+                    Torn {
+                        paint: ShipPaint::Tread,
+                        droop,
+                        width: 0.03,
+                    },
                     within,
-                    0.03,
                 );
                 at += SPLINTER * (0.6 + (0.8 * jag(count + 13).abs()));
             }
@@ -434,21 +438,31 @@ pub fn floor_beneath(layout: &ShipLayout, platform: &ShipPlatform) -> f64 {
     }
 }
 
-/// A torn plank end from the middle of its root jutting so far along a way, so wide, turned
-/// and drooping by up to so much by its count: under its root, never over it — and none whose
-/// tip would stand out of an area of her ship plane.
-#[allow(clippy::too_many_arguments)]
+/// How a torn plank end is drawn: its paint, the most it droops (radians), how wide it is.
+#[derive(Clone, Copy)]
+struct Torn {
+    paint: ShipPaint,
+    droop: f64,
+    width: f64,
+}
+
+/// A torn plank end from the middle of its root jutting so far along a way, turned and
+/// drooping by its count: under its root, never over it — and none whose tip would stand out
+/// of an area of her ship plane.
 fn jut(
     mesh: &mut MeshBuilder,
     root: Vec3,
     outward: Vec3,
     reach: f64,
     count: i32,
-    paint: ShipPaint,
-    droop: f64,
+    torn: Torn,
     within: Rect2,
-    width: f64,
 ) {
+    let Torn {
+        paint,
+        droop,
+        width,
+    } = torn;
     let along = Basis::from_axis_angle(Vec3::UP, 0.3 * jag(count + 17)) * outward;
     let along = Basis::from_axis_angle(
         along.cross(Vec3::UP).normalized(),

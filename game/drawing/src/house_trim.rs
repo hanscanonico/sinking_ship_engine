@@ -12,6 +12,7 @@ use sim::ship_layout::ShipLayout;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
+use std::ops::Range;
 
 /// The coaming, a teak skirting (ADR 0038; dark steel before): how high, how far proud.
 pub(crate) const COAMING_HIGH: f32 = 0.22;
@@ -338,20 +339,32 @@ impl PortLights {
     }
 }
 
+/// The paints of a house's trim: its coaming, its capping, the straps plating its faces between
+/// them, and its roof's covering.
+#[derive(Clone, Copy)]
+pub struct TrimPaints {
+    pub coaming: usize,
+    pub capping: usize,
+    pub plating: usize,
+    pub roofing: usize,
+}
+
 /// Draws a wall's trim on each of its faces a house shows the open air, her port lights and
 /// windows given (PortLights), or worked out for it where none are; and its roof's covering
 /// where it is a roof (`covering`).
-#[allow(clippy::too_many_arguments)]
 pub fn trim(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
     wall: &ShipBlocker,
-    coaming: usize,
-    capping: usize,
-    plating: usize,
-    roofing: usize,
+    paints: TrimPaints,
     lights: Option<&PortLights>,
 ) {
+    let TrimPaints {
+        coaming,
+        capping,
+        plating,
+        roofing,
+    } = paints;
     let indoors = mesh.indoors.clone();
     let indoors = indoors.as_deref().map(|f| f as &dyn Fn(GVec3) -> bool);
     if let Some(indoors) = indoors {
@@ -373,24 +386,21 @@ pub fn trim(
     let top = wall.top as f32;
     let half = STRAP_WIDE as f64 * 0.5;
     for face in &faces {
+        let along = face.from..face.to;
         strip(
             mesh,
             coaming,
             face,
-            face.from,
-            face.to,
-            bottom,
-            bottom + COAMING_HIGH,
+            along.clone(),
+            bottom..bottom + COAMING_HIGH,
             COAMING_PROUD,
         );
         strip(
             mesh,
             capping,
             face,
-            face.from,
-            face.to,
-            top - CAPPING_DEEP,
-            top,
+            along,
+            top - CAPPING_DEEP..top,
             CAPPING_PROUD,
         );
         let mut lit = ports_in(face, lights);
@@ -410,10 +420,8 @@ pub fn trim(
                 mesh,
                 plating,
                 face,
-                at - half,
-                at + half,
-                bottom + COAMING_HIGH,
-                top - CAPPING_DEEP,
+                at - half..at + half,
+                bottom + COAMING_HIGH..top - CAPPING_DEEP,
                 STRAP_PROUD,
             );
         }
@@ -465,17 +473,16 @@ fn covering(
     mesh.cuboid(paint, a.min(b), a.max(b));
 }
 
-#[allow(clippy::too_many_arguments)]
+/// A strip of trim along a face, `along` it and `high` up it, standing `proud` of it.
 fn strip(
     mesh: &mut MeshBuilder,
     paint: usize,
     face: &Face,
-    from: f64,
-    to: f64,
-    bottom: f32,
-    top: f32,
+    along: Range<f64>,
+    high: Range<f32>,
     proud: f32,
 ) {
+    let (from, to, bottom, top) = (along.start, along.end, high.start, high.end);
     let inner = face.plane;
     let outer = face.plane + face.side as f64 * proud as f64;
     let a = at(face.along_x, from, bottom as f64, inner.min(outer));

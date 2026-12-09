@@ -7,7 +7,7 @@ mod sinking_common;
 use drawing::cell_slosh::{self, CellSlosh};
 use drawing::front_mask;
 use drawing::hull_shape::HullShape;
-use drawing::inner_water::{self, InnerWater};
+use drawing::inner_water::{self, Fronts, InnerWater};
 use sim::sinking::cell_map::CellMap;
 use sim::ticks::Ticks;
 use sim::vec3::Vec3;
@@ -232,9 +232,11 @@ fn far_water_is_drawn_in_turn_and_kept_between() {
         &pose.levels,
         up,
         rise,
-        Some(&pose),
-        Some(&pose),
-        1.0,
+        Fronts {
+            now: Some(&pose),
+            then: Some(&pose),
+            alpha: 1.0,
+        },
         f64::NAN,
         None,
     );
@@ -248,9 +250,11 @@ fn far_water_is_drawn_in_turn_and_kept_between() {
             &pose.levels,
             up,
             rise,
-            Some(&pose),
-            Some(&pose),
-            1.0,
+            Fronts {
+                now: Some(&pose),
+                then: Some(&pose),
+                alpha: 1.0,
+            },
             f64::NAN,
             Some(far),
         );
@@ -263,7 +267,18 @@ fn far_water_is_drawn_in_turn_and_kept_between() {
 
 /// How many corners of the water drawn stand under her drawn keel or out past her drawn side.
 fn past(water: &mut InnerWater, levels: &[f64], shell: &HullShape) -> usize {
-    water.show(levels, Vec3::UP, 0.0, None, None, 1.0, f64::NAN, None);
+    water.show(
+        levels,
+        Vec3::UP,
+        0.0,
+        Fronts {
+            now: None,
+            then: None,
+            alpha: 1.0,
+        },
+        f64::NAN,
+        None,
+    );
     let (corners, _) = water.mesh().to_mesh();
     corners
         .iter()
@@ -326,9 +341,11 @@ fn a_spreading_cell_is_drawn_only_where_its_fronts_have_run() {
             &pose.levels,
             up,
             rise,
-            Some(&pose),
-            Some(&pose),
-            1.0,
+            Fronts {
+                now: Some(&pose),
+                then: Some(&pose),
+                alpha: 1.0,
+            },
             f64::NAN,
             None,
         );

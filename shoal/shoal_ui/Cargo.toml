@@ -3,6 +3,7 @@ name = "shoal_ui"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Immediate-mode 2D UI drawn over the tonemapped frame: text, panels, images, menu widgets."
 
 [dependencies]
@@ -18,3 +19,6 @@ shoal_render = { path = "../shoal_render" }
 image.workspace = true
 # Validates the WGSL on the CPU (the version wgpu 31 uses).
 naga.workspace = true
+
+[lints]
+workspace = true

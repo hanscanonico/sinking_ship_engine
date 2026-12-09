@@ -3,6 +3,7 @@
 //! presses the focused widget, left/right step a focused slider.
 
 use std::collections::HashMap;
+use std::ops::RangeInclusive;
 
 use glam::Vec2;
 
@@ -374,19 +375,18 @@ impl<'a> Ui<'a> {
         r
     }
 
-    /// A horizontal slider over `rect` setting `value` in `min..=max`, snapped to `step`
-    /// (0 for none). Left/right step it while focused (by a twentieth when `step` is 0).
-    #[allow(clippy::too_many_arguments)]
+    /// A horizontal slider over `rect` setting `value` in `range`, snapped to `step` (0 for
+    /// none). Left/right step it while focused (by a twentieth when `step` is 0).
     pub fn slider(
         &mut self,
         id: impl Into<Id>,
         rect: Rect,
         value: &mut f32,
-        min: f32,
-        max: f32,
+        range: RangeInclusive<f32>,
         step: f32,
         style: &SliderStyle,
     ) -> Response {
+        let (min, max) = range.into_inner();
         let id = id.into();
         let mut r = self.interact(id, rect, true);
         r.clicked = false;

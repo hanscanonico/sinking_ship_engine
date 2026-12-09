@@ -111,6 +111,14 @@ pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) 
     placed
 }
 
+/// Where a piece stands on her plan: its middle, the way along it and the way its front faces.
+#[derive(Clone, Copy)]
+struct Plan {
+    middle: Vec2,
+    along: Vec2,
+    outward: Vec2,
+}
+
 /// What sets a part down for one box.
 struct Putter<'p> {
     bottom: f64,
@@ -160,6 +168,11 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
     let along = Vec2::new(-outward.y, outward.x);
     let length = along.dot(area.size).abs() as f32;
     let depth = outward.dot(area.size).abs() as f32;
+    let plan = Plan {
+        middle,
+        along,
+        outward,
+    };
     let mut put = Putter {
         bottom: blocker.bottom,
         blocker: found.index,
@@ -187,9 +200,7 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
             LOCKER_BAY,
             LOCKER_BOX,
             [length, depth, height],
-            middle,
-            along,
-            outward,
+            plan,
             0.0,
         ),
         Piece::Skylight => {
@@ -207,9 +218,7 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
                     CASING,
                     CASING_BOX,
                     [length, depth, casing],
-                    middle,
-                    along,
-                    outward,
+                    plan,
                     0.0,
                 );
             }
@@ -219,9 +228,7 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
                 SKYLIGHT_BAY,
                 SKYLIGHT_BOX,
                 [length - 2.0 * end, depth, light],
-                middle,
-                along,
-                outward,
+                plan,
                 casing as f64,
             );
             for side in [-1.0, 1.0] {
@@ -236,23 +243,18 @@ fn place(found: &Found, placed: &mut Vec<Placed>) {
                 );
             }
         }
-        Piece::Hatch => hatches(&mut put, length, depth, height, middle, along, outward),
+        Piece::Hatch => hatches(&mut put, length, depth, height, plan),
     }
 }
 
 /// A long piece as so many bays of its made length along it, each drawn to its share; `size`
 /// is its length, depth and height.
-#[allow(clippy::too_many_arguments)]
-fn bays(
-    put: &mut Putter,
-    part: &'static str,
-    made: GVec3,
-    size: [f32; 3],
-    middle: Vec2,
-    along: Vec2,
-    outward: Vec2,
-    lift: f64,
-) {
+fn bays(put: &mut Putter, part: &'static str, made: GVec3, size: [f32; 3], plan: Plan, lift: f64) {
+    let Plan {
+        middle,
+        along,
+        outward,
+    } = plan;
     let [length, depth, height] = size;
     let count = ((length / made.x).round() as i32).max(1);
     let bay = length / count as f32;
@@ -270,15 +272,12 @@ fn bays(
 }
 
 /// A hatch's coaming under its tarpaulin inside its box by CLEAT_OUT, and its cleats round it.
-fn hatches(
-    put: &mut Putter,
-    length: f32,
-    depth: f32,
-    height: f32,
-    middle: Vec2,
-    along: Vec2,
-    outward: Vec2,
-) {
+fn hatches(put: &mut Putter, length: f32, depth: f32, height: f32, plan: Plan) {
+    let Plan {
+        middle,
+        along,
+        outward,
+    } = plan;
     let inner = (length - 2.0 * CLEAT_OUT).max(0.1);
     let wide = (depth - 2.0 * CLEAT_OUT).max(0.1);
 

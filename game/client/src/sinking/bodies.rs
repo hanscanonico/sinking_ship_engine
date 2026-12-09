@@ -5,7 +5,8 @@
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
-use drawing::{axes, funnel_dressing, ship_drawing, MeshBuilder, ShipPaint};
+use drawing::ship_drawing::{self, BodyScope};
+use drawing::{axes, funnel_dressing, MeshBuilder, ShipPaint};
 use sim::ship_blocker::ShipBlocker;
 
 /// One piece of her body: its number and its faces (an indoor builder in it).
@@ -59,11 +60,13 @@ impl Bodies {
             .map(|(piece, layout)| {
                 let work = Bodywork::of(
                     layout,
-                    Some(&plan.apart[piece]),
-                    says.stairs,
-                    says.boats,
-                    says.vents,
-                    says.furnished(layout).as_ref(),
+                    BodyScope {
+                        apart: Some(&plan.apart[piece]),
+                        stairs: says.stairs,
+                        boats: says.boats,
+                        vents: says.vents,
+                        furnished: says.furnished(layout).as_ref(),
+                    },
                     None,
                     spread,
                 );

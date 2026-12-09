@@ -7,7 +7,7 @@ use crate::figure_look::{self, FigureLook};
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::figure_sway::{Around, Going, Sway};
-use crate::seat_charge::SeatCharge;
+use crate::seat_charge::{Charging, SeatCharge};
 use crate::seat_figure::{FigureClips, FigureFrame, SeatFigure};
 use crate::seat_place;
 use glam::{Mat4, Quat, Vec3};
@@ -125,6 +125,16 @@ impl Person {
     }
 }
 
+/// Where a figure stands: its feet at a place (in its piece's space or the world's), turned as
+/// it stands, crawling in a crawl space or not, the sea's face that far over a swimmer's feet.
+#[derive(Clone, Copy, Debug)]
+pub struct Footing {
+    pub feet: Vec3,
+    pub stands: Quat,
+    pub crawling: bool,
+    pub sea: f32,
+}
+
 /// Every seat's figure, and the staged ones.
 #[derive(Clone, Debug)]
 pub struct SeatFigures {
@@ -174,21 +184,22 @@ impl SeatFigures {
         person.hit_at = i32::MIN;
     }
 
-    /// A seat's figure with its feet at a place (in its piece's space or the world's), standing
-    /// as given, in the move its entry has: crawling in a crawl space, the sea's face that far
-    /// over a swimmer's feet; stood up in the world, looking about by what is round it.
-    #[allow(clippy::too_many_arguments)]
+    /// A seat's figure where `footing` has it, in the move its entry has; stood up in the world,
+    /// looking about by what is round it.
     pub fn show(
         &mut self,
         seat: usize,
-        feet: Vec3,
-        stands: Quat,
+        footing: Footing,
         entry: &Snapshot,
-        crawling: bool,
-        sea: f32,
         around: &Around,
         seconds: f32,
     ) -> FigureFrame {
+        let Footing {
+            feet,
+            stands,
+            crawling,
+            sea,
+        } = footing;
         let velocity = field(entry, "vel").as_vec3();
         let speed = ((velocity.x * velocity.x) + (velocity.z * velocity.z)).sqrt() as f32;
         let mut figure_move = figure_moves::of(entry, speed as f64, crawling);
@@ -274,10 +285,12 @@ impl SeatFigures {
     pub fn charge(&mut self, seat: usize, parts: &PosedParts) {
         let person = &mut self.seats[seat];
         person.charge.show(
-            person.action,
-            person.charged,
-            person.fill,
-            person.moving,
+            Charging {
+                action: person.action,
+                charge: person.charged,
+                fill: person.fill,
+                moving: person.moving,
+            },
             person.seconds,
             &parts.points,
             parts.chest,
@@ -338,10 +351,12 @@ impl SeatFigures {
     pub fn charge_staged(&mut self, at: usize, parts: &PosedParts) {
         let person = &mut self.staged[at];
         person.charge.show(
-            person.action,
-            person.charged,
-            person.fill,
-            person.moving,
+            Charging {
+                action: person.action,
+                charge: person.charged,
+                fill: person.fill,
+                moving: person.moving,
+            },
             person.seconds,
             &parts.points,
             parts.chest,
@@ -371,11 +386,13 @@ mod tests {
         seat.body = PlayerBody::Airborne;
         let frame = figures.show(
             1,
-            Vec3::ZERO,
-            Quat::IDENTITY,
+            Footing {
+                feet: Vec3::ZERO,
+                stands: Quat::IDENTITY,
+                crawling: false,
+                sea: 1.0,
+            },
             &seat.to_dict(),
-            false,
-            1.0,
             &Around::default(),
             0.05,
         );
@@ -383,11 +400,13 @@ mod tests {
         seat.body = PlayerBody::Grounded;
         let frame = figures.show(
             1,
-            Vec3::ZERO,
-            Quat::IDENTITY,
+            Footing {
+                feet: Vec3::ZERO,
+                stands: Quat::IDENTITY,
+                crawling: false,
+                sea: 1.0,
+            },
             &seat.to_dict(),
-            false,
-            1.0,
             &Around::default(),
             0.05,
         );
@@ -395,11 +414,13 @@ mod tests {
         for _ in 0..10 {
             figures.show(
                 1,
-                Vec3::ZERO,
-                Quat::IDENTITY,
+                Footing {
+                    feet: Vec3::ZERO,
+                    stands: Quat::IDENTITY,
+                    crawling: false,
+                    sea: 1.0,
+                },
                 &seat.to_dict(),
-                false,
-                1.0,
                 &Around::default(),
                 0.05,
             );
@@ -407,11 +428,13 @@ mod tests {
 
         let frame = figures.show(
             1,
-            Vec3::ZERO,
-            Quat::IDENTITY,
+            Footing {
+                feet: Vec3::ZERO,
+                stands: Quat::IDENTITY,
+                crawling: false,
+                sea: 1.0,
+            },
             &seat.to_dict(),
-            false,
-            1.0,
             &Around::default(),
             0.05,
         );
@@ -430,11 +453,13 @@ mod tests {
         };
         let frame = figures.show(
             0,
-            Vec3::new(1.0, 0.0, 2.0),
-            Quat::IDENTITY,
+            Footing {
+                feet: Vec3::new(1.0, 0.0, 2.0),
+                stands: Quat::IDENTITY,
+                crawling: false,
+                sea: 1.0,
+            },
             &seat.to_dict(),
-            false,
-            1.0,
             &around,
             0.05,
         );
@@ -455,11 +480,13 @@ mod tests {
         let show = |figures: &mut SeatFigures, seat: &PlayerState| {
             figures.show(
                 0,
-                Vec3::ZERO,
-                Quat::IDENTITY,
+                Footing {
+                    feet: Vec3::ZERO,
+                    stands: Quat::IDENTITY,
+                    crawling: false,
+                    sea: 1.0,
+                },
                 &seat.to_dict(),
-                false,
-                1.0,
                 &Around::default(),
                 1.0 / 60.0,
             )
@@ -498,11 +525,13 @@ mod tests {
         for _ in 0..20 {
             figures.show(
                 0,
-                Vec3::ZERO,
-                Quat::IDENTITY,
+                Footing {
+                    feet: Vec3::ZERO,
+                    stands: Quat::IDENTITY,
+                    crawling: false,
+                    sea: 1.0,
+                },
                 &seat.to_dict(),
-                false,
-                1.0,
                 &Around::default(),
                 1.0 / 60.0,
             );

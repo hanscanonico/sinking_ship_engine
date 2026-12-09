@@ -3,6 +3,7 @@ name = "bots"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "The bots, ported from the Godot game's ai/, thinking in parallel each tick."
 
 [dependencies]
@@ -10,3 +11,6 @@ sim = { path = "../sim" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }
 # Her data beside a shipped executable, else this checkout's (`data_root`).
 shoal_paths = { path = "../../shoal/shoal_paths" }
+
+[lints]
+workspace = true

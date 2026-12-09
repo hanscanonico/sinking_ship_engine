@@ -52,28 +52,14 @@ pub fn slerp(from: Vec3, to: Vec3, share: f32) -> Vec3 {
 }
 
 impl ArmPose {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        left_hand: Vec3,
-        right_hand: Vec3,
-        left_fingers: Vec3,
-        right_fingers: Vec3,
-        left_palm: Vec3,
-        right_palm: Vec3,
-        left_fist: f32,
-        right_fist: f32,
-        spread: f32,
-    ) -> ArmPose {
+    /// The pose with its fingers' and palms' ways made unit (Unity's constructor).
+    pub fn normalized(self) -> ArmPose {
         ArmPose {
-            left_hand,
-            right_hand,
-            left_fingers: normalized(left_fingers),
-            right_fingers: normalized(right_fingers),
-            left_palm: normalized(left_palm),
-            right_palm: normalized(right_palm),
-            left_fist,
-            right_fist,
-            spread,
+            left_fingers: normalized(self.left_fingers),
+            right_fingers: normalized(self.right_fingers),
+            left_palm: normalized(self.left_palm),
+            right_palm: normalized(self.right_palm),
+            ..self
         }
     }
 
@@ -86,34 +72,36 @@ impl ArmPose {
         fist: f32,
         spread: f32,
     ) -> ArmPose {
-        ArmPose::new(
+        ArmPose {
             left_hand,
-            mirror(left_hand),
+            right_hand: mirror(left_hand),
             left_fingers,
-            mirror(left_fingers),
+            right_fingers: mirror(left_fingers),
             left_palm,
-            mirror(left_palm),
-            fist,
-            fist,
+            right_palm: mirror(left_palm),
+            left_fist: fist,
+            right_fist: fist,
             spread,
-        )
+        }
+        .normalized()
     }
 
     /// The way from one pose to another, a share of it: what is drawn while one move gives way
     /// to the next.
     pub fn lerp(from: &ArmPose, to: &ArmPose, share: f32) -> ArmPose {
         let s = share.clamp(0.0, 1.0);
-        ArmPose::new(
-            from.left_hand.lerp(to.left_hand, s),
-            from.right_hand.lerp(to.right_hand, s),
-            slerp(from.left_fingers, to.left_fingers, s),
-            slerp(from.right_fingers, to.right_fingers, s),
-            slerp(from.left_palm, to.left_palm, s),
-            slerp(from.right_palm, to.right_palm, s),
-            from.left_fist + (to.left_fist - from.left_fist) * s,
-            from.right_fist + (to.right_fist - from.right_fist) * s,
-            from.spread + (to.spread - from.spread) * s,
-        )
+        ArmPose {
+            left_hand: from.left_hand.lerp(to.left_hand, s),
+            right_hand: from.right_hand.lerp(to.right_hand, s),
+            left_fingers: slerp(from.left_fingers, to.left_fingers, s),
+            right_fingers: slerp(from.right_fingers, to.right_fingers, s),
+            left_palm: slerp(from.left_palm, to.left_palm, s),
+            right_palm: slerp(from.right_palm, to.right_palm, s),
+            left_fist: from.left_fist + (to.left_fist - from.left_fist) * s,
+            right_fist: from.right_fist + (to.right_fist - from.right_fist) * s,
+            spread: from.spread + (to.spread - from.spread) * s,
+        }
+        .normalized()
     }
 
     /// The way from one pose to another a share of it, the share free to pass 1 for the hands'

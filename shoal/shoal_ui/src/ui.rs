@@ -3,7 +3,7 @@
 
 use glam::Vec2;
 
-use crate::draw::{DrawList, ImageId, Painter};
+use crate::draw::{DrawList, ImageId, Painter, TurnedBox};
 use crate::font::Fonts;
 use crate::geom::{Color, Rect};
 use crate::glyphs::{Effect, GlyphCache, GlyphKey, SUBPIXEL_STEPS};
@@ -211,9 +211,11 @@ impl<'a> Ui<'a> {
     pub fn rect(&mut self, rect: Rect, color: Color, radius: f32) {
         let s = self.scale;
         self.painter.shape(
-            rect.center() * s,
-            Vec2::X,
-            rect.size() * 0.5 * s,
+            TurnedBox {
+                center: rect.center() * s,
+                axis: Vec2::X,
+                half: rect.size() * 0.5 * s,
+            },
             radius * s,
             0.0,
             color,
@@ -228,9 +230,11 @@ impl<'a> Ui<'a> {
         }
         let s = self.scale;
         self.painter.shape(
-            rect.center() * s,
-            Vec2::X,
-            rect.size() * 0.5 * s,
+            TurnedBox {
+                center: rect.center() * s,
+                axis: Vec2::X,
+                half: rect.size() * 0.5 * s,
+            },
             radius * s,
             width * s,
             color,
@@ -279,9 +283,11 @@ impl<'a> Ui<'a> {
         let axis = if len > 1e-6 { d / len } else { Vec2::X };
         let hw = width * s * 0.5;
         self.painter.shape(
-            (a + b) * 0.5,
-            axis,
-            Vec2::new(len * 0.5 + hw, hw),
+            TurnedBox {
+                center: (a + b) * 0.5,
+                axis,
+                half: Vec2::new(len * 0.5 + hw, hw),
+            },
             hw,
             0.0,
             color,
@@ -317,9 +323,11 @@ impl<'a> Ui<'a> {
     ) {
         let s = self.scale;
         self.painter.shape(
-            rect.center() * s,
-            Vec2::X,
-            rect.size() * 0.5 * s,
+            TurnedBox {
+                center: rect.center() * s,
+                axis: Vec2::X,
+                half: rect.size() * 0.5 * s,
+            },
             radius * s,
             0.0,
             tint,

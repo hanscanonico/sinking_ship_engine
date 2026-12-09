@@ -69,17 +69,18 @@ pub(crate) const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
 /// knuckles. The two are deliberately not mirrors: the left a little ahead, the right nearer,
 /// higher, turned more and held a shade less tight.
 fn rest() -> ArmPose {
-    ArmPose::new(
-        Vec3::new(-0.16, -0.21, 0.41),
-        Vec3::new(0.155, -0.20, 0.39),
-        Vec3::new(-0.12, 0.8, 0.6),
-        Vec3::new(0.09, 0.8, 0.58),
-        Vec3::new(0.83, -0.41, 0.39),
-        Vec3::new(-0.86, -0.36, 0.36),
-        1.0,
-        0.96,
-        0.0,
-    )
+    ArmPose {
+        left_hand: Vec3::new(-0.16, -0.21, 0.41),
+        right_hand: Vec3::new(0.155, -0.20, 0.39),
+        left_fingers: Vec3::new(-0.12, 0.8, 0.6),
+        right_fingers: Vec3::new(0.09, 0.8, 0.58),
+        left_palm: Vec3::new(0.83, -0.41, 0.39),
+        right_palm: Vec3::new(-0.86, -0.36, 0.36),
+        left_fist: 1.0,
+        right_fist: 0.96,
+        spread: 0.0,
+    }
+    .normalized()
 }
 
 fn spreading() -> ArmPose {
@@ -133,17 +134,18 @@ fn guard() -> ArmPose {
 }
 
 fn knocked() -> ArmPose {
-    ArmPose::new(
-        Vec3::new(-0.36, -0.50, 0.02),
-        Vec3::new(0.30, -0.12, 0.36),
-        Vec3::new(-0.6, -0.2, -0.3),
-        Vec3::new(1.0, 0.6, 0.4),
-        Vec3::new(1.0, 0.0, 0.0),
-        Vec3::new(-0.3, -1.0, 0.0),
-        1.0,
-        1.0,
-        0.0,
-    )
+    ArmPose {
+        left_hand: Vec3::new(-0.36, -0.50, 0.02),
+        right_hand: Vec3::new(0.30, -0.12, 0.36),
+        left_fingers: Vec3::new(-0.6, -0.2, -0.3),
+        right_fingers: Vec3::new(1.0, 0.6, 0.4),
+        left_palm: Vec3::new(1.0, 0.0, 0.0),
+        right_palm: Vec3::new(-0.3, -1.0, 0.0),
+        left_fist: 1.0,
+        right_fist: 1.0,
+        spread: 0.0,
+    }
+    .normalized()
 }
 
 fn stroke_out() -> ArmPose {
@@ -167,17 +169,18 @@ fn stroke_apart() -> ArmPose {
 }
 
 fn hauling() -> ArmPose {
-    ArmPose::new(
-        Vec3::new(-0.13, -0.20, 0.33),
-        Vec3::new(0.16, 0.06, 0.39),
-        Vec3::new(0.0, 1.0, 0.4),
-        Vec3::new(0.0, 1.0, 0.2),
-        Vec3::new(0.2, 0.0, 1.0),
-        Vec3::new(-0.2, 0.0, 1.0),
-        1.0,
-        1.0,
-        0.0,
-    )
+    ArmPose {
+        left_hand: Vec3::new(-0.13, -0.20, 0.33),
+        right_hand: Vec3::new(0.16, 0.06, 0.39),
+        left_fingers: Vec3::new(0.0, 1.0, 0.4),
+        right_fingers: Vec3::new(0.0, 1.0, 0.2),
+        left_palm: Vec3::new(0.2, 0.0, 1.0),
+        right_palm: Vec3::new(-0.2, 0.0, 1.0),
+        left_fist: 1.0,
+        right_fist: 1.0,
+        spread: 0.0,
+    }
+    .normalized()
 }
 
 /// The share of their size the arms are drawn at in a move, inside her or out, with the eye so

@@ -137,6 +137,20 @@ pub const RAIL_PROFILE: [Vec2; 6] = [
 ];
 const RAIL_ANCHOR: Vec2 = Vec2::ZERO;
 
+/// A moulding's section: its profile (out of the wall, up it) and the point its facets face
+/// away from.
+#[derive(Clone, Copy)]
+pub(crate) struct Section<'p> {
+    pub profile: &'p [Vec2],
+    pub anchor: Vec2,
+}
+
+/// A dado rail's section.
+const RAIL: Section<'static> = Section {
+    profile: &RAIL_PROFILE,
+    anchor: RAIL_ANCHOR,
+};
+
 fn max4(a: f32, b: f32, c: f32, d: f32) -> f32 {
     a.max(b).max(c.max(d))
 }
@@ -481,24 +495,23 @@ impl MeshBuilder {
         let rail_fn = self.dado_rail.clone().expect("dado rail");
         let probe = (a + b + c + d) * 0.25 + facing.normalize_or_zero() * PROBE;
         if let Some(rail) = rail_fn(probe, paint) {
-            self.moulding(rail, from, to, facing, &RAIL_PROFILE, RAIL_ANCHOR, true);
+            self.moulding(rail, from, to, facing, RAIL, true);
         }
     }
 
-    /// A moulding run along a wall between two points: its profile (out of the wall, up it)
-    /// swept between them, each facet facing away from the anchor, its ends fanned shut from the
-    /// anchor when capped. Never cut at a dado itself.
-    #[allow(clippy::too_many_arguments)]
+    /// A moulding run along a wall between two points: its section's profile swept between them,
+    /// each facet facing away from the anchor, its ends fanned shut from the anchor when capped.
+    /// Never cut at a dado itself.
     pub(crate) fn moulding(
         &mut self,
         paint: usize,
         from: Vec3,
         to: Vec3,
         outward: Vec3,
-        profile: &[Vec2],
-        anchor: Vec2,
+        section: Section,
         capped: bool,
     ) {
+        let Section { profile, anchor } = section;
         let along = to - from;
         if along.length_squared() < 1e-8 {
             return;
@@ -683,23 +696,14 @@ impl MeshBuilder {
         self.dado = saved;
         let rail = self.dado_rail.clone().and_then(|f| f(probe, paint));
         if let Some(rail) = rail {
-            self.moulding(rail, ab, ac, normal, &RAIL_PROFILE, RAIL_ANCHOR, false);
+            self.moulding(rail, ab, ac, normal, RAIL, false);
         }
         true
     }
 
     /// A quad seen from both sides, each in its own paint.
-    #[allow(clippy::too_many_arguments)]
-    pub fn sheet(
-        &mut self,
-        front: usize,
-        back: usize,
-        a: Vec3,
-        b: Vec3,
-        c: Vec3,
-        d: Vec3,
-        facing: Vec3,
-    ) {
+    pub fn sheet(&mut self, front: usize, back: usize, corners: [Vec3; 4], facing: Vec3) {
+        let [a, b, c, d] = corners;
         self.quad(front, a, b, c, d, facing);
         self.with_outdoors(false, |mesh| mesh.quad(back, a, b, c, d, -facing));
     }
@@ -1282,7 +1286,7 @@ mod tests {
         b.indoors = Some(Arc::new(|p: Vec3| p.y > 0.0));
         b.coat = Some(Arc::new(|_, _, _, _| 2));
         // A floor at 0 looking up into the room: indoors, in its coat. Its underside: out.
-        b.sheet(0, 1, Vec3::ZERO, Vec3::X, far, Vec3::Z, Vec3::Y);
+        b.sheet(0, 1, [Vec3::ZERO, Vec3::X, far, Vec3::Z], Vec3::Y);
         let indoor = b.indoor.as_ref().unwrap();
         assert_eq!(indoor.counts(), (4, 2));
         assert_eq!(indoor.triangles[2].len(), 6);

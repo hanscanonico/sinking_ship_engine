@@ -12,7 +12,7 @@ use drawing::paint::ShipPaint;
 use drawing::room_kind::RoomKind;
 use drawing::room_lining::{self, RoomLining};
 use drawing::room_sides;
-use drawing::ship_drawing::{self, PAINTS};
+use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use glam::{Vec2, Vec3};
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
@@ -46,8 +46,7 @@ fn no_beam_hangs_where_a_body_stands() {
             &mut linings,
             &cells(&layout),
             None,
-            0,
-            usize::MAX,
+            0..usize::MAX,
             None,
             None,
         );
@@ -77,8 +76,7 @@ fn each_room_beams_its_deckhead_as_its_kind_is_made() {
         &mut linings,
         &cells(&layout),
         None,
-        0,
-        usize::MAX,
+        0..usize::MAX,
         None,
         None,
     );
@@ -131,8 +129,7 @@ fn a_cornice_runs_along_a_fine_rooms_walls_at_its_deckhead() {
         &cells,
         Some(&*indoors),
         None,
-        0,
-        usize::MAX,
+        0..usize::MAX,
         None,
     );
     let smoking = room(&layout, "first-class smoking room");
@@ -201,7 +198,13 @@ fn her_shell_is_panelled_to_the_dado_where_it_is_a_rooms_wall() {
     let layout = common::ship("steamer");
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(
-        &layout, &mut open, None, true, false, false, None, None, None, None, None,
+        &layout,
+        &mut open,
+        BodyScope::NO_KIT,
+        None,
+        None,
+        None,
+        None,
     );
     let indoor = open.indoor.take().unwrap();
     let (vertices, paints) = indoor.to_mesh();

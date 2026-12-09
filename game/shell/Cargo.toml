@@ -3,6 +3,7 @@ name = "shell"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Last One Dry's shell, engine-free: the HUD's words, the menus' choices, the session and the language, as data the client draws (the Unity game's MatchHud, HudText, the menus, GameSettings, SessionTally, Language and the rest)."
 
 [dependencies]
@@ -13,3 +14,6 @@ serde_json.workspace = true
 
 [dev-dependencies]
 bots = { path = "../bots" }
+
+[lints]
+workspace = true

@@ -158,8 +158,7 @@ pub fn placements<'a>(
                 space.room,
                 None,
                 SHELL,
-                Vec2::new(shell.x, shell.z),
-                shell.y,
+                footing(Vec2::new(shell.x, shell.z), shell.y),
                 Vec2::new(into.y, -into.x),
                 GVec3::new(stub / SHELL_MADE, scale, scale),
             );
@@ -169,8 +168,7 @@ pub fn placements<'a>(
                 space.room,
                 None,
                 FRONT,
-                Vec2::new(foot.x, foot.z),
-                foot.y,
+                footing(Vec2::new(foot.x, foot.z), foot.y),
                 into,
                 GVec3::ONE * scale,
             );
@@ -211,8 +209,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                     room,
                     index,
                     ENGINE_BAY,
-                    spot,
-                    machine.bottom,
+                    footing(spot, machine.bottom),
                     facing,
                     GVec3::new(bay, breadth, height) / BAY_BOX,
                 );
@@ -227,8 +224,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                 room,
                 index,
                 CONTROLS,
-                after,
-                machine.bottom + (height * CASE_SHARE) as f64,
+                footing(after, machine.bottom + (height * CASE_SHARE) as f64),
                 -along,
                 GVec3::ONE * size,
             );
@@ -238,8 +234,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
             room,
             index,
             CONDENSER,
-            middle,
-            machine.bottom,
+            footing(middle, machine.bottom),
             facing,
             GVec3::new(length, breadth, height) / CONDENSER_BOX,
         ),
@@ -250,8 +245,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                 room,
                 index,
                 TURBINE,
-                middle,
-                machine.bottom,
+                footing(middle, machine.bottom),
                 Vec2::new(0.0, -1.0),
                 GVec3::new(area.size.x as f32, area.size.y as f32, height) / TURBINE_BOX,
             );
@@ -261,8 +255,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
             room,
             index,
             AUXILIARY,
-            middle,
-            machine.bottom,
+            footing(middle, machine.bottom),
             facing,
             GVec3::new(length, breadth, height) / AUXILIARY_BOX,
         ),
@@ -274,8 +267,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                 room,
                 index,
                 SHELL,
-                middle,
-                machine.bottom,
+                footing(middle, machine.bottom),
                 facing,
                 scale,
             );
@@ -285,8 +277,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                     room,
                     index,
                     UPTAKE,
-                    middle,
-                    machine.bottom + shell as f64,
+                    footing(middle, machine.bottom + shell as f64),
                     facing,
                     GVec3::new(length, breadth, height - shell) / UPTAKE_BOX,
                 );
@@ -298,8 +289,7 @@ fn machine<'a>(found: &Found<'a>, placed: &mut Vec<Placed<'a>>) {
                     room,
                     index,
                     FRONT,
-                    at,
-                    machine.bottom,
+                    footing(at, machine.bottom),
                     end,
                     GVec3::new(breadth / SHELL_BOX.y, scale.x, shell / SHELL_BOX.z),
                 );
@@ -348,8 +338,7 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
                     room,
                     None,
                     GAUGE_BOARD,
-                    Vec2::new(at.x, at.z),
-                    at.y,
+                    footing(Vec2::new(at.x, at.z), at.y),
                     inward,
                     GVec3::ONE,
                 );
@@ -361,8 +350,7 @@ fn walls<'a>(layout: &ShipLayout, space: &machinery::Space<'a>, placed: &mut Vec
                     room,
                     None,
                     BUCKETS,
-                    Vec2::new(at.x, at.z),
-                    at.y,
+                    footing(Vec2::new(at.x, at.z), at.y),
                     inward,
                     GVec3::ONE,
                 );
@@ -394,8 +382,7 @@ fn pipe<'a>(
             room,
             None,
             SIDE_PIPE,
-            Vec2::new(at.x, at.z),
-            at.y,
+            footing(Vec2::new(at.x, at.z), at.y),
             inward,
             GVec3::new(each as f32, 1.0, 1.0),
         );
@@ -406,8 +393,7 @@ fn pipe<'a>(
                 room,
                 None,
                 FLANGE,
-                Vec2::new(joint.x, joint.z),
-                joint.y,
+                footing(Vec2::new(joint.x, joint.z), joint.y),
                 inward,
                 GVec3::ONE,
             );
@@ -422,8 +408,7 @@ fn pipe<'a>(
             room,
             None,
             BRACKET,
-            Vec2::new(at.x, at.z),
-            at.y,
+            footing(Vec2::new(at.x, at.z), at.y),
             inward,
             GVec3::ONE,
         );
@@ -456,8 +441,7 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
                 room,
                 None,
                 COAL,
-                Vec2::new(at.x, at.z),
-                at.y,
+                footing(Vec2::new(at.x, at.z), at.y),
                 inward,
                 GVec3::new(wide / COAL_TILE as f32, 1.0, high / COAL_TILE as f32),
             );
@@ -477,8 +461,7 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
                 room,
                 None,
                 TOOLS,
-                Vec2::new(at.x, at.z),
-                at.y,
+                footing(Vec2::new(at.x, at.z), at.y),
                 inward,
                 GVec3::ONE,
             );
@@ -488,27 +471,29 @@ fn coal_face<'a>(placed: &mut Vec<Placed<'a>>, room: &'a ShipRoom, side: &Side) 
     }
 }
 
-/// A part set down at a point of her plan and a height, its front facing a way of her plan,
-/// scaled along its own axes.
-#[allow(clippy::too_many_arguments)]
+/// A part set down at a foot (`footing`), its front facing a way of her plan, scaled along its own
+/// axes.
 fn put<'a>(
     placed: &mut Vec<Placed<'a>>,
     room: &'a ShipRoom,
     blocker: Option<usize>,
     part: &'static str,
-    at: Vec2,
-    bottom: f64,
+    foot: GVec3,
     facing: Vec2,
     scale: GVec3,
 ) {
     let across = Vec2::new(-facing.y, facing.x);
-    let foot = crate::axes::point_of(at.x, bottom, at.y);
     placed.push(Placed {
         part,
         place: stand_scaled(foot, way(across), way(facing), GVec3::Y, scale),
         room,
         blocker,
     });
+}
+
+/// A point of her plan at a height, in the engine's axes.
+fn footing(at: Vec2, bottom: f64) -> GVec3 {
+    crate::axes::point_of(at.x, bottom, at.y)
 }
 
 /// Coats a front's fire is set down without (FurnaceFires burns it).

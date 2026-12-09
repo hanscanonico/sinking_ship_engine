@@ -8,7 +8,7 @@
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
     ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
-    ./play check              what CI runs: fmt check, clippy, tests (ci profile), quick soak
+    ./play check              what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments
 
   Anything after goes to the game: ./play now --ship NAME --seats 8 --seed 7
 #>
@@ -98,6 +98,10 @@ switch ($What) {
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
         }
         python tools/check_gltf.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python tools/test_comment_blocks.py
+        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        python tools/comment_blocks.py
         exit $LASTEXITCODE
     }
     { $_ -in "help", "-h", "--help" } { Get-Content $PSCommandPath -TotalCount 13 | Select-Object -Skip 1 }

@@ -95,7 +95,6 @@ impl Eye {
 /// Where a seat's eye stands: over its feet (in its piece's space, placed in the world) in a
 /// frame of hers, along a yaw in that frame's floors and a pitch above the horizon, held off a
 /// wall when surfaces and pose are given (`eye_hold`). The eye in the world and in piece space.
-#[allow(clippy::too_many_arguments)]
 pub fn look(
     piece: &PiecePlace,
     up: i32,

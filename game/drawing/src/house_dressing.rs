@@ -746,11 +746,7 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
         );
         door_fittings::wooden(
             fittings,
-            from,
-            to,
-            across,
-            outward,
-            GVec3::Y,
+            [from, to, across, outward, GVec3::Y],
             DOOR_WIDE as f32,
             DOOR_HIGH as f32,
             false,

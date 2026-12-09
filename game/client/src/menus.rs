@@ -677,8 +677,7 @@ fn control_row(
                     setting_id(*setting),
                     bar.inset_xy(12.0, 0.0),
                     &mut v,
-                    *low,
-                    *high,
+                    *low..=*high,
                     step,
                     &look.slider(),
                 )

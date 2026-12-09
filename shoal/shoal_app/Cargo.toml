@@ -3,6 +3,7 @@ name = "shoal_app"
 version = "0.1.0"
 edition.workspace = true
 license.workspace = true
+rust-version.workspace = true
 description = "Window, input, the fixed-step game loop and frame timing."
 
 [dependencies]
@@ -10,3 +11,6 @@ wgpu.workspace = true
 winit.workspace = true
 pollster.workspace = true
 shoal_render = { path = "../shoal_render" }
+
+[lints]
+workspace = true

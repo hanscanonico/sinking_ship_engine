@@ -390,7 +390,17 @@ impl Audio {
                     above_sea: eye.y - readings::EYE_HEIGHT as f32,
                     ..Surroundings::default()
                 };
-                menu.update(ctl, clips, kit, dt, around, &[], None);
+                menu.update(
+                    ctl,
+                    clips,
+                    kit,
+                    dt,
+                    sound::Heard {
+                        surroundings: around,
+                        aboard: &[],
+                        sought: None,
+                    },
+                );
             }
         }
         self.out.update();
@@ -555,7 +565,17 @@ impl MatchAudio {
                 .sought
                 .map(|(bonus, on, distance)| (place(bonus.at, on), distance));
         }
-        sound.update(ctl, clips, kit, dt, surroundings, &aboard, sought);
+        sound.update(
+            ctl,
+            clips,
+            kit,
+            dt,
+            sound::Heard {
+                surroundings,
+                aboard: &aboard,
+                sought,
+            },
+        );
     }
 }
 

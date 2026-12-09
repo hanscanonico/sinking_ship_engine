@@ -8,7 +8,7 @@ use drawing::hull_shape::HullShape;
 use drawing::mesh_builder::{self, MeshBuilder};
 use drawing::paint::ShipPaint;
 use drawing::room_walls;
-use drawing::ship_drawing::{self, PAINTS};
+use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use drawing::stair_fittings;
 use glam::{Vec2, Vec3};
 use sim::basis::Basis;
@@ -23,9 +23,7 @@ use std::sync::Arc;
 /// Her body drawn whole into a builder, and the indoor builder it sorted into.
 fn drawn(layout: &Arc<ShipLayout>) -> (MeshBuilder, MeshBuilder) {
     let mut open = MeshBuilder::new(PAINTS);
-    ship_drawing::body(
-        layout, &mut open, None, true, false, false, None, None, None, None, None,
-    );
+    ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
     let indoor = open
         .indoor
         .take()

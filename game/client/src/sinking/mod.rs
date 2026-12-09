@@ -14,7 +14,7 @@ pub mod water_look;
 #[cfg(test)]
 mod tests;
 
-use crate::match_loop::Seen;
+use crate::match_loop::{Between, Seen};
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
 use drawing::iceberg::Iceberg;
@@ -214,18 +214,16 @@ impl SinkingView {
 
     /// A frame: her sinking as drawn `alpha` of the way from `then` to `now`, seen from `eye`; its
     /// meshes added to `out`, her fires to `lights`, the particles to `sprites`.
-    #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
         r: &mut Renderer,
-        then: &Seen,
-        now: &Seen,
-        alpha: f64,
+        between: Between,
         eye: Eye,
         out: &mut Vec<DrawItem>,
         lights: &mut Vec<LocalLight>,
         sprites: &mut Vec<Sprite>,
     ) {
+        let Between { then, now, alpha } = between;
         let t0 = std::time::Instant::now();
         // Her water's ripples run on the match's clock, so a moment of it always shows the same.
         let tick = then.tick as f64 + alpha * (now.tick - then.tick) as f64;

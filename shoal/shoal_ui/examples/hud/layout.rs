@@ -216,7 +216,7 @@ pub fn menu(ui: &mut Ui, f: &DemoFonts, s: &mut MenuState, image: Option<ImageId
         let (label, rest) = row.split_left(200.0);
         let (bar, number) = rest.split_left(rest.w - 64.0);
         ui.text_in(label, name, &body.color(PAPER.fade(0.65)), VAlign::Middle);
-        ui.slider(id, bar.inset_xy(12.0, 0.0), value, 0.0, 1.0, 0.05, &slider);
+        ui.slider(id, bar.inset_xy(12.0, 0.0), value, 0.0..=1.0, 0.05, &slider);
         ui.text_in(
             number,
             &format!("{:.0}%", *value * 100.0),

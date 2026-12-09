@@ -22,6 +22,29 @@ edition = "2021"
 license = "MIT"
 rust-version = "1.100.1"
 
+# Every member's (`[lints] workspace = true`), held at -D warnings by CI; a crate's own stricter
+# rules stay in its root (`missing_docs`) or its clippy.toml (game/sim's determinism).
+[workspace.lints.rust]
+unsafe_op_in_unsafe_fn = "warn"
+unused_lifetimes = "warn"
+redundant_lifetimes = "warn"
+unused_macro_rules = "warn"
+explicit_outlives_requirements = "warn"
+unused_extern_crates = "warn"
+unused_import_braces = "warn"
+meta_variable_misuse = "warn"
+
+[workspace.lints.clippy]
+# Every unsafe block says why it is sound (`// SAFETY:`).
+undocumented_unsafe_blocks = "warn"
+dbg_macro = "warn"
+todo = "warn"
+unimplemented = "warn"
+implicit_clone = "warn"
+inefficient_to_string = "warn"
+flat_map_option = "warn"
+verbose_file_reads = "warn"
+
 [workspace.dependencies]
 log = "0.4"
 glam = { version = "0.34", features = ["bytemuck"] }

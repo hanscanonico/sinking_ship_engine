@@ -115,6 +115,16 @@ pub(crate) fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
     keys[keys.len() - 1].1
 }
 
+/// A seat as its charge is drawn: its action, a charge held so many ticks, how full the charge
+/// is (0…1), and going at a share of a charge's walk.
+#[derive(Clone, Copy, Debug)]
+pub struct Charging {
+    pub action: PlayerAction,
+    pub charge: i32,
+    pub fill: f32,
+    pub moving: f32,
+}
+
 /// The charge drawn on one person.
 #[derive(Clone, Debug)]
 pub struct SeatCharge {
@@ -200,20 +210,16 @@ impl SeatCharge {
         self.random.share()
     }
 
-    /// Shows a seat in an action, a charge held so many ticks, going at a share of a charge's
-    /// walk, so many seconds after the last frame: the hands' glow (a share on its own arms),
-    /// sparks off `points` (fists; shoulders too but on its own arms) and lines behind `chest`.
-    #[allow(clippy::too_many_arguments)]
-    pub fn show(
-        &mut self,
-        action: PlayerAction,
-        charge: i32,
-        fill: f32,
-        moving: f32,
-        seconds: f32,
-        points: &[Vec3],
-        chest: Option<Vec3>,
-    ) {
+    /// Shows a seat charging as `charging` says, so many seconds after the last frame: the hands'
+    /// glow (a share on its own arms), sparks off `points` (fists; shoulders too but on its own
+    /// arms) and lines behind `chest`.
+    pub fn show(&mut self, charging: Charging, seconds: f32, points: &[Vec3], chest: Option<Vec3>) {
+        let Charging {
+            action,
+            charge,
+            fill,
+            moving,
+        } = charging;
         if action != self.action {
             self.action = action;
             self.since = 0.0;
@@ -452,39 +458,47 @@ mod tests {
     fn the_hands_glow_as_a_shove_comes_and_cool_after() {
         let mut charge = SeatCharge::new(false, 1);
         charge.show(
-            PlayerAction::Windup,
-            0,
-            0.0,
-            0.0,
+            Charging {
+                action: PlayerAction::Windup,
+                charge: 0,
+                fill: 0.0,
+                moving: 0.0,
+            },
             0.016,
             &[Vec3::ZERO],
             None,
         );
         assert!((charge.hands_glow() - charge_look::WINDUP_GLOW).abs() < 1e-6);
         charge.show(
-            PlayerAction::Active,
-            0,
-            0.0,
-            0.0,
+            Charging {
+                action: PlayerAction::Active,
+                charge: 0,
+                fill: 0.0,
+                moving: 0.0,
+            },
             0.016,
             &[Vec3::ZERO],
             None,
         );
         assert_eq!(charge.hands_glow(), 1.0);
         charge.show(
-            PlayerAction::Recovery,
-            0,
-            0.0,
-            0.0,
+            Charging {
+                action: PlayerAction::Recovery,
+                charge: 0,
+                fill: 0.0,
+                moving: 0.0,
+            },
             0.016,
             &[Vec3::ZERO],
             None,
         );
         charge.show(
-            PlayerAction::Recovery,
-            0,
-            0.0,
-            0.0,
+            Charging {
+                action: PlayerAction::Recovery,
+                charge: 0,
+                fill: 0.0,
+                moving: 0.0,
+            },
             0.2,
             &[Vec3::ZERO],
             None,
@@ -500,15 +514,27 @@ mod tests {
         let mut own = SeatCharge::new(true, 3);
         for _ in 0..30 {
             charge.show(
-                PlayerAction::Charge,
-                20,
-                1.0,
-                1.0,
+                Charging {
+                    action: PlayerAction::Charge,
+                    charge: 20,
+                    fill: 1.0,
+                    moving: 1.0,
+                },
                 1.0 / 60.0,
                 &fists,
                 Some(Vec3::Y),
             );
-            own.show(PlayerAction::Charge, 20, 1.0, 0.0, 1.0 / 60.0, &fists, None);
+            own.show(
+                Charging {
+                    action: PlayerAction::Charge,
+                    charge: 20,
+                    fill: 1.0,
+                    moving: 0.0,
+                },
+                1.0 / 60.0,
+                &fists,
+                None,
+            );
         }
 
         assert!(!charge.sparks.is_empty(), "sparks stream off it");
@@ -530,7 +556,17 @@ mod tests {
 
         // Let go, what has flown burns out.
         for _ in 0..60 {
-            charge.show(PlayerAction::Idle, 0, 0.0, 0.0, 1.0 / 60.0, &fists, None);
+            charge.show(
+                Charging {
+                    action: PlayerAction::Idle,
+                    charge: 0,
+                    fill: 0.0,
+                    moving: 0.0,
+                },
+                1.0 / 60.0,
+                &fists,
+                None,
+            );
         }
 
         assert!(charge.sparks.is_empty() && charge.lines.is_empty());

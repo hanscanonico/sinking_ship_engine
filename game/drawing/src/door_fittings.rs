@@ -261,7 +261,13 @@ pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end:
             let to = axes::point(doorway.point(doorway.to, face, doorway.sill));
             let inside = fittings.inside((from + to) * 0.5 + outward * 0.3 + up);
             if doorway.kind == Kind::Wood {
-                wooden(fittings, from, to, along, outward, up, width, door, inside);
+                wooden(
+                    fittings,
+                    [from, to, along, outward, up],
+                    width,
+                    door,
+                    inside,
+                );
             } else {
                 steel(
                     fittings,
@@ -428,18 +434,15 @@ fn steel(
     );
 }
 
-#[allow(clippy::too_many_arguments)]
+/// The wooden frame and sill: `ways` is from, to, along, outward and up, as `steel`'s.
 pub(crate) fn wooden(
     fittings: &mut Fittings,
-    from: GVec3,
-    to: GVec3,
-    along: GVec3,
-    outward: GVec3,
-    up: GVec3,
+    ways: [GVec3; 5],
     width: f32,
     door: f32,
     inside: bool,
 ) {
+    let [from, to, along, outward, up] = ways;
     let tall = GVec3::new(1.0, 1.0, door);
     let head = up * door;
     fittings.add(
