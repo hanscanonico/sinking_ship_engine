@@ -4,14 +4,16 @@
 # no `mod` into other files), so someone else's unstaged work never blocks a commit.
 # Installed by tools/hooks/install.sh.
 export PATH="$HOME/.cargo/bin:$PATH"
+# The edition rustfmt parses with: the workspace's, as `cargo fmt` would.
+edition=$(sed -n 's/^edition = "\(.*\)"/\1/p' "$(git rev-parse --show-toplevel)/Cargo.toml" | head -n 1)
 bad=""
 for f in $(git diff --cached --name-only --diff-filter=ACMR -- '*.rs' | grep -v '^vendor/'); do
     # `--check` on stdin exits 0 even on a diff: compare rustfmt's output instead.
     staged=$(git show ":$f")
-    formatted=$(printf '%s
-' "$staged" | rustfmt --edition 2021 --emit stdout 2>/dev/null)         && [ "$staged" = "$formatted" ] || bad="$bad $f"
+    formatted=$(printf '%s\n' "$staged" | rustfmt --edition "$edition" --emit stdout 2>/dev/null) &&
+        [ "$staged" = "$formatted" ] || bad="$bad $f"
 done
 [ -z "$bad" ] && exit 0
 echo "pre-commit: not rustfmt-clean:$bad" >&2
-echo "run: rustfmt --edition 2021$bad   (then stage the result)" >&2
+echo "run: rustfmt --edition $edition$bad   (then stage the result)" >&2
 exit 1

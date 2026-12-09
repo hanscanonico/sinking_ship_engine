@@ -7,8 +7,8 @@
     ./play test NAME|"CMDS"   a playtest: scripts/playtests/NAME.txt, or commands inline
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
-    ./play looks              the 16 baseline shots compared pixel by pixel
-    ./play check              cargo test + clippy, as CI would
+    ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
+    ./play check              what CI runs: fmt check, clippy, tests (ci profile), quick soak
 
   Anything after goes to the game: ./play now --ship NAME --seats 8 --seed 7
 #>
@@ -85,9 +85,19 @@ switch ($What) {
         exit $LASTEXITCODE
     }
     "check" {
-        cargo test --workspace
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        cargo clippy --workspace --all-targets -- -D warnings
+        # The steps of .github/workflows/ci.yml, in its order; the first to fail stops it.
+        $steps = @(
+            @("fmt", "--all", "--check"),
+            @("clippy", "--workspace", "--all-targets", "--", "-D", "warnings"),
+            @("test", "--workspace", "--profile", "ci"),
+            @("run", "--profile", "ci", "-p", "bots", "--example", "soak", "--", "--quick")
+        )
+        foreach ($step in $steps) {
+            Write-Host "== cargo $($step -join ' ')"
+            cargo @step
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        }
+        python tools/check_gltf.py
         exit $LASTEXITCODE
     }
     { $_ -in "help", "-h", "--help" } { Get-Content $PSCommandPath -TotalCount 13 | Select-Object -Skip 1 }

@@ -1,0 +1,31 @@
+#!/bin/sh
+# sh scripts/setup.sh [--no-bake]: readies a fresh clone on Linux, as scripts/setup.ps1 does on
+# Windows: the art (Git LFS), the pre-commit hook, the pinned Rust toolchain, Pillow, the bake.
+set -e
+cd "$(dirname "$0")/.."
+export PATH="$HOME/.cargo/bin:$PATH"
+
+echo "== the art (Git LFS, ~220 MB)"
+git lfs install --local
+git lfs pull
+
+echo "== the pre-commit hook (rustfmt on staged Rust files)"
+sh tools/hooks/install.sh
+
+echo "== the Rust toolchain (rust-toolchain.toml)"
+command -v rustup >/dev/null || { echo "setup: install rustup first: https://rustup.rs" >&2; exit 1; }
+rustup toolchain install
+
+# The audio backend (cpal) links ALSA.
+pkg-config --exists alsa 2>/dev/null ||
+    echo "setup: ALSA's headers are missing: sudo apt-get install libasound2-dev (or your distribution's)" >&2
+
+echo "== the Python tools' packages (tools/requirements.txt)"
+python3 -m pip install --user --quiet -r tools/requirements.txt ||
+    echo "setup: pip refused: install Pillow with your distribution's packages (python3-pil)" >&2
+
+if [ "$1" != "--no-bake" ]; then
+    echo "== the asset cache (cargo run --release -p last_one_dry -- --bake)"
+    cargo run --release -p last_one_dry -- --bake
+fi
+echo "setup: done. cargo run --release -p last_one_dry to play."
