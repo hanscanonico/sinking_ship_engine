@@ -550,8 +550,7 @@ fn along(inner: Rect2, from: Vec2) -> Vec<Vec2> {
 /// A fixed jag (-1…1) for a tooth: alternating, uneven.
 pub fn jag(index: i32) -> f64 {
     let sign = if index % 2 == 0 { 1.0 } else { -1.0 };
-    let noise = (index as f64 * 12.9898).sin() * 43758.5453;
-    sign * (0.45 + (0.55 * (noise - noise.floor())))
+    sign * (0.45 + (0.55 * crate::maths::unit(2, index as i64)))
 }
 
 fn moved(by: Vec3) -> Transform3D {

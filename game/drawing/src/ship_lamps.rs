@@ -234,9 +234,7 @@ pub fn glow(now: Power, was: Power, since: f64, clock: f64) -> Power {
     }
 
     let moment = (clock * FLICKER_RATE).floor();
-    let mut roll = ((moment * 12.9898) + 78.233).sin() * 43758.5453;
-    roll -= roll.floor();
-    if roll > since / FAILING {
+    if crate::maths::unit(4, moment as i64) > since / FAILING {
         was
     } else {
         now

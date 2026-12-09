@@ -124,7 +124,5 @@ pub fn burning(pose: &ShipPose, grate: Vec3) -> f64 {
 /// same moment every time (ShipLamp.flame).
 pub fn flame(clock: f64) -> f64 {
     let moment = (clock * RATE).floor();
-    let mut roll = ((moment * 78.233) + 12.9898).sin() * 43758.5453;
-    roll -= roll.floor();
-    1.0 - (WAVER * roll)
+    1.0 - (WAVER * crate::maths::unit(3, moment as i64))
 }

@@ -48,6 +48,18 @@ impl Draws {
     }
 }
 
+/// A number in [0, 1) from an index of a stream, the same on every machine (splitmix64's
+/// finaliser, where a sine's last digits hung on the platform's `sin`).
+pub fn unit(stream: u32, index: i64) -> f64 {
+    let mut mixed = (index as u64)
+        ^ (stream as u64).wrapping_mul(0xD6E8_FEB8_6659_FD93)
+        ^ 0x9E37_79B9_7F4A_7C15;
+    mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
+    mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
+    mixed ^= mixed >> 31;
+    (mixed >> 11) as f64 / (1u64 << 53) as f64
+}
+
 /// A 32-bit hash of a few numbers (FNV-1a over their bits).
 pub fn fnv1a(values: &[u64]) -> u32 {
     let mut hash: u32 = 0x811c_9dc5;
@@ -133,6 +145,23 @@ pub fn lerp_colour(from: Vec4, to: Vec4, share: f32) -> Vec4 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_unit_is_under_one_and_even() {
+        for stream in 0..4 {
+            let units: Vec<f64> = (-500..500).map(|index| unit(stream, index)).collect();
+            assert!(units.iter().all(|u| (0.0..1.0).contains(u)));
+            for tenth in 0..10 {
+                let low = tenth as f64 / 10.0;
+                let within = units
+                    .iter()
+                    .filter(|&&u| (low..low + 0.1).contains(&u))
+                    .count();
+                assert!((70..130).contains(&within), "{stream}: {within} in {low}");
+            }
+        }
+        assert_ne!(unit(0, 1), unit(1, 1), "each stream its own");
+    }
 
     #[test]
     fn a_stream_from_a_state_draws_xorshift64_star() {

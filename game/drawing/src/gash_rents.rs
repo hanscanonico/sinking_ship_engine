@@ -188,8 +188,7 @@ pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBui
 
 /// A number in [0, 1) from another, the same every time.
 fn hash(index: i32) -> f64 {
-    let x = ((index as f64 * 12.9898) + 78.233).sin() * 43758.5453;
-    x - x.floor()
+    crate::maths::unit(1, index as i64)
 }
 
 /// A rent's mesh as it is built, from points in a rent a unit long and a unit tall and how far
