@@ -6,7 +6,7 @@
 
 mod sinking_common;
 
-use drawing::fx_cue::{FxCue, Kind};
+use drawing::fx_cue::{FxCue, Kind, What};
 use drawing::gash_fx::{self as fx, GashFx, Holder, System};
 use drawing::gash_planner::{self as gash, GashPlanner};
 use drawing::particles::{Drawn, Grain, Space};
@@ -83,11 +83,10 @@ fn the_cues_throw_grains() {
 #[test]
 fn grains_emitted_together_are_those_asked() {
     let mut fx = GashFx::new(7, None);
-    let mut strike = FxCue::new(Kind::Strike, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let mut strike = FxCue::new(What::Strike { rise: 2.0 }, 0, SimVec3::new(0.0, 1.0, 0.0));
     strike.end = SimVec3::new(4.0, 1.0, 0.0);
     strike.toward = SimVec3::new(0.0, 0.0, 1.0);
     strike.strength = 1.0;
-    strike.rise = 2.0;
     fx.play(&strike, &here(), None);
     let grains = fx.system(System::Water).particles();
     assert_eq!(grains.len(), fx::SHEET_GRAINS, "every grain asked");
@@ -114,19 +113,21 @@ fn grains_emitted_together_are_those_asked() {
 /// is the same however many it took.
 #[test]
 fn a_jet_takes_only_what_its_system_has_room_for() {
-    let mut jet = FxCue::new(Kind::Jet, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let thrown = What::Jet {
+        rise: 3.0,
+        drop: 1.0,
+        source: -1,
+    };
+    let mut jet = FxCue::new(thrown, 0, SimVec3::new(0.0, 1.0, 0.0));
     jet.end = SimVec3::new(6.0, 1.0, 0.0);
     jet.toward = SimVec3::new(0.0, 0.0, -1.0);
     jet.strength = 1.0;
-    jet.rise = 3.0;
-    jet.drop = 1.0;
     jet.radius = 0.3;
     jet.inside = true;
-    let mut burst = FxCue::new(Kind::Spray, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let mut burst = FxCue::new(What::Spray { rise: 2.0 }, 0, SimVec3::new(0.0, 1.0, 0.0));
     burst.end = SimVec3::new(2.0, 1.0, 0.0);
     burst.toward = SimVec3::new(0.0, 0.0, 1.0);
     burst.strength = 1.0;
-    burst.rise = 2.0;
     let thrown = |full: bool| -> Vec<Vec3> {
         let mut fx = GashFx::new(7, None);
         if full {
@@ -186,11 +187,14 @@ fn the_sea_jetting_in_streaks() {
     }
 
     let mut fx = fx;
-    let mut jet = FxCue::new(Kind::Jet, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let thrown = What::Jet {
+        rise: 3.0,
+        drop: 1.0,
+        source: -1,
+    };
+    let mut jet = FxCue::new(thrown, 0, SimVec3::new(0.0, 1.0, 0.0));
     jet.end = SimVec3::new(2.0, 1.0, 0.0);
     jet.toward = SimVec3::new(0.0, 0.0, -1.0);
-    jet.rise = 3.0;
-    jet.drop = 1.0;
     jet.radius = 0.3;
     fx.play(&jet, &here(), None);
     let mut sprites = Vec::new();
@@ -211,9 +215,8 @@ fn the_sea_jetting_in_streaks() {
 #[test]
 fn steam_inside_her_puffs_small() {
     let mut fx = GashFx::new(7, None);
-    let mut steam = FxCue::new(Kind::Steam, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let mut steam = FxCue::new(What::Steam { seconds: 2.0 }, 0, SimVec3::new(0.0, 1.0, 0.0));
     steam.inside = true;
-    steam.seconds = 2.0;
     steam.strength = 1.0;
     fx.play(&steam, &here(), None);
     fx.advance(1.0);
@@ -228,8 +231,11 @@ fn steam_inside_her_puffs_small() {
 #[test]
 fn a_splash_throws_drops_not_balls() {
     let mut fx = GashFx::new(7, None);
-    let mut splash = FxCue::new(Kind::Splash, 1, SimVec3::new(0.0, 0.0, 0.0));
-    splash.rise = 2.0;
+    let thrown = What::Splash {
+        seat: -1,
+        rise: 2.0,
+    };
+    let splash = FxCue::new(thrown, 1, SimVec3::new(0.0, 0.0, 0.0));
     fx.play(&splash, &here(), Some(Vec3::new(0.0, 40.0, 0.0)));
     let grains = fx.system(System::Water).particles();
     assert!(!grains.is_empty());
@@ -413,9 +419,8 @@ fn a_puff_thins_as_it_ages() {
 #[test]
 fn spray_inside_her_does_not_glow() {
     let mut fx = GashFx::new(7, None);
-    let mut strike = FxCue::new(Kind::Strike, 0, SimVec3::new(0.0, 1.0, 0.0));
+    let mut strike = FxCue::new(What::Strike { rise: 2.0 }, 0, SimVec3::new(0.0, 1.0, 0.0));
     strike.end = SimVec3::new(4.0, 1.0, 0.0);
-    strike.rise = 2.0;
     strike.inside = true;
     fx.play(&strike, &here(), None);
     assert_eq!(fx.system(System::Water).count(), 0);
@@ -442,9 +447,12 @@ fn frames(seed: u64, cues: &[FxCue]) -> Vec<Vec<Sprite>> {
         Quat::from_axis_angle(Vec3::Y, 0.3),
         Vec3::new(5.0, 0.0, -2.0),
     );
-    let mut steam = FxCue::new(Kind::Steam, 0, SimVec3::new(10.0, 8.0, 0.0));
-    steam.seconds = 1.5;
-    let mut belch = FxCue::new(Kind::Belch, 0, SimVec3::new(12.0, 20.0, 0.0));
+    let steam = FxCue::new(
+        What::Steam { seconds: 1.5 },
+        0,
+        SimVec3::new(10.0, 8.0, 0.0),
+    );
+    let mut belch = FxCue::new(What::Belch, 0, SimVec3::new(12.0, 20.0, 0.0));
     belch.strength = 0.7;
     let mut shown = Vec::new();
     for cue in cues.iter().chain([&steam, &belch]) {

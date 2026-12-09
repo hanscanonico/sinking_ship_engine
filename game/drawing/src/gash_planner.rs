@@ -10,7 +10,7 @@
 //!
 //! **Client glue.** None of its own: `SinkingFx::step` runs it.
 
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
 use crate::maths::clamp01;
 use crate::sea_planner::sign;
@@ -303,11 +303,15 @@ impl GashPlanner {
             let fall = (from - inside.max(floor_at)).max(0.0);
             let across = room.high.z - room.low.z - OFF_SHELL;
             let reach = 2.0 * (head * fall.max(0.05)).sqrt();
-            cue = FxCue::new(Kind::Jet, tick, a);
+            let rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
+            let what = What::Jet {
+                rise,
+                drop: fall,
+                source: index as i32,
+            };
+            cue = FxCue::new(what, tick, a);
             cue.toward = Vec3::new(0.0, 0.0, -side);
             cue.radius = SimMath::lerp(LEAST_JET, MOST_JET, size(opening.area));
-            cue.rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
-            cue.drop = fall;
         } else {
             a = Vec3::new(
                 a.x,
@@ -319,13 +323,18 @@ impl GashPlanner {
                 place.x.max(place.y.min(pose.height_of(inside, b))),
                 a.z,
             );
-            cue = FxCue::new(Kind::Boil, tick, a);
+            cue = FxCue::new(
+                What::Boil {
+                    source: index as i32,
+                },
+                tick,
+                a,
+            );
         }
 
         cue.end = b;
         cue.inside = true;
         cue.strength = strength;
-        cue.source = index as i32;
         cues.push(cue);
     }
 
@@ -370,8 +379,10 @@ impl GashPlanner {
 
             // Uneven, as the gash is: no two sheets alike.
             let wobble = 0.85 + 0.15 * ((index as f64 + a.x) * 2.3).sin();
-            let mut sheet = self.spray(Kind::Strike, middle, self.hardness(middle) * wobble, tick);
-            sheet.rise = self.rise(middle) * wobble;
+            let strike = What::Strike {
+                rise: self.rise(middle) * wobble,
+            };
+            let mut sheet = self.spray(strike, middle, self.hardness(middle) * wobble, tick);
             sheet.position = self.out(a, sheet.on_sea);
             sheet.end = self.out(b, sheet.on_sea);
             cues.push(sheet);
@@ -408,12 +419,15 @@ impl GashPlanner {
         let fading = 1.0 - since as f64 / span as f64;
         let turn = since / GASH_TICKS;
         let at = along(&damage.trace, pos_mod(turn as f64 * 0.618034 + 0.15, 1.0));
-        let mut burst = self.spray(Kind::Spurt, at, self.hardness(at) * fading, tick);
-        burst.rise = self.rise(at) * FOLLOW_UP * fading;
-        if self.shallow(at) <= 0.0 {
+        let spits = self.shallow(at) <= 0.0;
+        let rise = if spits {
+            SimMath::lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading
+        } else {
+            self.rise(at) * FOLLOW_UP * fading
+        };
+        let mut burst = self.spray(What::Spurt { rise }, at, self.hardness(at) * fading, tick);
+        if spits {
             // Air bursting up through the boil: spits on the sea.
-            burst.rise =
-                SimMath::lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading;
             burst.toward = Vec3::UP;
         }
 
@@ -523,11 +537,11 @@ impl GashPlanner {
         for index in 0..stretches {
             let a = along(trace, index as f64 / stretches as f64);
             let b = along(trace, (index + 1) as f64 / stretches as f64);
-            let mut mist = FxCue::new(Kind::Mist, tick, self.at_waterline(a, GASH_OFF));
+            let rise = SimMath::lerp(LEAST_MIST, MOST_MIST, self.size);
+            let mut mist = FxCue::new(What::Mist { rise }, tick, self.at_waterline(a, GASH_OFF));
             mist.end = self.at_waterline(b, GASH_OFF);
             mist.on_sea = true;
             mist.strength = SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
-            mist.rise = SimMath::lerp(LEAST_MIST, MOST_MIST, self.size);
             mist.toward = Vec3::new(0.0, 1.0, sign(a.z) * MIST_LEAN).normalized();
             cues.push(mist);
         }
@@ -537,11 +551,15 @@ impl GashPlanner {
         for index in 0..stretches {
             let a = along(trace, index as f64 / stretches as f64);
             let b = along(trace, (index + 1) as f64 / stretches as f64);
-            let mut froth = FxCue::new(Kind::Froth, tick, self.at_waterline(a, GASH_OFF));
+            let seconds = GASH_SECONDS;
+            let mut froth = FxCue::new(
+                What::Froth { seconds },
+                tick,
+                self.at_waterline(a, GASH_OFF),
+            );
             froth.end = self.at_waterline(b, GASH_OFF);
             froth.on_sea = true;
             froth.strength = SimMath::lerp(LEAST_FROTH, MOST_FROTH, self.size);
-            froth.seconds = GASH_SECONDS;
             froth.toward = Vec3::new(0.0, 0.0, sign(a.z));
             cues.push(froth);
         }
@@ -556,10 +574,10 @@ impl GashPlanner {
                 continue;
             }
 
-            let mut boil = FxCue::new(Kind::Bubbles, tick, self.at_waterline(at, 0.6));
+            let seconds = GASH_SECONDS * 0.5f64.max((depth / GASH_DEEP).min(1.0));
+            let mut boil = FxCue::new(What::Bubbles { seconds }, tick, self.at_waterline(at, 0.6));
             boil.on_sea = true;
             boil.radius = 0.8f64.max((length / BOILS_ALONG as f64 * 0.5).min(2.5));
-            boil.seconds = GASH_SECONDS * 0.5f64.max((depth / GASH_DEEP).min(1.0));
             boil.strength = 1.0;
             cues.push(boil);
         }
@@ -587,9 +605,9 @@ impl GashPlanner {
 
     /// White water thrown up and out of the gash at a point on it: from her shell where it runs
     /// over the sea, from the sea outboard of her where it runs under.
-    fn spray(&self, kind: Kind, point: Vec3, strength: f64, tick: i32) -> FxCue {
+    fn spray(&self, what: What, point: Vec3, strength: f64, tick: i32) -> FxCue {
         let under = point.y < self.waterline();
-        let mut cue = FxCue::new(kind, tick, self.out(point, under));
+        let mut cue = FxCue::new(what, tick, self.out(point, under));
         cue.on_sea = under;
         cue.strength = clamp01(strength);
         cue.toward = Vec3::new(0.0, 2.0, sign(point.z)).normalized();
@@ -631,7 +649,7 @@ pub fn size(area: f64) -> f64 {
 /// in, onto a room's lining, or out, onto her hull — and facing that way.
 fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let across = Vec3::new(0.0, 0.0, off);
-    let mut cue = FxCue::new(Kind::Rent, tick, a + across);
+    let mut cue = FxCue::new(What::Rent, tick, a + across);
     cue.end = b + across;
     cue.radius = half.max(RENT_LEAST * 0.5);
     cue.toward = Vec3::new(0.0, 0.0, sign(off));

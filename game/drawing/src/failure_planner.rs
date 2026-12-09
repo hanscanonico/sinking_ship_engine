@@ -9,7 +9,7 @@
 //!
 //! **Client glue.** None of its own: `SinkingFx::step` runs it.
 
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
 use crate::sea_planner::{sign, LANDING_SPLINTERS};
 use crate::sinking_fx::whole;
@@ -91,7 +91,7 @@ impl FailurePlanner {
                         && self.covered.as_deref() == Some(fall.fitting.name.as_str());
                     if fall.fitting.name == told.cell && !coughed {
                         let top = fall.fitting.base + Vec3::UP * fall.fitting.height;
-                        let mut belch = FxCue::new(Kind::Belch, tick, top);
+                        let mut belch = FxCue::new(What::Belch, tick, top);
                         belch.strength = if told.kind == EventKind::FunnelStraining {
                             0.5
                         } else {
@@ -178,14 +178,14 @@ impl FailurePlanner {
         let reach = half.dot(along);
         let foot = opening.centre - Vec3::UP * half.y;
         let head = (levels[0] - levels[1]).abs();
-        let mut spray = FxCue::new(Kind::Spray, tick, foot - along * reach);
+        let rise = LEAST_RISE + (MOST_RISE - LEAST_RISE) * (head / BURST_HEAD).clamp(0.0, 1.0);
+        let mut spray = FxCue::new(What::Spray { rise }, tick, foot - along * reach);
         spray.end = foot + along * reach;
         spray.toward = (toward + Vec3::UP * 0.3).normalized();
         spray.strength = 1.0;
         spray.inside = middles[into].is_some();
-        spray.rise = LEAST_RISE + (MOST_RISE - LEAST_RISE) * (head / BURST_HEAD).clamp(0.0, 1.0);
         cues.push(spray);
-        let mut splinters = FxCue::new(Kind::Splinters, tick, opening.centre);
+        let mut splinters = FxCue::new(What::Splinters, tick, opening.centre);
         splinters.strength = BURST_SPLINTERS;
         cues.push(splinters);
     }
@@ -197,26 +197,26 @@ impl FailurePlanner {
         let foot = fall.fitting.base;
         let way = Vec3::new(fall.along.x, 0.0, fall.along.y);
         let middle = foot + way * (fall.fitting.height * 0.5);
-        let mut cloud = FxCue::new(Kind::Cloud, tick, middle);
+        let mut cloud = FxCue::new(What::Cloud, tick, middle);
         cloud.radius = LANDING_DUST;
         cues.push(cloud);
-        let mut debris = FxCue::new(Kind::Debris, tick, middle);
+        let mut debris = FxCue::new(What::Debris, tick, middle);
         debris.radius = LANDING_DEBRIS;
         cues.push(debris);
-        let mut splinters = FxCue::new(Kind::Splinters, tick, middle);
+        let mut splinters = FxCue::new(What::Splinters, tick, middle);
         splinters.strength = LANDING_SPLINTERS;
         cues.push(splinters);
         let top = foot + way * fall.fitting.height;
         let pose = fx_pieces::at(&self.schedule, pose, top);
         if pose.cell_at(top) == CellMap::NONE && pose.world_height(top) < LANDING_SPRAY {
-            let mut spray = FxCue::new(Kind::Spray, tick, top);
+            let rise = LANDING_SPRAY;
+            let mut spray = FxCue::new(What::Spray { rise }, tick, top);
             spray.on_sea = true;
             spray.toward = Vec3::UP;
-            spray.rise = LANDING_SPRAY;
             cues.push(spray);
-            let mut splash = FxCue::new(Kind::Splash, tick, top);
+            let (seat, rise) = (-1, LANDING_SPRAY * 0.6);
+            let mut splash = FxCue::new(What::Splash { seat, rise }, tick, top);
             splash.on_sea = true;
-            splash.rise = LANDING_SPRAY * 0.6;
             cues.push(splash);
         }
     }

@@ -85,8 +85,8 @@ pub fn of(
         return cue.on;
     }
 
-    if cue.seat >= 0 {
-        if let Some(entry) = seats.and_then(|seats| MatchState::entry_of(seats, cue.seat)) {
+    if cue.seat() >= 0 {
+        if let Some(entry) = seats.and_then(|seats| MatchState::entry_of(seats, cue.seat())) {
             if let Some(SnapValue::Int(piece)) = entry.get("piece") {
                 return *piece;
             }

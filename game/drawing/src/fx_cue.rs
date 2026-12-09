@@ -11,21 +11,90 @@
 
 use sim::vec3::Vec3;
 
-/// Spray: white water thrown up where the sea meets a deck's edge. Wash: the white water along
-/// the line where the sea crosses a deck, for this step. Splash: someone going into the sea.
-/// Strike: the sheet of white water the iceberg throws up out of a stretch of its gash as it
-/// strikes. Mist: spray mist billowing up off a stretch of the gash and drifting off. Froth:
-/// foam lying on the sea along a stretch of the gash for a while, thinning out. Spurt: white
-/// water spurting up out of the gash after it struck. Jet: the sea jetting in through a
-/// stretch of the gash, in a sheet along it, across the room it opens; `rise` how far,
-/// `radius` how thick. Boil: the sea boiling up on a room's water over the gash it comes in by,
-/// along it. Bubbles: air boiling up through the sea for a while, over a flooding deck or a
-/// deep gash. Planks: a deck giving way throwing its planks up to rain on the open decks within
-/// `radius` round it (`DeckDebris`); Debris is the splinters a funnel's landing throws, as a
-/// burst. Chunks: a deck's wreckage falling `radius` to the floor beneath it, `end` its
-/// half-extent. Slide: loose gear sliding `toward` down the deck at `position`, `end` its
-/// half-extent, where the eye stands on it. Rent: a tear of the gash laid in her plating
-/// (`GashRents`). The rest are the Godot game's, not yet played.
+/// What a cue shows, with what only that kind carries. The Godot game's kinds not yet played
+/// here (Vent, Smoke, Sift, Well) carry nothing.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum What {
+    /// White water thrown up where the sea meets a deck's edge, `rise` metres at most.
+    Spray {
+        rise: f64,
+    },
+    /// The white water along the line where the sea crosses a deck, for this step.
+    Wash,
+    /// Someone (`seat`, or -1) or something going into the sea, thrown `rise` metres up.
+    Splash {
+        seat: i32,
+        rise: f64,
+    },
+    Vent,
+    /// Steam off a vent or a dying fire, for so many seconds.
+    Steam {
+        seconds: f64,
+    },
+    /// Air boiling up through the sea for so many seconds at full, over a flooding deck or a
+    /// deep gash.
+    Bubbles {
+        seconds: f64,
+    },
+    /// A puff where a falling body (`seat`) comes down: as hard as the ticks of stagger it cost.
+    Dust {
+        seat: i32,
+    },
+    Splinters,
+    /// A deck's wreckage falling `radius` to the floor beneath it, `end` its half-extent.
+    Chunks,
+    /// A piece of wreckage thrown onto the sea.
+    Flotsam {
+        wreck: Piece,
+    },
+    Smoke,
+    Belch,
+    Cloud,
+    Sift,
+    /// The splinters a funnel's landing throws, as a burst.
+    Debris,
+    /// Loose gear sliding `toward` down the deck at `position`, `end` its half-extent, where
+    /// the eye stands on it.
+    Slide,
+    Rain,
+    /// The sheet of white water the iceberg throws up out of a stretch of its gash as it
+    /// strikes, climbing `rise` metres over the sea at most.
+    Strike {
+        rise: f64,
+    },
+    /// Spray mist billowing up off a stretch of the gash, `rise` metres, and drifting off.
+    Mist {
+        rise: f64,
+    },
+    /// Foam lying on the sea along a stretch of the gash for so many seconds, thinning out,
+    /// drifting `toward`.
+    Froth {
+        seconds: f64,
+    },
+    /// White water spurting up out of the gash after it struck, `rise` metres at most.
+    Spurt {
+        rise: f64,
+    },
+    /// The sea jetting in through a stretch of the gash numbered `source`, in a sheet along it,
+    /// `rise` metres across the room it opens, falling `drop` on its way; `radius` how thick.
+    Jet {
+        rise: f64,
+        drop: f64,
+        source: i32,
+    },
+    /// The sea boiling up on a room's water over the stretch of the gash numbered `source`.
+    Boil {
+        source: i32,
+    },
+    /// A tear of the gash laid in her plating (`GashRents`).
+    Rent,
+    Well,
+    /// A deck giving way throwing its planks up to rain on the open decks within `radius` round
+    /// it (`DeckDebris`).
+    Planks,
+}
+
+/// Which kind a cue is, with nothing it carries: what a cue's kind is matched against.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Kind {
     Spray,
@@ -63,6 +132,45 @@ impl Kind {
     }
 }
 
+impl What {
+    pub fn kind(self) -> Kind {
+        match self {
+            What::Spray { .. } => Kind::Spray,
+            What::Wash => Kind::Wash,
+            What::Splash { .. } => Kind::Splash,
+            What::Vent => Kind::Vent,
+            What::Steam { .. } => Kind::Steam,
+            What::Bubbles { .. } => Kind::Bubbles,
+            What::Dust { .. } => Kind::Dust,
+            What::Splinters => Kind::Splinters,
+            What::Chunks => Kind::Chunks,
+            What::Flotsam { .. } => Kind::Flotsam,
+            What::Smoke => Kind::Smoke,
+            What::Belch => Kind::Belch,
+            What::Cloud => Kind::Cloud,
+            What::Sift => Kind::Sift,
+            What::Debris => Kind::Debris,
+            What::Slide => Kind::Slide,
+            What::Rain => Kind::Rain,
+            What::Strike { .. } => Kind::Strike,
+            What::Mist { .. } => Kind::Mist,
+            What::Froth { .. } => Kind::Froth,
+            What::Spurt { .. } => Kind::Spurt,
+            What::Jet { .. } => Kind::Jet,
+            What::Boil { .. } => Kind::Boil,
+            What::Rent => Kind::Rent,
+            What::Well => Kind::Well,
+            What::Planks => Kind::Planks,
+        }
+    }
+}
+
+impl PartialEq<Kind> for What {
+    fn eq(&self, kind: &Kind) -> bool {
+        self.kind() == *kind
+    }
+}
+
 /// Flotsam: a plank, a crate, a deck chair or a lifebelt.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub enum Piece {
@@ -87,30 +195,18 @@ impl Piece {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct FxCue {
-    /// Flotsam: which piece of wreckage it is.
-    pub wreck: Piece,
-    pub what: Kind,
+    pub what: What,
     pub tick: i32,
     /// Ship-local: where it happens; for a line or a sheet, one end of it.
     pub position: Vec3,
     /// Ship-local: a line's or a sheet's other end, or its position again for a burst.
     pub end: Vec3,
-    /// Ship-local and unit: the way it is thrown; Froth: the way it drifts off.
+    /// Ship-local and unit: the way it is thrown.
     pub toward: Vec3,
     /// 0…1; Dust, Splinters: as hard as a landing that cost so many ticks of stagger.
     pub strength: f64,
     /// Metres it spreads over round its position.
     pub radius: f64,
-    /// Strike, Mist, Spurt: how high over the sea its white water may climb, in metres.
-    pub rise: f64,
-    /// Jet: how far its water falls on its way across, to the room's floor or water, in metres.
-    pub drop: f64,
-    /// Jet, Boil: what it keeps coming out of, numbered by its planner.
-    pub source: i32,
-    /// Bubbles: seconds it keeps going at full. Froth: seconds it lies, thinning.
-    pub seconds: f64,
-    /// Splash: the seat that went in, or -1.
-    pub seat: i32,
     /// Whether it happens on the sea: drawn on the world's sea plane under its position.
     pub on_sea: bool,
     /// The piece of her it plays on once she has parted (`fx_pieces::of`); -1 for its seat's,
@@ -122,9 +218,8 @@ pub struct FxCue {
 }
 
 impl FxCue {
-    pub fn new(what: Kind, tick: i32, at: Vec3) -> FxCue {
+    pub fn new(what: What, tick: i32, at: Vec3) -> FxCue {
         FxCue {
-            wreck: Piece::Plank,
             what,
             tick,
             position: at,
@@ -132,14 +227,21 @@ impl FxCue {
             toward: Vec3::UP,
             strength: 1.0,
             radius: 0.0,
-            rise: 0.0,
-            drop: 0.0,
-            source: -1,
-            seconds: 0.0,
-            seat: -1,
             on_sea: false,
             on: -1,
             inside: false,
+        }
+    }
+
+    pub fn kind(&self) -> Kind {
+        self.what.kind()
+    }
+
+    /// The seat it happened to (a splash, a landing's dust), or -1.
+    pub fn seat(&self) -> i32 {
+        match self.what {
+            What::Splash { seat, .. } | What::Dust { seat } => seat,
+            _ => -1,
         }
     }
 
@@ -147,7 +249,7 @@ impl FxCue {
         let mut line = format!(
             "tick {} {} at {}",
             self.tick,
-            self.what.upper(),
+            self.kind().upper(),
             point(self.position)
         );
         if self.end != self.position {

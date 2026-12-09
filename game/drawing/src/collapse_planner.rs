@@ -11,7 +11,7 @@
 //! **Client glue.** None of its own: `SinkingFx::step` runs it; the client hands Planks,
 //! Chunks and Slide cues to the `DeckDebris` of the piece they are on.
 
-use crate::fx_cue::{FxCue, Kind, Piece};
+use crate::fx_cue::{FxCue, Piece, What};
 use crate::fx_pieces;
 use crate::sea_planner::{self, LANDING_SPLINTERS};
 use crate::sinking_fx::{whole, MachineryCues};
@@ -70,7 +70,7 @@ impl CollapsePlanner {
                     if let Some(machinery) = machinery {
                         if let Some(funnel) = machinery.funnel() {
                             if machinery.standing(&now, tick) {
-                                let mut belch = FxCue::new(Kind::Belch, tick, funnel);
+                                let mut belch = FxCue::new(What::Belch, tick, funnel);
                                 belch.strength = 0.8;
                                 cues.push(belch);
                             }
@@ -136,7 +136,7 @@ impl CollapsePlanner {
 
                 let middle = area.get_center();
                 let mut slide = FxCue::new(
-                    Kind::Slide,
+                    What::Slide,
                     tick,
                     Vec3::new(middle.x, platform.height, middle.y),
                 );
@@ -153,16 +153,16 @@ impl CollapsePlanner {
     fn collapse(&self, platform: &ShipPlatform, tick: i32, cues: &mut Vec<FxCue>) {
         let middle = platform.area.get_center();
         let at = Vec3::new(middle.x, platform.height, middle.y);
-        let mut cloud = FxCue::new(Kind::Cloud, tick, at + Vec3::UP * CLOUD_LIFT);
+        let mut cloud = FxCue::new(What::Cloud, tick, at + Vec3::UP * CLOUD_LIFT);
         cloud.radius = platform.area.size.length() * 0.5;
         cues.push(cloud);
-        let mut splinters = FxCue::new(Kind::Splinters, tick, at);
+        let mut splinters = FxCue::new(What::Splinters, tick, at);
         splinters.strength = LANDING_SPLINTERS;
         cues.push(splinters);
-        let mut planks = FxCue::new(Kind::Planks, tick, at);
+        let mut planks = FxCue::new(What::Planks, tick, at);
         planks.radius = DEBRIS_REACH;
         cues.push(planks);
-        let mut chunks = FxCue::new(Kind::Chunks, tick, at);
+        let mut chunks = FxCue::new(What::Chunks, tick, at);
         chunks.end = Vec3::new(platform.area.size.x * 0.5, 0.0, platform.area.size.y * 0.5);
         chunks.radius = platform.height - self.floor_beneath(platform);
         cues.push(chunks);

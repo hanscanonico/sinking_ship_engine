@@ -1,7 +1,7 @@
 //! The rents the iceberg tears in her plating (Unity's GashTests' "a rent is pinched" and "a
 //! rent inside her keeps the sea out"; the Godot game's test of BreachFx's rents).
 
-use drawing::fx_cue::{FxCue, Kind};
+use drawing::fx_cue::{FxCue, What};
 use drawing::gash_rents::{self, GashRents};
 use sim::vec3::Vec3;
 
@@ -68,7 +68,7 @@ fn a_rent_is_pinched_at_its_ends_and_faces_out() {
 }
 
 fn rent(z: f64, toward: f64, inside: bool) -> FxCue {
-    let mut cue = FxCue::new(Kind::Rent, 1, Vec3::new(0.0, 0.0, z));
+    let mut cue = FxCue::new(What::Rent, 1, Vec3::new(0.0, 0.0, z));
     cue.end = Vec3::new(2.0, 0.0, z);
     cue.radius = 0.5;
     cue.toward = Vec3::new(0.0, 0.0, toward);

@@ -44,7 +44,7 @@
 //! A replay sought `clear`s it.
 
 use crate::axes;
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::gash_planner;
 use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
@@ -712,68 +712,71 @@ impl GashFx {
             .transform_vector3(axes::point(cue.toward))
             .normalize_or_zero();
         let strength = cue.strength as f32;
-        let rise = cue.rise as f32;
         match cue.what {
-            Kind::Strike | Kind::Spurt => {
-                let grains = if cue.what == Kind::Strike {
-                    SHEET_GRAINS
-                } else {
-                    SPURT_GRAINS
-                };
-                self.burst(at, to, toward, strength, rise, grains, 22.0);
+            What::Strike { rise } => {
+                self.burst(at, to, toward, strength, rise as f32, SHEET_GRAINS, 22.0);
             }
-            Kind::Spray => {
+            What::Spurt { rise } => {
+                self.burst(at, to, toward, strength, rise as f32, SPURT_GRAINS, 22.0);
+            }
+            What::Spray { rise } => {
                 // A burst at a point, or a sheet along a line: as many more grains as it is long.
                 let sprayed = round_to_int(
                     SPRAY_GRAINS * lerp(0.5, 1.0, strength) * (1.0 + (at.distance(to) / 3.0)),
                 );
-                self.burst(at, to, toward, strength, rise, sprayed, 22.0);
+                self.burst(at, to, toward, strength, rise as f32, sprayed, 22.0);
             }
-            Kind::Splash => {
+            What::Splash { rise, .. } => {
                 let grains = round_to_int(SPLASH_GRAINS * lerp(0.5, 1.0, strength));
-                self.burst(at, at, Vec3::Y, strength, rise, grains, 30.0);
+                self.burst(at, at, Vec3::Y, strength, rise as f32, grains, 30.0);
                 if cue.on_sea && !cue.inside {
                     self.ring(at, strength, 1.0);
                 }
             }
-            Kind::Wash => self.wash(at, to, level(toward), strength),
-            Kind::Jet => self.jet(
+            What::Wash => self.wash(at, to, level(toward), strength),
+            What::Jet { rise, drop, .. } => self.jet(
                 at,
                 to,
                 toward,
                 strength,
-                rise,
-                cue.drop as f32,
+                rise as f32,
+                drop as f32,
                 cue.radius as f32,
             ),
-            Kind::Boil => self.seethe(at, to, strength),
-            Kind::Mist => self.billow(at, to, toward, strength, rise),
-            Kind::Froth => {
+            What::Boil { .. } => self.seethe(at, to, strength),
+            What::Mist { rise } => self.billow(at, to, toward, strength, rise as f32),
+            What::Froth { seconds } => {
                 let breadth = FROTH_BREADTH * strength;
                 self.lay(
                     ((at + to) * 0.5) + (level(toward) * (breadth * 0.5)),
                     level(to - at),
                     Vec2::new(breadth, at.distance(to) + FROTH_REACH),
                     level(toward),
-                    cue,
+                    (strength, seconds),
                 );
             }
-            Kind::Steam => self.plumes.push(Plume {
+            What::Steam { seconds } => self.plumes.push(Plume {
                 at,
                 strength,
-                seconds: cue.seconds as f32,
-                left: cue.seconds as f32,
+                seconds: seconds as f32,
+                left: seconds as f32,
                 owed: 0.0,
                 inside: cue.inside,
             }),
-            Kind::Dust => self.kicked(System::Dust, at, strength, DUST_PUFF),
-            Kind::Splinters => self.kicked(System::Splinters, at, strength, SPLINTER_SIZE),
-            Kind::Belch => self.belch(at, strength),
-            Kind::Cloud => self.cloud(at, cue.radius as f32),
-            Kind::Debris => self.rained(at, cue.radius as f32),
-            Kind::Bubbles => {
+            What::Dust { .. } => self.kicked(System::Dust, at, strength, DUST_PUFF),
+            What::Splinters => self.kicked(System::Splinters, at, strength, SPLINTER_SIZE),
+            What::Belch => self.belch(at, strength),
+            What::Cloud => self.cloud(at, cue.radius as f32),
+            What::Debris => self.rained(at, cue.radius as f32),
+            What::Bubbles { seconds } => {
                 let round = 2.0 * cue.radius as f32;
-                self.lay(at, axes::BOW, Vec2::splat(round), Vec3::ZERO, cue);
+                self.lay(
+                    at,
+                    axes::BOW,
+                    Vec2::splat(round),
+                    Vec3::ZERO,
+                    (strength, seconds),
+                );
             }
             _ => {}
         }
@@ -986,10 +989,12 @@ impl GashFx {
     }
 
     /// A patch of foam laid on the sea for a cue: its middle, the way along it, how big across
-    /// and along, and the way it drifts off; none when every patch lies.
-    fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, cue: &FxCue) {
+    /// and along, the way it drifts off, and how strong and how many seconds it lies; none
+    /// when every patch lies.
+    fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, lies: (f32, f64)) {
+        let (strength, seconds) = lies;
         let lying = self.laying.iter().filter(|lay| !lay.splash).count();
-        if lying >= PATCHES || cue.seconds <= 0.0 {
+        if lying >= PATCHES || seconds <= 0.0 {
             return;
         }
 
@@ -1004,9 +1009,9 @@ impl GashFx {
                 deep: 0.0,
             },
             off,
-            strength: cue.strength as f32,
-            seconds: cue.seconds as f32,
-            left: cue.seconds as f32,
+            strength,
+            seconds: seconds as f32,
+            left: seconds as f32,
             owed: 0.0,
             splash: false,
             wake: None,
