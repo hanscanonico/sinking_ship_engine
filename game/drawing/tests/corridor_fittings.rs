@@ -1,8 +1,6 @@
-//! Her passages and corridors (CorridorFittings), held to her data (Unity's
-//! CorridorFittingsTests): a handrail along their long walls at a hand's height, flat on the
-//! wall; a sign over each doorway out of one, on its head, naming the room beyond (what stands
-//! off a wall is held over the fleet in `wall_dresser`). The signs are lettered with a font of
-//! even glyphs.
+//! Her passages and corridors (CorridorFittings), held to her data: handrails flat on the wall
+//! at a hand's height, a sign over each doorway out naming the room beyond. The signs are
+//! lettered with a font of even glyphs.
 
 mod common;
 
@@ -39,7 +37,7 @@ fn placements(layout: &Arc<sim::ship_layout::ShipLayout>) -> (RoomWalls, Vec<Pla
 }
 
 /// The fire buckets over a passage's door hang their shelf at a head's height, as a public
-/// room's do (PublicFittings.BucketsFoot), and stand under the deckhead (#282).
+/// room's do (PublicFittings.BucketsFoot), and stand under the deckhead.
 #[test]
 fn a_passages_fire_buckets_hang_under_its_deckhead() {
     for ship in ["small_titanic", "titanic"] {
@@ -110,8 +108,7 @@ fn a_sign_names_the_room_beyond_its_doorway_on_its_head() {
         assert!(sign.centre.y - room.floor_height > HEADROOM);
         assert!(sign.em >= corridors::LEAST_EM - 1e-9);
 
-        // Over its doorway's frame and no wider than it, so the frame cuts none of its letters
-        // (#233).
+        // Over its doorway's frame and no wider than it, so the frame cuts none of its letters.
         assert!(
             sign.wide <= sign.opening + 2.0 * corridors::FRAME_SIDE + 1e-9,
             "{}",

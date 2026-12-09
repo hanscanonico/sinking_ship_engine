@@ -1,9 +1,6 @@
-//! Where a spreading cell's first water has run to, as InnerWater draws it (WaterFronts, the
-//! Godot game's FrontMask, Unity's `FrontMask`): the rectangles its fronts run out from and how
-//! far each has run, a reach -1 before it starts — the sim's own answer of where its floor is
-//! wet (ShipPose.reached), blended between two ticks' poses as the levels are. A front's water
-//! is every point within its reach of its rectangle: across her at a station along her, an
-//! interval to each front, which spans merges.
+//! Where a spreading cell's first water has run to, as InnerWater draws it: the rectangles its
+//! fronts run out from and how far each has run (-1 before it starts), the sim's own answer
+//! (`ShipPose::reached`) blended between two ticks' poses as the levels are.
 
 use sim::basis::Basis;
 use sim::ship_pose::ShipPose;
@@ -13,10 +10,9 @@ use std::sync::Arc;
 /// The most fronts a cell's sheet is masked by: those of its first openings.
 pub const MOST: i32 = 8;
 
-/// A cell's fronts under a pose, alpha of the way on from the pose before it where it spreads
-/// then too, into rects and reaches: false, and none, while the cell is not spreading — drawn
-/// whole. A pose whose fronts are not in its own ship space (a seat's framed one) is read as
-/// not spreading.
+/// A cell's fronts under a pose, `alpha` of the way on from the pose before, into rects and
+/// reaches; false, and none, while the cell is not spreading (drawn whole). A pose whose fronts
+/// are not in its own ship space (a seat's framed one) reads as not spreading.
 pub fn of(
     now: &ShipPose,
     then: &ShipPose,
@@ -60,10 +56,9 @@ pub fn of(
     true
 }
 
-/// Where across her the fronts have run at a station along her (ship x), each held back by so
-/// much (its lip's width, for the water behind its lip): the intervals of z within some front's
-/// reach of its rectangle, low to high and none overlapping, as pairs (low, high) into spans;
-/// how many.
+/// Where across her the fronts have run at station `x`, each held back by `back` (its lip's
+/// width): the z intervals within some front's reach, low to high and disjoint, as (low, high)
+/// pairs into `spans`; how many.
 pub fn spans(rects: &[Vec4], reaches: &[f64], x: f64, spans: &mut Vec<f64>, back: f64) -> usize {
     spans.clear();
     for (rect, &reach) in rects.iter().zip(reaches) {

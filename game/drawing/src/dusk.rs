@@ -1,20 +1,6 @@
-//! The time of day and its sky (Unity's `TimeOfDay`, `Dusk` and `SkyClock`; the Godot game's
-//! SeaAndSky and dusk.gdshaderinc): which time of day a run plays in, how far its gloom has come
-//! at a tick of the sinking, where the sun stands for it, and how far her haze reaches for her
-//! length. The sky is physically based, so the dusk is the sun itself, low off her port bow, and
-//! its gloom is that sun going down: the atmosphere reddens and dims its light, the sky and the
-//! sea, and the eye opens toward the dark no further than the dusk's exposure lets it. The night
-//! is the one she sank on (ADR 0042): moonless, starlit and clear, the sun far under the
-//! horizon, every lamp of hers lit until her power fails at the end (`mains`). Read off the
-//! schedule's progress, presentation only (D5): no sim, snapshot or digest knows of it.
-//!
-//! **Client glue.** Each frame, `sky(time, tick, end_tick, her_length)` (her length from
-//! `length_of(layout)`, once): build Shoal's `Lighting::from_sun_elevation(sun_elevation_deg,
-//! sun_azimuth_deg)`, set its fog from `haze_metres` (HDRP's mean free path: an extinction of
-//! about `1 / haze_metres` per metre) and clamp the open air's automatic exposure to
-//! `exposure_ev100` (ADR 0002). The time is `chosen(--time=, capture, settings)`. At night her
-//! lamps burn at `mains(time, tick, end_tick)` of their light, and she glows over the sea
-//! (Shoal's `Lighting::glow`) with `GLOW_LUMENS` a metre of her length.
+//! The time of day and its sky: which time a run plays in, how far its gloom has come at a
+//! tick, where the sun stands and how far her haze reaches. The night is the one she sank on
+//! (ADR 0042). Presentation only, off the schedule's progress: no sim or digest knows of it.
 
 /// The light a match is played in: the afternoon's high sun, the Godot game's dusk, or the
 /// night she sank on.
@@ -73,10 +59,8 @@ pub(crate) const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
 pub(crate) const DUSK_EXPOSURE: (f32, f32) = (9.0, 13.4);
 pub const INDOORS_EXPOSURE: (f32, f32) = (4.4, 11.5);
 
-/// The night of 14 to 15 April 1912 at her clocks' 02:20 (41.7° N, 49.9° W, the sun's
-/// declination +9.8°, the local hour 02:27): the sun some 28° under the horizon to the
-/// north-east, under her starboard quarter as she lay heading west; its bearing as Unity turns a
-/// light.
+/// The sun on the night of 14 to 15 April 1912 at her clocks' 02:20 (41.7° N, 49.9° W): some
+/// 28° under the horizon to the north-east, under her starboard quarter as she lay heading west.
 pub const NIGHT_DEG: f32 = -28.0;
 pub(crate) const NIGHT_BEARING_DEG: f32 = 314.0;
 
@@ -93,19 +77,16 @@ pub const NIGHT_CLOUD_THICKNESS: f32 = 5.0;
 /// How far the eye's rods take over in the night's dark (Shoal's `Lighting::purkinje`).
 pub(crate) const NIGHT_PURKINJE: f32 = 0.5;
 
-/// The light that leaves her lit ports, windows and deck lamps, in lumens a metre of her length
-/// with all of them lit: what she glows with over the sea at night (Shoal's `Lighting::glow`).
-/// Some ten thousand lamps of sixteen candlepower in the Titanic, and about a tenth of their
-/// light out through her glass: some 600 lumens a metre of her 269.
+/// The light out of her lit ports, windows and deck lamps, in lumens a metre of her length, all
+/// lit (Shoal's `Lighting::glow`): the Titanic's ten thousand 16 cp lamps, a tenth of it out
+/// through her glass, some 600 lm a metre of her 269.
 pub const GLOW_LUMENS: f32 = 600.0;
 /// How near her glow's line it lights at the most, in metres (about half her beam).
 pub const GLOW_REACH: f32 = 8.0;
 
-/// Her lights at the end of a night's sinking (presentation only): full until FAILING_FROM of
-/// her sinking, then sagging toward BROWNOUT of their light as her dynamos labour, flickering
-/// down to DIP of it FLICKER_TICKS at a time, more often as it comes on (FLICKERS of the time at
-/// its worst), and out from OUT_AT. The Titanic's burned until a minute or two before she went:
-/// about 0.98 of her 160 minutes.
+/// Her lights at the end of a night's sinking: full until FAILING_FROM of it, then sagging toward
+/// BROWNOUT and flickering to DIP more often, out from OUT_AT. The Titanic's burned until a
+/// minute or two before she went: about 0.98 of her 160 minutes.
 pub(crate) const FAILING_FROM: f64 = 0.9;
 pub(crate) const OUT_AT: f64 = 0.98;
 pub(crate) const BROWNOUT: f32 = 0.5;

@@ -1,7 +1,5 @@
-//! The replays kept on disk and the menu that lists them (the Unity game's ReplayStore and
-//! ReplaysMenu): a match recorded through the sim's ReplayFile, saved under its date, ship
-//! and seed in a folder the client names, the oldest past the newest kept pruned; and each
-//! file listed with what it was and whether it can still be played.
+//! The replays kept on disk (by date, ship and seed, the oldest pruned) and the menu that lists
+//! them, each with what it was and whether it can still be played.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

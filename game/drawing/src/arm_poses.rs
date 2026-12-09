@@ -1,12 +1,6 @@
-//! The poses of a seat's own arms, framed for its eye (Unity's `ArmPoses`; the Godot game's
-//! FirstPersonArms.POSES), and the move each stands for, read off the seat's snapshot entry
-//! (D5) — what it does on its feet, never the crawl others see it make. Every hand stays clear
-//! of the crosshair and the prompt under it, and of the readouts at the bottom left; a pose's
-//! elbows hang straight down from shoulders under the eye, so its sleeves rise steeply from the
-//! bottom edge rather than slanting in across the readouts.
-//!
-//! A point is in metres from the eye, x to the right of the view, y up it, z ahead, for a
-//! person of the sim's height; `first_person_arms` draws it squashed toward the eye (SQUASH).
+//! The poses of a seat's own arms, framed for its eye, and the move each stands for. Hands stay
+//! clear of the crosshair, its prompt and the bottom-left readouts. A point is in metres from
+//! the eye (x right, y up, z ahead); `first_person_arms` draws it squashed toward it (SQUASH).
 
 use crate::arm_move::ArmMove;
 use crate::arm_pose::{mirror, normalized, ArmPose};
@@ -71,12 +65,9 @@ pub(crate) const CANVAS_HEIGHT: f32 = 1080.0;
 pub(crate) const CROSSHAIR_CLEAR: Vec2 = Vec2::new(160.0, 110.0);
 pub(crate) const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
 
-/// At rest the fists are up, closed tight: each in line with its forearm but for a little of a
-/// real fist's set at the wrist — bent back toward the back of the hand and down toward the
-/// little finger —, turned palm in and a little down and away, so the eye sees the backs of the
-/// knuckles and the thumb across them rather than the curled fingers' insides. The two are not
-/// each other's mirror: the left a little ahead, the right a little nearer and higher, turned
-/// a little more and held a shade less tight.
+/// At rest the fists are up, closed tight, turned palm in so the eye sees the backs of the
+/// knuckles. The two are deliberately not mirrors: the left a little ahead, the right nearer,
+/// higher, turned more and held a shade less tight.
 fn rest() -> ArmPose {
     ArmPose::new(
         Vec3::new(-0.16, -0.21, 0.41),
@@ -279,10 +270,9 @@ fn pumped(share: f32) -> Vec3 {
     Vec3::new(0.3 * reach.max(0.0), 0.45 * reach, reach)
 }
 
-/// Where the arms ride from their place about the eye at a share of the way through a stride,
-/// at a share of a run's pace, so many seconds into their breathing: dipped at each footfall —
-/// twice a stride —, swayed toward the foot down and rolled with it (degrees); and standing
-/// still, rising and falling with a breath, and coming forward a little as it is drawn in.
+/// Where the arms ride from their place about the eye at a share of a stride, a share of a
+/// run's pace and so many seconds into their breathing: dipped at each footfall, swayed and
+/// rolled (degrees) toward the foot down; standing still, rising and falling with a breath.
 pub fn ride(stride: f32, pace: f32, breathing: f32) -> (Vec3, f32) {
     let turn = stride * 2.0 * PI;
     let dip = 0.5 - (0.5 * (2.0 * turn).cos());

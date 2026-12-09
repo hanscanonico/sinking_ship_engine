@@ -1,17 +1,6 @@
-//! What keeps a seat's own arms alive between their poses (`first_person_arms`): springs the
-//! arms ride on, and the curves a move's pose comes in by.
-//!
-//! The springs are critically damped — they come to rest as fast as they can without swinging
-//! past it — and are moved on in fixed steps of STEP whatever the frame's length, each step
-//! exact for a target held through it: a frame of 1/30 s and four of 1/120 s leave them alike.
-//! They carry the arms' trail behind the eye as it turns (`look`), a jolt down and back as the
-//! feet land and as a hit is taken (`jolt`), and a heave toward her low side, rolled with her
-//! deck, as she heels (`heave`, `roll`). Under them each hand drifts a few millimetres on its
-//! own slow clock, the two out of step, as a body at rest is never still; each seat's drift
-//! clocks start where its index puts them.
-//!
-//! Everything here is told by the seat's snapshot entries and the seconds of each frame: no
-//! wall clock, nothing drawn at random. Presentation only.
+//! What keeps a seat's own arms alive between their poses: springs they ride on, and the curves
+//! a move's pose comes in by. The springs are critically damped and stepped at a fixed STEP, so
+//! frame length never changes them; no wall clock, nothing random. Presentation only.
 
 use crate::arm_move::ArmMove;
 use glam::{Quat, Vec3};
@@ -168,10 +157,8 @@ impl Ease {
     }
 }
 
-/// How a move's pose comes in: its curve and its seconds. A wind-up and a charge drawn in
-/// and out; the shove struck fast, past its reach and back; knocked aside the same, less
-/// far; the guard snapped up; easing back to rest after a shove slow to leave its reach and
-/// slow to settle, so it follows through.
+/// How a move's pose comes in: its curve and its seconds. The shove is struck fast, past its
+/// reach and back; easing back to rest after it is slow, so it follows through.
 pub fn coming(arm_move: ArmMove) -> (Ease, f32) {
     match arm_move {
         ArmMove::Windup => (Ease::InOut, 0.1),
@@ -229,10 +216,9 @@ impl ArmLife {
         self.seat
     }
 
-    /// Feels what the seat's newest entry shows since the last: its feet landing (sent down as
-    /// hard as it fell, by the entry before's fall) and a hit taken (sent down and back, rocked
-    /// one way or the other by the hit's tick, harder for a stagger). The first entry felt only
-    /// sets where it stands.
+    /// Feels what the seat's newest entry shows since the last: feet landing (sent down as hard
+    /// as it fell) and a hit taken (down and back, harder for a stagger). The first entry felt
+    /// only sets where it stands.
     pub(crate) fn feel(&mut self, then: &Snapshot, now: &Snapshot) {
         let body = PlayerBody::from_i32(field(now, "state").as_i32());
         let up = body == Some(PlayerBody::Airborne);

@@ -1,16 +1,14 @@
-//! An arm of two bones reached to a wrist's place (Unity's `ArmsJob`, its humanoid reach), and
-//! a hand turned so its fingers point and its palm faces given ways: what the client does to
-//! the skeleton of a seat's own arms (`first_person_arms`). All in one space, any: the turns
-//! given are what the bones' turns in that space are put through.
+//! An arm of two bones reached to a wrist's place, and a hand turned so its fingers point and
+//! its palm faces given ways: what the client does to a seat's own arms. Any one space: the
+//! turns returned are what the bones' turns in that space are put through.
 
 use crate::arm_pose::normalized;
 use crate::arm_poses;
 use glam::{Mat3, Quat, Vec3};
 
-/// The turns that reach an arm — its shoulder, elbow and wrist where they are — to a wrist's
-/// place, its elbow bent toward a point: the upper arm's turn, and the forearm's after it (each
-/// what its bone's turn is put through, in the space given). A place beyond the arm's reach is
-/// reached toward as far as it goes.
+/// The turns that reach an arm (shoulder, elbow, wrist where they are) to `goal`, its elbow
+/// bent toward `hint`: the upper arm's, then the forearm's. Beyond its reach it reaches as far
+/// as it goes.
 pub fn reach(shoulder: Vec3, elbow: Vec3, wrist: Vec3, goal: Vec3, hint: Vec3) -> (Quat, Quat) {
     let upper = (elbow - shoulder).length();
     let fore = (wrist - elbow).length();

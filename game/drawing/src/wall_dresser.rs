@@ -1,8 +1,5 @@
-//! What the families that dress her rooms' walls share (CabinFittings, PublicFittings,
-//! ServiceFittings, CorridorFittings): a part set down ([`Placed`]), the panes in her rooms'
-//! sides ([`glass`]), and the work of dressing one layout's rooms ([`WallDresser`]): whether a
-//! stretch of a wall stands clear, how high her deckhead is over it, what lies beyond it.
-//! Drawn only (D6).
+//! What the families that dress her rooms' walls share: a part set down ([`Placed`]), the panes
+//! in her rooms' sides ([`glass`]), and the work of dressing one layout's rooms (`WallDresser`).
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way};

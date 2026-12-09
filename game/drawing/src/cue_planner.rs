@@ -1,30 +1,6 @@
-//! Turns one step of the match into the sounds it makes (Unity's `CuePlanner`, the Godot game's
-//! CuePlanner, D12): the snapshot before it, the snapshot after it, the events it raised, and
-//! her pose at both ticks as SinkSchedule answers them (D7); and a snapshot into the hums its
-//! bonuses aboard keep up (`hums`). Nothing else — no live seat, no sim (D5). Its own memory —
-//! how far through a stride each seat is, how far each crate has slid since it last scraped,
-//! how far the hull has strained since it last complained and which of her water it has heard
-//! — is presentation state; nothing it does reaches the sim.
-//!
-//! Once her hull has parted, every cue is on the piece of her it happens on (`fx_pieces`,
-//! `SoundCue::piece`) — a seat's on its seat's piece, the rest on the piece their point lies
-//! along —, her cells' floods and pours are read as the piece each lies on stands (the Godot
-//! game's PieceViews), her decks heard as the sea crosses them as each piece has it
-//! (FloodedDecks), and she strains as the piece of her moving most moves — a stern rising is
-//! heard. Her hull is heard breaking, which the Godot game leaves silent: a creak from under
-//! the weak spot as she bends past her strength, a groan as the hinge starts there, the tearing
-//! and a groan as she parts, a groan from her keel as she grounds and from her low end as the
-//! plunge begins.
-//!
-//! **Client glue.** At load, `CuePlanner::new(config, surfaces.platform_count(), schedule,
-//! local_seat)` (the local seat, or -1 for none: it hears the win sting) and set
-//! `listener_seat` to the seat whose ears the view is in (its own sounds are in the head), each
-//! time the view changes seat. Each step, `plan(previous, current, events)` with the snapshots
-//! either side of it and its events, and hand each `SoundCue` to `shoal_audio` (through
-//! `game/sound`: its `CueKind` by `SoundCue::sound`), a positional one at its `position` set
-//! in the world by the pose of its `piece`. While bonuses lie aboard, keep a hum looping at
-//! each of `hums(snapshot)`. The schedule answers one thread at a time: plan on the thread
-//! that draws.
+//! Turns one step of the match into the sounds it makes, from the snapshots either side, its
+//! events and her pose at both ticks; and a snapshot into its bonuses' hums (`hums`). Its own
+//! memory is presentation state; the schedule answers one thread at a time: plan on the drawing's.
 
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
@@ -331,10 +307,9 @@ impl CuePlanner {
             .collect()
     }
 
-    /// A footfall each stride while the feet are drawn walking or running — a stride as long
-    /// as SeatFigure draws one at that speed —, a stroke each SWIM_STROKE while a swimmer swims
-    /// along; a body in a hit-stop holds its stride. Wading, steps come louder and further
-    /// apart the deeper the water over the feet.
+    /// A footfall each stride while the feet are drawn walking or running (SeatFigure's stride),
+    /// a stroke each SWIM_STROKE swimming; a hit-stop holds the stride. Wading, steps come louder
+    /// and further apart the deeper the water.
     fn footstep(
         &mut self,
         entry: &Snapshot,
@@ -644,11 +619,9 @@ impl CuePlanner {
         }
     }
 
-    /// Her hull breaking, from under the weak spot it breaks at — the cut between the two
-    /// pieces the piece it happens to parts into, or that piece's middle where it never parts
-    /// —, at her keel: a creak as she bends past her strength, a heavy groan as the hinge
-    /// starts, and as she parts the tearing (a deck's giving way, at full) over a heavy groan.
-    /// Each once per piece the timeline has it happen to on that tick.
+    /// Her hull breaking, heard at her keel under the weak spot (where the piece parts, or its
+    /// middle): a creak past her strength, a heavy groan as the hinge starts, and tearing over a
+    /// heavy groan as she parts. Each once per piece the timeline has it happen to that tick.
     fn breaking(&self, sim_event: &SimEvent, cues: &mut Vec<SoundCue>) {
         let kind = match sim_event.kind {
             EventKind::HullStressed => TimelineKind::HullStressed,
@@ -846,10 +819,8 @@ impl CuePlanner {
     }
 
     /// She complains as she lists and settles: creaks round the listener as strain builds, a
-    /// groan from her low end. Once she has parted, the strain is the piece of her moving
-    /// most's, of those not yet gone under — a stern rising high once the bow has gone is
-    /// heard straining, where the whole ship's pose follows her first piece alone —, and its
-    /// groan from that piece's low end.
+    /// groan from her low end. Once parted, the strain is that of the piece moving most of those
+    /// not gone under, so a stern rising after the bow has gone is heard.
     fn hull_strain(
         &mut self,
         then: &Arc<ShipPose>,
@@ -904,13 +875,9 @@ impl CuePlanner {
         }
     }
 
-    /// The sea breaking in and running on, each heard once as it comes and again only once it
-    /// has stopped a while: a flood from the middle of a cell's floor as its water rises SHOWS
-    /// over the floor's lowest corner, and from the middle of a deck as the water reaches it
-    /// (`Surfaces::flooded`) — but for one in a cell, which floods with its cell, the one heard
-    /// of the two first —, a pour from an opening as it starts carrying water; WATER_CUES of
-    /// them at most, the nearest the listener. Once she has parted, each as the piece of her it
-    /// lies on stands, and on that piece.
+    /// The sea breaking in, each heard once and again only after it has stopped a while: a cell
+    /// flooding (SHOWS over its floor), a deck (`Surfaces::flooded`; one in a cell heard once
+    /// with it), an opening starting to pour; WATER_CUES at most, nearest first, per piece.
     fn water(
         &mut self,
         then: &Arc<ShipPose>,
@@ -1054,10 +1021,9 @@ impl CuePlanner {
         !was
     }
 
-    /// What a pose's water says of every cell — over its floor — and every opening — carrying
-    /// water; the last two kept. Once she has parted, each cell and opening of hers as the
-    /// piece its middle lies along stands, at that piece's own levels (the Godot game's
-    /// PieceViews): a cell the piece has none of at the level of the piece standing that has it.
+    /// What a pose's water says of every cell (over its floor) and opening (carrying water); the
+    /// last two kept. Once parted, each as the piece its middle lies along stands, a cell that
+    /// piece lacks read at the level of the piece that has it.
     fn reading_of(&mut self, pose: &Arc<ShipPose>) -> Reading {
         for kept in &self.readings {
             if kept

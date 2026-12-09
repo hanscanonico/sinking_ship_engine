@@ -1,8 +1,6 @@
-//! The sinking's particles (C4): Unity's GashTests' particle half (TheCuesThrowGrains,
-//! GrainsEmittedTogetherAreThoseAsked, AJetTakesOnlyWhatItsSystemHasRoomFor,
-//! TheSeaJettingInStreaks, SteamInsideHerPuffsSmall), AroundEyeTests' particle tests and
-//! SmokeSteamTests, asserted on the systems' grains rather than Unity's renderers; and the same
-//! cues making the same sprites.
+//! The sinking's particles, asserted on the systems' grains: the cues throw grains, a system
+//! takes only what it has room for, the sea jets in streaks, steam inside puffs small, the
+//! particles round the eye, smoke and steam; and the same cues make the same sprites.
 
 mod sinking_common;
 
@@ -227,7 +225,7 @@ fn steam_inside_her_puffs_small() {
     }
 }
 
-/// A splash's thrown water is drawn as drops, never as balls hung in the air (#232).
+/// A splash's thrown water is drawn as drops, never as balls hung in the air.
 #[test]
 fn a_splash_throws_drops_not_balls() {
     let mut fx = GashFx::new(7, None);
@@ -383,7 +381,7 @@ fn runnels_keep_to_their_deck_as_she_moves() {
 }
 
 /// Smoke reads as thinning grey-brown coal smoke, not an opaque black ball, and steam as a quick
-/// white burst (#276).
+/// white burst.
 #[test]
 fn soot_is_grey_brown_and_steam_a_quick_burst() {
     let grey = (0.299 * drawing::sprites::SOOT_COLOUR.x)

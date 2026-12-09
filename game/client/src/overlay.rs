@@ -1,10 +1,6 @@
-//! What is drawn over the frame (the shell's screens on `shoal_ui`): the screens of the
-//! flow's state — the main menu (baking while a match is made), the credits, the settings,
-//! the pause, the out plate and the results — over the HUD of the tick shown and the
-//! knockout feed. The match thread makes the match's models (ADR 0007), the flow keeps the
-//! rest; this only draws them and gives back what was pressed, as the flow's [`Press`]es.
-//! The UI is built on the CPU ([`Overlay::build`]); its renderer is made on the first frame
-//! drawn, for the target's format.
+//! What is drawn over the frame (the shell's screens on `shoal_ui`): the flow's screens over the
+//! HUD and the knockout feed. It only draws the models and gives back what was pressed, as the
+//! flow's [`Press`]es; built on the CPU ([`Overlay::build`]), its renderer made on first draw.
 
 use crate::bindings::KeyInput;
 use crate::flow::{Flow, Press, ReplayPress, State, WatchedFrom};
@@ -16,7 +12,8 @@ use crate::ui_look::{self, UiLook};
 use shell::match_results::{ResultsModel, ResultsPress};
 use shoal_app::KeyCode;
 use shoal_render::OverlayTarget;
-use shoal_ui::{DrawList, Nav, UiContext, UiRenderer, Vec2};
+use shoal_ui::{DrawList, Id, Nav, UiContext, UiRenderer, Vec2};
+use sound::ui::UiEvent;
 
 /// What the keys and the pointer said this frame, as the screens hear them.
 #[derive(Clone, Debug, Default)]
@@ -132,6 +129,11 @@ pub struct Overlay {
     /// The screen's size in the UI's logical pixels at the last frame.
     screen: (f32, f32),
     replays_scroll: f32,
+    /// The control under the pointer and the one focused, at the last frame.
+    pointed: (Option<Id>, Option<Id>),
+    /// The menus' sounds the last frame built asked for (UiSounds): a control pointed at or
+    /// reached with the keys, a control pressed.
+    pub sounds: Vec<UiEvent>,
 }
 
 impl Overlay {
@@ -169,6 +171,8 @@ impl Overlay {
             credits_scroll: 0.0,
             screen: (0.0, 0.0),
             replays_scroll: 0.0,
+            pointed: (None, None),
+            sounds: Vec::new(),
         }
     }
 
@@ -233,6 +237,8 @@ impl Overlay {
                 None => None,
             };
             self.ctx.set_focus(focus);
+            // A screen opening on its first control is not a control reached.
+            self.pointed.1 = focus;
             if up == Some(Up::Credits) {
                 self.credits_scroll = 0.0;
             }
@@ -265,6 +271,8 @@ impl Overlay {
         let screen = ui.screen();
         self.screen = (screen.w, screen.h);
         let mut presses = Vec::new();
+        // The presses of keys, not of the screens' controls: they make no click.
+        let mut keyed = Vec::new();
 
         // The match's HUD and feed, under every screen of it.
         if let Some(shown) = view.shown {
@@ -345,9 +353,9 @@ impl Overlay {
                         }
                     }
                     if heard.escape {
-                        presses.push(Press::Replay(ReplayPress::Leave));
+                        keyed.push(Press::Replay(ReplayPress::Leave));
                     } else if heard.space {
-                        presses.push(Press::Replay(ReplayPress::Pause));
+                        keyed.push(Press::Replay(ReplayPress::Pause));
                     }
                 }
                 State::Settings { .. } => {
@@ -365,7 +373,7 @@ impl Overlay {
                     }
                     if listening {
                         if let Some(key) = heard.pressed.iter().find(|k| k.bindable()) {
-                            presses.push(Press::Bind(*key));
+                            keyed.push(Press::Bind(*key));
                         }
                     }
                 }
@@ -387,11 +395,11 @@ impl Overlay {
                     }
                     let pause = flow.bindings().keys_of("pause");
                     if heard.escape || heard.pressed.iter().any(|k| pause.contains(k)) {
-                        presses.push(Press::PauseKey);
+                        keyed.push(Press::PauseKey);
                     } else if heard.click {
-                        presses.push(Press::Click);
+                        keyed.push(Press::Click);
                     }
-                    keys(heard, &mut presses);
+                    keys(heard, &mut keyed);
                 }
                 State::Results | State::Making { rematch: true } => {
                     if let (true, Some(model)) = (screen.shown(), flow.results()) {
@@ -417,12 +425,38 @@ impl Overlay {
                             presses.push(Press::Results(press));
                         }
                     }
-                    keys(heard, &mut presses);
+                    keys(heard, &mut keyed);
                 }
             }
         }
-        (ui.finish(), presses)
+        let moved = heard.nav.up || heard.nav.down || heard.nav.left || heard.nav.right;
+        let list = ui.finish();
+        self.sounds.clear();
+        let pointed = (self.ctx.hovered(), self.ctx.focused());
+        let reached = |now: Option<Id>, was: Option<Id>| now.is_some() && now != was;
+        if reached(pointed.0, self.pointed.0) || (moved && reached(pointed.1, self.pointed.1)) {
+            self.sounds.push(UiEvent::Selected);
+        }
+        self.pointed = pointed;
+        if presses.iter().any(clicks) {
+            self.sounds.push(UiEvent::Pressed);
+        }
+        presses.extend(keyed);
+        (list, presses)
     }
+}
+
+/// Whether a control's press clicks, as UiSounds did for a button clicked and a toggle or a
+/// list changed: not a slider dragged, a seed typed, nor a key's row hearing its key.
+fn clicks(press: &Press) -> bool {
+    !matches!(
+        press,
+        Press::Menu(shell::main_menu::MenuInput::Seed(_))
+            | Press::Settings(
+                shell::settings_menu::SettingsInput::Slider(..)
+                    | shell::settings_menu::SettingsInput::Heard { .. }
+            )
+    )
 }
 
 /// The results' keys that are not the UI's: R plays again, Q quits.
@@ -461,9 +495,12 @@ mod tests {
 
     const SIZE: [u32; 2] = [1600, 900];
 
-    fn flow() -> (Flow, PathBuf) {
-        let folder =
-            std::env::temp_dir().join(format!("last_one_dry-overlay-{}", std::process::id()));
+    /// A flow over settings of its own, in a folder named for the test.
+    fn flow(test: &str) -> (Flow, PathBuf) {
+        let folder = std::env::temp_dir().join(format!(
+            "last_one_dry-overlay-{test}-{}",
+            std::process::id()
+        ));
         let _ = std::fs::remove_dir_all(&folder);
         let flow = Flow::new(Setup {
             data_root: PathBuf::from(bots::data_root()),
@@ -488,9 +525,55 @@ mod tests {
         )
     }
 
+    /// The menu's sounds: none as it opens, a tick for a control reached with the keys or
+    /// pointed at, a click for one pressed, and none for the pause key.
+    #[cfg(feature = "dev")]
+    #[test]
+    fn the_menus_ask_for_their_sounds() {
+        let (mut flow, folder) = flow("sounds");
+        let mut overlay = Overlay::new();
+        let quiet = Heard::default();
+        build(&mut overlay, &flow, &quiet);
+        assert!(overlay.sounds.is_empty(), "opening on Play is no tick");
+        let down = Heard {
+            nav: Nav {
+                down: true,
+                ..Nav::default()
+            },
+            ..Heard::default()
+        };
+        build(&mut overlay, &flow, &down);
+        assert_eq!(overlay.sounds, [UiEvent::Selected]);
+        build(&mut overlay, &flow, &quiet);
+        assert!(overlay.sounds.is_empty(), "once");
+        let labels = overlay.labels();
+        let (_, at, _) = labels
+            .iter()
+            .find(|(word, _, pressable)| word == "Settings" && *pressable)
+            .expect("Settings on the menu");
+        let over = Heard {
+            mouse: Some((at.0 * SIZE[0] as f64, at.1 * SIZE[1] as f64)),
+            ..Heard::default()
+        };
+        build(&mut overlay, &flow, &over);
+        assert_eq!(overlay.sounds, [UiEvent::Selected], "pointed at");
+        let up = Heard {
+            mouse_down: true,
+            ..over.clone()
+        };
+        build(&mut overlay, &flow, &up);
+        let (_, presses) = build(&mut overlay, &flow, &over);
+        assert_eq!(presses, [Press::Menu(MenuInput::Settings)]);
+        assert_eq!(overlay.sounds, [UiEvent::Pressed]);
+        for press in presses {
+            flow.press(press);
+        }
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
     #[test]
     fn each_screen_is_drawn_and_heard_on_the_cpu() {
-        let (mut flow, folder) = flow();
+        let (mut flow, folder) = flow("screens");
         let mut overlay = Overlay::new();
         let quiet = Heard::default();
         let enter = Heard {

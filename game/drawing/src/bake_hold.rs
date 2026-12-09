@@ -1,16 +1,6 @@
-//! The countdown held while a match's sinking is still being made (Unity's `BakeHold`; the
-//! Godot game's BakeHold, R20): its first number where the match's countdown shows it, in the
-//! HUD's style, with a bar under it filling as the bake goes on and a line saying why — over
-//! the menu's backdrop, the ship at rest. It shows only once the bake has run past
-//! `GRACE_SECONDS`, so a bake that finishes sooner never flickers it up, and the match's
-//! countdown takes over in the same place.
-//!
-//! **Client glue.** Each frame a bake runs, call `show` with the countdown's seconds, how long
-//! the bake has been under way (below zero once none runs) and its progress 0…1; while
-//! `Frame::shown`, draw centred on the screen, white with a soft dark shadow (offset 0, 1,
-//! blur 3, black at 0.85): `number` at 96 px bold, then 8 px under it a `BAR_WIDTH` ×
-//! `BAR_HEIGHT` track in `TRACK` with `filled` pixels of it in `FILL`, then 12 px under that the
-//! line at 22 px — the translation of `line`, or of the menu's "working out her sinking" text.
+//! The countdown held while a match's sinking is still being made: its first number, a bar
+//! filling as the bake goes on and a line saying why. Shown only past `GRACE_SECONDS`, so a
+//! quick bake never flickers it up; the match's countdown then takes over in the same place.
 
 /// How long a bake runs before the hold shows.
 pub const GRACE_SECONDS: f32 = 0.3;

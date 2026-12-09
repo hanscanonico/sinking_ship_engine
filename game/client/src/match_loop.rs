@@ -1,14 +1,6 @@
-//! The match as the client plays it (C#'s MatchLoop and LocalInputSource): the one thing that
-//! steps the match, at the sim's 30 Hz, the local seat's frames made from what the window's
-//! keys and mouse say and every other seat a bot thinking on the job pool. It keeps what the
-//! last two ticks showed — her pose and each seat's piece, frame, feet and facing — for the
-//! view to draw between them, and how the match stands towards its end (its stats, the out
-//! plate, the results). It decides nothing of the match: a frame is a request.
-//!
-//! Every match played or watched is recorded as it ends, or as it is left ([`Recording`]):
-//! the frames every seat fed the runner, saved through the shell's `ReplayStore`. A replay
-//! ([`MatchLoop::begin_replay`]) is a match made from a replay's config and stepped from its
-//! input log, every seat fed from it, to the log's last frame (ADR 0019).
+//! The match as the client plays it: the one thing that steps it, at the sim's 30 Hz, the local
+//! seat's frames from the window's keys and every other seat a bot on the job pool. It decides
+//! nothing of the match (a frame is a request); every match is recorded as it ends (ADR 0019).
 
 use crate::crash::Caught;
 use drawing::seat_marks::{self, Prompt};
@@ -31,8 +23,10 @@ use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
 use sim::player_state::PlayerBody;
 use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
+use sim::shape_warmer::{Rest, ShapeWarmer};
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
+use sim::sim_event::SimEvent;
 use sim::snapshot_field::field;
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
@@ -113,7 +107,7 @@ pub struct Seen {
     pub end_tick: i32,
     pub pose: Arc<ShipPose>,
     pub seats: Vec<SeatSeen>,
-    /// The tick's snapshot, what the figures are posed from (D5).
+    /// The tick's snapshot, what the figures are posed from.
     pub snapshot: Arc<sim::snapshot_field::Snapshot>,
     /// The HUD as this tick shows it (the shell's MatchHud), while it is up.
     pub hud: Option<Arc<HudModel>>,
@@ -140,6 +134,8 @@ pub struct Seen {
     /// How much of its lean off its body's upright the eye of `eyes` may take (`eye_hold`):
     /// 1 where nothing is near, less where a wall would stand in its way.
     pub eye_hold: f64,
+    /// What happened on the tick: the shoves and her sinking's events the view kick feels.
+    pub events: Arc<[SimEvent]>,
 }
 
 /// How the match stands towards its end as of a tick, made on the match thread from its
@@ -171,7 +167,7 @@ pub struct Shell {
     hud: MatchHud,
     feed: KnockoutFeed,
     stats: Shared<MatchStats>,
-    /// Whose eyes the view is in (the single picker, D13).
+    /// Whose eyes the view is in (the single picker).
     spectate: SpectateOrder,
     /// A replay: its eyes are the seat chosen, any seat out or not (`SpectateOrder::every`),
     /// and it has no out plate, no results and no session.
@@ -415,6 +411,82 @@ pub struct MatchLoop {
     replay_end: Option<i32>,
     /// A replay's checkpoints, held to it as it plays (ADR 0057); none for a match.
     check: Option<ReplayCheck>,
+    /// Her shapes past her first minutes, warmed beside her and taken in between her steps.
+    pub warming: Option<Warming>,
+}
+
+/// The rest of her shapes (`ShapeWarmer::Rest`, ADR 0020), built on a thread of its own once she
+/// is first stepped and taken into hers between two steps, by `Rest::by` at the latest. It builds
+/// what her first reader would have built: the match plays the same.
+pub struct Warming {
+    rest: Arc<Rest>,
+    thread: Option<std::thread::JoinHandle<i32>>,
+    stop: Arc<AtomicBool>,
+}
+
+impl Warming {
+    /// Her shapes for her making and her first minutes built now, on this thread, before
+    /// anything else reads her stock; the rest left to warm. None without a physical sinking.
+    pub fn ahead(sim: &MatchSim, replayed: bool) -> Option<Warming> {
+        let started = std::time::Instant::now();
+        let rest = ShapeWarmer::ahead(sim, replayed, ShapeWarmer::AHEAD_TICKS)?;
+        log::info!(
+            "shapes: her first minutes warmed in {:.0} ms, the rest by tick {}",
+            started.elapsed().as_secs_f64() * 1e3,
+            rest.by()
+        );
+        Some(Warming {
+            rest: Arc::new(rest),
+            thread: None,
+            stop: Arc::new(AtomicBool::new(false)),
+        })
+    }
+
+    /// Before her step at `tick`: the rest begun on its thread, and taken in once it is
+    /// built, or at its tick at the latest (waited for there). True once taken in.
+    fn before(&mut self, tick: i32) -> bool {
+        let Some(thread) = &self.thread else {
+            let (rest, stop) = (Arc::clone(&self.rest), Arc::clone(&self.stop));
+            let spawned = std::thread::Builder::new()
+                .name("her shapes".into())
+                .spawn(move || rest.warm(Some(&|| stop.load(Ordering::Relaxed))));
+            match spawned {
+                Ok(thread) => self.thread = Some(thread),
+                Err(why) => {
+                    // Her shapes are then built by their first readers, as in a cold match.
+                    log::warn!("shapes: the rest of her shapes left unwarmed: {why}");
+                    return true;
+                }
+            }
+            return false;
+        };
+        if tick < self.rest.by() && !thread.is_finished() {
+            return false;
+        }
+        let waited = std::time::Instant::now();
+        let how = if thread.is_finished() {
+            "warmed"
+        } else {
+            "waited for"
+        };
+        let Some(Ok(built)) = self.thread.take().map(std::thread::JoinHandle::join) else {
+            log::warn!("shapes: the rest of her shapes failed to warm");
+            return true;
+        };
+        let kept = self.rest.take_in();
+        log::info!(
+            "shapes: the rest of her shapes {how} ({built} built, {kept} taken in before tick {tick}, {:.0} ms)",
+            waited.elapsed().as_secs_f64() * 1e3
+        );
+        true
+    }
+}
+
+impl Drop for Warming {
+    /// A match left stops its warming, for nothing; the thread ends at its next shape.
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Relaxed);
+    }
 }
 
 impl MatchLoop {
@@ -465,15 +537,17 @@ impl MatchLoop {
                 };
                 played.push((local_seat, Box::new(local)));
             }
-            let runner = bots::with_seats(&config, &pool, played);
-            MatchLoop::of(runner, local_seat, wish, session)
+            let sim = MatchSim::create(&config);
+            let warming = Warming::ahead(&sim, false);
+            let runner = bots::with_seats_on(sim, &pool, played);
+            let mut game = MatchLoop::of(runner, local_seat, wish, session);
+            game.warming = warming;
+            game
         })
     }
 
-    /// A replay watched (the Unity game's MatchLoop.Watch): a match of its config, made on a
-    /// task, every seat fed its frames from the replay's input log (D4: the same seed and the
-    /// same frames make the same match), stepped to the log's last frame. Nobody plays; the
-    /// view starts in seat 0's eyes.
+    /// A replay watched: a match of its config, made on a task, every seat fed its frames from the
+    /// replay's input log to its last frame. Nobody plays; the view starts in seat 0's eyes.
     pub fn begin_replay(config: Arc<MatchConfig>, replay: Arc<ReplayFile>) -> Task<Self> {
         Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
     }
@@ -481,7 +555,9 @@ impl MatchLoop {
     /// [`MatchLoop::begin_replay`], made on this thread.
     pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
-        let runner = MatchRunner::new(MatchSim::create(config), replay.replay_sources());
+        let sim = MatchSim::create(config);
+        let warming = Warming::ahead(&sim, true);
+        let runner = MatchRunner::new(sim, replay.replay_sources());
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
         let mut shell = Shell::replay(config, watched);
         let (hud, eyes) = shell.view(&runner, 0, false);
@@ -499,6 +575,7 @@ impl MatchLoop {
             recorded: None,
             replay_end: Some(log.last_tick() + 1),
             check: Some(ReplayCheck::of(replay, &build_id())),
+            warming,
         }
     }
 
@@ -529,11 +606,9 @@ impl MatchLoop {
         self.runner.is_over() || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
     }
 
-    /// Records the match as its replay and saves it, once: as it ends, or as it is left
-    /// early, its log ending where play ended (the Unity game's RecordReplay). Not a
-    /// replay's, nor one with no recording or no tick stepped; one its choices could not
-    /// rebuild is recorded and not saved, and is no replay to watch. A crowd's is kept as one
-    /// (ADR 0062).
+    /// Records the match as its replay and saves it, once: as it ends or is left early. Not a
+    /// replay's, nor one with no tick stepped; a crowd's is kept as one (ADR 0062), one its
+    /// choices could not rebuild is recorded and not saved.
     pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
         if let Some(done) = &self.recorded {
             return done.clone();
@@ -600,6 +675,7 @@ impl MatchLoop {
             recorded: None,
             replay_end: None,
             check: None,
+            warming: None,
         }
     }
 
@@ -609,6 +685,10 @@ impl MatchLoop {
             return;
         }
         let t0 = std::time::Instant::now();
+        let tick = self.runner.tick();
+        if self.warming.as_mut().is_some_and(|w| w.before(tick)) {
+            self.warming = None;
+        }
         let events = self.runner.step();
         if self.runner.is_over() && !self.is_replay() {
             // Recorded as it ends: its replay goes out with the ending that says so.
@@ -624,6 +704,7 @@ impl MatchLoop {
         if let Some(notice) = self.replay_notice() {
             now.prompt = Arc::from(notice);
         }
+        now.events = Arc::from(events.as_slice());
         self.then = std::mem::replace(&mut self.now, now);
         let t3 = std::time::Instant::now();
         if let Some(hearing) = &mut self.hearing {
@@ -737,6 +818,7 @@ pub(crate) fn seen(
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),
+        events: Arc::from([]),
     }
 }
 
@@ -843,11 +925,9 @@ struct Published {
     at: std::time::Instant,
 }
 
-/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a tick that
-/// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
-/// clock; one that falls more than a quarter second behind starts its clock again from now
-/// rather than racing to catch up. Paused, it stands still (an offline match waits for its
-/// pause, as the Unity game's does). A panic in a tick is kept: [`Ticking::failed`].
+/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a long tick holds
+/// up the match and never a frame. More than a quarter second behind, it restarts its clock from
+/// now rather than race; paused, it stands still. A panic in a tick is kept: [`Ticking::failed`].
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
@@ -856,6 +936,8 @@ pub struct Ticking {
     speed: f64,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    /// Raised by the match thread once it stands still paused, its last tick published.
+    still: Arc<AtomicBool>,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -883,20 +965,21 @@ impl Ticking {
         let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
         let stop = Arc::new(AtomicBool::new(false));
         let paused = Arc::new(AtomicBool::new(false));
+        let still = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(Mutex::new(None));
         let thread = {
-            let (published, stop, paused, failed) = (
+            let (published, stop, failed) = (
                 Arc::clone(&published),
                 Arc::clone(&stop),
-                Arc::clone(&paused),
                 Arc::clone(&failed),
             );
+            let pause = (Arc::clone(&paused), Arc::clone(&still));
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
                     let mut game = game;
                     let ran = crate::crash::catching(|| {
-                        run(&mut game, &published, &stop, &paused, &steps, speed);
+                        run(&mut game, &published, &stop, &pause, &steps, speed);
                     });
                     if let Err(caught) = ran {
                         // A match broken mid-tick is no replay: dropped unrecorded.
@@ -920,6 +1003,7 @@ impl Ticking {
             speed,
             stop,
             paused,
+            still,
             failed,
             thread,
         }
@@ -948,7 +1032,14 @@ impl Ticking {
 
     /// Stands the match still (paused) or lets it go on.
     pub fn pause(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Relaxed);
+        self.still.store(false, Ordering::SeqCst);
+        self.paused.store(paused, Ordering::SeqCst);
+    }
+
+    /// Whether the match stands still as paused: its thread has seen the pause, and the tick
+    /// shown is its last until it goes on.
+    pub fn is_still(&self) -> bool {
+        self.still.load(Ordering::SeqCst)
     }
 
     /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
@@ -962,7 +1053,7 @@ fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
     stop: &AtomicBool,
-    paused: &AtomicBool,
+    (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
     steps: &Mutex<Vec<f32>>,
     speed: f64,
 ) {
@@ -977,10 +1068,11 @@ fn run(
     };
     let mut due = Instant::now() + tick;
     while !stop.load(Ordering::Relaxed) {
-        if paused.load(Ordering::Relaxed) || game.done() {
+        if paused.load(Ordering::SeqCst) || game.done() {
             if game.look_again() {
                 published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
             }
+            still.store(paused.load(Ordering::SeqCst), Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(10));
             due = Instant::now() + tick;
             continue;
@@ -1096,9 +1188,10 @@ mod tests {
         let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
         assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
         ticking.pause(true);
-        std::thread::sleep(Duration::from_millis(50));
+        // Its tick under way when paused is published first: counted from once it stands.
+        assert!(until(|| ticking.is_still()), "it stands still");
         let paused_at = ticking.shown().now.tick;
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(100));
         assert_eq!(
             ticking.shown().now.tick,
             paused_at,

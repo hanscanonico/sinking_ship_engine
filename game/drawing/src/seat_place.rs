@@ -1,11 +1,6 @@
-//! Where a seat stands as drawn between two snapshots (Unity's `MatchView.ShowSeats` and
-//! `MatchView.Place`, the part of them that is reckoning): its piece of her placed between her
-//! two poses, its feet and facing drawn between its two entries — snapped where it changed piece
-//! or frame —, and the turn it stands at, up its frame (`Faces`) on its piece. What the figure
-//! (`SeatFigures::show`), the capsule and the eye (`eye::look`) are stood by.
-//!
-//! The sim's axes are the drawing's (`axes`), so a ship-space point is the world's under the
-//! piece's place: `piece.turn * feet + piece.at`.
+//! Where a seat stands as drawn between two snapshots: its piece placed between her two poses,
+//! feet and facing between its two entries (snapped on a change of piece or frame), and its
+//! turn up its frame. A ship-space point is the world's at `piece.turn * feet + piece.at`.
 
 use crate::axes;
 use glam::{Quat, Vec3};

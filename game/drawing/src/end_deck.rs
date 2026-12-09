@@ -1,9 +1,6 @@
-//! The open deck at one of her ends, whole (the Godot game's EndDeck, Unity's `EndDeck`): of the
-//! platforms open to the sky, the one reaching furthest toward her bow or her stern, with every
-//! piece of the same deck joined to it edge to edge — her generators cut a deck into pieces
-//! round its openings, so the piece at the very end is often a strip. What lies at her ends
-//! lies on it: her ground tackle at her bow and her mooring gear at both (MooringFittings).
-//! Read off her data alone (D6). Its pieces are held by index in her layout.
+//! The open deck at one of her ends, whole: the platform open to the sky reaching furthest
+//! toward her bow or stern, with every piece of the same deck joined to it edge to edge (her
+//! generators cut decks round openings). Her ground tackle and mooring gear lie on it.
 
 use crate::axes;
 use glam::Vec3;
@@ -30,10 +27,9 @@ pub(crate) struct EndDeck {
 }
 
 impl EndDeck {
-    /// The open deck at the end of her toward points to (1 her bow, -1 her stern), by the cells
-    /// indoors says are hers (ShipDrawing::indoors; none on a ship with no structure); None when
-    /// no platform of hers is open to the sky. A platform with a deck over its middle is no open
-    /// deck.
+    /// The open deck at the end of her `toward` points to (1 her bow, -1 her stern), by the cells
+    /// `indoors` says are hers; None when no platform is open to the sky. A platform with a deck
+    /// over its middle is no open deck.
     pub fn of(
         layout: &ShipLayout,
         indoors: Option<&dyn Fn(Vec3) -> bool>,

@@ -1,17 +1,6 @@
-//! The iceberg she strikes, as seen (Unity's `IcebergPlanner`; the Godot game's
-//! IcebergPlanner; `iceberg` draws it): one of the bergs of tools/models/icebergs.py, picked by
-//! the seed and scaled to her, and where it stands at any tick. From the match's start it looms
-//! off the struck side, ahead of her, and closes in; as HOLED strikes, its spur grinds aft along
-//! the gash, fore end to aft end, through `GASH_SECONDS`; then it falls astern and away from
-//! her, and stays in sight. Every pose is a pure function of (hit, ship, seed, tick), never of
-//! frame time, so a restored match shows it where it was (D5). Presentation only. Growlers it
-//! has shed float round its foot, on its side away from her, and go where it goes, rocking.
-//!
-//! Poses are in the sea's frame: her ship-local x and z as she lies before the hit, level, and
-//! y over the sea, as the sim names its axes. The berg's own frame has the sea at y = 0 and its
-//! spur pointing along +z, toward her.
-//!
-//! **Client glue.** None directly: `Iceberg` holds it.
+//! The iceberg she strikes: a berg model picked by the seed, scaled to her, and its pose at any
+//! tick, a pure function of (hit, ship, seed, tick) so a restored match shows it where it was.
+//! Poses are in the sea's frame (her level pre-hit x, z; y up); the berg's spur points along +z.
 
 use crate::maths::clamp01;
 use sim::basis::Basis;
@@ -74,7 +63,7 @@ pub(crate) const GROWLER_OUT_LEAST: f64 = 1.45;
 pub(crate) const GROWLER_OUT_MOST: f64 = 2.4;
 pub(crate) const GROWLER_ARC_DEG: f64 = 80.0;
 pub(crate) const SPREAD_MOST: f64 = 0.85;
-/// How much of a growler's height stands over the sea (#232).
+/// How much of a growler's height stands over the sea.
 pub const GROWLER_FREEBOARD: f64 = 0.2;
 /// How far a growler rocks on the swell, in degrees, how often, in hertz, and how much faster
 /// or slower one rocks than the next, at most, as a share.
@@ -166,10 +155,9 @@ pub struct IcebergPlanner {
 }
 
 impl IcebergPlanner {
-    /// The berg a hit, struck at a tick, makes on her layout in the match of a seed: its spur
-    /// running along the trace — the gash on her shell, aft to fore, ship-local — or, without
-    /// one, along the hit's own line on her shell; under at most a sea that deep. The models are
-    /// asked for by name, of `BERGS` and `GROWLERS`.
+    /// The berg a hit makes: its spur runs along the trace (the gash on her shell, aft to fore,
+    /// ship-local) or else the hit's own line, under at most a sea that deep. Models are asked
+    /// for by name, of `BERGS` and `GROWLERS`.
     pub fn new(
         hit: &IcebergHit,
         struck: i32,

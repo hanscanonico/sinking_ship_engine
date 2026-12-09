@@ -1,13 +1,6 @@
-//! The free camera (Unity's `FreeCamera`, the Godot game's FreeCamera): the one detached view
-//! (D14) — a local seat's once it is out, and a watcher's — in place of a seat's eyes: turned by
-//! the mouse and the right stick as the first-person look is, flown level along where it looks
-//! by the move, up by the jump and down by the brace, frame by frame. Following, it trails the
-//! seat watched at the offset it stood from it as it locked on, until flown by hand or let go.
-//! It never touches the ship, and keeps inside a box round her decks, from under the sea to its
-//! ceiling: it dives under her keel and follows her down, its floor under the deepest her hull
-//! goes (`reach_of`), or over a shallower sea's bottom. Presentation only. Its state is in the
-//! world, on the sim's axes, its yaw from her bow toward starboard and its pitch above the
-//! horizon, as a seat's look is.
+//! The free camera, a detached view (an out seat's, a watcher's): turned as the look is, flown
+//! level along it, or following the seat watched. It never touches her, and keeps in a box
+//! round her down past her keel (`reach_of`). World space, sim axes; yaw from bow to starboard.
 
 use crate::observer_camera;
 use sim::rect2::Rect2;

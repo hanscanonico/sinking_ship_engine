@@ -1,6 +1,6 @@
 # 0013 — The settings do what they say
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0060
 
 ## Context
 

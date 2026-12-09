@@ -4,9 +4,9 @@
 
 use std::collections::HashMap;
 
-use shoal_ui::draw::{MODE_GLYPH, MODE_IMAGE};
-use shoal_ui::geom::{linear_to_srgb, srgb_to_linear};
-use shoal_ui::*;
+use crate::draw::{MODE_GLYPH, MODE_IMAGE};
+use crate::geom::{linear_to_srgb, srgb_to_linear};
+use crate::*;
 
 pub struct SoftImage {
     pub size: [u32; 2],

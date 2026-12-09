@@ -540,10 +540,9 @@ fn making_the_berg_leaves_its_carving_to_a_thread_of_its_own() {
     assert!(!berg.berg_mesh().0.is_empty());
 }
 
-/// Over the sea, how many faces of a mesh fold back on a neighbour (their fronts more than
-/// `FOLD_DEG` apart) and how many are slivers (their height off their longest edge under
-/// `SLIVER` of it): what a carving stepped round a rim makes. Faces near the spur's blade
-/// (drawn out to it by the planner) are left out. And how many faces were looked at.
+/// Over the sea, away from the spur's blade: how many faces fold back on a neighbour (more than
+/// `FOLD_DEG`), how many are slivers (height under `SLIVER` of their longest edge), and how many
+/// faces were looked at.
 fn folds_and_slivers(
     vertices: &[drawing::DrawVertex],
     blade: Option<(f32, f32)>,
@@ -592,10 +591,8 @@ fn folds_and_slivers(
 
 #[test]
 fn the_carving_leaves_no_stepped_rim_folds_or_slivers() {
-    // A cut falling off at a radius left a dish with a ring of stair-steps round it: some 6 % of
-    // the faces seen folded back on their neighbours and 2.6 % slivers. Sliced flat, under
-    // 0.5 % fold and 0.75 % are slivers (about 0.2 % and 0.3 %, near the model's 0.6 % and
-    // 0.5 %); a growler under 1 % and 4 % (its model alone has up to 4 % slivers).
+    // A berg: under 0.5 % fold and 0.75 % slivers (the model alone: 0.6 % and 0.5 %); a growler
+    // under 1 % and 4 % (its model alone has up to 4 % slivers).
     for (name, berg) in drawn_bergs() {
         let reach = berg.planner().spur(0.0).z as f32;
         let keep = (ice_carving::KEEP * berg.planner().height) as f32;

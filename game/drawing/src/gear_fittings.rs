@@ -1,15 +1,6 @@
-//! Her deck gear, on every blocker her data names for a piece of it or a part of one — the
-//! Godot game's DeckFurniture.GEAR and DeckGear.PARTS (Unity's `GearFittings`): a capstan's bed
-//! and its barrel, an electric winch, an electric crane's pedestal, machinery house, jib and
-//! crutch post, the docking bridge's wheel, the steam windlass's and the steam winch's
-//! bedplates, cylinders and gearing, a cable holder's bedplate and wildcat. Each part is the
-//! model made for its blocker (tools/models/gear.py) set down on the blocker's foot and scaled
-//! along each of its axes to the blocker's box — a round part across to its radius and up to
-//! its height, a box's along its longer side, across and up —, so its sides stand where the
-//! blocker's do and its top is the blocker's (D6). A crane's house faces its jib and its jib
-//! lies with its heel at the house, as her data lays them; a crutch post is drawn out to its
-//! height under its crutch, which is not. A stanchion is her body's post (ShipDrawing). The
-//! blockers are what a body is held off; the models only dress them.
+//! Her deck gear, on every blocker her data names for a piece of it or a part of one: the
+//! model made for it (tools/models/gear.py) scaled to the blocker's box. The blockers are what
+//! a body is held off; the models only dress them.
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use glam::{Mat4, Vec3 as GVec3};

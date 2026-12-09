@@ -1,29 +1,14 @@
-//! The berg's and its growlers' faces carved out of their models (ADR 0031): the models of
-//! tools/models/icebergs.py are smooth and rounded, a few thousand faces; drawn as they are they
-//! read as white plastic. Here, once at load and on the CPU, each is cut finer where it is seen
-//! (above the sea and a few metres under it, finest at the waterline) and carved into: sliced
-//! by fracture planes into flat facets meeting at straight ridges, crevasses cut down from its
-//! top, a notch worn in by the waves at the sea, and its faces off the facets roughened. Nothing
-//! is moved toward her past its shape (`IcebergPlanner::shape`); the spur's blade is left where
-//! the planner put it.
-//!
-//! Each corner carries how its surface curves, for the ice's paint (shoal_render's `Ice`, its
-//! fragment stage in ice.wgsl): `CARRIER` plus a number from −1 (deep in a crack or a crease,
-//! or a vein of clear blue ice) to 1 (a thin, sharp edge), in its tangent's w. Its `uv` is its
-//! place in metres on the axis plane its face lies nearest, its tangent along `u` and the
-//! bitangent `n × t` along `v`. Faces are drawn flat across a facet and smooth where they meet
-//! at less than `CREASE_DEG`.
-//!
-//! Deterministic: the same model, size and stream carve the same faces. Each tuning number is a
-//! share of the berg's (or growler's) height, so a trawler's berg is carved as a Titanic's.
+//! The berg's and growlers' smooth models carved once at load into faceted ice (ADR 0031):
+//! fracture planes, crevasses, a wave notch, roughness; nothing moved toward her past its shape.
+//! Deterministic; tuning numbers are shares of the height, so every berg is carved alike.
 
 use crate::mesh_builder::DrawVertex;
 use sim::sim_rng::SimRng;
 use sim::vec3::Vec3;
 use std::collections::{BTreeMap, HashMap};
 
-/// What the paint's fragment stage reads a corner's curve from: its tangent's w is this plus
-/// the curve (ice.wgsl's `ICE_CARRIER`).
+/// A corner's tangent w is this plus its curve, −1 (crack, crease, vein) to 1 (sharp edge),
+/// for ice.wgsl's `ICE_CARRIER`; `uv` is metres on the nearest axis plane.
 pub const CARRIER: f32 = 2.0;
 
 /// How finely faces are cut: their longest edge where seen, as a share of the height, on a berg
@@ -39,10 +24,9 @@ pub const BERG_TRIANGLES: usize = 54_000;
 pub const GROWLER_TRIANGLES: usize = 2_400;
 pub(crate) const CUT_ROOM: f64 = 0.12;
 
-/// Fracture planes sliced through a berg and a growler: how many; how deep each lies under the
-/// point it is struck at (a share of the height, at most); how far its face leans off the
-/// surface there; and, at most, how deep under the surface (in cuts' depths) and how far from
-/// that point (a share of the height) what it lays flat may lie.
+/// Fracture planes on a berg and a growler: how many; the deepest under its point (share of the
+/// height); its lean off the surface; how deep (in cuts' depths) and how far from its point
+/// (share of the height) what it lays flat may lie.
 pub(crate) const BERG_CUTS: usize = 56;
 pub(crate) const GROWLER_CUTS: usize = 14;
 pub(crate) const CUT_DEPTH: f64 = 0.05;
@@ -72,11 +56,9 @@ pub(crate) const CRACK_RUN_LEAST: f64 = 0.25;
 pub(crate) const CRACK_RUN_MOST: f64 = 0.8;
 pub(crate) const CRACK_LENGTH: f64 = 0.6;
 
-/// The notch the waves wear at the waterline: how deep (a share of the height over the sea, at
-/// most `NOTCH_MOST` metres, and never more than `NOTCH_STEEP` half-heights, so its roof and
-/// floor slope gently enough not to fold); its half-height, a share of the height up to
-/// `NOTCH_HALF` metres (never under a face's edge); and how far over the sea its deepest lies,
-/// in half-heights.
+/// The wave notch at the waterline: depth (share of the height over the sea, at most
+/// `NOTCH_MOST` m and `NOTCH_STEEP` half-heights so it never folds); half-height (share, up to
+/// `NOTCH_HALF` m); how far over the sea its deepest lies, in half-heights.
 pub(crate) const NOTCH: f64 = 0.06;
 pub(crate) const NOTCH_MOST: f64 = 1.2;
 pub(crate) const NOTCH_STEEP: f64 = 0.8;
@@ -113,11 +95,9 @@ pub(crate) const GROWLER_BLUE: f64 = 0.2;
 /// Faces meeting at more than this are drawn with a sharp edge between them.
 pub(crate) const CREASE_DEG: f64 = 25.0;
 
-/// The paint's strengths (shoal_render's `Ice`, made by the client): the grain of the snow on
-/// it in metres and how much it ruffles the light; how blue its cracks and creases go and how
-/// glassy its steep, weathered faces; how high over the sea it is wet, in metres, and how dark
-/// there; how much light comes through it; how much what faces up is snow; and its deep blue
-/// (linear) and its fresh snow's white (linear, about 0.85 of the light back).
+/// The paint's strengths (shoal_render's `Ice`): snow grain (m) and relief; crack blue, glaze;
+/// wet band over the sea (m) and its darkening; light through; snow on what faces up; deep blue
+/// and snow white (linear).
 pub const ICE_GRAIN: f32 = 0.05;
 pub const ICE_RELIEF: f32 = 1.0;
 pub const ICE_BLUE: f32 = 0.85;
@@ -410,15 +390,9 @@ impl Welded {
         }
     }
 
-    /// Fracture planes sliced through it, each struck at a point of a face seen (picked by area)
-    /// and leaning off it, a random depth under it: everything of the surface beyond the plane
-    /// and joined to that point is laid flat on it, the edges crossing the plane first split
-    /// where they cross it, so each facet is flat and meets the surface round it along a
-    /// straight ridge. Nothing falls off at a radius, so no rim is left stepped. A plane is put
-    /// aside, and another struck, if what it would lay flat reaches the spur's blade, would come
-    /// nearer her, overhangs the plane, lies deeper than `CUT_MOST` cuts' depths or further than
-    /// `CUT_REACH` round its point, or would cut more faces than the budget holds. Whether each
-    /// point lies on a facet (1) or not (0).
+    /// Fracture planes: what lies beyond each, joined to its point, is laid flat on it, so facets
+    /// meet the surface at straight ridges. A plane that would reach the spur's blade, come nearer
+    /// her or break its limits is put aside. Per point, 1 on a facet, else 0.
     fn slice(&mut self, carving: &Carving, rng: &mut SimRng) -> Vec<f64> {
         let h = carving.height;
         let (count, budget) = if carving.growler {

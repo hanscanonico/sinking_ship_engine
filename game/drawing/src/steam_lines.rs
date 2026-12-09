@@ -1,22 +1,6 @@
-//! Her main steam pipes, from her boilers to her engines (Machinery says where each is), in the
-//! models of tools/models/machinery.py: lagged lengths of pipe between bolted flanges, a cast
-//! bend at each turn, a stop valve on each line, and the hangers it hangs from under the
-//! deckhead. Two kinds of route:
-//! - Where boilers are set in an engine room's bulkhead (the Godot game's EngineRoom.
-//!   steam_routes): from each boiler's front up its bulkhead SMALL_OFF off it, under the
-//!   deckhead's beams along the bulkhead to beside the engine, aft along its side and over
-//!   into its first cylinder from above.
-//! - Where she has boiler rooms of her own (new: the Godot game draws none): a main line fore
-//!   and aft over her boilers, MAIN_RISE over the tallest, to each of her largest engines in the
-//!   engine room abaft them, through every bulkhead between, flanged at each and a stop valve
-//!   before the engine room's; each boiler's branch up from the stop valve on its top and
-//!   across to the nearer line.
-//!
-//! A route is drawn only where every level leg of it stands a head's height or more over every
-//! deck and stair under it within OVERHEAD_REACH (the Godot game's _over_a_stair, and the decks
-//! too), keeps a globe's breadth off every lamp of her machinery spaces, and fits under the
-//! deckhead's beams: what runs lower stands on a bulkhead no deeper than a wall fitting. Drawn
-//! only; no body is held off a pipe (D6) (Unity's `SteamLines`).
+//! Her main steam pipes, from her boilers to her engines (Machinery says where each is): lagged
+//! pipe between flanges, bends, stop valves and hangers. Drawn only where every level leg clears
+//! a head over the decks and stairs under it and fits under the beams; no body is held off one.
 
 use crate::fittings::{cross, stand_scaled, Fittings, Kit};
 use crate::lamp_places::{self, Overhead};

@@ -1,30 +1,6 @@
-//! The models that dress one layout of hers — the whole ship, or a piece of her —, placed
-//! by code from that layout and nothing else (LampPlaces, DoorFittings, StairFittings,
-//! PortFittings): a part of the kit is set down at a place in her ship space (Unity's
-//! `Fittings`). Drawn only: the match reads none of it (D6).
-//!
-//! Here a part set down is pure data, a [`Placement`]: the model's part name, its place as a
-//! `glam::Mat4` in her ship space (the sim's axes), its finishes as told (`Coats`), the way
-//! it is drawn (inside her, on the layer her lamps light, or in the open air; casting a
-//! shadow or not), the cut it is drawn under, the point it was sorted indoors by (whose room
-//! `Placement::room` finds), and the family that set it down.
-//!
-//! **Client glue.** Unity gathered what was set down into meshes as it went: each part's
-//! pieces transformed into a mesh to each stretch of her (`ALONG` of her length by `DECK` of
-//! her height) and each way of drawing it (indoors or out, glass or not, casting or not),
-//! a part drawn to a size its model does not have (`Placement::stretched`) laid out on its
-//! paint again from where its corners come to lie, in metres, so no paint is stretched with
-//! it, and cut under `cut_under` and over `cut_over` (the pure part of that is [`stretched`],
-//! which the client calls for each piece of such a placement). The client does that gathering from
-//! the baked models (ADR 0003), shares a stretch's mesh between her pieces (`MeshShare`), and
-//! draws what is set down apart (`Fittings::aparts`) as hidden nodes for its owner to show.
-//! The kit is read through the [`Kit`] trait, all the placing needs of it.
-//!
-//! **Axes.** Unity placed in Unity's mirrored axes; here everything is the sim's. A part is
-//! placed by the axes it was modelled along ([`stand`]): its across (Blender's +X, glTF's
-//! +X), its way out of the wall it stands on (Blender's -Y, glTF's +Z) and its up (Blender's
-//! +Z, glTF's +Y). A Unity `Vector3.Cross` of two ways is the negative of the sim's cross of
-//! the same two ways ([`cross`]).
+//! The models that dress one layout of hers, placed by code from that layout alone, each a
+//! [`Placement`] in her ship space (the sim's axes). Drawn only: the match reads none of it.
+//! The client gathers them into meshes from the baked models (ADR 0003).
 
 use crate::hinge_swing::Hinge;
 use crate::paint::Finish;
@@ -162,11 +138,9 @@ pub fn casts(part: &str) -> bool {
     CASTING.contains(&part)
 }
 
-/// The parts drawn as wires (ADR 0025): a rope's or a wire's length of her rigging, modelled
-/// along its +X from its pivot, each corner's other two its offset from its axis, its paint
-/// laid on in units of its own space, u along it. The client draws each placement of one at
-/// its place, stretched as it is, one shared mesh for them all, and the renderer keeps it at
-/// least about a pixel thick however far off (`shoal_render::DrawItem::wire`).
+/// The parts drawn as wires (ADR 0025): modelled along +X from the pivot, their paint in units
+/// of their own space. The client shares one mesh among them, and the renderer keeps each at
+/// least about a pixel thick (`shoal_render::DrawItem::wire`).
 pub(crate) const WIRES: &[&str] = &[crate::rig_fittings::ROPE, crate::rig_fittings::WIRE];
 
 /// Whether a part is drawn as a wire (`WIRES`).
@@ -192,12 +166,9 @@ impl Layer {
     }
 }
 
-/// A part's finishes as told (Unity's `Fittings.Add` arguments): but its meshes of one
-/// finish; with its paint — what the model has in White, Wood or Tread — in another finish if
-/// given, and its covering — what it has in Upholstery — in another if given: a smoking
-/// room's leather; and its pane — what it has in Dark — in another if given: a porthole's
-/// daylight; and any finish recoated in another, as told: a hatch's canvas tarred, a mess
-/// table's cloth scrubbed deal; or only its meshes of one finish.
+/// A part's finishes as told: its meshes in one finish, or its paint (White, Wood, Tread), its
+/// covering (Upholstery) and its pane (Dark) each in another if given, and any finish recoated
+/// as told: a hatch's canvas tarred, a mess table's cloth scrubbed deal.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Coats {
     pub but: Option<Finish>,
@@ -342,10 +313,9 @@ impl Placement {
     }
 }
 
-/// A flat quad of a finish's own picture, its corners in her ship space in order round it,
-/// each with its place on that picture, facing the way given: a sign's letter (Unity's
-/// `Fittings.AddQuad`). Gathered with the rest, indoors or out as told, casting no shadow; the
-/// client winds it so it faces `normal`.
+/// A flat quad of a finish's own picture, its corners in her ship space in order round it, each
+/// with its place on that picture: a sign's letter. Casts no shadow; the client winds it so it
+/// faces `normal`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Quad {
     pub corners: [Vec3; 4],
@@ -382,10 +352,9 @@ pub struct Pane {
     pub high: f32,
 }
 
-/// A place for a part by the axes it was modelled along (tools/models/kit.py), each a way in
-/// her ship space: its across (Blender's +X), its way out of the wall it stands on (-Y) and
-/// its up (+Z), scaled along each. The three need not be a turn of the model's own: a part
-/// set down mirrored is drawn mirrored.
+/// A place for a part by the axes it was modelled along (tools/models/kit.py): its across
+/// (Blender's +X), its way out of its wall (-Y) and its up (+Z), scaled along each. The three
+/// need not be a turn of the model's own: a part set down mirrored is drawn mirrored.
 pub fn stand_scaled(at: Vec3, across: Vec3, outward: Vec3, up: Vec3, scale: Vec3) -> Mat4 {
     // glTF's axes are Blender's (x, z, -y): across, up, outward.
     Mat4::from_cols(
@@ -529,9 +498,8 @@ impl<'a> Fittings<'a> {
         self.rules
     }
 
-    /// Fittings of the same layout and kit, empty, for a family of hers to be dressed into on a
-    /// worker of its own and appended here after (`append`, ShipFittings): sorting indoors or
-    /// out with the sorting given, and given the leaves set down here so far to keep clear of,
+    /// Empty fittings of the same layout and kit, for a family dressed on a worker of its own and
+    /// appended here after (`append`); given the leaves set down here so far to keep clear of,
     /// which `append` does not take again.
     pub fn beside(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = Fittings::new(self.kit, self.layout, indoors);
@@ -572,10 +540,9 @@ impl<'a> Fittings<'a> {
         &self.apart
     }
 
-    /// What other fittings of the same layout set down, appended after all these set down, as
-    /// if set down here in turn — apart, the leaves and panes kept, the counts. The other is
-    /// spent; of its leaves only those set down there are taken, not those it was given to
-    /// keep clear of (`beside`).
+    /// What other fittings of the same layout set down, appended after these as if set down here
+    /// in turn. Of its leaves only those set down there are taken, not those it was given to keep
+    /// clear of (`beside`).
     pub fn append(&mut self, other: Fittings<'a>) {
         let Fittings {
             placements,
@@ -907,21 +874,9 @@ pub struct Corner {
     pub place: Vec2,
 }
 
-/// A piece of a part scaled along its own axes, as the client gathers a placement that is
-/// `Placement::stretched` (Unity's `Fittings.Stretched`): each face laid out again along the two
-/// of the part's axes it lies nearest once scaled, a metre to a unit, as the model's own layout
-/// is at its own size (kit.py's box_uv); cut off under `under` and over `over` (NaN for no
-/// cut, `cut`); each corner brought in by `fit` where given (`Placement::fit_to_shell`).
-///
-/// The piece is its points and normals in the part's own space (glTF's) and its triangles, three
-/// indices each. Each face drawn is appended to `into` as its corners, and to `triangles` as a
-/// fan of indices into `into`, wound as the model's own are (swapped where `place` mirrors
-/// it). Gives how many triangles were drawn.
-///
-/// Ported against Unity's: the part's axes are glTF's (Blender's x, z, -y) where Unity's were
-/// Blender's (x, z, y) — the same three in the same order, so a face is laid along the same two;
-/// its place along its out (the third) runs the other way, which on a paint that tiles is the
-/// same paint. The tangent's hand is glTF's, the bitangent `normal.cross(tangent) * w`.
+/// A piece of a `Placement::stretched` part scaled along its own axes, each face laid out again
+/// along the two axes it lies nearest, a metre to a unit (kit.py's box_uv); cut under `under` and
+/// over `over` (NaN for none). Gives how many triangles were appended, wound as the model's own.
 #[allow(clippy::too_many_arguments)]
 pub fn stretched(
     points: &[Vec3],

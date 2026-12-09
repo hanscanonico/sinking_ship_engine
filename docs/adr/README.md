@@ -12,24 +12,24 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 |---|---|---|---|---|
 | [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056 | — |
 | [0002](0002-physical-light-and-exposure.md) | Physical light units, pre-exposure and automatic exposure | 2026-12-05 | revised by 0037 | — |
-| [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014 | — |
+| [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014, 0064 | — |
 | [0004](0004-interiors-layers-and-room-probe.md) | Interiors: rendering layers and one room probe | 2026-12-05 | revised by 0017, 0036, 0045 | — |
 | [0005](0005-bots-side-by-side.md) | Bots think side by side; the sim's shared caches never queue | 2026-12-06 | accepted | — |
 | [0006](0006-crowd-mode.md) | Crowd mode: her layout crowded, her match unchanged | 2026-12-06 | revised by 0056 | — |
 | [0007](0007-match-thread.md) | The match steps on a thread of its own | 2026-12-06 | revised by 0044 | — |
-| [0008](0008-match-audio.md) | The match heard across its two threads | 2026-12-06 | accepted | — |
+| [0008](0008-match-audio.md) | The match heard across its two threads | 2026-12-06 | revised by 0060 | — |
 | [0009](0009-her-paints-from-unity-materials.md) | Her paints as Unity's materials, baked from their pictures | 2026-12-06 | revised by 0026, 0038 | — |
 | [0010](0010-decks-walk-graph-built-once.md) | Her decks' walk graph is built once; each bot gets a copy | 2026-12-06 | accepted | — |
 | [0011](0011-sprites.md) | Sprites: lit transparent cards after the sky and the sea | 2026-12-06 | revised by 0028 | — |
 | [0012](0012-crowd-figures-by-size.md) | A crowd's figures drawn by how large they stand | 2026-12-06 | accepted | — |
-| [0013](0013-settings-applied.md) | The settings do what they say | 2026-12-06 | accepted | — |
+| [0013](0013-settings-applied.md) | The settings do what they say | 2026-12-06 | revised by 0060 | — |
 | [0014](0014-shipped-game-files.md) | A shipped game finds its files beside its executable | 2026-12-06 | accepted | revises 0003 (cache sources named by their path from the cache) |
 | [0015](0015-a-crowds-tick.md) | A crowd's tick: the bots' work cut, never their thinking | 2026-12-06 | accepted | — |
 | [0016](0016-dynamic-and-freed-meshes.md) | Meshes rewritten and freed, handles as slots; wetness per item | 2026-12-06 | revised by 0028, 0048, 0055 | — |
 | [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | accepted | revises 0004 item 3 (the sea held off only inside her hull) |
 | [0018](0018-a-frame-recorded-on-several-threads.md) | A frame's passes recorded on several threads | 2026-12-06 | revised by 0036 | — |
 | [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | revised by 0062 | — |
-| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059 | — |
+| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059 and 0060 | — |
 | [0021](0021-the-sea-filtered-and-foaming-round-her.md) | The sea filtered as a rough surface, and foaming where it meets her | 2026-12-06 | superseded in part by 0033; revised by 0048 | — |
 | [0022](0022-anti-aliasing.md) | Anti-aliasing after the tonemap, and specular anti-aliasing | 2026-12-06 | superseded in part by 0037 | — |
 | [0023](0023-figures-carried-over-their-clips.md) | Figures carried over their clips | 2026-12-06 | accepted | — |
@@ -47,12 +47,12 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0035](0035-the-air-and-its-fog.md) | The air and its fog | 2026-12-06 | accepted | — |
 | [0036](0036-indirect-light-from-the-screen.md) | Indirect light from the screen | 2026-12-06 | revised by 0039, 0052 | replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4 |
 | [0037](0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md) | Temporal anti-aliasing, soft shadows and the post stack | 2026-12-06 | accepted | supersedes 0022's FXAA as the default; revises 0002's exposure meter |
-| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
+| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06; revised by 0065 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
 | [0039](0039-people-lit-as-skin-hair-and-cloth.md) | People lit as skin, hair and cloth | 2026-12-06 | amended 2026-12-06 | its amendment revises 0036 item 7 (contact shadows' Bayer offset) |
 | [0040](0040-a-crowds-frame-batched-with-less.md) | A crowd's frame batched with less | 2026-12-06 | revised by 0047 | — |
 | [0041](0041-her-stern-rounded-and-her-rudder-a-blade.md) | Her stern rounded in plan, her rudder a blade | 2026-12-06 | accepted | — |
 | [0042](0042-the-night-she-sank-on.md) | The night she sank on | 2026-12-06 | amended 2026-12-07 | — |
-| [0043](0043-her-houses-dressed-on-her-open-decks.md) | Her houses dressed on her open decks | 2026-12-06 | accepted | — |
+| [0043](0043-her-houses-dressed-on-her-open-decks.md) | Her houses dressed on her open decks | 2026-12-06 | revised by 0065 | — |
 | [0044](0044-a-crowds-frame-made-ahead-of-the-match.md) | A crowd's frame made ahead of the match | 2026-12-07 | amended 2026-12-07 | its amendment cuts 0007's bots' pool to half the threads |
 | [0045](0045-the-day-in-her-rooms-through-their-openings.md) | The day in her rooms through their openings | 2026-12-07 | amended 2026-12-07 | drops the pane spots 0034 kept; revises 0004 items 1 and 4 (room radiosity) |
 | [0046](0046-her-working-spaces-stowed.md) | Her working spaces stowed | 2026-12-07 | accepted | — |
@@ -70,5 +70,8 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
 | [0059](0059-the-bots-answers-are-ours.md) | The bots' answers are ours; the sim's rules stay the reference's | 2026-12-09 | accepted | revises 0020 (stuck bots no longer kept; the soak's digest baseline and replay check) |
+| [0060](0060-the-client-in-parts-and-off-the-window.md) | The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start | 2026-12-09 | accepted | revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes) |
 | [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |
 | [0062](0062-a-crowds-replay-kept-its-log-in-runs.md) | A crowd's replay kept; its log in runs | 2026-12-09 | accepted | revises 0019 (a crowd's match saved; replay format 3) |
+| [0064](0064-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |
+| [0065](0065-each-ships-own-looks-in-a-data-file.md) | Each ship's own looks in a data file (`game/drawing/data/ships.json`), every ship of `data/ships` with an entry | 2026-12-09 | accepted | revises 0038 (its schemes read from the file, not matched by name in code) and 0043 (BENCHED, the file's `benches`) |

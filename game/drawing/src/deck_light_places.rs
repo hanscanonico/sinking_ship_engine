@@ -1,13 +1,6 @@
-//! Where the lights on her open decks go (Unity's `DeckLightPlaces`; the Godot game's
-//! DeckLights), placed by rules on her layout and never by hand: a caged lamp over every door
-//! out onto an open deck — a doorway (`door_fittings::doorways`) with one of her cells on its
-//! one side and the sky over the deck on the other —, on the wall over the door's head; a red
-//! sidelight in its screen board on the port wall of every helm and a green one on its
-//! starboard wall, each as far forward as it stands on the wall clear of her glass; and a
-//! white stern light on her taffrail. Each light's power is read at a point behind it
-//! (BEHIND): the cell it is wired from. Drawn only: the match reads none of it (D6).
-//!
-//! **Client glue.** None of its own: `deck_lights` reads it.
+//! Where the lights on her open decks go, by rules on her layout: a caged lamp over every door
+//! onto an open deck, red and green sidelights on each helm's port and starboard walls, a white
+//! stern light on her taffrail. Each is powered from the cell BEHIND it. Drawn only.
 
 use crate::door_fittings::{self, Doorway};
 use crate::lamp_places;
@@ -141,8 +134,7 @@ pub(crate) fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
 }
 
 fn named(room: &ShipRoom) -> bool {
-    let name = room.name.to_lowercase();
-    name.contains("wheelhouse") || name.contains("pilothouse")
+    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Bridge)
 }
 
 /// A lamp over a doorway with one of her cells on its one side and on its other a deck under the
@@ -373,7 +365,7 @@ fn stern(layout: &ShipLayout, railing_height: f64, found: &mut Vec<Light>) {
 
 /// Whether a covered deck before a door opens out, straight on from it within COVERED_OUT, to
 /// the open sky or past its edge to the sea, through none of her cells and no wall at a body's
-/// height (#282).
+/// height.
 pub fn covered(layout: &ShipLayout, cells: &CellMap, from: Vec3, outward: Vec3, deck: f64) -> bool {
     let mut onward = COVERED_STEP;
     while onward <= COVERED_OUT + 1e-9 {

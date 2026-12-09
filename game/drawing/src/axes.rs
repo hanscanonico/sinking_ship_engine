@@ -1,7 +1,6 @@
-//! The sim's axes as the drawing's: the same. The sim is right-handed, x toward her bow,
-//! y up, z to starboard, and so is Shoal; Unity's `Axes` mirrored x and z for a left-handed
-//! engine, so here its functions are identities kept under the same names, the sim's
-//! doubles brought to the drawing's floats.
+//! The sim's axes as the drawing's: the same (right-handed, x toward her bow, y up, z to
+//! starboard, as Shoal is). Unity's `Axes` mirrored x and z; here its functions are identities
+//! under the same names, the sim's doubles brought to the drawing's floats.
 
 use glam::{Quat, Vec3};
 use sim::{Basis, Vec3 as SimVec3};

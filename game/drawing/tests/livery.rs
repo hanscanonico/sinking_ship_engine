@@ -6,10 +6,16 @@ mod common;
 
 use drawing::hull_drawing::{self, BOOT_ABOVE, TRANSOM_U};
 use drawing::hull_shape::HullShape;
-use drawing::livery::{self, ShipLivery};
+use drawing::livery::{self, ShipLivery, Srgb};
 use drawing::ship_drawing::PAINTS;
+use drawing::ship_looks;
 use drawing::{MeshBuilder, ShipPaint};
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+
+/// A paint of the ships' looks, by its name there.
+fn paint(name: &str) -> Srgb {
+    ship_looks::all().paints[name]
+}
 
 const SHIPS: [&str; 8] = [
     "barque",
@@ -98,7 +104,7 @@ fn the_titanic_wears_a_white_star_liners_livery() {
     let boot = (layout.structure.as_ref().unwrap().waterline_y + BOOT_ABOVE) as f32;
     // A gold line a little under her B deck.
     let line = l.bands.last().expect("her sheer line");
-    assert_eq!(line.colour, livery::GOLD);
+    assert_eq!(line.colour, paint("gold"));
     let top = layout.white_above as f32 - boot;
     assert!(line.to < top && line.to > top - 0.5, "{line:?}");
     assert!((line.to - line.from - 0.12).abs() < 1e-4);
@@ -158,9 +164,9 @@ fn every_ship_wears_her_types_livery() {
     assert!(age("tug") < age("trawler"));
     // Each its own: the barque's bottom copper, the ferry's upper strake white, the tug's
     // funnel red.
-    assert_eq!(livery::scheme("barque").bottom, Some(livery::COPPER));
+    assert_eq!(livery::scheme("barque").bottom, Some(paint("copper")));
     assert!(livery::scheme("ferry").upper.is_some());
-    assert_eq!(livery::scheme("tug").funnel, Some(livery::FUNNEL_RED));
+    assert_eq!(livery::scheme("tug").funnel, Some(paint("funnel_red")));
     // Her stern name fits across a broad stern.
     for name in ["freighter", "titanic", "tug"] {
         let l = ShipLivery::of(&common::load_ship(name));

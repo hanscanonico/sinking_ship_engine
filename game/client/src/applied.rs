@@ -1,7 +1,6 @@
-//! The settings as the window applies them (the Unity game's GameSettings.Apply and its
-//! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
-//! cap, the anti-aliasing, the screen-space indirect light. Pure: `main.rs` asks these each frame or as the settings change, and the tests hold
-//! the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
+//! The settings as the window applies them: the look, the time of day's sun, vsync and the frame
+//! cap, anti-aliasing, indirect light, the preset's light cuts. Pure, so the tests hold the
+//! mappings; the volumes are `audio::bus_volumes`, the keys `bindings`.
 
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
@@ -99,6 +98,29 @@ pub fn indirect(settings: &GameSettings) -> IndirectSettings {
         contact_shadows: !turns_off(preset, Part::ContactShadows),
     }
 }
+
+/// The parts of the look the settings' graphics preset turns off that live in the light:
+/// `Bloom` its glow (to nothing), `VolumetricClouds` the cloud layer (a clear sky; the sky's
+/// and the sea's shaders then skip it). On the light as the sky made it, each frame.
+pub fn cut(light: &mut Lighting, settings: &GameSettings) {
+    use graphics_quality::{turns_off, Part};
+    let preset = settings.preset();
+    if turns_off(preset, Part::Bloom) {
+        light.bloom_strength = 0.0;
+    }
+    if turns_off(preset, Part::VolumetricClouds) {
+        light.cloud_cover = 0.0;
+    }
+}
+
+/// The parts a preset may turn off that the renderer has no switch for: the volumetric fog
+/// (and its reprojection) is drawn at every preset; the sea has no screen-space mirror to drop.
+#[cfg(test)]
+const UNSWITCHED: [graphics_quality::Part; 3] = [
+    graphics_quality::Part::Volumetrics,
+    graphics_quality::Part::ReprojectionForVolumetrics,
+    graphics_quality::Part::TransparentSsr,
+];
 
 /// The lowest and highest the sun is drawn, in degrees: the night's sun stands far under the
 /// horizon (`dusk::NIGHT_DEG`).
@@ -259,6 +281,49 @@ mod tests {
         settings.quality = 1;
         let medium = indirect(&settings);
         assert!(medium.ao && medium.reflections && !medium.bounce && !medium.contact_shadows);
+    }
+
+    #[test]
+    fn the_low_preset_has_no_bloom_and_no_clouds() {
+        let lit = Lighting {
+            cloud_cover: 0.4,
+            ..Lighting::default()
+        };
+        let mut settings = GameSettings::default();
+        let mut high = lit.clone();
+        cut(&mut high, &settings);
+        assert_eq!(high.bloom_strength, lit.bloom_strength);
+        assert_eq!(high.cloud_cover, 0.4);
+        settings.quality = 1;
+        let mut medium = lit.clone();
+        cut(&mut medium, &settings);
+        assert_eq!(
+            (medium.bloom_strength, medium.cloud_cover),
+            (lit.bloom_strength, 0.4)
+        );
+        settings.quality = 0;
+        let mut low = lit.clone();
+        cut(&mut low, &settings);
+        assert_eq!((low.bloom_strength, low.cloud_cover), (0.0, 0.0));
+    }
+
+    /// Every part a preset governs is mapped (`indirect`, `cut`) or said to have no switch.
+    #[test]
+    fn every_governed_part_is_mapped_or_said_unswitched() {
+        use graphics_quality::Part;
+        let mapped = [
+            Part::Ssgi,
+            Part::Ssr,
+            Part::ContactShadows,
+            Part::Bloom,
+            Part::VolumetricClouds,
+        ];
+        for part in graphics_quality::governed() {
+            assert!(
+                mapped.contains(part) != UNSWITCHED.contains(part),
+                "{part:?}: mapped or unswitched, not both"
+            );
+        }
     }
 
     #[test]

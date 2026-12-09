@@ -1,11 +1,6 @@
-//! Her furnaces' fires (Furnaces, FurnaceFires' rules, MachineryPlanner's puff), held to her
-//! data and her sinking (Unity's FurnacesTests, as far as they read no Unity light nor model):
-//! one to each boiler front, its grate low in the front and its light before it in its
-//! stokehold; a fire burns till the water of its cell is at its grate and is out from then, as
-//! the pose has it, wavering within its share; and it steams as it goes out. And her machinery
-//! and funnel as she sinks (Unity's MachineryPlannerTests): her engine room's vents stand in the
-//! open over it, and the default sinking steams up out of them and belches soot from her funnel
-//! while it stands.
+//! Her furnaces' fires held to her data and her sinking: one to each boiler front, burning till
+//! its cell's water is at its grate, wavering, steaming as it goes out; and her machinery and
+//! funnel as she sinks: steam up her engine room's vents, soot from her funnel.
 
 mod common;
 mod sinking_common;

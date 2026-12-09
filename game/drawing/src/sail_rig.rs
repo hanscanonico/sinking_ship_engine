@@ -1,26 +1,6 @@
-//! A ship under sail rigged as a barque, worked out from her data where the Godot game
-//! draws her masts as a steamer's (DeckWorks.rigging; an improvement on it): a ship is
-//! under sail when nothing of hers is a funnel and a mast of hers stands SAIL_TALL times
-//! her breadth (`under_sail`). Every mast but her aftmost is square-rigged — a top at its
-//! lower masthead, five yards fore of it with their sails furled on them and lifts to the
-//! mast over each —, her aftmost fore-and-aft — a spanker boom over her poop, a gaff, the
-//! sail brailed in to both. Each mast is stayed: lower and topmast shrouds with their
-//! ratlines and futtock shrouds, backstays aft of them, each shroud and backstay down to
-//! a pair of deadeyes on a channel at her side; stays from each mast's heads forward to
-//! the next mast's, and from her foremast's out to a bowsprit and jib-boom over her stem
-//! with her headsails furled along them and a bobstay down to her stem. Every line and
-//! spar keeps a body's height and jump clear of what a body stands on under it
-//! (`rig_fittings::clears`) but where it stands outboard of the rail a body is kept inside
-//! (`Line::outside`): a shroud's foot, a bowsprit. Drawn only (D6): the masts are her data's
-//! cylinders, the rest parts of tools/models/sails.py and rigging.py (Unity's `SailRig`).
-//!
-//! Her lines hang as her steamer sisters' do (`rig_fittings::settled`, ADR 0025), each by its
-//! kind's slack here (`slack`): her stays, backstays and bobstay set up taut, her lifts a
-//! little slacker; her shrouds straight, the ratlines seized across them standing on them, and
-//! her ratlines, futtocks and chain plates straight.
-//!
-//! It also keeps the few helpers of `MastFittings` and `VentFittings` it reads, which those
-//! families take from here.
+//! A ship under sail (`under_sail`) rigged as a barque: square-rigged masts and a spanker aft,
+//! shrouds, stays, bowsprit and headsails. Lines clear a body as `rig_fittings::clears` but
+//! outboard of the rail (`Line::outside`), and hang by their kind's slack (ADR 0025). Drawn only.
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use crate::hull_shape::HullShape;
@@ -80,10 +60,9 @@ pub(crate) const BACKSTAY_APART: f64 = 0.6;
 pub(crate) const CHANNEL_UP: f64 = 0.8;
 pub(crate) const CHANNEL_HIGHEST: f64 = 2.4;
 
-/// How far down her side a chain plate runs from its deadeye, and how thick; how far out of her
-/// side the deadeyes stand on their channel, and how far the channel past them. Spread so wide,
-/// a shroud is a body's height and jump over her deck at her rail with her channel no higher
-/// than her bulwark's top, as a ship's are.
+/// A chain plate's run down her side and thickness; how far out of her side the deadeyes
+/// stand, and the channel past them: wide enough that a shroud clears a body's height and jump
+/// at her rail.
 pub(crate) const CHAIN_DOWN: f64 = 1.5;
 pub(crate) const CHAIN_THICK: f64 = 0.04;
 pub(crate) const DEADEYES_OUT: f64 = 0.5;
@@ -156,10 +135,9 @@ pub fn masts(layout: &ShipLayout) -> Vec<&ShipBlocker> {
     masts
 }
 
-/// Whether she goes under sail: no funnel in her structure's fittings nor among her
-/// spars, and a mast SailTall times her breadth — a steamer's masts carry signals and
-/// derricks, and are not so tall. Her data says nothing of a sail plan, so it is read
-/// from her form; the same answer for a piece of her that keeps a mast.
+/// Whether she goes under sail: no funnel, and a mast SAIL_TALL times her breadth (a
+/// steamer's are shorter). Her data has no sail plan, so it is read from her form; the same
+/// answer for a piece of her that keeps a mast.
 pub fn under_sail(layout: &ShipLayout) -> bool {
     let Some(structure) = &layout.structure else {
         return false;
@@ -241,10 +219,9 @@ pub fn is_mast(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
         && blocker.name.is_empty()
 }
 
-/// Whether a cylinder of hers is a funnel, as the Godot game's ShipArt.is_funnel: one a
-/// Funnel fitting of her structure stands on, where her structure has any — the liner's
-/// mainmast is as stout as a small ship's funnel —, else one FunnelRadius round or more
-/// (Unity's `MastFittings.IsFunnel`).
+/// Whether a cylinder of hers is a funnel: one a Funnel fitting stands on, where her structure
+/// has any (the liner's mainmast is as stout as a small ship's funnel), else one of funnel
+/// radius or more.
 pub(crate) fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let mut fitted = false;
     if let Some(structure) = &layout.structure {

@@ -1,5 +1,5 @@
 # From the menu: its screens, then a match started from it.
-at 4; shot playtest-out/menu/0-menu.png
+until Play 60; shot playtest-out/menu/0-menu.png
 wait 1; key down; wait 0.5; shot playtest-out/menu/1-down.png
 wait 0.5; key up; wait 0.5; key enter; wait 1.5; shot playtest-out/menu/2-enter.png
 every 1

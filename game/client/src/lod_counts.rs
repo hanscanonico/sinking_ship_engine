@@ -1,15 +1,18 @@
-//! What her passes draw of her items, counted on wgpu's noop backend (no GPU opened): the
-//! Titanic dressed as the game dresses her (her body, her fittings culled far off as `far.rs`
-//! culls them, those on hinges), seen from a few eyes, each pass's instances, triangles and
-//! corners, with levels of detail and without (ADR 0051). A measure, not a check:
-//!
-//! `cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture`
-//!
-//! `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS` and `SHOAL_LOD_CULL_TEXELS` set the levels' settings
-//! as in the game.
+//! What her passes draw of the dressed Titanic, counted on wgpu's noop backend from a few eyes,
+//! with levels of detail and without (ADR 0051; `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS` and
+//! `SHOAL_LOD_CULL_TEXELS` as in the game). A measure, not a check:
+//! ```sh
+//! cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture
+//! ```
 
-use super::*;
+use crate::dressing::{fittings, outside_camera, plan_lamps, room_camera, ship_items, waterline};
+use crate::{far, paints};
+use glam::{Mat4, Vec3};
+use shoal_jobs::JobPool;
+use shoal_render::{Camera, DrawItem, Lighting, Renderer};
 use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry};
+use sim::match_config::MatchConfig;
+use sim::ship_layout::ShipLayout;
 
 /// A renderer on the noop backend, `width` by `height`, with the device the game asks for.
 fn noop_renderer(width: u32, height: u32) -> Renderer {
@@ -58,7 +61,8 @@ fn dress(r: &mut Renderer, config: &MatchConfig) -> Dressed {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     let pool = JobPool::new(threads);
     let lamps = plan_lamps(&config.ship);
-    let (fittings, hinged, _, _, _, _) = fittings(r, config, &pool, &lamps);
+    let dressed = fittings(r, config, &pool, &lamps);
+    let (fittings, hinged) = (dressed.still, dressed.hinged);
     Dressed {
         body,
         fittings: far::FarFittings::of(r, fittings),

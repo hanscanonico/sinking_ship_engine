@@ -1,23 +1,6 @@
-//! The match as heard (the Unity game's MatchAudio): every step the match takes, `drawing`'s
-//! CuePlanner turns the two snapshots and the step's events into cues; each frame they play
-//! through `game/sound` on Shoal's mixer — in the head for the seat whose ears the view is in,
-//! from where they happen for everyone and everything else —, each bonus aboard hums where it
-//! lies, the finder pings from the one nearest the listening seat, and under them the sea,
-//! the wind, the rush and the lap follow the ears (AmbienceMix), with the match's tune.
-//!
-//! Two halves for the two threads (ADR 0007):
-//!
-//! - [`Hearing`], on the match thread: owns the CuePlanner (it asks her `SinkSchedule`, which
-//!   answers one thread at a time — the match thread's), plans each step, and reads what
-//!   needs the schedule (each bonus's piece of her, her pose a second ago). It publishes
-//!   under a mutex held only to append and swap.
-//! - [`MatchAudio`], on the window thread: owns the output (not `Send`), the kit and the
-//!   mix. Each frame it takes what was published, places each positional cue by its
-//!   piece's world matrix and moves the listener, the beds, the hums and the ping.
-//!
-//! The kit's sounds decode on a thread of their own while the match is made; until they are
-//! in, cues are dropped. Reads snapshots, events and poses only (D5): nothing here reaches
-//! the sim.
+//! The match as heard: cues planned from each step's snapshots and events, played through
+//! `game/sound`. [`Hearing`] plans on the match thread, [`MatchAudio`] mixes on the window thread
+//! (ADR 0007), [`Audio`] owns the output. Nothing here reaches the sim.
 
 use crate::match_loop::Seen;
 use drawing::cue_planner::CuePlanner;
@@ -40,6 +23,7 @@ use sound::ambience::Surroundings;
 use sound::bonus::BonusAboard;
 use sound::music::{Music, Tune};
 use sound::readings::{self, Aboard, Sinking};
+use sound::ui::UiEvent;
 use sound::{Clips, CuePlayed, Ears, MatchSound, SoundKit};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -182,6 +166,15 @@ enum Output {
 }
 
 impl Output {
+    /// Opens the output anew if its device went; its controller's update.
+    fn update(&mut self) {
+        match self {
+            Output::Engine(engine) => engine.update(),
+            #[cfg(test)]
+            Output::Offline(ctl) => ctl.update(),
+        }
+    }
+
     fn ctl(&mut self) -> &mut Controller {
         match self {
             Output::Engine(engine) => engine,
@@ -200,7 +193,7 @@ impl Output {
 }
 
 /// The kit and its sounds, decoded.
-struct Loaded {
+pub struct Loaded {
     kit: SoundKit,
     clips: Clips,
 }
@@ -218,103 +211,95 @@ pub struct Heard {
     pub missing: BTreeMap<String, usize>,
 }
 
-/// The window thread's half: the output, the kit, the beds, the hums and the tune.
-pub struct MatchAudio {
+/// The game heard, from its start to its end: the output, the kit, the tune, the menu's beds
+/// and sounds, and the match heard while there is one.
+pub struct Audio {
     out: Output,
-    config: Arc<MatchConfig>,
-    local_seat: i32,
-    shared: Arc<Shared>,
     loading: Option<JoinHandle<Result<Loaded, String>>>,
     loaded: Option<Loaded>,
-    sound: Option<MatchSound>,
     music: Music,
-    rooms: RoomIndex,
-    read_tick: i32,
-    sinking: Sinking,
-    /// What has been heard so far.
-    pub heard: Heard,
+    /// The menu's sea and wind, while no match is heard.
+    menu: Option<MatchSound>,
+    /// The match heard, from the moment it is begun.
+    pub game: Option<MatchAudio>,
 }
 
-impl MatchAudio {
-    /// The match heard on the default output device (the silent backend with none, or with
+impl Audio {
+    /// The game heard on the default output device (the silent backend with none, or with
     /// `SHOAL_AUDIO=silent`), the kit loading from `assets/audio` on a thread of its own.
-    /// `local_seat` is the seat playing here: the match won by it rings the bell.
-    pub fn new(config: &Arc<MatchConfig>, local_seat: i32) -> MatchAudio {
+    pub fn new() -> Audio {
         let engine = AudioEngine::new(EngineConfig {
             max_voices: VOICES,
             ..EngineConfig::default()
         });
         log::info!("audio: {}", engine.backend());
-        MatchAudio::with_output(Output::Engine(engine), config, local_seat, kit_dir())
+        Audio::with_output(Output::Engine(engine), kit_dir())
     }
 
-    /// The match heard into a mixer the caller pulls ([`Mixer::render`]): no device.
+    /// The game heard into a mixer the caller pulls ([`Mixer::render`]): no device.
     #[cfg(test)]
-    pub fn offline(
-        config: &Arc<MatchConfig>,
-        local_seat: i32,
-        sample_rate: u32,
-    ) -> (MatchAudio, Mixer) {
+    pub fn offline(sample_rate: u32) -> (Audio, Mixer) {
         let (ctl, mixer) = shoal_audio::mixer(MixerConfig {
             sample_rate,
             max_voices: VOICES,
             command_capacity: 1024,
         });
-        let audio = MatchAudio::with_output(Output::Offline(ctl), config, local_seat, kit_dir());
-        (audio, mixer)
+        (Audio::with_output(Output::Offline(ctl), kit_dir()), mixer)
     }
 
-    fn with_output(out: Output, config: &Arc<MatchConfig>, local_seat: i32, dir: PathBuf) -> Self {
+    fn with_output(out: Output, dir: PathBuf) -> Self {
         let rate = out.sample_rate();
         let loading = std::thread::Builder::new()
             .name("audio load".into())
             .spawn(move || {
+                let started = std::time::Instant::now();
                 let kit = SoundKit::load(&dir)?;
                 let mut clips = Clips::new(&kit, rate);
                 for failed in clips.preload_effects(&kit) {
                     log::warn!("audio: {failed}");
                 }
-                if let Err(why) = clips.load(&kit.music.r#match) {
-                    log::warn!("audio: {why}");
+                for tune in [&kit.music.menu, &kit.music.r#match] {
+                    if let Err(why) = clips.load(tune) {
+                        log::warn!("audio: {why}");
+                    }
                 }
+                log::info!("audio: the kit decoded in {:?}", started.elapsed());
                 Ok(Loaded { kit, clips })
             })
-            .expect("the audio loading thread");
-        MatchAudio {
+            .map_err(|why| log::warn!("audio: no thread to load the kit on: {why}"))
+            .ok();
+        Audio {
             out,
-            config: Arc::clone(config),
-            local_seat,
-            shared: Arc::new(Shared {
-                listener_seat: AtomicI32::new(local_seat),
-                published: Mutex::new(Published::default()),
-            }),
-            loading: Some(loading),
+            loading,
             loaded: None,
-            sound: None,
             music: Music::new(),
-            rooms: RoomIndex::new(Arc::clone(&config.ship)),
-            read_tick: -1,
-            sinking: Sinking::default(),
-            heard: Heard::default(),
+            menu: None,
+            game: None,
         }
     }
 
-    /// The match thread's half, to hand to `MatchLoop::hearing` before the match starts
-    /// ticking. One per match.
-    pub fn hearing(&self) -> Hearing {
-        Hearing {
-            config: Arc::clone(&self.config),
-            local_seat: self.local_seat,
-            planner: None,
-            shared: Arc::clone(&self.shared),
+    /// A match heard from now on (its seat `local_seat`: the match it wins rings the bell),
+    /// over the one before; the menu's beds go.
+    pub fn begin_match(&mut self, config: &Arc<MatchConfig>, local_seat: i32) {
+        self.end_match();
+        let ctl = self.out.ctl();
+        if let Some(menu) = &mut self.menu {
+            menu.stop(ctl);
+        }
+        self.menu = None;
+        self.game = Some(MatchAudio::new(config, local_seat));
+    }
+
+    /// The match heard no more: its beds, hums and cues fade; the menu's come back.
+    pub fn end_match(&mut self) {
+        if let Some(mut game) = self.game.take() {
+            game.stop(self.out.ctl());
         }
     }
 
-    /// The seat whose ears the view is in (its own sounds are in the head, its room and its
-    /// water are heard); `None` for the free camera or an observer.
-    pub fn set_listener_seat(&self, seat: Option<usize>) {
-        let seat = seat.map_or(-1, |s| s as i32);
-        self.shared.listener_seat.store(seat, Ordering::Relaxed);
+    /// The match's thread's half, for `MatchLoop::hearing`; none with no match begun.
+    pub fn hearing(&self) -> Option<Hearing> {
+        self.game.as_ref().map(MatchAudio::hearing)
     }
 
     /// The settings' volumes on the mix ([`bus_volumes`]), moved to over [`VOLUME_RAMP`].
@@ -322,6 +307,13 @@ impl MatchAudio {
         let ctl = self.out.ctl();
         for (bus, gain) in bus_volumes(settings) {
             ctl.set_bus_volume(bus, gain, VOLUME_RAMP);
+        }
+    }
+
+    /// A control of the menus pointed at or pressed (the Unity game's UiSounds).
+    pub fn ui(&mut self, event: UiEvent) {
+        if let Some(loaded) = &mut self.loaded {
+            sound::ui::play(self.out.ctl(), &mut loaded.clips, &loaded.kit, event);
         }
     }
 
@@ -345,28 +337,152 @@ impl MatchAudio {
             return;
         };
         match loading.join() {
-            Ok(Ok(mut loaded)) => {
-                let ctl = self.out.ctl();
-                let ears = Ears {
-                    listener_seat: None,
-                    local_seat: usize::try_from(self.local_seat).ok(),
-                };
-                let seed = self.config.match_seed as u64;
-                let (kit, clips) = (&loaded.kit, &mut loaded.clips);
-                self.sound = Some(MatchSound::start(ctl, clips, kit, true, ears, seed));
-                self.music.play(ctl, clips, kit, Tune::Match);
-                self.loaded = Some(loaded);
-            }
+            Ok(Ok(loaded)) => self.loaded = Some(loaded),
             Ok(Err(why)) => log::warn!("audio: no sound kit: {why}"),
             Err(_) => log::warn!("audio: the kit's loading panicked"),
         }
     }
 
     /// Each frame on the window thread, `dt` seconds after the last: the ears at `eye` looking
-    /// along `forward` (the camera's), and `piece` the world matrix of each piece of her as
-    /// drawn this frame (`view::matrix(view::place(then, now, piece, alpha))`).
-    pub fn on_frame(&mut self, dt: f32, eye: Vec3, forward: Vec3, piece: &dyn Fn(i32) -> Mat4) {
+    /// along `forward`; `piece` the world matrix of each piece of her as drawn this frame, or with
+    /// no match, the menu's tune, sea and wind round the eye.
+    pub fn on_frame(
+        &mut self,
+        dt: f32,
+        eye: Vec3,
+        forward: Vec3,
+        piece: Option<&dyn Fn(i32) -> Mat4>,
+    ) {
         self.is_loaded();
+        let ctl = self.out.ctl();
+        ctl.set_listener(Listener {
+            position: eye,
+            forward: forward.normalize_or(Vec3::NEG_Z),
+            up: Vec3::Y,
+        });
+        let Some(loaded) = &mut self.loaded else {
+            // Until the kit is in, the match's cues are dropped.
+            if let Some(game) = &self.game {
+                game.shared.published().cues.clear();
+            }
+            self.out.update();
+            return;
+        };
+        let tune = if self.game.is_some() {
+            Tune::Match
+        } else {
+            Tune::Menu
+        };
+        self.music.play(ctl, &mut loaded.clips, &loaded.kit, tune);
+        match (&mut self.game, piece) {
+            (Some(game), Some(piece)) => game.on_frame(ctl, loaded, dt, eye, piece),
+            (Some(_), None) => {}
+            (None, _) => {
+                let (kit, clips) = (&loaded.kit, &mut loaded.clips);
+                let menu = self.menu.get_or_insert_with(|| {
+                    let ears = Ears {
+                        listener_seat: None,
+                        local_seat: None,
+                    };
+                    MatchSound::start(ctl, clips, kit, false, ears, 1)
+                });
+                let around = Surroundings {
+                    above_sea: eye.y - readings::EYE_HEIGHT as f32,
+                    ..Surroundings::default()
+                };
+                menu.update(ctl, clips, kit, dt, around, &[], None);
+            }
+        }
+        self.out.update();
+    }
+
+    /// The match heard, if one is (tests).
+    #[cfg(test)]
+    fn heard(&self) -> Heard {
+        self.game
+            .as_ref()
+            .map(|g| g.heard.clone())
+            .unwrap_or_default()
+    }
+}
+
+impl Drop for Audio {
+    fn drop(&mut self) {
+        self.end_match();
+        let ctl = self.out.ctl();
+        if let Some(menu) = &mut self.menu {
+            menu.stop(ctl);
+        }
+        if let Some(loaded) = &self.loaded {
+            self.music.stop(ctl, &loaded.kit);
+        }
+    }
+}
+
+/// The match's mix on the window thread: its beds, hums and ping, and the cues the match
+/// thread published.
+pub struct MatchAudio {
+    config: Arc<MatchConfig>,
+    local_seat: i32,
+    shared: Arc<Shared>,
+    sound: Option<MatchSound>,
+    rooms: RoomIndex,
+    read_tick: i32,
+    sinking: Sinking,
+    /// What has been heard so far.
+    pub heard: Heard,
+}
+
+impl MatchAudio {
+    fn new(config: &Arc<MatchConfig>, local_seat: i32) -> MatchAudio {
+        MatchAudio {
+            config: Arc::clone(config),
+            local_seat,
+            shared: Arc::new(Shared {
+                listener_seat: AtomicI32::new(local_seat),
+                published: Mutex::new(Published::default()),
+            }),
+            sound: None,
+            rooms: RoomIndex::new(Arc::clone(&config.ship)),
+            read_tick: -1,
+            sinking: Sinking::default(),
+            heard: Heard::default(),
+        }
+    }
+
+    /// The match thread's half, to hand to `MatchLoop::hearing` before the match starts
+    /// ticking. One per match.
+    fn hearing(&self) -> Hearing {
+        Hearing {
+            config: Arc::clone(&self.config),
+            local_seat: self.local_seat,
+            planner: None,
+            shared: Arc::clone(&self.shared),
+        }
+    }
+
+    /// The seat whose ears the view is in (its own sounds are in the head, its room and its
+    /// water are heard); `None` for the free camera or an observer.
+    pub fn set_listener_seat(&self, seat: Option<usize>) {
+        let seat = seat.map_or(-1, |s| s as i32);
+        self.shared.listener_seat.store(seat, Ordering::Relaxed);
+    }
+
+    fn stop(&mut self, ctl: &mut Controller) {
+        if let Some(sound) = &mut self.sound {
+            sound.stop(ctl);
+        }
+    }
+
+    /// A frame of the match heard, the kit in.
+    fn on_frame(
+        &mut self,
+        ctl: &mut Controller,
+        loaded: &mut Loaded,
+        dt: f32,
+        eye: Vec3,
+        piece: &dyn Fn(i32) -> Mat4,
+    ) {
         let (cues, latest) = {
             let mut published = self.shared.published();
             (
@@ -374,17 +490,15 @@ impl MatchAudio {
                 published.latest.clone(),
             )
         };
-        let ctl = self.out.ctl();
-        ctl.set_listener(Listener {
-            position: eye,
-            forward: forward.normalize_or(Vec3::NEG_Z),
-            up: Vec3::Y,
-        });
-        let (Some(loaded), Some(sound)) = (&mut self.loaded, &mut self.sound) else {
-            ctl.update();
-            return;
-        };
         let (kit, clips) = (&loaded.kit, &mut loaded.clips);
+        let (config, local_seat) = (&self.config, self.local_seat);
+        let sound = self.sound.get_or_insert_with(|| {
+            let ears = Ears {
+                listener_seat: None,
+                local_seat: usize::try_from(local_seat).ok(),
+            };
+            MatchSound::start(ctl, clips, kit, true, ears, config.match_seed as u64)
+        });
         for cue in &cues {
             self.heard.cues += 1;
             *self.heard.kinds.entry(cue.kind.name().into()).or_default() += 1;
@@ -445,18 +559,6 @@ impl MatchAudio {
     }
 }
 
-impl Drop for MatchAudio {
-    fn drop(&mut self) {
-        let ctl = self.out.ctl();
-        if let Some(sound) = &mut self.sound {
-            sound.stop(ctl);
-        }
-        if let Some(loaded) = &self.loaded {
-            self.music.stop(ctl, &loaded.kit);
-        }
-    }
-}
-
 fn glam_of(v: sim::Vec3) -> Vec3 {
     Vec3::new(v.x as f32, v.y as f32, v.z as f32)
 }
@@ -498,11 +600,12 @@ mod tests {
     #[test]
     fn a_bot_match_on_the_trawler_is_heard_and_every_sound_is_in_the_kit() {
         let config = trawler();
-        let (mut audio, mut mixer) = MatchAudio::offline(&config, 0, RATE);
+        let (mut audio, mut mixer) = Audio::offline(RATE);
         assert!(audio.wait_loaded(), "the kit loads");
+        audio.begin_match(&config, 0);
         let mut game = bots_match(&config);
-        game.hearing = Some(audio.hearing());
-        audio.set_listener_seat(Some(0));
+        game.hearing = audio.hearing();
+        audio.game.as_ref().unwrap().set_listener_seat(Some(0));
         let per_tick = (RATE as f64 * Ticks::SECONDS_PER_TICK) as usize;
         let mut buffer = vec![0.0f32; per_tick * 2];
         let mut loudest = 0.0f32;
@@ -520,7 +623,7 @@ mod tests {
                 Ticks::SECONDS_PER_TICK as f32,
                 camera.position,
                 camera.forward(),
-                &piece,
+                Some(&piece),
             );
             mixer.render(&mut buffer);
             most_voices = most_voices.max(mixer.active_voices());
@@ -529,7 +632,7 @@ mod tests {
             samples += buffer.len();
         }
 
-        let heard = &audio.heard;
+        let heard = &audio.heard();
         let told = format!("{heard:?}");
         let clipped = clipped as f64 / samples.max(1) as f64;
         eprintln!(
@@ -586,13 +689,14 @@ mod tests {
     #[test]
     fn the_master_volume_at_nothing_silences_the_match() {
         let config = trawler();
-        let (mut audio, mut mixer) = MatchAudio::offline(&config, 0, RATE);
+        let (mut audio, mut mixer) = Audio::offline(RATE);
         assert!(audio.wait_loaded());
+        audio.begin_match(&config, 0);
         let mut game = bots_match(&config);
-        game.hearing = Some(audio.hearing());
+        game.hearing = audio.hearing();
         let per_tick = (RATE as f64 * Ticks::SECONDS_PER_TICK) as usize;
         let mut buffer = vec![0.0f32; per_tick * 2];
-        let mut frame = |audio: &mut MatchAudio, game: &mut MatchLoop, mixer: &mut Mixer| {
+        let mut frame = |audio: &mut Audio, game: &mut MatchLoop, mixer: &mut Mixer| {
             game.step();
             let (then, now) = (&game.then, &game.now);
             let camera = view::eye(then, now, 0, now.seats[0].facing, 0.0, 1.0);
@@ -601,7 +705,7 @@ mod tests {
                 view::matrix(at, turn)
             };
             let dt = Ticks::SECONDS_PER_TICK as f32;
-            audio.on_frame(dt, camera.position, camera.forward(), &piece);
+            audio.on_frame(dt, camera.position, camera.forward(), Some(&piece));
             mixer.render(&mut buffer);
             buffer.iter().fold(0.0f32, |m, s| m.max(s.abs()))
         };
@@ -624,30 +728,37 @@ mod tests {
     #[test]
     fn cues_wait_for_the_window_and_a_backlog_is_dropped() {
         let config = trawler();
-        let (mut audio, _mixer) = MatchAudio::offline(&config, 0, RATE);
+        let (mut audio, _mixer) = Audio::offline(RATE);
+        audio.begin_match(&config, 0);
         let mut game = bots_match(&config);
-        game.hearing = Some(audio.hearing());
+        game.hearing = audio.hearing();
         for _ in 0..30 * 20 {
             game.step();
         }
-        let pending = audio.shared.published().cues.len();
+        let shared = Arc::clone(&audio.game.as_ref().unwrap().shared);
+        let pending = shared.published().cues.len();
         assert!(pending > 0 && pending <= MAX_PENDING, "{pending}");
         assert_eq!(
-            audio.shared.published().latest.as_ref().map(|l| l.tick),
+            shared.published().latest.as_ref().map(|l| l.tick),
             Some(game.now.tick)
         );
         audio.wait_loaded();
-        audio.on_frame(0.016, Vec3::new(0.0, 5.0, 0.0), Vec3::X, &|_| {
-            Mat4::IDENTITY
-        });
-        assert!(audio.shared.published().cues.is_empty(), "taken");
-        assert_eq!(audio.heard.cues, pending);
+        audio.on_frame(
+            0.016,
+            Vec3::new(0.0, 5.0, 0.0),
+            Vec3::X,
+            Some(&|_| Mat4::IDENTITY),
+        );
+        assert!(shared.published().cues.is_empty(), "taken");
+        assert_eq!(audio.heard().cues, pending);
     }
 
     #[test]
     fn the_listening_seat_is_the_planners() {
         let config = trawler();
-        let (audio, _mixer) = MatchAudio::offline(&config, 2, RATE);
+        let (mut whole, _mixer) = Audio::offline(RATE);
+        whole.begin_match(&config, 2);
+        let audio = whole.game.as_ref().unwrap();
         assert_eq!(audio.shared.listener_seat.load(Ordering::Relaxed), 2);
         audio.set_listener_seat(None);
         let mut hearing = audio.hearing();
@@ -657,5 +768,61 @@ mod tests {
         audio.set_listener_seat(Some(5));
         hearing.on_tick(&game.then, &game.now, &[]);
         assert_eq!(hearing.planner.as_ref().unwrap().listener_seat, 5);
+    }
+
+    /// Frames of the menu: what is heard, at its loudest.
+    fn menu_frames(audio: &mut Audio, mixer: &mut Mixer, frames: usize) -> f32 {
+        let mut buffer = vec![0.0f32; (RATE / 60) as usize * 2];
+        let mut loudest = 0.0f32;
+        for _ in 0..frames {
+            audio.on_frame(1.0 / 60.0, Vec3::new(0.0, 12.0, 0.0), Vec3::NEG_Z, None);
+            mixer.render(&mut buffer);
+            loudest = buffer.iter().fold(loudest, |m, s| m.max(s.abs()));
+        }
+        loudest
+    }
+
+    /// The menu has its tune and its sea and wind, the match its own, and the menu's come back
+    /// once the match is left; the same tune carries on, never started over.
+    #[test]
+    fn the_menu_is_heard_and_gives_way_to_the_match() {
+        let (mut audio, mut mixer) = Audio::offline(RATE);
+        assert!(audio.wait_loaded());
+        assert!(
+            menu_frames(&mut audio, &mut mixer, 120) > 0.001,
+            "the menu heard"
+        );
+        let kit = &audio.loaded.as_ref().unwrap().kit;
+        let (menu_tune, match_tune) = (kit.music.menu.clone(), kit.music.r#match.clone());
+        assert_eq!(audio.music.current(), Some(menu_tune.as_str()));
+        assert!(audio.menu.is_some(), "its sea and wind");
+        let voices = mixer.active_voices();
+        assert!(voices >= 3, "a tune and two beds: {voices}");
+
+        audio.begin_match(&trawler(), 0);
+        assert!(audio.menu.is_none(), "the menu's beds go with a match");
+        audio.on_frame(0.016, Vec3::Y, Vec3::NEG_Z, Some(&|_| Mat4::IDENTITY));
+        assert_eq!(audio.music.current(), Some(match_tune.as_str()));
+
+        audio.end_match();
+        menu_frames(&mut audio, &mut mixer, 2);
+        assert_eq!(audio.music.current(), Some(menu_tune.as_str()));
+        assert!(audio.menu.is_some(), "back with the menu");
+    }
+
+    #[test]
+    fn a_control_pressed_or_pointed_at_is_heard() {
+        let (mut audio, mut mixer) = Audio::offline(RATE);
+        assert!(audio.wait_loaded());
+        audio.set_volumes(&GameSettings {
+            music: 0.0,
+            ..GameSettings::default()
+        });
+        let before = mixer.active_voices();
+        audio.ui(UiEvent::Pressed);
+        audio.ui(UiEvent::Selected);
+        let mut buffer = vec![0.0f32; 256];
+        mixer.render(&mut buffer);
+        assert_eq!(mixer.active_voices(), before + 2);
     }
 }

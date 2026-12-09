@@ -1,15 +1,11 @@
-//! Which of her boxes are a room's furniture, and what each is, from her ShipLayout alone: the
-//! Godot game's rule (ShipSpace.furniture, FurnitureDressing.piece_of) (Unity's
-//! `RoomFurniture`). A room's furniture is every box thicker than a wall (WALL_MAX), no named
-//! piece of her gear, standing on its floor with its middle inside it, no taller than
-//! FURNITURE_HEIGHT — but in a room whose boxes are its own (an engine room, a hold, the shaft
-//! tunnel, a chain locker: RoomDressing.kind_of), a hatch's cover (DeckFurniture.is_hatch_cover)
-//! and a bath's pool (LinerBath.is_pool). What it is drawn as is read off its height and its
-//! footprint, and a table off the room it stands in too. Drawn only: the match reads none of
-//! it (D6).
+//! Which of her boxes are a room's furniture, and what each is, from her layout alone: a box
+//! thicker than a wall, no gear, hatch cover or pool, on the floor of a room not made of its own
+//! boxes (an engine room, a hold), no taller than FURNITURE_HEIGHT; drawn as its shape says.
 
 use crate::furniture_kind::FurnitureKind;
-use crate::room_kinds;
+use crate::public_fittings::{self, Style};
+use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -82,122 +78,17 @@ enum Use {
     Bath,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-enum Style {
-    Other,
-    Smoking,
-    Reading,
+/// What a room of a kind its name says does with the boxes on its floor (RoomDressing.NAMED):
+/// keeps them as its own (an engine room, a hold, the shaft tunnel, a locker), lays a dining
+/// saloon's mess tables, keeps a bath's pool, or furnishes them.
+fn use_for(kind: RoomKind) -> Use {
+    match kind {
+        RoomKind::Engine | RoomKind::Hold | RoomKind::Shaft | RoomKind::Locker => Use::Own,
+        RoomKind::Dining => Use::Dining,
+        RoomKind::Bath => Use::Bath,
+        _ => Use::Furnished,
+    }
 }
-
-/// RoomDressing.NAMED in its order, each word with what its kind does with the boxes on the
-/// floor: furnishes them, keeps them as its own (ENGINE, HOLD, SHAFT, LOCKER), or furnishes them
-/// its way (DINING's mess tables, BATH's pool).
-const NAMED: &[(&str, Use)] = &[
-    ("dining", Use::Dining),
-    ("staircase", Use::Furnished),
-    ("deck corridor", Use::Furnished),
-    ("berths", Use::Furnished),
-    ("quarters", Use::Furnished),
-    ("cabins", Use::Furnished),
-    ("stateroom", Use::Furnished),
-    ("printer's room", Use::Furnished),
-    ("'s room", Use::Furnished),
-    ("s' room", Use::Furnished),
-    ("third-class room", Use::Furnished),
-    ("hospital", Use::Furnished),
-    ("'s mess", Use::Furnished),
-    ("s' mess", Use::Furnished),
-    ("sitting room", Use::Furnished),
-    ("lavatory", Use::Furnished),
-    ("pantry", Use::Furnished),
-    ("servery", Use::Furnished),
-    ("cloak room", Use::Furnished),
-    ("darkroom", Use::Furnished),
-    ("marconi room", Use::Furnished),
-    ("silent room", Use::Furnished),
-    ("chart room", Use::Furnished),
-    ("navigating room", Use::Furnished),
-    ("vestibule", Use::Furnished),
-    ("tank room", Use::Furnished),
-    ("machinery room", Use::Furnished),
-    ("galley", Use::Furnished),
-    ("gymnasium", Use::Furnished),
-    ("office", Use::Furnished),
-    ("shop", Use::Furnished),
-    ("surgery", Use::Furnished),
-    ("lamp room", Use::Furnished),
-    ("linen room", Use::Furnished),
-    ("drying room", Use::Furnished),
-    ("potato", Use::Furnished),
-    ("ash place", Use::Furnished),
-    ("instrument room", Use::Furnished),
-    ("wardrobe room", Use::Furnished),
-    ("bake", Use::Furnished),
-    ("bread room", Use::Furnished),
-    ("vegetable", Use::Furnished),
-    ("larder", Use::Furnished),
-    ("knives", Use::Furnished),
-    ("cold store", Use::Furnished),
-    ("wash place", Use::Furnished),
-    ("w.c.", Use::Furnished),
-    ("t.r.s.", Use::Furnished),
-    ("room marked l", Use::Furnished),
-    ("café", Use::Furnished),
-    ("restaurant", Use::Furnished),
-    ("lounge", Use::Furnished),
-    ("smoking", Use::Furnished),
-    ("reading", Use::Furnished),
-    ("reception", Use::Furnished),
-    ("entrance", Use::Furnished),
-    ("general room", Use::Furnished),
-    ("open space", Use::Furnished),
-    ("library", Use::Furnished),
-    ("double bottom", Use::Furnished),
-    ("side passage", Use::Furnished),
-    ("peak tank", Use::Furnished),
-    ("passage", Use::Furnished),
-    ("ladder", Use::Furnished),
-    ("stair", Use::Furnished),
-    ("landing", Use::Furnished),
-    ("shaft tunnel", Use::Own),
-    ("steering gear", Use::Furnished),
-    ("chain locker", Use::Own),
-    ("car deck", Use::Furnished),
-    ("store", Use::Own),
-    ("bunker", Use::Own),
-    ("coal", Use::Own),
-    ("coke", Use::Own),
-    ("engine", Use::Own),
-    ("stokehold", Use::Own),
-    ("dynamo", Use::Own),
-    ("hold", Use::Own),
-    ("baggage", Use::Own),
-    ("mail room", Use::Own),
-    ("wheelhouse", Use::Furnished),
-    ("corridor", Use::Furnished),
-    ("road", Use::Furnished),
-    ("bar", Use::Furnished),
-    ("saloon", Use::Furnished),
-    ("boiler", Use::Furnished),
-    ("bath", Use::Bath),
-    ("court", Use::Furnished),
-];
-
-/// LinerPublic.STYLES in its order, as far as a table's kind reads it.
-const STYLES: &[(&str, Style)] = &[
-    ("third-class entrance", Style::Other),
-    ("third-class smoking", Style::Other),
-    ("staircase", Style::Other),
-    ("entrance", Style::Other),
-    ("smoking", Style::Smoking),
-    ("lounge", Style::Other),
-    ("reading", Style::Reading),
-    ("library", Style::Reading),
-];
-
-/// A crew's room sits at mess tables; a working space keeps its stores in stacks.
-const CREW: &str = "quarters";
-const WORKING: &str = "working";
 
 /// Every piece of furniture of a layout, room by room in her rooms' order.
 pub fn of(layout: &ShipLayout) -> Vec<Piece<'_>> {
@@ -258,7 +149,6 @@ pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> F
     let size = blocker.area.size;
     let longer = size.x.max(size.y);
     let shorter = size.x.min(size.y);
-    let named = room.name.to_lowercase();
     if (longer - BERTH_LENGTH).abs() < SLIVER
         && (shorter - BERTH_WIDTH).abs() < SLIVER
         && (height - BERTH_RISE).abs() < SLIVER
@@ -276,17 +166,17 @@ pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> F
         };
     }
     if height < COUNTER_TOP - SLIVER {
-        if (dining || named.contains(CREW)) && longer >= LONG * shorter {
+        if (dining || room_kinds::says(&room.name, Says::Crew)) && longer >= LONG * shorter {
             return FurnitureKind::MessTable;
         }
-        return match style_of(&named) {
+        return match public_fittings::style_named(&room.name) {
             Style::Smoking => FurnitureKind::CardTable,
             Style::Reading => FurnitureKind::WritingDesk,
-            Style::Other => FurnitureKind::Table,
+            _ => FurnitureKind::Table,
         };
     }
     if longer <= APPARATUS_LENGTH {
-        return if named.contains(WORKING) {
+        return if room_kinds::says(&room.name, Says::Working) {
             FurnitureKind::Stores
         } else {
             FurnitureKind::Apparatus
@@ -306,15 +196,8 @@ fn stands(blocker: &ShipBlocker, room: &ShipRoom) -> bool {
 }
 
 fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
-    let named = room
-        .name
-        .to_lowercase()
-        .replace("officer", "")
-        .replace("engineer", "");
-    for &(word, use_) in NAMED {
-        if named.contains(word) {
-            return use_;
-        }
+    if let Some(kind) = room_kinds::named(&room.name) {
+        return use_for(kind);
     }
 
     // A room her data names for none of them: an engine room by its machinery, a hold by its
@@ -338,14 +221,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
 
 /// Whether a room's seats are in leather: a smoking room's (FurnitureDressing._coverings).
 pub(crate) fn leathered(room: &ShipRoom) -> bool {
-    style_of(&room.name.to_lowercase()) == Style::Smoking
-}
-
-fn style_of(named: &str) -> Style {
-    STYLES
-        .iter()
-        .find(|(word, _)| named.contains(word))
-        .map_or(Style::Other, |&(_, style)| style)
+    public_fittings::style_named(&room.name) == Style::Smoking
 }
 
 /// Whether a box stands over one of her structure's hatch openings, at its deck: the hatch's cover.
@@ -371,10 +247,9 @@ fn is_table(kind: FurnitureKind) -> bool {
     )
 }
 
-/// The way a piece faces (FurnitureDressing.facing_of, front_of): a settee with its back to its
-/// room's side within BACK_REACH, across its length; else a seat toward the nearest table within
-/// SEAT_REACH; else away from its room's nearest side. A writing desk faces out of the long side
-/// that has more of the room before it; anything else across its length.
+/// The way a piece faces: a settee its back to a side within BACK_REACH, a seat toward a table
+/// within SEAT_REACH, else away from the nearest side; a writing desk out of its roomier long
+/// side, anything else across its length.
 fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let area = piece.blocker.area;
     let sides = piece.room.area;

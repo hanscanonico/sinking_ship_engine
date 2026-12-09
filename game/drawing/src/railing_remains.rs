@@ -1,16 +1,6 @@
-//! What a broken railing span leaves (the Godot game's RailingRemains, Unity's
-//! `RailingRemains`): at each of its ends the top rail's stub drooping from the post it hung
-//! on, torn ragged at its tip, and the middle rails' ends hanging out over the side — or, where
-//! no span still standing shares that post, the post snapped off low, torn at its top — and
-//! near one end a stanchion bent out over the side from its foot. Her railings are painted
-//! iron (ShipPaint::Rail), so its broken ends are torn shreds of iron where the Godot game's
-//! teak cap rail splintered. Nothing reaches more than STUB into the span or stands inboard of
-//! its line, so nothing drawn seems to bar the gap the rules leave open. Drawn only, in her
-//! ship space, in the sim's axes.
-//!
-//! Unity filed each layout's railing ends once in a table keyed by the layout; here `held`
-//! files them afresh each time it is asked (`filed`), which a caller asking of many spans
-//! can do once and hand to `held_in`.
+//! What a broken railing span leaves: drooping rail stubs, or snapped posts, and a bent
+//! stanchion. Nothing reaches more than STUB into the span or inboard of its line, so nothing
+//! seems to bar the gap the rules leave open. A caller asking of many spans files once (`held_in`).
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;

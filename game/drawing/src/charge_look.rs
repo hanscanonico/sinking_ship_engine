@@ -1,10 +1,6 @@
-//! How a shove coming and a bonus worn are shown on a person, read off its seat's snapshot
-//! entry and nothing else (D5; Unity's `ChargeLook`): the Godot game's Brawler._show_hands and
-//! _show_heat, BrawlerCharge.filled and Brawler.wear_bonuses. The hands glow through a wind-up,
-//! throb brighter through a charge, flare as the shove lands and cool as it eases off; a charge
-//! held — and the shove it lets go — streams sparks off the fists and shoulders, more and
-//! faster as it fills, and once it walks, speed lines behind it; a bonus worn is a band round
-//! the chest in its kind's colour. What draws them is `SeatCharge`'s.
+//! How a shove coming and a bonus worn are shown on a person, read off its seat's entry alone:
+//! the hands' glow through a wind-up and charge, sparks and speed lines while a charge is held,
+//! a band round the chest per bonus. `SeatCharge` draws them.
 
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
@@ -19,7 +15,7 @@ pub(crate) const CHARGE_PULSE: f32 = 14.0;
 pub const FLASH_FADE: f32 = 0.15;
 
 /// The share of that a seat's own hands show, under its eye: enough to feel the shove land,
-/// not so much they wash out (#277).
+/// not so much they wash out.
 pub(crate) const OWN_GLOW: f32 = 0.25;
 
 /// Bands a seat wears at most, one a kind.

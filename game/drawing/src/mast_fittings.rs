@@ -1,12 +1,6 @@
-//! What her masts carry, set down on each mast her data has: a cylinder of her blockers
-//! narrower than a funnel (ShipDrawing.FunnelRadius), taller than any ventilator
-//! (VENT_TALLEST) and no named piece of her gear — the Godot game's DeckWorks.mast (Unity's
-//! `MastFittings`). A crosstree CROSSTREE_DOWN of the mast's height under its head, the
-//! steaming light on its fore face MASTHEAD_UNDER under the crosstree (but on a ship under
-//! sail, SailRig), and a belaying cleat either side CLEAT over its foot. Each part is made for
-//! a mast of the models' radius (tools/models/masts.py) and set down for any other scaled
-//! across to its own. The mast itself is her data's cylinder, drawn with her body
-//! (ShipDrawing). `is_mast` and `is_funnel` are `sail_rig`'s.
+//! What her masts carry: a crosstree, the steaming light (not under sail) and a belaying
+//! cleat either side, on each mast her data has. Parts are made for a mast of MADE_FOR radius
+//! and scaled across to any other; the mast itself is drawn with her body.
 
 use crate::fittings::{stand, stand_scaled, Fittings};
 use crate::sail_rig::{is_mast, under_sail};

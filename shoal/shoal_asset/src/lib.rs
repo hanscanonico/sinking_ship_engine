@@ -9,13 +9,15 @@ mod hash;
 pub mod mips;
 
 pub mod figure;
+#[cfg(feature = "gpu")]
+mod gpu;
+#[cfg(feature = "gpu")]
+pub use gpu::GpuModel;
 
 use std::path::Path;
 
 use glam::{Mat4, Vec3, Vec4};
-use shoal_render::{
-    DrawItem, MaterialDesc, MaterialHandle, MeshData, MeshHandle, Renderer, Vertex,
-};
+use shoal_mesh::{MaterialFactors, MeshData, Vertex};
 
 /// An RGBA8 image.
 #[derive(Clone, Debug)]
@@ -39,7 +41,7 @@ pub struct ModelPart {
 #[derive(Clone, Debug)]
 pub struct ModelMaterial {
     pub name: String,
-    pub desc: MaterialDesc,
+    pub desc: MaterialFactors,
     pub base_color: Option<usize>,
     pub normal: Option<usize>,
     /// Built here: R occlusion, G roughness, B metallic (glTF keeps occlusion apart).
@@ -266,7 +268,7 @@ fn make_orm(occlusion: Option<&Image>, mr: Option<&Image>) -> Image {
 /// A glTF material with the glTF image index of each map it samples.
 pub(crate) struct MaterialSource {
     pub name: String,
-    pub desc: MaterialDesc,
+    pub desc: MaterialFactors,
     pub base_color: Option<usize>,
     pub normal: Option<usize>,
     pub metallic_roughness: Option<usize>,
@@ -291,7 +293,7 @@ pub(crate) fn read_materials(doc: &gltf::Document) -> Vec<MaterialSource> {
             };
             MaterialSource {
                 name: m.name().unwrap_or("").to_string(),
-                desc: MaterialDesc {
+                desc: MaterialFactors {
                     base_color: Vec4::from(bc),
                     metallic: pbr.metallic_factor(),
                     roughness: pbr.roughness_factor(),
@@ -494,91 +496,6 @@ fn flat_normals(m: &mut MeshData) {
     }
     for (v, n) in m.vertices.iter_mut().zip(acc) {
         v.normal = n.normalize_or(Vec3::Y).into();
-    }
-}
-
-/// Upload images (sRGB where used as base colour) and the materials that use them.
-pub(crate) fn upload_materials(
-    mats: &[ModelMaterial],
-    images: &[Image],
-    r: &mut Renderer,
-) -> Vec<MaterialHandle> {
-    let srgb: Vec<bool> = (0..images.len())
-        .map(|i| mats.iter().any(|m| m.base_color == Some(i)))
-        .collect();
-    let textures: Vec<_> = images
-        .iter()
-        .enumerate()
-        .map(|(i, img)| r.add_texture_rgba8(img.width, img.height, &img.rgba, srgb[i]))
-        .collect();
-    mats.iter()
-        .map(|m| {
-            let mut d = m.desc.clone();
-            d.base_color_tex = m.base_color.map(|i| textures[i]);
-            d.normal_tex = m.normal.map(|i| textures[i]);
-            d.orm_tex = m.orm.map(|i| textures[i]);
-            r.add_material(&d)
-        })
-        .collect()
-}
-
-/// A model living on the GPU: each part's mesh and material handles.
-#[derive(Clone, Debug)]
-pub struct GpuModel {
-    pub parts: Vec<(MeshHandle, MaterialHandle, Mat4)>,
-    /// Root node name of each part, parallel to `parts`.
-    pub roots: Vec<String>,
-    pub bounds_min: Vec3,
-    pub bounds_max: Vec3,
-}
-
-impl GpuModel {
-    /// Upload every part, image and material of `model`.
-    pub fn upload(model: &Model, r: &mut Renderer) -> Self {
-        let materials = upload_materials(&model.materials, &model.images, r);
-        let fallback = r.add_material(&MaterialDesc::default());
-        let parts = model
-            .parts
-            .iter()
-            .map(|p| {
-                let mesh = r.add_mesh(&p.mesh);
-                let mat = p.material.map(|i| materials[i]).unwrap_or(fallback);
-                (mesh, mat, p.transform)
-            })
-            .collect();
-        Self {
-            parts,
-            roots: model.parts.iter().map(|p| p.root_name.clone()).collect(),
-            bounds_min: model.bounds_min,
-            bounds_max: model.bounds_max,
-        }
-    }
-
-    /// The distinct top-level names in this model, in file order.
-    pub fn root_names(&self) -> Vec<&str> {
-        let mut v: Vec<&str> = Vec::new();
-        for r in &self.roots {
-            if !v.contains(&r.as_str()) {
-                v.push(r);
-            }
-        }
-        v
-    }
-
-    /// Draw only the parts under top-level node `root`, placed at `transform`.
-    pub fn draw_root(&self, root: &str, transform: Mat4, out: &mut Vec<DrawItem>) {
-        for (i, &(mesh, material, local)) in self.parts.iter().enumerate() {
-            if self.roots[i] == root {
-                out.push(DrawItem::new(mesh, material, transform * local));
-            }
-        }
-    }
-
-    /// Draw items placing the whole model at `transform`.
-    pub fn draw(&self, transform: Mat4, out: &mut Vec<DrawItem>) {
-        for &(mesh, material, local) in &self.parts {
-            out.push(DrawItem::new(mesh, material, transform * local));
-        }
     }
 }
 

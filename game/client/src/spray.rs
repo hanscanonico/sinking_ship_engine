@@ -1,7 +1,5 @@
-//! GashFx's grains as Shoal's sprites (ADR 0011): each look's picture loaded once, and each
-//! `drawing::sprites::Sprite` made a card as its contract asks: lit by both layers (her lamps
-//! and the sky; inside her, her layer alone), glowing its look's glow, its colour's alpha times
-//! its fade, the tile of its sheet it shows.
+//! GashFx's grains as Shoal's sprites (ADR 0011): each look's picture loaded once, each sprite a
+//! card lit by both layers (inside her, her layer alone), its colour's alpha times its fade.
 
 use drawing::sprites::{Sprite as Grain, SpriteLook};
 #[cfg(any(test, feature = "dev"))]
@@ -71,10 +69,8 @@ impl Spray {
     }
 }
 
-/// The bracing scuffs' picture (`brawl_marks::picture`), over the brace's arc the rules give:
-/// RGBA, sRGB, straight alpha, row 0 toward the brace's back.
-///
-/// (The client has one set of rules: `data/rules`.)
+/// The bracing scuffs' picture over the brace's arc the rules (`data/rules`) give: RGBA, sRGB,
+/// straight alpha, row 0 toward the brace's back.
 fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
     use drawing::brawl_marks::{picture, PICTURE_SIZE};
     let rules = sim::match_rules::MatchRules::load(

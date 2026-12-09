@@ -1,14 +1,6 @@
-//! Her loose props drawn as the kit's models (Unity's `PropModels`, the Godot game's PropArt
-//! and PropPlacing): a crate of cargo, a saloon's dining table and its chairs, each standing on
-//! its underside where the sim has it between two snapshots, its box's size, facing as her
-//! data says (`ShipProp::facing_deg`) and turning [`DRIFT_TURN`] for every metre it has been
-//! pushed or carried from where it stood, one way or the other by its index, so a saloon's
-//! chairs slid about the floor lie every which way. A prop of a kind no model has is
-//! `ship_drawing::props`' box.
-//!
-//! Unity gathered a run of props into one mesh, made again when one moved. Here each prop is an
-//! item of each of its part's shared meshes (`KitGpu::mesh`), placed afresh every frame for the
-//! cost of a matrix: `ship_drawing::props` hands each modelled prop to [`items`].
+//! Her loose props drawn as the kit's models: crates, saloon tables and chairs, each turning
+//! [`DRIFT_TURN`] a metre it is moved so slid chairs lie every which way. Each prop is an item
+//! of its parts' shared meshes, placed afresh every frame; a kind no model has stays a box.
 
 // Ported and tested, not drawn yet: her props are `ship_drawing::props`' boxes till wired.
 #![allow(dead_code)]

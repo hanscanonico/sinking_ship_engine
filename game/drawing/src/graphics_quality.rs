@@ -1,18 +1,6 @@
-//! How much a frame of the look may cost (Unity's `GraphicsQuality` and `GraphicsLook`; the
-//! Godot game's GraphicsQuality): one of three presets the settings' Graphics page offers. High
-//! is the look as tuned, every part of it on, and the default; Medium and Low turn the costliest
-//! parts of it off and each brings the 3D view's render scale until the player picks one beside
-//! it. Neither reaches the HUD or the menus. Presentation only: no rule reads any of it.
-//!
-//! **Client glue.** HDRP's frame settings become Shoal's: each `Part` a preset `turns_off` is
-//! switched off on the renderer where Shoal has it — `Bloom` → `Lighting::bloom_strength` 0;
-//! `Ssgi`, `Ssr` and `ContactShadows` → Shoal's screen-space bounce, reflections and contact
-//! shadows (ADR 0036, `applied::indirect`); `TransparentSsr` → the same reflections;
-//! `Volumetrics`/`VolumetricClouds`/`ReprojectionForVolumetrics` → height fog only. The render scale (`scale`) draws the 3D view smaller and upscales it; the cap
-//! (`look`'s) limits the frame rate. A capture keeps its own (`look`). The anti-aliasing
-//! (`Row::antialias`, Shoal's TAA, ADR 0037; its FXAA is the fallback) is Shoal's own, not one
-//! of HDRP's frame settings: it costs a fraction of a millisecond, so every preset keeps it, Low
-//! most of all, whose half-resolution view would show the most jagged edges.
+//! How much a frame of the look may cost: one of three presets on the settings' Graphics page.
+//! High is the look as tuned and the default; Medium and Low turn the costliest parts off and
+//! lower the render scale. All keep the anti-aliasing (ADR 0037). Presentation only.
 
 /// A preset.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
@@ -131,7 +119,7 @@ pub fn look(capture: bool, preset: Preset, render_scale: f32, max_fps: i32) -> (
     }
 }
 
-/// The readout for so many frames a second (C6's `Language` translates the "%d FPS").
+/// The readout for so many frames a second.
 pub fn fps_text(fps: f32) -> String {
     format!("{} FPS", fps.round() as i32)
 }

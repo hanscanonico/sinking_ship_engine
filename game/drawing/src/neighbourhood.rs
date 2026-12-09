@@ -7,13 +7,9 @@ use std::sync::Arc;
 /// How long a slice of her is, along her.
 pub(crate) const SLICE: f64 = 2.0;
 
-/// Her layout sorted along her into slices Slice long, so what stands within a reach of a
-/// room — its decks, stairs, boxes and rooms — is found among the few in its slices and
-/// not the thousands of a liner (DeckheadBeams, Cornices): a layout of those alone answers
-/// a question asked of one room as hers does. One thread's: the layout it answers with is
-/// its own, filled afresh at every question (Near), so a worker drawing her body asks one
-/// of its own room after room, where a layout and its lists made for every room, and the
-/// slices copied, were most of what her beams made (#312).
+/// Her layout sorted along her into slices Slice long, so what stands within reach of a room
+/// is found among the few in its slices, not a liner's thousands. One thread's: the layout it
+/// answers with is its own, filled afresh at each question (Near).
 pub struct Neighbourhood {
     layout: Arc<ShipLayout>,
     aft: f64,

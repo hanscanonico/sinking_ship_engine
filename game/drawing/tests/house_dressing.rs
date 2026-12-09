@@ -1,7 +1,6 @@
-//! A house's outside (ADR 0038): a casing on an open deck trimmed as a house is, its roof
-//! covered; a house's face with no light of her data's given a row of windows, dressed as
-//! hers are; and dressed beyond its trim (ADR 0043): a casing's windows, doors, lamps, fire
-//! buckets and benches, a roof's skylights and vents.
+//! A house's outside: a casing trimmed as a house is, its roof covered, and a face with no
+//! light of her data's given windows (ADR 0038); dressed beyond its trim (ADR 0043) with a
+//! casing's windows, doors, lamps, fire buckets and benches, a roof's skylights and vents.
 
 mod common;
 
@@ -176,9 +175,8 @@ fn her_houses_are_dressed_on_her_open_decks() {
 }
 
 /// Nothing is set where something of hers stands before it: each window, door and bench has her
-/// deck before it and none of her boxes, a bench with CLEAR_WAY before it; a casing's windows
-/// keep clear of its doors and fire buckets; a house's face with a room behind has her data's
-/// windows and doors only.
+/// deck before it and none of her boxes, a bench CLEAR_WAY too; a casing's windows clear its
+/// doors and fire buckets; a house's face with a room behind has her data's only.
 #[test]
 fn the_dressing_keeps_clear_of_what_stands_before_it() {
     for name in ["titanic", "steamer", "ferry", "freighter", "tug"] {

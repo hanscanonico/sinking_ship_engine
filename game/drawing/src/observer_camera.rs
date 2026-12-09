@@ -1,11 +1,6 @@
-//! The observer camera (Unity's `ObserverCamera`, the Godot game's ObserverCamera) — a tool,
-//! not a feature (D14): an elevated rig of fixed yaw looking across her beam, never rolling with
-//! the ship, so the world stays level and her deck visibly tilts. QA reaches it with
-//! --observer; no menu does. Which side it watches from is its side and nothing else. It
-//! follows the seat watched inside her decks' box, and the wheel brings it in and back out, no
-//! farther than it opened. A hull much longer than its distance is framed whole. Its state is in
-//! the world on the sim's axes — x toward her bow as she lies at rest, y up, z to starboard —,
-//! and its look a yaw from her bow toward starboard and a pitch above the horizon, as a seat's.
+//! The observer camera, a QA tool (--observer, no menu): fixed yaw across her beam, never
+//! rolling, so her deck visibly tilts; it follows the seat watched and the wheel zooms it.
+//! World space on the sim's axes; yaw from her bow toward starboard, pitch above the horizon.
 
 use sim::rect2::Rect2;
 use sim::vec3::Vec3;

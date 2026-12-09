@@ -1,13 +1,6 @@
-//! Her lifebuoys and the bonuses aboard, placed from two snapshots (D5) in her ship space
-//! (Unity's `LooseView`; the Godot game's PropPlacing and BonusGreybox). A lifebuoy is a ring,
-//! quartered in two paints (`ring_mesh`): hung on its railing's outboard face under the cap rail,
-//! facing the sea; held before its holder's chest, out ahead of it where it looks, facing that
-//! way; lying flat where it lies loose, afloat or not; and hidden once lost. A bonus is an
-//! upright cylinder of its kind's size in its kind's colour, lit from within (BONUS_GLOW), standing
-//! on its spot, and over it its kind's badge turned to the eye. Once her hull has parted, each
-//! hangs under the piece of her it is on: a held ring its holder's, the rest the one its point
-//! lies along (`Hang::Along`). Inside one of her cells (`cover::covered`) each is drawn indoors,
-//! with a copy in the sea's excluder. It decides nothing of the match.
+//! Her lifebuoys and the bonuses aboard, placed from two snapshots in her ship space: a ring
+//! hung, held, lying or hidden once lost; a bonus a glowing cylinder with its badge. Once she
+//! parts each hangs under its piece; inside a cell it is drawn indoors. It decides nothing.
 
 use crate::ship_drawing;
 use glam::{Mat3, Quat, Vec3, Vec4};
@@ -35,7 +28,7 @@ pub(crate) const HUNG_OUT: f64 = 0.035;
 pub(crate) const RING_BANDS: usize = 4;
 
 /// How bright a bonus's own light is, in nits for a mark of full white: enough to show in a dark
-/// room in its kind's colour (at 40 it blew out to a white featureless cylinder, #234).
+/// room in its kind's colour (at 40 it blew out to a white featureless cylinder).
 pub const BONUS_GLOW: f32 = 5.0;
 
 /// How far over a bonus's top its badge's middle floats, how wide the badge is, in metres, and
@@ -97,10 +90,9 @@ pub struct BonusPlace {
     pub badge: SimVec3,
 }
 
-/// Every lifebuoy of hers, from the props of her layout of that kind, a share of the way from one
-/// snapshot to the next: none for one lost, or past the snapshot's props. A held ring follows its
-/// holder's look: `local`'s yaw for the local seat (its seat, its yaw), the snapshots' facing
-/// eased for any other.
+/// Every lifebuoy of hers, a share of the way from one snapshot to the next: none for one lost
+/// or past the snapshot's props. A held ring follows its holder's look: `local`'s yaw for the
+/// local seat, the snapshots' facing eased for any other.
 pub fn rings(
     layout: &ShipLayout,
     rules: &BrawlRules,

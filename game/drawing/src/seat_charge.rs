@@ -1,21 +1,6 @@
-//! A shove coming and a bonus worn, drawn on one person (Unity's `SeatCharge`; the Godot game's
-//! BrawlerCharge and Brawler's hands, heat and marks), as `charge_look` reads them off its
-//! seat's entry: its hands glowing on its skin, warm white through a wind-up and hotter as a
-//! charge fills; while a charge is held, sparks streaming up and back off its fists and
-//! shoulders — more, faster and longer as it fills — and, once it walks, speed lines running
-//! back past it; and round its chest a band for each kind of bonus it has, in the kind's
-//! colour, lit from within. A seat's own arms (FirstPersonArms) show a quarter of the glow and
-//! sparks off their fists only, rising and spreading away from the eye.
-//!
-//! Unity's drew with two `ParticleSystem`s and `MaterialPropertyBlock`s. Here the particles are
-//! its own — each a point, a velocity, a size and an age, stepped as Unity's were, in the space
-//! of a holder that stands where the person does — and the client draws them as stretched
-//! billboards (`Particle::streak`); the hands' glow is an emissive colour for the skin's slots,
-//! and a band is a transform for `band_mesh`. Its random numbers are its own seeded stream, not
-//! .NET's `System.Random`: no rule reads a spark.
-//!
-//! A person's holder has a standing body's axes — ahead +X, up +Y, its right +Z —; a seat's own
-//! arms' holder has the eye's — its right +X, up +Y, ahead +Z (`first_person_arms`).
+//! A shove coming and a bonus worn, drawn on one person: hands glowing, sparks off the fists,
+//! speed lines, a band round the chest per bonus; its own seeded particles. A person's holder
+//! has a body's axes (ahead +X, up +Y, right +Z); a seat's own arms' holder has the eye's.
 
 use crate::charge_look;
 use crate::maths::{lerp_colour, linear, Draws};
@@ -63,10 +48,9 @@ pub(crate) const LINE_LOW: f32 = -0.85;
 pub(crate) const LINE_HIGH: f32 = 0.2;
 pub(crate) const LINE_SIDE: f32 = 0.35;
 
-/// A bonus's band: its middle the share of the way up the spine from the hips to the neck a
-/// chest is, and the metres ahead of the spine the middle of the chest is, each next one under
-/// the last by BAND_STEP of the way; its half-widths across and front to back, how thick and how
-/// deep, in metres; how bright it gives off its colour, in nits for full white.
+/// A bonus's band: its share of the way up the spine from hips to neck, metres ahead of the
+/// spine, each next band BAND_STEP lower; its half-widths, thickness and depth (m); its glow in
+/// nits for full white.
 pub(crate) const BAND_AT: f32 = 0.66;
 pub(crate) const BAND_AHEAD: f32 = 0.05;
 pub(crate) const BAND_STEP: f32 = 0.15;
@@ -186,7 +170,7 @@ impl SeatCharge {
     }
 
     /// How much of the skin's own colour its glow is given off through: all of it on a seat's
-    /// own arms, under its eye (#277), none on a person seen across a room.
+    /// own arms, under its eye, none on a person seen across a room.
     pub fn through_skin(&self) -> f32 {
         if self.own {
             1.0
@@ -216,11 +200,9 @@ impl SeatCharge {
         self.random.share()
     }
 
-    /// Shows a seat in an action, a charge of so many ticks held — so full —, going at a share
-    /// of a charge's walk, so many seconds on from the last frame: the hands' glow, a share of
-    /// its own for a seat's own arms; the sparks off `points` (its fists — and but on its own
-    /// arms its shoulders — where the pose has them now, in the holder's space) and the lines
-    /// behind its `chest`.
+    /// Shows a seat in an action, a charge held so many ticks, going at a share of a charge's
+    /// walk, so many seconds after the last frame: the hands' glow (a share on its own arms),
+    /// sparks off `points` (fists; shoulders too but on its own arms) and lines behind `chest`.
     #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
@@ -382,11 +364,9 @@ impl SeatCharge {
             linear(lerp_colour(CORE, HOT, 0.4) * (LINES_BRIGHT * moving * (0.4 + (0.6 * fill))));
     }
 
-    /// Hangs each band worn round the body as it is posed now: on the line from its hips to its
-    /// neck (where the pose has them), as far up it as a chest is and a little ahead of it,
-    /// square to that line and facing the way the person does (`ahead`), so a band stays round
-    /// the chest of a body bent, crawling or swimming. Each a transform of `band_mesh`, in the
-    /// space the points were given in; `scale` is the person's height.
+    /// Hangs each band worn round the body as posed now: up the hips-to-neck line as far as a
+    /// chest is, square to it and facing `ahead`, so it stays round the chest of a body bent,
+    /// crawling or swimming. Transforms of `band_mesh` in the points' space; `scale` is height.
     pub fn hang(&self, hips: Vec3, neck: Vec3, ahead: Vec3, scale: f32) -> Vec<Mat4> {
         let up = neck - hips;
         if self.worn.is_empty() || up.length_squared() < 1e-6 {

@@ -1,14 +1,6 @@
-//! Her furnaces' fires (the Godot game's ShipLamp of kind FIRE, as LinerBoiler.lights and
-//! EngineRoom.lights place them): one to each boiler front MachineryFittings sets down — a
-//! double-ended boiler's two, a boiler set in a bulkhead's one —, its grate and its mouth where
-//! the front's model has them (tools/models/machinery.py), and the way out of the front into the
-//! stokehold. A fire burns until the water in its cell reaches its grate, dimming over the last
-//! DIMMING under it, as the pose has that water and nothing else; and it wavers as a fire does
-//! (`flame`). Ship space, the sim's axes; drawn only (Unity's `Furnaces`).
-//!
-//! **Client glue.** `FurnaceFires::new(furnaces::fires(layout))` at load; each tick
-//! `show(|fire| furnaces::burning(pose, fire.grate))` with the pose of the piece the grate is on
-//! (`fx_pieces::at`); each frame `waver(seconds, eye, furnaces::flame)`.
+//! Her furnaces' fires: one to each boiler front, its grate and mouth where the front's model
+//! has them; it burns until the water in its cell reaches its grate, and wavers (`flame`). Ship
+//! space, the sim's axes; drawn only.
 
 use crate::furnace_fires;
 use crate::machinery_fittings;
@@ -50,7 +42,7 @@ pub struct Fire<'a> {
 }
 
 impl Fire<'_> {
-    /// The fire as C3's FurnaceFires draws it.
+    /// The fire as FurnaceFires draws it.
     pub fn drawn(&self) -> furnace_fires::Fire {
         furnace_fires::Fire {
             grate: self.grate,
@@ -87,16 +79,14 @@ pub fn of(layout: &sim::ship_layout::ShipLayout) -> Vec<Fire<'_>> {
     fires
 }
 
-/// Every boiler front's fire of a layout as C3's FurnaceFires draws it (`FurnaceFires::new`).
+/// Every boiler front's fire of a layout as FurnaceFires draws it (`FurnaceFires::new`).
 pub fn fires(layout: &sim::ship_layout::ShipLayout) -> Vec<furnace_fires::Fire> {
     of(layout).iter().map(Fire::drawn).collect()
 }
 
-/// How much of its light a fire whose grate is at a point gives under a pose — of the piece of
-/// her it is on —, 0 to 1: all of it while the water of its cell is DIMMING under the grate or
-/// further, nothing once the water is at it; the sea's level where the grate is in no cell. A
-/// cell's water counts where it has run to the grate (Reached) and stands over its floor
-/// (ShipPose.WetAt's rule).
+/// How much of its light a fire whose grate is at a point gives under a pose (of the piece it is
+/// on), 0 to 1: all while its cell's water is DIMMING or more under the grate, none once at it;
+/// the sea's level where the grate is in no cell.
 pub fn burning(pose: &ShipPose, grate: Vec3) -> f64 {
     let height = pose.world_height(grate);
     let cell = if pose.levels.is_empty() {

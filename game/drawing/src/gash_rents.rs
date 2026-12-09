@@ -1,23 +1,6 @@
-//! The rents the iceberg tore in her plating along the gash (Unity's `GashRents`, the Godot
-//! game's BreachFx rents): each a dark hole, ragged along its top and bottom and pinched to
-//! nothing at its ends, ringed by a torn lip of bare steel, lying on a room's lining or on her
-//! hull from the strike on (`GashPlanner`'s Rent cues). The lip and the sea behind the hole
-//! light themselves faintly, so a dark room still shows the wound. Each is a small mesh of its
-//! own in her ship space, made once as it is torn, under the piece of her it lies in.
-//!
-//! Unity held a MeshRenderer per rent and two coats made from her steel's paint; here each
-//! rent is a `MeshBuilder` of two paints — `LIP` (her torn plate) and `HOLE` (the sea behind
-//! it) — and what the client needs to hang and coat it.
-//!
-//! **Client glue.** At load, make two coats from her steel's paint: the lip `BARE_STEEL`,
-//! metallic 0.6, smoothness 0.45, its scan kept, glowing `LIP_GLOW` nits; the hole `HOLE_SEA`,
-//! no metal, smoothness `HOLE_SMOOTHNESS`, no maps, glowing `HOLE_GLOW` nits (colours are
-//! Unity's, sRGB: take each to linear for the glow). For each `Rent` cue `SinkingFx` plays,
-//! `lay` it, and (re)upload the mesh of the slot it returns: no shadow, on `LAYER_INSIDE` when
-//! the rent is `inside` and the open-air layer when not; a rent `kept_from_sea` is drawn in the
-//! sea's excluder too (`LAYER_NO_SEA`), as her lining is, or the ocean shows through its hole.
-//! Once she is in pieces, hang each shown rent under the piece of her its `x` lies along
-//! (`fx_pieces::along`). A seek back past the strike `clear`s it.
+//! The rents the iceberg tore in her plating along the gash: a dark hole, ragged and pinched at
+//! its ends, ringed by a torn steel lip (`LIP`) over the faintly lit sea (`HOLE`), so a dark room
+//! still shows the wound. One small mesh each in her ship space, made once as it is torn.
 
 use crate::axes;
 use crate::fx_cue::FxCue;
@@ -145,12 +128,9 @@ impl GashRents {
     }
 }
 
-/// A rent from a to b in her ship space (the sim's axes), half as tall either side of them,
-/// facing toward: her torn plate (`PLATE`) — its edges round the hole bent out toward where it
-/// faces in petals, each torn from the next, PLATE_THICKNESS thick, each lip curled over, and a
-/// row of rivets along the tear's foot, some sprung — and the dark sea behind it (`HOLE`), with
-/// the sprung rivets' holes. A rent inside her is bent in, as the sea burst it; one on her hull
-/// only OUTWARD as far. Every face is drawn both ways, so it shows from either side.
+/// A rent from a to b in her ship space (the sim's axes), `half` tall either side, facing
+/// `toward`: torn plate (`PLATE`) in curled petals with a row of rivets, some sprung, over the
+/// sea (`HOLE`); bent in inside her, only OUTWARD on her hull. Every face is drawn both ways.
 pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBuilder {
     let mut along = b - a;
     let up = Vec3::new(0.0, half * 2.0, 0.0);
@@ -234,10 +214,9 @@ impl Plating {
         )
     }
 
-    /// A petal of torn plate from tear to tear along one edge: from its foot on her side (the
-    /// lip's tear) out to its tip (the hole's), bent out a share of the rent's height there,
-    /// its lip curled over so far; a skin each side, PLATE_THICKNESS apart, its curled edge and
-    /// its torn ends closed.
+    /// A petal of torn plate along one edge, from its foot at the lip's tear to its tip at the
+    /// hole's, bent out a share of the rent's height and its lip curled over: a skin each side,
+    /// PLATE_THICKNESS apart, closed at its curled edge and torn ends.
     fn petal(&mut self, from: i32, to: i32, top: bool, bend: f64, curl: f64) {
         let columns = (to - from + 1) as usize;
         let mut place = vec![[Vec2::new(0.0, 0.0); 4]; columns];
@@ -458,9 +437,8 @@ impl Plating {
 }
 
 /// The index-th of TEARS + 1 points along a rent's bottom and top edges, grown times its size,
-/// as (along, up) in a rent a unit long and a unit tall: ragged, the same every time. The
-/// lip's edge is torn on its own, never the hole's again a size up, so the two never run as
-/// one sawtooth.
+/// as (along, up) in a unit rent: ragged, the same every time. The lip's edge is torn on its
+/// own, so lip and hole never run as one sawtooth.
 pub fn tear(index: i32, grown: f64) -> (Vec2, Vec2) {
     let i = index as f64;
     let along = i / TEARS as f64;

@@ -1,10 +1,6 @@
-//! The cornice where the walls of a fine room meet its deckhead (Unity's `Cornices`): a coved
-//! band, a fillet and a fascia under it, along every wall of hers that rises to the deckhead
-//! round a dining saloon, a public room, a landing, a first-class corridor or a wheelhouse, in
-//! the paint of its deckhead. The Godot game draws none — its fine rooms' ceilings meet their
-//! panelling square —; a room panelled in 1912 had one, and it hides the seam. Not along her
-//! shell, whose plating leans and curves under the deck. From her data alone (RoomSides), ship
-//! space, the sim's axes, until Draw turns each corner (Axes).
+//! The cornice where a fine room's walls meet its deckhead: a coved band, fillet and fascia
+//! along every wall rising to the deckhead round a saloon, public room, landing, first-class
+//! corridor or wheelhouse, in the deckhead's paint; it hides the seam. Not along her shell.
 
 use crate::axes;
 use crate::deckhead_beams;
@@ -71,10 +67,9 @@ pub fn has(kind: RoomKind) -> bool {
     )
 }
 
-/// Every run of cornice of her rooms (Unity's `Of`), room by room in her layout's order; only
-/// those of the rooms from the one number and short of the other (BodyRun), what stands near
-/// each room found in a neighbourhood given — one thread's, as a worker drawing her body keeps
-/// one (ShipDrawing.Sorting, #312) — or made for it.
+/// Every run of cornice of her rooms, room by room in her layout's order; only those of the
+/// rooms from `from_room` and short of `to_room` (BodyRun), what stands near each found in the
+/// neighbourhood given (one per worker) or made for it.
 #[allow(clippy::too_many_arguments)]
 pub fn of(
     layout: &Arc<ShipLayout>,

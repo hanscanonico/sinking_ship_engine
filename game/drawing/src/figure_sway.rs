@@ -1,23 +1,6 @@
-//! How a figure carries itself over what its clips do — drawn only, nothing of it fed back
-//! (D5), and nothing of it from Unity's, which stood each figure as its clips had it:
-//!
-//! - It stands up in the world, not square to her deck: as she heels and trims, a body on her
-//!   deck is turned back toward the world's up (a little past it, leaning up the slope), as far
-//!   as `MOST_UPRIGHT`; past that the rest of her tilt is its own. A crawler or a climber keeps
-//!   to what it is on.
-//! - It leans into its speeding up and slowing down and into its turns (the same thing: its
-//!   velocity's change), as far as `MOST_LEAN`: its velocity across its frame drawn after the
-//!   snapshots' by a critically damped spring (`figure_spring`), whose rate is the change.
-//! - A shove landing on it throws its back and then its head the way the shove goes, and dies
-//!   away within a second; a body falling a while windmills its arms and kicks.
-//! - Its head turns, within a neck's reach, toward who shoved it last for a while after, else
-//!   the nearest shove coming within reach of it (`regard`), else ahead of a turn the body is
-//!   still making; and on a body standing about, it looks round now and then, each seat by its
-//!   own seed.
-//!
-//! Each frame the figure's root is turned about a pivot (`Swayed::tilt`: about its feet, or its
-//! collar afloat) and its pose bent (`Bend`), in its model's own space, by the client after its
-//! clips are blended. Everything goes by the seconds given and the snapshots, nothing else.
+//! How a figure carries itself over its clips, drawn only: it stands up in the world as she
+//! heels (to `MOST_UPRIGHT`), leans into its velocity's change (to `MOST_LEAN`), is thrown by
+//! shoves and turns its head toward who shoved it; by the seconds and the snapshots alone.
 
 use crate::figure_move::FigureMove;
 use crate::figure_spring::{self, Spring};
@@ -81,10 +64,9 @@ pub(crate) const FLAIL_SWING: f32 = 50.0 * PI / 180.0;
 pub(crate) const FLAIL_RAISE: f32 = 20.0 * PI / 180.0;
 pub(crate) const FLAIL_KICK: f32 = 25.0 * PI / 180.0;
 
-/// What a figure's pose is bent by over its clips, each a turn in its model's own space (+Z
-/// ahead, +Y up, +X its left) about the bone it bends at: its back's (spread over its spine,
-/// parents first), its head's (its neck and its head), its upper arms' and its thighs' (left,
-/// right). None is the identity.
+/// What a figure's pose is bent by over its clips, each a turn in its model's space (+Z ahead,
+/// +Y up, +X its left) about the bone it bends at: back (spread over the spine), head, upper
+/// arms and thighs (left, right). None is the identity.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Bend {
     pub spine: Quat,
@@ -123,10 +105,9 @@ impl Default for Around {
     }
 }
 
-/// A figure as its sway is stepped: in what move, its feet, the turn it stands at
-/// (`SeatFigure::turn`) and the one it is told to (`stands`), its height, its velocity (the
-/// knock a hit-stop holds back, while it holds), a shove's knock landing on it this frame, and
-/// whether it stands about.
+/// A figure as its sway is stepped: its move, feet, the turn it stands at and the one it is
+/// told to (`stands`), height, velocity (with the knock a hit-stop holds back), a shove landing
+/// this frame, and whether it stands about.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Going {
     pub figure_move: FigureMove,

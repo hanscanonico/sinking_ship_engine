@@ -1,7 +1,5 @@
-//! The results once the match has ended and the out plate before it, drawn from the
-//! shell's models (the Unity game's `MatchResults.uxml` and `MatchResults.uss`). The
-//! buttons are answered with a [`ResultsPress`] for [`shell::match_results::ResultsScreen`]
-//! to turn into what the game does; nothing here acts on it.
+//! The results once the match has ended and the out plate before it, drawn from the shell's
+//! models. The buttons answer a [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
 
 use shell::language::Arg;
 use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row};

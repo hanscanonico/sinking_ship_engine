@@ -1,7 +1,9 @@
 //! The passes' shaders and pipelines, and the bind group layouts they share.
 
 use crate::SHADOW_FORMAT;
-use crate::{frame_group, screen, taa, Vertex, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT};
+use crate::{
+    frame_group, screen, taa, Vertex, VertexLayout, DEPTH_FORMAT, HDR_FORMAT, SEA_MASK_FORMAT,
+};
 
 /// The bind group layouts the scene's passes share: the frame's (group 0), a material's
 /// (group 1), the sun's shadow passes' and the transparent pass's copies of the scene.

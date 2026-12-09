@@ -1,13 +1,6 @@
-//! The air of her pockets in the water inside her (Unity's `PocketPlan`; SH29, the Godot
-//! game's InnerWaterPockets): bubbles popping on the water over each pocket that leaks its air
-//! (`SinkAir`) through its top, a burst on the water at the opening each goes out by as it goes
-//! free with air to blow out (`AirVents::way_out`), and the light the sea gives up through the
-//! water into the pocket an eye is in. Frame by frame it walks only the cells holding air in
-//! the pose drawn or in the last. Presentation only (D5), in her ship space.
-//!
-//! **Client glue.** Each frame `InnerWater` calls `find` with the levels it draws; the client
-//! plays each `Bubbles` as bubbles kept in its room, each `Burst` as a burst on its cell's
-//! water, and hangs a dim sea-green light at `lit`'s point while the eye is in a pocket.
+//! The air of her pockets in the water inside her: bubbles over each pocket that leaks, a burst
+//! where one goes free, and the sea's light up into the pocket an eye is in. Walks only the
+//! cells holding air in the pose drawn or the last. Presentation only, in her ship space.
 
 use crate::pour_plan::{self, Burst, ANYWHERE, FROTH_LIFT};
 use sim::aabb::Aabb;
@@ -83,10 +76,9 @@ impl PocketPlan {
         &self.held
     }
 
-    /// The pockets of a pose drawn — its cells' water at the world heights `levels` has, on the
-    /// ship as drawn, the world's up in her axes and her origin's world height —: bubbles over
-    /// each that leaks into water standing over the middle of its top, at most `LEAKS`, into
-    /// leaks; and a burst at the way out of each gone free since last drawn, into vents.
+    /// The pockets of a pose drawn at the world heights `levels` has: bubbles over each that
+    /// leaks into water over the middle of its top (at most `LEAKS`), into `leaks`; a burst at
+    /// the way out of each gone free since last drawn, into `vents`.
     pub fn find(
         &mut self,
         pose: &Arc<ShipPose>,

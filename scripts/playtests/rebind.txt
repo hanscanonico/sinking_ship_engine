@@ -1,5 +1,5 @@
 # Forward rebound from W to I in the settings, then walked with I in a match (run with --menu).
-at 3; press Settings; wait 0.5; press Keys; wait 0.5
+until Settings 60; press Settings; wait 0.5; press Keys; wait 0.5
 press W; wait 0.5; key i; wait 0.5; labels
 key escape; wait 0.5; key escape; wait 0.5
 press Play; wait 13; log

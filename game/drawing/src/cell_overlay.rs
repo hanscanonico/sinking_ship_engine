@@ -1,17 +1,6 @@
-//! The ship's cells over the observer's view (--observer-cells; Unity's `CellOverlay`, the Godot
-//! game's CellOverlay): every cell of her structure drawn from the data as a box and its name — a
-//! tool, never a player's view (D14). A cell people walk in has solid edges and a tint in its
-//! kind's colour; a void nobody walks in, grey dashed edges and none. Each is drawn a little
-//! inside its box, so no edge lies along a deck or a wall. Its water fills its box to the level
-//! the pose has, sea-blue, level with the world however she leans, its surface a brighter sheet;
-//! its depth at its deepest stands under its name, "full" when it is; a cell whose air is trapped
-//! is filled pale over its water, its pocket's pressure — metres of sea over the atmosphere's —
-//! under its depth.
-//!
-//! Engine-free: each box is worked out in the world from her transform as drawn (`cell_shapes`),
-//! cut at the camera's near plane and projected, so it lies over everything with no shader of
-//! its own. What comes out is a flat picture in the window's pixels from its top left
-//! (`CellPicture`): polygons to fill, segments to stroke and labels, for the client's 2D layer.
+//! The ship's cells over the observer's view (--observer-cells), a tool, never a player's view:
+//! each cell's box, name, water and trapped air, projected on the CPU into a flat picture in
+//! window pixels (`CellPicture`) for the client's 2D layer, so it needs no shader of its own.
 
 use crate::cell_shapes;
 use glam::{Mat4, Vec2, Vec3, Vec4};

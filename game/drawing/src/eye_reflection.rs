@@ -1,15 +1,6 @@
-//! What a smooth face in the eye's room mirrors (Unity's `EyeReflection`, #224; Shoal's
-//! `RoomProbe`, ADR 0004): one probe laid over the room the eye stands in and box-projected to
-//! it, captured as the eye comes into the room and again every AGAIN seconds while it stays, as
-//! her lamps there go. Out of every room it is off. Presentation only (D5).
-//!
-//! **Client glue.** Each frame, `EyeReflection::show(eye, now)` (the eye in her ship space,
-//! `now` in seconds): on `Probe::Capture(at)` call `Renderer::set_room_probe(RoomProbe {
-//! capture, box_min, box_max, blend: BLEND })` with the probe's points taken to the world by her
-//! node, then `refresh_room_probe` (spread over frames, as Unity's time-sliced render was); on
-//! `Probe::Off` take the probe away; on `Probe::Keep` leave it. Unity scaled the probe by
-//! `multiplier()` to undo the indoor volume's cut of reflections (SKY); Shoal's probe stores
-//! absolute luminance and is not cut, so only SEEN applies, if the client scales it at all.
+//! What a smooth face in the eye's room mirrors: one box-projected probe over the eye's room
+//! (ADR 0004), captured on entering and every AGAIN seconds as her lamps go; off out of rooms.
+//! Shoal's probe stores absolute luminance and is not cut indoors: of `multiplier()`, only SEEN.
 
 use crate::axes;
 use glam::Vec3 as GVec3;

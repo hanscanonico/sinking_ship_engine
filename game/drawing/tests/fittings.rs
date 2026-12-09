@@ -1,7 +1,5 @@
-//! Her fittings placed from her layout (Unity's FittingsTests, FurnitureTests, MachineryTests,
-//! as far as they read no model's corners). Unity's digests were taken in its mirrored axes
-//! with the models' triangles counted, so they cannot match here; the structural facts they
-//! guarded are asserted instead.
+//! Her fittings placed from her layout. Unity's digests were taken in its mirrored axes with the
+//! models' triangles counted, so they cannot match here; their structural facts are asserted.
 
 mod common;
 
@@ -246,8 +244,16 @@ fn every<'p>(fittings: &'p Fittings<'_>, into: &mut Vec<&'p Placement>) {
     }
 }
 
-/// Every ship's whole set of fittings, with a kit that has every model: each placement a
-/// whole, finite place on her, and every family dressing some ship of hers. Counts and
+/// Every set of fittings, those dressed apart included.
+fn sets<'p, 'a>(fittings: &'p Fittings<'a>, into: &mut Vec<&'p Fittings<'a>>) {
+    into.push(fittings);
+    for apart in fittings.aparts().values() {
+        sets(apart, into);
+    }
+}
+
+/// Every ship's whole set of fittings, with a kit that has every model: each placement, quad
+/// and sign a whole, finite place on her, every family dressing some ship of hers. Counts and
 /// timings by family print with --nocapture (run with --release for the timings).
 #[test]
 fn every_ships_fittings_stand_whole_on_her() {
@@ -285,6 +291,27 @@ fn every_ships_fittings_stand_whole_on_her() {
                 "{what} on her: {at:?}"
             );
             assert!(at.y >= lowest, "{what} over her keel: {at:?}");
+        }
+        let on_her = |point: glam::Vec3| {
+            let at = drawing::axes::to_sim(point);
+            point.is_finite() && plan.has_point(Vec2::new(at.x, at.z)) && at.y >= lowest
+        };
+        let mut all = Vec::new();
+        sets(&fittings, &mut all);
+        for quad in all.iter().flat_map(|set| &set.quads) {
+            let what = format!("{name}'s quad ({})", quad.family);
+            assert!(quad.corners.iter().all(|&c| on_her(c)), "{what} on her");
+            let [a, b, _, d] = quad.corners;
+            assert!((b - a).cross(d - a).length() > 1e-8, "{what} not flat");
+            assert!((quad.normal.length() - 1.0).abs() < 1e-3, "{what}'s normal");
+        }
+        for sign in all.iter().flat_map(|set| &set.signs) {
+            let what = format!("{name}'s sign {:?} ({})", sign.words, sign.family);
+            assert!(on_her(sign.centre), "{what} on her");
+            assert!(
+                sign.em > 0.0 && !sign.words.trim().is_empty(),
+                "{what} legible"
+            );
         }
     }
     assert!(ship_fittings::TO_COME.is_empty(), "every family ported");

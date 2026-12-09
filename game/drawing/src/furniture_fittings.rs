@@ -1,16 +1,6 @@
-//! The furniture of her rooms, on every box RoomFurniture says is a piece of it (Unity's
-//! `FurnitureFittings`): the model of its kind (tools/models/furniture.py) set down on the box's
-//! foot and scaled along each of its axes to the box, so its sides stand where the box's do and
-//! its top is the box's (D6) — but an upholstered seat's arms and back, which stand over its
-//! seat under a step, as the Godot game's (FurnitureDressing). A long piece is so many of its
-//! bays (a counter's, a range's), or a part drawn out along it with its standards or its legs
-//! set at their spacing, unscaled along it (a bench, a laid table), so nothing is stretched past
-//! its look; a working space's stores are crates across the box and one on another to its top.
-//! A seat faces its table or its room, a writing desk into its room (RoomFurniture's facing),
-//! and a smoking room's seats are in leather. A table is a top on turned legs: laid, its cloth
-//! falls DROP from its top and its legs show under it, in a room passengers dine or sit in
-//! (`laid`); anywhere else — a mess, a crew's room — it is a bare board of scrubbed deal, BOARD
-//! thick. The box is what a body is held off; the model only dresses it.
+//! The furniture of her rooms, on every box RoomFurniture says is a piece of it: its model
+//! (tools/models/furniture.py) scaled to the box, or drawn out in bays so nothing is stretched.
+//! The box is what a body is held off; the model only dresses it.
 
 use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;
@@ -68,25 +58,10 @@ pub const LEG_MADE: f32 = 0.16;
 pub(crate) const DROP: f32 = 0.16;
 pub(crate) const BOARD: f32 = 0.045;
 
-/// The words in a room's name that lay its tables with a cloth: where passengers dine or sit.
-/// Every other table is a bare board.
-pub(crate) const LAID_WORDS: [&str; 10] = [
-    "saloon",
-    "lounge",
-    "dining",
-    "café",
-    "cafe",
-    "restaurant",
-    "sitting room",
-    "stateroom",
-    "smoking",
-    "reading",
-];
-
-/// Whether a room's tables are laid with a cloth (LAID_WORDS) rather than bare boards.
+/// Whether a room's tables are laid with a cloth (`Says::Laid`: where passengers dine or sit)
+/// rather than bare boards.
 pub fn laid(room: &ShipRoom) -> bool {
-    let named = room.name.to_lowercase();
-    LAID_WORDS.iter().any(|word| named.contains(word))
+    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Laid)
 }
 
 /// A table's legs: how far in from its cloth's corners, how thick, and how far apart along a

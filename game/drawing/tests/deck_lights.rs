@@ -268,7 +268,7 @@ fn each_place_hangs_a_lit_light_and_its_glass() {
             continue;
         };
 
-        // A lantern shows only across its arc (#235); its glass is the last of its boxes.
+        // A lantern shows only across its arc; its glass is the last of its boxes.
         let boxes = deck_lights::lantern(placed);
         assert_eq!(boxes.last().unwrap().name, "Glass");
         let beam = deck_lights::facing(placed);

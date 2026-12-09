@@ -1,14 +1,6 @@
-//! The glass the sinking can break (Unity's `BrokenGlass`; SH31, the Godot game's
-//! BrokenGlass): every porthole and window of hers that starts shut and can give way
-//! (SinkFailures) has its broken look set down apart over each of its fittings
-//! (`port_fittings`, under the opening's name), shown once the pose has the opening given way
-//! (`ShipPose::opened` at `GIVEN_WAY`) — the glass gone but for jagged shards round its rim. The
-//! water pouring in through it is `InnerPours`'. Presentation only (D5): it reads the pose.
-//!
-//! **Client glue.** At load, make a `BrokenGlass` over the names of the broken looks the
-//! fittings set apart, each hidden. Each frame call `show` with the pose drawn and set each
-//! apart's visibility from `is_broken` (or apply only the names `show` returns as changed).
-//! `set_staged(true)` shows every pane broken whatever the pose (the capture run's pictures).
+//! The glass the sinking can break: every porthole and window that starts shut and can give way
+//! has a broken look set apart over its fittings, shown once the pose has it given way
+//! (`ShipPose::opened` at `GIVEN_WAY`). Presentation only; `set_staged` shows all broken.
 
 use sim::ship_pose::ShipPose;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart, ShipOpening};

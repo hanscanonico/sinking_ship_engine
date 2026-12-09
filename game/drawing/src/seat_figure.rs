@@ -1,21 +1,6 @@
-//! One seat, drawn (Unity's `SeatFigure`): the person of the kit dressed as its look has it,
-//! standing where it is put and posed by the move it is told — every clip of the figure under
-//! one mixer, the move told brought in over the one before; its strides as long as the ground it
-//! covers, a walk and a run in step with each other and blended by how fast it goes. Nothing of
-//! a clip moves it: the sim owns where a body is, and the figure only stands there.
-//!
-//! Unity's played the clips through a `PlayableGraph` on an `Animator`; here is the mixer's own
-//! state — each clip's weight and time, the turn it stands at — and `FigureFrame` is what the
-//! client samples (`shoal_asset::Clip::sample` at each clip's time, blended by its weight) and
-//! skins. Which meshes it wears, their tints and its face are `FigureLook`'s; its sea-excluder
-//! copies are not made (ADR 0004: `LAYER_NO_SEA`).
-//!
-//! Unity's mixer moved each weight in a straight line; here each is drawn after the weight it is
-//! wanted at by a critically damped spring (`figure_spring`), so a move comes in eased — off
-//! slowly, on without a knock — and one told mid-way through another is taken up from wherever
-//! the mix stands, never popped. The weights still sum to one (the springs are alike and their
-//! targets do), and the feet go on by the walk and run as they are shown, not as wanted, so a
-//! stride covers its ground at every mix of them.
+//! One seat, drawn: the person of the kit dressed as its look has it, stood where it is put,
+//! posed by a mixer of its clips, their weights eased by springs (`figure_spring`), summing to
+//! one. No clip moves it (the sim owns where a body is); no sea-excluder copy (ADR 0004).
 
 use crate::figure_look::FigureLook;
 use crate::figure_move::FigureMove;
@@ -123,10 +108,9 @@ pub struct ClipPlay {
     pub weight: f32,
 }
 
-/// A figure as drawn this frame: where it stands — its root, in the space its feet were given
-/// in, the baked figure's rest frame turned to face the way it faces and scaled to its height
-/// —, the clips to blend, whether its skirt hangs as a swimmer's (`skirt_hang::hang`), and
-/// what is bent into its pose over the clips (`figure_sway`; none from `SeatFigure` alone).
+/// A figure as drawn this frame: its root (in its feet's space: the rest frame turned to face
+/// its way and scaled to its height), the clips to blend, whether its skirt hangs as a
+/// swimmer's, and what `figure_sway` bends into its pose over the clips.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FigureFrame {
     pub transform: Mat4,
@@ -136,11 +120,9 @@ pub struct FigureFrame {
     pub bend: Bend,
 }
 
-/// What of a baked figure the mixer needs, read once off its file by the client: how long
-/// each move's clip lasts (`None` where the figure has none: `shoal_asset::Figure::clip(
-/// move.name())`'s duration), and how high its neck bone stands over its root in the middle of
-/// the clips of the afloat moves (Tread, Swim), in the file's own metres — Unity read that off
-/// the figure posed as it was made: what rides a swimmer's collar at the sea's face.
+/// What of a baked figure the mixer needs, read once off its file: each move's clip length
+/// (`None` where it has none), and how high its neck stands over its root amid the afloat
+/// moves' clips (Tread, Swim), in the file's metres: what rides a swimmer's collar at the sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FigureClips {
     pub lengths: [Option<f32>; FigureMove::COUNT],
@@ -256,10 +238,9 @@ impl SeatFigure {
         }
     }
 
-    /// Stands it with its feet at a place, turned as given (a standing body's turn: +X the way
-    /// it faces, `Faces`' frame and her piece's turn in it), and moves it on a frame: the move
-    /// told comes in, and its clips go on by the ground it covers at a speed across the deck,
-    /// m/s. A swimmer rides with the sea's face that far over its feet.
+    /// Stands it with its feet at a place, turned as given (+X the way it faces), and moves it on
+    /// a frame: the move told comes in, its clips going by the ground covered at a speed across
+    /// the deck, m/s. A swimmer rides with the sea's face that far over its feet.
     pub fn show(
         &mut self,
         feet: Vec3,

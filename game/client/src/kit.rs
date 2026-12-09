@@ -1,16 +1,6 @@
-//! The models her fittings are drawn with (Unity's `ModelKit`, `MeshShare`): every mesh of
-//! every model of `assets/models` (ADR 0003), each named `PART.FINISH` under its part's node
-//! `PART` (the manifest's conventions), read once and indexed by part, a piece to each finish.
-//! The placing reads it through `drawing::fittings::Kit` (`has`); the gathering
-//! (`crate::fitted`) reads each part's pieces, and the GPU side ([`KitGpu`]) holds one material
-//! to each finish — the models' own, with their baked textures — and one mesh to each piece,
-//! drawn as is or mirrored ([`PieceKey`]), however many times her fittings set it down.
-//!
-//! Two ways in: [`ModelKit::load`] reads the baked cache (`shoal_asset::bake`, baking first
-//! whatever is stale) with the textures, for the game; [`ModelKit::read`] reads the glTF files'
-//! corners and material factors only, for work on the CPU and the tests.
-
-// Hooked into the game by the lead (main.rs); until then only the tests read all of it.
+//! The models her fittings are drawn with: every mesh of `assets/models` (ADR 0003), named
+//! `PART.FINISH` under its part's node, indexed by part, a piece to each finish. [`ModelKit::load`]
+//! reads the baked cache for the game; [`ModelKit::read`] the glTF files, for the CPU and tests.
 
 use drawing::fittings::Kit;
 use drawing::paint::Finish;
@@ -163,7 +153,7 @@ impl ModelKit {
                 kit.look(
                     &material.name,
                     FinishLook {
-                        desc: material.desc.clone(),
+                        desc: material.desc.into(),
                         base_color: key(material.base_color),
                         normal: key(material.normal),
                         orm: key(material.orm),
@@ -215,7 +205,7 @@ impl ModelKit {
                 kit.look(
                     &material.name,
                     FinishLook {
-                        desc: material.desc.clone(),
+                        desc: material.desc.into(),
                         base_color: None,
                         normal: None,
                         orm: None,
@@ -341,12 +331,8 @@ impl Kit for ModelKit {
 // ---------------------------------------------------------------------------------------------
 // The finishes' looks
 
-/// Her panes' glass is drawn as a window (`Surface::Window`, ADR 0034): from the open air it
-/// mirrors the open air as it is; from inside her a pane that shows the day (Finish::Daylight)
-/// shows the sky, the sea and the clouds beyond it at the frame's own light, and one with the
-/// dark behind it (Finish::Dark, and Finish::Lamplit, whose glow is the room behind it) only
-/// mirrors. Old ship's glass, a little green, letting through about `THROUGH`
-/// (`window_daylight`) of the day.
+/// What her panes' glass lets through of the day (ADR 0034): old ship's glass, a little green.
+/// From inside her, a pane on the day shows the sky beyond it; one on the dark only mirrors.
 pub const PANE_THROUGH: Vec3 = Vec3::new(0.78, 0.82, 0.8);
 
 /// What the eye whose exposure is set for her lamp-lit room sees of the day through a pane:
@@ -528,10 +514,9 @@ pub struct PieceKey {
     pub mirrored: bool,
 }
 
-/// A piece of a part drawn to a size its model does not have, laid out on its paint again at
-/// that size (`fittings::stretched`): its part's own space scaled by `scale`, the bits of each
-/// axis's scale, the first negative where it is mirrored. Shared by every placement of that
-/// size, each turning and moving it by a rigid place of its own.
+/// A piece of a part drawn to a size its model does not have (`fittings::stretched`): its part's
+/// space scaled by `scale`, as bits, the first negative where mirrored. Shared by every placement
+/// of that size, each turning and moving it by a rigid place of its own.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ShapeKey {
     pub part: u32,
@@ -553,11 +538,8 @@ pub enum MeshKey {
     Shape(ShapeKey),
 }
 
-/// The kit on the GPU: a material to each finish, casting a shadow or not, its textures
-/// uploaded once; a mesh to each piece drawn and to each shape, uploaded when first asked for;
-/// and the meshes her fittings' stretches were gathered into, by what they hold
-/// (`drawing::mesh_share`), so a piece of her that gathers what the whole ship did draws the
-/// whole ship's again.
+/// The kit on the GPU: a material to each finish, casting a shadow or not; a mesh to each piece
+/// and shape, uploaded when first asked for; and her stretches' gathered meshes, by what they hold.
 pub struct KitGpu {
     materials: Vec<[MaterialHandle; 2]>,
     textures: BTreeMap<u64, TextureHandle>,

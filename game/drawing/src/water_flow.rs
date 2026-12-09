@@ -1,19 +1,6 @@
-//! How her water flows as it is drawn (ADR 0055): what the sim's currents have it doing at a
-//! point of a cell's water — drawn in toward an opening on the side it stands higher, thrown out
-//! of one as a jet on the other (`Currents::at`) — and what they leave out, the water a pour
-//! lands spreading out from where it lands: Q / (2 π r h) at r out across her from where it
-//! lands with the water h deep there (the sim's own sink round a hole in a floor, turned out),
-//! never faster than it falls in, nothing past `SPREAD_REACH`. Presentation only (D5): ship
-//! space, the sim's axes, read under the pose the frame draws.
-//!
-//! A cell's flow is drawn from a `FlowGrid`: the flow asked at points `GRID` apart over its box,
-//! each then averaged with its neighbours (the sim's jet stops dead at its edge; water does
-//! not), and read between them. Asking the currents is dear, so a drawing makes a cell's grid
-//! afresh only now and then (`InnerWater`'s `FLOW_EVERY`).
-//!
-//! **Client glue.** Make one per piece of her with that piece's currents (`Currents::of_piece`'s
-//! ingredients), give it to `InnerWater::with_flow`; each frame, before `InnerWater::show`, call
-//! `under` with the piece's pose and the pours landing (`Pours::landings`).
+//! How her water flows as drawn (ADR 0055): the sim's currents at a point, plus a pour's landing
+//! spreading at Q / (2π r h), never faster than it falls in. Read from a smoothed `FlowGrid` per
+//! cell, remade only now and then (`FLOW_EVERY`): asking the currents is dear.
 
 use sim::aabb::Aabb;
 use sim::currents::Currents;

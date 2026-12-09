@@ -1,33 +1,6 @@
-//! The life in the water and the cold air round the people (ADR 0030): a swimmer in the open
-//! sea leaves a wake of foam lying on the sea and throws spray where its hands come down on each
-//! stroke; a treader stirs a ring of foam round its shoulders; a swimmer chilled through, just
-//! knocked in or shoved where it swims thrashes, throwing more and higher; and in the cold every
-//! figure near the eye breathes out a puff of vapour every few seconds, quicker as it runs,
-//! fights or swims, drifting downwind and carried on a little by its going. The eye's own seat
-//! breathes too: a faint puff low before the eye while it stands still in the cold.
-//!
-//! Drawn only (D5): read off the snapshots' entries and the figures as posed, varied by each
-//! seat's index; nothing goes back to the sim. Its random numbers are its own streams
-//! (`particles::Draws`), never the wall clock's. Two clocks go in: the figures' (the seconds their
-//! clips go on by), which the strokes are timed to (each hand's beat in its Swim or Tread clip)
-//! and the breath goes by; and the match's, which a treader's rings are laid by. A wake is laid
-//! by the ground a swimmer covers, so a sea standing still for a pause is not churned.
-//!
-//! Cheap, for a crowd of 128: only the SWIMMERS nearest the eye within WATER_RANGE throw water,
-//! only the BREATHERS nearest within BREATH_RANGE breathe where it shows, and each system holds
-//! at most so many grains. The wakes go to `GashFx::wake`, which keeps them within the
-//! splashes' own cap (`gash_fx::SPLASHES_LYING`, at most `WAKES_LYING` of it).
-//!
-//! The spray is the sinking's own water drops (`SpriteLook::Water`); the vapour is a puff of
-//! the smoke's sheet (`SpriteLook::Breath`), lit and hardly glowing. Both are `sprites::Sprite`s.
-//!
-//! # Client glue
-//!
-//! Each frame, once the figures are posed: a `Body` for each figure drawn near the eye (its
-//! collar, hands and mouth where its pose has them, in the world; its move, how far through its
-//! Swim or Tread clip it is and where each hand's stroke falls in that clip, `beat`; `State::of`
-//! its entry), and the eye's own seat as an `Own`; `step` with the figures' and the match's
-//! seconds gone by; then `sprites` to draw, and each of `wakes` handed to `GashFx::wake`.
+//! The life in the water and the cold air round the people (ADR 0030): swimmers' wakes, spray
+//! and foam, and breath vapour in the cold. Drawn only, varied by seat; only the nearest
+//! SWIMMERS and BREATHERS show, so a crowd of 128 stays cheap.
 
 use crate::axes;
 use crate::figure_move::FigureMove;
@@ -98,10 +71,9 @@ pub(crate) const STROKE_RISE_MOST: f32 = 0.35;
 pub(crate) const STROKE_SPREAD: f32 = 35.0;
 pub(crate) const STROKE_DROP: f32 = 0.07;
 
-/// A swimmer struggles under STRUGGLE_WARMTH of its warmth (all out at none), for KNOCKED_IN
-/// seconds after it comes into the water, and for SHOVED seconds after a shove lands on it
-/// afloat: each hand's stroke then throws up to STRUGGLE_GRAINS more, STRUGGLE_RISE higher and
-/// STRUGGLE_SPREAD degrees wider, and its wake and ring lie up to STRUGGLE_FOAM stronger.
+/// A swimmer struggles under STRUGGLE_WARMTH of its warmth, for KNOCKED_IN seconds after coming
+/// into the water and SHOVED after a shove afloat: each stroke throws up to STRUGGLE_GRAINS more,
+/// STRUGGLE_RISE higher, STRUGGLE_SPREAD degrees wider, its foam up to STRUGGLE_FOAM stronger.
 pub(crate) const STRUGGLE_WARMTH: f32 = 0.35;
 pub(crate) const KNOCKED_IN: f32 = 2.5;
 pub(crate) const SHOVED: f32 = 1.5;
@@ -123,10 +95,9 @@ pub(crate) const BREATH_SLOWEST: f32 = 4.2;
 /// How long a figure takes to lose its breath, or get it back, in seconds.
 pub(crate) const WINDED_SECONDS: f32 = 1.2;
 
-/// A breath out: BREATH_GRAINS puffs over EXHALE seconds from the mouth, each BREATH_PUFF across
-/// growing to BREATH_SPREAD times that, blown BREATH_OUT m/s ahead of the mouth (more breathing
-/// hard), carried on with CARRIED of the body's own going, slowed by the air to BREATH_SLOW m/s,
-/// drifting downwind BREATH_DRIFT and rising BREATH_RISE m/s², gone in BREATH_LIFE seconds.
+/// A breath out: BREATH_GRAINS puffs over EXHALE s, each BREATH_PUFF growing BREATH_SPREAD times,
+/// blown BREATH_OUT m/s ahead, carried with CARRIED of the body's going, slowed to BREATH_SLOW,
+/// drifting BREATH_DRIFT downwind and rising BREATH_RISE m/s², gone in BREATH_LIFE seconds.
 pub(crate) const BREATH_GRAINS: f32 = 3.0;
 pub(crate) const EXHALE: f32 = 0.4;
 pub(crate) const BREATH_PUFF: f32 = 0.16;
@@ -268,10 +239,9 @@ pub(crate) fn struggle(warmth: f32, afloat_for: f32, shoved: f32) -> f32 {
     cold.max(fresh).max(knocked)
 }
 
-/// Where in a clip a hand comes down into the sea, 0 to under 1, from its height over the
-/// waterline at even shares of the clip (the first at its start): where it passes down through
-/// the waterline, the steepest such between two samples; a hand that never leaves the water, or
-/// never goes in, strokes where it sinks fastest. A hand that never moves strokes at the start.
+/// Where in a clip (0 to under 1) a hand comes down into the sea, from its heights over the
+/// waterline at even shares of the clip: the steepest pass down through it, else where it sinks
+/// fastest; a hand that never moves strokes at the start.
 pub fn beat(heights: &[f32]) -> f32 {
     let count = heights.len();
     if count < 2 {

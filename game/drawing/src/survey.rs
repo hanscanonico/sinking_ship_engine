@@ -1,7 +1,6 @@
-//! What every family of her fittings reads of one layout, worked out once and shared by them
-//! all (as `BodyFrame` is by her body's workers): her rooms' walls and each room's kind, her
-//! shell's shape, the panes in her rooms' sides. Each is worked out when first asked for, by
-//! whichever family asks first, on whatever worker it runs.
+//! What every family of her fittings reads of one layout, worked out once when first asked
+//! and shared by them all: her rooms' walls and kinds, her shell's shape, the panes in her
+//! rooms' sides.
 
 use crate::hull_shape::HullShape;
 use crate::room_kind::RoomKind;

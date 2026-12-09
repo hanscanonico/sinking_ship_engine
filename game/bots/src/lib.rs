@@ -77,9 +77,19 @@ pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> Matc
 pub fn with_seats(
     config: &Arc<MatchConfig>,
     pool: &Arc<JobPool>,
+    seated: Vec<(i32, Box<dyn InputSource>)>,
+) -> MatchRunner {
+    with_seats_on(MatchSim::create(config), pool, seated)
+}
+
+/// [`with_seats`] over a sim made already: one whose shapes were warmed before its bots were
+/// made (`ShapeWarmer::ahead`), as the game makes its matches.
+pub fn with_seats_on(
+    sim: MatchSim,
+    pool: &Arc<JobPool>,
     mut seated: Vec<(i32, Box<dyn InputSource>)>,
 ) -> MatchRunner {
-    let sim = MatchSim::create(config);
+    let config = &Arc::clone(&sim.config);
     let profile = Arc::new(
         BotProfile::for_tier(&config.data_root, &config.bot_tier)
             .expect("the bot profiles")

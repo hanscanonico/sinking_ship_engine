@@ -1,12 +1,9 @@
-//! Window, input, the fixed-step game loop and frame timing.
-//!
-//! A game implements [`Game`]; [`run`] opens the window, makes the [`Renderer`] on the discrete
-//! GPU and calls the game: `tick` at a fixed rate (the sim's 30 Hz), `frame` once per display
-//! frame with how far the next tick has come, so drawing can interpolate. Frames wait on the
-//! screen (vsync) or not, and may be capped to a rate ([`FramePacer`]): both set in
-//! [`AppConfig`] and changed at run time through [`Ctx`].
+//! Window, input, the fixed-step game loop and frame timing. A [`Game`] is ticked at a fixed rate
+//! and drawn once per display frame with how far the next tick has come, so drawing can
+//! interpolate; vsync and the frame cap ([`FramePacer`]) are set in [`AppConfig`] and [`Ctx`].
 
 mod fixed_step;
+pub mod fullscreen;
 pub mod input;
 pub mod pacing;
 

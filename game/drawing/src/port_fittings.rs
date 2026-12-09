@@ -1,18 +1,6 @@
-//! Her portholes and her deckhouse windows, where her structure has one and nowhere else
-//! (Unity's `PortFittings`): each opening of the kind is a rectangle of her data on a wall or on
-//! her side, and it is dressed there — a porthole to the sea with a brass rim and a rigol on
-//! her shell and the hinged brass port with its deadlight on the inside of her side; a window
-//! with a brass frame on both faces of its wall. They are fittings on a surface: no hole is
-//! cut, the pane is dark glass from outside her and the day from inside her where the open air
-//! is on its other face (Finish::Daylight: the sky, or the sea under its face), and one with no
-//! wall or shell behind it, or with a door's leaf lying open over it, is not drawn. The sizes
-//! are the models' (tools/models/ports.py). Over every fitting of a pane the sinking can break
-//! (`breaks`, Unity's `BrokenGlass.Breaks`), at its place, its broken look is set down apart
-//! under the opening's name, for BrokenGlass to show; a pane seen from the open air with a
-//! room behind it is set down again apart under its cell's key (`lit_key`, Unity's
-//! `LitPanes.Key`), for LitPanes to light. `ports` is `house_trim::ports`. A house's face her
-//! data sets no light in has a row of windows dressed the same (`house_trim::windows`, ADR
-//! 0038).
+//! Her portholes and deckhouse windows, as fittings on a surface: no hole is cut. A breakable
+//! pane's broken look is set down apart for BrokenGlass (`breaks`), and a lit pane apart for
+//! LitPanes (`lit_key`). A house's face with no light in her data gets windows too (ADR 0038).
 
 use crate::axes;
 use crate::fittings::{cross, stand_scaled, Coats, Fittings, Pane};

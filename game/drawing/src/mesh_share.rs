@@ -1,8 +1,6 @@
-//! The meshes her fittings were gathered into, kept by what they hold (Unity's `MeshShare`).
-//! A piece of her whose stretch holds what the whole ship's held draws the whole ship's mesh
-//! again instead of a copy of it. Each piece is her own layout cut to its stretch, so all but
-//! the stretches at a cut come out alike, and a Titanic's halves would otherwise hold her
-//! fittings on the card twice over.
+//! The meshes her fittings were gathered into, kept by what they hold: a piece of her whose
+//! stretch holds what the whole ship's held draws the whole ship's mesh again, not a copy, so a
+//! Titanic's halves don't hold her fittings on the card twice.
 
 use std::collections::HashMap;
 

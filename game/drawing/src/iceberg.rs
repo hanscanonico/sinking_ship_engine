@@ -1,20 +1,6 @@
-//! The iceberg she strikes, drawn where `IcebergPlanner` has it at the drawn tick (Unity's
-//! `Iceberg`; the Godot game's Iceberg): on the sea, level, whatever she does — in the frame
-//! she lay in as it struck —, and the growlers it has shed afloat round it, rocking. Nothing for
-//! a match without a hit, or without the models (tools/models/icebergs.py) in the kit.
-//! Presentation only: no collider.
-//!
-//! **Client glue.** At load, read each part of assets/models/icebergs.glb named in
-//! `iceberg_planner::BERGS` and `GROWLERS` into a `Model` (`model_of`: its triangles' corners
-//! and normals in the part's own frame, the file's axes as they are), and call `Iceberg::make`;
-//! none, draw nothing. `make` plans it at once and starts carving its meshes on a thread of
-//! their own (a fifth of a second or so), so no step of the match waits for them. Once
-//! `carved()` holds, upload `berg_mesh()` and each `growler_mesh(i)` (carved out of their models,
-//! `ice_carving`) in an ice paint (shoal_render's `Ice`, its strengths `ice_carving::ICE_*`), on
-//! the open-air layer; draw nothing of it till then. Asked for sooner, the meshes wait for the
-//! carving.
-//! Each frame call `show(tick)` with the drawn tick (a fraction between two) and draw the berg at
-//! the returned world transform and each growler at the berg's transform times its own.
+//! The iceberg she strikes and its growlers, drawn where `IcebergPlanner` has them at the drawn
+//! tick; no collider. `make` carves the meshes on a thread of their own so no step of the match
+//! waits; draw nothing until `carved()` holds.
 
 use crate::ice_carving::{self, Carving};
 use crate::iceberg_planner::{IcebergPlanner, Model};
