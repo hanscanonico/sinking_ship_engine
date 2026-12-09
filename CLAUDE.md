@@ -30,9 +30,10 @@ cargo run -p last_one_dry         # the game (add `--frames N` to quit after N f
 
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
-on), the quick soak (`cargo run --profile ci -p bots --example soak -- --quick`) and
-`python tools/check_gltf.py`; beside it, Miri on `shoal_jobs`'s unit and pool tests and
-`cargo deny check` (licences, advisories: `deny.toml`). Rust is pinned in
+on), the quick soak (`cargo run --profile ci -p bots --example soak -- --quick`),
+`python tools/check_gltf.py` and `python tools/comment_blocks.py` (no comment block over 3
+lines; tables, fences and `SAFETY` exempt); beside it, Miri on `shoal_jobs`'s unit and pool
+tests and `cargo deny check` (licences, advisories: `deny.toml`). Rust is pinned in
 `rust-toolchain.toml` (CI takes it from there): a newer one goes in there and in Cargo.toml's
 `rust-version` together, in a change of its own that CI has passed.
 
@@ -98,8 +99,8 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
-the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt, as CI's
-`cargo fmt --check` does), the pinned toolchain, Pillow (`tools/requirements.txt`) and the
+the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged
+.rs and .wgsl files to the comment check, as CI holds them), the pinned toolchain, Pillow (`tools/requirements.txt`) and the
 asset cache's bake.
 
 ## Working with sub-agents

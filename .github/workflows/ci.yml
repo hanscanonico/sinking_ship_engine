@@ -37,6 +37,10 @@ jobs:
         run: cargo fmt --all --check
       - if: runner.os == 'Linux'
         run: python3 tools/check_gltf.py
+      # No comment block over three lines (the checker's own tests first). Text read alike on
+      # both systems: once, on Linux, as the fmt check.
+      - if: runner.os == 'Linux'
+        run: python3 tools/test_comment_blocks.py && python3 tools/comment_blocks.py
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
