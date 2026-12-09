@@ -44,7 +44,7 @@ use crate::ai::walk_graph::WalkGraph;
 use crate::ai::walk_search::WalkSearch;
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
-use crate::faces::Up;
+use crate::faces::{Faces, Up};
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
@@ -203,6 +203,18 @@ pub struct BotBrain {
 }
 
 /// What StandOn builds anew for the floors of a footing: its walk graph and all that reads it.
+/// What a think reads of the ground from where the bot stands (BotBrain::read_ground): the walk graph searched from there, the share of her under, her highest zone, its refuge — the end of its way out wading, if it wades — its zone, its feet's height over the sea, its floor's over the water, and that way out.
+struct Ground {
+    found: WalkSearch,
+    under: f64,
+    highest: i32,
+    refuge: i32,
+    my_zone: i32,
+    feet: f64,
+    floor_height: f64,
+    wade: Vec<walk_graph::Portal>,
+}
+
 struct FloorParts {
     surfaces: Shared<Surfaces>,
     footing: Shared<BotFooting>,
@@ -216,6 +228,7 @@ struct FloorParts {
 impl FloorParts {
     fn new(
         seat: i32,
+        up: i32,
         profile: &Arc<BotProfile>,
         rules: &Arc<BrawlRules>,
         graph: &Shared<WalkGraph>,
@@ -234,6 +247,7 @@ impl FloorParts {
             floor_way: BotFloorWay::new(graph.clone(), Arc::clone(rules), profile.think_period),
             targeting: BotTargeting::new(
                 seat,
+                up / Faces::UP_COUNT,
                 Arc::clone(profile),
                 Arc::clone(rules),
                 footing.clone(),
@@ -349,7 +363,7 @@ impl BotBrain {
         // StandOn(Faces.Up.Deck): the brain's first floors.
         let up = Up::Deck as i32;
         let walk_graph = floors.borrow_mut().graph(up, None);
-        let parts = FloorParts::new(bot_seat, &profile, &rules, &walk_graph);
+        let parts = FloorParts::new(bot_seat, up, &profile, &rules, &walk_graph);
         reckoning.stand_on(parts.footing.clone(), parts.surfaces.clone());
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
@@ -446,30 +460,7 @@ impl BotBrain {
         }
 
         let pose = view.pose();
-        self.stand_on(view.up(), Some(&pose));
-        let seat_rules = self.props.rules(&seen);
-        self.footing.borrow_mut().seat_rules = seat_rules;
-
-        // As a player sees them, for the footing's probes too: broken railings, crates.
-        self.floors.borrow_mut().honour(self.up, &pose, &seen);
-
-        // The route is followed from where its seen velocity carries it — nearing a stair, from
-        // where its walks have stepped it; the edges are kept from where its own walks have,
-        // which a turn toward one since cannot hide — and, past the grip angle, where it
-        // slides wherever it walks, from both.
-        let seen_tick = snap::int(&seen, "tick");
-        let now_pos = self.reckoning.reckon(&me);
-        self.footing
-            .borrow_mut()
-            .stand(now_pos, snap::int(&me, "surface"), &pose);
-        let slides = self.footing.borrow().slides(&pose);
-        self.edge_from = self.reckoning.by_walks(&me, seen_tick, now_pos);
-        self.edge_also = if slides { now_pos } else { self.edge_from };
-        self.seen_tick = if snap::int(&seen, "phase") == MatchPhase::Countdown as i32 {
-            -1
-        } else {
-            seen_tick
-        };
+        let now_pos = self.stand(view.up(), &seen, &me, &pose);
         if snap::int(&me, "state") == PlayerBody::Swimming as i32 {
             self.does = Intent::SwimOut;
             return self.swim_out(&me, now_pos, &pose, tick);
@@ -503,61 +494,8 @@ impl BotBrain {
 
         self.think_in -= 1;
         let mark = mark.as_deref();
-        let mut steer = self.steer_for(&seen, &me, mark, now_pos, &pose);
-        if self.lapse > 0 {
-            self.lapse -= 1;
-            steer.move_ = self.lapse_heading;
-            steer.watch = Vec2::ZERO;
-            steer.buttons = 0;
-            steer.hold_fire = false;
-            steer.heedless = self.lapse_heedless;
-        }
-
-        if self.stuck >= 2 && steer.move_ != Vec2::ZERO {
-            steer.move_ = steer.move_.rotated(if self.stuck % 4 < 2 {
-                SimMath::PI * 0.5
-            } else {
-                -SimMath::PI * 0.5
-            });
-        }
-
-        // Out of a crate's way, then off the edges: edge-keeping has the last word — wading
-        // out, off the water only in a lapse.
-        if !steer.heedless {
-            self.out_of_cargo(&mut steer, &seen, now_pos, &pose);
-        }
-
-        self.footing.borrow_mut().heed_water = !self.wading || self.lapse > 0;
-        let edge_from = self.edge_from;
-        self.keep_off_edges(&mut steer, &me, mark, edge_from, &pose);
-        let mut buttons = steer.buttons;
-
-        // A Grab press goes alone: a shove pressed with it would start its windup, and a body
-        // winding up takes nothing.
-        let mut grab = 0;
-        if self.does == Intent::TakeBuoy {
-            let surfaces = self.surfaces.borrow();
-            grab = self
-                .props
-                .grab(&seen, &me, now_pos, self.look, &surfaces, tick);
-        } else if self.does == Intent::TakeBonus {
-            let surfaces = self.surfaces.borrow();
-            grab = self
-                .bonuses
-                .grab(&seen, &me, now_pos, self.look, &surfaces, tick);
-        }
-
-        if grab != 0 {
-            buttons = grab;
-        } else if self.charge_held > 0 {
-            buttons = self.hold_charge(&seen, &me);
-        } else if !steer.hold_fire {
-            let shove = self.shove(&seen, &me, mark, tick, &pose);
-            if shove != 0 {
-                buttons = shove;
-            }
-        }
-
+        let steer = self.steer(&seen, &me, mark, now_pos, &pose);
+        let buttons = self.buttons(&seen, &me, mark, &steer, now_pos, tick, &pose);
         if steer.move_ != Vec2::ZERO && !self.walking {
             self.walked_from = tick;
         }
@@ -580,6 +518,118 @@ impl BotBrain {
         frame
     }
 
+    /// Stands the bot on what its view shows — the footing of the frame up under the view's pose, the seat rules, the floors as a player sees them — and reckons where it is now, and where it keeps the edges from.
+    fn stand(&mut self, up: i32, seen: &Snapshot, me: &Snapshot, pose: &Arc<ShipPose>) -> Vec3 {
+        self.stand_on(up, Some(pose));
+        let seat_rules = self.props.rules(seen);
+        self.footing.borrow_mut().seat_rules = seat_rules;
+
+        // As a player sees them, for the footing's probes too: broken railings, crates.
+        self.floors.borrow_mut().honour(self.up, pose, seen);
+
+        // The route is followed from where its seen velocity carries it — nearing a stair, from
+        // where its walks have stepped it; the edges are kept from where its own walks have,
+        // which a turn toward one since cannot hide — and, past the grip angle, where it
+        // slides wherever it walks, from both.
+        let seen_tick = snap::int(seen, "tick");
+        let now_pos = self.reckoning.reckon(me);
+        self.footing
+            .borrow_mut()
+            .stand(now_pos, snap::int(me, "surface"), pose);
+        let slides = self.footing.borrow().slides(pose);
+        self.edge_from = self.reckoning.by_walks(me, seen_tick, now_pos);
+        self.edge_also = if slides { now_pos } else { self.edge_from };
+        self.seen_tick = if snap::int(seen, "phase") == MatchPhase::Countdown as i32 {
+            -1
+        } else {
+            seen_tick
+        };
+        now_pos
+    }
+
+    /// Its walk and look this tick: as its intent steers it, unless a lapse takes it; turned aside while it stands still, out of a crate's way, then off the edges.
+    fn steer(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> Steer {
+        let mut steer = self.steer_for(seen, me, mark, now_pos, pose);
+        if self.lapse > 0 {
+            self.lapse -= 1;
+            steer.move_ = self.lapse_heading;
+            steer.watch = Vec2::ZERO;
+            steer.buttons = 0;
+            steer.hold_fire = false;
+            steer.heedless = self.lapse_heedless;
+        }
+
+        if self.stuck >= 2 && steer.move_ != Vec2::ZERO {
+            steer.move_ = steer.move_.rotated(if self.stuck % 4 < 2 {
+                SimMath::PI * 0.5
+            } else {
+                -SimMath::PI * 0.5
+            });
+        }
+
+        // Out of a crate's way, then off the edges: edge-keeping has the last word — wading
+        // out, off the water only in a lapse. Standing still, it dodges none: a crate the slope
+        // pins against it is coming for good, and dodging it held it there (ADR 0059).
+        if !steer.heedless && self.stuck < 2 {
+            self.out_of_cargo(&mut steer, seen, now_pos, pose);
+        }
+
+        self.footing.borrow_mut().heed_water = !self.wading || self.lapse > 0;
+        let edge_from = self.edge_from;
+        self.keep_off_edges(&mut steer, me, mark, edge_from, pose);
+        steer
+    }
+
+    /// The buttons it presses this tick: a grab for what it goes to take, else a charge it holds, else a shove, else what its steer pressed.
+    #[allow(clippy::too_many_arguments)]
+    fn buttons(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        steer: &Steer,
+        now_pos: Vec3,
+        tick: i32,
+        pose: &Arc<ShipPose>,
+    ) -> i32 {
+        let mut buttons = steer.buttons;
+
+        // A Grab press goes alone: a shove pressed with it would start its windup, and a body
+        // winding up takes nothing.
+        let mut grab = 0;
+        if self.does == Intent::TakeBuoy {
+            let surfaces = self.surfaces.borrow();
+            grab = self
+                .props
+                .grab(seen, me, now_pos, self.look, &surfaces, tick);
+        } else if self.does == Intent::TakeBonus {
+            let surfaces = self.surfaces.borrow();
+            grab = self
+                .bonuses
+                .grab(seen, me, now_pos, self.look, &surfaces, tick);
+        }
+
+        if grab != 0 {
+            buttons = grab;
+        } else if self.charge_held > 0 {
+            buttons = self.hold_charge(seen, me);
+        } else if !steer.hold_fire {
+            let shove = self.shove(seen, me, mark, tick, pose);
+            if shove != 0 {
+                buttons = shove;
+            }
+        }
+
+        buttons
+    }
+
     /// Finds its way on the floors of a footing under a pose (BotFloors) from now: a new walk graph, and all that reads it, with every way it was going dropped.
     fn stand_on(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) {
         let graph = self.floors.borrow_mut().graph(up, pose);
@@ -588,7 +638,7 @@ impl BotBrain {
         }
 
         self.up = up;
-        let parts = FloorParts::new(self.seat, &self.profile, &self.rules, &graph);
+        let parts = FloorParts::new(self.seat, up, &self.profile, &self.rules, &graph);
         self.walk_graph = graph;
         self.surfaces = parts.surfaces;
         self.footing = parts.footing;
@@ -652,6 +702,28 @@ impl BotBrain {
         let seen_tick = snap::int(&seen, "tick");
         let my_pos = snap::vec3(me, "pos");
         let my_surface = snap::int(me, "surface");
+        self.roll_think();
+        self.note_headway(&seen, me, my_pos, seen_tick);
+        let mut ground = self.read_ground(me, my_pos, my_surface, pose, seen_tick);
+        self.take_choices(&seen, me, &mut ground, pose);
+        let mark = view.entry(self.target);
+        let mark = mark.as_deref();
+        self.climb_or_not(&mut ground, my_pos, my_surface, pose);
+        self.press(me, mark, my_pos, &ground, pose);
+        let swimmer = self.targeting.swimmer_near(&seen, my_pos);
+        self.does = self.arbitrate(&seen, me, mark, now_pos, pose, swimmer, ground.highest);
+        if self.does == Intent::Guard {
+            self.target = swimmer;
+        }
+
+        let kept_goal = self.goal;
+        self.set_goal(view, &seen, &ground);
+        self.route(ground, kept_goal, pose);
+        self.round_when_stalled(seen_tick, now_pos, my_surface, pose);
+    }
+
+    /// This think's draws from the bot's own stream, every think in the same order: its aim's error, its reads of a brace and a charge, and the roll and heading of a lapse.
+    fn roll_think(&mut self) {
         let error = self.profile.aim_error_deg;
         self.aim_offset = SimMath::deg_to_rad(self.rng.randf_range(-error, error));
         self.reads_brace = self.rng.randf() < self.profile.brace_read;
@@ -667,13 +739,16 @@ impl BotBrain {
             // The same roll, under the heedless share of the chance: no draw of its own.
             self.lapse_heedless = lapse_roll < lapse_chance * self.profile.heedless_lapses;
         }
+    }
 
+    /// Whether it moved since its last think, walking and not held — stuck counts the thinks it did not — its headway, and where it saw every other seat.
+    fn note_headway(&mut self, seen: &Snapshot, me: &Snapshot, my_pos: Vec3, seen_tick: i32) {
         let moved = self.stood_at == Vec3::INF
             || flat(my_pos, self.stood_at) >= self.rules.body_radius * 0.1;
         let held = snap::int(me, "action") != PlayerAction::Idle as i32
             || snap::int(me, "stagger") > 0
             || snap::int(me, "hitstop") > 0
-            || self.jostled(&seen, my_pos);
+            || self.jostled(seen, my_pos);
 
         // Not before its view could show it walking: until then, standing is no news.
         let seen_walking = self.walking && seen_tick > self.walked_from;
@@ -685,11 +760,21 @@ impl BotBrain {
         self.stood_at = my_pos;
         self.headway.saw(my_pos, seen_walking, seen_tick);
         self.others_at.clear();
-        for entry in snap::records(&seen, "seats").iter() {
+        for entry in snap::records(seen, "seats").iter() {
             self.others_at
                 .insert(snap::int(entry, "seat"), snap::vec3(entry, "pos"));
         }
+    }
 
+    /// The ground it reads from where it stands: the walk graph searched from there, how much of her is under, her highest zone, its refuge, its zone and floor, and the way out wading.
+    fn read_ground(
+        &mut self,
+        me: &Snapshot,
+        my_pos: Vec3,
+        my_surface: i32,
+        pose: &Arc<ShipPose>,
+        seen_tick: i32,
+    ) -> Ground {
         let again = std::mem::take(&mut self.found);
         let mut found = self.walk_graph.borrow_mut().search(
             my_pos,
@@ -732,44 +817,72 @@ impl BotBrain {
             None => refuge,
             Some(last) => last.to_zone,
         };
-        self.target = self.targeting.choose(
-            &seen,
-            me,
-            &mut found,
-            pose,
-            highest,
-            self.target,
-            refuge,
+        Ground {
+            found,
             under,
+            highest,
+            refuge,
+            my_zone,
+            feet,
+            floor_height,
+            wade,
+        }
+    }
+
+    /// Its target, and the lifebuoy and bonus worth going for.
+    fn take_choices(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        ground: &mut Ground,
+        pose: &Arc<ShipPose>,
+    ) {
+        self.target = self.targeting.choose(
+            seen,
+            me,
+            &mut ground.found,
+            pose,
+            ground.highest,
+            self.target,
+            ground.refuge,
+            ground.under,
         );
 
         // Seen in the air, it keeps the ring or bonus it goes for, still there: a drop is no news.
         let takes = self.does == Intent::TakeBuoy || self.does == Intent::TakeBonus;
         if snap::int(me, "state") != PlayerBody::Airborne as i32
             || !takes
-            || self.aim(&seen).is_empty()
+            || self.aim(seen).is_empty()
         {
             let graph = self.walk_graph.borrow();
-            self.buoy_score = self
-                .props
-                .choose(&seen, me, &mut found, &graph, under, pose);
-            self.bonus_score = self.bonuses.choose(&seen, me, &mut found, &graph, pose);
+            self.buoy_score =
+                self.props
+                    .choose(seen, me, &mut ground.found, &graph, ground.under, pose);
+            self.bonus_score = self
+                .bonuses
+                .choose(seen, me, &mut ground.found, &graph, pose);
         }
+    }
+
+    /// Whether it climbs: until it stands where it was making for — off its feet, it stands nowhere — or, the ship not yet foundering, on a floor a body's height out of the sea's reach; from a floor within its margin of the water, or one going under on the way to its refuge.
+    fn climb_or_not(
+        &mut self,
+        ground: &mut Ground,
+        my_pos: Vec3,
+        my_surface: i32,
+        pose: &Arc<ShipPose>,
+    ) {
+        let my_zone = ground.my_zone;
 
         // Going for a bonus, it reads its floor as it read its way: by the water in her now.
         let low = if self.bonuses.spot == -1 {
-            floor_height
+            ground.floor_height
         } else {
             let room = self.walk_graph.borrow().room_of(my_zone);
             self.bonuses.floor_held(room, my_pos, pose)
         };
-        let mark = view.entry(self.target);
-        let mark = mark.as_deref();
-
-        // It climbs until it stands where it was making for — off its feet, it stands
-        // nowhere — or, the ship not yet foundering, on a floor a body's height out of the
-        // sea's reach.
-        let clear = under < self.profile.refuge_from && floor_height > self.rules.body_height;
+        let clear =
+            ground.under < self.profile.refuge_from && ground.floor_height > self.rules.body_height;
         let there = my_zone != WalkGraph::NONE && my_zone == self.goal;
         if self.climbing && (clear || (there && !self.surfaces.borrow().is_ramp(my_surface))) {
             self.climbing = false;
@@ -777,18 +890,32 @@ impl BotBrain {
 
         self.climbing = self.climbing
             || (my_zone != WalkGraph::NONE
-                && refuge != my_zone
+                && ground.refuge != my_zone
                 && (low < self.profile.climb_margin_m
-                    || (under >= self.profile.refuge_from && {
-                        let legs = self.walk_graph.borrow().route_in(&mut found, refuge);
-                        self.refuges.going_under(&legs, pose, feet)
+                    || (ground.under >= self.profile.refuge_from && {
+                        let legs = self
+                            .walk_graph
+                            .borrow()
+                            .route_in(&mut ground.found, ground.refuge);
+                        self.refuges.going_under(&legs, pose, ground.feet)
                     })));
+    }
 
+    /// How hard it presses: its lead on a perch shared with its target, its edge margin and pacing as she sinks, whether edges are near, and the drop it lines its target up for.
+    fn press(
+        &mut self,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        my_pos: Vec3,
+        ground: &Ground,
+        pose: &Arc<ShipPose>,
+    ) {
         // On the perch with its target, it presses: it aims where the target goes.
+        let my_zone = ground.my_zone;
         self.lead = 0.0;
         if mark.is_some()
             && my_zone != WalkGraph::NONE
-            && (my_zone == refuge || my_zone == highest)
+            && (my_zone == ground.refuge || my_zone == ground.highest)
             && self.zone_of(mark) == my_zone
         {
             self.lead = self.profile.perch_lead;
@@ -797,8 +924,8 @@ impl BotBrain {
         // Late in the sinking, with few dry decks left, it presses: closer to the edges, and
         // keener to go at someone than to keep its ground.
         self.footing.borrow_mut().margin =
-            self.profile.edge_margin_m * (1.0 - (self.profile.late_margin_share * under));
-        self.pacing.pace(under);
+            self.profile.edge_margin_m * (1.0 - (self.profile.late_margin_share * ground.under));
+        self.pacing.pace(ground.under);
         if self.pacing.spar == 0.0 {
             self.targeting.let_none_be();
         }
@@ -822,19 +949,16 @@ impl BotBrain {
             });
         self.targeting
             .find_drop(if lines_up { mark } else { None }, pose);
-        let swimmer = self.targeting.swimmer_near(&seen, my_pos);
-        self.does = self.arbitrate(&seen, me, mark, now_pos, pose, swimmer, highest);
-        if self.does == Intent::Guard {
-            self.target = swimmer;
-        }
+    }
 
-        let kept_goal = self.goal;
+    /// The zone its intent makes for.
+    fn set_goal(&mut self, view: &mut BotView, seen: &Snapshot, ground: &Ground) {
         match self.does {
-            Intent::SeekHigh => self.goal = highest,
-            Intent::ClimbOut | Intent::Flee => self.goal = refuge,
+            Intent::SeekHigh => self.goal = ground.highest,
+            Intent::ClimbOut | Intent::Flee => self.goal = ground.refuge,
             Intent::Guard => self.goal = WalkGraph::NONE,
             Intent::TakeBuoy | Intent::TakeBonus => {
-                let aim = self.aim(&seen);
+                let aim = self.aim(seen);
                 let under_aim =
                     self.surfaces
                         .borrow()
@@ -846,9 +970,16 @@ impl BotBrain {
                 self.goal = self.zone_of(entry.as_deref());
             }
         }
+    }
 
-        // The route it has, while its goal stands and every portal on it is open: two ways
-        // of near one length do not swap it from one to the other at every think.
+    /// The route to its goal, kept_goal the one it had: the route it has, while its goal stands and every portal on it is open — two ways of near one length do not swap it from one to the other at every think — else the one found now, or its way out wading.
+    fn route(&mut self, ground: Ground, kept_goal: i32, pose: &Arc<ShipPose>) {
+        let Ground {
+            mut found,
+            refuge,
+            wade,
+            ..
+        } = ground;
         self.wading = !wade.is_empty() && self.goal == refuge;
         let legs = if self.wading {
             wade
@@ -862,15 +993,22 @@ impl BotBrain {
         {
             self.legs = legs;
         }
+    }
 
+    /// No headway for a while: on the way to a stair across its deck, nor round by the floor, round through the rooms beside it; else a way round by the floor.
+    fn round_when_stalled(
+        &mut self,
+        seen_tick: i32,
+        now_pos: Vec3,
+        my_surface: i32,
+        pose: &Arc<ShipPose>,
+    ) {
         if self.headway.stalled_for(seen_tick) < Ticks::from_seconds(self.profile.detour_after_s) {
             return;
         }
 
         let by_rooms = self.headway.goes_round(seen_tick);
         if by_rooms && !self.legs.is_empty() && self.legs[0].ramp != WalkGraph::NONE {
-            // No headway for a while on the way to a stair across its deck, nor round by
-            // the floor: round through the rooms beside it.
             let way = self
                 .walk_graph
                 .borrow()
@@ -1156,7 +1294,10 @@ impl BotBrain {
         );
         let standoff = (self.rules.body_radius * 2.0) + self.rules.shove_reach;
         let point = at + (Vec2::from_angle(bearing + turn) * standoff);
-        let keep_to = [snap::int(me, "surface"), snap::int(seen_mark, "surface")];
+        let keep_to = [
+            snap::int(me, "surface"),
+            snap::surface_on(seen_mark, self.piece()),
+        ];
         let keep_zones = [self.zone_of(Some(me)), self.zone_of(mark)];
         steer.move_ = self.footing.borrow().clear_heading(
             my_pos,
@@ -1387,7 +1528,7 @@ impl BotBrain {
             } else {
                 on
             },
-            snap::int(seen_mark, "surface"),
+            snap::surface_on(seen_mark, self.piece()),
         ];
         let keep_zones = [self.zone_of(Some(me)), self.zone_of(mark)];
         steer.move_ = self
@@ -1732,7 +1873,9 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        let dodge = self.dodge.way_out(seen, now_pos, pose);
+        let dodge = self
+            .dodge
+            .way_out(seen, now_pos, pose, &self.surfaces.borrow());
         if dodge == Vec2::ZERO {
             return;
         }
@@ -1774,10 +1917,15 @@ impl BotBrain {
     fn zone_of(&self, entry: Option<&Snapshot>) -> i32 {
         match entry {
             None => WalkGraph::NONE,
-            Some(entry) => self
-                .walk_graph
-                .borrow()
-                .zone_at(snap::vec3(entry, "pos"), snap::int(entry, "surface")),
+            Some(entry) => self.walk_graph.borrow().zone_at(
+                snap::vec3(entry, "pos"),
+                snap::surface_on(entry, self.piece()),
+            ),
         }
+    }
+
+    /// The piece of her its floors are of now.
+    fn piece(&self) -> i32 {
+        self.up / Faces::UP_COUNT
     }
 }

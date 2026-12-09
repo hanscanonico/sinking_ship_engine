@@ -144,7 +144,9 @@ fn two_kinds() -> BonusRules {
     matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds))
 }
 
-/// A ship's shipped sinking with no hit: as she floats before any, and so for good.
+/// A ship's shipped sinking with no hit: as she floats before any, and so for good — no keyframes
+/// either, so no water in her where keyframes would read the sea. Nothing sinks: a match of one on
+/// it is over at once, and the tests here play three (an_unstruck_match_plays_on).
 fn unstruck(scenario: &str) -> SinkScenario {
     let mut sinking = sinking::scenario(scenario);
     sinking.hit = None;
@@ -368,6 +370,19 @@ fn a_bot_goes_for_a_bonus_in_a_dry_room_below_the_sea() {
     let mut duel = BotMatch::new(sim, Arc::new(tier("normal")));
     let took = duel.until(20.0, has_bonus);
     assert!(took, "it went down and took it: at {:?}", duel.seat().pos);
+}
+
+/// The unstruck sinking these tests play on keeps a match of three going: their bots act in a
+/// match still running, not one over before they move.
+#[test]
+fn an_unstruck_match_plays_on() {
+    for mut sim in [steamer(Some(unstruck("steamer_open_sea"))), titanic_dry()] {
+        for _ in 0..Ticks::from_seconds(60.0) {
+            sim.step(&[None, None, None]);
+        }
+
+        assert!(!sim.is_over(), "still running a minute in");
+    }
 }
 
 /// A match of three on the Titanic before any hit, played with Double life, none of the plan's

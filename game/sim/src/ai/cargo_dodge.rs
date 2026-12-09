@@ -5,10 +5,12 @@
 //! and the edge margin of the bot — toward the side of the path the bot stands on. Crates are
 //! seen as old as the rest of the view and carried on by their speed as the bot carries itself
 //! and, on a deck the pose tilts past a crate's grip, by the pull downhill: one seen still as
-//! the deck swings is coming too. It knows nothing of edges: the brain keeps them after it.
-//! Nothing here remembers a tick, and nothing here rolls the bot's stream.
+//! the deck swings is coming too. A crate behind a wall from the bot is not coming at it: a bot
+//! stepping aside from one, into the wall, stood there for minutes. It knows nothing of edges:
+//! the brain keeps them after it. Nothing here remembers a tick, and nothing here rolls the bot's
+//! stream.
 //!
-//! Ported from the C# `Ai/CargoDodge.cs`.
+//! Ported from the C# `Ai/CargoDodge.cs`; the wall between is ours (ADR 0059).
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -18,6 +20,7 @@ use crate::ship_pose::ShipPose;
 use crate::ship_prop::ShipProp;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
+use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -52,8 +55,14 @@ impl CargoDodge {
         }
     }
 
-    /// The unit walk out of the path of the nearest crate in a snapshot coming at a bot reckoned at a point, under a pose; zero for none, and always for a tier that does not dodge cargo.
-    pub fn way_out(&self, seen: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) -> Vec2 {
+    /// The unit walk out of the path of the nearest crate in a snapshot coming at a bot reckoned at a point, under a pose, on its surfaces; zero for none, and always for a tier that does not dodge cargo.
+    pub fn way_out(
+        &self,
+        seen: &Snapshot,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+        surfaces: &Surfaces,
+    ) -> Vec2 {
         if !self.profile.dodges_cargo {
             return Vec2::ZERO;
         }
@@ -97,6 +106,12 @@ impl CargoDodge {
             }
 
             if aside.length() >= clearance || ahead >= nearest {
+                continue;
+            }
+
+            // Behind a wall from the bot, at a body's middle, it slides into the wall.
+            let middle = Vec3::new(0.0, self.rules.body_height * 0.5, 0.0);
+            if !surfaces.line_of_sight(pos + middle, now_pos + middle, pose) {
                 continue;
             }
 
