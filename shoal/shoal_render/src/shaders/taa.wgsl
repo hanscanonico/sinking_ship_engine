@@ -1,4 +1,6 @@
-// The resolve (taa.rs, ADR 0037), after taa_common.wgsl.
+// The resolve (taa.rs, ADR 0037).
+
+#import taa_common
 
 // The motion of a pixel at `uv` of depth `d` (reverse-Z, 0 the sky) when only the camera moves:
 // where it was minus where it is, in UV. The sky's point at infinity (w 0) moves by the
@@ -79,7 +81,7 @@ fn clip_to_box(h: vec3<f32>, lo: vec3<f32>, hi: vec3<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn resolve(i: Out) -> @location(0) vec4<f32> {
+fn resolve(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let size = vec2<i32>(t.screen.xy);
     let uv = i.clip.xy * t.screen.zw;

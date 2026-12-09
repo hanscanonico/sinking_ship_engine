@@ -74,11 +74,7 @@ impl ProbeSh {
                 },
             ],
         });
-        // Self-contained: not prefixed with common.wgsl.
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("probe sh"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/probe_sh.wgsl").into()),
-        });
+        let module = crate::shader(device, "probe sh", "probe_sh");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("probe sh"),
             bind_group_layouts: &[Some(&layout)],

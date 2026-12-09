@@ -3,6 +3,10 @@
 // The next frame's reflections and bounced light read it where their rays meet the scene, the
 // mip by the cone they stand for, and check the distance against the point they expect.
 
+#import common
+#import screen
+#import screen_pass
+
 // What the sky's pixels hold for their distance: further than anything a ray meets.
 const HISTORY_SKY: f32 = 60000.0;
 

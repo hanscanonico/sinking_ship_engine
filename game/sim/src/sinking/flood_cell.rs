@@ -1,8 +1,6 @@
-//! A box of the ship that holds its own water and its own air (§5b.1): part of a compartment,
-//! an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell.
-//! Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/FloodCell.cs`.
+//! A box of the ship that holds its own water and its own air: part of a compartment, an
+//! enclosed room above, or a void nobody walks in. Each room lies in exactly one cell.
+//! Ship-local metres.
 
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_opening::ShipOpening;
@@ -40,7 +38,7 @@ impl CellKind {
     }
 }
 
-/// A box of the ship that holds its own water and its own air (§5b.1): part of a compartment, an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell. Ship-local metres (D6).
+/// A box of the ship that holds its own water and its own air: part of a compartment, an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct FloodCell {
     pub name: String,

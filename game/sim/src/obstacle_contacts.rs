@@ -1,14 +1,5 @@
-//! Surfaces' working of what holds a body back in the deck plane (Surfaces.ObstacleContacts,
-//! D6). Surfaces stays the only door: it alone asks this, handing itself in, and this reads
-//! Surfaces' own lists as Surfaces keeps them, holding nothing of its own. (In the Godot game
-//! it is an object that also keeps the mirror of a Surfaces in the game's extension, made the
-//! first time it is asked for and told of every change Surfaces.honour() makes — native() and
-//! honoured(); with no extension there is nothing to keep, and its GDScript working is these
-//! functions.)
-//!
-//! Ported from the C# `ObstacleContacts.cs`. C#'s scratch lists on Surfaces (AnyFlats and its
-//! kin) are lists of the question's own here, so a question is `&Surfaces`; a contact C#
-//! takes out by reference (Unseam) is known by its place in the list.
+//! Surfaces' working of what holds a body back in the deck plane. Only Surfaces asks it, and
+//! it reads Surfaces' own lists, keeping nothing; a contact is known by its place in the list.
 
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
@@ -19,13 +10,11 @@ use crate::surfaces::{Contact, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// Surfaces' working of what holds a body back in the deck plane (Surfaces.ObstacleContacts, D6).
+/// Surfaces' working of what holds a body back in the deck plane (Surfaces.ObstacleContacts).
 pub struct ObstacleContacts;
 
 impl ObstacleContacts {
-    /// Surfaces.ObstacleContacts of a Surfaces: made in into when it is given, emptied first, else in a list of its own.
-    ///
-    /// Here always a list of its own; `into` is not written to.
+    /// Surfaces.ObstacleContacts of a Surfaces, always in a list of its own; `into` is not written to.
     pub fn contacts(
         surfaces: &Surfaces,
         ship_point: Vec3,
@@ -81,7 +70,8 @@ impl ObstacleContacts {
     }
 }
 
-/// Contacts' working: what holds the body back, into contactsFound before it is taken one per direction. With none to fill (Any), whether anything does: true at the first contact no seam can take out — any but one with the corner of a flat piece —, and of those with corners, true once every flat that holds the body is found and one of them is no seam (Unseam takes out only those).
+/// What holds the body back, before it is taken one per direction. With none to fill (`any`),
+/// whether anything does: true at the first contact no seam can take out (Unseam).
 #[allow(clippy::too_many_arguments)]
 fn gather(
     s: &Surfaces,
@@ -320,7 +310,8 @@ fn stays(flats: &[Rect2], at: &[Vec2], of: &[usize], point: Vec2) -> bool {
     false
 }
 
-/// Takes out of those found each of the cornered — a contact with the corner of one of the flats nearest a body's middle at a point — where another of the flats carries one of that corner's faces on toward the body (PlaneShapes.CarriesOn): two abutting pieces' edges are one edge, and a seam in it holds nothing back that the edge does not (#566). What carries the face on holds the body itself, nearer than the corner.
+/// Takes out each contact with a flat's corner where another flat carries that corner's face on
+/// toward the body: two abutting pieces' edges are one edge, and the seam holds nothing back.
 fn unseam(
     found: &mut Vec<Contact>,
     flats: &[Rect2],
@@ -347,7 +338,8 @@ fn unseam(
     });
 }
 
-/// Whether a body with its feet at a height and its middle at a point ducks under a surface to crawl: under it — a reach in from its edge nearest the body, where its middle would be once its circle is under it — a deck or a stair stands within a step of the feet, or of the stair going on down to there, with crawlHeight or more of headroom up to it, and its underside is crawlHeight or more over the feet, or over that stair there.
+/// Whether a body with its feet at a height ducks under a surface to crawl: a floor within a
+/// step of its feet a reach in from the surface's edge, with `crawl_height` of headroom under it.
 #[allow(clippy::too_many_arguments)]
 fn crawls_under(
     s: &Surfaces,

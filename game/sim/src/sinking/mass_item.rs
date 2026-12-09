@@ -1,12 +1,10 @@
-//! A share of the ship's weight (§5b.2): how heavy, where its centre is, and the stretch of
-//! hull it bears on. Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/MassItem.cs`.
+//! A share of the ship's weight: how heavy, where its centre is, and the stretch of hull it
+//! bears on. Ship-local metres.
 
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// A share of the ship's weight (§5b.2): how heavy, where its centre is, and the stretch of hull it bears on. Ship-local metres (D6).
+/// A share of the ship's weight: how heavy, where its centre is, and the stretch of hull it bears on. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct MassItem {
     pub name: String,

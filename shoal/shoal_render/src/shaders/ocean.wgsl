@@ -9,6 +9,9 @@
 // lowering the Fresnel of grazing views. Far off it is the same sea, its waves all in its
 // roughness: none aliases into streaks, and none is lost.
 
+#import common
+#import sea_contact
+
 // Foam lying on the sea: middle (xy = world xz), along (zw, unit); size across/along (xy),
 // surface and deep foam strength (zw).
 struct FoamPatchU {

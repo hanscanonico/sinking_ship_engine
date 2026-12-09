@@ -1,10 +1,6 @@
-//! The way a pocket's air goes out as it goes free (SinkTimeline's Vented, SH29): the opening
-//! of its cell, not shut, whose top stands highest in the world — the last its water reaches.
-//! One answer for the match, whose blast blows swimmers clear of it (Falls, #631), and for
-//! InnerWater, which bursts the air out on the water there (D13). Ship space; nothing here is
-//! match state (D5).
-//!
-//! Ported from the C# `AirVents.cs`.
+//! The way a pocket's air goes out as it goes free: the opening of its cell, not shut, whose top
+//! stands highest in the world (the last its water reaches). One answer for the match's blast
+//! (Falls) and for InnerWater's burst. Ship space; nothing here is match state.
 
 use crate::aabb::Aabb;
 use crate::ship_pose::ShipPose;
@@ -15,7 +11,7 @@ use crate::transform3d::Transform3D;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The way a pocket's air goes out as it goes free (SinkTimeline's Vented, SH29): the opening of its cell, not shut, whose top stands highest in the world — the last its water reaches. One answer for the match, whose blast blows swimmers clear of it (Falls, #631), and for InnerWater, which bursts the air out on the water there (D13). Ship space; nothing here is match state (D5).
+/// The opening each pocket's air goes out by as it goes free: its cell's highest, not shut.
 #[derive(Clone, Debug)]
 pub struct AirVents {
     /// The openings water can pass, those shut until they fail after them (SinkSchedule): per one, its two sides — a cell, or -1 for the sea or the sky — its box, and 1 where it is shut until it fails; and per cell, the openings that touch it, by index.

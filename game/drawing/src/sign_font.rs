@@ -27,11 +27,11 @@ impl Rect {
         }
     }
 
-    pub fn x_max(&self) -> f32 {
+    pub(crate) fn x_max(&self) -> f32 {
         self.x + self.width
     }
 
-    pub fn y_max(&self) -> f32 {
+    pub(crate) fn y_max(&self) -> f32 {
         self.y + self.height
     }
 }
@@ -72,7 +72,7 @@ impl Default for SignFont {
 }
 
 /// The advance of a character that is not baked, in ems.
-pub const SPACE: f32 = 0.25;
+pub(crate) const SPACE: f32 = 0.25;
 
 impl SignFont {
     pub fn capital(&self) -> f32 {

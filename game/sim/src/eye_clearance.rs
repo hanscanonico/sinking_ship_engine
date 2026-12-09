@@ -1,12 +1,6 @@
-//! Where a seat's eye stands over its feet, and whether her solids clip it (ADR 0054): the one
-//! answer the client's eye, the layout's headroom test, the soak and the replay checker share.
-//! The sim's own bodies meet her as its rules have her (a deck's underside at its height, a
-//! stair a solid wedge); the eye meets her as she is drawn — a deck a slab `deck_thickness`
-//! deep under its top, a stair its treads and its stringers `STAIR_DEPTH` deep under them, a
-//! blocker from its bottom to its top — and the camera sees nothing nearer than `NEAR`. An eye
-//! within `NEAR` of any of those is drawn from inside her: a floor seen through.
-//!
-//! Engine-free and in layout order: the same answer on every machine.
+//! Where a seat's eye stands over its feet, and whether her solids clip it (ADR 0054): one
+//! answer for the client's eye, the layout's headroom test, the soak and the replay checker. The
+//! eye meets her as she is drawn, not as the rules have her: an eye within `NEAR` sees through.
 
 use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
@@ -106,10 +100,8 @@ pub fn surface_name(layout: &ShipLayout, surface: i32) -> String {
     }
 }
 
-/// Where the eye of a body with its feet at a point stands, on its own upright, the world's up
-/// (`up`, unit, in the same space as the feet) carrying it `EYE_HEIGHT`: as high over the feet
-/// as that up rises along the body's. The camera leans the rest of the way off the upright,
-/// toward her high side, only as far as no wall stands (the client's `eye_hold`).
+/// Where the eye of a body with its feet at a point stands: `EYE_HEIGHT` along its own upright
+/// (`up`, unit, in the feet's space). The client leans the rest off the upright (`eye_hold`).
 pub fn eye_over(feet: Vec3, up: Vec3) -> Vec3 {
     Vec3::new(feet.x, feet.y + up.y * EYE_HEIGHT, feet.z)
 }
@@ -151,10 +143,8 @@ fn holds(area: Rect2, x: f64, z: f64) -> bool {
     x >= area.position.x && x <= end.x && z >= area.position.y && z <= end.y
 }
 
-/// Where a solid stands at a point, grown by a margin all round: its underside and its top
-/// there, or `None` where its footprint, so grown, is not over the point. A stair grown is
-/// as low and as high as it is within the margin along its run. A blocker stands to the top
-/// `top_of` gives it (its index, its layout's top), never under its bottom.
+/// Where a solid stands at a point, grown by a margin all round: its underside and top there, or
+/// `None` where its grown footprint is not over the point. A blocker's top is `top_of`'s.
 fn span(
     layout: &ShipLayout,
     solid: Solid,
@@ -271,14 +261,9 @@ impl EyeRoom {
         &self.cells[row * self.columns + column]
     }
 
-    /// The lowest of her solids over a point (in her layout's space, its frame's up its y):
-    /// the lowest underside more than `underfoot` over it of any deck's slab, stair or blocker
-    /// whose footprint is over it, and how far over the point that is; `None` with nothing over
-    /// it. The eye over the point has its room where this is `NEEDED` or more. What stands
-    /// round the feet, under them or within `underfoot` of them — the floor itself, a wall
-    /// beside them, a stair's foot a step up — is not over them, as the sim's ceiling has it
-    /// (`Surfaces::ceiling`, a body's `step_height`); nor is a deck's edge beside the eye,
-    /// within `NEAR` of it: an eye in or by one of those is `clipped`'s.
+    /// The lowest underside of her solids more than `underfoot` over a point (layout space, up y)
+    /// and how far over it that is, `None` with none; the eye has its room at `NEEDED` or more.
+    /// A deck's edge within `NEAR` beside the eye is not over it: that is `clipped`'s.
     pub fn headroom(&self, feet: Vec3, underfoot: f64) -> Option<Overhead> {
         let mut lowest: Option<Overhead> = None;
         for &solid in self.near(feet.x, feet.z) {

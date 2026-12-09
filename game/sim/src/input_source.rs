@@ -1,10 +1,6 @@
-//! One seat's controller, whatever it is — a local player, a bot, a replay, later a remote
-//! client (D3, D10). MatchRunner asks each for one frame per tick and shows each the
-//! snapshot the tick produced; the sim never learns which kind it is.
-//!
-//! Ported from the C# `InputSource.cs`: a class of two virtual methods there, a trait here
-//! (docs/sim-architecture.md, virtual methods). `Send`, so a bot's source can think on a
-//! worker thread.
+//! One seat's controller, whatever it is: a local player, a bot, a replay. MatchRunner asks each
+//! for one frame per tick and shows each the snapshot the tick produced. `Send`, so a bot's
+//! source can think on a worker thread.
 
 use std::sync::Arc;
 

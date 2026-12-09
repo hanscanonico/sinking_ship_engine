@@ -1,5 +1,7 @@
 // The sky behind everything: a fullscreen triangle at the far plane (reverse-Z: depth 0).
 
+#import common
+
 struct SkyOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) ndc: vec2<f32>,

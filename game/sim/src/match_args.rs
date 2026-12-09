@@ -1,17 +1,6 @@
-//! The arguments a headless match takes, and the engine-free part of running one (the C#
-//! `sim/Match` tool: `MatchArgs.cs` and `RunMatch.cs`), shared by the tests and the game's
-//! headless runner:
-//!   --seed=N  --seats=N  --ship=NAME  --scenario=NAME  --stop=MM:SS  --hit=PATH|NAME  --fast[=0]
-//!   --bonuses[=0]  --seconds=S  --data=FOLDER  --fixtures=FOLDER
-//! --seed, --seats, --ship, --scenario, --hit, --fast and --bonuses are the match
-//! choices (MatchChoices), each one not given the match data's; --stop (or --seconds, in
-//! seconds) is the match time a run is stopped at and reported unfinished. The part of the
-//! Godot game's MatchArgs (scenes/match/match_args.gd) a headless match reads, and two
-//! arguments of the sim's own: the Data folder the match plays from, and the folder a tool's
-//! test fixtures lie in (MatchChoices.Fixtures).
-//!
-//! RunMatch's `Main` — its wall-clock timings, allocation counts, shape warming on a thread and
-//! console output — is the runner's own and is not here: the sim has no clock (CLAUDE.md).
+//! The arguments a headless match takes and the engine-free part of running one, for the tests
+//! and the game's headless runner. --seed, --seats, --ship, --scenario, --hit, --fast, --bonuses
+//! are the match choices; --stop=MM:SS (or --seconds) stops a run; --data, --fixtures are folders.
 
 use crate::ai::bot_input_source::BotInputSource;
 use crate::ai::bot_profile::BotProfile;

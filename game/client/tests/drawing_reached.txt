@@ -74,8 +74,8 @@ furnace_fires::FurnaceFires::burning — tooling: Parity accessor for Unity's Fu
 fx_cue::FxCue::describe — tooling: Test/diagnostic text. Unity's FxCue.Describe is used only in GashTests, MachineryPlannerTests and SeaPlannerTests assert messages.
 gash_fx::GashFx::asked — tooling: Test accessor. Unity's GashFx.Asked is read only by GashTests.
 gash_fx::GashFx::lying — tooling: Test accessor. Unity's GashFx.Lying is read only by GashTests.
-gash_fx::SpriteLook::blend — tooling: Constant contract descriptor (always Alpha, as HDRP/Lit was). The client's sprite cards alpha-blend anyway.
-gash_fx::SpriteLook::soft — tooling: Constant contract descriptor (always false: no soft particles). The client's sprites match it by construction.
+sprites::SpriteLook::blend — tooling: Constant contract descriptor (always Alpha, as HDRP/Lit was). The client's sprite cards alpha-blend anyway.
+sprites::SpriteLook::soft — tooling: Constant contract descriptor (always false: no soft particles). The client's sprites match it by construction.
 gash_planner::GashPlanner::big — tooling: Parity accessor for Unity's GashPlanner.Big, which nothing in Unity reads, not even its tests.
 ghost_walk::GhostWalk::body — tooling: Unity reads walk.Body only in CaptureRun's capture log. The client has no capture run.
 her_motion::HerMotion::spin_rate — tooling: Rust-only test accessor (no Unity file). The client uses felt(), which already includes the spin rate.

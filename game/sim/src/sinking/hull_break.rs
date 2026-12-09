@@ -1,20 +1,6 @@
-//! Breaking (§5b.1, "Bending and breaking"; §5b.3, "Pieces"; SH33): the physics' last stage,
-//! over the pieces SinkStepper steps — a whole ship is one. A piece's bending at each of its
-//! weak spots (WeakSpot; HullGirder.ShareAt) is measured against the share of her strength the
-//! spot keeps, and at 1 a hinge starts there: the first spot to reach it, the most overloaded
-//! of those that reach it in one step. Over hinge_seconds the hinge loses all but hinge_keeps
-//! of that strength; overloaded still against what it keeps then, or once it is, the piece
-//! parts there into two, each its own stepper over its own cut of her structure
-//! (PieceStructure) — its own sections, cells, mass, attitude and bending check — carrying on
-//! from the piece's state: the same second, attitude and motion; each cell's water, a cell cut
-//! in two sharing it by the volume each half holds at its level; its air the same way; what had
-//! given way and what had fallen. The piece away from her generator is dark from then on: the
-//! break cuts the cables. The watertight walls the weak spot wrecks (WeakSpot.Wrecks) give way
-//! as she parts there. Never more than most_pieces pieces, none shorter than shortest_piece of
-//! her length (SeaPhysics, est.). Every threshold is a gap the bake lands a step on (Gaps),
-//! never a draw (D4). Only +, −, ×, ÷ on 64-bit floats run here (R21).
-//!
-//! Ported from the C# `Sinking/HullBreak.cs`.
+//! Breaking, the physics' last stage: at a weak spot whose bending reaches the share of her
+//! strength it keeps, a hinge starts, weakens over hinge_seconds, and if still overloaded parts
+//! the piece in two (PieceStructure). Thresholds are gaps the bake lands on, never draws.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -37,7 +23,8 @@ use crate::vec2::Vec2;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// Breaking (§5b.1, "Bending and breaking"; §5b.3, "Pieces"; SH33): the physics' last stage, over the pieces SinkStepper steps — a whole ship is one. A piece's bending at each of its weak spots (WeakSpot; HullGirder.ShareAt) is measured against the share of her strength the spot keeps, and at 1 a hinge starts there: the first spot to reach it, the most overloaded of those that reach it in one step. Over hinge_seconds the hinge loses all but hinge_keeps of that strength; overloaded still against what it keeps then, or once it is, the piece parts there into two, each its own stepper over its own cut of her structure (PieceStructure) — its own sections, cells, mass, attitude and bending check — carrying on from the piece's state: the same second, attitude and motion; each cell's water, a cell cut in two sharing it by the volume each half holds at its level; its air the same way; what had given way and what had fallen. The piece away from her generator is dark from then on: the break cuts the cables. The watertight walls the weak spot wrecks (WeakSpot.Wrecks) give way as she parts there. Never more than most_pieces pieces, none shorter than shortest_piece of her length (SeaPhysics, est.). Every threshold is a gap the bake lands a step on (Gaps), never a draw (D4). Only +, −, ×, ÷ on 64-bit floats run here (R21).
+/// Breaking: at a weak spot whose bending reaches the share of her strength it keeps, a hinge
+/// starts; once run and still overloaded, the piece parts in two (PieceStructure).
 #[derive(Clone, Debug)]
 pub struct HullBreak {
     structure: Arc<ShipStructure>,
@@ -115,7 +102,9 @@ impl HullBreak {
         self.spots.len() as i32 + 2
     }
 
-    /// How far a state of a piece spanning a span while she is in so many pieces stands from each threshold of the break — per weak spot, its bending reaching the spot's strength, while no hinge is forming and the spot may part; then the hinge's time running out, in seconds; then, once it has, the bending reaching what the hinge keeps — under 0 past it, infinity for none to come, nor for a hinge that may not part. It measures the state's bending into it.
+    /// How far a piece's state stands from each threshold of the break, per weak spot: bending
+    /// reaching its strength, the hinge's seconds left, bending reaching what the hinge keeps.
+    /// Under 0 past it, infinity for none to come. Measures the state's bending into it.
     pub fn gaps(&self, piece: &BakePiece, span: Vec2, at: &FloodState, pieces: i32) -> Vec<f64> {
         let failures = piece
             .stepper
@@ -154,7 +143,8 @@ impl HullBreak {
         found
     }
 
-    /// Follows a piece, spanning a span while she is in so many pieces, to its state now — its bending measured there (SinkFailures.Measure): starts a hinge at the weak spot first overloaded, the event added to the piece; or, its hinge run and still overloaded, gives the weak spot it parts at — while it may part there still (Parts): a hinge that would make one piece too many holds. -1 while it holds.
+    /// Follows a piece to its state now: starts a hinge at the weak spot first overloaded, or,
+    /// its hinge run and still overloaded, gives the weak spot it parts at; -1 while it holds.
     pub fn follow(&self, piece: &mut BakePiece, span: Vec2, pieces: i32) -> i32 {
         let seconds = piece.state.seconds;
         let failures = piece
@@ -295,9 +285,8 @@ impl HullBreak {
     }
 
     /// The state a piece cut from a parent begins at: the parent's attitude, motion and sea;
-    /// each of its cells' water a share of the cell's it was cut from, as much as its box holds
-    /// under the same head — its air the same share of the room — the openings and funnels it
-    /// keeps as they stood, its power the parent's if its generator is aboard it, else dark.
+    /// each cell's water and air a share of its parent cell's, as its box holds under the same
+    /// head; its power the parent's if its generator is aboard it, else dark.
     fn carried(
         &self,
         parent: &BakePiece,

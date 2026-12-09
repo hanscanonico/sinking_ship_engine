@@ -41,23 +41,23 @@ pub const COIL_TALL: f64 = 0.14;
 
 /// How far in from the deck's end a pair of bitts stands, and in from her side; tried
 /// BITTS_STEP further in each time, BITTS_TRIES times.
-pub const BITTS_FROM_END: f64 = 1.6;
-pub const BITTS_IN: f64 = 0.3;
-pub const BITTS_STEP: f64 = 0.4;
-pub const BITTS_TRIES: i32 = 11;
+pub(crate) const BITTS_FROM_END: f64 = 1.6;
+pub(crate) const BITTS_IN: f64 = 0.3;
+pub(crate) const BITTS_STEP: f64 = 0.4;
+pub(crate) const BITTS_TRIES: i32 = 11;
 
 /// How much further from the end, and in from her side, a pair's coil lies.
-pub const COIL_ALONG: f64 = 1.0;
-pub const COIL_IN: f64 = 0.5;
+pub(crate) const COIL_ALONG: f64 = 1.0;
+pub(crate) const COIL_IN: f64 = 0.5;
 
 /// How near where a seat starts, or a boarding ladder comes aboard, none of it lies.
-pub const CLEAR_OF: f64 = 1.0;
+pub(crate) const CLEAR_OF: f64 = 1.0;
 
 /// The model's fathom of cable, and its pipe's flange: a hawse pipe's, a spurling pipe's
 /// smaller.
 pub const FATHOM: f64 = 1.0;
 pub const HAWSE_RADIUS: f64 = 0.2;
-pub const SPURLING_RADIUS: f64 = 0.13;
+pub(crate) const SPURLING_RADIUS: f64 = 0.13;
 pub const PIPE_RISE: f64 = 0.07;
 
 /// How far either side of its line, and how high, a cable's links reach (mooring.py's links: on
@@ -67,16 +67,16 @@ pub const CHAIN_TALL: f64 = 0.22;
 
 /// The least a fore deck takes ground tackle on, along her and across her; how far round the
 /// cable the deck has to be bare.
-pub const TACKLE_LONG: f64 = 5.0;
-pub const TACKLE_WIDE: f64 = 4.0;
-pub const LAID: f64 = 0.2;
+pub(crate) const TACKLE_LONG: f64 = 5.0;
+pub(crate) const TACKLE_WIDE: f64 = 4.0;
+pub(crate) const LAID: f64 = 0.2;
 
 /// How far short of the deck's end a hawse pipe stands; how much of the deck a cable holder's
 /// hawse pipe keeps outboard of it; how far from the end a spurling pipe may stand, the
 /// furthest first.
-pub const HAWSE_IN: f64 = 0.8;
-pub const HAWSE_SIDE: f64 = 2.15;
-pub const SPURLING_IN: [f64; 5] = [3.6, 3.0, 2.4, 1.8, 1.2];
+pub(crate) const HAWSE_IN: f64 = 0.8;
+pub(crate) const HAWSE_SIDE: f64 = 2.15;
+pub(crate) const SPURLING_IN: [f64; 5] = [3.6, 3.0, 2.4, 1.8, 1.2];
 
 /// Her data's name for a cable holder, whose cable is led to its hawse pipe.
 pub const CABLE_HOLDER: &str = "cable holder";

@@ -1,18 +1,13 @@
-//! What a kind of bonus is (#307), the same for every one of it: its title, for the feed and
-//! the HUD; its size, which a Grab press reaches it by and its model stays inside; the colour
-//! it is drawn in, and the icon it is shown by; and what it gives the seat that takes it,
-//! through a rule there already is — a field a kind leaves unset leaves that rule as the brawl
-//! rules have it. One file per kind, Data/bonuses/NAME.json, as the prop kinds are. What a seat
-//! with it plays by is SeatRules'.
-//!
-//! Ported from the C# `BonusKind.cs`.
+//! What a kind of bonus is, the same for every one of it: its title, size, colour and icon, and
+//! what it gives the seat that takes it through a rule there already is (a field left unset leaves
+//! that rule as the brawl rules have it). One file per kind, Data/bonuses/NAME.json.
 
 use crate::brawl_rules::BrawlRules;
 use crate::seat_rules::SeatRules;
 use crate::vec4::Vec4;
 use std::sync::Arc;
 
-/// What a kind of bonus is (#307), the same for every one of it: its title, for the feed and the HUD; its size, which a Grab press reaches it by and its model stays inside; the colour it is drawn in, and the icon it is shown by; and what it gives the seat that takes it, through a rule there already is — a field a kind leaves unset leaves that rule as the brawl rules have it. One file per kind, Data/bonuses/NAME.json, as the prop kinds are. What a seat with it plays by is SeatRules'.
+/// What a kind of bonus is: its title, size, colour, icon and the rules it moves for its taker.
 #[derive(Clone, Debug)]
 pub struct BonusKind {
     /// The file it was read from, under the Data folder, or none for one written inline or made in code: what tells a kind two readers each read from one file as the same kind (BotProfile.WorthOf), as the Godot game's one resource a file is.
@@ -30,15 +25,18 @@ pub struct BonusKind {
     pub spare_meter: bool,
     /// How high its taker's jump lifts its feet, in metres (High jump; BrawlRules.JumpHeight), at the stamina a jump costs anyone; 0 leaves the brawl rules'. A railing holds back no body whose feet are over its top, so a jump higher than one stands clears it.
     pub jump_height: f64,
-    /// The combined deck slope its taker holds at standing idle, and the tilt past which a face is no floor to it, in degrees (Sure footing; BrawlRules.GripAngleDeg, BrawlRules.StandLimitDeg); 0 leaves the brawl rules'. The brace's hold, and the floor it flips to past it, stay theirs (brace_holds_to): the same for every seat.
+    /// The deck slope its taker holds at standing idle, and the tilt past which a face is no floor
+    /// to it, in degrees; 0 leaves the brawl rules'. The brace's hold stays the same for every seat.
     pub grip_angle_deg: f64,
     pub stand_limit_deg: f64,
     /// The share of a shove's knockback its taker takes, quick or charged, before a brace takes its own share off (Steady); 1, the whole of it, as the brawl rules have it. 0…1. Nothing but a shove is touched: a crate's knockback, a falling funnel's and a body bowling it over are as they are for anyone.
     pub knockback_share: f64,
-    /// The highest a ledge may stand above the sea for its taker to climb onto it, in metres (Strong arms; BrawlRules.ClimbReach), 0 leaving the brawl rules' — never lower than theirs; and how many times their ladder_speed it goes up a ladder at, 1 as they have it. The climb's least time and the cold a climber knocked back in loses stay theirs.
+    /// The highest a ledge may stand above the sea for its taker to climb onto, in metres (0: the
+    /// brawl rules', never lower than theirs), and its ladder speed as a multiple of theirs.
     pub climb_reach: f64,
     pub ladder_speed_mult: f64,
-    /// What each further one of the kind gives its taker, as a share of what the one before it gave: a seat takes any number of a kind, and every one moves the rules its kind sets further (SeatRules), by less each time, toward the furthest any number of them brings them (StackedMost). 0…1: at 0 only the first gives anything; 1, every one the whole of it, is only for a kind that sets no rule (Double life: each a spare meter of its own), as rules moved so would have no furthest.
+    /// What each further one of the kind gives its taker, as a share of what the one before gave,
+    /// 0…1. 1 is only for a kind that sets no rule (Double life), as rules moved so have no furthest.
     pub stack_share: f64,
 }
 
@@ -111,8 +109,8 @@ impl BonusKind {
             || self.ladder_speed_mult != 1.0
     }
 
-    /// Every reason this kind cannot be played — beside rules, the match's brawl rules, when they are given, for a seat holding one of it, and for one holding any number (SeatRules.AtMost, SeatRules.Problems); empty when it can.
-    /// C# defaults: rules = null.
+    /// Every reason this kind cannot be played, beside the match's brawl rules when given, for a
+    /// seat holding one of it and one holding any number; empty when it can.
     pub fn problems(&self, rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.title.trim().is_empty() {

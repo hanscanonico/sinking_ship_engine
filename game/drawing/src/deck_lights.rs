@@ -38,24 +38,24 @@ pub const LANTERN_LUMENS: f32 = 300.0;
 pub const THROUGH: f32 = 0.35;
 
 /// How far a door's lamp lights, and a lantern's.
-pub const DOOR_RANGE: f32 = 6.0;
-pub const LANTERN_RANGE: f32 = 3.0;
+pub(crate) const DOOR_RANGE: f32 = 6.0;
+pub(crate) const LANTERN_RANGE: f32 = 3.0;
 
 /// How far from the eye a deck light is still lit.
 pub const REACH: f32 = 40.0;
 
 /// The colour each light's glass shows: a sidelight's red and green, the stern light's white.
-pub const PORT_LIGHT: GVec3 = GVec3::new(1.0, 0.227, 0.165);
-pub const STARBOARD_LIGHT: GVec3 = GVec3::new(0.235, 1.0, 0.541);
-pub const STERN_LIGHT: GVec3 = GVec3::new(1.0, 0.957, 0.878);
+pub(crate) const PORT_LIGHT: GVec3 = GVec3::new(1.0, 0.227, 0.165);
+pub(crate) const STARBOARD_LIGHT: GVec3 = GVec3::new(0.235, 1.0, 0.541);
+pub(crate) const STERN_LIGHT: GVec3 = GVec3::new(1.0, 0.957, 0.878);
 
 /// How much darker than its light's colour a sidelight's screen board is painted.
 pub const BOARD_SHADE: f32 = 0.45;
 
 /// How wide a lantern shows its light, in degrees: a sidelight from right ahead to two points
 /// abaft its beam; her stern light across the six points either side of right astern.
-pub const SIDE_ARC: f32 = 112.5;
-pub const STERN_ARC: f32 = 135.0;
+pub(crate) const SIDE_ARC: f32 = 112.5;
+pub(crate) const STERN_ARC: f32 = 135.0;
 
 /// The colour a light's glass shows; None for a door's lamp, a filament's
 /// (`kelvin(ship_lamps::KELVIN)`).

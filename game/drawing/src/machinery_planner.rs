@@ -18,7 +18,7 @@
 use crate::cover;
 use crate::furnace_fires::Fire;
 use crate::furnaces;
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
 use crate::sinking_fx::{whole, MachineryCues};
 use sim::fallen_funnels::FallenFunnels;
@@ -39,22 +39,22 @@ use std::sync::Arc;
 
 /// Steam from a machinery room: as the sea first reaches its floor, and as it drowns the
 /// machine, in seconds at full.
-pub const STEAM_FIRST: f64 = 4.0;
-pub const STEAM_DROWNED: f64 = 6.0;
+pub(crate) const STEAM_FIRST: f64 = 4.0;
+pub(crate) const STEAM_DROWNED: f64 = 6.0;
 
 /// The funnel belches as its top comes down to this height over the sea, in metres.
-pub const FUNNEL_DIP: f64 = 6.0;
+pub(crate) const FUNNEL_DIP: f64 = 6.0;
 
 /// How many vents a machinery room breathes through, at most.
-pub const VENTS: usize = 2;
+pub(crate) const VENTS: usize = 2;
 
 /// The puff of steam out of a boiler front as its fire goes out: for how many seconds, how hard.
 pub const FIRE_OUT: f64 = 2.5;
-pub const FIRE_OUT_STRENGTH: f64 = 0.5;
+pub(crate) const FIRE_OUT_STRENGTH: f64 = 0.5;
 
 /// Where a machinery room's machine is taken to stand to when no box of her data stands in it,
 /// over its floor, in metres.
-pub const MACHINE_HEIGHT: f64 = 1.5;
+pub(crate) const MACHINE_HEIGHT: f64 = 1.5;
 
 pub struct MachineryPlanner {
     schedule: Arc<SinkSchedule>,
@@ -221,7 +221,7 @@ impl MachineryPlanner {
         let standing = self.standing(&now, tick);
         for told in events {
             if told.kind == EventKind::PlungeBegan && standing {
-                let mut cue = FxCue::new(Kind::Belch, tick, self.funnel.expect("a funnel"));
+                let mut cue = FxCue::new(What::Belch, tick, self.funnel.expect("a funnel"));
                 cue.strength = 1.0;
                 cues.push(cue);
             }
@@ -230,7 +230,7 @@ impl MachineryPlanner {
         // Torn loose, her funnel coughs out the soot in it as it goes.
         for fall in &now.falls {
             if self.is_funnel(&fall.fitting) && fall.falls_at > from_tick && fall.falls_at <= tick {
-                let mut cue = FxCue::new(Kind::Belch, tick, self.funnel.expect("a funnel"));
+                let mut cue = FxCue::new(What::Belch, tick, self.funnel.expect("a funnel"));
                 cue.strength = 0.8;
                 cues.push(cue);
             }
@@ -342,9 +342,8 @@ impl MachineryPlanner {
                 && furnaces::burning(&fx_pieces::at(&self.schedule, then, fire.grate), fire.grate)
                     > 0.0
             {
-                let mut cue = FxCue::new(Kind::Steam, tick, fire.mouth);
+                let mut cue = FxCue::new(What::Steam { seconds: FIRE_OUT }, tick, fire.mouth);
                 cue.inside = true;
-                cue.seconds = FIRE_OUT;
                 cue.strength = FIRE_OUT_STRENGTH;
                 cues.push(cue);
             }
@@ -363,15 +362,20 @@ impl MachineryPlanner {
         let was = fx_pieces::at(&self.schedule, then, top).world_height(top);
         let is = fx_pieces::at(&self.schedule, now, top).world_height(top);
         if is < FUNNEL_DIP && was >= FUNNEL_DIP {
-            let mut cue = FxCue::new(Kind::Belch, tick, top);
+            let mut cue = FxCue::new(What::Belch, tick, top);
             cue.strength = 1.0;
             cues.push(cue);
         }
 
         if is < 0.0 && was >= 0.0 {
-            let mut cue = FxCue::new(Kind::Steam, tick, top);
+            let mut cue = FxCue::new(
+                What::Steam {
+                    seconds: STEAM_FIRST,
+                },
+                tick,
+                top,
+            );
             cue.on_sea = true;
-            cue.seconds = STEAM_FIRST;
             cue.strength = 1.0;
             cues.push(cue);
         }
@@ -398,8 +402,7 @@ impl MachineryCues for MachineryPlanner {
 
 fn steam(vents: &[Vec3], seconds: f64, strength: f64, tick: i32, cues: &mut Vec<FxCue>) {
     for &vent in vents {
-        let mut cue = FxCue::new(Kind::Steam, tick, vent);
-        cue.seconds = seconds;
+        let mut cue = FxCue::new(What::Steam { seconds }, tick, vent);
         cue.strength = strength;
         cues.push(cue);
     }

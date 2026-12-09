@@ -1,29 +1,6 @@
-//! Builds her shapes into the match's ShapeStock ahead of any reader (the Godot game's
-//! ShapeWarmer, #563): each piece she breaks into — its cut layout, its decks' Surfaces, its
-//! solids — and each frame a piece of her turns onto as the timeline has her turn
-//! (SinkSchedule.PlacedAt, Faces.UpAfter), again for each way her watertight doors come to rest
-//! while it is turned, in the order she reaches them; and for a match with bots, the bots' own
-//! faces and walk graphs, theirs to claim (BotFloors). Without it the sim, the HUD and the bots
-//! each build them the tick she breaks, rolls or a door of a turned piece fails: seconds of
-//! tens of thousands of plates, in one frame. What it builds is what a reader would have built
-//! (ShapeStock), so nothing the match does depends on it having run (D4). What making the match
-//! asks for next it builds first (#312): the bots' walk graph of her decks, which their floors
-//! are made with (BotInputSource.FloorsOf) — a liner's rooms read square by square, a second
-//! and more — and her data's hash, which her runner's log is made with
-//! (MatchConfig.KeepDataHash). Made with the match, they would be made while her drawing's
-//! workers hold the cores. Whole (Warm), or in two parts (#312): what making the match and her
-//! first minutes of play ask for (Ahead), before she is shown, and the rest — her break's
-//! shapes and her later turns', most of it — once her load is done, while she is played (Rest).
-//! Each part reads her timeline from its start, a pose every Stride ticks, and builds what it
-//! first meets in a stretch of ticks of its own: between them, every shape a whole warm builds,
-//! and nothing else. The sim starts no threads and the stock takes no locks. Warm and Ahead run
-//! on whatever thread calls them, and must be done before anything else reads the match's
-//! stock: the game runs them where it makes the match, before the match is shown. The rest
-//! builds into a stock of its own (ShapeStock.Aside), reading only what nothing changes once
-//! she is made, so it may be built on another thread while she is played; her stock takes it in
-//! where nothing else reads it (Rest.TakeIn).
-//!
-//! Ported from the C# `ShapeWarmer.cs`.
+//! Builds her shapes into the match's ShapeStock ahead of any reader, so the tick she breaks or
+//! turns does not build tens of thousands of plates in one frame. Nothing depends on it having
+//! run. `Ahead` runs before she is shown; `Rest` into a stock aside, on any thread, during play.
 
 use crate::ai::bot_floors::{FrameKit, WalkKit};
 use crate::ai::bot_input_source::BotInputSource;
@@ -51,7 +28,9 @@ fn stopped(stop: Stop<'_>) -> bool {
     stop.is_some_and(|stop| stop())
 }
 
-/// The shapes of a match Ahead left to warm: her break's and her turns' after her first minutes, and each piece of her the timeline was never read standing at. Warm builds them into a stock of their own, set aside as Ahead finished (ShapeStock.Aside), on any one thread while the match is played — reading only what nothing changes once she is made: her layout, her rules, her baked schedule's pure reads (PlacedAt) and the shapes her stock held when set aside, never her sim's own. TakeIn then keeps them in her stock, on the thread asking it, before her step of tick By.
+/// The shapes of a match `ahead` left to warm, built into a stock set aside, on any one thread
+/// during play, reading only what never changes once she is made. `take_in` then keeps them in
+/// her stock before her step of tick `by`.
 pub struct Rest {
     ship: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,
@@ -186,7 +165,7 @@ impl Kit {
         }
     }
 
-    /// What making the match asks for next (#312): with bots, the bots' walk graph of her decks, which they stand on from the first tick; and her data's hash. Into the match's own stock, which it reads (BotInputSource.DecksGraph). False when stop ended it.
+    /// What making the match asks for next: with bots, the bots' walk graph of her decks, which they stand on from the first tick; and her data's hash. Into the match's own stock, which it reads (BotInputSource.DecksGraph). False when stop ended it.
     pub fn for_making(&self, config: &Arc<MatchConfig>, stop: Stop<'_>) -> bool {
         if self.bots.is_some() {
             if stopped(stop) {
@@ -321,7 +300,8 @@ impl Kit {
     }
 }
 
-/// Builds her shapes into the match's ShapeStock ahead of any reader (the Godot game's ShapeWarmer, #563): each piece she breaks into — its cut layout, its decks' Surfaces, its solids — and each frame a piece of her turns onto as the timeline has her turn (SinkSchedule.PlacedAt, Faces.UpAfter), again for each way her watertight doors come to rest while it is turned, in the order she reaches them; and for a match with bots, the bots' own faces and walk graphs, theirs to claim (BotFloors). What it builds is what a reader would have built (ShapeStock), so nothing the match does depends on it having run (D4).
+/// Builds her shapes into the match's ShapeStock ahead of any reader: what it builds is what a
+/// reader would have built, so nothing the match does depends on it having run.
 pub struct ShapeWarmer;
 
 impl ShapeWarmer {
@@ -361,8 +341,8 @@ impl ShapeWarmer {
         kit.built
     }
 
-    /// Warms a match's stock for her making and her first minutes of play (#312): what making her bots and her runner asks for (Kit.ForMaking), then every shape the timeline has her ask for before ticks of play from where she stands — at once, a match jumped ahead. A replay's match (replayed), its seats its log's and its runner made, has neither her bots' shapes nor her data's hash. Returns the rest, its stock set aside now (Rest); null without a physical sinking, which has nothing to warm.
-    /// C# defaults: replayed = false, ticks = AheadTicks.
+    /// Warms a match's stock for her making and her first `ticks` of play; a replay's match skips
+    /// her bots' shapes and data hash. Returns the rest (Rest); `None` without a physical sinking.
     pub fn ahead(sim: &MatchSim, replayed: bool, ticks: i32) -> Option<Rest> {
         sim.schedule.timeline()?;
         let config = &sim.config;

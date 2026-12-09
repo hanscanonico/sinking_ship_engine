@@ -37,6 +37,7 @@ use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
+use sim::sim_math::SimMath;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
@@ -44,25 +45,25 @@ use std::sync::Arc;
 pub use crate::wall_dresser::Placed;
 
 pub const POOL_SIDE: &str = "pool_side";
-pub const POOL_RIM: &str = "pool_rim";
+pub(crate) const POOL_RIM: &str = "pool_rim";
 pub const POOL_WATER: &str = "pool_water";
 pub const POOL_LADDER: &str = "pool_ladder";
 pub const COURSE: &str = "tile_course";
 pub const DADO: &str = "moorish_dado";
 pub const NICHE: &str = "niche";
-pub const FRIEZE: &str = "frieze";
+pub(crate) const FRIEZE: &str = "frieze";
 pub const LANTERN: &str = "bath_lantern";
 pub const LINE: &str = "court_line";
-pub const FASCIA: &str = "gallery_fascia";
+pub(crate) const FASCIA: &str = "gallery_fascia";
 pub const PAN_RACK: &str = "pan_rack";
-pub const DRESSER: &str = "dresser";
+pub(crate) const DRESSER: &str = "dresser";
 pub const WALL_BARS: &str = "wall_bars";
-pub const PLAQUE: &str = "plaque";
-pub const PIGEONHOLES: &str = "pigeonholes";
-pub const MAIL_SACK: &str = "mail_sack";
+pub(crate) const PLAQUE: &str = "plaque";
+pub(crate) const PIGEONHOLES: &str = "pigeonholes";
+pub(crate) const MAIL_SACK: &str = "mail_sack";
 pub const WHEEL: &str = "wheel_stand";
-pub const CHART_CASE: &str = "chart_case";
-pub const VOICE_PIPE: &str = "voice_pipe";
+pub(crate) const CHART_CASE: &str = "chart_case";
+pub(crate) const VOICE_PIPE: &str = "voice_pipe";
 
 const PARTS: [&str; 24] = [
     POOL_SIDE,
@@ -93,57 +94,57 @@ const PARTS: [&str; 24] = [
 
 /// A box on a bath's floor this broad both ways is its pool; its rim's width; how far under its
 /// rim its water stands.
-pub const POOL_WIDTH: f64 = 2.0;
+pub(crate) const POOL_WIDTH: f64 = 2.0;
 pub const RIM: f64 = 0.3;
-pub const WATER_DOWN: f64 = 0.035;
+pub(crate) const WATER_DOWN: f64 = 0.035;
 
 /// The longest bay of tile, of dado or of frieze along a wall (LinerBath.BAY).
-pub const BAY: f64 = 1.2;
+pub(crate) const BAY: f64 = 1.2;
 
 /// The Turkish bath's dado's height, its niches' half width and top, how far apart they stand;
 /// its frieze's foot and depth.
 pub const DADO_HEIGHT: f64 = 1.0;
 pub const NICHE_HALF: f64 = 0.29;
 pub const NICHE_TOP: f64 = 1.9;
-pub const NICHE_PITCH: f64 = 3.6;
-pub const FRIEZE_FOOT: f64 = 1.95;
+pub(crate) const NICHE_PITCH: f64 = 3.6;
+pub(crate) const FRIEZE_FOOT: f64 = 1.95;
 pub const FRIEZE_DEPTH: f64 = 0.32;
 pub const LANTERN_DROP: f64 = 0.62;
 pub const LANTERN_REACH: f64 = 0.22;
 
 /// A squash court's lines by the height of their tops (LinerSquash): the tin's, the service
 /// line's, the front wall's out line and the back wall's; how broad.
-pub const TIN: f64 = 0.48;
-pub const SERVICE: f64 = 1.78;
+pub(crate) const TIN: f64 = 0.48;
+pub(crate) const SERVICE: f64 = 1.78;
 pub const FRONT_OUT: f64 = 4.57;
-pub const BACK_OUT: f64 = 2.13;
+pub(crate) const BACK_OUT: f64 = 2.13;
 pub const LINE_BROAD: f64 = 0.05;
 pub const FASCIA_DEEP: f64 = 0.35;
 
 /// A galley's rack: how far its pans hang under its bar, its bay; a dresser's half width and its
 /// top.
 pub const RACK_DROP: f64 = 0.34;
-pub const RACK_BAY: f64 = 1.5;
+pub(crate) const RACK_BAY: f64 = 1.5;
 pub const DRESSER_HALF: f64 = 0.72;
 pub const DRESSER_TOP: f64 = 1.8;
 
 /// A bay of wall bars, how many at most; a pigeonhole bay's width; a mail sack's spacing and top.
 pub const BAR_BAY: f64 = 0.62;
-pub const BAR_BAYS: usize = 4;
+pub(crate) const BAR_BAYS: usize = 4;
 
 /// How far wall bars keep off a pane's edge (LinerService._wall_bars' own margin).
-pub const BAR_GLASS: f64 = 0.03;
+pub(crate) const BAR_GLASS: f64 = 0.03;
 pub const HOLE_BAY: f64 = 0.98;
-pub const SACK_SPACING: f64 = 0.55;
+pub(crate) const SACK_SPACING: f64 = 0.55;
 pub const SACK_TOP: f64 = 0.46;
 
 /// The wheel's stand's half width and its top, the chart case's half width and top; a voice
 /// pipe's mouth's height.
-pub const WHEEL_HALF: f64 = 0.7;
-pub const WHEEL_TOP: f64 = 1.42;
+pub const WHEEL_HALF: f64 = 0.77;
+pub const WHEEL_TOP: f64 = 1.48;
 pub const CASE_HALF: f64 = 0.52;
 pub const CASE_TOP: f64 = 1.76;
-pub const PIPE_MOUTH: f64 = 1.5;
+pub(crate) const PIPE_MOUTH: f64 = 1.5;
 
 /// What a room of service's name holds when it is an office (LinerService.OFFICES).
 const OFFICES: [&str; 5] = [
@@ -201,7 +202,7 @@ pub fn drawn(survey: &Survey) -> Vec<usize> {
 }
 
 /// A bath's pools, by index: the boxes on its floor broad both ways.
-pub fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
+pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
     let layout = Arc::clone(walls.layout());
     walls
         .boxes_at(room, 0.0)
@@ -214,7 +215,7 @@ pub fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
 }
 
 /// Whether a room of service is an office, by its name.
-pub fn is_office(room: &ShipRoom) -> bool {
+pub(crate) fn is_office(room: &ShipRoom) -> bool {
     let named = room.name.to_lowercase().replace("officer", "");
     OFFICES.iter().any(|word| named.contains(word))
 }
@@ -252,11 +253,6 @@ fn spans(from: f64, to: f64) -> Vec<(f64, f64)> {
             )
         })
         .collect()
-}
-
-/// The sim's `SimMath.Lerp`.
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
-    a + (b - a) * t
 }
 
 /// The work of dressing one layout's rooms of service: her lamps.
@@ -592,7 +588,7 @@ impl Work<'_> {
                 let toward = front.normal().x;
                 let bend = face_along + toward * play;
                 let tops = |along: f64| {
-                    lerp(
+                    SimMath::lerp(
                         FRONT_OUT,
                         BACK_OUT,
                         ((along - face_along) * toward / play).clamp(0.0, 1.0),
@@ -639,8 +635,8 @@ impl Work<'_> {
     /// each, a bay at a time — none of a bay the deckhead stands too low over.
     fn stripe(&mut self, wall: &Wall, a: f64, b: f64, from_top: f64, to_top: f64) {
         for (from, to) in spans(a, b) {
-            let top_from = lerp(from_top, to_top, (from - a) / (b - a));
-            let top_to = lerp(from_top, to_top, (to - a) / (b - a));
+            let top_from = SimMath::lerp(from_top, to_top, (from - a) / (b - a));
+            let top_to = SimMath::lerp(from_top, to_top, (to - a) / (b - a));
             let need = top_from.max(top_to) + LINE_BROAD;
             if self.head_over(wall, from) < need || self.head_over(wall, to) < need {
                 continue;

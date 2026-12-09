@@ -1,8 +1,6 @@
-// Where the sea meets her (ADR 0048, sea_contact.rs): the live sea's height anywhere, from the
-// FFT cascades the sea itself is drawn from (ADR 0033); her hull's plan at the waterline
-// (half-breadth, sheer and keel at stations along her); how she moves through the water; and
-// where the sea has stood on her over the last minutes. Appended to pbr.wgsl (her plating wet
-// over the live sea, drying where the sea has left her) and to ocean.wgsl (the foam round her).
+// Where the sea meets her (ADR 0048, sea_contact.rs): the live sea's height from the FFT
+// cascades (ADR 0033), her hull's plan at the waterline, how she moves through the water, and
+// where the sea has stood on her lately: her plating's wetness and the foam round her.
 
 struct SeaContact {
     // x the sea's mean level, y 1 while the sea is drawn, z its significant height (m),

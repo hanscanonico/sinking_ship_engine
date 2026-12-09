@@ -13,11 +13,8 @@ use std::time::{Duration, Instant};
 /// guarantees the job runs before the data it borrows goes away.
 pub(crate) type Job = Box<dyn FnOnce() + Send + 'static>;
 
-/// How long an idle worker keeps looking for work before it parks.
-///
-/// Game ticks fork and join many times per frame; spinning briefly lets the
-/// next phase start without paying an OS wake-up, while parking after this
-/// bound keeps an idle game from burning a core per worker.
+/// How long an idle worker keeps looking for work before it parks: a tick forks and joins many
+/// times a frame, so the next phase skips an OS wake-up, and an idle game burns no core.
 const WORKER_SPIN: Duration = Duration::from_micros(50);
 
 /// Keeps a hot field on its own cache line so workers polling it do not
@@ -185,12 +182,9 @@ pub enum Priority {
     /// As every other thread.
     #[default]
     Normal,
-    /// Just below the process's other threads: when every core is taken, a ready thread of
-    /// normal priority (a frame's, its renderer's pool) runs before this pool's workers, and is
-    /// never kept waiting for one of them to use up its time slice. Work that has a deadline far
-    /// off (a match's tick, 33 ms) beside work that has a near one (a frame). Windows only;
-    /// elsewhere the same as [`Priority::Normal`]. The thread that calls into the pool keeps
-    /// its own priority.
+    /// Just below the process's other threads, so a frame's threads never wait on this pool's
+    /// workers: for work with a far deadline (a 33 ms tick) beside a near one. Windows only;
+    /// elsewhere [`Priority::Normal`]. The thread calling into the pool keeps its own priority.
     Background,
 }
 
@@ -236,22 +230,9 @@ fn worker_main(shared: Arc<Shared>, index: usize, priority: Priority) {
     WORKER.with(|w| w.set((ptr::null(), 0)));
 }
 
-/// A work-stealing thread pool for fork-join game ticks.
-///
-/// A pool of `threads` runs work on `threads - 1` persistent worker threads
-/// **plus the thread that calls into it**: [`JobPool::scope`] and the `par_*`
-/// helpers make the caller execute jobs while it waits instead of blocking.
-/// `JobPool::new(1)` therefore has no worker thread at all and runs everything
-/// on the caller, in order.
-///
-/// Each worker owns a deque (pushes/pops its own work LIFO, other threads steal
-/// FIFO). Idle workers spin for ~50 µs, then park on a condition variable until
-/// new work is pushed, so an idle game costs no CPU.
-///
-/// The pool never decides *what* a result is, only *where* it is computed:
-/// the `par_*` helpers write results by index, so their output is identical for
-/// every thread count.
-///
+/// A work-stealing thread pool for fork-join game ticks: `threads - 1` workers plus the caller,
+/// which runs jobs while it waits (`JobPool::new(1)` runs everything on it, in order). Results
+/// are written by index, so they are identical for every thread count.
 /// ```
 /// let pool = shoal_jobs::JobPool::new(4);
 /// let squares = pool.par_map(&[1, 2, 3, 4], 1, |x| x * x);
@@ -263,23 +244,14 @@ pub struct JobPool {
 }
 
 impl JobPool {
-    /// Creates a pool where `threads` threads (including the caller) share the
-    /// work: `threads - 1` worker threads are started and kept until the pool
-    /// is dropped.
-    ///
-    /// # Panics
-    ///
-    /// If `threads` is 0 or a worker thread cannot be spawned.
+    /// Creates a pool of `threads` threads, the caller included: `threads - 1` workers kept
+    /// until the pool is dropped. Panics if `threads` is 0 or a worker cannot be spawned.
     pub fn new(threads: usize) -> Self {
         Self::with_priority(threads, Priority::Normal)
     }
 
-    /// [`JobPool::new`], its worker threads scheduled as `priority` says. What the pool
-    /// computes is the same either way; only when it is computed changes.
-    ///
-    /// # Panics
-    ///
-    /// If `threads` is 0 or a worker thread cannot be spawned.
+    /// [`JobPool::new`], its worker threads scheduled as `priority` says: only when results
+    /// are computed changes, never what they are. Panics as [`JobPool::new`] does.
     pub fn with_priority(threads: usize, priority: Priority) -> Self {
         assert!(threads > 0, "a JobPool needs at least one thread");
         let workers = threads - 1;

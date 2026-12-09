@@ -4,6 +4,10 @@
 // the cube shadows are too coarse to show: a cup on a table, a boot on the deck, a chair's legs.
 // Writes the sun's visibility (r) and the lamp's (g).
 
+#import common
+#import screen
+#import screen_pass
+
 // An occluder met past this share of the reach casts a fainter shadow, none at its end.
 const CONTACT_FADE: f32 = 0.5;
 // The least a surface must stand in front of the march to count, metres, and that much more a

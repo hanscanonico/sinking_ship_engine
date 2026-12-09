@@ -1,8 +1,5 @@
-//! The flat shapes Surfaces' questions are made of, in the ship's x/z plane: where a circle
-//! meets a rectangle, another circle or a stair too steep for it, where a segment crosses one,
-//! and how contacts facing one way merge. Pure functions, nothing kept.
-//!
-//! Ported from the C# `PlaneShapes.cs`.
+//! The flat shapes Surfaces' questions are made of, in the ship's x/z plane: circles against
+//! rectangles, circles, steep stairs and segments. Pure functions, nothing kept.
 
 use crate::geometry2d::Geometry2D;
 use crate::rect2::Rect2;
@@ -12,7 +9,8 @@ use crate::surfaces;
 use crate::surfaces::Contact;
 use crate::vec2::Vec2;
 
-/// The flat shapes Surfaces' questions are made of, in the ship's x/z plane: where a circle meets a rectangle, another circle or a stair too steep for it, where a segment crosses one, and how contacts facing one way merge. Pure functions, nothing kept.
+/// The flat shapes Surfaces' questions are made of, in the ship's x/z plane: circles against
+/// rectangles, circles, steep stairs and segments. Pure functions, nothing kept.
 pub struct PlaneShapes;
 
 /// The four sides' ways out of a rectangle: -x, +x, -z, +z.
@@ -66,7 +64,8 @@ impl PlaneShapes {
             && end.y - point.y >= radius
     }
 
-    /// Whether a rectangle carries on toward a point one of the two faces that meet at a corner, another rectangle's corner nearest a circle centred there: it stands over the corner, within Seam, and on past it along one of those faces toward the circle. The two rectangles' edges are then one edge, and the corner a seam in it (#566).
+    /// Whether a rectangle carries on, toward a point, a face of another rectangle's corner: then
+    /// the two edges are one edge, and the corner a seam that holds nothing back.
     pub fn carries_on(rect: Rect2, corner: Vec2, point: Vec2) -> bool {
         let low = rect.position;
         let high = rect.end();
@@ -114,7 +113,8 @@ impl PlaneShapes {
         Some(Contact::new(normal, circle_radius + radius - distance, -1))
     }
 
-    /// What holds back a circle of a radius whose centre at a point stands on a ramp where it rises above a reach, the highest its feet can step this tick — carried up a steep stair faster than a step a tick, or onto its side: the least move of back down the ramp to where the rise runs out, or out through a side or the low end. Never out through the high end: past a stair's head is the deck it climbs to, standing over a wall or the hull.
+    /// What holds back a circle on a ramp where it rises above `reach` (a stair too steep, or its
+    /// side): the least move back down the ramp, or out a side or the low end; never the high end.
     pub fn climb_contact(
         ramp: &ShipRamp,
         point: Vec2,
@@ -222,7 +222,8 @@ impl PlaneShapes {
         }
     }
 
-    /// Touching shapes facing the same way — two railing spans end to end, a deck over the house it stands on — hold a body back once, not twice; the deepest names what holds it. Merged in the list itself, which its asker made for the answer: those kept are its first ones, each direction's where its first contact stood, in their order.
+    /// Touching shapes facing the same way hold a body back once, not twice; the deepest names what
+    /// holds it. Merged in place, each direction kept where its first contact stood.
     pub fn deepest_per_direction(mut contacts: Vec<surfaces::Contact>) -> Vec<surfaces::Contact> {
         if contacts.len() < 2 {
             return contacts;

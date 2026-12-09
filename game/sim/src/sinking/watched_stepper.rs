@@ -1,10 +1,5 @@
-//! SinkStepper with every step it takes handed to its watch (FloodWatch, #619): the step as it
-//! begins its sweep — turned to where it starts, its air begun, its wells' water given — the
-//! water as each stage leaves it, and the state it comes to. It reads, never writes: a bake of
-//! it is the bake of a SinkStepper, step for step. The pieces she breaks into are watched by
-//! the same watch (HullBreak.Split).
-//!
-//! Ported from the C# `Sinking/WatchedStepper.cs`.
+//! SinkStepper with every step it takes handed to its watch (FloodWatch). It reads, never
+//! writes: a bake of it is the bake of a SinkStepper, step for step.
 
 use crate::shared::Shared;
 use crate::sinking::flood_state::FloodState;
@@ -15,7 +10,7 @@ use crate::sinking::ship_structure::ShipStructure;
 use crate::sinking::sink_stepper::SinkStepper;
 use std::sync::Arc;
 
-/// SinkStepper with every step it takes handed to its watch (FloodWatch, #619). Not a type
+/// SinkStepper with every step it takes handed to its watch (FloodWatch). Not a type
 /// of its own here: a SinkStepper made by `WatchedStepper::new` has a watch, which its
 /// Advance, Step, Release and Sweep tell as C#'s overrides do.
 pub struct WatchedStepper;

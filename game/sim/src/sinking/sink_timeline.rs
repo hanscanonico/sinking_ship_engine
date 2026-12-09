@@ -1,27 +1,6 @@
-//! The baked sinking (§5b.4, D7): what SinkBake made of the stepper's run from the hit to the
-//! end — states where the sinking needs them, each its physics second, and per piece of her
-//! hull that never broke (a leaf: the whole ship, while she does not break; from SH33 the two
-//! or three she broke into) where the sea stands up it and its attitude, then the head of every
-//! leaf's every cell's water, the pressure of every cell's pocket and what lights every cell —
-//! a leaf's numbers before it broke away being those of the piece it was part of then — and how
-//! fast water passed each opening getting there; and every event at its exact second, a lurch
-//! and a funnel's fall with their warnings, each the piece's it happened to; where along her
-//! each piece runs, what it broke from and when; and the worst her bending came to. Kept
-//! compact: a state its neighbours, read between (Blended, Pocket), reproduce within keep_level
-//! of water, keep_turn_deg of attitude and keep_air of a pocket's pressure (SeaPhysics, est.)
-//! is dropped, but never one an event happens at. What stays is held as integers —
-//! microseconds, millimetres, and millionths of a unit quaternion's components (about a
-//! ten-thousandth of a degree) — each a difference from the one before, in pages behind a
-//! header, so a client can play the first page while the rest is coming (D11); Digest() pins
-//! every byte. Match data like the ship's: baked from (ship, scenario, seed), or received from
-//! the host with its digest, and never in a snapshot (D5). SinkSchedule reads it. The Godot
-//! game compresses each section (Zstandard, the engine's); the sim takes no package and the
-//! runtime has no compressor that writes the same bytes on every platform, so a section here is
-//! its integers behind their length, uncompressed, and its bytes are not the Godot game's.
-//! Blend(), the same blend as a Godot Quaternion, waits for the slice that reads it
-//! (SinkSchedule): Blended() gives its four numbers.
-//!
-//! Ported from the C# `Sinking/SinkTimeline.cs`.
+//! The baked sinking: the states and events SinkBake made from the hit to the end, per piece,
+//! kept compact as integer deltas in pages, so a client can play the first while the rest
+//! comes. Digest() pins every byte; match data, never in a snapshot.
 
 use crate::match_config::sha256;
 use crate::quat::Quat;
@@ -35,7 +14,7 @@ use crate::vec2::Vec2;
 use indexmap::IndexSet;
 use std::sync::{Arc, OnceLock};
 
-/// How a bake ends (§5b.1): she is gone — wholly under the sea and still going down, or wholly under on the bottom; the water has stopped coming in and she floats still, upright; the cap came first; or she rests on the bottom with part of her still dry (SH32), the water stopped or the cap come.
+/// How a bake ends: she is gone — wholly under the sea and still going down, or wholly under on the bottom; the water has stopped coming in and she floats still, upright; the cap came first; or she rests on the bottom with part of her still dry, the water stopped or the cap come.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum TimelineEnd {
     #[default]
@@ -61,31 +40,51 @@ impl TimelineEnd {
     }
 }
 
-/// What the physics announces: a cell takes its first water, a cell is full, water first passes over a low wall or down a stair or hatch, she is gone, her main deck goes under the sea — the plunge begins, her last minutes —, a lurch is coming, she lurches (§5b.4's lurch rule), one side's lifeboats are useless (§5b.1), a cell's air is trapped, and a pocket's air is let out (SinkAir); then what gives way (SH31, SinkFailures): an opening or a wall's panel starts to leak, or gives way; a funnel creaks — the warning of its fall — and falls; her generator stops, or runs again; she is dark, nothing lighting her; a cell's water reaches its lamps; her hull creaks, its bending past stressed_share of its strength; and her hull first touches the bottom (Seabed, SH32); then a hinge starts at a weak spot, and her hull parts there (SH33, HullBreak).
+/// What the physics announces: flooding, the plunge, lurches, useless lifeboats, trapped and
+/// let-out air, what gives way, power and lights, her hull's stress, grounding and breaking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
+    /// A cell takes its first water.
     Flooding = 0,
     Full = 1,
+    /// Water first passes an opening over a low wall, or down a stair or hatch.
     Spilling = 2,
+    /// She is wholly under the sea.
     Gone = 3,
+    /// Her main deck goes under: the plunge begins, her last minutes.
     Plunging = 4,
+    /// A lurch is coming: its warning.
     Lurching = 5,
     Lurched = 6,
+    /// One side's lifeboats stand too high to lower: a label, never a rule.
     BoatsUseless = 7,
+    /// A cell's air is trapped under its ceiling.
     Trapped = 8,
+    /// A pocket's air is let out.
     Vented = 9,
+    /// An opening or a wall's panel starts to leak.
     Leaking = 10,
+    /// An opening or a wall's panel gives way.
     GaveWay = 11,
+    /// A funnel creaks: the warning of its fall.
     FunnelStraining = 12,
     FunnelFalling = 13,
+    /// Her generator stops.
     PowerLost = 14,
+    /// Her generator runs again.
     PowerBack = 15,
+    /// She is dark: nothing lights her.
     LightsOut = 16,
+    /// A cell's water reaches its lamps.
     Shorted = 17,
+    /// Her hull creaks, its bending past `stressed_share` of its strength.
     HullStressed = 18,
+    /// Her hull first touches the bottom.
     Grounded = 19,
+    /// A hinge starts at a weak spot.
     Hinging = 20,
+    /// Her hull parts at a hinge.
     Parted = 21,
 }
 
@@ -130,7 +129,8 @@ pub struct Event {
     pub kind: EventKind,
     /// The cell, or for Spilling, Leaking and GaveWay the opening, it names; for BoatsUseless the side, "port" or "starboard"; for a funnel's, the funnel; for PowerLost and PowerBack, her generator; nothing else names one.
     pub name: String,
-    /// Lurching, Lurched: the list the lurch swings her by, in degrees, positive starboard down; Lurched: the seconds it lasts; FunnelFalling: the seconds the fall takes; HullStressed, Hinging: the share of her strength, positive hogging; Parted: the share of what the hinge kept. Hinging: the seconds the hinge takes to run.
+    /// By kind: a lurch's list in degrees (starboard down) and seconds, a funnel fall's seconds,
+    /// a share of her strength (positive hogging) or of what a hinge kept, a hinge's seconds.
     pub heel_deg: f64,
     pub lasts: f64,
     /// The second it was warned of: its own for what nothing warns of.
@@ -414,22 +414,22 @@ impl Reader {
     }
 }
 
-/// The baked sinking (§5b.4, D7): what SinkBake made of the stepper's run from the hit to the end — states where the sinking needs them, each its physics second, and per piece of her hull that never broke (a leaf) where the sea stands up it and its attitude, then the head of every leaf's every cell's water, the pressure of every cell's pocket and what lights every cell, and how fast water passed each opening getting there; and every event at its exact second; where along her each piece runs, what it broke from and when; and the worst her bending came to. Kept compact, as integers in pages behind a header (D11); Digest() pins every byte.
-///
-/// Its sections, worked out on first asking for a timeline made here (C#'s `_sections`), sit
-/// in a `OnceLock` so a shared timeline (`Arc<SinkTimeline>`) answers its digest through
-/// `&self`; a timeline opened from bytes keeps the sections it was handed in `sections`.
+/// The baked sinking: SinkBake's states and events from the hit to the end, per piece, held as
+/// integers in pages behind a header; Digest() pins every byte. Its sections sit in a
+/// `OnceLock` so a shared `Arc<SinkTimeline>` answers its digest through `&self`.
 #[derive(Clone, Debug)]
 pub struct SinkTimeline {
     /// How many cells each state has, every leaf's together, leaf by leaf.
     pub cells: i32,
-    /// Every piece of her the bake followed, the whole ship first, each break's two after the piece it broke (SinkBake.Spans): past the whole ship, where each runs along her, from then to, in ship-local metres; and for every piece the piece it broke from — -1 for the whole ship — and the physics second it did. The leaves, the pieces that never broke, in order, and how many cells each has (PieceStructure.Cut: its cells' order).
+    /// Every piece the bake followed, the whole ship first: where each runs along her, its
+    /// parent (-1 for the whole ship) and when it broke; then the leaves and their cell counts.
     pub spans: Vec<f64>,
     pub parents: Vec<i32>,
     pub born: Vec<f64>,
     pub leaves: Vec<i32>,
     pub leaf_cells: Vec<i32>,
-    /// Per state kept, from the hit on: its physics second; per leaf the sea's height up it and its rotation (Attitude), nine numbers; then every cell's head, leaf by leaf, each leaf's cells in their order; then every cell's pocket's pressure in metres of sea over nothing, 0 where it holds none (SinkStepper.Pressures). While a timeline's pages are still coming, only those that came.
+    /// Per state kept: its physics second; per leaf its sea height and rotation (nine numbers);
+    /// every cell's head, leaf by leaf; every cell's pocket pressure in metres of sea, else 0.
     pub times: Vec<f64>,
     pub seas: Vec<f64>,
     pub rotations: Vec<f64>,
@@ -520,7 +520,7 @@ impl SinkTimeline {
     /// A cell's water this far over its floor, in metres, is its first.
     pub const FIRST_WATER: f64 = 0.01;
 
-    /// Her main deck's height: ship space's origin stands on it (D6).
+    /// Her main deck's height: ship space's origin stands on it.
     pub const MAIN_DECK: f64 = 0.0;
 
     /// How finely her flooding is recorded (Sunk): the second she first holds each of these many equal shares of the most water she ever holds.
@@ -600,7 +600,7 @@ impl SinkTimeline {
             .collect();
 
         // Every number as its integers say it, so the timeline baked here and the one a
-        // client reads back from its bytes are one (D11).
+        // client reads back from its bytes are one.
         for happened in &mut timeline.events {
             happened.seconds = seconds_of(microseconds(happened.seconds));
             happened.warned = seconds_of(microseconds(happened.warned));
@@ -669,7 +669,7 @@ impl SinkTimeline {
         Some(timeline)
     }
 
-    /// A timeline from its header alone (Sections()[0]), its pages to come (AddPage); `None` when it is not one — among its pieces past the whole ship, each break's two after the piece it broke, and no piece broken twice.
+    /// A timeline from its header alone (`Sections()[0]`), its pages to come (AddPage); `None` when it is not one — among its pieces past the whole ship, each break's two after the piece it broke, and no piece broken twice.
     pub fn opened(header: &[u8]) -> Option<SinkTimeline> {
         let mut reader = Reader::new(&unpacked(header));
         let mut timeline = SinkTimeline::default();
@@ -919,8 +919,8 @@ impl SinkTimeline {
         self.flows[((SimMath::max_i32(frame, next) * count_of) + passage) as usize]
     }
 
-    /// A leaf's rotation some weight of the way from one kept state to the next: the two quaternions blended and made a unit again — what the compaction holds every dropped state to, so the one way of reading between states.
-    /// C# defaults: leaf = 0.
+    /// A leaf's rotation `weight` of the way between two kept states: the quaternions blended
+    /// and normalised, the one way of reading between states that compaction holds to.
     pub fn blend(&self, frame: i32, next: i32, weight: f64, leaf: i32) -> Quat {
         let q = self.blended(frame, next, weight, leaf);
         Quat::new(q[1], q[2], q[3], q[0])
@@ -1244,7 +1244,7 @@ impl SinkTimeline {
         packed(&writer.bytes)
     }
 
-    /// The unit quaternion, w x y z, of a rotation — an Attitude, nine numbers row by row — from its largest diagonal, with square roots alone (D4).
+    /// The unit quaternion, w x y z, of a rotation — an Attitude, nine numbers row by row — from its largest diagonal, with square roots alone.
     pub fn quaternion_of(r: &[f64]) -> Vec<f64> {
         let trace = r[0] + r[4] + r[8];
         let mut q;
@@ -1369,7 +1369,8 @@ fn held_states(bake: &mut SinkBake) -> Vec<i64> {
     held
 }
 
-/// The states of a bake to keep, in order: the first, the last, every one an event happens at or what lights a cell changes at — a short falls inside its step (#112), so the state ending it is kept for it — and in between as few as reproduce the rest — each dropped state's sea, and each cell's water both up her and against the sea, within some metres of level, its rotation within some degrees, and each cell's pocket — held or not as it is — within some metres of air, of its kept neighbours' held values read between them. Each stretch runs as far as it holds: doubled while it does, then halved back to the last that did.
+/// The states of a bake to keep: the first, the last, every one an event or a light change
+/// happens at, and between them as few as reproduce the rest within the keep tolerances.
 fn kept(
     bake: &mut SinkBake,
     held: &[i64],

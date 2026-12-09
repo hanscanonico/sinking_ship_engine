@@ -1,17 +1,6 @@
-//! A mutable object several parts of one owner refer to, as C# references do
-//! (docs/sim-architecture.md, "Shared mutable objects"). Not a C# file of its own: the
-//! handle the port holds C#'s aliased references with.
-//!
-//! The C# sim hands one `Surfaces`, one `WalkGraph`, one `SinkAir` to several objects that
-//! each keep it and change it (a match's `Movement` and `Hazards` both honour the deck's
-//! `Surfaces`; a bot's `BotFooting`, `BotStair` and `BotTargeting` all walk its
-//! `WalkGraph`). `Shared<T>` is that reference: cloning it is another reference to the same
-//! object, `ptr_eq` is C#'s `ReferenceEquals`. Borrowing works like `RefCell` — any number
-//! of `borrow()`s or one `borrow_mut()` at a time, a conflict a panic, never a wait — but it
-//! is `Send + Sync`, so a bot's whole world can move to a worker thread to think. The sim
-//! never shares one across threads at the same time: whatever owns the graph of objects a
-//! `Shared` belongs to is on one thread at a time, so no borrow ever waits on another
-//! thread (the C# sim takes no locks; neither does this, in effect).
+//! A mutable object several owners refer to, as C# references do (docs/sim-architecture.md,
+//! "Shared mutable objects"): borrowed like a `RefCell`, a conflict a panic, but `Send + Sync`.
+//! Never used from two threads at once, so no borrow ever waits.
 
 use std::fmt;
 use std::sync::{Arc, RwLock, RwLockReadGuard, RwLockWriteGuard, TryLockError};

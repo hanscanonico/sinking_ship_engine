@@ -1,17 +1,6 @@
-//! One cell's water at any attitude (§5b.1): its box cut by a surface level with the world, so
-//! in a listing ship the water piles into the box's low corner. Seen along the world's up, the
-//! box's points are three even spreads added up, one per axis, as wide as the box reaches up on
-//! that axis; the share of the box under a surface is the share of that sum under it — exact,
-//! from the box's eight corners (a corner's simplex, added or taken away) — and so are the
-//! water's centre and the height that holds a given volume. A spread too narrow to divide by is
-//! taken as one at its middle: the share shifts by half its width, and the water's centre
-//! across it by the first term of how it leans that way. Heights are measured along the world's
-//! up from her origin, as the sea's is (Hydrostatics.Sea). Only +, −, ×, ÷ and square roots on
-//! 64-bit floats run here (D4, R21). Ship-local metres. The Godot game's Turning — an up many
-//! boxes follow, for the extension's loops — and frame() are not here: only the extension's
-//! path used them.
-//!
-//! Ported from the C# `Sinking/TiltedBox.cs`.
+//! One cell's water at any attitude: its box cut by a surface level with the world, exact from
+//! the box's eight corners. Heights run along the world's up from her origin, as the sea's;
+//! ship-local metres. Only +, âˆ’, Ã—, Ã· and square roots on 64-bit floats, for determinism.
 
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -19,22 +8,21 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::vec3::Vec3;
 use std::cmp::Ordering;
 
-/// One cell's water at any attitude (§5b.1): its box cut by a surface level with the world.
+/// One cell's water at any attitude: its box cut by a surface level with the world.
 #[derive(Clone, Debug)]
 pub struct TiltedBox {
     /// The box's least corner and its extent, x, y, z.
     low: [f64; 3],
     size: [f64; 3],
-    /// The water it holds full, in m³, and the thin surface over its ceiling once it is full
-    /// (§5b.1), in m² per metre of head.
+    /// The water it holds full, in mÂ³, and the thin surface over its ceiling once it is full,
+    /// in mÂ² per metre of head.
     capacity: f64,
     full_area: f64,
     /// The share of its water's shift across her, athwartships, that counts (FloodCell.Sideways).
     sideways: f64,
     /// At the attitude it was last turned to: whether each axis runs up (1) or down (0) along
-    /// the world's up; the height of its lowest and highest corner; the axes widest first and
-    /// their widths a ≥ b ≥ c; how many of them count (3, 2 or 1); and how far the dropped ones
-    /// shift the share.
+    /// the world's up, its lowest and highest corner, the axes widest first (a â‰¥ b â‰¥ c), how
+    /// many count, and how far the dropped ones shift the share.
     rising: [u8; 3],
     widths: [f64; 3],
     bottom: f64,
@@ -320,7 +308,8 @@ impl TiltedBox {
         self.bottom + at
     }
 
-    /// Where the water under a height has its centre, x, y, z: along a spread that counts, where its share of the sum's mean lies; across one that does not, its middle less its width times the rate the share rises at over twelve times the share — how the water leans across it, to first order. A full box's is its middle. Athwartships, its way from the box's middle counts at the box's sideways share.
+    /// Where the water under a height has its centre (x, y, z), to first order across a spread
+    /// too narrow to count; a full box's is its middle; athwartships, at its sideways share.
     pub fn centre(&self, height: f64) -> Vec<f64> {
         let mut found = vec![0.0; 3];
         self.centre_into(height, &mut found);
@@ -515,7 +504,8 @@ impl TiltedBox {
         along[self.order[2]] = moment_c / (volume * self.c);
     }
 
-    /// The one level at which boxes a and b together hold total m³, breaks their floors and ceilings: bracketed between the two breaks either side of it, then found between them by false position, its stale end halved; level, the volumes rise straight between the breaks and the first guess is the level. The breaks are sorted where they stand, as the Godot game sorts them.
+    /// The one level at which boxes a and b together hold `total` mÂ³: bracketed between the two
+    /// floor/ceiling breaks either side of it, then found by false position, its stale end halved.
     pub fn common_level(
         a: &mut TiltedBox,
         b: &mut TiltedBox,

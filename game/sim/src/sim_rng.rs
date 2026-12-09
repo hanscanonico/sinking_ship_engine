@@ -1,6 +1,6 @@
 //! The sim's random numbers (`SimRng.cs`): PCG32, draw for draw what Godot's
 //! RandomNumberGenerator gives for the same seed, so a stream derived as the Godot game
-//! derives it deals the same spawns, hits and bonuses. State is the whole generator (D5).
+//! derives it deals the same spawns, hits and bonuses. State is the whole generator.
 
 use crate::sim_math::SimMath;
 
@@ -65,10 +65,8 @@ impl SimRng {
             return 0.0;
         }
 
-        // Godot: ldexp((float)(rand() | 0x80000001), -32 - clz(exponentSource)). The
-        // cast to a 32-bit float keeps 24 bits, rounding to nearest; the low bit is
-        // always set, so a tie cannot happen. Done in whole numbers so every machine
-        // agrees.
+        // Godot: ldexp((float)(rand() | 0x80000001), -32 - clz(exponentSource)). The cast keeps 24
+        // bits, rounding to nearest (the set low bit rules out a tie); done in whole numbers.
         let mantissa_source = self.randi() | 0x80000001;
         let mantissa = (mantissa_source >> 8) + u32::from((mantissa_source & 0xFF) > 0x80);
         let shift = 8 - 32 - exponent_source.leading_zeros() as i32;

@@ -1,8 +1,5 @@
-//! The one loop (D13). The scene, the headless tool, the tests and later the server all step a
-//! match through here: one frame per seat in seat order, the sim steps, the frames go to the
-//! log, the snapshot goes to the digest and to every source.
-//!
-//! Ported from the C# `MatchRunner.cs`.
+//! The one loop: the game, the headless tool and the tests all step a match through here, one
+//! frame per seat in seat order; the frames go to the log, the snapshot to the digest and sources.
 
 use crate::input_frame::InputFrame;
 use crate::input_log::InputLog;
@@ -14,7 +11,7 @@ use crate::snapshot_field::Snapshot;
 use crate::spread::{InOrder, SeatSlot, Spread};
 use std::sync::Arc;
 
-/// The one loop (D13). The scene, the headless tool, the tests and later the server all step a match through here: one frame per seat in seat order, the sim steps, the frames go to the log, the snapshot goes to the digest and to every source.
+/// The one loop. The scene, the headless tool, the tests and later the server all step a match through here: one frame per seat in seat order, the sim steps, the frames go to the log, the snapshot goes to the digest and to every source.
 pub struct MatchRunner {
     pub sim: MatchSim,
     pub input_log: InputLog,

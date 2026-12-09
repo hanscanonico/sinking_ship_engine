@@ -36,8 +36,8 @@ pub const NAMES: [&str; 3] = ["Afternoon", "Dusk", "Night"];
 const TIMES: [TimeOfDay; 3] = [TimeOfDay::Afternoon, TimeOfDay::Dusk, TimeOfDay::Night];
 
 /// The gloom by the sinking's end, and the steps it takes there.
-pub const GLOOM: f64 = 0.7;
-pub const GLOOM_STEP: f64 = 1.0 / 48.0;
+pub(crate) const GLOOM: f64 = 0.7;
+pub(crate) const GLOOM_STEP: f64 = 1.0 / 48.0;
 
 /// The sun's height over the horizon as her sinking begins, and by its end, in degrees.
 pub const HIGH_DEG: f32 = 4.0;
@@ -50,27 +50,27 @@ pub const BEARING_DEG: f32 = 140.0;
 /// The afternoon's sun as SceneAuthoring set it (Unity's Euler 38°, 35°) and how bright, in lux.
 pub const AFTERNOON_DEG: f32 = 38.0;
 pub const AFTERNOON_BEARING_DEG: f32 = 35.0;
-pub const SUN_LUX: f32 = 120_000.0;
+pub(crate) const SUN_LUX: f32 = 120_000.0;
 
 /// How far the dusk's haze takes to swallow most of what it lies over, in metres, for a ship no
 /// longer than HAZE_LENGTH; a longer ship's reaches her length over HAZE_SPAN times as far.
-pub const HAZE_METRES: f64 = 1600.0;
-pub const HAZE_LENGTH: f64 = 72.0;
-pub const HAZE_SPAN: f64 = 30.0;
+pub(crate) const HAZE_METRES: f64 = 1600.0;
+pub(crate) const HAZE_LENGTH: f64 = 72.0;
+pub(crate) const HAZE_SPAN: f64 = 30.0;
 
 /// The afternoon's haze (SceneAuthoring's fog mean free path), in metres.
-pub const AFTERNOON_HAZE: f64 = 9000.0;
+pub(crate) const AFTERNOON_HAZE: f64 = 9000.0;
 
 /// How much of the sky the clouds cover (Shoal's `Lighting::cloud_cover`, 0 clear to 1
 /// overcast): the afternoon's scattered fair-weather cumulus of a cold North Atlantic sky, and
 /// the dusk's more of them, closing in as the light goes.
 pub const AFTERNOON_CLOUDS: f32 = 0.4;
-pub const DUSK_CLOUDS: (f32, f32) = (0.5, 0.65);
+pub(crate) const DUSK_CLOUDS: (f32, f32) = (0.5, 0.65);
 
 /// The open air's exposure limits, EV100, in the afternoon and at dusk (SceneAuthoring's
 /// volumes); and the indoors' (MatchView lays it over as far as the eye is inside her).
-pub const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
-pub const DUSK_EXPOSURE: (f32, f32) = (9.0, 13.4);
+pub(crate) const AFTERNOON_EXPOSURE: (f32, f32) = (11.8, 13.4);
+pub(crate) const DUSK_EXPOSURE: (f32, f32) = (9.0, 13.4);
 pub const INDOORS_EXPOSURE: (f32, f32) = (4.4, 11.5);
 
 /// The night of 14 to 15 April 1912 at her clocks' 02:20 (41.7° N, 49.9° W, the sun's
@@ -78,7 +78,7 @@ pub const INDOORS_EXPOSURE: (f32, f32) = (4.4, 11.5);
 /// north-east, under her starboard quarter as she lay heading west; its bearing as Unity turns a
 /// light.
 pub const NIGHT_DEG: f32 = -28.0;
-pub const NIGHT_BEARING_DEG: f32 = 314.0;
+pub(crate) const NIGHT_BEARING_DEG: f32 = 314.0;
 
 /// The night's open air exposure limits, EV100: low enough for the starlit sky to read
 /// blue-black with its stars bright in it and the sea faintly mirroring them, not a darkened
@@ -91,7 +91,7 @@ pub const NIGHT_CLOUDS: f32 = 0.12;
 pub const NIGHT_CLOUD_THICKNESS: f32 = 5.0;
 
 /// How far the eye's rods take over in the night's dark (Shoal's `Lighting::purkinje`).
-pub const NIGHT_PURKINJE: f32 = 0.5;
+pub(crate) const NIGHT_PURKINJE: f32 = 0.5;
 
 /// The light that leaves her lit ports, windows and deck lamps, in lumens a metre of her length
 /// with all of them lit: what she glows with over the sea at night (Shoal's `Lighting::glow`).
@@ -106,12 +106,12 @@ pub const GLOW_REACH: f32 = 8.0;
 /// down to DIP of it FLICKER_TICKS at a time, more often as it comes on (FLICKERS of the time at
 /// its worst), and out from OUT_AT. The Titanic's burned until a minute or two before she went:
 /// about 0.98 of her 160 minutes.
-pub const FAILING_FROM: f64 = 0.9;
-pub const OUT_AT: f64 = 0.98;
-pub const BROWNOUT: f32 = 0.5;
+pub(crate) const FAILING_FROM: f64 = 0.9;
+pub(crate) const OUT_AT: f64 = 0.98;
+pub(crate) const BROWNOUT: f32 = 0.5;
 pub const DIP: f32 = 0.25;
-pub const FLICKER_TICKS: i32 = 4;
-pub const FLICKERS: f32 = 0.35;
+pub(crate) const FLICKER_TICKS: i32 = 4;
+pub(crate) const FLICKERS: f32 = 0.35;
 
 /// A time of day by its code, any case, or None: --time=dusk.
 pub fn parse(code: Option<&str>) -> Option<TimeOfDay> {
@@ -139,7 +139,7 @@ pub fn chosen(argued: &str, capture: bool, saved: &str) -> TimeOfDay {
 
 /// The gloom at a tick of a sinking that ends at end_tick: the square of its progress times
 /// GLOOM, in GLOOM_STEP steps; none where the sinking has no end.
-pub fn gloom_at(tick: i32, end_tick: i32) -> f64 {
+pub(crate) fn gloom_at(tick: i32, end_tick: i32) -> f64 {
     if end_tick <= 0 {
         return 0.0;
     }
@@ -150,7 +150,7 @@ pub fn gloom_at(tick: i32, end_tick: i32) -> f64 {
 }
 
 /// The sun's height over the horizon at a gloom, in degrees.
-pub fn sun_deg(gloom: f64) -> f32 {
+pub(crate) fn sun_deg(gloom: f64) -> f32 {
     let share = (gloom / GLOOM).clamp(0.0, 1.0);
     (HIGH_DEG as f64 + ((LOW_DEG - HIGH_DEG) as f64 * share)) as f32
 }
@@ -188,7 +188,7 @@ fn flicker_roll(run: i32) -> f32 {
 }
 
 /// How far the haze reaches over a ship this long, in metres.
-pub fn haze_for(length: f64) -> f64 {
+pub(crate) fn haze_for(length: f64) -> f64 {
     HAZE_METRES
         * if length <= HAZE_LENGTH {
             1.0

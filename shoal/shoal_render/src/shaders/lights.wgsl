@@ -1,6 +1,10 @@
 // Local lights for the PBR pass: clustered point and spot lights in candela, with cube
 // shadows from the atlas for the ones given a slot.
 
+#import common
+#import lit
+#import shading_models
+
 struct LocalLightU {
     pos_range: vec4<f32>,   // world position, range (m)
     color: vec4<f32>,       // linear rgb x candela, w = kind (0 point, 1 spot)
@@ -22,22 +26,10 @@ struct LightGrid {
 @group(0) @binding(9) var<storage, read> shadow_slots: array<ShadowSlotU>;
 @group(0) @binding(10) var<uniform> lgrid: LightGrid;
 @group(0) @binding(11) var point_atlas: texture_depth_2d;
-// A tile of blue noise (noise.rs), 64 px square, a rank in [0, 1) per pixel: what turns the
-// shadows' sample discs from pixel to pixel.
-@group(0) @binding(32) var blue_noise: texture_2d<f32>;
 
 // A cube shadow's filter: taps on a disc this many atlas texels wide (ADR 0037).
 const POINT_PCF_TAPS: u32 = 8u;
 const POINT_PCF_TEXELS: f32 = 1.5;
-// A face turned from a light this far (the cosine of its own normal to the light) gets none of
-// it: the light fades out over the last of it instead of cutting off.
-const TERMINATOR_SOFT: f32 = 0.08;
-
-// How much of a light a face gets for its own normal's cosine to the light, whatever its
-// normal map says.
-fn terminator(geo_nl: f32) -> f32 {
-    return smoothstep(0.0, TERMINATOR_SOFT, geo_nl);
-}
 
 // The turn (radians) of a pixel's sample discs: its blue noise, stepped on each frame by the
 // golden ratio (`g.clock.y`, the frame's place in the TAA sequence; 0 without TAA), so frames
@@ -108,21 +100,6 @@ fn point_shadow_turned(slot: u32, to_frag_world: vec3<f32>, turn: f32) -> f32 {
     return sum / f32(POINT_PCF_TAPS);
 }
 
-// GGX pieces, shared with the shaders that light from here.
-fn d_ggx(nh: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let d = nh * nh * (a2 - 1.0) + 1.0;
-    return a2 / (PI * d * d);
-}
-fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
-    let a2 = a * a;
-    let gv = nl * sqrt(nv * nv * (1.0 - a2) + a2);
-    let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
-    return 0.5 / max(gv + gl, 1e-5);
-}
-fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
-}
 
 // The contact shadow toward one lamp (ADR 0036): the lit pass sets these for its pixel before it
 // lights it (how much of the lamp at `lamp_contact_at.xyz` reaches it; w 1 when there is one);
@@ -193,3 +170,6 @@ fn local_light_radiance(
     }
     return col;
 }
+
+// After its own text: the sun's cascades come after the lamps' bindings in each module.
+#import shadow_map

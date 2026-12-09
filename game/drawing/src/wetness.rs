@@ -101,7 +101,7 @@ pub fn stretch(area: Rect2, span: Vec2) -> Option<(f64, f64, GVec2, GVec2)> {
 /// Her plating's wetness.
 pub mod hull {
     /// A patch: how long along her, how high up her side, in metres.
-    pub const COLUMN: f64 = 0.5;
+    pub(crate) const COLUMN: f64 = 0.5;
     pub const ROW: f64 = 0.1;
 
     /// How far over the sea's face its lap wets her plating, in metres.
@@ -115,12 +115,12 @@ pub mod hull {
 
     /// How many of her columns are looked at a tick, at least: each is looked at again within
     /// ROUND ticks.
-    pub const COLUMNS_PER_TICK: usize = 48;
+    pub(crate) const COLUMNS_PER_TICK: usize = 48;
     pub const ROUND: i32 = 10;
 
     /// Wet paint (WetHull): the colour it goes toward, how far, and how smooth it shines.
     pub const WET: [f32; 3] = [0.004, 0.004, 0.005];
-    pub const WET_SHARE: f32 = 0.6;
+    pub(crate) const WET_SHARE: f32 = 0.6;
     pub const WET_SMOOTHNESS: f32 = 0.85;
 
     /// How wet a patch last wet at one tick is at another.
@@ -232,7 +232,7 @@ impl HullWetness {
     }
 
     /// The row a height up her side is in, as far as -1 under her keel and `rows` over her sheer.
-    pub fn row_of(&self, y: f64) -> i32 {
+    pub(crate) fn row_of(&self, y: f64) -> i32 {
         ((y - self.bottom) / hull::ROW)
             .floor()
             .clamp(-1.0, self.rows as f64) as i32
@@ -345,12 +345,12 @@ pub mod deck {
     pub const LEVELS: i32 = 15;
 
     /// How many of her decks are looked at a tick, at least.
-    pub const DECKS_PER_TICK: usize = 8;
+    pub(crate) const DECKS_PER_TICK: usize = 8;
 
     /// A soaked deck (WetDecks): the colour it goes toward, how far, and how smooth it shines;
     /// how deep the decal reaches.
     pub const SOAKED: [f32; 3] = [0.07, 0.055, 0.04];
-    pub const SOAKED_SHARE: f32 = 0.55;
+    pub(crate) const SOAKED_SHARE: f32 = 0.55;
     pub const SOAKED_SMOOTHNESS: f32 = 0.82;
     pub const DEPTH: f32 = 0.3;
 

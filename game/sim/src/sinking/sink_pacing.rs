@@ -1,13 +1,6 @@
-//! How a sinking is paced in match time (Q20, decided 2026-10-18): the physics untouched, its
-//! seconds played faster or slower by how far she has flooded — her share of the most water she
-//! ever holds, which while she floats is the spare buoyancy she has lost. The opening, the
-//! middle and the end each take their share of the match's length; the plunge, the last of it,
-//! at least PlungeLeast; and the clock never runs slower than Slowest or faster than Fastest
-//! times the physics, where realism wins over the length. A scenario's clock (Fast sinking)
-//! plays the whole of it that many times quicker. The numbers live in rules/sink_pacing.json; a
-//! scenario may carry its own.
-//!
-//! Ported from the C# `Sinking/SinkPacing.cs`.
+//! How a sinking is paced in match time: the physics untouched, its seconds played faster or
+//! slower by how far she has flooded, within Slowest and Fastest. The numbers live in
+//! rules/sink_pacing.json; a scenario may carry its own.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
@@ -41,7 +34,8 @@ impl Phase {
     }
 }
 
-/// How a sinking is paced in match time (Q20, decided 2026-10-18): the physics untouched, its seconds played faster or slower by how far she has flooded — her share of the most water she ever holds, which while she floats is the spare buoyancy she has lost. The opening, the middle and the end each take their share of the match's length; the plunge, the last of it, at least PlungeLeast; and the clock never runs slower than Slowest or faster than Fastest times the physics, where realism wins over the length. A scenario's clock (Fast sinking) plays the whole of it that many times quicker. The numbers live in rules/sink_pacing.json; a scenario may carry its own.
+/// How a sinking is paced in match time: the physics untouched, its seconds played faster or
+/// slower by how far she has flooded, within Slowest and Fastest times the physics.
 #[derive(Clone, Debug)]
 pub struct SinkPacing {
     /// Match seconds from the hit to her going, the clock at 1.
@@ -86,7 +80,8 @@ impl SinkPacing {
         SinkingLoaders::read_sink_pacing(&value, Self::PATH)
     }
 
-    /// The paced clock of a sinking whose sunk is the physics second she first holds each SinkTimeline.SunkSteps-th of her water (SinkTimeline.Sunk), -1 for never: each step its phase's share of the length, split evenly among the phase's steps — the plunge's at least PlungeLeast among them — at the pace that takes, held within Slowest…Fastest. Past the last step she reached, the clock keeps that step's pace; with no flooding recorded, it is the physics itself.
+    /// The paced clock of a sinking given when she first holds each SunkSteps-th of her water
+    /// (-1 for never): each step its phase's share of the length, held within Slowest…Fastest.
     pub fn clock_of(&self, sunk: &[f64]) -> PacedClock {
         let mut clock = PacedClock::even();
         let steps = sunk.len() as i32;

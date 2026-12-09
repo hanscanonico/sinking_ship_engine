@@ -1,8 +1,6 @@
 //! Capture a gallery of one model file's parts in a row:
 //! `cargo run --release -p shoal_asset --example gallery -- assets/models/furniture.glb out.png`
-//!
-//! Add `--baked` to load through the asset cache (baking it first if needed) and upload BC7/BC5
-//! textures; without it the glTF is parsed directly.
+//! `--baked` loads through the asset cache, baked first if needed.
 
 use glam::{Mat4, Vec3};
 use shoal_asset::bake::{default_cache_dir, load_or_bake, BakeOptions};

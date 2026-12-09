@@ -1,10 +1,6 @@
-//! A watertight wall (§5b.2): across the hull, a bulkhead, or along it, as a hold's side. Water
-//! cannot pass it below its top; a top short of the deck above lets water spill over (an
-//! OverWall opening). From SH31 it is panels — where it parts two cells, one panel — each of
-//! which starts to leak at one head of water across it and gives way at another, a wall the hit
-//! ended beside at a share of both (§5b.1). Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/ShipWall.cs`.
+//! A watertight wall: across the hull (a bulkhead) or along it; water passes only over its
+//! top. Each panel starts to leak at one head of water across it and gives way at another,
+//! lower by the hit's ends. Ship-local metres.
 
 use crate::vec2::Vec2;
 
@@ -30,7 +26,8 @@ impl WallAxis {
     }
 }
 
-/// A watertight wall (§5b.2): across the hull, a bulkhead, or along it, as a hold's side. Water cannot pass it below its top; a top short of the deck above lets water spill over (an OverWall opening). From SH31 it is panels — where it parts two cells, one panel — each of which starts to leak at one head of water across it and gives way at another, a wall the hit ended beside at a share of both (§5b.1). Ship-local metres (D6).
+/// A watertight wall: across the hull (a bulkhead) or along it; water passes only over its
+/// top. Each panel leaks at one head across it and gives way at another. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct ShipWall {
     pub name: String,

@@ -25,27 +25,27 @@ use sim::vec3::Vec3;
 use std::collections::HashSet;
 
 /// How far into the span a stub reaches, at most, and at most this share of it.
-pub const STUB: f64 = 0.35;
-pub const STUB_SHARE: f64 = 0.2;
+pub(crate) const STUB: f64 = 0.35;
+pub(crate) const STUB_SHARE: f64 = 0.2;
 
 /// How far the top rail's stub droops, and a middle rail's end hangs, from level, in radians;
 /// how long the upper and the lower middle rail's ends hang.
-pub const DROOP: f64 = 0.35;
-pub const HANG: f64 = 1.1;
-pub const HANG_LENGTH: f64 = 0.45;
-pub const LOW_HANG_LENGTH: f64 = 0.3;
+pub(crate) const DROOP: f64 = 0.35;
+pub(crate) const HANG: f64 = 1.1;
+pub(crate) const HANG_LENGTH: f64 = 0.45;
+pub(crate) const LOW_HANG_LENGTH: f64 = 0.3;
 
 /// A post's stump, and the bent stanchion: how far it leans out past upright, and the share of
 /// the railing's height left of it.
-pub const STUMP: f64 = 0.28;
-pub const BENT_LEAN: f64 = 0.95;
-pub const BENT_SHARE: f64 = 0.8;
+pub(crate) const STUMP: f64 = 0.28;
+pub(crate) const BENT_LEAN: f64 = 0.95;
+pub(crate) const BENT_SHARE: f64 = 0.8;
 
 /// The shreds torn at a broken end: how many, how long, how thick, how far they fan, in radians.
-pub const SHREDS: usize = 3;
+pub(crate) const SHREDS: usize = 3;
 pub const SHRED: f64 = 0.1;
-pub const SHRED_THICKNESS: f32 = 0.012;
-pub const SHRED_FAN: f64 = 0.45;
+pub(crate) const SHRED_THICKNESS: f32 = 0.012;
+pub(crate) const SHRED_FAN: f64 = 0.45;
 
 /// How near two railings' ends lie to share a post, in metres.
 pub const SLIVER: f64 = 1e-4;

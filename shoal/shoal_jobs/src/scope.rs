@@ -51,14 +51,9 @@ impl<T> Payload<T> {
     }
 }
 
-/// A fork-join scope, created by [`JobPool::scope`].
-///
-/// Jobs spawned on it may borrow anything that outlives the scope (`'env`),
-/// exactly like [`std::thread::scope`]: the scope does not return until every
-/// job spawned on it, directly or from another job, has finished.
-///
-/// Borrows of data that does not outlive the scope are rejected at compile time:
-///
+/// A fork-join scope, created by [`JobPool::scope`]. Jobs may borrow anything that outlives it
+/// (`'env`), as with [`std::thread::scope`]: it returns once every job spawned on it has
+/// finished. Borrows of data that does not outlive the scope are rejected at compile time:
 /// ```compile_fail
 /// let pool = shoal_jobs::JobPool::new(2);
 /// pool.scope(|s| {
@@ -75,11 +70,8 @@ pub struct Scope<'scope, 'env: 'scope> {
 }
 
 impl<'scope, 'env> Scope<'scope, 'env> {
-    /// Queues `f` to run on the pool. `f` gets the scope back so it can spawn
-    /// more jobs that the same scope waits for.
-    ///
-    /// A panic in `f` is caught, the other jobs still run, and the panic is
-    /// resumed on the thread that called [`JobPool::scope`].
+    /// Queues `f` to run on the pool; `f` gets the scope back to spawn more jobs it waits for.
+    /// A panic in `f` is caught and resumed on the thread that called [`JobPool::scope`].
     pub fn spawn<F>(&'scope self, f: F)
     where
         F: FnOnce(&'scope Scope<'scope, 'env>) + Send + 'scope,
@@ -153,18 +145,9 @@ impl<'scope, 'env> Scope<'scope, 'env> {
 }
 
 impl JobPool {
-    /// Runs `f` with a [`Scope`] on which jobs borrowing local data can be
-    /// spawned, and returns once all of them have finished.
-    ///
-    /// The calling thread does not block: it runs `f`, then executes queued
-    /// jobs until the scope's jobs are done. Scopes nest (a job may open its
-    /// own scope) and may be opened from several threads at once.
-    ///
-    /// # Panics
-    ///
-    /// If `f` or any job panics, the panic is resumed here once every job has
-    /// finished (a panic of `f` itself takes precedence over a job's).
-    ///
+    /// Runs `f` with a [`Scope`] for jobs borrowing local data; the caller runs queued jobs until
+    /// they are all done. Scopes nest. A panic of `f` or a job is resumed here once every job has
+    /// finished, `f`'s before a job's.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(4);
     /// let mut halves = [0u64; 2];

@@ -66,14 +66,14 @@ pub const SHARES: usize = 512;
 /// What the parts of her body that are not one box each cost, in pieces of faces: the beams
 /// under a room's deckhead and its cornice, worked out and drawn, and her lofts and her
 /// stern's plating per metre of her length — roughly as a Titanic's were timed (#312).
-pub const BEAM_PIECES: f64 = 60.0;
-pub const CORNICE_PIECES: f64 = 12.0;
-pub const LOFT_PIECES: f64 = 300.0;
-pub const STERN_PIECES: f64 = 40.0;
+pub(crate) const BEAM_PIECES: f64 = 60.0;
+pub(crate) const CORNICE_PIECES: f64 = 12.0;
+pub(crate) const LOFT_PIECES: f64 = 300.0;
+pub(crate) const STERN_PIECES: f64 = 40.0;
 
 /// What a blocker or a deck costs over the pieces of its faces: what is asked of it before it
 /// is drawn.
-pub const ITEM_PIECES: f64 = 2.0;
+pub(crate) const ITEM_PIECES: f64 = 2.0;
 
 impl Default for BodyRun {
     fn default() -> Self {

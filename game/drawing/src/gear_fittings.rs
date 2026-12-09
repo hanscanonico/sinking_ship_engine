@@ -32,7 +32,7 @@ pub const CRUTCH_HEAD: &str = "crutch_head";
 pub const DOCKING_WHEEL: &str = "docking_wheel";
 
 /// The name her data gives a crane's jib, which its house faces.
-pub const JIB_NAME: &str = "electric crane jib";
+pub(crate) const JIB_NAME: &str = "electric crane jib";
 
 const PARTS: [&str; 14] = [
     CAPSTAN_BED,
@@ -155,7 +155,7 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// Whether a blocker is drawn as a part of her gear: one NAMED names.
-pub fn is_gear(blocker: &ShipBlocker) -> bool {
+pub(crate) fn is_gear(blocker: &ShipBlocker) -> bool {
     named(&blocker.name).is_some()
 }
 

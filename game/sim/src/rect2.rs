@@ -1,10 +1,6 @@
-//! A rectangle in a plane (Godot's Rect2): its least corner and its size, a value
-//! (`Rect2.cs`).
-//!
-//! Held as Godot holds one — each number the 32-bit float nearest it, and every sum of its
-//! own (its end, its middle, what it merges and holds) rounded to one: a deck's end is
-//! where the next deck starts only as Godot adds them, and two that touch there must touch
-//! here, where a body stands on the seam. The one place the sim rounds what it works out.
+//! A rectangle in a plane (Godot's Rect2): its least corner and its size. Held in 32-bit floats
+//! as Godot holds one, every sum of its own rounded to one, so decks that touch in Godot touch
+//! here; the one place the sim rounds what it works out.
 
 use std::fmt;
 

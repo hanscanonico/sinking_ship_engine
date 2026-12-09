@@ -1,33 +1,6 @@
-//! The baked asset cache: glTF models turned offline into files that load with one read each.
-//!
-//! [`bake_all`] parses each glTF once, decodes every texture it references, makes the full mip
-//! chain and block-compresses it (BC7 for base colour and ORM, BC5 for normals; RGBA8 with
-//! [`BakeOptions::compress`] off), and writes:
-//!
-//! - one **model file** per glTF: ready-to-upload [`Vertex`]/index arrays per part, materials,
-//!   part and root names, bounds, and the stamp (path, size, mtime, content hash) of every
-//!   source file it was made from;
-//! - one **texture file** per distinct (role, source images) under `tex/`, named by a hash of
-//!   the source bytes, so the many models sharing a texture set share one file.
-//!
-//! [`load_all`] reads those back on all cores; a model whose sources changed is reported
-//! [`AssetError::Stale`] (checked by size and mtime, then by content hash when those differ),
-//! and [`load_or_bake`] rebakes what is stale. [`AssetLibrary::upload`] is the single-threaded
-//! GPU half: a memcpy per buffer and per texture level.
-//!
-//! **Pictures of their own** ([`load_or_bake_images`]): a texture set no glTF references (a
-//! surface laid out in code) bakes into the same texture files, keyed as a glTF's would be;
-//! each picture's size, mtime and hash are stamped under `img/`, so an unchanged one is not
-//! even read again.
-//!
-//! **Skinned figures** (any glTF with a skin) bake like models (bind-pose meshes, materials)
-//! and carry their figure in extension chunks of the same file: [`EXT_SKIN`] (skeleton and
-//! every skinned part in the [`SkinnedVertex`] layout), [`EXT_ANIMATIONS`] (every clip's keys
-//! as stored) and [`EXT_MORPHS`] (morph target deltas). [`load_figures`] and
-//! [`load_or_bake_figures`] read them back as the [`Figure`] that `load_figure` gives, with
-//! the textures shared with every other model; [`FigureLibrary::upload`] puts them on the GPU.
-//!
-//! [`SkinnedVertex`]: shoal_render::SkinnedVertex
+//! The baked asset cache: glTF models, figures and loose pictures turned offline into files that
+//! load with one read each, textures mip-mapped, block-compressed and shared by source hash. A
+//! model whose sources changed is [`AssetError::Stale`]; [`load_or_bake`] rebakes it.
 
 use std::collections::HashMap;
 use std::ops::Range;
@@ -379,7 +352,7 @@ fn source_name(cache_dir: &Path, source: &Path) -> String {
 }
 
 /// The model file for `glb`: its stem plus a hash of its path from the cache
-/// ([`source_name`]), so equal names in different folders do not collide.
+/// (`source_name`), so equal names in different folders do not collide.
 pub fn model_cache_path(cache_dir: &Path, glb: &Path) -> PathBuf {
     let id = hash_bytes(source_name(cache_dir, glb).as_bytes());
     let stem = glb.file_stem().unwrap_or_default().to_string_lossy();
@@ -551,10 +524,9 @@ pub fn load_or_bake(
 // ---------------------------------------------------------------------------------------------
 // Pictures of their own
 
-/// A picture file baked by itself rather than through a glTF: the surfaces a game lays out in
-/// code draw with textures no model need reference. Its texture is keyed as a glTF's would be
-/// for the same file and role (an ORM file standing for both its occlusion and its
-/// metal-roughness), so a model pointing at the same file shares it; and by its remap.
+/// A picture file baked by itself, for surfaces laid out in code. Keyed as a glTF's texture of
+/// the same file and role would be (an ORM file standing for both occlusion and
+/// metal-roughness), and by its remap, so a model pointing at the same file shares it.
 #[derive(Clone, Debug, PartialEq)]
 pub struct ImageSource {
     pub path: PathBuf,

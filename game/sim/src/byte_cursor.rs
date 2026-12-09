@@ -1,13 +1,6 @@
-//! A little-endian byte buffer written field by field, and read back the same way
-//! (`ByteCursor.cs`): whole numbers, a string, a value or a run of bytes. Reading past the
-//! end, or a field that does not decode, turns `ok` off and answers a zero value, so a
-//! reader checks `ok` once at the end and refuses the whole buffer — the shape of every
-//! file the match writes (InputLog, ReplayFile).
-//!
-//! The Godot game writes a value as its engine's var_to_bytes does, any Variant; the sim
-//! writes the three kinds a match's choices hold — a bool, a whole number, a string — each
-//! its kind's number and then the value, and reads no other. No file crosses between the
-//! two games (MatchConfig.DataHash), so the bytes need not be Godot's.
+//! A little-endian byte buffer written field by field and read back the same way (InputLog,
+//! ReplayFile). Reading past the end or a field that does not decode turns `ok` off and answers
+//! zero, so a reader checks `ok` once at the end. No file crosses to Godot: the bytes are ours.
 
 /// The kinds of value `put_var` writes, by the number that announces each.
 const KIND_BOOL: i32 = 1;

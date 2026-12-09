@@ -1,32 +1,6 @@
-//! The one physics of the sinking (§5b.1, D7, D13): state in, state out — a FloodState and a
-//! step of simulated seconds give the next FloodState, from her structure, what the hit did to
-//! it and the sea's constants. Only the bake calls it; nothing else moves water. SH26 builds
-//! its flooding and heave: water moves between cells, and between a cell and the sea, through
-//! every opening that is open, under water on both sides (an orifice), over a bottom edge (a
-//! weir) or falling through a hole in a floor; each transfer is capped at what levels its two
-//! sides, the openings swept in a fixed order that turns round every step, so nothing sloshes
-//! (R22); a cell too stiff for the step — a full one, whose only surface is the thin one over
-//! its ceiling, or one whose openings would empty or fill it many times over within it — has
-//! its head solved for the step instead, one backward step of its level, so the push of the
-//! water behind a chain of full cells passes straight through it whatever the step's length,
-//! and where that solve does not close the cells go back to the capped sweep; the sea is an
-//! account, so water is never made or lost, and no cell gives more than it holds. With the
-//! attitude stage on (SH27) she heaves, pitches and rolls under her water's weight
-//! (ShipMotion), each cell's water level with the world (TiltedBox) and every opening's corners
-//! turned into world heights each step; without it she settles level to where her lift is her
-//! weight, or goes down once no height of the sea holds her. She chooses her own step
-//! (Advance). With the air stage on (SH29) a cell whose air is trapped (SinkAir) pushes back on
-//! the water coming in by its pocket's pressure, and its head is always solved for the step, as
-//! a stiff cell's is. With the failures stage on (SH31) what can give way is shut until it
-//! does, and each step ends failing what it brought to a threshold (SinkFailures). Only +, −,
-//! ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds;
-//! heights along the world's up from her origin, as the sea's (Hydrostatics.Sea). The Godot
-//! game's extension (SinkNative), every branch on it, _turn_natively and the boxes' following
-//! of the turn (TiltedBox.Turning) are not here: this is the path they stood in for. The class
-//! is open, as the Godot game's is, to the test that puts a solve of its own in SolveTogether's
-//! place.
-//!
-//! Ported from the C# `Sinking/SinkStepper.cs`.
+//! The one physics of the sinking: a FloodState and a step of seconds give the next, from her
+//! structure, the hit and the sea's constants. Only the bake calls it; the sea is an account, so
+//! water is never made or lost. Ship-local metres, seconds; only +, −, ×, ÷ and √ on f64.
 
 use crate::shared::{Hook, Shared};
 use crate::sim_math::SimMath;
@@ -66,7 +40,8 @@ pub type TransferHook = dyn Fn(i32, f64) -> f64 + Send + Sync;
 pub type SolveTogetherHook =
     dyn Fn(&[i32], &FloodState, &mut [f64], f64, f64) -> bool + Send + Sync;
 
-/// The one physics of the sinking (§5b.1, D7, D13): state in, state out — a FloodState and a step of simulated seconds give the next FloodState, from her structure, what the hit did to it and the sea's constants. Only the bake calls it; nothing else moves water. SH26 builds its flooding and heave: water moves between cells, and between a cell and the sea, through every opening that is open, under water on both sides (an orifice), over a bottom edge (a weir) or falling through a hole in a floor; each transfer is capped at what levels its two sides, the openings swept in a fixed order that turns round every step, so nothing sloshes (R22); a cell too stiff for the step — a full one, whose only surface is the thin one over its ceiling, or one whose openings would empty or fill it many times over within it — has its head solved for the step instead, one backward step of its level, so the push of the water behind a chain of full cells passes straight through it whatever the step's length, and where that solve does not close the cells go back to the capped sweep; the sea is an account, so water is never made or lost, and no cell gives more than it holds. With the attitude stage on (SH27) she heaves, pitches and rolls under her water's weight (ShipMotion), each cell's water level with the world (TiltedBox) and every opening's corners turned into world heights each step; without it she settles level to where her lift is her weight, or goes down once no height of the sea holds her. She chooses her own step (Advance). With the air stage on (SH29) a cell whose air is trapped (SinkAir) pushes back on the water coming in by its pocket's pressure, and its head is always solved for the step, as a stiff cell's is. With the failures stage on (SH31) what can give way is shut until it does, and each step ends failing what it brought to a threshold (SinkFailures). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; heights along the world's up from her origin, as the sea's (Hydrostatics.Sea). The Godot game's extension (SinkNative), every branch on it, _turn_natively and the boxes' following of the turn (TiltedBox.Turning) are not here: this is the path they stood in for. The class is open, as the Godot game's is, to the test that puts a solve of its own in SolveTogether's place.
+/// The one physics of the sinking: a FloodState and a step of seconds give the next. Only the
+/// bake calls it; the sea is an account, so water is never made or lost.
 #[derive(Clone, Debug)]
 pub struct SinkStepper {
     sea: Arc<SeaPhysics>,
@@ -86,7 +61,8 @@ pub struct SinkStepper {
     capacity: Vec<f64>,
     /// The rotation her cells and openings were last turned to.
     turned: Vec<f64>,
-    /// Per opening water can pass, as SinkOpenings compiled them: its name and kind, its sides (a hole in a floor's first side is the one under it), whether it is a hole in a floor, its middle and its half extents along x, y and z, the area water passes through, and the seconds it takes to shut from the hit — 0 for one that stays as it is; and at the attitude last turned to, its bottom and top, and its width (a wall's: its area over its height) or area (a floor's).
+    /// Per opening, as SinkOpenings compiled them, and at the attitude last turned to its bottom,
+    /// top and width (a wall's) or area (a floor's).
     names: Vec<String>,
     kinds: Vec<i32>,
     first: Vec<i32>,
@@ -103,23 +79,21 @@ pub struct SinkStepper {
     touching: Vec<Vec<i32>>,
     held: Vec<u8>,
     sided: Vec<Vec<i32>>,
-    /// Her lifeboats, in her fittings' order (§5b.1, step 10 of the physics: fittings).
+    /// Her lifeboats, in her fittings' order.
     lifeboats: Vec<ShipFitting>,
-    /// Her cells' air (§5b.1, step 5 of the physics).
+    /// Her cells' air.
     air: Shared<SinkAir>,
     /// What the sea brings over her open wells' edges (ShippedWater).
     shipped: ShippedWater,
-    /// Its watch (WatchedStepper, FloodWatch), handed every step it takes; `None` for a
-    /// stepper not watched. C#'s WatchedStepper overrides Advance, Step, Release and Sweep to
-    /// tell its watch; here the base methods tell it where there is one
-    /// (docs/sim-architecture.md, "Virtual methods"). Pieces she breaks into share it.
+    /// Its watch (WatchedStepper, FloodWatch), told every step it takes; `None` when not
+    /// watched. Pieces she breaks into share it.
     watch: Option<Shared<FloodWatch>>,
     /// The stepper's number to its watch, which keeps what it saw of each stepper by it
     /// (C# keys by the stepper object itself).
     watch_id: i32,
     /// The held cells of the step under way, as its sweep found them (WatchedStepper's own).
     held_cells: Vec<i32>,
-    /// Test hooks (docs/sim-architecture.md, "Virtual methods"): what a test's override of
+    /// Test hooks (docs/sim-architecture.md): what a test's override of
     /// GiveTo does after the base's (FloodInvariantsTests' Making), and what its override of
     /// Transfer makes of the base's answer (FloodInvariantsTests' Uphill). `None` in the sim.
     pub give_to_hook: Option<Hook<GiveToHook>>,
@@ -130,7 +104,8 @@ pub struct SinkStepper {
     /// What gives way, with the failures stage on; and how far each opening's failure has opened it in the step begun (FloodState.Opened).
     failures: Option<Shared<SinkFailures>>,
     opened: Vec<f64>,
-    /// Within a solve together (SolveTogether), per opening, twice — the flow at the heads the solve stands at, and at one nudged — what it passed, the two sides' heads it passed that at and the solve it was worked out in, and which of the two was asked last: a flow asked again in that solve at the same two heads, neither side sharing a pocket with another cell, is that flow to the last bit (Transfer); and the solve under way, or 0.
+    /// Within a solve together, per opening, the last two flows asked and the heads they were
+    /// asked at: asked again at the same heads, a flow is reused to the last bit (Transfer).
     flows: Vec<f64>,
     flow_from: Vec<f64>,
     flow_to: Vec<f64>,
@@ -138,7 +113,8 @@ pub struct SinkStepper {
     flow_last: Vec<u8>,
     solves: i32,
     solving: i32,
-    /// What a solve together works in (Newton), kept from one to the next, each as long as the most cells held together has asked: the slopes, a row of them per held cell; the surpluses it stands at and those it tries; the values and the change the slopes are solved for in place (LinearSystem.Solve) and a place per column that solve works in; each held cell's head where the change is tried from; and per cell of hers its row, -1 for one not held. Nothing a solve finds is kept in them past it.
+    /// What a solve together (Newton) works in, kept between solves to allocate nothing; nothing
+    /// a solve finds is kept in them past it.
     slopes: Vec<f64>,
     surplus: Vec<f64>,
     tried: Vec<f64>,
@@ -147,7 +123,8 @@ pub struct SinkStepper {
     filled: Vec<i32>,
     started: Vec<f64>,
     rows: Vec<i32>,
-    /// Within a solve together (Newton), per opening, what it passes at the heads the solve stands at, at the heads it tries, and with the one held cell whose slopes are measured nudged — each as the surpluses found it (Surplus) — and the pass of surpluses that last worked it out, and the pass under way: a flow both its sides ask in one pass is worked out once, and the slopes read the flows the surpluses found rather than asking again.
+    /// Within a solve together, per opening, its flows at the standing, tried and nudged heads,
+    /// so a flow both its sides ask in one pass is worked out once.
     at_standing: Vec<f64>,
     at_tried: Vec<f64>,
     at_nudged: Vec<f64>,
@@ -172,12 +149,14 @@ impl SinkStepper {
     /// The other side of an opening to the sea or the sky: the water outside her.
     pub const OUTSIDE: i32 = -1;
 
-    /// A cell is stiff (HoldStiff) when its wet openings, at the head across each but no more than StiffHead, would pass more in the step than StiffHead of its surface holds or than it has room for, and some opening has more than StillHead across it; or when it stands within the step's rise, at least OpeningFlow.LevelHead, of a sill it spills over, dry beyond, which the turning sweep would feed only every other step (#632). Metres.
+    /// The head, in metres, that makes a cell stiff (HoldStiff): one its wet openings would
+    /// over- or under-fill within the step, or one near a sill it spills over.
     pub const STIFF_HEAD: f64 = 1.0;
 
     pub const STILL_HEAD: f64 = 5e-3;
 
-    /// A held head is solved until the step's water on it is out by no more than SurplusTolerance m³ — a slip that stays in that cell's own water, never lost: cells held together by Newton's method in at most NewtonTries tries, each step halved at most Halvings times, slopes measured over Nudge metres; one alone by false position, to HeadTolerance metres in at most Tries tries, first Reach metres out where its slope cannot say how far.
+    /// How closely held heads are solved: within SurplusTolerance m³, a slip that stays in the
+    /// cell's own water, never lost.
     pub const SURPLUS_TOLERANCE: f64 = 1e-2;
 
     pub const NEWTON_TRIES: i32 = 25;
@@ -400,8 +379,8 @@ impl SinkStepper {
         state
     }
 
-    /// The state after a state once the physics has taken the step it chooses (§5b.1): the one the state says to try, no longer than she can take with her stability lost (ShipMotion.SteadyStep), halved and taken again while it turns or sinks her more than a step may (SeaPhysics: StepListDeg, StepTrimDeg, StepSink) — never under StepMin — and the next one to try longer by as much as the turn left room for, at most twice, never over StepMax.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// The state after `state` once the physics has taken the step it chooses, halved while it
+    /// turns or sinks her more than a step may. A test hook: docs/sim-architecture.md.
     pub fn advance(&mut self, state: &FloodState) -> FloodState {
         if let Some(watch) = &self.watch {
             watch.borrow_mut().advancing = true;
@@ -531,8 +510,8 @@ impl SinkStepper {
         next
     }
 
-    /// Sweeps the openings of the next state, stepped seconds from a state, the sea at sea, in a fixed order turning round every step: each passes what it would at the heads standing, capped, its sides' heads following. Gives the heads it leaves.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// Sweeps the openings in a fixed order turning round every step, each passing what it would
+    /// at the heads standing, capped. Gives the heads. A test hook: docs/sim-architecture.md.
     pub fn sweep(
         &mut self,
         state: &FloodState,
@@ -673,8 +652,8 @@ impl SinkStepper {
         }
     }
 
-    /// Lets go of a group, whose solve together did not close: each cell's head where its water stands, for the capped sweep to move — but a cell holding squeezed air, which the sweep would set chattering (R22), is solved alone in turn instead, the heads let go and solved before it standing. Only those: cells solved alone in turn level with one another each step, what one should have passed on left in its own water, past what its box holds.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// Lets go of a group whose solve together did not close, for the capped sweep; a cell of
+    /// squeezed air is solved alone instead. A test hook: docs/sim-architecture.md.
     pub fn release(
         &mut self,
         group: &[i32],
@@ -705,8 +684,9 @@ impl SinkStepper {
         }
     }
 
-    /// Solves the heads of the held cells together in heads — each, as in Balanced, where what the step of seconds passes into it is what lifts its water to that head — by Newton's method on all of them at once, the slopes measured by nudging each head, every step halved until it brings the largest surplus down: one held cell's head pins its neighbour's, so a pair joined wide under water moves as one, which solving them in turn would only creep towards. Where it stalls — a stiff group of full cells beside a squeezed pocket, its slopes lying — they creep: solved alone in turn up to InTurn times, then by Newton's method again from there (#632). Whether every surplus came within SurplusTolerance. A flow asked again at the same heads is not worked out again (Transfer).
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// Solves the held cells' heads together by Newton's method, so cells joined wide move as
+    /// one; where it stalls, solves them in turn. Whether every surplus came within tolerance.
+    /// A test hook: docs/sim-architecture.md.
     pub fn solve_together(
         &mut self,
         held: &[i32],
@@ -743,7 +723,7 @@ impl SinkStepper {
         solved
     }
 
-    /// How high the water of a cell holding water m³ stands: from its floor up while it has a surface; once it is full, over its ceiling as though it had a thin surface there of full_surface of its own (§5b.1), so the push of the water behind it passes on.
+    /// How high the water of a cell holding water m³ stands: from its floor up while it has a surface; once it is full, over its ceiling as though it had a thin surface there of full_surface of its own, so the push of the water behind it passes on.
     pub fn head(&self, cell: i32, water: f64) -> f64 {
         // The box's caches are its own to fill; its answers hang on its attitude alone.
         self.boxes[cell as usize].clone().height(water)
@@ -876,9 +856,9 @@ impl SinkStepper {
         self.bottom[index as usize]
     }
 
-    /// The water that passes an opening in seconds from since seconds after the hit, with the cells' heads heads and the sea at sea: positive from its first side to its second. A side whose air is trapped pushes as though its water stood higher by its pocket's pressure (SinkAir.Lift) — its water covers the opening, or its air would not be trapped. Solved over the step where the flow has a closed form with the two sides' surfaces held — under water on both sides, over a sill, falling through a floor — else the flow now times the step; and never more than levels the two sides, nor — from a held side into a cell not held — fills that cell past its box higher than they level as following, the sweep's heads, stands them. Within a solve together, a flow asked again at the same two heads is the one worked out the first time (_flows).
-    /// C# defaults: following = null.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// The water an opening passes over the step, positive from its first side to its second,
+    /// a trapped pocket's pressure counted; never more than levels the two sides. Reused within
+    /// a solve together at the same heads. A test hook: docs/sim-architecture.md.
     pub fn transfer(
         &mut self,
         index: i32,

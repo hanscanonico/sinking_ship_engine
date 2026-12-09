@@ -1,8 +1,5 @@
-//! What a list of saved replays says of each one (R6, #214), read off the file's summary — its
-//! ship, seed, seats, length and who won — and why one can no longer be played. Engine-free:
-//! the menu only lays the words out, and dates them itself.
-//!
-//! Ported from the C# `ReplayListing.cs`.
+//! What a list of saved replays says of each one, read off the file's summary, and why one can
+//! no longer be played. The menu only lays the words out, and dates them itself.
 
 use crate::match_rules::MatchRules;
 use crate::match_transcript::MatchTranscript;
@@ -10,7 +7,8 @@ use crate::replay_file::ReplayFile;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// What a list of saved replays says of each one (R6, #214), read off the file's summary — its ship, seed, seats, length and who won — and why one can no longer be played. Engine-free: the menu only lays the words out, and dates them itself.
+/// What a list of saved replays says of each one, read off the file's summary, and why one can
+/// no longer be played. The menu only lays the words out, and dates them itself.
 pub struct ReplayListing;
 
 impl ReplayListing {
@@ -40,8 +38,8 @@ impl ReplayListing {
         row
     }
 
-    /// Who won: the local seat is "you", the rest bots by their number (BotNumber); the sea when the match ended with nobody dry; nobody yet when it was left before its end. In a match only watched no seat is "you".
-    /// C# defaults: watched = false.
+    /// Who won: the local seat is "you" (never in a match only watched), the rest bots by number;
+    /// the sea when nobody was dry; nobody yet when it was left before its end.
     pub fn winner_text(winner: i32, ended: bool, watched: bool) -> String {
         if !ended {
             return "Left unfinished".to_string();

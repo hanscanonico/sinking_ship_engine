@@ -1,28 +1,6 @@
-//! The water moving round her openings (#616, D12): the flow the bake found through each
-//! (ShipPose.Flows, m³ a second, either way) drives a current about it — drawn in on the side
-//! whose water stands higher and thrown out as a jet on the other — that carries a swimmer,
-//! pushes a wader and drifts a prop afloat (Movement, Hazards). One per piece of her, of that
-//! piece's structure, read under that piece's pose (ShipPose.OfPiece); its points that piece's
-//! ship space. Nothing here is match state: every answer is the pose's and the point's, so a
-//! snapshot and the digest hold none of it (D5). Through an opening passing Q the water goes at
-//! u0 = Q / A_wet, A_wet its flow area — as far as it is open — times the share of it under the
-//! water upstream (the whole of a hole in a floor), never faster than √(2 g Δh) across it.
-//! Upstream, at a body r from its nearest point with the water h deep there, it is drawn in:
-//! through a wall at Q / (π r h), a half-plane's sink spread over the depth; into a hole in a
-//! floor at Q / (2 π r h), from every side; from the open sea into her at Q / (2 π r²), a
-//! hemisphere's sink — each at most u0. Downstream a wall opening b wide throws a jet along its
-//! normal: u0 · min(1, √(5 b / d)) at d out on its axis, nothing outside a half-width of b / 2 + 0.1 d; a hole in a floor throws none sideways. The sky over her decks is her outside as
-//! the sea is (SinkOpenings): a deckhouse's door or window under the sea in the plunge draws
-//! the sea in as a gash does. An opening that seeps rather than pours (Leak, FloorGaps, Vent)
-//! and one passing less than current_least_flow move nothing. Every opening within
-//! current_reach adds in passage order (D4), the sum at most the fastest u0 among them; under
-//! current_least it is none. Her openings are kept on a grid (SpatialIndex) by how far their
-//! currents reach, built once: a point asks only those whose reach it is in, and an opening's
-//! u0 is found once a pose, the first time a point near it asks. Water falling through a hole
-//! in a floor — a stairwell's, a hatch's — from the side over it lands on the deck below:
-//! Pours() names each one pouring so (Falls, #631).
-//!
-//! Ported from the C# `Currents.cs`.
+//! The water moving round her openings: the flow the bake found through each (ShipPose.Flows,
+//! m³/s) drives a current that carries a swimmer, pushes a wader and drifts a prop afloat. One
+//! per piece of her, in that piece's ship space; nothing here is match state.
 
 use crate::brawl_rules::BrawlRules;
 use crate::match_config::MatchConfig;
@@ -68,7 +46,9 @@ impl Joining {
     }
 }
 
-/// The water moving round her openings (#616, D12): the flow the bake found through each (ShipPose.Flows, m³ a second, either way) drives a current about it — drawn in on the side whose water stands higher and thrown out as a jet on the other — that carries a swimmer, pushes a wader and drifts a prop afloat (Movement, Hazards). One per piece of her, of that piece's structure, read under that piece's pose (ShipPose.OfPiece); its points that piece's ship space. Nothing here is match state: every answer is the pose's and the point's, so a snapshot and the digest hold none of it (D5). Through an opening passing Q the water goes at u0 = Q / A_wet, A_wet its flow area — as far as it is open — times the share of it under the water upstream (the whole of a hole in a floor), never faster than √(2 g Δh) across it. Upstream, at a body r from its nearest point with the water h deep there, it is drawn in: through a wall at Q / (π r h), a half-plane's sink spread over the depth; into a hole in a floor at Q / (2 π r h), from every side; from the open sea into her at Q / (2 π r²), a hemisphere's sink — each at most u0. Downstream a wall opening b wide throws a jet along its normal: u0 · min(1, √(5 b / d)) at d out on its axis, nothing outside a half-width of b / 2 + 0.1 d; a hole in a floor throws none sideways. The sky over her decks is her outside as the sea is (SinkOpenings): a deckhouse's door or window under the sea in the plunge draws the sea in as a gash does. An opening that seeps rather than pours (Leak, FloorGaps, Vent) and one passing less than current_least_flow move nothing. Every opening within current_reach adds in passage order (D4), the sum at most the fastest u0 among them; under current_least it is none. Her openings are kept on a grid (SpatialIndex) by how far their currents reach, built once: a point asks only those whose reach it is in, and an opening's u0 is found once a pose, the first time a point near it asks. Water falling through a hole in a floor — a stairwell's, a hatch's — from the side over it lands on the deck below: Pours() names each one pouring so (Falls, #631).
+/// The currents of one piece of her openings, read under that piece's pose. Through an opening
+/// passing Q the water goes at u0 = Q / A_wet, never faster than √(2 g Δh); drawn in upstream as a
+/// sink, thrown out downstream as a jet. Openings are on a grid by their reach (SpatialIndex).
 pub struct Currents {
     rules: Option<Arc<BrawlRules>>,
     gravity: f64,
@@ -121,8 +101,8 @@ impl Currents {
         ship_opening::OpeningKind::Hatch,
     ];
 
-    /// The currents of a structure's openings and more — a hit's, the panels of its walls — each of them that joins two of its cells or one and the sea, under the rules, water falling at a gravity (SeaPhysics).
-    /// C# defaults: more = null, gravity = 9.81.
+    /// The currents of a structure's openings and `more` (a hit's, its walls' panels), each that
+    /// joins two of its cells or one and the sea, water falling at `gravity` (SeaPhysics).
     pub fn new(
         rules: Option<Arc<BrawlRules>>,
         structure: Arc<ShipStructure>,
@@ -337,7 +317,8 @@ impl Currents {
         }
     }
 
-    /// The fastest the water anywhere in an area — across her plane, this piece's ship space — can carry a body under a pose, this piece's (ContactWatch): x the fastest u0 of an opening whose current reaches into it, the most any sum of currents there goes (At); y the fastest a hole's pour landing in it can hit the deck — u0 and a fall of its lower cell's diagonal — which throws a body under it at current_wade_share of that (Falls, Movement). Bounds, not answers: the sim never asks it.
+    /// Bounds on the water anywhere in an area under a pose, never asked by the sim: x the fastest
+    /// u0 of a current reaching into it, y the fastest a pour landing in it can hit the deck.
     pub fn fastest_in(&mut self, pose: &Arc<ShipPose>, area: Rect2) -> Vec2 {
         if pose.flows.is_empty() || self.openings.is_empty() || pose.levels.is_empty() {
             return Vec2::ZERO;

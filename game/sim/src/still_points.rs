@@ -1,16 +1,6 @@
-//! Points of her that never move in her (D6) — a doorway's ends, a room's middle, a floor's
-//! corners — asked about the water of pose after pose, as a walk graph asks it of every tick's
-//! (D7): the cell of a pose's CellMap each lies in, and the cells under it down to the sea
-//! (CellMap.CellsUnder), found once for that CellMap; and all their heights in the world under
-//! a pose worked out at once, the pose's transform taking every one together — the same
-//! arithmetic as one at a time. The answers are those ShipPose.WorldHeight, Surfaces.Wet and
-//! ShipPose.AboveWater give for each point, without looking for a cell or a height again. The
-//! Godot game hands the loops over every point to its extension where that is loaded; here they
-//! run as written, the only path.
-//!
-//! Ported from the C# `StillPoints.cs` (in P5, as the walk graph's). `cells`, `world_points`
-//! and `world_all` lend the arrays the C# hands out; `wet_all` hands a copy, as the C# tells a
-//! caller that keeps it to make.
+//! Points that never move in her (a doorway's ends, a room's middle, a floor's corners), asked
+//! about the water pose after pose: their cells found once per CellMap, their world heights
+//! worked out at once per pose, as ShipPose.WorldHeight and Surfaces.Wet would one at a time.
 
 use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
@@ -43,7 +33,7 @@ struct Finds {
 /// flooding's and her pieces', with room to spare.
 const FOUND_KEPT: usize = 8;
 
-/// Points of her that never move in her (D6) — a doorway's ends, a room's middle, a floor's corners — asked about the water of pose after pose, as a walk graph asks it of every tick's (D7): the cell of a pose's CellMap each lies in, and the cells under it down to the sea (CellMap.CellsUnder), found once for that CellMap; and all their heights in the world under a pose worked out at once, the pose's transform taking every one together — the same arithmetic as one at a time. The answers are those ShipPose.WorldHeight, Surfaces.Wet and ShipPose.AboveWater give for each point, without looking for a cell or a height again. The Godot game hands the loops over every point to its extension where that is loaded; here they run as written, the only path.
+/// Points that never move in her, their cells and world heights asked pose after pose.
 pub struct StillPoints {
     points: Vec<Vec3>,
     /// The CellMap the cells below were found in, and whether they have been yet.
@@ -69,11 +59,9 @@ pub struct StillPoints {
     floors_set: bool,
     world_own_floors: Vec<Vec3>,
     own_floors_set: bool,
-    /// Until a whole array is set, a point or a floor under one is set alone the first time a
-    /// height of it is asked under the pose read: per point and per floor point, the reading it
-    /// was last set under (`reading`, which a new pose or a new chain moves on). One alone is
-    /// set as the whole array sets it, so the answers are the same; a bot asking of a few
-    /// rooms' corners in a think no longer sets her tens of thousands (ADR 0015).
+    /// Per point and per floor point, the reading it was last set under (`reading`), until a
+    /// whole array is set: a point alone is set as the whole array would set it, so a bot asking
+    /// of a few corners never sets them all (ADR 0015).
     world_at: Vec<u32>,
     floors_at: Vec<u32>,
     reading: u32,
@@ -216,7 +204,8 @@ impl StillPoints {
         self.pose().wet_at(self.points[at], height, self.cells[at])
     }
 
-    /// Per point, 1 where it is under the water of the pose read (Wet): every point at once, for a caller that asks of them all — those over every water there is passed over without asking their cells, the rest judged as ShipPose.WetAt judges them, their floors' heights worked out together. Filled again at every call, and handed out as a copy.
+    /// Per point, 1 where it is under the water of the pose read, all at once: points over every
+    /// water there is skip their cells; the rest are judged as ShipPose.WetAt does. A copy.
     pub fn wet_all(&mut self) -> Vec<u8> {
         if !self.located {
             self.locate();
@@ -296,7 +285,7 @@ impl StillPoints {
             .above_water_seen(height, &self.chain_cells, &self.world_floors, from, to)
     }
 
-    /// Per group of points — from groups[group] to groups[group + 1] — the least of their AboveWater, infinity for none.
+    /// Per group of points — from `groups[group]` to `groups[group + 1]` — the least of their AboveWater, infinity for none.
     pub fn lowest_of(&mut self, groups: &[i32]) -> Vec<f64> {
         self.world_floors();
         self.world();

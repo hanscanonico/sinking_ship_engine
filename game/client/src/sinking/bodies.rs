@@ -161,12 +161,7 @@ pub fn funnel_meshes(blocker: &ShipBlocker, foot: f64) -> FunnelMeshes {
 
 /// A builder with nothing set to sort what is drawn into it after (`Bodywork::builder`).
 fn bare(mut mesh: MeshBuilder) -> MeshBuilder {
-    mesh.indoors = None;
-    mesh.coat = None;
-    mesh.dado = None;
-    mesh.dado_rail = None;
-    mesh.fit = None;
-    mesh.seams = None;
+    mesh.clear_modes();
     mesh
 }
 

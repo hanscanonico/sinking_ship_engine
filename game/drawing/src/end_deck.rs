@@ -17,10 +17,10 @@ pub const SLIVER: f64 = 0.01;
 
 /// How far under the deck a stair stands and is no matter to what lies on it: one going down
 /// to the deck beneath.
-pub const STAIR_UNDER: f64 = 0.5;
+pub(crate) const STAIR_UNDER: f64 = 0.5;
 
 #[derive(Clone, Debug)]
-pub struct EndDeck {
+pub(crate) struct EndDeck {
     pub height: f64,
     /// Its pieces, by index in her layout's platforms, the end's first.
     pub pieces: Vec<usize>,

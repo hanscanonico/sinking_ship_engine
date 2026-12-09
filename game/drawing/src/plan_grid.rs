@@ -30,7 +30,7 @@ impl<T: Clone> PlanGrid<T> {
     }
 
     /// Files a thing under every square from a low corner to a high one, edges and all.
-    pub fn file_between(&mut self, low: Vec2, high: Vec2, thing: T) {
+    pub(crate) fn file_between(&mut self, low: Vec2, high: Vec2, thing: T) {
         for x in self.key(low.x)..=self.key(high.x) {
             for z in self.key(low.y)..=self.key(high.y) {
                 self.squares.entry((x, z)).or_default().push(thing.clone());
@@ -49,7 +49,7 @@ impl<T: Clone> PlanGrid<T> {
     }
 
     /// The square's own list, to add to in place (a railing's end filed once).
-    pub fn square_mut(&mut self, x: i32, z: i32) -> &mut Vec<T> {
+    pub(crate) fn square_mut(&mut self, x: i32, z: i32) -> &mut Vec<T> {
         self.squares.entry((x, z)).or_default()
     }
 

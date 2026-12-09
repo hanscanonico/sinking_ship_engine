@@ -165,10 +165,8 @@ impl RulesLoaders {
         Ok(made)
     }
 
-    /// The bonus rules, each kind written inline or as a file of its own, read from the files
-    /// when it is one. A kind two rules name by its file is one kind to each of them, not the
-    /// same one: the Godot game keeps each file's resource once.
-    /// C# defaults: files = null.
+    /// The bonus rules, each kind written inline or as a file of its own, read from `files`. A
+    /// kind two rules name by its file is a separate kind to each of them, as in the Godot game.
     pub fn read_bonus_rules(
         value: &JsonValue,
         where_: &str,
@@ -190,10 +188,8 @@ impl RulesLoaders {
         Ok(made)
     }
 
-    /// The match rules, what they play — the brawl rules, the ship, her sinking, the bonus
-    /// rules — written inline or as files of their own under the Data folder at `data_root`,
-    /// which the rules keep (MatchRules.DataRoot). A ship read from a file goes by that
-    /// file's name (Fleet.NameOf), her props' kinds the Data folder's.
+    /// The match rules and what they play, each written inline or as a file under the Data folder
+    /// at `data_root`, which the rules keep. A ship read from a file goes by that file's name.
     pub fn read_match_rules(
         value: &JsonValue,
         where_: &str,

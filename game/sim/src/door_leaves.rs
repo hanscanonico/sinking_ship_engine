@@ -1,10 +1,6 @@
-//! The watertight doors the ship shuts at the hit (§5b.2, SH26), as Surfaces meets them: each a
-//! steel leaf sliding across its doorway from one jamb over its shut time, as far as the pose
-//! says (ShipPose.DoorsShut); a jammed one never moves. A leaf holds a body back like a wall,
-//! but pushes anyone in its path to the side of the doorway their centre is on — never along it
-//! — and hides and stops a shove like a wall where it has slid across. Ship-local metres (D6).
-//!
-//! Ported from the C# `DoorLeaves.cs`.
+//! The watertight doors the ship shuts at the hit, as Surfaces meets them: each a steel leaf
+//! sliding across its doorway as far as the pose says (ShipPose.DoorsShut). It holds a body back
+//! like a wall but pushes anyone in its path aside, never along the doorway. Ship-local metres.
 
 use crate::aabb::Aabb;
 use crate::rect2::Rect2;
@@ -17,7 +13,7 @@ use crate::surfaces::Contact;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The watertight doors the ship shuts at the hit (§5b.2, SH26), as Surfaces meets them: each a steel leaf sliding across its doorway from one jamb over its shut time, as far as the pose says (ShipPose.DoorsShut); a jammed one never moves. A leaf holds a body back like a wall, but pushes anyone in its path to the side of the doorway their centre is on — never along it — and hides and stops a shove like a wall where it has slid across. Ship-local metres (D6).
+/// The leaves of the watertight doors the ship shuts at the hit, as far across as the pose says.
 #[derive(Clone, Debug, Default)]
 pub struct DoorLeaves {
     /// Per door: its name, the axis its doorway is flat across (0 x, 2 z) and where, the jamb it slides from and how wide it is, from its sill to its head; and how far shut the pose last honoured has it.

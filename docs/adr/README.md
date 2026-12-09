@@ -70,3 +70,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
 | [0060](0060-the-client-in-parts-and-off-the-window.md) | The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start | 2026-12-09 | accepted | revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes) |
+| [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |

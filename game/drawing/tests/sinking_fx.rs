@@ -6,7 +6,7 @@ mod sinking_common;
 
 use drawing::collapse_planner::{self, CollapsePlanner};
 use drawing::failure_planner::{self, FailurePlanner};
-use drawing::fx_cue::{FxCue, Kind};
+use drawing::fx_cue::{FxCue, Kind, What};
 use drawing::fx_pieces;
 use drawing::gash_planner::{self as gash, GashPlanner};
 use drawing::sea_planner::{self, SeaPlanner};
@@ -30,6 +30,27 @@ fn of(cues: &[FxCue], kind: Kind) -> Vec<FxCue> {
         .filter(|cue| cue.what == kind)
         .cloned()
         .collect()
+}
+
+/// How high a cue's white water may climb, for the kinds that throw it.
+fn rise(cue: &FxCue) -> f64 {
+    match cue.what {
+        What::Spray { rise }
+        | What::Splash { rise, .. }
+        | What::Strike { rise }
+        | What::Mist { rise }
+        | What::Spurt { rise }
+        | What::Jet { rise, .. } => rise,
+        _ => panic!("nothing thrown: {}", cue.describe()),
+    }
+}
+
+/// The stretch of the gash a jet or a boil comes out of.
+fn source(cue: &FxCue) -> usize {
+    match cue.what {
+        What::Jet { source, .. } | What::Boil { source } => source as usize,
+        _ => panic!("not out of the gash: {}", cue.describe()),
+    }
 }
 
 fn event(kind: EventKind, tick: i32) -> SimEvent {
@@ -253,7 +274,7 @@ fn a_door_bursting_between_her_rooms_throws_water_into_the_drier_one() {
         spray.inside,
         "thrown into one of her rooms: lit by her lamps alone"
     );
-    assert!((failure_planner::LEAST_RISE..=failure_planner::MOST_RISE).contains(&spray.rise));
+    assert!((failure_planner::LEAST_RISE..=failure_planner::MOST_RISE).contains(&rise(spray)));
     assert!(
         spray.position.distance_to(spray.end) > 0.1,
         "along the opening's foot"
@@ -399,7 +420,7 @@ fn someone_going_in_splashes() {
     let mut cues = Vec::new();
     planner.plan(&before, &after, &[went], &mut cues);
     let splash = of(&cues, Kind::Splash).pop().expect("a splash");
-    assert_eq!(splash.seat, 2);
+    assert_eq!(splash.seat(), 2);
     assert!(splash.on_sea);
     assert_eq!(
         splash.strength,
@@ -407,7 +428,7 @@ fn someone_going_in_splashes() {
         "standing still, the least of a splash"
     );
     assert!(
-        (sea_planner::LEAST_SPLASH_RISE..=sea_planner::MOST_SPLASH_RISE).contains(&splash.rise)
+        (sea_planner::LEAST_SPLASH_RISE..=sea_planner::MOST_SPLASH_RISE).contains(&rise(&splash))
     );
 }
 
@@ -426,7 +447,7 @@ fn a_landing_kicks_up_dust_and_a_breaking_railing_splinters() {
     let mut cues = Vec::new();
     planner.plan(&before, &after, &[landed, broke], &mut cues);
     let dust = of(&cues, Kind::Dust).pop().expect("dust");
-    assert_eq!(dust.seat, 3);
+    assert_eq!(dust.seat(), 3);
     assert_eq!(dust.strength, 6.0, "as hard as the drop cost");
     assert!(!dust.on_sea);
     let splinters = of(&cues, Kind::Splinters).pop().expect("splinters");
@@ -566,8 +587,8 @@ fn while_she_is_whole_everything_is_on_the_whole_ship() {
         ));
     }
 
-    let mut cue = FxCue::new(Kind::Splash, 1, Vec3::new(70.0, 0.0, 0.0));
-    cue.seat = 2;
+    let splash = What::Splash { seat: 2, rise: 0.0 };
+    let mut cue = FxCue::new(splash, 1, Vec3::new(70.0, 0.0, 0.0));
     cue.on = 1;
     assert_eq!(
         fx_pieces::of(&cue, &pose, &schedule, None),
@@ -623,21 +644,24 @@ fn a_cue_plays_on_the_piece_it_names_its_seats_or_its_points() {
         Arc::new(entry)
     };
     let seats = vec![seat(0, aft), seat(1, fore)];
-    let bow = FxCue::new(Kind::Spray, 1, Vec3::new(70.0, 0.0, 0.0));
+    let bow = FxCue::new(What::Spray { rise: 0.0 }, 1, Vec3::new(70.0, 0.0, 0.0));
     assert_eq!(
         fx_pieces::of(&bow, &pose, &schedule, Some(&seats)),
         fore,
         "by its point"
     );
-    let mut splash = FxCue::new(Kind::Splash, 1, Vec3::new(70.0, 0.0, 0.0));
-    splash.seat = 0;
+    let splash = FxCue::new(
+        What::Splash { seat: 0, rise: 0.0 },
+        1,
+        Vec3::new(70.0, 0.0, 0.0),
+    );
     assert_eq!(
         fx_pieces::of(&splash, &pose, &schedule, Some(&seats)),
         aft,
         "by its seat's piece"
     );
-    let mut named = FxCue::new(Kind::Wash, 1, Vec3::new(-70.0, 0.0, 0.0));
-    named.seat = 0;
+    let thrown = What::Splash { seat: 0, rise: 0.0 };
+    let mut named = FxCue::new(thrown, 1, Vec3::new(-70.0, 0.0, 0.0));
     named.on = fore;
     assert_eq!(
         fx_pieces::of(&named, &pose, &schedule, Some(&seats)),
@@ -810,7 +834,7 @@ fn the_sea_comes_in_through_the_gash_on_each_piece() {
         planner.breach(tick - 1, tick, &now, &mut cues);
         for cue in &cues {
             if cue.what == Kind::Jet || cue.what == Kind::Boil {
-                let opening = &damage.openings[cue.source as usize];
+                let opening = &damage.openings[source(cue)];
                 assert_eq!(
                     cue.on,
                     fx_pieces::along(&now.standing, &schedule, opening.centre.x),
@@ -876,7 +900,7 @@ fn the_strike_throws_white_water_along_her_waterline() {
     let side = schedule.hit().unwrap().side as f64;
     for sheet in &sheets {
         assert!(
-            (gash::LEAST_RISE * gash::DEEP_SHARE * 0.85..=gash::MOST_RISE).contains(&sheet.rise),
+            (gash::LEAST_RISE * gash::DEEP_SHARE * 0.85..=gash::MOST_RISE).contains(&rise(sheet)),
             "{}",
             sheet.describe()
         );
@@ -972,9 +996,7 @@ fn the_sea_jets_in_through_the_gash_then_boils_up() {
         for cue in &cues {
             assert!((0.0..=1.0).contains(&cue.strength), "{}", cue.describe());
             if cue.what == Kind::Jet || cue.what == Kind::Boil {
-                let opened = config
-                    .ship
-                    .opened_place(&damage.openings[cue.source as usize]);
+                let opened = config.ship.opened_place(&damage.openings[source(cue)]);
                 for y in [cue.position.y, cue.end.y] {
                     assert!(
                         y >= opened.x - 1e-9 && y <= opened.y + 1e-9,
@@ -987,7 +1009,7 @@ fn the_sea_jets_in_through_the_gash_then_boils_up() {
             if cue.what == Kind::Jet {
                 first_jet = if first_jet < 0 { tick } else { first_jet };
                 last_jet = tick;
-                assert!(cue.rise >= gash::JET_LEAST, "thrown across the room");
+                assert!(rise(cue) >= gash::JET_LEAST, "thrown across the room");
                 assert!((gash::LEAST_JET..=gash::MOST_JET).contains(&cue.radius));
                 assert_eq!(
                     cue.toward.z,

@@ -1,13 +1,6 @@
-//! One funnel's fall as a match plays it (§5b.1, SH31): the physics lets it go (SinkTimeline's
-//! FunnelFalling) and the schedule places it on the match's ticks — its creak from when it is
-//! warned, its fall from when its stays let it go, until it lands a fall's time later along
-//! Along, the world's down as it stood in her deck's plane. It lands across a strip: from its
-//! foot along that way as long as it stands tall, as wide as it is. What the strip lands on — a
-//! roof too light to take it, the railings it crosses — is Surfaces' to say (LandsOn, Crosses,
-//! D13); a body in it on its landing tick is knocked down, a rule (Hazards, D12). Match data
-//! like the timeline it is read from, never in a snapshot (D5). Ship-local metres (D6).
-//!
-//! Ported from the C# `FunnelFall.cs`.
+//! One funnel's fall as a match plays it: the physics lets it go (SinkTimeline's FunnelFalling)
+//! and the schedule places its creak, fall and landing on the match's ticks. It lands across a
+//! strip as long as it stood tall; match data, never in a snapshot. Ship-local metres.
 
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
@@ -17,7 +10,8 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// One funnel's fall as a match plays it (§5b.1, SH31): the physics lets it go (SinkTimeline's FunnelFalling) and the schedule places it on the match's ticks — its creak from when it is warned, its fall from when its stays let it go, until it lands a fall's time later along Along, the world's down as it stood in her deck's plane. It lands across a strip: from its foot along that way as long as it stands tall, as wide as it is. What the strip lands on — a roof too light to take it, the railings it crosses — is Surfaces' to say (LandsOn, Crosses, D13); a body in it on its landing tick is knocked down, a rule (Hazards, D12). Match data like the timeline it is read from, never in a snapshot (D5). Ship-local metres (D6).
+/// One funnel's fall on the match's ticks: its creak from its warning, its fall from when its
+/// stays let go, landing a fall's time later across a strip as long as it stood tall.
 #[derive(Clone, Debug)]
 pub struct FunnelFall {
     pub fitting: ShipFitting,

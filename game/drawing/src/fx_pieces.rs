@@ -64,7 +64,7 @@ pub fn cut(area: Rect2, stretch: Vec2) -> Option<Rect2> {
 }
 
 /// The whole of her plane, for a pose that has her whole.
-pub fn everywhere() -> Vec2 {
+pub(crate) fn everywhere() -> Vec2 {
     Vec2::new(f64::NEG_INFINITY, f64::INFINITY)
 }
 
@@ -85,8 +85,8 @@ pub fn of(
         return cue.on;
     }
 
-    if cue.seat >= 0 {
-        if let Some(entry) = seats.and_then(|seats| MatchState::entry_of(seats, cue.seat)) {
+    if cue.seat() >= 0 {
+        if let Some(entry) = seats.and_then(|seats| MatchState::entry_of(seats, cue.seat())) {
             if let Some(SnapValue::Int(piece)) = entry.get("piece") {
                 return *piece;
             }

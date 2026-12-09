@@ -1,11 +1,7 @@
 // Skinned depth-only pass for one shadow cascade.
 
-struct Instance {
-    model: mat4x4<f32>,
-    normal: mat4x4<f32>,
-};
+#import instances
 @group(0) @binding(0) var<uniform> light_vp: mat4x4<f32>;
-@group(0) @binding(1) var<storage, read> instances: array<Instance>;
 @group(1) @binding(0) var<storage, read> palette: array<mat4x4<f32>>;
 
 @vertex

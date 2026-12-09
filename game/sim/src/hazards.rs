@@ -1,58 +1,6 @@
-//! The hazards with state (SH10, §6): the ship's loose cargo, and the damage its railings take.
-//! Rules, never physics bodies (D1); their state is MatchState's and in the snapshot (D5). A
-//! crate is an upright circle on the deck, as a body is (D8). It holds while the deck is no
-//! steeper than its own grip angle; past it, the world's gravity turned by the pose pulls it
-//! downhill against its friction — the slope rule bodies follow. It meets walls, blockers,
-//! railings and the other crates through Surfaces (D6), and falls off an open edge or down a
-//! stair opening. Falling into the sea, it is lost once the water stands crate_lift_depth over
-//! its underside; standing, the water lifts it off its floor there, and it floats on its cell's
-//! water crate_draft deep, never under its floor, rising with it — a blocker still, as it
-//! stood, and its lid a surface a body may stand on, carried by nothing — until its top meets
-//! the ceiling over it or, with none, until the water over its floor is crate_adrift_depth deep
-//! and the sea sweeps it away: lost. As she heels and trims her water runs to her low side and
-//! carries it there, whatever its height in her: crate_float_pull of the deck-plane pull of
-//! gravity, with no grip angle to hold it and none on an even keel, into her walls, blockers
-//! and the other crates as a sliding crate meets them — and off an open edge or through a
-//! broken span into the sea, lost. Its planar speed keeps crate_float_drag of itself a tick,
-//! against a standing crate's friction — of itself over the water's, where the water moves
-//! (Currents, #616): afloat, it drifts with the current. The water falling back under
-//! crate_lift_depth over its floor sets it down there again. Running into a brawler at
-//! crate_impact_speed or more, it staggers it and knocks it back through a hit-stop, as a shove
-//! does (D12), and keeps going, slowed; slower, it pushes it. Either way the two part with the
-//! closing speed by their masses. A shove sends a crate at its knockback weighed by the two
-//! masses, never faster than the shove's own. Two crates meeting part the same way, by their
-//! masses — with crate_restitution of the speed they met at from crate_impact_speed, together
-//! below it — the one running into the other handing on its shover; and a staggered body
-//! slamming into a crate at crate_impact_speed or more sends it off so (Slams). A body on its
-//! feet leans on a crate as on a wall: a laden crate does not give to a walk. Furniture is a
-//! crate of a kind of its own (PropKind): its own draft is both the water that lifts it and how
-//! deep it rides — a table stands in the water until it nearly covers its top; floating aboard,
-//! it comes down afloat as it falls into the water and rides pressed under the ceiling, lost
-//! only to the open sea; a body moving into a piece that gives way pushes it before it (Gives);
-//! a harmless piece only ever pushes a body it runs into, and damages no railing. Every prop of
-//! hers is stepped as a crate is (#273) while it lies loose — not hung on a railing nor held —
-//! but only a solid one (PropKind) holds bodies back, stands a lid, takes a shove, runs into a
-//! body or damages a railing: bodies walk through any other. A prop hung on a span the sinking
-//! fails, the match breaks or a collapse takes is lost with it. A crate at rest — standing
-//! still on her own floor, clear of everything, since the last tick it was stepped — is passed
-//! over, as stepping it would leave it as it is, until anything runs into it, the deck tilts
-//! past its grip, the water reaches it, her shape changes (Surfaces.Shapes) or a door's leaf
-//! slides by it (DoorLeaves): a saloon of furniture costs a tick only what moves in it, however
-//! her doors shut elsewhere. What rests is never the match's state: stepped, it would come out
-//! the same. A vault damages the span it goes over by vault_damage, and a crate crossing one at
-//! railing_break_speed or more by crate_damage; a span with no hits left is broken, gone from
-//! Surfaces like a failed one, and holds nothing. A funnel falling (SH31) knocks down every
-//! body in the strip it lands across on the tick it lands (FunnelFall, from the pose): sent out
-//! of it to the side its centre is on at struck_knockback, staggered struck_stagger and held
-//! through a hit-stop, as a crate's impact is (D12) — no brace takes anything off it. What it
-//! lands on and the railings it breaks are the pose's (SinkSchedule.PlaceFalls). MatchSim steps
-//! the crates once a tick, after the bodies have moved, landed and thawed and before the shoves
-//! (§4); a funnel lands first. Once she has broken (SH33) there are hazards per piece of her
-//! (Pieces): each the crates over its stretch, the bodies on it and its railings, numbered
-//! among its own — a span's hits are hers. The Godot game hands its contact passes and its rest
-//! test to its extension where that is loaded; the GDScript they replace is the one path here.
-//!
-//! Ported from the C# `Hazards.cs`.
+//! The hazards with state: the ship's loose cargo and furniture, and the damage her railings take.
+//! Rules, never physics bodies; their state is MatchState's and in the snapshot. A crate at rest
+//! is passed over until something reaches it: stepped, it would come out the same.
 
 use crate::body_hold::BodyHold;
 use crate::brawl_rules::BrawlRules;
@@ -108,7 +56,7 @@ impl Turn {
     }
 }
 
-/// The hazards with state (SH10, §6): the ship's loose cargo, and the damage its railings take. Rules, never physics bodies (D1); their state is MatchState's and in the snapshot (D5). A crate is an upright circle on the deck, as a body is (D8). It holds while the deck is no steeper than its own grip angle; past it, the world's gravity turned by the pose pulls it downhill against its friction — the slope rule bodies follow. It meets walls, blockers, railings and the other crates through Surfaces (D6), and falls off an open edge or down a stair opening. Falling into the sea, it is lost once the water stands crate_lift_depth over its underside; standing, the water lifts it off its floor there, and it floats on its cell's water crate_draft deep, never under its floor, rising with it — a blocker still, as it stood, and its lid a surface a body may stand on, carried by nothing — until its top meets the ceiling over it or, with none, until the water over its floor is crate_adrift_depth deep and the sea sweeps it away: lost. As she heels and trims her water runs to her low side and carries it there, whatever its height in her: crate_float_pull of the deck-plane pull of gravity, with no grip angle to hold it and none on an even keel, into her walls, blockers and the other crates as a sliding crate meets them — and off an open edge or through a broken span into the sea, lost. Its planar speed keeps crate_float_drag of itself a tick, against a standing crate's friction — of itself over the water's, where the water moves (Currents, #616): afloat, it drifts with the current. The water falling back under crate_lift_depth over its floor sets it down there again. Running into a brawler at crate_impact_speed or more, it staggers it and knocks it back through a hit-stop, as a shove does (D12), and keeps going, slowed; slower, it pushes it. Either way the two part with the closing speed by their masses. A shove sends a crate at its knockback weighed by the two masses, never faster than the shove's own. Two crates meeting part the same way, by their masses — with crate_restitution of the speed they met at from crate_impact_speed, together below it — the one running into the other handing on its shover; and a staggered body slamming into a crate at crate_impact_speed or more sends it off so (Slams). A body on its feet leans on a crate as on a wall: a laden crate does not give to a walk. Furniture is a crate of a kind of its own (PropKind): its own draft is both the water that lifts it and how deep it rides — a table stands in the water until it nearly covers its top; floating aboard, it comes down afloat as it falls into the water and rides pressed under the ceiling, lost only to the open sea; a body moving into a piece that gives way pushes it before it (Gives); a harmless piece only ever pushes a body it runs into, and damages no railing. Every prop of hers is stepped as a crate is (#273) while it lies loose — not hung on a railing nor held — but only a solid one (PropKind) holds bodies back, stands a lid, takes a shove, runs into a body or damages a railing: bodies walk through any other. A prop hung on a span the sinking fails, the match breaks or a collapse takes is lost with it. A crate at rest — standing still on her own floor, clear of everything, since the last tick it was stepped — is passed over, as stepping it would leave it as it is, until anything runs into it, the deck tilts past its grip, the water reaches it, her shape changes (Surfaces.Shapes) or a door's leaf slides by it (DoorLeaves): a saloon of furniture costs a tick only what moves in it, however her doors shut elsewhere. What rests is never the match's state: stepped, it would come out the same. A vault damages the span it goes over by vault_damage, and a crate crossing one at railing_break_speed or more by crate_damage; a span with no hits left is broken, gone from Surfaces like a failed one, and holds nothing. A funnel falling (SH31) knocks down every body in the strip it lands across on the tick it lands (FunnelFall, from the pose): sent out of it to the side its centre is on at struck_knockback, staggered struck_stagger and held through a hit-stop, as a crate's impact is (D12) — no brace takes anything off it. What it lands on and the railings it breaks are the pose's (SinkSchedule.PlaceFalls). MatchSim steps the crates once a tick, after the bodies have moved, landed and thawed and before the shoves (§4); a funnel lands first. Once she has broken (SH33) there are hazards per piece of her (Pieces): each the crates over its stretch, the bodies on it and its railings, numbered among its own — a span's hits are hers. The Godot game hands its contact passes and its rest test to its extension where that is loaded; the GDScript they replace is the one path here.
+/// The loose cargo of one piece of her, and the damage its railings take.
 pub struct Hazards {
     /// For tests: every crate stepped every tick, none passed over at rest — what proves that passing over changes nothing. One hazards' own here, where the Godot game keeps one switch for all of them: the sim has no static state, and a match hands its own to each piece's hazards (MatchSim.NeverRest).
     pub never_rest: bool,
@@ -141,7 +89,8 @@ pub struct Hazards {
     shapes: i32,
     /// Per door of her, how far shut it stood when last asked (ByMovedDoors).
     doors_shut: Vec<f64>,
-    /// The lists a step fills at every tick, kept from tick to tick: the crates loose over this piece and those hung on a span gone (Stirring), the crates it steps and a copy of them to stir near, the crates at rest one may reach (StirNear), and the contacts a crate meets (Blockers, Railings, Touches). Nothing keeps one past the step, and none is filled again while it is read.
+    /// The lists a step fills at every tick, kept from tick to tick to spare allocations: nothing
+    /// keeps one past the step, and none is filled again while it is read.
     loose: Vec<i32>,
     unhung: Vec<i32>,
     stepped: Vec<i32>,
@@ -245,7 +194,8 @@ impl Hazards {
         }
     }
 
-    /// One tick of the cargo, in a state, under a pose — the whole ship's — and before it, every funnel landing; a prop hung on a span gone by now goes with it. Once the match stands on any face but its decks (Faces), the piece has rolled past where cargo stays stowed: what is still aboard and not held breaks loose into the sea.
+    /// One tick of the cargo under a pose, every funnel landing first. Once the match stands on
+    /// any face but her decks, what is still aboard and not held breaks loose into the sea.
     pub fn step(
         &mut self,
         state: &mut MatchState,
@@ -254,7 +204,7 @@ impl Hazards {
         events: &mut Vec<SimEvent>,
     ) {
         let here = pose.of_piece(self.piece);
-        // A funnel's strip lies on her decks: off them (SH32) its landing strikes nobody, and
+        // A funnel's strip lies on her decks: off them its landing strikes nobody, and
         // the bodies' points are in another frame's.
         if state.up[self.piece as usize] == Up::Deck as i32 {
             self.strike(state, &here, tick, events);
@@ -358,7 +308,9 @@ impl Hazards {
         self.settle(state, crates);
     }
 
-    /// The crates this tick steps, in their order, of a state's under a pose — the whole ship's: every one loose over this piece into loose, those of them at rest left out (Turn); every one hung on a span gone by now — or all, rolled — into unhung. A crate rests while it stands still where it came to rest and on the same floor (Settle), the deck no steeper than its grip and the water short of lifting it — as it surely is while the water of the cell it rests in stands lower than its lift over its underside, and lower than that cell's ceiling, past which ShipPose.WaterHeight reads a higher cell's, by DryMargin; where it may not, as WaterHeight tells. A pose keeping no cells reads the sea everywhere, as WaterHeight does: no cell is looked for in it, nor kept for the poses after. (C#'s `Stirring`, its list filled into crates.)
+    /// The crates this tick steps, in order: those loose over this piece, not at rest, into `loose`;
+    /// those hung on a span gone (all, rolled) into `unhung`. A crate rests while it stands still
+    /// on the same floor, the deck within its grip and the water short of lifting it.
     fn stirring_into(
         &mut self,
         state: &MatchState,
@@ -605,7 +557,8 @@ impl Hazards {
         crates.insert(at, other);
     }
 
-    /// Wakes every crate at rest — of any kind — that a crate's circle may reach where it stands now, among a state's, if it is solid: one a crate has moved into is stepped in its turn, in index order, whichever of the two is to move out of the other. Another kind meets no crate at rest that would move for it.
+    /// Wakes every crate at rest a solid crate's circle may reach where it stands now; one it has
+    /// moved into is stepped in its turn, in index order.
     fn stir_near(&mut self, state: &MatchState, crates: &mut Vec<i32>, crate_: i32) {
         let prop = crate_ as usize;
         if self.solid[prop] == 0 {
@@ -702,7 +655,8 @@ impl Hazards {
         }
     }
 
-    /// The solid props still on board — over this piece, as of this tick's step — as a shove may land on them, numbered from first: crate n is candidate first + n. Only those within reach of the edge of a body's circle about one of the origins — beyond it no shove from there lands (ShoveResolver.Lands).
+    /// The solid props on board over this piece as a shove may land on them, crate n being
+    /// candidate first + n: only those within reach of a body's circle about one of the origins.
     pub fn candidates(
         &self,
         state: &MatchState,
@@ -761,10 +715,8 @@ impl Hazards {
         let crate_ = &mut state.props[(hit.target - first) as usize];
         let mass = self.props[crate_.prop as usize].mass;
 
-        // Worked as Godot's 32-bit vectors work it, each product and the quotient a float
-        // of floats: the shove's speed times the body's mass over the crate's, in that
-        // order, rounds a bit apart from the doubles' for some shoves, and a crate's speed
-        // is held to the bit (test_furniture: a laden crate is sent to the bit).
+        // Worked in Godot's 32-bit floats: the doubles' product rounds a bit apart for some
+        // shoves, and a crate's speed is held to the bit (test_furniture).
         let mut sent = (hit.direction * SimMath::round_to_single(speed)).held();
         if mass > self.rules.body_mass {
             sent = (sent * SimMath::round_to_single(self.rules.body_mass)).held();
@@ -805,8 +757,9 @@ impl Hazards {
         true
     }
 
-    /// Whether a player slams into the crate a contact is with — off its feet, staggered, as no walker is, and meeting it at crate_impact_speed or more: the two then part along the contact by their masses with crate_restitution of the speed they met at, as a crate running into a body does, and the crate is credited to the shove that sent the body, within credit_window. Movement holds a body that does not, as a wall would, or is pushed by it (Gives); a body frozen in a hit-stop never does.
-    /// C# takes the player; here its seat in the state, whose props it changes too.
+    /// Whether a staggered player slams into the crate a contact is with at crate_impact_speed or
+    /// more: the two then part by their masses, and the crate is credited to the shove that sent
+    /// the body. A body frozen in a hit-stop never does.
     pub fn slams(
         &self,
         state: &mut MatchState,
@@ -844,8 +797,8 @@ impl Hazards {
         true
     }
 
-    /// Whether a player, not slamming into the crate a contact is with, pushes it before it — a piece of furniture that gives way (PropKind.GivesWay), the body not held in a hit-stop: out of it, the two then share the speed into it by their masses, the crate going on at least at that speed and the body no faster. Movement holds a body against any other, as a wall would.
-    /// C# takes the player; here its seat in the state, whose props it changes too.
+    /// Whether a player pushes the crate a contact is with before it: a piece of furniture that
+    /// gives way, the body not in a hit-stop. The two share the speed into it by their masses.
     pub fn gives(&self, state: &mut MatchState, seat: i32, contact: &surfaces::Contact) -> bool {
         let MatchState { seats, props, .. } = state;
         let player = &mut seats[seat as usize];
@@ -915,7 +868,8 @@ impl Hazards {
         }
     }
 
-    /// Integration, then contacts — blockers, walls, deck edges and the other crates, then railings — crate by crate, pass after pass until nothing moves, the tick cut into steps so that no crate crosses more than its radius in one, as bodies' moves are (Movement.Move). A crate at rest another runs into joins them (Wake). Keeps each crate's underside height before it moved, and its middle (feet_before, came_from). (C#'s `Move`.)
+    /// Integration, then contacts, crate by crate, pass after pass until nothing moves, the tick
+    /// cut so no crate crosses more than its radius in a step. A crate at rest run into joins them.
     fn move_crates(
         &mut self,
         state: &mut MatchState,
@@ -1028,7 +982,8 @@ impl Hazards {
         !contacts.is_empty()
     }
 
-    /// Moves a crate out of another, the crate a contact is with, and parts the two along it by their masses: with crate_restitution of the speed they met at from crate_impact_speed, going on together below it. At an impact the one that ran into the other — the faster of the two toward it — hands on its shover, within credit_window.
+    /// Moves a crate out of another and parts the two by their masses, with crate_restitution of
+    /// their speed from crate_impact_speed; the faster hands on its shover within credit_window.
     fn knock(
         &self,
         state: &mut MatchState,
@@ -1158,7 +1113,8 @@ impl Hazards {
         }
     }
 
-    /// Every crate against every body on board its circle and height overlap, crate by crate and seat by seat — a body standing on a crate's lid is not in its way, and a crate never comes down on a swimmer: it is lost or afloat as it reaches the water. The crates are crates, this tick's, and those at rest a body stands within reach of — none other could meet one — and a crate at rest a body meets joins crates (Wake).
+    /// Every crate against every body whose circle and height it overlaps. A body on a crate's lid
+    /// is not in its way, and a crate never comes down on a swimmer. A crate at rest met joins.
     fn run_into_bodies(
         &mut self,
         state: &mut MatchState,
@@ -1346,7 +1302,9 @@ impl Hazards {
         low
     }
 
-    /// A crate and a player, an overlap into each other along a normal (from the crate to the body), part by their masses. Closing at crate_impact_speed or more, a crate not harmless staggers the body and the two part with crate_restitution of the closing speed — the body sent away at crate_knockback at the least, held through a hit-stop, a front brace taking crate_brace_reduction off that; slower, or harmless, it pushes the body and they go on together. A hit credits the crate, and through it the seat that shoved it within credit_window — else the seat its own hit within credit_window credited; a push does the same only over no other credit within credit_window — a crate drifting into a body a seat has just shoved takes nothing from that seat.
+    /// A crate and a player overlapping along a normal (crate to body) part by their masses: at
+    /// crate_impact_speed or more a solid crate staggers the body, slower it pushes it. A hit
+    /// credits the seat that shoved the crate within credit_window.
     fn collide(
         &self,
         crate_: &mut PropState,
@@ -1361,10 +1319,8 @@ impl Hazards {
         let apart = Vec3::new(normal.x, 0.0, normal.y) * overlap;
         player.pos = player.pos + (apart * (mass / total));
 
-        // Held as a Godot Vector3 holds it: a body leaning on a laden crate at rest presses
-        // it back a few billionths of a metre a tick, which a 32-bit point never takes and
-        // a double adds up — the crate crept a tenth of a micron a second under a walker
-        // (test_cargo_momentum: a walk does not move a laden crate).
+        // Held as a Godot Vector3 holds it: a body leaning on a laden crate presses it back a few
+        // billionths of a metre a tick, which doubles add up into a creep (test_cargo_momentum).
         crate_.pos = (crate_.pos - (apart * (self.rules.body_mass / total))).held();
         let moving = if player.is_frozen() {
             player.held_vel
@@ -1511,7 +1467,9 @@ impl Hazards {
         self.lose(state, &lost, tick, events);
     }
 
-    /// Floats a crate on its cell's water under a pose: its underside its ride under the water over its x/z (PropKind.Ride), never under the floor beneath it. Set down on that floor once the water over it is crate_aground_slack short of lifting it. True when it is lost: its top at the ceiling over it — for one that floats aboard, never: pressed under it — or, with none, the water over its floor crate_adrift_depth deep — or nothing under it at all.
+    /// Floats a crate on its cell's water under a pose, never under its floor, setting it down when
+    /// the water falls crate_aground_slack short. True when it is lost: at the ceiling, adrift, or
+    /// with nothing under it.
     fn float(&self, crate_: &mut PropState, pose: &ShipPose) -> bool {
         let prop = &self.props[crate_.prop as usize];
         let kind = &self.kinds[crate_.prop as usize];

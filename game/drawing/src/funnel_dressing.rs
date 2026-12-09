@@ -15,18 +15,18 @@ use sim::ship_blocker::ShipBlocker;
 use sim::vec3::Vec3;
 
 /// How far proud of her side her rim stands, and how deep under her top it is.
-pub const RIM_OUT: f32 = 0.04;
-pub const RIM_DEEP: f32 = 0.12;
+pub(crate) const RIM_OUT: f32 = 0.04;
+pub(crate) const RIM_DEEP: f32 = 0.12;
 
 /// A pipe's radius, and how far its axis stands out of her side.
 pub const PIPE: f32 = 0.06;
-pub const PIPE_OUT: f32 = 0.16;
-pub const WHISTLE_AT: f32 = 0.7;
-pub const WASTE_RISE: f32 = 0.5;
-pub const CLAMP_SPACING: f32 = 2.5;
+pub(crate) const PIPE_OUT: f32 = 0.16;
+pub(crate) const WHISTLE_AT: f32 = 0.7;
+pub(crate) const WASTE_RISE: f32 = 0.5;
+pub(crate) const CLAMP_SPACING: f32 = 2.5;
 
 /// A funnel this round or more has her fittings at twice the size.
-pub const BIG_FROM: f64 = 3.3;
+pub(crate) const BIG_FROM: f64 = 3.3;
 
 const PIPE_SIDES: usize = 10;
 

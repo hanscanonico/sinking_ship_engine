@@ -1,9 +1,5 @@
-//! How a sinking came out (§5b.4): labels read off a finished timeline — one sinking can carry
-//! several — and nothing else. A label drives nothing: no rule, no bot and no scene asks one
-//! (D7, D13); the tools print them and the census counts them (R24). Her leans are read as
-//! SinkSchedule reads them (LeansOf), at the states the timeline kept.
-//!
-//! Ported from the C# `Sinking/OutcomeClassifier.cs`.
+//! How a sinking came out: labels read off a finished timeline, possibly several. A label
+//! drives nothing (no rule, bot or scene asks one); the tools print them, the census counts them.
 
 use crate::basis::Basis;
 use crate::sim_math::SimMath;
@@ -12,22 +8,36 @@ use crate::sinking::sink_timeline::{EventKind, SinkTimeline, TimelineEnd};
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Afloat: the water stopped, or the cap came, with her afloat (survives) — or AfloatUpsideDown, past her beam ends and held up by the air she trapped, which is still leaking (§5b.1: she counts as gone only once it has leaked and she is under; a match draws such a hit again). Gone, she founders ByTheHead or ByTheStern as the trim she goes with is the larger lean, or OntoHerSide as the list is; Capsized: she rolled past her beam ends on the way. Stood further on end than OnEndDeg of trim she has no list to speak of — the lurch rule's reading (§5b.4) — so a roll then is neither a list nor a capsize, and she goes by an end. HeavyList: listed HeavyListDeg or more for HeavyListSeconds together while afloat. Fast: gone within FastSeconds of physics. PortBoatsUseless, StarboardBoatsUseless: that side's lifeboats past their list limit. LightsOut: her generator stopped for good — flooded, or tilted past its limits and never back — before she was gone, leaving her at most her emergency power; FunnelFell: a funnel came down before she was gone (SH31). Aground: at rest on the bottom with part of her dry (SH32) — a coast's wreck, which a match plays. BrokeInTwo, BrokeInThree: her hull parted at its weak spots into so many pieces (SH33); every other label is read off the piece she was before she broke and, after, her aftmost piece.
+/// How a sinking came out; several can hold at once. After a break every label but BrokeIn*
+/// is read off the piece she was before it and then her aftmost piece.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Outcome {
     #[default]
+    /// The water stopped, or the cap came, with her afloat: she survives.
     Afloat = 0,
+    /// Gone, trimmed by the head more than she listed.
     ByTheHead = 1,
+    /// Gone, trimmed by the stern more than she listed.
     ByTheStern = 2,
+    /// Gone, listed more than she trimmed.
     OntoHerSide = 3,
+    /// Rolled past her beam ends on the way down; never while stood past `ON_END_DEG` of trim.
     Capsized = 4,
+    /// Listed `HEAVY_LIST_DEG` or more for `HEAVY_LIST_SECONDS` together while afloat.
     HeavyList = 5,
+    /// Gone within `FAST_SECONDS` of physics.
     Fast = 6,
+    /// The port lifeboats past their list limit.
     PortBoatsUseless = 7,
+    /// The starboard lifeboats past their list limit.
     StarboardBoatsUseless = 8,
+    /// Past her beam ends, held up by trapped air still leaking; a match draws such a hit again.
     AfloatUpsideDown = 9,
+    /// Her generator stopped for good (flooded, or tilted past its limits) before she was gone.
     LightsOut = 10,
+    /// A funnel came down before she was gone.
     FunnelFell = 11,
+    /// At rest on the bottom with part of her dry: a coast's wreck, which a match plays.
     Aground = 12,
     BrokeInTwo = 13,
     BrokeInThree = 14,
@@ -60,14 +70,15 @@ impl Outcome {
     }
 }
 
-/// How a sinking came out (§5b.4): labels read off a finished timeline — one sinking can carry several — and nothing else. A label drives nothing: no rule, no bot and no scene asks one (D7, D13); the tools print them and the census counts them (R24). Her leans are read as SinkSchedule reads them (LeansOf), at the states the timeline kept.
+/// How a sinking came out: labels read off a finished timeline. A label drives nothing; the
+/// tools print them and the census counts them.
 pub struct OutcomeClassifier;
 
 impl OutcomeClassifier {
     /// How many labels there are.
     pub const OUTCOME_COUNT: i32 = 15;
 
-    /// The census's own marks (§5b.4's table, est.): a heavy list, and a fast sinking.
+    /// The census's own marks (est.): a heavy list, and a fast sinking.
     pub const HEAVY_LIST_DEG: f64 = 15.0;
 
     pub const HEAVY_LIST_SECONDS: f64 = 300.0;

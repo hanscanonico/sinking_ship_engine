@@ -23,10 +23,10 @@ pub const DADO_HEIGHT: f64 = 0.95;
 pub const REACH: f64 = 0.12;
 
 /// The headroom of a room no deck covers, in metres.
-pub const OPEN_HEAD: f64 = 4.0;
+pub(crate) const OPEN_HEAD: f64 = 4.0;
 
 /// A deck lower than this over a room's floor is no deckhead of it.
-pub const LEAST_HEAD: f64 = 1.0;
+pub(crate) const LEAST_HEAD: f64 = 1.0;
 
 /// The ship's own cabin finish: cream matchboard over a dark panelled dado, on boards.
 pub const CABIN: Lining = Lining::new(
@@ -138,7 +138,7 @@ impl RoomLining {
     }
 
     /// The lining of one of her rooms, in the cell over the middle of its floor.
-    pub fn of_room(&self, room: usize, cells: &CellMap) -> Lining {
+    pub(crate) fn of_room(&self, room: usize, cells: &CellMap) -> Lining {
         let of = &self.layout.rooms[room];
         let middle: Vec2 = of.area.get_center();
         let cell = cells.cell_at(Vec3::new(middle.x, of.floor_height + 1.0, middle.y));
@@ -152,14 +152,14 @@ impl RoomLining {
 
     /// The height of the dado rail of the room a point stands in, in her space; NaN where it
     /// has no dado.
-    pub fn dado_at(&mut self, ship_point: Vec3, cell: CellKind) -> f64 {
+    pub(crate) fn dado_at(&mut self, ship_point: Vec3, cell: CellKind) -> f64 {
         let room = self.room_at(ship_point);
         self.dado_in(room, cell)
     }
 
     /// The height of the dado rail of one of her rooms (RoomAt) in a cell of a kind, in her
     /// space; NaN where it has none, or for -1, no room.
-    pub fn dado_in(&mut self, room: i32, cell: CellKind) -> f64 {
+    pub(crate) fn dado_in(&mut self, room: i32, cell: CellKind) -> f64 {
         if room == -1 || self.in_room(room, cell).dado.is_none() {
             return f64::NAN;
         }
@@ -253,7 +253,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
 }
 
 /// A cell's own lining, for a face in no room: by what her structure says the cell is.
-pub fn of_cell(cell: CellKind) -> Lining {
+pub(crate) fn of_cell(cell: CellKind) -> Lining {
     match cell {
         CellKind::Accommodation => CABIN,
         CellKind::Machinery => MACHINERY,

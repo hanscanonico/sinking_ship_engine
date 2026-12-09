@@ -1,8 +1,6 @@
-//! How a match's seats are asked for their frames and shown each snapshot: one after another
-//! (`InOrder`), or side by side on a host's workers. A seat's source owns its whole world
-//! (docs/sim-architecture.md: one world per bot), so seats asked side by side answer as they
-//! would one after another, and their frames are gathered by seat, never by who finished first:
-//! a match plays the same on 1 thread or 20. Not a C# file: the C# sim asked its seats in turn.
+//! How a match's seats are asked for their frames: one after another (`InOrder`) or side by
+//! side on a host's workers. Each seat's source owns its world and frames are gathered by seat,
+//! so a match plays the same on 1 thread or 20.
 
 use crate::input_frame::InputFrame;
 use crate::input_source::InputSource;

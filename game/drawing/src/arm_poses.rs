@@ -17,59 +17,59 @@ use std::f32::consts::PI;
 
 /// The share of its size the arms are drawn at, about the eye: a picture the same as at full
 /// size, but no part of them further from the eye than a body's radius.
-pub const SQUASH: f32 = 0.55;
+pub(crate) const SQUASH: f32 = 0.55;
 
 /// How far under the sea's face a swimmer's hands reach forward, in metres.
-pub const UNDER_FACE: f32 = 0.22;
+pub(crate) const UNDER_FACE: f32 = 0.22;
 
 /// The most the arms are ever drawn at, a share of their size.
-pub const LARGEST: f32 = 5.0;
+pub(crate) const LARGEST: f32 = 5.0;
 
 /// Where the middle of the shoulders is held: under the eye and a little ahead of it.
 pub const SHOULDERS: Vec3 = Vec3::new(0.0, -0.26, 0.05);
 
 /// How far either shoulder is from their middle, and an arm's two bones.
-pub const SHOULDER_HALF: f32 = 0.19;
+pub(crate) const SHOULDER_HALF: f32 = 0.19;
 pub const UPPER_ARM: f32 = 0.29;
 pub const FOREARM: f32 = 0.26;
 
 /// The way the left elbow hangs from its shoulder: straight down, a little out; the right's is
 /// its mirror.
-pub const LEFT_ELBOW: Vec3 = Vec3::new(-0.08, -1.0, -0.05);
+pub(crate) const LEFT_ELBOW: Vec3 = Vec3::new(-0.08, -1.0, -0.05);
 
 /// Seconds a breaststroke takes, and a tread.
-pub const STROKE_SECONDS: f32 = 1.3;
-pub const TREAD_SECONDS: f32 = 2.2;
+pub(crate) const STROKE_SECONDS: f32 = 1.3;
+pub(crate) const TREAD_SECONDS: f32 = 2.2;
 
 /// How far a hand pumps fore and aft with a stride at a run's pace, and the speed that is. The
 /// swing is drawn as it is, not eased after (a pose comes in by its curve, then holds:
 /// `arm_life::coming`), so it is the swing the hands showed when they trailed it.
-pub const SWING_AT_RUN: f32 = 0.045;
-pub const RUN_PACE: f32 = 5.0;
+pub(crate) const SWING_AT_RUN: f32 = 0.045;
+pub(crate) const RUN_PACE: f32 = 5.0;
 
 /// Metres a whole stride covers at a run's pace, a step of each foot.
-pub const STRIDE_LENGTH: f32 = 3.4;
+pub(crate) const STRIDE_LENGTH: f32 = 3.4;
 
 /// How the arms ride a run, metres from the eye and degrees.
-pub const BOB_AT_RUN: f32 = 0.012;
-pub const SWAY_AT_RUN: f32 = 0.007;
-pub const ROLL_AT_RUN: f32 = 1.6;
+pub(crate) const BOB_AT_RUN: f32 = 0.012;
+pub(crate) const SWAY_AT_RUN: f32 = 0.007;
+pub(crate) const ROLL_AT_RUN: f32 = 1.6;
 
 /// How far the arms rise and fall with a breath standing still, metres, how far they come
 /// forward with it as the chest fills, and its seconds.
-pub const BREATH: f32 = 0.0035;
-pub const BREATH_AHEAD: f32 = 0.0015;
-pub const BREATH_SECONDS: f32 = 4.2;
+pub(crate) const BREATH: f32 = 0.0035;
+pub(crate) const BREATH_AHEAD: f32 = 0.0015;
+pub(crate) const BREATH_SECONDS: f32 = 4.2;
 
 /// Seconds the arms take to fall into a new pace, starting or stopping.
-pub const PACE_EASE: f32 = 0.18;
+pub(crate) const PACE_EASE: f32 = 0.18;
 
 /// What the arms never cover, in pixels of the HUD's canvas (1080 high): a box about the
 /// crosshair, its half size; and the readouts at the bottom left, off the canvas' bottom-left
 /// corner (x right of its left edge, y up from its bottom one, negative): x, y, width, height.
-pub const CANVAS_HEIGHT: f32 = 1080.0;
-pub const CROSSHAIR_CLEAR: Vec2 = Vec2::new(160.0, 110.0);
-pub const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
+pub(crate) const CANVAS_HEIGHT: f32 = 1080.0;
+pub(crate) const CROSSHAIR_CLEAR: Vec2 = Vec2::new(160.0, 110.0);
+pub(crate) const READOUTS_CLEAR: [f32; 4] = [16.0, -232.0, 290.0, 216.0];
 
 /// At rest the fists are up, closed tight: each in line with its forearm but for a little of a
 /// real fist's set at the wrist — bent back toward the back of the hand and down toward the
@@ -192,7 +192,7 @@ fn hauling() -> ArmPose {
 /// The share of their size the arms are drawn at in a move, inside her or out, with the eye so
 /// high over the sea's face: SQUASH, but a stroke in the open sea as large as brings its hands
 /// reaching forward under the face.
-pub fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
+pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
     if arm_move != ArmMove::Swim || inside || over_sea <= 0.0 {
         return SQUASH;
     }
@@ -301,13 +301,13 @@ pub fn walks(arm_move: ArmMove) -> bool {
 }
 
 /// A shoulder: the left's or the right's, for a person of the sim's height.
-pub fn shoulder(left: bool) -> Vec3 {
+pub(crate) fn shoulder(left: bool) -> Vec3 {
     SHOULDERS + Vec3::new(if left { -SHOULDER_HALF } else { SHOULDER_HALF }, 0.0, 0.0)
 }
 
 /// Where an elbow comes, of an arm of two bones reaching from a shoulder to a wrist and bending
 /// toward a way: the wrist pulled in to its reach if it is further.
-pub fn elbow(shoulder: Vec3, wrist: Vec3, bend: Vec3, upper: f32, fore: f32) -> Vec3 {
+pub(crate) fn elbow(shoulder: Vec3, wrist: Vec3, bend: Vec3, upper: f32, fore: f32) -> Vec3 {
     let toward = wrist - shoulder;
     let reach = toward
         .length()

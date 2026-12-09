@@ -9,31 +9,31 @@
 //!
 //! **Client glue.** None: `InnerWater::show` runs it.
 
+use crate::maths::GRAVITY_F64 as GRAVITY;
 use sim::aabb::Aabb;
 use sim::sinking::cell_map::CellMap;
 use sim::vec3::Vec3;
 
 /// How damped the first mode is; the furthest it lifts or drops at a box's end, in metres; the
 /// longest a frame may follow the last before its water starts from level again; the most of a
-/// swing's radian one step turns; the least depth its period is reckoned at; gravity.
+/// swing's radian one step turns; the least depth its period is reckoned at.
 pub const DAMPING: f64 = 0.08;
 pub const MOST: f64 = 0.3;
 pub const GAP: f64 = 0.5;
-pub const STEP_MOST: f64 = 0.3;
-pub const SHALLOWEST: f64 = 0.05;
-pub const GRAVITY: f64 = 9.81;
+pub(crate) const STEP_MOST: f64 = 0.3;
+pub(crate) const SHALLOWEST: f64 = 0.05;
 /// A hull turning slower than this, in radians a second, leaves water within `REST` radians of
 /// level lying level.
-pub const CALM: f64 = 2e-3;
+pub(crate) const CALM: f64 = 2e-3;
 pub const REST: f64 = 5e-4;
 /// How far under the ceiling a tilted sheet stays, and over a floor it stood over.
 pub const SHOWS: f64 = 0.02;
 pub const CLEAR_OF_FLOOR: f64 = 0.005;
 /// The most steps one frame's swing is worked out in, and the steepest swing drawn, in radians.
-pub const STEPS_MOST: i32 = 16;
-pub const STEEPEST: f64 = 1.0;
+pub(crate) const STEPS_MOST: i32 = 16;
+pub(crate) const STEEPEST: f64 = 1.0;
 /// How long her way laid level must stay of a unit to slosh along.
-pub const FLAT_LEAST: f64 = 0.3;
+pub(crate) const FLAT_LEAST: f64 = 0.3;
 
 pub struct CellSlosh {
     boxes: Vec<Aabb>,

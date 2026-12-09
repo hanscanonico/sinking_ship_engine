@@ -1,5 +1,7 @@
-// The finishing pass (taa.rs, ADR 0037), after taa_common.wgsl: sharpening, and the motion
-// blur and depth of field when asked for.
+// The finishing pass (taa.rs, ADR 0037): sharpening, and the motion blur and depth of field
+// when asked for.
+
+#import taa_common
 
 @group(0) @binding(0) var resolved_tex: texture_2d<f32>;
 @group(0) @binding(1) var f_depth_tex: texture_depth_2d;
@@ -41,7 +43,7 @@ fn blur_px(d: f32) -> f32 {
 }
 
 @fragment
-fn finish(i: Out) -> @location(0) vec4<f32> {
+fn finish(i: FullOut) -> @location(0) vec4<f32> {
     let px = vec2<i32>(i.clip.xy);
     let c = compress(resolved_at(px));
 

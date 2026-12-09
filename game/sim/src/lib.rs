@@ -1,10 +1,5 @@
-//! Deterministic 30 Hz match simulation ported from the Godot game's core/, engine-free.
-//!
-//! A file-for-file translation of the Unity port's C# sim (docs/porting.md): one module per
-//! C# file, the C# type names kept, members in snake_case. The C# `Data/`, `Sinking/` and
-//! `Ai/` folders are the `data`, `sinking` and `ai` modules. Who owns what, and how C#'s
-//! shared references are held, is docs/sim-architecture.md; what is left to port and who
-//! ports it is docs/port-plan.md.
+//! Deterministic 30 Hz match simulation, engine-free: one module per file of the Unity port's C#
+//! sim, its type names kept (docs/porting.md). Who owns what is docs/sim-architecture.md.
 
 // Fifteen functions take the C# signatures' parameters one to one (docs/porting.md).
 #![allow(clippy::too_many_arguments)]

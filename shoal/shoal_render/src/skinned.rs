@@ -100,12 +100,7 @@ impl SkinGpu {
                 crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
             ],
         });
-        let src = format!(
-            "{}\n{}",
-            crate::pbr_source(),
-            include_str!("shaders/skin_pbr.wgsl")
-        );
-        let module = crate::shader(device, "pbr skinned", &src);
+        let module = crate::shader(device, "pbr skinned", "skin_pbr");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr skinned"),
             bind_group_layouts: &[
@@ -179,10 +174,7 @@ impl SkinGpu {
             multiview_mask: None,
             cache: None,
         });
-        let smod = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("shadow skinned"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/skin_shadow.wgsl").into()),
-        });
+        let smod = crate::shader(device, "shadow skinned", "skin_shadow");
         let spl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("shadow skinned"),
             bind_group_layouts: &[Some(shadow_layout), Some(&palette_layout)],

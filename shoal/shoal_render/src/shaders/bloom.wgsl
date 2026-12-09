@@ -8,16 +8,7 @@
 struct BloomParams { texel: vec2<f32>, threshold: f32, first: f32 };
 @group(0) @binding(2) var<uniform> bp: BloomParams;
 
-struct Out { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32> };
-
-@vertex
-fn vs(@builtin(vertex_index) vi: u32) -> Out {
-    let p = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u));
-    var o: Out;
-    o.clip = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    o.uv = vec2<f32>(p.x, 1.0 - p.y);
-    return o;
-}
+#import fullscreen
 
 fn s(uv: vec2<f32>) -> vec3<f32> { return textureSampleLevel(src, samp, uv, 0.0).rgb; }
 
@@ -27,7 +18,7 @@ const BLOOM_CEILING: f32 = 8.0;
 fn karis(c: vec3<f32>) -> f32 { return 1.0 / (1.0 + dot(c, vec3<f32>(0.2126, 0.7152, 0.0722))); }
 
 @fragment
-fn down(i: Out) -> @location(0) vec4<f32> {
+fn down(i: FullOut) -> @location(0) vec4<f32> {
     let t = bp.texel;
     let a = s(i.uv + t * vec2<f32>(-2.0, -2.0));
     let b = s(i.uv + t * vec2<f32>(0.0, -2.0));
@@ -67,7 +58,7 @@ fn down(i: Out) -> @location(0) vec4<f32> {
 }
 
 @fragment
-fn up(i: Out) -> @location(0) vec4<f32> {
+fn up(i: FullOut) -> @location(0) vec4<f32> {
     let t = bp.texel;
     var c = s(i.uv) * 4.0;
     c += (s(i.uv + vec2<f32>(-t.x, 0.0)) + s(i.uv + vec2<f32>(t.x, 0.0)) + s(i.uv + vec2<f32>(0.0, -t.y)) + s(i.uv + vec2<f32>(0.0, t.y))) * 2.0;

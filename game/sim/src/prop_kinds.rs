@@ -1,9 +1,5 @@
-//! Every kind of prop there is (PropKind), by name: the files under Data/props, each loaded the
-//! first time it is asked for and kept. In the Godot game these are PropKind's static named()
-//! and names(), which keep what they load in a static; the sim keeps no static state, so the
-//! kinds are an object a ship's props are handed as she is loaded (ShipProp.Kinds).
-//!
-//! Ported from the C# `PropKinds.cs`, whole.
+//! Every kind of prop there is, by name, each loaded the first time it is asked for. An object
+//! handed to a ship's props as she loads, as the sim keeps no static state.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;

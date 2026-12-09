@@ -1,15 +1,6 @@
-//! The digest of a match (D4): the snapshot, walked through its records' field tables
-//! (SnapshotField) and each field rounded at its kind's quantum, folded in every Rate ticks and
-//! at the end. A field is in unless its row leaves it out, with its reason. Same seed + same
-//! input log on the same build and platform ⇒ the same digest. A record of a list the last
-//! snapshot folded in shared — a crate at rest, the same entry from snapshot to snapshot
-//! (PropState.ToDict) — is its text again, unwalked. The text a fold hashes — the digest so
-//! far, then the snapshot's — is written into one kept from fold to fold, and read into bytes
-//! kept too: a liner's is a hundred thousand characters, and each copy of it was garbage.
-//!
-//! Ported from the C# `SnapshotDigest.cs`. C# hashes with .NET's SHA256; the sim has no
-//! crate for it, so `sha256` below is FIPS 180-4 written out. A Rust `String` is UTF-8
-//! already, so C#'s char and byte buffers are the kept `text` itself.
+//! The digest of a match: the snapshot walked through its field tables (SnapshotField), each
+//! field rounded at its kind's quantum. Same seed and input log on the same build and platform
+//! give the same digest. `sha256` is FIPS 180-4 written out: the sim takes no crate for it.
 
 use crate::match_state::MatchState;
 use crate::snapshot_field::field;
@@ -44,7 +35,7 @@ impl Told {
     }
 }
 
-/// The digest of a match (D4): the snapshot, walked through its records' field tables (SnapshotField) and each field rounded at its kind's quantum, folded in every Rate ticks and at the end. A field is in unless its row leaves it out, with its reason. Same seed + same input log on the same build and platform ⇒ the same digest. A record of a list the last snapshot folded in shared — a crate at rest, the same entry from snapshot to snapshot (PropState.ToDict) — is its text again, unwalked. The text a fold hashes — the digest so far, then the snapshot's — is written into one kept from fold to fold, and read into bytes kept too: a liner's is a hundred thousand characters, and each copy of it was garbage.
+/// The digest of a match, folded in every Rate ticks and at the end.
 #[derive(Clone, Debug, Default)]
 pub struct SnapshotDigest {
     hash: String,

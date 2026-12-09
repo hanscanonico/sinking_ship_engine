@@ -24,44 +24,44 @@ use std::ops::{Add, Mul, Sub};
 pub const STEP: f32 = 1.0 / 240.0;
 
 /// The most steps one frame takes: a stall is not a leap.
-pub const MOST_STEPS: u32 = 60;
+pub(crate) const MOST_STEPS: u32 = 60;
 
 /// How fast each spring comes to rest, its angular frequency in radians a second: the trail
 /// behind the eye, a jolt, and the heave with her deck.
-pub const LOOK_SPRING: f32 = 18.0;
-pub const JOLT_SPRING: f32 = 11.0;
-pub const HEAVE_SPRING: f32 = 4.0;
+pub(crate) const LOOK_SPRING: f32 = 18.0;
+pub(crate) const JOLT_SPRING: f32 = 11.0;
+pub(crate) const HEAVE_SPRING: f32 = 4.0;
 
 /// The most degrees the arms trail the eye.
-pub const MOST_LAG: f32 = 5.0;
+pub(crate) const MOST_LAG: f32 = 5.0;
 
 /// Landing: metres a second the arms are sent down for each metre a second the body fell at, the
 /// fall counted to at most LAND_FASTEST, and at least LAND_SLOWEST for a step down. A jump's
 /// landing (6 m/s) dips them about 12 mm.
-pub const LAND_JOLT: f32 = 0.06;
-pub const LAND_FASTEST: f32 = 10.0;
-pub const LAND_SLOWEST: f32 = 1.5;
+pub(crate) const LAND_JOLT: f32 = 0.06;
+pub(crate) const LAND_FASTEST: f32 = 10.0;
+pub(crate) const LAND_SLOWEST: f32 = 1.5;
 
 /// Taking a hit: the arms sent down and back toward the eye (metres a second), a stagger's
 /// so many times harder, and rocked so many degrees a second one way or the other.
-pub const HIT_JOLT: Vec3 = Vec3::new(0.0, -0.25, -0.4);
-pub const STAGGER_JOLT: f32 = 1.6;
-pub const HIT_ROCK: f32 = 14.0;
+pub(crate) const HIT_JOLT: Vec3 = Vec3::new(0.0, -0.25, -0.4);
+pub(crate) const STAGGER_JOLT: f32 = 1.6;
+pub(crate) const HIT_ROCK: f32 = 14.0;
 
 /// The arms with her deck as she heels: metres toward her low side per radian of the deck's
 /// lean, as seen from the eye, and the share of its lean they roll with; the most of each.
-pub const HEEL_SHIFT: f32 = 0.04;
-pub const HEEL_MOST_SHIFT: f32 = 0.015;
-pub const HEEL_ROLL: f32 = 0.25;
-pub const HEEL_MOST_ROLL: f32 = 4.0;
+pub(crate) const HEEL_SHIFT: f32 = 0.04;
+pub(crate) const HEEL_MOST_SHIFT: f32 = 0.015;
+pub(crate) const HEEL_ROLL: f32 = 0.25;
+pub(crate) const HEEL_MOST_ROLL: f32 = 4.0;
 
 /// How far each hand drifts on its own at rest, metres of the pose (drawn squashed), up and
 /// ahead; and the drift clocks' rates, in cycles a second, before a seat's own share of them.
-pub const DRIFT: Vec3 = Vec3::new(0.0, 0.004, 0.0025);
-pub const DRIFT_HZ: [f32; 4] = [0.27, 0.19, 0.23, 0.17];
+pub(crate) const DRIFT: Vec3 = Vec3::new(0.0, 0.004, 0.0025);
+pub(crate) const DRIFT_HZ: [f32; 4] = [0.27, 0.19, 0.23, 0.17];
 
 /// What a spring holds: a number or a vector of them.
-pub trait Springy:
+pub(crate) trait Springy:
     Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self>
 {
 }
@@ -73,7 +73,7 @@ impl<T> Springy for T where
 
 /// A critically damped spring: where it is, how fast it goes, and how fast it comes to rest.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Spring<V> {
+pub(crate) struct Spring<V> {
     pub value: V,
     pub velocity: V,
     pub frequency: f32,
@@ -121,7 +121,7 @@ pub fn steps(pending: &mut f32, seconds: f32) -> u32 {
 }
 
 /// A share of 0 to 1 from a seat and a number, the same every time.
-pub fn seeded(seat: i32, which: u32) -> f32 {
+pub(crate) fn seeded(seat: i32, which: u32) -> f32 {
     let mut x = (seat as u32)
         .wrapping_mul(0x9E37_79B9)
         .wrapping_add(which.wrapping_mul(0x85EB_CA6B))
@@ -136,7 +136,7 @@ pub fn seeded(seat: i32, which: u32) -> f32 {
 
 /// The way a move's pose comes in over the one before, from 0 to 1 of the way.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub enum Ease {
+pub(crate) enum Ease {
     /// Slow out of the last pose, quick between, slow into this one.
     InOut,
     /// Quick out of the last pose, slowing into this one.
@@ -188,7 +188,7 @@ pub fn coming(arm_move: ArmMove) -> (Ease, f32) {
 
 /// The springs and clocks of a seat's own arms.
 #[derive(Clone, Debug, PartialEq)]
-pub struct ArmLife {
+pub(crate) struct ArmLife {
     seat: i32,
     pending: f32,
     /// The arms' trail behind the eye: a turn, its axis times its angle in radians, in the
@@ -233,7 +233,7 @@ impl ArmLife {
     /// hard as it fell, by the entry before's fall) and a hit taken (sent down and back, rocked
     /// one way or the other by the hit's tick, harder for a stagger). The first entry felt only
     /// sets where it stands.
-    pub fn feel(&mut self, then: &Snapshot, now: &Snapshot) {
+    pub(crate) fn feel(&mut self, then: &Snapshot, now: &Snapshot) {
         let body = PlayerBody::from_i32(field(now, "state").as_i32());
         let up = body == Some(PlayerBody::Airborne);
         let down = matches!(body, Some(PlayerBody::Grounded | PlayerBody::Swimming));
@@ -268,7 +268,7 @@ impl ArmLife {
     }
 
     /// The feet landing from a fall at so many metres a second.
-    pub fn land(&mut self, fell: f32) {
+    pub(crate) fn land(&mut self, fell: f32) {
         let speed = fell.clamp(0.0, LAND_FASTEST) * LAND_JOLT;
         self.jolt.kick(Vec3::new(0.0, -speed, -0.25 * speed));
     }
@@ -329,13 +329,13 @@ impl ArmLife {
     }
 
     /// The arms' roll about the eye's forward, degrees.
-    pub fn roll(&self) -> f32 {
+    pub(crate) fn roll(&self) -> f32 {
         self.roll.value
     }
 
     /// How far each hand has drifted on its own, left and right, metres of the pose: at rest in
     /// full, none at a run's pace.
-    pub fn drifted(&self, pace: f32) -> [Vec3; 2] {
+    pub(crate) fn drifted(&self, pace: f32) -> [Vec3; 2] {
         let still = (1.0 - pace).clamp(0.0, 1.0);
         let wave = |clock: f32| (clock * TAU).sin();
         let hand =

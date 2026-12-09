@@ -1,9 +1,9 @@
 //! GashFx's grains as Shoal's sprites (ADR 0011): each look's picture loaded once, and each
-//! `drawing::gash_fx::Sprite` made a card as its contract asks: lit by both layers (her lamps
+//! `drawing::sprites::Sprite` made a card as its contract asks: lit by both layers (her lamps
 //! and the sky; inside her, her layer alone), glowing its look's glow, its colour's alpha times
 //! its fade, the tile of its sheet it shows.
 
-use drawing::gash_fx::{Sprite as Grain, SpriteLook};
+use drawing::sprites::{Sprite as Grain, SpriteLook};
 #[cfg(any(test, feature = "dev"))]
 use glam::Vec3;
 use glam::Vec4;
@@ -124,7 +124,7 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
 }
 
 /// GashFx's foam lying on the sea as the ocean's patch.
-pub fn foam(p: &drawing::gash_fx::FoamPatch) -> shoal_render::FoamPatch {
+pub fn foam(p: &drawing::sprites::FoamPatch) -> shoal_render::FoamPatch {
     shoal_render::FoamPatch {
         middle: glam::Vec2::new(p.middle.x, p.middle.z),
         along: glam::Vec2::new(p.along.x, p.along.z),

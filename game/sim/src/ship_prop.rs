@@ -1,9 +1,5 @@
-//! A prop of hers where the match starts it (D6, SH10, #273) — a crate of cargo unless its kind
-//! says otherwise: an upright circle in the deck plane, as a body is, with a height, a mass and
-//! its own grip on the deck. Where it is after that is the match's state (PropState), never
-//! this.
-//!
-//! Ported from the C# `ShipProp.cs`.
+//! A prop of hers where the match starts it, a crate of cargo unless its kind says otherwise:
+//! an upright circle with a height, a mass and a grip. Where it is after that is PropState's.
 
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
@@ -11,7 +7,8 @@ use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A prop of hers where the match starts it (D6, SH10, #273) — a crate of cargo unless its kind says otherwise: an upright circle in the deck plane, as a body is, with a height, a mass and its own grip on the deck. Where it is after that is the match's state (PropState), never this.
+/// A prop of hers where the match starts it, a crate of cargo unless its kind says otherwise:
+/// an upright circle with a height, a mass and a grip. Where it is after that is PropState's.
 #[derive(Clone, Debug)]
 pub struct ShipProp {
     /// The kinds there are (PropKinds), which whoever loads or makes it gives it: what PropKind.named reads off the Godot game's files. Never in her data.

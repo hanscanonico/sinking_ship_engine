@@ -1,8 +1,5 @@
-//! The ship as data, in ship-local metres (D6): x toward the bow, z to starboard, y up, origin
-//! on the main deck amidships. Collision never comes from a mesh; the greybox is generated from
-//! this. Nothing here assumes a size or a deck count.
-//!
-//! Ported from the C# `ShipLayout.cs`.
+//! The ship as data, in ship-local metres: x toward the bow, z to starboard, y up, origin on the
+//! main deck amidships. Collision never comes from a mesh; nothing assumes a size or deck count.
 
 use crate::geometry2d::Geometry2D;
 use crate::ship_blocker::{BlockerShape, ShipBlocker};
@@ -20,14 +17,15 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The ship as data, in ship-local metres (D6): x toward the bow, z to starboard, y up, origin on the main deck amidships. Collision never comes from a mesh; the greybox is generated from this. Nothing here assumes a size or a deck count.
+/// The ship as data, in ship-local metres: x toward the bow, z to starboard, y up, origin on the
+/// main deck amidships. Collision never comes from a mesh; nothing assumes a size or deck count.
 #[derive(Clone, Debug)]
 pub struct ShipLayout {
     /// The file she was loaded from, by its name without its ending: what the Godot game reads off her resource_path (Fleet.NameOf). Empty for one made in code.
     pub resource_name: String,
     /// Height of the main deck above the sea when the ship is level and unsunk.
     pub freeboard: f64,
-    /// How far under its top a deck's underside stands: the floor of a ship upside down (§5b.3, SH32).
+    /// How far under its top a deck's underside stands: the floor of a ship upside down.
     pub deck_thickness: f64,
     pub platforms: Vec<ShipPlatform>,
     /// The stairs between platforms; which platforms a ramp joins is where its ends lie.
@@ -39,20 +37,20 @@ pub struct ShipLayout {
     pub ladders: Vec<ShipLadder>,
     /// Where seats start, ship-local; the match stream shuffles who gets which.
     pub spawns: Vec<Vec3>,
-    /// The seats a match on her takes, fewest to most: the menu offers these (SH30, the start of SH21's bounds).
+    /// The seats a match on her takes, fewest to most: the menu offers these.
     pub min_seats: i32,
     pub max_seats: i32,
-    /// The loose cargo (SH10), where each crate starts; the match moves them.
+    /// The loose cargo, where each crate starts; the match moves them.
     pub props: Vec<ShipProp>,
-    /// Rooms by name, for the lint, the walk graph, the HUD and the greybox; one rule reads a room's floor: a bonus comes to its spot only while that is dry (SH37, #311).
+    /// Rooms by name, for the lint, the walk graph, the HUD and the greybox; one rule reads a room's floor: a bonus comes to its spot only while that is dry.
     pub rooms: Vec<ShipRoom>,
-    /// Where bonuses can come aboard (#307): a point on a floor in each room below her main deck, naming its room — the spots the bonus plan brings them to (BonusPlan).
+    /// Where bonuses can come aboard: a point on a floor in each room below her main deck, naming its room — the spots the bonus plan brings them to (BonusPlan).
     pub bonus_spots: Vec<ShipBonusSpot>,
-    /// Whether the dressed art (ShipArt) lofts her hull as ShipHull does: her generator cut her sections from that loft, and the art lint holds the two together. A ship lofted any other way is dressed all the same, her hull the shell her sections enclose (SectionHull, SH23). No rule reads it.
+    /// Whether the dressed art (ShipArt) lofts her hull as ShipHull does: her generator cut her sections from that loft, and the art lint holds the two together. A ship lofted any other way is dressed all the same, her hull the shell her sections enclose (SectionHull). No rule reads it.
     pub dressed: bool,
     /// Where her shell's paint turns from her hull's to her superstructure's white, in metres up ship space: over it wherever her shell stands a deck higher still (SectionHull) — the Titanic's B deck. Infinity, the default, paints her shell hull to its top. No rule reads it.
     pub white_above: f64,
-    /// The physics' view of the same hull (§5b.2): sections, cells, walls, openings and mass; null on a ship the physics does not float. No rule reads it yet (D13).
+    /// The physics' view of the same hull: sections, cells, walls, openings and mass; null on a ship the physics does not float. No rule reads it yet.
     pub structure: Option<Arc<ShipStructure>>,
 }
 
@@ -96,7 +94,8 @@ impl ShipLayout {
         -1
     }
 
-    /// The heights, ship space, over which an opening — a stretch of a gash — opens a place people can be: its part between the lowest floor of the rooms in its cell along it and the cell's top. A part of it wholly under every such floor opens none. An empty span (x past y) where it opens none. The breach drawn inside her and the hits report both read it (#148).
+    /// The heights over which an opening opens a place people can be: from the lowest floor of the
+    /// rooms in its cell to the cell's top; an empty span (x past y) where it opens none.
     pub fn opened_place(&self, opening: &ShipOpening) -> Vec2 {
         let none = Vec2::new(f64::INFINITY, f64::NEG_INFINITY);
         let Some(structure) = &self.structure else {
@@ -147,7 +146,7 @@ impl ShipLayout {
         )
     }
 
-    /// The unit normal, x/z, of a railing's span pointing off its platform: the way a lifebuoy hung on it faces (#273).
+    /// The unit normal, x/z, of a railing's span pointing off its platform: the way a lifebuoy hung on it faces.
     pub fn railing_outward(&self, railing: i32) -> Vec2 {
         let span = &self.railings[railing as usize];
         self.outward(span.platform, span.from, span.to)
@@ -168,10 +167,9 @@ impl ShipLayout {
         self.outward(ladder.platform, ladder.from, ladder.to)
     }
 
-    /// Where a ladder hangs at a height (D6): its two ends, x/z — from, then to. A ladder down her side lies on her shell's side there, her structure's half breadth at each end's x (ShipStructure.HalfBreadth), so it follows her flare and her bilge from its deck down into the sea, never through her plating; on its deck's edge where her shell does not reach that height, on a ship with no structure, and for a ladder not down her side.
-    ///
-    /// The half breadth is ShipStructure's by its scan, which answers as HalfBreadth does for
-    /// any x, and asks nothing of the shared structure's cache.
+    /// Where a ladder hangs at a height: its two ends, x/z. A ladder down her side follows her
+    /// shell's half breadth (ShipStructure.HalfBreadth), never through her plating; elsewhere, or
+    /// where her shell does not reach that height, it lies on its deck's edge.
     pub fn ladder_at(&self, ladder: &ShipLadder, height: f64) -> Vec<Vec2> {
         let mut ends = vec![ladder.from, ladder.to];
         let outward = self.ladder_outward(ladder);

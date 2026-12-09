@@ -1,24 +1,6 @@
-//! The air in her cells (§5b.1): SinkStepper's air stage. A cell's air is free while an opening
-//! gives it a way to the sky — one whose top stands at or over the cell's water, out to the sea
-//! or the sky, the air bubbling up through any water there, or into a cell not full, whose air
-//! it joins, free in turn. Air only rises: through an opening lying flatter than steep with the
-//! cell over it, it passes only into air standing there, never down into water. Once none does
-//! it is trapped, and trapped cells that touch through a dry opening — its top over the water
-//! on both sides — share one pocket and one pressure. Both are read from world heights — the
-//! openings' tops, the cells' water — so a hull upside down traps air against its old floors
-//! with no special case. A pocket keeps its air as the m³ it would fill at the atmosphere's
-//! pressure: in the room its cells leave over their water it is squeezed to a pressure (Boyle's
-//! law, at one temperature) that pushes back on the water coming in (Lift), and it leaks out
-//! through each of its cells' leak areas — rivets, seams — by the orifice law, at what the
-//! pocket stands over the sea outside the cell's highest corner. The research's simple form for
-//! a step of seconds: free or trapped, plus one slow leak. Pressures are metres of sea, as
-//! heads are. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local
-//! metres along the world's up from her origin, as SinkStepper's. What the Godot game keeps
-//! only to hand the extension (SinkNative) — turned_all, faces, pockets and the one list of
-//! every pocket's cells — is not here. The class is open, as the Godot game's is, to the test
-//! that puts a pocket of its own pushing in its place (Lift).
-//!
-//! Ported from the C# `Sinking/SinkAir.cs`.
+//! The air in her cells, SinkStepper's air stage: a cell's air is free while an opening leads
+//! it to the sky, else trapped in a pocket squeezed by Boyle's law that pushes back on the water
+//! and leaks slowly. Pressures in metres of sea; only +, −, ×, ÷ and √ on f64 run here.
 
 use crate::shared::Hook;
 use crate::sim_math::SimMath;
@@ -28,7 +10,8 @@ use crate::sinking::sink_failures::SinkFailures;
 use crate::sinking::sink_openings::SinkOpenings;
 use crate::sinking::tilted_box::TiltedBox;
 
-/// The air in her cells (§5b.1): SinkStepper's air stage. A cell's air is free while an opening gives it a way to the sky — one whose top stands at or over the cell's water, out to the sea or the sky, the air bubbling up through any water there, or into a cell not full, whose air it joins, free in turn. Air only rises: through an opening lying flatter than steep with the cell over it, it passes only into air standing there, never down into water. Once none does it is trapped, and trapped cells that touch through a dry opening — its top over the water on both sides — share one pocket and one pressure. Both are read from world heights — the openings' tops, the cells' water — so a hull upside down traps air against its old floors with no special case. A pocket keeps its air as the m³ it would fill at the atmosphere's pressure: in the room its cells leave over their water it is squeezed to a pressure (Boyle's law, at one temperature) that pushes back on the water coming in (Lift), and it leaks out through each of its cells' leak areas — rivets, seams — by the orifice law, at what the pocket stands over the sea outside the cell's highest corner. The research's simple form for a step of seconds: free or trapped, plus one slow leak. Pressures are metres of sea, as heads are. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres along the world's up from her origin, as SinkStepper's. What the Godot game keeps only to hand the extension (SinkNative) — turned_all, faces, pockets and the one list of every pocket's cells — is not here. The class is open, as the Godot game's is, to the test that puts a pocket of its own pushing in its place (Lift).
+/// The air in her cells: free while an opening leads it to the sky, else trapped in a pocket
+/// squeezed by Boyle's law that pushes back on the water and leaks slowly.
 #[derive(Clone, Debug)]
 pub struct SinkAir {
     on: bool,
@@ -44,7 +27,8 @@ pub struct SinkAir {
     capacity: Vec<f64>,
     leaks: Vec<f64>,
     touching: Vec<Vec<i32>>,
-    /// Per opening, in the stepper's order: its sides, the seconds it takes to shut from the hit (0 for one that stays as it is, under 0 for one shut until it fails), the ship axis it is flat across and which way along it its first side lies (1 or -1); and at the attitude last turned to its top, and the way air passes it — 1 up from its first side only, -1 up from its second only, 0 either way. Added opening by opening, and read as arrays once Close has been called.
+    /// Per opening, in the stepper's order: its sides, shut time, the axis it is flat across and
+    /// its first side's way; at the attitude last turned to, its top and which way air passes.
     added_first: Vec<i32>,
     added_second: Vec<i32>,
     added_shut_time: Vec<f64>,
@@ -67,7 +51,7 @@ pub struct SinkAir {
     /// Per cell, for the step begun: 1 where its water is held by a pocket (Holding), and 1 where no head but its own moves its push (Alone).
     holding: Vec<u8>,
     alone: Vec<u8>,
-    /// Test hook (docs/sim-architecture.md, "Virtual methods"): a test's override of Lift,
+    /// Test hook (docs/sim-architecture.md): a test's override of Lift,
     /// answering in its place (FalseHeadTests' SqueezedPocket). `None` in the sim.
     pub lift_hook: Option<Hook<LiftHook>>,
 }
@@ -341,8 +325,8 @@ impl SinkAir {
         found
     }
 
-    /// How far over a cell's water its pocket's pressure stands, in metres of sea, across an opening to another — none to a cell of the same pocket — with the cells' heads at heads: what lifts its water's push.
-    /// C# `virtual`: see docs/sim-architecture.md (virtual methods).
+    /// How far over a cell's water its pocket's pressure stands, in metres of sea, across an
+    /// opening to another cell. A test hook: docs/sim-architecture.md, "Virtual methods".
     pub fn lift(&mut self, cell: i32, other: i32, heads: &[f64]) -> f64 {
         if let Some(hook) = &self.lift_hook {
             return (hook.0)(cell, other, heads);

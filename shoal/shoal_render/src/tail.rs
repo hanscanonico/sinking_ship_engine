@@ -50,10 +50,7 @@ impl PostGpu {
                 uniform_entry(2, wgpu::ShaderStages::FRAGMENT),
             ],
         });
-        let tonemap_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("tonemap"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/tonemap.wgsl").into()),
-        });
+        let tonemap_module = crate::shader(device, "tonemap", "tonemap");
         let tonemap_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("tonemap"),
             bind_group_layouts: &[Some(&tonemap_layout)],
@@ -69,10 +66,7 @@ impl PostGpu {
             None,
         );
 
-        let bloom_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("bloom"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/bloom.wgsl").into()),
-        });
+        let bloom_module = crate::shader(device, "bloom", "bloom");
         let bloom_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("bloom"),
             bind_group_layouts: &[Some(&bloom_layout)],

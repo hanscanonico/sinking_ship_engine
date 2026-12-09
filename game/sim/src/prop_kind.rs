@@ -1,18 +1,14 @@
-//! What a kind of prop is (#273), the same for every prop of the kind: whether a Grab press may
-//! take it and what holding it costs — its holder's rules read it (SeatRules) — whether it is
-//! solid, how it meets bodies and the water while it lies loose, and what it does in the sea.
-//! What is about one prop's form — where it starts, its size, mass and grip — is its layout
-//! entry's (ShipProp). One file per kind, Data/props/NAME.json, as the bot tiers are one per
-//! tier. The kinds there are, by name, are a PropKinds: the Godot game's PropKind.named and
-//! PropKind.names, which keep what they load in a static.
-//!
-//! Ported from the C# `PropKind.cs`.
+//! What a kind of prop is, the same for every prop of the kind: whether it can be grabbed and
+//! what holding it costs, whether it is solid, how it meets bodies and the water. One file per
+//! kind, data/props/NAME.json; one prop's form is its layout entry's (ShipProp).
 
 use crate::brawl_rules::BrawlRules;
 use crate::sim_math::SimMath;
 use std::sync::Arc;
 
-/// What a kind of prop is (#273), the same for every prop of the kind: whether a Grab press may take it and what holding it costs — its holder's rules read it (SeatRules) — whether it is solid, how it meets bodies and the water while it lies loose, and what it does in the sea. What is about one prop's form — where it starts, its size, mass and grip — is its layout entry's (ShipProp). One file per kind, Data/props/NAME.json, as the bot tiers are one per tier. The kinds there are, by name, are a PropKinds: the Godot game's PropKind.named and PropKind.names, which keep what they load in a static.
+/// What a kind of prop is, the same for every prop of the kind: whether it can be grabbed and
+/// what holding it costs, whether it is solid, how it meets bodies and the water. One file per
+/// kind, data/props/NAME.json; one prop's form is its layout entry's (ShipProp).
 #[derive(Clone, Debug)]
 pub struct PropKind {
     /// Whether a Grab press may take it.
@@ -24,9 +20,11 @@ pub struct PropKind {
     /// The size every prop of the kind is (ShipProp.radius, ShipProp.height) — its model stays inside it; 0 for a kind whose props are each their own size, as cargo is.
     pub radius: f64,
     pub height: f64,
-    /// How deep the water stands over its underside as it lifts it, and how deep its underside rides under the water afloat, in metres; 0 for cargo's: lifted at the rules' crate_lift_depth, riding their crate_draft deep — or half its height, for one less than twice that tall. Furniture rides low, its top near the water, and stands until then.
+    /// Water over its underside that lifts it, and its draft afloat, in metres; 0 for the rules'
+    /// cargo values. Furniture rides low, its top near the water.
     pub draft: f64,
-    /// Whether in the water inside her it floats wherever it is: falling into it, it comes down afloat, and afloat it rides pressed under the ceiling over it — lost only as the sea sweeps it off her (crate_adrift_depth) or with nothing under it, never as cargo is when it falls in or its top meets the ceiling.
+    /// Whether it floats anywhere in her water, pressed under the ceiling, lost only to the open sea
+    /// or with nothing under it, never as cargo is when its top meets the ceiling.
     pub floats_aboard: bool,
     /// Whether a body moving into it pushes it before it rather than leaning on it as on a wall: the two share the speed into it by their masses — furniture, not laden cargo.
     pub gives_way: bool,

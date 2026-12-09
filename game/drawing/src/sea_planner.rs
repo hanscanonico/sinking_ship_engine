@@ -12,7 +12,7 @@
 //! **Client glue.** None of its own: `SinkingFx::step` runs it and the client plays its cues.
 
 use crate::cover::covered;
-use crate::fx_cue::{FxCue, Kind, Piece};
+use crate::fx_cue::{FxCue, Piece, What};
 use crate::fx_pieces;
 use crate::ship_drawing::LIFEBUOY;
 use crate::sinking_fx::whole;
@@ -32,58 +32,58 @@ use std::sync::Arc;
 
 /// The sea climbing a deck this fast, in m/s, throws its whitest water; a waterline that
 /// hardly moves still shows `WASH_LEAST` of it.
-pub const RUSH_SPEED: f64 = 0.2;
+pub(crate) const RUSH_SPEED: f64 = 0.2;
 pub const WASH_LEAST: f64 = 0.3;
 /// Bursts of spray a second where a waterline meets a deck's edge, at full.
-pub const SPRAY_RATE: f64 = 2.5;
+pub(crate) const SPRAY_RATE: f64 = 2.5;
 /// How high spray climbs over the sea, in metres, at least and at most by its strength; a
 /// splash, by how hard the body came down.
-pub const LEAST_SPRAY_RISE: f64 = 0.6;
-pub const MOST_SPRAY_RISE: f64 = 1.6;
+pub(crate) const LEAST_SPRAY_RISE: f64 = 0.6;
+pub(crate) const MOST_SPRAY_RISE: f64 = 1.6;
 pub const LEAST_SPLASH_RISE: f64 = 0.5;
 pub const MOST_SPLASH_RISE: f64 = 1.2;
 /// How fast a falling body comes down, in m/s, that splashes hardest, and the least a splash is.
-pub const SPLASH_FALL: f64 = 6.0;
+pub(crate) const SPLASH_FALL: f64 = 6.0;
 pub const SPLASH_LEAST: f64 = 0.35;
 /// Seconds of bubbles over a deck that has just gone under.
-pub const BUBBLES_SECONDS: f64 = 5.0;
+pub(crate) const BUBBLES_SECONDS: f64 = 5.0;
 /// The plunge: everything the sea does is `PLUNGE_BOOST` harder; it breaks over her sides from
 /// `SWALLOW` under a deck's edge to `SWALLOW` over it, every `SWALLOW_TICKS`, `PLUNGE_RISE`
 /// high, leaning `PLUNGE_LEAN` back over her; a lurch slaps it `LURCH_RISE` up her low side.
 /// Sheets of it run her length `LURCH_SPACING` apart, `SHEET_CLEAR` outside her shell.
-pub const PLUNGE_BOOST: f64 = 1.6;
-pub const SWALLOW: f64 = 0.8;
-pub const SWALLOW_TICKS: i32 = 24;
-pub const PLUNGE_RISE: f64 = 4.5;
-pub const PLUNGE_LEAN: f64 = 0.3;
-pub const LURCH_RISE: f64 = 2.4;
-pub const LURCH_SPACING: f64 = 6.0;
-pub const SHEET_CLEAR: f64 = 0.3;
+pub(crate) const PLUNGE_BOOST: f64 = 1.6;
+pub(crate) const SWALLOW: f64 = 0.8;
+pub(crate) const SWALLOW_TICKS: i32 = 24;
+pub(crate) const PLUNGE_RISE: f64 = 4.5;
+pub(crate) const PLUNGE_LEAN: f64 = 0.3;
+pub(crate) const LURCH_RISE: f64 = 2.4;
+pub(crate) const LURCH_SPACING: f64 = 6.0;
+pub(crate) const SHEET_CLEAR: f64 = 0.3;
 /// All through the plunge, every `ASTERN_TICKS`, air blown out of her boils up on the sea off
 /// her stern; once every deck is under, the sea boils where she went for `BOIL_SECONDS`.
-pub const ASTERN_TICKS: i32 = 50;
-pub const CLEAR_ASTERN: f64 = 3.0;
-pub const ASTERN: f64 = 14.0;
-pub const QUARTER: f64 = 4.0;
-pub const ASTERN_SPREAD: f64 = 10.0;
-pub const ASTERN_BOIL: f64 = 2.0;
-pub const ASTERN_SECONDS: f64 = 3.0;
-pub const BOIL_SECONDS: f64 = 14.0;
+pub(crate) const ASTERN_TICKS: i32 = 50;
+pub(crate) const CLEAR_ASTERN: f64 = 3.0;
+pub(crate) const ASTERN: f64 = 14.0;
+pub(crate) const QUARTER: f64 = 4.0;
+pub(crate) const ASTERN_SPREAD: f64 = 10.0;
+pub(crate) const ASTERN_BOIL: f64 = 2.0;
+pub(crate) const ASTERN_SECONDS: f64 = 3.0;
+pub(crate) const BOIL_SECONDS: f64 = 14.0;
 /// Wreckage: a piece thrown overboard comes down `OVERBOARD` past the deck's edge; she leaves
 /// `WRECKAGE` pieces where she went down. Furniture is not thrown: it stands till the water
 /// takes it.
-pub const OVERBOARD: f64 = 1.2;
+pub(crate) const OVERBOARD: f64 = 1.2;
 /// The seconds of the plunge over which the spray blown over her gathers to its worst.
 pub const RAIN_GATHER: f64 = 8.0;
 /// How hard a breaking railing's splinters fly, as the ticks of stagger a landing that hard costs.
-pub const LANDING_SPLINTERS: f64 = 20.0;
+pub(crate) const LANDING_SPLINTERS: f64 = 20.0;
 pub const WRECKAGE: i32 = 6;
-pub const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
+pub(crate) const FURNITURE: [&str; 2] = ["dining_table", "dining_chair"];
 /// How far past a deck's plane every corner must stand from the sea to be passed over, in metres.
-pub const CLEAR_OF_SEA: f64 = 0.01;
+pub(crate) const CLEAR_OF_SEA: f64 = 0.01;
 
 /// A snapshot's tick.
-pub fn tick_of(snapshot: &Snapshot) -> i32 {
+pub(crate) fn tick_of(snapshot: &Snapshot) -> i32 {
     sim::snapshot_field::field(snapshot, "tick").as_i32()
 }
 
@@ -191,8 +191,7 @@ impl SeaPlanner {
                 if (told.seat as usize) < seats.len() {
                     let at =
                         sim::snapshot_field::field(&seats[told.seat as usize], "pos").as_vec3();
-                    let mut cue = FxCue::new(Kind::Dust, told.tick, at);
-                    cue.seat = told.seat;
+                    let mut cue = FxCue::new(What::Dust { seat: told.seat }, told.tick, at);
                     cue.strength = told.stagger_ticks as f64;
                     cues.push(cue);
                 }
@@ -201,7 +200,7 @@ impl SeaPlanner {
                 && (told.railing as usize) < self.layout.railings.len()
             {
                 let middle = self.layout.railing_middle(told.railing, 0.5);
-                let mut splinters = FxCue::new(Kind::Splinters, told.tick, middle);
+                let mut splinters = FxCue::new(What::Splinters, told.tick, middle);
                 splinters.strength = LANDING_SPLINTERS;
                 cues.push(splinters);
                 let span = &self.layout.railings[told.railing as usize];
@@ -238,7 +237,7 @@ impl SeaPlanner {
             if !self.sunk(&now) {
                 // Spray blown over her from where the sea breaks over her, gathering till she is under.
                 let since = (tick - plunged) as f64 / Ticks::RATE as f64;
-                let mut rain = FxCue::new(Kind::Rain, tick, Vec3::ZERO);
+                let mut rain = FxCue::new(What::Rain, tick, Vec3::ZERO);
                 rain.strength = 0.25f64.max((since / RAIN_GATHER).min(1.0));
                 cues.push(rain);
             }
@@ -260,8 +259,7 @@ impl SeaPlanner {
         let length = self.hull.size.x / sheets as f64;
         for index in 0..sheets {
             let x = self.hull.position.x + length * (index as f64 + 0.5);
-            let mut sheet = self.side_sheet(x, length, side, tick);
-            sheet.rise = LURCH_RISE;
+            let mut sheet = self.side_sheet(x, length, side, LURCH_RISE, tick);
             sheet.toward = Vec3::new(0.0, 2.0, side).normalized();
             cues.push(sheet);
         }
@@ -289,8 +287,7 @@ impl SeaPlanner {
                     continue;
                 }
 
-                let mut sheet = self.side_sheet(x, length, side, tick);
-                sheet.rise = PLUNGE_RISE;
+                let mut sheet = self.side_sheet(x, length, side, PLUNGE_RISE, tick);
                 sheet.toward = Vec3::new(0.0, 2.0, -side * PLUNGE_LEAN).normalized();
                 cues.push(sheet);
             }
@@ -303,10 +300,10 @@ impl SeaPlanner {
             return;
         }
 
-        let mut boil = FxCue::new(Kind::Bubbles, tick, self.centre);
+        let seconds = BOIL_SECONDS;
+        let mut boil = FxCue::new(What::Bubbles { seconds }, tick, self.centre);
         boil.on_sea = true;
         boil.radius = self.hull.size.x.min(self.hull.size.y) * 1.2;
-        boil.seconds = BOIL_SECONDS;
         boil.strength = 1.0;
         cues.push(boil);
         for index in 0..WRECKAGE {
@@ -316,8 +313,8 @@ impl SeaPlanner {
                 0.0,
                 SimMath::sin(turn) * self.hull.size.y * 0.5,
             );
-            let mut piece = FxCue::new(Kind::Flotsam, tick, self.centre + reach * 0.5);
-            piece.wreck = Piece::of(index);
+            let wreck = Piece::of(index);
+            let mut piece = FxCue::new(What::Flotsam { wreck }, tick, self.centre + reach * 0.5);
             piece.end = self.centre + reach * 1.6;
             piece.toward = reach.normalized();
             piece.on_sea = true;
@@ -358,15 +355,20 @@ impl SeaPlanner {
             )
         };
         let at = Vec3::new(at.x, 0.0, at.z + self.centre.z);
-        let mut boil = FxCue::new(Kind::Bubbles, tick, at);
+        let seconds = ASTERN_SECONDS;
+        let mut boil = FxCue::new(What::Bubbles { seconds }, tick, at);
         boil.on_sea = true;
         boil.radius = ASTERN_BOIL;
-        boil.seconds = ASTERN_SECONDS;
         boil.strength = 1.0;
         cues.push(boil);
         let away = Vec3::new(at.x - self.centre.x, 0.0, at.z - self.centre.z);
-        let mut piece = FxCue::new(Kind::Flotsam, tick, at);
-        piece.wreck = Piece::of(turn);
+        let mut piece = FxCue::new(
+            What::Flotsam {
+                wreck: Piece::of(turn),
+            },
+            tick,
+            at,
+        );
         piece.end = at;
         piece.toward = if away.length() > 0.0 {
             away.normalized()
@@ -406,8 +408,8 @@ impl SeaPlanner {
     }
 
     /// A sheet of spray on the sea along one side of her (ship-local z, -1 or 1), so long round
-    /// x, `SHEET_CLEAR` outside the widest her shell stands there.
-    fn side_sheet(&self, x: f64, length: f64, side: f64, tick: i32) -> FxCue {
+    /// x, `SHEET_CLEAR` outside the widest her shell stands there, thrown `rise` metres up.
+    fn side_sheet(&self, x: f64, length: f64, side: f64, rise: f64, tick: i32) -> FxCue {
         let mut z: f64 = 0.0;
         for at in [x - length * 0.5, x, x + length * 0.5] {
             let mut reach = self.shell_reach(at, side);
@@ -427,7 +429,11 @@ impl SeaPlanner {
         }
 
         z += side * SHEET_CLEAR;
-        let mut sheet = FxCue::new(Kind::Spray, tick, Vec3::new(x - length * 0.5, 0.0, z));
+        let mut sheet = FxCue::new(
+            What::Spray { rise },
+            tick,
+            Vec3::new(x - length * 0.5, 0.0, z),
+        );
         sheet.end = Vec3::new(x + length * 0.5, 0.0, z);
         sheet.on_sea = true;
         sheet.strength = 1.0;
@@ -493,10 +499,10 @@ impl SeaPlanner {
                 continue;
             }
 
-            let mut bubbles = FxCue::new(Kind::Bubbles, tick, over);
+            let seconds = BUBBLES_SECONDS;
+            let mut bubbles = FxCue::new(What::Bubbles { seconds }, tick, over);
             bubbles.on_sea = true;
             bubbles.radius = platform.area.size.x.min(platform.area.size.y) * 0.5;
-            bubbles.seconds = BUBBLES_SECONDS;
             bubbles.strength = 1.0;
             cues.push(bubbles);
         }
@@ -551,7 +557,7 @@ impl SeaPlanner {
                     (before.world_height(middle) - view.world_height(middle)) * Ticks::RATE as f64;
                 let boost = if plunging { PLUNGE_BOOST } else { 1.0 };
                 let strength = WASH_LEAST.max((climbing.abs() / RUSH_SPEED * boost).min(1.0));
-                let mut wash = FxCue::new(Kind::Wash, tick, a);
+                let mut wash = FxCue::new(What::Wash, tick, a);
                 wash.end = b;
                 wash.toward = uphill;
                 wash.strength = strength;
@@ -576,10 +582,10 @@ impl SeaPlanner {
                     }
 
                     let outward = edge_outward(area, point);
-                    let mut spray = FxCue::new(Kind::Spray, tick, point);
+                    let rise = LEAST_SPRAY_RISE + (MOST_SPRAY_RISE - LEAST_SPRAY_RISE) * strength;
+                    let mut spray = FxCue::new(What::Spray { rise }, tick, point);
                     spray.on_sea = true;
                     spray.strength = strength;
-                    spray.rise = LEAST_SPRAY_RISE + (MOST_SPRAY_RISE - LEAST_SPRAY_RISE) * strength;
                     spray.toward = (Vec3::UP * 2.0 + outward).normalized();
                     spray.on = piece;
                     cues.push(spray);
@@ -621,8 +627,7 @@ pub fn throw(
     tick: i32,
     cues: &mut Vec<FxCue>,
 ) {
-    let mut cue = FxCue::new(Kind::Flotsam, tick, from);
-    cue.wreck = piece;
+    let mut cue = FxCue::new(What::Flotsam { wreck: piece }, tick, from);
     cue.end = overboard_from(layout, from, outward);
     cue.toward = outward;
     cue.on_sea = true;
@@ -661,15 +666,15 @@ fn splash(told: &SimEvent, previous: &Snapshot, current: &Snapshot, cues: &mut V
         .as_vec3()
         .y;
     let at = sim::snapshot_field::field(&now[seat as usize], "pos").as_vec3();
-    let mut splash = FxCue::new(Kind::Splash, told.tick, at);
-    splash.on_sea = true;
-    splash.seat = seat;
-    splash.strength = if told.kind == EventKind::KnockedBackIn {
+    let strength = if told.kind == EventKind::KnockedBackIn {
         1.0
     } else {
         SPLASH_LEAST.max((falling / SPLASH_FALL).min(1.0))
     };
-    splash.rise = LEAST_SPLASH_RISE + (MOST_SPLASH_RISE - LEAST_SPLASH_RISE) * splash.strength;
+    let rise = LEAST_SPLASH_RISE + (MOST_SPLASH_RISE - LEAST_SPLASH_RISE) * strength;
+    let mut splash = FxCue::new(What::Splash { seat, rise }, told.tick, at);
+    splash.on_sea = true;
+    splash.strength = strength;
     cues.push(splash);
 }
 
@@ -723,7 +728,7 @@ pub fn crossing(area: Rect2, height: f64, pose: &ShipPose) -> Option<(Vec3, Vec3
 }
 
 /// Uphill on her decks under a pose, in ship space, level with them: the way the sea climbs.
-pub fn uphill(pose: &ShipPose) -> Vec3 {
+pub(crate) fn uphill(pose: &ShipPose) -> Vec3 {
     let basis = pose.transform.basis;
     // A deck's world height rises along x by basis.x.y and along z by basis.z.y: uphill is that way.
     let up = Vec3::new(basis.x().y, 0.0, basis.z().y);

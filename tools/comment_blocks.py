@@ -1,0 +1,161 @@
+#!/usr/bin/env python3
+"""Lists comment blocks longer than --max lines in the tracked .rs and .wgsl files.
+
+A block is a run of lines holding nothing but comments (`//`, `///`, `//!`, `/* */`); a line
+wider than --width counts as the lines it would wrap to, so a one-line paragraph is caught.
+Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in doc comments.
+Prints `path:line: N lines` per block; exits 1 if any.
+"""
+
+import argparse
+import subprocess
+import sys
+from pathlib import Path
+
+
+def comment_lines(text):
+    """For each line: its comment text if the line holds only comments, else None."""
+    lines = text.split("\n")
+    out = []
+    depth = 0  # nesting of /* */
+    in_str = None  # None, '"' or the closing of a raw string ('"' + hashes)
+    for line in lines:
+        code = False
+        comment = []
+        i, n = 0, len(line)
+        while i < n:
+            c = line[i]
+            if depth:
+                if line.startswith("*/", i):
+                    depth -= 1
+                    i += 2
+                elif line.startswith("/*", i):
+                    depth += 1
+                    i += 2
+                else:
+                    i += 1
+                comment.append(c)
+                continue
+            if in_str is not None:
+                code = True
+                if in_str == '"' and c == "\\":
+                    i += 2
+                elif line.startswith(in_str, i):
+                    i += len(in_str)
+                    in_str = None
+                else:
+                    i += 1
+                continue
+            if c.isspace():
+                i += 1
+            elif line.startswith("//", i):
+                comment.append(line[i:])
+                break
+            elif line.startswith("/*", i):
+                depth = 1
+                comment.append("/*")
+                i += 2
+            elif c == '"':
+                code, in_str = True, '"'
+                i += 1
+            elif c == "r" and (line.startswith('r"', i) or line.startswith("r#", i)):
+                j = i + 1
+                while j < n and line[j] == "#":
+                    j += 1
+                if j < n and line[j] == '"':
+                    in_str = '"' + "#" * (j - i - 1)
+                    i = j + 1
+                else:
+                    i += 1
+                code = True
+            elif c == "'":
+                # A char literal ('x', '\n', '"') or a lifetime ('a).
+                if line.startswith("\\", i + 1):
+                    j = line.find("'", i + 3)
+                    i = n if j < 0 else j + 1
+                elif i + 2 < n and line[i + 2] == "'":
+                    i += 3
+                else:
+                    i += 1
+                code = True
+            else:
+                code = True
+                i += 1
+        out.append("".join(comment) if comment and not code else None)
+    return out
+
+
+def blocks(text, width=100):
+    """(first line, counted lines) per comment block."""
+    found = []
+    run = []
+
+    def close():
+        if run:
+            found.append((run[0][0], counted(run, width)))
+        run.clear()
+
+    for number, comment in enumerate(comment_lines(text), 1):
+        if comment is None:
+            close()
+        else:
+            run.append((number, comment))
+    close()
+    return found
+
+
+def counted(run, width):
+    if any("SAFETY:" in c for _, c in run):
+        return 0
+    total = 0
+    fenced = safety = False
+    for _, comment in run:
+        body = comment.lstrip("/!").strip()
+        if body.startswith("```"):
+            fenced = not fenced
+            continue
+        if fenced:
+            continue
+        if body.startswith("#"):
+            safety = body.lstrip("#").strip().lower() == "safety"
+        if not safety:
+            total += max(1, -(-len(comment) // width)) if width else 1
+    return total
+
+
+def tracked(paths):
+    names = subprocess.run(
+        ["git", "ls-files", "-z", "--", "*.rs", "*.wgsl"],
+        capture_output=True,
+        check=True,
+    ).stdout.decode().split("\0")
+    roots = [p.replace("\\", "/").rstrip("/") + "/" for p in paths or []]
+    for name in sorted(filter(None, names)):
+        if name.startswith("vendor/") or "/vendor/" in name:
+            continue
+        if roots and not any(name.startswith(r) or name + "/" == r for r in roots):
+            continue
+        yield name
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("--max", type=int, default=3, help="longest block allowed (3)")
+    parser.add_argument(
+        "--width", type=int, default=100, help="a wider line counts as several (100; 0: off)"
+    )
+    parser.add_argument("--paths", nargs="*", help="only files under these folders")
+    args = parser.parse_args()
+    over = 0
+    for name in tracked(args.paths):
+        text = Path(name).read_text(encoding="utf-8", errors="replace")
+        for line, size in blocks(text, args.width):
+            if size > args.max:
+                print(f"{name}:{line}: {size} lines")
+                over += 1
+    print(f"comment_blocks: {over} over {args.max} lines", file=sys.stderr)
+    return 1 if over else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

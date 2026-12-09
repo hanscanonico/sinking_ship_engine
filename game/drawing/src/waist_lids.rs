@@ -22,10 +22,6 @@ pub const UNDER: f64 = 0.05;
 /// to show: its waves' reach.
 pub const CLEAR: f32 = 0.3;
 
-/// A lid's two triangles each way over its four corners: it is seen from over her and from
-/// under the sea's face.
-pub const TRIANGLES: [u32; 12] = [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
-
 /// Her waist's lids, each its four corners in her ship space: from her centreline out to her
 /// side at a station, then at the next, over each stretch where her bulwark stands.
 pub fn lids(shell: &HullShape) -> Vec<[Vec3; 4]> {
