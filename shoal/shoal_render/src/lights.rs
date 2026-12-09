@@ -306,10 +306,7 @@ impl LightsGpu {
                 },
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("clusters"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/clusters.wgsl").into()),
-        });
+        let module = crate::shader(device, "clusters", "clusters");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("clusters"),
             bind_group_layouts: &[Some(&cl_layout)],

@@ -5,15 +5,7 @@
 @group(0) @binding(0) var ldr: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;
 
-struct Out { @builtin(position) clip: vec4<f32> };
-
-@vertex
-fn vs(@builtin(vertex_index) vi: u32) -> Out {
-    let p = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u));
-    var o: Out;
-    o.clip = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    return o;
-}
+#import fullscreen
 
 // The share of the local contrast's maximum an edge needs to be filtered (0.125: high quality).
 const EDGE_THRESHOLD: f32 = 0.125;
@@ -37,7 +29,7 @@ fn luma_at(uv: vec2<f32>) -> f32 {
 }
 
 @fragment
-fn fs(i: Out) -> @location(0) vec4<f32> {
+fn fs(i: FullOut) -> @location(0) vec4<f32> {
     var steps = array<f32, 8>(1.0, 1.5, 2.0, 2.0, 2.0, 2.0, 4.0, 12.0);
     let rcp = 1.0 / vec2<f32>(textureDimensions(ldr));
     var pos = i.clip.xy * rcp;

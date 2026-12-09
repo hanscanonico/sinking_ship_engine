@@ -1,74 +1,14 @@
 // Forward PBR (metallic-roughness), cascaded sun shadows, SH ambient, sky reflections, height fog.
 
-struct Instance {
-    model: mat4x4<f32>,
-    normal: mat4x4<f32>,
-};
-@group(0) @binding(1) var<storage, read> instances: array<Instance>;
-@group(0) @binding(2) var shadow_map: texture_depth_2d_array;
-@group(0) @binding(3) var shadow_sampler: sampler_comparison;
-struct ProbeU {
-    box_min: vec4<f32>,   // w = 1 when a probe is set and captured
-    box_max: vec4<f32>,   // w = mip count
-    capture: vec4<f32>,   // xyz where it was captured from, w = fade distance (m)
-};
-@group(0) @binding(12) var probe_tex: texture_cube<f32>;
-@group(0) @binding(13) var<uniform> probe: ProbeU;
-@group(0) @binding(14) var probe_sampler: sampler;
+#import common
 
-// The room probe along reflection `r` from `world`, projected onto its box (rgb), and its
-// weight (a): 0 outside the box or with no probe, rising to 1 within the fade distance.
-fn probe_reflection(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec4<f32> {
-    if (probe.box_min.w < 0.5 || capturing()) { return vec4<f32>(0.0); }
-    let lo = world - probe.box_min.xyz;
-    let hi = probe.box_max.xyz - world;
-    let edge = min(min(min(lo.x, lo.y), lo.z), min(min(hi.x, hi.y), hi.z));
-    if (edge <= 0.0) { return vec4<f32>(0.0); }
-    let w = clamp(edge / probe.capture.w, 0.0, 1.0);
-    let rs = select(r, vec3<f32>(1e-5), abs(r) < vec3<f32>(1e-5));
-    let t_hi = (probe.box_max.xyz - world) / rs;
-    let t_lo = (probe.box_min.xyz - world) / rs;
-    let tf = max(t_hi, t_lo);
-    let t = min(min(tf.x, tf.y), tf.z);
-    let d = world + r * t - probe.capture.xyz;
-    // The capture is the world mirrored in Z (probe.rs, FACES).
-    let lod = rough * (probe.box_max.w - 1.0);
-    let c = textureSampleLevel(probe_tex, probe_sampler, vec3<f32>(d.x, d.y, -d.z), lod).rgb;
-    return vec4<f32>(c, w);
-}
+#import instances
+#import shadow_map
+#import probe
 // Linear, clamped to the edge.
 @group(0) @binding(5) var linear_clamp: sampler;
 
-struct Material {
-    base_color: vec4<f32>,
-    emissive: vec4<f32>,          // rgb, w = alpha cutoff (0 = opaque)
-    params: vec4<f32>,            // metallic, roughness, normal scale, occlusion strength
-    uv_xform: vec4<f32>,          // scale xy, offset zw
-    // Riveted plate over it (plating.wgsl, ADR 0026): strake, seam, rows, rivet; length,
-    // frame, relief, weather; grime rgb, tide. A strake of 0 is none. A negative strake is ice
-    // (ice.wgsl, ADR 0031): -grain, relief, blue, glaze; band, wet, through, snow; deep rgb.
-    plate: vec4<f32>,
-    plate_run: vec4<f32>,
-    grime: vec4<f32>,
-    // Seen through (clear.wgsl, ADR 0028): absorb rgb, kind (0 opaque, 1 glass, 2 water);
-    // scatter rgb, murk; refraction, ripple slope, ripple length, contact; its flow (ADR
-    // 0055): kind (0 still, 1 a body, 2 a sheet, 3 froth), foam's speed, a sheet's thickness,
-    // froth's round. Opaque is zeros.
-    see_absorb: vec4<f32>,
-    see_scatter: vec4<f32>,
-    see_shape: vec4<f32>,
-    see_flow: vec4<f32>,
-    // How it is lit (shading_models.wgsl, ADR 0039): the kind and its own. Standard is zeros.
-    shading: vec4<f32>,
-    shading_more: vec4<f32>,
-    // A livery over the plating (livery.wgsl, ADR 0038): `Livery::packed`, its flag [1].w.
-    livery: array<vec4<f32>, 56>,
-};
-@group(1) @binding(0) var<uniform> mat: Material;
-@group(1) @binding(1) var t_base: texture_2d<f32>;
-@group(1) @binding(2) var t_normal: texture_2d<f32>;
-@group(1) @binding(3) var t_orm: texture_2d<f32>;
-@group(1) @binding(4) var s_mat: sampler;
+#import material
 
 struct VsIn {
     @location(0) pos: vec3<f32>,
@@ -221,6 +161,26 @@ fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
     return o;
 }
 
+// The prepass's normal target for a fragment: its shading normal folded (rg; the normal map
+// over the vertex normal, without the plating's relief), its roughness wet or dry (b) and 1
+// inside her (a).
+fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
+    var n = normalize(i.normal);
+    if (!front) { n = -n; }
+    let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
+    let b = cross(n, t) * i.tangent.w;
+    let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
+    let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
+    let tn = vec3<f32>(nxy * mat.params.z, tz);
+    let sn = normalize(t * tn.x + b * tn.y + n * tn.z);
+    let orm = textureSample(t_orm, s_mat, i.uv);
+    // The sea's cascades are summed after the prepass: its mean level stands for them here.
+    let soaked = wetness(i.wet, i.world, i.view_z, false);
+    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
+}
+
+
 @fragment
 fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let base_s = textureSample(t_base, s_mat, i.uv);
@@ -326,3 +286,16 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     col = apply_fog_lit(col, i.world, sky);
     return hdr_out(col);
 }
+
+// What its stages draw with, put after them (naga orders a module by first use).
+#import lights
+#import lit
+#import shading_models
+#import ice
+#import window
+#import screen
+#import indirect
+#import motion
+#import shadows
+#import rooms
+#import sea_contact

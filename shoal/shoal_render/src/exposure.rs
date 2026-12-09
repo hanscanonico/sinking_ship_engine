@@ -141,10 +141,7 @@ impl ExposureGpu {
                 crate::uniform_entry(3, cs),
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("exposure"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/exposure.wgsl").into()),
-        });
+        let module = crate::shader(device, "exposure", "exposure");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("exposure"),
             bind_group_layouts: &[Some(&layout)],

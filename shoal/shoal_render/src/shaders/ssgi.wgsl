@@ -7,6 +7,10 @@
 // the lit pass takes the rest from the room probe or the sky. Its light was itself lit by the
 // frame before, so bounces add up over frames. Four edge-aware blurs after it take out the noise.
 
+#import common
+#import screen
+#import screen_pass
+
 // The tangent of the half angle of the cone one ray stands for.
 const GI_CONE: f32 = 0.5;
 // How far off its face a ray sets out, metres, and that much more a metre away.

@@ -12,7 +12,7 @@ pub const PORT_ROWS: usize = 40;
 /// How many characters a line of lettering holds.
 pub const LETTERS: usize = 16;
 
-/// Where a livery's runs of ports start in its `vec4`s, and how many it rides in (pbr.wgsl's
+/// Where a livery's runs of ports start in its `vec4`s, and how many it rides in (material.wgsl's
 /// `Material.livery`).
 const RUNS_AT: usize = 16;
 pub const LIVERY_VEC4S: usize = RUNS_AT + PORT_ROWS;
@@ -299,8 +299,8 @@ fn run(r: &PortRow) -> [f32; 4] {
 }
 
 impl Livery {
-    /// As the material's uniform carries it (pbr.wgsl's `Material.livery`, livery.wgsl): none is
-    /// zeros, its flag ([1].w) 0.
+    /// As the material's uniform carries it (material.wgsl's `Material.livery`, livery.wgsl):
+    /// none is zeros, its flag ([1].w) 0.
     pub(crate) fn packed(livery: Option<&Livery>) -> [[f32; 4]; LIVERY_VEC4S] {
         let mut out = [[0.0; 4]; LIVERY_VEC4S];
         let Some(l) = livery else {
@@ -446,8 +446,8 @@ mod tests {
         assert!(wgsl.contains(&format!("const LIVERY_RUNS: u32 = {PORT_ROWS}u;")));
         assert!(wgsl.contains(&format!("const LIVERY_RUNS_AT: u32 = {RUNS_AT}u;")));
         assert!(wgsl.contains(&format!("const RUN_SIDE: f32 = {RUN_SIDE:.1};")));
-        let pbr = include_str!("shaders/pbr.wgsl");
-        assert!(pbr.contains(&format!("livery: array<vec4<f32>, {LIVERY_VEC4S}>,")));
+        let material = include_str!("shaders/material.wgsl");
+        assert!(material.contains(&format!("livery: array<vec4<f32>, {LIVERY_VEC4S}>,")));
     }
 
     /// livery.wgsl spells a draft mark's units from a table: each the codes of `roman`'s.

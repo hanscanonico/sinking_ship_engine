@@ -49,6 +49,7 @@ mod tail;
 mod targets;
 mod timing;
 mod upload;
+mod wgsl;
 
 pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
@@ -87,8 +88,7 @@ use glam::{Mat4, Vec4};
 pub(crate) use batch::{Batch, Prepared, DRAW_ARGS_SIZE};
 pub(crate) use material::GpuMaterial;
 pub(crate) use pipelines::{
-    fullscreen_pipeline, pbr_source, sampler_entry, shader, storage_entry, texture_entry,
-    uniform_entry,
+    fullscreen_pipeline, sampler_entry, shader, storage_entry, texture_entry, uniform_entry,
 };
 use targets::Targets;
 

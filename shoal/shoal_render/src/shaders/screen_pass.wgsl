@@ -1,7 +1,9 @@
 // What the screen-space passes (ADR 0036) read beside screen.wgsl: the prepass's normals and
-// roughness, the pass's input, the history's exposure and the pass's own numbers; a fullscreen
-// triangle, the history read back into this frame, and the edge-aware blur the passes denoise
-// with. Appended after common.wgsl and screen.wgsl.
+// roughness, the pass's input, the history's exposure and the pass's own numbers; the history
+// read back into this frame, and the edge-aware blur the passes denoise with.
+
+#import common
+#import screen
 
 // The prepass's normal target: the shading normal folded (rg), the roughness (b), 1 inside (a).
 @group(0) @binding(30) var normal_tex: texture_2d<f32>;
@@ -25,11 +27,7 @@ const HISTORY_MOST: f32 = 64.0;
 // How far apart in depth, as a share of the centre's, two taps of a blur may lie and still mix.
 const BLUR_DEPTH: f32 = 0.04;
 
-@vertex
-fn vs_full(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
-    let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
-    return vec4<f32>(uv * 2.0 - 1.0, 0.0, 1.0);
-}
+#import fullscreen
 
 // The shading normal the prepass left at a full-size pixel (world).
 fn ss_normal(px: vec2<i32>) -> vec3<f32> {

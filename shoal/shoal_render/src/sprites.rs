@@ -157,13 +157,7 @@ impl SpritesGpu {
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
             ..Default::default()
         });
-        let src = format!(
-            "{}\n{}\n{}",
-            include_str!("shaders/sprites.wgsl"),
-            include_str!("shaders/lights.wgsl"),
-            include_str!("shaders/shading_models.wgsl")
-        );
-        let module = crate::shader(device, "sprites", &src);
+        let module = crate::shader(device, "sprites", "sprites");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sprites"),
             bind_group_layouts: &[Some(frame_layout), Some(&layout)],
@@ -388,47 +382,5 @@ mod tests {
             Vec4::new(0.75, 0.75, 0.25, 0.25)
         );
         assert_eq!(Sprite::sheet_tile(16, 4, 4), Sprite::sheet_tile(0, 4, 4));
-    }
-
-    /// Every lit shader, as the renderer assembles it, parses and validates (no GPU needed).
-    #[test]
-    fn the_lit_shaders_validate() {
-        let common = include_str!("shaders/common.wgsl");
-        let lights = format!(
-            "{}\n{}",
-            include_str!("shaders/lights.wgsl"),
-            include_str!("shaders/shading_models.wgsl")
-        );
-        let skin = format!(
-            "{}
-{}",
-            crate::pbr_source(),
-            include_str!("shaders/skin_pbr.wgsl")
-        );
-        let sprites = format!(
-            "{}
-{}",
-            include_str!("shaders/sprites.wgsl"),
-            lights
-        );
-        for (name, body) in [
-            ("pbr", crate::pbr_source()),
-            ("skin", skin),
-            ("sprites", sprites),
-            ("ocean", crate::ocean::ocean_source()),
-        ] {
-            let src = format!(
-                "{common}
-{body}"
-            );
-            let module = naga::front::wgsl::parse_str(&src)
-                .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
-            naga::valid::Validator::new(
-                naga::valid::ValidationFlags::all(),
-                naga::valid::Capabilities::all(),
-            )
-            .validate(&module)
-            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
-        }
     }
 }

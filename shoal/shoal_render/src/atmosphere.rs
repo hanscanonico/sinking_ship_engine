@@ -569,12 +569,8 @@ impl AirGpu {
         let scatter = texture("fog scattering", FOG_SIZE);
         let fog = texture("fog", FOG_SIZE);
 
-        let air_module = crate::shader(
-            device,
-            "atmosphere",
-            include_str!("shaders/atmosphere.wgsl"),
-        );
-        let fog_module = crate::shader(device, "fog volume", &fog_source());
+        let air_module = crate::shader(device, "atmosphere", "atmosphere");
+        let fog_module = crate::shader(device, "fog volume", "fog_volume");
         use wgpu::TextureViewDimension::{D2Array, D2, D3};
         let passes = Passes {
             transmittance: compute_pass(
@@ -828,17 +824,6 @@ impl AirGpu {
             "air: fog integrate",
         );
     }
-}
-
-/// The fog's compute shader: the lamps' functions (and the material models they ask, ADR
-/// 0039), then its own (`crate::shader` puts common.wgsl first).
-pub(crate) fn fog_source() -> String {
-    format!(
-        "{}\n{}\n{}",
-        include_str!("shaders/lights.wgsl"),
-        include_str!("shaders/shading_models.wgsl"),
-        include_str!("shaders/fog_volume.wgsl")
-    )
 }
 
 #[cfg(test)]

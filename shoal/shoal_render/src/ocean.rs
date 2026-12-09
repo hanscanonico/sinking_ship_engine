@@ -312,15 +312,6 @@ pub(crate) fn polar_grid(radius: f32, segments: u32) -> (Vec<[f32; 2]>, Vec<u32>
     (verts, idx)
 }
 
-/// The sea's shader after `common.wgsl`: where it meets her (ADR 0048), then the sea.
-pub(crate) fn ocean_source() -> String {
-    format!(
-        "{}\n{}",
-        include_str!("shaders/sea_contact.wgsl"),
-        include_str!("shaders/ocean.wgsl")
-    )
-}
-
 /// How far the sea's grid reaches, metres: far enough that the sky shows under its rim for
 /// less than a pixel from any height the eye goes to (the horizon is blended into the sky in
 /// the shader, `HORIZON_BLEND`).
@@ -412,7 +403,7 @@ impl OceanGpu {
             &sim,
             &sampler,
         );
-        let module = crate::shader(device, "ocean", &ocean_source());
+        let module = crate::shader(device, "ocean", "ocean");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("ocean"),
             bind_group_layouts: &[Some(frame_layout), Some(&layout)],
@@ -636,11 +627,7 @@ mod tests {
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = format!(
-            "{}\n{}",
-            include_str!("shaders/common.wgsl"),
-            ocean_source()
-        );
+        let src = crate::wgsl::source("ocean");
         let module = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("ocean: {}", e.emit_to_string(&src)));
         let (_, ty) = module
