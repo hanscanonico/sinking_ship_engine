@@ -1,6 +1,6 @@
 # 0008 — The match heard across its two threads
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0060
 
 ## Context
 
