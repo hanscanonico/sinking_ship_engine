@@ -25,7 +25,7 @@
 //! | `labels` | every word on screen logged, with where it would be pressed |
 //! | `outside` | the free eye off her quarter, all of her in view (as `--outside`) |
 //! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
-//! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows waits as long |
+//! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows is put back by as long as they came late |
 //! | `fight` / `fight off` | the nearest dry seat on the same piece of her chased, faced and shoved when near |
 //! | `monkey [SEED]` / `monkey off` | random presses of what the UI shows (never Quit, nor the window's mode) and random keys, every 0.3 to 1 s, from a seed: the screens' flow shaken for crashes and dead ends |
 //! | `chaos [SEED]` / `chaos off` | random hands: the stick, the look and the buttons changed every half second to two, from a seed |
@@ -322,8 +322,9 @@ pub struct Playtest {
     /// A key has been held (`hold_key`): from then on the keys, through the player's
     /// bindings, drive the seat, as they do a player's.
     keyed: bool,
-    /// Held by `until`: the words waited for, since when, and for at most how long.
-    until: Option<(String, f64, f64)>,
+    /// Held by `until`: the words waited for, since when, for at most how long, and when the
+    /// script meant it to start (what follows is put back by how late they showed).
+    until: Option<(String, f64, f64, f64)>,
     /// Fighting: the seat chased last, and the clock the shove was last pressed at.
     fight: Option<(i32, f64)>,
 }
@@ -478,7 +479,7 @@ impl Playtest {
             }
             wish.yaw += self.spin.to_radians() * dt;
         }
-        if let Some((words, since, most)) = self.until.clone() {
+        if let Some((words, since, most, due)) = self.until.clone() {
             let seen = find_label(&note.labels, &words).is_some()
                 || note.labels.iter().any(|l| matches_words(&l.0, &words));
             if seen || clock - since > most {
@@ -489,7 +490,7 @@ impl Playtest {
                 );
                 self.event(seconds, "until", &what);
                 for step in &mut self.steps[self.next..] {
-                    step.at += clock - since;
+                    step.at += clock - due;
                 }
                 self.until = None;
             } else {
@@ -583,7 +584,8 @@ impl Playtest {
                     }
                 },
                 Command::Until(words, most) => {
-                    self.until = Some((words, clock, most));
+                    let due = self.steps[self.next - 1].at;
+                    self.until = Some((words, clock, most, due));
                     break;
                 }
                 Command::Labels => {

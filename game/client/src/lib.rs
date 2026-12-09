@@ -223,9 +223,14 @@ pub fn run() {
             scripted: args.frames.is_some() || args.grab.is_some() || driven,
             settings_folder: args.settings.clone().unwrap_or_else(|| {
                 if driven {
-                    // Fresh at each playtest: one script's settings never carry to the next.
+                    // Fresh at each playtest, in English: scripts press the UI's English words.
                     let folder = std::path::PathBuf::from("playtest-out/settings");
                     let _ = std::fs::remove_dir_all(&folder);
+                    let mut fresh = shell::game_settings::GameSettings {
+                        language: "en".into(),
+                        ..Default::default()
+                    };
+                    let _ = fresh.save(&shell::game_settings::GameSettings::path_in(&folder));
                     folder
                 } else {
                     flow::settings_folder()
