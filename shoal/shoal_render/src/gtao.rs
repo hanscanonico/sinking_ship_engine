@@ -1,8 +1,6 @@
-//! Ground-truth ambient occlusion with bent normals (Jimenez et al. 2016, after Intel's XeGTAO;
-//! ADR 0036): at half size from the nearest-depth pyramid and the prepass's normals, then two
-//! edge-aware blurs. The lit pass takes its visibility, with Jimenez's multi-bounce fit, onto
-//! the ambient diffuse light it looks up along the bent normal, and its bent cone against the
-//! specular lobe for the specular occlusion (`indirect.wgsl`).
+//! Ground-truth ambient occlusion with bent normals (Jimenez et al. 2016, after XeGTAO; ADR
+//! 0036), at half size then two edge-aware blurs. The lit pass applies it with Jimenez's
+//! multi-bounce fit, and its bent cone against the specular lobe (`indirect.wgsl`).
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;

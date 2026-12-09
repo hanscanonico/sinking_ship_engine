@@ -1,9 +1,6 @@
-//! The room probe's irradiance (ADR 0036): after a capture is filtered, one compute workgroup
-//! projects the box-filtered capture's 16x16 mip onto nine spherical harmonics convolved with
-//! the cosine lobe (`probe_sh.wgsl`). The lit pass lights what is inside the probe's room with
-//! it, along GTAO's bent normal and faded at the room's box as its reflection is: the light a
-//! sunlit doorway, a lamp's pool or a bright floor sends round the room, where the sky's barely
-//! reaches (ADR 0004).
+//! The room probe's irradiance (ADR 0036): one workgroup projects the filtered capture's 16x16
+//! mip onto nine cosine-convolved SH (`probe_sh.wgsl`), lighting what is in the probe's room
+//! along GTAO's bent normal, where the sky's light barely reaches (ADR 0004).
 
 /// Nine RGB coefficients, each a vec4.
 const SIZE: u64 = 9 * 16;

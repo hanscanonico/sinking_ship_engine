@@ -1,16 +1,6 @@
-//! Sprites: lit, transparent cards drawn after the sky and the sea, back to front (ADR 0011).
-//!
-//! A sprite is a card `size` metres across at `at`, in one of three shapes: turned to the eye
-//! (and by `rotation` about the line of sight), stretched along a world vector and turned
-//! about it to face the eye, or lying flat in the plane of a normal. Its picture is any
-//! texture the renderer holds, `tile` choosing the part of it shown (a sheet's frame).
-//!
-//! Cards are matte and lit as the opaque pass lights: the sun (through the cascades' shadows),
-//! the sky's irradiance (dimmed inside her, `LAYER_INSIDE` without `LAYER_OPEN_AIR`), and the
-//! local lights whose layers they share. A card lit from behind passes on part of the sun, as
-//! thin spray and dust do, so with the sun behind it it shines rather than goes dark. `glow` is added after pre-exposure,
-//! a share of white on the screen whatever the exposure. Blending is premultiplied alpha over
-//! the scene; the depth is tested, never written.
+//! Sprites (ADR 0011): lit, matte, transparent cards drawn back to front after the sky and sea,
+//! facing the eye, stretched along a vector or flat to a normal. Lit from behind they pass on
+//! part of the sun, as spray does; `glow` is added after pre-exposure. Premultiplied alpha.
 
 use crate::TextureHandle;
 use glam::{Vec3, Vec4};

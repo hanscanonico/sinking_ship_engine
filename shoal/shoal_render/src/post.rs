@@ -1,11 +1,6 @@
-//! Colour grading (ADR 0037): a look laid over AgX's picture by a 32³ lookup table, made on the
-//! CPU from an ASC CDL (slope, offset, power per channel, then saturation) and read by the
-//! tonemap between AgX's curve and its display transform, where colours are in [0, 1]. The
-//! neutral grade skips the table, so an ungraded frame is exactly the tonemap's.
-//!
-//! Bloom's share and how it is laid in are here too: the whole picture goes down the chain, each
-//! level is blended into the one above (`BLOOM_SCATTER` of the wider one), and the tonemap mixes
-//! the result in by the frame's bloom strength, so bloom moves light and never adds any.
+//! Colour grading (ADR 0037): an ASC CDL baked on the CPU into a 32³ LUT, read by the tonemap
+//! between AgX's curve and its display transform (neutral skips it). Bloom's levels blend up
+//! by `BLOOM_SCATTER` and mix in by strength, so bloom moves light and never adds any.
 
 use glam::Vec3;
 

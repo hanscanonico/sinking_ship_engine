@@ -1,8 +1,6 @@
-//! Contact shadows (ADR 0036): at full size, a short march from each pixel toward the sun and
-//! toward the strongest lamp in reach of the eye (`screen::contact_lamp`) through the prepass's
-//! depth. The lit pass takes the sun's as the least of it and the cascades', and the lamp's on
-//! that lamp's light alone (`lights.wgsl`'s `lamp_contact`): small things sit on what they
-//! stand on where the shadow maps are too coarse to show it.
+//! Contact shadows (ADR 0036): at full size, a short depth march toward the sun and toward the
+//! strongest lamp near the eye (`screen::contact_lamp`), so small things sit on what they stand
+//! on where the shadow maps are too coarse; the lamp's only darkens its own light.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
