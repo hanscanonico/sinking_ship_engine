@@ -1,5 +1,5 @@
 # The settings' tabs by their names, then the game in French: the menu and a match's HUD.
-at 4; press Settings; wait 1; shot playtest-out/settings/0-sound.png
+until Settings 60; press Settings; wait 1; shot playtest-out/settings/0-sound.png
 press Controls; wait 0.5; shot playtest-out/settings/1-controls.png
 press Keys; wait 0.5; shot playtest-out/settings/2-keys.png
 press Graphics; wait 0.5; shot playtest-out/settings/3-graphics.png

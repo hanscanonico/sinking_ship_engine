@@ -1,17 +1,6 @@
-//! Your own arms in first person (D14; Unity's `FirstPersonArms`, its client glue): the seat
-//! looked out of is not drawn (`people`), but its sleeves and hands are, on its own figure
-//! dressed as its look has it (`FigureLook::on_arms`: its body, its outfit and its cuffs, in its
-//! skin and colours), its head drawn at nothing, casting no shadow. `drawing::first_person_arms`
-//! says each frame where the hands go from the seat's two snapshot entries; here the figure's
-//! skeleton is posed to it (Unity's `ArmsJob`): the standing clip at its start, each arm reached
-//! by two bones to its wrist's place (`arm_reach`), its elbow toward the frame's hint, its hand
-//! turned to point and face the pose's ways, its fingers closed or spread (`arms_job`).
-//!
-//! The pose's points are in the eye's axes as Unity had them (x right, y up, z ahead: a
-//! left-handed frame), the figure's file right-handed (it faces +Z, its left at +X). A point of
-//! the pose is in the figure's space mirrored across x (`MIRROR`), and the eye's axes are
-//! placed in the world as `(-right, up, forward)` round the eye: so the hands come where Unity
-//! put them, before the eye, and the figure is drawn unmirrored.
+//! Your own arms in first person: the seat looked out of is not drawn (`people`), but its sleeves
+//! and hands are, posed where `drawing::first_person_arms` puts them. The pose is in Unity's
+//! left-handed eye axes; its points are mirrored across x (`MIRROR`) into the figure's space.
 
 use crate::people::{self, globals_into, palette_into, Crowd};
 use drawing::arm_reach;
@@ -159,11 +148,8 @@ impl Rig {
                 finger("ring")?,
                 finger("pinky")?,
             ];
-            // The fingers' way from the wrist, the palm across the knuckles (FirstPersonArms.Axes):
-            // Unity's `fingers × across` for the right hand, the opposite for the left, is in its
-            // left-handed axes; in the figure's right-handed ones the same side is the left
-            // hand's `fingers × across` and the right's opposite. The side the real hands' fingers
-            // and thumbs curl toward at rest (`the_palm_is_the_side_a_real_hand_curls_toward`).
+            // The fingers' way from the wrist and the palm across the knuckles: Unity's left-handed
+            // `fingers × across` for the right hand is the left hand's here, in right-handed axes.
             let along = at(fingers[1][0]) - at(hand);
             let across = at(fingers[0][0]) - at(fingers[3][0]);
             let palm = along.cross(across) * if left { 1.0 } else { -1.0 };
@@ -256,11 +242,9 @@ impl Rig {
         }
     }
 
-    /// Closes a hand (its bone turned already) so far, its fingers spread so far: each finger
-    /// swung aside about the palm's way, then bent toward the palm in its own plane — its own
-    /// way's and the palm's, about the line across it — each joint as far as its muscle and the
-    /// finger have it (`arms_job::closing`); the thumb bent toward the front of the closed index and middle
-    /// fingers and swung from its root to lie across them, as far as the hand is closed.
+    /// Closes a hand (its bone turned already) so far, its fingers spread so far, each joint as
+    /// far as its muscle and the finger have it (`arms_job::closing`); the thumb swung across the
+    /// closed index and middle fingers as far as the hand is closed.
     fn close(
         &self,
         skeleton: &Skeleton,
@@ -852,11 +836,9 @@ mod tests {
     const NAMES: [&str; 5] = ["index", "middle", "ring", "pinky", "thumb"];
     const SIDES: [&str; 2] = ["left", "right"];
 
-    /// The fingertips of every figure's hands at a fist of 0, 0.5 and 1, in millimetres in the
-    /// hand's axes from its wrist bone (f along the fingers, p out of the palm, k across); with
-    /// each finger's tip's distance from its knuckle as a share of its length, and the way each
-    /// of its three bones points, in degrees from f toward p (a fist's about 85, 185, 250; past
-    /// 270 the finger coils). To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
+    /// The fingertips of every figure's hands at a fist of 0, 0.5 and 1, in mm in the hand's axes
+    /// (f along the fingers, p out of the palm, k across), and each bone's way in degrees from f
+    /// toward p. To see: `cargo test -p last_one_dry fingertips -- --nocapture`.
     #[test]
     fn fingertips_at_each_fist_printed() {
         for (name, figure) in real_figures() {

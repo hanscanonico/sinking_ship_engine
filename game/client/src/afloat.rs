@@ -1,9 +1,6 @@
-//! Her hull afloat as the sea meets it (ADR 0048, `shoal_render::HullAfloat`): her plan at the
-//! waterline (half-breadth, sheer and keel at stations along her drawn shell), how she moves
-//! through the water, and where she stood over the last minutes, read off her track
-//! (`sinking::plan::Track`) at the tick drawn. The sea foams round her by it, more as she
-//! pushes into it, and her plating dries where the sea has left her. Presentation only, and a
-//! function of the tick drawn: a shot of a tick is the same however it was reached.
+//! Her hull afloat as the sea meets it (ADR 0048, `shoal_render::HullAfloat`): her waterline plan,
+//! her way through the water and where she stood lately, read off her track at the tick drawn.
+//! A function of the tick drawn: a shot of a tick is the same however it was reached.
 
 use crate::sinking::plan::Track;
 use drawing::hull_shape::HullShape;

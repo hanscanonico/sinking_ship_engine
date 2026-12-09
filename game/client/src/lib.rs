@@ -176,10 +176,8 @@ pub fn run() {
     let config = config_argued(&args);
     log::info!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The bots think on half the threads, at the frame's own priority: on all but two, a
-    // tick landing mid-frame held the frame's jobs back (the crowd's frame p99 23.4 ms against
-    // 21.8 on half); below its priority, their ticks' p99 went from 13 to 32 ms (ADR 0044,
-    // amended).
+    // The bots think on half the threads, at the frame's own priority (ADR 0044): on all but two,
+    // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
     let pool = Arc::new(JobPool::with_priority(
         (threads / 2).max(1),
         Priority::Normal,

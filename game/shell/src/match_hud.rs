@@ -1,8 +1,5 @@
-//! The match's HUD as a model (the Unity game's MatchHud): what it shows each tick, worked
-//! out from the snapshot, the sim's schedule and the view the eye is in, for the client to
-//! draw — seats left, the clock, the sinking's banner, the countdown and the goal, the keys,
-//! the spectating line, the dials and their chips, the eyes' readouts (where, how high,
-//! stamina, warmth, the bonuses held, the crosshair) and the veils of cold and breath.
+//! The match's HUD as a model: what it shows each tick, worked out from the snapshot, the sim's
+//! schedule and the view the eye is in, for the client to draw.
 
 use std::sync::Arc;
 

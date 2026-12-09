@@ -1,19 +1,5 @@
-//! The game round the matches (the Unity game's GameFlow, MatchLoop's Play/Rematch/ToMenu and
-//! its pause): which screen is up — the main menu, the credits, the settings, a match being
-//! made, played, paused, its results — and what a press on any of them asks of the window.
-//!
-//! [`Flow`] is pure and CPU-only: it keeps the shell's models (the main menu, the settings
-//! and their screen, the results screen, the session's tally) and takes the frame's
-//! [`Press`]es, the match being made ([`Flow::made`]) and how the match shown stands towards
-//! its end ([`Flow::update`]); it answers with [`Effect`]s for the window (`play.rs`) to
-//! perform (start or stop a match on its thread, pause it, hold the seat, take or free the
-//! pointer, apply the settings, show the ship the menu offers, quit). It writes the settings file and the
-//! key bindings itself, in the settings folder it was given ([`settings_folder`]), and keeps
-//! the keys the local seat plays with ([`Flow::bindings`]).
-//!
-//! Every match it asks for is recorded ([`Recording`]) into the replays kept beside the
-//! settings (`replays/`); the Replays screen lists them, and a replay chosen there, or the
-//! match just ended (the results' Watch replay), is watched (ADR 0019).
+//! The game round the matches: which screen is up and what a press asks of the window. [`Flow`]
+//! is pure: [`Press`]es in, [`Effect`]s out for `play.rs`; every match recorded (ADR 0019).
 //!
 //! ```text
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
@@ -820,10 +806,8 @@ impl Flow {
         );
     }
 
-    /// Watches a replay (the Unity game's MatchLoop.WatchReplay): its match made from its
-    /// choices and played from its log. Chosen on the list, the menu bakes meanwhile; from
-    /// the results, they stay up while it is made. One that no longer makes its match is
-    /// not watched.
+    /// Watches a replay, its match made from its choices and played from its log; from the
+    /// results, they stay up while it is made. One that no longer makes its match is not watched.
     fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
         let mut file = (*replay).clone();
         if !file.playable(&self.rules) {
@@ -863,10 +847,9 @@ impl Flow {
         Ok(effects)
     }
 
-    /// Plays choices: a blank seed drawn fresh, the session begun (carried on by a rematch of
-    /// as many seats), the match asked for.
-    /// Straight into a match of a config made already, the local player at seat 0 (the
-    /// game's `--play`, for a benchmark or a quick look): no choices kept for Again.
+    /// Plays choices: a blank seed drawn fresh, the session begun, the match asked for.
+    /// Straight into a match of a config made already, the local player at seat 0 (`--play`): no
+    /// choices kept for Again.
     pub fn play_config(&mut self, config: Arc<MatchConfig>) -> Vec<Effect> {
         if let Some(session) = &self.session {
             let mut tally = session.lock().unwrap_or_else(|e| e.into_inner());
@@ -1672,10 +1655,8 @@ mod tests {
 
     use crate::match_loop::MatchLoop;
 
-    /// A match played on the tug to its end through the flow and the match thread's loop:
-    /// recorded and kept as it ends, offered on the results (Watch replay), and watched
-    /// again from its log to the same end, tick for tick (D4). Then the menu's Replays: the
-    /// list, Watch, Esc back to the list, Delete, Back.
+    /// A match played on the tug to its end: recorded, offered on the results and watched again
+    /// from its log to the same end, tick for tick; then the menu's Replays: Watch, Esc, Delete, Back.
     #[test]
     fn a_match_played_is_kept_and_its_replay_plays_it_again() {
         let folder = temp_folder("replayed");
@@ -1838,7 +1819,7 @@ mod tests {
     }
 
     /// A watched match left a few hundred ticks in is kept as it stood, unfinished, and its
-    /// replay plays to where it was left, the same match (D4).
+    /// replay plays to where it was left, the same match.
     #[test]
     fn a_match_left_early_is_kept_and_replays_to_where_it_stood() {
         let folder = temp_folder("left");

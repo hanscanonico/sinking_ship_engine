@@ -1,5 +1,5 @@
 //! What the results say once the match has ended (the Unity game's ResultsText; the Godot
-//! game's EndOverlay), from MatchStats and so from the events alone (D5): the local seat's
+//! game's EndOverlay), from MatchStats and so from the events alone: the local seat's
 //! verdict, or for a watcher who won; then a row a seat.
 
 use std::sync::Arc;

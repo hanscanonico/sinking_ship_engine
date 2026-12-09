@@ -1,12 +1,9 @@
-//! The game's UI drawn on the CPU, no window and no GPU: a Titanic match (seed 1701, eight
-//! bots) played to its end through the shell's models, its HUD at the countdown, mid-match
-//! (through the eyes of the seat that stands longest), in the water, and once the seat
-//! played is out with its out plate; the results; and the main menu, the pause, each
-//! settings page and the credits. Each is drawn by the client's own `hud`, `results` and
-//! `menus` with `shoal_ui`'s software rasterizer over a plain dark blue, at 1600 × 900 and
-//! 1280 × 720, into `captures/ui/`.
+//! The game's UI drawn on the CPU (`shoal_ui`'s software rasterizer, no GPU): a Titanic match's
+//! HUD at its moments, the results, the menu, pause, settings and credits, into `captures/ui/`.
 //!
-//! `cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]`
+//! ```sh
+//! cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]
+//! ```
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};

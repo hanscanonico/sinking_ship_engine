@@ -103,7 +103,7 @@ impl Play {
         }
     }
 
-    /// The eye kicked by a hit or her sinking (D14) as the settings' view kick has it, `dt`
+    /// The eye kicked by a hit or her sinking as the settings' view kick has it, `dt`
     /// seconds on. Its pitch and yaw only: Shoal's camera has no roll.
     fn kick(&mut self, dt: f32) {
         let strength = self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick);
@@ -154,10 +154,9 @@ impl Play {
         her.worn.lights(&at, &self.camera, deck)
     }
 
-    /// The faint light the eye lends a room whose lamps have failed (`drawing::eye_fill`, the
-    /// Godot game's EyeFill), stepped `seconds` toward what the power of the eye's cell asks: a
-    /// point at the eye lighting her inside, no shadow; none with no match shown or while out.
-    /// Without it a room under her waterline goes black once her generator drowns.
+    /// The faint light the eye lends a room whose lamps have failed (`drawing::eye_fill`), stepped
+    /// `seconds` toward what its cell's power asks; none with no match shown or while out. Without
+    /// it a room under her waterline goes black once her generator drowns.
     pub fn eye_fill(&mut self, seconds: f32) -> Option<shoal_render::LocalLight> {
         use sim::sinking::ship_power::Power;
         let Some(game) = &self.view.game else {

@@ -1,23 +1,6 @@
-//! *Last One Dry* as heard: the Unity game's audio behaviour on `shoal_audio`.
-//!
-//! | Here | The Unity game's |
-//! | --- | --- |
-//! | [`kit`] (`assets/audio/soundkit.json`) | `SoundKit.asset`, `SoundBank.cs` |
-//! | [`events`]: [`SoundEvent`] → [`Cue`] | `AudioCue.cs`, `CuePlanner.cs` (what each `SimEvent` and snapshot change sounds like) |
-//! | [`player::CuePlayer`] | `MatchAudio.Play`, `.Pick`: random variants never twice running, level and pitch jitter, heavy cues, in the head or placed |
-//! | [`mix`], [`ambience::Beds`] | `AmbienceMix.cs`, `MatchAudio.LateUpdate`: sea, wind, rush, lap; enclosure; under water |
-//! | [`bonus`] | `BonusSeeker.cs`, `MatchAudio.KeepHumming`, `.KeepSeeking` |
-//! | [`music::Music`] | `MusicPlayer.cs` |
-//! | [`ui`] | `UiSounds.cs` |
-//! | [`MatchSound`] | `MatchAudio` |
-//! | [`readings`] | `MatchAudio.LateUpdate`'s and `.ReadSinking`'s readings of the sim, `BonusSeeker.Sought`, `AmbienceMix.CellRise`; `drawing`'s CuePlanner cues as [`Cue`]s |
-//!
-//! The client (`game/client/src/audio.rs`) plans each step's cues with `drawing`'s
-//! `CuePlanner` (the port of the Unity game's, reading the sim's snapshots) and plays them
-//! here through [`readings::cue_of`] and [`MatchSound::play_cue`]; [`SoundEvent`] remains for
-//! callers without the sim.
-//!
-//! Not ported: the room reverb (`shoal_audio` has none; [`mix::reverb_wet`] is kept for it).
+//! *Last One Dry* as heard, on `shoal_audio`. The client plans each step's cues with `drawing`'s
+//! `CuePlanner` and plays them here ([`readings::cue_of`], [`MatchSound::play_cue`]); the room
+//! reverb is not done (`shoal_audio` has none; [`mix::reverb_wet`] is kept for it).
 
 #![warn(missing_docs)]
 
