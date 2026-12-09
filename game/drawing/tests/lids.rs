@@ -1,9 +1,6 @@
-//! Her lids: her open decks kept from the drawn sea while they stand clear of it (Unity's
-//! `DeckLidsTests`, #234), a ship under sail's waist kept from it while her bulwark stands over
-//! it (`WaistLidsTests`, #222), and her shell closed over at her sheer (`HullLidTests`,
-//! HullDrawing's lid). Unity's tests made the lids' GameObjects and toggled their renderers;
-//! here the pure part is held: the corners each lid is drawn at and whether it shows where
-//! her node stands.
+//! Her lids: her open decks and a ship under sail's waist kept from the drawn sea while clear
+//! of it, and her shell closed over at her sheer; held on each lid's corners and whether it
+//! shows where her node stands.
 
 mod common;
 
@@ -143,9 +140,8 @@ fn over(point: Vec3, [a, b, c]: [Vec3; 3]) -> Option<f32> {
 }
 
 /// Over every place a body is put down on her open decks, nothing is drawn facing up within a
-/// body's height that her data does not have there: her shell's lid at her sheer stood a metre
-/// over a trawler's working deck and a tug's towing deck, its planks cutting every brawler on
-/// them at the chest (#174).
+/// body's height that her data does not have there: a lid at her sheer over a low working deck
+/// would cut every brawler on it at the chest.
 #[test]
 fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
     for name in ["trawler", "tug", "steamer"] {
@@ -189,7 +185,7 @@ fn no_deck_is_drawn_over_her_open_decks_at_a_bodys_height() {
 
 /// Her forecastle deck ends at its wall short of her next section, and from there to the stem
 /// her lid closes her at her sheer: no slot is left open between them, down into her bow,
-/// black at the foot of the wall (#172).
+/// black at the foot of the wall.
 #[test]
 fn no_slot_opens_between_her_forecastle_and_her_bow() {
     let layout = common::ship("steamer");

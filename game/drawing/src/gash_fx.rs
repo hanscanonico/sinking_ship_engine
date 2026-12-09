@@ -1,47 +1,6 @@
-//! The sinking's particles as seen (Unity's `GashFx`, its particle half; the Godot game's
-//! GashFx and FxAroundEye): sheets of white water burst up out of the gash and spurting up
-//! after it, falling back; the sea jetting in through it in streaks; spray mist billowing up
-//! her side and drifting off downwind; foam lying on the sea along it, thinning out, churning
-//! white over it; steam off her vents and soot belched from her funnel; dust and splinters
-//! where a body lands or a railing breaks, dust, soot and wreckage where something heavy
-//! comes down; a splash and a patch of foam where a body or a piece of wreckage comes down on
-//! the sea; and round a first-person eye the plunge's spray raining, the grit of a deck
-//! giving way blowing past, and runnels of water streaming down the planks. Spray thrown inside
-//! her (`FxCue::inside`) goes to copies of the water, stream, churn and mist with no glow, in
-//! the sea's grey-green.
-//!
-//! Unity held fifteen `ParticleSystem`s and a pool of HDRP `WaterDecal`s. Here each system is
-//! a `particles::ParticleSystem` set up as `GashFx.Make` set Unity's (`System`, `settings`),
-//! and each patch of foam is data (`FoamPatch`). Its random numbers are its own seeded stream,
-//! not .NET's `System.Random`; nothing here reaches the sim. It goes by the match's clock
-//! (`advance`), never the wall's.
-//!
-//! Axes: the world in the drawing's axes (x her bow's way at rest, y up, z starboard; `axes`).
-//! Where Unity crossed two vectors in its left-handed axes the cross here is taken the other
-//! way round, so the way it names is the same (her right is `along × up`); where the sign
-//! could only pick one side of a spread symmetrical about it, it is left as it falls.
-//!
-//! What it makes is drawn as `sprites::Sprite`s and `sprites::FoamPatch`es.
-//!
-//! # Client glue
-//!
-//! At load, `GashFx::new(seed, sea_at)` with the match's seed and the drawn sea's face. Then,
-//! each frame, by the match's clock:
-//! - for each cue `SinkingFx` hands it for particles (every kind `sinking_fx` does not send
-//!   elsewhere), `play(cue, ship, eye)` with the transform of the piece of her it plays on
-//!   (ship space, the drawing's axes, to the world) and the eye's world point, if there is one;
-//! - `rain(eye, looking, strength, RAIN_HOLD)` for a `Rain` cue an eye out on deck sees;
-//!   `drift(from, eye)` as a collapse behind the eye throws its grit; `runnels(..)` down the run
-//!   a slide returns, held by the deck's node (`Holder`), and `hold_runnels` with that node's
-//!   transform every frame while it streams;
-//! - `splash(at, strength, size)` for each piece of wreckage come down on the sea
-//!   (`Flotsam::take_entries`);
-//! - `wake(&wake)` for each patch of a swimmer's wake (`people_fx`): foam sharing the
-//!   splashes' SPLASHES_LYING, at most WAKES_LYING of them, the nearest the eye kept;
-//! - `advance(seconds)` with the match seconds gone by (zero while paused);
-//! - `sprites(&mut out)` and `foam(&mut patches)`, and draw them.
-//!
-//! A replay sought `clear`s it.
+//! The sinking's particles as seen: white water and spray out of the gash, the sea jetting in,
+//! foam, steam, soot, dust and splashes, and rain, grit and runnels round a first-person eye.
+//! Its random numbers are its own seeded stream; it goes by the match's clock (`advance`).
 
 use crate::axes;
 use crate::fx_cue::{FxCue, What};
@@ -70,7 +29,7 @@ pub(crate) const LEAST_DROP: f32 = 0.16;
 pub const MOST_DROP: f32 = 0.42;
 
 /// How big a burst's drop is drawn, as a share of the clump LEAST_DROP and MOST_DROP measure:
-/// drawn whole, a burst hung in the air as grey balls and, far off, as specks (#232).
+/// drawn whole, a burst hung in the air as grey balls and, far off, as specks.
 pub const DROP_DRAWN: f32 = 0.4;
 /// How deep under the sea and across a sheet a drop starts.
 pub const SHEET_DEPTH: f32 = 0.3;
@@ -134,14 +93,13 @@ pub(crate) const ENTRY_GRAINS: f32 = 26.0;
 pub(crate) const ENTRY_RISE_LEAST: f32 = 0.35;
 pub(crate) const ENTRY_RISE_MOST: f32 = 1.1;
 
-/// Where a body or a piece comes down on the sea a patch of foam lies, SPLASH_FOAM_LEAST to
-/// SPLASH_FOAM_MOST metres across at a body's size as it came down harder, for
-/// SPLASH_FOAM_SECONDS_LEAST to SPLASH_FOAM_SECONDS_MOST, thinning; at most SPLASHES_LYING at
-/// once, apart from the gash's own PATCHES. No churn over them: they are small.
+/// Where a body or a piece comes down on the sea a patch of foam lies, thinning, wider and longer
+/// from LEAST to MOST as it came down harder. No churn over them: they are small.
 pub(crate) const SPLASH_FOAM_LEAST: f32 = 1.2;
 pub(crate) const SPLASH_FOAM_MOST: f32 = 2.6;
 pub(crate) const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
 pub(crate) const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
+/// The most splash patches lying at once, apart from the gash's own PATCHES.
 pub const SPLASHES_LYING: usize = 8;
 
 /// Of SPLASHES_LYING, at most WAKES_LYING are swimmers' wakes (`wake`); a splash coming down
@@ -167,11 +125,9 @@ pub(crate) const HUSHED: f32 = 8.0;
 pub(crate) const HUSH_EASE: f32 = 2.0;
 pub(crate) const SPECK: f32 = 0.3;
 
-/// The plunge's spray raining before a first-person eye (the Godot game's FxAroundEye.rain):
-/// thin streaks blown out of a box RAIN_AHEAD before the eye, RAIN_OVER over it and
-/// RAIN_UPWIND up the wind, RAIN_BOX big (across, up, ahead), falling along the wind and
-/// RAIN_FALL down it at RAIN_SPEED; RAIN_RATE a second at its worst, as many fewer as it is
-/// weaker.
+/// The plunge's spray raining before a first-person eye: streaks out of a RAIN_BOX (across, up,
+/// ahead) RAIN_AHEAD before the eye, RAIN_OVER over it and RAIN_UPWIND upwind, falling along the
+/// wind and RAIN_FALL down it at RAIN_SPEED; RAIN_RATE a second at its worst.
 pub(crate) const RAIN_AHEAD: f32 = 13.0;
 pub(crate) const RAIN_OVER: f32 = 4.0;
 pub(crate) const RAIN_UPWIND: f32 = 4.0;
@@ -182,11 +138,9 @@ pub(crate) const RAIN_RATE: f32 = 120.0;
 pub(crate) const RAIN_DROP: f32 = 0.06;
 pub(crate) const RAIN_STREAK: f32 = 0.1;
 
-/// The grit of a deck giving way blowing past the eye from behind (the Godot game's
-/// FxAroundEye.drift): DRIFT_RATE specks a second for DRIFT_SECONDS, out of a box DRIFT_BEHIND
-/// behind the eye and DRIFT_OVER over it, DRIFT_BOX big (along the way from the collapse, up,
-/// across), flung on along that way at DRIFT_SPEED, settling under gravity and the wind into
-/// view ahead; GRIT_SPECK across, shrinking to nothing nearer the eye than GRIT_CLEAR.
+/// A collapse's grit blowing past the eye from behind: DRIFT_RATE specks a second for
+/// DRIFT_SECONDS out of a DRIFT_BOX (away from the collapse, up, across) DRIFT_BEHIND behind and
+/// DRIFT_OVER over the eye, flung on at DRIFT_SPEED; shrinking within GRIT_CLEAR of the eye.
 pub(crate) const DRIFT_BEHIND: f32 = 1.0;
 pub(crate) const DRIFT_OVER: f32 = 1.8;
 pub(crate) const DRIFT_BOX: Vec3 = Vec3::new(1.0, 0.4, 3.0);
@@ -201,10 +155,9 @@ pub const GRIT_CLEAR: f32 = 3.0;
 /// The grit's colour: splintered wood and soot, darker than a landing's dust (Unity's, sRGB).
 pub(crate) const GRIT_COLOUR: Vec4 = Vec4::new(0.32, 0.26, 0.2, 0.9);
 
-/// Runnels of water streaming down the planks before the eye as she lurches and plunges
-/// (FxAroundEye.runnel): RUNNEL_RATE streaks a second, each RUNNEL across and along, lying on
-/// the planks, from the first RUNNEL_START of the run, RUNNEL_HALF either side of its line, down
-/// the rest of it within a streak's RUNNEL_LIFE, for as long as told.
+/// Runnels of water down the planks before the eye as she lurches: RUNNEL_RATE streaks a
+/// second, each RUNNEL (across, along), from the first RUNNEL_START of the run, RUNNEL_HALF
+/// either side of its line, down the rest of it within RUNNEL_LIFE.
 pub(crate) const RUNNEL: Vec2 = Vec2::new(0.18, 0.9);
 pub(crate) const RUNNEL_RATE: f32 = 40.0;
 pub const RUNNEL_LIFE: f32 = 1.4;
@@ -233,11 +186,9 @@ pub(crate) const DUST_COLOUR: Vec4 = Vec4::new(0.78, 0.74, 0.66, 0.55);
 pub(crate) const SPLINTER_COLOUR: Vec4 = Vec4::new(0.42, 0.28, 0.17, 0.95);
 pub(crate) const SPLINTER_SIZE: f32 = 0.05;
 
-/// Steam: STEAM_RATE puffs a second at full, STEAM_PUFF across, rising STEAM_RISE metres a
-/// second, swelling to STEAM_GROWN times their size over STEAM_LIFE seconds — a quick white
-/// burst, gone as it spreads (#276). A belch: SOOT_PUFFS puffs at once, SOOT_PUFF across,
-/// thrown up SOOT_RISE a second, lasting SOOT_LIFE, swelling to SOOT_GROWN times, in
-/// `sprites::SOOT_COLOUR`.
+/// Steam: STEAM_RATE puffs a second at full, STEAM_PUFF across, rising STEAM_RISE m/s and
+/// swelling STEAM_GROWN times over STEAM_LIFE seconds, a quick white burst. A belch: SOOT_PUFFS
+/// puffs at once, SOOT_PUFF across, rising SOOT_RISE m/s, swelling SOOT_GROWN over SOOT_LIFE.
 pub(crate) const STEAM_RATE: f32 = 22.0;
 pub(crate) const STEAM_PUFF: f32 = 1.3;
 pub(crate) const STEAM_RISE: f32 = 3.5;
@@ -252,7 +203,7 @@ pub(crate) const SOOT_GROWN: f32 = 3.0;
 pub(crate) const SOOT_OPACITY: f32 = 0.3;
 
 /// Steam inside her, off a boiler front as its fire goes out, in puffs STEAM_INSIDE the size of
-/// the open air's and rising as much slower: under 1.6 m, under a stokehold's height (#227).
+/// the open air's and rising as much slower: under 1.6 m, under a stokehold's height.
 pub(crate) const STEAM_INSIDE: f32 = 0.27;
 
 /// Dust and soot billowing up where something heavy comes down (FailurePlanner): CLOUD_PUFFS of
@@ -398,7 +349,7 @@ impl System {
             }
             System::Stream => {
                 // Thin streaks along their flight, not round drops: a cloud of round drops hung
-                // in the air and never read as the sea jetting in (#227).
+                // in the air and never read as the sea jetting in.
                 let mut stream = Settings::new(
                     8000,
                     Drawn::Stretch {
@@ -874,10 +825,9 @@ impl GashFx {
         self.drift_left = DRIFT_SECONDS;
     }
 
-    /// Water streaming down a deck from a point of the world so many metres along a way down it
-    /// (world, unit, in the deck's plane), whose up is the planks', for so many seconds more —
-    /// streaming in the space of what the deck hangs under, given one, so they run on the planks
-    /// however she moves as they go.
+    /// Water streaming down a deck from a world point along a way down it (unit, in the deck's
+    /// plane) for so many seconds more; given what the deck hangs under, in its space, so the
+    /// runnels stay on the planks however she moves.
     pub fn runnels(
         &mut self,
         start: Vec3,
@@ -1195,7 +1145,7 @@ impl GashFx {
             System::Stream
         };
 
-        // Only as many grains as its system has room for (#312), drawn from a stream of its own
+        // Only as many grains as its system has room for, drawn from a stream of its own
         // seeded with one draw of the effects': what they draw after it is the same however
         // many of its grains the system takes.
         let mut own = Draws::new(self.random.next_u64());

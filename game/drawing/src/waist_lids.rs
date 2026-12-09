@@ -1,14 +1,6 @@
-//! The sea kept out of a ship under sail's bulwarked waist (HullShape's sail lines, Unity's
-//! `WaistLids`): her data has her waist's deck open at her sheer, and the bulwark over it is
-//! only drawn, so nothing of hers kept the sea from standing inside it as a glassy sheet as
-//! soon as the sea rose over that deck (#222). Over each stretch of her waist, either half of
-//! her across, a lid at her bulwark's top, shown only while that half's bulwark top stands
-//! clear of the sea: once the sea comes over it, her waist is the sea's and it is drawn there.
-//! Drawn only, from her drawn shell and her pose; nothing of the match reads it.
-//!
-//! The pure part: each lid's corners (`lids`), its triangles (`TRIANGLES`, both faces) and
-//! whether a lid shows (`shown`, `kept`). The client glue draws each lid with only
-//! `LAYER_NO_SEA` (ADR 0004) and no shadow, and each frame shows those `shown` says are clear.
+//! The sea kept out of a ship under sail's bulwarked waist, whose bulwark is only drawn: a lid
+//! at the bulwark's top over each half of each stretch, on `LAYER_NO_SEA` alone (ADR 0004),
+//! shown while that half's bulwark top stands clear of the sea.
 
 use crate::axes;
 use crate::hull_shape::HullShape;

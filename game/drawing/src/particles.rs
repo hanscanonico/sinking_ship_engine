@@ -1,33 +1,6 @@
-//! An engine-free particle system: the modules of Unity's `ParticleSystem` that `GashFx`
-//! configures, and no others, stepped by the match's clock. Unity's ran in its engine; here a
-//! system is data — its settings and its grains — and the client draws what `GashFx` makes of
-//! them (`sprites::Sprite`).
-//!
-//! What it copies of Unity's modules, as `GashFx` set them up:
-//! - **Main**: simulation space (world, or a holder's own space: Unity's `Custom`), the most
-//!   grains it holds, start lifetime, size, rotation and colour (Unity's defaults: 5 s, 1 m,
-//!   0°, white), start speed 0, and gravity (`gravityModifier` times Unity's 9.81 m/s², given
-//!   here as metres a second a second straight down). Emission and shape are off: every grain is
-//!   emitted by hand, where and how it is asked (`emit`, `emit_one`).
-//! - **Size over lifetime**: the start size times a curve of the grain's age (0…1).
-//! - **Colour over lifetime**: a gradient of alpha over age (its colour keys white).
-//! - **Rotation over lifetime**: a turn a second, in radians, random between two constants by
-//!   the grain's own seed.
-//! - **Force over lifetime**: a constant acceleration, world space.
-//! - **Limit velocity over lifetime**: a speed limit (constant or a curve of age) and how hard
-//!   the speed over it is damped: the excess keeps `(1 - dampen)` of itself each thirtieth of a
-//!   second, so the damping does not hang on the frame rate.
-//! - **Texture sheet animation**: a whole sheet of tiles played once over the grain's life.
-//! - **Renderer**: billboard, stretched along the velocity (`velocity_scale`, `length_scale`),
-//!   or lying flat (Unity's horizontal billboard).
-//!
-//! Curves are Unity's `AnimationCurve` as `new Keyframe(time, value)` makes them, with flat
-//! tangents (a smooth ease between each two keys), or `AnimationCurve.Linear`; past either end
-//! they hold their end's value.
-//!
-//! Deterministic: no wall clock, no global random numbers. A system draws its grains' seeds
-//! from its own xorshift64* stream (`Draws`), as `Flotsam` and `DeckDebris` draw theirs, and
-//! `advance` steps every grain in order in steps of at most `STEP` seconds.
+//! An engine-free particle system: the modules of Unity's `ParticleSystem` that `GashFx` sets
+//! up and no others, as data stepped by the match's clock in steps of at most `STEP`.
+//! Deterministic: each system draws its grains' seeds from its own xorshift64* stream (`Draws`).
 
 use crate::maths::Draws;
 use glam::{Vec3, Vec4};
@@ -371,10 +344,9 @@ impl ParticleSystem {
             .saturating_sub(self.particles.len())
     }
 
-    /// Emits grains as asked, in order, as many as it has room for, and says how many it took:
-    /// a full system takes fewer, as it would one at a time. Each is just born, its life all
-    /// left; a grain given no turn takes the start rotation, and one given no seed a seed of
-    /// the system's own stream.
+    /// Emits grains as asked, in order, as many as it has room for, and says how many it took.
+    /// Each is just born; one given no turn takes the start rotation, and one given no seed a
+    /// seed of the system's own stream.
     pub fn emit(&mut self, grains: &[Grain]) -> usize {
         let taken = grains.len().min(self.room());
         for grain in &grains[..taken] {

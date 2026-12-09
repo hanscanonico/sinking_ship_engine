@@ -1,15 +1,6 @@
-//! What a deck giving way and her lurches show on her decks (Unity's `CollapsePlanner`; the
-//! Godot game's FxPlanner, its _collapse and _slides): a deck collapsing throws a cloud of its
-//! dust up over it, splinters, its planks raining on the open decks round it (Planks,
-//! `DeckDebris`), its wreckage falling to the floor beneath (Chunks), a few pieces thrown
-//! overboard either side, and the shock coughs soot out of her funnel; a lurch, the plunge's
-//! start and every `SLIDE_TICKS` of the plunge send loose gear sliding down every deck still
-//! standing out of the sea (Slide), which `DeckDebris` draws where the eye stands on that deck.
-//! Presentation only. Once her hull has parted it plans on every piece of her as that piece
-//! stands (`fx_pieces`).
-//!
-//! **Client glue.** None of its own: `SinkingFx::step` runs it; the client hands Planks,
-//! Chunks and Slide cues to the `DeckDebris` of the piece they are on.
+//! What a deck giving way and her lurches show on her decks: a collapse's dust, splinters,
+//! planks (Planks), wreckage (Chunks), pieces overboard and a cough of soot; loose gear sliding
+//! (Slide) at a lurch and every `SLIDE_TICKS` of the plunge. Presentation only, per piece.
 
 use crate::fx_cue::{FxCue, Piece, What};
 use crate::fx_pieces;

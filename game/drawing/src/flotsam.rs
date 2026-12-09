@@ -1,39 +1,6 @@
-//! Wreckage on the sea (Unity's `Flotsam`; the Godot game's Flotsam): planks, crates, deck
-//! chairs and lifebelts, each thrown from her onto the sea, plunging in, bobbing back up and
-//! floating low in it on the waves as they are drawn, drifting with the water and the wind and
-//! slowly away from her. Small and low — a few centimetres of each stand out of the water —
-//! so none reads as a raft; the rules have none, and nothing here is a surface (D6): drawn
-//! only. At most `CAP` pieces: once every one is out, the one out longest is thrown again.
-//! World space, the engine's axes (x her bow's way at rest, y up, z starboard).
-//!
-//! **Afloat.** Each piece is a small rigid body on the drawn sea (`Swell`). It feels the face at
-//! the four corners of its footprint (`Hull::half`, turned with it): their mean is its float
-//! line, their slopes along and across it the tilt it is pushed to. Heave and tilt are springs
-//! toward these, damped against the face's own motion (the water's, not still water's), each
-//! piece with its own: a light lifebelt rides every ripple, a heavy crate wallows behind the
-//! short waves and bobs less on them. Out of the water it only falls. The water carries it with
-//! the waves' orbital motion where it floats, the wind drives it slowly along, it drifts away
-//! from her, and the slope turns a long piece beam-on to the waves.
-//!
-//! **Entry.** A piece coming down on the sea keeps some of its speed: it plunges under its float
-//! line and pops back, overshooting a little, and leaves an `Entry` — where, and how hard by
-//! its fall — for the client to splash (`take_entries`).
-//!
-//! **Clocks.** A piece flies by the match's clock (`advance`, zero while paused) and floats by
-//! the sea's, the time the ocean is drawn at (`ride`), so it stays on the waves drawn even
-//! while the match stands still. Both move every piece in fixed steps of `STEP`, the same
-//! whatever the frame rate; afloat, a piece is drawn between its last two steps. A piece landing
-//! starts afloat at the sea's time the match had reached: the sea's time last ridden plus the
-//! match's since. Nothing reads a wall clock or a global random stream: given the same throws,
-//! match seconds and sea times, it moves the same.
-//!
-//! **Client glue.** At load, upload the four meshes `meshes()` gives (indexed by
-//! `fx_cue::Piece as usize`): the first three in her planks' paint, the lifebelt in a
-//! lifebuoy's two (`ship_drawing::LIFEBUOY`), shadowless, on the open-air layer; give it the
-//! drawn sea (`set_swell`). For each `FxCue` of kind `Flotsam` played, call `throw`; each
-//! frame call `advance` with the match seconds gone by, then `see_from` with the eye and
-//! `ride` with the time the ocean is drawn at; splash each of `take_entries`; draw each
-//! `pieces()` entry that is out at its `at` turned by `turn`. `clear` on a replay seek.
+//! Wreckage on the sea: planks, crates, chairs and lifebelts thrown from her, plunging in, then
+//! riding the drawn sea as small damped rigid bodies and drifting off. It flies by the match's
+//! clock and floats by the sea's, in fixed `STEP`s, so it moves the same at any frame rate.
 
 use crate::fx_cue::Piece;
 use crate::maths::{Draws, GRAVITY};

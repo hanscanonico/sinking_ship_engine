@@ -1,15 +1,6 @@
-//! What aboard her turns on a hinge as she moves: a door's leaf on its pins, a boat on its falls
-//! from the line through its davits' heads. One turn about an axis fixed in her ship space, a
-//! damped pendulum: what pulls it (`her_motion`: the world's gravity less her own acceleration,
-//! in her frame) turns it by its weight's lever about the axis over its own inertia; the air
-//! and its pins damp the swing, its pins' friction holds it still against a pull too slight to
-//! turn it, and it stops against its stops — a leaf against the wall it lies open on or as far
-//! off it as it may come, a boat against her side — and comes back off them a little.
-//!
-//! It is stepped in fixed steps of the match's clock (STEP, `Clock`), however long a frame is,
-//! so a swing is the same at any frame rate. A thing far from the eye is not swung: it is hung
-//! still where its pull would bring it to rest (`Hinge::hangs`), and swung from there once the
-//! eye comes near. Presentation only: nothing here is a surface of the match.
+//! What aboard her turns on a hinge as she moves (a door's leaf, a boat on its falls): a damped
+//! pendulum about an axis in her ship space, pulled by `her_motion`, held by its pins' friction,
+//! stopped by its stops. Fixed steps of the match's clock (STEP); far ones hang still (`hangs`).
 
 use glam::{Mat4, Quat, Vec3};
 
@@ -173,10 +164,9 @@ impl Swing {
         }
     }
 
-    /// Hung still where it would rest under a pull (at its weight's middle, her ship space):
-    /// where it is if its pins hold it there or it is pulled against the stop it is at, else
-    /// where the pull brings it to rest. What is not swung is hung so: a slight list leaves a
-    /// leaf against its wall, as swinging it would.
+    /// Hung still where it would rest under a pull (at its weight's middle, her ship space): where
+    /// it is if its pins hold it or it is against a stop, else where the pull brings it to rest,
+    /// so a slight list leaves an unswung leaf against its wall, as swinging it would.
     pub fn settle(&mut self, hinge: &Hinge, felt: Vec3) {
         self.rate = 0.0;
         let pull = hinge.pull(self.angle, felt);

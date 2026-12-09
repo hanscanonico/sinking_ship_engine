@@ -1,27 +1,6 @@
-//! What the sinking shows, step by step (Unity's `SinkingFx`, its planning half): each tick the
-//! loop steps turned into cues by its planners — the iceberg's strike and the sea coming in
-//! through the gash (`GashPlanner`), the sea round her as she sinks (`SeaPlanner`), her
-//! machinery (C2's `MachineryPlanner`, through `MachineryCues`), things giving way
-//! (`FailurePlanner`), and on her decks a deck giving way and loose gear sliding as she lurches
-//! (`CollapsePlanner`). Once her hull has parted, every cue is played on the piece of her it is
-//! on (`fx_pieces::of`). Nothing here reaches the sim.
-//!
-//! **Client glue** (what `SinkingFx.Step` and `GashFx` did with Unity objects): each step, call
-//! `SinkingFx::step(previous, current, events)` with the snapshots either side of it and the
-//! events it raised, then for each of `cues()`:
-//! - find its piece with `fx_pieces::of(cue, pose, schedule, seats)` and play it on that
-//!   piece's node (the whole ship's for piece 0 while she is whole);
-//! - skip a cue whose `seat` is the eye's own (nobody sees their own splash);
-//! - `Rent`: lay it in `GashRents`; `Flotsam`: `Flotsam::throw` from `position` (lifted to the
-//!   sea if under it) to `end`, drifting `toward`;
-//! - `Planks`, `Chunks`, `Slide`: hand to that piece's `DeckDebris` (rain before the eye only
-//!   within `RAIN_SEEN`; a slide only where the eye's feet are within `ON_DECK` of the deck),
-//!   and stream runnels down the run a slide returns (`RUNNEL_*`);
-//! - `Rain`: rain spray before an eye out on deck for `RAIN_HOLD` seconds;
-//! - anything else: particles as `GashFx` played them (see `fx_cue`).
-//!
-//! Between steps, `advance`-style time keeping is the client's: a seek back by more than half
-//! a tick clears what is going and calls `SinkingFx::clear`.
+//! What the sinking shows, step by step: each tick turned into cues by its planners (gash, sea,
+//! machinery, failures, collapses), each played on the piece of her it is on once her hull has
+//! parted (`fx_pieces::of`). Nothing here reaches the sim.
 
 use crate::collapse_planner::CollapsePlanner;
 use crate::failure_planner::FailurePlanner;

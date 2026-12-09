@@ -1,37 +1,6 @@
-//! Bits of wreckage on her decks (Unity's `DeckDebris`, the Godot game's DeckDebris):
-//! splinters of plank a deck giving way throws up to rain down on the open decks round it —
-//! and on the deck before the eye, so a player looking away still sees them land and skitter
-//! on across the planks —, bouncing and coming to rest; loose gear a lurch or the plunge sends
-//! sliding down a deck from ahead of the eye till friction stops it or it fetches up against
-//! what stands in its way; and the deck's own wreckage falling to the floor beneath it
-//! (Chunks). Each lies a
-//! moment, then shrinks away. Small and low, gone in a few seconds, and nothing here is a
-//! surface (D6): drawn only. In ship space — it hangs under what follows her pose as drawn —,
-//! its decks her layout's, her cells saying what is under the open sky. At most CAP pieces;
-//! once every one is out, the one out longest goes again. It goes by the match's clock
-//! (`advance`), as the sinking's grains do.
-//!
-//! Unity's was a MonoBehaviour with a Transform per piece. Here each piece is data — where it
-//! is in her ship space, its turn and how big it is drawn (`pieces`, `chunks`) — and where she
-//! stands in the world, which says whether a point of her is under the sea, is told it
-//! (`place`). Its random numbers are its own seeded stream, not .NET's `System.Random`.
-//!
-//! A piece on the planks moves as a block on a slope: down the deck as she is drawn heeled
-//! (`place`), gravity along its way less kinetic friction (`GRIP_LEAST`…`GRIP_MOST`, each piece
-//! its own), held where static friction holds (`STICK` times the kinetic), turning as it goes.
-//! Unity's slid it down a given run in a given time whatever her heel. A lurch's jolt starts
-//! loose gear off (`KICK_LEAST`…`KICK_MOST`): on a deck nearly level friction stops it within a
-//! metre or so, on a steep one it runs on till it fetches up against what stands in its way,
-//! knocks back a little (`KNOCK`) and lies there. A piece landing lies down flat from its
-//! tumble over `LIE_DOWN`, not at once.
-//!
-//! **Client glue.** At load, `DeckDebris::new(layout)` per piece of her that can be drawn
-//! apart, and upload `piece_mesh()` and `chunk_mesh()` once, painted in her planks' paint, no
-//! shadow, on the open-air layer. Each frame, `place` it with the transform its piece of her is
-//! drawn by (ship space to world), `fallen(pose.collapsed)`, then `advance(seconds)` by the
-//! match's clock, and draw each of `pieces()` (the piece mesh) and `chunks()` (the chunk mesh)
-//! under her piece's node at its place, turn and scale. A cue of `SinkingFx` hands it work:
-//! `Planks` → `rain_from`, `Slide` → `slide`, `Chunks` → `fall`. A seek clears it (`clear`).
+//! Bits of wreckage on her decks: splinters a deck giving way rains round it and before the eye,
+//! loose gear a lurch sends sliding (a block on a slope, with friction), and a deck's wreckage
+//! falling beneath it. Drawn only, in ship space; at most CAP pieces, the oldest reused.
 
 use crate::axes;
 use crate::eye::EYE_HEIGHT;
@@ -60,10 +29,9 @@ pub(crate) const BEFORE_EYE_LEAST: f64 = 2.0;
 pub const BEFORE_EYE_MOST: f64 = 6.0;
 pub(crate) const EYE_SPREAD: f64 = 0.7;
 
-/// Pieces a slide sends down the deck, how far ahead of the eye they start at least and at
-/// most, how much clear deck before what stands in its way it needs at least and is looked
-/// for at most, in steps of how far; how long the slide's beat is, and how long a piece slides
-/// at most before it lies still whatever its speed.
+/// A slide: SLIDES pieces starting SLIDE_AHEAD_LEAST..MOST ahead of the eye, needing at least
+/// SLIDE_LEAST of clear deck before what stands in their way, looked for up to SLIDE_REACH in
+/// steps of SLIDE_STEP; its beat SLIDE_SECONDS, a piece sliding SLIDE_MOST_SECONDS at most.
 pub(crate) const SLIDES: usize = 6;
 pub(crate) const SLIDE_AHEAD_LEAST: f64 = 1.5;
 pub(crate) const SLIDE_AHEAD_MOST: f64 = 7.0;
@@ -73,10 +41,9 @@ pub(crate) const SLIDE_STEP: f64 = 0.25;
 pub const SLIDE_SECONDS: f64 = 1.3;
 pub const SLIDE_MOST_SECONDS: f64 = 4.0;
 
-/// Sliding on wet planks: a piece's kinetic friction, at least and at most; its static friction
-/// as a share of that; the jolt a lurch starts loose gear off with, at least and at most, in
-/// m/s; the share of its speed it knocks back with off what stands in its way; how slow, in
-/// m/s, counts as still; and how far it turns about the up a metre slid, radians at most.
+/// Sliding on wet planks: kinetic friction GRIP_LEAST..MOST, static STICK times that; a lurch's
+/// jolt KICK_LEAST..MOST m/s, KNOCK of the speed kept off what it hits; under STILL m/s it is
+/// still; it turns up to SPIN radians a metre slid.
 pub(crate) const GRIP_LEAST: f64 = 0.3;
 pub(crate) const GRIP_MOST: f64 = 0.45;
 pub(crate) const STICK: f64 = 1.25;
@@ -97,10 +64,8 @@ pub(crate) const SKITTER_SPEED: f64 = 3.0;
 pub(crate) const APEX_LEAST: f64 = 1.2;
 pub(crate) const APEX_MOST: f64 = 3.0;
 
-/// A landing piece keeps this share of its fall speed as it bounces, this many times, in place
-/// where it was aimed: the Godot game's kept a twentieth of its speed across the deck too,
-/// which could bounce it off the edge of the deck it was aimed at, or skitter it on from there
-/// over no deck at all.
+/// A landing piece keeps this share of its fall speed as it bounces, BOUNCES times, in place
+/// where it was aimed: speed kept across the deck could bounce it off the deck it was aimed at.
 pub const BOUNCE: f64 = 0.3;
 pub(crate) const BOUNCES: i32 = 2;
 
@@ -327,10 +292,9 @@ impl DeckDebris {
         box_mesh(CHUNK)
     }
 
-    /// Bits of a deck giving way at a ship point thrown up to rain on the open decks within a
-    /// reach round it, and some on the deck before an eye at a ship point, so high over its
-    /// feet (`EYE_HEIGHT` as Unity's default), looking along a way (ship plane, unit; x along
-    /// her, y across); no eye for none. Ship-local throughout.
+    /// Bits of a deck giving way at a ship point, rained on the open decks within a reach round
+    /// it and some before an eye at a ship point (`EYE_HEIGHT` over its feet) looking along a way
+    /// (ship plane, unit; x along her, y across); no eye for none. Ship-local throughout.
     pub(crate) fn rain_from(
         &mut self,
         from: Vec3,
@@ -378,9 +342,8 @@ impl DeckDebris {
     }
 
     /// Loose gear sliding down a way (ship plane, unit) of the deck at a height over an area,
-    /// from ahead of an eye at a ship point looking along a way, until it fetches up against
-    /// whatever stands in its way, SLIDE_REACH at most: the longest clear run it found, where it
-    /// starts in the ship plane (x, y) and how long it is (z), 0 long for none.
+    /// from ahead of an eye at a ship point looking along a way, SLIDE_REACH at most: the longest
+    /// clear run found, its start in the ship plane (x, y) and length (z), 0 long for none.
     pub fn slide(
         &mut self,
         area: Rect2,

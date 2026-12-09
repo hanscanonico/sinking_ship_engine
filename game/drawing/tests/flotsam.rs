@@ -1,7 +1,6 @@
-//! Wreckage on the sea (C4; Unity's FlotsamTests): thrown from her, a piece plunges in, pops
-//! back and floats at its float line; it rides the waves as drawn, a light piece every ripple
-//! and a heavy one wallowing; it drifts on with the water and the wind; it moves the same at
-//! any frame rate; and each coming down splashes once.
+//! Wreckage on the sea: a thrown piece plunges in, pops back and floats; it rides the waves as
+//! drawn, light pieces every ripple and heavy ones wallowing; it drifts with water and wind,
+//! moves the same at any frame rate, and splashes once each time it comes down.
 
 use drawing::flotsam::{self, Flotsam, State};
 use drawing::fx_cue::Piece;
