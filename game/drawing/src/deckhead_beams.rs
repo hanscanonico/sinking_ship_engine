@@ -388,33 +388,32 @@ fn near_a_lamp(lamps: &[Vec3], area: Rect2, top: f64) -> bool {
 /// would make of it: not cut at a dado, and not fitted to her shell where it stands
 /// wholly inside it.
 pub fn draw(mesh: &mut MeshBuilder, beams: &[Beam]) {
-    let coat = mesh.coat.take();
-    let dado = mesh.dado.take();
     let fit = mesh.fit.clone();
-    for beam in beams {
-        mesh.fit = match &fit {
-            Some(fit) if !inside(fit.as_ref(), beam) => Some(Arc::clone(fit)),
-            _ => None,
-        };
-        let paint = beam.paint.index();
-        let area = beam.area;
-        if beam.make == Make::Steel {
-            let x = area.get_center().x;
-            hanging(
-                mesh,
-                paint,
-                Rect2::from_xywh(x - WEB * 0.5, area.position.y, WEB, area.size.y),
-                beam.bottom + FLANGE_THICK,
-                beam.top,
-            );
-            hanging(mesh, paint, area, beam.bottom, beam.bottom + FLANGE_THICK);
-        } else {
-            hanging(mesh, paint, area, beam.bottom, beam.top);
+    mesh.keeping_modes(|mesh| {
+        mesh.coat = None;
+        mesh.dado = None;
+        for beam in beams {
+            mesh.fit = match &fit {
+                Some(fit) if !inside(fit.as_ref(), beam) => Some(Arc::clone(fit)),
+                _ => None,
+            };
+            let paint = beam.paint.index();
+            let area = beam.area;
+            if beam.make == Make::Steel {
+                let x = area.get_center().x;
+                hanging(
+                    mesh,
+                    paint,
+                    Rect2::from_xywh(x - WEB * 0.5, area.position.y, WEB, area.size.y),
+                    beam.bottom + FLANGE_THICK,
+                    beam.top,
+                );
+                hanging(mesh, paint, area, beam.bottom, beam.bottom + FLANGE_THICK);
+            } else {
+                hanging(mesh, paint, area, beam.bottom, beam.top);
+            }
         }
-    }
-    mesh.fit = fit;
-    mesh.coat = coat;
-    mesh.dado = dado;
+    });
 }
 
 /// Whether every corner of a beam stands where her shell leaves it be.

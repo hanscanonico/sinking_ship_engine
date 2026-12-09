@@ -179,36 +179,39 @@ pub fn dress(fittings: &mut Fittings) {
             }
             let inward = if which == 0 { across } else { -across };
             let edge_foot = corner + across * if which == 0 { 0.0 } else { wide };
-            fittings.cut_under = low as f32;
-            fittings.cut_over = low as f32 + rise;
-            fittings.add_coated(
-                "stair_stringer",
-                stand_scaled(
-                    edge_foot,
-                    pitch / length,
-                    inward,
-                    up,
-                    Vec3::new(length, 1.0, 1.0),
-                ),
-                inside,
-                painted(side),
-            );
-            fittings.cut_over = f32::NAN;
-            for post in 0..posts {
-                let along = END_POST + (run - 2.0 * END_POST) * post as f32 / (posts - 1) as f32;
+            fittings.keeping_cuts(|fittings| {
+                fittings.cut_under = low as f32;
+                fittings.cut_over = low as f32 + rise;
                 fittings.add_coated(
-                    "stair_stanchion",
-                    stand(
-                        edge_foot + uphill * along + up * (rise * along / run),
-                        uphill,
+                    "stair_stringer",
+                    stand_scaled(
+                        edge_foot,
+                        pitch / length,
                         inward,
                         up,
+                        Vec3::new(length, 1.0, 1.0),
                     ),
                     inside,
-                    painted(iron),
+                    painted(side),
                 );
-            }
-            fittings.cut_under = f32::NAN;
+                // Its posts stand on the flight, cut under it only.
+                fittings.cut_over = f32::NAN;
+                for post in 0..posts {
+                    let along =
+                        END_POST + (run - 2.0 * END_POST) * post as f32 / (posts - 1) as f32;
+                    fittings.add_coated(
+                        "stair_stanchion",
+                        stand(
+                            edge_foot + uphill * along + up * (rise * along / run),
+                            uphill,
+                            inward,
+                            up,
+                        ),
+                        inside,
+                        painted(iron),
+                    );
+                }
+            });
             let span = length * (run - 2.0 * END_POST) / run;
             let start =
                 edge_foot + inward * POST + uphill * END_POST + up * (rise * END_POST / run);

@@ -490,6 +490,15 @@ impl<'a> Fittings<'a> {
         self.layout
     }
 
+    /// Sets down with whatever cuts and fitting `set` gives, then puts back those it had: a
+    /// cut made for one part never reaches the next.
+    pub fn keeping_cuts<R>(&mut self, set: impl FnOnce(&mut Self) -> R) -> R {
+        let (under, over, fit) = (self.cut_under, self.cut_over, self.fit_to_shell);
+        let set_down = set(self);
+        (self.cut_under, self.cut_over, self.fit_to_shell) = (under, over, fit);
+        set_down
+    }
+
     /// Her layout, shared: what her rooms' walls hold (RoomWalls).
     pub fn shared(&self) -> &'a Arc<ShipLayout> {
         self.layout

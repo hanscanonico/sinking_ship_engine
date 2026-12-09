@@ -203,17 +203,18 @@ fn along(
 /// Runs of cornice into a builder, each in its own paint whatever the room's coat would make
 /// of it, never cut at a dado.
 pub fn draw(mesh: &mut MeshBuilder, runs: &[Run]) {
-    let coat = mesh.coat.take();
-    for run in runs {
-        mesh.moulding(
-            run.paint.index(),
-            axes::point(run.from),
-            axes::point(run.to),
-            axes::point(Vec3::new(run.inward.x, 0.0, run.inward.y)),
-            &PROFILE,
-            GVec2::ZERO,
-            true,
-        );
-    }
-    mesh.coat = coat;
+    mesh.keeping_modes(|mesh| {
+        mesh.coat = None;
+        for run in runs {
+            mesh.moulding(
+                run.paint.index(),
+                axes::point(run.from),
+                axes::point(run.to),
+                axes::point(Vec3::new(run.inward.x, 0.0, run.inward.y)),
+                &PROFILE,
+                GVec2::ZERO,
+                true,
+            );
+        }
+    });
 }

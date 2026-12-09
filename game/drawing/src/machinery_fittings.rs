@@ -132,19 +132,20 @@ pub fn dress(fittings: &mut Fittings) {
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
     );
-    fittings.fit_to_shell = fit;
-    for placed in placed {
-        let middle = placed.room.area.get_center();
-        let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
-        // A front's fire is FurnaceFires', to burn and to go out.
-        let but = if placed.part == FRONT {
-            Some(Finish::Fire)
-        } else {
-            None
-        };
-        fittings.add_probed(placed.part, placed.place, probe, but);
-    }
-    fittings.fit_to_shell = false;
+    fittings.keeping_cuts(|fittings| {
+        fittings.fit_to_shell = fit;
+        for placed in placed {
+            let middle = placed.room.area.get_center();
+            let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
+            // A front's fire is FurnaceFires', to burn and to go out.
+            let but = if placed.part == FRONT {
+                Some(Finish::Fire)
+            } else {
+                None
+            };
+            fittings.add_probed(placed.part, placed.place, probe, but);
+        }
+    });
 }
 
 /// Every part her machinery spaces are dressed in, each with its place.

@@ -181,6 +181,52 @@ impl MeshBuilder {
         self.triangles.len()
     }
 
+    /// Draws with whatever modes `draw` sets, then puts back the modes the builder had: a mode
+    /// set for one part never leaks into what is drawn after it.
+    pub fn keeping_modes<R>(&mut self, draw: impl FnOnce(&mut MeshBuilder) -> R) -> R {
+        let indoors = self.indoors.clone();
+        let coat = self.coat.clone();
+        let dado = self.dado.clone();
+        let dado_rail = self.dado_rail.clone();
+        let outdoors = self.outdoors;
+        let fit = self.fit.clone();
+        let seams = self.seams.clone();
+        let drawn = draw(self);
+        self.indoors = indoors;
+        self.coat = coat;
+        self.dado = dado;
+        self.dado_rail = dado_rail;
+        self.outdoors = outdoors;
+        self.fit = fit;
+        self.seams = seams;
+        drawn
+    }
+
+    /// Draws with `outdoors` as given, then puts it back: cheaper than `keeping_modes` for a
+    /// face at a time.
+    pub fn with_outdoors<R>(
+        &mut self,
+        outdoors: bool,
+        draw: impl FnOnce(&mut MeshBuilder) -> R,
+    ) -> R {
+        let kept = std::mem::replace(&mut self.outdoors, outdoors);
+        let drawn = draw(self);
+        self.outdoors = kept;
+        drawn
+    }
+
+    /// Every mode off: nothing sorted indoors, coated, cut or fitted. What a builder drawn
+    /// whole is handed on with.
+    pub fn clear_modes(&mut self) {
+        self.indoors = None;
+        self.coat = None;
+        self.dado = None;
+        self.dado_rail = None;
+        self.outdoors = false;
+        self.fit = None;
+        self.seams = None;
+    }
+
     fn target(&mut self, into: Target) -> &mut MeshBuilder {
         match into {
             Target::Own => self,
@@ -666,10 +712,7 @@ impl MeshBuilder {
         facing: Vec3,
     ) {
         self.quad(front, a, b, c, d, facing);
-        let outdoors = self.outdoors;
-        self.outdoors = false;
-        self.quad(back, a, b, c, d, -facing);
-        self.outdoors = outdoors;
+        self.with_outdoors(false, |mesh| mesh.quad(back, a, b, c, d, -facing));
     }
 
     /// A triangle seen from both sides, each in its own paint.
@@ -683,10 +726,7 @@ impl MeshBuilder {
         facing: Vec3,
     ) {
         self.triangle(front, a, b, c, facing);
-        let outdoors = self.outdoors;
-        self.outdoors = false;
-        self.triangle(back, a, b, c, -facing);
-        self.outdoors = outdoors;
+        self.with_outdoors(false, |mesh| mesh.triangle(back, a, b, c, -facing));
     }
 
     /// A box square to the axes, its top in one paint and the rest in another.

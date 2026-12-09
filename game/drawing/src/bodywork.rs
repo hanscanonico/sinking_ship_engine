@@ -176,12 +176,7 @@ impl Bodywork {
     /// after: what the client uploads.
     pub fn builder(self) -> MeshBuilder {
         let mut open = self.open;
-        open.indoors = None;
-        open.coat = None;
-        open.dado = None;
-        open.dado_rail = None;
-        open.fit = None;
-        open.seams = None;
+        open.clear_modes();
         open
     }
 }

@@ -196,10 +196,10 @@ pub fn into(
             axes::point_of(stations[0], port_ring[point + 1].y, port_ring[point + 1].x),
         ];
         let place = |p: Vec3| GVec2::new(p.z + TRANSOM_U, p.y - boot as f32);
-        mesh.outdoors = true;
-        mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
-        mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
-        mesh.outdoors = false;
+        mesh.with_outdoors(true, |mesh| {
+            mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
+            mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
+        });
         mesh.quad(ShipPaint::Ceiling.index(), a, b, c, d, BOW);
         point += 1;
     }
@@ -500,9 +500,7 @@ fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3], lif
     let p = corners.map(|(skin, at)| skin.points[at]);
     let n = corners.map(|(skin, at)| skin.normals[at]);
     let u = corners.map(|(skin, at)| skin.places[at] + GVec2::new(0.0, lift));
-    mesh.outdoors = true;
-    mesh.curved(paint, p, n, u);
-    mesh.outdoors = false;
+    mesh.with_outdoors(true, |mesh| mesh.curved(paint, p, n, u));
     mesh.curved(ShipPaint::Ceiling.index(), p, n.map(|n| -n), u);
 }
 

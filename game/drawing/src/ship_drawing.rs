@@ -119,8 +119,31 @@ fn has_cells(layout: &ShipLayout) -> bool {
 /// furnished given (FurnitureFittings, by index in her layout). Given a run, only that run of
 /// her body is drawn (BodyRun, Bodywork), sorted as the sorting given sorts or as one made for
 /// it; given took, each step's name is told it as the step is done (LoadClock).
+/// The builder comes back with the modes it was given.
 #[allow(clippy::too_many_arguments)]
 pub fn body(
+    layout: &Arc<ShipLayout>,
+    open: &mut MeshBuilder,
+    apart: Option<&DrawnApart>,
+    stairs: bool,
+    boats: bool,
+    vents: bool,
+    furnished: Option<&HashSet<usize>>,
+    took: Option<&mut dyn FnMut(&str)>,
+    run: Option<&BodyRun>,
+    frame: Option<&BodyFrame>,
+    sorting: Option<&mut Sorting>,
+) {
+    open.keeping_modes(|open| {
+        body_sorted(
+            layout, open, apart, stairs, boats, vents, furnished, took, run, frame, sorting,
+        );
+    });
+}
+
+/// `body`, the modes it sorts and fits her faces by left set on the builder.
+#[allow(clippy::too_many_arguments)]
+fn body_sorted(
     layout: &Arc<ShipLayout>,
     open: &mut MeshBuilder,
     apart: Option<&DrawnApart>,
@@ -253,15 +276,15 @@ pub fn body(
     // Her ladders hang outside her shell, and her shell is where it is.
     mesh.seams = None;
     mesh.fit = None;
-    mesh.outdoors = true;
     if run.ladders {
-        for ladder in &layout.ladders {
-            self::ladder(mesh, layout, ladder);
-        }
+        mesh.with_outdoors(true, |mesh| {
+            for ladder in &layout.ladders {
+                self::ladder(mesh, layout, ladder);
+            }
+        });
     }
 
     tell("ladders");
-    mesh.outdoors = false;
     if let Some(frame) = frame {
         let shape = &frame.shell;
         hull_drawing::into(
@@ -274,19 +297,19 @@ pub fn body(
             run.stern,
         );
         if run.stern {
-            mesh.outdoors = true;
-            if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
-                gear.draw(mesh);
-            }
-            if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
-                gear.draw(mesh);
-            }
-            let waterline = layout
-                .structure
-                .as_ref()
-                .map_or(0.0, |structure| structure.waterline_y);
-            head_knee::draw(mesh, shape, waterline);
-            mesh.outdoors = false;
+            mesh.with_outdoors(true, |mesh| {
+                if let Some(gear) = crate::stern_gear::SternGear::of(layout, Some(shape)) {
+                    gear.draw(mesh);
+                }
+                if let Some(gear) = crate::hull_gear::HullGear::of(layout, Some(shape)) {
+                    gear.draw(mesh);
+                }
+                let waterline = layout
+                    .structure
+                    .as_ref()
+                    .map_or(0.0, |structure| structure.waterline_y);
+                head_knee::draw(mesh, shape, waterline);
+            });
         }
 
         tell("hull");

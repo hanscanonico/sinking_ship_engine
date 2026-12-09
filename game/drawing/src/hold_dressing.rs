@@ -222,19 +222,20 @@ pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.shared();
     let pieces = placements(fittings.survey(), &*indoors, &leaves);
     let mut inside = (usize::MAX, false);
-    for piece in pieces {
-        if inside.0 != piece.room {
-            let room = &layout.rooms[piece.room];
-            let middle = room.area.get_center();
-            inside = (
-                piece.room,
-                fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y)),
-            );
+    fittings.keeping_cuts(|fittings| {
+        for piece in pieces {
+            if inside.0 != piece.room {
+                let room = &layout.rooms[piece.room];
+                let middle = room.area.get_center();
+                inside = (
+                    piece.room,
+                    fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y)),
+                );
+            }
+            fittings.cut_under = piece.cut_under;
+            fittings.add_coated(piece.part, piece.place, inside.1, piece.coats);
         }
-        fittings.cut_under = piece.cut_under;
-        fittings.add_coated(piece.part, piece.place, inside.1, piece.coats);
-    }
-    fittings.cut_under = f32::NAN;
+    });
 }
 
 /// Every piece her working spaces are stowed with, room by room in her rooms' order; her doors'

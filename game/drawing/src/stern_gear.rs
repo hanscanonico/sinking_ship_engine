@@ -426,48 +426,47 @@ impl SternGear {
                 )
             })
             .collect();
-        let outdoors = mesh.outdoors;
-        mesh.outdoors = true;
-        for way in [1.0, -1.0] {
+        mesh.with_outdoors(true, |mesh| {
+            for way in [1.0, -1.0] {
+                for pair in section.windows(2) {
+                    let corners = [pair[0], pair[1]].map(|(x, h, slope)| {
+                        let normal = axes::point(Vec3::new(slope, 0.0, way)).normalize();
+                        let low = axes::point_of(x, foot, way * h);
+                        let high = axes::point_of(x, top_at(x), way * h);
+                        (low, high, normal)
+                    });
+                    let [(a, b, na), (c, d, nc)] = corners;
+                    self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
+                }
+            }
+            // Its foot and its head across, and its after edge.
             for pair in section.windows(2) {
-                let corners = [pair[0], pair[1]].map(|(x, h, slope)| {
-                    let normal = axes::point(Vec3::new(slope, 0.0, way)).normalize();
-                    let low = axes::point_of(x, foot, way * h);
-                    let high = axes::point_of(x, top_at(x), way * h);
-                    (low, high, normal)
-                });
-                let [(a, b, na), (c, d, nc)] = corners;
-                self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
+                let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
+                for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
+                    let a = axes::point_of(x0, y0, h0);
+                    let b = axes::point_of(x0, y0, -h0);
+                    let c = axes::point_of(x1, y1, -h1);
+                    let d = axes::point_of(x1, y1, h1);
+                    let normal = GVec3::Y * up;
+                    self.by_height(mesh, &[a, b, c, d].map(|p| (p, normal)));
+                }
             }
-        }
-        // Its foot and its head across, and its after edge.
-        for pair in section.windows(2) {
-            let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
-            for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
-                let a = axes::point_of(x0, y0, h0);
-                let b = axes::point_of(x0, y0, -h0);
-                let c = axes::point_of(x1, y1, -h1);
-                let d = axes::point_of(x1, y1, h1);
-                let normal = GVec3::Y * up;
-                self.by_height(mesh, &[a, b, c, d].map(|p| (p, normal)));
+            let (x, h, _) = section[section.len() - 1];
+            if h > 1e-4 {
+                let top = top_at(x);
+                let normal = -GVec3::X;
+                self.by_height(
+                    mesh,
+                    &[
+                        axes::point_of(x, foot, h),
+                        axes::point_of(x, foot, -h),
+                        axes::point_of(x, top, -h),
+                        axes::point_of(x, top, h),
+                    ]
+                    .map(|p| (p, normal)),
+                );
             }
-        }
-        let (x, h, _) = section[section.len() - 1];
-        if h > 1e-4 {
-            let top = top_at(x);
-            let normal = -GVec3::X;
-            self.by_height(
-                mesh,
-                &[
-                    axes::point_of(x, foot, h),
-                    axes::point_of(x, foot, -h),
-                    axes::point_of(x, top, -h),
-                    axes::point_of(x, top, h),
-                ]
-                .map(|p| (p, normal)),
-            );
-        }
-        mesh.outdoors = outdoors;
+        });
     }
 
     /// A flat or curved face of the gear (its corners in order round it, each with its normal)
