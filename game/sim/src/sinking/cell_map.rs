@@ -53,6 +53,12 @@ impl CellMap {
         self.structure.clone()
     }
 
+    /// Whether two maps answer alike: one, or made of one structure for one frame, all a map is
+    /// made of (new_to_ship) — as two bots' Faces frame her cells each.
+    pub fn same(a: &Arc<CellMap>, b: &Arc<CellMap>) -> bool {
+        Arc::ptr_eq(a, b) || (Arc::ptr_eq(&a.structure, &b.structure) && a.to_ship == b.to_ship)
+    }
+
     /// A structure's cells, read in her own frame.
     pub fn new(structure: Arc<ShipStructure>) -> Self {
         Self::new_to_ship(structure, Basis::IDENTITY)
