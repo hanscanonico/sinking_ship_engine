@@ -31,5 +31,6 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
       # Optimised, without the shipped build's slow link (the `ci` profile in Cargo.toml).
       - run: cargo test --workspace --profile ci
