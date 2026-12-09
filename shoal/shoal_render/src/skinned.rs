@@ -1,29 +1,9 @@
 //! Skinned meshes: vertices with four joint weights, drawn with a per-instance joint palette.
 
-use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
 use wgpu::util::DeviceExt;
 
-use crate::{MaterialHandle, Vertex};
-
-#[repr(C)]
-#[derive(Clone, Copy, Debug, Pod, Zeroable, Default)]
-pub struct SkinnedVertex {
-    pub base: Vertex,
-    pub joints: [u32; 4],
-    pub weights: [f32; 4],
-}
-
-impl SkinnedVertex {
-    pub const LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
-        array_stride: std::mem::size_of::<SkinnedVertex>() as u64,
-        step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
-            4 => Uint32x4, 5 => Float32x4
-        ],
-    };
-}
+use crate::{MaterialHandle, SkinnedVertex, VertexLayout};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub struct SkinnedMeshHandle(pub u32);

@@ -1,8 +1,9 @@
 //! A fast 64-bit content hash for cache keys (xxHash64-style rounds, not cryptographic) and a
-//! small parallel map on `std::thread::scope`.
+//! parallel map on one job pool shared by every load and bake.
 
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Mutex;
+use std::sync::OnceLock;
+
+use shoal_jobs::JobPool;
 
 const P1: u64 = 0x9E37_79B1_85EB_CA87;
 const P2: u64 = 0xC2B2_AE3D_27D4_EB4F;
@@ -72,30 +73,19 @@ pub fn threads() -> usize {
     std::thread::available_parallelism().map_or(4, |n| n.get())
 }
 
+/// The pool every load and bake maps on: made at the first one, its workers parked between.
+fn pool() -> &'static JobPool {
+    static POOL: OnceLock<JobPool> = OnceLock::new();
+    POOL.get_or_init(|| JobPool::new(threads()))
+}
+
 /// Map `f` over `items` on all cores, results in input order. Items are handed out one at a
 /// time, so put the most expensive ones first for a good balance.
 pub fn par_map<T: Sync, R: Send>(items: &[T], f: impl Fn(&T) -> R + Sync) -> Vec<R> {
-    let n = threads().min(items.len());
-    if n <= 1 {
+    if items.len() <= 1 {
         return items.iter().map(f).collect();
     }
-    let next = AtomicUsize::new(0);
-    let out: Mutex<Vec<Option<R>>> = Mutex::new((0..items.len()).map(|_| None).collect());
-    std::thread::scope(|s| {
-        for _ in 0..n {
-            s.spawn(|| loop {
-                let i = next.fetch_add(1, Ordering::Relaxed);
-                let Some(item) = items.get(i) else { break };
-                let r = f(item);
-                out.lock().unwrap()[i] = Some(r);
-            });
-        }
-    });
-    out.into_inner()
-        .unwrap()
-        .into_iter()
-        .map(|r| r.expect("every item mapped"))
-        .collect()
+    pool().par_map(items, 1, f)
 }
 
 #[cfg(test)]

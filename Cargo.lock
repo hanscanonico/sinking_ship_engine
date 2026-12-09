@@ -1982,6 +1982,8 @@ dependencies = [
  "gltf",
  "image",
  "serde_json",
+ "shoal_jobs",
+ "shoal_mesh",
  "shoal_paths",
  "shoal_render",
 ]
@@ -2001,6 +2003,14 @@ name = "shoal_jobs"
 version = "0.1.0"
 
 [[package]]
+name = "shoal_mesh"
+version = "0.1.0"
+dependencies = [
+ "bytemuck",
+ "glam",
+]
+
+[[package]]
 name = "shoal_paths"
 version = "0.1.0"
 
@@ -2016,6 +2026,7 @@ dependencies = [
  "naga",
  "pollster",
  "shoal_jobs",
+ "shoal_mesh",
  "shoal_paths",
  "wgpu",
 ]

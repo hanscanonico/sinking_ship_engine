@@ -147,7 +147,7 @@ GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machin
 
 ## Layout
 
-- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_asset` (glTF and the baked cache), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
+- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_mesh` (vertex layouts, meshes and material factors as plain data), `shoal_asset` (glTF and the baked cache; its upload behind the feature `gpu`), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
 - `game/`: the game. `sim` (the deterministic match), `bots` (the bots, side by side), `drawing` (her drawing, the people, effects, as data), `sound`, `shell` (menus, HUD, settings, words), `client` (the executable).
 - `data/`: ships, rules, bots and words, as JSON. `assets/`: the art and sounds (Git LFS).
 - `docs/adr/`: architecture decisions, indexed in [docs/adr/README.md](docs/adr/README.md). `scripts/`: setup, benchmarks and packaging. `tools/`: the looks, the art pipeline, the git hook. `looks/baseline`: the accepted shots.

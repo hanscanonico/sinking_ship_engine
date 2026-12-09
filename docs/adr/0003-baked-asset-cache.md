@@ -1,6 +1,6 @@
 # ADR 0003 — Baked asset cache
 
-Status: accepted (2026-12-05; verified on the RTX 5070: BC7/BC5 frames match the source at 60 dB PSNR); revised by 0014
+Status: accepted (2026-12-05; verified on the RTX 5070: BC7/BC5 frames match the source at 60 dB PSNR); revised by 0014, 0059
 
 ## Context
 
@@ -15,6 +15,7 @@ a whole match.
    -- assets` writes `target/asset-cache/` (git-ignored): one model file per glTF (vertex/index
    arrays in the `shoal_render::Vertex` layout, materials, part and root names, bounds) and one
    texture file per distinct (role, source images), shared by every model that uses it.
+   *Note (0059): the layouts now live in `shoal_mesh`, and the model header hashes them.*
 2. **Textures are GPU-ready**: full mip chains made at bake time (sRGB-correct for colour,
    renormalised for normals) and block-compressed — BC7 for base colour and ORM, BC5 for normal
    XY — so upload is a copy and VRAM drops 4x. The shader rebuilds normal Z from XY. Encoding
@@ -26,6 +27,7 @@ a whole match.
    hash of their sources and the bake recipe, so an unchanged texture is never redone.
 4. **Parallel on the CPU, single-threaded on the GPU.** Baking and loading use every core
    (`std::thread::scope`); upload stays on the render thread.
+   *Note (0059): on one `shoal_jobs` pool since; upload behind `shoal_asset`'s feature `gpu`.*
 5. **Figures**: meshes and materials bake like models, and any glTF with a skin also carries
    its figure in extension chunks of the model file, each with its own version: `SKIN` (the
    skeleton, and every skinned part in the `shoal_render::SkinnedVertex` layout), `ANIM` (every

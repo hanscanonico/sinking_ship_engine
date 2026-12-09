@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "shoal/shoal_jobs",
+    "shoal/shoal_mesh",
     "shoal/shoal_asset",
     "shoal/shoal_render",
     "shoal/shoal_app",

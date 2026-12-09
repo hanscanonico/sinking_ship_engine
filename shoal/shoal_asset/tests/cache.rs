@@ -242,4 +242,16 @@ fn a_changed_source_invalidates_the_cache() {
     let (lib, report) = load_or_bake(std::slice::from_ref(&glb), &cache, rgba8).unwrap();
     assert!(report.is_some());
     assert_eq!(lib.models.len(), 1);
+
+    // So is a file made with other vertex layouts (the header's hash of them at byte 40).
+    let mut bytes = std::fs::read(&path).unwrap();
+    bytes[40] ^= 1;
+    std::fs::write(&path, &bytes).unwrap();
+    assert!(matches!(
+        load_baked(&glb, &cache),
+        Err(AssetError::Stale(_))
+    ));
+    let (_, report) = load_or_bake(std::slice::from_ref(&glb), &cache, rgba8).unwrap();
+    assert!(!report.unwrap().models[0].up_to_date);
+    load_baked(&glb, &cache).unwrap();
 }

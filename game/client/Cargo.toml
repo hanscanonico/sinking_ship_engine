@@ -27,7 +27,7 @@ drawing = { path = "../drawing" }
 shell = { path = "../shell" }
 shoal_ui = { path = "../../shoal/shoal_ui" }
 # Her fittings' models and the people, from the baked asset cache (ADR 0003).
-shoal_asset = { path = "../../shoal/shoal_asset" }
+shoal_asset = { path = "../../shoal/shoal_asset", features = ["gpu"] }
 # The match heard (src/audio.rs): the sound kit and its mix on Shoal's mixer.
 sound = { path = "../sound" }
 shoal_audio = { path = "../../shoal/shoal_audio" }
