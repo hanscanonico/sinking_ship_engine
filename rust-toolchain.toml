@@ -1,3 +1,4 @@
 [toolchain]
-channel = "stable"
+# The version CI last passed with: 1.99 and 1.100.1 have miscompiled here (Cargo.toml's ci profile).
+channel = "1.100.1"
 components = ["rustfmt", "clippy"]
