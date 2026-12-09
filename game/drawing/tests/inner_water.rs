@@ -40,12 +40,12 @@ fn tilts(angle: impl Fn(f64) -> f64, seconds: f64, omega: f64) -> Vec<f64> {
 #[test]
 fn its_period_is_the_tanks_first_mode() {
     let length = 6.0;
-    let deep = (std::f64::consts::PI * cell_slosh::GRAVITY / length).sqrt();
+    let deep = (std::f64::consts::PI * drawing::maths::GRAVITY_F64 / length).sqrt();
     assert!(
         (cell_slosh::omega_of(length, 100.0) - deep).abs() < 1e-4,
         "deep: √(πg/L)"
     );
-    let shallow = std::f64::consts::PI / length * (cell_slosh::GRAVITY * 0.2).sqrt();
+    let shallow = std::f64::consts::PI / length * (drawing::maths::GRAVITY_F64 * 0.2).sqrt();
     assert!(
         (cell_slosh::omega_of(length, 0.2) - shallow).abs() < 0.02,
         "shallow"

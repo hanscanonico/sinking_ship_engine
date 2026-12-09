@@ -21,13 +21,10 @@
 
 use crate::figure_move::FigureMove;
 use crate::figure_spring::{self, Spring};
-use crate::maths::smoothstep;
+use crate::maths::{smoothstep, GRAVITY};
 use crate::seat_figure::model_turn;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
-
-/// m/s²: what a lean stands against.
-pub const GRAVITY: f32 = 9.81;
 
 /// The share of the lean a body speeding up so would need to stand against it (`atan(a/g)`)
 /// it is drawn with, and the most it leans, radians.

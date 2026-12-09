@@ -191,7 +191,7 @@ mod tests {
             waves: vec![Wave {
                 dir: Vec2::X,
                 k,
-                omega: (9.81 * k).sqrt(),
+                omega: (crate::maths::GRAVITY * k).sqrt(),
                 amplitude: 0.5,
                 steepness,
                 phase: 0.0,

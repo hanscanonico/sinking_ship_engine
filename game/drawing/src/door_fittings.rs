@@ -37,8 +37,6 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::HashMap;
 
-pub const SLIDING: &str = "wt_leaf";
-
 /// The doorway the models were made for, which a leaf is scaled from.
 pub const WIDE: f32 = 1.1;
 pub const HIGH: f32 = 2.1;

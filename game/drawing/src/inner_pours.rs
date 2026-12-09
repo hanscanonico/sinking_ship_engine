@@ -18,6 +18,7 @@
 //! discarded). Transparent, depth-write off, on `LAYER_INSIDE` unless `outdoor`. For
 //! `light_pocket`, hang a `POCKET_COLOUR` light of `POCKET_LUMENS` at its point with its reach.
 
+use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
 use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT, SEA};
 use crate::water_flow::Landing;
@@ -226,8 +227,7 @@ pub fn falling_speed(fall: f64) -> f64 {
     (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
 }
 
-/// Gravity, for how fast a pour falls; and the slowest it comes down where it lands, in m/s.
-pub const GRAVITY: f64 = 9.81;
+/// The slowest a pour comes down where it lands, in m/s.
 pub const LANDS_LEAST: f64 = 0.5;
 
 /// Hangs opening index's pour, its crossing and its landing as the sheet has them.

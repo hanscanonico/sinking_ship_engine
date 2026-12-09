@@ -24,6 +24,7 @@
 use crate::axes;
 use crate::fittings::{Fittings, Kit};
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
+use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
 use crate::room_kind::RoomKind;
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
@@ -71,14 +72,7 @@ pub const CURTAIN_ROD: f64 = 0.3;
 pub const CURTAIN_HEM: f64 = 0.3;
 pub const FRAME_CLEAR: f64 = 0.1;
 
-/// How far out of its wall anything under a head's height stands at most.
-pub const FLAT: f64 = 0.12;
-
-/// A berth: its length and breadth (RoomDressing.BERTH), its box's height, and an upper's foot
-/// over its floor (CabinDressing).
-pub const BERTH_LENGTH: f64 = 1.9;
-pub const BERTH_WIDTH: f64 = 0.7;
-pub const BERTH_RISE: f64 = 0.44;
+/// An upper berth's foot over its floor (CabinDressing); a berth's box is room_furniture's.
 pub const UPPER_BOTTOM: f64 = 1.72;
 pub const POST_SIDE: f64 = 0.05;
 

@@ -4,6 +4,10 @@
 
 use glam::Vec4;
 
+/// The sea's gravity, the sim's (`data/physics/sea.json`), m/s².
+pub const GRAVITY_F64: f64 = 9.81;
+pub const GRAVITY: f32 = GRAVITY_F64 as f32;
+
 /// A seeded stream of numbers (xorshift64*), presentation only.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Draws(u64);

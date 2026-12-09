@@ -20,6 +20,7 @@ use crate::room_kind::RoomKind;
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD, WALL_MAX};
 use crate::ship_drawing::DECK_THICKNESS;
 use crate::sign_font::SignFont;
+use crate::wall_dresser;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -51,11 +52,10 @@ pub const SHORTEST_RAIL: f64 = 0.4;
 pub const RAIL_ENDS: f64 = 0.1;
 pub const RAIL_TOP: f64 = 2.4;
 
-/// A lifebelt's middle over its floor and its radius; the fire buckets' reach either side of
-/// their middle and their height over their shelf (MachineryFittings).
+/// A lifebelt's middle over its floor and its radius; the fire buckets' height over their shelf
+/// (MachineryFittings; their reach either side is `wall_dresser::BUCKETS_HALF`).
 pub const LIFEBELT_HEIGHT: f64 = 1.35;
 pub const LIFEBELT_RADIUS: f64 = 0.34;
-pub const BUCKETS_HALF: f64 = 0.45;
 pub const BUCKETS_HIGH: f64 = 0.5;
 
 /// The fire buckets' shelf under their rack's foot (PublicFittings.BucketsFoot).
@@ -224,8 +224,8 @@ fn passage(
         let at = wall.at(wall.middle(), HEADROOM, 0.15);
         let ceiling = walls.ceiling(room, at.x, at.z) - DECK_THICKNESS as f64;
         let shelf = wall.rect(
-            wall.middle() - BUCKETS_HALF,
-            wall.middle() + BUCKETS_HALF,
+            wall.middle() - wall_dresser::BUCKETS_HALF,
+            wall.middle() + wall_dresser::BUCKETS_HALF,
             0.0,
             0.3,
         );

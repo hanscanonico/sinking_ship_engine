@@ -9,6 +9,7 @@
 //! it (D6).
 
 use crate::furniture_kind::FurnitureKind;
+use crate::room_kinds;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -53,8 +54,8 @@ pub const HATCH_AT: f64 = 0.1;
 pub const SEAT_REACH: f64 = 1.6;
 pub const BACK_REACH: f64 = 0.25;
 
-/// An unnamed room narrower than this is a passage; one below her main deck this big a hold.
-pub const CORRIDOR: f64 = 1.8;
+/// An unnamed room narrower than `room_kinds::CORRIDOR` is a passage; one below her main deck
+/// this big a hold.
 pub const HOLD_AREA: f64 = 40.0;
 
 /// One piece of furniture: its box, the room it stands in, what it is, and the way it faces in
@@ -325,7 +326,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
         }
     }
     let size = room.area.size;
-    if size.x.min(size.y) < CORRIDOR {
+    if size.x.min(size.y) < room_kinds::CORRIDOR {
         return Use::Furnished;
     }
     if room.floor_height < 0.0 && size.x * size.y >= HOLD_AREA {

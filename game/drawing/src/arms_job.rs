@@ -47,9 +47,6 @@ pub const OPEN_JOINTS: [f32; 3] = [10.0, 10.0, 5.0];
 /// the rig's own, onto the fingers' front; an open hand's thumb is the rig's.
 pub const THUMB_JOINTS: [f32; 2] = [35.0, 45.0];
 
-/// The fingers of a hand, in the humanoid's order.
-pub const FINGERS: [&str; 5] = ["thumb", "index", "middle", "ring", "pinky"];
-
 /// One finger as a hand so closed and so spread holds it: its three joints' curl (all one
 /// value) and its swing aside, as muscle values.
 #[derive(Clone, Copy, Debug, PartialEq)]

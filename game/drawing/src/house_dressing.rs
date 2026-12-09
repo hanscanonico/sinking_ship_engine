@@ -34,6 +34,7 @@ use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::port_fittings;
 use crate::vent_fittings;
+use crate::wall_dresser::BUCKETS_HALF;
 use glam::{Vec2 as GVec2, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
@@ -112,10 +113,9 @@ pub const CLEAR_WAY: f64 = 0.9;
 pub const BENCHED: [&str; 4] = ["titanic", "small_titanic", "steamer", "ferry"];
 
 /// Fire buckets on a casing's end face at least BUCKETS_FACE long: so far aside of its middle
-/// (its door's), the rack's half length and height.
+/// (its door's), and the rack's height (its half length is `wall_dresser::BUCKETS_HALF`).
 pub const BUCKETS_FACE: f64 = 5.0;
 pub const BUCKETS_ASIDE: f64 = 1.4;
-pub const BUCKETS_HALF: f64 = 0.45;
 pub const BUCKETS_TOP: f64 = 1.35;
 
 /// How far before a face nothing may stand for a window, a door, a lamp, the buckets.

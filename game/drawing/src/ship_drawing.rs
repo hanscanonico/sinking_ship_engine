@@ -57,7 +57,7 @@ use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// How many paints her body is drawn in (ShipPaint).
-pub const PAINTS: usize = 24;
+pub const PAINTS: usize = ShipPaint::COUNT;
 
 /// A deck's planks and the plating under them, together.
 pub const DECK_THICKNESS: f32 = 0.1;
@@ -372,10 +372,6 @@ pub struct BodyFrame {
     /// portholes afresh (#312).
     pub lights: Option<PortLights>,
 }
-
-/// How many runs of her blockers her seams were found in, on workers at once, in Unity; here
-/// one after another, in the same runs.
-pub const SEAM_RUNS: usize = 64;
 
 impl BodyFrame {
     /// Her drawn shell, her cells and her rooms' space, and no seams: what her fittings'

@@ -105,7 +105,6 @@ pub const STEP: f64 = 0.1;
 pub const DERRICK_NEAR: f64 = 3.0;
 pub const DERRICK_FAR: f64 = 12.0;
 pub const DERRICK: f64 = 0.14;
-pub const GOOSENECK_OUT: f64 = 0.05;
 pub const GOOSENECK_TALL: f64 = 0.16;
 pub const DERRICK_TOPPED: f64 = 25.0;
 pub const LIFT_UNDER: f64 = 0.6;

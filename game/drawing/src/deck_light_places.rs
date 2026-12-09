@@ -73,7 +73,6 @@ pub const SIDELIGHT_STEP: f64 = 0.1;
 /// A helm with no wheelhouse aboard: a room on her highest room floor smaller than this, no
 /// narrower than a corridor.
 pub const HELM_AREA: f64 = 15.0;
-pub const CORRIDOR: f64 = 1.8;
 
 /// A wall is a box no thicker than this and at least so high; one stands along a room's side
 /// within WALL_NEAR of it.
@@ -136,7 +135,9 @@ pub fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
     }
 
     let size = room.area.size;
-    room.floor_height >= top && size.x * size.y < HELM_AREA && f64::min(size.x, size.y) >= CORRIDOR
+    room.floor_height >= top
+        && size.x * size.y < HELM_AREA
+        && f64::min(size.x, size.y) >= crate::room_kinds::CORRIDOR
 }
 
 fn named(room: &ShipRoom) -> bool {

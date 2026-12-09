@@ -70,10 +70,8 @@ pub const GLOBE: f32 = 0.12;
 /// How far from the eye a lamp still casts shadows.
 pub const SHADOW_REACH: f32 = 14.0;
 
-/// How many lamps cast shadows at once, the nearest the eye within SHADOW_REACH, and how many
-/// pixels square each face of a lamp's shadow is.
+/// How many lamps cast shadows at once, the nearest the eye within SHADOW_REACH.
 pub const SHADOWED: usize = 32;
-pub const SHADOW_PIXELS: u32 = 256;
 
 /// How far from the eye a lamp is still lit.
 pub const REACH: f32 = 24.0;
@@ -89,10 +87,8 @@ pub const TURNED_A_FRAME: usize = 4;
 pub const PLACED_A_FRAME: usize = 4;
 pub const JUMP_METRES: f64 = 2.0;
 
-/// How wide an electrolier's shaded bulbs throw their light down, in degrees across, and how far
-/// their shadow is held off what it falls on.
+/// How wide an electrolier's shaded bulbs throw their light down, in degrees across.
 pub const SPREAD: f32 = 150.0;
-pub const SHADED_BIAS: f32 = 1.5;
 
 /// The share of what a lamp sends out that its room's floor gives back up (#181).
 pub const BOUNCE: f32 = 0.6;
@@ -103,9 +99,6 @@ pub const BOUNCE_OVER: f64 = 0.4;
 
 /// How far past the deckhead the box of bounced light reaches.
 pub const BOUNCE_PAST: f64 = 0.15;
-
-/// The share of what a room's floor gives back up that falls across onto its walls (#225).
-pub const WALLS: f32 = 0.5;
 
 /// How near the eye a room's lamp is for its walls to be given their light.
 pub const WALL_REACH: f32 = SHADOW_REACH;
@@ -127,9 +120,6 @@ pub const HEIGHT: f64 = 2.12;
 
 /// A lamp on her emergency power: its colour over the filament's.
 pub const EMERGENCY: GVec3 = GVec3::new(1.0, 0.16, 0.08);
-
-/// The colour of the day let in through her panes, in kelvin: the sky's, not the sun's.
-pub const DAY_KELVIN: f32 = 6500.0;
 
 /// How many times a second a failing lamp may change its mind, and for how many seconds after its
 /// power drops it flickers between the two (the Godot game's ShipLamp).

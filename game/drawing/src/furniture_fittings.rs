@@ -54,7 +54,11 @@ pub const COUNTER_BOX: GVec3 = GVec3::new(1.0, 0.7, 1.0);
 pub const RANGE_BOX: GVec3 = GVec3::new(1.2, 1.2, 0.9);
 pub const CRATE_BOX: GVec3 = GVec3::new(0.7, 0.7, 0.6);
 pub const APPARATUS_BOX: GVec3 = GVec3::new(1.5, 0.7, 1.0);
-pub const BERTH_BOX: GVec3 = GVec3::new(1.9, 0.7, 0.44);
+pub const BERTH_BOX: GVec3 = GVec3::new(
+    room_furniture::BERTH_LENGTH as f32,
+    room_furniture::BERTH_WIDTH as f32,
+    room_furniture::BERTH_RISE as f32,
+);
 
 /// The cloth's top and its hem over the floor as made, and a leg's height as made.
 pub const CLOTH_HEM: f32 = 0.15;
@@ -94,9 +98,6 @@ pub const LEG_SPAN: f64 = 2.0;
 /// A bench's standards: how far in from its ends and how far apart at most.
 pub const END_IN: f64 = 0.05;
 pub const END_SPAN: f64 = 1.8;
-
-/// How far over its seat an upholstered seat's back stands (furniture.py): under a step.
-pub const BACK_RISE: f32 = 0.33;
 
 /// A laid table's cloth in white damask (Finish::Damask), where the model has plain linen.
 pub const DAMASKED: [(Finish, Finish); 1] = [(Finish::Linen, Finish::Damask)];

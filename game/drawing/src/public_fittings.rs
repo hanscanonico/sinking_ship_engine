@@ -135,7 +135,6 @@ pub const BASKET_DROP: f64 = 0.51;
 pub const BASKET_REACH: f64 = 0.24;
 pub const CHANDELIER_DROP: f64 = 0.4;
 pub const CHANDELIER_REACH: f64 = 0.55;
-pub const DOME_RADIUS: f64 = 1.5;
 pub const DOME_REACH: f64 = 1.92;
 
 /// A public room's picture is the cabins' drawn this much larger, its middle this high.
