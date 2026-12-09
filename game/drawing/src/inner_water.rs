@@ -1,28 +1,6 @@
-//! The water inside her, from the sim and nothing else (Unity's `InnerWater`; D7): each cell's
-//! at the world height the pose has for it (`ShipPose::levels`), a flat sheet level with the
-//! world however she lies, cut to the cell's box — where the level stands between its floor
-//! and its ceiling — and to her shell, in one of the paints: shallow where the cell holds less
-//! than `SHALLOW` of it at its deepest, and deep — and under a pocket of air, a third that glows
-//! faintly with the sea's light (`POCKET_PAINT`). One sheet a cell, seen from above only, and
-//! while a cell's first water is still running across its floor only as far as its fronts have
-//! run (`front_mask`), never closer than `CLEAR` over its floor and with a lip of white water
-//! `LIP` wide at each front. A cell full to its ceiling shows nothing of its own. Each cell's
-//! water sloshes as she turns (`CellSlosh`). Where her water flows (`WaterFlow`, ADR 0055) a
-//! cell's sheet is cut `FLOW_STEP` small and each corner carries the flow there in its
-//! tangent — its way across her, `w` its speed in m/s — for the water's shader to carry its
-//! ripples and whitewater along; still water's corners carry a speed of 0.
-//!
-//! Unity took her transform in the world; here the ship as drawn is given as the world's up in
-//! her ship space (unit) and her origin's world height — the bow's and starboard's rise are
-//! that up's x and z.
-//!
-//! **Client glue.** Each frame call `InnerWater::show` with the levels interpolated between the
-//! two ticks' poses (as world heights), the ship as drawn, both poses and the share between
-//! them, the match's seconds and the eye in her ship space; upload `mesh()` (`to_mesh`, one
-//! dynamic mesh under her node) with `PAINTS` materials in order: shallow, deep, a front's lip,
-//! under a pocket (the HDRP water's look becomes the client's water shader). Draw it on her
-//! indoor layers with `LAYER_NO_SEA` (ADR 0004). For it to flow, give it a `WaterFlow`
-//! (`with_flow`) and set that under each frame's pose before `show` (`flow_mut`).
+//! The water inside her, from the sim alone: per cell one sheet level with the world at the
+//! pose's height, cut to the cell's box and her shell, spreading only as far as its fronts have
+//! run, sloshing as she turns, carrying the flow in its tangents (ADR 0055); `LAYER_NO_SEA`.
 
 use crate::axes::point_of;
 use crate::cell_slosh::CellSlosh;
@@ -140,12 +118,9 @@ impl InnerWater {
         &self.all
     }
 
-    /// Draws every cell's water at its level — the world heights a pose has, one per cell — on
-    /// the ship as drawn (`up`, the world's up in her ship space; `rise`, her origin's world
-    /// height); a cell the pose has spreading only as far as its fronts have run, `alpha` of the
-    /// way on from the pose before it. No pose: every cell whole. At a moment of the match, in
-    /// seconds, each cell's water sloshes as she turns; at none (NaN) it lies level. With an
-    /// eye (her ship space), a cell further than `NEAR` is drawn again one frame in `EVERY`.
+    /// Draws every cell's water at its world height on the ship as drawn (`up` in her ship space,
+    /// `rise` her origin's height); fronts `alpha` on from the pose before. Seconds NaN: level.
+    /// A cell further than `NEAR` from the eye is redrawn one frame in `EVERY`.
     #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
@@ -345,10 +320,9 @@ impl InnerWater {
         self.layer(builder, aabb, level, up, LIP_PAINT, LIP);
     }
 
-    /// One layer of a spreading cell's sheet, the water (lip 0) or its fronts' lip (lip its
-    /// width, drawn `LIP_LIFT` over the water): narrow strips along her, each spanning across her
-    /// what the layer has at either end, joined to the station before where both have as many
-    /// spans, and squared off at the strip's middle where they part or join.
+    /// One layer of a spreading cell's sheet, the water (lip 0) or its fronts' lip (`LIP_LIFT`
+    /// over it): strips along her, joined to the station before where both have as many spans,
+    /// squared off at the strip's middle where they part or join.
     fn layer(
         &mut self,
         builder: &mut MeshBuilder,
@@ -462,9 +436,8 @@ impl InnerWater {
         spans.len() / 2
     }
 
-    /// Where across her a cell's water spans at a station along her: from where it meets one
-    /// side of the cell — its floor, its ceiling, her shell — to the other, her local height of
-    /// the water over (bow, z) being rest + slope·z: (port, starboard, rest, slope), none where
+    /// Where across her a cell's water spans at a station along her, between floor, ceiling and
+    /// shell: (port, starboard, rest, slope), its local height being rest + slope·z; none where
     /// it spans nothing.
     fn across(&self, aabb: Aabb, level: f64, up: Vec3, bow: f64) -> Option<(f64, f64, f64, f64)> {
         let floor = aabb.position.y + CellMap::DRY;

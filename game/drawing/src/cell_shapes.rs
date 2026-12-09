@@ -1,12 +1,6 @@
-//! The shapes the cell overlay draws (Unity's `CellShapes`, for `CellOverlay`), worked out in
-//! the world before they are seen: a box's corners, faces and edges, a face cut to what lies
-//! under a water level, the level's own sheet across a box, a polygon cut at the camera's near
-//! plane, an edge cut into dashes; and where each cell's name stands (the Godot game's
-//! CellOverlay._name_spots). Pure, so the tests hold them.
-//!
-//! In the drawing's axes (x her bow, z starboard): `sheet` orders its points round its middle
-//! by the angle from starboard toward her bow, as Unity's did in its own axes, so the same
-//! points come in the same order.
+//! The shapes the cell overlay draws, worked out in the world before they are seen: boxes,
+//! faces cut at a water level or the near plane, dashed edges, where each name stands. Pure,
+//! so the tests hold them. Axes: x her bow, z starboard.
 
 use glam::{Vec2, Vec3};
 use sim::sinking::flood_cell::FloodCell;
@@ -139,11 +133,9 @@ pub fn dashes(length: f32, dash: f32, gap: f32) -> Vec<Vec2> {
         .collect()
 }
 
-/// Per cell, where its name stands in her ship space: its middle, but that the names of
-/// cells over one stretch of her — a compartment's room, its bilge, its side voids — are
-/// spread along it, port to starboard and top to bottom, so none stands over another;
-/// and narrow cells side by side on one deck — the deckhouse's rooms — take turns
-/// standing theirs low and high, aft to fore.
+/// Per cell, where its name stands in her ship space: its middle, but names of cells over one
+/// stretch of her are spread so none stands over another, and narrow cells side by side on one
+/// deck take turns standing theirs low and high.
 pub fn name_spots(cells: &[FloodCell]) -> Vec<SimVec3> {
     let mut stretches: HashMap<(u64, u64), Vec<usize>> = HashMap::new();
     for (index, cell) in cells.iter().enumerate() {
