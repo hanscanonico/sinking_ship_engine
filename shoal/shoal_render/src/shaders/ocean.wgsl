@@ -251,7 +251,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let dd = nh * nh * (a2_sun - 1.0) + 1.0;
     let ggx = a2_sun / (PI * dd * dd);
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - a2_sun) + a2_sun) + nv * sqrt(nl * nl * (1.0 - a2_sun) + a2_sun) + 1e-5);
-    let f_sun = 0.02 + 0.98 * pow(1.0 - max(dot(v, hv), 0.0), 5.0);
+    let f_sun = 0.02 + 0.98 * pow(saturate(1.0 - dot(v, hv)), 5.0);
     let spec = g.sun_color.rgb * ggx * vis * f_sun * nl;
 
     var col = mix(body, reflection, fresnel) + spec;
@@ -340,7 +340,7 @@ fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32
     let ggx = a2 / (PI * dd * dd);
     let s2 = alpha * alpha;
     let vis = 0.5 / (nl * sqrt(nv * nv * (1.0 - s2) + s2) + nv * sqrt(nl * nl * (1.0 - s2) + s2) + 1e-5);
-    let f = 0.02 + 0.98 * pow(1.0 - vh, 5.0);
+    let f = 0.02 + 0.98 * pow(saturate(1.0 - vh), 5.0);
     let candela = air.glow_light.rgb * len;
     return body + candela * (ggx * norm * vis * f * nl / d2 * SEA_GLOW_GLINT);
 }

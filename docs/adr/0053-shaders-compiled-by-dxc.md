@@ -1,6 +1,6 @@
 # 0053 — Her shaders compiled by DXC, shipped beside the game
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07), amended 2026-12-09
 
 ## Context
 
@@ -59,3 +59,17 @@ shader's size. Restructuring the shader to suit FXC was not pursued.
   "distributables". `dxcompiler.dll` itself is built from the LLVM/MIT-licensed open source.
   Re-read those terms before a public release.
 - CI (MSVC or Linux) is unaffected: it does not run a DX12 GPU.
+
+## Amendment (2026-12-09): a power's base is never below 0
+
+The owner saw her rooms under the sea, once her lamps had drowned, covered in rings of white
+specks round the eye, the walls smeared. The eye fill (ADR 0052) is a point light at the eye, so
+`l` is `v` but for rounding, and `vh` in `f_schlick` came out a hair over 1. HLSL's `pow` is
+`exp2(y * log2(x))`, NaN for a base below 0. FXC turns `pow(x, 5.0)` into products, which do not
+mind the sign; DXC keeps the `pow`. The NaNs fell where rounding put them, in rings by distance
+from the eye, and TAA and bloom spread them. The 12-07 replay at 10:30 shows it on DXC and not
+on FXC or Vulkan.
+
+Every Schlick base that is only kept from below (`lit.wgsl`'s `f_schlick`, `clear_fresnel`, the
+sea's sun glint and its night glow) is now `saturate(1.0 - x)`. A power of a base that rounding
+can take below 0 is clamped first.
