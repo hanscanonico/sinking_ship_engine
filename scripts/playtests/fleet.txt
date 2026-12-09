@@ -1,0 +1,18 @@
+# The menu's whole fleet (run with --menu): every ship shown at once, picked by a click,
+# picked back (her drawing taken back, not built again), and stepped through by the keys
+# (only the ship stopped on dressed). The stdout's "dressed …" lines time each.
+at 12; shot playtest-out/fleet/0-menu.png; labels
+at 14; press Titanic
+at 18; shot playtest-out/fleet/1-titanic.png
+at 19; press Steamer
+at 21; shot playtest-out/fleet/2-steamer.png
+at 22; press Titanic
+at 24; shot playtest-out/fleet/3-titanic-again.png
+at 25; press Normal
+at 26; key up
+at 26.2; key up
+at 26.4; key right
+at 26.5; key right
+at 26.6; key right
+at 29; shot playtest-out/fleet/4-stepped.png
+quit

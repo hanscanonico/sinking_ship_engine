@@ -9,7 +9,8 @@
 //!
 //! The dropdowns are drawn as selectors: the value between a back and a forward chevron. A
 //! click on the left chevron steps back, anywhere else forward; with the focus on it, left
-//! and right step it, Enter steps forward.
+//! and right step it, Enter steps forward. The main menu's ship and bots are shown whole
+//! instead, a tile an entry ([`tiles`]): a click picks one outright.
 
 use shell::credits::Kind;
 use shell::main_menu::{MainMenu, MenuInput, Pick};
@@ -172,6 +173,80 @@ fn selector(
     (step != 0).then(|| (index as i32 + step).rem_euclid(n as i32) as usize)
 }
 
+/// A pick's tiles' height, and the gap between them.
+const TILE_H: f32 = 34.0;
+const TILE_GAP: f32 = 6.0;
+/// The fleet's tiles a row, and the height of the "Ship" over them.
+const FLEET_COLUMNS: usize = 3;
+const FLEET_NAME_H: f32 = 30.0;
+
+/// The height of so many tiles, `columns` a row.
+fn tiles_h(n: usize, columns: usize) -> f32 {
+    let rows = n.div_ceil(columns.max(1)).max(1) as f32;
+    rows * TILE_H + (rows - 1.0) * TILE_GAP
+}
+
+/// A list shown whole, a tile an entry, `columns` a row, the one picked in boot red: a click
+/// picks an entry outright. Only the picked tile takes the focus (as `id`), so the keys pass
+/// the list in one step; on it, left and right step the pick as a selector's chevrons do.
+fn tiles(
+    ui: &mut Ui,
+    look: &UiLook,
+    id: &str,
+    rect: Rect,
+    pick: &Pick,
+    columns: usize,
+) -> Option<usize> {
+    let n = pick.shown.len();
+    let picked = pick.index.max(0) as usize;
+    let columns = columns.max(1);
+    let w = (rect.w - (columns - 1) as f32 * TILE_GAP) / columns as f32;
+    let mut out = None;
+    for (at, name) in pick.shown.iter().enumerate() {
+        let (row, column) = (at / columns, at % columns);
+        let r = Rect::new(
+            rect.x + column as f32 * (w + TILE_GAP),
+            rect.y + row as f32 * (TILE_H + TILE_GAP),
+            w,
+            TILE_H,
+        );
+        let is_picked = at == picked;
+        let tile = if is_picked {
+            Id::new(id)
+        } else {
+            Id::new(id).with(at as u64 + 1)
+        };
+        let resp = ui.interact(tile, r, is_picked);
+        let focus = resp.focused && ui.show_focus();
+        let (fill, border) = if is_picked {
+            (BOOT, if focus { FOCUS } else { GOLD })
+        } else if resp.hovered {
+            (Color::rgb(97, 63, 37), GOLD)
+        } else {
+            (FIELD, FIELD_BORDER)
+        };
+        ui.panel(r, fill, border, if focus { 2.0 } else { 1.0 }, 3.0);
+        let lit = resp.hovered || focus;
+        let words = look
+            .menu(17.0)
+            .color(if lit { LIT } else { PAPER })
+            .align(Align::Center);
+        ui.clip(r.inset_xy(4.0, 0.0), |ui| {
+            ui.text_in(r, name, &words, VAlign::Middle);
+        });
+        if is_picked && resp.focused && n > 1 {
+            let nav = ui.input().nav;
+            let step = i32::from(nav.right) - i32::from(nav.left);
+            if step != 0 {
+                out = Some((at as i32 + step).rem_euclid(n as i32) as usize);
+            }
+        } else if resp.clicked && !is_picked {
+            out = Some(at);
+        }
+    }
+    out
+}
+
 /// A choice's row: its name on the left, the rest for its control (right-aligned, `w` wide).
 fn choice(ui: &mut Ui, look: &UiLook, row: Rect, name: &str, w: f32) -> Rect {
     ui.text_in(
@@ -280,10 +355,12 @@ pub fn draw_main_menu(
     let mut out = Vec::new();
     wordmark(ui, look, lang);
 
-    // The plate's height, top down: the title, four choices, the fold, the custom match,
-    // the problem, two rows of buttons.
+    // The plate's height, top down: the title, the fleet whole, three choices, the fold, the
+    // custom match, the problem, two rows of buttons.
     let width = 460.0;
     let inner_w = width - 2.0 * (PAD_X + BORDER);
+    let ships = menu.ships(lang);
+    let fleet_h = FLEET_NAME_H + tiles_h(ships.shown.len(), FLEET_COLUMNS) + 8.0;
     let title_h = 30.0 * 1.4;
     let fold_h = 18.0 * 1.4 + 8.0;
     let custom_h = if menu.custom_open {
@@ -301,7 +378,8 @@ pub fn draw_main_menu(
     };
     let inner_h = title_h
         + 12.0
-        + 4.0 * CHOICE
+        + fleet_h
+        + 3.0 * CHOICE
         + 14.0
         + fold_h
         + custom_h
@@ -322,16 +400,28 @@ pub fn draw_main_menu(
     y += title_h + 12.0;
     let mut col = Column::new(inner.x, y, inner.w, 0.0);
 
-    let r = choice(ui, look, col.next(CHOICE), &lang.t("Ship"), FIELD_W);
-    if let Some(at) = pick_selector(ui, look, "menu.ship", r, &menu.ships(lang)) {
+    // The fleet, every ship at once.
+    ui.text_in(
+        col.next(FLEET_NAME_H),
+        &lang.t("Ship"),
+        &look.choice_name(),
+        VAlign::Middle,
+    );
+    let n = ships.shown.len();
+    let r = col.next(tiles_h(n, FLEET_COLUMNS));
+    if let Some(at) = tiles(ui, look, "menu.ship", r, &ships, FLEET_COLUMNS) {
         out.push(MenuInput::Ship(at));
     }
+    col.next(8.0);
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Seats"), FIELD_W);
     if let Some(at) = pick_selector(ui, look, "menu.seats", r, &menu.seat_list()) {
         out.push(MenuInput::Seats(at));
     }
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
-    if let Some(at) = pick_selector(ui, look, "menu.tier", r, &menu.tiers(lang)) {
+    let tiers = menu.tiers(lang);
+    let n = tiers.shown.len();
+    let r = Rect::new(r.x, r.center().y - TILE_H * 0.5, r.w, TILE_H);
+    if let Some(at) = tiles(ui, look, "menu.tier", r, &tiers, n) {
         out.push(MenuInput::Tier(at));
     }
     let r = choice(ui, look, col.next(CHOICE), &lang.t("Goal"), FIELD_W);
@@ -1392,40 +1482,119 @@ mod tests {
         assert!(click(&mut ctx, &look, &menu, play).is_empty());
     }
 
+    fn nav(left: bool, right: bool) -> Input {
+        Input {
+            nav: Nav {
+                left,
+                right,
+                ..Nav::default()
+            },
+            ..Input::default()
+        }
+    }
+
     #[test]
     fn a_selector_steps_its_list_with_left_and_right() {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let mut menu = main_menu();
+        let counts = menu.seat_list().shown.len();
+        assert!(counts > 1, "the ship takes more than one seat count");
+        ctx.set_focus(Some(Id::new("menu.seats")));
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        let next = (menu.seats + 1) % counts;
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, nav(false, true)),
+            [MenuInput::Seats(next)]
+        );
+        menu.input(&rules(), MenuInput::Seats(next));
+        assert_eq!(menu.seats, next);
+        let back = (next + counts - 1) % counts;
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, nav(true, false)),
+            [MenuInput::Seats(back)]
+        );
+    }
+
+    #[test]
+    fn the_whole_fleet_is_shown_and_a_click_picks_a_ship_outright() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
+        let lang = Language::english();
+        let ships = menu.ships(&lang).shown;
+        assert!(ships.len() > 2, "the fleet has ships to pick");
+        // The labels are the frame before last's.
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        let labels = ctx.labels();
+        let tile = |name: &str| {
+            labels
+                .iter()
+                .find(|l| l.text == name)
+                .unwrap_or_else(|| panic!("{name} shown"))
+                .clone()
+        };
+        for name in &ships {
+            assert!(tile(name).pressable, "{name} can be pressed");
+        }
+        // A ship two steps away, picked in one click.
+        let far = (menu.ship + 2) % ships.len();
+        let at = tile(&ships[far]).rect.center();
+        assert_eq!(click(&mut ctx, &look, &menu, at), [MenuInput::Ship(far)]);
+        menu.input(&rules(), MenuInput::Ship(far));
+        assert_eq!(menu.ship, far);
+        // The one picked, clicked again: nothing.
+        assert!(click(&mut ctx, &look, &menu, at).is_empty());
+    }
+
+    #[test]
+    fn the_fleet_is_one_stop_for_the_keys_and_left_and_right_step_it() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let mut menu = main_menu();
         let ships = menu.ships(&Language::english()).shown.len();
-        assert!(ships > 1, "the fleet has ships to pick");
         ctx.set_focus(Some(Id::new("menu.ship")));
         menu_frame(&mut ctx, &look, &menu, Input::default());
-        let right = Input {
-            nav: Nav {
-                right: true,
-                ..Nav::default()
-            },
-            ..Input::default()
-        };
         let next = (menu.ship + 1) % ships;
         assert_eq!(
-            menu_frame(&mut ctx, &look, &menu, right),
+            menu_frame(&mut ctx, &look, &menu, nav(false, true)),
             [MenuInput::Ship(next)]
         );
         menu.input(&rules(), MenuInput::Ship(next));
-        assert_eq!(menu.ship, next);
-        let left = Input {
+        // The focus follows the pick, so left steps back from where it went.
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        assert_eq!(ctx.focused(), Some(Id::new("menu.ship")));
+        let back = (next + ships - 1) % ships;
+        assert_eq!(
+            menu_frame(&mut ctx, &look, &menu, nav(true, false)),
+            [MenuInput::Ship(back)]
+        );
+        // Down from the fleet: the seats, past every other ship.
+        let down = Input {
             nav: Nav {
-                left: true,
+                down: true,
                 ..Nav::default()
             },
             ..Input::default()
         };
-        let back = (next + ships - 1) % ships;
-        assert_eq!(
-            menu_frame(&mut ctx, &look, &menu, left),
-            [MenuInput::Ship(back)]
-        );
+        menu_frame(&mut ctx, &look, &menu, down);
+        assert_eq!(ctx.focused(), Some(Id::new("menu.seats")));
+    }
+
+    #[test]
+    fn a_click_picks_a_bot_tier() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let menu = main_menu();
+        let tiers = menu.tiers(&Language::english()).shown;
+        let other = (menu.tier + 1) % tiers.len();
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        menu_frame(&mut ctx, &look, &menu, Input::default());
+        let at = ctx
+            .labels()
+            .into_iter()
+            .find(|l| l.text == tiers[other])
+            .expect("the tier shown")
+            .rect
+            .center();
+        assert_eq!(click(&mut ctx, &look, &menu, at), [MenuInput::Tier(other)]);
     }
 
     #[test]
