@@ -17,13 +17,7 @@
 //! here through [`readings::cue_of`] and [`MatchSound::play_cue`]; [`SoundEvent`] remains for
 //! callers without the sim.
 //!
-//! The sim is being ported in parallel, so the match reaches this crate as [`SoundEvent`]s
-//! and [`ambience::Surroundings`]; the client (or an adapter over `game/sim` once it lands)
-//! makes them. Not ported: the room reverb (`shoal_audio` has none; [`mix::reverb_wet`] is
-//! kept for it) and CuePlanner's readings of the snapshots themselves — which crates slide,
-//! which cells flood and when, which seat's stride completes — which need the sim; the
-//! pure parts of those readings are here ([`events::Strides`], [`events::HullStrain`],
-//! [`events::footfall_gain`], [`events::round_the_listener`]).
+//! Not ported: the room reverb (`shoal_audio` has none; [`mix::reverb_wet`] is kept for it).
 
 #![warn(missing_docs)]
 

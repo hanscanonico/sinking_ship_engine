@@ -1,28 +1,17 @@
-//! Last One Dry: the game, drawn by Shoal. A match on a ship of her data: you at seat 0, bots
-//! at the rest, her body drawn as her pose lies and the seats as stand-in figures until the
-//! people (C5) land.
-//!
-//! `cargo run -p last_one_dry --release [-- --ship NAME] [--seed N] [--seats N] [--frames N]`
-//! `[--sun DEG]`. `[--shot PATH]` draws one frame off screen into a PNG and quits: after
-//! `--ticks N` of the match from seat `--seat S`'s eyes, or from off her starboard quarter
-//! with `--outside` (or with no `--ticks`, her alone, before any match). `--bake` fills the
-//! asset cache with all the game reads from it and quits, without a window.
-//!
-//! `--play` goes straight into a match; "match made" then prints the seconds since start
-//! (the cold load), and quitting prints the frames' and the match ticks' times.
-//!
-//! `PROFILE=1` prints the frame's parts (scene, people, render) once a second.
-//!
-//! Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
-//! shove, right click or Shift to brace, G to grab. Once out (or watching, or in a replay), Tab
-//! flies a free camera (WASD/QE, Shift faster); F12 quits.
+//! Last One Dry: the game, drawn by Shoal. The flags are `args.rs`'s (`--help`); `PROFILE=1`
+//! logs the frame's parts once a second. A build without `dev` (the one shipped, ADR 0058) has
+//! no console, no playtests, no shots and no sun keys.
+
+#![cfg_attr(not(feature = "dev"), windows_subsystem = "windows")]
 
 mod afloat;
 mod applied;
+mod args;
 mod arms;
 mod audio;
 mod bindings;
 mod body;
+mod crash;
 mod daylight;
 mod deck_lamps;
 mod dry;
@@ -36,6 +25,7 @@ mod lamps;
 mod lit_panes;
 #[cfg(test)]
 mod lod_counts;
+mod logs;
 mod match_loop;
 mod menu_view;
 mod menus;
@@ -43,6 +33,7 @@ mod night;
 mod overlay;
 mod paints;
 mod people;
+#[cfg(feature = "dev")]
 mod playtest;
 mod prop_models;
 mod railings;
@@ -60,7 +51,7 @@ use glam::{Mat4, Vec3};
 use match_loop::{MatchLoop, Shown, Ticking};
 use shoal_app::{AppConfig, Ctx, Game, Input, KeyCode};
 use shoal_jobs::{JobPool, Priority, Task};
-use shoal_render::{Camera, DrawItem, GpuContext, Lighting, OceanSettings, Renderer};
+use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
@@ -223,7 +214,10 @@ struct Play {
     /// Save the frame of this number to this file (`--grab N path`).
     grab: Option<(u64, String)>,
     /// The match played by a script or a bot in the seat (`--drive`, `--autopilot`).
+    #[cfg(feature = "dev")]
     playtest: Option<playtest::Playtest>,
+    /// The pointer was last asked to be taken: lost without being asked, the window lost it.
+    grab_asked: bool,
     /// Times the sim's own pace the match is stepped at (`--speed`).
     speed: f64,
     /// Where the settings and the key bindings are kept: the player's own folder, but
@@ -701,8 +695,131 @@ impl Play {
 fn plan_lamps(layout: &Arc<ShipLayout>) -> lamps::Lamps {
     let t = std::time::Instant::now();
     let lamps = lamps::Lamps::new(layout);
-    println!("{} lamps planned in {:?}", lamps.count(), t.elapsed());
+    log::info!("{} lamps planned in {:?}", lamps.count(), t.elapsed());
     lamps
+}
+
+/// What a playtest asks of a frame: the shots to take, the input it plays with, and whether
+/// it placed the eye.
+#[derive(Default)]
+struct Driven {
+    shots: Vec<String>,
+    injected: Option<Input>,
+    placed: bool,
+}
+
+#[cfg(feature = "dev")]
+impl Play {
+    /// The playtest's part of a frame, if one drives the run.
+    fn drive(&mut self, ctx: &mut Ctx, dt: f64) -> Driven {
+        let Some(playtest) = &mut self.playtest else {
+            return Driven::default();
+        };
+        let note = playtest::FrameNote {
+            fps: self.fps,
+            frame_ms: dt * 1e3,
+            labels: self
+                .overlay
+                .as_ref()
+                .map_or_else(Vec::new, overlay::Overlay::labels),
+        };
+        let asked = playtest.frame(self.game.as_ref(), dt, note);
+        if let Some(free) = asked.free {
+            self.free = free || self.game.is_none();
+        }
+        match asked.place {
+            Some(playtest::Place::Outside) => {
+                self.camera = Camera {
+                    fov_y: self.camera.fov_y,
+                    ..outside_camera(&self.config.ship)
+                };
+            }
+            Some(playtest::Place::At(at, to)) => {
+                self.camera = Camera {
+                    fov_y: self.camera.fov_y,
+                    ..Camera::look_at(Vec3::from(at), Vec3::from(to))
+                };
+            }
+            None => {}
+        }
+        if asked.quit {
+            ctx.exit();
+        }
+        Driven {
+            shots: asked.shots,
+            injected: playtest.input(ctx.input, ctx.renderer.size()),
+            placed: asked.place.is_some(),
+        }
+    }
+
+    /// A playtest drives the run.
+    fn driven(&self) -> bool {
+        self.playtest.is_some()
+    }
+
+    /// The keys drive the local seat: no playtest, or one that holds a key (then the keys
+    /// drive it through the bindings, as a player's).
+    fn keys_drive(&self) -> bool {
+        self.playtest.as_ref().is_none_or(playtest::Playtest::keyed)
+    }
+
+    /// The local seat is a bot's (a playtest's `--autopilot`).
+    fn autopilot(&self) -> bool {
+        self.playtest.as_ref().is_some_and(|p| p.autopilot)
+    }
+
+    /// The developer's keys: F12 quits; `]` and `[` move the sun up and down (the way it moves,
+    /// -1 to 1), unless the player bound them to an action.
+    fn dev_keys(&self, ctx: &mut Ctx, input: &Input) -> f32 {
+        if input.pressed(KeyCode::F12) {
+            ctx.exit();
+        }
+        let games = KeyBindings::new();
+        let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
+        let bound = |code: KeyCode| {
+            shell::keys::ACTIONS
+                .iter()
+                .any(|action| keys.keys_of(action).contains(&KeyInput::Key(code)))
+        };
+        let held = |code: KeyCode| input.key(code) && !bound(code);
+        f32::from(u8::from(held(KeyCode::BracketRight)))
+            - f32::from(u8::from(held(KeyCode::BracketLeft)))
+    }
+
+    /// The window's title, once a second: the tick, the frame rate and the frame's counts.
+    fn title(&self, ctx: &mut Ctx, stats: Option<shoal_render::FrameStats>) {
+        let tick = self.game.as_ref().map_or(-1, |g| g.now.tick);
+        ctx.window.set_title(&format!(
+            "Last One Dry — tick {tick} — {} fps — {:?}",
+            self.frames,
+            stats.unwrap_or_default()
+        ));
+    }
+}
+
+#[cfg(not(feature = "dev"))]
+impl Play {
+    fn drive(&mut self, _ctx: &mut Ctx, _dt: f64) -> Driven {
+        Driven::default()
+    }
+
+    fn driven(&self) -> bool {
+        false
+    }
+
+    fn keys_drive(&self) -> bool {
+        true
+    }
+
+    fn autopilot(&self) -> bool {
+        false
+    }
+
+    fn dev_keys(&self, _ctx: &mut Ctx, _input: &Input) -> f32 {
+        0.0
+    }
+
+    fn title(&self, _ctx: &mut Ctx, _stats: Option<shoal_render::FrameStats>) {}
 }
 
 impl Game for Play {
@@ -716,15 +833,13 @@ impl Game for Play {
             settings_folder: self.settings_folder.clone(),
             credits: flow::credits_register(),
             seed,
+            system_language: flow::system_language(),
         })
-        .unwrap_or_else(|e| panic!("the flow: {e}"));
+        .unwrap_or_else(|why| crash::fatal(&format!("the game's data: {why}")));
         // Straight into a replay or the match, or the menu over the ship it offers.
         let start = if let Some(bytes) = self.replay_file.take() {
             flow.watch_file(&bytes, self.replay_at.is_some_and(|(_, _, paused)| paused))
-                .unwrap_or_else(|why| {
-                    eprintln!("--replay: {why}");
-                    std::process::exit(2)
-                })
+                .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
         } else if self.play_now {
             flow.play_config(Arc::clone(&self.config))
         } else {
@@ -754,7 +869,7 @@ impl Game for Play {
                 if let Some((tick, seat, _)) = self.replay_at.take() {
                     let skipping = std::time::Instant::now();
                     game.skip_to(tick, seat);
-                    println!(
+                    log::info!(
                         "replay: at tick {} in seat {seat}'s eyes, stepped in {:.1} s",
                         game.now.tick,
                         skipping.elapsed().as_secs_f64()
@@ -768,7 +883,7 @@ impl Game for Play {
                     game.speak(flow.lang().clone(), flow.keys().clone());
                 }
                 game.recording = self.recording.take().map(|r| *r);
-                println!(
+                log::info!(
                     "{} made: {} seats, you at seat {}, {:.2} s since start",
                     if game.is_replay() { "replay" } else { "match" },
                     game.now.seats.len(),
@@ -789,6 +904,12 @@ impl Game for Play {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
             self.perform(ctx, effects);
         }
+        if let Some(failed) = self.ticking.as_ref().and_then(Ticking::failed) {
+            // The match thread died: back to the menu, which says so (the report is written).
+            self.ticking = None;
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.failed(&failed));
+            self.perform(ctx, effects);
+        }
         if let Some(ticking) = &self.ticking {
             let shown = ticking.shown();
             self.alpha = shown.alpha;
@@ -805,55 +926,19 @@ impl Game for Play {
             .as_mut()
             .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
         self.perform(ctx, effects);
+        self.notice_focus_lost(ctx);
         let was_free = self.free;
-        let mut shots = Vec::new();
-        let mut injected = None;
-        let mut placed = false;
-        if let Some(playtest) = &mut self.playtest {
-            let note = playtest::FrameNote {
-                fps: self.fps,
-                frame_ms: dt * 1e3,
-                labels: self
-                    .overlay
-                    .as_ref()
-                    .map_or_else(Vec::new, overlay::Overlay::labels),
-            };
-            let asked = playtest.frame(self.game.as_ref(), dt, note);
-            shots = asked.shots;
-            if let Some(free) = asked.free {
-                self.free = free || self.game.is_none();
-            }
-            placed = asked.place.is_some();
-            match asked.place {
-                Some(playtest::Place::Outside) => {
-                    self.camera = Camera {
-                        fov_y: self.camera.fov_y,
-                        ..outside_camera(&self.config.ship)
-                    };
-                }
-                Some(playtest::Place::At(at, to)) => {
-                    self.camera = Camera {
-                        fov_y: self.camera.fov_y,
-                        ..Camera::look_at(Vec3::from(at), Vec3::from(to))
-                    };
-                }
-                None => {}
-            }
-            if asked.quit {
-                ctx.exit();
-            }
-            injected = playtest.input(ctx.input, ctx.renderer.size());
-        }
+        let Driven {
+            mut shots,
+            injected,
+            placed,
+        } = self.drive(ctx, dt);
         let input = injected.as_ref().unwrap_or(ctx.input);
-        if input.pressed(KeyCode::F12) {
-            ctx.exit();
-        }
+        let nudge = self.dev_keys(ctx, input);
         if (input.pressed(KeyCode::Tab) && self.may_fly_free()) || self.game.is_none() {
             self.free = !self.free || self.game.is_none();
         }
-        // A playtest's seat is its script's or its bot's, not the keys', until it holds a
-        // key: then the keys drive it through the bindings, as a player's.
-        if self.playtest.as_ref().is_none_or(playtest::Playtest::keyed) {
+        if self.keys_drive() {
             self.wish(input);
         }
         self.spectate(input);
@@ -868,8 +953,6 @@ impl Game for Play {
         if self.free {
             self.fly(input, dt);
         }
-        let nudge = f32::from(u8::from(input.key(KeyCode::BracketRight)))
-            - f32::from(u8::from(input.key(KeyCode::BracketLeft)));
         self.light_sky(nudge * 10.0 * dt as f32);
 
         let clock = std::time::Instant::now();
@@ -990,8 +1073,8 @@ impl Game for Play {
                         let _ = std::fs::create_dir_all(dir);
                     }
                     match image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8) {
-                        Ok(()) => println!("{path}: frame {}, {stats:?}", self.shown),
-                        Err(e) => eprintln!("{path}: {e}"),
+                        Ok(()) => log::info!("{path}: frame {}, {stats:?}", self.shown),
+                        Err(e) => log::error!("{path}: {e}"),
                     }
                 }
                 Some(stats)
@@ -1014,7 +1097,7 @@ impl Game for Play {
                     g.busy_ms, g.period_ms
                 )
             });
-            eprintln!(
+            log::info!(
                 "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (target {:.2} ms, recording {:.2} ms, its batching {:.2} ms, submitted {:.2} ms: submit {:.2}, present {:.2}; overlay and rest {:.2} ms){gpu}",
                 ms(scened),
                 ms(drawn_at),
@@ -1036,12 +1119,7 @@ impl Game for Play {
         self.frames += 1;
         self.hud_timer += dt;
         if self.hud_timer >= 1.0 {
-            let tick = self.game.as_ref().map_or(-1, |g| g.now.tick);
-            ctx.window.set_title(&format!(
-                "Last One Dry — tick {tick} — {} fps — {:?}",
-                self.frames,
-                stats.unwrap_or_default()
-            ));
+            self.title(ctx, stats);
             self.hud_timer = 0.0;
             self.fps = self.frames as f32;
             self.frames = 0;
@@ -1056,6 +1134,28 @@ impl Game for Play {
 }
 
 impl Play {
+    /// The window let the pointer go unasked (its focus lost: Alt-Tab, a click elsewhere): a
+    /// match played is paused, so no bot shoves a seat nobody holds. Not a replay, nor a
+    /// playtest's run.
+    fn notice_focus_lost(&mut self, ctx: &mut Ctx) {
+        if !self.grab_asked || ctx.input.grabbed {
+            return;
+        }
+        self.grab_asked = false;
+        let playing = self
+            .flow
+            .as_ref()
+            .is_some_and(|f| f.state() == flow::State::Playing && !f.results_screen().out_up());
+        if playing && !self.driven() {
+            log::info!("the window lost its focus: the match paused");
+            let effects = self
+                .flow
+                .as_mut()
+                .map_or(Vec::new(), |f| f.press(flow::Press::PauseKey));
+            self.perform(ctx, effects);
+        }
+    }
+
     /// Her sinking drawn anew, as before any match: her sinking is the match's (its seats'
     /// too: who stands on which piece), and once her pieces are up it draws her body in the
     /// whole one's place, so a match's end leaves none of it behind the menu or for the next.
@@ -1088,12 +1188,13 @@ impl Play {
         let made = std::time::Instant::now();
         if self.uploaded.is_none() {
             let textures = paints::PaintTextures::load()
-                .unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+                .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
             self.uploaded = Some(paints::upload(r, &textures));
         }
         if self.spray.is_none() {
-            self.spray =
-                Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
+            let spray = spray::Spray::new(r)
+                .unwrap_or_else(|why| crash::fatal(&format!("the spray's pictures: {why}")));
+            self.spray = Some(spray);
         }
         let mut taken_back = false;
         if ship_too {
@@ -1124,7 +1225,7 @@ impl Play {
             self.figures = Some(view::Figures::new(r, seats));
             self.people = Some(people::People::new(r, seats, (*self.config.rules).clone()));
         }
-        println!(
+        log::info!(
             "dressed {} for {} seats (her {}, the seats {}) in {:?}",
             wanted.0,
             wanted.1,
@@ -1187,20 +1288,20 @@ impl Play {
                 fittings(r, &self.config, &self.pool, &lamps);
             self.lit_with_her_ports = lit_with_her_ports;
             self.fittings = Some(far::FarFittings::of(r, fittings));
-            println!("{} cells' panes glow as they are lit", panes.count());
+            log::info!("{} cells' panes glow as they are lit", panes.count());
             self.lit_panes = Some(panes);
             let mut deck =
                 deck_lamps::DeckLamps::new(r, &self.config.ship, self.config.rules.railing_height);
             // Lit as she rests, before any match.
             deck.tick(&resting(&self.config.ship), 0.0);
-            println!("{} lights on her open decks", deck.count());
+            log::info!("{} lights on her open decks", deck.count());
             self.deck_lamps = Some(deck);
             self.glow_line = night::GlowLine::of(&self.config.ship);
             self.swinging = Some(swinging::Swinging::new(hinged).with_lamps(pendants, hung));
             self.daylight = Some(daylight);
             self.lamps = Some(lamps);
             self.dry = dry::DryHull::of(&self.config.ship);
-            println!("her hull held dry in {} boxes", self.dry.count());
+            log::info!("her hull held dry in {} boxes", self.dry.count());
             self.afloat = afloat::HullPlan::of(&self.config.ship);
             self.ship_added = Some(r.take_added());
             // Built after what is freed with her (`ship_added`): their bins are built again
@@ -1211,7 +1312,7 @@ impl Play {
                 self.config.rules.railing_height,
                 &paints,
             );
-            println!("{} railing spans", railings.count());
+            log::info!("{} railing spans", railings.count());
             self.railings = Some(railings);
         }
     }
@@ -1241,7 +1342,7 @@ impl Play {
                         Arc::clone(&self.pool),
                         local_seat,
                         session,
-                        self.playtest.as_ref().is_some_and(|p| p.autopilot),
+                        self.autopilot(),
                     ));
                 }
                 Effect::WatchReplay { config, replay } => {
@@ -1275,7 +1376,10 @@ impl Play {
                         ticking.hold(held);
                     }
                 }
-                Effect::GrabCursor(grab) => ctx.grab_cursor(grab),
+                Effect::GrabCursor(grab) => {
+                    self.grab_asked = grab;
+                    ctx.grab_cursor(grab);
+                }
                 Effect::ApplySettings { window } => {
                     let Some(settings) = self.flow.as_ref().map(|f| f.settings().clone()) else {
                         continue;
@@ -1330,7 +1434,7 @@ fn ship_items(
     let items = body::upload_painted(r, &built, Mat4::IDENTITY, paints);
     let (corners, triangles) = built.counts();
     let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
-    println!(
+    log::info!(
         "{}: {corners} + {inner_corners} indoor corners, {triangles} + {inner_triangles} indoor triangles, {} draw items in {:?}",
         layout.resource_name,
         items.len(),
@@ -1362,7 +1466,8 @@ fn fittings(
     lit_panes::LitPanesView,
 ) {
     let t = std::time::Instant::now();
-    let kit = kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
+    let kit = kit::ModelKit::load(&kit::models_dir())
+        .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
     let read = t.elapsed();
     let gathered = fitted::gather_ship(
         &config.ship,
@@ -1374,7 +1479,7 @@ fn fittings(
     let mut gpu = kit::KitGpu::new(r, &kit);
     let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
     let hanging = lamps.hanging(r, &mut gpu, &kit, &gathered.chandeliers);
-    println!(
+    log::info!(
         "fittings: {:?}, {} meshes, {} sets apart, {} items swinging, {} lamps hanging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
         gathered.counts(&kit),
         gpu.meshes(),
@@ -1385,7 +1490,7 @@ fn fittings(
     );
     let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
     let (rooms, openings) = daylight.count();
-    println!("{rooms} rooms let the day in by {openings} openings");
+    log::info!("{rooms} rooms let the day in by {openings} openings");
     let lamplit = gpu.material(drawing::paint::Finish::Lamplit, false);
     let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, &gathered, lamplit);
     (
@@ -1411,31 +1516,20 @@ fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
     )
 }
 
-/// The time of day argued on the command line, `--time=night` or `--time night`.
-fn time_argued(args: &[String]) -> Option<drawing::dusk::TimeOfDay> {
-    let at = args
-        .iter()
-        .position(|a| a == "--time" || a.starts_with("--time="))?;
-    let value = match args[at].strip_prefix("--time=") {
-        Some(value) => value,
-        None => args.get(at + 1)?.as_str(),
-    };
-    drawing::dusk::parse(Some(value))
-}
-
 /// Standing in the middle of the first room whose name holds `named`, at eye height, looking
 /// to her bow: a shot of her insides.
+#[cfg(any(test, feature = "dev"))]
 fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
     let room = layout
         .rooms
         .iter()
         .find(|room| room.name.contains(named))
-        .unwrap_or_else(|| panic!("no room named like {named}"));
+        .unwrap_or_else(|| crash::fatal(&format!("--room: no room named like {named}")));
     let middle = room.area.get_center();
     let floor = room.floor_height as f32;
     let eye = Vec3::new(middle.x as f32, floor + 1.6, middle.y as f32);
     let ahead = eye + Vec3::new(4.0, -0.3, 0.0);
-    println!("in {}: {:?}", room.name, eye);
+    log::info!("in {}: {:?}", room.name, eye);
     let mut camera = Camera::look_at(ship.transform_point3(eye), ship.transform_point3(ahead));
     camera.near = 0.05;
     camera
@@ -1460,14 +1554,16 @@ fn outside_camera(layout: &ShipLayout) -> Camera {
 /// (`--bake`): no window, no GPU. A release is packed with its cache made this way.
 fn bake() {
     let t = std::time::Instant::now();
-    kit::ModelKit::load(&kit::models_dir()).unwrap_or_else(|e| panic!("the kit: {e:?}"));
-    paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
+    kit::ModelKit::load(&kit::models_dir())
+        .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
+    paints::PaintTextures::load()
+        .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
     shoal_asset::bake::load_or_bake_figures(
         &people::figure_paths(),
         &shoal_asset::bake::default_cache_dir(),
         shoal_asset::bake::BakeOptions::default(),
     )
-    .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+    .unwrap_or_else(|e| crash::fatal(&format!("the people's figures: {e:?}")));
     println!(
         "asset cache {} ready in {:.2} s",
         shoal_asset::bake::default_cache_dir().display(),
@@ -1475,31 +1571,89 @@ fn bake() {
     );
 }
 
+/// The match the command line asks for (`--ship`, `--seed`, `--seats`) under the data's match
+/// rules, as the menu makes one; eight seats unless told, or as many as a smaller ship takes.
+fn config_argued(args: &args::Args) -> Arc<MatchConfig> {
+    let data_root = bots::data_root();
+    let rules =
+        sim::match_rules::MatchRules::load(&data_root, sim::match_rules::MatchRules::DEFAULT_PATH)
+            .map(Arc::new)
+            .unwrap_or_else(|why| crash::fatal(&format!("the match data in {data_root}: {why}")));
+    let ship = args.ship.as_deref().unwrap_or("titanic");
+    let seed = args.seed.unwrap_or(1701);
+    let config_of = |seats: usize| {
+        let mut choices = sim::match_choices::MatchChoices::new();
+        choices.ship = ship.to_string();
+        choices.seed_text = seed.to_string();
+        choices.seats = i32::try_from(seats).unwrap_or(i32::MAX);
+        flow::config_of(&rules, &choices).unwrap_or_else(|why| {
+            crash::fatal(&format!("no match of the ship {ship}, seed {seed}: {why}"))
+        })
+    };
+    let seats = args
+        .seats
+        .unwrap_or_else(|| 8.min(config_of(0).ship.max_seats.max(1) as usize));
+    config_of(seats)
+}
+
+/// The command line read, or the run ended with what is wrong and the usage.
+fn args_read() -> args::Args {
+    let given: Vec<String> = std::env::args().skip(1).collect();
+    log::info!("arguments: {given:?}");
+    let args = args::Args::parse(&given).unwrap_or_else(|why| {
+        log::error!("{why}");
+        eprintln!("\n{}", args::usage());
+        crash::tell(&format!("{why}\n\n{}", args::usage()), true);
+        std::process::exit(2)
+    });
+    if args.help {
+        print!("{}", args::usage());
+        crash::tell(&args::usage(), false);
+        std::process::exit(0)
+    }
+    args
+}
+
+/// The match played by a script or a bot in the seat, if the command line asks for one.
+#[cfg(feature = "dev")]
+fn playtest_argued(args: &args::Args) -> Option<playtest::Playtest> {
+    args.playtest().then(|| {
+        playtest::Playtest::new(
+            args.drive.as_deref(),
+            args.autopilot,
+            args.menu,
+            args.log.as_deref().unwrap_or("playtest-out/log.jsonl"),
+            args.quit_after,
+        )
+        .map(|p| match args.replay {
+            Some(_) => p.timed_from_match_shown(),
+            None => p,
+        })
+        .unwrap_or_else(|why| crash::fatal(&format!("the playtest's script: {why}")))
+    })
+}
+
 fn main() {
     STARTED.get_or_init(std::time::Instant::now);
-    let args: Vec<String> = std::env::args().collect();
-    if args.iter().any(|a| a == "--bake") {
+    let player_folder = flow::settings_folder();
+    let log_file = logs::start(&player_folder, cfg!(feature = "dev"));
+    crash::install(player_folder);
+    log::info!(
+        "Last One Dry {} on {} {}; log {}",
+        crash::build(),
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        log_file.map_or_else(|| "on stderr only".into(), |p| p.display().to_string())
+    );
+    let args = args_read();
+    if args.bake {
         return bake();
     }
-    let arg = |name: &str| {
-        args.iter()
-            .position(|a| a == name)
-            .and_then(|i| args.get(i + 1))
-    };
-    let number = |name: &str, or: u64| arg(name).and_then(|n| n.parse().ok()).unwrap_or(or);
-    let max_frames = arg("--frames").and_then(|n| n.parse().ok());
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
-    let sun_argued = arg("--sun").and_then(|n| n.parse().ok());
-    let sun = sun_argued.unwrap_or(20.0);
-    let ship = arg("--ship").map_or("titanic", |s| s.as_str());
+    let sun = args.sun.unwrap_or(20.0);
     let made = std::time::Instant::now();
-    let seed = number("--seed", 1701);
-    // Eight seats unless told, or as many as a smaller ship takes.
-    let seats = arg("--seats")
-        .and_then(|n| n.parse().ok())
-        .unwrap_or_else(|| 8.min(bots::config(ship, seed, 0).ship.max_seats.max(1) as usize));
-    let config = bots::config(ship, seed, seats);
-    println!("config in {:?}", made.elapsed());
+    let config = config_argued(&args);
+    log::info!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // The bots think on half the threads, at the frame's own priority: on all but two, a
     // tick landing mid-frame held the frame's jobs back (the crowd's frame p99 23.4 ms against
@@ -1509,24 +1663,10 @@ fn main() {
         (threads / 2).max(1),
         Priority::Normal,
     ));
-    let autopilot = args.iter().any(|a| a == "--autopilot");
-    let playtest = (autopilot || arg("--drive").is_some()).then(|| {
-        playtest::Playtest::new(
-            arg("--drive").map(String::as_str),
-            autopilot,
-            args.iter().any(|a| a == "--menu"),
-            arg("--log").map_or("playtest-out/log.jsonl", |s| s.as_str()),
-            arg("--quit-after").and_then(|n| n.parse().ok()),
-        )
-        .map(|p| match arg("--replay") {
-            Some(_) => p.timed_from_match_shown(),
-            None => p,
-        })
-        .unwrap_or_else(|why| {
-            eprintln!("the playtest's script: {why}");
-            std::process::exit(2)
-        })
-    });
+    #[cfg(feature = "dev")]
+    let playtest = playtest_argued(&args);
+    let driven = args.playtest();
+    #[cfg_attr(not(feature = "dev"), allow(unused_mut))]
     let mut play = Play {
         camera: outside_camera(&config.ship),
         config,
@@ -1545,7 +1685,7 @@ fn main() {
         glow_line: None,
         lit_shown: false,
         mains: 1.0,
-        time_argued: time_argued(&args),
+        time_argued: args.time,
         overlay: None,
         audio: None,
         people: None,
@@ -1560,28 +1700,25 @@ fn main() {
         alpha: 0.0,
         sun,
         sky: applied::Sun::new(
-            time_argued(&args).unwrap_or(drawing::dusk::TimeOfDay::Afternoon),
-            sun_argued,
+            args.time.unwrap_or(drawing::dusk::TimeOfDay::Afternoon),
+            args.sun,
         ),
         hud_timer: 0.0,
         frames: 0,
         flow: None,
         fps: 0.0,
-        play_now: args.iter().any(|a| a == "--play")
-            || (playtest.is_some() && !args.iter().any(|a| a == "--menu")),
-        replay_file: arg("--replay").map(|path| {
-            std::fs::read(path).unwrap_or_else(|why| {
-                eprintln!("--replay {path}: {why}");
-                std::process::exit(2)
-            })
+        play_now: args.play || (driven && !args.menu),
+        replay_file: args.replay.as_ref().map(|path| {
+            std::fs::read(path)
+                .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())))
         }),
-        replay_at: arg("--replay").map(|_| {
-            let seconds =
-                arg("--at").map_or(0.0, |at| sim::match_args::MatchArgs::clock_seconds(at));
+        replay_at: args.replay.as_ref().map(|_| {
+            let seconds = args.at.unwrap_or(0.0);
             let tick = (seconds * sim::ticks::Ticks::RATE as f64).round() as i32;
-            (tick, number("--seat", 0) as i32, arg("--at").is_some())
+            let seat = i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX);
+            (tick, seat, args.at.is_some())
         }),
-        scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
+        scripted: args.frames.is_some() || args.grab.is_some() || driven,
         dressed: None,
         uploaded: None,
         paints: None,
@@ -1596,49 +1733,45 @@ fn main() {
         spray: None,
         shown: 0,
         made_on: Arc::default(),
-        grab: arg("--grab").and_then(|n| n.parse().ok()).and_then(|n| {
-            let i = args.iter().position(|a| a == "--grab")?;
-            Some((n, args.get(i + 2)?.clone()))
+        grab: args.grab.clone(),
+        settings_folder: args.settings.clone().unwrap_or_else(|| {
+            if driven {
+                // Fresh at each playtest: one script's settings never carry to the next.
+                let folder = std::path::PathBuf::from("playtest-out/settings");
+                let _ = std::fs::remove_dir_all(&folder);
+                folder
+            } else {
+                flow::settings_folder()
+            }
         }),
-        settings_folder: arg("--settings").map_or_else(
-            || {
-                if playtest.is_some() {
-                    // Fresh at each playtest: one script's settings never carry to the next.
-                    let folder = std::path::PathBuf::from("playtest-out/settings");
-                    let _ = std::fs::remove_dir_all(&folder);
-                    folder
-                } else {
-                    flow::settings_folder()
-                }
-            },
-            std::path::PathBuf::from,
-        ),
+        #[cfg(feature = "dev")]
         playtest,
-        speed: arg("--speed").and_then(|n| n.parse().ok()).unwrap_or(1.0),
+        grab_asked: false,
+        speed: args.speed.unwrap_or(1.0),
     };
-    if let Some(path) = arg("--shot") {
-        let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
+    #[cfg(feature = "dev")]
+    if let Some(path) = &args.shot {
+        let mut r = Renderer::new(shoal_render::GpuContext::new(None), 1600, 900);
         r.ocean = Some(OceanSettings::default());
         play.dress(&mut r);
-        if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
-            let seat = number("--seat", 0) as i32;
+        if let Some(ticks) = args.ticks {
+            let seat = i32::try_from(args.seat.unwrap_or(0)).unwrap_or(i32::MAX);
             let mut game = MatchLoop::begin(Arc::clone(&play.config), Arc::clone(&play.pool), seat)
                 .wait()
-                .unwrap_or_else(|why| panic!("the match: {why}"));
+                .unwrap_or_else(|why| crash::fatal(&format!("the match: {why}")));
             if let Some(sinking) = &play.sinking {
                 game.sinking = Some(sinking.ticker());
             }
             while game.now.tick < ticks && !game.runner.is_over() {
                 game.step();
             }
-            println!(
+            log::info!(
                 "tick {}: pose origin {:?}",
-                game.now.tick, game.now.pose.transform.origin
+                game.now.tick,
+                game.now.pose.transform.origin
             );
             // A camera not at the seat's eyes draws the seat whole, not its arms.
-            play.free = ["--outside", "--room", "--near"]
-                .iter()
-                .any(|flag| args.iter().any(|a| a == flag));
+            play.free = args.outside || args.room.is_some() || args.near.is_some();
             play.game = Some(Shown::of(&game));
             play.light_lamps();
         }
@@ -1650,11 +1783,12 @@ fn main() {
             play.light_night(&mut r);
         }
         play.follow();
-        if let (Some(seat), Some(game)) = (
-            arg("--near").and_then(|n| n.parse::<usize>().ok()),
-            &play.game,
-        ) {
-            let shown = &game.now.seats[seat];
+        if let (Some(seat), Some(game)) = (args.near, &play.game) {
+            let shown = game
+                .now
+                .seats
+                .get(seat)
+                .unwrap_or_else(|| crash::fatal(&format!("--near: no seat {seat}")));
             let (at, turn) = view::place(&game.now, &game.now, shown.piece, 0.0);
             let feet =
                 (at + turn * glam::DVec3::new(shown.feet.x, shown.feet.y, shown.feet.z)).as_vec3();
@@ -1662,9 +1796,9 @@ fn main() {
             let eye = feet + ahead * 2.2 + Vec3::new(0.3, 1.9, 0.0);
             play.camera = Camera::look_at(eye, feet + Vec3::Y * 1.0);
             play.camera.near = 0.05;
-            println!("near seat {seat}: {:?}, {:?}", feet, shown.body);
+            log::info!("near seat {seat}: {:?}, {:?}", feet, shown.body);
         }
-        if let Some(named) = arg("--room") {
+        if let Some(named) = &args.room {
             play.camera = room_camera(&play.config.ship, named, play.ship_matrix());
         }
         let (mut drawn, mut lit) = (Vec::new(), Vec::new());
@@ -1710,16 +1844,16 @@ fn main() {
                     e.1 += g.size;
                     e.2 += g.colour.w * g.fade;
                 }
-                println!("grains in {lo:?}..{hi:?}");
+                log::info!("grains in {lo:?}..{hi:?}");
                 for (look, (n, size, a)) in looks {
-                    println!(
+                    log::info!(
                         "  {look}: {n}, size {:.2}, alpha {:.3}",
                         size / n as f32,
                         a / n as f32
                     );
                 }
             }
-            println!(
+            log::info!(
                 "her sinking: {} sprites, body by pieces {}",
                 grains.len(),
                 view.draws_body()
@@ -1733,13 +1867,13 @@ fn main() {
         lights.extend(play.eye_fill(drawing::eye_fill::FADE));
         if let Some(fittings) = &play.fittings {
             let (cells, off) = fittings.counts();
-            println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
+            log::info!("fittings: {off} of {cells} cells of her rooms undrawn, far off");
         }
         if let Some(swinging) = &play.swinging {
             let (hung, near) = swinging.counts();
-            println!("swinging: {hung} things on hinges, {near} of them near enough to swing");
+            log::info!("swinging: {hung} things on hinges, {near} of them near enough to swing");
             let (hung, near) = swinging.lamp_counts();
-            println!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
+            log::info!("swinging: {hung} lamps hanging, {near} of them near enough to swing");
         }
         r.set_lights(&lights);
         play.light_rooms(&mut r);
@@ -1747,7 +1881,7 @@ fn main() {
         r.set_hull_afloat(play.hull_afloat());
         let seconds = play.game.as_ref().map_or(0.0, |g| g.now.tick as f32 / 30.0);
         play.pose_people(&mut r, seconds);
-        if args.iter().any(|a| a == "--spray") {
+        if args.spray {
             let spray = play.spray.as_mut().expect("the spray");
             spray.show(&mut r, &spray::sampler(&play.camera));
             r.set_foam_patches(&[spray::foam_sampler(&play.camera)]);
@@ -1757,7 +1891,8 @@ fn main() {
         let (w, h, px, stats) = r.capture_with(&items, &play.camera, &play.light, |target| {
             overlay.draw(target, shown)
         });
-        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8).expect("the shot");
+        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
+            .unwrap_or_else(|why| crash::fatal(&format!("--shot {path}: {why}")));
         println!("{path}: {stats:?}");
         return;
     }
@@ -1766,7 +1901,7 @@ fn main() {
     let times = shoal_app::run(
         AppConfig {
             title: "Last One Dry".into(),
-            max_frames,
+            max_frames: args.frames,
             ..Default::default()
         },
         play,
@@ -1809,4 +1944,6 @@ fn main() {
             );
         }
     }
+    // A match left as the window closed is recorded on its own thread: waited for.
+    match_loop::finish_leaving();
 }

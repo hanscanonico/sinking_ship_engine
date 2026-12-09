@@ -19,8 +19,6 @@
 //! in, cues are dropped. Reads snapshots, events and poses only (D5): nothing here reaches
 //! the sim.
 
-// Until main.rs hooks the module in (the lead's), only the tests reach most of it.
-
 use crate::match_loop::Seen;
 use drawing::cue_planner::CuePlanner;
 use drawing::fx_pieces;
@@ -28,7 +26,9 @@ use drawing::sinking_fx::whole;
 use drawing::sound_cue::SoundCue;
 use glam::{Mat4, Vec3};
 use shell::GameSettings;
-use shoal_audio::{AudioEngine, Bus, Controller, EngineConfig, Listener, Mixer, MixerConfig};
+use shoal_audio::{AudioEngine, Bus, Controller, EngineConfig, Listener};
+#[cfg(test)]
+use shoal_audio::{Mixer, MixerConfig};
 use sim::match_config::MatchConfig;
 use sim::room_index::RoomIndex;
 use sim::ship_pose::ShipPose;
@@ -177,7 +177,7 @@ enum Output {
     /// The sound card, or the silent backend with none (`AudioEngine::new`).
     Engine(AudioEngine),
     /// A controller whose mixer a test pulls.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     Offline(Controller),
 }
 
@@ -185,6 +185,7 @@ impl Output {
     fn ctl(&mut self) -> &mut Controller {
         match self {
             Output::Engine(engine) => engine,
+            #[cfg(test)]
             Output::Offline(ctl) => ctl,
         }
     }
@@ -192,6 +193,7 @@ impl Output {
     fn sample_rate(&self) -> u32 {
         match self {
             Output::Engine(engine) => engine.sample_rate(),
+            #[cfg(test)]
             Output::Offline(ctl) => ctl.sample_rate(),
         }
     }
@@ -242,12 +244,12 @@ impl MatchAudio {
             max_voices: VOICES,
             ..EngineConfig::default()
         });
-        println!("audio: {}", engine.backend());
+        log::info!("audio: {}", engine.backend());
         MatchAudio::with_output(Output::Engine(engine), config, local_seat, kit_dir())
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     /// The match heard into a mixer the caller pulls ([`Mixer::render`]): no device.
+    #[cfg(test)]
     pub fn offline(
         config: &Arc<MatchConfig>,
         local_seat: i32,
@@ -270,10 +272,10 @@ impl MatchAudio {
                 let kit = SoundKit::load(&dir)?;
                 let mut clips = Clips::new(&kit, rate);
                 for failed in clips.preload_effects(&kit) {
-                    eprintln!("audio: {failed}");
+                    log::warn!("audio: {failed}");
                 }
                 if let Err(why) = clips.load(&kit.music.r#match) {
-                    eprintln!("audio: {why}");
+                    log::warn!("audio: {why}");
                 }
                 Ok(Loaded { kit, clips })
             })
@@ -331,8 +333,8 @@ impl MatchAudio {
         self.loaded.is_some()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
-    /// Waits for the kit (tests, a shot).
+    /// Waits for the kit (tests).
+    #[cfg(test)]
     pub fn wait_loaded(&mut self) -> bool {
         self.take_loaded();
         self.loaded.is_some()
@@ -355,8 +357,8 @@ impl MatchAudio {
                 self.music.play(ctl, clips, kit, Tune::Match);
                 self.loaded = Some(loaded);
             }
-            Ok(Err(why)) => eprintln!("audio: no sound kit: {why}"),
-            Err(_) => eprintln!("audio: the kit's loading panicked"),
+            Ok(Err(why)) => log::warn!("audio: no sound kit: {why}"),
+            Err(_) => log::warn!("audio: the kit's loading panicked"),
         }
     }
 

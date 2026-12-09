@@ -23,6 +23,7 @@ pub mod code_slots;
 pub mod credits;
 pub mod dial_text;
 pub mod feed_text;
+pub mod files;
 pub mod game_settings;
 pub mod hud_text;
 pub mod keys;

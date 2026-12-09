@@ -171,4 +171,3 @@ wetness::HullWetness::sides — dead: read by Unity's WetHull; superseded by ADR
 wetness::HullWetness::sides_mut — dead: for clearing `changed` as WetHull did; superseded by ADR 0048's shader wetness
 wetness::stretch — dead: Unity's WetDecks.Stretch for decal placement per piece; no decals since ADR 0048
 window_daylight::WindowDaylight::new — dead: MatchView built WindowDaylight per piece; client daylight.rs says RoomDaylight replaces it (ADR 0045)
-window_daylight::WindowDaylight::panes — dead: accessor of the same superseded pane-light pool; panes now go to RoomDaylight::new

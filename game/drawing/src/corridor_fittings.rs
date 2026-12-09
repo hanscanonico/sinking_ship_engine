@@ -27,6 +27,8 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
+pub use crate::wall_dresser::Placed;
+
 pub const RAIL: &str = "handrail";
 pub const BRACKET: &str = "handrail_bracket";
 pub const PLATE: &str = "sign_plate";
@@ -90,16 +92,6 @@ const SIGNED: [RoomKind; 5] = [
     RoomKind::FirstCorridor,
 ];
 
-/// One part set down: which, where, the room it dresses (by index); whether it hangs wholly
-/// over a head's height.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Placed {
-    pub part: &'static str,
-    pub place: Mat4,
-    pub room: usize,
-    pub overhead: bool,
-}
-
 /// A sign: the words on it, its plate's middle on its doorway's head in her ship space, the way
 /// into its room, its plate's width and its letters' em; and its doorway.
 #[derive(Clone, Debug, PartialEq)]
@@ -125,7 +117,7 @@ pub fn dress(fittings: &mut Fittings) {
         return;
     }
     let layout = fittings.shared();
-    let mut walls = RoomWalls::new(Arc::clone(layout));
+    let mut walls = fittings.survey().walls();
     for placed in placements(
         &mut walls,
         Some(fittings.leaves()),
@@ -310,6 +302,7 @@ fn handrail(walls: &RoomWalls, wall: &Wall, placed: &mut Vec<Placed>, leaves: &[
             ),
             room: wall.room,
             overhead: false,
+            blocker: None,
         });
         let brackets = (length.floor() as i32).max(1);
         for bracket in 0..=brackets {
@@ -616,6 +609,7 @@ fn put(
         place: stand(at, across, front, GVec3::ONE),
         room,
         overhead,
+        blocker: None,
     });
 }
 

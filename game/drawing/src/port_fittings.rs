@@ -73,11 +73,8 @@ pub fn dress(fittings: &mut Fittings) {
     if !fittings.kit().has(OUTER) || !fittings.kit().has(WINDOW) {
         return;
     }
-    let shell = if structure.sections.len() > 1 {
-        Some(HullShape::of(layout))
-    } else {
-        None
-    };
+    let survey = std::sync::Arc::clone(fittings.survey());
+    let shell = survey.shell();
     let cells = CellMap::new(structure.clone());
     for opening in &structure.openings {
         let porthole = opening.kind == OpeningKind::Porthole;

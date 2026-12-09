@@ -5,6 +5,7 @@ mod common;
 
 use drawing::engine_gratings::{self as gratings, Placed};
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
@@ -13,7 +14,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    gratings::placements(layout, sorting)
+    gratings::placements(layout, Survey::new(layout).kinds(), sorting)
 }
 
 #[test]

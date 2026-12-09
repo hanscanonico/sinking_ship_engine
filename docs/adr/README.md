@@ -67,3 +67,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0055](0055-her-water-drawn-as-it-flows.md) | Her water drawn as it flows: a flow map, the sim's currents and pours that land | 2026-12-09 | accepted | replaces 0028's (and 0016's) opaque pours; revises 0028 item 2's order |
 | [0055](0055-tab-frees-the-eye-only-from-no-seat-of-ones-own.md) | Tab frees the eye only when there is no dry seat of one's own | 2026-12-09 | accepted | — |
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
+| [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |

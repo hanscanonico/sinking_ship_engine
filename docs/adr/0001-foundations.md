@@ -24,7 +24,7 @@ Both struggle on the Titanic: 95–170 s cold load, ~36 fps in Unity (47k draw c
 7. **Art:** reuse the Unity version's CC0 art (models, MakeHuman figures, Quaternius animations, Poly Haven scans) re-exported to glTF by headless Blender; Blender MCP for gaps and upgrades. `generate_3d` (spends the owner's credits) only with the owner's go-ahead.
 8. **No online play in the first release** — solo vs bots, with replays. Keep the `InputFrame` boundary clean for later.
 9. **Resource discipline:** at most one GPU process at a time (lock file `target/gpu.lock`); sub-agents do CPU work in worktrees; benchmarks run only when nothing else builds.
-10. **Toolchain:** rustup, host `x86_64-pc-windows-gnullvm`, linking with the existing llvm-mingw. No MSVC unless a crate forces it. No Vulkan SDK.
+10. **Toolchain:** rustup, host `x86_64-pc-windows-gnullvm`, linking with the existing llvm-mingw. No MSVC unless a crate forces it. No Vulkan SDK. The linker's path is the machine's own, so it lives in the user's `~/.cargo/config.toml` (`[target.x86_64-pc-windows-gnullvm] linker = ".../llvm-mingw/bin/x86_64-w64-mingw32-clang.exe"`), not in the repo.
 11. **Repo:** public `hanscanonico/sinking_ship_engine`, MIT.
 
 ## Definition of done (first release)

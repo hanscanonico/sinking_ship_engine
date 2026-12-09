@@ -1,35 +1,28 @@
 //! The walls of the rooms people sleep in (CabinFittings, RoomWalls), held to her data
 //! (Unity's CabinFittingsTests): the steamer's cabins and deckhouse cabins dressed as the Godot
-//! game dresses them, the Titanic's staterooms with their upper berths in their boxes, and
-//! nothing under a head's height set down off a wall. Unity measured each part's drawn corners
-//! from the kit's models; with no models here, a part's place is held to where it was meant to
-//! stand instead (its pivot on the wall's face, or in its box).
+//! game dresses them, the Titanic's staterooms with their upper berths in their boxes (what stands
+//! off a wall is held over the fleet in `wall_dresser`). With no models here, a part's place is
+//! held to where it was meant to stand (its pivot on the wall's face, or in its box).
 
 mod common;
 
 use drawing::cabin_fittings::{self as cabins, Placed};
 use drawing::furniture_fittings::{BERTH, BERTH_BOX};
 use drawing::room_kind::RoomKind;
-use drawing::room_walls::{RoomWalls, HEADROOM};
+use drawing::room_walls::RoomWalls;
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::vec2::Vec2;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-
-const TOLERANCE: f64 = 0.02;
-
-/// How far in from a room's edge a fitting may reach under a head's height: a wall's half and a
-/// wall fitting (FurnishingCheck.TOLERANCE).
-const WALL_FITTING: f64 = 0.21;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let indoors = ship_drawing::indoors(layout);
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    cabins::placements(layout, sorting, None, None)
+    cabins::placements(&Survey::new(layout), sorting, None, None)
 }
 
 fn count(layout: &ShipLayout, placed: &[Placed], room: &str) -> BTreeMap<&'static str, usize> {
@@ -81,67 +74,10 @@ fn the_steamers_cabins_are_dressed_as_the_godot_game_dresses_them() {
 }
 
 #[test]
-fn nothing_under_a_heads_height_stands_out_of_a_wall() {
-    for ship in ["steamer", "freighter", "ferry", "small_titanic", "titanic"] {
-        let layout = common::ship(ship);
-        let mut parts = 0;
-        for placed in placements(&layout) {
-            let room: &ShipRoom = &layout.rooms[placed.room];
-            let at = placed.place.w_axis.truncate();
-            let (x, y, z) = (at.x as f64, at.y as f64, at.z as f64);
-            if placed.overhead {
-                // A luggage rack is modelled from its floor up, its rack at RACK_TOP.
-                if placed.part == cabins::RACK {
-                    continue;
-                }
-                assert!(
-                    y >= room.floor_height + HEADROOM - TOLERANCE,
-                    "{ship}: {} hangs under a head's height in {}",
-                    placed.part,
-                    room.name
-                );
-                continue;
-            }
-            parts += 1;
-            if let Some(blocker) = placed.blocker {
-                // An upper berth, or its post under its box's outer corner: over the box's plan.
-                let area = layout.blockers[blocker].area.grow(TOLERANCE);
-                assert!(
-                    area.has_point(Vec2::new(x, z)),
-                    "{ship}: {} outside its berth's box in {}",
-                    placed.part,
-                    room.name
-                );
-                continue;
-            }
-            // On a wall: its pivot within a wall fitting of the room's edge, and on its floor or
-            // over it.
-            let area = room.area;
-            let off = (x - area.position.x)
-                .min(area.end().x - x)
-                .min(z - area.position.y)
-                .min(area.end().y - z);
-            assert!(
-                off <= WALL_FITTING,
-                "{ship}: {} stands {off} out in {}",
-                placed.part,
-                room.name
-            );
-            assert!(
-                y >= room.floor_height - TOLERANCE,
-                "{ship}: {} under its floor",
-                placed.part
-            );
-        }
-        assert!(parts > 0, "{ship} has nothing on its cabins' walls");
-    }
-}
-
-#[test]
 fn her_upper_berths_stand_in_their_boxes() {
     let layout = common::ship("titanic");
     let mut uppers = vec![false; layout.blockers.len()];
-    for upper in cabins::drawn(&layout) {
+    for upper in cabins::drawn(&Survey::new(&layout)) {
         uppers[upper] = true;
     }
     let drawn = uppers.iter().filter(|&&u| u).count();

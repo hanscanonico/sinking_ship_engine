@@ -114,8 +114,7 @@ impl ReplayStore {
             file.match_seed,
         );
         let path = self.folder.join(format!("{name}{EXTENSION}"));
-        std::fs::create_dir_all(&self.folder).ok()?;
-        std::fs::write(&path, file.to_bytes()).ok()?;
+        crate::files::write_whole(&path, &file.to_bytes()).ok()?;
         let listed: Vec<String> = self
             .list()
             .iter()
@@ -173,25 +172,18 @@ pub fn winner(lang: &Language, winner: i32, ended: bool, watched: bool) -> Strin
     }
 }
 
-const MONTHS_EN: [&str; 12] = [
+/// The months as a replay's row shortens them, in English: each asked of the language under
+/// [`MONTH_CONTEXT`] ("Mar" is "mars" in French, "mar." in Spanish).
+pub const MONTHS: [&str; 12] = [
     "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
-const MONTHS_FR: [&str; 12] = [
-    "janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "sept.", "oct.", "nov.",
-    "déc.",
-];
-const MONTHS_ES: [&str; 12] = [
-    "ene.", "feb.", "mar.", "abr.", "may.", "jun.", "jul.", "ago.", "sept.", "oct.", "nov.", "dic.",
-];
+
+/// The context a month's short name is asked for under.
+pub const MONTH_CONTEXT: &str = "month";
 
 /// When a replay was recorded, as its row says it: "7 Mar 2026, 14:05", the month as the language shortens it.
 pub fn when(lang: &Language, at: Stamp) -> String {
-    let months = match lang.code() {
-        "fr" => &MONTHS_FR,
-        "es" => &MONTHS_ES,
-        _ => &MONTHS_EN,
-    };
-    let month = months[(at.month.clamp(1, 12) - 1) as usize];
+    let month = lang.t_in(MONTHS[(at.month.clamp(1, 12) - 1) as usize], MONTH_CONTEXT);
     format!(
         "{} {month} {}, {:02}:{:02}",
         at.day, at.year, at.hour, at.minute

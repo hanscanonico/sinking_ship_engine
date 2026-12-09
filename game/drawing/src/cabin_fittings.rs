@@ -22,21 +22,22 @@
 //! Ported against Unity's: rooms and blockers are held by their index in her layout.
 
 use crate::axes;
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::fittings::{Fittings, Kit};
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
 use crate::room_kind::RoomKind;
-use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD, SLIVER};
+use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
-use glam::{Mat4, Vec3 as GVec3};
+use crate::survey::Survey;
+use crate::wall_dresser::{Pane, WallDresser, FITTING_OUT};
+use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
-use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
-use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::BTreeMap;
 use std::sync::Arc;
+
+pub use crate::wall_dresser::Placed;
 
 pub const WASHSTAND: &str = "washstand";
 pub const LOCKER: &str = "locker";
@@ -99,11 +100,9 @@ pub const CORNER: f64 = BERTH_WIDTH + 0.05;
 pub const DOORWAY_CLEAR: f64 = 0.15;
 pub const FITTED: usize = 3;
 
-/// How far either side of a pane's middle a fitting keeps clear of it, how far out from a wall
-/// what stands there leaves no room for one, how much wall a folded berth takes beyond its
-/// length.
+/// How far either side of a pane's middle a fitting keeps clear of it, how much wall a folded
+/// berth takes beyond its length.
 pub const GLASS_CLEAR: f64 = 0.45;
-pub const FITTING_OUT: f64 = 0.15;
 pub const FOLD_CLEAR: f64 = 0.1;
 
 /// The names of the traced staterooms, and the counts a name's first word gives
@@ -122,36 +121,6 @@ const COUNTS: [(&str, i32); 9] = [
     ("ten", 10),
 ];
 
-/// One part set down: which, where, the room it dresses (by index); whether it hangs wholly
-/// over a head's height; the box it fills (by index), if any.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Placed {
-    pub part: &'static str,
-    pub place: Mat4,
-    pub room: usize,
-    pub overhead: bool,
-    pub blocker: Option<usize>,
-}
-
-/// A pane in a room's side: where on the room's wall face its middle is, the way into the
-/// room, its side, how far along it, and its size.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Pane {
-    pub room: usize,
-    pub side: usize,
-    pub along: f64,
-    pub centre: Vec3,
-    pub porthole: bool,
-    pub wide: f64,
-    pub high: f64,
-}
-
-impl Pane {
-    pub fn normal(&self) -> Vec2 {
-        -OUTWARD[self.side]
-    }
-}
-
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -167,7 +136,7 @@ pub fn dress(fittings: &mut Fittings) {
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
         placements(
-            layout,
+            fittings.survey(),
             sorting,
             Some(fittings.leaves()),
             Some(fittings.leaves_at()),
@@ -182,9 +151,10 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// The boxes drawn as upper berths, by index: those ShipDrawing leaves to these models.
-pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<usize> {
-    let mut walls = RoomWalls::new(Arc::clone(layout));
-    let kinds = walls.kinds().to_vec();
+pub fn drawn(survey: &Survey) -> Vec<usize> {
+    let layout = survey.layout();
+    let mut walls = survey.walls();
+    let kinds = survey.kinds();
     let mut found = Vec::new();
     for index in 0..layout.rooms.len() {
         if kinds[index] == RoomKind::Cabin && is_stateroom(&layout.rooms[index]) {
@@ -238,96 +208,16 @@ pub fn berths(walls: &mut RoomWalls, room: &ShipRoom, over: f64) -> Vec<usize> {
 /// Every part the rooms people sleep in are dressed in, each with its place; a door's leaves
 /// lie open over the rectangles given, at their sills.
 pub fn placements(
-    layout: &Arc<ShipLayout>,
+    survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
-    let mut dresser = Dresser {
-        placed: Vec::new(),
-        layout: Arc::clone(layout),
-        indoors,
-        leaves,
-        leaves_at,
-        walls: RoomWalls::new(Arc::clone(layout)),
-        glass: BTreeMap::new(),
+    let mut cabins = Cabins {
+        work: WallDresser::new(survey, indoors, leaves, leaves_at),
     };
-    dresser.dress();
-    dresser.placed
-}
-
-/// The panes of a layout's portholes and windows, each in the room it looks into.
-pub fn glass(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Pane> {
-    let mut panes = Vec::new();
-    let Some(structure) = &layout.structure else {
-        return panes;
-    };
-    for opening in &structure.openings {
-        let porthole = opening.kind == OpeningKind::Porthole;
-        let axis = opening.facing();
-        if (!porthole && opening.kind != OpeningKind::Window) || (axis != 0 && axis != 2) {
-            continue;
-        }
-        let along_x = axis == 2;
-        let ports = if porthole {
-            crate::house_trim::ports(opening)
-        } else {
-            vec![opening.clone()]
-        };
-        for port in &ports {
-            let c = port.centre;
-            let along = if along_x { c.x } else { c.z };
-            let plane = if along_x { c.z } else { c.x };
-            let wide = if along_x { port.size.x } else { port.size.z };
-            for (index, room) in layout.rooms.iter().enumerate() {
-                if c.y < room.floor_height + 0.3
-                    || c.y > room.floor_height + 2.4
-                    || !room.area.grow(0.7).has_point(Vec2::new(c.x, c.z))
-                {
-                    continue;
-                }
-                let low = if along_x {
-                    room.area.position.x
-                } else {
-                    room.area.position.y
-                };
-                let high = if along_x {
-                    room.area.end().x
-                } else {
-                    room.area.end().y
-                };
-                if along < low + 0.2 || along > high - 0.2 {
-                    continue;
-                }
-                let sides: [usize; 2] = if along_x { [0, 2] } else { [1, 3] };
-                for side in sides {
-                    let line = room_walls::line_of(room, side);
-                    let inward = -OUTWARD[side];
-                    let depth = (plane - line) * if along_x { inward.y } else { inward.x };
-                    if !(-0.6..=0.3).contains(&depth) {
-                        continue;
-                    }
-                    let mut face = depth.max(0.0);
-                    for run in walls.of(index) {
-                        if run.side == side && along >= run.from && along <= run.to {
-                            face = run.half;
-                        }
-                    }
-                    let on = room_walls::on_side(room, side, along, face);
-                    panes.push(Pane {
-                        room: index,
-                        side,
-                        along,
-                        centre: Vec3::new(on.x, c.y, on.y),
-                        porthole,
-                        wide,
-                        high: port.size.y,
-                    });
-                }
-            }
-        }
-    }
-    panes
+    cabins.dress();
+    cabins.work.placed
 }
 
 fn span(span: (f64, f64)) -> f64 {
@@ -370,20 +260,27 @@ fn fit(wall: &Wall, from: f64, to: f64, before: f64, after: f64, at: i32) -> f64
     }
 }
 
-/// The work of dressing one layout's rooms: what it reads once, and what it has set down.
-struct Dresser<'s> {
-    placed: Vec<Placed>,
-    layout: Arc<ShipLayout>,
-    indoors: Option<&'s dyn Fn(GVec3) -> bool>,
-    leaves: Option<&'s [Rect2]>,
-    leaves_at: Option<&'s [f64]>,
-    walls: RoomWalls,
-    glass: BTreeMap<usize, Vec<Pane>>,
+/// The work of dressing one layout's cabins.
+struct Cabins<'s> {
+    work: WallDresser<'s>,
 }
 
-impl Dresser<'_> {
+impl<'s> std::ops::Deref for Cabins<'s> {
+    type Target = WallDresser<'s>;
+    fn deref(&self) -> &WallDresser<'s> {
+        &self.work
+    }
+}
+
+impl std::ops::DerefMut for Cabins<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.work
+    }
+}
+
+impl Cabins<'_> {
     fn dress(&mut self) {
-        let kinds = self.walls.kinds().to_vec();
+        let kinds = self.survey.kinds();
         let any = kinds.iter().any(|kind| {
             matches!(
                 kind,
@@ -394,14 +291,12 @@ impl Dresser<'_> {
             return;
         }
         let layout = Arc::clone(&self.layout);
-        for pane in glass(&layout, &mut self.walls) {
-            self.glass.entry(pane.room).or_default().push(pane);
-        }
+        self.find_glass();
         let mut cabins = 0;
         let mut cuddies = 0;
         let mut staterooms = 0;
         for (index, kind) in kinds.iter().enumerate() {
-            let glass = self.glass.get(&index).cloned().unwrap_or_default();
+            let glass = self.glass_of(index);
             match kind {
                 RoomKind::Steerage => {
                     self.cabin(index, cabins, &glass);
@@ -476,7 +371,7 @@ impl Dresser<'_> {
             WASH_RIGHT,
             if from_end { -1 } else { 1 },
         );
-        self.wall_part(WASHSTAND, &stand, at, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
+        self.flat(WASHSTAND, &stand, at, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
         let at = fit(
             &stand,
             stand.from + 0.08,
@@ -485,7 +380,7 @@ impl Dresser<'_> {
             LOCKER_HALF,
             if from_end { 1 } else { -1 },
         );
-        self.wall_part(LOCKER, &stand, at, 0.0, LOCKER_HALF, LOCKER_HALF, 1.9);
+        self.flat(LOCKER, &stand, at, 0.0, LOCKER_HALF, LOCKER_HALF, 1.9);
         match number % 3 {
             0 => {
                 for wall in &around {
@@ -503,7 +398,7 @@ impl Dresser<'_> {
                 } else {
                     berth.from + 0.5
                 };
-                self.wall_part(
+                self.flat(
                     PICTURE,
                     &berth,
                     free,
@@ -519,7 +414,7 @@ impl Dresser<'_> {
                 } else {
                     0.7
                 };
-                self.wall_part(
+                self.flat(
                     COAT,
                     &berth,
                     berth.middle() + away,
@@ -572,7 +467,7 @@ impl Dresser<'_> {
                 WASH_RIGHT,
                 if number.is_multiple_of(2) { 1 } else { -1 },
             );
-            self.wall_part(WASHSTAND, &stand, wash, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
+            self.flat(WASHSTAND, &stand, wash, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
         }
         if room_for >= 1.5 {
             let at = if number.is_multiple_of(2) {
@@ -580,9 +475,9 @@ impl Dresser<'_> {
             } else {
                 other.1 - COAT_HALF - 0.05
             };
-            self.wall_part(COAT, &stand, at, 0.0, COAT_HALF, COAT_HALF, 1.8);
+            self.flat(COAT, &stand, at, 0.0, COAT_HALF, COAT_HALF, 1.8);
         } else if (COAT_HALF * 2.0 + 0.05..WASH_LEFT + WASH_RIGHT + 0.1).contains(&room_for) {
-            self.wall_part(
+            self.flat(
                 COAT,
                 &stand,
                 (other.0 + other.1) * 0.5,
@@ -642,7 +537,7 @@ impl Dresser<'_> {
             let (from, to) = left[which].1[at];
             let wall = left[which].0;
             let middle = fit(&wall, from, to, before, after, 0);
-            if self.wall_part(part, &wall, middle, 0.0, before, after, top) {
+            if self.flat(part, &wall, middle, 0.0, before, after, top) {
                 left[which].1[at] = if number.is_multiple_of(2) {
                     (from, middle - before.max(after) - 0.05)
                 } else {
@@ -659,7 +554,7 @@ impl Dresser<'_> {
             self.slung_berth(&wall, from, 1.0);
             let middle = from + BERTH_LENGTH * 0.5;
             if number % FITTED == 0 && !by_glass(&wall, from, glass) {
-                self.wall_part(
+                self.flat(
                     WASHSTAND,
                     &wall,
                     middle - 0.45,
@@ -668,7 +563,7 @@ impl Dresser<'_> {
                     WASH_RIGHT,
                     1.8,
                 );
-                self.wall_part(
+                self.flat(
                     LOCKER,
                     &wall,
                     middle + 0.55,
@@ -735,11 +630,20 @@ impl Dresser<'_> {
     /// Whether a berth slung on a wall with its middle so far along it has its deckhead high
     /// enough over it.
     fn hangs(&mut self, wall: &Wall, middle: f64) -> bool {
-        let hook = wall.at(middle, 0.0, BERTH_WIDTH * 0.5);
+        let hook = wall.on_plan(middle, wall.half + BERTH_WIDTH * 0.5);
         let layout = Arc::clone(&self.layout);
-        let ceiling =
-            self.walls.ceiling(&layout.rooms[wall.room], hook.x, hook.z) - DECK_THICKNESS as f64;
-        ceiling >= wall.floor + HEADROOM + SLUNG
+        self.berth_head(&layout.rooms[wall.room], hook) >= wall.floor + HEADROOM + SLUNG
+    }
+
+    /// The underside of a cabin's deckhead over a point (WallDresser::deckhead); a deckhouse
+    /// whose roof is no deck of her data's keeps the headroom of a room no deck covers.
+    fn berth_head(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
+        let head = self.deckhead(room, at);
+        if head.is_nan() {
+            room.floor_height + OPEN_ROOM - DECK_THICKNESS as f64
+        } else {
+            head
+        }
     }
 
     /// Whether something lower than a head stands on a floor under an area: a berth slung there
@@ -777,8 +681,7 @@ impl Dresser<'_> {
         let layout = Arc::clone(&self.layout);
         for end in [-1.0, 1.0] {
             let eye = wall.at(middle + end * EYE_ALONG, HEADROOM + EYE_UP, EYE_OUT);
-            let ceiling =
-                self.walls.ceiling(&layout.rooms[wall.room], eye.x, eye.z) - DECK_THICKNESS as f64;
+            let ceiling = self.berth_head(&layout.rooms[wall.room], Vec2::new(eye.x, eye.z));
             if ceiling > eye.y + 0.05 {
                 self.put(
                     CHAIN,
@@ -850,7 +753,7 @@ impl Dresser<'_> {
 
     /// A berth folded flat on a wall with its middle so far along it.
     fn folded_berth(&mut self, wall: &Wall, middle: f64) {
-        self.wall_part(
+        self.flat(
             FOLDED,
             wall,
             middle,
@@ -864,11 +767,9 @@ impl Dresser<'_> {
     /// A luggage rack on a wall about a distance along it, over a head's height, where its
     /// deckhead leaves it room.
     fn hang_rack(&mut self, wall: &Wall, along: f64) -> bool {
-        let at = wall.at(along, 0.0, 0.15);
+        let at = wall.on_plan(along, wall.half + 0.15);
         let layout = Arc::clone(&self.layout);
-        if self.walls.ceiling(&layout.rooms[wall.room], at.x, at.z) - (DECK_THICKNESS as f64)
-            < wall.floor + RACK_TOP
-        {
+        if self.berth_head(&layout.rooms[wall.room], at) < wall.floor + RACK_TOP {
             return false;
         }
         if along - RACK_HALF < wall.from || along + RACK_HALF > wall.to {
@@ -923,7 +824,7 @@ impl Dresser<'_> {
     /// A part flat on a wall with its pivot so far along it and so high, reaching so far before
     /// and after along it and up to top: set down only where nothing stands before it.
     #[allow(clippy::too_many_arguments)]
-    fn wall_part(
+    fn flat(
         &mut self,
         part: &'static str,
         wall: &Wall,
@@ -967,16 +868,6 @@ impl Dresser<'_> {
         !self.leaf_over(strip, wall.floor)
     }
 
-    fn leaf_over(&self, strip: Rect2, floor: f64) -> bool {
-        let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) else {
-            return false;
-        };
-        leaves
-            .iter()
-            .zip(leaves_at)
-            .any(|(leaf, &at)| (at - floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false))
-    }
-
     /// Whether a door's leaf lies open over a pane's place.
     fn behind(&self, floor: f64, centre: Vec3, wide: f64) -> bool {
         let spot = Rect2::new(Vec2::new(centre.x, centre.z), Vec2::ZERO)
@@ -998,14 +889,7 @@ impl Dresser<'_> {
             if !given && (blocker.top <= floor + SLIVER || blocker.bottom >= floor + HEADROOM) {
                 continue;
             }
-            let area = if blocker.shape == BlockerShape::Box {
-                blocker.area
-            } else {
-                Rect2::new(
-                    blocker.centre - Vec2::new(blocker.radius, blocker.radius),
-                    Vec2::new(blocker.radius * 2.0, blocker.radius * 2.0),
-                )
-            };
+            let area = room_walls::plan_of(blocker);
             if !strip.grow(-SLIVER).intersects(area, false) {
                 continue;
             }
@@ -1059,39 +943,6 @@ impl Dresser<'_> {
         }
         open.sort_by(|x, y| span(*y).total_cmp(&span(*x)));
         open
-    }
-
-    /// Whether what stands beyond a wall, at a body's middle, is outdoors: her side.
-    fn outdoors_beyond(&self, wall: &Wall) -> bool {
-        let Some(indoors) = self.indoors else {
-            return false;
-        };
-        let beyond = wall.on_plan(wall.middle(), -wall.half - 0.3);
-        !indoors(axes::point_of(beyond.x, wall.floor + 1.0, beyond.y))
-    }
-
-    /// A part set down at a point of her ship space, its across and its front ways of her plan,
-    /// scaled along its own axes.
-    #[allow(clippy::too_many_arguments)]
-    fn put(
-        &mut self,
-        part: &'static str,
-        room: usize,
-        at: Vec3,
-        across: Vec2,
-        front: Vec2,
-        scale: GVec3,
-        overhead: bool,
-        blocker: Option<usize>,
-    ) {
-        let place = stand_scaled(axes::point(at), way(across), way(front), GVec3::Y, scale);
-        self.placed.push(Placed {
-            part,
-            place,
-            room,
-            overhead,
-            blocker,
-        });
     }
 }
 

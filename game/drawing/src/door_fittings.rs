@@ -25,6 +25,7 @@ use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
 use crate::hinge_swing::{self, Hinge};
 use crate::paint::Finish;
+use crate::plan_grid::PlanGrid;
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -701,31 +702,17 @@ fn clear(
 /// whether any stands where a leaf would lie (`clear`) is asked of those filed where it lies
 /// alone (#312).
 struct Standing<'a> {
-    filed: HashMap<(i32, i32), Vec<(&'a ShipBlocker, Rect2)>>,
+    filed: PlanGrid<(&'a ShipBlocker, Rect2)>,
 }
 
 impl<'a> Standing<'a> {
     const SQUARE: f64 = 2.0;
 
     fn new(layout: &'a ShipLayout) -> Self {
-        let mut filed: HashMap<(i32, i32), Vec<(&ShipBlocker, Rect2)>> = HashMap::new();
+        let mut filed = PlanGrid::new(Self::SQUARE);
         for blocker in &layout.blockers {
-            let stands = if blocker.shape == BlockerShape::Box {
-                blocker.area
-            } else {
-                Rect2::from_xywh(
-                    blocker.centre.x - blocker.radius,
-                    blocker.centre.y - blocker.radius,
-                    blocker.radius * 2.0,
-                    blocker.radius * 2.0,
-                )
-            };
-            let end = stands.end();
-            for x in Self::key(stands.position.x)..=Self::key(end.x) {
-                for z in Self::key(stands.position.y)..=Self::key(end.y) {
-                    filed.entry((x, z)).or_default().push((blocker, stands));
-                }
-            }
+            let stands = crate::room_walls::plan_of(blocker);
+            filed.file(stands, (blocker, stands));
         }
         Self { filed }
     }
@@ -733,27 +720,17 @@ impl<'a> Standing<'a> {
     /// Whether a blocker standing from under a sill's height to over its foot stands in a
     /// rectangle of her plan.
     fn any(&self, lies: Rect2, sill: f64) -> bool {
-        let end = lies.end();
-        for x in Self::key(lies.position.x)..=Self::key(end.x) {
-            for z in Self::key(lies.position.y)..=Self::key(end.y) {
-                let Some(held) = self.filed.get(&(x, z)) else {
+        for held in self.filed.over(lies) {
+            for (blocker, stands) in held {
+                if blocker.top <= sill + 0.1 || blocker.bottom >= sill + 2.0 {
                     continue;
-                };
-                for (blocker, stands) in held {
-                    if blocker.top <= sill + 0.1 || blocker.bottom >= sill + 2.0 {
-                        continue;
-                    }
-                    if stands.intersects(lies, false) {
-                        return true;
-                    }
+                }
+                if stands.intersects(lies, false) {
+                    return true;
                 }
             }
         }
         false
-    }
-
-    fn key(along: f64) -> i32 {
-        (along / Self::SQUARE).floor() as i32
     }
 }
 

@@ -38,6 +38,7 @@ jobs:
       - if: runner.os == 'Linux'
         run: python3 tools/check_gltf.py
       - run: cargo clippy --workspace --all-targets -- -D warnings
+      - run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       - run: cargo test --workspace --profile ci
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.

@@ -1,4 +1,5 @@
-//! Every `pub` function of `game/drawing` is reached by the game, not only by tests.
+//! Every `pub` function of `game/drawing`, `game/shell` and `game/sound` is reached by the
+//! game, not only by tests. Each crate has its list of those left unreached, beside this file.
 //!
 //! The railings were ported into `drawing`, unit-tested, and never called by the client: every
 //! ship sailed without them for days, and nothing said so, because rustc's dead-code lint is
@@ -26,26 +27,33 @@ use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-const EXCEPTIONS: &str = "game/client/tests/drawing_reached.txt";
+/// A crate held to being reached: its name, its sources, and its list of the unreached.
+struct Held {
+    name: &'static str,
+    exceptions: &'static str,
+}
 
-#[test]
-fn every_pub_fn_of_drawing_is_reached_by_the_game() {
+const DRAWING: Held = Held {
+    name: "drawing",
+    exceptions: "game/client/tests/drawing_reached.txt",
+};
+
+/// The game's crates that may reach another's functions.
+const GAME: [&str; 5] = ["client", "drawing", "shell", "sound", "bots"];
+
+/// Every `pub fn` of `held` reached by the other crates of the game, or listed.
+fn held_reached(held: &Held) {
     let started = Instant::now();
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
-    let drawing = scan_crate(&root, "game/drawing/src", true);
+    let target = scan_crate(&root, &format!("game/{}/src", held.name), true);
     let mut consumers = Vec::new();
-    for dir in [
-        "game/client/src",
-        "game/shell/src",
-        "game/sound/src",
-        "game/bots/src",
-    ] {
-        consumers.extend(scan_crate(&root, dir, false));
+    for name in GAME.iter().filter(|name| **name != held.name) {
+        consumers.extend(scan_crate(&root, &format!("game/{name}/src"), false));
     }
-    let unreached = unreached(&drawing, &consumers);
-    let listed = std::fs::read_to_string(root.join(EXCEPTIONS))
-        .unwrap_or_else(|e| panic!("{EXCEPTIONS}: {e}"));
-    let problems = held_to_list(&unreached, &defined(&drawing), &listed);
+    let unreached = unreached(held.name, &target, &consumers);
+    let listed = std::fs::read_to_string(root.join(held.exceptions))
+        .unwrap_or_else(|e| panic!("{}: {e}", held.exceptions));
+    let problems = held_to_list(held, &unreached, &defined(&target), &listed);
     let took = started.elapsed();
     assert!(
         problems.is_empty(),
@@ -54,12 +62,35 @@ fn every_pub_fn_of_drawing_is_reached_by_the_game() {
     );
 }
 
+#[test]
+fn every_pub_fn_of_drawing_is_reached_by_the_game() {
+    held_reached(&DRAWING);
+}
+
+#[test]
+fn every_pub_fn_of_shell_is_reached_by_the_game() {
+    held_reached(&Held {
+        name: "shell",
+        exceptions: "game/client/tests/shell_reached.txt",
+    });
+}
+
+#[test]
+fn every_pub_fn_of_sound_is_reached_by_the_game() {
+    held_reached(&Held {
+        name: "sound",
+        exceptions: "game/client/tests/sound_reached.txt",
+    });
+}
+
 /// What is wrong between the unreached functions and the list, each with what to do about it.
 fn held_to_list(
+    held: &Held,
     unreached: &BTreeMap<String, String>,
     defined: &HashSet<String>,
     listed: &str,
 ) -> Vec<String> {
+    let (krate, exceptions) = (held.name, held.exceptions);
     let mut problems = Vec::new();
     let mut seen = HashSet::new();
     for (number, line) in listed.lines().enumerate() {
@@ -67,7 +98,7 @@ fn held_to_list(
         if line.is_empty() || line.starts_with('#') {
             continue;
         }
-        let at = format!("{EXCEPTIONS}:{}", number + 1);
+        let at = format!("{exceptions}:{}", number + 1);
         let Some((path, reason)) = line.split_once(" — ") else {
             problems.push(format!(
                 "{at}: `{line}` is not `module::name — reason` (an em dash between spaces)"
@@ -82,7 +113,7 @@ fn held_to_list(
             problems.push(format!("{at}: `{path}` is listed twice"));
         } else if !defined.contains(path) {
             problems.push(format!(
-                "{at}: `{path}` is no longer a pub fn of game/drawing: remove its line"
+                "{at}: `{path}` is no longer a pub fn of game/{krate}: remove its line"
             ));
         } else if !unreached.contains_key(path) {
             problems.push(format!(
@@ -93,9 +124,9 @@ fn held_to_list(
     for (path, place) in unreached {
         if !seen.contains(path) {
             problems.push(format!(
-                "`drawing::{path}` ({place}) is pub but reached by nothing but tests. Wire it \
+                "`{krate}::{path}` ({place}) is pub but reached by nothing but tests. Wire it \
                  into the client (game/client/src), or delete it, or add the line \
-                 `{path} — <why it stays unreached>` to {EXCEPTIONS}"
+                 `{path} — <why it stays unreached>` to {exceptions}"
             ));
         }
     }
@@ -530,9 +561,14 @@ struct Defined {
 
 impl Defined {
     fn path(&self) -> String {
+        // A crate root's own (`lib.rs`) are named without a module: `MatchSound::on_events`.
+        let module = match self.module.as_str() {
+            "" => String::new(),
+            m => format!("{m}::"),
+        };
         match &self.ty {
-            Some(ty) => format!("{}::{ty}::{}", self.module, self.name),
-            None => format!("{}::{}", self.module, self.name),
+            Some(ty) => format!("{module}{ty}::{}", self.name),
+            None => format!("{module}{}", self.name),
         }
     }
 }
@@ -728,6 +764,7 @@ struct Bindings {
 /// A `use` path into drawing, made crate-relative: `drawing::eye::f` from outside,
 /// `crate::eye::f` or `super::eye::f` inside (its files are all children of the root).
 fn into_drawing<'a>(
+    krate: &str,
     path: &'a [String],
     from_drawing: bool,
     modules: &HashSet<String>,
@@ -741,14 +778,14 @@ fn into_drawing<'a>(
         } else {
             None
         }
-    } else if first == "drawing" {
+    } else if first == krate {
         Some(&path[1..])
     } else {
         None
     }
 }
 
-fn bindings(src: &Source, from_drawing: bool, modules: &HashSet<String>) -> Bindings {
+fn bindings(krate: &str, src: &Source, from_drawing: bool, modules: &HashSet<String>) -> Bindings {
     let mut b = Bindings::default();
     let bind = |b: &mut Bindings, path: &[String], leaf: &Leaf| match (path, leaf.glob) {
         ([m], true) if modules.contains(m) => b.globs.push(m.clone()),
@@ -769,13 +806,13 @@ fn bindings(src: &Source, from_drawing: bool, modules: &HashSet<String>) -> Bind
     };
     let leaves = || src.uses.iter().flat_map(|u| &u.leaves);
     for leaf in leaves() {
-        if let Some(path) = into_drawing(&leaf.path, from_drawing, modules) {
+        if let Some(path) = into_drawing(krate, &leaf.path, from_drawing, modules) {
             bind(&mut b, path, leaf);
         }
     }
     // Then the paths from a module bound above: `use drawing::m;` … `use m::{f, g};`.
     for leaf in leaves() {
-        if into_drawing(&leaf.path, from_drawing, modules).is_some() {
+        if into_drawing(krate, &leaf.path, from_drawing, modules).is_some() {
             continue;
         }
         if let Some(m) = leaf
@@ -793,8 +830,14 @@ fn bindings(src: &Source, from_drawing: bool, modules: &HashSet<String>) -> Bind
     b
 }
 
-fn record_names(src: &Source, from_drawing: bool, modules: &HashSet<String>, named: &mut Named) {
-    let b = bindings(src, from_drawing, modules);
+fn record_names(
+    krate: &str,
+    src: &Source,
+    from_drawing: bool,
+    modules: &HashSet<String>,
+    named: &mut Named,
+) {
+    let b = bindings(krate, src, from_drawing, modules);
     let toks = &src.toks;
     let is = |i: usize, s: &str| toks[i].is(s);
     walk(toks, |i, scopes| {
@@ -877,9 +920,9 @@ fn record_names(src: &Source, from_drawing: bool, modules: &HashSet<String>, nam
                     _ if modules.contains(qual) => Some(qual.to_string()),
                     _ => b.modules.get(qual).cloned(),
                 }
-            } else if qual == "drawing" && !(q >= 1 && is(q - 1, "::")) {
+            } else if qual == krate && !(q >= 1 && is(q - 1, "::")) {
                 Some(String::new())
-            } else if before_is("drawing") && modules.contains(qual) {
+            } else if before_is(krate) && modules.contains(qual) {
                 Some(qual.to_string())
             } else if q >= 1 && is(q - 1, "::") {
                 None
@@ -922,6 +965,7 @@ fn record_names(src: &Source, from_drawing: bool, modules: &HashSet<String>, nam
 /// `pub use` re-exports inside drawing: `(re-exporting module, local name)` →
 /// `(defining module, name)`.
 fn reexports(
+    krate: &str,
     drawing: &[Source],
     modules: &HashSet<String>,
 ) -> HashMap<(String, String), (String, String)> {
@@ -934,7 +978,7 @@ fn reexports(
                 let path = if root && leaf.path.first().is_some_and(|m| modules.contains(m)) {
                     Some(&leaf.path[..])
                 } else {
-                    into_drawing(&leaf.path, true, modules)
+                    into_drawing(krate, &leaf.path, true, modules)
                 };
                 if let Some([m, x]) = path {
                     let local = leaf.alias.clone().unwrap_or_else(|| x.clone());
@@ -955,7 +999,7 @@ fn defined(drawing: &[Source]) -> HashSet<String> {
 }
 
 /// The unreached `pub fn`s of drawing: path → where it is defined.
-fn unreached(drawing: &[Source], consumers: &[Source]) -> BTreeMap<String, String> {
+fn unreached(krate: &str, drawing: &[Source], consumers: &[Source]) -> BTreeMap<String, String> {
     let modules: HashSet<String> = drawing
         .iter()
         .map(|s| s.module.clone())
@@ -963,13 +1007,13 @@ fn unreached(drawing: &[Source], consumers: &[Source]) -> BTreeMap<String, Strin
         .collect();
     let mut named = Named::default();
     for src in drawing {
-        record_names(src, true, &modules, &mut named);
+        record_names(krate, src, true, &modules, &mut named);
     }
     for src in consumers {
-        record_names(src, false, &modules, &mut named);
+        record_names(krate, src, false, &modules, &mut named);
     }
     // A re-exported name reaches what it re-exports.
-    let reexported = reexports(drawing, &modules);
+    let reexported = reexports(krate, drawing, &modules);
     let mut more = BTreeSet::new();
     for (alias, target) in &reexported {
         if named.free.contains(alias) {
@@ -1014,7 +1058,7 @@ mod reading {
 
     fn unreached_of(drawing: &[(&str, &str)], client: &str) -> Vec<String> {
         let drawing: Vec<Source> = drawing.iter().map(|(m, t)| src(m, m, t)).collect();
-        unreached(&drawing, &[src("client", "", client)])
+        unreached("drawing", &drawing, &[src("client", "", client)])
             .into_keys()
             .collect()
     }
@@ -1110,7 +1154,7 @@ mod reading {
         let defined: HashSet<String> = ["eye::a", "eye::b", "eye::c"].map(String::from).into();
         let listed =
             "# heading\neye::a — a reason\neye::c — now reached\neye::gone — deleted\nbad line\n";
-        let problems = held_to_list(&unreached, &defined, listed);
+        let problems = held_to_list(&DRAWING, &unreached, &defined, listed);
         assert_eq!(problems.len(), 4, "{problems:#?}");
         assert!(problems[0].contains("eye::c") && problems[0].contains("remove its line"));
         assert!(problems[1].contains("eye::gone") && problems[1].contains("no longer"));

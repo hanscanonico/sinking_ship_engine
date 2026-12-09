@@ -266,7 +266,11 @@ pub fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
 
 /// Her rig's lines and spars, each that clears a body.
 pub fn lines<'a>(layout: &'a ShipLayout, rules: &BrawlRules) -> Vec<Line<'a>> {
-    rig(layout, rules, None)
+    let shell = match &layout.structure {
+        Some(structure) if structure.sections.len() > 1 => Some(HullShape::of(layout)),
+        _ => None,
+    };
+    rig(layout, rules, shell.as_ref(), None)
 }
 
 /// Her rig set down: its lines and spars, her tops and her channels.
@@ -276,7 +280,8 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
     }
 
     let mut whole = Vec::new();
-    for line in rig(fittings.layout(), rules, Some(&mut whole)) {
+    let survey = std::sync::Arc::clone(fittings.survey());
+    for line in rig(fittings.layout(), rules, survey.shell(), Some(&mut whole)) {
         for at in rig_fittings::places(&line) {
             fittings.add(line.part, at, false);
         }
@@ -290,6 +295,7 @@ pub fn dress(fittings: &mut Fittings, rules: &BrawlRules) {
 fn rig<'a>(
     layout: &'a ShipLayout,
     rules: &BrawlRules,
+    shell: Option<&HullShape>,
     mut whole: Option<&mut Vec<Placed>>,
 ) -> Vec<Line<'a>> {
     let mut lines = Vec::new();
@@ -298,23 +304,12 @@ fn rig<'a>(
         return lines;
     }
 
-    let shell = match &layout.structure {
-        Some(structure) if structure.sections.len() > 1 => Some(HullShape::of(layout)),
-        _ => None,
-    };
     let mut all = Vec::new();
     for (index, &mast) in masts.iter().enumerate() {
         let square = masts.len() > 1 && index > 0;
-        standing(
-            layout,
-            rules,
-            shell.as_ref(),
-            mast,
-            &mut all,
-            whole.as_deref_mut(),
-        );
+        standing(layout, rules, shell, mast, &mut all, whole.as_deref_mut());
         if square {
-            yards(layout, shell.as_ref(), mast, &mut all);
+            yards(layout, shell, mast, &mut all);
         } else {
             spanker(layout, rules, mast, &mut all);
         }
@@ -324,7 +319,7 @@ fn rig<'a>(
         stays(layout, rules, masts[index], masts[index + 1], &mut all);
     }
 
-    if let Some(shell) = &shell {
+    if let Some(shell) = shell {
         if !shell.torn_fore {
             bowsprit(layout, rules, shell, masts[masts.len() - 1], &mut all);
         }

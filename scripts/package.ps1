@@ -1,8 +1,9 @@
 <#
 .SYNOPSIS
-  Builds the game (the `dist` profile: release without line tables) and packs a Windows zip:
-  the executable, the files it reads at run time, its baked asset cache, the licences (its
-  own, the Rust crates' and DXC's), the README and a note on running it.
+  Builds the game (the `dist` profile: release without line tables; without the `dev`
+  feature: no console, no playtests or shots, ADR 0058) and packs a Windows zip: the
+  executable, the files it reads at run time, its baked asset cache, the licences (its own,
+  the Rust crates' and DXC's), the README and a note on running it.
 
 .DESCRIPTION
   The game finds its files beside its executable when an `assets` folder is there
@@ -24,7 +25,7 @@
   unpacked and the game starts without baking. Without it (deleted, or -NoCache) the game
   bakes it beside itself on its first start.
 
-  Writes dist/LastOneDry-<version>-windows-x64.zip (dist/ is git-ignored).
+  Writes dist/LastOneDry-<version>-<commit>-windows-x64.zip (dist/ is git-ignored).
 
 .EXAMPLE
   pwsh scripts/package.ps1
@@ -52,10 +53,12 @@ function Get-Size([string]$path) {
 if ($LASTEXITCODE -ne 0) { throw 'cargo-about is missing: cargo install --locked cargo-about (the crates'' notices ship in the zip)' }
 
 $version = (Select-String -Path game/client/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
-$name = "LastOneDry-$version-windows-x64"
+$commit = (& git rev-parse --short HEAD 2>$null)
+if ($LASTEXITCODE -ne 0 -or -not $commit) { $commit = 'unknown' }
+$name = "LastOneDry-$version-$commit-windows-x64"
 Write-Host "== $name"
 
-& $cargo build --profile dist -p last_one_dry
+& $cargo build --profile dist -p last_one_dry --no-default-features
 if ($LASTEXITCODE -ne 0) { throw 'the game did not build' }
 $target = (& $cargo metadata --format-version 1 --no-deps | ConvertFrom-Json).target_directory
 $exe = Join-Path $target 'dist/last_one_dry.exe'
@@ -78,16 +81,17 @@ Copy-Item vendor/dxc/dxcompiler.dll $game
 $dxcLicenses = New-Item -ItemType Directory -Force (Join-Path $game 'licenses/dxc')
 Copy-Item vendor/dxc/*.txt, vendor/dxc/README.md $dxcLicenses
 @"
-Last One Dry $version (Shoal), Windows x64
-==========================================
+Last One Dry $version ($commit, Shoal), Windows x64
+======================================================
 
 Run last_one_dry.exe. It needs a DirectX 12 GPU; it opens a window and the default audio
 device.
 
 Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
-shove, right click or Shift to brace, G to grab. Tab flies a free camera, F12 quits.
+shove, right click or Shift to brace, G to grab. Once you are out, or watching a replay,
+Tab flies a free camera.
 
-From a terminal:
+From a terminal (--help lists every flag, in a box):
   last_one_dry.exe --play                  straight into a match (Titanic, 8 seats)
   last_one_dry.exe --play --seats 128      Crowd mode: 128 seats on the Titanic
   last_one_dry.exe --play --ship steamer   another ship (data/ships)
@@ -95,7 +99,9 @@ From a terminal:
 
 Keep the folders beside the executable: it reads assets/ and data/ from there, and its baked
 textures and models from asset-cache/ (rebuilt there on start if it is missing or stale).
-Settings are kept in %APPDATA%\LastOneDry.
+Settings and replays are kept in %APPDATA%\LastOneDry, the last runs' logs in its logs\
+folder. If the game crashes it writes a crash-<date>.txt report there and says where:
+please send it with what you were doing.
 
 Code: MIT (LICENSE); the Rust crates it is built from: THIRD-PARTY-NOTICES.txt; the DXC
 shader compiler: licenses/dxc. Art: CC0, the fonts under the SIL Open Font License 1.1
@@ -106,8 +112,9 @@ Source: https://github.com/hanscanonico/sinking_ship_engine
 if (-not $NoCache) {
     Write-Host '== baking the asset cache beside the executable'
     $t = [Diagnostics.Stopwatch]::StartNew()
-    & (Join-Path $game 'last_one_dry.exe') --bake
-    if ($LASTEXITCODE -ne 0) { throw 'the asset cache did not bake' }
+    # A windowed (GUI) executable: PowerShell does not wait for it unless told to.
+    $baking = Start-Process -FilePath (Join-Path $game 'last_one_dry.exe') -ArgumentList '--bake' -Wait -PassThru -NoNewWindow
+    if ($baking.ExitCode -ne 0) { throw 'the asset cache did not bake' }
     Write-Host ("   baked in {0:N1} s" -f $t.Elapsed.TotalSeconds)
 }
 

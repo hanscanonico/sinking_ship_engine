@@ -61,6 +61,7 @@ pub fn dress(fittings: &mut Fittings) {
     let indoors = fittings.indoors();
     let placed = placements(
         fittings.layout(),
+        fittings.survey().kinds(),
         indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool),
@@ -76,10 +77,10 @@ pub fn dress(fittings: &mut Fittings) {
 /// Every part her holds' and lower spaces' sides are dressed in, each with its place.
 pub fn placements<'a>(
     layout: &'a ShipLayout,
+    kinds: &[RoomKind],
     indoors: Option<&dyn Fn(GVec3) -> bool>,
 ) -> Vec<Placed<'a>> {
     let mut placed = Vec::new();
-    let kinds = crate::room_kinds::of(layout, None);
     for (index, room) in layout.rooms.iter().enumerate() {
         let kind = kinds[index];
         let hold = kind == RoomKind::Hold;

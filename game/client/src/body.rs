@@ -4,7 +4,6 @@
 //! her lamps, not the sky, and never under the sea's face. Each stretch of her is uploaded as
 //! one set of corners with a part per paint, each paint drawn as Unity drew it (`paints`).
 
-use crate::paints;
 use drawing::{MeshBuilder, ShipPaint};
 use glam::Mat4;
 use shoal_render::{
@@ -43,18 +42,8 @@ pub fn says() -> drawing::kit_says::KitSays {
     drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
 }
 
-#[allow(dead_code)]
-/// Her stretches uploaded in her paints (`paints`: their textures read from the asset cache,
-/// baked first where missing, and uploaded), placed by `pose`. See [`upload_painted`].
-pub fn upload(r: &mut Renderer, built: &MeshBuilder, pose: Mat4) -> Vec<DrawItem> {
-    let textures =
-        paints::PaintTextures::load().unwrap_or_else(|e| panic!("her paints' textures: {e}"));
-    let materials = paints::materials(r, &textures);
-    upload_painted(r, built, pose, &materials)
-}
-
 /// Her stretches uploaded, a draw item for each paint of each in its material of `materials`
-/// (`paints::materials`, in `ShipPaint`'s order), placed by `pose`: her open faces in the open
+/// (`paints::ship_materials`, in `ShipPaint`'s order), placed by `pose`: her open faces in the open
 /// air, the faces looking into her inside and kept from the sea.
 pub fn upload_painted(
     r: &mut Renderer,

@@ -13,7 +13,6 @@ use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};
 use crate::machinery;
 use crate::room_kind::RoomKind;
-use crate::room_kinds;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -48,7 +47,7 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        placements(fittings.layout(), sorting)
+        placements(fittings.layout(), fittings.survey().kinds(), sorting)
     };
     for placed in placed {
         let middle = placed.area.get_center();
@@ -58,9 +57,12 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// Every panel of grating her galleries are laid with.
-pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Placed> {
+pub fn placements(
+    layout: &ShipLayout,
+    kinds: &[RoomKind],
+    indoors: Option<&dyn Fn(GVec3) -> bool>,
+) -> Vec<Placed> {
     let mut placed = Vec::new();
-    let kinds = room_kinds::of(layout, None);
     let under: Vec<_> = machinery::of(layout, indoors)
         .into_iter()
         .filter(|space| !space.machines.is_empty())

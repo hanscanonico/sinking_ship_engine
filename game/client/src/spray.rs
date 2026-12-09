@@ -4,7 +4,9 @@
 //! its fade, the tile of its sheet it shows.
 
 use drawing::gash_fx::{Sprite as Grain, SpriteLook};
-use glam::{Vec3, Vec4};
+#[cfg(any(test, feature = "dev"))]
+use glam::Vec3;
+use glam::Vec4;
 use shoal_render::{Renderer, Sprite, SpriteShape, TextureHandle, LAYER_INSIDE, LAYER_OPEN_AIR};
 use std::collections::HashMap;
 
@@ -133,6 +135,7 @@ pub fn foam(p: &drawing::gash_fx::FoamPatch) -> shoal_render::FoamPatch {
 }
 
 /// Every look in a row before the eye, a few of each — to see the pass (`--shot … --spray`).
+#[cfg(feature = "dev")]
 pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
     let ahead = camera.forward();
     let right = ahead.cross(Vec3::Y).normalize_or(Vec3::X);
@@ -161,6 +164,7 @@ pub fn sampler(camera: &shoal_render::Camera) -> Vec<Grain> {
 }
 
 /// A patch of foam on the sea ahead of the eye, to see the ocean's lying foam (`--spray`).
+#[cfg(feature = "dev")]
 pub fn foam_sampler(camera: &shoal_render::Camera) -> shoal_render::FoamPatch {
     let ahead = camera.forward();
     let flat = glam::Vec2::new(ahead.x, ahead.z).normalize_or(glam::Vec2::X);

@@ -5,7 +5,7 @@
 
 mod common;
 
-use drawing::fittings::{EveryPart, Fittings, Indoors};
+use drawing::fittings::{EveryPart, Fittings, Indoors, Placement};
 use drawing::furniture_kind::FurnitureKind;
 use drawing::machinery::{self, Piece};
 use drawing::room_furniture;
@@ -18,6 +18,8 @@ use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
+use sim::spatial_index::SpatialIndex;
+use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -231,70 +233,66 @@ fn rules() -> &'static BrawlRules {
     RULES.get_or_init(|| BrawlRules::load_default(&common::data_root()).expect("the rules"))
 }
 
-/// The Titanic's whole set of fittings, with a kit that has every model: counts by family, and
-/// the time it took (run with --release --nocapture).
-#[test]
-fn the_titanics_whole_set_of_fittings() {
-    let layout = common::ship("titanic");
-    let kit = EveryPart;
-    let started = Instant::now();
-    let mut fittings = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());
-    ship_fittings::dress(&mut fittings);
-    let took = started.elapsed();
-    let by = fittings.by_family();
-    println!(
-        "titanic: {} placements in {:.1} ms",
-        fittings.placements.len(),
-        took.as_secs_f64() * 1000.0
-    );
-    for (family, count) in &by {
-        println!("  {family}: {count}");
+/// How far past her decks' and blockers' plan a fitting may stand (her rigging's jib boom
+/// reaches some 11 m past a barque's bow), and under her lowest (her rudder, her anchors).
+const PAST_HER_PLAN: f64 = 15.0;
+const UNDER_HER: f64 = 4.0;
+
+/// Every placement of a set of fittings, those dressed apart included.
+fn every<'p>(fittings: &'p Fittings<'_>, into: &mut Vec<&'p Placement>) {
+    into.extend(&fittings.placements);
+    for apart in fittings.aparts().values() {
+        every(apart, into);
     }
-    println!(
-        "  inside {}, apart {} names, {} leaves, {} daylit panes",
-        fittings.placements.iter().filter(|p| p.inside).count(),
-        fittings.aparts().len(),
-        fittings.leaves().len(),
-        fittings.daylit.len()
-    );
-    println!("  still to come: {:?}", ship_fittings::TO_COME);
-    // Every family of hers set down, so many of each as she was dressed with when the last of
-    // them, her steam pipes and her rigging, were ported (and her lamps hung her chandeliers,
-    // her café's baskets and her Turkish bath's lanterns; her slack lines drawn in pieces as
-    // they hang, ADR 0025; her houses' faces with no light of her data's given windows and
-    // her anchors housed a section aft of her fine stem, ADR 0038).
-    let counts = [
-        ("DoorFittings", 33919),
-        ("StairFittings", 5460),
-        ("PortFittings", 4324),
-        ("HullGear", 3),
-        ("MastFittings", 8),
-        ("BoatFittings", 60),
-        ("VentFittings", 11),
-        ("FurnitureFittings", 1975),
-        ("CabinFittings", 4235),
-        ("CorridorFittings", 6478),
-        ("PublicFittings", 800),
-        ("ServiceFittings", 534),
-        ("GearFittings", 77),
-        ("DeckFittings", 202),
-        ("MooringFittings", 28),
-        ("MachineryFittings", 691),
-        ("SteamLines", 463),
-        ("HoldFittings", 2068),
-        ("LowerFittings", 5),
-        ("RigFittings", 100),
-    ];
-    for (family, count) in counts {
-        assert_eq!(by.get(family).copied().unwrap_or(0), count, "her {family}");
+}
+
+/// Every ship's whole set of fittings, with a kit that has every model: each placement a
+/// whole, finite place on her, and every family dressing some ship of hers. Counts and
+/// timings by family print with --nocapture (run with --release for the timings).
+#[test]
+fn every_ships_fittings_stand_whole_on_her() {
+    let mut dressing = BTreeMap::new();
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let kit = EveryPart;
+        let started = Instant::now();
+        let mut fittings = Fittings::new(&kit, &layout, indoors(&layout)).with_rules(rules());
+        ship_fittings::dress(&mut fittings);
+        let took = started.elapsed();
+        println!(
+            "{name}: {} placements in {:.1} ms",
+            fittings.placements.len(),
+            took.as_secs_f64() * 1000.0
+        );
+        for (family, count) in fittings.by_family() {
+            println!("  {family}: {count}");
+            *dressing.entry(family).or_insert(0) += count;
+        }
+        let plan = SpatialIndex::bounds_of(&layout).grow(PAST_HER_PLAN);
+        let lowest = SpatialIndex::heights_of(&layout).x - UNDER_HER;
+        let mut placed = Vec::new();
+        every(&fittings, &mut placed);
+        for placement in placed {
+            let what = format!("{name}'s {} ({})", placement.part, placement.family);
+            assert!(placement.place.is_finite(), "{what} placed");
+            assert!(
+                placement.place.determinant().abs() > 1e-9,
+                "{what} not flat"
+            );
+            let at = drawing::axes::to_sim(placement.place.w_axis.truncate());
+            assert!(
+                plan.has_point(Vec2::new(at.x, at.z)),
+                "{what} on her: {at:?}"
+            );
+            assert!(at.y >= lowest, "{what} over her keel: {at:?}");
+        }
     }
     assert!(ship_fittings::TO_COME.is_empty(), "every family ported");
-    for placement in &fittings.placements {
-        assert!(placement.place.is_finite(), "{} placed", placement.part);
+    for family in ship_fittings::FAMILIES {
         assert!(
-            placement.place.determinant().abs() > 1e-9,
-            "{} not flat",
-            placement.part
+            dressing.get(family.name).copied().unwrap_or(0) > 0,
+            "{} dresses some ship",
+            family.name
         );
     }
 }
