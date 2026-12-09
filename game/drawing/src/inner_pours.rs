@@ -19,7 +19,8 @@
 //! `light_pocket`, hang a `POCKET_COLOUR` light of `POCKET_LUMENS` at its point with its reach.
 
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
-use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT};
+use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT, SEA};
+use crate::water_flow::Landing;
 use sim::aabb::Aabb;
 use sim::ship_pose::ShipPose;
 use sim::vec3::Vec3;
@@ -68,10 +69,12 @@ pub struct Placed {
     pub outdoor: bool,
 }
 
-/// A frame's pours.
+/// A frame's pours: the sheets placed, and where each pour bringing a known flow lands on her
+/// water, for its spread (`WaterFlow`, ADR 0055).
 #[derive(Clone, Debug, Default)]
 pub struct Pours {
     pub placed: Vec<Placed>,
+    pub landings: Vec<Landing>,
 }
 
 pub struct InnerPours {
@@ -127,6 +130,7 @@ impl InnerPours {
         seconds: f32,
     ) -> &Pours {
         self.frame.placed.clear();
+        self.frame.landings.clear();
         self.blown.clear();
         self.plan.find(then, now, levels, up, rise, &mut self.blown);
         self.pouring.iter_mut().for_each(|p| *p = false);
@@ -217,8 +221,26 @@ impl InnerPours {
     }
 }
 
+/// How fast water that has fallen so far comes down, in m/s, at the least `LANDS_LEAST`.
+pub fn falling_speed(fall: f64) -> f64 {
+    (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
+}
+
+/// Gravity, for how fast a pour falls; and the slowest it comes down where it lands, in m/s.
+pub const GRAVITY: f64 = 9.81;
+pub const LANDS_LEAST: f64 = 0.5;
+
 /// Hangs opening index's pour, its crossing and its landing as the sheet has them.
 fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
+    if sheet.flow > 0.0 && sheet.lands_in != SEA {
+        frame.landings.push(Landing {
+            cell: sheet.lands_in,
+            at: sheet.lands,
+            flow: sheet.flow,
+            speed: falling_speed(sheet.tall),
+        });
+    }
+
     let strength = sheet.strength as f32;
     let forward = sheet.normal;
     let right = lookat_right(forward, sheet.up);
@@ -368,6 +390,40 @@ pub fn fall() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
                 first + 3,
                 first + 2,
             ]);
+        }
+    }
+
+    (corners, uv, triangles)
+}
+
+/// How many pieces each way a patch of froth is cut into, so the spread its corners carry
+/// (ADR 0055) is drawn round and not as a square's: odd, so no corner lies at its middle.
+pub const FROTH_PIECES: usize = 5;
+
+/// A patch of froth cut `FROTH_PIECES` each way: a unit square flat in its x and z, facing up,
+/// its uv 0…1 across it; its corners, uvs and triangles.
+pub fn froth() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
+    let side = FROTH_PIECES + 1;
+    let mut corners = Vec::with_capacity(side * side);
+    let mut uv = Vec::with_capacity(side * side);
+    let mut triangles = Vec::with_capacity(FROTH_PIECES * FROTH_PIECES * 6);
+    for row in 0..side {
+        for column in 0..side {
+            let (u, v) = (
+                column as f32 / FROTH_PIECES as f32,
+                row as f32 / FROTH_PIECES as f32,
+            );
+            corners.push([u - 0.5, 0.0, v - 0.5]);
+            uv.push([u, v]);
+        }
+    }
+
+    for row in 0..FROTH_PIECES {
+        for column in 0..FROTH_PIECES {
+            let a = (row * side + column) as u32;
+            let (b, c) = (a + 1, a + side as u32);
+            // As `patch`'s: (a, c, b) and (b, c, d) face up.
+            triangles.extend_from_slice(&[a, c, b, b, c, c + 1]);
         }
     }
 

@@ -548,7 +548,12 @@ fn a_pour_is_bent_out_by_its_throw_and_drawn_from_both_faces() {
         out[water::FROTH].indices.is_empty(),
         "froth in the open air"
     );
-    assert_eq!(out[water::FROTH + water::OUTDOOR].indices.len(), 6);
+    // A patch of froth is a grid, its flow spreading out from its middle (ADR 0055).
+    let pieces = drawing::inner_pours::FROTH_PIECES;
+    assert_eq!(
+        out[water::FROTH + water::OUTDOOR].indices.len(),
+        pieces * pieces * 6
+    );
     assert!(out[water::FALL + water::OUTDOOR].indices.is_empty());
 }
 

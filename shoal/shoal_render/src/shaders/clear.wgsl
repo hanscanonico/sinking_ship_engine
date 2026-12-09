@@ -163,6 +163,151 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(c, met.w * ss.on.y);
 }
 
+// Flowing water (ADR 0055; lib.rs's `Flow`). Its ripples and whitewater are carried by a flow
+// map: two copies, each carried downstream from where it started for FLOW_PERIOD seconds and
+// then started again, blended so the one starting again weighs nothing; never carried faster
+// than FLOW_CARRIED_MOST m/s (faster water only chops more), so neither is carried far.
+const FLOW_PERIOD: f32 = 1.6;
+const FLOW_CARRIED_MOST: f32 = 2.5;
+// At FLOW_CHOPPY m/s and over, its ripples are half as long as still water's and FLOW_STEEPER
+// times as steep.
+const FLOW_CHOPPY: f32 = 2.0;
+const FLOW_STEEPER: f32 = 3.0;
+// Whitewater: its colour (linear); on a body how wide its patches are and the lace they break
+// into (metres), on a sheet how wide and how long its streaks.
+const WHITEWATER: vec3<f32> = vec3<f32>(0.80, 0.84, 0.84);
+const FOAM_PATCH: f32 = 1.1;
+const FOAM_LACE: f32 = 0.16;
+const STREAK: vec2<f32> = vec2<f32>(0.09, 1.2);
+// The most of a face whitewater covers, froth's own cover, and the softness of its edges.
+const FOAM_MOST: f32 = 0.7;
+const FROTH_COVER: f32 = 0.62;
+const FOAM_SOFT: f32 = 0.12;
+// How far the view through a falling sheet is followed to find what it bends to, metres.
+const SHEET_BEND_REACH: f32 = 0.5;
+
+struct Face {
+    // Its normal, rippled; the variance of the slopes too fine for the pixel.
+    n: vec3<f32>,
+    lost: f32,
+    // How much of it whitewater covers (0..1), and how much of it there is (1 but at a sheet's
+    // ragged edges and past a round froth's rim).
+    white: f32,
+    keep: f32,
+};
+
+// Whitewater's pattern at `p` (metres on its face's axes), in [0, 1]: patches `wide` across
+// broken into lace `lace` across (each scaled per axis, for a sheet's streaks).
+fn foam_noise(p: vec2<f32>, wide: vec2<f32>, lace: vec2<f32>) -> f32 {
+    let coarse = cloud_noise(p / wide);
+    let fine = 0.6 * cloud_noise(p / lace + vec2<f32>(17.1, 5.3))
+        + 0.4 * cloud_noise(p / (lace * 0.45) + vec2<f32>(3.7, 29.1));
+    return 0.55 * coarse + 0.45 * fine;
+}
+
+// A water's face at a fragment: rippled, still or as it flows (`see_flow`), and its
+// whitewater. Still water's ripples run on the world's level, as they always have.
+fn water_face(i: VsOut, geo: vec3<f32>, foot: f32) -> Face {
+    let shape = mat.see_shape;
+    let kind = mat.see_flow.x;
+    let t = g.clock.x;
+    var f: Face;
+    f.white = 0.0;
+    f.keep = 1.0;
+    if (kind < 0.5) {
+        let rip = water_ripples(i.world.xz, t, shape.z, shape.y, foot);
+        f.n = normalize(geo + vec3<f32>(-rip.slope.x, 0.0, -rip.slope.y));
+        f.lost = rip.lost;
+        return f;
+    }
+    let sheet = kind > 1.5 && kind < 2.5;
+    let froth = kind > 2.5;
+    let speed = max(i.tangent.w, 0.0);
+
+    // The axes its pattern lies on: a level face the world's x and z, its flow a vector in
+    // them; a sheet its own, across it and down it, its flow straight down it.
+    var across = vec3<f32>(1.0, 0.0, 0.0);
+    var along = vec3<f32>(0.0, 0.0, 1.0);
+    var flow = vec2<f32>(0.0);
+    if (sheet) {
+        let down = i.tangent.xyz - geo * dot(i.tangent.xyz, geo);
+        along = select(normalize(cross(geo, vec3<f32>(1.0, 0.0, 0.0))), normalize(down), dot(down, down) > 1e-8);
+        across = cross(along, geo);
+        flow = vec2<f32>(0.0, speed);
+    } else {
+        let level = vec2<f32>(i.tangent.x, i.tangent.z);
+        let l = length(level);
+        flow = select(vec2<f32>(0.0), level / max(l, 1e-6) * speed, l > 1e-4);
+    }
+    let p = vec2<f32>(dot(i.world, across), dot(i.world, along));
+
+    // The two copies, where each has been carried from, and how much each weighs.
+    let carried = flow * min(1.0, FLOW_CARRIED_MOST / max(length(flow), 1e-4));
+    let phase0 = fract(t / FLOW_PERIOD);
+    let phase1 = fract(t / FLOW_PERIOD + 0.5);
+    let w0 = 1.0 - abs(2.0 * phase0 - 1.0);
+    let w1 = 1.0 - w0;
+    let q0 = p - carried * (phase0 * FLOW_PERIOD);
+    let q1 = p - carried * (phase1 * FLOW_PERIOD) + vec2<f32>(0.37, 0.71) * shape.z;
+
+    // Its ripples, choppier the faster it goes.
+    let fast = clamp(length(flow) / FLOW_CHOPPY, 0.0, 1.0);
+    let len = shape.z * (1.0 - 0.5 * fast);
+    let steep = shape.y * (1.0 + (FLOW_STEEPER - 1.0) * fast);
+    let r0 = water_ripples(q0, t, len, steep, foot);
+    let r1 = water_ripples(q1, t, len, steep, foot);
+    let slope = r0.slope * w0 + r1.slope * w1;
+    f.n = normalize(geo - across * slope.x - along * slope.y);
+    f.lost = r0.lost * w0 + r1.lost * w1;
+
+    // Its whitewater: lacy patches on a body, streaks down a sheet, carried with the ripples.
+    let wide = select(vec2<f32>(FOAM_PATCH), STREAK * 3.0, sheet);
+    let lace = select(vec2<f32>(FOAM_LACE), STREAK, sheet);
+    let s = foam_noise(q0, wide, lace) * w0
+        + foam_noise(q1 + vec2<f32>(31.7, 11.3), wide, lace) * w1;
+    var amount = 0.0;
+    if (froth) {
+        amount = FROTH_COVER;
+    } else if (mat.see_flow.y > 0.0) {
+        amount = clamp(0.5 * speed / mat.see_flow.y, 0.0, FOAM_MOST);
+    }
+    // Finer than a few pixels its lace is seen as what it covers on the whole.
+    let blur = clamp(foot / min(lace.x, lace.y) * 0.5 - 0.25, 0.0, 1.0);
+    let sharp = smoothstep(1.0 - amount, 1.0 - amount + FOAM_SOFT, s);
+    f.white = mix(sharp, amount * 0.6, blur) * step(1e-4, amount);
+
+    // A sheet thins out to ragged edges, its rags falling with it; froth fades short of its
+    // round, raggedly.
+    if (sheet) {
+        let edge = min(i.uv.x, 1.0 - i.uv.x);
+        f.keep = smoothstep(0.0, 0.06 + 0.2 * s, edge);
+    } else if (froth && mat.see_flow.w > 0.5) {
+        let r = length(i.uv - vec2<f32>(0.5)) * 2.0;
+        f.keep = 1.0 - smoothstep(0.35 + 0.4 * s, 1.0, r);
+    }
+    return f;
+}
+
+// Froth alone over other water (`Flow::Froth`): its whitewater lit, blended over what is drawn.
+fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
+    let cover = clamp(face.white * face.keep, 0.0, 1.0);
+    if (cover <= 0.002) { discard; }
+    let geo = normalize(i.normal);
+    let v = normalize(g.camera_pos.xyz - i.world);
+    let inside = (i.layers & 2u) != 0u;
+    let sky = select(1.0, g.sky_params.w, inside);
+    let sun = clear_sun(i.world, geo, i.view_z);
+    let l = normalize(g.sun_dir.xyz);
+    let room = clear_room(i.world, geo, reflect(-v, face.n), inside);
+    let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
+    var lit = WHITEWATER * falling;
+    lit += local_light_radiance(i.clip.xy, i.view_z, i.world, face.n, geo, v, vec3<f32>(WATER_F0), WHITEWATER, 0.9, i.layers);
+    lit += mat.emissive.rgb;
+    let fog = fog_lit(i.world, sky);
+    let own = lit * (1.0 - fog.a) + fog.rgb * fog.a;
+    return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * cover, cover);
+}
+
 fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     // Seen from under its face (an eye under water): not drawn, as before.
     if (!front) { discard; }
@@ -174,13 +319,20 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     let scatter = mat.see_scatter.rgb;
     let shape = mat.see_shape;
 
-    // Its face: the ripples on the match's clock, their lost slopes widening the roughness.
-    let rip = water_ripples(i.world.xz, g.clock.x, shape.z, shape.y, foot);
-    let n = normalize(geo + vec3<f32>(-rip.slope.x, 0.0, -rip.slope.y));
+    // Its face: the ripples on the match's clock, carried as it flows, their lost slopes
+    // widening the roughness, and its whitewater.
+    let face = water_face(i, geo, foot);
+    if (mat.see_flow.x > 2.5) {
+        return froth_out(i, face);
+    }
+    let sheet = mat.see_flow.x > 1.5;
+    if (face.keep <= 0.002) { discard; }
+    let n = face.n;
     let still = clamp(mat.params.y, 0.02, 1.0);
-    let rough = clamp(sqrt(sqrt(still * still * still * still + 2.0 * rip.lost)), 0.02, 1.0);
+    let rough = clamp(sqrt(sqrt(still * still * still * still + 2.0 * face.lost)), 0.02, 1.0);
 
-    // What lies behind it straight on, and how much water the view crosses to it.
+    // What lies behind it straight on, and how much water the view crosses to it: a sheet's
+    // own thickness.
     let uv0 = i.clip.xy * g.screen.zw;
     let straight = scene_at(uv0);
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
@@ -188,7 +340,7 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     // again on the screen; kept unless what lies there stands in front of the water (a leg out
     // of it) or off the screen.
     let bent = normalize(mix(-v, refract(-v, n, 1.0 / WATER_IOR), shape.x));
-    let reach = screen_of(i.world + bent * min(thick0, WATER_BEND_REACH));
+    let reach = screen_of(i.world + bent * min(thick0, select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet)));
     var uv = uv0;
     var behind = straight;
     if (reach.z > 0.5 && all(reach.xy >= vec2<f32>(0.0)) && all(reach.xy <= vec2<f32>(1.0))) {
@@ -198,7 +350,10 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
             behind = there;
         }
     }
-    let thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
+    var thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
+    if (sheet) {
+        thick = mat.see_flow.z / max(abs(dot(v, geo)), 0.2);
+    }
     let through = exp(-absorb * thick);
 
     // What is behind, blurred by the murk over as many metres as the water it crosses scatters
@@ -213,38 +368,47 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     bg += textureSampleLevel(scene_color, scene_sampler, uv + vec2<f32>(0.5 * o.x, -o.y), 0.0).rgb * 0.15;
 
     // Its edge: where the scene straight behind lies within `contact` under its face (a wall,
-    // a leg, a floor coming out of it), a broken line of scum.
-    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), straight.w > 0.5);
+    // a leg, a floor coming out of it), a broken line of scum; none on a falling sheet. Over
+    // it, its whitewater.
+    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), straight.w > 0.5 && !sheet);
     let edge = 1.0 - smoothstep(0.0, shape.w, max(under, 0.0));
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
-    let cover = SCUM_COVER * edge * (0.4 + 0.6 * broken);
+    let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white);
+    let cover = scum + face.white;
 
     // Its light: the room and sky it mirrors, the sun's and the lamps' glints, and its body
-    // (and the scum) lit by the sky's irradiance, the sun and the lamps.
+    // (and the scum and whitewater) lit by the sky's irradiance, the sun and the lamps.
     let inside = (i.layers & 2u) != 0u;
     let sky = select(1.0, g.sky_params.w, inside);
     let nv = max(dot(n, v), 1e-4);
-    let fv = clear_fresnel(WATER_F0, nv, rough);
+    let fv = clear_fresnel(WATER_F0, nv, rough) * (1.0 - face.white);
     let r = reflect(-v, n);
-    let body = scatter * (vec3<f32>(1.0) - through) * (1.0 - cover) + SCUM * cover;
+    let body = scatter * (vec3<f32>(1.0) - through) * (1.0 - cover) + SCUM * scum + WHITEWATER * face.white;
     let sun = clear_sun(i.world, geo, i.view_z);
     let l = normalize(g.sun_dir.xyz);
     let room = clear_room(i.world, geo, r, inside);
     let falling = mix(sh_irradiance(geo) * sky, room.irr, room.w) / PI + g.sun_color.rgb * max(dot(geo, l), 0.0) * sun / PI;
     let on_screen = water_screen_mirror(i.world, r);
     var lit = mix(clear_mirrored(i.world, r, geo, rough, i.layers, room), on_screen.rgb, on_screen.a) * fv;
-    lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun;
+    lit += clear_glint(n, v, vec3<f32>(WATER_F0), rough) * sun * (1.0 - face.white);
     lit += body * falling * (1.0 - fv);
     lit += local_light_radiance(i.clip.xy, i.view_z, i.world, n, geo, v, vec3<f32>(WATER_F0), body, rough, i.layers);
     lit += mat.emissive.rgb;
 
     // What comes through from behind, already lit, fogged and pre-exposed; the fog in front of
-    // the water lies over the rest.
+    // the water lies over the rest. A sheet's ragged edges let what is drawn already show.
     let passed = through * (1.0 - fv) * (1.0 - cover);
     let fog = fog_lit(i.world, sky);
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
-    return vec4<f32>(min(own * pre_exposure() + bg * passed, vec3<f32>(60000.0)), 1.0);
+    let keep = face.keep;
+    if (sheet && behind.w < 0.5) {
+        // The sky behind a sheet is not in the copy of the scene: what is drawn behind it shows
+        // through instead, unbent, as through glass.
+        let cover = keep * (1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722)));
+        return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * keep, cover);
+    }
+    return vec4<f32>(min(own * pre_exposure() + bg * passed, vec3<f32>(60000.0)) * keep, keep);
 }
 
 fn glass_out(i: VsOut, front: bool, base: vec4<f32>, aa_rough: f32) -> vec4<f32> {

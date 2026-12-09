@@ -76,7 +76,8 @@ pub enum Crossing {
 /// into the side it falls into; thrown `thrown` metres out along `normal` by its foot; as hard
 /// as `strength` (`THINNEST`…1); lit by the sky where `outdoor`. Its crossing, if any, as wide as
 /// `cross_width`; its froth at `lands`, `landing_across` along `across` by `landing_along` along
-/// `normal`. All kept in `room`.
+/// `normal`. All kept in `room`. The water it brings, m³ a second (none known: -1), and the
+/// cell it lands in (`SEA` for the sea), for its spread over the water there (ADR 0055).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sheet {
     pub middle: Vec3,
@@ -94,6 +95,8 @@ pub struct Sheet {
     pub landing_across: f64,
     pub landing_along: f64,
     pub room: Aabb,
+    pub flow: f64,
+    pub lands_in: i32,
 }
 
 /// Air blown out of a cell through an opening as its water reaches the top, or a pocket's as it
@@ -411,11 +414,8 @@ impl PourPlan {
 
         let mut from = head_high.min(top);
         let to = head_low.max(floor_under);
-        let strength = strength(
-            head_high - to,
-            self.flow_of(index, pose),
-            width_of(&opening),
-        );
+        let flow = self.flow_of(index, pose);
+        let strength = strength(head_high - to, flow, width_of(&opening));
         let mut centre = opening.centre;
         let width;
         let mut across;
@@ -494,6 +494,8 @@ impl PourPlan {
             landing_across: width + LANDING_WIDER,
             landing_along: LANDING_LEAST + (LANDING_MOST - LANDING_LEAST) * strength,
             room: self.rooms[index * 2 + if head_first >= head_second { 1 } else { 0 }],
+            flow: if flow < 0.0 { -1.0 } else { flow.abs() },
+            lands_in: side_low,
         };
         if axis == 1 {
             sheet.crossing = Crossing::Deck;
