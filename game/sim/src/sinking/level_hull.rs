@@ -1,18 +1,14 @@
-//! Her hull held level (§5b.1, SH26: heave only): the volume under a level sea at any height,
-//! and the height at which she displaces a given volume. Built once from her sections: each
-//! section's breadth runs straight between the heights of its outline's corners, so the hull's
-//! volume is exact and quadratic between those heights, and inverting it takes one square root
-//! — no search, no Vec3, no sine (D4, R21). The Godot game's NativeLevelHull and native_off are
-//! not here: this is the path they stood in for.
-//!
-//! Ported from the C# `Sinking/LevelHull.cs`.
+//! Her hull held level (heave only): the volume under a level sea at any height, and the height
+//! displacing a given volume. Breadths run straight between outline corners, so the volume is
+//! exactly quadratic there and inverts with one square root, no search.
 
 use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::tilted_box::sort_doubles;
 
-/// Her hull held level (§5b.1, SH26: heave only): the volume under a level sea at any height, and the height at which she displaces a given volume. Built once from her sections: each section's breadth runs straight between the heights of its outline's corners, so the hull's volume is exact and quadratic between those heights, and inverting it takes one square root — no search, no Vec3, no sine (D4, R21). The Godot game's NativeLevelHull and native_off are not here: this is the path they stood in for.
+/// Her hull held level (heave only): the volume under a level sea at any height, and the height
+/// displacing a given volume, exactly quadratic between outline corners.
 #[derive(Clone, Debug)]
 pub struct LevelHull {
     /// Every corner height of every section, ascending; per stretch between two of them, the hull's breadth times length at its foot and how fast that grows per metre up; and the volume under each height.
@@ -132,7 +128,8 @@ impl LevelHull {
         self.areas[index] + (self.growth[index] * (height - self.heights[index]))
     }
 
-    /// Where the sea stands up her once she carries displaced m³ of weight as sea, seconds after it stood at sea: level where her lift is her weight; where no height of the sea holds her, lower by the speed a hull of waterplane plan sinks at whose weight past her lift is dragged through the water broadside (SeaPhysics.SinkDrag of physics), est. (SinkStepper without the attitude stage).
+    /// Where the sea stands up her once she carries `displaced` m³ of weight, `seconds` after it
+    /// stood at `sea`: level where lift meets weight, else sinking at her broadside drag (est.).
     pub fn settled(
         &self,
         sea: f64,

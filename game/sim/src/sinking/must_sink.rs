@@ -1,18 +1,6 @@
-//! Every match's hit sinks her (§5b.1, your answer to Q18): the hit a match plays is chosen
-//! before it starts, all from the sinking stream in a fixed order. Draw a hit — the gash, then
-//! the doors that jam and the openings left open, and after the first hit's, once, the sea's
-//! wave height where the scenario has waves; throw it out at once when the quick check finds
-//! her afloat with dry deck to spare and stable; bake the one that passes — no further than the
-//! scenario's bound (sinks_within) — and draw again while the bake leaves her afloat; at most
-//! quick_redraws thrown out and bakes baked. Then a fixed fallback, drawing nothing: the last
-//! hit made heavier rung by rung — twice as wide and one cell longer each, fore and aft in turn
-//! — until the quick check says she founders, baked once; and last her sure hit, with every
-//! door and porthole shut. This chooses where she is struck and never what happens after: every
-//! draw comes before the accepted bake (D4), so the sinking stays a pure function of (ship,
-//! scenario, seed). An explicit hit bypasses it: baked as given (Given()), in a still sea, it
-//! may leave her afloat.
-//!
-//! Ported from the C# `Sinking/MustSink.cs`.
+//! Every match's hit sinks her: hits drawn from the sinking stream are quick-checked and baked
+//! until one sinks her, then a heavier fallback, then her sure hit. Every draw comes before the
+//! accepted bake, so the sinking stays pure in (ship, scenario, seed). An explicit hit is as given.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -103,7 +91,9 @@ enum Source {
     Out = 4,
 }
 
-/// The must-sink rule's bakes, one after another or side by side (R20). The rule bakes hits in a fixed order: draw a hit; throw it out when the quick check finds her afloat; bake the one that passes, and draw again while the bake leaves her afloat, within quick_redraws and bakes; then the fallback's rungs, the first the quick check founders on baked; then the sure hit, with every door and porthole shut. An explicit hit is baked once, as given. It takes the first of its bakes that is played. How a bake ends never changes what the rule draws, only whether it draws again: so each of its bakes is made before the one before it has ended (Next), as the rule makes it were every bake before it to leave her afloat, run to its end wherever its caller runs it — on a worker, beside the others — and weighed in the rule's order once it is handed back (Baked). Work() runs them one after another, as many of their steps as it is given, so a scene can spread the rule across frames, and Choose() runs it straight through. Every way, the same draws, the same bakes and the same choice, to the bit: a bake is a pure function of its hit, and its bakes share only what none of them changes. The rule itself is asked of one thread at a time.
+/// The must-sink rule's bakes, one after another or side by side: each is started before the
+/// one before it has ended, and weighed in the rule's order once handed back (Baked). Every
+/// way gives the same draws, bakes and choice, to the bit. One thread asks the rule at a time.
 #[derive(Clone, Debug)]
 pub struct Choosing {
     structure: Arc<ShipStructure>,
@@ -114,7 +104,8 @@ pub struct Choosing {
     hull: Arc<LevelHull>,
     motion: Option<Shared<ShipMotion>>,
     source: Source,
-    /// The rule as it stands were every bake made so far to leave her afloat: the hits drawn, those the quick check threw out and those baked; the last drawn and its damage, which the fallback makes heavier and the sure hit takes its moment from; the fallback's rung and the hit it has made of it; whether a rung was baked.
+    /// The rule as it stands were every bake so far to leave her afloat: hits drawn, thrown out
+    /// and baked; the last drawn and its damage; the fallback's rung and hit; whether it baked.
     draws: i32,
     thrown: i32,
     baked: i32,
@@ -622,7 +613,8 @@ impl Way {
     }
 }
 
-/// Every match's hit sinks her (§5b.1, your answer to Q18): the hit a match plays is chosen before it starts, all from the sinking stream in a fixed order. Draw a hit — the gash, then the doors that jam and the openings left open, and after the first hit's, once, the sea's wave height where the scenario has waves; throw it out at once when the quick check finds her afloat with dry deck to spare and stable; bake the one that passes — no further than the scenario's bound (sinks_within) — and draw again while the bake leaves her afloat; at most quick_redraws thrown out and bakes baked. Then a fixed fallback, drawing nothing: the last hit made heavier rung by rung — twice as wide and one cell longer each, fore and aft in turn — until the quick check says she founders, baked once; and last her sure hit, with every door and porthole shut. This chooses where she is struck and never what happens after: every draw comes before the accepted bake (D4), so the sinking stays a pure function of (ship, scenario, seed). An explicit hit bypasses it: baked as given (Given()), in a still sea, it may leave her afloat.
+/// Every match's hit sinks her: hits are drawn, quick-checked and baked until one sinks her,
+/// then a heavier fallback, then her sure hit. Every draw comes before the accepted bake.
 pub struct MustSink;
 
 impl MustSink {
@@ -643,7 +635,7 @@ impl MustSink {
         choosing.choice().expect("a choice")
     }
 
-    /// Whether a match plays a bake that ends some way: she is gone within the cap, or — a coast scenario's wreck — rests on the bottom with part of her dry, where the match goes on until one seat is left (Q21). Afloat — upright, or upside down on air still leaking at the cap — it draws again.
+    /// Whether a match plays a bake that ends some way: she is gone within the cap, or — a coast scenario's wreck — rests on the bottom with part of her dry, where the match goes on until one seat is left. Afloat — upright, or upside down on air still leaking at the cap — it draws again.
     pub fn played(end: sink_timeline::TimelineEnd) -> bool {
         end == TimelineEnd::Gone || end == TimelineEnd::Aground
     }
@@ -664,7 +656,8 @@ impl MustSink {
         choosing.choice().expect("a choice")
     }
 
-    /// The Choice a timeline — baked by the host, with its origin — was baked from, drawn again here from the sinking stream as the host drew it, but never baked or quick-checked: the hits it drew, then the fallback's rungs or the sure hit as the origin says, the doors and openings with them — an explicit hit as given, its bake counted as the origin counts it. Null when the hit drawn is not the one the origin names: a client that cannot draw the host's hit does not play its timeline (D4, D11).
+    /// The Choice a host's timeline was baked from, drawn again from the sinking stream but never
+    /// baked or quick-checked. None when the hit drawn is not the one the origin names.
     pub fn replay(
         structure: &Arc<ShipStructure>,
         scenario: &Arc<SinkScenario>,
@@ -779,8 +772,9 @@ impl MustSink {
         numbers
     }
 
-    /// The quick check (§5b.1), without the bake: whether, with every cell the gash opens flooded to the sea and then each cell that would overflow from those in turn — over the bottom of any opening left open, from a flooded cell or the sea — she founders: no level of the sea holds her, or she floats with less than some spare of dry main deck, or unstable (GM, less what her loose water costs, not above 0). With the attitude stage on she floats trimmed and listed by where that water sits — the trim and list her lift's stiffness (ShipMotion) gives the turn the water puts on her, to first order — and each opening and her deck's corners are judged at that attitude. With the failures stage on (SH31) a shut door, hatch, porthole or window that can fail, and every panel of her watertight walls, passes water once it stands under a share of the least head it leaks or gives way at (SinkFailures), as the physics would let it through. A leak — a limber hole, a hold's side wall — floods its cell over hours where the rest floods in minutes: the water spreads first by every other way, then by the leaks too, and she is judged at every state it passes through — listed toward her gash while the far side waits on its leak, as much as at the end. Only a hit she floats on, stable, with deck to spare at every one of them is ever thrown out: the bake would leave her afloat too.
-    /// C# defaults: motion = null.
+    /// The quick check, without the bake: whether she founders with every cell the gash opens
+    /// flooded, and each cell those overflow into in turn: no sea level holds her, her dry deck
+    /// runs short, or she is unstable, at any state the flooding passes through.
     pub fn founders(
         structure: &Arc<ShipStructure>,
         damage: &Arc<HitDamage>,
@@ -1154,7 +1148,7 @@ impl MustSink {
         upright - (loose / displaced)
     }
 
-    /// A hit one rung heavier (§5b.1): twice its equivalent width, and run on over the next cell along her past one end — forward on an odd rung, aft on an even one, and the other way once that end is at her hit zone's — so that the rungs spread the gash out from where it struck.
+    /// A hit one rung heavier: twice its equivalent width, and run on over the next cell along her past one end — forward on an odd rung, aft on an even one, and the other way once that end is at her hit zone's — so that the rungs spread the gash out from where it struck.
     pub fn heavier(
         hit: &Arc<IcebergHit>,
         structure: &Arc<ShipStructure>,

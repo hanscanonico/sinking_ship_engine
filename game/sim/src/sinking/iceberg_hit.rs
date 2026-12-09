@@ -1,12 +1,6 @@
-//! The iceberg scraping one side of her, once a match (§5b.1): when, which side, where the gash
-//! starts and how far forward it runs, how far under her waterline each end of it is, how wide
-//! it would be as one even slit, and how deep it bites inboard. A match's is drawn from the
-//! sinking stream before anything else is (D4), so it is a pure function of (scenario, seed);
-//! an explicit one — a ship's sure hit, a test's, a tool's HIT= — is data, and says itself
-//! which doors jam and which openings were left open. HitMapper turns either into what it opens
-//! on a ship. Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/IcebergHit.cs`.
+//! The iceberg scraping one side of her, once a match: when, where the gash runs, how deep under
+//! her waterline, how wide and how far it bites. Drawn first from the sinking stream, so a pure
+//! function of (scenario, seed); an explicit hit is data. Ship-local metres.
 
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
@@ -14,7 +8,8 @@ use crate::sinking::hit_bands::HitBands;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// The iceberg scraping one side of her, once a match (§5b.1): when, which side, where the gash starts and how far forward it runs, how far under her waterline each end of it is, how wide it would be as one even slit, and how deep it bites inboard. A match's is drawn from the sinking stream before anything else is (D4), so it is a pure function of (scenario, seed); an explicit one — a ship's sure hit, a test's, a tool's HIT= — is data, and says itself which doors jam and which openings were left open. HitMapper turns either into what it opens on a ship. Ship-local metres (D6).
+/// The iceberg scraping one side of her, once a match: when, where the gash runs, how deep,
+/// how wide and how far it bites. Drawn or explicit (data). Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct IcebergHit {
     /// Seconds after the scenario's start.
@@ -85,7 +80,8 @@ impl IcebergHit {
         }
     }
 
-    /// The value at some bits — WidthBits of them, read as a binary fraction u from the highest — of a scale even in the logarithm from the band's x to its y: x · (y / x)^u. The power is built bit by bit from the ratio's square root, its square root's, and so on, so only ×, ÷ and square roots run and every platform rounds it alike (D4, R21).
+    /// The value at `bits` (a binary fraction u) on a log-even scale over the band: x · (y/x)^u,
+    /// built from repeated square roots so every platform rounds it alike.
     pub fn log_even(band: Vec2, bits: i64) -> f64 {
         let mut value = band.x;
         let mut root = band.y / band.x;

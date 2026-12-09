@@ -1,37 +1,6 @@
-//! The flooding's invariants (§5b.1, #619), checked at every step a WatchedStepper takes: it
-//! reads each step, never moves water, so a bake watched is the bake unwatched, step for step.
-//! Each breach is counted per invariant, with the worst and where it stood, for a test to
-//! assert and a probe to print — a step's once a step begins from where it came to, its own
-//! otherwise counted as tried and not kept (Tried): CONSERVED — each cell's change is what
-//! passed its openings (FloodState.Moved, signed from an opening's first side to its second),
-//! what came over its edges (ShippedWater) and what its pumps lifted out, and her water adds up
-//! to the sea's account, to Tolerance of the cell's capacity (of all of them, for her total);
-//! DOWNHILL — every opening that moved water moved it from the side whose push stood higher at
-//! the step's start: its head, a held pocket's pressure counted (SinkAir.Lift), the sea's for
-//! the sea, water over a hole in a floor standing no lower than the hole — or at its end, its
-//! head then: a step passes water on down a chain, the sweep's heads following and a held
-//! cell's solved for the step's end, so a side the step fills from higher up passes on what
-//! rises over the other within it (PassedOn counts those); and the openings are swept in turn,
-//! so a side that gave more away through others in the step may stand lower than its neighbour
-//! for the ones after (Swept counts those). The breaches of a step a bake took outside
-//! SinkStepper.Advance, cut to land on a level or to keep pace with another piece, are counted
-//! apart (DOWNHILL_CUT); and every breach of either through an opening of a cell held stiff
-//! whose solve together did not close, let go to the sweep (SinkStepper.Release), is counted
-//! again (RELEASED, #632); CAPACITY — no cell holds more than its box and the thin surface over
-//! its ceiling up to the highest push about at the step's start (full_surface), nor less than
-//! nothing; FED — a cell's water rises only where something higher feeds it — an opening from a
-//! side standing over it, at the step's start or its end, as DOWNHILL reads them — or a wave
-//! over its edges; BOYLE — a pocket's air, as the pressure its cells' heads give it (SinkAir)
-//! times the room their water leaves it, at the atmosphere's pressure, falls only by its leak:
-//! it neither gains nor, while all its cells stay trapped, loses more — but a pocket its cells
-//! leave no more room than pocket_least, which SinkAir works out at that room at least and lets
-//! go once under it, the model's floor (Squeezed counts those); one whose air leaks under
-//! pocket_least, which SinkAir counts gone (LetGo); and one whose room grows past pocket_least
-//! from under it, its air read again past what the floor's push left unread (Floored). Only the
-//! steps a stepper takes are checked: a bake's carrying water into the pieces she breaks into
-//! is not a step.
-//!
-//! Ported from the C# `Sinking/FloodWatch.cs`.
+//! The flooding's invariants (conserved, downhill, capacity, fed, Boyle's law for pockets),
+//! checked at every step a WatchedStepper takes. It only reads, so a bake watched is the bake
+//! unwatched, step for step; each breach is counted per invariant, with the worst and where.
 
 #![allow(clippy::needless_range_loop)] // C#'s loops over parallel arrays, kept as written
 
@@ -95,14 +64,9 @@ impl Breach {
     }
 }
 
-/// The flooding's invariants (§5b.1, #619), checked at every step a WatchedStepper takes: it reads each step, never moves water, so a bake watched is the bake unwatched, step for step. Each breach is counted per invariant, with the worst and where it stood, for a test to assert and a probe to print — a step's once a step begins from where it came to, its own otherwise counted as tried and not kept (Tried). See the module's words for each law.
-///
-/// C# keys what it saw of each stepper by the stepper itself and finds the state a step
-/// came to by reference; here a stepper is known by the number the watch gave it (`enlist`,
-/// `SinkStepper::watch_id`) and a state by its value: of the steps since a stepper last
-/// began one, the last that came to a state equal to the one it begins from is the one kept —
-/// equal but for `next_step`, `above` and her bending, which the stepper's Advance and the bake
-/// set on the very object C# watched after its step was watched (`same`).
+/// The flooding's invariants, checked at every step a WatchedStepper takes (see the module).
+/// A stepper is known by the number the watch gave it (`enlist`, `SinkStepper::watch_id`), a
+/// state by its value, `next_step`, `above` and her bending aside (`same`).
 #[derive(Clone, Debug)]
 pub struct FloodWatch {
     /// Whether the step under way is one SinkStepper.Advance chose, and the cells it let go (SinkStepper.Release): WatchedStepper sets both.
@@ -132,7 +96,8 @@ pub struct FloodWatch {
     last_of: IndexMap<i32, FloodState>,
     /// How many steppers it has given a number (Enlist).
     enlisted: i32,
-    /// Of the step begun (Begun): per opening, each side's push at its start — its head, or the sea's, and its pocket's lift; per cell, its ceiling then; the highest push about; per pocket by its first cell, its air before the leak and as its pressure times its room reads it; and what Mark() noted of the cells' water since.
+    /// Of the step begun (Begun): per opening each side's push at its start, per cell its
+    /// ceiling, the highest push about, per pocket its air before the leak, and what Mark() noted.
     push: Vec<f64>,
     lift: Vec<f64>,
     ceilings: Vec<f64>,
@@ -172,7 +137,9 @@ impl FloodWatch {
         self.enlisted - 1
     }
 
-    /// A breach this small, as a share of the cell's capacity (of a pocket's air), is the floats' rounding. A held cell's head is solved only until the step's water on it is out by SinkStepper.SurplusTolerance, a slip the sweep passes on: in a step holding cells, water no more than that tolerance times their number, moved through an opening of a held cell or of one beside it, risen in such a cell or held past its box — on a full cell, whose thin surface is a hundredth of its plan, centimetres of head, more with a pocket's push — is that slip, not judged.
+    /// A breach this small, as a share of the cell's capacity (of a pocket's air), is rounding.
+    /// In a step holding cells, water within SinkStepper.SurplusTolerance per held cell, moved
+    /// by or around a held cell, is the solve's slip, not judged.
     pub const TOLERANCE: f64 = 1e-6;
 
     /// The water an opening may pass, in m³, under which its way is not judged.
@@ -498,7 +465,9 @@ impl FloodWatch {
             .push((next.clone(), breaches));
     }
 
-    /// Judges every opening that moved water in the step to the next state (DOWNHILL), telling where; gives per cell 1 where something higher fed it (FED). A flow is downhill where its side stood over the other at the step's start or end, or where what fed that side in the step — a wave over its edges, shipped, or a flow judged downhill, from as high as its own source — stood over the other: the sweep passes water on down a chain within a step, and a full cell's head is the push it passes on, not a level.
+    /// Judges every opening that moved water in the step (DOWNHILL) and gives per cell 1 where
+    /// something higher fed it (FED). A flow is downhill if its side, or what fed that side in
+    /// the step, stood over the other at the step's start or end.
     fn downhill(
         &mut self,
         stepper: &SinkStepper,
@@ -693,7 +662,8 @@ impl FloodWatch {
         fed
     }
 
-    /// Per cell, the push of the pocket begun that holds it at the next state, its air and its cells' heads as the step left them (SinkAir's push: its air over the room the heads leave it, at no less room than pocket_least, times the atmosphere's pressure); 0 for a cell in none, freed, or in a pocket whose air is under pocket_least.
+    /// Per cell, the push of the pocket begun that holds it at the next state (SinkAir's push);
+    /// 0 for a cell in none, freed, or in a pocket whose air is under pocket_least.
     fn end_pushes(&self, stepper: &SinkStepper, next: &FloodState) -> Vec<f64> {
         let cells = next.water.len();
         let mut found = vec![0.0; cells];
@@ -820,7 +790,8 @@ impl FloodWatch {
         lines
     }
 
-    /// At rest, the last step watched: every cell joined to the sea through openings open and wet — the sea, or a cell standing at it, over the sill — its air free, standing within some metres of the sea. One line: those that do not, the worst first. The stepper is the one that took that step (`last_stepper`), which C# keeps.
+    /// At rest, the last step watched: every cell joined to the sea through wet open openings,
+    /// its air free, within `keep` metres of the sea. One line per cell that is not, worst first.
     pub fn at_rest(&self, stepper: &SinkStepper, keep: f64) -> Vec<String> {
         let mut lines = Vec::new();
         let (Some(state), Some(_)) = (&self.last, self.last_stepper) else {
@@ -947,10 +918,8 @@ impl FloodWatch {
         }
     }
 
-    /// Whether a step came to a state (C#: is the very object), as its every number's bits —
-    /// a NaN the same as itself — but for what is set on it once its step is watched
-    /// (Advance's next_step, the bake's above and next_step, and her bending, which the bake
-    /// measures on it: BakePiece.Follow).
+    /// Whether a step came to a state, as its every number's bits (a NaN the same as itself),
+    /// but for what is set on it once its step is watched: next_step, above and her bending.
     fn same(came_to: &FloodState, state: &FloodState) -> bool {
         fn bits(a: f64, b: f64) -> bool {
             a.to_bits() == b.to_bits()
@@ -1051,7 +1020,8 @@ impl FloodWatch {
         }
     }
 
-    /// Per pocket begun, by its first cell, its air as a state's heads squeeze it, times the room its cells' water leaves it, at the atmosphere's pressure: its free air as Boyle's law reads the push it gives (SinkAir) — over the cells of it that the air given still holds trapped, the air it gives them, or, where not ended, the pocket's air before its leak.
+    /// Per pocket begun, by its first cell, its free air as Boyle's law reads the push a state's
+    /// heads give it (SinkAir), or where not ended, its air before the leak.
     fn pocket_air(
         &self,
         stepper: &SinkStepper,
@@ -1092,7 +1062,8 @@ impl FloodWatch {
         found
     }
 
-    /// Per pocket of a state begun, by its first cell, the free air its push leaves unread: SinkAir works a pocket's push out at no less room than pocket_least, so where its cells' heads leave it less, its air as that push reads it (PocketAir) is less than the air it holds by as much as the room falls short.
+    /// Per pocket of a state begun, by its first cell, the free air its push leaves unread:
+    /// SinkAir works a push out at no less room than pocket_least, so less room hides air.
     fn floor_hides(&self, stepper: &SinkStepper, state: &FloodState) -> Vec<f64> {
         let mut found = vec![0.0; self.pockets.len()];
         let capacity = stepper.capacities();

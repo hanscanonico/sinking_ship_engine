@@ -1,16 +1,13 @@
-//! The physics' constants, the same for every ship (§5b.2): the sea, the air, how much of each
-//! kind of cell water can fill, the step's limits, and the stages of the physics, each switched
-//! on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper
-//! reads them (D13).
-//!
-//! Ported from the C# `Sinking/SeaPhysics.cs`.
+//! The physics' constants, the same for every ship: the sea, the air, how much of each kind of
+//! cell water can fill, the step's limits, and which stages run. The numbers live in
+//! Data/physics/sea.json.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::sinking_loaders::SinkingLoaders;
 use crate::sinking::flood_cell;
 
-/// The physics' constants, the same for every ship (§5b.2): the sea, the air, how much of each kind of cell water can fill, the step's limits, and the stages of the physics, each switched on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper reads them (D13).
+/// The physics' constants, the same for every ship: the sea, the air, how much of each kind of cell water can fill, the step's limits, and the stages of the physics, each switched on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper reads them.
 #[derive(Clone, Debug)]
 pub struct SeaPhysics {
     /// In m/s², kg/m³ and Pa.
@@ -20,7 +17,7 @@ pub struct SeaPhysics {
     pub air_pressure: f64,
     /// The share of the ideal flow a real opening passes.
     pub discharge: f64,
-    /// A cell filled to its ceiling keeps a thin imaginary surface over it, this share of its floor, so the push of the water behind it passes on (§5b.1).
+    /// A cell filled to its ceiling keeps a thin imaginary surface over it, this share of its floor, so the push of the water behind it passes on.
     pub full_surface: f64,
     /// How hard a hull going down broadside is dragged by the water: the drag coefficient of her waterplane, est.
     pub sink_drag: f64,
@@ -54,24 +51,26 @@ pub struct SeaPhysics {
     /// A lurch: the list changing faster than this, in degrees a second, warned at least this many seconds ahead.
     pub lurch_rate_deg: f64,
     pub lurch_warning: f64,
-    /// The timeline keeps a state only where its neighbours, read between, would miss its water or her height in the sea by more than KeepLevel metres, her attitude by more than KeepTurnDeg degrees, or a pocket's pressure by more than KeepAir metres of sea — or whether a cell holds one at all (§5b.4, est.).
+    /// The timeline keeps a state only where its neighbours, read between, would miss its water or her height in the sea by more than KeepLevel metres, her attitude by more than KeepTurnDeg degrees, or a pocket's pressure by more than KeepAir metres of sea — or whether a cell holds one at all (est.).
     pub keep_level: f64,
     pub keep_turn_deg: f64,
     pub keep_air: f64,
-    /// A pocket holding less air than this, in m³ at the atmosphere's pressure, is gone: its cell's water moves as though its air were free (§5b.1, est.).
+    /// A pocket holding less air than this, in m³ at the atmosphere's pressure, is gone: its cell's water moves as though its air were free (est.).
     pub pocket_least: f64,
-    /// Things that give way (§5b.1, est.): a funnel creaks once she stands this share of the way to a limit of its stays, and its fall is warned at least FallWarning seconds ahead; the hull creaks once its bending reaches this share of its strength; a cell's lamps hang this far under its ceiling, in metres, and once its water reaches them its lights are out for good.
+    /// Things that give way (est.): creak shares of a funnel's limit and of her strength, a
+    /// funnel's least fall warning in seconds, and lamps' drop under the ceiling in metres.
     pub creak_share: f64,
     pub fall_warning: f64,
     pub stressed_share: f64,
     pub lamp_drop: f64,
-    /// Breaking (§5b.1, SH33, est.): a weak spot whose bending reaches its strength starts a hinge, and over HingeSeconds the hinge falls to keeping HingeKeeps of that strength; still overloaded then, the pieces part there. Never more than MostPieces, none shorter than ShortestPiece of her length. Each piece's decks are torn back Tear metres from the cut, past which nothing stands.
+    /// Breaking (est.): a hinge keeps HingeKeeps of the strength after HingeSeconds; at most
+    /// MostPieces pieces, none shorter than ShortestPiece of her length; decks torn Tear metres.
     pub hinge_keeps: f64,
     pub hinge_seconds: f64,
     pub most_pieces: i32,
     pub shortest_piece: f64,
     pub tear: f64,
-    /// The stages of the physics (§5b.3), each off until its milestone switches it on: bending is measured and reported from SH31, and breaks the hull at its weak spots once breaking is on (SH33).
+    /// The stages of the physics, each off until its milestone switches it on: bending is measured and reported, and breaks the hull at its weak spots once breaking is on.
     pub flooding: bool,
     pub attitude: bool,
     pub air: bool,

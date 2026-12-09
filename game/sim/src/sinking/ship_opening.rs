@@ -1,13 +1,11 @@
-//! A way water or air gets from one cell to another, or to the sea or the sky (§5b.1): a
-//! doorway, a watertight door, a porthole, a window, a stairwell, a hatch, the gap over a low
-//! wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis.
-//! Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/ShipOpening.cs`.
+//! A way water or air gets from one cell to another, or to the sea or the sky: a doorway, a
+//! door, a porthole, a window, a stairwell, a hatch, a gap, a leak. A rectangle in ship space,
+//! flat across one axis. Ship-local metres.
 
 use crate::vec3::Vec3;
 
-/// Open joins two cells of one space with nothing between them: the hold and the space under the forecastle over it. Gash is the iceberg's, to the sea: never in a ship's data, made by HitMapper for the cells a hit crosses. Panel is a watertight wall's where it parts two cells: never in a ship's data either, made by SinkFailures from her walls, shut until it leaks or gives way (SH31). Torn is a broken hull's cut face, to the sea: made by PieceStructure for each cell the cut opens (SH33).
+/// Open joins two cells of one space. Gash (HitMapper), Panel (SinkFailures) and Torn
+/// (PieceStructure) are never in a ship's data: they are made from the hit, walls and breaks.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum OpeningKind {
     #[default]
@@ -77,7 +75,7 @@ impl OpeningStart {
     }
 }
 
-/// A way water or air gets from one cell to another, or to the sea or the sky (§5b.1): a doorway, a watertight door, a porthole, a window, a stairwell, a hatch, the gap over a low wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis. Ship-local metres (D6).
+/// A way water or air gets from one cell to another, or to the sea or the sky: a doorway, a watertight door, a porthole, a window, a stairwell, a hatch, the gap over a low wall, the gaps in a floor, a small leak. A rectangle in ship space, flat across one axis. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct ShipOpening {
     pub name: String,
@@ -95,7 +93,7 @@ pub struct ShipOpening {
     /// Whether the ship shuts it at the hit, and the seconds that takes.
     pub shuts_at_hit: bool,
     pub shut_time: f64,
-    /// Heads of water across it, in metres, at which, shut, it starts to leak and gives way; 0 for never (SinkFailures, SH31).
+    /// Heads of water across it, in metres, at which, shut, it starts to leak and gives way; 0 for never (SinkFailures).
     pub leak_head: f64,
     pub collapse_head: f64,
     /// What it passes, in m², once it leaks.

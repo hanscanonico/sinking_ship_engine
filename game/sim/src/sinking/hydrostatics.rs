@@ -1,11 +1,6 @@
-//! How a hull floats when nothing moves (§5b.1): a section or a box cut by the sea's plane at
-//! any attitude — the volume under it, its centre and its waterplane — the height of the sea at
-//! which she displaces a given volume, and the attitude at which her lift stands straight over
-//! her weight. The sea is a plane in ship space, so a hull on her side or upside down is cut as
-//! one upright. A section stands for its whole length at its middle (the strip method). Only +,
-//! −, ×, ÷ and square roots on 64-bit floats run here — no Vec3, no sine or cosine (D4, R21).
-//!
-//! Ported from the C# `Sinking/Hydrostatics.cs`.
+//! How a hull floats when nothing moves: a section or box cut by the sea's plane at any
+//! attitude (volume, centre, waterplane), the sea height for a displacement, and the attitude
+//! of balance. Only +, −, ×, ÷ and √ on f64 run here: no sine or cosine.
 
 use crate::sim_math::SimMath;
 use crate::sinking::hull_section::HullSection;
@@ -91,7 +86,8 @@ impl Cut {
     }
 }
 
-/// How a hull floats when nothing moves (§5b.1): a section or a box cut by the sea's plane at any attitude — the volume under it, its centre and its waterplane — the height of the sea at which she displaces a given volume, and the attitude at which her lift stands straight over her weight. The sea is a plane in ship space, so a hull on her side or upside down is cut as one upright. A section stands for its whole length at its middle (the strip method). Only +, −, ×, ÷ and square roots on 64-bit floats run here — no Vec3, no sine or cosine (D4, R21).
+/// How a hull floats when nothing moves: sections and boxes cut by the sea's plane at any
+/// attitude, the sea height for a displacement, and the attitude of balance (strip method).
 pub struct Hydrostatics;
 
 impl Hydrostatics {
