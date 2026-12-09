@@ -46,6 +46,9 @@ fn sim() -> MatchSim {
     let mut sinking = sinking::scenario("titanic_open_sea");
     sinking.hit = None;
     sinking.explicit_hit = None;
+    // Unstruck she has no keyframes and a lone seat outlasts her at tick 1 (ADR 0056), where
+    // C#'s battle royale played on: held level, as the calm fixture is.
+    sinking.keyframes = sims::calm().keyframes;
     let mut config = sims::config(1, Some(sinking), 1, Some(layout().clone()));
     config.countdown_ticks = 0;
     MatchSim::create(&std::sync::Arc::new(config))
