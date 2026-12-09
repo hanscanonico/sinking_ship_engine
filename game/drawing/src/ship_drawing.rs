@@ -88,45 +88,67 @@ fn has_cells(layout: &ShipLayout) -> bool {
         .is_some_and(|structure| structure.sections.len() >= 2)
 }
 
+/// What of her a body draws: what is drawn apart, or modelled (boats, vents) or furnished, is
+/// left out of it.
+#[derive(Clone, Copy)]
+pub struct BodyScope<'a> {
+    /// What is drawn apart of her (a piece's), left out.
+    pub apart: Option<&'a DrawnApart>,
+    /// Her stairs and their flights' side rails drawn by the body (false: the kit's models).
+    pub stairs: bool,
+    /// Her boats left to their models.
+    pub boats: bool,
+    /// Her vents left to their models.
+    pub vents: bool,
+    /// The blockers furnished by models, left out.
+    pub furnished: Option<&'a HashSet<usize>>,
+}
+
+impl BodyScope<'static> {
+    /// No kit of models: stairs, boats and vents as boxes, nothing apart or furnished.
+    pub const NO_KIT: BodyScope<'static> = BodyScope {
+        apart: None,
+        stairs: true,
+        boats: false,
+        vents: false,
+        furnished: None,
+    };
+}
+
 /// Her body but her railings into a builder and its indoor builder (faces looking into a cell,
-/// kept from the sea, ADR 0004); a ship with no structure is all open. What is drawn apart, or
-/// modelled (stairs, boats, vents) or furnished, is left out; given a run, only that run.
-#[allow(clippy::too_many_arguments)]
+/// kept from the sea, ADR 0004); a ship with no structure is all open. Only what `scope` says
+/// is drawn; given a run, only that run.
 pub fn body(
     layout: &Arc<ShipLayout>,
     open: &mut MeshBuilder,
-    apart: Option<&DrawnApart>,
-    stairs: bool,
-    boats: bool,
-    vents: bool,
-    furnished: Option<&HashSet<usize>>,
+    scope: BodyScope,
     took: Option<&mut dyn FnMut(&str)>,
     run: Option<&BodyRun>,
     frame: Option<&BodyFrame>,
     sorting: Option<&mut Sorting>,
 ) {
     open.keeping_modes(|open| {
-        body_sorted(
-            layout, open, apart, stairs, boats, vents, furnished, took, run, frame, sorting,
-        );
+        body_sorted(layout, open, scope, took, run, frame, sorting);
     });
 }
 
 /// `body`, the modes it sorts and fits her faces by left set on the builder.
-#[allow(clippy::too_many_arguments)]
 fn body_sorted(
     layout: &Arc<ShipLayout>,
     open: &mut MeshBuilder,
-    apart: Option<&DrawnApart>,
-    stairs: bool,
-    boats: bool,
-    vents: bool,
-    furnished: Option<&HashSet<usize>>,
+    scope: BodyScope,
     mut took: Option<&mut dyn FnMut(&str)>,
     run: Option<&BodyRun>,
     frame: Option<&BodyFrame>,
     sorting: Option<&mut Sorting>,
 ) {
+    let BodyScope {
+        apart,
+        stairs,
+        boats,
+        vents,
+        furnished,
+    } = scope;
     let whole = BodyRun::whole();
     let run = run.unwrap_or(&whole);
     let made_frame;
@@ -175,8 +197,7 @@ fn body_sorted(
                 &mut linings.lock().expect("linings"),
                 cells,
                 apart,
-                run.beams_from,
-                run.beams_to,
+                run.beams_from..run.beams_to,
                 Some(neighbourhood),
                 None,
             );
@@ -193,8 +214,7 @@ fn body_sorted(
                 cells,
                 indoors.as_deref().map(|f| f as &dyn Fn(Vec3) -> bool),
                 apart,
-                run.cornices_from,
-                run.cornices_to,
+                run.cornices_from..run.cornices_to,
                 Some(neighbourhood),
             );
             cornices::draw(mesh, &runs);
@@ -230,10 +250,12 @@ fn body_sorted(
                 mesh,
                 layout,
                 blocker,
-                paint(ShipPaint::Tread),
-                paint(ShipPaint::Tread),
-                paint(ShipPaint::House),
-                paint(ShipPaint::Deck),
+                house_trim::TrimPaints {
+                    coaming: paint(ShipPaint::Tread),
+                    capping: paint(ShipPaint::Tread),
+                    plating: paint(ShipPaint::House),
+                    roofing: paint(ShipPaint::Deck),
+                },
                 lights,
             );
         }
@@ -291,7 +313,7 @@ fn body_sorted(
 /// furnished), into one builder whose `indoor` builder holds the faces looking into her (ADR
 /// 0004). Shared out in runs (BodyRun) by the spreader given.
 pub fn body_builder(layout: &Arc<ShipLayout>, spread: crate::bodywork::Spread) -> MeshBuilder {
-    crate::bodywork::Bodywork::of(layout, None, true, false, false, None, None, spread).builder()
+    crate::bodywork::Bodywork::of(layout, BodyScope::NO_KIT, None, spread).builder()
 }
 
 /// A deck: a plank top over a painted underside, DECK_THICKNESS deep under its height.
@@ -1017,23 +1039,38 @@ pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railin
     }
 }
 
-/// Her loose props aboard and in nobody's hands where both snapshots have them: those the kit
-/// models (`modelled`) handed to `model` (index, place, whether indoors), the rest boxes,
-/// unturned. Her lifebuoys are LooseView's. Given `on`, only those it is true of.
-#[allow(clippy::too_many_arguments)]
+/// Her props `alpha` on from one snapshot's states to the next's.
+#[derive(Clone, Copy)]
+pub struct PropsBetween<'s> {
+    pub then: &'s [PropState],
+    pub now: &'s [PropState],
+    pub alpha: f32,
+}
+
+/// What the kit models of her props (`modelled`), and what takes them (index, place, whether
+/// indoors).
+pub type PropModels<'k> = (
+    &'k dyn Fn(&ShipProp) -> bool,
+    &'k mut dyn FnMut(usize, SimVec3, bool),
+);
+
+/// Her loose props aboard and in nobody's hands where both snapshots have them, of those in
+/// `range`: those the kit models handed to it, the rest boxes, unturned. Her lifebuoys are
+/// LooseView's. Given `on`, only those it is true of.
 pub fn props(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
-    then: &[PropState],
-    now: &[PropState],
-    alpha: f32,
+    between: PropsBetween,
     on: Option<&dyn Fn(SimVec3) -> bool>,
-    from: usize,
-    to: usize,
-    modelled: Option<&dyn Fn(&ShipProp) -> bool>,
-    model: Option<&mut dyn FnMut(usize, SimVec3, bool)>,
+    range: std::ops::Range<usize>,
+    models: Option<PropModels>,
 ) {
-    let mut model = model;
+    let PropsBetween { then, now, alpha } = between;
+    let (from, to) = (range.start, range.end);
+    let (modelled, mut model) = match models {
+        Some((modelled, model)) => (Some(modelled), Some(model)),
+        None => (None, None),
+    };
     let last = to.min(now.len()).min(layout.props.len());
     for index in from..last {
         let prop = &layout.props[index];
@@ -1150,7 +1187,7 @@ fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
         // Unity's Cross(head - foot, up), in mirrored axes: a cross product changes sign.
         let facing = Vec3::Y.cross(head - foot);
         let steel = self::paint(ShipPaint::Steel);
-        mesh.sheet(steel, steel, foot, head, head + drop, foot + drop, facing);
+        mesh.sheet(steel, steel, [foot, head, head + drop, foot + drop], facing);
     }
 }
 

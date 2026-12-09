@@ -11,6 +11,14 @@ use crate::geom::{Color, Rect};
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct ImageId(pub u32);
 
+/// A box turned in the plane (physical pixels): its centre, its unit x axis and its half size.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct TurnedBox {
+    pub center: Vec2,
+    pub axis: Vec2,
+    pub half: Vec2,
+}
+
 pub const MODE_SHAPE: u32 = 0;
 pub const MODE_GLYPH: u32 = 1;
 pub const MODE_IMAGE: u32 = 2;
@@ -207,19 +215,17 @@ impl Painter {
             || c[3] <= c[1]
     }
 
-    /// A rounded box (physical pixels): centre, unit x axis, half size, radius, border
-    /// width (0 fills). The quad is grown by [`AA`] for the soft edge.
-    #[allow(clippy::too_many_arguments)]
+    /// A rounded box (physical pixels): where it is, its corners' radius, its border's width
+    /// (0 fills). The quad is grown by [`AA`] for the soft edge.
     pub fn shape(
         &mut self,
-        center: Vec2,
-        axis: Vec2,
-        half: Vec2,
+        at: TurnedBox,
         radius: f32,
         border: f32,
         color: Color,
         image: Option<(ImageId, [f32; 4])>,
     ) {
+        let TurnedBox { center, axis, half } = at;
         if color.is_transparent() || half.x <= 0.0 || half.y <= 0.0 {
             return;
         }
@@ -342,30 +348,56 @@ mod tests {
         let red = Color::rgb(255, 0, 0);
         let c = Vec2::splat(10.0);
         let (x, h) = (Vec2::X, Vec2::splat(5.0));
-        p.shape(c, x, h, 0.0, 0.0, red, None);
         p.shape(
-            c,
-            x,
-            h,
+            TurnedBox {
+                center: c,
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            red,
+            None,
+        );
+        p.shape(
+            TurnedBox {
+                center: c,
+                axis: x,
+                half: h,
+            },
             0.0,
             0.0,
             red,
             Some((ImageId(1), [0.0, 0.0, 1.0, 1.0])),
         );
-        p.shape(c, x, h, 0.0, 0.0, red, None);
         p.shape(
-            c,
-            x,
-            h,
+            TurnedBox {
+                center: c,
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            red,
+            None,
+        );
+        p.shape(
+            TurnedBox {
+                center: c,
+                axis: x,
+                half: h,
+            },
             0.0,
             0.0,
             red,
             Some((ImageId(2), [0.0, 0.0, 1.0, 1.0])),
         );
         p.shape(
-            c,
-            x,
-            h,
+            TurnedBox {
+                center: c,
+                axis: x,
+                half: h,
+            },
             0.0,
             0.0,
             red,
@@ -393,13 +425,53 @@ mod tests {
         let mut p = Painter::new([100, 100]);
         let (x, h) = (Vec2::X, Vec2::splat(5.0));
         p.set_layer(5);
-        p.shape(Vec2::splat(1.0), x, h, 0.0, 0.0, Color::rgb(5, 0, 0), None);
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(1.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::rgb(5, 0, 0),
+            None,
+        );
         p.set_layer(-1);
-        p.shape(Vec2::splat(2.0), x, h, 0.0, 0.0, Color::rgb(1, 0, 0), None);
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(2.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::rgb(1, 0, 0),
+            None,
+        );
         p.set_layer(5);
-        p.shape(Vec2::splat(3.0), x, h, 0.0, 0.0, Color::rgb(6, 0, 0), None);
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(3.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::rgb(6, 0, 0),
+            None,
+        );
         p.set_layer(0);
-        p.shape(Vec2::splat(4.0), x, h, 0.0, 0.0, Color::rgb(2, 0, 0), None);
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(4.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::rgb(2, 0, 0),
+            None,
+        );
         let list = p.finish();
         let reds: Vec<u8> = list
             .vertices
@@ -418,8 +490,28 @@ mod tests {
         let mut p = Painter::new([100, 100]);
         p.clip = [0.0, 0.0, 50.0, 50.0];
         let (x, h) = (Vec2::X, Vec2::splat(5.0));
-        p.shape(Vec2::splat(80.0), x, h, 0.0, 0.0, Color::WHITE, None);
-        p.shape(Vec2::splat(52.0), x, h, 0.0, 0.0, Color::WHITE, None);
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(80.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::WHITE,
+            None,
+        );
+        p.shape(
+            TurnedBox {
+                center: Vec2::splat(52.0),
+                axis: x,
+                half: h,
+            },
+            0.0,
+            0.0,
+            Color::WHITE,
+            None,
+        );
         p.glyph(Rect::new(60.0, 0.0, 5.0, 5.0), [0.0; 4], Color::WHITE);
         let list = p.finish();
         assert_eq!(list.quads(), 1);

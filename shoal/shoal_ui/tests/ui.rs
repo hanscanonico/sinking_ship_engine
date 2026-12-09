@@ -328,7 +328,7 @@ fn a_slider_follows_the_drag_and_steps_with_keys() {
     let mut v = 0.5f32;
     let frame = |ctx: &mut UiContext, v: &mut f32, input: Input| {
         let mut ui = ctx.begin([400, 300], 1.0, input);
-        let r = ui.slider("vol", rect, v, 0.0, 1.0, 0.0, &style);
+        let r = ui.slider("vol", rect, v, 0.0..=1.0, 0.0, &style);
         ui.finish();
         r
     };
@@ -352,7 +352,7 @@ fn a_slider_follows_the_drag_and_steps_with_keys() {
     assert!((v - 0.95).abs() < 1e-5, "{v}");
     let mut stepped = 3.0f32;
     let mut ui = ctx.begin([400, 300], 1.0, nav(RIGHT));
-    ui.slider("vol", rect, &mut stepped, 0.0, 10.0, 2.0, &style);
+    ui.slider("vol", rect, &mut stepped, 0.0..=10.0, 2.0, &style);
     ui.finish();
     assert_eq!(stepped, 6.0);
 }

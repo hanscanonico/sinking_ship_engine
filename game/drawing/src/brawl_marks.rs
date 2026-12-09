@@ -13,6 +13,16 @@ use sim::surfaces::Surfaces;
 use sim::vec3::Vec3;
 use std::f64::consts::PI;
 
+/// Where a seat stands as drawn: the piece and frame it stands in, its feet in ship space and
+/// its facing.
+#[derive(Clone, Copy, Debug)]
+pub struct Standing {
+    pub piece: i32,
+    pub up: i32,
+    pub feet: Vec3,
+    pub facing: f64,
+}
+
 /// How far the scuffs reach from the middle of the feet at most, in metres, and as shares of
 /// that: where the smudge starts, its darkest ring, and its far edge.
 pub const SCUFF_REACH: f64 = 0.8;
@@ -127,22 +137,24 @@ impl BrawlMarks {
         self.decals[seat]
     }
 
-    /// A seat's mark as the snapshots have its body drawn: its entry now, the piece and frame
-    /// it stands in, its feet in ship space and its facing as drawn, and whether its eyes are
-    /// the view's; the whole ship's surfaces, and her pose now. Whether it is shown.
-    #[allow(clippy::too_many_arguments)]
+    /// A seat's mark as the snapshots have its body drawn: its entry now, where it stands, and
+    /// whether its eyes are the view's; the whole ship's surfaces, and her pose now. Whether it
+    /// is shown.
     pub fn show(
         &mut self,
         seat: i32,
         entry: &Braced,
-        piece: i32,
-        up: i32,
-        feet: Vec3,
-        facing: f64,
+        standing: Standing,
         eyes: bool,
         surfaces: &Surfaces,
         pose: &ShipPose,
     ) -> bool {
+        let Standing {
+            piece,
+            up,
+            feet,
+            facing,
+        } = standing;
         if seat < 0 || seat as usize >= self.shown.len() {
             return false;
         }

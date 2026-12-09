@@ -11,7 +11,7 @@ use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
 use crate::survey::Survey;
-use crate::wall_dresser::{Pane, WallDresser, BESIDE, BODY_REACH, GLASS_CLEAR};
+use crate::wall_dresser::{Pane, WallDresser, WallPart, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -364,28 +364,32 @@ impl Publics<'_> {
             }
             for along in bays(&posts) {
                 self.wall_part(
-                    SCONCE,
+                    WallPart {
+                        part: SCONCE,
+                        height: SCONCE_HEIGHT,
+                        half: SCONCE_HALF,
+                        low: SCONCE_HEIGHT - 0.12,
+                        high: SCONCE_HEIGHT + 0.17,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     along,
-                    SCONCE_HEIGHT,
-                    SCONCE_HALF,
-                    SCONCE_HEIGHT - 0.12,
-                    SCONCE_HEIGHT + 0.17,
                     glass,
-                    GVec3::ONE,
                 );
             }
             if wall.length() >= SIDEBOARD_RUN && !self.outdoors_beyond(wall) {
                 self.wall_part(
-                    SIDEBOARD,
+                    WallPart {
+                        part: SIDEBOARD,
+                        height: 0.0,
+                        half: SIDEBOARD_HALF,
+                        low: 0.0,
+                        high: SIDEBOARD_TOP,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     wall.middle(),
-                    0.0,
-                    SIDEBOARD_HALF,
-                    0.0,
-                    SIDEBOARD_TOP,
                     glass,
-                    GVec3::ONE,
                 );
             }
         }
@@ -418,28 +422,32 @@ impl Publics<'_> {
         }
         if let Some(nearest) = nearest {
             self.wall_part(
-                HATCH,
+                WallPart {
+                    part: HATCH,
+                    height: HATCH_HEIGHT,
+                    half: HATCH_HALF,
+                    low: HATCH_HEIGHT - 0.5,
+                    high: HATCH_HEIGHT + 0.47,
+                    scale: GVec3::ONE,
+                },
                 &nearest,
                 bay_by_middle(&nearest),
-                HATCH_HEIGHT,
-                HATCH_HALF,
-                HATCH_HEIGHT - 0.5,
-                HATCH_HEIGHT + 0.47,
                 glass,
-                GVec3::ONE,
             );
         }
         if let Some(forward) = forward {
             self.wall_part(
-                CLOCK,
+                WallPart {
+                    part: CLOCK,
+                    height: 2.05,
+                    half: CLOCK_RADIUS,
+                    low: 1.85,
+                    high: 2.25,
+                    scale: GVec3::ONE,
+                },
                 &forward,
                 bay_by_middle(&forward),
-                2.05,
-                CLOCK_RADIUS,
-                1.85,
-                2.25,
                 glass,
-                GVec3::ONE,
             );
         }
         if let Some(side) = side {
@@ -472,15 +480,17 @@ impl Publics<'_> {
                         for pair in posts.windows(2) {
                             if pair[1] - pair[0] <= PILASTER_PITCH * 1.01 {
                                 self.wall_part(
-                                    PICTURE,
+                                    WallPart {
+                                        part: PICTURE,
+                                        height: PICTURE_HEIGHT,
+                                        half: 0.3,
+                                        low: 1.2,
+                                        high: 1.7,
+                                        scale: GVec3::splat(PICTURE_SCALE),
+                                    },
                                     wall,
                                     (pair[0] + pair[1]) * 0.5,
-                                    PICTURE_HEIGHT,
-                                    0.3,
-                                    1.2,
-                                    1.7,
                                     glass,
-                                    GVec3::splat(PICTURE_SCALE),
                                 );
                             }
                         }
@@ -493,15 +503,17 @@ impl Publics<'_> {
                     let mut mirrors = Vec::new();
                     for along in spots(wall, MIRROR_PITCH, MIRROR_HALF + 0.04, 0.3) {
                         if self.wall_part(
-                            MIRROR,
+                            WallPart {
+                                part: MIRROR,
+                                height: MIRROR_HEIGHT,
+                                half: MIRROR_HALF,
+                                low: 0.85,
+                                high: MIRROR_TOP,
+                                scale: GVec3::ONE,
+                            },
                             wall,
                             along,
-                            MIRROR_HEIGHT,
-                            MIRROR_HALF,
-                            0.85,
-                            MIRROR_TOP,
                             glass,
-                            GVec3::ONE,
                         ) {
                             mirrors.push(along);
                         }
@@ -521,15 +533,17 @@ impl Publics<'_> {
                     }
                     if wall.side == 3 {
                         self.wall_part(
-                            MIRROR,
+                            WallPart {
+                                part: MIRROR,
+                                height: MIRROR_HEIGHT,
+                                half: MIRROR_HALF,
+                                low: 0.85,
+                                high: MIRROR_TOP,
+                                scale: GVec3::ONE,
+                            },
                             wall,
                             wall.middle(),
-                            MIRROR_HEIGHT,
-                            MIRROR_HALF,
-                            0.85,
-                            MIRROR_TOP,
                             glass,
-                            GVec3::ONE,
                         );
                     }
                 }
@@ -557,15 +571,17 @@ impl Publics<'_> {
         for wall in &inside {
             if Some(*wall) == longest
                 && self.wall_part(
-                    CLOCK,
+                    WallPart {
+                        part: CLOCK,
+                        height: 1.6,
+                        half: CLOCK_RADIUS,
+                        low: 1.4,
+                        high: 1.8,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     wall.middle(),
-                    1.6,
-                    CLOCK_RADIUS,
-                    1.4,
-                    1.8,
                     glass,
-                    GVec3::ONE,
                 )
             {
                 self.bookcases(wall, wall.from + 0.2, wall.middle() - 0.4, glass);
@@ -590,26 +606,30 @@ impl Publics<'_> {
         'walls: for (at, wall) in clear.iter().enumerate() {
             for along in spots(wall, 1.6, 0.6, 1.2) {
                 if self.wall_part(
-                    NOTICES,
+                    WallPart {
+                        part: NOTICES,
+                        height: NOTICES_HEIGHT,
+                        half: NOTICES_HALF,
+                        low: 1.15,
+                        high: 1.75,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     along,
-                    NOTICES_HEIGHT,
-                    NOTICES_HALF,
-                    1.15,
-                    1.75,
                     glass,
-                    GVec3::ONE,
                 ) {
                     self.wall_part(
-                        CLOCK,
+                        WallPart {
+                            part: CLOCK,
+                            height: 2.05,
+                            half: CLOCK_RADIUS,
+                            low: 1.85,
+                            high: 2.25,
+                            scale: GVec3::ONE,
+                        },
                         wall,
                         along,
-                        2.05,
-                        CLOCK_RADIUS,
-                        1.85,
-                        2.25,
                         glass,
-                        GVec3::ONE,
                     );
                     boarded = Some(at);
                     break 'walls;
@@ -633,15 +653,17 @@ impl Publics<'_> {
             if wall.length() >= 2.0
                 && self.head_over(wall, wall.middle()) >= PANEL_TOP + 0.02
                 && self.wall_part(
-                    CLOCK_PANEL,
+                    WallPart {
+                        part: CLOCK_PANEL,
+                        height: 0.0,
+                        half: PANEL_HALF,
+                        low: 0.0,
+                        high: PANEL_TOP,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     wall.middle(),
-                    0.0,
-                    PANEL_HALF,
-                    0.0,
-                    PANEL_TOP,
                     glass,
-                    GVec3::ONE,
                 )
             {
                 return;
@@ -797,15 +819,17 @@ impl Publics<'_> {
             let middle = a + width * (bay as f64 + 0.5);
             if self.head_over(wall, middle) >= BOOKCASE_TOP + 0.02 {
                 self.wall_part(
-                    BOOKCASE,
+                    WallPart {
+                        part: BOOKCASE,
+                        height: 0.0,
+                        half: width * 0.5,
+                        low: 0.0,
+                        high: BOOKCASE_TOP,
+                        scale: GVec3::new((width / BAY_WIDTH) as f32, 1.0, 1.0),
+                    },
                     wall,
                     middle,
-                    0.0,
-                    width * 0.5,
-                    0.0,
-                    BOOKCASE_TOP,
                     glass,
-                    GVec3::new((width / BAY_WIDTH) as f32, 1.0, 1.0),
                 );
             }
         }
@@ -816,15 +840,17 @@ impl Publics<'_> {
         for along in spots(wall, pitch, SCONCE_HALF, 0.25) {
             if !beside.iter().any(|&other| (other - along).abs() < keep) {
                 self.wall_part(
-                    SCONCE,
+                    WallPart {
+                        part: SCONCE,
+                        height: SCONCE_HEIGHT,
+                        half: SCONCE_HALF,
+                        low: SCONCE_HEIGHT - 0.12,
+                        high: SCONCE_HEIGHT + 0.17,
+                        scale: GVec3::ONE,
+                    },
                     wall,
                     along,
-                    SCONCE_HEIGHT,
-                    SCONCE_HALF,
-                    SCONCE_HEIGHT - 0.12,
-                    SCONCE_HEIGHT + 0.17,
                     glass,
-                    GVec3::ONE,
                 );
             }
         }
@@ -838,10 +864,8 @@ impl Publics<'_> {
             || head < HEADROOM + CAPITAL_HEIGHT
             || !self.clear(
                 wall,
-                along - PILASTER_HALF,
-                along + PILASTER_HALF,
-                0.0,
-                head - 0.05,
+                along - PILASTER_HALF..along + PILASTER_HALF,
+                0.0..head - 0.05,
                 glass,
                 GLASS_CLEAR,
             )

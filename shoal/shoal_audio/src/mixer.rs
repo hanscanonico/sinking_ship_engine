@@ -856,8 +856,7 @@ impl Mixer {
                     &mut v.pos,
                     step,
                     &mut self.block[..n * 2],
-                    start,
-                    end,
+                    Ramp::new(start, end, n),
                     a,
                     &mut v.filter,
                 )
@@ -892,20 +891,17 @@ fn skip(frames: usize, pos: &mut f64, step: f64, looping: bool, n: usize) -> boo
     true
 }
 
-/// Adds a voice into interleaved stereo `out`, its gains ramping from `start` to `end`,
+/// Adds a voice into interleaved stereo `out`, its gains ramping over it as `ramp` says,
 /// through a one-pole low-pass of coefficient `a`. False once it has played out.
-#[allow(clippy::too_many_arguments)]
 fn mix(
     src: &Source,
     pos: &mut f64,
     step: f64,
     out: &mut [f32],
-    start: [f32; 2],
-    end: [f32; 2],
+    ramp: Ramp,
     a: f32,
     filter: &mut [f32; 2],
 ) -> bool {
-    let ramp = Ramp::new(start, end, out.len() / 2);
     // An open filter (a = 1) is skipped outright, which unchains the frames from each other.
     match (src.channels, src.downmix, a < 1.0) {
         (1, _, true) => run::<Mono, true>(src, pos, step, out, ramp, a, filter),
@@ -948,9 +944,9 @@ impl Ramp {
 }
 
 /// How one frame of a clip is read, filtered and added.
-#[allow(clippy::too_many_arguments)]
 trait Layout {
     /// Reads frame `i` blended toward frame `j` by `t`, filters it and adds it to `frame`.
+    #[allow(clippy::too_many_arguments)] // the mixer's per-sample step, inlined: no struct between
     fn add<const F: bool>(
         data: &[f32],
         i: usize,

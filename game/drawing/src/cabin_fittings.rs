@@ -47,6 +47,47 @@ pub const RACK_TOP: f64 = 2.27;
 pub const PICTURE_HALF: f64 = 0.15;
 pub(crate) const PICTURE_HEIGHT: f64 = 1.45;
 
+/// A part laid flat on a wall: how far it reaches before and after its pivot along the wall,
+/// and up to what height over the floor.
+#[derive(Clone, Copy)]
+struct Flat {
+    part: &'static str,
+    before: f64,
+    after: f64,
+    top: f64,
+}
+
+const WASHSTAND_FLAT: Flat = Flat {
+    part: WASHSTAND,
+    before: WASH_LEFT,
+    after: WASH_RIGHT,
+    top: 1.8,
+};
+const LOCKER_FLAT: Flat = Flat {
+    part: LOCKER,
+    before: LOCKER_HALF,
+    after: LOCKER_HALF,
+    top: 1.9,
+};
+const COAT_FLAT: Flat = Flat {
+    part: COAT,
+    before: COAT_HALF,
+    after: COAT_HALF,
+    top: 1.8,
+};
+const PICTURE_FLAT: Flat = Flat {
+    part: PICTURE,
+    before: PICTURE_HALF,
+    after: PICTURE_HALF,
+    top: PICTURE_HEIGHT + 0.12,
+};
+const FOLDED_FLAT: Flat = Flat {
+    part: FOLDED,
+    before: BERTH_LENGTH * 0.5,
+    after: BERTH_LENGTH * 0.5,
+    top: 1.7,
+};
+
 /// The curtains as made: their inner edges this far either side of their middle, their rod this
 /// far over it and their hems this far under; how far past a window's glass its frame reaches.
 pub(crate) const CURTAIN_INNER: f64 = 0.2;
@@ -343,7 +384,7 @@ impl Cabins<'_> {
             WASH_RIGHT,
             if from_end { -1 } else { 1 },
         );
-        self.flat(WASHSTAND, &stand, at, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
+        self.flat(WASHSTAND_FLAT, &stand, at, 0.0);
         let at = fit(
             &stand,
             stand.from + 0.08,
@@ -352,7 +393,7 @@ impl Cabins<'_> {
             LOCKER_HALF,
             if from_end { 1 } else { -1 },
         );
-        self.flat(LOCKER, &stand, at, 0.0, LOCKER_HALF, LOCKER_HALF, 1.9);
+        self.flat(LOCKER_FLAT, &stand, at, 0.0);
         match number % 3 {
             0 => {
                 for wall in &around {
@@ -370,15 +411,7 @@ impl Cabins<'_> {
                 } else {
                     berth.from + 0.5
                 };
-                self.flat(
-                    PICTURE,
-                    &berth,
-                    free,
-                    PICTURE_HEIGHT,
-                    PICTURE_HALF,
-                    PICTURE_HALF,
-                    PICTURE_HEIGHT + 0.12,
-                );
+                self.flat(PICTURE_FLAT, &berth, free, PICTURE_HEIGHT);
             }
             _ => {
                 let away = if berth.end_by(hull) > berth.middle() {
@@ -386,15 +419,7 @@ impl Cabins<'_> {
                 } else {
                     0.7
                 };
-                self.flat(
-                    COAT,
-                    &berth,
-                    berth.middle() + away,
-                    0.0,
-                    COAT_HALF,
-                    COAT_HALF,
-                    1.8,
-                );
+                self.flat(COAT_FLAT, &berth, berth.middle() + away, 0.0);
             }
         }
     }
@@ -439,7 +464,7 @@ impl Cabins<'_> {
                 WASH_RIGHT,
                 if number.is_multiple_of(2) { 1 } else { -1 },
             );
-            self.flat(WASHSTAND, &stand, wash, 0.0, WASH_LEFT, WASH_RIGHT, 1.8);
+            self.flat(WASHSTAND_FLAT, &stand, wash, 0.0);
         }
         if room_for >= 1.5 {
             let at = if number.is_multiple_of(2) {
@@ -447,17 +472,9 @@ impl Cabins<'_> {
             } else {
                 other.1 - COAT_HALF - 0.05
             };
-            self.flat(COAT, &stand, at, 0.0, COAT_HALF, COAT_HALF, 1.8);
+            self.flat(COAT_FLAT, &stand, at, 0.0);
         } else if (COAT_HALF * 2.0 + 0.05..WASH_LEFT + WASH_RIGHT + 0.1).contains(&room_for) {
-            self.flat(
-                COAT,
-                &stand,
-                (other.0 + other.1) * 0.5,
-                0.0,
-                COAT_HALF,
-                COAT_HALF,
-                1.8,
-            );
+            self.flat(COAT_FLAT, &stand, (other.0 + other.1) * 0.5, 0.0);
         }
     }
 
@@ -496,10 +513,8 @@ impl Cabins<'_> {
 
         // A washstand on the longest stretch left, a locker on the next (the Godot game stands
         // no locker here).
-        for (part, before, after, top) in [
-            (WASHSTAND, WASH_LEFT, WASH_RIGHT, 1.8),
-            (LOCKER, LOCKER_HALF, LOCKER_HALF, 1.9),
-        ] {
+        for flat in [WASHSTAND_FLAT, LOCKER_FLAT] {
+            let Flat { before, after, .. } = flat;
             let Some((which, at)) = best(&left) else {
                 continue;
             };
@@ -509,7 +524,7 @@ impl Cabins<'_> {
             let (from, to) = left[which].1[at];
             let wall = left[which].0;
             let middle = fit(&wall, from, to, before, after, 0);
-            if self.flat(part, &wall, middle, 0.0, before, after, top) {
+            if self.flat(flat, &wall, middle, 0.0) {
                 left[which].1[at] = if number.is_multiple_of(2) {
                     (from, middle - before.max(after) - 0.05)
                 } else {
@@ -526,24 +541,8 @@ impl Cabins<'_> {
             self.slung_berth(&wall, from, 1.0);
             let middle = from + BERTH_LENGTH * 0.5;
             if number % FITTED == 0 && !by_glass(&wall, from, glass) {
-                self.flat(
-                    WASHSTAND,
-                    &wall,
-                    middle - 0.45,
-                    0.0,
-                    WASH_LEFT,
-                    WASH_RIGHT,
-                    1.8,
-                );
-                self.flat(
-                    LOCKER,
-                    &wall,
-                    middle + 0.55,
-                    0.0,
-                    LOCKER_HALF,
-                    LOCKER_HALF,
-                    1.9,
-                );
+                self.flat(WASHSTAND_FLAT, &wall, middle - 0.45, 0.0);
+                self.flat(LOCKER_FLAT, &wall, middle + 0.55, 0.0);
             }
         }
         self.curtained(glass);
@@ -725,15 +724,7 @@ impl Cabins<'_> {
 
     /// A berth folded flat on a wall with its middle so far along it.
     fn folded_berth(&mut self, wall: &Wall, middle: f64) {
-        self.flat(
-            FOLDED,
-            wall,
-            middle,
-            0.0,
-            BERTH_LENGTH * 0.5,
-            BERTH_LENGTH * 0.5,
-            1.7,
-        );
+        self.flat(FOLDED_FLAT, wall, middle, 0.0);
     }
 
     /// A luggage rack on a wall about a distance along it, over a head's height, where its
@@ -793,19 +784,15 @@ impl Cabins<'_> {
         }
     }
 
-    /// A part flat on a wall with its pivot so far along it and so high, reaching so far before
-    /// and after along it and up to top: set down only where nothing stands before it.
-    #[allow(clippy::too_many_arguments)]
-    fn flat(
-        &mut self,
-        part: &'static str,
-        wall: &Wall,
-        along: f64,
-        height: f64,
-        before: f64,
-        after: f64,
-        top: f64,
-    ) -> bool {
+    /// A part flat on a wall with its pivot so far along it and so high, reaching as `flat` says:
+    /// set down only where nothing stands before it.
+    fn flat(&mut self, flat: Flat, wall: &Wall, along: f64, height: f64) -> bool {
+        let Flat {
+            part,
+            before,
+            after,
+            top,
+        } = flat;
         // Its reach along the wall, by which way its across runs along the side's coordinate.
         let right = wall.right();
         let sign = if wall.along_x() { right.x } else { right.y };

@@ -187,16 +187,14 @@ pub(crate) fn overlap(one: Rect2, other: Rect2) -> Rect2 {
 }
 
 /// Her rooms' beams under their deckheads, room by room in her layout's order; only those of
-/// the rooms from `from_room` and short of `to_room` (BodyRun), what stands near each found in
+/// the rooms in `rooms` (BodyRun's; past her last room ignored), what stands near each found in
 /// the neighbourhood given (one per worker) or made for it. The hung lamps given, or none.
-#[allow(clippy::too_many_arguments)]
 pub fn of(
     layout: &Arc<ShipLayout>,
     linings: &mut RoomLining,
     cells: &CellMap,
     apart: Option<&DrawnApart>,
-    from_room: usize,
-    to_room: usize,
+    rooms: std::ops::Range<usize>,
     neighbourhood: Option<&mut Neighbourhood>,
     lamps_of: Option<HungLamps>,
 ) -> Vec<Beam> {
@@ -214,7 +212,7 @@ pub fn of(
     // under it.
     let mut over: Vec<(usize, ShipPlatform)> = Vec::new();
     let mut near = ShipLayout::default();
-    for index in from_room..to_room.min(layout.rooms.len()) {
+    for index in rooms.start..rooms.end.min(layout.rooms.len()) {
         let kind = linings.kinds()[index];
         let make = for_kind(kind);
         if make == Make::None {

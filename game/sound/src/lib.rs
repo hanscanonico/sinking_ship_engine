@@ -32,6 +32,17 @@ pub enum CuePlayed {
     Missing(String),
 }
 
+/// What a frame hears of the match.
+#[derive(Clone, Copy, Debug)]
+pub struct Heard<'a> {
+    /// Where the ears are.
+    pub surroundings: ambience::Surroundings,
+    /// The bonuses aboard, each humming.
+    pub aboard: &'a [bonus::BonusAboard],
+    /// The bonus sought and how far off it is, for the finder's ping.
+    pub sought: Option<(Vec3, f64)>,
+}
+
 /// The match as heard (MatchAudio): the cues of each tick's events, the beds under them,
 /// the bonuses' hums and the finder's ping. The tune is kept apart ([`music::Music`]) since
 /// it lives across the menu and the match.
@@ -103,18 +114,20 @@ impl MatchSound {
         }
     }
 
-    /// Once a frame: the beds and the cues' muffling, the hums and the ping.
-    #[allow(clippy::too_many_arguments)]
+    /// Once a frame: the beds and the cues' muffling, the hums and the ping, as `heard` has them.
     pub fn update(
         &mut self,
         ctl: &mut Controller,
         clips: &mut Clips,
         kit: &SoundKit,
         dt: f32,
-        surroundings: ambience::Surroundings,
-        aboard: &[bonus::BonusAboard],
-        sought: Option<(Vec3, f64)>,
+        heard: Heard,
     ) -> ambience::BedMix {
+        let Heard {
+            surroundings,
+            aboard,
+            sought,
+        } = heard;
         let mix = self.beds.update(ctl, dt, surroundings);
         self.bonuses.keep_humming(ctl, clips, kit, aboard);
         self.bonuses

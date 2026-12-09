@@ -243,12 +243,18 @@ fn a_point_is_in_the_room_over_whose_floor_and_under_whose_deckhead_it_stands() 
 #[test]
 fn her_walls_are_cut_at_the_dado_rail_and_panelled_under_it() {
     use drawing::mesh_builder::{self, MeshBuilder};
-    use drawing::ship_drawing::{self, PAINTS};
+    use drawing::ship_drawing::{self, BodyScope, PAINTS};
 
     let layout = common::ship("steamer");
     let mut open = MeshBuilder::new(PAINTS);
     ship_drawing::body(
-        &layout, &mut open, None, true, false, false, None, None, None, None, None,
+        &layout,
+        &mut open,
+        BodyScope::NO_KIT,
+        None,
+        None,
+        None,
+        None,
     );
     let indoor = open.indoor.take().expect("an indoor builder");
     let (vertices, paints) = indoor.to_mesh();

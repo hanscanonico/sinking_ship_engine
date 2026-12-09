@@ -4,7 +4,7 @@
 use crate::bindings::KeyBindings;
 use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
-use crate::match_loop::{MatchLoop, Ticking};
+use crate::match_loop::{Between, MatchLoop, Ticking};
 use crate::match_view::{self, MatchView};
 use crate::{applied, audio, crash, flow, menu_view, night, overlay, paints, sinking, spray};
 use glam::Vec3;
@@ -211,9 +211,11 @@ impl Play {
         if let (Some(game), Some(people)) = (&self.view.game, &mut self.her.people) {
             people.draw_seen(
                 r,
-                &game.then,
-                &game.now,
-                self.view.alpha,
+                Between {
+                    then: &game.then,
+                    now: &game.now,
+                    alpha: self.view.alpha,
+                },
                 hidden,
                 seconds,
                 Some(&self.camera),
@@ -700,9 +702,11 @@ impl Game for Play {
             let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
             view.frame(
                 r,
-                &game.then,
-                &game.now,
-                self.view.alpha,
+                Between {
+                    then: &game.then,
+                    now: &game.now,
+                    alpha: self.view.alpha,
+                },
                 eye,
                 &mut items,
                 &mut lights,

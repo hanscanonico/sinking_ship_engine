@@ -4,7 +4,7 @@
 
 use crate::arms::Arms;
 use crate::figure_shading;
-use crate::match_loop::Seen;
+use crate::match_loop::{Between, Seen};
 use crate::view;
 use drawing::brawl_marks::{Braced, BrawlMarks};
 use drawing::figure_detail::{self, Detail, Eye};
@@ -13,7 +13,7 @@ use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
 use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
 use drawing::seat_figure::FigureClips;
-use drawing::seat_figures::{PosedParts, SeatFigures};
+use drawing::seat_figures::{Footing, PosedParts, SeatFigures};
 use drawing::seat_place;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Quat, Vec2, Vec3};
@@ -596,11 +596,13 @@ impl Crowd {
             let around = self.around(stand);
             let frame = self.seats.show(
                 seat,
-                stand.feet,
-                stand.stands,
+                Footing {
+                    feet: stand.feet,
+                    stands: stand.stands,
+                    crawling: false,
+                    sea: stand.sea,
+                },
                 &stand.entry,
-                false,
-                stand.sea,
                 &around,
                 seconds,
             );
@@ -894,17 +896,15 @@ impl People {
     /// Every seat still in the match but `hidden`, posed for this frame at a clock (seconds), into
     /// Shoal's skinned items. With a camera the crowd is thinned for it and `hidden` draws its own
     /// arms; without one every seat is drawn whole.
-    #[allow(clippy::too_many_arguments)]
     pub fn draw_seen(
         &mut self,
         r: &mut Renderer,
-        then: &Seen,
-        now: &Seen,
-        alpha: f64,
+        between: Between,
         hidden: Option<usize>,
         clock: f32,
         camera: Option<&Camera>,
     ) {
+        let Between { then, now, alpha } = between;
         let seconds = match self.clock {
             Some(last) => (clock - last).clamp(0.0, LONGEST_STEP),
             // The first frame goes on by the whole clock, as a shot of a match some ticks in wants.
@@ -914,9 +914,7 @@ impl People {
         let waves = r.ocean.as_ref().map(|ocean| ocean.waves());
         let swell = waves.as_deref().map(|waves| (waves, clock));
         let (stands, heads) = stands(
-            then,
-            now,
-            alpha,
+            Between { then, now, alpha },
             &self.rules,
             self.crowd.count(),
             hidden,
@@ -993,10 +991,10 @@ impl People {
                         over_sea: camera.position.y - sea_level,
                         deck_up: view::deck_up(then, now, seat, alpha),
                         camera,
+                        dress: &self.dress[seat],
                     },
                     &self.crowd,
                     &self.gpu,
-                    &self.dress[seat],
                     &mut self.items,
                     &mut self.palette,
                 );
@@ -1059,13 +1057,16 @@ impl People {
             };
             let (feet, facing) = view::seat_between(then, now, seat, alpha);
             let feet = sim::Vec3::new(feet.x, feet.y, feet.z);
+            let standing = drawing::brawl_marks::Standing {
+                piece: shown.piece,
+                up: shown.up,
+                feet,
+                facing,
+            };
             let shows = self.marks.show(
                 seat as i32,
                 &Braced::of(&entry),
-                shown.piece,
-                shown.up,
-                feet,
-                facing,
+                standing,
                 Some(seat) == hidden,
                 surfaces,
                 &now.pose,
@@ -1180,17 +1181,15 @@ fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
 /// Every seat still in the match but `hidden`, as it stands between two ticks, and every head,
 /// `hidden`'s too; a swimmer in the open rides the swell. A body the eye stands inside is not
 /// stood either: it would fill the view with its inside.
-#[allow(clippy::too_many_arguments)]
 fn stands(
-    then: &Seen,
-    now: &Seen,
-    alpha: f64,
+    between: Between,
     rules: &BrawlRules,
     count: usize,
     hidden: Option<usize>,
     swell: Option<(&[Wave], f32)>,
     eye: Option<Vec3>,
 ) -> (Vec<Stand>, Vec<Head>) {
+    let Between { then, now, alpha } = between;
     let entries = field(&now.snapshot, "seats").as_records().clone();
     let mut stands = Vec::new();
     let mut heads = Vec::new();
@@ -2064,11 +2063,13 @@ pub(crate) mod tests {
                     for stand in &stands {
                         let frame = crowd.seats.show(
                             stand.seat,
-                            stand.feet,
-                            stand.stands,
+                            Footing {
+                                feet: stand.feet,
+                                stands: stand.stands,
+                                crawling: false,
+                                sea: stand.sea,
+                            },
                             &stand.entry,
-                            false,
-                            stand.sea,
                             &Around::default(),
                             1.0 / 60.0,
                         );
@@ -2158,7 +2159,18 @@ pub(crate) mod tests {
         );
         let (then, now) = (&game.then, &game.now);
         let stood = |eye: Option<Vec3>| -> Vec<usize> {
-            let (stands, _) = stands(then, now, 1.0, &config.rules, 4, Some(0), None, eye);
+            let (stands, _) = stands(
+                Between {
+                    then,
+                    now,
+                    alpha: 1.0,
+                },
+                &config.rules,
+                4,
+                Some(0),
+                None,
+                eye,
+            );
             stands.iter().map(|stand| stand.seat).collect()
         };
         assert_eq!(stood(None), vec![1, 2, 3], "all but the seat looked out of");

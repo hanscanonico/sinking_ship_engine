@@ -488,10 +488,7 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
         mesh.sheet(
             deck,
             ceiling,
-            aft_port,
-            aft_starboard,
-            fore_starboard,
-            fore_port,
+            [aft_port, aft_starboard, fore_starboard, fore_port],
             Vec3::Y,
         );
         return;
@@ -510,10 +507,12 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
         mesh.sheet(
             deck,
             ceiling,
-            aft_port.lerp(fore_port, from),
-            aft_starboard.lerp(fore_starboard, from),
-            aft_starboard.lerp(fore_starboard, to),
-            aft_port.lerp(fore_port, to),
+            [
+                aft_port.lerp(fore_port, from),
+                aft_starboard.lerp(fore_starboard, from),
+                aft_starboard.lerp(fore_starboard, to),
+                aft_port.lerp(fore_port, to),
+            ],
             Vec3::Y,
         );
     }
@@ -638,10 +637,12 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
                 mesh.sheet(
                     ShipPaint::Deck.index(),
                     ShipPaint::Ceiling.index(),
-                    axes::point_of(from, y, in_aft * w),
-                    axes::point_of(to, y, in_fore * w),
-                    axes::point_of(to, y, in_fore.max(shell_fore) * w),
-                    axes::point_of(from, y, in_aft.max(shell_aft) * w),
+                    [
+                        axes::point_of(from, y, in_aft * w),
+                        axes::point_of(to, y, in_fore * w),
+                        axes::point_of(to, y, in_fore.max(shell_fore) * w),
+                        axes::point_of(from, y, in_aft.max(shell_aft) * w),
+                    ],
                     Vec3::Y,
                 );
             }

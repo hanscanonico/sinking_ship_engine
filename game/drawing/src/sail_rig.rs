@@ -444,15 +444,21 @@ fn standing<'a>(
         centre.x - BACKSTAY_AFT - BACKSTAY_APART + shift,
     ];
 
+    let mast_rig = MastRig {
+        layout,
+        shell,
+        mast,
+        feet: &feet,
+        backs: &backs,
+    };
+
     // The channels as low over her deck as lets every shroud and backstay clear a body inside
     // her rail.
     let mut channel = deck + CHANNEL_UP;
     while channel < deck + CHANNEL_HIGHEST {
         let mut tried = Vec::new();
         for side in [-1.0, 1.0] {
-            side_of(
-                layout, shell, mast, side, channel, &feet, &backs, &mut tried, None,
-            );
+            side_of(&mast_rig, side, channel, &mut tried, None);
         }
 
         if tried.iter().all(|line| {
@@ -466,33 +472,35 @@ fn standing<'a>(
     }
 
     for side in [-1.0, 1.0] {
-        side_of(
-            layout,
-            shell,
-            mast,
-            side,
-            channel,
-            &feet,
-            &backs,
-            lines,
-            whole.as_deref_mut(),
-        );
+        side_of(&mast_rig, side, channel, lines, whole.as_deref_mut());
     }
 }
 
-/// A mast's standing rigging on a side, its channel so high (Unity's `Side`).
-#[allow(clippy::too_many_arguments)]
-fn side_of<'a>(
+/// A mast as its standing rigging is laid out on either side: her layout and shell, the mast,
+/// and how far along her its shrouds' and its backstays' feet are.
+struct MastRig<'a, 'r> {
     layout: &'a ShipLayout,
-    shell: Option<&HullShape>,
+    shell: Option<&'r HullShape>,
     mast: &'a ShipBlocker,
+    feet: &'r [f64],
+    backs: &'r [f64],
+}
+
+/// A mast's standing rigging on a side, its channel so high (Unity's `Side`).
+fn side_of<'a>(
+    rig: &MastRig<'a, '_>,
     side: f64,
     channel: f64,
-    feet: &[f64],
-    backs: &[f64],
     lines: &mut Vec<Line<'a>>,
     whole: Option<&mut Vec<Placed>>,
 ) {
+    let MastRig {
+        layout,
+        shell,
+        mast,
+        feet,
+        backs,
+    } = *rig;
     let centre = mast.centre;
     let radius = mast.radius;
     let top = level(mast, TOP_AT);

@@ -246,28 +246,27 @@ impl Plating {
         for column in 0..columns - 1 {
             for row in 0..3 {
                 self.quad(
-                    place[column][row],
-                    outward[column][row],
-                    place[column + 1][row],
-                    outward[column + 1][row],
-                    place[column + 1][row + 1],
-                    outward[column + 1][row + 1],
-                    place[column][row + 1],
-                    outward[column][row + 1],
+                    [
+                        (place[column][row], outward[column][row]),
+                        (place[column + 1][row], outward[column + 1][row]),
+                        (place[column + 1][row + 1], outward[column + 1][row + 1]),
+                        (place[column][row + 1], outward[column][row + 1]),
+                    ],
                     true,
                 );
             }
 
             // The plate's edge along its curled lip.
             self.quad(
-                place[column][3],
-                outward[column][3],
-                place[column + 1][3],
-                outward[column + 1][3],
-                place[column + 1][3],
-                outward[column + 1][3] - PLATE_THICKNESS,
-                place[column][3],
-                outward[column][3] - PLATE_THICKNESS,
+                [
+                    (place[column][3], outward[column][3]),
+                    (place[column + 1][3], outward[column + 1][3]),
+                    (
+                        place[column + 1][3],
+                        outward[column + 1][3] - PLATE_THICKNESS,
+                    ),
+                    (place[column][3], outward[column][3] - PLATE_THICKNESS),
+                ],
                 false,
             );
         }
@@ -276,50 +275,43 @@ impl Plating {
         for column in [0, columns - 1] {
             for row in 0..3 {
                 self.quad(
-                    place[column][row],
-                    outward[column][row],
-                    place[column][row + 1],
-                    outward[column][row + 1],
-                    place[column][row + 1],
-                    (outward[column][row + 1] - PLATE_THICKNESS).max(0.0),
-                    place[column][row],
-                    (outward[column][row] - PLATE_THICKNESS).max(0.0),
+                    [
+                        (place[column][row], outward[column][row]),
+                        (place[column][row + 1], outward[column][row + 1]),
+                        (
+                            place[column][row + 1],
+                            (outward[column][row + 1] - PLATE_THICKNESS).max(0.0),
+                        ),
+                        (
+                            place[column][row],
+                            (outward[column][row] - PLATE_THICKNESS).max(0.0),
+                        ),
+                    ],
                     false,
                 );
             }
         }
     }
 
-    /// A four-cornered face of her plate, both ways; with under, its plate's other skin too,
-    /// PLATE_THICKNESS in.
-    #[allow(clippy::too_many_arguments)]
-    fn quad(
-        &mut self,
-        a: Vec2,
-        oa: f64,
-        b: Vec2,
-        ob: f64,
-        c: Vec2,
-        oc: f64,
-        d: Vec2,
-        od: f64,
-        under: bool,
-    ) {
-        self.face(PLATE, a, oa, b, ob, c, oc);
-        self.face(PLATE, a, oa, c, oc, d, od);
+    /// A four-cornered face of her plate, both ways, each corner a place and how far out it
+    /// stands; with under, its plate's other skin too, PLATE_THICKNESS in.
+    fn quad(&mut self, corners: [(Vec2, f64); 4], under: bool) {
+        let [(a, oa), (b, ob), (c, oc), (d, od)] = corners;
+        self.face(PLATE, [(a, oa), (b, ob), (c, oc)]);
+        self.face(PLATE, [(a, oa), (c, oc), (d, od)]);
         if under {
             let ua = (oa - PLATE_THICKNESS).max(0.0);
             let ub = (ob - PLATE_THICKNESS).max(0.0);
             let uc = (oc - PLATE_THICKNESS).max(0.0);
             let ud = (od - PLATE_THICKNESS).max(0.0);
-            self.face(PLATE, a, ua, b, ub, c, uc);
-            self.face(PLATE, a, ua, c, uc, d, ud);
+            self.face(PLATE, [(a, ua), (b, ub), (c, uc)]);
+            self.face(PLATE, [(a, ua), (c, uc), (d, ud)]);
         }
     }
 
-    /// A triangle drawn both ways, each its own flat normal.
-    #[allow(clippy::too_many_arguments)]
-    fn face(&mut self, layer: usize, a: Vec2, oa: f64, b: Vec2, ob: f64, c: Vec2, oc: f64) {
+    /// A triangle drawn both ways, each its own flat normal; its corners as `quad`'s.
+    fn face(&mut self, layer: usize, corners: [(Vec2, f64); 3]) {
+        let [(a, oa), (b, ob), (c, oc)] = corners;
         let pa = self.at(a, oa);
         let pb = self.at(b, ob);
         let pc = self.at(c, oc);
@@ -395,13 +387,16 @@ impl Plating {
             let a1 = (side + 1) as f64 * std::f64::consts::PI / 3.0;
             let (p0, p1) = (ring(a0, 1.0), ring(a1, 1.0));
             let (q0, q1) = (ring(a0, 0.5), ring(a1, 0.5));
-            self.face(PLATE, p0, foot, p1, foot, q1, proud);
-            self.face(PLATE, p0, foot, q1, proud, q0, proud);
-            self.face(PLATE, q0, proud, q1, proud, at, proud + (RIVET_HEAD * 0.2));
+            self.face(PLATE, [(p0, foot), (p1, foot), (q1, proud)]);
+            self.face(PLATE, [(p0, foot), (q1, proud), (q0, proud)]);
+            self.face(
+                PLATE,
+                [(q0, proud), (q1, proud), (at, proud + (RIVET_HEAD * 0.2))],
+            );
             if foot > 0.0 {
                 let (s0, s1) = (ring(a0, 0.45), ring(a1, 0.45));
-                self.face(PLATE, s0, 0.0, s1, 0.0, s1, foot);
-                self.face(PLATE, s0, 0.0, s1, foot, s0, foot);
+                self.face(PLATE, [(s0, 0.0), (s1, 0.0), (s1, foot)]);
+                self.face(PLATE, [(s0, 0.0), (s1, foot), (s0, foot)]);
             }
         }
     }
@@ -415,12 +410,17 @@ impl Plating {
             let a1 = (side + 1) as f64 * std::f64::consts::PI / 3.0;
             self.face(
                 HOLE,
-                at,
-                0.001,
-                Vec2::new(at.x + (a0.cos() * across), at.y + (a0.sin() * tall)),
-                0.001,
-                Vec2::new(at.x + (a1.cos() * across), at.y + (a1.sin() * tall)),
-                0.001,
+                [
+                    (at, 0.001),
+                    (
+                        Vec2::new(at.x + (a0.cos() * across), at.y + (a0.sin() * tall)),
+                        0.001,
+                    ),
+                    (
+                        Vec2::new(at.x + (a1.cos() * across), at.y + (a1.sin() * tall)),
+                        0.001,
+                    ),
+                ],
             );
         }
     }
@@ -430,8 +430,8 @@ impl Plating {
         for index in 0..TEARS {
             let (a0, a1) = tear(index, 1.0);
             let (b0, b1) = tear(index + 1, 1.0);
-            self.face(HOLE, a0, 0.0, b0, 0.0, b1, 0.0);
-            self.face(HOLE, a0, 0.0, b1, 0.0, a1, 0.0);
+            self.face(HOLE, [(a0, 0.0), (b0, 0.0), (b1, 0.0)]);
+            self.face(HOLE, [(a0, 0.0), (b1, 0.0), (a1, 0.0)]);
         }
     }
 }

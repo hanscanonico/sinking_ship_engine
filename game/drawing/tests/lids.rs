@@ -9,7 +9,7 @@ use drawing::deck_lids;
 use drawing::hull_shape::HullShape;
 use drawing::mesh_builder::MeshBuilder;
 use drawing::paint::ShipPaint;
-use drawing::ship_drawing::{self, PAINTS};
+use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use drawing::waist_lids;
 use glam::Vec3;
 use sim::ship_blocker::BlockerShape;
@@ -112,9 +112,7 @@ fn a_steamer_has_none() {
 /// Her open faces' deck planks, as triangles.
 fn planks(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
     let mut open = MeshBuilder::new(PAINTS);
-    ship_drawing::body(
-        layout, &mut open, None, true, false, false, None, None, None, None, None,
-    );
+    ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
     let (vertices, paints) = open.to_mesh();
     paints[ShipPaint::Deck.index()]
         .chunks(3)

@@ -233,9 +233,11 @@ pub fn placements(
                         index,
                         &side,
                         HOSE_BOX,
-                        from + (to - from) * (hose as f64 + 0.5) / hoses as f64,
-                        FIRE_HOSE_FOOT,
-                        0.0,
+                        side.at(
+                            from + (to - from) * (hose as f64 + 0.5) / hoses as f64,
+                            FIRE_HOSE_FOOT,
+                            0.0,
+                        ),
                         GVec3::ONE,
                     );
                 }
@@ -251,9 +253,7 @@ pub fn placements(
                         index,
                         &side,
                         part,
-                        along,
-                        NOTICE_HEIGHT,
-                        NOTICE_OFF,
+                        side.at(along, NOTICE_HEIGHT, NOTICE_OFF),
                         GVec3::ONE,
                     );
                 }
@@ -461,9 +461,7 @@ fn stiffeners(
             index,
             side,
             STIFFENER,
-            along,
-            0.0,
-            0.0,
+            side.at(along, 0.0, 0.0),
             GVec3::new(
                 1.0,
                 1.0,
@@ -473,20 +471,15 @@ fn stiffeners(
     }
 }
 
-/// A part on a side's face at a distance along it, a height over the floor and so far off it,
-/// scaled along its own axes.
-#[allow(clippy::too_many_arguments)]
+/// A part on a side's face at a point of it (`Side::at`), scaled along its own axes.
 fn put(
     placed: &mut Vec<Placed>,
     index: usize,
     side: &Side,
     part: &'static str,
-    along: f64,
-    up: f64,
-    off: f64,
+    at: Vec3,
     scale: GVec3,
 ) {
-    let at = side.at(along, up, off);
     let facing = -side.outward;
 
     // The reader's right as it faces the wall: a turn of the model's own, never a mirror of it.

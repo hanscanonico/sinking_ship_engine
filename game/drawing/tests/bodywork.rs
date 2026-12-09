@@ -7,7 +7,7 @@ use drawing::body_run::{self, BodyRun};
 use drawing::bodywork::{self, Bodywork};
 use drawing::drawn_apart::DrawnApart;
 use drawing::mesh_builder::MeshBuilder;
-use drawing::ship_drawing::{self, BodyFrame, PAINTS};
+use drawing::ship_drawing::{self, BodyFrame, BodyScope, PAINTS};
 use glam::Vec3;
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;
@@ -15,19 +15,9 @@ use std::collections::HashSet;
 use std::sync::Arc;
 
 /// Her body drawn whole by one builder: its own faces' digest and its indoor builder's.
-#[allow(clippy::too_many_arguments)]
-fn one_builder(
-    layout: &Arc<ShipLayout>,
-    apart: Option<&DrawnApart>,
-    stairs: bool,
-    boats: bool,
-    vents: bool,
-    furnished: Option<&HashSet<usize>>,
-) -> (MeshBuilder, MeshBuilder) {
+fn one_builder(layout: &Arc<ShipLayout>, scope: BodyScope) -> (MeshBuilder, MeshBuilder) {
     let mut open = MeshBuilder::new(PAINTS);
-    ship_drawing::body(
-        layout, &mut open, apart, stairs, boats, vents, furnished, None, None, None, None,
-    );
+    ship_drawing::body(layout, &mut open, scope, None, None, None, None);
     let indoor = open
         .indoor
         .take()
@@ -47,18 +37,14 @@ fn its_runs_on_workers_draw_what_one_builder_draws() {
     for (stairs, boats, vents) in [(true, false, false), (false, true, true)] {
         let runs = body_run::of(&layout, 40, 300);
         assert!(runs.len() > 6, "her body shared out in runs");
-        let shared = Bodywork::of(
-            &layout,
-            None,
+        let scope = BodyScope {
             stairs,
             boats,
             vents,
-            None,
-            Some(runs),
-            &bodywork::threads,
-        )
-        .builder();
-        let (open, indoor) = one_builder(&layout, None, stairs, boats, vents, None);
+            ..BodyScope::NO_KIT
+        };
+        let shared = Bodywork::of(&layout, scope, Some(runs), &bodywork::threads).builder();
+        let (open, indoor) = one_builder(&layout, scope);
         assert!(!(open.is_empty() || indoor.is_empty()), "a body drawn");
         assert_eq!(
             digests(&shared, shared.indoor.as_ref().unwrap()),
@@ -108,19 +94,15 @@ fn every_ships_runs_draw_what_one_builder_draws() {
         let apart = apart(&layout);
         let runs = body_run::of(&layout, 24, 0);
         assert!(runs.len() > 6, "{name}'s body shared out in runs");
-        let shared = Bodywork::of(
-            &layout,
-            Some(&apart),
-            false,
-            true,
-            true,
-            Some(&furnished),
-            Some(runs),
-            &bodywork::threads,
-        )
-        .builder();
-        let (open, indoor) =
-            one_builder(&layout, Some(&apart), false, true, true, Some(&furnished));
+        let scope = BodyScope {
+            apart: Some(&apart),
+            stairs: false,
+            boats: true,
+            vents: true,
+            furnished: Some(&furnished),
+        };
+        let shared = Bodywork::of(&layout, scope, Some(runs), &bodywork::threads).builder();
+        let (open, indoor) = one_builder(&layout, scope);
         assert!(
             !(open.is_empty() && indoor.is_empty()),
             "{name}'s body drawn"
@@ -221,11 +203,7 @@ fn a_run_leaves_its_builder_as_it_was_given() {
         ship_drawing::body(
             &layout,
             &mut open,
-            None,
-            true,
-            false,
-            false,
-            None,
+            BodyScope::NO_KIT,
             None,
             Some(&run),
             Some(&frame),

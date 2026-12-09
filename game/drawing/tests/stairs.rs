@@ -6,7 +6,7 @@ mod common;
 
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::mesh_builder::MeshBuilder;
-use drawing::ship_drawing::{self, PAINTS};
+use drawing::ship_drawing::{self, BodyScope, PAINTS};
 use drawing::stair_fittings::{self, SideRail, STRINGER_DEEP};
 use glam::Vec3;
 use sim::ship_ramp::RampAxis;
@@ -43,9 +43,7 @@ fn a_stringer_is_a_plate_not_a_wall() {
 /// Her body drawn with her stairs (no kit): its triangles, each with its three corners.
 fn body_triangles(layout: &std::sync::Arc<sim::ship_layout::ShipLayout>) -> Vec<[Vec3; 3]> {
     let mut open = MeshBuilder::new(PAINTS);
-    ship_drawing::body(
-        layout, &mut open, None, true, false, false, None, None, None, None, None,
-    );
+    ship_drawing::body(layout, &mut open, BodyScope::NO_KIT, None, None, None, None);
     let mut all = Vec::new();
     for builder in std::iter::once(&open).chain(open.indoor.as_deref()) {
         let (vertices, paints) = builder.to_mesh();

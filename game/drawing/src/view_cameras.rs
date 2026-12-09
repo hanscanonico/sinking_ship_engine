@@ -16,6 +16,13 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
+/// Where the eyes are and the way they look, points in the world.
+#[derive(Clone, Copy, Debug)]
+pub struct Looking {
+    pub head: Vec3,
+    pub ahead: Vec3,
+}
+
 /// This frame's presses of the views' keys, as the client reads them.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Presses {
@@ -134,8 +141,7 @@ impl ViewCameras {
 
     /// This frame's presses, before the eyes are stood: into or out of the free camera (an out
     /// seat's behind and over the head watched; a watcher's where it was left), the ghost,
-    /// following, back to the eyes on a switch of seat, the observer's wheel; points in the world.
-    #[allow(clippy::too_many_arguments)]
+    /// following, back to the eyes on a switch of seat, the observer's wheel.
     pub fn press(
         &mut self,
         snapshot: &Snapshot,
@@ -143,9 +149,9 @@ impl ViewCameras {
         local_seat: i32,
         viewed: i32,
         cycled: i32,
-        head: Vec3,
-        ahead: Vec3,
+        looking: Looking,
     ) {
+        let Looking { head, ahead } = looking;
         self.can_fly = Self::may_fly(snapshot, local_seat, self.observer.is_some());
         self.free.keep(self.can_fly);
         self.ghost.keep(self.can_fly);

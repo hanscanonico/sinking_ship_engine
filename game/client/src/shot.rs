@@ -3,7 +3,7 @@
 //! near a seat or a seat's eyes, and saved to a file. `tools/looks.py` takes its shots so.
 
 use crate::args::Args;
-use crate::match_loop::{MatchLoop, Shown};
+use crate::match_loop::{Between, MatchLoop, Shown};
 use crate::play::Play;
 use crate::{crash, sinking, spray, view};
 use glam::Vec3;
@@ -43,9 +43,11 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
             grains.clear();
             view.frame(
                 &mut r,
-                &game.now,
-                &game.now,
-                0.0,
+                Between {
+                    then: &game.now,
+                    now: &game.now,
+                    alpha: 0.0,
+                },
                 eye,
                 &mut drawn,
                 &mut lit,

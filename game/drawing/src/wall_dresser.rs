@@ -13,6 +13,7 @@ use sim::sinking::ship_opening::OpeningKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::BTreeMap;
+use std::ops::Range;
 use std::sync::Arc;
 
 /// How far out from a wall what stands there leaves no room for a fitting; how far beyond a
@@ -140,6 +141,18 @@ pub fn glass(layout: &ShipLayout, walls: &mut RoomWalls) -> Vec<Pane> {
     panes
 }
 
+/// A part laid flat on a wall: its pivot so high over the floor, reaching `half` along the wall
+/// either side of it and from `low` to `high` over the floor, and its scale.
+#[derive(Clone, Copy)]
+pub(crate) struct WallPart {
+    pub part: &'static str,
+    pub height: f64,
+    pub half: f64,
+    pub low: f64,
+    pub high: f64,
+    pub scale: GVec3,
+}
+
 /// The work of dressing one layout's rooms' walls: what it reads once, and what it has set
 /// down. A family keeps its own work round it, reading this through it.
 pub(crate) struct WallDresser<'s> {
@@ -188,7 +201,7 @@ impl<'s> WallDresser<'s> {
 
     /// A part set down at a point of her ship space, its across and its front ways of her plan,
     /// scaled along its own axes.
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)] // the fields of the `Placed` it pushes
     pub fn put(
         &mut self,
         part: &'static str,
@@ -230,20 +243,18 @@ impl<'s> WallDresser<'s> {
         !indoors(axes::point_of(beyond.x, wall.floor + 1.0, beyond.y))
     }
 
-    /// Whether nothing stands before a stretch of a wall from one height over its floor to
-    /// another — no blocker, no stair, no door's leaf, no screen a step before it — and no pane
-    /// is within margin of it along the wall.
-    #[allow(clippy::too_many_arguments)]
+    /// Whether nothing stands before a stretch of a wall (`along` it) from one height over its
+    /// floor to another (`rise`) — no blocker, no stair, no door's leaf, no screen a step before
+    /// it — and no pane is within margin of it along the wall.
     pub fn clear(
         &mut self,
         wall: &Wall,
-        a: f64,
-        b: f64,
-        low: f64,
-        high: f64,
+        along: Range<f64>,
+        rise: Range<f64>,
         glass: &[Pane],
         margin: f64,
     ) -> bool {
+        let (a, b, low, high) = (along.start, along.end, rise.start, rise.end);
         for pane in glass {
             let reach = pane.wide * 0.5 + margin;
             if pane.side == wall.side
@@ -275,29 +286,29 @@ impl<'s> WallDresser<'s> {
         !self.leaf_over(strip, wall.floor)
     }
 
-    /// A part flat on a wall, its pivot so far along it and so high, reaching half either side
-    /// and from low to high over its floor, scaled: set down only where nothing stands before it.
-    #[allow(clippy::too_many_arguments)]
+    /// A part flat on a wall (`WallPart`), its pivot so far along it: set down only where
+    /// nothing stands before it.
     pub(crate) fn wall_part(
         &mut self,
-        part: &'static str,
+        wall_part: WallPart,
         wall: &Wall,
         along: f64,
-        height: f64,
-        half: f64,
-        low: f64,
-        high: f64,
         glass: &[Pane],
-        scale: GVec3,
     ) -> bool {
+        let WallPart {
+            part,
+            height,
+            half,
+            low,
+            high,
+            scale,
+        } = wall_part;
         if along - half < wall.from - 0.001
             || along + half > wall.to + 0.001
             || !self.clear(
                 wall,
-                along - half,
-                along + half,
-                low,
-                high,
+                along - half..along + half,
+                low..high,
                 glass,
                 GLASS_CLEAR,
             )
@@ -335,15 +346,17 @@ impl<'s> WallDresser<'s> {
             }
         }
         self.wall_part(
-            BUCKETS,
+            WallPart {
+                part: BUCKETS,
+                height: HEADROOM - BUCKETS_FOOT,
+                half: BUCKETS_HALF,
+                low: HEADROOM,
+                high: HEADROOM + BUCKETS_HIGH,
+                scale: GVec3::ONE,
+            },
             wall,
             along,
-            HEADROOM - BUCKETS_FOOT,
-            BUCKETS_HALF,
-            HEADROOM,
-            HEADROOM + BUCKETS_HIGH,
             glass,
-            GVec3::ONE,
         )
     }
 

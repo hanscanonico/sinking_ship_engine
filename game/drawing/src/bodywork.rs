@@ -3,11 +3,9 @@
 //! the caller's workers (`Spread`); only the meshes are uploaded on the main thread.
 
 use crate::body_run::{self, BodyRun};
-use crate::drawn_apart::DrawnApart;
 use crate::mesh_builder::MeshBuilder;
-use crate::ship_drawing::{self, BodyFrame, Sorting, PAINTS};
+use crate::ship_drawing::{self, BodyFrame, BodyScope, Sorting, PAINTS};
 use sim::ship_layout::ShipLayout;
-use std::collections::HashSet;
 use std::sync::{Arc, Mutex};
 
 /// What runs a count of works, each given its number, however it likes, and returns once all
@@ -60,14 +58,9 @@ impl Bodywork {
     /// A piece's body worked out, in the runs given or BodyRun's: each worker takes the dearest
     /// run left as it is free, so the last to finish is short, and draws it with a sorting taken
     /// from a pool (Sorting) and handed back as it ends.
-    #[allow(clippy::too_many_arguments)]
     pub fn of(
         layout: &Arc<ShipLayout>,
-        apart: Option<&DrawnApart>,
-        stairs: bool,
-        boats: bool,
-        vents: bool,
-        furnished: Option<&HashSet<usize>>,
+        scope: BodyScope,
         runs: Option<Vec<BodyRun>>,
         spread: Spread,
     ) -> Bodywork {
@@ -82,11 +75,7 @@ impl Bodywork {
             ship_drawing::body(
                 layout,
                 &mut made.open,
-                apart,
-                stairs,
-                boats,
-                vents,
-                furnished,
+                scope,
                 None,
                 Some(&runs[0]),
                 frame.as_deref(),
@@ -124,11 +113,7 @@ impl Bodywork {
             ship_drawing::body(
                 layout,
                 &mut part,
-                apart,
-                stairs,
-                boats,
-                vents,
-                furnished,
+                scope,
                 None,
                 Some(&runs[run]),
                 frame.as_deref(),

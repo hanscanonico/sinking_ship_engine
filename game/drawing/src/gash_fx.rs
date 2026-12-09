@@ -501,6 +501,16 @@ fn tinted(most: usize) -> Settings {
     settings
 }
 
+/// Where a cue throws the sea, in the world: along a stretch from `at` to `to`, toward a way,
+/// so hard (0…1).
+#[derive(Clone, Copy, Debug)]
+struct Thrown {
+    at: Vec3,
+    to: Vec3,
+    toward: Vec3,
+    strength: f32,
+}
+
 /// A node runnels are held by (a deck's), by the client's own number for it, and where it
 /// stands now (its space to the world).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -663,37 +673,47 @@ impl GashFx {
             .transform_vector3(axes::point(cue.toward))
             .normalize_or_zero();
         let strength = cue.strength as f32;
+        let thrown = Thrown {
+            at,
+            to,
+            toward,
+            strength,
+        };
         match cue.what {
             What::Strike { rise } => {
-                self.burst(at, to, toward, strength, rise as f32, SHEET_GRAINS, 22.0);
+                self.burst(thrown, rise as f32, SHEET_GRAINS, 22.0);
             }
             What::Spurt { rise } => {
-                self.burst(at, to, toward, strength, rise as f32, SPURT_GRAINS, 22.0);
+                self.burst(thrown, rise as f32, SPURT_GRAINS, 22.0);
             }
             What::Spray { rise } => {
                 // A burst at a point, or a sheet along a line: as many more grains as it is long.
                 let sprayed = round_to_int(
                     SPRAY_GRAINS * lerp(0.5, 1.0, strength) * (1.0 + (at.distance(to) / 3.0)),
                 );
-                self.burst(at, to, toward, strength, rise as f32, sprayed, 22.0);
+                self.burst(thrown, rise as f32, sprayed, 22.0);
             }
             What::Splash { rise, .. } => {
                 let grains = round_to_int(SPLASH_GRAINS * lerp(0.5, 1.0, strength));
-                self.burst(at, at, Vec3::Y, strength, rise as f32, grains, 30.0);
+                self.burst(
+                    Thrown {
+                        at,
+                        to: at,
+                        toward: Vec3::Y,
+                        strength,
+                    },
+                    rise as f32,
+                    grains,
+                    30.0,
+                );
                 if cue.on_sea && !cue.inside {
                     self.ring(at, strength, 1.0);
                 }
             }
             What::Wash => self.wash(at, to, level(toward), strength),
-            What::Jet { rise, drop, .. } => self.jet(
-                at,
-                to,
-                toward,
-                strength,
-                rise as f32,
-                drop as f32,
-                cue.radius as f32,
-            ),
+            What::Jet { rise, drop, .. } => {
+                self.jet(thrown, rise as f32, drop as f32, cue.radius as f32)
+            }
             What::Boil { .. } => self.seethe(at, to, strength),
             What::Mist { rise } => self.billow(at, to, toward, strength, rise as f32),
             What::Froth { seconds } => {
@@ -915,7 +935,17 @@ impl GashFx {
         self.inside = false;
         let grains = round_to_int(ENTRY_GRAINS * lerp(0.4, 1.0, strength) * size);
         let rise = lerp(ENTRY_RISE_LEAST, ENTRY_RISE_MOST, strength) * lerp(0.6, 1.0, size);
-        self.burst(at, at, Vec3::Y, strength, rise, grains, 30.0);
+        self.burst(
+            Thrown {
+                at,
+                to: at,
+                toward: Vec3::Y,
+                strength,
+            },
+            rise,
+            grains,
+            30.0,
+        );
         self.ring(at, strength, size * 0.6);
     }
 
@@ -1124,17 +1154,13 @@ impl GashFx {
     /// The sea jetting in through a stretch of the gash for a beat: a sheet of drops along it,
     /// so thick, thrown level across the room as far as its speed carries it falling so far,
     /// and a veil of spray over where it lands.
-    #[allow(clippy::too_many_arguments)]
-    fn jet(
-        &mut self,
-        at: Vec3,
-        to: Vec3,
-        toward: Vec3,
-        strength: f32,
-        reach: f32,
-        fall: f32,
-        thick: f32,
-    ) {
+    fn jet(&mut self, thrown: Thrown, reach: f32, fall: f32, thick: f32) {
+        let Thrown {
+            at,
+            to,
+            toward,
+            strength,
+        } = thrown;
         let drop = fall.max(0.1);
         let flight = (2.0 * drop / GRAVITY).sqrt();
         let speed = reach / flight;
@@ -1442,17 +1468,14 @@ impl GashFx {
         });
     }
 
-    #[allow(clippy::too_many_arguments)]
-    fn burst(
-        &mut self,
-        at: Vec3,
-        to: Vec3,
-        toward: Vec3,
-        strength: f32,
-        rise: f32,
-        grains: usize,
-        spread: f32,
-    ) {
+    /// Grains thrown up along a stretch: so high, so many, so widely spread.
+    fn burst(&mut self, thrown: Thrown, rise: f32, grains: usize, spread: f32) {
+        let Thrown {
+            at,
+            to,
+            toward,
+            strength,
+        } = thrown;
         let top = rise.max(0.3);
         let drop = lerp(LEAST_DROP, MOST_DROP, strength);
         let speed = (2.0 * GRAVITY * (top - (SHEET_DEPTH + (drop * 0.5))).max(0.1)).sqrt();

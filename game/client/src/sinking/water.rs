@@ -6,7 +6,7 @@ use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
 use crate::match_loop::Seen;
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
-use drawing::inner_water::{self, InnerWater};
+use drawing::inner_water::{self, Fronts, InnerWater};
 use drawing::pocket_plan::PocketPlan;
 use drawing::pour_plan::PourPlan;
 use drawing::water_flow::WaterFlow;
@@ -155,9 +155,11 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             &piece.levels,
             piece.up,
             piece.rise,
-            Some(&piece.now),
-            Some(&piece.then),
-            piece.alpha,
+            Fronts {
+                now: Some(&piece.now),
+                then: Some(&piece.then),
+                alpha: piece.alpha,
+            },
             job.seconds,
             Some(piece.seen),
         );

@@ -5,7 +5,7 @@
 use crate::people::{self, globals_into, palette_into, Crowd};
 use drawing::arm_reach;
 use drawing::arms_job;
-use drawing::first_person_arms::{self, ArmsFrame, FirstPersonArms};
+use drawing::first_person_arms::{self, ArmsFrame, ArmsView, FirstPersonArms};
 use glam::{Mat3, Mat4, Quat, Vec3};
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_render::{Camera, MaterialHandle, Renderer, SkinnedItem};
@@ -38,6 +38,8 @@ pub struct Own<'a> {
     /// heave with as she heels.
     pub deck_up: Vec3,
     pub camera: &'a Camera,
+    /// The seat's dress: a material for each part of its figure.
+    pub dress: &'a [MaterialHandle],
 }
 
 /// The eye's axes in the world: its right, up and forward.
@@ -383,14 +385,12 @@ impl Arms {
 
     /// A seat's arms this frame, posed and placed before the eye: its parts into `items`, its
     /// joints onto `palette`.
-    #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
         r: &mut Renderer,
         own: &Own,
         crowd: &Crowd,
         gpu: &[GpuFigure],
-        dress: &[MaterialHandle],
         items: &mut Vec<SkinnedItem>,
         palette: &mut Vec<Mat4>,
     ) {
@@ -401,10 +401,12 @@ impl Arms {
             own.then,
             own.now,
             own.alpha,
-            own.inside,
             own.seconds,
-            own.over_sea,
-            axes,
+            ArmsView {
+                inside: own.inside,
+                over_sea: own.over_sea,
+                eye: axes,
+            },
         );
         let which = crowd.figure_of(own.seat);
         let figure = &crowd.figures()[which];
@@ -440,7 +442,7 @@ impl Arms {
             let made = |soaked: bool, r: &mut Renderer| -> Vec<(usize, MaterialHandle)> {
                 worn.iter()
                     .map(|&part| {
-                        let mut desc = r.material_desc(dress[part]).clone();
+                        let mut desc = r.material_desc(own.dress[part]).clone();
                         desc.casts_shadow = false;
                         if soaked {
                             let under = first_person_arms::UNDER_SEA;
@@ -571,17 +573,30 @@ mod tests {
     fn settled(state: &PlayerState) -> ArmsFrame {
         let entry = entry(state);
         let mut arms = FirstPersonArms::new(None);
-        let mut frame = arms.show(0, &entry, &entry, 1.0, false, 0.0, 0.0, Mat3::IDENTITY);
+        let mut frame = arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            0.0,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: Mat3::IDENTITY,
+            },
+        );
         for _ in 0..60 {
             frame = arms.show(
                 0,
                 &entry,
                 &entry,
                 1.0,
-                false,
                 1.0 / 60.0,
-                0.0,
-                Mat3::IDENTITY,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: Mat3::IDENTITY,
+                },
             );
         }
         frame
@@ -725,7 +740,18 @@ mod tests {
             let mut seen = Vec::new();
             for step in 0..20 {
                 let eye = Mat3::from_rotation_y(step as f32 * 0.05);
-                let frame = arms.show(0, &entry, &entry, 0.5, false, 1.0 / 60.0, 0.0, eye);
+                let frame = arms.show(
+                    0,
+                    &entry,
+                    &entry,
+                    0.5,
+                    1.0 / 60.0,
+                    ArmsView {
+                        inside: false,
+                        over_sea: 0.0,
+                        eye,
+                    },
+                );
                 seen.push(posed(&figure, &rig, &frame));
             }
             seen

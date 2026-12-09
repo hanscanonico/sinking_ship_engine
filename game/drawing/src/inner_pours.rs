@@ -140,7 +140,6 @@ impl InnerPours {
             let wide = pocket_plan::LEAK;
             for bubbles in &self.bubbles {
                 self.frame.placed.push(flat(
-                    -1,
                     bubbles.at,
                     up,
                     wide,
@@ -183,7 +182,6 @@ impl InnerPours {
             } + FROTH_LIFT;
             let on = blown.at + up * (height - (up.dot(blown.at) + rise));
             self.frame.placed.push(flat(
-                -1,
                 on,
                 up,
                 blown.width,
@@ -302,10 +300,9 @@ fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {
     });
 }
 
-/// A patch laid flat on the water (its up the world's), so wide each way.
-#[allow(clippy::too_many_arguments)]
+/// A patch laid flat on the water (its up the world's), so wide each way: a burst's or a
+/// pocket's bubbles, no opening's.
 fn flat(
-    opening: i32,
     at: Vec3,
     up: Vec3,
     wide: f64,
@@ -326,7 +323,7 @@ fn flat(
     };
     Placed {
         shape: Shape::Patch,
-        opening,
+        opening: -1,
         at,
         right: lookat_right(forward, up),
         up,

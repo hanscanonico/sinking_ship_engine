@@ -12,7 +12,9 @@ use sound::events::{cues_of, landing_gain, tuning, HullStrain, Strides};
 use sound::mix::*;
 use sound::music::{Music, Tune};
 use sound::player::CuePlayer;
-use sound::{plan, Body, Clips, Cue, CueKind, Ears, Ground, MatchSound, SoundEvent, SoundKit};
+use sound::{
+    plan, Body, Clips, Cue, CueKind, Ears, Ground, Heard, MatchSound, SoundEvent, SoundKit,
+};
 
 const RATE: u32 = 48_000;
 
@@ -625,9 +627,11 @@ fn a_match_is_heard_through_the_mixer() {
         &mut clips,
         &kit,
         0.016,
-        Surroundings::default(),
-        &[],
-        None,
+        Heard {
+            surroundings: Surroundings::default(),
+            aboard: &[],
+            sought: None,
+        },
     );
     assert!(bed_mix.sea > 0.0 && bed_mix.wind > 0.0);
     pull(&mut mix, 2048);
@@ -666,9 +670,11 @@ fn a_match_is_heard_through_the_mixer() {
         &mut clips,
         &kit,
         0.016,
-        Surroundings::default(),
-        &aboard,
-        Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+        Heard {
+            surroundings: Surroundings::default(),
+            aboard: &aboard,
+            sought: Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+        },
     );
     let before = ctl.playing_count();
     sound.update(
@@ -676,9 +682,11 @@ fn a_match_is_heard_through_the_mixer() {
         &mut clips,
         &kit,
         0.016,
-        Surroundings::default(),
-        &aboard[..1],
-        Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+        Heard {
+            surroundings: Surroundings::default(),
+            aboard: &aboard[..1],
+            sought: Some((Vec3::new(2.0, 0.0, 0.0), 2.0)),
+        },
     );
     pull(&mut mix, 4096);
     ctl.update();
@@ -690,12 +698,14 @@ fn a_match_is_heard_through_the_mixer() {
             &mut clips,
             &kit,
             0.016,
-            Surroundings {
-                under: true,
-                ..Default::default()
+            Heard {
+                surroundings: Surroundings {
+                    under: true,
+                    ..Default::default()
+                },
+                aboard: &[],
+                sought: None,
             },
-            &[],
-            None,
         );
     }
     assert!((bed_mix.cue_hz - UNDER_CUE_HZ as f32).abs() < 1.0);

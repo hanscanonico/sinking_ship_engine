@@ -47,6 +47,15 @@ pub(crate) const FLOW_LEAST: f64 = 1e-3;
 /// between: its flow changes as slowly as her water's levels do.
 pub(crate) const FLOW_EVERY: usize = 8;
 
+/// The moment her water's fronts are drawn at: `alpha` on from her pose before to her pose now
+/// (none: no fronts).
+#[derive(Clone, Copy)]
+pub struct Fronts<'a> {
+    pub now: Option<&'a ShipPose>,
+    pub then: Option<&'a ShipPose>,
+    pub alpha: f64,
+}
+
 pub struct InnerWater {
     structure: Arc<ShipStructure>,
     cells: CellMap,
@@ -119,20 +128,18 @@ impl InnerWater {
     }
 
     /// Draws every cell's water at its world height on the ship as drawn (`up` in her ship space,
-    /// `rise` her origin's height); fronts `alpha` on from the pose before. Seconds NaN: level.
-    /// A cell further than `NEAR` from the eye is redrawn one frame in `EVERY`.
-    #[allow(clippy::too_many_arguments)]
+    /// `rise` her origin's height), its fronts as `fronts` has them. Seconds NaN: level. A cell
+    /// further than `NEAR` from the eye is redrawn one frame in `EVERY`.
     pub fn show(
         &mut self,
         levels: &[f64],
         up: Vec3,
         rise: f64,
-        now: Option<&ShipPose>,
-        then: Option<&ShipPose>,
-        alpha: f64,
+        fronts: Fronts,
         seconds: f64,
         eye: Option<Vec3>,
     ) -> &MeshBuilder {
+        let Fronts { now, then, alpha } = fronts;
         self.shown += 1;
         self.all.clear();
         self.slosh.begin(up, up.x, up.z, seconds);

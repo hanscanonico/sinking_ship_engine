@@ -8,11 +8,20 @@ use crate::arm_pose::{mirror, ArmPose};
 use crate::arm_poses;
 use crate::charge_look;
 use crate::figure_moves;
-use crate::seat_charge::SeatCharge;
+use crate::seat_charge::{Charging, SeatCharge};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
 use sim::snapshot_field::{field, Snapshot};
+
+/// The eye the arms are shown before: inside her or not, so high over the sea's face, and its
+/// axes in the world (columns: its right, up and forward).
+#[derive(Clone, Copy, Debug)]
+pub struct ArmsView {
+    pub inside: bool,
+    pub over_sea: f32,
+    pub eye: Mat3,
+}
 
 /// The share of its size a head is drawn at: none.
 pub const NO_HEAD: f32 = 1e-4;
@@ -145,20 +154,21 @@ impl FirstPersonArms {
     }
 
     /// Shows a seat's arms at the moment a share of the way from one of its snapshot entries to
-    /// the next, so many seconds on from the last frame, inside her or not, the eye so high over
-    /// the sea's face; the eye's axes in the world now (columns: its right, up and forward).
-    #[allow(clippy::too_many_arguments)]
+    /// the next, so many seconds on from the last frame, before the eye `view` places.
     pub fn show(
         &mut self,
         seat: i32,
         then: &Snapshot,
         now: &Snapshot,
         alpha: f32,
-        inside: bool,
         seconds: f32,
-        over_sea: f32,
-        eye: Mat3,
+        view: ArmsView,
     ) -> ArmsFrame {
+        let ArmsView {
+            inside,
+            over_sea,
+            eye,
+        } = view;
         let velocity = field(then, "vel")
             .as_vec3()
             .lerp(field(now, "vel").as_vec3(), alpha as f64);
@@ -249,10 +259,12 @@ impl FirstPersonArms {
         };
         let fists = [self.shown.left_hand, self.shown.right_hand];
         self.charge.show(
-            charge_look::action(now),
-            charge,
-            fill,
-            0.0,
+            Charging {
+                action: charge_look::action(now),
+                charge,
+                fill,
+                moving: 0.0,
+            },
             seconds,
             &fists,
             None,
@@ -316,10 +328,12 @@ impl FirstPersonArms {
         let charged = action == PlayerAction::Charge;
         let fists = [self.shown.left_hand, self.shown.right_hand];
         self.charge.show(
-            action,
-            i32::from(charged),
-            if charged { 1.0 } else { 0.0 },
-            0.0,
+            Charging {
+                action,
+                charge: i32::from(charged),
+                fill: if charged { 1.0 } else { 0.0 },
+                moving: 0.0,
+            },
             seconds,
             &fists,
             None,
@@ -360,8 +374,30 @@ mod tests {
         let entry = PlayerState::new(0).to_dict();
         let mut arms = FirstPersonArms::new(None);
         let eye = |degrees: f32| Mat3::from_rotation_y(degrees.to_radians());
-        arms.show(0, &entry, &entry, 1.0, false, 1.0 / 60.0, 0.0, eye(70.0));
-        let frame = arms.show(0, &entry, &entry, 1.0, false, 1.0 / 60.0, 0.0, eye(100.0));
+        arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            1.0 / 60.0,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: eye(70.0),
+            },
+        );
+        let frame = arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            1.0 / 60.0,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: eye(100.0),
+            },
+        );
         let (_, turn, _) = frame.holder.to_scale_rotation_translation();
         let trailing = angle(turn);
         assert!(trailing > 1.0, "the arms keep up with a turn at once");
@@ -376,7 +412,18 @@ mod tests {
         );
         let mut frame = frame;
         for _ in 0..60 {
-            frame = arms.show(0, &entry, &entry, 1.0, false, 1.0 / 60.0, 0.0, eye(100.0));
+            frame = arms.show(
+                0,
+                &entry,
+                &entry,
+                1.0,
+                1.0 / 60.0,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: eye(100.0),
+                },
+            );
         }
 
         let (_, turn, _) = frame.holder.to_scale_rotation_translation();
@@ -391,15 +438,48 @@ mod tests {
         let shove = seat.to_dict();
         let mut arms = FirstPersonArms::new(None);
         let step = 1.0 / 120.0;
-        let mut frame = arms.show(0, &rest, &rest, 1.0, false, step, 0.0, Mat3::IDENTITY);
+        let mut frame = arms.show(
+            0,
+            &rest,
+            &rest,
+            1.0,
+            step,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: Mat3::IDENTITY,
+            },
+        );
         for _ in 0..120 {
-            frame = arms.show(0, &rest, &rest, 1.0, false, step, 0.0, Mat3::IDENTITY);
+            frame = arms.show(
+                0,
+                &rest,
+                &rest,
+                1.0,
+                step,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: Mat3::IDENTITY,
+                },
+            );
         }
         let from = frame.pose.left_hand.z;
         let reach = arm_poses::pose(ArmMove::Shove, 0.0).left_hand.z;
         let mut ahead = Vec::new();
         for _ in 0..60 {
-            frame = arms.show(0, &shove, &shove, 1.0, false, step, 0.0, Mat3::IDENTITY);
+            frame = arms.show(
+                0,
+                &shove,
+                &shove,
+                1.0,
+                step,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: Mat3::IDENTITY,
+                },
+            );
             ahead.push((frame.pose.left_hand.z - from) / (reach - from));
         }
         let most = ahead.iter().copied().fold(0.0, f32::max);
@@ -428,7 +508,18 @@ mod tests {
         // And at rest each hand drifts on its own clock.
         let entry = PlayerState::new(4).to_dict();
         let mut arms = FirstPersonArms::new(None);
-        let first = arms.show(4, &entry, &entry, 1.0, false, 0.0, 0.0, Mat3::IDENTITY);
+        let first = arms.show(
+            4,
+            &entry,
+            &entry,
+            1.0,
+            0.0,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: Mat3::IDENTITY,
+            },
+        );
         let mut moved: [f32; 2] = [0.0; 2];
         let mut apart: f32 = 0.0;
         for _ in 0..240 {
@@ -437,10 +528,12 @@ mod tests {
                 &entry,
                 &entry,
                 1.0,
-                false,
                 1.0 / 60.0,
-                0.0,
-                Mat3::IDENTITY,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: Mat3::IDENTITY,
+                },
             );
             let left = frame.pose.left_hand - first.pose.left_hand;
             let right = frame.pose.right_hand - first.pose.right_hand;
@@ -465,7 +558,18 @@ mod tests {
         let run = |frames: usize| {
             let mut arms = FirstPersonArms::new(None);
             arms.feel_deck(Vec3::new(0.1, 1.0, 0.0));
-            arms.show(2, &falling, &falling, 1.0, false, 0.0, 0.0, Mat3::IDENTITY);
+            arms.show(
+                2,
+                &falling,
+                &falling,
+                1.0,
+                0.0,
+                ArmsView {
+                    inside: false,
+                    over_sea: 0.0,
+                    eye: Mat3::IDENTITY,
+                },
+            );
             arms.feel_deck(Vec3::new(0.25, 1.0, 0.0));
             let mut seen = Vec::new();
             let mut eye = 0.0f32;
@@ -477,10 +581,12 @@ mod tests {
                     &falling,
                     &landed,
                     1.0,
-                    false,
                     1.0 / (30.0 * frames as f32),
-                    0.0,
-                    Mat3::from_rotation_y(eye.to_radians()),
+                    ArmsView {
+                        inside: false,
+                        over_sea: 0.0,
+                        eye: Mat3::from_rotation_y(eye.to_radians()),
+                    },
                 );
                 if frame % frames == 0 {
                     seen.push(shown.holder);
@@ -505,13 +611,35 @@ mod tests {
         seat.body = sim::player_state::PlayerBody::Swimming;
         let entry = seat.to_dict();
         let mut arms = FirstPersonArms::new(None);
-        let frame = arms.show(0, &entry, &entry, 1.0, false, 0.016, 0.3, Mat3::IDENTITY);
+        let frame = arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            0.016,
+            ArmsView {
+                inside: false,
+                over_sea: 0.3,
+                eye: Mat3::IDENTITY,
+            },
+        );
         assert_eq!(frame.arm_move, ArmMove::Swim);
         assert!(frame.squash > arm_poses::SQUASH);
         assert_eq!(frame.soaked, 1.0);
         let soaked = frame.soak(Vec4::ONE);
         assert!((soaked - UNDER_SEA).length() < 1e-6);
-        let inside = arms.show(0, &entry, &entry, 1.0, true, 10.0, 0.3, Mat3::IDENTITY);
+        let inside = arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            10.0,
+            ArmsView {
+                inside: true,
+                over_sea: 0.3,
+                eye: Mat3::IDENTITY,
+            },
+        );
         assert!(
             (inside.squash - arm_poses::SQUASH).abs() < 1e-3,
             "inside her, a wall within reach"
@@ -524,7 +652,18 @@ mod tests {
         seat.action = PlayerAction::Active;
         let entry = seat.to_dict();
         let mut arms = FirstPersonArms::new(None);
-        arms.show(0, &entry, &entry, 1.0, false, 0.016, 0.0, Mat3::IDENTITY);
+        arms.show(
+            0,
+            &entry,
+            &entry,
+            1.0,
+            0.016,
+            ArmsView {
+                inside: false,
+                over_sea: 0.0,
+                eye: Mat3::IDENTITY,
+            },
+        );
         assert!((arms.charge().hands_glow() - charge_look::OWN_GLOW).abs() < 1e-6);
         arms.hide();
         assert!(!arms.shown());
