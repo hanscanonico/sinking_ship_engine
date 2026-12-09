@@ -14,8 +14,8 @@
 //! `PROFILE=1` prints the frame's parts (scene, people, render) once a second.
 //!
 //! Click to take the mouse, Esc to free it. WASD to walk, Space to jump, left click or F to
-//! shove, right click or Shift to brace, G to grab. Tab flies a free camera (WASD/QE, Shift
-//! faster), F12 quits.
+//! shove, right click or Shift to brace, G to grab. Once out (or watching, or in a replay), Tab
+//! flies a free camera (WASD/QE, Shift faster); F12 quits.
 
 mod afloat;
 mod applied;
@@ -310,6 +310,16 @@ impl Play {
         let game = self.game.as_ref()?;
         let seat = usize::try_from(game.now.eyes).ok()?;
         (!self.free && seat < game.now.seats.len()).then_some(seat)
+    }
+
+    /// Whether Tab may free the eye (or bring it back) this frame (`view::may_fly_free`).
+    fn may_fly_free(&self) -> bool {
+        let Some(game) = &self.game else { return true };
+        let local = usize::try_from(game.local_seat)
+            .ok()
+            .and_then(|seat| game.now.seats.get(seat))
+            .map(|me| me.body);
+        view::may_fly_free(self.free, local)
     }
 
     /// The eye, behind the eyes of the seat looked through unless it flies free: the local
@@ -838,7 +848,7 @@ impl Game for Play {
         if input.pressed(KeyCode::F12) {
             ctx.exit();
         }
-        if input.pressed(KeyCode::Tab) || self.game.is_none() {
+        if (input.pressed(KeyCode::Tab) && self.may_fly_free()) || self.game.is_none() {
             self.free = !self.free || self.game.is_none();
         }
         // A playtest's seat is its script's or its bot's, not the keys', until it holds a
