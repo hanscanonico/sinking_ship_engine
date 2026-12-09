@@ -17,4 +17,4 @@ shoal_paths = { path = "../shoal_paths" }
 shoal_render = { path = "../shoal_render" }
 image.workspace = true
 # Validates the WGSL on the CPU (the version wgpu 31 uses).
-naga = { version = "31", features = ["wgsl-in"] }
+naga.workspace = true
