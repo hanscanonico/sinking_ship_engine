@@ -25,22 +25,23 @@
 //! from `lamp_places` ([`hung`]).
 
 use crate::axes;
-use crate::cabin_fittings::{self, Pane, PICTURE};
-use crate::fittings::{stand_scaled, way, Fittings, Kit};
+use crate::cabin_fittings::PICTURE;
+use crate::fittings::{Fittings, Kit};
 use crate::lamp_fittings::Hung;
-use crate::machinery_fittings;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
-use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
+use crate::room_walls::{self, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
-use glam::{Mat4, Vec3 as GVec3};
+use crate::wall_dresser::{Pane, WallDresser, BESIDE, BODY_REACH, GLASS_CLEAR};
+use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::BTreeMap;
 use std::sync::Arc;
+
+pub use crate::wall_dresser::{Placed, BUCKETS, BUCKETS_FOOT, BUCKETS_HALF, BUCKETS_HIGH};
 
 pub const BASE: &str = "pilaster_base";
 pub const SHAFT: &str = "pilaster_shaft";
@@ -52,7 +53,6 @@ pub const CLOCK: &str = "wall_clock";
 pub const CLOCK_PANEL: &str = "clock_panel";
 pub const SIDEBOARD: &str = "sideboard";
 pub const HATCH: &str = "serving_hatch";
-pub const BUCKETS: &str = machinery_fittings::BUCKETS;
 pub const NOTICES: &str = "notice_board";
 pub const BASKET: &str = "hanging_basket";
 pub const CHANDELIER: &str = "chandelier";
@@ -128,14 +128,6 @@ pub const SIDEBOARD_HALF: f64 = 0.9;
 pub const SIDEBOARD_TOP: f64 = 1.13;
 pub const HATCH_HALF: f64 = 0.65;
 pub const HATCH_HEIGHT: f64 = 1.3;
-pub const BUCKETS_HALF: f64 = 0.45;
-/// The fire buckets' shelf, the machinery's (MachineryFittings): how high it stands over its
-/// pivot at a head's height.
-pub const BUCKETS_HIGH: f64 = crate::corridor_fittings::BUCKETS_HIGH;
-
-/// How far over its pivot the machinery's fire buckets' brackets start: it is set down this far
-/// under a head's height.
-pub const BUCKETS_FOOT: f64 = crate::corridor_fittings::BUCKETS_FOOT;
 pub const NOTICES_HALF: f64 = 0.33;
 pub const NOTICES_HEIGHT: f64 = 1.45;
 pub const BASKET_DROP: f64 = 0.51;
@@ -162,30 +154,6 @@ pub const BASKET_PITCH: f64 = 3.0;
 /// most.
 pub const SIDEBOARD_RUN: f64 = 3.0;
 pub const BAY: f64 = 1.3;
-
-/// How far round what hangs from a deckhead a stair keeps it off, and how far past a basket a
-/// body on a table reaches.
-pub const BESIDE: f64 = 0.5;
-pub const BODY_REACH: f64 = 0.4;
-
-/// How far out from a wall what stands there leaves no room for a fitting; how far either side
-/// of a pane's middle beyond its half width a fitting keeps clear of it.
-pub const FITTING_OUT: f64 = 0.15;
-pub const GLASS_CLEAR: f64 = 0.15;
-
-/// How far before a wall a body's height must stand open for a fitting on it to be seen: none
-/// behind a screen of her data a step in front of it.
-pub const SCREENED: f64 = 1.2;
-
-/// One part set down: which, where, the room it dresses (by index); whether it hangs wholly
-/// over a head's height.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Placed {
-    pub part: &'static str,
-    pub place: Mat4,
-    pub room: usize,
-    pub overhead: bool,
-}
 
 /// The lamps hung in a room of hers, by its index (C3's `LampPlaces.All`).
 pub type Lamps<'l> = &'l dyn Fn(usize) -> Vec<Hung>;
@@ -271,19 +239,13 @@ pub fn placements(
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
-    let mut dresser = Dresser {
-        placed: Vec::new(),
-        layout: Arc::clone(layout),
-        indoors,
+    let mut publics = Publics {
+        work: WallDresser::new(layout, indoors, leaves, leaves_at),
         lamps,
-        leaves,
-        leaves_at,
-        walls: RoomWalls::new(Arc::clone(layout)),
-        glass: BTreeMap::new(),
         galley: None,
     };
-    dresser.dress();
-    dresser.placed
+    publics.dress();
+    publics.work.placed
 }
 
 /// Where along a wall pieces so wide either side stand, pitch apart and centred on it, clear of
@@ -349,20 +311,27 @@ fn glazed(wall: &Wall, glass: &[Pane]) -> bool {
     })
 }
 
-/// The work of dressing one layout's rooms: what it reads once, and what it has set down.
-struct Dresser<'s> {
-    placed: Vec<Placed>,
-    layout: Arc<ShipLayout>,
-    indoors: Option<&'s dyn Fn(GVec3) -> bool>,
+/// The work of dressing one layout's public rooms: her lamps, and her largest galley.
+struct Publics<'s> {
+    work: WallDresser<'s>,
     lamps: Option<Lamps<'s>>,
-    leaves: Option<&'s [Rect2]>,
-    leaves_at: Option<&'s [f64]>,
-    walls: RoomWalls,
-    glass: BTreeMap<usize, Vec<Pane>>,
     galley: Option<usize>,
 }
 
-impl Dresser<'_> {
+impl<'s> std::ops::Deref for Publics<'s> {
+    type Target = WallDresser<'s>;
+    fn deref(&self) -> &WallDresser<'s> {
+        &self.work
+    }
+}
+
+impl std::ops::DerefMut for Publics<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.work
+    }
+}
+
+impl Publics<'_> {
     fn dress(&mut self) {
         let kinds = self.walls.kinds().to_vec();
         if !kinds.iter().any(|kind| {
@@ -374,9 +343,7 @@ impl Dresser<'_> {
             return;
         }
         let layout = Arc::clone(&self.layout);
-        for pane in cabin_fittings::glass(&layout, &mut self.walls) {
-            self.glass.entry(pane.room).or_default().push(pane);
-        }
+        self.find_glass();
         let size = |room: &ShipRoom| room.area.size.x * room.area.size.y;
         for (index, room) in layout.rooms.iter().enumerate() {
             if room.name.to_lowercase().contains("galley")
@@ -388,7 +355,7 @@ impl Dresser<'_> {
             }
         }
         for (index, kind) in kinds.iter().enumerate() {
-            let glass = self.glass.get(&index).cloned().unwrap_or_default();
+            let glass = self.glass_of(index);
             match kind {
                 RoomKind::Dining => self.dining(index, &glass),
                 RoomKind::Public | RoomKind::Staircase => self.public(index, &glass),
@@ -422,11 +389,10 @@ impl Dresser<'_> {
                     along,
                     SCONCE_HEIGHT,
                     SCONCE_HALF,
-                    SCONCE_HALF,
                     SCONCE_HEIGHT - 0.12,
                     SCONCE_HEIGHT + 0.17,
                     glass,
-                    None,
+                    GVec3::ONE,
                 );
             }
             if wall.length() >= SIDEBOARD_RUN && !self.outdoors_beyond(wall) {
@@ -436,11 +402,10 @@ impl Dresser<'_> {
                     wall.middle(),
                     0.0,
                     SIDEBOARD_HALF,
-                    SIDEBOARD_HALF,
                     0.0,
                     SIDEBOARD_TOP,
                     glass,
-                    None,
+                    GVec3::ONE,
                 );
             }
         }
@@ -478,11 +443,10 @@ impl Dresser<'_> {
                 bay_by_middle(&nearest),
                 HATCH_HEIGHT,
                 HATCH_HALF,
-                HATCH_HALF,
                 HATCH_HEIGHT - 0.5,
                 HATCH_HEIGHT + 0.47,
                 glass,
-                None,
+                GVec3::ONE,
             );
         }
         if let Some(forward) = forward {
@@ -492,11 +456,10 @@ impl Dresser<'_> {
                 bay_by_middle(&forward),
                 2.05,
                 CLOCK_RADIUS,
-                CLOCK_RADIUS,
                 1.85,
                 2.25,
                 glass,
-                None,
+                GVec3::ONE,
             );
         }
         if let Some(side) = side {
@@ -537,11 +500,10 @@ impl Dresser<'_> {
                                     (pair[0] + pair[1]) * 0.5,
                                     PICTURE_HEIGHT,
                                     0.3,
-                                    0.3,
                                     1.2,
                                     1.7,
                                     glass,
-                                    Some(GVec3::splat(PICTURE_SCALE)),
+                                    GVec3::splat(PICTURE_SCALE),
                                 );
                             }
                         }
@@ -559,11 +521,10 @@ impl Dresser<'_> {
                             along,
                             MIRROR_HEIGHT,
                             MIRROR_HALF,
-                            MIRROR_HALF,
                             0.85,
                             MIRROR_TOP,
                             glass,
-                            None,
+                            GVec3::ONE,
                         ) {
                             mirrors.push(along);
                         }
@@ -588,11 +549,10 @@ impl Dresser<'_> {
                             wall.middle(),
                             MIRROR_HEIGHT,
                             MIRROR_HALF,
-                            MIRROR_HALF,
                             0.85,
                             MIRROR_TOP,
                             glass,
-                            None,
+                            GVec3::ONE,
                         );
                     }
                 }
@@ -625,11 +585,10 @@ impl Dresser<'_> {
                     wall.middle(),
                     1.6,
                     CLOCK_RADIUS,
-                    CLOCK_RADIUS,
                     1.4,
                     1.8,
                     glass,
-                    None,
+                    GVec3::ONE,
                 )
             {
                 self.bookcases(wall, wall.from + 0.2, wall.middle() - 0.4, glass);
@@ -659,11 +618,10 @@ impl Dresser<'_> {
                     along,
                     NOTICES_HEIGHT,
                     NOTICES_HALF,
-                    NOTICES_HALF,
                     1.15,
                     1.75,
                     glass,
-                    None,
+                    GVec3::ONE,
                 ) {
                     self.wall_part(
                         CLOCK,
@@ -671,11 +629,10 @@ impl Dresser<'_> {
                         along,
                         2.05,
                         CLOCK_RADIUS,
-                        CLOCK_RADIUS,
                         1.85,
                         2.25,
                         glass,
-                        None,
+                        GVec3::ONE,
                     );
                     boarded = Some(at);
                     break 'walls;
@@ -704,11 +661,10 @@ impl Dresser<'_> {
                     wall.middle(),
                     0.0,
                     PANEL_HALF,
-                    PANEL_HALF,
                     0.0,
                     PANEL_TOP,
                     glass,
-                    None,
+                    GVec3::ONE,
                 )
             {
                 return;
@@ -750,6 +706,7 @@ impl Dresser<'_> {
                 Vec2::new(0.0, -1.0),
                 GVec3::ONE,
                 true,
+                None,
             );
         }
     }
@@ -782,6 +739,7 @@ impl Dresser<'_> {
             Vec2::new(0.0, -1.0),
             GVec3::ONE,
             true,
+            None,
         );
         true
     }
@@ -844,6 +802,7 @@ impl Dresser<'_> {
                     Vec2::new(0.0, -1.0),
                     GVec3::ONE,
                     true,
+                    None,
                 );
             }
         }
@@ -866,11 +825,10 @@ impl Dresser<'_> {
                     middle,
                     0.0,
                     width * 0.5,
-                    width * 0.5,
                     0.0,
                     BOOKCASE_TOP,
                     glass,
-                    Some(GVec3::new((width / BAY_WIDTH) as f32, 1.0, 1.0)),
+                    GVec3::new((width / BAY_WIDTH) as f32, 1.0, 1.0),
                 );
             }
         }
@@ -886,11 +844,10 @@ impl Dresser<'_> {
                     along,
                     SCONCE_HEIGHT,
                     SCONCE_HALF,
-                    SCONCE_HALF,
                     SCONCE_HEIGHT - 0.12,
                     SCONCE_HEIGHT + 0.17,
                     glass,
-                    None,
+                    GVec3::ONE,
                 );
             }
         }
@@ -919,11 +876,10 @@ impl Dresser<'_> {
             along,
             HEADROOM - BUCKETS_FOOT,
             BUCKETS_HALF,
-            BUCKETS_HALF,
             HEADROOM,
             HEADROOM + BUCKETS_HIGH,
             glass,
-            None,
+            GVec3::ONE,
         );
     }
 
@@ -940,6 +896,7 @@ impl Dresser<'_> {
                 0.0,
                 head - 0.05,
                 glass,
+                GLASS_CLEAR,
             )
         {
             return false;
@@ -953,6 +910,7 @@ impl Dresser<'_> {
             wall.normal(),
             GVec3::ONE,
             false,
+            None,
         );
         self.put(
             SHAFT,
@@ -962,6 +920,7 @@ impl Dresser<'_> {
             wall.normal(),
             GVec3::new(1.0, 1.0, (top - BASE_HEIGHT) as f32),
             false,
+            None,
         );
         if capital {
             self.put(
@@ -972,82 +931,8 @@ impl Dresser<'_> {
                 wall.normal(),
                 GVec3::ONE,
                 false,
+                None,
             );
-        }
-        true
-    }
-
-    /// A part flat on a wall, its pivot so far along it and so high, reaching so far either side
-    /// and from low to high over its floor: set down only where nothing stands before it.
-    #[allow(clippy::too_many_arguments)]
-    fn wall_part(
-        &mut self,
-        part: &'static str,
-        wall: &Wall,
-        along: f64,
-        height: f64,
-        before: f64,
-        after: f64,
-        low: f64,
-        high: f64,
-        glass: &[Pane],
-        scale: Option<GVec3>,
-    ) -> bool {
-        let a = along - before.max(after);
-        let b = along + before.max(after);
-        if a < wall.from - 0.001 || b > wall.to + 0.001 || !self.clear(wall, a, b, low, high, glass)
-        {
-            return false;
-        }
-        self.put(
-            part,
-            wall.room,
-            wall.at(along, height, 0.0),
-            wall.right(),
-            wall.normal(),
-            scale.unwrap_or(GVec3::ONE),
-            low >= HEADROOM - 0.001,
-        );
-        true
-    }
-
-    /// Whether nothing stands before a stretch of a wall from one height over its floor to
-    /// another — no blocker, no stair, no door's leaf — and no pane is within reach of it.
-    fn clear(&mut self, wall: &Wall, a: f64, b: f64, low: f64, high: f64, glass: &[Pane]) -> bool {
-        for pane in glass {
-            let reach = pane.wide * 0.5 + GLASS_CLEAR;
-            if pane.side == wall.side
-                && b > pane.along - reach
-                && a < pane.along + reach
-                && pane.centre.y - pane.high * 0.5 - GLASS_CLEAR < wall.floor + high
-                && pane.centre.y + pane.high * 0.5 + GLASS_CLEAR > wall.floor + low
-            {
-                return false;
-            }
-        }
-        let strip = wall.rect(a, b, 0.0, FITTING_OUT);
-        if !self
-            .walls
-            .clear(strip, wall.floor + low, wall.floor + high.max(low + 0.1))
-            || self.walls.over_a_ramp(
-                wall.rect(a, b, 0.0, BESIDE),
-                wall.floor - 0.01,
-                wall.floor + 2.5,
-            )
-            || !self.walls.clear(
-                wall.rect(a, b, FITTING_OUT, SCREENED),
-                wall.floor + 1.2,
-                wall.floor + 1.8,
-            )
-        {
-            return false;
-        }
-        if let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) {
-            if leaves.iter().zip(leaves_at).any(|(leaf, &at)| {
-                (at - wall.floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false)
-            }) {
-                return false;
-            }
         }
         true
     }
@@ -1072,35 +957,5 @@ impl Dresser<'_> {
         let inside = wall.on_plan(along, wall.half + 0.3);
         let layout = Arc::clone(&self.layout);
         self.deckhead(&layout.rooms[wall.room], inside) - wall.floor
-    }
-
-    /// Whether what stands beyond a wall, at a body's middle, is outdoors: her side.
-    fn outdoors_beyond(&self, wall: &Wall) -> bool {
-        let Some(indoors) = self.indoors else {
-            return false;
-        };
-        let beyond = wall.on_plan(wall.middle(), -wall.half - 0.3);
-        !indoors(axes::point_of(beyond.x, wall.floor + 1.0, beyond.y))
-    }
-
-    /// A part set down at a point of her ship space, its across and its front ways of her plan,
-    /// scaled along its own axes.
-    #[allow(clippy::too_many_arguments)]
-    fn put(
-        &mut self,
-        part: &'static str,
-        room: usize,
-        at: Vec3,
-        across: Vec2,
-        front: Vec2,
-        scale: GVec3,
-        overhead: bool,
-    ) {
-        self.placed.push(Placed {
-            part,
-            place: stand_scaled(axes::point(at), way(across), way(front), GVec3::Y, scale),
-            room,
-            overhead,
-        });
     }
 }
