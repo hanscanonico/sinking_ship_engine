@@ -28,8 +28,8 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0016](0016-dynamic-and-freed-meshes.md) | Meshes rewritten and freed, handles as slots; wetness per item | 2026-12-06 | revised by 0028, 0048, 0055 | — |
 | [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | accepted | revises 0004 item 3 (the sea held off only inside her hull) |
 | [0018](0018-a-frame-recorded-on-several-threads.md) | A frame's passes recorded on several threads | 2026-12-06 | revised by 0036 | — |
-| [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | accepted | — |
-| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | accepted | — |
+| [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | revised by 0062 | — |
+| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059 | — |
 | [0021](0021-the-sea-filtered-and-foaming-round-her.md) | The sea filtered as a rough surface, and foaming where it meets her | 2026-12-06 | superseded in part by 0033; revised by 0048 | — |
 | [0022](0022-anti-aliasing.md) | Anti-aliasing after the tonemap, and specular anti-aliasing | 2026-12-06 | superseded in part by 0037 | — |
 | [0023](0023-figures-carried-over-their-clips.md) | Figures carried over their clips | 2026-12-06 | accepted | — |
@@ -69,3 +69,5 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
+| [0059](0059-the-bots-answers-are-ours.md) | The bots' answers are ours; the sim's rules stay the reference's | 2026-12-09 | accepted | revises 0020 (stuck bots no longer kept; the soak's digest baseline and replay check) |
+| [0062](0062-a-crowds-replay-kept-its-log-in-runs.md) | A crowd's replay kept; its log in runs | 2026-12-09 | accepted | revises 0019 (a crowd's match saved; replay format 3) |
