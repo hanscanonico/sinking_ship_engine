@@ -62,7 +62,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0050](0050-the-gpus-time-pass-by-pass.md) | The GPU's time, pass by pass | 2026-12-07 | revised by 0063 | — |
 | [0051](0051-levels-of-detail-and-a-depth-chain.md) | Levels of detail, and a depth chain for the shadows | 2026-12-07 | revised by 0063 | — |
 | [0052](0052-what-a-replay-showed-wrong-in-her-rooms.md) | What a replay showed wrong in her rooms | 2026-12-07 | accepted | revises 0036 (SSR fade, the contact lamp near the eye) |
-| [0053](0053-shaders-compiled-by-dxc.md) | Her shaders compiled by DXC, shipped beside the game | 2026-12-07 | accepted | — |
+| [0053](0053-shaders-compiled-by-dxc.md) | Her shaders compiled by DXC, shipped beside the game | 2026-12-07 | amended 2026-12-09 | — |
 | [0054](0054-the-eye-held-out-of-her-solids.md) | The eye held out of her solids: one geometry, a ratchet and a check each tick | 2026-12-08 | accepted | — |
 | [0055](0055-her-water-drawn-as-it-flows.md) | Her water drawn as it flows: a flow map, the sim's currents and pours that land | 2026-12-09 | accepted | replaces 0028's (and 0016's) opaque pours; revises 0028 item 2's order |
 | [0055](0055-tab-frees-the-eye-only-from-no-seat-of-ones-own.md) | Tab frees the eye only when there is no dry seat of one's own | 2026-12-09 | accepted | — |

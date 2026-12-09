@@ -29,6 +29,8 @@ fn v_smith(nv: f32, nl: f32, a: f32) -> f32 {
     let gl = nv * sqrt(nl * nl * (1.0 - a2) + a2);
     return 0.5 / max(gv + gl, 1e-5);
 }
+// Its base held in [0, 1]: `vh` rounds past 1 for a light at the eye, and DXC's `pow` of a
+// negative base is NaN (ADR 0053), which spread as rings round the eye fill.
 fn f_schlick(f0: vec3<f32>, vh: f32) -> vec3<f32> {
-    return f0 + (vec3<f32>(1.0) - f0) * pow(1.0 - vh, 5.0);
+    return f0 + (vec3<f32>(1.0) - f0) * pow(saturate(1.0 - vh), 5.0);
 }

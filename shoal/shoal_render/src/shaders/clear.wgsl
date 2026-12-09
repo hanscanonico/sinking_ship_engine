@@ -136,7 +136,7 @@ fn clear_glint(n: vec3<f32>, v: vec3<f32>, f0: vec3<f32>, rough: f32) -> vec3<f3
 // Fresnel of the view on a rough face (Lagarde's rough Schlick, as the sea's).
 fn clear_fresnel(f0: f32, nv: f32, rough: f32) -> f32 {
     let a = rough * rough;
-    return f0 + (max(1.0 - a, f0) - f0) * pow(1.0 - nv, 5.0);
+    return f0 + (max(1.0 - a, f0) - f0) * pow(saturate(1.0 - nv), 5.0);
 }
 
 // The most steps water's reflection marches across the screen.
