@@ -33,11 +33,6 @@ impl Layouts {
                 storage_entry(1, wgpu::ShaderStages::VERTEX),
             ],
         });
-        let sky_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
-            label: Some("sky"),
-            entries: &[uniform_entry(0, vs_fs)],
-        });
-        let _ = sky_layout;
         // The transparent pass's (ADR 0028): the copies of the scene's colour and depth.
         let clear_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("clear"),

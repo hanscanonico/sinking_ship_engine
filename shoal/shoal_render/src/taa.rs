@@ -319,14 +319,6 @@ impl Taa {
         self.valid = false;
     }
 
-    /// The history a frame's resolve leaves: last frame's picture, for passes that read it
-    /// (screen-space reflections and the like), pre-exposed by the exposure in its alpha's
-    /// log2.
-    #[allow(dead_code)]
-    pub fn history(&self) -> &wgpu::TextureView {
-        &self.history[1 - self.next]
-    }
-
     #[allow(clippy::type_complexity)]
     fn targets(
         device: &wgpu::Device,

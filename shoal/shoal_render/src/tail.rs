@@ -14,7 +14,6 @@ pub(crate) struct PostGpu {
     pub uniform: wgpu::Buffer,
     pub bloom: BloomChain,
     bloom_layout: wgpu::BindGroupLayout,
-    bloom_down_first: wgpu::RenderPipeline,
     bloom_down: wgpu::RenderPipeline,
     bloom_up: wgpu::RenderPipeline,
     pub grade_lut: post::GradeLut,
@@ -79,16 +78,15 @@ impl PostGpu {
             bind_group_layouts: &[Some(&bloom_layout)],
             immediate_size: 0,
         });
-        let bloom_down_first = fullscreen_pipeline(
+        let bloom_down = fullscreen_pipeline(
             device,
-            "bloom-down-first",
+            "bloom-down",
             &bloom_module,
             &bloom_pl,
             "down",
             HDR_FORMAT,
             None,
         );
-        let bloom_down = bloom_down_first.clone();
         // Each level mixed with the wider one below it by the blend constant (`BLOOM_SCATTER`).
         let scatter = wgpu::BlendState {
             color: wgpu::BlendComponent {
@@ -129,7 +127,6 @@ impl PostGpu {
             uniform: post,
             bloom,
             bloom_layout,
-            bloom_down_first,
             bloom_down,
             bloom_up,
             grade_lut,
@@ -251,11 +248,7 @@ impl Renderer {
                 timestamp_writes: self.timer.render("bloom down"),
                 ..Default::default()
             });
-            pass.set_pipeline(if i == 0 {
-                &self.post_gpu.bloom_down_first
-            } else {
-                &self.post_gpu.bloom_down
-            });
+            pass.set_pipeline(&self.post_gpu.bloom_down);
             pass.set_bind_group(0, &self.post_gpu.bloom.down_groups[i], &[]);
             pass.draw(0..3, 0..1);
         }
