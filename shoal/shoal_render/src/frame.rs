@@ -295,13 +295,14 @@ impl Renderer {
             let vp = self.view.view_proj;
             let lf = self.lights_gpu.prepare(
                 &self.ctx.queue,
-                p.capture,
-                &view,
-                &vp,
-                std::f32::consts::FRAC_PI_2,
-                1.0,
-                PROBE_SIZE,
-                PROBE_SIZE,
+                crate::lights::LightEye {
+                    position: p.capture,
+                    view: &view,
+                    view_proj: &vp,
+                    fov_y: std::f32::consts::FRAC_PI_2,
+                    aspect: 1.0,
+                    size: (PROBE_SIZE, PROBE_SIZE),
+                },
             );
             let prep = self.prepare_instances(items, &lf.faces, &mut stats, false);
             let targets = record::PassTargets {
@@ -390,13 +391,14 @@ impl Renderer {
         let aspect = self.width as f32 / self.height as f32;
         let lf = self.lights_gpu.prepare(
             &self.ctx.queue,
-            cam.position,
-            &cam.view(),
-            &self.view.view_proj,
-            cam.fov_y,
-            aspect,
-            self.scene.0,
-            self.scene.1,
+            crate::lights::LightEye {
+                position: cam.position,
+                view: &cam.view(),
+                view_proj: &self.view.view_proj,
+                fov_y: cam.fov_y,
+                aspect,
+                size: self.scene,
+            },
         );
         stats.lights = lf.lights;
         stats.dropped = Dropped {
