@@ -6,7 +6,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
 
 fn main() {
-    let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
+    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1600, 900);
     let plane = r.add_mesh(&MeshData::plane(1.0, 1.0));
     let cube = r.add_mesh(&MeshData::cuboid(Vec3::ONE));
     let globe = r.add_mesh(&MeshData::sphere(0.06, 12, 16));

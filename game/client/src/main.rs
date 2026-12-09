@@ -1087,10 +1087,11 @@ impl Game for Play {
             && (self.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+            let t = r.timings();
             // The render split (ADR 0050): waiting for the window's target is the GPU (or the
             // swap chain) behind; recording and submitting are the CPU's.
             let render = clock.elapsed() - posed;
-            let rest = render.saturating_sub(r.acquired_in + r.encoded_in + r.submitted_in);
+            let rest = render.saturating_sub(t.acquired_in + t.encoded_in + t.submitted_in);
             let gpu = r.gpu_summary().map_or(String::new(), |g| {
                 format!(
                     "; gpu busy {:.2} ms, frame to frame {:.2} ms",
@@ -1107,12 +1108,12 @@ impl Game for Play {
                 ms(scened - sunk_at),
                 ms(posed - scened),
                 ms(render),
-                ms(r.acquired_in),
-                ms(r.encoded_in),
-                ms(r.prepared_in),
-                ms(r.submitted_in),
-                ms(r.queued_in),
-                ms(r.presented_in),
+                ms(t.acquired_in),
+                ms(t.encoded_in),
+                ms(t.prepared_in),
+                ms(t.submitted_in),
+                ms(t.queued_in),
+                ms(t.presented_in),
                 ms(rest),
             );
         }
@@ -1751,7 +1752,9 @@ fn main() {
     };
     #[cfg(feature = "dev")]
     if let Some(path) = &args.shot {
-        let mut r = Renderer::new(shoal_render::GpuContext::new(None), 1600, 900);
+        let ctx = shoal_render::GpuContext::new(None)
+            .unwrap_or_else(|e| crash::fatal(&format!("--shot: {e}")));
+        let mut r = Renderer::new(ctx, 1600, 900);
         r.ocean = Some(OceanSettings::default());
         play.dress(&mut r);
         if let Some(ticks) = args.ticks {
@@ -1905,7 +1908,8 @@ fn main() {
             ..Default::default()
         },
         play,
-    );
+    )
+    .unwrap_or_else(|e| crash::fatal(&e.to_string()));
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
     // The match's frames alone: from a second after it was made, its load and first frames

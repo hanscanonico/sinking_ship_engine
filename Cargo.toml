@@ -23,6 +23,7 @@ license = "MIT"
 rust-version = "1.100.1"
 
 [workspace.dependencies]
+log = "0.4"
 glam = { version = "0.34", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
 wgpu = "31"

@@ -228,6 +228,27 @@ pub(crate) fn pack(
     u
 }
 
+/// Whether an opening lets light through between the first `rooms` rooms (or out of them).
+fn lit(a: &Aperture, rooms: usize) -> bool {
+    a.room < rooms
+        && a.through > 0.0
+        && a.area() > 1e-6
+        && match a.beyond {
+            Beyond::Open => true,
+            Beyond::Room(other) => other < rooms && other != a.room,
+        }
+}
+
+/// How many rooms, and how many openings that would let light through, are left out for want
+/// of room in the GPU's tables.
+pub(crate) fn dropped(rooms: &[RoomLight], apertures: &[Aperture]) -> (u32, u32) {
+    let n = rooms.len().min(MAX_ROOMS);
+    let wanted = apertures.iter().filter(|a| lit(a, rooms.len())).count();
+    let kept = apertures.iter().filter(|a| lit(a, n)).count();
+    let left = wanted - kept.min(MAX_APERTURES);
+    ((rooms.len() - n) as u32, left as u32)
+}
+
 /// Each room's radiosity and each kept opening's radiance, as `Lin`s.
 pub(crate) struct Lins {
     pub rooms: Vec<Lin>,
@@ -245,19 +266,7 @@ pub(crate) fn work_out(
     let n = rooms.len().min(MAX_ROOMS);
     let rooms = &rooms[..n];
     let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
-    let kept: Vec<Aperture> = apertures
-        .iter()
-        .filter(|a| {
-            a.room < n
-                && a.through > 0.0
-                && a.area() > 1e-6
-                && match a.beyond {
-                    Beyond::Open => true,
-                    Beyond::Room(other) => other < n && other != a.room,
-                }
-        })
-        .copied()
-        .collect();
+    let kept: Vec<Aperture> = apertures.iter().filter(|a| lit(a, n)).copied().collect();
 
     // Each room's own light coming in: the sky through its openings onto the open air, the
     // sun through those that face it, its lamps.
@@ -582,6 +591,28 @@ mod tests {
             u.rooms[0].span[1] + u.rooms[1].span[1],
             MAX_APERTURES as u32
         );
+    }
+
+    #[test]
+    fn what_is_capped_is_counted() {
+        let rooms = [room(Vec3::ZERO, Vec3::ONE), room(Vec3::X * 5.0, Vec3::ONE)];
+        let given: Vec<Aperture> = (0..MAX_APERTURES + 10)
+            .map(|k| door(k % 2, Beyond::Open))
+            .collect();
+        assert_eq!(dropped(&rooms, &given), (0, 10));
+        assert_eq!(dropped(&rooms, &given[..4]), (0, 0));
+        // Past MAX_ROOMS, a room and its openings are dropped; a shut opening never counts.
+        let many = vec![room(Vec3::ZERO, Vec3::ONE); MAX_ROOMS + 2];
+        let shut = Aperture {
+            through: 0.0,
+            ..door(MAX_ROOMS, Beyond::Open)
+        };
+        let doors = [
+            door(0, Beyond::Open),
+            door(MAX_ROOMS + 1, Beyond::Open),
+            shut,
+        ];
+        assert_eq!(dropped(&many, &doors), (2, 1));
     }
 
     #[test]

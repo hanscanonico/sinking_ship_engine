@@ -15,7 +15,9 @@
 //! the next offset, averaged: a supersampled picture, the same on every run.
 
 use bytemuck::{Pod, Zeroable};
-use glam::{Mat4, Vec2, Vec3, Vec4};
+#[cfg(test)]
+use glam::Vec3;
+use glam::{Mat4, Vec2, Vec4};
 
 /// Offsets in the live jitter sequence before it repeats.
 pub const TAA_SAMPLES: u32 = 8;
@@ -90,6 +92,7 @@ pub fn jittered(vp: Mat4, ndc: Vec2) -> Mat4 {
 }
 
 /// A clip-space point's place on the target in UV (x right, y down, 0 to 1).
+#[cfg(test)]
 pub fn clip_to_uv(clip: Vec4) -> Vec2 {
     let ndc = clip.truncate().truncate() / clip.w;
     Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)
@@ -99,6 +102,7 @@ pub fn clip_to_uv(clip: Vec4) -> Vec2 {
 /// `prev_vp`) to where it is (`world`, through `vp`), both unjittered: where it was minus where it
 /// is, in UV. A pixel finds its history at its own UV plus this. As `motion.wgsl` and
 /// `taa.wgsl` work it out.
+#[cfg(test)]
 pub fn velocity_uv(vp: Mat4, prev_vp: Mat4, world: Vec3, prev_world: Vec3) -> Vec2 {
     clip_to_uv(prev_vp * prev_world.extend(1.0)) - clip_to_uv(vp * world.extend(1.0))
 }
@@ -317,14 +321,6 @@ impl Taa {
             h,
         );
         self.valid = false;
-    }
-
-    /// The history a frame's resolve leaves: last frame's picture, for passes that read it
-    /// (screen-space reflections and the like), pre-exposed by the exposure in its alpha's
-    /// log2.
-    #[allow(dead_code)]
-    pub fn history(&self) -> &wgpu::TextureView {
-        &self.history[1 - self.next]
     }
 
     #[allow(clippy::type_complexity)]

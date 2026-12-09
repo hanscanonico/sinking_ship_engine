@@ -47,7 +47,7 @@ fn main() {
     let fast = args.iter().any(|a| a == "fast");
     std::fs::create_dir_all(&out).expect("out dir");
 
-    let ctx = GpuContext::new(None);
+    let ctx = GpuContext::new(None).expect("a GPU");
     let mut r = Renderer::new(ctx, width, height);
     r.exposure = Exposure::Fixed { ev100: 13.5 };
     if fast {
