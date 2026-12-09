@@ -26,7 +26,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0014](0014-shipped-game-files.md) | A shipped game finds its files beside its executable | 2026-12-06 | accepted | revises 0003 (cache sources named by their path from the cache) |
 | [0015](0015-a-crowds-tick.md) | A crowd's tick: the bots' work cut, never their thinking | 2026-12-06 | accepted | — |
 | [0016](0016-dynamic-and-freed-meshes.md) | Meshes rewritten and freed, handles as slots; wetness per item | 2026-12-06 | revised by 0028, 0048, 0055, 0063 | — |
-| [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | accepted | revises 0004 item 3 (the sea held off only inside her hull) |
+| [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | revised by 0066 | revises 0004 item 3 (the sea held off only inside her hull) |
 | [0018](0018-a-frame-recorded-on-several-threads.md) | A frame's passes recorded on several threads | 2026-12-06 | revised by 0036, 0063 | — |
 | [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | accepted | — |
 | [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0060 | — |
@@ -47,7 +47,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0035](0035-the-air-and-its-fog.md) | The air and its fog | 2026-12-06 | revised by 0063 | — |
 | [0036](0036-indirect-light-from-the-screen.md) | Indirect light from the screen | 2026-12-06 | revised by 0039, 0052 | replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4 |
 | [0037](0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md) | Temporal anti-aliasing, soft shadows and the post stack | 2026-12-06 | accepted | supersedes 0022's FXAA as the default; revises 0002's exposure meter |
-| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06; revised by 0065 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
+| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06; revised by 0065, 0066 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
 | [0039](0039-people-lit-as-skin-hair-and-cloth.md) | People lit as skin, hair and cloth | 2026-12-06 | amended 2026-12-06 | its amendment revises 0036 item 7 (contact shadows' Bayer offset) |
 | [0040](0040-a-crowds-frame-batched-with-less.md) | A crowd's frame batched with less | 2026-12-06 | revised by 0047, 0063 | — |
 | [0041](0041-her-stern-rounded-and-her-rudder-a-blade.md) | Her stern rounded in plan, her rudder a blade | 2026-12-06 | accepted | — |
@@ -70,7 +70,8 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
 | [0060](0060-the-client-in-parts-and-off-the-window.md) | The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start | 2026-12-09 | revised by 0063 | revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes) |
-| [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |
-| [0063](0063-the-renderer-told-what-to-do.md) | The renderer told what to do: its config, its pool, its scale and its dear parts | 2026-12-09 | accepted | revises 0016 (handles with generations), 0018, 0047, 0050 and 0051 (their `SHOAL_*` switches read by the caller), 0035 (the fog without its volume), 0040 (more lists kept), 0013 and 0060 (the render scale, the fog's volume and water's reflections switched by the preset) |
+| [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | revised by 0066 | — |
+| [0063](0063-the-renderer-told-what-to-do.md) | The renderer told what to do: its config, its pool, its scale and its dear parts | 2026-12-09 | revised by 0066 | revises 0016 (handles with generations), 0018, 0047, 0050 and 0051 (their `SHOAL_*` switches read by the caller), 0035 (the fog without its volume), 0040 (more lists kept), 0013 and 0060 (the render scale, the fog's volume and water's reflections switched by the preset) |
 | [0064](0064-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |
 | [0065](0065-each-ships-own-looks-in-a-data-file.md) | Each ship's own looks in a data file (`game/drawing/data/ships.json`), every ship of `data/ships` with an entry | 2026-12-09 | accepted | revises 0038 (its schemes read from the file, not matched by name in code) and 0043 (BENCHED, the file's `benches`) |
+| [0066](0066-the-games-looks-behind-a-material-extension.md) | The game's looks behind a material extension (her livery moved to the client); the sea's dry boxes and the hull afloat named as Shoal's | 2026-12-09 | accepted | revises 0038 (the livery the game's, its block apart from the material's uniform), 0061 (a file the caller's extension replaces), 0063 (`RendererConfig::material_extension`), 0017 (`DryHold` named `DryBox`) |
