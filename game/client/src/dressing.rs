@@ -248,8 +248,8 @@ impl Dressing {
         for paint in [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom] {
             let material = paints[paint.index()];
             let mut desc = r.material_desc(material).clone();
-            if let Some(livery) = desc.livery.as_mut() {
-                livery.lit = lit;
+            if let Some(block) = desc.extension.as_mut() {
+                crate::livery::light(block, lit);
                 r.update_material(material, &desc);
             }
         }

@@ -69,26 +69,7 @@ fn a_frame_is_recorded_against_every_layout() {
         surface: Surface::Window(Window::default()),
         ..Default::default()
     });
-    // Plate with a livery over it, its ports lit again after it was made (ADR 0038).
-    let mut livery = Livery {
-        age: 1.0,
-        port_radius: 0.2,
-        ..Default::default()
-    };
-    livery.bands[0] = Band {
-        from: 0.5,
-        to: 0.7,
-        colour: Vec3::new(0.6, 0.45, 0.1),
-    };
-    livery.ports[0] = PortRow {
-        v: 1.0,
-        from: -3.0,
-        to: 3.0,
-        pitch: 1.5,
-        near: true,
-        hand: 0.0,
-    };
-    livery.bow = Letters::new("SHOAL", 0.0, 1.5, 0.4);
+    // Plate, written again after it was made; a block given with no extension is dropped.
     let mut hull_desc = MaterialDesc {
         plating: Some(Plating {
             strake: 1.8,
@@ -102,13 +83,13 @@ fn a_frame_is_recorded_against_every_layout() {
             grime: Vec3::splat(0.1),
             tide: 0.6,
         }),
-        livery: Some(livery),
+        extension: Some(vec![[1.0; 4]]),
         ..Default::default()
     };
     let hull = r.add_material(&hull_desc);
-    hull_desc.livery.as_mut().unwrap().lit = 1.0;
+    hull_desc.roughness = 0.3;
     r.update_material(hull, &hull_desc);
-    assert_eq!(r.material_desc(hull).livery.unwrap().lit, 1.0);
+    assert_eq!(r.material_desc(hull).roughness, 0.3);
     let items = vec![
         DrawItem::new(
             cube,

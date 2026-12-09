@@ -17,8 +17,9 @@ use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry, RendererCo
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 
-/// A renderer on the noop backend, `width` by `height`, with the device the game asks for.
-fn noop_renderer(width: u32, height: u32) -> Renderer {
+/// A renderer on the noop backend, `width` by `height`, with the device the game asks for and
+/// her livery its material extension.
+pub(crate) fn noop_renderer(width: u32, height: u32) -> Renderer {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
@@ -45,7 +46,11 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
             backend: "noop".into(),
         },
     };
-    Renderer::new(ctx, width, height, shoal_render::pool_per_core())
+    let config = RendererConfig {
+        material_extension: Some(crate::livery::extension()),
+        ..Default::default()
+    };
+    Renderer::with_config(ctx, width, height, shoal_render::pool_per_core(), &config)
 }
 
 /// Her items as the game draws them at rest, dressed into `r`: her body's, and her fittings (far

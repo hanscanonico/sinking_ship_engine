@@ -1,6 +1,6 @@
-// A livery over a plated material (ADR 0038, `Livery` in livery.rs), on plating.wgsl's paint in
-// metres: bands, ports, her name and draft marks, rust, salt and grime, each edge filtered by
-// the pixel's footprint. `mat.livery` is its uniform, all zeros (its flag off) for none.
+// Her livery over her shell's plated paint (ADR 0038, 0066): the renderer's material extension,
+// on plating's paint in metres: bands, ports, her name and draft marks, rust, salt and grime,
+// each edge filtered by the pixel's footprint. `mat_ext` is her block (livery.rs's `block`).
 
 #import common
 #import material
@@ -14,7 +14,7 @@ const PORT_GLASS_ROUGH: f32 = 0.05;
 // How many of her ports have a lit room behind them, when her lamps are lit.
 const PORT_LIT_SHARE: f32 = 0.7;
 // How many runs of ports a livery holds, where in it they start, and how many times its count a
-// run's side is packed over it (livery.rs's PORT_ROWS, RUNS_AT, RUN_SIDE).
+// run's side is packed over it (livery.rs's ROWS, RUNS_AT, RUN_SIDE).
 const LIVERY_RUNS: u32 = 40u;
 const LIVERY_RUNS_AT: u32 = 16u;
 const RUN_SIDE: f32 = 4096.0;
@@ -128,10 +128,9 @@ fn line_cell(words: vec4<u32>, count: u32, x: i32, y: i32) -> f32 {
     return glyph_cell(letter_code(words, letter), x - i32(letter) * 6, y);
 }
 
-// How much of a pixel a line of letters inks: `along` metres from its start the way it reads,
-// `up` metres over its foot, capitals `high` tall; its cells smoothed between their middles and
-// cut a little under half, so its strokes are rounded and its diagonals whole, fading to the
-// smoothed cells' own share as a pixel outgrows a cell.
+// How much of a pixel a line of letters inks: `along` metres from its start, `up` over its foot,
+// capitals `high` tall; its cells smoothed and cut a little under half (round strokes, whole
+// diagonals), fading to the smoothed cells' share as a pixel outgrows a cell.
 fn lettered(words: vec4<u32>, count: u32, along: f32, up: f32, high: f32, foot: f32) -> f32 {
     let cell = high / 7.0;
     let wide = (f32(count) * 6.0 - 1.0) * cell;
@@ -213,19 +212,19 @@ fn livery_streak(du: f32, below: f32, wide: f32, run: f32, fwu: f32) -> f32 {
 // The livery over the plate at `p` (metres on the paint), `fw` metres a pixel along u and v,
 // `hand` the way u runs as seen from outside (the tangent's handedness), `upright` how upright
 // the face is, `own` the plate's own random share.
-fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
+fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o: ptr<function, Plated>) {
     let foot = max(max(fw.x, fw.y), 1e-5);
-    let age = mat.livery[1].z;
+    let age = mat_ext[1].z;
     let side = select(-1.0, 1.0, hand >= 0.0);
 
     // Bands of paint, a later one over an earlier, their edges a pixel soft.
     var tint = mat.base_color.rgb;
     for (var k = 0u; k < 3u; k = k + 1u) {
-        let range = select(mat.livery[0].zw, mat.livery[0].xy, k == 0u);
-        let span = select(range, mat.livery[1].xy, k == 2u);
+        let range = select(mat_ext[0].zw, mat_ext[0].xy, k == 0u);
+        let span = select(range, mat_ext[1].xy, k == 2u);
         if (span.y > span.x) {
             let cover = clamp((p.y - span.x) / fw.y + 0.5, 0.0, 1.0) * clamp((span.y - p.y) / fw.y + 0.5, 0.0, 1.0);
-            tint = mix(tint, mat.livery[2u + k].rgb, cover);
+            tint = mix(tint, mat_ext[2u + k].rgb, cover);
         }
     }
 
@@ -245,30 +244,30 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
     (*o).grime += age * WATERLINE_GRIME * tide * (0.5 + 0.5 * plate_noise(p * vec2<f32>(0.6, 3.0)));
 
     // Her name, her port and her draft marks.
-    let lettering = mat.livery[14].rgb;
-    var ink = lettered_at(p, foot, side, mat.livery[8], mat.livery[11].x, mat.livery[11].y, mat.livery[11].z, mat.livery[11].w);
-    ink = max(ink, lettered_at(p, foot, side, mat.livery[9], mat.livery[12].x, mat.livery[12].y, mat.livery[12].z, mat.livery[12].w));
-    let port_foot = mat.livery[12].y - PORT_LINE_UNDER * mat.livery[12].z;
-    ink = max(ink, lettered_at(p, foot, side, mat.livery[10], mat.livery[12].x, port_foot, PORT_LINE * mat.livery[12].z, mat.livery[13].x));
+    let lettering = mat_ext[14].rgb;
+    var ink = lettered_at(p, foot, side, mat_ext[8], mat_ext[11].x, mat_ext[11].y, mat_ext[11].z, mat_ext[11].w);
+    ink = max(ink, lettered_at(p, foot, side, mat_ext[9], mat_ext[12].x, mat_ext[12].y, mat_ext[12].z, mat_ext[12].w));
+    let port_foot = mat_ext[12].y - PORT_LINE_UNDER * mat_ext[12].z;
+    ink = max(ink, lettered_at(p, foot, side, mat_ext[10], mat_ext[12].x, port_foot, PORT_LINE * mat_ext[12].z, mat_ext[13].x));
     tint = mix(tint, lettering, ink);
-    if (mat.livery[14].w > mat.livery[13].w) {
+    if (mat_ext[14].w > mat_ext[13].w) {
         let mark = max(
-            draft_mark(p, foot, side, mat.livery[13].y, mat.livery[13].w, mat.livery[14].w),
-            draft_mark(p, foot, side, mat.livery[13].z, mat.livery[13].w, mat.livery[14].w),
+            draft_mark(p, foot, side, mat_ext[13].y, mat_ext[13].w, mat_ext[14].w),
+            draft_mark(p, foot, side, mat_ext[13].z, mat_ext[13].w, mat_ext[14].w),
         );
-        tint = mix(tint, mat.livery[15].rgb, mark);
+        tint = mix(tint, mat_ext[15].rgb, mark);
     }
 
     // Rust: under her ports, her hawse and her scuppers.
     var rust = 0.0;
-    let hawse_r = mat.livery[15].w;
+    let hawse_r = mat_ext[15].w;
     if (hawse_r > 0.0) {
         let run = HAWSE_RUST_RUN * (0.4 + age);
-        let below = mat.livery[6].w - hawse_r - p.y;
+        let below = mat_ext[6].w - hawse_r - p.y;
         let wobble = 0.15 * hawse_r * (plate_noise(vec2<f32>(p.y * 3.0, 5.0)) - 0.5);
-        rust = max(rust, HAWSE_RUST * min(age + 0.2, 1.0) * livery_streak(p.x - mat.livery[5].w + wobble, below, HAWSE_RUST_WIDE * hawse_r, run, fw.x));
+        rust = max(rust, HAWSE_RUST * min(age + 0.2, 1.0) * livery_streak(p.x - mat_ext[5].w + wobble, below, HAWSE_RUST_WIDE * hawse_r, run, fw.x));
     }
-    let scup = mat.livery[7];
+    let scup = mat_ext[7];
     if (scup.w > 0.0 && p.y < scup.x && p.x > scup.y - scup.w && p.x < scup.z + scup.w) {
         let i = floor((p.x - scup.y) / scup.w);
         let r1 = plate_rand(vec2<i32>(i32(i), 911));
@@ -278,8 +277,8 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
     }
 
     // Her ports.
-    let r = mat.livery[2].w;
-    let rim = mat.livery[3].w;
+    let r = mat_ext[2].w;
+    let rim = mat_ext[3].w;
     var brass = 0.0;
     var glass = 0.0;
     var lit = 0.0;
@@ -291,7 +290,7 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
         // Its runs in order up `v`: none past the first empty one, nor past the first standing
         // wholly over the fragment and the rust its ports run down.
         for (var k = 0u; k < LIVERY_RUNS; k = k + 1u) {
-            let ports = mat.livery[LIVERY_RUNS_AT + k];
+            let ports = mat_ext[LIVERY_RUNS_AT + k];
             let pitch = abs(ports.z);
             if (pitch <= 0.0 || ports.x > p.y + r + reach) {
                 break;
@@ -330,7 +329,7 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
             rust = max(rust, strength * livery_streak(du - wander, -dv - r, 0.35 * r, run, fw.x));
         }
     }
-    tint = mix(tint, mat.livery[6].rgb, clamp(rust * upright, 0.0, 1.0));
+    tint = mix(tint, mat_ext[6].rgb, clamp(rust * upright, 0.0, 1.0));
     (*o).rough += 0.1 * rust;
 
     tint = mix(tint, PORT_BRASS, brass);
@@ -343,6 +342,6 @@ fn livery_over(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, own: f32, o
         (*o).slope *= 1.0 - cover;
         (*o).grime *= 1.0 - cover;
     }
-    (*o).glow += mat.livery[5].rgb * (mat.livery[4].w * lit);
+    (*o).glow += mat_ext[5].rgb * (mat_ext[4].w * lit);
     (*o).paint = vec4<f32>(tint, 1.0);
 }

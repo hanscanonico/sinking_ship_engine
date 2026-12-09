@@ -18,7 +18,6 @@ mod gpu;
 mod gtao;
 mod lighting;
 mod lights;
-mod livery;
 mod lod;
 mod material;
 mod mesh;
@@ -61,10 +60,6 @@ pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
-pub use livery::{
-    code, glyph_bits, roman, Band, DraftMarks, Letters, Livery, PortRow, ALPHABET, GLYPHS, LETTERS,
-    PORT_LINE, PORT_LINE_UNDER, PORT_ROWS, UP_TO_THE_SKY,
-};
 pub use lod::LodSettings;
 pub use material::{Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Window};
 pub use mesh::{

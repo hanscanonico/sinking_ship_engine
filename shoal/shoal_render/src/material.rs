@@ -1,11 +1,11 @@
-//! Materials: what a surface is made of (PBR, plating, ice, a livery, see-through or not) and
-//! how its uniform carries it to the shaders.
+//! Materials: what a surface is made of (PBR, plating, ice, see-through or not, the caller's
+//! extension) and how its uniform and its block carry it to the shaders.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use crate::{livery, Livery, MaterialHandle, Renderer, Shading, TextureHandle};
+use crate::{MaterialHandle, Renderer, Shading, TextureHandle};
 
 /// A PBR metallic-roughness material, as glTF defines it.
 #[derive(Clone, Debug)]
@@ -29,9 +29,6 @@ pub struct MaterialDesc {
     pub plating: Option<Plating>,
     /// Ice laid over the material (ADR 0031); none by default. Over plating where both are.
     pub ice: Option<Ice>,
-    /// A livery laid over its plating (ADR 0038): paint by height, ports, lettering, rust. Drawn
-    /// only over plating; none by default.
-    pub livery: Option<Livery>,
     /// Opaque, or seen through (ADR 0028): drawn after the opaque scene, the sea and the sky,
     /// back to front. Opaque by default.
     pub surface: Surface,
@@ -369,7 +366,6 @@ impl Default for MaterialDesc {
             surface: Surface::Opaque,
             ice: None,
             shading: Shading::Standard,
-            livery: None,
             extension: None,
         }
     }
@@ -388,8 +384,6 @@ pub(crate) struct MaterialU {
     see: [[f32; 4]; 4],
     /// `Shading::packed`.
     shading: [[f32; 4]; 2],
-    /// `Livery::packed`.
-    livery: [[f32; 4]; livery::LIVERY_VEC4S],
     /// x 1 where it carries a block for the material extension (ADR 0066).
     extension: [f32; 4],
 }
@@ -414,7 +408,6 @@ impl MaterialU {
                 .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
             see: m.surface.packed(),
             shading: m.shading.packed(),
-            livery: Livery::packed(m.livery.as_ref()),
             extension: [if block { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
         }
     }
@@ -530,7 +523,7 @@ impl Renderer {
         &self.material_gpu(material).desc
     }
 
-    /// A material's values made again from a description (a livery's ports lit as night comes
+    /// A material's values made again from a description (a block's lights lit as night comes
     /// on), its extension's block with them: its textures and whether it casts a shadow stay
     /// as made. Panics for one removed.
     pub fn update_material(&mut self, material: MaterialHandle, m: &MaterialDesc) {
@@ -612,7 +605,6 @@ mod tests {
             ("see_flow", see + 48),
             ("shading", offset_of!(MaterialU, shading)),
             ("shading_more", offset_of!(MaterialU, shading) + 16),
-            ("livery", offset_of!(MaterialU, livery)),
             ("extension", offset_of!(MaterialU, extension)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
@@ -695,11 +687,8 @@ mod tests {
     #[test]
     fn a_material_matches_the_wgsl_layout() {
         // 4 vec4 + the plating's 3 vec4 + the see-through's 4 vec4 + the shading's 2 vec4 +
-        // the livery's + the extension's flag (material.wgsl's Material).
-        assert_eq!(
-            std::mem::size_of::<MaterialU>(),
-            (14 + livery::LIVERY_VEC4S) * 16
-        );
+        // the extension's flag (material.wgsl's Material): its block bound apart (ADR 0066).
+        assert_eq!(std::mem::size_of::<MaterialU>(), 14 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,
