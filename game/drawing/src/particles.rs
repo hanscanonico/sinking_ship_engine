@@ -29,6 +29,7 @@
 //! from its own xorshift64* stream (`Draws`), as `Flotsam` and `DeckDebris` draw theirs, and
 //! `advance` steps every grain in order in steps of at most `STEP` seconds.
 
+use crate::maths::Draws;
 use glam::{Vec3, Vec4};
 
 /// The longest step `advance` takes at once, in seconds: a longer time is cut into steps no
@@ -38,39 +39,6 @@ pub const STEP: f32 = 1.0 / 30.0;
 /// The rate the limit's damping is given at: Unity's `dampen` is the share of the excess speed
 /// taken off a thirtieth of a second.
 pub const DAMPEN_RATE: f32 = 30.0;
-
-/// A seeded stream of numbers (xorshift64*), presentation only.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Draws(u64);
-
-impl Draws {
-    /// A stream from a seed; any seed, zero too, gives a stream of its own.
-    pub fn new(seed: u64) -> Draws {
-        // splitmix64 of the seed: never zero, and near seeds far apart.
-        let mut mixed = seed.wrapping_add(0x9E37_79B9_7F4A_7C15);
-        mixed = (mixed ^ (mixed >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-        mixed = (mixed ^ (mixed >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-        mixed ^= mixed >> 31;
-        Draws(if mixed == 0 {
-            0x2545_F491_4F6C_DD1D
-        } else {
-            mixed
-        })
-    }
-
-    /// The next 64 bits.
-    pub fn next_u64(&mut self) -> u64 {
-        self.0 ^= self.0 >> 12;
-        self.0 ^= self.0 << 25;
-        self.0 ^= self.0 >> 27;
-        self.0.wrapping_mul(0x2545_F491_4F6C_DD1D)
-    }
-
-    /// The next share, 0 to under 1 (.NET's `NextDouble` as a float).
-    pub fn share(&mut self) -> f32 {
-        (self.next_u64() >> 40) as f32 / (1u64 << 24) as f32
-    }
-}
 
 /// A curve over a grain's age, 0…1 (Unity's `AnimationCurve`).
 #[derive(Clone, Debug, PartialEq)]

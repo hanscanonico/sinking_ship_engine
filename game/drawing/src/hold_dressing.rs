@@ -39,6 +39,7 @@
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
+use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
 use crate::room_kinds::{self, Says};
@@ -631,7 +632,7 @@ impl<'a> Stow<'a> {
                     deep,
                     headroom: self.headroom(area.get_center()),
                 };
-                let seed = hash(&[self.index as u64, number as u64, count]);
+                let seed = fnv1a(&[self.index as u64, number as u64, count]);
                 fill(self, &slot, seed, pieces);
                 self.taken.push(area.grow(gap * 0.5));
                 count += 1;
@@ -665,7 +666,7 @@ impl<'a> Stow<'a> {
                 posts.push(a);
             }
             posts.push(b);
-            let seed = hash(&[room as u64, number as u64, count as u64, 7]);
+            let seed = fnv1a(&[room as u64, number as u64, count as u64, 7]);
             // Its boards stacked along its front, between the stanchions.
             let board_high = (POUND_HIGH - 0.02 * (POUND_BOARDS - 1) as f64) / POUND_BOARDS as f64;
             for level in 0..POUND_BOARDS {
@@ -1333,16 +1334,4 @@ fn distance(area: Rect2, at: Vec2) -> f64 {
     let dx = (area.position.x - at.x).max(at.x - area.end().x).max(0.0);
     let dy = (area.position.y - at.y).max(at.y - area.end().y).max(0.0);
     (dx * dx + dy * dy).sqrt()
-}
-
-/// A 32-bit hash of a few numbers (FNV-1a over their bits).
-fn hash(values: &[u64]) -> u32 {
-    let mut hash: u32 = 0x811c_9dc5;
-    for value in values {
-        for byte in value.to_le_bytes() {
-            hash ^= byte as u32;
-            hash = hash.wrapping_mul(0x0100_0193);
-        }
-    }
-    hash
 }

@@ -30,6 +30,7 @@ use crate::deck_fittings;
 use crate::door_fittings;
 use crate::fittings::{facing, stand, stand_scaled, way, Coats, Fittings, Kit};
 use crate::house_trim::{self, Face, PortLights};
+use crate::maths::fnv1a;
 use crate::paint::Finish;
 use crate::port_fittings;
 use crate::vent_fittings;
@@ -708,18 +709,6 @@ pub fn roof(
     Some(dressing)
 }
 
-/// A 32-bit hash of a few numbers (FNV-1a over their bits): a window's own blind.
-fn hash(values: &[u64]) -> u32 {
-    let mut hash: u32 = 0x811c_9dc5;
-    for value in values {
-        for byte in value.to_le_bytes() {
-            hash ^= byte as u32;
-            hash = hash.wrapping_mul(0x0100_0193);
-        }
-    }
-    hash
-}
-
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -823,7 +812,7 @@ fn set_face(fittings: &mut Fittings, face: &Face, dressing: &Dressing, index: us
             },
         );
         // Its blind, drawn part way down behind the glass: each window's own.
-        let share = hash(&[
+        let share = fnv1a(&[
             index as u64,
             face.side as u64,
             face.along_x as u64,

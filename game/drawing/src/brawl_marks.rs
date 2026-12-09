@@ -18,6 +18,7 @@
 //! the deck at `at` (ship space, under her node), its picture's up along `ahead`, `size`
 //! across and `2 * DEPTH` deep.
 
+use crate::maths::smoothstep_f64;
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::player_state::PlayerBody;
@@ -271,7 +272,7 @@ pub fn at(along: f64, across: f64, half_arc: f64) -> [u8; 4] {
     }
 
     let share = (angle + half_arc) / (2.0 * half_arc);
-    let fade = smooth_step(0.0, FEATHER, share.min(1.0 - share));
+    let fade = smoothstep_f64(0.0, FEATHER, share.min(1.0 - share));
     let mut rgba = [0.0; 4];
     over(
         &mut rgba,
@@ -317,9 +318,9 @@ fn band(reach: f64, from: f64, deepest: f64, to: f64) -> f64 {
     if reach <= from || reach >= to {
         0.0
     } else if reach < deepest {
-        smooth_step(from, deepest, reach)
+        smoothstep_f64(from, deepest, reach)
     } else {
-        smooth_step(to, deepest, reach)
+        smoothstep_f64(to, deepest, reach)
     }
 }
 
@@ -359,9 +360,4 @@ fn over(rgba: &mut [f64; 4], colour: [u8; 3], alpha: f64) {
 fn byte(value: f64) -> u8 {
     // C#'s Math.Round: to even.
     value.round_ties_even().clamp(0.0, 255.0) as u8
-}
-
-fn smooth_step(from: f64, to: f64, value: f64) -> f64 {
-    let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }

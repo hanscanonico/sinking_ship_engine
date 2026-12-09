@@ -13,6 +13,7 @@
 //!
 //! **Client glue.** None directly: `Iceberg` holds it.
 
+use crate::maths::clamp01;
 use sim::basis::Basis;
 use sim::seed_streams::SeedStreams;
 use sim::ship_layout::ShipLayout;
@@ -529,8 +530,4 @@ fn along(points: &[Vec3], share: f64) -> Vec3 {
     }
 
     points[points.len() - 1]
-}
-
-fn clamp01(value: f64) -> f64 {
-    value.clamp(0.0, 1.0)
 }

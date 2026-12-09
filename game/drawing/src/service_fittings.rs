@@ -37,6 +37,7 @@ use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
+use sim::sim_math::SimMath;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::sync::Arc;
@@ -252,11 +253,6 @@ fn spans(from: f64, to: f64) -> Vec<(f64, f64)> {
             )
         })
         .collect()
-}
-
-/// The sim's `SimMath.Lerp`.
-fn lerp(a: f64, b: f64, t: f64) -> f64 {
-    a + (b - a) * t
 }
 
 /// The work of dressing one layout's rooms of service: her lamps.
@@ -592,7 +588,7 @@ impl Work<'_> {
                 let toward = front.normal().x;
                 let bend = face_along + toward * play;
                 let tops = |along: f64| {
-                    lerp(
+                    SimMath::lerp(
                         FRONT_OUT,
                         BACK_OUT,
                         ((along - face_along) * toward / play).clamp(0.0, 1.0),
@@ -639,8 +635,8 @@ impl Work<'_> {
     /// each, a bay at a time — none of a bay the deckhead stands too low over.
     fn stripe(&mut self, wall: &Wall, a: f64, b: f64, from_top: f64, to_top: f64) {
         for (from, to) in spans(a, b) {
-            let top_from = lerp(from_top, to_top, (from - a) / (b - a));
-            let top_to = lerp(from_top, to_top, (to - a) / (b - a));
+            let top_from = SimMath::lerp(from_top, to_top, (from - a) / (b - a));
+            let top_to = SimMath::lerp(from_top, to_top, (to - a) / (b - a));
             let need = top_from.max(top_to) + LINE_BROAD;
             if self.head_over(wall, from) < need || self.head_over(wall, to) < need {
                 continue;

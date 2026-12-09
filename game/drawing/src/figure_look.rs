@@ -15,9 +15,10 @@
 //! figure (ADR 0003: its tint slots are its materials' names) the colour `tint` says, each part
 //! (mesh) only where `wears` says, and each blend shape of its body the weight `face` says.
 //!
-//! Colours are `Vec4` rgba in Unity's gamma space, as the C# `Color`s are; `linear` and
-//! `gamma` convert as Unity's `Color.linear` and `Color.gamma` do.
+//! Colours are `Vec4` rgba in Unity's gamma space, as the C# `Color`s are; `maths::linear` and
+//! `maths::gamma` convert as Unity's `Color.linear` and `Color.gamma` do.
 
+use crate::maths::{gamma, lerp_colour, linear};
 use glam::Vec4;
 
 /// The linear grey a tinted part's map is written about.
@@ -272,55 +273,6 @@ pub fn matter_of(slot: &str) -> Matter {
 /// Unity's `Color.grayscale`.
 pub fn grayscale(colour: Vec4) -> f32 {
     (0.299 * colour.x) + (0.587 * colour.y) + (0.114 * colour.z)
-}
-
-/// Unity's `Mathf.GammaToLinearSpace`: the sRGB curve.
-pub fn gamma_to_linear(value: f32) -> f32 {
-    if value <= 0.04045 {
-        value / 12.92
-    } else if value < 1.0 {
-        ((value + 0.055) / 1.055).powf(2.4)
-    } else {
-        value.powf(2.2)
-    }
-}
-
-/// Unity's `Mathf.LinearToGammaSpace`.
-pub fn linear_to_gamma(value: f32) -> f32 {
-    if value <= 0.0 {
-        0.0
-    } else if value <= 0.003_130_8 {
-        12.92 * value
-    } else if value < 1.0 {
-        (1.055 * value.powf(1.0 / 2.4)) - 0.055
-    } else {
-        value.powf(1.0 / 2.2)
-    }
-}
-
-/// Unity's `Color.linear`: rgb from gamma to linear, alpha kept.
-pub fn linear(colour: Vec4) -> Vec4 {
-    Vec4::new(
-        gamma_to_linear(colour.x),
-        gamma_to_linear(colour.y),
-        gamma_to_linear(colour.z),
-        colour.w,
-    )
-}
-
-/// Unity's `Color.gamma`.
-pub fn gamma(colour: Vec4) -> Vec4 {
-    Vec4::new(
-        linear_to_gamma(colour.x),
-        linear_to_gamma(colour.y),
-        linear_to_gamma(colour.z),
-        colour.w,
-    )
-}
-
-/// Unity's `Color.Lerp`: the share clamped, every channel.
-pub fn lerp_colour(from: Vec4, to: Vec4, share: f32) -> Vec4 {
-    from.lerp(to, share.clamp(0.0, 1.0))
 }
 
 fn wrap(seat: i32, count: i32) -> usize {

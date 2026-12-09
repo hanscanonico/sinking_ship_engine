@@ -36,6 +36,7 @@
 use crate::axes;
 use crate::eye::EYE_HEIGHT;
 use crate::flotsam::GRAVITY;
+use crate::maths::Draws;
 use crate::mesh_builder::MeshBuilder;
 use glam::{EulerRot, Quat};
 use sim::rect2::Rect2;
@@ -204,7 +205,7 @@ pub struct DeckDebris {
     chunks: [Chunk; CHUNK_COUNT],
     next_chunk: usize,
     out: usize,
-    random: u64,
+    random: Draws,
 }
 
 impl DeckDebris {
@@ -219,7 +220,7 @@ impl DeckDebris {
             chunks: [Chunk::default(); CHUNK_COUNT],
             next_chunk: 0,
             out: 0,
-            random: 1912,
+            random: Draws::from_state(1912),
         };
         debris.setup(layout);
         debris
@@ -898,11 +899,7 @@ impl DeckDebris {
 
     /// The next of its own stream, 0…1 (xorshift64*, as `Flotsam`'s).
     fn next(&mut self) -> f64 {
-        self.random ^= self.random >> 12;
-        self.random ^= self.random << 25;
-        self.random ^= self.random >> 27;
-        let drawn = self.random.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 11;
-        drawn as f64 / (1u64 << 53) as f64
+        self.random.share_f64()
     }
 
     fn range(&mut self, least: f64, most: f64) -> f64 {

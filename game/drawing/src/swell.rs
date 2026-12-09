@@ -178,8 +178,7 @@ fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
         return if x < from { 0.0 } else { 1.0 };
     }
 
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
+    crate::maths::smoothstep(from, to, x)
 }
 
 #[cfg(test)]

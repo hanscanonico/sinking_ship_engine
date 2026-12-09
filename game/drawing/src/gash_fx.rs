@@ -77,12 +77,11 @@
 //! A replay sought `clear`s it.
 
 use crate::axes;
-use crate::figure_look::linear;
 use crate::fx_cue::{FxCue, Kind};
 use crate::gash_planner;
+use crate::maths::{lerp, linear, Draws};
 use crate::particles::{
-    Amount, Curve, Drawn, Draws, Gradient, Grain, Limit, Particle, ParticleSystem, Settings, Sheet,
-    Space,
+    Amount, Curve, Drawn, Gradient, Grain, Limit, Particle, ParticleSystem, Settings, Sheet, Space,
 };
 use crate::people_fx::Wake;
 use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
@@ -1915,11 +1914,6 @@ pub fn spread(way: Vec3, degrees: f32, draws: &mut Draws) -> Vec3 {
     let turn = Quat::from_axis_angle(axis, around.to_radians())
         * Quat::from_axis_angle(side, off.to_radians());
     (turn * way).normalize_or_zero()
-}
-
-/// Unity's `Mathf.Lerp`: the share clamped.
-fn lerp(from: f32, to: f32, share: f32) -> f32 {
-    from + ((to - from) * share.clamp(0.0, 1.0))
 }
 
 /// Unity's `Mathf.RoundToInt`: halves to even; never below none.

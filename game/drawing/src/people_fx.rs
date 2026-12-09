@@ -30,12 +30,12 @@
 //! seconds gone by; then `sprites` to draw, and each of `wakes` handed to `GashFx::wake`.
 
 use crate::axes;
-use crate::figure_look::linear;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
 use crate::gash_fx::{self, Sprite, SpriteLook, System, GRAVITY, SMOKE_FRAMES};
+use crate::maths::{lerp, linear, Draws};
 use crate::particles::{
-    Amount, Curve, Drawn, Draws, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet,
+    Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet,
 };
 use crate::seat_figure::SWIM_LINE;
 use glam::{Quat, Vec2, Vec3, Vec4};
@@ -947,11 +947,6 @@ fn settings(held: Held, seed: u64) -> Settings {
         .wrapping_mul(0x100_0000_01B3)
         .wrapping_add(0xB0D1 + held as u64);
     made
-}
-
-/// `Mathf.Lerp`: the share clamped.
-fn lerp(from: f32, to: f32, share: f32) -> f32 {
-    from + ((to - from) * share.clamp(0.0, 1.0))
 }
 
 #[cfg(test)]

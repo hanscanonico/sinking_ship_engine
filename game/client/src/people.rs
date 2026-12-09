@@ -1146,7 +1146,7 @@ impl People {
                 let material = *self.band_coats.entry(kind).or_insert_with(|| {
                     let (colour, glow) = drawing::seat_charge::band_colours(of.mark);
                     r.add_material(&shoal_render::MaterialDesc {
-                        base_color: drawing::figure_look::linear(colour),
+                        base_color: drawing::maths::linear(colour),
                         roughness: 0.4,
                         // As bright as a bonus lying aboard is drawn (`BONUS_GLOW`): Unity's
                         // BAND_GLOW blows out to white on Shoal's exposure, as the bonus did.
@@ -1495,7 +1495,7 @@ fn dress(
             let tint = material
                 .tint_slot
                 .as_deref()
-                .map(|slot| figure_look::linear(look.tint(slot)));
+                .map(|slot| drawing::maths::linear(look.tint(slot)));
             if skin.is_none() && tint.is_none() && shading == Shading::Standard {
                 return *own;
             }

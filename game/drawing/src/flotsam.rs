@@ -36,6 +36,7 @@
 //! `pieces()` entry that is out at its `at` turned by `turn`. `clear` on a replay seek.
 
 use crate::fx_cue::Piece;
+use crate::maths::Draws;
 use crate::mesh_builder::MeshBuilder;
 use crate::swell::{Swell, MAX_WAVES};
 use glam::{Quat, Vec2, Vec3};
@@ -243,7 +244,7 @@ impl Flot {
 
 pub struct Flotsam {
     pieces: [Flot; CAP],
-    random: u64,
+    random: Draws,
     swell: Swell,
     /// The eye (world x, z), whose distance says which waves are drawn round a piece.
     eye: Option<Vec2>,
@@ -269,7 +270,7 @@ impl Flotsam {
     pub fn new() -> Flotsam {
         Flotsam {
             pieces: [Flot::default(); CAP],
-            random: 1912,
+            random: Draws::from_state(1912),
             swell: Swell::flat(0.0),
             eye: None,
             flown: 0.0,
@@ -585,12 +586,7 @@ impl Flotsam {
 
     /// A share between two, from a small fixed-seed generator (presentation only).
     fn next(&mut self, least: f32, most: f32) -> f32 {
-        // xorshift64*
-        self.random ^= self.random >> 12;
-        self.random ^= self.random << 25;
-        self.random ^= self.random >> 27;
-        let drawn = self.random.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
-        least + (most - least) * (drawn as f32 / (1u64 << 24) as f32)
+        least + (most - least) * self.random.share()
     }
 }
 

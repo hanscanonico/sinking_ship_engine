@@ -18,7 +18,7 @@
 //! arms' holder has the eye's — its right +X, up +Y, ahead +Z (`first_person_arms`).
 
 use crate::charge_look;
-use crate::figure_look::{lerp_colour, linear};
+use crate::maths::{lerp_colour, linear, Draws};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::player_state::PlayerAction;
 
@@ -135,7 +135,7 @@ pub fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
 #[derive(Clone, Debug)]
 pub struct SeatCharge {
     own: bool,
-    random: u64,
+    random: Draws,
     action: PlayerAction,
     since: f32,
     glow: f32,
@@ -164,7 +164,9 @@ impl SeatCharge {
     pub fn new(own: bool, seed: i32) -> SeatCharge {
         SeatCharge {
             own,
-            random: (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x2545_F491_4F6C_DD1D,
+            random: Draws::from_state(
+                (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x2545_F491_4F6C_DD1D,
+            ),
             action: PlayerAction::Idle,
             since: 0.0,
             glow: -1.0,
@@ -211,12 +213,7 @@ impl SeatCharge {
     }
 
     fn random(&mut self) -> f32 {
-        // xorshift64*
-        self.random ^= self.random >> 12;
-        self.random ^= self.random << 25;
-        self.random ^= self.random >> 27;
-        let bits = self.random.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
-        bits as f32 / (1u64 << 24) as f32
+        self.random.share()
     }
 
     /// Shows a seat in an action, a charge of so many ticks held — so full —, going at a share

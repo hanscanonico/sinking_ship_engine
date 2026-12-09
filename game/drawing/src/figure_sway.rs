@@ -21,6 +21,7 @@
 
 use crate::figure_move::FigureMove;
 use crate::figure_spring::{self, Spring};
+use crate::maths::smoothstep;
 use crate::seat_figure::model_turn;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
@@ -308,7 +309,7 @@ impl Sway {
             0.0
         };
         let flailing = if self.falling > 0.0 {
-            smoothstep((self.falling - FLAIL_AFTER) / FLAIL_IN)
+            smoothstep(0.0, 1.0, (self.falling - FLAIL_AFTER) / FLAIL_IN)
         } else {
             0.0
         };
@@ -391,11 +392,6 @@ fn tip_toward(way: Vec3, angle: f32) -> Quat {
 pub fn pulse(seconds: f32, peak: f32) -> f32 {
     let t = seconds / peak.max(1e-4);
     t * (1.0 - t).exp()
-}
-
-fn smoothstep(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - (2.0 * t))
 }
 
 /// How far a turn goes round its up (+Y), radians, the long way never.

@@ -106,6 +106,7 @@ pub mod machinery;
 pub mod machinery_fittings;
 pub mod machinery_planner;
 pub mod mast_fittings;
+pub mod maths;
 pub mod mesh_builder;
 pub mod mesh_share;
 pub mod mooring_fittings;

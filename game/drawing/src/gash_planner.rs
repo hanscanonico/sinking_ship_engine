@@ -12,11 +12,13 @@
 
 use crate::fx_cue::{FxCue, Kind};
 use crate::fx_pieces;
+use crate::maths::clamp01;
 use crate::sea_planner::sign;
 use crate::sinking_fx::whole;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::hit_damage::HitDamage;
 use sim::sinking::ship_opening::ShipOpening;
@@ -303,7 +305,7 @@ impl GashPlanner {
             let reach = 2.0 * (head * fall.max(0.05)).sqrt();
             cue = FxCue::new(Kind::Jet, tick, a);
             cue.toward = Vec3::new(0.0, 0.0, -side);
-            cue.radius = lerp(LEAST_JET, MOST_JET, size(opening.area));
+            cue.radius = SimMath::lerp(LEAST_JET, MOST_JET, size(opening.area));
             cue.rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
             cue.drop = fall;
         } else {
@@ -359,7 +361,7 @@ impl GashPlanner {
         self.struck = tick;
         let trace = &damage.trace;
         let length = length(trace);
-        let sheet_length = lerp(LEAST_SHEET, MOST_SHEET, self.size);
+        let sheet_length = SimMath::lerp(LEAST_SHEET, MOST_SHEET, self.size);
         let sheets = 1.max(((length / sheet_length).ceil() as i32).min(STRIKES));
         for index in 0..sheets {
             let a = along(trace, index as f64 / sheets as f64);
@@ -410,7 +412,8 @@ impl GashPlanner {
         burst.rise = self.rise(at) * FOLLOW_UP * fading;
         if self.shallow(at) <= 0.0 {
             // Air bursting up through the boil: spits on the sea.
-            burst.rise = lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading;
+            burst.rise =
+                SimMath::lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading;
             burst.toward = Vec3::UP;
         }
 
@@ -523,8 +526,8 @@ impl GashPlanner {
             let mut mist = FxCue::new(Kind::Mist, tick, self.at_waterline(a, GASH_OFF));
             mist.end = self.at_waterline(b, GASH_OFF);
             mist.on_sea = true;
-            mist.strength = lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
-            mist.rise = lerp(LEAST_MIST, MOST_MIST, self.size);
+            mist.strength = SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
+            mist.rise = SimMath::lerp(LEAST_MIST, MOST_MIST, self.size);
             mist.toward = Vec3::new(0.0, 1.0, sign(a.z) * MIST_LEAN).normalized();
             cues.push(mist);
         }
@@ -537,7 +540,7 @@ impl GashPlanner {
             let mut froth = FxCue::new(Kind::Froth, tick, self.at_waterline(a, GASH_OFF));
             froth.end = self.at_waterline(b, GASH_OFF);
             froth.on_sea = true;
-            froth.strength = lerp(LEAST_FROTH, MOST_FROTH, self.size);
+            froth.strength = SimMath::lerp(LEAST_FROTH, MOST_FROTH, self.size);
             froth.seconds = GASH_SECONDS;
             froth.toward = Vec3::new(0.0, 0.0, sign(a.z));
             cues.push(froth);
@@ -573,11 +576,13 @@ impl GashPlanner {
     }
 
     fn hardness(&self, point: Vec3) -> f64 {
-        lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size) * lerp(DEEP_SHARE, 1.0, self.shallow(point))
+        SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size)
+            * SimMath::lerp(DEEP_SHARE, 1.0, self.shallow(point))
     }
 
     fn rise(&self, point: Vec3) -> f64 {
-        lerp(LEAST_RISE, MOST_RISE, self.size) * lerp(DEEP_SHARE, 1.0, self.shallow(point))
+        SimMath::lerp(LEAST_RISE, MOST_RISE, self.size)
+            * SimMath::lerp(DEEP_SHARE, 1.0, self.shallow(point))
     }
 
     /// White water thrown up and out of the gash at a point on it: from her shell where it runs
@@ -654,14 +659,6 @@ pub fn along(points: &[Vec3], share: f64) -> Vec3 {
     }
 
     points[points.len() - 1]
-}
-
-fn lerp(from: f64, to: f64, weight: f64) -> f64 {
-    from + (to - from) * weight
-}
-
-fn clamp01(value: f64) -> f64 {
-    value.clamp(0.0, 1.0)
 }
 
 fn pos_mod(value: f64, modulus: f64) -> f64 {
