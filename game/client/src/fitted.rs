@@ -1,46 +1,6 @@
-//! Her fittings drawn (Unity's `Fittings` gather and `Draw`): what `game/drawing` set down
-//! (`Fittings`, C2) turned into draw items in her ship space, which the frame places by her pose
-//! as it does her body.
-//!
-//! **Instanced, not merged.** Unity merged every piece set down into a mesh to each 6 m by
-//! 2.6 m stretch of her, "a gigabyte of corners a Titanic's", spared only where two pieces of
-//! her came out alike (`MeshShare`). Shoal draws the items of one mesh and one material as one
-//! instanced draw (`Renderer::render` sorts by material and mesh), so here what can share a mesh
-//! does, and is an item of it:
-//!
-//! - a placement drawn as modelled, at its own size, mirrored or not: its piece's mesh
-//!   ([`KitGpu::mesh`], one per part, piece and mirroring);
-//! - a placement drawn to a size its model does not have (`Placement::stretched`) whose cut and
-//!   fit change none of its corners: its pieces laid out on their paint again at that size
-//!   (`fittings::stretched`) once, in the part's own space ([`ShapeKey`]), and turned and moved
-//!   by the placement's rigid place — where the triangles so spared ([`SHARE_SAVING`]) are worth
-//!   a draw call of the shape's own;
-//! - a length of her rigging (`fittings::WIRES`) uncut and unfitted: its piece's mesh, stretched
-//!   by its place however long and thick it is, drawn as a wire (`DrawItem::wire`, ADR 0025), so
-//!   every rope and every wire of hers is one draw and none goes thinner than a pixel.
-//!
-//! **Baked where they cannot share.** The rest — cut or brought in onto her shell where that
-//! moves a corner, sheared, scaled evenly off its own size (its paint then laid on at that size,
-//! as Unity's was), or a shape too seldom used — has corners no other has: placed corner by
-//! corner and merged with her quads into a mesh to each stretch of her ([`STRETCH_ALONG`] by
-//! [`STRETCH_UP`], as her body is) and each way of drawing it (indoors or out, glass or not,
-//! casting or not), a part to each finish. Those meshes are kept by what they hold
-//! (`drawing::mesh_share`), so a piece of her that gathers what the whole ship did draws the
-//! whole ship's.
-//!
-//! What is set down apart (`Fittings::aparts`: a pane's broken look) comes back apart, by name,
-//! for its owner to show.
-//!
-//! **Apart where it swings.** A placement on a hinge (`Placement::hinge`: a door's leaf) is
-//! always an item of a shared mesh — its piece's, its full place (scale and all) its item's
-//! transform, where it is not a shape shared anyway — so it can be drawn turned about its hinge
-//! (`swinging`) and still share its draw with every other leaf of its kind. Those items come
-//! back on their own with their hinges (`Fitted::hinged`), not among the items drawn still.
-//!
-//! Not drawn yet: her signs' lettering (`Fittings::signs`), which waits for the kit's letters
-//! (`Kit::letters`, C1's `SignFont`).
-
-// Hooked into the game by the lead (main.rs); until then only the tests read all of it.
+//! Her fittings (C2's `Fittings`) as draw items in her ship space. What can share a mesh is an
+//! instanced item of it: as modelled, stretched uncut, a wire (ADR 0025), a hinged leaf (apart, to
+//! swing). The rest is baked per stretch of her and way of drawing, kept by what it holds.
 
 use crate::kit::{KitGpu, MeshKey, ModelKit, Part, PieceKey, ShapeKey};
 use drawing::fittings::{self, Coats, Corner, Fittings, Placement, Quad};
@@ -352,10 +312,9 @@ fn form(part: &Part, p: &Placement, fit: Option<Fit>) -> Form {
     )
 }
 
-/// What fittings set down gathered: each placement's pieces, in the finishes its coats give
-/// them, shared or baked (the module's notes), her quads baked, and what is set down apart
-/// gathered apart. `fit` brings a corner in onto her shell, for the placements that ask
-/// (`Placement::fit_to_shell`); none, and they are drawn where set down.
+/// What fittings set down gathered: each placement's pieces in its finishes, shared or baked, her
+/// quads baked, the apart ones apart. `fit` brings a corner in onto her shell for the placements
+/// that ask (`Placement::fit_to_shell`); none, and they are drawn where set down.
 pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered {
     let mut out = Gathered::default();
 
@@ -662,10 +621,8 @@ pub fn shell_of(layout: &ShipLayout) -> Option<HullShape> {
     layout.structure.as_ref().map(|_| HullShape::of(layout))
 }
 
-/// Her whole set of fittings dressed with the kit (`ship_fittings::dress_beside`, families
-/// spread by `spread`), her boats hung from their davits after them (`hung_boats`: Unity hung
-/// those apart from her fittings, under her node), and gathered: the CPU's half of dressing her
-/// (then [`upload`] on the render thread), for any thread (a `shoal_jobs::Task` at load).
+/// Her whole set of fittings dressed with the kit, her boats hung from their davits, and
+/// gathered: the CPU's half of dressing her (then [`upload`] on the render thread), for any thread.
 pub fn gather_ship<'a>(
     layout: &'a Arc<ShipLayout>,
     kit: &'a ModelKit,

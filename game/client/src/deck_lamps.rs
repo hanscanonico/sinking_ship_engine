@@ -1,10 +1,6 @@
-//! The lights on her open decks (C3's DeckLights, its client glue): a door's lamp in its well
-//! glass, her sidelights and her stern light, where `deck_light_places` puts them, each a light
-//! of the open air (`LAYER_OPEN_AIR`, so the fog takes its light too, ADR 0035) and a glowing
-//! glass, burning as the pose has the cell behind it lit and as her mains give at the end of a
-//! night (ADR 0042). A lantern is drawn as `deck_lights::lantern`'s boxes; a door's lamp as its
-//! well glass alone, a globe of `GLASS_RADIUS`. Those within `deck_lights::REACH` of the eye are
-//! lit; every glass glows however far.
+//! The lights on her open decks (C3's DeckLights): door lamps, sidelights and stern light, each a
+//! light of the open air (`LAYER_OPEN_AIR`, so the fog takes it, ADR 0035) and a glowing glass, lit
+//! as her pose and mains have it (ADR 0042). Lit within `deck_lights::REACH`; every glass glows.
 
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};

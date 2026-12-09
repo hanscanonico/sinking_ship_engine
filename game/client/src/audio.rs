@@ -1,24 +1,6 @@
-//! The match as heard (the Unity game's MatchAudio): every step the match takes, `drawing`'s
-//! CuePlanner turns the two snapshots and the step's events into cues; each frame they play
-//! through `game/sound` on Shoal's mixer — in the head for the seat whose ears the view is in,
-//! from where they happen for everyone and everything else —, each bonus aboard hums where it
-//! lies, the finder pings from the one nearest the listening seat, and under them the sea,
-//! the wind, the rush and the lap follow the ears (AmbienceMix), with the match's tune.
-//!
-//! Two halves for the two threads (ADR 0007):
-//!
-//! - [`Hearing`], on the match thread: owns the CuePlanner (it asks her `SinkSchedule`, which
-//!   answers one thread at a time — the match thread's), plans each step, and reads what
-//!   needs the schedule (each bonus's piece of her, her pose a second ago). It publishes
-//!   under a mutex held only to append and swap.
-//! - [`MatchAudio`], on the window thread: the match's mix. Each frame it takes what was
-//!   published, places each positional cue by its piece's world matrix and moves the
-//!   listener, the beds, the hums and the ping.
-//!
-//! Around them [`Audio`], one for the process on the window thread: the output (not `Send`,
-//! opened anew if its device goes), the kit decoded once on a thread of its own as the game
-//! starts, the tune across the menu and the match, the menu's sea and wind, and the menus'
-//! sounds. Reads snapshots, events and poses only (D5): nothing here reaches the sim.
+//! The match as heard: cues planned from each step's snapshots and events, played through
+//! `game/sound`. [`Hearing`] plans on the match thread, [`MatchAudio`] mixes on the window thread
+//! (ADR 0007), [`Audio`] owns the output. Nothing here reaches the sim.
 
 use crate::match_loop::Seen;
 use drawing::cue_planner::CuePlanner;
@@ -362,9 +344,8 @@ impl Audio {
     }
 
     /// Each frame on the window thread, `dt` seconds after the last: the ears at `eye` looking
-    /// along `forward` (the camera's). With a match shown, `piece` the world matrix of each
-    /// piece of her as drawn this frame (`view::matrix(view::place(then, now, piece, alpha))`);
-    /// with none, the menu's tune and its sea and wind round the eye.
+    /// along `forward`; `piece` the world matrix of each piece of her as drawn this frame, or with
+    /// no match, the menu's tune, sea and wind round the eye.
     pub fn on_frame(
         &mut self,
         dt: f32,

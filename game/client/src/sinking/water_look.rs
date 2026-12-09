@@ -70,10 +70,8 @@ pub fn fall_look() -> MaterialDesc {
     }
 }
 
-/// The flow down a fall at `down` of the way down it (0 its top, 1 its foot), its unit sheet
-/// placed along `right`, `up`, `forward` and scaled by `size`, its foot thrown out by `thrown`
-/// (its sheet's own axes): its way down the sheet as bent by its throw (the throw's share there
-/// going as the square root of `down`), as fast as water falls so far.
+/// The flow down a fall at `down` of the way (0 its top, 1 its foot), its sheet placed along
+/// `right`, `up`, `forward`, scaled by `size` and thrown out by `thrown`: as fast as water falls.
 pub fn fall_flow(
     down: f32,
     right: Vec3,
@@ -89,10 +87,8 @@ pub fn fall_flow(
     way.extend(speed)
 }
 
-/// The flow at a corner of a patch of froth (`local`, its unit square's), placed along `right`
-/// and `forward` and scaled by `size`: out from its middle, none at the middle itself (where the
-/// pour comes down), as fast as `FROTH_SPEED` has it for its pour's `strength` a third of the
-/// way out and slowing to none at its round.
+/// The flow at a corner of a patch of froth (`local`, in its unit square): out from its middle,
+/// none there, as fast as `FROTH_SPEED` for `strength` a third of the way out, none at its round.
 pub fn froth_flow(local: Vec3, right: Vec3, forward: Vec3, size: Vec3, strength: f32) -> Vec4 {
     let out = right * (local.x * size.x) + forward * (local.z * size.z);
     let round = (Vec3::new(local.x, 0.0, local.z).length() * 2.0).min(1.0);

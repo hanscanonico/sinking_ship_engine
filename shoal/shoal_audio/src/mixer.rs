@@ -1,18 +1,6 @@
-//! The mixer: a [`Controller`] the game holds and a [`Mixer`] the audio callback owns,
-//! joined by two bounded channels.
-//!
-//! The callback never allocates, frees or locks:
-//! - commands arrive through `std::sync::mpsc::sync_channel` (the array flavour, created
-//!   with its whole buffer) and are drained with `try_recv` into voice slots allocated
-//!   up front;
-//! - a voice that ends hands its [`Clip`] back through a second bounded channel with
-//!   `try_send`, so the last reference to a sound's buffer is always dropped on the
-//!   game's side ([`Controller::update`]), never in the callback;
-//! - neither side ever blocks on a channel, so the channels' wakers (the one place they
-//!   take a lock) always find nobody waiting and stay on their atomic fast path.
-//!
-//! `tests/no_alloc.rs` holds the callback to zero allocations and frees with a counting
-//! allocator, and `examples/bench.rs` times it.
+//! A [`Controller`] the game holds and a [`Mixer`] the callback owns, joined by two bounded
+//! channels neither side blocks on (so their wakers never lock); an ended voice's [`Clip`] goes
+//! back to be dropped by the game, never in the callback (`tests/no_alloc.rs` holds it to that).
 
 use std::collections::HashSet;
 use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};

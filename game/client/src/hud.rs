@@ -1,8 +1,4 @@
-//! The match's HUD drawn from the shell's models (the Unity game's `MatchHud.uxml`,
-//! `MatchHud.uss`, `MatchHud.cs`, `KnockoutFeed.cs`, `SwimVeil.cs` and `BonusIcons.cs`), on
-//! `shoal_ui`. Pure functions: a model in, quads out; nothing here keeps state.
-//!
-//! # Each frame
+//! The match's HUD drawn from the shell's models on `shoal_ui`, pure: a model in, quads out.
 //!
 //! ```ignore
 //! // Once: let (mut ctx, look) = ui_look::UiLook::context()?;
@@ -46,13 +42,7 @@
 //! let list = ui.finish();
 //! renderer.render_with(&items, &cam, &light, |o| gpu.render(o.device, o.queue, o.encoder, o.view, &mut ctx, &list));
 //! ```
-//!
-//! A screen's keys that are not the UI's (R, Q, the pause key) go to the shell as they are
-//! (`ResultsPress::Again`, …); `Nav::back` (Escape, a pad's B) is read by the pause, the
-//! settings and the credits as their Back. When a screen opens, give its first button the
-//! focus with `ctx.set_focus(Some(menus::first_focus(Screen::…)))` (or
-//! `results::button_id(ResultsPress::Again)`) so keys and a pad work at once. The menus'
-//! own words go through `lang.t`, the shell's language.
+//! Give a screen's first button the focus as it opens (`menus::first_focus`) so keys work at once.
 
 use shell::knockout_feed::FeedLine;
 use shell::match_hud::{self, colours, Badge, HudModel, Readouts, Veil};
@@ -112,12 +102,9 @@ fn feed_top(ui: &mut Ui, look: &UiLook) -> f32 {
     PAD.y + DIAL + 4.0 + two + 18.0
 }
 
-/// The HUD of a tick: the veils, seats left, the clock and the sinking's banner, the dials,
-/// the countdown with the goal and the keys, the chips, the crosshair and the breath, the
-/// readouts bottom-left and the spectating line along the bottom. The feed, the prompt and
-/// the frame rate are drawn by [`draw_feed`], [`draw_prompt`] and [`draw_fps`].
-/// `veils` are the frost's and the dark's pictures where the UI has a GPU to hold them;
-/// without, the veils are drawn as bands.
+/// The HUD of a tick, all but the feed, the prompt and the frame rate ([`draw_feed`],
+/// [`draw_prompt`], [`draw_fps`]). `veils` are the frost's and the dark's pictures where the UI
+/// has a GPU to hold them; without, the veils are drawn as bands.
 pub fn draw_hud(
     ui: &mut Ui,
     look: &UiLook,

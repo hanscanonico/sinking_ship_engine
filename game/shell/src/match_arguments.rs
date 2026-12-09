@@ -1,7 +1,5 @@
-//! The game's command line (the Unity game's MatchArguments): the match's choices, and how
-//! the run goes — a replay to watch, a capture or a bench, the menu held, the language, the
-//! time of day, the settings folder, the observer camera. The online flags are not read (ADR
-//! 0001). An argument the game does not know is passed over.
+//! The game's command line: the match's choices and how the run goes. The online flags are not
+//! read (ADR 0001); an argument the game does not know is passed over.
 
 use std::collections::BTreeSet;
 
