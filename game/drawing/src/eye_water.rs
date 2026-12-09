@@ -1,18 +1,6 @@
-//! The view from under the water inside her (Unity's `EyeWater`; the Godot game's Underwater,
-//! for a flooded cell's own water): while the eye is under its cell's water, as the pose has
-//! that water's level and nothing else (`under_cell`), the look under it comes up — a murk
-//! closing the view in to a few metres, the colour of the water lit as the cell is lit
-//! (`murk`), the light through it filtered green and dulled —, and the sheet of the water
-//! overhead is seen from below (her water's paints are two-sided). It goes the moment the eye
-//! comes up. Its exposure holds the eye from opening wide on the dark under the water, there
-//! and under the sea (#280).
-//!
-//! **Client glue.** Each frame find the eye's cell (`CellMap::cell_at` of the eye in her ship
-//! space) and its world height, call `EyeWater::show` with `under_cell`'s answer, the cell's
-//! power (`ShipPower`) and whether the eye is under the sea out of every cell, and apply the
-//! returned `Look`: blend the underwater post look by `weight`; while `fog` draw the murk in
-//! `murk` (nits) and while `filter` multiply by `FILTER` and desaturate by `SATURATION`; clamp
-//! auto-exposure's least EV100 to `exposure_least`.
+//! The view from under a flooded cell's water inside her: while the eye is under that water's
+//! level, a murk lit as the cell is, light filtered green, the surface seen from below. Its
+//! exposure floor (`exposure_least`) stops the eye opening wide on the dark, here and at sea.
 
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::ship_power::Power;

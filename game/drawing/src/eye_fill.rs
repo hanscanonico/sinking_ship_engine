@@ -1,15 +1,6 @@
-//! The little light the eye's own sight lends a room whose lamps have failed (Unity's
-//! `EyeFill`; the Godot game's EyeFill): a faint, cool, shadowless lamp at the eye, so the walls,
-//! the doorways, the stairs and the water of a dark room still read while it stays dark. It
-//! comes up as what powers the eye's cell goes (`ShipPose::lit_at`) — EMERGENCY_SHARE of it on
-//! her emergency power, all of it on nothing —, fading in and out as FADE has it, and lights
-//! only what is inside her; it puts no highlight on anything and casts no shadow. Under the
-//! water it lends UNDER_SHARE of it.
-//!
-//! **Client glue.** One Shoal `LocalLight`, a point at the eye on `LAYER_INSIDE`, no shadow,
-//! range RANGE, colour COLOUR (Unity's light also had no specular: Shoal's has, so keep its
-//! radius wide, ~0.5 m). Each frame `EyeFill::show(lit at the eye, seconds, under water)`, then
-//! the light on while `on()` at `lumens_to_candela(lumens())`.
+//! A faint, cool, shadowless light at the eye, so a room whose lamps have failed still reads:
+//! up as the eye's cell loses power (EMERGENCY_SHARE on emergency power), UNDER_SHARE under
+//! water. Client: a `LocalLight` on `LAYER_INSIDE`, radius ~0.5 m so its specular stays soft.
 
 use glam::Vec3;
 use sim::sinking::ship_power::Power;
@@ -21,7 +12,7 @@ pub const RANGE: f32 = 6.5;
 /// Its share on her emergency power, whose dim red lamps still light the room some.
 pub(crate) const EMERGENCY_SHARE: f32 = 0.5;
 
-/// How much of it is lent under the water (#280).
+/// How much of it is lent under the water.
 pub(crate) const UNDER_SHARE: f32 = 0.35;
 
 /// How many seconds a whole share takes to come up or go down.

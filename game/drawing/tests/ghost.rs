@@ -1,9 +1,6 @@
-//! The ghost and the detached views (Unity's GhostWalkTests and ViewCameraTests, held to the
-//! Godot game's test_ghost_walk.gd): it walks and jumps by a live seat's own rules — tick for
-//! tick where a seat in the match goes —, railings hold it, it starts only where something of
-//! her is under it and is done once off her; it is presentation only: a match steps to the same
-//! snapshots with one walking and shoving. And the free camera may be flown only once the local
-//! seat is out, or by a watcher.
+//! The ghost and the detached views: it walks by a live seat's rules, starts only on her and is
+//! done off her, and changes no snapshot; the free camera flies only once the local seat is out,
+//! or for a watcher.
 
 mod common;
 

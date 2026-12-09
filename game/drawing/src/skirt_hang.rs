@@ -1,17 +1,6 @@
-//! A woman's skirt hung from her hips as cloth hangs, not swung with them as one piece (#229;
-//! Unity's `SkirtHang`). Under her hips it is carried by bones of its own round her
-//! (tools/figures/dress.py, skirt_00 to skirt_07, each with a bone at its hem), which no clip
-//! moves: after each pose every one is swung, about the middle of her hips, so its hem lies down
-//! from them — down the world on her feet, down her legs in the sea —, as far down as it hangs at
-//! rest, round where her two legs cross that height, and out past the leg further that way. So
-//! she can lean and the skirt still hangs, a stride draws it after both legs, and the shin of a
-//! leg thrown back stays under its hem. Read off the pose and nothing else; a figure with no such
-//! bones has none.
-//!
-//! Unity's walked a figure's `Transform`s: finding the bones by name (`PREFIX`, `HEM`), putting
-//! each back to its rest and turning it. That is the client's skeleton's work; here is the
-//! reckoning between, from world positions after the bones are back at rest: `hang` gives each
-//! bone the turn (world space) to put before its world rotation.
+//! A woman's skirt hung from her hips as cloth hangs, not swung with them: after each pose its
+//! own bones (skirt_00 to skirt_07, tools/figures/dress.py) are swung so the hem hangs past her
+//! legs. `hang` gives each bone the world-space turn to put before its world rotation.
 
 use glam::{Quat, Vec3};
 

@@ -1,10 +1,6 @@
-//! How a seat's own hands close (Unity's `ArmsJob`, the pass over its figure's pose that put
-//! each hand at its wrist's place by the humanoid's own reach and set its fingers' muscles).
-//! The reach itself — each wrist to `ArmPose`'s place and turn, its elbow toward
-//! `first_person_arms::hint` — is the client's two-bone solve on its skeleton
-//! (`arm_poses::elbow` is the same solve); here are the fingers: how far each curls and swings
-//! aside, as Unity's muscle values (-1…1 of a joint's range), and the degrees each joint of
-//! theirs is bent by at a curl.
+//! How a seat's own hands close: how far each finger curls and swings aside, as muscle values
+//! (-1 to 1 of a joint's range), and the degrees each joint is bent by at a curl. The wrist's
+//! reach itself is the client's two-bone solve (`arm_reach`).
 
 /// The finger muscle's value of a finger curled into a fist, and of one held open: long, with a
 /// little of a relaxed hand's curl.
@@ -14,15 +10,9 @@ pub(crate) const OPEN: f32 = 0.5;
 /// The thumb's spread muscle in a fist: swung across its front, over the index finger.
 pub(crate) const THUMB_TUCKED: f32 = 1.0;
 
-/// Degrees each joint of each of the four fingers is bent by in a fist (index, middle, ring,
-/// little), from its knuckle out, each bone from the one before it and the first from the
-/// hand's own line: each joint less than the one before, so the finger rolls into the palm
-/// rather than hooking, the knuckle about square and the tip back onto the palm (an index's
-/// bones at 92°, 182° and 242° from the hand's line, not round past it into a coil); and each
-/// finger a little further than the one before it, so the little finger closes tightest and the
-/// fist's front slopes back from the index the way a real one does. Unity closed its rig's
-/// fingers by its avatar's muscle ranges and then each joint 28° more
-/// (`FirstPersonArms.FistBeyond`); here, with no avatar, a real fist's angles are given.
+/// Degrees each joint of the four fingers (index to little) is bent by in a fist, knuckle out,
+/// each from the bone before: each joint less than the last, so the finger rolls into the palm,
+/// and each finger a little further, so the fist's front slopes back as a real one does.
 pub(crate) const FIST_JOINTS: [[f32; 3]; 4] = [
     [92.0, 90.0, 60.0],
     [94.0, 92.0, 62.0],
@@ -55,10 +45,9 @@ pub struct Finger {
     pub aside: f32,
 }
 
-/// Each finger of a hand closed so far (0 open, 1 a fist) and spread so far: each curls from
-/// open to its fist; the thumb as far, and swung in across the fist's front so it lies over the
-/// index finger. Spread: the index and the thumb out one way, the ring and the little finger
-/// the other; closed, the ring and little fingers drawn in toward the thumb (`CONVERGE`).
+/// Each finger of a hand closed so far (0 open, 1 a fist) and spread so far; the thumb swung in
+/// across the fist's front over the index. Spread fans the index and thumb one way, ring and
+/// little the other; closing draws the ring and little in toward the thumb (`CONVERGE`).
 pub fn fingers(fist: f32, spread: f32) -> [Finger; 5] {
     let fist = fist.clamp(0.0, 1.0);
     std::array::from_fn(|finger| {
@@ -85,10 +74,9 @@ fn closed(curl: f32) -> f32 {
     ((OPEN - curl) / (OPEN - CURLED)).clamp(0.0, 1.0)
 }
 
-/// Degrees each joint of one of the four fingers (0 the index … 3 the little finger) is bent by
-/// at a curl muscle: none at a muscle of 1 (straight), an open hand's at `OPEN`, the finger's
-/// fist at `CURLED`; between, each joint on its way as late as `CLOSING_LEAD` has it, eased in
-/// and out.
+/// Degrees each joint of one finger (0 the index to 3 the little) is bent by at a curl muscle:
+/// none at 1 (straight), an open hand's at `OPEN`, the fist at `CURLED`; between, each joint
+/// eased in and out, as late as `CLOSING_LEAD` has it.
 pub fn closing(finger: usize, curl: f32) -> [f32; 3] {
     if curl >= OPEN {
         let share = ((1.0 - curl) / (1.0 - OPEN)).clamp(0.0, 1.0);

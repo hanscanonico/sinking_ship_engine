@@ -1,10 +1,6 @@
-//! The eye a match is drawn from (Unity's `MatchView.Look` and the eye's share of
-//! `MatchView.ShowSeats`): a seat's, over its feet on its piece of her, along its look's yaw in
-//! the plane of its frame's floors and its pitch above the horizon — the eye standing over the
-//! feet along the world's up, the horizon level while her deck tilts round it, held this side of
-//! a wall its lean on a listing ship would stand it in (`eye_hold`) —, kicked by a hit
-//! (`view_kick`); or a detached view's (`view_cameras`). Plain data: where it is in the world,
-//! the way it looks, its up and its field of view, which the client makes a `Camera` of.
+//! The eye a match is drawn from: a seat's, over its feet along the world's up with the horizon
+//! level as her deck tilts, held off walls (`eye_hold`) and kicked by hits (`view_kick`); or a
+//! detached view's (`view_cameras`). Plain data the client makes a `Camera` of.
 
 use crate::eye_hold;
 use crate::seat_place::PiecePlace;
@@ -96,10 +92,9 @@ impl Eye {
     }
 }
 
-/// Where a seat's eye stands: over its feet (in the space of its piece of her, placed in the
-/// world) in a frame of hers (`Faces::Up`), along a yaw in that frame's floors' plane and a
-/// pitch above the horizon. Held off a wall where its piece's surfaces in that frame and its
-/// pose are given (`eye_hold`). The eye in the world, and in its piece's space.
+/// Where a seat's eye stands: over its feet (in its piece's space, placed in the world) in a
+/// frame of hers, along a yaw in that frame's floors and a pitch above the horizon, held off a
+/// wall when surfaces and pose are given (`eye_hold`). The eye in the world and in piece space.
 #[allow(clippy::too_many_arguments)]
 pub fn look(
     piece: &PiecePlace,

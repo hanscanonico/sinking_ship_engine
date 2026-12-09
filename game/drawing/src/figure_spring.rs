@@ -1,11 +1,6 @@
-//! A value drawn after a target as fast as it can come without going past it (a critically
-//! damped spring): what a figure's clips are brought in by, and its lean, its recoil and its
-//! head's turn eased by (`seat_figure`, `figure_sway`). Stepped by its exact solution for a
-//! target held over the step, so a frame of 1/30 s and two of 1/60 s land in the same place:
-//! nothing of it hangs on the frame rate, only on the seconds gone.
-//!
-//! From rest it eases in (it sets off at no speed) and out (it comes in on its target, never
-//! past it), and a target that moves mid-way is taken up from where it is and how fast it goes.
+//! A critically damped spring: a value drawn after a target as fast as it can come without
+//! passing it. Stepped by its exact solution, so it hangs on the seconds gone, never the frame
+//! rate; a target moved mid-way is taken up from where it is and how fast it goes.
 
 use std::ops::{Add, Mul, Sub};
 

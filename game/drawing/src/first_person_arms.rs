@@ -1,29 +1,6 @@
-//! Your own arms in first person (D14; Unity's `FirstPersonArms`, the Godot game's
-//! FirstPersonArms): the sleeves and hands of the seat looked out of, on that seat's own person
-//! dressed as its look has it (`FigureLook::on_arms`: its body, its coat and its cuffs; its
-//! skin), hung from the eyes by its shoulders and held upright under them, so only sleeves and
-//! hands come into view. It is posed from the seat's two snapshot entries (D5) and drives
-//! nothing, in poses of its own framed for the eye (`arm_poses`): each hand put at its wrist's
-//! place by the humanoid's own reach, its elbow hanging down (`hint`), its fingers closed or
-//! spread (`arms_job`), over the person's standing clip (Idle at 0). Its head is drawn at
-//! nothing (NO_HEAD), and it casts no shadow.
-//!
-//! It rides the body under it: its fists pump with a stride and the arms dip at each footfall
-//! and sway with it, at the pace the seat goes across the deck, eased in and out; standing they
-//! breathe, and each hand drifts a little on its own; as the eye turns they trail it a few
-//! degrees and catch up; they dip as the feet land and jolt back as a hit is taken; and they
-//! heave toward her low side as she heels (`arm_life`, its springs). A move's pose comes in by
-//! its own curve: a wind-up drawn in and out, the shove struck past its reach and back.
-//!
-//! It is drawn squashed toward the eye (`arm_poses::SQUASH`); swimming in the open sea as large
-//! as brings its hands under the sea's face (`arm_poses::size_of`), the sea's colour laid over
-//! theirs (UNDER_SEA). A shove coming shows on its hands at a quarter of the glow (`SeatCharge`,
-//! own), its sparks off its fists away from the eye.
-//!
-//! What the client draws, each frame: the person of `ArmsFrame::seat`'s look, its root at
-//! `ArmsFrame::root` in the holder; the holder at `ArmsFrame::holder` in the eye's axes (x
-//! right, y up, z ahead: `arm_pose`); each wrist reached to the pose's hand, turned so its
-//! fingers point and its palm faces the pose's ways, its elbow toward `ArmsFrame::hints`.
+//! Your own arms in first person: the sleeves and hands of the seat looked out of, dressed as
+//! its look has them, hung from the eyes by the shoulders and posed from its snapshot entries.
+//! They drive nothing, have no head (NO_HEAD), cast no shadow; the client draws an `ArmsFrame`.
 
 use crate::arm_life::{self, ArmLife};
 use crate::arm_move::ArmMove;
@@ -68,10 +45,9 @@ pub struct ArmsFrame {
 }
 
 impl ArmsFrame {
-    /// Where the person's root stands in the holder: its shoulders, as the person stands (its
-    /// middle `shoulders` from its root — the upper arms' middle at rest, read off the figure),
-    /// at `arm_poses::SHOULDERS`. Hung from eyes at the sim's 1.6 m, the arms are those of a
-    /// body of the sim's size, whoever it is: unscaled by its look's height.
+    /// Where the person's root stands in the holder: its shoulders (`shoulders` above its root)
+    /// at `arm_poses::SHOULDERS`. Unscaled by the look's height: the arms are those of a body of
+    /// the sim's size, hung from eyes at 1.6 m.
     pub fn root(shoulders: Vec3) -> Vec3 {
         arm_poses::SHOULDERS - shoulders
     }
@@ -284,10 +260,9 @@ impl FirstPersonArms {
         self.frame(seat, arm_move, inside)
     }
 
-    /// Rides the arms on the body under them: trailing the eye as it turns — held where they
-    /// were in the world, then sprung back under it, never further than `arm_life::MOST_LAG` —,
-    /// jolted, heaved with her deck, dipped and swayed with each footfall of a stride, and
-    /// breathing standing still (`arm_poses::ride`).
+    /// Rides the arms on the body under them: trailing the eye as it turns, never further than
+    /// `arm_life::MOST_LAG`, jolted, heaved with her deck, and swayed and breathing as
+    /// `arm_poses::ride` has them.
     fn ride(&mut self, seconds: f32, eye: Mat3) {
         // The eye's turn since, in its own axes: a turn whatever the axes' handedness.
         let turned = if self.eye_seen && seconds > 0.0 {

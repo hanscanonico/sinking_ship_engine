@@ -1,7 +1,6 @@
-//! Whether a point of hers is under cover (Unity's `Cover`): in one of her cells and not an
-//! open well (a trawler's working deck, a tug's towing deck). It decides how the point is lit
-//! (indoors, by her lamps alone, or by the sky), whether rain and spray reach it, and the
-//! indoors' exposure. An open well is a cell for her water, but its sky is open.
+//! Whether a point of hers is under cover: in one of her cells and not an open well (a
+//! trawler's working deck), which decides how it is lit, whether rain reaches it, and exposure.
+//! An open well is a cell for her water, but its sky is open.
 
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;

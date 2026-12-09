@@ -1,22 +1,6 @@
-//! The ghost (Unity's `GhostWalk`, the Godot game's GhostWalk, #655): a view a seat out of the
-//! match, a watcher and the replay viewer may take in place of a seat's eyes or the free camera,
-//! walking her decks as a seat in the match does. Its body moves by the living seat's own rules —
-//! the sim's Movement, step for step, on a body of its own in a match of its own, through
-//! Surfaces of its own (D6): it walks, jumps, takes the stairs, is held by walls, doors and
-//! railings and stands on the tilting deck, its eyes a seat's height over its feet. Its Movement
-//! is a ghost's (`Movement::ghost`): water neither slows it nor drowns it, no heel or trim slides
-//! it, and it shoves, slams and breaks nothing.
-//!
-//! Presentation only, as the free camera is: it stands on its own Surfaces, honoured with the
-//! snapshot drawn — the sim's stay the sim's — and nothing of it is ever sent, kept in a
-//! snapshot, a digest or a replay. Its ticks are its own, one every `Ticks::SECONDS_PER_TICK` of
-//! the frames it is walked through, on her as the snapshot drawn has her. It cannot leave her:
-//! off her decks, or with the piece of her it stands on gone, `walk` says so and the view goes
-//! to the free camera.
-//!
-//! Its look is the client's: the frames it walks by (`InputFrame`, yaw in the plane of the face
-//! it stands on) are handed in, and where its frame turns under it (`turned`) the client turns
-//! its look as it does the local seat's.
+//! The ghost: a view a seat out of the match, a watcher or the replay viewer may take, walking
+//! her decks by the sim's Movement on a body, match and Surfaces of its own (`Movement::ghost`:
+//! no water, no sliding, no shoving). Presentation only: never sent, digested or replayed.
 
 use sim::brawl_rules::BrawlRules;
 use sim::faces::{Faces, Up};
@@ -102,10 +86,9 @@ impl GhostWalk {
         self.state.seats.first()
     }
 
-    /// Stands it at a point — feet in the space of a piece of her — on the highest floor under it
-    /// there as a snapshot has her, looking along a direction (in that piece's space), and makes
-    /// the view its own. False, and the view left as it was, when nothing of her is under the
-    /// point: in the sea off her, on a piece of her gone.
+    /// Stands it at a point (feet in a piece's space) on the highest floor under it as a snapshot
+    /// has her, looking along `ahead`, and makes the view its own. False, the view unchanged, when
+    /// nothing of her is under the point.
     pub fn start(&mut self, snapshot: &Snapshot, at: Vec3, piece: i32, ahead: Vec3) -> bool {
         if snapshot.is_empty() {
             return false;
@@ -203,11 +186,9 @@ impl GhostWalk {
         true
     }
 
-    /// One tick of its walk by a frame, on her as a snapshot has her: its move, its look and its
-    /// buttons taken as a seat's are, a jump pressed taken as a seat's is, then Movement's
-    /// forces, move and ground, as MatchSim steps a live seat. False — and the view no longer a
-    /// ghost's — once it is off her: falling with nothing of her under it, or on a piece of her
-    /// gone.
+    /// One tick of its walk by a frame, on her as a snapshot has her, stepped as MatchSim steps a
+    /// live seat. False (the view no longer a ghost's) once it is off her: falling with nothing of
+    /// her under it, or on a piece of her gone.
     pub fn walk(&mut self, snapshot: &Snapshot, frame: &InputFrame) -> bool {
         let tick = field(snapshot, "tick").as_i32();
         let pose = self.schedule.pose_at(tick);
@@ -366,10 +347,8 @@ impl GhostWalk {
         made
     }
 
-    /// Its body on the piece of her under it once the one it stood on has broken by a tick under
-    /// a pose, as MatchSim's rehome moves a seat — each piece standing in the frame of the one it
-    /// broke from where it has none of its own yet; false once that piece is gone, or none of her
-    /// stands.
+    /// Moves its body to the piece under it once the one it stood on has broken, as MatchSim's
+    /// rehome moves a seat; false once that piece is gone, or none of her stands.
     fn rehome(&mut self, state: &mut MatchState, pose: &ShipPose, tick: i32) -> bool {
         let standing = &pose.standing;
         if standing.is_empty() {

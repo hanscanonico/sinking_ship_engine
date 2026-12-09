@@ -1,15 +1,6 @@
-//! How her frame moves, as what hangs or swings aboard her feels it: the world's gravity less
-//! her own acceleration at a point of her, in her ship space. A thing hung from her is pulled
-//! by what is left — its way says which way it hangs, and how that changes says how it swings:
-//! a list leans the pull over her deck, a lurch or a roll shoves what hangs high over her turn's
-//! middle one way and then the other.
-//!
-//! Her acceleration is read off her poses tick by tick (`tick`: the last three, a piece's
-//! turn and place in the world at each), as how fast her turn and her place change from one
-//! tick to the next and how fast that changes: the same between two ticks, however many frames
-//! are drawn between them. A pose that jumps — a seek, a piece breaking away, ticks far apart —
-//! shoves no harder than MOST_SHOVE and MOST_SPIN_RATE; ticks further apart than LONGEST_GAP,
-//! or one back from the last, start it again. Presentation only, from the poses as drawn.
+//! How her frame moves, as what hangs aboard feels it: the world's gravity less her own
+//! acceleration at a point, in ship space, read off her last three poses tick by tick so frame
+//! count never changes it. Jumps are capped (MOST_SHOVE, MOST_SPIN_RATE); long gaps restart it.
 
 use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};

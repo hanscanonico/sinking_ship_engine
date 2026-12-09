@@ -1,10 +1,6 @@
-//! Where the two hands of a seat's own arms are, as its eye has them (Unity's `ArmPose`): each
-//! wrist in metres from the eye — x to the right of the view, y up it, z ahead —, the way its
-//! fingers point and its palm faces, and how far it is closed (0 an open hand, 1 a fist) and
-//! its fingers spread.
-//!
-//! The eye's axes (x right, y up, z ahead) are Unity's camera's, and are kept: a point of them
-//! is in the world at `eye + right * x + up * y + forward * z` (`eye::Eye::from_view`).
+//! Where the two hands of a seat's own arms are, as its eye has them: each wrist in metres from
+//! the eye (x right, y up, z ahead: `eye + right * x + up * y + forward * z`), the way its
+//! fingers point and its palm faces, how far it is closed (0 open, 1 a fist) and spread.
 
 use glam::Vec3;
 

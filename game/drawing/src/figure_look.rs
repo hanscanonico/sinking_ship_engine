@@ -1,22 +1,6 @@
-//! How one seat's figure is drawn, so the seats are people of 1912 and no two the same
-//! (Unity's `FigureLook`): who it is — a man of middling build, a heavy man, a slight youth, a
-//! broad stoker, or a woman of middling build, a fuller one or a slender one, each a body of
-//! its own —; a man, buttoned to the throat whatever his class, as a deckhand or a steerage man
-//! in a collarless shirt under a waistcoat or braces and a flat cap, a second-class passenger
-//! in a Norfolk jacket over a waistcoat, a starched collar and a tie, or a first-class one in a
-//! dark three-piece suit with a stiff wing collar, a black tie and a bowler or none; a woman in
-//! a blouse and a long walking skirt, in a hat or with her hair put up; a young, a grown or an
-//! old skin; the hair's colour; and the seat's own colour, which the coat, the shirt or the
-//! blouse is in. All of it from the seat alone, and nothing of it the sim's: every figure fills
-//! the one body the sim has.
-//!
-//! A part of the clothes the game tints is drawn in its own weave about a grey (GREY): its
-//! tint is the colour wanted over that grey. The client gives each material slot of a baked
-//! figure (ADR 0003: its tint slots are its materials' names) the colour `tint` says, each part
-//! (mesh) only where `wears` says, and each blend shape of its body the weight `face` says.
-//!
-//! Colours are `Vec4` rgba in Unity's gamma space, as the C# `Color`s are; `maths::linear` and
-//! `maths::gamma` convert as Unity's `Color.linear` and `Color.gamma` do.
+//! How one seat's figure is drawn, so no two of its 1912 people are alike: body, clothes by
+//! class, skin, hair and the seat's colour, all from the seat alone and none of it the sim's.
+//! A tinted part is woven about GREY (ADR 0003); colours are `Vec4` rgba in gamma space.
 
 use crate::maths::{gamma, lerp_colour, linear};
 use glam::Vec4;
