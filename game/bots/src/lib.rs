@@ -1,8 +1,6 @@
-//! The bots, ported from the Godot game's ai/ into the sim (`sim::ai`), thinking in parallel
-//! each tick: [`JobSpread`] asks a match's seats for their frames, and shows them each
-//! snapshot, side by side on a `shoal_jobs::JobPool`. Every bot owns its whole world
-//! (docs/sim-architecture.md), and the runner gathers frames by seat, so a match plays to the
-//! same digest on 1 thread or 20 (`tests/parallel.rs`).
+//! The bots (`sim::ai`) thinking in parallel each tick: [`JobSpread`] asks a match's seats for
+//! their frames and shows them each snapshot on a `shoal_jobs::JobPool`. Every bot owns its world
+//! (docs/sim-architecture.md), so a match plays to the same digest on 1 thread or 20.
 
 use shoal_jobs::JobPool;
 use sim::ai::bot_input_source::BotInputSource;
@@ -17,10 +15,9 @@ use std::sync::Arc;
 
 pub mod checks;
 
-/// A match's seats spread over a job pool, a seat to a job, the heaviest handed out first
-/// (ADR 0015): a seat about to think costs many times one stepping along its route, and one
-/// started last holds the whole tick up. The order is the workers' alone; every seat's answer
-/// is its own and gathered by seat, so the match plays the same.
+/// A match's seats spread over a job pool, a seat to a job, the heaviest first (ADR 0015): a seat
+/// about to think costs many times one stepping along its route. Answers are gathered by seat, so
+/// the order the workers take them in changes nothing.
 pub struct JobSpread(pub Arc<JobPool>);
 
 impl Spread for JobSpread {
@@ -64,13 +61,9 @@ pub fn config(ship: &str, seed: u64, seats: usize) -> Arc<MatchConfig> {
         .unwrap_or_else(|| panic!("no match: {}", problems.join("; ")))
 }
 
-/// A runner of a config's match, every seat a bot, its seats spread over `pool` when given:
-/// each bot's floors made side by side with the others' (their walk graph of her decks, built
-/// once, a third of a second on a liner, and copied for each: ADR 0010), then its thinking
-/// and its watching, tick after tick.
-/// What it makes is what `RunMatch::bots_only` makes in turn: each bot's world is its own,
-/// and its floors are what any one of them would have built (ShapeStock), so the match plays
-/// the same whichever bot claims a floor warmed ahead.
+/// A runner of a config's match, every seat a bot, spread over `pool` when given; their walk
+/// graph of her decks built once and copied for each (ADR 0010). Plays as `RunMatch::bots_only`
+/// does: a floor warmed ahead is what any bot would have built (ShapeStock).
 pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> MatchRunner {
     match pool {
         None => RunMatch::bots_only(config),
@@ -78,11 +71,9 @@ pub fn bots_only(config: &Arc<MatchConfig>, pool: Option<&Arc<JobPool>>) -> Matc
     }
 }
 
-/// A runner of a config's match whose seats given are played by their sources (a local
-/// player's, say) and every other seat by a bot of its config's tier, as C#'s MatchLoop fills
-/// them (BotInputSource.Fill): her decks' walk graph built once, the bots' floors copied
-/// from it side by side on `pool` (ADR 0010), and its seats asked and shown side by side on
-/// it from then on.
+/// A runner of a config's match whose given seats are played by their sources (a local player's,
+/// say) and every other seat by a bot of its config's tier; the bots' floors copied from one walk
+/// graph (ADR 0010), the seats asked and shown side by side on `pool`.
 pub fn with_seats(
     config: &Arc<MatchConfig>,
     pool: &Arc<JobPool>,
