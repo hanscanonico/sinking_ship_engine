@@ -193,6 +193,8 @@ pub(crate) struct LightFrame {
     pub faces: Vec<FaceJob>,
     pub lights: u32,
     pub shadowed: u32,
+    /// Lights in view past MAX_LIGHTS, the furthest, left out.
+    pub dropped: u32,
 }
 
 pub(crate) struct LightsGpu {
@@ -435,6 +437,7 @@ impl LightsGpu {
             .map(|(i, l)| ((l.position - cam_pos).length_squared(), i))
             .collect();
         visible.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
+        let dropped = visible.len().saturating_sub(MAX_LIGHTS) as u32;
         visible.truncate(MAX_LIGHTS);
 
         // Shadow slots: the nearest shadowed lights within reach keep or get one.
@@ -618,6 +621,7 @@ impl LightsGpu {
             faces,
             lights: gpu.len() as u32,
             shadowed,
+            dropped,
         }
     }
 

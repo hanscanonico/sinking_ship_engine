@@ -246,6 +246,43 @@ pub struct FrameStats {
     pub camera: PassGeometry,
     pub cascades: [PassGeometry; CASCADES],
     pub faces: PassGeometry,
+    /// What was given but left out for want of room in the GPU's tables.
+    pub dropped: Dropped,
+}
+
+/// What a frame left out of what it was given, for want of room: foam patches past
+/// MAX_FOAM_PATCHES, dry holds past MAX_DRY_HOLDS, rooms past MAX_ROOMS and the openings
+/// that lost their room or came past MAX_APERTURES, lights in view past `MAX_LIGHTS`.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Dropped {
+    pub foam_patches: u32,
+    pub dry_holds: u32,
+    pub rooms: u32,
+    pub apertures: u32,
+    pub lights: u32,
+}
+
+impl Dropped {
+    /// Each kind of thing (foam patches, dry holds...) something was dropped of.
+    fn kinds(&self) -> [(&'static str, u32); 5] {
+        [
+            ("foam patches", self.foam_patches),
+            ("dry holds", self.dry_holds),
+            ("rooms", self.rooms),
+            ("room openings", self.apertures),
+            ("lights in view", self.lights),
+        ]
+    }
+
+    /// Logs each kind the first time some of it is dropped (`warned` keeps which were).
+    fn warn_once(&self, warned: &mut [bool; 5]) {
+        for ((kind, n), warned) in self.kinds().into_iter().zip(warned) {
+            if n > 0 && !*warned {
+                *warned = true;
+                log::warn!("shoal_render: {n} {kind} left out, past what the GPU's tables hold");
+            }
+        }
+    }
 }
 
 /// What one pass drew of the items: their instances, its batches, and the triangles and corners
@@ -386,6 +423,10 @@ pub struct Renderer {
     /// device can (`multi_draw_supported`).
     multi_draw: bool,
     multi_draw_supported: bool,
+    /// What the scene given leaves out (its lights' apart: they are culled each frame), and
+    /// which kinds have been logged.
+    dropped: Dropped,
+    dropped_warned: [bool; 5],
     /// Whether meshes added from now on go into the pool (`set_pool_meshes`).
     pool_meshes: bool,
     /// Which level of detail each pass draws an item at, and which casters a cascade leaves out
@@ -586,6 +627,8 @@ impl Renderer {
         let mut r = Self {
             ctx,
             timings: FrameTimings::default(),
+            dropped: Dropped::default(),
+            dropped_warned: [false; 5],
             record_jobs: record_jobs_from_env(),
             surface_config,
             failure,
@@ -888,16 +931,19 @@ impl Renderer {
         self.sprites_gpu.pending.extend_from_slice(sprites);
     }
 
-    /// Foam lying on the sea (at most MAX_FOAM_PATCHES, the first), kept until replaced.
+    /// Foam lying on the sea (at most MAX_FOAM_PATCHES, the first: the rest counted in
+    /// `FrameStats::dropped`), kept until replaced.
     pub fn set_foam_patches(&mut self, patches: &[FoamPatch]) {
+        self.dropped.foam_patches = patches.len().saturating_sub(MAX_FOAM_PATCHES) as u32;
         self.foam_patches.clear();
         self.foam_patches
             .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
     }
 
-    /// The boxes of her hull the sea is held off in (at most MAX_DRY_HOLDS, the first), kept
-    /// until replaced: [`DryHold`].
+    /// The boxes of her hull the sea is held off in (at most MAX_DRY_HOLDS, the first: the rest
+    /// counted in `FrameStats::dropped`), kept until replaced: [`DryHold`].
     pub fn set_dry_holds(&mut self, holds: &[DryHold]) {
+        self.dropped.dry_holds = holds.len().saturating_sub(MAX_DRY_HOLDS) as u32;
         self.dry_holds.clear();
         self.dry_holds
             .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
@@ -912,9 +958,10 @@ impl Renderer {
     }
 
     /// Her rooms lit through their openings (ADR 0045), at most MAX_ROOMS and MAX_APERTURES
-    /// (the first): what a face inside her (`LAYER_INSIDE`) in a room's box takes in place of
-    /// the sky's dimmed irradiance. Kept until replaced; none lights nothing.
+    /// (the first; the rest counted in `FrameStats::dropped`): what a face inside her in a
+    /// room's box takes in place of the sky's dimmed irradiance. Kept until replaced.
     pub fn set_rooms(&mut self, rooms: &[RoomLight], apertures: &[Aperture]) {
+        (self.dropped.rooms, self.dropped.apertures) = rooms::dropped(rooms, apertures);
         self.rooms_gpu.rooms.clear();
         self.rooms_gpu.rooms.extend_from_slice(rooms);
         self.rooms_gpu.apertures.clear();

@@ -5,7 +5,7 @@ use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec2, Vec3};
 
 use crate::{
-    camera, post, probe, record, taa, Antialias, Camera, DrawItem, FrameStats, Lighting,
+    camera, post, probe, record, taa, Antialias, Camera, DrawItem, Dropped, FrameStats, Lighting,
     MeshHandle, OverlayTarget, Renderer, RoomProbe, CASCADES, PROBE_SIZE, SHADOW_DISTANCE,
     SHADOW_SIZE,
 };
@@ -396,6 +396,11 @@ impl Renderer {
             self.height,
         );
         stats.lights = lf.lights;
+        stats.dropped = Dropped {
+            lights: lf.dropped,
+            ..self.dropped
+        };
+        stats.dropped.warn_once(&mut self.dropped_warned);
         stats.shadowed_lights = lf.shadowed;
         stats.shadow_faces_drawn = lf.faces.len() as u32;
         mark("lights");

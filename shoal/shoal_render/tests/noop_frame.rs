@@ -710,3 +710,37 @@ fn a_lost_device_is_a_failure_not_a_panic() {
     let why = r.device_failure().expect("the loss kept");
     assert!(why.contains("lost"), "{why}");
 }
+
+/// What is given past the GPU's tables is counted in the frame's stats, not lost unseen.
+#[test]
+fn what_the_tables_cannot_hold_is_counted() {
+    let mut r = Renderer::new(noop_context(), 64, 64);
+    r.ocean = Some(OceanSettings::default());
+    let patch = FoamPatch {
+        middle: glam::Vec2::ZERO,
+        along: glam::Vec2::X,
+        size: glam::Vec2::ONE,
+        surface: 1.0,
+        deep: 0.0,
+    };
+    let hold = DryHold {
+        to_local: Mat4::IDENTITY,
+        half: Vec3::ONE,
+    };
+    r.set_foam_patches(&vec![patch; MAX_FOAM_PATCHES + 3]);
+    r.set_dry_holds(&vec![hold; MAX_DRY_HOLDS + 1]);
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
+    assert_eq!(
+        stats.dropped,
+        Dropped {
+            foam_patches: 3,
+            dry_holds: 1,
+            ..Default::default()
+        }
+    );
+    r.set_foam_patches(&[patch]);
+    r.set_dry_holds(&[]);
+    let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
+    assert_eq!(stats.dropped, Dropped::default());
+}
