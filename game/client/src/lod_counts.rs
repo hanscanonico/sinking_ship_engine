@@ -138,17 +138,16 @@ type Levels = Vec<(u32, u32, f32)>;
 /// their two chains (triangles, corners, error in mm), and what the whole comes to at each level
 /// of each chain (as a share of LOD0's triangles and corners).
 fn meshes_by_weight(r: &Renderer, items: &[DrawItem]) {
-    let mut count: std::collections::BTreeMap<u32, u64> = Default::default();
+    let mut count: std::collections::BTreeMap<shoal_render::MeshHandle, u64> = Default::default();
     for it in items {
-        *count.entry(it.mesh.0).or_default() += 1;
+        *count.entry(it.mesh).or_default() += 1;
     }
     let rows: Vec<(u64, u32, Levels, Levels, f32)> = count
         .into_iter()
-        .map(|(m, n)| {
-            let mesh = shoal_render::MeshHandle(m);
+        .map(|(mesh, n)| {
             (
                 n,
-                m,
+                mesh.index(),
                 r.mesh_levels(mesh, false),
                 r.mesh_levels(mesh, true),
                 r.mesh_sphere(mesh).w,

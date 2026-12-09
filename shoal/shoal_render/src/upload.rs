@@ -146,7 +146,7 @@ impl Renderer {
                 chain,
                 depth,
             });
-            handles.push(MeshHandle(slot));
+            handles.push(MeshHandle::of(slot));
         }
         handles
     }
@@ -187,7 +187,7 @@ impl Renderer {
         vertices: &[Vertex],
         indices: &[u32],
         users: u32,
-    ) -> (GpuMesh, Option<(u32, u32)>) {
+    ) -> (GpuMesh, Option<(crate::slots::Key, u32)>) {
         let device = &self.ctx.device;
         if self.pool_meshes {
             if let Some(p) =
@@ -244,8 +244,8 @@ impl Renderer {
         let slot = self
             .tables
             .meshes
-            .get_mut(mesh.0)
-            .unwrap_or_else(|| panic!("update_mesh: mesh {} was removed", mesh.0));
+            .get_mut(mesh.key())
+            .unwrap_or_else(|| panic!("update_mesh: {mesh:?} was removed"));
         let rewrite = slot
             .room
             .rewrite(vertices.len() as u64, indices.len() as u64);
@@ -292,13 +292,13 @@ impl Renderer {
 
     /// Free a mesh: its buffers go once nothing else holds them (the GPU done with the frames
     /// that drew it; the other parts of an `add_mesh_parts` removed too), and its handle is
-    /// the next mesh added's. An item drawing it after is skipped (a panic in a debug build).
-    /// Removing it twice does nothing.
+    /// stale: an item drawing it after is skipped (a panic in a debug build), and its slot is
+    /// the next mesh added's under a new generation. Removing it twice does nothing.
     pub fn remove_mesh(&mut self, mesh: MeshHandle) {
         if let Some(MeshSlot {
             pooled: Some((taken, _)),
             ..
-        }) = self.tables.meshes.remove(mesh.0)
+        }) = self.tables.meshes.remove(mesh.key())
         {
             // Its place in the pool is taken again once its last part goes; the frames already
             // submitted that drew it are done before anything written there next.
@@ -308,7 +308,7 @@ impl Renderer {
 
     /// Free a material, as [`Renderer::remove_mesh`] frees a mesh. Its textures stay.
     pub fn remove_material(&mut self, material: MaterialHandle) {
-        self.tables.materials.remove(material.0);
+        self.tables.materials.remove(material.key());
     }
 
     /// Free a texture, as [`Renderer::remove_mesh`] frees a mesh: the materials made with it
@@ -319,8 +319,8 @@ impl Renderer {
             texture != self.tables.default_white && texture != self.tables.default_normal,
             "remove_texture: the renderer's own default texture"
         );
-        if self.tables.textures.remove(texture.0).is_some() {
-            self.sprites_gpu.forget_texture(texture.0);
+        if self.tables.textures.remove(texture.key()).is_some() {
+            self.sprites_gpu.forget_texture(texture);
         }
     }
 
@@ -340,27 +340,26 @@ impl Renderer {
                 .meshes
                 .take_recorded()
                 .into_iter()
-                .map(MeshHandle)
+                .map(MeshHandle::of)
                 .collect(),
             materials: self
                 .tables
                 .materials
                 .take_recorded()
                 .into_iter()
-                .map(MaterialHandle)
+                .map(MaterialHandle::of)
                 .collect(),
             textures: self
                 .tables
                 .textures
                 .take_recorded()
                 .into_iter()
-                .map(TextureHandle)
+                .map(TextureHandle::of)
                 .collect(),
         }
     }
 
-    /// Frees all of a recording. Its owner must not have removed any of it itself since the
-    /// recording was taken: a handle freed and given again would free its new holder.
+    /// Frees all of a recording. What its owner removed itself since is stale and left be.
     pub fn free_added(&mut self, added: &Added) {
         for &mesh in &added.meshes {
             self.remove_mesh(mesh);
@@ -386,8 +385,8 @@ impl Renderer {
     pub(crate) fn mesh_slot(&self, mesh: MeshHandle) -> &MeshSlot {
         self.tables
             .meshes
-            .get(mesh.0)
-            .unwrap_or_else(|| panic!("mesh {} was removed", mesh.0))
+            .get(mesh.key())
+            .unwrap_or_else(|| panic!("{mesh:?} was removed"))
     }
 
     pub(crate) fn mesh_gpu(&self, mesh: MeshHandle) -> &GpuMesh {
@@ -397,8 +396,8 @@ impl Renderer {
     pub(crate) fn material_gpu(&self, material: MaterialHandle) -> &GpuMaterial {
         self.tables
             .materials
-            .get(material.0)
-            .unwrap_or_else(|| panic!("material {} was removed", material.0))
+            .get(material.key())
+            .unwrap_or_else(|| panic!("{material:?} was removed"))
     }
 
     /// Upload an RGBA8 texture with its mip chain made beforehand: `mips[0]` is
@@ -490,7 +489,7 @@ impl Renderer {
             );
         }
         let view = texture.create_view(&Default::default());
-        TextureHandle(self.tables.textures.insert(GpuTexture { view }))
+        TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
     }
 
     pub fn add_mesh(&mut self, mesh: &MeshData) -> MeshHandle {
@@ -550,7 +549,7 @@ impl Renderer {
             );
         }
         let view = texture.create_view(&Default::default());
-        TextureHandle(self.tables.textures.insert(GpuTexture { view }))
+        TextureHandle::of(self.tables.textures.insert(GpuTexture { view }))
     }
 
     /// A mesh's bounding sphere in its own space: centre (xyz) and radius (w).

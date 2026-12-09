@@ -101,12 +101,20 @@ pub const SHADOW_SIZE: u32 = 2048;
 pub const CASCADES: usize = 4;
 const SHADOW_DISTANCE: f32 = 160.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MeshHandle(pub u32);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct MaterialHandle(pub u32);
-#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
-pub struct TextureHandle(pub u32);
+slots::handle!(
+    /// A mesh the renderer holds: its slot and the slot's generation (ADR 0016, 0063). Kept
+    /// after the mesh is removed, it is stale: drawn, it is skipped and counted
+    /// (`FrameStats::stale`), and panics in a debug build.
+    MeshHandle
+);
+slots::handle!(
+    /// A material the renderer holds, as [`MeshHandle`] a mesh.
+    MaterialHandle
+);
+slots::handle!(
+    /// A texture the renderer holds, as [`MeshHandle`] a mesh.
+    TextureHandle
+);
 
 /// Rendering layers (bit masks), as HDRP's: what stands in the open air, and what is inside
 /// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
@@ -250,6 +258,9 @@ pub struct FrameStats {
     pub faces: PassGeometry,
     /// What was given but left out for want of room in the GPU's tables.
     pub dropped: Dropped,
+    /// Draw items, skinned items and sprites given with a stale handle (a mesh, material or
+    /// texture removed since): not drawn, and a panic in a debug build (ADR 0063).
+    pub stale: u32,
 }
 
 /// What a frame left out of what it was given, for want of room: foam patches past
@@ -332,7 +343,7 @@ pub(crate) struct MeshSlot {
     pub(crate) room: slots::Room,
     /// The place it holds in the mesh pool (`MeshPool::release` when it goes or is rewritten),
     /// and the pool's page it is in.
-    pub(crate) pooled: Option<(u32, u32)>,
+    pub(crate) pooled: Option<(slots::Key, u32)>,
     /// Its levels of detail (ADR 0051): the camera's chain, LOD0 its `gpu` range, and the depth
     /// chain the depth-only passes draw (its corners welded by position); their index ranges in
     /// the same buffers after LOD0's. Without levels, both LOD0 alone.
@@ -681,8 +692,8 @@ impl Renderer {
                 meshes: slots::Slots::default(),
                 materials: slots::Slots::default(),
                 textures: slots::Slots::default(),
-                default_white: TextureHandle(0),
-                default_normal: TextureHandle(0),
+                default_white: TextureHandle::placeholder(0),
+                default_normal: TextureHandle::placeholder(0),
                 mesh_pool: pool::MeshPool::default(),
             },
             lod: LodSettings::from_env(),

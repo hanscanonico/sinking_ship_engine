@@ -199,7 +199,7 @@ mod tests {
 
     #[test]
     fn a_puff_shows_its_tile_and_fades() {
-        let c = card(&grain(SpriteLook::Mist), TextureHandle(7));
+        let c = card(&grain(SpriteLook::Mist), TextureHandle::placeholder(7));
         assert_eq!(c.tile, Sprite::sheet_tile(5, 4, 4));
         assert!((c.colour.w - 0.4).abs() < 1e-6);
         assert_eq!(c.shape, SpriteShape::Facing);
@@ -212,7 +212,7 @@ mod tests {
         let mut g = grain(SpriteLook::Stream);
         g.inside = true;
         g.stretch = Some(Vec3::Y);
-        let c = card(&g, TextureHandle(0));
+        let c = card(&g, TextureHandle::placeholder(0));
         assert_eq!(c.tile, Sprite::WHOLE);
         assert_eq!(c.shape, SpriteShape::Stretched(Vec3::Y));
         assert_eq!(c.layers, LAYER_INSIDE);

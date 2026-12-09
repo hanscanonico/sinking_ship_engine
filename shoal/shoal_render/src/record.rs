@@ -911,8 +911,8 @@ mod tests {
 
     fn prepared(main: usize, clear: usize) -> Prepared {
         let batch = |k: usize| crate::Batch {
-            mesh: MeshHandle(k as u32),
-            material: MaterialHandle(0),
+            mesh: MeshHandle::placeholder(k as u32),
+            material: MaterialHandle::placeholder(0),
             start: k as u32,
             count: 1,
             draw: k as u32,

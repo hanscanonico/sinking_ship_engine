@@ -744,3 +744,56 @@ fn what_the_tables_cannot_hold_is_counted() {
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(stats.dropped, Dropped::default());
 }
+
+/// A handle kept after its mesh or texture was removed is stale (ADR 0063): with its slot taken
+/// again it names nothing, removing by it frees nothing, and drawing with it is skipped and
+/// counted in the frame's stats (a panic in a debug build).
+#[test]
+fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
+    let mut r = Renderer::new(noop_context(), 64, 64);
+    let paint = r.add_material(&MaterialDesc::default());
+    let old = r.add_mesh(&MeshData::sphere(1.0, 6, 8));
+    r.remove_mesh(old);
+    let new = r.add_mesh(&MeshData::cuboid(Vec3::ONE));
+    assert_eq!(old.index(), new.index());
+    assert_ne!(old, new);
+    r.remove_mesh(old);
+    assert_eq!(r.held().0, 1, "the stale handle freed nothing");
+    assert_eq!(r.mesh_sphere(new).w, Vec3::splat(0.5).length());
+    let old_picture = r.add_texture_rgba8(1, 1, &[255; 4], true);
+    r.remove_texture(old_picture);
+    let _new_picture = r.add_texture_rgba8(1, 1, &[0; 4], true);
+    let at = Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0));
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let (_, _, _, stats) = r.capture(&[DrawItem::new(new, paint, at)], &cam, &light);
+    assert_eq!((stats.stale, stats.camera.instances), (0, 1));
+    r.set_sprites(&[Sprite {
+        at: Vec3::new(0.0, 1.0, -5.0),
+        size: 1.0,
+        rotation: 0.0,
+        colour: Vec4::ONE,
+        glow: Vec3::ZERO,
+        shape: SpriteShape::Facing,
+        texture: old_picture,
+        tile: Sprite::WHOLE,
+        layers: LAYER_OPEN_AIR,
+    }]);
+    let stale = [
+        DrawItem::new(new, paint, at),
+        DrawItem::new(old, paint, at),
+        DrawItem::new(MeshHandle::placeholder(0), paint, at),
+    ];
+    let drawn = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+        r.capture(&stale, &cam, &light).3
+    }));
+    if cfg!(debug_assertions) {
+        assert!(drawn.is_err(), "a stale handle panics in a debug build");
+    } else {
+        let stats = drawn.expect("a stale handle skipped");
+        assert_eq!(
+            (stats.stale, stats.camera.instances, stats.sprites),
+            (3, 1, 0)
+        );
+    }
+}

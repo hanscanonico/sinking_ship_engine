@@ -100,6 +100,10 @@ pub(crate) const CASTS: u8 = 0x80;
 pub(crate) const SEEN_CLEAR: u8 = 0x20;
 pub(crate) const WATER: u8 = 0x40;
 
+/// A material slot's generation and, while it holds one, whether that material casts a shadow,
+/// is seen through and is water.
+pub(crate) type Look = (u32, Option<(bool, bool, bool)>);
+
 /// An item as the passes read it after culling, by its place in the batch order: its bounding
 /// sphere in the world, its mesh and material, and which passes see it.
 #[derive(Clone, Copy)]
@@ -110,35 +114,49 @@ pub(crate) struct Seen {
     pub(crate) mask: u8,
     /// Drawn at LOD0 by every pass (a wire, ADR 0025: its corners are its axis's offsets).
     pub(crate) fixed: bool,
+    /// Its mesh or material handle is stale (ADR 0063): seen by no pass, and counted.
+    pub(crate) stale: bool,
 }
 
 impl Seen {
     /// Seen by no pass.
     pub(crate) const NONE: Seen = Seen {
         sphere: Vec4::ZERO,
-        mesh: MeshHandle(0),
-        material: MaterialHandle(0),
+        mesh: MeshHandle::placeholder(0),
+        material: MaterialHandle::placeholder(0),
         mask: 0,
         fixed: false,
+        stale: false,
     };
 
-    /// Item `it` culled: `bounds` holds each mesh's sphere (none for a removed or empty mesh),
-    /// `looks` each material's (casts a shadow, is seen through, is water).
+    /// Item `it` culled: `bounds` holds each mesh slot's generation and sphere (none for a
+    /// removed or empty mesh), `looks` each material slot's generation and look (casts a
+    /// shadow, is seen through, is water).
     pub(crate) fn of(
         it: &DrawItem,
-        bounds: &[Option<Vec4>],
-        looks: &[Option<(bool, bool, bool)>],
+        bounds: &[(u32, Option<Vec4>)],
+        looks: &[Look],
         cam_f: &cull::Frustum,
         cascade_f: &[cull::Frustum],
     ) -> Seen {
-        let drawn = bounds.get(it.mesh.0 as usize).copied().flatten();
-        let look = looks.get(it.material.0 as usize).copied().flatten();
+        let (mesh, material) = (it.mesh.key(), it.material.key());
+        let drawn = bounds.get(mesh.index as usize);
+        let look = looks.get(material.index as usize);
+        let held = (
+            drawn.filter(|(g, _)| *g == mesh.generation),
+            look.filter(|(g, _)| *g == material.generation),
+        );
+        let unseen = |stale| Seen {
+            mesh: it.mesh,
+            material: it.material,
+            stale,
+            ..Seen::NONE
+        };
+        let (Some(&(_, drawn)), Some(&(_, look))) = held else {
+            return unseen(true);
+        };
         let (Some(bound), Some((casts, clear, water))) = (drawn, look) else {
-            return Seen {
-                mesh: it.mesh,
-                material: it.material,
-                ..Seen::NONE
-            };
+            return unseen(false);
         };
         let sphere = cull::world_sphere(bound, &it.transform);
         let mut mask = match (cam_f.sees(sphere), clear) {
@@ -161,6 +179,7 @@ impl Seen {
             material: it.material,
             mask,
             fixed: it.wire,
+            stale: false,
         }
     }
 }
@@ -271,12 +290,15 @@ impl Gather {
 }
 
 /// A list's meshes and materials in order, hashed: the same list hashes the same, and keeps
-/// last frame's batch order.
+/// last frame's batch order. Their generations are mixed in, so a mesh put in a removed one's
+/// slot is not taken for it by the motion (ADR 0037).
 pub(crate) fn list_hash(items: &[DrawItem]) -> u64 {
     let mut hash: u64 = 0xcbf2_9ce4_8422_2325 ^ items.len() as u64;
     for it in items {
-        hash = (hash ^ ((u64::from(it.material.0) << 32) | u64::from(it.mesh.0)))
-            .wrapping_mul(0x0000_0100_0000_01b3);
+        let (mesh, material) = (it.mesh.key(), it.material.key());
+        let slots = (u64::from(material.index) << 32) | u64::from(mesh.index);
+        let generations = u64::from(mesh.generation ^ material.generation.rotate_left(16)) << 16;
+        hash = (hash ^ slots ^ generations).wrapping_mul(0x0000_0100_0000_01b3);
     }
     hash
 }
@@ -295,7 +317,7 @@ pub(crate) fn list_keys(items: &[DrawItem], pairs: &mut Vec<u32>) -> ListKeys {
     pairs.clear();
     let (mut wide, mut meshes) = (0u32, 0u32);
     pairs.extend(items.iter().map(|it| {
-        let (mesh, material) = (it.mesh.0, it.material.0);
+        let (mesh, material) = (it.mesh.index(), it.material.index());
         wide |= (mesh | material) >> 16;
         meshes = meshes.max(mesh + 1);
         (material << 16) | (mesh & 0xffff)
@@ -350,7 +372,8 @@ pub(crate) fn order_into(
             .iter()
             .enumerate()
             .map(|(i, it)| {
-                (u128::from(it.material.0) << 64) | (u128::from(it.mesh.0) << 32) | i as u128
+                let (material, mesh) = (it.material.index(), it.mesh.index());
+                (u128::from(material) << 64) | (u128::from(mesh) << 32) | i as u128
             })
             .collect();
         keys.sort_unstable();
@@ -443,7 +466,8 @@ mod tests {
     #[test]
     fn the_batch_order_is_the_same_narrow_or_wide() {
         let item = |mesh: u32, material: u32| {
-            DrawItem::new(MeshHandle(mesh), MaterialHandle(material), Mat4::IDENTITY)
+            let (mesh, material) = (MeshHandle::placeholder(mesh), material);
+            DrawItem::new(mesh, MaterialHandle::placeholder(material), Mat4::IDENTITY)
         };
         let narrow = vec![item(3, 1), item(2, 1), item(9, 0), item(2, 1), item(0, 2)];
         assert_eq!(batch_order(&narrow), vec![2, 1, 3, 0, 4]);
@@ -503,8 +527,8 @@ mod tests {
                 let (mesh, material) = ((rnd() % 20_000) as u32, (rnd() % 300) as u32);
                 for _ in 0..1 + rnd() % longest {
                     items.push(DrawItem::new(
-                        MeshHandle(mesh),
-                        MaterialHandle(material),
+                        MeshHandle::placeholder(mesh),
+                        MaterialHandle::placeholder(material),
                         Mat4::IDENTITY,
                     ));
                 }
@@ -551,7 +575,8 @@ mod tests {
             .iter()
             .enumerate()
             .map(|(i, it)| {
-                (u64::from(it.material.0) << 48) | (u64::from(it.mesh.0) << 32) | i as u64
+                let (material, mesh) = (it.material.index(), it.mesh.index());
+                (u64::from(material) << 48) | (u64::from(mesh) << 32) | i as u64
             })
             .collect();
         keys.sort_unstable();

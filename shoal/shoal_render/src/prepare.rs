@@ -17,12 +17,12 @@ use crate::{
 /// What batching looks up by handle, refilled each frame.
 #[derive(Default)]
 pub(crate) struct Lookups {
-    /// Each material's (casts a shadow, is seen through, is water).
-    looks: Vec<Option<(bool, bool, bool)>>,
+    /// Each material slot's generation and (casts a shadow, is seen through, is water).
+    looks: Vec<crate::batch::Look>,
     /// Each material's whether it lies over other water (froth, ADR 0055): drawn after it.
     overs: Vec<bool>,
-    /// Each mesh's bounding sphere; none for a removed or empty mesh.
-    bounds: Vec<Option<Vec4>>,
+    /// Each mesh slot's generation and bounding sphere; none for a removed or empty mesh.
+    bounds: Vec<(u32, Option<Vec4>)>,
     /// Each mesh's page of the pool (ADR 0047), past them all when it has buffers of its own:
     /// a depth-only pass's batches are sorted by it first, so a page's draws follow one
     /// another and are one multi-draw.
@@ -61,11 +61,11 @@ impl Renderer {
         } else {
             Vec::new()
         };
-        // A removed mesh or material is drawn nowhere (and panics in a debug build: ADR 0016);
-        // a mesh with nothing in it is drawn nowhere either.
+        // A stale handle is drawn nowhere and counted (and panics in a debug build: ADR 0016,
+        // 0063); a mesh with nothing in it is drawn nowhere either.
         debug_assert!(
-            items.iter().all(|it| self.tables.meshes.live(it.mesh.0)
-                && self.tables.materials.live(it.material.0)),
+            items.iter().all(|it| self.tables.meshes.live(it.mesh.key())
+                && self.tables.materials.live(it.material.key())),
             "a draw item of a removed mesh or material"
         );
         let mut lookups = std::mem::take(&mut self.scratch.lookups);
@@ -97,10 +97,13 @@ impl Renderer {
         );
         mark("seen");
         let seen = &scratch.seen;
-        stats.culled = seen
-            .iter()
-            .filter(|v| v.mask & (1 | SEEN_CLEAR) == 0)
-            .count() as u32;
+        let (mut culled, mut stale) = (0, 0);
+        for v in seen {
+            stale += u32::from(v.stale);
+            culled += u32::from(v.mask & (1 | SEEN_CLEAR) == 0);
+        }
+        stats.culled = culled;
+        stats.stale += stale;
         let (clear_pass, refracts) = see_through_batches(self.view.eye, seen, &lookups.overs);
         let left_out = pass_batches(
             &self.jobs,
@@ -164,7 +167,8 @@ impl Renderer {
             segments.push((slots, false));
         }
         mark("faces");
-        let (skin_batches, skin_instances, skin_prev) = self.skinned_instances(placed, motion);
+        let (skin_batches, skin_instances, skin_prev) =
+            self.skinned_instances(placed, motion, &mut stats.stale);
         let total = placed + skin_instances.len();
         self.grow_instances(total);
         self.upload_instances(
@@ -210,18 +214,19 @@ impl Renderer {
     fn fill_lookups(&self, l: &mut Lookups) {
         let materials = &self.tables.materials;
         l.looks.clear();
-        l.looks.extend(materials.each().map(|m| {
-            m.map(|m| {
+        l.looks.extend(materials.each().map(|(generation, m)| {
+            let look = m.map(|m| {
                 let s = m.desc.surface;
                 (
                     m.casts_shadow && !s.see_through(),
                     s.see_through(),
                     matches!(s, Surface::Water(_)),
                 )
-            })
+            });
+            (generation, look)
         }));
         l.overs.clear();
-        l.overs.extend(materials.each().map(|m| {
+        l.overs.extend(materials.each().map(|(_, m)| {
             m.is_some_and(|m| {
                 matches!(
                     m.desc.surface,
@@ -234,16 +239,17 @@ impl Renderer {
         }));
         let meshes = &self.tables.meshes;
         l.bounds.clear();
-        l.bounds.extend(
-            meshes
-                .each()
-                .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds)),
-        );
+        l.bounds.extend(meshes.each().map(|(generation, m)| {
+            (
+                generation,
+                m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds),
+            )
+        }));
         l.pages.clear();
         l.pages.extend(
             meshes
                 .each()
-                .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page)),
+                .map(|(_, m)| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page)),
         );
         l.levels.clear();
         l.ranges.clear();
@@ -251,7 +257,7 @@ impl Renderer {
             return;
         }
         let levels = &mut l.levels;
-        l.ranges.extend(meshes.each().map(|m| {
+        l.ranges.extend(meshes.each().map(|(_, m)| {
             m.map_or([0; 4], |m| {
                 let at = if m.chain.count > 1 || m.depth != m.chain {
                     let mut r = [[0; 2]; 2 * lod::MAX_LEVELS];
@@ -299,7 +305,7 @@ impl Renderer {
         let geometry = |batches: &[Batch]| {
             let mut g = PassGeometry::default();
             for b in batches {
-                let Some(m) = self.tables.meshes.get(b.mesh.0) else {
+                let Some(m) = self.tables.meshes.get(b.mesh.key()) else {
                     continue;
                 };
                 let l = m.chain_of(b.lod).level(b.lod);
@@ -335,22 +341,25 @@ impl Renderer {
 
     /// The skinned items batched after the `placed` instances of the items; the palette offset
     /// rides in the normal matrix's unused fourth column. Returns their batches, instances and
-    /// last frame's models.
+    /// last frame's models; those of a stale material are counted in `stale_items`.
     fn skinned_instances(
         &mut self,
         placed: usize,
         motion: bool,
+        stale_items: &mut u32,
     ) -> (Vec<SkinBatch>, Vec<InstanceU>, Vec<[[f32; 4]; 4]>) {
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
         sk.sort_by_key(|it| (it.material, it.mesh));
         let mut skin_batches: Vec<SkinBatch> = Vec::new();
         let mut skin_instances: Vec<InstanceU> = Vec::new();
         let materials = &self.tables.materials;
-        debug_assert!(
-            sk.iter().all(|it| materials.live(it.material.0)),
-            "a skinned item of a removed material"
-        );
-        for it in sk.iter().filter(|it| materials.live(it.material.0)) {
+        let stale = sk
+            .iter()
+            .filter(|it| !materials.live(it.material.key()))
+            .count();
+        debug_assert!(stale == 0, "a skinned item of a removed material");
+        *stale_items += stale as u32;
+        for it in sk.iter().filter(|it| materials.live(it.material.key())) {
             let mut normal = [[0.0f32; 4]; 4];
             normal[3][0] = it.palette_offset as f32;
             normal[3][1] = it.layers as f32;
@@ -371,7 +380,7 @@ impl Renderer {
         }
         let skin_models: Vec<[[f32; 4]; 4]> = skin_instances.iter().map(|i| i.model).collect();
         let skin_hash = skinned::skin_hash(
-            sk.iter().filter(|it| materials.live(it.material.0)),
+            sk.iter().filter(|it| materials.live(it.material.key())),
             self.skin.pending_palette.len(),
         );
         self.skin.pending = sk;
@@ -523,8 +532,10 @@ impl Renderer {
         let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
         for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
             // A batch's mesh is held (culling draws nothing of a removed one).
-            let [mut index_count, mut first_index, base_vertex, at] =
-                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 4]);
+            let [mut index_count, mut first_index, base_vertex, at] = ranges
+                .get(b.mesh.index() as usize)
+                .copied()
+                .unwrap_or([0; 4]);
             if b.lod != 0 && at != u32::MAX {
                 let depth = if b.lod & lod::DEPTH != 0 {
                     lod::MAX_LEVELS
@@ -544,9 +555,12 @@ impl Renderer {
 /// looked up once and kept in its `draw` (numbered only once the lists are laid).
 fn by_buffers(pages: &[u32], batches: &mut [Batch]) {
     for b in batches.iter_mut() {
-        b.draw = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
+        b.draw = pages
+            .get(b.mesh.index() as usize)
+            .copied()
+            .unwrap_or(u32::MAX);
     }
-    batches.sort_unstable_by_key(|b| (b.draw, b.mesh.0, b.lod));
+    batches.sort_unstable_by_key(|b| (b.draw, b.mesh.index(), b.lod));
 }
 
 /// One parallel pass over the items in batch order: each one's model, bounding sphere and
@@ -590,7 +604,8 @@ fn see_through_batches(eye: glam::Vec3, seen: &[Seen], overs: &[bool]) -> (PassL
             .enumerate()
             .filter(|(_, v)| v.mask & SEEN_CLEAR != 0)
             .map(|(k, v)| {
-                let over = overs.get(v.material.0 as usize).copied().unwrap_or(false);
+                let over = overs.get(v.material.index() as usize).copied();
+                let over = over.unwrap_or(false);
                 (v.sphere, k as u32, over)
             }),
     );
@@ -641,7 +656,7 @@ fn pass_batches(
                 continue;
             }
             let s = &seen[k];
-            let lod = match meshes.get(s.mesh.0) {
+            let lod = match meshes.get(s.mesh.key()) {
                 Some(m) => {
                     let chain = if p == 0 { &m.chain } else { &m.depth };
                     choosing.choose(p, s.sphere, m.bounds.w, chain, s.fixed)

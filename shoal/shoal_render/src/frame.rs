@@ -420,10 +420,13 @@ impl Renderer {
         self.reset = false;
         mark("prepared");
         let textures = &self.tables.textures;
-        self.sprites_gpu
-            .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |i| {
-                textures.get(i).map(|t| &t.view)
-            });
+        let stale_sprites =
+            self.sprites_gpu
+                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |h| {
+                    textures.get(h.key()).map(|t| &t.view)
+                });
+        debug_assert!(stale_sprites == 0, "a sprite of a removed texture");
+        stats.stale += stale_sprites;
         mark("sprites");
         // The tail (exposure, bloom, tonemap, FXAA) is cheap and writes the meter's state:
         // recorded here, before the passes borrow the renderer, and submitted after them.

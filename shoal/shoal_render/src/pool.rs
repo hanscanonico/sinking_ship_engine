@@ -170,7 +170,7 @@ pub(crate) struct Pooled {
     pub indices: wgpu::Buffer,
     pub base_vertex: i32,
     pub first_index: u32,
-    pub taken: u32,
+    pub taken: crate::slots::Key,
     pub page: u32,
 }
 
@@ -233,7 +233,7 @@ impl MeshPool {
     }
 
     /// One mesh of place `taken` no longer draws from it: the last gives its ranges back.
-    pub fn release(&mut self, taken: u32) {
+    pub fn release(&mut self, taken: crate::slots::Key) {
         let Some(t) = self.taken.get_mut(taken) else {
             debug_assert!(false, "a pooled place released twice");
             return;
