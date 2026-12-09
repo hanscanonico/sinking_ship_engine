@@ -460,30 +460,7 @@ impl BotBrain {
         }
 
         let pose = view.pose();
-        self.stand_on(view.up(), Some(&pose));
-        let seat_rules = self.props.rules(&seen);
-        self.footing.borrow_mut().seat_rules = seat_rules;
-
-        // As a player sees them, for the footing's probes too: broken railings, crates.
-        self.floors.borrow_mut().honour(self.up, &pose, &seen);
-
-        // The route is followed from where its seen velocity carries it — nearing a stair, from
-        // where its walks have stepped it; the edges are kept from where its own walks have,
-        // which a turn toward one since cannot hide — and, past the grip angle, where it
-        // slides wherever it walks, from both.
-        let seen_tick = snap::int(&seen, "tick");
-        let now_pos = self.reckoning.reckon(&me);
-        self.footing
-            .borrow_mut()
-            .stand(now_pos, snap::int(&me, "surface"), &pose);
-        let slides = self.footing.borrow().slides(&pose);
-        self.edge_from = self.reckoning.by_walks(&me, seen_tick, now_pos);
-        self.edge_also = if slides { now_pos } else { self.edge_from };
-        self.seen_tick = if snap::int(&seen, "phase") == MatchPhase::Countdown as i32 {
-            -1
-        } else {
-            seen_tick
-        };
+        let now_pos = self.stand(view.up(), &seen, &me, &pose);
         if snap::int(&me, "state") == PlayerBody::Swimming as i32 {
             self.does = Intent::SwimOut;
             return self.swim_out(&me, now_pos, &pose, tick);
@@ -517,7 +494,69 @@ impl BotBrain {
 
         self.think_in -= 1;
         let mark = mark.as_deref();
-        let mut steer = self.steer_for(&seen, &me, mark, now_pos, &pose);
+        let steer = self.steer(&seen, &me, mark, now_pos, &pose);
+        let buttons = self.buttons(&seen, &me, mark, &steer, now_pos, tick, &pose);
+        if steer.move_ != Vec2::ZERO && !self.walking {
+            self.walked_from = tick;
+        }
+
+        self.walking = steer.move_ != Vec2::ZERO;
+        self.last_buttons = buttons;
+        self.turn_toward(if steer.watch != Vec2::ZERO {
+            steer.watch
+        } else {
+            steer.move_
+        });
+        let frame = InputFrame::new(
+            self.seat,
+            tick,
+            InputFrame::quantize(steer.move_),
+            buttons,
+            self.look,
+        );
+        self.reckoning.sent(frame);
+        frame
+    }
+
+    /// Stands the bot on what its view shows — the footing of the frame up under the view's pose, the seat rules, the floors as a player sees them — and reckons where it is now, and where it keeps the edges from.
+    fn stand(&mut self, up: i32, seen: &Snapshot, me: &Snapshot, pose: &Arc<ShipPose>) -> Vec3 {
+        self.stand_on(up, Some(pose));
+        let seat_rules = self.props.rules(seen);
+        self.footing.borrow_mut().seat_rules = seat_rules;
+
+        // As a player sees them, for the footing's probes too: broken railings, crates.
+        self.floors.borrow_mut().honour(self.up, pose, seen);
+
+        // The route is followed from where its seen velocity carries it — nearing a stair, from
+        // where its walks have stepped it; the edges are kept from where its own walks have,
+        // which a turn toward one since cannot hide — and, past the grip angle, where it
+        // slides wherever it walks, from both.
+        let seen_tick = snap::int(seen, "tick");
+        let now_pos = self.reckoning.reckon(me);
+        self.footing
+            .borrow_mut()
+            .stand(now_pos, snap::int(me, "surface"), pose);
+        let slides = self.footing.borrow().slides(pose);
+        self.edge_from = self.reckoning.by_walks(me, seen_tick, now_pos);
+        self.edge_also = if slides { now_pos } else { self.edge_from };
+        self.seen_tick = if snap::int(seen, "phase") == MatchPhase::Countdown as i32 {
+            -1
+        } else {
+            seen_tick
+        };
+        now_pos
+    }
+
+    /// Its walk and look this tick: as its intent steers it, unless a lapse takes it; turned aside while it stands still, out of a crate's way, then off the edges.
+    fn steer(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        now_pos: Vec3,
+        pose: &Arc<ShipPose>,
+    ) -> Steer {
+        let mut steer = self.steer_for(seen, me, mark, now_pos, pose);
         if self.lapse > 0 {
             self.lapse -= 1;
             steer.move_ = self.lapse_heading;
@@ -539,12 +578,27 @@ impl BotBrain {
         // out, off the water only in a lapse. Standing still, it dodges none: a crate the slope
         // pins against it is coming for good, and dodging it held it there (ADR 0059).
         if !steer.heedless && self.stuck < 2 {
-            self.out_of_cargo(&mut steer, &seen, now_pos, &pose);
+            self.out_of_cargo(&mut steer, seen, now_pos, pose);
         }
 
         self.footing.borrow_mut().heed_water = !self.wading || self.lapse > 0;
         let edge_from = self.edge_from;
-        self.keep_off_edges(&mut steer, &me, mark, edge_from, &pose);
+        self.keep_off_edges(&mut steer, me, mark, edge_from, pose);
+        steer
+    }
+
+    /// The buttons it presses this tick: a grab for what it goes to take, else a charge it holds, else a shove, else what its steer pressed.
+    #[allow(clippy::too_many_arguments)]
+    fn buttons(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        mark: Option<&Snapshot>,
+        steer: &Steer,
+        now_pos: Vec3,
+        tick: i32,
+        pose: &Arc<ShipPose>,
+    ) -> i32 {
         let mut buttons = steer.buttons;
 
         // A Grab press goes alone: a shove pressed with it would start its windup, and a body
@@ -554,45 +608,26 @@ impl BotBrain {
             let surfaces = self.surfaces.borrow();
             grab = self
                 .props
-                .grab(&seen, &me, now_pos, self.look, &surfaces, tick);
+                .grab(seen, me, now_pos, self.look, &surfaces, tick);
         } else if self.does == Intent::TakeBonus {
             let surfaces = self.surfaces.borrow();
             grab = self
                 .bonuses
-                .grab(&seen, &me, now_pos, self.look, &surfaces, tick);
+                .grab(seen, me, now_pos, self.look, &surfaces, tick);
         }
 
         if grab != 0 {
             buttons = grab;
         } else if self.charge_held > 0 {
-            buttons = self.hold_charge(&seen, &me);
+            buttons = self.hold_charge(seen, me);
         } else if !steer.hold_fire {
-            let shove = self.shove(&seen, &me, mark, tick, &pose);
+            let shove = self.shove(seen, me, mark, tick, pose);
             if shove != 0 {
                 buttons = shove;
             }
         }
 
-        if steer.move_ != Vec2::ZERO && !self.walking {
-            self.walked_from = tick;
-        }
-
-        self.walking = steer.move_ != Vec2::ZERO;
-        self.last_buttons = buttons;
-        self.turn_toward(if steer.watch != Vec2::ZERO {
-            steer.watch
-        } else {
-            steer.move_
-        });
-        let frame = InputFrame::new(
-            self.seat,
-            tick,
-            InputFrame::quantize(steer.move_),
-            buttons,
-            self.look,
-        );
-        self.reckoning.sent(frame);
-        frame
+        buttons
     }
 
     /// Finds its way on the floors of a footing under a pose (BotFloors) from now: a new walk graph, and all that reads it, with every way it was going dropped.
