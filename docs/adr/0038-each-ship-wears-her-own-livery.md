@@ -1,6 +1,6 @@
 # 0038 — Each ship wears her own livery
 
-Status: accepted (2026-12-06); amended 2026-12-06
+Status: accepted (2026-12-06); amended 2026-12-06; revised by 0065
 
 ## Context
 
