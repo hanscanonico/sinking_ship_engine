@@ -1,10 +1,6 @@
-//! The thin GPU side of her sinking: what `scene` and `bodies` work out, uploaded once (her
-//! pieces' bodies, her decks' wrecks, her falling funnels, the debris', the wreckage's and the
-//! berg's meshes), as it comes (each rent as it is torn, its old meshes freed) or every frame
-//! (her water, `water::WaterGpu`), and a frame's `Frame` made into draw items and lights.
-//! Layers as ADR 0004 has them: what looks into her on `LAYER_INSIDE | LAYER_NO_SEA` (her
-//! body's indoor faces, a rent on her lining), the rest in the open air; her fires light
-//! only what is inside her.
+//! The thin GPU side of her sinking: what `scene` and `bodies` work out, uploaded once, as it
+//! comes or every frame, and a `Frame` made into draw items and lights. Layers as ADR 0004:
+//! what looks into her on `LAYER_INSIDE | LAYER_NO_SEA`; her fires light only inside her.
 
 use super::bodies::{Bodies, DeckMeshes};
 use super::ice_look::ice_look;
@@ -85,10 +81,8 @@ pub struct SinkingGpu {
 }
 
 impl SinkingGpu {
-    /// The meshes and looks that need nothing of her plan, `paints` her paints' materials in
-    /// `ShipPaint`'s order (`paints::materials`).
-    /// `ring` her lifebuoys' size, as `ring_size` reads it from her layout; `kinds` the match's
-    /// bonus kinds.
+    /// The meshes and looks that need nothing of her plan: `paints` her paints' materials in
+    /// `ShipPaint`'s order, `ring` her lifebuoys' size, `kinds` the match's bonus kinds.
     pub fn new(
         r: &mut Renderer,
         paints: Vec<MaterialHandle>,

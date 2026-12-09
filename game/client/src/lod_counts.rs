@@ -1,12 +1,9 @@
-//! What her passes draw of her items, counted on wgpu's noop backend (no GPU opened): the
-//! Titanic dressed as the game dresses her (her body, her fittings culled far off as `far.rs`
-//! culls them, those on hinges), seen from a few eyes, each pass's instances, triangles and
-//! corners, with levels of detail and without (ADR 0051). A measure, not a check:
-//!
-//! `cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture`
-//!
-//! `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS` and `SHOAL_LOD_CULL_TEXELS` set the levels' settings
-//! as in the game.
+//! What her passes draw of the dressed Titanic, counted on wgpu's noop backend from a few eyes,
+//! with levels of detail and without (ADR 0051; `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS` and
+//! `SHOAL_LOD_CULL_TEXELS` as in the game). A measure, not a check:
+//! ```sh
+//! cargo test --release -p last_one_dry lod_counts -- --ignored --nocapture
+//! ```
 
 use crate::dressing::{fittings, outside_camera, plan_lamps, room_camera, ship_items, waterline};
 use crate::{far, paints};

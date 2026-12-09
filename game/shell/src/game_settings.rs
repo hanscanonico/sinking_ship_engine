@@ -1,7 +1,5 @@
-//! The player's settings (the Unity game's GameSettings; the Godot game's Settings): the
-//! volumes, the mouse, the view, the window, the graphics, the language and the time of
-//! day, kept as JSON in a settings folder the client names. A file that is not settings, or
-//! a setting out of its range, reads as the default, or kept to its range.
+//! The player's settings, kept as JSON in a settings folder the client names. A file that is
+//! not settings reads as the default; a setting out of its range is kept to its range.
 
 use std::path::{Path, PathBuf};
 

@@ -1,8 +1,6 @@
-//! Her body as her drawing makes it (C1's ShipDrawing through Bodywork): her shell, decks,
-//! houses, rooms, stairs and trim, worked out on every core. The faces looking into her come in
-//! the builder's `indoor` part and are drawn on `LAYER_INSIDE | LAYER_NO_SEA` (ADR 0004): lit by
-//! her lamps, not the sky, and never under the sea's face. Each stretch of her is uploaded as
-//! one set of corners with a part per paint, each paint drawn as Unity drew it (`paints`).
+//! Her body as her drawing makes it (C1's ShipDrawing): shell, decks, houses, rooms, stairs, trim.
+//! The faces looking into her are drawn on `LAYER_INSIDE | LAYER_NO_SEA` (ADR 0004): lit by her
+//! lamps, not the sky, and never under the sea's face; one set of corners a stretch.
 
 use drawing::{MeshBuilder, ShipPaint};
 use glam::Mat4;
@@ -34,10 +32,8 @@ pub fn build(layout: &Arc<ShipLayout>) -> MeshBuilder {
     .builder()
 }
 
-/// What her body leaves to the kit (`KitSays`): the game's kit has every family's models (the
-/// test below holds it to that), so her body is worked out before the kit is read, and on
-/// threads of its own (her sinking's pieces). Drawn as boxes as well as models, her flights'
-/// side rails stood as white slabs taller than a man down every open stair.
+/// What her body leaves to the kit (`KitSays`): the kit has every family's models (the test below
+/// holds it to that), so her body is worked out before the kit is read, on threads of its own.
 pub fn says() -> drawing::kit_says::KitSays {
     drawing::kit_says::KitSays::of(Some(&drawing::fittings::EveryPart))
 }

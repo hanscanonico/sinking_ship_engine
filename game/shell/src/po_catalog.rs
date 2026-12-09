@@ -13,11 +13,8 @@ fn key(context: &str, id: &str) -> String {
     key
 }
 
-/// Each msgstr by its msgid and its msgctxt, the English text being the key. It reads what
-/// the Godot game's catalogs hold — comments, a header, msgctxt, strings run over several
-/// quoted lines, the escapes `\n`, `\t`, `\"` and `\\` — and keeps only entries with a
-/// translation: an empty msgstr, the header among them, is no entry, so the English stands.
-/// A plural entry keeps its first form (`msgstr[0]`) under its singular.
+/// Each msgstr by its msgid and its msgctxt, the English text being the key. An empty msgstr
+/// (the header among them) is no entry, so the English stands; a plural keeps `msgstr[0]`.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PoCatalog {
     entries: IndexMap<String, String>,

@@ -1,40 +1,6 @@
-//! The seats as people (C5's SeatFigures, its client glue): the seven baked figures of
-//! `assets/figures` loaded once (from the asset cache after the first time), each seat dressed
-//! as its look has it (`FigureLook::wears`), stood where the snapshots have its feet, its clips
-//! chosen and weighed by `SeatFigures::show`, sampled and blended here, and drawn on Shoal's
-//! skinned path, lit by her lamps when it stands inside her.
-//!
-//! Each seat is drawn as Unity's `SeatFigure::Dress` drew it: its skin one of the kit's six
-//! (`FigureLook::skin`, the skin slot's `skins` sets), every tinted slot in its colours (its
-//! hair and brows in its hair's), and its face — the blend shapes of its body and moustache at
-//! the weights `FigureLook::face` gives — baked into a copy of those meshes once per face.
-//!
-//! A crowd of 128 seats is drawn as Unity's `LODGroup` drew a figure (`figure_detail`): whole
-//! near the eye, in its thinned meshes (PART_LOD1) further off, not at all out of the view (but
-//! for its shadow near) or a few pixels tall; a thinned figure posed anew only every few frames.
-//! The posing is the [`Crowd`]'s, on the CPU and apart from the GPU; [`People`] draws it.
-//!
-//! Each figure stands up in the world however she heels, leans into its going, is thrown by a
-//! shove and looks about (`figure_sway`): its root turned by `SeatFigures::show`, its pose bent
-//! here after its clips are blended (`bend_into`), each seat told where the world's up is in its
-//! piece, where who shoved it last stands and which shove coming is nearest it. A swimmer in the
-//! open rides the sea's swell as it is drawn (`swell`), at the clock the sea is drawn at.
-//!
-//! A hand's braces are laid onto his shirt as his figure is loaded (`straps`, ADR 0032).
-//!
-//! Each material is lit by what its slot is made of (`figure_shading`, ADR 0039): skin, hair
-//! and eyes by their own models, clothes by their weaves'; the skin's thinness and the hair's
-//! strands are worked out as the figure is loaded.
-//!
-//! The seat looked out of is not drawn: its own arms are, in first person (`arms`).
-//!
-//! Round the figures near the eye (`people_fx`, ADR 0030): a swimmer's wake, its strokes'
-//! spray and a treader's ring of foam in the open sea, and everyone's breath in the cold, the
-//! eye's own seat's too. Each figure's collar, hands and head are read off its pose when it is
-//! posed (`Marks`, in its own space) and carried into the world by its transform every frame;
-//! each figure's strokes fall where its Swim and Tread clips put a hand into the sea
-//! (`beats_of`, once at load). The client draws the grains (`grains`) with the sinking's and
-//! lays the wakes on the sea with the splashes (`wakes`).
+//! The seats as people (C5's SeatFigures, its client glue): the baked figures of `assets/figures`
+//! dressed, posed (`figure_sway`) and drawn skinned, thinned with distance (`figure_detail`); the
+//! seat looked out of draws only its arms. Braces ADR 0032, shading ADR 0039, wakes ADR 0030.
 
 use crate::arms::Arms;
 use crate::figure_shading;
@@ -86,10 +52,8 @@ const BEAT_SAMPLES: usize = 48;
 /// How far apart a figure's hands are taken to be where its file has none to read, metres.
 const SHOULDERS: f32 = 0.35;
 
-/// A figure's parts its breath and strokes come from, in its own space as last posed: its
-/// collar (its neck bone), its head bone and the head's turn from its rest, its hands; and
-/// those a charge streams off and runs past (`seat_charge`): its upper arms, its chest, its
-/// hips.
+/// A figure's parts its breath, strokes and charge streaks come from, in its own space as last
+/// posed: collar, head and its turn, hands, upper arms, chest and hips.
 #[derive(Clone, Copy, Debug, PartialEq)]
 struct Marks {
     neck: Vec3,
@@ -131,10 +95,9 @@ fn marks_of(globals: &[Mat4], bones: &Bones, rest_head: Quat) -> Marks {
     }
 }
 
-/// Where each hand's stroke falls in a figure's Swim clip and in its Tread clip (`people_fx::
-/// beat`): its height over its collar (as the clip has it halfway, which rides at the sea's
-/// face) read at shares of the clip. A figure without the clip, its neck or its hands strokes
-/// with its left at the start and its right halfway.
+/// Where each hand's stroke falls in a figure's Swim and Tread clips (`people_fx::beat`), as
+/// shares of the clip. A figure without the clip, its neck or its hands strokes left at the
+/// start and right halfway.
 fn beats_of(figure: &Figure, bones: &Bones) -> [[f32; 2]; 2] {
     let mut beats = [[0.0, 0.5]; 2];
     let (Some(neck), [Some(left), Some(right)]) = (bones.neck, bones.hands) else {
@@ -587,11 +550,9 @@ impl Crowd {
         self.pose_on(stands, heads, eye, seconds, None);
     }
 
-    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds,
-    /// and poses those the eye sees (every one at its whole detail without one); each looks
-    /// about among the heads given (`Head`). With a `pool`, the figures due a pose are posed
-    /// side by side on it (ADR 0044): each figure's pose is its own, so the crowd is posed the
-    /// same either way.
+    /// Stands each seat given (every other is not drawn), moves its figure on so many seconds and
+    /// poses those the eye sees. With a `pool`, figures are posed side by side on it (ADR 0044):
+    /// each pose is its own, so the crowd is posed the same either way.
     pub fn pose_on(
         &mut self,
         stands: &[Stand],
@@ -930,10 +891,9 @@ impl People {
         self.fx.wakes()
     }
 
-    /// Every seat still in the match but `hidden`, posed for this frame, into Shoal's skinned
-    /// items and their joints, at a clock (seconds; the step is taken from the last frame's).
-    /// With a camera, the crowd is drawn for it (`figure_detail`), and the seat `hidden` looked
-    /// out of draws its own arms before it (`arms`); without one every seat is drawn whole.
+    /// Every seat still in the match but `hidden`, posed for this frame at a clock (seconds), into
+    /// Shoal's skinned items. With a camera the crowd is thinned for it and `hidden` draws its own
+    /// arms; without one every seat is drawn whole.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_seen(
         &mut self,
@@ -1217,11 +1177,9 @@ fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
     pose.cell_at(sim::Vec3::new(feet.x, feet.y, feet.z)) >= 0
 }
 
-/// Every seat still in the match but `hidden`, as it stands between two ticks, and every
-/// one's head, `hidden`'s too. A swimmer in the open rides the swell of the sea's waves at a
-/// clock (`swell`). A body the eye (world) stands inside is not stood either, whoever's eyes
-/// the view looks from or none (Unity's `MatchView.ShowSeats`): it would fill the view with
-/// its inside.
+/// Every seat still in the match but `hidden`, as it stands between two ticks, and every head,
+/// `hidden`'s too; a swimmer in the open rides the swell. A body the eye stands inside is not
+/// stood either: it would fill the view with its inside.
 #[allow(clippy::too_many_arguments)]
 fn stands(
     then: &Seen,
@@ -1355,10 +1313,8 @@ pub fn bend_into(skeleton: &Skeleton, bones: &Bones, bend: &Bend, pose: &mut [Tr
     }
 }
 
-/// A woman's skirt hung from her hips as cloth hangs (`skirt_hang`, Unity's `SkirtHang.Hang`
-/// after each pose): its bones put back at rest, read in the world as her figure stands
-/// (`world`), and each turned so its hem hangs down the world on her feet, down her legs
-/// afloat. A figure without a skirt is left as it is.
+/// A woman's skirt hung from her hips as cloth hangs (Unity's `SkirtHang.Hang`): each bone
+/// turned so its hem hangs down the world on her feet, down her legs afloat.
 fn hang_skirt(
     skeleton: &Skeleton,
     bones: &Bones,
@@ -1464,11 +1420,9 @@ pub fn skin_set<'a>(sets: &'a [String], look: &FigureLook) -> Option<&'a str> {
 /// so are drawn together.
 type Dressing = (usize, usize, Option<String>, [u32; 4]);
 
-/// A seat's materials for its figure's parts, in its colours (`SeatFigure::Dress`): its skin
-/// slot in its own skin, a tinted slot's base colour times the look's tint for it
-/// (`FigureLook::tint`, written in gamma like Unity's colours, so made linear as glTF's base
-/// colour is), lit as its slot's matter is (`figure_shading::shading_of`). Each made once for
-/// every seat dressed alike.
+/// A seat's materials for its figure's parts, in its colours: its skin slot in its own skin, a
+/// tinted slot's base colour times the look's tint (gamma, as Unity's, so made linear), lit as
+/// its slot's matter is. Each made once for every seat dressed alike.
 fn dress(
     r: &mut Renderer,
     look: &FigureLook,

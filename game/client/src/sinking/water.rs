@@ -1,18 +1,6 @@
-//! The water inside her (Unity's `InnerWater`), the water pouring through her openings and her
-//! pockets' air (`InnerPours`, `PourPlan`, `PocketPlan`), per piece of her standing, made again
-//! on a thread of its own from the levels drawn between two ticks — the CPU half: what comes out is plain
-//! meshes in each piece's ship space (`WaterMeshes`), which `WaterGpu` rewrites into the
-//! renderer (`Renderer::update_mesh`, ADR 0016) and draws under the piece.
-//!
-//! Her water's sheets, shallow and deep alike, are see-through water (`Surface::Water`, ADR
-//! 0028): the floor, her furniture and the legs standing in it are seen through it, bent by its
-//! ripples and lost green-blue the deeper they lie (`INNER_WATER`); under a pocket it glows
-//! faintly with the sea's light besides. A front's lip of white water stays opaque, as does a
-//! pour: its unit sheet bent by its throw on the CPU (Unity's `Pour.hlsl` vertex arc) in a pale
-//! water, its froth matte white. What Unity's pour shader was told besides (strength as
-//! opacity, the streaks' scroll, the room fragments are kept to) is not drawn. All on
-//! `LAYER_INSIDE | LAYER_NO_SEA`, a pour out in the open air on `LAYER_OPEN_AIR`; none casts a
-//! shadow.
+//! The water inside her, her pours and her pockets' air, per piece, made again on a thread of
+//! its own from the levels between two ticks into meshes (`WaterMeshes`) that `WaterGpu`
+//! rewrites (ADR 0016). Its sheets are see-through water (ADR 0028); none casts a shadow.
 
 use super::plan::{SinkingPlan, WaterOf};
 use super::water_look::*;
@@ -37,12 +25,9 @@ pub const MOST_POURED: f64 = 0.1;
 /// The light cast up into the pocket the eye is in: its id, clear of her fires' (`gpu`).
 pub const POCKET_LIGHT_ID: u64 = 1 << 42;
 
-/// How wet an item of her body is (Unity's `HullWetness` and `DeckWetness`; ADR 0048): what
-/// stands in the open air is soaked up to `hull::REACH` over the sea's face as drawn (its
-/// waves at each point, and a share of their height more where they run up her), the band
-/// following her draft, her heel and her trim, a deck dipping under soaked with it; and where
-/// the sea has stood on her it dries over `hull::DRY_SECONDS` (the renderer, from her past
-/// `afloat` gives it). Inside her is dry (her water there is drawn).
+/// How wet an item of her body is (ADR 0048): in the open air soaked up to `hull::REACH` over the
+/// sea's face as drawn, drying over `hull::DRY_SECONDS` where the sea has stood; inside her dry
+/// (her water there is drawn).
 pub fn sea_wet(layers: u32) -> Wet {
     if layers & LAYER_OPEN_AIR != 0 {
         Wet::sea(1.0, drawing::wetness::hull::REACH as f32)
@@ -406,13 +391,9 @@ pub fn split(vertices: &[Vertex], parts: &[Vec<u32>], out: &mut Vec<MeshData>) {
     }
 }
 
-/// A frame's pours as meshes in her ship space, by `FALL`/`FROTH` (+ `OUTDOOR`): each placed
-/// sheet's unit mesh turned, scaled and set where it hangs, a fall bent out by its throw
-/// (`Pour.hlsl`: the throw times the square root of how far down it the corner is) and drawn
-/// from both faces. Each corner carries the water's flow there (ADR 0055): a fall's down along
-/// it as fast as it has fallen to there (`falling_speed`), froth's out from its middle, as fast
-/// as `FROTH_SPEED` (`strength` of the way from its least to its most) there and slowing to
-/// none at its round.
+/// A frame's pours as meshes in her ship space, by `FALL`/`FROTH` (+ `OUTDOOR`), a fall bent out
+/// by its throw times the square root of how far down it is, from both faces. Each corner carries
+/// the water's flow there (ADR 0055): down a fall, out from froth's middle.
 pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
     out.resize_with(POURS, MeshData::default);
     for mesh in out.iter_mut() {

@@ -1,17 +1,6 @@
-//! The keys of play the player chose over the game's (the Unity game's KeyBindings; the
-//! Godot game's): at most one key or mouse button for each action the settings screen lists
-//! (`shell::keys::ACTIONS`). An action left unchosen keeps the game's keys ([`defaults_of`]).
-//! A chosen one heads the action's keys in place of the game's first of its kind — a key for a
-//! key, a mouse button for a mouse button — so the arrows still move and a click still
-//! shoves; an alternate another action is given goes from this one, and an action shown with
-//! the key bound takes the action's old key in exchange.
-//!
-//! The settings screen edits them (`Flow`), the local seat's wish reads them
-//! ([`KeyBindings::wish`]), the hints name them ([`KeyBindings::words`]). They are kept as
-//! `key_bindings.json` in the settings folder, as the Unity game's file:
-//! `{"jump": {"key": "KeyJ"}, "shove": {"mouse": "Middle"}}` (winit's names for the keys).
-//!
-//! Not here: the Unity game's refusal of a view switch on a replay's key (Space, ADR 0019).
+//! The keys the player chose over the game's, at most one per action (`shell::keys::ACTIONS`),
+//! heading the action's keys in place of the game's first of its kind, so the arrows still move.
+//! Kept as `key_bindings.json` in the settings folder, by winit's key names.
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};

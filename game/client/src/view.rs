@@ -1,7 +1,6 @@
-//! The match drawn between its ticks (C#'s MatchView, its first part): her body placed as her
-//! pose lies, drawn between the last two ticks' poses; each seat a stand-in figure on its
-//! feet, turned its way, until C5's figures land; and the eye the local seat looks from. It
-//! reads what the loop's ticks showed and nothing live.
+//! The match drawn between its ticks: her body placed as her pose lies between the last two
+//! ticks' poses, and the eye the local seat looks from. It reads what the ticks showed, nothing
+//! live.
 
 use crate::match_loop::{self, Seen};
 use drawing::MeshBuilder;
@@ -85,11 +84,9 @@ pub fn eye(then: &Seen, now: &Seen, seat: usize, yaw: f64, pitch: f64, alpha: f6
     camera
 }
 
-/// Whether Tab may take the eye out of a seat's eyes to fly free: not while the player has a
-/// dry seat of their own in this match, whose keys and mouse the free eye would take, leaving
-/// it standing where it was, still, till it drowned (the replay of 2026-12-09, 04:44 on). A
-/// watcher (a replay's too: no seat of its own), a seat out of the match, may; and a free eye
-/// may always come back. `local` is the body of the seat played here, if any.
+/// Whether Tab may take the eye out of a seat's eyes to fly free: not while the player has a dry
+/// seat here, which would be left standing still till it drowned. A watcher or a seat out may,
+/// and a free eye may always come back. `local` is the body of the seat played here, if any.
 pub fn may_fly_free(free: bool, local: Option<PlayerBody>) -> bool {
     free || local.is_none_or(|body| body == PlayerBody::Out)
 }

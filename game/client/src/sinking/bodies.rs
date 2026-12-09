@@ -1,9 +1,6 @@
-//! Her body piece by piece (Unity's `DrawingWork`: each piece's body worked out on workers,
-//! the whole of her first, then each piece she parts into, `Pieces.Drawn`), each without the
-//! decks that collapse (`DrawnApart`); and those decks drawn apart to break up as they land
-//! (`DeckWreck`: a rim, its shards, its loose planks and the torn ends left on the walls),
-//! sorted into her indoor faces as her body is (`ship_drawing::inside`). Pure arithmetic over
-//! her plan: worked out off the window thread, uploaded on it (`gpu`).
+//! Her body piece by piece, each without the decks that collapse (`DrawnApart`), and those decks
+//! drawn apart to break up as they land (`DeckWreck`). Pure arithmetic over her plan: worked out
+//! off the window thread, uploaded on it (`gpu`).
 
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};

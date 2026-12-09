@@ -53,11 +53,9 @@ impl CuePlayer {
         Some(files[pick].clone())
     }
 
-    /// The voice a cue asks for: the kind's level plus the cue's gain, ±`level_give_db`;
-    /// the kind's pitch ±`pitch_give`; heavy cues `heavy_db` louder and `heavy_pitch` lower;
-    /// a seat's own sounds `in_head_db` quieter in the head; positional ones carrying from
-    /// the kind's near to its far (at least 1.5 × near). Every cue goes on the Sfx bus (the
-    /// stings too: Unity scaled them by the effects volume).
+    /// The voice a cue asks for, its level and pitch jittered by the kit's gives; positional
+    /// ones carry from the kind's near to its far (at least 1.5 × near). Every cue goes on the
+    /// Sfx bus, the stings too.
     pub fn voice(&mut self, kit: &SoundKit, cue: &Cue) -> Option<VoiceRequest> {
         let name = self.pick(kit, cue.kind, cue.on)?;
         let spec = kit.cue(cue.kind);

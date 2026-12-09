@@ -1,14 +1,9 @@
-//! The berg's and a growler's ice drawn on their own over the open sea (ADR 0031, 0049): the
-//! models of `assets/models/icebergs.glb` carved as a match carves them (`ice_carving`) at a
-//! Titanic's scale, painted as the game paints them (`sinking::ice_look`), from a few fixed
-//! eyes: a growler near and from a deck's height, the berg with the sun behind it, the growler
-//! at night (ADR 0042), and `terms`, one growler in five paints to tell its terms apart.
-//! `fast` takes each from one frame under FXAA instead of TAA's sixteen, without the screen's
-//! reflections and bounce; `only=NAME,NAME` takes those alone; `ev=N` sets the day's fixed
-//! EV100 (14.5). Meant for the GPU: on the software adapter (WARP) its pipelines take minutes
-//! to make and a shot now and then never finishes.
+//! The berg's and a growler's ice alone over the sea, carved and painted as a match does (ADR 0031,
+//! 0042, 0049). For the GPU: on WARP its pipelines take minutes and a shot may never finish.
 //!
-//! `cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [only=terms,berg] [ev=14.5]`
+//! ```sh
+//! cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [only=terms,berg] [ev=14.5]
+//! ```
 
 use glam::{Mat4, Vec3};
 use last_one_dry::sinking::ice_look;

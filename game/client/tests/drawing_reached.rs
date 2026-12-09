@@ -1,27 +1,6 @@
-//! Every `pub` function of `game/drawing`, `game/shell` and `game/sound` is reached by the
-//! game, not only by tests. Each crate has its list of those left unreached, beside this file.
-//!
-//! The railings were ported into `drawing`, unit-tested, and never called by the client: every
-//! ship sailed without them for days, and nothing said so, because rustc's dead-code lint is
-//! silent about the `pub` items of a library. This test says so. It reads the workspace's
-//! sources as text (no compiler, well under a second) and fails on a `pub fn` of
-//! `game/drawing/src` that no non-test code of the game names: not the client, the shell, the
-//! sound, the bots, nor drawing itself.
-//!
-//! "Reached", as read here, after comments, doc comments, string and char literals,
-//! `#[cfg(test)]` / `#[test]` items and `tests/` folders are gone:
-//! - a free function `m::f` is named as `m::f` / `drawing::m::f` / `crate::m::f` (through any
-//!   `use … as` alias of `m`), or unqualified as `f` in its own file, or in a file that imports
-//!   it (`use drawing::m::f`, `use drawing::m::{f as g}`, `use drawing::m::*`), or through a
-//!   `pub use` re-export of it;
-//! - a method `T::f` is named as `T::f` (or `Self::f` inside an `impl T`), or, when it takes
-//!   `self`, called as `.f(` / `.f::<` on anything (types are not resolved: any `.f(` counts);
-//! - the function's own body naming it (recursion) does not count, nor does a `use` line.
-//!
-//! Functions in `impl Trait for T` are reached through the trait and are not checked, nor are
-//! `pub(crate)` ones (the dead-code lint covers them). A function reached by nothing but tests
-//! is listed with its reason in `drawing_reached.txt`, beside this file; the list is held to
-//! the code both ways, so it cannot rot.
+//! Every `pub fn` of `game/drawing`, `game/shell` and `game/sound` is named by the game's non-test
+//! code (rustc's dead-code lint is silent on a library's `pub` items), read as text; methods by
+//! name only. Those reached only by tests are listed per crate in the `*_reached.txt` beside this.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::path::{Path, PathBuf};

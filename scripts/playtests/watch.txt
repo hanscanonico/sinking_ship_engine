@@ -1,5 +1,5 @@
 # A fast sinking, watched to its results (run with --menu --speed 4).
-at 3; press Custom match; wait 0.3; press Fast sinking; wait 0.3
+until Custom match 60; press Custom match; wait 0.3; press Fast sinking; wait 0.3
 shot playtest-out/watch/0-menu.png
 press Watch; wait 20; shot playtest-out/watch/1-watch.png; labels
 key e; wait 1; shot playtest-out/watch/2-eyes.png
