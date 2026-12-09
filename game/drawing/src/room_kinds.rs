@@ -136,7 +136,7 @@ pub fn of(
     let mut wheelhouse = false;
     for room in &layout.rooms {
         top_floor = top_floor.max(room.floor_height);
-        wheelhouse = wheelhouse || room.name.to_lowercase().contains("wheelhouse");
+        wheelhouse = wheelhouse || says(&room.name, Says::Wheelhouse);
     }
 
     (0..layout.rooms.len())
@@ -186,6 +186,14 @@ pub enum Says {
     Bosun,
     Stokehold,
     Mess,
+    Crew,
+    Working,
+    Stateroom,
+    Office,
+    Laid,
+    Turbine,
+    Wheelhouse,
+    Bridge,
 }
 
 impl Says {
@@ -210,6 +218,34 @@ impl Says {
             Says::Bosun => &["bosun"],
             Says::Stokehold => &["stokehold"],
             Says::Mess => &["mess"],
+            Says::Crew => &["quarters"],
+            Says::Working => &["working"],
+            // A traced stateroom (CabinDressing.STATEROOMS).
+            Says::Stateroom => &["stateroom", "third-class room"],
+            // LinerService.OFFICES: read with "officer" taken out (`service_fittings`).
+            Says::Office => &[
+                "office",
+                "marconi room",
+                "silent room",
+                "chart room",
+                "navigating room",
+            ],
+            // Where passengers dine or sit: their tables laid with a cloth.
+            Says::Laid => &[
+                "saloon",
+                "lounge",
+                "dining",
+                "café",
+                "cafe",
+                "restaurant",
+                "sitting room",
+                "stateroom",
+                "smoking",
+                "reading",
+            ],
+            Says::Turbine => &["turbine"],
+            Says::Wheelhouse => &["wheelhouse"],
+            Says::Bridge => &["wheelhouse", "pilothouse"],
         }
     }
 }
