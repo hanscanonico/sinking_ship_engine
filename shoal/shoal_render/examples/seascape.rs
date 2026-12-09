@@ -18,7 +18,7 @@ fn main() {
     let width: u32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(1600);
     let height: u32 = args.get(5).and_then(|s| s.parse().ok()).unwrap_or(900);
     let ctx = GpuContext::new(None).expect("a GPU");
-    let mut r = Renderer::new(ctx, width, height);
+    let mut r = Renderer::new(ctx, width, height, shoal_render::pool_per_core());
     r.ocean = Some(OceanSettings::default());
     r.time = time;
 

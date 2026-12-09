@@ -14,7 +14,7 @@ use std::sync::Arc;
 pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let ctx = shoal_render::GpuContext::new(None)
         .unwrap_or_else(|e| crate::crash::fatal(&format!("--shot: {e}")));
-    let mut r = Renderer::new(ctx, 1600, 900);
+    let mut r = Renderer::new(ctx, 1600, 900, shoal_render::pool_per_core());
     r.ocean = Some(OceanSettings::default());
     let config = Arc::clone(&play.config);
     play.her.dress_now(&mut r, &config, &play.pool);

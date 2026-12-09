@@ -7,7 +7,12 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
 
 fn main() {
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1600, 900);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        1600,
+        900,
+        shoal_render::pool_per_core(),
+    );
     r.ocean = Some(OceanSettings::default());
     let plane = r.add_mesh(&MeshData::plane(1.0, 1.0));
     let paint = |r: &mut Renderer, c: Vec4| {

@@ -16,6 +16,7 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
+    let flags = desc.flags;
     let instance = wgpu::Instance::new(desc);
     let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
         ..Default::default()
@@ -34,6 +35,7 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     .expect("the noop device");
     GpuContext {
         instance,
+        flags,
         adapter,
         device,
         queue,
@@ -45,9 +47,14 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
     }
 }
 
+/// The pool the renderer works on: the machine's threads, as a game's frame pool.
+fn frame_pool() -> std::sync::Arc<JobPool> {
+    shoal_render::pool_per_core()
+}
+
 #[test]
 fn a_frame_is_recorded_against_every_layout() {
-    let mut r = Renderer::new(noop_context(), 320, 180);
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let cube = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
     let paint = r.add_material(&MaterialDesc {
@@ -164,10 +171,8 @@ fn a_frame_is_recorded_against_every_layout() {
 #[test]
 fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     for timestamps in [true, false] {
-        let mut r = Renderer::new(noop_context_with(timestamps), 320, 180);
-        if std::env::var_os("SHOAL_PROFILE").is_none() {
-            assert!(!r.gpu_timing(), "off unless asked");
-        }
+        let mut r = Renderer::new(noop_context_with(timestamps), 320, 180, frame_pool());
+        assert!(!r.gpu_timing(), "off unless asked");
         assert_eq!(r.set_gpu_timing(true), timestamps);
         r.record_jobs = 5;
         r.ocean = Some(OceanSettings::default());
@@ -244,7 +249,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
 /// one by one: wgpu checks each draw's buffers, ranges and arguments against what is bound.
 #[test]
 fn pooled_meshes_are_drawn_rewritten_and_freed() {
-    let mut r = Renderer::new(noop_context(), 160, 90);
+    let mut r = Renderer::new(noop_context(), 160, 90, frame_pool());
     assert!(r.multi_draw_supported() && r.multi_draw() && r.pool_meshes());
     let paint = r.add_material(&MaterialDesc::default());
     let pane = r.add_material(&MaterialDesc {
@@ -317,7 +322,7 @@ fn far_items_are_drawn_at_coarser_levels() {
     };
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let frame = |levels: bool, lod: LodSettings| {
-        let mut r = Renderer::new(noop_context(), 320, 180);
+        let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
         r.set_lod_levels(levels);
         r.lod = lod;
         let paint = r.add_material(&MaterialDesc::default());
@@ -395,7 +400,9 @@ fn a_crowded_frame_is_timed() {
 /// The crowded frame timed with its meshes in the pool or not, its batches as multi-draws or
 /// not, in parallel and (with `serial`) on one thread.
 fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
-    let mut r = Renderer::new(noop_context(), 1920, 1080);
+    // `SHOAL_PROFILE` and the rest as a developer's build reads them (ADR 0063).
+    let config = RendererConfig::from_env();
+    let mut r = Renderer::with_config(noop_context(), 1920, 1080, frame_pool(), &config);
     r.set_pool_meshes(pool);
     r.set_multi_draw(multi_draw);
     assert_eq!(
@@ -675,7 +682,7 @@ impl Drop for TickLoad {
 /// new size against every layout; a size of zero (a minimised window) is ignored.
 #[test]
 fn a_resized_renderer_records_at_its_new_size() {
-    let mut r = Renderer::new(noop_context(), 320, 180);
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
     let paint = r.add_material(&MaterialDesc::default());
@@ -703,7 +710,7 @@ fn a_resized_renderer_records_at_its_new_size() {
 /// panic.
 #[test]
 fn a_lost_device_is_a_failure_not_a_panic() {
-    let r = Renderer::new(noop_context(), 64, 64);
+    let r = Renderer::new(noop_context(), 64, 64, frame_pool());
     assert_eq!(r.device_failure(), None);
     r.ctx.device.destroy();
     let _ = r.ctx.device.poll(wgpu::PollType::wait_indefinitely());
@@ -714,7 +721,7 @@ fn a_lost_device_is_a_failure_not_a_panic() {
 /// What is given past the GPU's tables is counted in the frame's stats, not lost unseen.
 #[test]
 fn what_the_tables_cannot_hold_is_counted() {
-    let mut r = Renderer::new(noop_context(), 64, 64);
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
     r.ocean = Some(OceanSettings::default());
     let patch = FoamPatch {
         middle: glam::Vec2::ZERO,
@@ -750,7 +757,7 @@ fn what_the_tables_cannot_hold_is_counted() {
 /// counted in the frame's stats (a panic in a debug build).
 #[test]
 fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
-    let mut r = Renderer::new(noop_context(), 64, 64);
+    let mut r = Renderer::new(noop_context(), 64, 64, frame_pool());
     let paint = r.add_material(&MaterialDesc::default());
     let old = r.add_mesh(&MeshData::sphere(1.0, 6, 8));
     r.remove_mesh(old);

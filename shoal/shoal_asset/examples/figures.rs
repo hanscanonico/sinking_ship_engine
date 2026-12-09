@@ -65,7 +65,12 @@ fn main() {
             .map(|c| (c.name.as_str(), c.duration))
             .collect::<Vec<_>>()
     );
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1600, 900);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        1600,
+        900,
+        shoal_render::pool_per_core(),
+    );
     let keep = [
         "Body",
         "Suit",

@@ -160,7 +160,7 @@ impl Plan {
             costs: Vec::new(),
         };
         // Costs in about 0.05 µs, as timed pass by pass on the software adapter
-        // (`SHOAL_PROFILE=passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
+        // (`Profile::passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
         // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
         // A batch in a multi-draw costs about 1 in any pass (wgpu's check of its arguments), on
         // the noop backend (ADR 0047); a new multi-draw is begun where the buffers or the
@@ -245,7 +245,7 @@ impl Plan {
         }
     }
 
-    /// A run per pass, for timing each (`SHOAL_PROFILE=passes`).
+    /// A run per pass, for timing each (`Profile::passes`).
     pub fn each_pass(&self) -> Vec<Range<usize>> {
         self.passes.iter().map(|(_, r)| r.clone()).collect()
     }

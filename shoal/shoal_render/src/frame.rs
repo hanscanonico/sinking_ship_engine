@@ -465,7 +465,7 @@ impl Renderer {
             |a, b| self.same_buffers(a, b),
             self.multi_draw,
         );
-        // `SHOAL_PROFILE=passes`: the profiled frames record a pass at a time, to time each.
+        // `Profile::passes`: the profiled frames record a pass at a time, to time each.
         let each_pass = profile && self.profile.passes;
         let runs = if each_pass {
             plan.each_pass()

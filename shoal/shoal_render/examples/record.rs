@@ -24,7 +24,14 @@ fn main() {
     let places = arg(4, 40);
     let (width, height) = (arg(5, 960) as u32, arg(6, 540) as u32);
     let shots = arg(7, 3);
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), width, height);
+    // The `SHOAL_*` variables as the game's developer's build reads them (ADR 0063).
+    let mut r = Renderer::with_config(
+        GpuContext::with_options(None, GpuOptions::from_env()).expect("a GPU"),
+        width,
+        height,
+        shoal_render::pool_per_core(),
+        &RendererConfig::from_env(),
+    );
     println!(
         "{} ({}), multi-draws {}",
         r.ctx.info.name,

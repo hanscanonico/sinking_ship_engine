@@ -205,7 +205,7 @@ pub(crate) struct Scratch {
     pub(crate) sort: SortScratch,
     /// What batching looks up by handle, refilled each frame.
     pub(crate) lookups: crate::prepare::Lookups,
-    /// The phases of a frame's recording, as `SHOAL_PROFILE=1` prints them.
+    /// The phases of a frame's recording, as `Profile::encode` prints them.
     pub(crate) encode_marks: Vec<(&'static str, f64)>,
 }
 

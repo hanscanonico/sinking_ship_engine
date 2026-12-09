@@ -22,6 +22,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
     let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
     desc.backends = wgpu::Backends::NOOP;
     desc.backend_options.noop = wgpu::NoopBackendOptions::enabled();
+    let flags = desc.flags;
     let instance = wgpu::Instance::new(desc);
     let adapter = pollster::block_on(instance.request_adapter(&Default::default()))
         .expect("the noop adapter");
@@ -34,6 +35,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
     .expect("the noop device");
     let ctx = GpuContext {
         instance,
+        flags,
         adapter,
         device,
         queue,
@@ -43,7 +45,7 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
             backend: "noop".into(),
         },
     };
-    Renderer::new(ctx, width, height)
+    Renderer::new(ctx, width, height, shoal_render::pool_per_core())
 }
 
 /// Her items as the game draws them at rest, dressed into `r`: her body's, and her fittings (far
@@ -229,7 +231,7 @@ fn lod_counts() {
         let mut r = noop_renderer(width, height);
         r.set_lod_levels(levels);
         r.lod = if levels {
-            LodSettings::from_env()
+            LodSettings::default()
         } else {
             LodSettings::OFF
         };

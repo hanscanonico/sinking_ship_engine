@@ -8,6 +8,7 @@ mod atmosphere;
 mod batch;
 mod camera;
 mod capture;
+mod config;
 mod contact;
 mod cull;
 mod exposure;
@@ -54,8 +55,9 @@ mod wgsl;
 pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
 pub use camera::Camera;
+pub use config::RendererConfig;
 pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
-pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo};
+pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use livery::{
@@ -77,10 +79,12 @@ pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
 pub use shading::{Cloth, Eye, Shading};
+/// The pool a renderer works on (ADR 0063): its caller's.
+pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
-pub use timing::{timing_features, GpuSummary};
+pub use timing::{timing_features, GpuSummary, Profile};
 pub use upload::{Added, BcFormat};
 
 use std::time::Duration;
@@ -400,7 +404,7 @@ pub struct FrameTimings {
     pub presented_in: Duration,
     pub submitted_in: Duration,
     /// The batching's phases, each the ms from its start to the phase's end
-    /// (`SHOAL_PROFILE=1` prints them).
+    /// (`Profile::encode` prints them).
     pub prepare_marks: Vec<(&'static str, f64)>,
     /// Draw commands the passes recorded, a multi-draw counted once (`FrameStats::draw_calls`
     /// counts the draws it holds).
@@ -412,7 +416,6 @@ pub struct Renderer {
     timings: FrameTimings,
     /// How many runs a frame's passes are recorded in, in parallel (ADR 0018): 1 on the calling
     /// thread, n > 1 exactly n, 0 (the default) one per pool thread (at most 8) worth one.
-    /// `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     /// The device's loss or fatal error, once it has had one (`gpu::watch`).
@@ -420,9 +423,9 @@ pub struct Renderer {
     /// The last acquire found the surface lost: it wants making again ([`Renderer::set_surface`]).
     surface_lost: bool,
     output_format: wgpu::TextureFormat,
-    /// What `SHOAL_PROFILE` asks for, read once.
+    /// What is printed of the frame's times (`RendererConfig::profile`).
     profile: timing::Profile,
-    /// The GPU's timestamps (`SHOAL_PROFILE=gpu`, ADR 0050).
+    /// The GPU's timestamps (ADR 0050).
     timer: timing::GpuTimer,
     width: u32,
     height: u32,
@@ -443,7 +446,7 @@ pub struct Renderer {
     /// Whether meshes added from now on go into the pool (`set_pool_meshes`).
     pool_meshes: bool,
     /// Which level of detail each pass draws an item at, and which casters a cascade leaves out
-    /// (ADR 0051): read every frame. `SHOAL_LOD=0` starts it `LodSettings::OFF`.
+    /// (ADR 0051): read every frame.
     pub lod: LodSettings,
     /// What meshes added from now on are given (`set_lod_levels`, `set_lod_reorder`).
     lod_levels: bool,
@@ -499,7 +502,7 @@ pub struct Renderer {
     bench_target: Option<(u32, u32, wgpu::TextureView)>,
 
     tables: SceneTables,
-    /// The pool culling and batching run on.
+    /// The pool culling, batching and recording run on: its caller's (ADR 0063).
     jobs: std::sync::Arc<shoal_jobs::JobPool>,
 
     /// The sky, the atmosphere and the fog's tables and volumes (ADR 0035).
@@ -522,8 +525,25 @@ pub struct Renderer {
 }
 
 impl Renderer {
-    /// A renderer drawing to the context's surface, or offscreen (for captures) when it has none.
-    pub fn new(ctx: GpuContext, width: u32, height: u32) -> Self {
+    /// A renderer drawing to the context's surface, or offscreen (for captures) when it has none,
+    /// culling, batching and recording on `jobs`, as tuned (`RendererConfig::default`).
+    pub fn new(
+        ctx: GpuContext,
+        width: u32,
+        height: u32,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+    ) -> Self {
+        Self::with_config(ctx, width, height, jobs, &RendererConfig::default())
+    }
+
+    /// [`Renderer::new`], made as `config` says.
+    pub fn with_config(
+        ctx: GpuContext,
+        width: u32,
+        height: u32,
+        jobs: std::sync::Arc<shoal_jobs::JobPool>,
+        config: &RendererConfig,
+    ) -> Self {
         let width = width.max(1);
         let height = height.max(1);
         let device = &ctx.device;
@@ -635,14 +655,14 @@ impl Renderer {
         let skin =
             skinned::SkinGpu::new(device, &layouts.frame, &layouts.material, &layouts.shadow);
         let multi_draw_supported = multi_draw_supported(&ctx);
-        let profile = timing::Profile::from_env();
+        let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
         let mut r = Self {
             ctx,
             timings: FrameTimings::default(),
             dropped: Dropped::default(),
             dropped_warned: [false; 5],
-            record_jobs: record_jobs_from_env(),
+            record_jobs: config.record_jobs,
             surface_config,
             failure,
             surface_lost: false,
@@ -655,9 +675,9 @@ impl Renderer {
             targets,
             globals,
             instances,
-            multi_draw: multi_draw_supported && !env_off("SHOAL_MULTI_DRAW"),
+            multi_draw: multi_draw_supported && config.multi_draw,
             multi_draw_supported,
-            pool_meshes: !env_off("SHOAL_MESH_POOL"),
+            pool_meshes: config.pool_meshes,
             order_cache: (0, Vec::new()),
             scratch: batch::Scratch::default(),
             layouts,
@@ -696,12 +716,10 @@ impl Renderer {
                 default_normal: TextureHandle::placeholder(0),
                 mesh_pool: pool::MeshPool::default(),
             },
-            lod: LodSettings::from_env(),
-            lod_levels: !env_off("SHOAL_LOD"),
-            lod_reorder: std::env::var_os("SHOAL_LOD_REORDER").is_some_and(|v| v == "1"),
-            jobs: std::sync::Arc::new(shoal_jobs::JobPool::new(
-                std::thread::available_parallelism().map_or(4, |n| n.get()),
-            )),
+            lod: config.lod,
+            lod_levels: config.lod_levels,
+            lod_reorder: config.lod_reorder,
+            jobs,
             air,
             ocean_gpu,
             sea_contact_gpu,
@@ -729,7 +747,7 @@ impl Renderer {
     }
 
     /// Draws the batches as multi-draws, when the device can (`multi_draw_supported`), or one
-    /// by one. What is drawn is the same either way. `SHOAL_MULTI_DRAW=0` starts it off.
+    /// by one. What is drawn is the same either way.
     pub fn set_multi_draw(&mut self, on: bool) {
         self.multi_draw = on && self.multi_draw_supported;
     }
@@ -740,8 +758,8 @@ impl Renderer {
     }
 
     /// Times the GPU's passes with timestamp queries (ADR 0050), when the device was given
-    /// `TIMESTAMP_QUERY` ([`timing_features`]; `GpuContext::new` asks for it under
-    /// `SHOAL_PROFILE=gpu`, which also turns this on), or stops. Every 60 frames read, the
+    /// `TIMESTAMP_QUERY` ([`timing_features`], [`GpuOptions::timestamps`]; `Profile::gpu`
+    /// starts this on), or stops. Every 60 frames read, the
     /// averages are printed to stderr. Returns whether the GPU is timed now.
     pub fn set_gpu_timing(&mut self, on: bool) -> bool {
         if on != self.timer.on() {
@@ -761,7 +779,7 @@ impl Renderer {
         self.timer.last_used()
     }
 
-    /// The GPU's times as last printed (`SHOAL_PROFILE=gpu`): `None` until 60 frames were read.
+    /// The GPU's times as last printed: `None` until 60 frames were read.
     pub fn gpu_summary(&self) -> Option<GpuSummary> {
         self.timer.summary()
     }
@@ -840,8 +858,7 @@ impl Renderer {
     }
 
     /// Whether meshes added from now on go into the shared pool, so that a run of draws binds
-    /// no buffers between them (ADR 0047); meshes already added stay where they are. On unless
-    /// `SHOAL_MESH_POOL=0`.
+    /// no buffers between them (ADR 0047); meshes already added stay where they are.
     pub fn set_pool_meshes(&mut self, pool: bool) {
         self.pool_meshes = pool;
     }
@@ -851,15 +868,13 @@ impl Renderer {
     }
 
     /// Whether meshes added from now on get coarser levels and a depth chain (ADR 0051);
-    /// meshes already added keep theirs. Without, each is drawn as given by every pass. On
-    /// unless `SHOAL_LOD=0`.
+    /// meshes already added keep theirs. Without, each is drawn as given by every pass.
     pub fn set_lod_levels(&mut self, levels: bool) {
         self.lod_levels = levels;
     }
 
     /// Whether meshes added from now on have their LOD0 reordered for the vertex cache too
-    /// (what is drawn near the eye then changes in its triangles' order). Off unless
-    /// `SHOAL_LOD_REORDER=1`.
+    /// (what is drawn near the eye then changes in its triangles' order).
     pub fn set_lod_reorder(&mut self, reorder: bool) {
         self.lod_reorder = reorder;
     }
@@ -1000,12 +1015,6 @@ impl Renderer {
         self.lights_gpu.face_budget = faces_per_frame.min(lights::MAX_FACES_PER_FRAME);
     }
 
-    /// Run culling and batching on `pool` (by default the renderer owns one sized to the
-    /// machine), so a game can share one pool between its systems.
-    pub fn set_job_pool(&mut self, pool: std::sync::Arc<shoal_jobs::JobPool>) {
-        self.jobs = pool;
-    }
-
     /// The pool the renderer culls, batches and records on: idle between frames, so a game
     /// may make its frame's items on it too (ADR 0044).
     pub fn job_pool(&self) -> &std::sync::Arc<shoal_jobs::JobPool> {
@@ -1013,16 +1022,18 @@ impl Renderer {
     }
 }
 
-/// Whether an environment variable turns a thing off (set to 0).
-fn env_off(name: &str) -> bool {
-    std::env::var_os(name).is_some_and(|v| v == "0")
+/// A pool of a thread per core, for a caller with none of its own to share (tools, examples):
+/// a game makes one pool for its frame and hands it to the renderer and its own work alike.
+pub fn pool_per_core() -> std::sync::Arc<JobPool> {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    std::sync::Arc::new(JobPool::new(threads))
 }
 
 /// Whether the device can draw a pass's batches as multi-draws (ADR 0047): indirect draws, and
 /// a first instance in their arguments (each batch's instances are found by it). On D3D12 the
 /// shader's instance index takes the first instance of an indirect draw only through wgpu's
-/// checks of the arguments, which write it beside them; they are on unless
-/// `WGPU_VALIDATION_INDIRECT_CALL=0`.
+/// checks of the arguments, which write it beside them: the instance's
+/// `VALIDATION_INDIRECT_CALL`, on unless `WGPU_VALIDATION_INDIRECT_CALL=0`.
 fn multi_draw_supported(ctx: &GpuContext) -> bool {
     let first_instance = ctx
         .device
@@ -1034,19 +1045,10 @@ fn multi_draw_supported(ctx: &GpuContext) -> bool {
         .flags
         .contains(wgpu::DownlevelFlags::INDIRECT_EXECUTION);
     let checked = ctx.adapter.get_info().backend != wgpu::Backend::Dx12
-        || !env_off("WGPU_VALIDATION_INDIRECT_CALL");
+        || ctx
+            .flags
+            .contains(wgpu::InstanceFlags::VALIDATION_INDIRECT_CALL);
     first_instance && indirect && checked
-}
-
-/// `SHOAL_SERIAL_RECORD=1` records a frame on one thread; `SHOAL_RECORD_JOBS=n` in n runs.
-fn record_jobs_from_env() -> usize {
-    if std::env::var_os("SHOAL_SERIAL_RECORD").is_some_and(|v| v != "0") {
-        return 1;
-    }
-    std::env::var("SHOAL_RECORD_JOBS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-        .unwrap_or(0)
 }
 
 /// The surface configured for the frame's size, and the format drawn to (an offscreen
