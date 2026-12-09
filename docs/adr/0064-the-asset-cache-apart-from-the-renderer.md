@@ -1,4 +1,4 @@
-# 0059 — The asset cache apart from the renderer
+# 0064 — The asset cache apart from the renderer
 
 Status: accepted (2026-12-09)
 

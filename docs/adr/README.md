@@ -12,7 +12,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 |---|---|---|---|---|
 | [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056 | — |
 | [0002](0002-physical-light-and-exposure.md) | Physical light units, pre-exposure and automatic exposure | 2026-12-05 | revised by 0037 | — |
-| [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014, 0059 | — |
+| [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014, 0064 | — |
 | [0004](0004-interiors-layers-and-room-probe.md) | Interiors: rendering layers and one room probe | 2026-12-05 | revised by 0017, 0036, 0045 | — |
 | [0005](0005-bots-side-by-side.md) | Bots think side by side; the sim's shared caches never queue | 2026-12-06 | accepted | — |
 | [0006](0006-crowd-mode.md) | Crowd mode: her layout crowded, her match unchanged | 2026-12-06 | revised by 0056 | — |
@@ -69,5 +69,5 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
-| [0059](0059-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |
 | [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |
+| [0064](0064-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |
