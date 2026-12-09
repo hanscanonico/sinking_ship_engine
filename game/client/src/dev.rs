@@ -1,8 +1,30 @@
 //! The developer's part of a frame (ADR 0058): a playtest driving the run, a frame grabbed to a
-//! file, the sun's keys, F12 and the window's title. A build without `dev` has none of them.
+//! file, the sun's keys, F12 and the window's title, the renderer's `SHOAL_*` switches. A build
+//! without `dev` has none of them.
 
 use crate::play::Play;
 use shoal_app::{Ctx, Input};
+use shoal_render::{GpuOptions, RendererConfig};
+
+/// How the GPU is opened: as `SHOAL_FALLBACK_ADAPTER` and `SHOAL_PROFILE=gpu` say in a dev
+/// build (ADR 0063), else the defaults.
+pub fn gpu_options() -> GpuOptions {
+    if cfg!(feature = "dev") {
+        GpuOptions::from_env()
+    } else {
+        GpuOptions::default()
+    }
+}
+
+/// What the renderer is made with: as the `SHOAL_*` variables say in a dev build (ADR 0063;
+/// `RendererConfig::from_env` lists them), else the renderer as tuned.
+pub fn renderer_config() -> RendererConfig {
+    if cfg!(feature = "dev") {
+        RendererConfig::from_env()
+    } else {
+        RendererConfig::default()
+    }
+}
 
 /// What a playtest asks of a frame: the shots to take, the input it plays with, and whether
 /// it placed the eye.

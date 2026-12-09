@@ -253,6 +253,11 @@ pub fn run() {
         AppConfig {
             title: "Last One Dry".into(),
             max_frames: args.frames,
+            gpu: dev::gpu_options(),
+            renderer: dev::renderer_config(),
+            // One pool for the frame: the renderer's, her fittings', the figures' poses (ADR
+            // 0044, 0063). The bots' (`play.pool`) stays apart, as ADR 0044 measured.
+            jobs: Some(shoal_render::pool_per_core()),
             ..Default::default()
         },
         play,

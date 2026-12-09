@@ -22,7 +22,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0010](0010-decks-walk-graph-built-once.md) | Her decks' walk graph is built once; each bot gets a copy | 2026-12-06 | accepted | — |
 | [0011](0011-sprites.md) | Sprites: lit transparent cards after the sky and the sea | 2026-12-06 | revised by 0028 | — |
 | [0012](0012-crowd-figures-by-size.md) | A crowd's figures drawn by how large they stand | 2026-12-06 | accepted | — |
-| [0013](0013-settings-applied.md) | The settings do what they say | 2026-12-06 | revised by 0060 | — |
+| [0013](0013-settings-applied.md) | The settings do what they say | 2026-12-06 | revised by 0060, 0063 | — |
 | [0014](0014-shipped-game-files.md) | A shipped game finds its files beside its executable | 2026-12-06 | accepted | revises 0003 (cache sources named by their path from the cache) |
 | [0015](0015-a-crowds-tick.md) | A crowd's tick: the bots' work cut, never their thinking | 2026-12-06 | accepted | — |
 | [0016](0016-dynamic-and-freed-meshes.md) | Meshes rewritten and freed, handles as slots; wetness per item | 2026-12-06 | revised by 0028, 0048, 0055, 0063 | — |
@@ -69,7 +69,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
-| [0060](0060-the-client-in-parts-and-off-the-window.md) | The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start | 2026-12-09 | accepted | revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes) |
+| [0060](0060-the-client-in-parts-and-off-the-window.md) | The client in parts, and its slow work off the window: her drawing prepared on a task, her shapes warmed, the game heard from its start | 2026-12-09 | revised by 0063 | revises 0008 (the output and kit the process's), 0013 (view kick, exclusive fullscreen, the preset's bloom and clouds), 0020 (the game warms her shapes) |
 | [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |
-| [0063](0063-the-renderer-told-what-to-do.md) | The renderer told what to do: its config, its pool, its scale and its dear parts | 2026-12-09 | accepted | revises 0016 (handles with generations), 0018, 0047, 0050 and 0051 (their `SHOAL_*` switches read by the caller), 0035 (the fog without its volume), 0040 (more lists kept) |
+| [0063](0063-the-renderer-told-what-to-do.md) | The renderer told what to do: its config, its pool, its scale and its dear parts | 2026-12-09 | accepted | revises 0016 (handles with generations), 0018, 0047, 0050 and 0051 (their `SHOAL_*` switches read by the caller), 0035 (the fog without its volume), 0040 (more lists kept), 0013 and 0060 (the render scale, the fog's volume and water's reflections switched by the preset) |
 | [0064](0064-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |

@@ -1,6 +1,7 @@
 //! The settings as the window applies them (the Unity game's GameSettings.Apply and its
 //! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
-//! cap, the anti-aliasing, the screen-space indirect light, the preset's cuts of the light.
+//! cap, the anti-aliasing, the screen-space indirect light, the preset's cuts of the light,
+//! the fog's volume and the render scale.
 //! Pure: the window (`play.rs`) asks these each frame or as the settings change, and the tests
 //! hold the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
 
@@ -84,7 +85,7 @@ pub fn antialias(settings: &GameSettings) -> Antialias {
 
 /// The screen-space indirect light of the settings' graphics preset (ADR 0036): its cost the
 /// preset's, and the parts the preset turns off off (`Ssgi` the bounce, `Ssr` the reflections,
-/// `ContactShadows` the contact shadows). GTAO stays at every preset.
+/// `TransparentSsr` water's, `ContactShadows` the contact shadows). GTAO stays at every preset.
 pub fn indirect(settings: &GameSettings) -> IndirectSettings {
     use graphics_quality::{turns_off, Part, Preset};
     let preset = settings.preset();
@@ -98,8 +99,21 @@ pub fn indirect(settings: &GameSettings) -> IndirectSettings {
         reflections: !turns_off(preset, Part::Ssr),
         bounce: !turns_off(preset, Part::Ssgi),
         contact_shadows: !turns_off(preset, Part::ContactShadows),
-        transparent_reflections: true,
+        transparent_reflections: !turns_off(preset, Part::TransparentSsr),
     }
+}
+
+/// Whether the fog is drawn as a volume (ADR 0035), lit by the shadowed sun, the lamps and her
+/// glow: not where the preset turns `Volumetrics` off, which leaves the height fog (ADR 0063).
+pub fn volumetrics(settings: &GameSettings) -> bool {
+    use graphics_quality::{turns_off, Part};
+    !turns_off(settings.preset(), Part::Volumetrics)
+}
+
+/// The share of the window's size the 3D view is drawn at (ADR 0063): the one picked, else the
+/// preset's (Low's half). The HUD and the menus stay at the window's.
+pub fn render_scale(settings: &GameSettings) -> f32 {
+    settings.render_scale()
 }
 
 /// The parts of the look the settings' graphics preset turns off that live in the light:
@@ -116,14 +130,11 @@ pub fn cut(light: &mut Lighting, settings: &GameSettings) {
     }
 }
 
-/// The parts a preset may turn off that the renderer has no switch for: the volumetric fog
-/// (and its reprojection) is drawn at every preset; the sea has no screen-space mirror to drop.
+/// The parts a preset may turn off that the renderer has no switch for: the fog's volume keeps
+/// no history, so there is no reprojection to turn off.
 #[cfg(test)]
-const UNSWITCHED: [graphics_quality::Part; 3] = [
-    graphics_quality::Part::Volumetrics,
-    graphics_quality::Part::ReprojectionForVolumetrics,
-    graphics_quality::Part::TransparentSsr,
-];
+const UNSWITCHED: [graphics_quality::Part; 1] =
+    [graphics_quality::Part::ReprojectionForVolumetrics];
 
 /// The lowest and highest the sun is drawn, in degrees: the night's sun stands far under the
 /// horizon (`dusk::NIGHT_DEG`).
@@ -281,9 +292,30 @@ mod tests {
         let low = indirect(&settings);
         assert_eq!(low.quality, IndirectQuality::Low);
         assert!(low.ao && !low.reflections && !low.bounce && !low.contact_shadows);
+        assert!(!low.transparent_reflections);
         settings.quality = 1;
         let medium = indirect(&settings);
         assert!(medium.ao && medium.reflections && !medium.bounce && !medium.contact_shadows);
+        assert!(medium.transparent_reflections);
+    }
+
+    #[test]
+    fn the_low_preset_has_no_fog_volume_and_half_the_view() {
+        let mut settings = GameSettings::default();
+        assert!(volumetrics(&settings));
+        assert_eq!(
+            render_scale(&settings),
+            1.0,
+            "High, automatic: the window's"
+        );
+        settings.quality = 1;
+        assert!(volumetrics(&settings));
+        assert_eq!(render_scale(&settings), 1.0);
+        settings.quality = 0;
+        assert!(!volumetrics(&settings));
+        assert_eq!(render_scale(&settings), 0.5, "Low, automatic: half");
+        settings.render_scale = 0.75;
+        assert_eq!(render_scale(&settings), 0.75, "the one picked");
     }
 
     #[test]
@@ -310,7 +342,8 @@ mod tests {
         assert_eq!((low.bloom_strength, low.cloud_cover), (0.0, 0.0));
     }
 
-    /// Every part a preset governs is mapped (`indirect`, `cut`) or said to have no switch.
+    /// Every part a preset governs is mapped (`indirect`, `cut`, `volumetrics`) or said to have
+    /// no switch.
     #[test]
     fn every_governed_part_is_mapped_or_said_unswitched() {
         use graphics_quality::Part;
@@ -320,6 +353,8 @@ mod tests {
             Part::ContactShadows,
             Part::Bloom,
             Part::VolumetricClouds,
+            Part::Volumetrics,
+            Part::TransparentSsr,
         ];
         for part in graphics_quality::governed() {
             assert!(

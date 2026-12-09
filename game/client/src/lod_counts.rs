@@ -13,7 +13,7 @@ use crate::{far, paints};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
 use shoal_render::{Camera, DrawItem, Lighting, Renderer};
-use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry};
+use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry, RendererConfig};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
 
@@ -231,7 +231,7 @@ fn lod_counts() {
         let mut r = noop_renderer(width, height);
         r.set_lod_levels(levels);
         r.lod = if levels {
-            LodSettings::default()
+            RendererConfig::from_env().lod
         } else {
             LodSettings::OFF
         };

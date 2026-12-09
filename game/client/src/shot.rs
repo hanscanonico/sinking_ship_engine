@@ -12,9 +12,11 @@ use std::sync::Arc;
 
 /// Draws the shot `args` ask for into `path`.
 pub fn shoot(mut play: Play, args: &Args, path: &str) {
-    let ctx = shoal_render::GpuContext::new(None)
+    let ctx = shoal_render::GpuContext::with_options(None, crate::dev::gpu_options())
         .unwrap_or_else(|e| crate::crash::fatal(&format!("--shot: {e}")));
-    let mut r = Renderer::new(ctx, 1600, 900, shoal_render::pool_per_core());
+    let pool = shoal_render::pool_per_core();
+    let config = crate::dev::renderer_config();
+    let mut r = Renderer::with_config(ctx, 1600, 900, pool, &config);
     r.ocean = Some(OceanSettings::default());
     let config = Arc::clone(&play.config);
     play.her.dress_now(&mut r, &config, &play.pool);

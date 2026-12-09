@@ -513,6 +513,9 @@ impl Play {
                     ctx.set_max_fps(max_fps.filter(|_| !scripted));
                     ctx.renderer.antialias = applied::antialias(&settings);
                     ctx.renderer.indirect = applied::indirect(&settings);
+                    ctx.renderer.volumetrics = applied::volumetrics(&settings);
+                    ctx.renderer
+                        .set_render_scale(applied::render_scale(&settings));
                     if window {
                         use shell::game_settings::Window;
                         ctx.window.set_fullscreen(match settings.window {

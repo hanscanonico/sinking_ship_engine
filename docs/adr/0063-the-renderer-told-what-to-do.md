@@ -43,7 +43,7 @@ frames left some out, and a surface that stayed suboptimal was configured again 
    FXAA does. At a scale of 1 there is no upscale target nor pass: the frame is today's, bit for
    bit. The jitter, the light clusters and levels of detail follow the scene's pixels. The
    game's setting (`GameSettings::render_scale`: the preset's scale when automatic, as the Unity
-   game has it) is passed through.
+   game has it), a setting nothing read (0013), is passed through as the settings are applied.
 5. **The Low preset's switches**, each on by default: `Renderer::volumetrics` (off, one pass sums
    the height fog per column into the fog volume, lit by the unshadowed sun and the sky's mean,
    in place of the inject and integrate passes; the lit passes read the volume as before),
@@ -51,7 +51,7 @@ frames left some out, and a surface that stayed suboptimal was configured again 
    on, it is as strong as the opaque ones, as before) and a bloom strength of 0, which now skips
    the bloom chain's passes (the tonemap mixes none of it in). The preset's reprojection for
    volumetrics has nothing to turn off: the fog volume keeps no history. The client maps the
-   preset's parts to them (`applied.rs`).
+   preset's parts to them (`applied.rs`), where 0060 item 5 said they had no switch.
 6. **The rest of a frame's lists kept** (ADR 0040): each cube face's and the see-through pass's
    places and batches, each light's casters within reach, the skinned items' batches, instances
    and models, and the outer lists, given back by `recycle` with the camera's and cascades'.
