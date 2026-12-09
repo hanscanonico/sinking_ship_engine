@@ -42,6 +42,18 @@ lto = "thin"
 codegen-units = 1
 debug = "line-tables-only"
 
+# What CI tests with (`cargo test --profile ci`): optimised as release, debug assertions off,
+# but none of what makes the shipped build slow to link (thin LTO, one codegen unit, line
+# tables), which every test binary paid again: 38 of a Windows run's 44 minutes. opt-level 2:
+# at 3, rustc (1.99, 1.100.1) segfaults in LLVM's register allocator building `drawing` and
+# `last_one_dry` for Linux.
+[profile.ci]
+inherits = "release"
+opt-level = 2
+lto = false
+codegen-units = 16
+debug = false
+
 # What scripts/package.ps1 ships: the release build without its line tables (127 MiB of them).
 [profile.dist]
 inherits = "release"
