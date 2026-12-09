@@ -11,10 +11,10 @@ use sim::vec3::Vec3;
 
 /// How far short of what holds it the eye stands: the camera's near plane, out to its corners
 /// at the widest field of view, with room to spare.
-pub const CLEARANCE: f64 = 0.15;
+pub(crate) const CLEARANCE: f64 = 0.15;
 
 /// The halvings that find how far the eye may lean: to under a centimetre of a 1 m lean.
-pub const STEPS: i32 = 7;
+pub(crate) const STEPS: i32 = 7;
 
 /// Where the eye of the body with its feet at a point stands, wanting to stand at another —
 /// both in the frame of the surfaces given, under a pose: where it wants while nothing stands

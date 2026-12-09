@@ -27,45 +27,45 @@ use glam::{Mat4, Quat, Vec3};
 /// The ground a stride of the library's walk and of its run covers, in metres, as the
 /// library's own figure walks them: a figure's are these carried over by the two humanoids'
 /// scales (LIBRARY_SCALES) and its look's height.
-pub const WALK_STRIDE: f32 = 1.2;
-pub const RUN_STRIDE: f32 = 4.2;
+pub(crate) const WALK_STRIDE: f32 = 1.2;
+pub(crate) const RUN_STRIDE: f32 = 4.2;
 
 /// Seconds the library's walk and run take a stride in.
-pub const WALK_SECONDS: f32 = 1.3333;
-pub const RUN_SECONDS: f32 = 0.9333;
+pub(crate) const WALK_SECONDS: f32 = 1.3333;
+pub(crate) const RUN_SECONDS: f32 = 0.9333;
 
 /// A walk is never played slower than this share of its own pace: under it the feet would hang.
-pub const SLOWEST_WALK: f32 = 0.6;
+pub(crate) const SLOWEST_WALK: f32 = 0.6;
 
 /// How far under the sea's face a swimmer's collar rides: the sea at its collar, its head and
 /// the tops of its shoulders out.
-pub const SWIM_LINE: f32 = 0.03;
+pub(crate) const SWIM_LINE: f32 = 0.03;
 
 /// Degrees a second a figure turns at, at most, toward the way the sim has it facing: standing,
 /// a person turns on the spot in about half a second; going, at once.
-pub const TURN_STANDING: f32 = 360.0;
-pub const TURN_GOING: f32 = 900.0;
+pub(crate) const TURN_STANDING: f32 = 360.0;
+pub(crate) const TURN_GOING: f32 = 900.0;
 
 /// The share of the window's height a figure stands under when it is drawn in its thinned
 /// meshes (PART_LOD1): about seven metres off.
-pub const FAR_AT: f32 = 0.22;
+pub(crate) const FAR_AT: f32 = 0.22;
 
 /// A clip weighed in under this is not drawn (nor sampled): a spring's tail, a hair of a pose.
-pub const LEAST_WEIGHT: f32 = 0.01;
+pub(crate) const LEAST_WEIGHT: f32 = 0.01;
 
 /// How far a treader rises and sinks with each kick of its tread, in metres of its height.
-pub const TREAD_BOB: f32 = 0.025;
+pub(crate) const TREAD_BOB: f32 = 0.025;
 
 /// How tall the library's figure stands against each figure of `figure_look::FIGURES`
 /// (Unity's `FigureKit.libraryScales`, from the two humanoids' scales): its strides are that
 /// much longer than this one's.
-pub const LIBRARY_SCALES: [f32; 7] = [
+pub(crate) const LIBRARY_SCALES: [f32; 7] = [
     1.0618004, 1.0875026, 1.0637131, 1.067432, 1.0635875, 1.0862017, 1.0893475,
 ];
 
 /// The baked figure's turn into a standing body's frame: it faces +Z at rest (ADR 0003), and a
 /// body facing nowhere faces her bow, +X.
-pub fn model_turn() -> Quat {
+pub(crate) fn model_turn() -> Quat {
     Quat::from_rotation_y(std::f32::consts::FRAC_PI_2)
 }
 
@@ -84,7 +84,7 @@ pub fn move_towards(current: f32, target: f32, max_delta: f32) -> f32 {
 }
 
 /// Unity's `Mathf.InverseLerp`.
-pub fn inverse_lerp(a: f32, b: f32, value: f32) -> f32 {
+pub(crate) fn inverse_lerp(a: f32, b: f32, value: f32) -> f32 {
     if a != b {
         ((value - a) / (b - a)).clamp(0.0, 1.0)
     } else {
@@ -103,7 +103,7 @@ pub fn angle_between(a: Quat, b: Quat) -> f32 {
 }
 
 /// Unity's `Quaternion.RotateTowards`: at most so many degrees from one turn toward another.
-pub fn rotate_towards(from: Quat, to: Quat, max_degrees: f32) -> Quat {
+pub(crate) fn rotate_towards(from: Quat, to: Quat, max_degrees: f32) -> Quat {
     let angle = angle_between(from, to);
     if angle == 0.0 {
         return to;
@@ -249,7 +249,7 @@ impl SeatFigure {
     }
 
     /// Whether it is drawn at all: a seat that is out, or the one looked out of, is not.
-    pub fn set_shown(&mut self, shown: bool) {
+    pub(crate) fn set_shown(&mut self, shown: bool) {
         if shown != self.shown {
             self.shown = shown;
             self.turned = false;

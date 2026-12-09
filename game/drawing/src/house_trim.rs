@@ -28,43 +28,43 @@ use sim::sinking::ship_structure::ShipStructure;
 use sim::vec3::Vec3;
 
 /// The coaming, a teak skirting (ADR 0038; dark steel before): how high, how far proud.
-pub const COAMING_HIGH: f32 = 0.22;
-pub const COAMING_PROUD: f32 = 0.03;
+pub(crate) const COAMING_HIGH: f32 = 0.22;
+pub(crate) const COAMING_PROUD: f32 = 0.03;
 
 /// The capping: how deep under the wall's top, and how far proud.
-pub const CAPPING_DEEP: f32 = 0.09;
-pub const CAPPING_PROUD: f32 = 0.045;
+pub(crate) const CAPPING_DEEP: f32 = 0.09;
+pub(crate) const CAPPING_PROUD: f32 = 0.045;
 
 /// The butt straps: how far apart, how wide, how far proud; and how far one keeps from a
 /// port's middle.
-pub const STRAP_PITCH: f32 = 1.6;
-pub const STRAP_WIDE: f32 = 0.08;
-pub const STRAP_PROUD: f32 = 0.01;
-pub const STRAP_CLEAR: f32 = 0.45;
+pub(crate) const STRAP_PITCH: f32 = 1.6;
+pub(crate) const STRAP_WIDE: f32 = 0.08;
+pub(crate) const STRAP_PROUD: f32 = 0.01;
+pub(crate) const STRAP_CLEAR: f32 = 0.45;
 
 /// The windows of a house's face with no light of her data's: their middles over the deck
 /// it stands on (her data's own windows'), how far apart, how near the face's ends the
 /// outermost stand at most, and how high a wall must be to have them. The window is the
 /// kit's frame at its own size (`port_fittings::WIDE`, `HIGH`).
-pub const WINDOW_UP: f64 = 1.44;
-pub const WINDOW_PITCH: f64 = 1.6;
+pub(crate) const WINDOW_UP: f64 = 1.44;
+pub(crate) const WINDOW_PITCH: f64 = 1.6;
 pub const WINDOW_END: f64 = 0.75;
-pub const WINDOW_WALL: f64 = 2.0;
+pub(crate) const WINDOW_WALL: f64 = 2.0;
 
 /// A roof's covering: how thick, and how far it stands out past its walls.
 pub const ROOF_THICK: f32 = 0.05;
-pub const ROOF_OVER: f32 = 0.07;
+pub(crate) const ROOF_OVER: f32 = 0.07;
 
 /// How far out of a face the point asked whether it looks onto the open air lies, and the
 /// least a face is long to be trimmed.
 pub const PROBE: f32 = 0.3;
-pub const SHORTEST: f32 = 0.6;
+pub(crate) const SHORTEST: f32 = 0.6;
 
 /// How far off a wall's face a port light set in it may stand (Unity's `PortFittings.Reach`).
-pub const PORT_REACH: f64 = 0.26;
+pub(crate) const PORT_REACH: f64 = 0.26;
 
 /// A porthole's glass across (Unity's `PortFittings.Glass`, a float).
-pub const PORT_GLASS: f32 = 0.32;
+pub(crate) const PORT_GLASS: f32 = 0.32;
 
 /// A trimmed face: the wall it is on, its plane, which way it looks, and its span along it.
 #[derive(Clone, Debug)]
@@ -229,7 +229,7 @@ pub fn windows(face: &Face, lights: &[f64]) -> Vec<f64> {
 /// A window of a house's face (`windows`) as an opening of her data's would be: a window the
 /// size of the kit's frame, its middle WINDOW_UP over the wall's foot and in the wall's
 /// thickness, joining nothing (so the sinking never breaks it).
-pub fn window_opening(face: &Face, along: f64, name: String) -> ShipOpening {
+pub(crate) fn window_opening(face: &Face, along: f64, name: String) -> ShipOpening {
     let area = face.wall.area;
     let y = face.wall.bottom + WINDOW_UP;
     let (wide, high) = (

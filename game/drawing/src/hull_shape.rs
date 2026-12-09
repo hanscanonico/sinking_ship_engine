@@ -64,7 +64,7 @@ pub const FLARE: f64 = 0.25;
 /// How many stations her drawn stern rounds in to her centreline by under a counter:
 /// a quarter of a circle in plan, from nothing at her aft end to all of her at her
 /// first section, a station at each step of as much of its turn.
-pub const ROUND_STEPS: usize = 10;
+pub(crate) const ROUND_STEPS: usize = 10;
 
 /// How far past the ends of a line a height is for no step of the line to be asked: far
 /// more than a product of two of its rises rounds to nothing.
@@ -72,11 +72,11 @@ const BEYOND: f64 = 1e-9;
 
 /// How far in from each of her ends her waterlines are faired (Faired): FairRun, or
 /// FairShare of her length if that is more.
-pub const FAIR_RUN: f64 = 4.0;
-pub const FAIR_SHARE: f64 = 0.1;
+pub(crate) const FAIR_RUN: f64 = 4.0;
+pub(crate) const FAIR_SHARE: f64 = 0.1;
 
 /// How far under the deck over it her counter's underside stands at least: the deck's own depth.
-pub const DECK_DEPTH: f64 = 0.3;
+pub(crate) const DECK_DEPTH: f64 = 0.3;
 
 /// A ship under sail's waist has a bulwark this high over the sheer her data gives it, no
 /// higher than her poop's and forecastle's.
@@ -84,47 +84,47 @@ pub const SAIL_BULWARK: f64 = 0.9;
 
 /// Her stern's round in plan runs out where her breadth leans out no more than this a metre
 /// along her (RoundsIn).
-pub const ROUND_FLAT: f64 = 0.25;
+pub(crate) const ROUND_FLAT: f64 = 0.25;
 
 /// A stern her data has narrower at her aft end than this share of her breadth at her counter's
 /// fore end is rounded in plan to her centreline (RoundedInPlan): her data rounds it in already.
-pub const PLAN_ROUND: f64 = 0.5;
+pub(crate) const PLAN_ROUND: f64 = 0.5;
 
 /// How far in from her transom her counter runs, and how deep her taffrail stands under her
 /// sheer there.
-pub const COUNTER_RUN: f64 = 3.5;
-pub const TAFFRAIL: f64 = 1.0;
+pub(crate) const COUNTER_RUN: f64 = 3.5;
+pub(crate) const TAFFRAIL: f64 = 1.0;
 
 /// How much narrower her counter is at its foot than at her sheer, at her taffrail: it
 /// rounds in under her, the more the lower.
-pub const BOWL: f64 = 0.85;
+pub(crate) const BOWL: f64 = 0.85;
 
 /// How far aft of her stem her bow's forefoot starts, and how its stem sweeps up and forward
 /// (the more, a power over 1).
-pub const BOW_RUN: f64 = 3.2;
-pub const SWEEP: f64 = 1.3;
+pub(crate) const BOW_RUN: f64 = 3.2;
+pub(crate) const SWEEP: f64 = 1.3;
 
 /// How deep her stem's edge is at her stemhead.
-pub const STEMHEAD: f64 = 0.15;
+pub(crate) const STEMHEAD: f64 = 0.15;
 
 /// How far apart along her the stations of her lofted ends are, at most.
-pub const END_STEP: f64 = 0.4;
+pub(crate) const END_STEP: f64 = 0.4;
 
 /// A counter's run is CounterRun on a ship this long or longer, less in proportion on a
 /// shorter one; never less than Overhang of her length.
 pub const REACH: f64 = 40.0;
-pub const OVERHANG: f64 = 0.03;
+pub(crate) const OVERHANG: f64 = 0.03;
 
 /// How high over her waterline her taffrail stands at least, no higher than her lowest deck
 /// over it.
-pub const CLEARANCE: f64 = 0.5;
+pub(crate) const CLEARANCE: f64 = 0.5;
 
 /// How steeply her counter's underside rises aft of a deck over it at most: so far up a metre aft.
-pub const RISE: f64 = 2.5;
+pub(crate) const RISE: f64 = 2.5;
 
 /// How high up her side, of the way from her counter's underside to her sheer, its rounded
 /// bottom meets her side at her taffrail.
-pub const KNEE: f64 = 0.6;
+pub(crate) const KNEE: f64 = 0.6;
 
 /// How many corners a counter's rounded bottom is drawn in.
 const BILGE: usize = 8;
@@ -588,7 +588,7 @@ impl HullShape {
 
     /// How high a ship under sail's waist bulwark stands over her data's sheer at a station
     /// of hers (Sail); 0 for none.
-    pub fn bulwark(&self, station: f64) -> f64 {
+    pub(crate) fn bulwark(&self, station: f64) -> f64 {
         self.bulwarks
             .get(&station.to_bits())
             .copied()
@@ -596,18 +596,18 @@ impl HullShape {
     }
 
     /// Whether her stem sweeps up from her forefoot (Sail).
-    pub fn clipper(&self) -> bool {
+    pub(crate) fn clipper(&self) -> bool {
         self.clipper
     }
 
     /// Her swept stem's edge's top; NaN for none.
-    pub fn stem_head(&self) -> f64 {
+    pub(crate) fn stem_head(&self) -> f64 {
         self.stem_head
     }
 
     /// Where along her her swept stem's edge stands at a height: her forefoot's station under
     /// it, her stem's over its head; NaN for no swept stem.
-    pub fn stem_x(&self, y: f64) -> f64 {
+    pub(crate) fn stem_x(&self, y: f64) -> f64 {
         if !self.clipper {
             return f64::NAN;
         }
@@ -748,7 +748,7 @@ impl HullShape {
     /// between her ends: over her keel there (Keel), and no side of hers standing at its height
     /// (Reaches) — her stations searched once for both. Her eaves ask it of every point past a
     /// side of a cell a face of hers looks into, millions of a Titanic's (#312).
-    pub fn over_keel_clear(&self, x: f64, y: f64, way: i32) -> bool {
+    pub(crate) fn over_keel_clear(&self, x: f64, y: f64, way: i32) -> bool {
         let stations = &self.stations;
         let x = x.clamp(stations[0], stations[stations.len() - 1]);
         if x < stations[0] || x > stations[stations.len() - 1] || x.is_nan() {

@@ -12,9 +12,9 @@ use crate::fittings::{stand, stand_scaled, Fittings};
 use crate::sail_rig::{is_mast, under_sail};
 use glam::Vec3;
 
-pub const CROSSTREE: &str = "mast_crosstree";
-pub const LIGHT: &str = "masthead_light";
-pub const CLEAT_PART: &str = "mast_cleat";
+pub(crate) const CROSSTREE: &str = "mast_crosstree";
+pub(crate) const LIGHT: &str = "masthead_light";
+pub(crate) const CLEAT_PART: &str = "mast_cleat";
 
 /// The radius the parts are made for.
 pub const MADE_FOR: f64 = 0.2;
@@ -23,14 +23,14 @@ pub const MADE_FOR: f64 = 0.2;
 pub const VENT_TALLEST: f64 = crate::sail_rig::VENT_TALLEST;
 
 /// The crosstree's foot under the mast's head, as a share of its height.
-pub const CROSSTREE_DOWN: f64 = 0.22;
+pub(crate) const CROSSTREE_DOWN: f64 = 0.22;
 
 /// How far under the crosstree's foot the steaming light's lens is, and its shelf under that.
-pub const MASTHEAD_UNDER: f64 = 0.4;
-pub const LENS_UP: f64 = 0.13;
+pub(crate) const MASTHEAD_UNDER: f64 = 0.4;
+pub(crate) const LENS_UP: f64 = 0.13;
 
 /// How high over the mast's foot its cleats are.
-pub const CLEAT: f64 = 1.3;
+pub(crate) const CLEAT: f64 = 1.3;
 
 pub fn dress(fittings: &mut Fittings) {
     let kit = fittings.kit();

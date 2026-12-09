@@ -32,32 +32,32 @@ pub const STEP: f64 = 0.05;
 pub const BOOT_ABOVE: f64 = 0.35;
 
 /// A deck's plating lies this far under its planks' top.
-pub const PLATE_DROP: f64 = 0.011;
+pub(crate) const PLATE_DROP: f64 = 0.011;
 
 /// How long a piece of deck plating is, along her.
-pub const PLATE_STEP: f64 = 0.5;
+pub(crate) const PLATE_STEP: f64 = 0.5;
 
 /// How far over her `white_above` her shell must stand for its side over that to be her
 /// superstructure's, painted her houses' white: a deck (the Godot game's OPEN_ROOM_HEIGHT).
-pub const SUPERSTRUCTURE: f64 = 2.5;
+pub(crate) const SUPERSTRUCTURE: f64 = 2.5;
 
 /// Her flat stern is laid out on its paint this far along `u` from her sides, so a livery's
 /// lettering and ports along her sides never fall on it, nor its on them (ADR 0038).
 pub const TRANSOM_U: f32 = 1000.0;
 
 /// A deck this near her sheer covers her there: no lid.
-pub const LID_SLACK: f64 = 0.35;
+pub(crate) const LID_SLACK: f64 = 0.35;
 
 /// A stretch of her shorter than this along her is no gap.
-pub const GAP_LEAST: f64 = 0.01;
+pub(crate) const GAP_LEAST: f64 = 0.01;
 
 /// A side standing no more than this over her highest deck is a bulwark round an open deck,
 /// not a space to close over.
-pub const BULWARK: f64 = 1.3;
+pub(crate) const BULWARK: f64 = 1.3;
 
 /// How far in from her shell her deck plating starts where a deck reaches it: past the
 /// plate's thickness a deck is brought in by (ShipDrawing.ShellInset), under its edge.
-pub const SEAM: f64 = ship_drawing::SHELL_INSET as f64 + 0.02;
+pub(crate) const SEAM: f64 = ship_drawing::SHELL_INSET as f64 + 0.02;
 
 /// Her whole shell into a builder (`into` with one share and the rest).
 pub fn draw(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
@@ -196,10 +196,10 @@ pub fn into(
             axes::point_of(stations[0], port_ring[point + 1].y, port_ring[point + 1].x),
         ];
         let place = |p: Vec3| GVec2::new(p.z + TRANSOM_U, p.y - boot as f32);
-        mesh.outdoors = true;
-        mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
-        mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
-        mesh.outdoors = false;
+        mesh.with_outdoors(true, |mesh| {
+            mesh.curved(paint.index(), [a, b, c], [-BOW; 3], [a, b, c].map(place));
+            mesh.curved(paint.index(), [a, c, d], [-BOW; 3], [a, c, d].map(place));
+        });
         mesh.quad(ShipPaint::Ceiling.index(), a, b, c, d, BOW);
         point += 1;
     }
@@ -500,9 +500,7 @@ fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3], lif
     let p = corners.map(|(skin, at)| skin.points[at]);
     let n = corners.map(|(skin, at)| skin.normals[at]);
     let u = corners.map(|(skin, at)| skin.places[at] + GVec2::new(0.0, lift));
-    mesh.outdoors = true;
-    mesh.curved(paint, p, n, u);
-    mesh.outdoors = false;
+    mesh.with_outdoors(true, |mesh| mesh.curved(paint, p, n, u));
     mesh.curved(ShipPaint::Ceiling.index(), p, n.map(|n| -n), u);
 }
 
@@ -594,7 +592,7 @@ fn open(layout: &ShipLayout, x: f64) -> bool {
 /// height, and her sheer more than a bulwark over the highest deck there — a deck a
 /// bulwark under her sheer is open to the sky, and a lid would be drawn as a second
 /// deck at chest height over the one people stand on.
-pub fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
+pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
     let mut highest = f64::NEG_INFINITY;
     for platform in &layout.platforms {
         if platform.area.position.x > x || platform.area.end().x < x {

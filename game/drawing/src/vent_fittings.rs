@@ -17,12 +17,12 @@ pub const MUSHROOM: &str = "mushroom_vent";
 pub const MAST_FROM: f64 = crate::sail_rig::MAST_FROM;
 
 /// A trunk this round or more takes a cowl.
-pub const COWL_FROM: f64 = 0.28;
+pub(crate) const COWL_FROM: f64 = 0.28;
 
 /// The trunks and heights the models are made for.
-pub const COWL_RADIUS: f32 = 0.3;
+pub(crate) const COWL_RADIUS: f32 = 0.3;
 pub const COWL_TALL: f32 = 2.5;
-pub const MUSHROOM_RADIUS: f32 = 0.25;
+pub(crate) const MUSHROOM_RADIUS: f32 = 0.25;
 pub const MUSHROOM_TALL: f32 = 0.8;
 
 pub fn has(kit: &dyn Kit) -> bool {

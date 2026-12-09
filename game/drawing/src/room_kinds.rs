@@ -10,19 +10,19 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 
 /// A room narrower than this is a passage or a cuddy.
-pub const CORRIDOR: f64 = 1.8;
+pub(crate) const CORRIDOR: f64 = 1.8;
 
 /// A room below her main deck this big or bigger is a hold.
-pub const HOLD_AREA: f64 = 40.0;
+pub(crate) const HOLD_AREA: f64 = 40.0;
 
 /// A room over her main deck this big or bigger is a saloon.
-pub const SALOON_AREA: f64 = 15.0;
+pub(crate) const SALOON_AREA: f64 = 15.0;
 
 /// A box on a room's floor taller than this is machinery, not furniture.
 pub const FURNITURE_HEIGHT: f64 = 1.2;
 
 /// How near its floor a box stands to stand on it.
-pub const ON_FLOOR: f64 = 0.05;
+pub(crate) const ON_FLOOR: f64 = 0.05;
 
 /// RoomDressing.NAMED in its order: the first word a room's name holds, any case, says what
 /// it is — "officer" and "engineer" read as nothing, so officers' quarters are no office

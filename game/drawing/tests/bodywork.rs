@@ -213,6 +213,40 @@ fn her_runs_hold_everything_once_in_order() {
     assert_eq!(sterns, 1, "her stern once");
 }
 
+/// Every run of her body hands its builder back with the modes it was given, whether or not
+/// it drew her ladders, hull and stern after her rooms.
+#[test]
+fn a_run_leaves_its_builder_as_it_was_given() {
+    let layout = common::ship("small_titanic");
+    let frame = ship_drawing::BodyFrame::of(&layout).expect("her frame");
+    for run in body_run::of(&layout, 40, 300) {
+        let mut open = MeshBuilder::new(PAINTS);
+        ship_drawing::body(
+            &layout,
+            &mut open,
+            None,
+            true,
+            false,
+            false,
+            None,
+            None,
+            Some(&run),
+            Some(&frame),
+            None,
+        );
+        assert!(
+            open.indoors.is_none()
+                && open.coat.is_none()
+                && open.dado.is_none()
+                && open.dado_rail.is_none()
+                && open.fit.is_none()
+                && open.seams.is_none()
+                && !open.outdoors,
+            "{run:?}"
+        );
+    }
+}
+
 /// A ship of a few hundred blockers is drawn whole, on one worker.
 #[test]
 fn a_small_ship_is_drawn_whole() {

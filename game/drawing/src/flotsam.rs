@@ -36,52 +36,52 @@
 //! `pieces()` entry that is out at its `at` turned by `turn`. `clear` on a replay seek.
 
 use crate::fx_cue::Piece;
+use crate::maths::{Draws, GRAVITY};
 use crate::mesh_builder::MeshBuilder;
 use crate::swell::{Swell, MAX_WAVES};
 use glam::{Quat, Vec2, Vec3};
 
 pub const CAP: usize = 18;
-pub const GRAVITY: f32 = 9.8;
 /// Seconds a piece is in the air, at least and at most.
-pub const FLIGHT_LEAST: f32 = 0.45;
-pub const FLIGHT_MOST: f32 = 1.6;
+pub(crate) const FLIGHT_LEAST: f32 = 0.45;
+pub(crate) const FLIGHT_MOST: f32 = 1.6;
 /// Seconds of one step of a piece's motion, flying or afloat.
 pub const STEP: f32 = 1.0 / 120.0;
 /// The most steps afloat one `ride` takes: a longer gap of the sea's clock (a hitch) is jumped.
-pub const MOST_STEPS: i64 = 60;
+pub(crate) const MOST_STEPS: i64 = 60;
 /// How fast it tumbles in the air, and turns on the water as it lands at most, radians a
 /// second.
-pub const TUMBLE: f32 = 6.0;
+pub(crate) const TUMBLE: f32 = 6.0;
 pub const TURN: f32 = 0.25;
 /// Coming down on the sea a piece keeps this share of its speed down, at most PLUNGE_MOST m/s,
 /// and this share of its speed across.
-pub const ENTRY_DOWN: f32 = 0.45;
-pub const PLUNGE_MOST: f32 = 3.5;
-pub const ENTRY_ACROSS: f32 = 0.35;
+pub(crate) const ENTRY_DOWN: f32 = 0.45;
+pub(crate) const PLUNGE_MOST: f32 = 3.5;
+pub(crate) const ENTRY_ACROSS: f32 = 0.35;
 /// It comes down tilted as it tumbled, this far at most, in radians.
-pub const TILT_MOST: f32 = 0.7;
+pub(crate) const TILT_MOST: f32 = 0.7;
 /// Metres a second it drifts away from her through the water, and the wind drives one of full
 /// windage along.
-pub const AWAY: f32 = 0.1;
-pub const WIND_DRIFT: f32 = 0.12;
+pub(crate) const AWAY: f32 = 0.1;
+pub(crate) const WIND_DRIFT: f32 = 0.12;
 /// How hard the slope turns a long piece beam-on to the waves, and how fast its turning dies
 /// away, a second.
-pub const YAW_PULL: f32 = 60.0;
-pub const YAW_DRAG: f32 = 1.2;
+pub(crate) const YAW_PULL: f32 = 60.0;
+pub(crate) const YAW_DRAG: f32 = 1.2;
 /// Coming down this fast, in m/s, its splash is at full; at least this share of full.
-pub const SPLASH_FALL: f32 = 7.0;
+pub(crate) const SPLASH_FALL: f32 = 7.0;
 pub const SPLASH_LEAST: f32 = 0.2;
 /// A plank (along her bow's way, up, across), a crate, a deck chair and a lifebelt: their sizes,
 /// and how far each stands out of the water.
 pub const PLANK: Vec3 = Vec3::new(1.1, 0.07, 0.16);
 pub const CRATE_SIDE: f32 = 0.62;
-pub const CRATE_ABOVE: f32 = 0.14;
-pub const BATTEN: f32 = 0.06;
-pub const BELT_RADIUS: f32 = 0.3;
-pub const BELT_THICK: f32 = 0.075;
+pub(crate) const CRATE_ABOVE: f32 = 0.14;
+pub(crate) const BATTEN: f32 = 0.06;
+pub(crate) const BELT_RADIUS: f32 = 0.3;
+pub(crate) const BELT_THICK: f32 = 0.075;
 /// How many segments round a lifebelt, and round its tube.
-pub const BELT_AROUND: usize = 20;
-pub const BELT_TUBE: usize = 8;
+pub(crate) const BELT_AROUND: usize = 20;
+pub(crate) const BELT_TUBE: usize = 8;
 
 /// How a piece floats.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -243,7 +243,7 @@ impl Flot {
 
 pub struct Flotsam {
     pieces: [Flot; CAP],
-    random: u64,
+    random: Draws,
     swell: Swell,
     /// The eye (world x, z), whose distance says which waves are drawn round a piece.
     eye: Option<Vec2>,
@@ -269,7 +269,7 @@ impl Flotsam {
     pub fn new() -> Flotsam {
         Flotsam {
             pieces: [Flot::default(); CAP],
-            random: 1912,
+            random: Draws::from_state(1912),
             swell: Swell::flat(0.0),
             eye: None,
             flown: 0.0,
@@ -585,12 +585,7 @@ impl Flotsam {
 
     /// A share between two, from a small fixed-seed generator (presentation only).
     fn next(&mut self, least: f32, most: f32) -> f32 {
-        // xorshift64*
-        self.random ^= self.random >> 12;
-        self.random ^= self.random << 25;
-        self.random ^= self.random >> 27;
-        let drawn = self.random.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
-        least + (most - least) * (drawn as f32 / (1u64 << 24) as f32)
+        least + (most - least) * self.random.share()
     }
 }
 
@@ -625,7 +620,7 @@ pub fn meshes() -> [MeshBuilder; 4] {
 }
 
 /// A loose plank, riding a few centimetres out of the water.
-pub fn plank_mesh() -> MeshBuilder {
+pub(crate) fn plank_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     let half = PLANK * 0.5;
     built.cuboid(
@@ -637,7 +632,7 @@ pub fn plank_mesh() -> MeshBuilder {
 }
 
 /// A crate riding low, its lid and a batten round it showing.
-pub fn crate_mesh() -> MeshBuilder {
+pub(crate) fn crate_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     let half = CRATE_SIDE * 0.5;
     built.cuboid(
@@ -656,7 +651,7 @@ pub fn crate_mesh() -> MeshBuilder {
 
 /// A deck chair adrift on its back: its seat and back slats in one, its two legs across under
 /// it. Long along x.
-pub fn chair_mesh() -> MeshBuilder {
+pub(crate) fn chair_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(1);
     built.cuboid(0, Vec3::new(-0.7, -0.03, -0.28), Vec3::new(0.7, 0.03, 0.28));
     built.cuboid(0, Vec3::new(-0.5, 0.03, -0.3), Vec3::new(-0.44, 0.07, 0.3));
@@ -666,7 +661,7 @@ pub fn chair_mesh() -> MeshBuilder {
 
 /// A lifebelt lying flat round the up: a tube `BELT_THICK` round, `BELT_RADIUS` from its middle,
 /// in four bands of its two paints.
-pub fn belt_mesh() -> MeshBuilder {
+pub(crate) fn belt_mesh() -> MeshBuilder {
     let mut built = MeshBuilder::new(2);
     let point = |around: usize, tube: usize| {
         let a = around as f32 / BELT_AROUND as f32 * std::f32::consts::TAU;

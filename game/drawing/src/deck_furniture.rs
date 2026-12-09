@@ -27,19 +27,19 @@ pub enum Piece {
 }
 
 /// The name of a box that is a hatch's coaming though no opening of her structure lies under it.
-pub const HATCH_NAME: &str = "hatch";
+pub(crate) const HATCH_NAME: &str = "hatch";
 pub const WALL_MAX: f64 = 0.3;
 pub const POST_SIDE: f64 = 0.7;
-pub const LOCKER_TOP: f64 = 0.5;
-pub const LOCKER_DEPTH: f64 = 0.7;
-pub const BENCH_LONGEST: f64 = 2.0;
+pub(crate) const LOCKER_TOP: f64 = 0.5;
+pub(crate) const LOCKER_DEPTH: f64 = 0.7;
+pub(crate) const BENCH_LONGEST: f64 = 2.0;
 pub const SLIVER: f64 = 0.01;
 
 /// How near the deck a box stands on a hatch opening lies, to be its hatch.
-pub const HATCH_AT: f64 = 0.1;
+pub(crate) const HATCH_AT: f64 = 0.1;
 
 /// How far behind a bench's or a locker's long side a box has to stand to be its back.
-pub const BACK_REACH: f64 = 0.05;
+pub(crate) const BACK_REACH: f64 = 0.05;
 
 /// A box on an open deck, what it is, and which way its front faces (a unit vector of her plan).
 #[derive(Clone, Debug)]
@@ -144,7 +144,7 @@ pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
 }
 
 /// Whether one of her hatch openings lies under a box, in the deck it stands on.
-pub fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> bool {
+pub(crate) fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> bool {
     let area = blocker.area.grow(SLIVER);
     structure.openings.iter().any(|opening| {
         opening.kind == OpeningKind::Hatch
@@ -156,7 +156,7 @@ pub fn over_a_hatch(structure: &ShipStructure, blocker: &ShipBlocker) -> bool {
 /// The way a bench's or a locker's back lies, a unit vector of her plan: toward a box standing
 /// as tall as it just behind one of its long sides; else, standing clear, toward her centre
 /// line where it lies along her, or aft where it lies across her.
-pub fn back_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Vec2 {
+pub(crate) fn back_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Vec2 {
     let area = blocker.area;
     let along_x = area.size.x >= area.size.y;
     let across = if along_x {

@@ -28,47 +28,47 @@ use sim::vec3::Vec3;
 pub const PROPELLER: &str = "propeller";
 
 /// The draft the gear is drawn for; a deeper ship's is drawn to her draft over it.
-pub const SCALE_DRAFT: f64 = 2.0;
+pub(crate) const SCALE_DRAFT: f64 = 2.0;
 
 /// At the steamer's scale: the rudder's chord, its gap to her stern, its thickness, how far its
 /// head stands over her waterline and how far aft of her shell it hangs.
-pub const RUDDER_CHORD: f64 = 1.1;
-pub const RUDDER_GAP: f64 = 0.75;
-pub const RUDDER_THICKNESS: f64 = 0.12;
-pub const COUNTER_LIFT: f64 = 0.15;
-pub const HANG: f64 = 0.05;
+pub(crate) const RUDDER_CHORD: f64 = 1.1;
+pub(crate) const RUDDER_GAP: f64 = 0.75;
+pub(crate) const RUDDER_THICKNESS: f64 = 0.12;
+pub(crate) const COUNTER_LIFT: f64 = 0.15;
+pub(crate) const HANG: f64 = 0.05;
 
 /// At the steamer's scale: how far a blade reaches past the boss, the boss's radius and a
 /// blade's chord.
 pub const BLADE_REACH: f64 = 0.75;
 pub const HUB: f64 = 0.13;
-pub const BLADE_CHORD: f64 = 0.34;
+pub(crate) const BLADE_CHORD: f64 = 0.34;
 
 /// A propeller her run leaves room for at less than this scale is not drawn.
-pub const SCREW_LEAST: f64 = 0.25;
+pub(crate) const SCREW_LEAST: f64 = 0.25;
 
 /// How many times larger a propeller her counter leaves room for aft of her sternpost must be
 /// than her run's for it to turn there.
-pub const RUN_SHORT: f64 = 2.0;
+pub(crate) const RUN_SHORT: f64 = 2.0;
 
 const FIT_STEPS: usize = 24;
 
 /// At the steamer's scale: how far her deadwood stands up into her past her bottom, how thick it
 /// is, and how deep her sole piece is.
-pub const INTO: f64 = 0.1;
-pub const SKEG_THICKNESS: f64 = 0.2;
-pub const SOLE_DEPTH: f64 = 0.12;
+pub(crate) const INTO: f64 = 0.1;
+pub(crate) const SKEG_THICKNESS: f64 = 0.2;
+pub(crate) const SOLE_DEPTH: f64 = 0.12;
 
 /// How much of the rudder's chord, from its fore edge, stands on her sole piece.
-pub const SOLE_UNDER: f64 = 0.3;
+pub(crate) const SOLE_UNDER: f64 = 0.3;
 
 /// How far over the top of her screw's sweep her stern frame's arch stands, at the screw's scale.
-pub const APERTURE_CLEAR: f64 = 0.1;
+pub(crate) const APERTURE_CLEAR: f64 = 0.1;
 
 /// How far along her paint her rudder and stern frame are laid out from where they hang, so
 /// that nothing her livery lays along her shell by `u` (her ports, her name, her draft marks)
 /// falls on them: her paint's bands, by height, are all they wear.
-pub const RUDDER_U: f32 = -4000.0;
+pub(crate) const RUDDER_U: f32 = -4000.0;
 
 /// How many steps the rudder's section is drawn in across its chord.
 const BLADE_STEPS: usize = 8;
@@ -426,48 +426,47 @@ impl SternGear {
                 )
             })
             .collect();
-        let outdoors = mesh.outdoors;
-        mesh.outdoors = true;
-        for way in [1.0, -1.0] {
+        mesh.with_outdoors(true, |mesh| {
+            for way in [1.0, -1.0] {
+                for pair in section.windows(2) {
+                    let corners = [pair[0], pair[1]].map(|(x, h, slope)| {
+                        let normal = axes::point(Vec3::new(slope, 0.0, way)).normalize();
+                        let low = axes::point_of(x, foot, way * h);
+                        let high = axes::point_of(x, top_at(x), way * h);
+                        (low, high, normal)
+                    });
+                    let [(a, b, na), (c, d, nc)] = corners;
+                    self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
+                }
+            }
+            // Its foot and its head across, and its after edge.
             for pair in section.windows(2) {
-                let corners = [pair[0], pair[1]].map(|(x, h, slope)| {
-                    let normal = axes::point(Vec3::new(slope, 0.0, way)).normalize();
-                    let low = axes::point_of(x, foot, way * h);
-                    let high = axes::point_of(x, top_at(x), way * h);
-                    (low, high, normal)
-                });
-                let [(a, b, na), (c, d, nc)] = corners;
-                self.by_height(mesh, &[(a, na), (c, nc), (d, nc), (b, na)]);
+                let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
+                for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
+                    let a = axes::point_of(x0, y0, h0);
+                    let b = axes::point_of(x0, y0, -h0);
+                    let c = axes::point_of(x1, y1, -h1);
+                    let d = axes::point_of(x1, y1, h1);
+                    let normal = GVec3::Y * up;
+                    self.by_height(mesh, &[a, b, c, d].map(|p| (p, normal)));
+                }
             }
-        }
-        // Its foot and its head across, and its after edge.
-        for pair in section.windows(2) {
-            let [(x0, h0, _), (x1, h1, _)] = [pair[0], pair[1]];
-            for (y0, y1, up) in [(foot, foot, -1.0), (top_at(x0), top_at(x1), 1.0)] {
-                let a = axes::point_of(x0, y0, h0);
-                let b = axes::point_of(x0, y0, -h0);
-                let c = axes::point_of(x1, y1, -h1);
-                let d = axes::point_of(x1, y1, h1);
-                let normal = GVec3::Y * up;
-                self.by_height(mesh, &[a, b, c, d].map(|p| (p, normal)));
+            let (x, h, _) = section[section.len() - 1];
+            if h > 1e-4 {
+                let top = top_at(x);
+                let normal = -GVec3::X;
+                self.by_height(
+                    mesh,
+                    &[
+                        axes::point_of(x, foot, h),
+                        axes::point_of(x, foot, -h),
+                        axes::point_of(x, top, -h),
+                        axes::point_of(x, top, h),
+                    ]
+                    .map(|p| (p, normal)),
+                );
             }
-        }
-        let (x, h, _) = section[section.len() - 1];
-        if h > 1e-4 {
-            let top = top_at(x);
-            let normal = -GVec3::X;
-            self.by_height(
-                mesh,
-                &[
-                    axes::point_of(x, foot, h),
-                    axes::point_of(x, foot, -h),
-                    axes::point_of(x, top, -h),
-                    axes::point_of(x, top, h),
-                ]
-                .map(|p| (p, normal)),
-            );
-        }
-        mesh.outdoors = outdoors;
+        });
     }
 
     /// A flat or curved face of the gear (its corners in order round it, each with its normal)

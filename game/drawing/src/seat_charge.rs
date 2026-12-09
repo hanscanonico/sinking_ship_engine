@@ -18,69 +18,69 @@
 //! arms' holder has the eye's — its right +X, up +Y, ahead +Z (`first_person_arms`).
 
 use crate::charge_look;
-use crate::figure_look::{lerp_colour, linear};
+use crate::maths::{lerp_colour, linear, Draws};
 use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::player_state::PlayerAction;
 
 /// A charge's ember and its white-hot core (the Godot game's ArtPalette.CHARGE and CHARGE_CORE).
-pub const HOT: Vec4 = Vec4::new(1.0, 0.416, 0.078, 1.0);
-pub const CORE: Vec4 = Vec4::new(1.0, 0.94, 0.76, 1.0);
+pub(crate) const HOT: Vec4 = Vec4::new(1.0, 0.416, 0.078, 1.0);
+pub(crate) const CORE: Vec4 = Vec4::new(1.0, 0.94, 0.76, 1.0);
 
 /// How bright glowing hands, sparks and speed lines are on the screen at their fullest, before
 /// tonemapping, whatever the exposure.
 pub const HANDS_BRIGHT: f32 = 3.0;
 pub const SPARKS_BRIGHT: f32 = 4.0;
-pub const LINES_BRIGHT: f32 = 1.2;
+pub(crate) const LINES_BRIGHT: f32 = 1.2;
 
 /// A spark: how many stream off each point a second at an empty charge and a full one, the
 /// share of them flying at an empty one, how far up and back each flies a second, in metres,
 /// give or take, and how wide it is.
-pub const SPARKS_PER_SECOND: f32 = 22.0;
-pub const SPARKS_PER_SECOND_FULL: f32 = 41.0;
-pub const SPARKS_FROM: f32 = 0.3;
-pub const SPARK_RISE: f32 = 0.6;
-pub const SPARK_BACK: f32 = 0.36;
-pub const SPARK_WIDTH: f32 = 0.022;
+pub(crate) const SPARKS_PER_SECOND: f32 = 22.0;
+pub(crate) const SPARKS_PER_SECOND_FULL: f32 = 41.0;
+pub(crate) const SPARKS_FROM: f32 = 0.3;
+pub(crate) const SPARK_RISE: f32 = 0.6;
+pub(crate) const SPARK_BACK: f32 = 0.36;
+pub(crate) const SPARK_WIDTH: f32 = 0.022;
 
 /// A spark's streak as a share of the Godot game's, and of that before a seat's own eye.
-pub const STREAK: f32 = 0.5;
-pub const OWN_STREAK: f32 = 0.25;
+pub(crate) const STREAK: f32 = 0.5;
+pub(crate) const OWN_STREAK: f32 = 0.25;
 
 /// A spark's life, in seconds, at an empty charge and a full one.
-pub const SPARK_LIFE: f32 = 0.55;
-pub const SPARK_LIFE_FULL: f32 = 0.3;
+pub(crate) const SPARK_LIFE: f32 = 0.55;
+pub(crate) const SPARK_LIFE_FULL: f32 = 0.3;
 
 /// A speed line: how many a second, how far behind the chest each starts, how fast it runs
 /// back, m/s, and its life; how long it is at a charge's full walk; how wide; and how far under
 /// and over the chest, and to each side, they run.
-pub const LINES_PER_SECOND: f32 = 13.0;
-pub const LINE_FROM: f32 = 0.3;
-pub const LINE_SPEED: f32 = 2.0;
-pub const LINE_LIFE: f32 = 0.45;
-pub const LINE_LENGTH: f32 = 0.55;
-pub const LINE_WIDTH: f32 = 0.02;
-pub const LINE_LOW: f32 = -0.85;
-pub const LINE_HIGH: f32 = 0.2;
-pub const LINE_SIDE: f32 = 0.35;
+pub(crate) const LINES_PER_SECOND: f32 = 13.0;
+pub(crate) const LINE_FROM: f32 = 0.3;
+pub(crate) const LINE_SPEED: f32 = 2.0;
+pub(crate) const LINE_LIFE: f32 = 0.45;
+pub(crate) const LINE_LENGTH: f32 = 0.55;
+pub(crate) const LINE_WIDTH: f32 = 0.02;
+pub(crate) const LINE_LOW: f32 = -0.85;
+pub(crate) const LINE_HIGH: f32 = 0.2;
+pub(crate) const LINE_SIDE: f32 = 0.35;
 
 /// A bonus's band: its middle the share of the way up the spine from the hips to the neck a
 /// chest is, and the metres ahead of the spine the middle of the chest is, each next one under
 /// the last by BAND_STEP of the way; its half-widths across and front to back, how thick and how
 /// deep, in metres; how bright it gives off its colour, in nits for full white.
-pub const BAND_AT: f32 = 0.66;
-pub const BAND_AHEAD: f32 = 0.05;
-pub const BAND_STEP: f32 = 0.15;
-pub const BAND_ACROSS: f32 = 0.205;
-pub const BAND_FRONT: f32 = 0.155;
-pub const BAND_THICK: f32 = 0.016;
-pub const BAND_DEEP: f32 = 0.055;
+pub(crate) const BAND_AT: f32 = 0.66;
+pub(crate) const BAND_AHEAD: f32 = 0.05;
+pub(crate) const BAND_STEP: f32 = 0.15;
+pub(crate) const BAND_ACROSS: f32 = 0.205;
+pub(crate) const BAND_FRONT: f32 = 0.155;
+pub(crate) const BAND_THICK: f32 = 0.016;
+pub(crate) const BAND_DEEP: f32 = 0.055;
 pub const BAND_GLOW: f32 = 40.0;
 const BAND_SEGMENTS: usize = 40;
 
 /// The most sparks and lines in the air at once.
-pub const MOST_SPARKS: usize = 400;
-pub const MOST_OWN_SPARKS: usize = 200;
-pub const MOST_LINES: usize = 40;
+pub(crate) const MOST_SPARKS: usize = 400;
+pub(crate) const MOST_OWN_SPARKS: usize = 200;
+pub(crate) const MOST_LINES: usize = 40;
 
 /// One spark or speed line in the air, in its holder's space.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -114,7 +114,7 @@ pub const SWELLING: [(f32, f32); 3] = [(0.0, 0.0), (0.5, 1.0), (1.0, 0.0)];
 
 /// A curve of keys at a time, as Unity's `AnimationCurve` of keys made with flat tangents eases
 /// between them.
-pub fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
+pub(crate) fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
     if time <= keys[0].0 {
         return keys[0].1;
     }
@@ -135,7 +135,7 @@ pub fn curve_at(keys: &[(f32, f32)], time: f32) -> f32 {
 #[derive(Clone, Debug)]
 pub struct SeatCharge {
     own: bool,
-    random: u64,
+    random: Draws,
     action: PlayerAction,
     since: f32,
     glow: f32,
@@ -164,7 +164,9 @@ impl SeatCharge {
     pub fn new(own: bool, seed: i32) -> SeatCharge {
         SeatCharge {
             own,
-            random: (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x2545_F491_4F6C_DD1D,
+            random: Draws::from_state(
+                (seed as u64).wrapping_mul(0x9E37_79B9_7F4A_7C15) ^ 0x2545_F491_4F6C_DD1D,
+            ),
             action: PlayerAction::Idle,
             since: 0.0,
             glow: -1.0,
@@ -211,12 +213,7 @@ impl SeatCharge {
     }
 
     fn random(&mut self) -> f32 {
-        // xorshift64*
-        self.random ^= self.random >> 12;
-        self.random ^= self.random << 25;
-        self.random ^= self.random >> 27;
-        let bits = self.random.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 40;
-        bits as f32 / (1u64 << 24) as f32
+        self.random.share()
     }
 
     /// Shows a seat in an action, a charge of so many ticks held — so full —, going at a share

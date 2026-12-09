@@ -32,10 +32,10 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 pub const PIPE: &str = "steam_pipe";
-pub const FLANGE: &str = "steam_flange";
-pub const BEND: &str = "steam_bend";
-pub const VALVE: &str = "steam_valve";
-pub const CLIP: &str = "steam_clip";
+pub(crate) const FLANGE: &str = "steam_flange";
+pub(crate) const BEND: &str = "steam_bend";
+pub(crate) const VALVE: &str = "steam_valve";
+pub(crate) const CLIP: &str = "steam_clip";
 pub const ROD: &str = "hanger_rod";
 
 const PARTS: [&str; 6] = [PIPE, FLANGE, BEND, VALVE, CLIP, ROD];
@@ -43,40 +43,40 @@ const PARTS: [&str; 6] = [PIPE, FLANGE, BEND, VALVE, CLIP, ROD];
 /// The radius the pipe parts are made to (machinery.py's STEAM_RADIUS), a ship's own engine
 /// room's line, and a liner's mains.
 pub const MADE_RADIUS: f64 = 0.1;
-pub const SMALL_RADIUS: f64 = 0.07;
-pub const MAIN_RADIUS: f64 = 0.16;
+pub(crate) const SMALL_RADIUS: f64 = 0.07;
+pub(crate) const MAIN_RADIUS: f64 = 0.16;
 
 /// A valve is made this long along its line and stands this high over its axis (machinery.py).
 pub const VALVE_LENGTH: f64 = 0.6;
 
 /// A pipe up a bulkhead stands this far off it, to its axis: with its radius, no deeper than a
 /// wall fitting.
-pub const SMALL_OFF: f64 = 0.12;
+pub(crate) const SMALL_OFF: f64 = 0.12;
 
 /// A liner's mains run this far over her tallest boiler's top.
-pub const MAIN_RISE: f64 = 1.2;
+pub(crate) const MAIN_RISE: f64 = 1.2;
 
 /// Flanges this far apart at most along a leg, a hanger every HANGER_SPAN of a level one.
-pub const FLANGE_SPAN: f64 = 4.0;
-pub const HANGER_SPAN: f64 = 3.0;
+pub(crate) const FLANGE_SPAN: f64 = 4.0;
+pub(crate) const HANGER_SPAN: f64 = 3.0;
 
 /// A pipe this near a stair or a deck in plan stands over a body on it
 /// (EngineRoom.OVERHEAD_REACH).
-pub const OVERHEAD_REACH: f64 = 0.35;
+pub(crate) const OVERHEAD_REACH: f64 = 0.35;
 
 /// A pipe keeps this far off a lamp's light past its flanges' reach (FLARE times its radius): a
 /// globe's own.
-pub const LAMP_CLEAR: f64 = 0.15;
+pub(crate) const LAMP_CLEAR: f64 = 0.15;
 pub const FLARE: f64 = 1.6;
 
 /// A liner's main is looked for this far each way of its engine's middle, in steps of
 /// SEARCH_STEP, and keeps LINES_APART off the other.
-pub const SEARCH: i32 = 40;
-pub const SEARCH_STEP: f64 = 0.25;
-pub const LINES_APART: f64 = 1.5;
+pub(crate) const SEARCH: i32 = 40;
+pub(crate) const SEARCH_STEP: f64 = 0.25;
+pub(crate) const LINES_APART: f64 = 1.5;
 
 /// A boiler's branch to a liner's main is this thick.
-pub const BRANCH_RADIUS: f64 = 0.1;
+pub(crate) const BRANCH_RADIUS: f64 = 0.1;
 
 /// A route: its bends, its pipe's radius, the room it is drawn in, whether it starts on a
 /// boiler's stop valve and ends into an engine's top or face.

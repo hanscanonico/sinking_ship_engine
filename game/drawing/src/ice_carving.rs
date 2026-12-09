@@ -29,89 +29,89 @@ pub const CARRIER: f32 = 2.0;
 /// How finely faces are cut: their longest edge where seen, as a share of the height, on a berg
 /// and on a growler; within `SEA_BAND` of the sea half that. Faces deeper than `SEEN_DEPTH` (a
 /// share of the height) under the sea are left as modelled.
-pub const BERG_EDGE: f64 = 0.022;
-pub const GROWLER_EDGE: f64 = 0.05;
-pub const SEA_BAND: f64 = 0.06;
-pub const SEEN_DEPTH: f64 = 0.25;
+pub(crate) const BERG_EDGE: f64 = 0.022;
+pub(crate) const GROWLER_EDGE: f64 = 0.05;
+pub(crate) const SEA_BAND: f64 = 0.06;
+pub(crate) const SEEN_DEPTH: f64 = 0.25;
 /// The most faces a berg and a growler are cut into, and the share of that left for the ridges
 /// the fracture planes split along.
 pub const BERG_TRIANGLES: usize = 54_000;
 pub const GROWLER_TRIANGLES: usize = 2_400;
-pub const CUT_ROOM: f64 = 0.12;
+pub(crate) const CUT_ROOM: f64 = 0.12;
 
 /// Fracture planes sliced through a berg and a growler: how many; how deep each lies under the
 /// point it is struck at (a share of the height, at most); how far its face leans off the
 /// surface there; and, at most, how deep under the surface (in cuts' depths) and how far from
 /// that point (a share of the height) what it lays flat may lie.
-pub const BERG_CUTS: usize = 56;
-pub const GROWLER_CUTS: usize = 14;
-pub const CUT_DEPTH: f64 = 0.05;
-pub const CUT_LEAN: f64 = 0.3;
-pub const CUT_MOST: f64 = 2.5;
-pub const CUT_REACH: f64 = 0.35;
+pub(crate) const BERG_CUTS: usize = 56;
+pub(crate) const GROWLER_CUTS: usize = 14;
+pub(crate) const CUT_DEPTH: f64 = 0.05;
+pub(crate) const CUT_LEAN: f64 = 0.3;
+pub(crate) const CUT_MOST: f64 = 2.5;
+pub(crate) const CUT_REACH: f64 = 0.35;
 /// The least cosine between a plane and the surface it lays flat: a plane meeting the surface
 /// steeper than that would squash or fold its faces, and is put aside.
-pub const CUT_STEEPEST: f64 = 0.6;
+pub(crate) const CUT_STEEPEST: f64 = 0.6;
 /// How many times a plane too deep or too wide is tried at half its depth before it is put
 /// aside.
-pub const CUT_TRIES: usize = 4;
+pub(crate) const CUT_TRIES: usize = 4;
 /// An edge crossing a plane this near (a share of its length) the corner short of it has that
 /// corner laid on the plane, and one crossing this near the corner beyond is left to that
 /// corner's being laid on it: no sliver is split off along a ridge.
-pub const CROSS_SNAP: f64 = 0.2;
+pub(crate) const CROSS_SNAP: f64 = 0.2;
 /// What stands within this share of the height of the spur's blade is left as the planner has it.
 pub const KEEP: f64 = 0.12;
 
 /// Crevasses cut down from a berg's top: how many; how deep into it (a share of its height);
 /// how wide, in faces' edges; how far down they run at least and at most, as shares of its
 /// height over the sea; and how long each is at most, a share of its height.
-pub const CRACKS: usize = 5;
-pub const CRACK_DEPTH: f64 = 0.035;
-pub const CRACK_WIDTH: f64 = 3.5;
-pub const CRACK_RUN_LEAST: f64 = 0.25;
-pub const CRACK_RUN_MOST: f64 = 0.8;
-pub const CRACK_LENGTH: f64 = 0.6;
+pub(crate) const CRACKS: usize = 5;
+pub(crate) const CRACK_DEPTH: f64 = 0.035;
+pub(crate) const CRACK_WIDTH: f64 = 3.5;
+pub(crate) const CRACK_RUN_LEAST: f64 = 0.25;
+pub(crate) const CRACK_RUN_MOST: f64 = 0.8;
+pub(crate) const CRACK_LENGTH: f64 = 0.6;
 
 /// The notch the waves wear at the waterline: how deep (a share of the height over the sea, at
 /// most `NOTCH_MOST` metres, and never more than `NOTCH_STEEP` half-heights, so its roof and
 /// floor slope gently enough not to fold); its half-height, a share of the height up to
 /// `NOTCH_HALF` metres (never under a face's edge); and how far over the sea its deepest lies,
 /// in half-heights.
-pub const NOTCH: f64 = 0.06;
-pub const NOTCH_MOST: f64 = 1.2;
-pub const NOTCH_STEEP: f64 = 0.8;
-pub const NOTCH_SHARE: f64 = 0.03;
-pub const NOTCH_HALF: f64 = 0.9;
-pub const NOTCH_UP: f64 = 0.3;
+pub(crate) const NOTCH: f64 = 0.06;
+pub(crate) const NOTCH_MOST: f64 = 1.2;
+pub(crate) const NOTCH_STEEP: f64 = 0.8;
+pub(crate) const NOTCH_SHARE: f64 = 0.03;
+pub(crate) const NOTCH_HALF: f64 = 0.9;
+pub(crate) const NOTCH_UP: f64 = 0.3;
 
 /// How many times the normals the points are carved along, and the facets roughness keeps off,
 /// are spread over their neighbours.
-pub const SOFTEN: usize = 6;
+pub(crate) const SOFTEN: usize = 6;
 /// The most a point is carved in, as a share of the radius its normals turn round there.
-pub const BEND: f64 = 0.25;
+pub(crate) const BEND: f64 = 0.25;
 
 /// The faces roughened: how deep at most and how wide its bumps, as shares of the height.
-pub const ROUGH: f64 = 0.012;
-pub const ROUGH_SIZE: f64 = 0.09;
+pub(crate) const ROUGH: f64 = 0.012;
+pub(crate) const ROUGH_SIZE: f64 = 0.09;
 
 /// Veins of clear blue ice (meltwater frozen in old crevasses) running through a berg: how
 /// many, how wide in faces' edges, how long at most (a share of its height), and how blue
 /// (toward −1).
-pub const VEINS: usize = 3;
-pub const VEIN_WIDTH: f64 = 1.4;
-pub const VEIN_LENGTH: f64 = 0.7;
-pub const VEIN_BLUE: f64 = 0.6;
+pub(crate) const VEINS: usize = 3;
+pub(crate) const VEIN_WIDTH: f64 = 1.4;
+pub(crate) const VEIN_LENGTH: f64 = 0.7;
+pub(crate) const VEIN_BLUE: f64 = 0.6;
 
 /// A corner's curve: the sine its neighbours stand above (a crease) or below (an edge) its plane
 /// at which it is −1 or 1. How blue a crevasse and a freshly cut facet are; how much bluer a
 /// growler is all over (worn glassy by the waves).
-pub const CURVE_FULL: f64 = 0.3;
-pub const CRACK_BLUE: f64 = 0.9;
-pub const FRESH_BLUE: f64 = 0.05;
-pub const GROWLER_BLUE: f64 = 0.2;
+pub(crate) const CURVE_FULL: f64 = 0.3;
+pub(crate) const CRACK_BLUE: f64 = 0.9;
+pub(crate) const FRESH_BLUE: f64 = 0.05;
+pub(crate) const GROWLER_BLUE: f64 = 0.2;
 
 /// Faces meeting at more than this are drawn with a sharp edge between them.
-pub const CREASE_DEG: f64 = 25.0;
+pub(crate) const CREASE_DEG: f64 = 25.0;
 
 /// The paint's strengths (shoal_render's `Ice`, made by the client): the grain of the snow on
 /// it in metres and how much it ruffles the light; how blue its cracks and creases go and how

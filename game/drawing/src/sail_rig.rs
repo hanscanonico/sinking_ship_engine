@@ -36,90 +36,90 @@ use sim::vec3::Vec3;
 use std::sync::Arc;
 
 pub const YARD: &str = "yard";
-pub const FURL: &str = "furled_sail";
-pub const TOP: &str = "mast_top";
-pub const DEADEYES: &str = "deadeyes";
-pub const CHANNEL: &str = "channel";
+pub(crate) const FURL: &str = "furled_sail";
+pub(crate) const TOP: &str = "mast_top";
+pub(crate) const DEADEYES: &str = "deadeyes";
+pub(crate) const CHANNEL: &str = "channel";
 
 const PARTS: [&str; 5] = [YARD, FURL, TOP, DEADEYES, CHANNEL];
 
 /// The thickness each part is made at (sails.py), and how long its deadeyes are.
 pub const YARD_MADE: f64 = 0.2;
-pub const FURL_MADE: f64 = 0.32;
+pub(crate) const FURL_MADE: f64 = 0.32;
 pub const DEADEYE_SPAN: f64 = 0.5;
 pub const DEADEYES_THICK: f64 = 0.2;
 
 /// Where up a mast its top stands, and its topgallant masthead, as shares of its height; its
 /// crosstrees are MastFittings'.
-pub const TOP_AT: f64 = 0.42;
-pub const TOPGALLANT_AT: f64 = 0.9;
+pub(crate) const TOP_AT: f64 = 0.42;
+pub(crate) const TOPGALLANT_AT: f64 = 0.9;
 
 /// How far the top's deck stands over its pivot, and how far out athwart its rim is (sails.py).
-pub const TOP_DECK: f64 = 0.24;
+pub(crate) const TOP_DECK: f64 = 0.24;
 pub const TOP_HALF: f64 = 1.25;
 
 /// Each yard: how far up its mast, its half length over her half-breadth, its thickness and its
 /// furled sail's.
 pub const YARDS_AT: [f64; 5] = [0.38, 0.5, 0.63, 0.82, 0.92];
-pub const YARDS_REACH: [f64; 5] = [1.85, 1.65, 1.45, 1.1, 0.8];
-pub const COURSE_YARD: f64 = 0.24;
-pub const COURSE_FURL: f64 = 0.38;
+pub(crate) const YARDS_REACH: [f64; 5] = [1.85, 1.65, 1.45, 1.1, 0.8];
+pub(crate) const COURSE_YARD: f64 = 0.24;
+pub(crate) const COURSE_FURL: f64 = 0.38;
 
 /// The shrouds: how many a side, how far apart along her their feet are, and how far forward of
 /// the mast the first.
 pub const SHROUDS: usize = 4;
-pub const SHROUD_APART: f64 = 0.75;
-pub const SHROUD_LEAD: f64 = 0.4;
-pub const TOPMAST_SHROUDS: usize = 3;
+pub(crate) const SHROUD_APART: f64 = 0.75;
+pub(crate) const SHROUD_LEAD: f64 = 0.4;
+pub(crate) const TOPMAST_SHROUDS: usize = 3;
 
 /// How far aft of the mast its backstays' feet are, the first and then each after.
-pub const BACKSTAY_AFT: f64 = 2.9;
-pub const BACKSTAY_APART: f64 = 0.6;
+pub(crate) const BACKSTAY_AFT: f64 = 2.9;
+pub(crate) const BACKSTAY_APART: f64 = 0.6;
 
 /// The channel: how high over the deck it stands, and how far out of her side its deadeyes are.
-pub const CHANNEL_UP: f64 = 0.8;
-pub const CHANNEL_HIGHEST: f64 = 2.4;
+pub(crate) const CHANNEL_UP: f64 = 0.8;
+pub(crate) const CHANNEL_HIGHEST: f64 = 2.4;
 
 /// How far down her side a chain plate runs from its deadeye, and how thick; how far out of her
 /// side the deadeyes stand on their channel, and how far the channel past them. Spread so wide,
 /// a shroud is a body's height and jump over her deck at her rail with her channel no higher
 /// than her bulwark's top, as a ship's are.
-pub const CHAIN_DOWN: f64 = 1.5;
-pub const CHAIN_THICK: f64 = 0.04;
-pub const DEADEYES_OUT: f64 = 0.5;
-pub const CHANNEL_PAST: f64 = 0.1;
+pub(crate) const CHAIN_DOWN: f64 = 1.5;
+pub(crate) const CHAIN_THICK: f64 = 0.04;
+pub(crate) const DEADEYES_OUT: f64 = 0.5;
+pub(crate) const CHANNEL_PAST: f64 = 0.1;
 
 /// How far out of her side the channel part is made (sails.py, CHANNEL_OUT).
 pub const CHANNEL_MADE: f64 = 0.35;
 
 /// How far apart ratlines are, and each line's thickness: a shroud, a stay, a ratline, a lift.
-pub const RATLINE_APART: f64 = 0.4;
-pub const SHROUD_THICK: f64 = 0.035;
-pub const STAY_THICK: f64 = 0.04;
-pub const RATLINE_THICK: f64 = 0.016;
-pub const LIFT_THICK: f64 = 0.022;
+pub(crate) const RATLINE_APART: f64 = 0.4;
+pub(crate) const SHROUD_THICK: f64 = 0.035;
+pub(crate) const STAY_THICK: f64 = 0.04;
+pub(crate) const RATLINE_THICK: f64 = 0.016;
+pub(crate) const LIFT_THICK: f64 = 0.022;
 
 /// The spanker: its boom's rise aft, thickness and overhang past her taffrail; its gaff's peak,
 /// length over the boom's and thickness.
-pub const BOOM_RISE: f64 = 4.0;
-pub const BOOM_THICK: f64 = 0.24;
-pub const BOOM_OVER: f64 = 0.6;
-pub const GAFF_PEAK: f64 = 32.0;
-pub const GAFF_SHARE: f64 = 0.6;
-pub const GAFF_THICK: f64 = 0.2;
-pub const SPANKER_FURL: f64 = 0.3;
+pub(crate) const BOOM_RISE: f64 = 4.0;
+pub(crate) const BOOM_THICK: f64 = 0.24;
+pub(crate) const BOOM_OVER: f64 = 0.6;
+pub(crate) const GAFF_PEAK: f64 = 32.0;
+pub(crate) const GAFF_SHARE: f64 = 0.6;
+pub(crate) const GAFF_THICK: f64 = 0.2;
+pub(crate) const SPANKER_FURL: f64 = 0.3;
 
 /// The bowsprit: its steeve, its reach past her stem and the jib-boom's past it, as shares of
 /// her length; their thicknesses.
-pub const STEEVE: f64 = 14.0;
-pub const BOWSPRIT_REACH: f64 = 0.16;
-pub const JIB_BOOM_REACH: f64 = 0.13;
+pub(crate) const STEEVE: f64 = 14.0;
+pub(crate) const BOWSPRIT_REACH: f64 = 0.16;
+pub(crate) const JIB_BOOM_REACH: f64 = 0.13;
 pub const BOWSPRIT_THICK: f64 = 0.42;
 
 /// How far forward of her rail her knightheads stand either side of her bowsprit, and how thick.
-pub const KNIGHTHEAD: f64 = 0.3;
-pub const KNIGHTHEAD_THICK: f64 = 0.2;
-pub const JIB_BOOM_THICK: f64 = 0.24;
+pub(crate) const KNIGHTHEAD: f64 = 0.3;
+pub(crate) const KNIGHTHEAD_THICK: f64 = 0.2;
+pub(crate) const JIB_BOOM_THICK: f64 = 0.24;
 
 /// A part set down whole: its name and place.
 #[derive(Clone, Debug, PartialEq)]
@@ -133,17 +133,17 @@ pub fn has(kit: &dyn Kit) -> bool {
 }
 
 /// A mast at least this many times her breadth carries sail.
-pub const SAIL_TALL: f64 = 2.0;
+pub(crate) const SAIL_TALL: f64 = 2.0;
 
 /// A cylinder this round or more is a funnel, where her structure has no funnel fittings
 /// (Unity's `ShipDrawing.FunnelRadius`).
-pub const FUNNEL_RADIUS: f64 = 0.5;
+pub(crate) const FUNNEL_RADIUS: f64 = 0.5;
 
 /// A cylinder no taller than this is a vent (Unity's `VentFittings.MastFrom`).
-pub const MAST_FROM: f64 = 5.0;
+pub(crate) const MAST_FROM: f64 = 5.0;
 
 /// A cylinder taller than this is a mast (Unity's `MastFittings.VentTallest`).
-pub const VENT_TALLEST: f64 = 5.0;
+pub(crate) const VENT_TALLEST: f64 = 5.0;
 
 /// Her masts, aft to fore (Unity's `SailRig.Masts`).
 pub fn masts(layout: &ShipLayout) -> Vec<&ShipBlocker> {
@@ -225,7 +225,7 @@ pub fn half_breadth(layout: &ShipLayout, shell: Option<&HullShape>, x: f64, heig
 
 /// Whether a blocker is a vent: a cylinder narrower than a funnel, no taller than MastFrom
 /// and no named piece of her gear (Unity's `VentFittings.IsVent`).
-pub fn is_vent(blocker: &ShipBlocker) -> bool {
+pub(crate) fn is_vent(blocker: &ShipBlocker) -> bool {
     blocker.shape == BlockerShape::Cylinder
         && blocker.radius < FUNNEL_RADIUS
         && blocker.top - blocker.bottom <= MAST_FROM
@@ -245,7 +245,7 @@ pub fn is_mast(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
 /// Funnel fitting of her structure stands on, where her structure has any — the liner's
 /// mainmast is as stout as a small ship's funnel —, else one FunnelRadius round or more
 /// (Unity's `MastFittings.IsFunnel`).
-pub fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
+pub(crate) fn is_funnel(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let mut fitted = false;
     if let Some(structure) = &layout.structure {
         for fitting in &structure.fittings {
@@ -334,7 +334,7 @@ fn rig<'a>(
 
 /// A yard's lift hangs this slack (`rig_fittings::hang`): a running line, slacker than her
 /// standing wire (`rig_fittings::TAUT`).
-pub const LIFT_SLACK: f64 = 0.012;
+pub(crate) const LIFT_SLACK: f64 = 0.012;
 
 /// How slack a line of a kind of hers hangs: her stays, backstays and bobstay taut, her lifts
 /// a little slacker, the rest straight (the module's notes).

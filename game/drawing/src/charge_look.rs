@@ -15,15 +15,15 @@ use sim::ticks::Ticks;
 /// the shove lands, gone FLASH_FADE after.
 pub const WINDUP_GLOW: f32 = 0.8;
 pub const CHARGE_GLOW: f32 = 0.2;
-pub const CHARGE_PULSE: f32 = 14.0;
+pub(crate) const CHARGE_PULSE: f32 = 14.0;
 pub const FLASH_FADE: f32 = 0.15;
 
 /// The share of that a seat's own hands show, under its eye: enough to feel the shove land,
 /// not so much they wash out (#277).
-pub const OWN_GLOW: f32 = 0.25;
+pub(crate) const OWN_GLOW: f32 = 0.25;
 
 /// Bands a seat wears at most, one a kind.
-pub const MOST_BANDS: usize = 3;
+pub(crate) const MOST_BANDS: usize = 3;
 
 /// How full a charge of so many ticks held is, 0…1, from the ticks at which a held shove
 /// becomes a charge to those at which it is full.

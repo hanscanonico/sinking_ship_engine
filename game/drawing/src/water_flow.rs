@@ -26,13 +26,13 @@ use std::sync::Arc;
 /// How far across her a pour's spread is drawn from where it lands, in metres.
 pub const SPREAD_REACH: f64 = 6.0;
 /// The shallowest water a spread is reckoned over, in metres (the sim's `Currents::SHALLOWEST`).
-pub const SHALLOWEST: f64 = 0.05;
+pub(crate) const SHALLOWEST: f64 = 0.05;
 /// How near where it lands a spread is reckoned as if from this far, in metres: it goes no
 /// faster there than here.
 pub const SPLASH: f64 = 0.25;
 /// How far in from its box's sides a point of a cell's water is asked about, in metres: a
 /// side is its neighbour's as much as its own.
-pub const IN_FROM_SIDE: f64 = 0.02;
+pub(crate) const IN_FROM_SIDE: f64 = 0.02;
 /// How far apart the points of a cell's flow grid stand, in metres.
 pub const GRID: f64 = 0.5;
 
@@ -72,7 +72,7 @@ impl WaterFlow {
 
     /// Whether any of a cell's water may be moving: a current reaches into its box, or a pour
     /// lands in it.
-    pub fn moves_in(&mut self, cell: i32, aabb: Aabb) -> bool {
+    pub(crate) fn moves_in(&mut self, cell: i32, aabb: Aabb) -> bool {
         if self.landings.iter().any(|l| l.cell == cell) {
             return true;
         }

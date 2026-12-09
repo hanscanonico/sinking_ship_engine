@@ -49,46 +49,45 @@ pub const SKY_OUT: f64 = 1.2;
 
 /// A door lamp's mounting face's middle over the door's head, and how far round it its base
 /// and guard reach on the wall.
-pub const OVER_HEAD: f64 = 0.17;
+pub(crate) const OVER_HEAD: f64 = 0.17;
 pub const LAMP_RADIUS: f64 = 0.09;
 
 /// A sidelight: its screen board (size and depth), its lantern (size, its middle's height over
 /// the screen's), its cap, its glass on the lantern's face. The stern light is the same lantern
 /// without its board, on a plinth on the rail.
-pub const SCREEN: Vec2 = Vec2::new(0.4, 0.34);
-pub const SCREEN_DEPTH: f64 = 0.02;
+pub(crate) const SCREEN: Vec2 = Vec2::new(0.4, 0.34);
+pub(crate) const SCREEN_DEPTH: f64 = 0.02;
 pub const LANTERN: Vec3 = Vec3::new(0.16, 0.2, 0.06);
-pub const LANTERN_LIFT: f64 = -0.02;
-pub const LANTERN_CAP: Vec3 = Vec3::new(0.2, 0.025, 0.075);
+pub(crate) const LANTERN_LIFT: f64 = -0.02;
+pub(crate) const LANTERN_CAP: Vec3 = Vec3::new(0.2, 0.025, 0.075);
 pub const LANTERN_GLASS: Vec3 = Vec3::new(0.11, 0.13, 0.01);
 pub const LANTERN_DEPTH: f64 = SCREEN_DEPTH + LANTERN.z + LANTERN_GLASS.z;
-pub const STERN_PLINTH: f64 = 0.04;
+pub(crate) const STERN_PLINTH: f64 = 0.04;
 
 /// A sidelight's screen's top so far under its wall's head, so far clear of the wall's ends and
 /// of her glass, tried so far at a time aft from as far forward as it can.
-pub const SIDELIGHT_UNDER: f64 = 0.1;
-pub const SIDELIGHT_MARGIN: f64 = 0.15;
-pub const SIDELIGHT_STEP: f64 = 0.1;
+pub(crate) const SIDELIGHT_UNDER: f64 = 0.1;
+pub(crate) const SIDELIGHT_MARGIN: f64 = 0.15;
+pub(crate) const SIDELIGHT_STEP: f64 = 0.1;
 
 /// A helm with no wheelhouse aboard: a room on her highest room floor smaller than this, no
 /// narrower than a corridor.
-pub const HELM_AREA: f64 = 15.0;
-pub const CORRIDOR: f64 = 1.8;
+pub(crate) const HELM_AREA: f64 = 15.0;
 
 /// A wall is a box no thicker than this and at least so high; one stands along a room's side
 /// within WALL_NEAR of it.
-pub const WALL_THICK: f64 = 0.3;
-pub const WALL_LOWEST: f64 = 1.7;
-pub const WALL_NEAR: f64 = 0.35;
+pub(crate) const WALL_THICK: f64 = 0.3;
+pub(crate) const WALL_LOWEST: f64 = 1.7;
+pub(crate) const WALL_NEAR: f64 = 0.35;
 
 const SLIVER: f64 = 0.01;
 
 /// A deck this near a door's sill is the deck it opens onto.
-pub const DECK_NEAR: f64 = 0.05;
+pub(crate) const DECK_NEAR: f64 = 0.05;
 
 /// How far out from a door across a covered deck its open side is looked for, a step at a time.
-pub const COVERED_OUT: f64 = 6.0;
-pub const COVERED_STEP: f64 = 0.25;
+pub(crate) const COVERED_OUT: f64 = 6.0;
+pub(crate) const COVERED_STEP: f64 = 0.25;
 
 /// Every light on a layout's open decks; none for a layout without her cells.
 pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
@@ -115,7 +114,7 @@ pub fn all(layout: &ShipLayout, railing_height: f64) -> Vec<Light> {
 
 /// Whether a room is a helm: named a wheelhouse or a pilothouse, or, with none aboard, a small
 /// room on her highest room floor.
-pub fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
+pub(crate) fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
     if room.crawl_space {
         return false;
     }
@@ -136,7 +135,9 @@ pub fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
     }
 
     let size = room.area.size;
-    room.floor_height >= top && size.x * size.y < HELM_AREA && f64::min(size.x, size.y) >= CORRIDOR
+    room.floor_height >= top
+        && size.x * size.y < HELM_AREA
+        && f64::min(size.x, size.y) >= crate::room_kinds::CORRIDOR
 }
 
 fn named(room: &ShipRoom) -> bool {

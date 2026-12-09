@@ -5,7 +5,7 @@ use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
 /// How long a slice of her is, along her.
-pub const SLICE: f64 = 2.0;
+pub(crate) const SLICE: f64 = 2.0;
 
 /// Her layout sorted along her into slices Slice long, so what stands within a reach of a
 /// room — its decks, stairs, boxes and rooms — is found among the few in its slices and
@@ -30,7 +30,7 @@ pub struct Neighbourhood {
 
 /// The indices in her layout of what the last Near found, in its order.
 #[derive(Clone, Debug, Default)]
-pub struct NearIndices {
+pub(crate) struct NearIndices {
     pub platforms: Vec<usize>,
     pub ramps: Vec<usize>,
     pub blockers: Vec<usize>,
@@ -97,7 +97,11 @@ impl Neighbourhood {
     }
 
     /// Near's layout, and the index in her layout of each thing it holds.
-    pub fn near_with_indices(&mut self, area: Rect2, reach: f64) -> (&ShipLayout, &NearIndices) {
+    pub(crate) fn near_with_indices(
+        &mut self,
+        area: Rect2,
+        reach: f64,
+    ) -> (&ShipLayout, &NearIndices) {
         let x0 = area.position.x - reach;
         let z0 = area.position.y - reach;
         let x1 = area.position.x + area.size.x + reach;

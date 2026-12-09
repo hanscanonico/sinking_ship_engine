@@ -408,6 +408,8 @@ pub fn shoal_livery(livery: &ShipLivery) -> Livery {
         near: r.near,
         hand: r.side as f32,
     };
+    // The zip would drop her last runs of ports were the two counts ever to part.
+    const _: () = assert!(drawing::livery::ROWS == PORT_ROWS);
     let mut ports = [PortRow::NONE; PORT_ROWS];
     for (slot, r) in ports.iter_mut().zip(&livery.ports) {
         *slot = row(r);

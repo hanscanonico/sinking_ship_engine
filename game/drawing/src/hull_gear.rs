@@ -24,20 +24,20 @@ pub const ANCHOR: &str = "stowed_anchor";
 
 /// At the steamer's scale: how far under her sheer the hawse stands, its radius, and the keel
 /// bar's breadth and depth.
-pub const HAWSE_DOWN: f64 = 1.6;
+pub(crate) const HAWSE_DOWN: f64 = 1.6;
 pub const HAWSE_RADIUS: f64 = 0.16;
 
 /// How many of her foremost sections a hawse is looked for at the aft end of.
-pub const HAWSE_SECTIONS: usize = 8;
-pub const BAR_BREADTH: f64 = 0.16;
-pub const BAR_DEPTH: f64 = 0.12;
+pub(crate) const HAWSE_SECTIONS: usize = 8;
+pub(crate) const BAR_BREADTH: f64 = 0.16;
+pub(crate) const BAR_DEPTH: f64 = 0.12;
 
 /// Her bilge keels, at the steamer's scale: how far each stands out from her plating (a
 /// Titanic's, at her scale, 0.64 m), what share of her length along her middle they run, and
 /// what share of that they taper in over at either end.
-pub const BILGE_DEPTH: f64 = 0.13;
-pub const BILGE_SHARE: f64 = 0.4;
-pub const BILGE_TAPER: f64 = 0.15;
+pub(crate) const BILGE_DEPTH: f64 = 0.13;
+pub(crate) const BILGE_SHARE: f64 = 0.4;
+pub(crate) const BILGE_TAPER: f64 = 0.15;
 
 /// Where her bilge turns: her side's line there leans this far from flat (radians, 45°).
 const BILGE_TURN: f64 = std::f64::consts::FRAC_PI_4;

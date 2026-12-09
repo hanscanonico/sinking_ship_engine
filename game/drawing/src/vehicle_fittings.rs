@@ -32,64 +32,64 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 pub const LINE: &str = "lane_line";
-pub const LASHING: &str = "lashing_point";
-pub const STIFFENER: &str = "stiffener";
-pub const HOSE_BOX: &str = "hose_box";
+pub(crate) const LASHING: &str = "lashing_point";
+pub(crate) const STIFFENER: &str = "stiffener";
+pub(crate) const HOSE_BOX: &str = "hose_box";
 /// The two notices, as placed: each drawn as the blank NOTICE_PLATE, lettered.
 pub const NO_SMOKING: &str = "notice_smoking";
 pub const AT_SEA: &str = "notice_at_sea";
 
 /// A notice's blank enamel plate in its red rim (tools/models/holds.py).
-pub const NOTICE_PLATE: &str = "notice_plate";
+pub(crate) const NOTICE_PLATE: &str = "notice_plate";
 
 const PARTS: [&str; 5] = [LINE, LASHING, STIFFENER, HOSE_BOX, NOTICE_PLATE];
 
 /// A lane's breadth, a line's width, how far its lines stay off the walls (VehicleDeck.LANE,
 /// LINE, LINE_OFF_WALL).
-pub const LANE: f64 = 2.7;
-pub const LINE_WIDTH: f64 = 0.1;
-pub const LINE_OFF_WALL: f64 = 0.9;
+pub(crate) const LANE: f64 = 2.7;
+pub(crate) const LINE_WIDTH: f64 = 0.1;
+pub(crate) const LINE_OFF_WALL: f64 = 0.9;
 
 /// How far round a stair its keep-clear box runs; how far apart a line is tried; the shortest
 /// drawn.
-pub const KEEP_CLEAR: f64 = 0.4;
+pub(crate) const KEEP_CLEAR: f64 = 0.4;
 pub const STEP: f64 = 0.2;
-pub const SHORTEST: f64 = 0.6;
+pub(crate) const SHORTEST: f64 = 0.6;
 
 /// A lashing point every LASHING_SPAN along a line, LASHING_OFF either side of it.
-pub const LASHING_SPAN: f64 = 2.4;
-pub const LASHING_OFF: f64 = 0.45;
+pub(crate) const LASHING_SPAN: f64 = 2.4;
+pub(crate) const LASHING_OFF: f64 = 0.45;
 
 /// Stiffeners apart, a fire hose box every so far at most and its middle's height, the
 /// notices' height and how far in from a side's ends.
-pub const STIFFENER_PITCH: f64 = 0.75;
-pub const FIRE_HOSE_SPACING: f64 = 12.0;
-pub const FIRE_HOSE_FOOT: f64 = 1.35 - 0.375;
-pub const NOTICE_HEIGHT: f64 = 2.4;
-pub const NOTICE_IN: f64 = 4.0;
+pub(crate) const STIFFENER_PITCH: f64 = 0.75;
+pub(crate) const FIRE_HOSE_SPACING: f64 = 12.0;
+pub(crate) const FIRE_HOSE_FOOT: f64 = 1.35 - 0.375;
+pub(crate) const NOTICE_HEIGHT: f64 = 2.4;
+pub(crate) const NOTICE_IN: f64 = 4.0;
 
 /// A notice stands this far off its wall, in front of its stiffeners.
-pub const NOTICE_OFF: f64 = 0.075;
+pub(crate) const NOTICE_OFF: f64 = 0.075;
 
 /// What each notice says, in English (`Kit::said` says it in the language played), lettered in
 /// capitals.
-pub const NO_SMOKING_WORDS: &str = "No smoking";
-pub const AT_SEA_WORDS: &str = "Passengers must not remain on the car deck at sea";
+pub(crate) const NO_SMOKING_WORDS: &str = "No smoking";
+pub(crate) const AT_SEA_WORDS: &str = "Passengers must not remain on the car deck at sea";
 
 /// A notice's capitals' height, and how long a line of it runs at most before the next begins,
 /// in metres.
-pub const NO_SMOKING_CAPITAL: f32 = 0.16;
-pub const AT_SEA_CAPITAL: f32 = 0.08;
-pub const NOTICE_LINE: f32 = 2.1;
+pub(crate) const NO_SMOKING_CAPITAL: f32 = 0.16;
+pub(crate) const AT_SEA_CAPITAL: f32 = 0.08;
+pub(crate) const NOTICE_LINE: f32 = 2.1;
 
 /// The enamel plate of the notice_plate model inside its rim (tools/models/holds.py): its width
 /// and height, the margin round its letters across and up, how far its face stands out of its
 /// pivot, and its lines apart as a share of their capitals.
 pub const PLATE: GVec2 = GVec2::new(1.0, 0.3);
-pub const PLATE_ACROSS: f32 = 0.08;
-pub const PLATE_UP: f32 = 0.06;
-pub const PLATE_FACE: f32 = 0.014;
-pub const LEADING: f32 = 1.6;
+pub(crate) const PLATE_ACROSS: f32 = 0.08;
+pub(crate) const PLATE_UP: f32 = 0.06;
+pub(crate) const PLATE_FACE: f32 = 0.014;
+pub(crate) const LEADING: f32 = 1.6;
 
 /// How far the letters stand off the enamel.
 pub const INK: f32 = 0.0015;
@@ -291,7 +291,7 @@ pub fn stairs_of(layout: &ShipLayout, room: &ShipRoom) -> Vec<Rect2> {
 
 /// Where across a room its lane lines run: LANE apart from its middle, LINE_OFF_WALL and more
 /// off its sides (Unity's `Lines(ShipRoom)`).
-pub fn lane_lines(room: &ShipRoom) -> Vec<f64> {
+pub(crate) fn lane_lines(room: &ShipRoom) -> Vec<f64> {
     let middle = room.area.get_center().y;
     let reach = room.area.size.y * 0.5 - LINE_OFF_WALL;
     let count = (reach / LANE).floor() as i32;

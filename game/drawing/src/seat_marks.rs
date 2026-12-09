@@ -42,8 +42,8 @@ pub const RING_RADIUS: f32 = 13.0;
 pub const RING_WIDTH: f32 = 3.0;
 
 /// A wedge's length into the screen and its width along the edge, in pixels.
-pub const WEDGE_DEEP: f32 = 90.0;
-pub const WEDGE_WIDE: f32 = 120.0;
+pub(crate) const WEDGE_DEEP: f32 = 90.0;
+pub(crate) const WEDGE_WIDE: f32 = 120.0;
 
 /// Below this share of the cold meter a swimmer's ring is freezing's colour (MatchHud.ColdLow).
 pub const COLD_LOW: f64 = 0.35;

@@ -73,7 +73,7 @@ impl RoomRoster {
     }
 
     /// The players who take a seat, in seat order: every one but those who watch.
-    pub fn seated(&self) -> Vec<&Player> {
+    pub(crate) fn seated(&self) -> Vec<&Player> {
         self.players.iter().filter(|p| !p.watching).collect()
     }
 }

@@ -14,27 +14,27 @@ use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, Snapshot};
 
 /// Landing a shove nods the view forward, so many degrees at the peak.
-pub const LAND_DEG: f32 = 1.2;
+pub(crate) const LAND_DEG: f32 = 1.2;
 
 /// Taking one tips the view the way the body is sent, at most so many degrees.
-pub const TAKE_DEG: f32 = 2.5;
+pub(crate) const TAKE_DEG: f32 = 2.5;
 
 /// A kick peaks this soon, then eases out to nothing at KICK_SECONDS.
-pub const KICK_RISE: f32 = 0.03;
-pub const KICK_SECONDS: f32 = 0.2;
+pub(crate) const KICK_RISE: f32 = 0.03;
+pub(crate) const KICK_SECONDS: f32 = 0.2;
 
 /// A shake at its strongest, in degrees, and how long it lasts.
-pub const SHAKE_DEG: f32 = 0.8;
-pub const SHAKE_SECONDS: f32 = 0.35;
+pub(crate) const SHAKE_DEG: f32 = 0.8;
+pub(crate) const SHAKE_SECONDS: f32 = 0.35;
 
 /// The shake's wobble per axis, in hertz — pitch, yaw, roll — and how much of it turns the view
 /// sideways.
-pub const SHAKE_HZ: Vec3 = Vec3::new(13.0, 9.0, 11.0);
-pub const SHAKE_YAW_SHARE: f32 = 0.4;
+pub(crate) const SHAKE_HZ: Vec3 = Vec3::new(13.0, 9.0, 11.0);
+pub(crate) const SHAKE_YAW_SHARE: f32 = 0.4;
 
 /// How strong a shake each part of the sinking gives: a telegraph's, and a collapse's.
-pub const WARNING_SHAKE: f32 = 0.4;
-pub const COLLAPSE_SHAKE: f32 = 0.6;
+pub(crate) const WARNING_SHAKE: f32 = 0.4;
+pub(crate) const COLLAPSE_SHAKE: f32 = 0.6;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct ViewKick {
@@ -122,7 +122,7 @@ impl ViewKick {
     /// The sinking is felt before it is seen: a full shake as the iceberg strikes and a lurch
     /// swings, a light one as a lurch is telegraphed, something bursts or strains, a lighter one
     /// as a deck gives way, a funnel lands on a body or her hull parts.
-    pub fn shake_for(&mut self, kind: EventKind) {
+    pub(crate) fn shake_for(&mut self, kind: EventKind) {
         match kind {
             EventKind::ShipLurching
             | EventKind::OpeningGaveWay
@@ -138,7 +138,7 @@ impl ViewKick {
     }
 
     /// The shove landed: the view nods forward.
-    pub fn land(&mut self) {
+    pub(crate) fn land(&mut self) {
         self.start(Vec3::new(-LAND_DEG.to_radians(), 0.0, 0.0));
     }
 
@@ -154,7 +154,7 @@ impl ViewKick {
     }
 
     /// Shakes the view, 0…1: a stronger shake never lasts longer.
-    pub fn shake(&mut self, strength: f32) {
+    pub(crate) fn shake(&mut self, strength: f32) {
         self.shake = strength.clamp(0.0, 1.0);
         self.shake_age = 0.0;
     }

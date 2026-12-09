@@ -9,6 +9,7 @@
 //! it (D6).
 
 use crate::furniture_kind::FurnitureKind;
+use crate::room_kinds;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
@@ -23,39 +24,39 @@ pub const WALL_MAX: f64 = 0.3;
 pub const FURNITURE_HEIGHT: f64 = 1.2;
 
 /// How near a box's foot is to a room's floor to stand on it.
-pub const ON_FLOOR: f64 = 0.05;
+pub(crate) const ON_FLOOR: f64 = 0.05;
 
 /// Heights are read within this: a deck's height in single precision is a hair off its own.
 pub const SLIVER: f64 = 0.01;
-pub const BENCH_TOP: f64 = 0.5;
-pub const ARMCHAIR_SIDE: f64 = 0.9;
-pub const SETTEE_DEPTH: f64 = 0.7;
-pub const COUNTER_TOP: f64 = 0.9;
-pub const RANGE_DEPTH: f64 = 1.0;
-pub const APPARATUS_LENGTH: f64 = 2.0;
+pub(crate) const BENCH_TOP: f64 = 0.5;
+pub(crate) const ARMCHAIR_SIDE: f64 = 0.9;
+pub(crate) const SETTEE_DEPTH: f64 = 0.7;
+pub(crate) const COUNTER_TOP: f64 = 0.9;
+pub(crate) const RANGE_DEPTH: f64 = 1.0;
+pub(crate) const APPARATUS_LENGTH: f64 = 2.0;
 
 /// A berth's box: its footprint and its height (RoomDressing.BERTH, CabinDressing.BERTH_RISE).
-pub const BERTH_LENGTH: f64 = 1.9;
-pub const BERTH_WIDTH: f64 = 0.7;
-pub const BERTH_RISE: f64 = 0.44;
+pub(crate) const BERTH_LENGTH: f64 = 1.9;
+pub(crate) const BERTH_WIDTH: f64 = 0.7;
+pub(crate) const BERTH_RISE: f64 = 0.44;
 
 /// A table at least this many times as long as it is wide is a mess table's.
 pub const LONG: f64 = 2.0;
 
 /// A box in a bath this wide or wider is its pool.
-pub const POOL_WIDTH: f64 = 2.0;
+pub(crate) const POOL_WIDTH: f64 = 2.0;
 
 /// How near the deck a box stands on a hatch opening lies, to be its cover.
-pub const HATCH_AT: f64 = 0.1;
+pub(crate) const HATCH_AT: f64 = 0.1;
 
 /// A seat faces the nearest table within this of its middle; a settee this near its room's
 /// side stands back to it.
-pub const SEAT_REACH: f64 = 1.6;
-pub const BACK_REACH: f64 = 0.25;
+pub(crate) const SEAT_REACH: f64 = 1.6;
+pub(crate) const BACK_REACH: f64 = 0.25;
 
-/// An unnamed room narrower than this is a passage; one below her main deck this big a hold.
-pub const CORRIDOR: f64 = 1.8;
-pub const HOLD_AREA: f64 = 40.0;
+/// An unnamed room narrower than `room_kinds::CORRIDOR` is a passage; one below her main deck
+/// this big a hold.
+pub(crate) const HOLD_AREA: f64 = 40.0;
 
 /// One piece of furniture: its box, the room it stands in, what it is, and the way it faces in
 /// her plan.
@@ -252,7 +253,7 @@ pub fn is_wall(blocker: &ShipBlocker) -> bool {
 
 /// What a box of a room is, by its height and its footprint, and a table by its room (in a
 /// dining saloon when dining).
-pub fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> FurnitureKind {
+pub(crate) fn kind_of(blocker: &ShipBlocker, room: &ShipRoom, dining: bool) -> FurnitureKind {
     let height = blocker.top - blocker.bottom;
     let size = blocker.area.size;
     let longer = size.x.max(size.y);
@@ -325,7 +326,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
         }
     }
     let size = room.area.size;
-    if size.x.min(size.y) < CORRIDOR {
+    if size.x.min(size.y) < room_kinds::CORRIDOR {
         return Use::Furnished;
     }
     if room.floor_height < 0.0 && size.x * size.y >= HOLD_AREA {
@@ -336,7 +337,7 @@ fn use_of(layout: &ShipLayout, room: &ShipRoom, boxes: &[usize]) -> Use {
 }
 
 /// Whether a room's seats are in leather: a smoking room's (FurnitureDressing._coverings).
-pub fn leathered(room: &ShipRoom) -> bool {
+pub(crate) fn leathered(room: &ShipRoom) -> bool {
     style_of(&room.name.to_lowercase()) == Style::Smoking
 }
 

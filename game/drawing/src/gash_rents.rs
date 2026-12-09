@@ -55,23 +55,23 @@ pub const PAINTS: usize = 2;
 
 /// How far a petal stands out at its tip, at least and at most, as a share of the rent's
 /// height there; a rent on her hull, OUTWARD of that.
-pub const PETAL_LEAST: f64 = 0.12;
-pub const PETAL_MOST: f64 = 0.32;
-pub const OUTWARD: f64 = 0.3;
+pub(crate) const PETAL_LEAST: f64 = 0.12;
+pub(crate) const PETAL_MOST: f64 = 0.32;
+pub(crate) const OUTWARD: f64 = 0.3;
 
 /// How far each petal's lip curls over past its tip, at least and at most, in metres; how
 /// thick her plate is.
-pub const CURL_LEAST: f64 = 0.015;
-pub const CURL_MOST: f64 = 0.05;
-pub const PLATE_THICKNESS: f64 = 0.014;
+pub(crate) const CURL_LEAST: f64 = 0.015;
+pub(crate) const CURL_MOST: f64 = 0.05;
+pub(crate) const PLATE_THICKNESS: f64 = 0.014;
 
 /// Her rivets along a tear's foot: how far apart, how far out from the torn edge, how big, how
 /// proud; about one in SPRUNG is sprung.
-pub const RIVET_SPAN: f64 = 0.075;
-pub const RIVET_OUT: f64 = 0.035;
-pub const RIVET_RADIUS: f64 = 0.011;
-pub const RIVET_HEAD: f64 = 0.008;
-pub const SPRUNG: f64 = 3.0;
+pub(crate) const RIVET_SPAN: f64 = 0.075;
+pub(crate) const RIVET_OUT: f64 = 0.035;
+pub(crate) const RIVET_RADIUS: f64 = 0.011;
+pub(crate) const RIVET_HEAD: f64 = 0.008;
+pub(crate) const SPRUNG: f64 = 3.0;
 
 /// One rent laid in her plating.
 pub struct Rent {
@@ -188,8 +188,7 @@ pub fn shape(a: Vec3, b: Vec3, half: f64, toward: Vec3, inside: bool) -> MeshBui
 
 /// A number in [0, 1) from another, the same every time.
 fn hash(index: i32) -> f64 {
-    let x = ((index as f64 * 12.9898) + 78.233).sin() * 43758.5453;
-    x - x.floor()
+    crate::maths::unit(1, index as i64)
 }
 
 /// A rent's mesh as it is built, from points in a rent a unit long and a unit tall and how far

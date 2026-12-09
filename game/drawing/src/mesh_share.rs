@@ -39,7 +39,7 @@ impl Hasher {
         self.second ^= self.second >> 31;
     }
 
-    pub fn add_f32(&mut self, value: f32) {
+    pub(crate) fn add_f32(&mut self, value: f32) {
         self.add_u32(value.to_bits());
     }
 

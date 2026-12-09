@@ -7,11 +7,11 @@ use sim::player_state::{PlayerAction, PlayerBody};
 use sim::snapshot_field::{field, Snapshot};
 
 /// Speeds across the deck, m/s, under which the feet stand, and a swimmer treads water.
-pub const WALK_FROM: f64 = 0.4;
-pub const SWIM_FROM: f64 = 0.5;
+pub(crate) const WALK_FROM: f64 = 0.4;
+pub(crate) const SWIM_FROM: f64 = 0.5;
 
 /// Seconds a landing is shown for, by a body that came down standing.
-pub const LAND_SECONDS: f32 = 0.3;
+pub(crate) const LAND_SECONDS: f32 = 0.3;
 
 /// The move for a seat's snapshot entry, moving at a speed across the deck — in a crawl space
 /// a crawl whatever it does there. On its feet it is Idle whatever its speed: `SeatFigure`

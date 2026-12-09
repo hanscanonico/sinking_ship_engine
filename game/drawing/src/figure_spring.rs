@@ -10,7 +10,7 @@
 use std::ops::{Add, Mul, Sub};
 
 /// What a spring can draw: a number, or a vector of them.
-pub trait Springy:
+pub(crate) trait Springy:
     Copy + Default + Add<Output = Self> + Sub<Output = Self> + Mul<f32, Output = Self>
 {
 }
@@ -22,11 +22,11 @@ impl<T> Springy for T where
 
 /// How many of its own `1 / omega`s a spring takes to come within 4% of a target from rest:
 /// a spring of `omega = SETTLE / seconds` is there, to the eye, in those seconds.
-pub const SETTLE: f32 = 5.0;
+pub(crate) const SETTLE: f32 = 5.0;
 
 /// Where a value is and how fast it goes, a second.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
-pub struct Spring<T> {
+pub(crate) struct Spring<T> {
     pub value: T,
     pub rate: T,
 }

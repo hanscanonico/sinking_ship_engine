@@ -13,17 +13,17 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 
 /// A wall is no thicker than this, and stands this near the room's edge to be its side's.
-pub const WALL_THICK: f64 = 0.5;
+pub(crate) const WALL_THICK: f64 = 0.5;
 pub const NEAR: f64 = 0.3;
 
 /// How far apart along a side a wall behind a fitting is looked for.
 pub const STEP: f64 = 0.1;
 
 /// How far past a side the point asked whether it is inside her lies.
-pub const BEYOND: f64 = 0.6;
+pub(crate) const BEYOND: f64 = 0.6;
 
 /// A stair a body climbs within this, in plan, of a fitting reaches it (EngineRoom.STAIR_REACH).
-pub const STAIR_REACH: f64 = 0.8;
+pub(crate) const STAIR_REACH: f64 = 0.8;
 
 /// A head's height: under it nothing hangs proud of a wall more than a wall fitting does.
 pub const HEADROOM: f64 = 1.85;
@@ -70,7 +70,7 @@ impl Side {
     /// Whether a wall of hers stands behind the face from one distance along it to another,
     /// from one height over the floor to another: her shell does, all along a side she is
     /// beyond.
-    pub fn backed(&self, from: f64, to: f64, low: f64, high: f64) -> bool {
+    pub(crate) fn backed(&self, from: f64, to: f64, low: f64, high: f64) -> bool {
         if self.hull {
             return true;
         }
@@ -104,7 +104,7 @@ impl Side {
     /// The stretches of a run along it, each one long at least, clear of every stair a body
     /// climbing would reach a fitting at a height over the floor from: within StairReach of
     /// the face in plan, its treads less than a head's height under it.
-    pub fn clear_of_stairs(
+    pub(crate) fn clear_of_stairs(
         &self,
         layout: &ShipLayout,
         from: f64,
@@ -150,7 +150,7 @@ impl Side {
 /// Whether a point of her ship space is in a room of hers other than one, standing over its
 /// floor by less than a deck's height. A room is told from another by its name, area and
 /// floor (Unity compared the objects: a neighbourhood's layout holds copies here).
-pub fn in_a_room(layout: &ShipLayout, but: &ShipRoom, at: Vec3) -> bool {
+pub(crate) fn in_a_room(layout: &ShipLayout, but: &ShipRoom, at: Vec3) -> bool {
     layout.rooms.iter().any(|room| {
         !same(room, but)
             && at.y >= room.floor_height - 0.05

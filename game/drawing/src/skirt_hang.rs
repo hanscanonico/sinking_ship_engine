@@ -25,13 +25,13 @@ pub const HEM: &str = "_hem";
 pub const CLEAR: f32 = 0.07;
 
 /// How far the middle of its hem goes from under her hips after her legs, in metres.
-pub const MOVE: f32 = 0.35;
+pub(crate) const MOVE: f32 = 0.35;
 
 /// How much further out than at rest a leg can push its hem, in metres: a narrow skirt is no bell.
 pub const SPREAD: f32 = 0.25;
 
 /// How much wider its hem stands in the sea than on her feet, the cloth lifted off her legs.
-pub const WIDER: f32 = 1.3;
+pub(crate) const WIDER: f32 = 1.3;
 
 /// A skirt's pose as its bones stand at rest under her posed legs, world space.
 pub struct Posed<'a> {

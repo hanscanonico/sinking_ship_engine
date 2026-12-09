@@ -20,6 +20,7 @@ use crate::room_kind::RoomKind;
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD, WALL_MAX};
 use crate::ship_drawing::DECK_THICKNESS;
 use crate::sign_font::SignFont;
+use crate::wall_dresser;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_room::ShipRoom;
@@ -30,32 +31,31 @@ use std::sync::Arc;
 pub use crate::wall_dresser::Placed;
 
 pub const RAIL: &str = "handrail";
-pub const BRACKET: &str = "handrail_bracket";
+pub(crate) const BRACKET: &str = "handrail_bracket";
 pub const PLATE: &str = "sign_plate";
-pub const LIFEBELT: &str = "lifebelt";
+pub(crate) const LIFEBELT: &str = "lifebelt";
 
 const PARTS: [&str; 5] = [RAIL, BRACKET, PLATE, LIFEBELT, BUCKETS];
 
 /// A rail's height over the floor or stair under its foot, how far out of the wall its foot is
 /// looked for, and how far past a stair's end it comes down plumb (Handrail).
 pub const RAIL_HEIGHT: f64 = 0.92;
-pub const RAIL_OUT: f64 = 0.065;
+pub(crate) const RAIL_OUT: f64 = 0.065;
 pub const FOOT: f64 = 0.1;
-pub const DROP: f64 = 0.01;
+pub(crate) const DROP: f64 = 0.01;
 
 /// A length of rail shorter than this is not drawn: a stub left between a door's leaf and its
 /// doorway.
-pub const SHORTEST_RAIL: f64 = 0.4;
+pub(crate) const SHORTEST_RAIL: f64 = 0.4;
 
 /// A rail stops this far short of its wall's ends, and under this over its floor.
 pub const RAIL_ENDS: f64 = 0.1;
-pub const RAIL_TOP: f64 = 2.4;
+pub(crate) const RAIL_TOP: f64 = 2.4;
 
-/// A lifebelt's middle over its floor and its radius; the fire buckets' reach either side of
-/// their middle and their height over their shelf (MachineryFittings).
-pub const LIFEBELT_HEIGHT: f64 = 1.35;
+/// A lifebelt's middle over its floor and its radius; the fire buckets' height over their shelf
+/// (MachineryFittings; their reach either side is `wall_dresser::BUCKETS_HALF`).
+pub(crate) const LIFEBELT_HEIGHT: f64 = 1.35;
 pub const LIFEBELT_RADIUS: f64 = 0.34;
-pub const BUCKETS_HALF: f64 = 0.45;
 pub const BUCKETS_HIGH: f64 = 0.5;
 
 /// The fire buckets' shelf under their rack's foot (PublicFittings.BucketsFoot).
@@ -63,10 +63,10 @@ pub const BUCKETS_FOOT: f64 = 0.8;
 
 /// A sign: its plate's middle over the floor at most, its height, its margin past its letters;
 /// its letters' em at most and at least, and their ink's lift off the enamel.
-pub const SIGN_HEIGHT: f64 = 2.24;
+pub(crate) const SIGN_HEIGHT: f64 = 2.24;
 pub const PLATE_HIGH: f64 = 0.15;
-pub const PLATE_MARGIN: f64 = 0.05;
-pub const EM: f64 = 0.112;
+pub(crate) const PLATE_MARGIN: f64 = 0.05;
+pub(crate) const EM: f64 = 0.112;
 pub const LEAST_EM: f64 = 0.06;
 pub const INK: f64 = 0.0155;
 
@@ -224,8 +224,8 @@ fn passage(
         let at = wall.at(wall.middle(), HEADROOM, 0.15);
         let ceiling = walls.ceiling(room, at.x, at.z) - DECK_THICKNESS as f64;
         let shelf = wall.rect(
-            wall.middle() - BUCKETS_HALF,
-            wall.middle() + BUCKETS_HALF,
+            wall.middle() - wall_dresser::BUCKETS_HALF,
+            wall.middle() + wall_dresser::BUCKETS_HALF,
             0.0,
             0.3,
         );

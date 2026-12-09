@@ -200,7 +200,7 @@ fn the_dressing_keeps_clear_of_what_stands_before_it() {
                         assert!((w - door).abs() >= half_window + half_door, "{name}");
                     }
                     for &b in &d.buckets {
-                        assert!((w - b).abs() >= half_window + house_dressing::BUCKETS_HALF);
+                        assert!((w - b).abs() >= half_window + drawing::wall_dresser::BUCKETS_HALF);
                     }
                 }
                 for (pieces, reach) in [
