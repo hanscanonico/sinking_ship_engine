@@ -1,14 +1,6 @@
-//! The seats as people (Unity's `SeatFigures`): one figure a seat (`SeatFigure`), stood where
-//! the two snapshots have the seat between them (`seat_place`) and posed from its entry and
-//! nothing else (D5) — on its feet, in the air, in the sea, on all fours in a crawl space —,
-//! each dressed as its seat's look has it (`FigureLook`), a shove coming and the bonuses it has
-//! drawn on it (`SeatCharge`). And the figures a picture is staged with: people stood at places
-//! of hers in a move — holding a charge so full, wearing bonuses — for the capture sweep.
-//!
-//! Each frame, for each seat drawn: `show` (the figure: its root and its clips, and how it
-//! carries itself over them — `figure_sway`), then — once the client has posed its skeleton —
-//! `charge` with where its fists, shoulders and chest came (the sparks', lines' and bands'
-//! places); a seat not drawn is `hide`n.
+//! The seats as people: one figure a seat, stood between two snapshots (`seat_place`), posed
+//! from its entry alone, dressed by its look, with a shove and bonuses drawn on it; and figures
+//! staged for the capture sweep. Each frame: `show`, then `charge` once posed, or `hide`.
 
 use crate::charge_look;
 use crate::figure_look::{self, FigureLook};
@@ -182,11 +174,9 @@ impl SeatFigures {
         person.hit_at = i32::MIN;
     }
 
-    /// A seat's figure with its feet at a place (its piece's space, or the world's — the frame
-    /// is in the space they are given in), standing as given (`seat_place::stands`, under the
-    /// piece's turn), in the move its entry has it in: crawling in a crawl space, the sea's face
-    /// that far over a swimmer's feet (`seat_place::sea_over`); stood up in the world and
-    /// looking about by what is round it (`Around`, in the same space).
+    /// A seat's figure with its feet at a place (in its piece's space or the world's), standing
+    /// as given, in the move its entry has: crawling in a crawl space, the sea's face that far
+    /// over a swimmer's feet; stood up in the world, looking about by what is round it.
     #[allow(clippy::too_many_arguments)]
     pub fn show(
         &mut self,
@@ -294,10 +284,9 @@ impl SeatFigures {
         );
     }
 
-    /// Stands figures for a picture at places of hers, each a still of a move, in her ship
-    /// space; none, and the stage is cleared. `within` says whether a point of hers is inside
-    /// her (what the client lays a figure on its layers by). Each figure's frame, and whether it
-    /// stands inside.
+    /// Stands figures for a picture at places of hers, each a still of a move, in her ship space
+    /// (none clears the stage); `within` says whether a point of hers is inside her. Each figure's
+    /// frame, and whether it stands inside.
     pub fn stage(
         &mut self,
         staged: &[Staged],

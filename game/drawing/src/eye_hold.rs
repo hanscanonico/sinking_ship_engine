@@ -1,9 +1,6 @@
-//! Where a seat's eye may stand (Unity's `EyeHold`, the Godot game's EyeHold, D14). It stands
-//! over the feet along the world's up, so on a ship that lists it leans off the body's own
-//! upright toward her high side — half a metre at 17°, more than the body's radius — and the eye
-//! of a body against a wall there would stand in the wall or past it, seeing through it. The eye
-//! is held short of whatever hides one eye from another (`Surfaces::line_of_sight`): a wall, a
-//! shut door, the hull, a fallen funnel.
+//! Where a seat's eye may stand. It stands over the feet along the world's up, so on a listing
+//! ship it leans past the body's radius and would see through a wall it stands against; it is
+//! held short of whatever blocks sight (`Surfaces::line_of_sight`).
 
 use sim::ship_pose::ShipPose;
 use sim::surfaces::Surfaces;
@@ -16,10 +13,9 @@ pub(crate) const CLEARANCE: f64 = 0.15;
 /// The halvings that find how far the eye may lean: to under a centimetre of a 1 m lean.
 pub(crate) const STEPS: i32 = 7;
 
-/// Where the eye of the body with its feet at a point stands, wanting to stand at another —
-/// both in the frame of the surfaces given, under a pose: where it wants while nothing stands
-/// within CLEARANCE of it along its lean from the body's upright, else back along that lean,
-/// CLEARANCE short of what does — on the upright itself at the nearest.
+/// Where the eye of the body with its feet at a point stands, wanting to stand at `eye` (both
+/// in the surfaces' frame): there while nothing lies within CLEARANCE along its lean from the
+/// body's upright, else back along the lean CLEARANCE short of it, at most to the upright.
 pub fn held(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> Vec3 {
     let upright = Vec3::new(feet.x, eye.y, feet.z);
     let lean = upright.distance_to(eye);

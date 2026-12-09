@@ -1,30 +1,6 @@
-//! A liner's baths, her squash court, her rooms of service and any ship's wheelhouse dressed
-//! (the Godot game's LinerBath, LinerSquash, LinerService and HelmDressing), in the models of
-//! tools/models/service.py and the wall clock, notice board, fire buckets and mirror of
-//! tools/models/public.py, from her data alone (Unity's `ServiceFittings`). Their tile and
-//! plaster are their lining (RoomLining); on it:
-//!
-//! the swimming bath its pool — the box on its floor broad both ways — drawn as what it is,
-//! tiled sides under a rim round blue-tiled water, the brass handles of its steps over its after
-//! end, a blue course of tile round its walls and a clock; the Turkish bath a dado of blue tile
-//! in green borders, arched niches on its inside walls, a green frieze under its deckhead and a
-//! brass lantern round each lamp; the squash court its red lines — the tin, the service line and
-//! the out line across its front wall, the out line falling along its sides to the back wall's
-//! where the gallery roofs it — and the gallery's mahogany front; a galley a blue course of
-//! tile, racks of pans over a head's height, a dresser of plates and fire buckets; a gymnasium
-//! wall bars between its windows, a tall mirror, a notice board, a plaque and a clock; an office
-//! pigeonholes, a notice board and a clock, and a post office mail sacks on hooks; a wheelhouse
-//! the wheel on its telemotor between the binnacle and the telegraph on its forward wall under a
-//! clock, voice pipes beside it, and a chart over its case on its after wall.
-//!
-//! Under a head's height everything stands flat on a wall, on a stretch of it with nothing
-//! before it — no box, no stair, no pane, no door's leaf —, but the pool, in its own box; what
-//! hangs from a deckhead or along a wall overhead hangs over a head's height. Drawn only (D6).
-//!
-//! Ported against Unity's: rooms and blockers are held by their index in her layout. Her lamps
-//! are C3's (`LampPlaces.All`): `placements` takes them as a callback
-//! ([`public_fittings::Lamps`]), which `dress` gives it from `lamp_places`
-//! (`public_fittings::hung`).
+//! A liner's baths, squash court, service rooms and any ship's wheelhouse dressed
+//! (tools/models/service.py). Under a head's height everything stands flat on a clear stretch
+//! of wall but the pool, in its own box; what hangs overhead hangs over a head's height.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
@@ -537,11 +513,9 @@ impl Work<'_> {
         }
     }
 
-    /// A squash court's lines (LinerSquash.build): across its front wall — the end wall with the
-    /// most room over it — the tin, the service line and the out line; the out line across its
-    /// back wall; along each side the out line falling from the front wall's to the back wall's
-    /// where the gallery roofs the court, and on at the back wall's height; and the gallery's
-    /// front over the court.
+    /// A squash court's lines: the tin, service and out lines across its front wall (the end wall
+    /// with the most room over it), the out line round its sides and back wall under the
+    /// gallery, and the gallery's front over the court.
     fn squash(&mut self, room: usize) {
         let walls = self.walls.of(room);
         let mut front: Option<Wall> = None;

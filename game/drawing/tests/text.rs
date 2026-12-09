@@ -1,7 +1,6 @@
-//! What a room says while its players wait (RoomText, the Godot game's RoomScreen's words;
-//! Unity's `RoomTextTests`): the host told to start, the others to wait, a quick game counting
-//! down whole seconds from when its roster came, a match on or just over, everyone watching,
-//! and a watcher told they take no seat. And a sign's line lettered from its font (Lettering).
+//! What a room says while its players wait: the host told to start, the others to wait, a quick
+//! game counting down, a match on or over, watchers told they take no seat. And a sign's line
+//! lettered from its font.
 
 use drawing::lettering;
 use drawing::room_text::{self, english, Player, RoomRoster};

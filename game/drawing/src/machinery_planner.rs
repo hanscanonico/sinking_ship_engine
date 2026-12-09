@@ -1,19 +1,6 @@
-//! Her machinery and her funnel as she sinks (the Godot game's FxPlanner._machinery,
-//! _funnel_going and its belches, with RoomOutlets and MachineryWater): steam up out of the
-//! skylights over a machinery room as the sea first reaches its floor, and harder as it drowns
-//! its machine, the funnel steaming then too; soot belched from her funnel as the plunge begins,
-//! as it is torn loose and as its top comes down near the sea; and a hiss of steam on the sea as
-//! it goes under; and a puff of steam out of a boiler front as the water puts its fire out
-//! (`furnaces::burning`). Never from a funnel that has fallen (the Godot game belches from where
-//! it stood). Once her hull has parted, each machinery room is read as the piece of her its
-//! middle lies on stands, and her funnel as the piece it stands on (FxPieces). Presentation
-//! state only: nothing it does reaches the sim (Unity's `MachineryPlanner`).
-//!
-//! **Client glue.** None of its own: hand `SinkingFx::new` a `MachineryPlanner::new(layout,
-//! schedule)`, boxed, as its machinery (`sinking_fx::MachineryCues`).
-//!
-//! Ported against Unity's: a funnel fitting is told apart from another by its name (Unity
-//! compared the objects).
+//! Her machinery and her funnel as she sinks: steam out of a machinery room's skylights as it
+//! floods, soot from her funnel as she plunges, steam where it meets the sea, a puff as a
+//! boiler's fire goes out. Presentation only; `SinkingFx::new` takes a boxed one.
 
 use crate::cover;
 use crate::furnace_fires::Fire;

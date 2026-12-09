@@ -1,27 +1,6 @@
-//! A deck the schedule collapses, drawn to break as it lands (Unity's `DeckWreck`, the Godot
-//! game's DeckWreck). Whole, it is a rim RIM wide round its edge — what stands on the walls
-//! under it — and, inside, three shards split on jagged lines. Once it starts to fall the rim
-//! is gone and the walls' tops show torn plank ends; as it lands the shards come apart: the
-//! after one lies flat on the floor, tipped up to starboard, the two forward ones lie tipped up
-//! onto it, with loose planks among them. Wherever it lands it lies within a plank of the floor
-//! beneath, inside the room under it and clear of its walls, so a body walking there treads on
-//! wreckage rather than through a deck (the rules have only the floor there now). Her decks
-//! are drawn without beams under them (`ship_drawing::platform`), so the Godot game's beams and
-//! the beam lying broken across the wreck are not; its fresh wood is a worn plank's paint
-//! (`ShipPaint::Tread`). In her ship space, in the sim's axes until `axes` turns each point.
-//!
-//! Unity's `StructureView` hung each piece and posed it; its pure part — where a falling deck
-//! is (`wrecked`) and the floor it lands on (`floor_beneath`) — is here beside it.
-//!
-//! **Client glue.** At load, for each deck `DrawnApart::collapses` names, make a `DeckWreck`
-//! of its platform. One that does not `breaks` is drawn whole (`draw_rim` draws the deck). One
-//! that does: build `draw_rim` as one node, `draw_shard(i)` for each of `outlines` as a node
-//! each, `draw_loose` as one, all under the deck's node, and `draw_torn` as a node hung on her
-//! (on the piece the deck's middle lies along). Each frame, with the share `fallen` (0…1) of
-//! the way down the collapse has come, set the deck's node to `wrecked(platform,
-//! floor_beneath(layout, platform), fallen)`; hide the rim and show the torn ends once it has
-//! started; set each shard's node to the identity lerped toward `rests[i]` by `apart(fallen)`;
-//! show the loose planks once it is down.
+//! A deck the schedule collapses, drawn to break as it lands: whole, a rim and three jagged
+//! shards; falling, torn plank ends on the walls; landed, the shards tipped together within a
+//! plank of the floor beneath, so a body there treads on wreckage. Her ship space, sim axes.
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
@@ -380,10 +359,8 @@ impl DeckWreck {
     }
 
     /// Where a shard (after, forward port, forward starboard) comes to rest in the falling
-    /// deck's frame: the after one in from the after wall flat on the floor, tipped up to
-    /// starboard; each forward one in from the forward wall and out from the other, tipped up
-    /// toward its outer side and its after edge ridden up over the after one, whose forward
-    /// edge stands at a reach.
+    /// deck's frame: the after one flat on the floor, tipped up to starboard; each forward one
+    /// tipped up outboard, ridden up over the after one, whose forward edge stands at a reach.
     fn rest(&mut self, index: usize, outline: &[Vec2], reach: f64) -> Transform3D {
         let mut low = outline[0];
         let mut high = outline[0];

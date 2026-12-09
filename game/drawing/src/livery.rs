@@ -1,12 +1,6 @@
-//! What she wears from outside (ADR 0038), worked out from her data once she is dressed: her
-//! type's scheme of paint (a White Star liner's black, gold line and buff funnels; a tug's red
-//! funnel; a barque's copper bottom), and where on her shell her livery lays its bands, rows of
-//! ports, name, draft marks and the rust run down from her hawse and scuppers. Heights are on
-//! her shell's paint as `hull_drawing` lays it out: `v` metres up her girth over her boot line
-//! (on her upright sides and her counter, her height over it), `u` metres along her (round her
-//! stern where it rounds in, as far round it: `HullShape::paint_u`); her flat stern's `u` from
-//! `TRANSOM_U`. The client turns it into Shoal's `Livery` on her shell's materials, and her
-//! paints' tints (`paints`). Drawing only: nothing here is read by the match.
+//! What she wears from outside (ADR 0038): her type's paint scheme and where her livery lays
+//! bands, ports, name, draft marks and rust, in her shell's paint space (`v` metres up from her
+//! boot line, `u` metres along her: `HullShape::paint_u`). Drawing only.
 
 use crate::hull_drawing::{BOOT_ABOVE, TRANSOM_U};
 use crate::hull_gear::HullGear;
@@ -26,10 +20,9 @@ pub struct Band {
     pub colour: Srgb,
 }
 
-/// A run of ports, or a row of scuppers, along her: their middles `v` up, `pitch` apart, the
-/// first half a pitch on from `from`, the last no further than `to`. `near`: drawn at every
-/// distance, where no model stands in for them near. `side`: on her starboard side only (1),
-/// her port side only (-1), or on both (0).
+/// A run of ports or scuppers: middles `v` up, `pitch` apart from half a pitch past `from` to
+/// `to`. `near`: drawn at every distance (no model stands in near). `side`: starboard only
+/// (1), port only (-1), or both (0).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Row {
     pub v: f32,
@@ -423,10 +416,9 @@ fn bow_name(
     })
 }
 
-/// Her name across her stern and her port under it, as high as fits it: across her flat stern
-/// (TRANSOM_U), or round her counter where it rounds in to her centreline, centred on her
-/// sternpost (`HullShape::stern_u`) and no further round it either side than its round runs,
-/// over its underside there (ADR 0041). None where her flat stern rounds in too narrow for it.
+/// Her name and her port across her stern, as high as fits: on her flat stern (TRANSOM_U) or
+/// round her counter, centred on her sternpost (`HullShape::stern_u`, ADR 0041). None where her
+/// stern is too narrow for it.
 fn stern_names(
     shape: &HullShape,
     scheme: &Scheme,
@@ -514,12 +506,9 @@ fn lived_in(kind: RoomKind) -> bool {
     )
 }
 
-/// Her ports on her black, as runs of evenly spaced ones: where her data has portholes in her
-/// side, each of their ports exactly where the kit's model of it stands (`house_trim::ports`),
-/// drawn only far off (the models stand in for them near), a run that matches on both her sides
-/// laid once for both; else a run along each height her lived-in rooms come to her side at,
-/// PORT_PITCH apart, drawn at every distance. Clear of her boot line and her black's top; the
-/// longest ROWS of them, in order up her and along her.
+/// Her ports on her black as runs: her data's portholes where their models stand, drawn only
+/// far off; else PORT_PITCH apart at each height her lived-in rooms meet her side. Clear of
+/// her boot line and her black's top; the longest ROWS, in order up and along her.
 fn port_rows(layout: &ShipLayout, shape: &HullShape, boot: f64, black: f64) -> Vec<Row> {
     let structure = layout.structure.as_deref().expect("a structure");
     let clear = |y: f64| y >= boot + PORT_CLEAR && y <= black - PORT_CLEAR;
@@ -591,10 +580,9 @@ fn run_row(run: &Run, boot: f64, side: i32) -> Row {
     }
 }
 
-/// A side's ports (height, along her) as runs of evenly spaced ones at a height, each port in
-/// one: a run takes the next port along where its pitch puts it (within RUN_SNAP), a lone port
-/// takes the next as its second, setting its pitch; a port standing on another's place is that
-/// one. A lone port's pitch is PORT_PITCH.
+/// A side's ports (height, along her) as evenly spaced runs: a run takes the next port within
+/// RUN_SNAP of its pitch, a lone port's second sets its pitch (else PORT_PITCH); a port on
+/// another's place is that one.
 fn runs_of(mut ports: Vec<(f64, f64)>) -> Vec<Run> {
     ports.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
     let apart = 2.0 * PORT_RADIUS as f64;

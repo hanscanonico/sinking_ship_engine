@@ -1,8 +1,6 @@
-//! The local seat's share of a correction online (D12; Unity's `CorrectionSmoother`, the Godot
-//! game's CorrectionSmoother): when the client's prediction of its body jumps — a shove it could
-//! not foresee — the body and the eyes over it are drawn where they were and close on the
-//! prediction at a steady pace, within the net rules' correction_time. Presentation only: the
-//! sim and the prediction are never held back or nudged.
+//! The local seat's share of a correction online: when the prediction of its body jumps, the
+//! body and eyes are drawn where they were and close on it at a steady pace within the net
+//! rules' correction_time. Presentation only: the sim and the prediction are never nudged.
 
 use sim::vec3::Vec3;
 

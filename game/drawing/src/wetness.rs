@@ -1,26 +1,6 @@
-//! How wet her plating and her open decks are (Unity's `HullWetness`, `DeckWetness`, `WetHull`
-//! and `WetDecks`; the Godot game's DeckWetness).
-//!
-//! - **Her plating** (`HullWetness`): the dark band a hull afloat shows just over where the sea
-//!   meets her. Each side of her drawn shell is a grid of patches, COLUMN along her by ROW up her
-//!   side, keel to sheer; a patch the sea stands within REACH of is wet, and dries over
-//!   DRY_SECONDS once the sea has drawn down off it, so the band follows her draft, her heel and
-//!   her trim.
-//! - **Her open decks** (`DeckWetness`): a patch the sea comes within reach of — its lap, its
-//!   wash, a lurch dipping a deck's edge under — is soaked, and dries over its DRY_SECONDS once
-//!   the sea has drawn back off it. A deck in her rooms is not tracked.
-//!
-//! Both are read off the schedule's pose by the match's ticks, a share of her a tick, so a replay
-//! and a live match soak alike; once her hull has parted, each patch as the piece of her it is on
-//! stands (Unity's `FxPieces.At`, C4's: `piece_pose` here). Presentation only.
-//!
-//! **Client glue** (Unity's WetHull and WetDecks were HDRP decals): each tick `step(tick)`; every
-//! `hull::ROUND` ticks, for each side or deck whose `changed` is set, clear it and write its
-//! picture (`hull_pixels`/`deck_pixels`, alpha bytes of WET's or SOAKED's colour) into a texture;
-//! draw it as a decal over her weathered faces (or, lacking decals in Shoal, as a wetness mask
-//! her paint reads: darken toward the colour by alpha and raise smoothness to the decal's), on
-//! each piece over the stretch `stretch` gives, hidden while the picture is all dry. `clear` on a
-//! seek.
+//! How wet her plating and open decks are: a dark band over her waterline that follows her draft,
+//! heel and trim, and soaked deck patches, each drying over `DRY_SECONDS`. Read off the
+//! schedule's pose by tick, so a replay and a live match soak alike. Presentation only.
 
 use crate::hull_shape::HullShape;
 use glam::Vec2 as GVec2;

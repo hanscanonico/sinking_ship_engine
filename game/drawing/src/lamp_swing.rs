@@ -1,30 +1,12 @@
-//! How her rooms' hanging lamps swing (Unity's `LampSwing`; the Godot game's ShipLamp swing): a
-//! damped pendulum pulled toward the world's down as she stands, so a steady list leaves it
-//! plumb and a lurch, a turn or her plunge sets it rocking. Every lamp of one piece of her hangs
-//! from the same frame and starts at rest, so all of them swing as one: one pendulum a piece,
-//! whose hang each lamp is turned by (`ShipLamps::swing`). It rests, and nothing is turned, once
-//! it hangs still and she stops turning. A globe hangs in a gallery screwed to her deckhead, so
-//! it is drawn tilted off her deckhead's square by no more than MOST_TILT however far she lists.
-//! Presentation only, from the poses as drawn.
-//!
-//! It is stepped in fixed steps (STEP), the time left over carried to the next call, so a
-//! frame of 1/30 s swings it as four of 1/120 s do. What pulls it may be the world's down alone
-//! (`step`) or the pull a thing aboard feels where it hangs (`step_felt`, `her_motion`): the
-//! world's gravity less her own acceleration there, so a roll speeding up or a lurch swings it
-//! as hard as it shoves its deckhead.
-//!
-//! A lamp hung on a cord or a stem (`on_cord`) swings as a pendulum of its length does: STIFFNESS
-//! is a pendulum's of some 0.38 m.
-//!
-//! **Client glue.** The client swings each of her hanging lamps near the eye on its own
-//! (`lamp_hang`, the client's `swinging`), stepped one STEP of the match's clock at a time
-//! under what is felt where it hangs; `ShipLamps::swing` keeps Unity's one pendulum for her
-//! whole ship.
+//! How her rooms' hanging lamps swing: a damped pendulum pulled toward the down felt where it
+//! hangs (`her_motion`), so a steady list leaves it plumb and a lurch sets it rocking. Stepped
+//! in fixed STEPs, the rest carried over, so the frame rate does not change the swing.
 
 use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
-/// How hard the hang pulls back toward plumb, and how fast a swing dies, per second.
+/// How hard the hang pulls back toward plumb (a pendulum of some 0.38 m), and how fast a swing
+/// dies, per second.
 pub(crate) const STIFFNESS: f32 = 26.0;
 pub const DAMPING: f32 = 1.4;
 

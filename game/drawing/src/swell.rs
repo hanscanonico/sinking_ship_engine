@@ -1,24 +1,6 @@
-//! The drawn sea's face on the CPU: the sum of the waves of the ocean's first cascade
-//! (`shoal_render::OceanSettings::waves`), copied in by the client, so what floats on it rides
-//! the waves as they are drawn. Engine-free: the client turns the renderer's waves into
-//! `Wave`s; nothing here reaches the sim.
-//!
-//! The ocean sums three cascades of waves by FFT on the GPU (ADR 0033). The first, every wave
-//! longer than about 6 m, is a few hundred plane waves at most, and these are they: here and on
-//! the GPU the same waves, so the two agree on them to float rounding (and the half floats the
-//! GPU keeps them in, a millimetre or so). The two shorter cascades, the chop and the ripples,
-//! are not summed here: the face found misses them by about 4.7 cm rms by default
-//! (`shoal_render::ocean_spectrum::Spectrum::unshared_rms`), waves shorter than most pieces
-//! that float on them.
-//!
-//! A choppy wave moves the surface sideways as well as up (as a Gerstner wave does), so the
-//! face over a world point is the one whose resting point was shifted onto it: found here by
-//! `SHIFTS` rounds of taking the shift back off (the shift is under the wave's own length, so a
-//! round or two lands it within millimetres), each round by the `SHIFT_WAVES` largest waves
-//! (the rest shift it a centimetre or two, a few millimetres of height). The shader reads each
-//! cascade at the mip as wide as the grid's cell round the eye and fades them all far off;
-//! `Swell::shares` gives the same shares for a point seen from an eye, so a piece far from the
-//! eye rides only the waves drawn there.
+//! The drawn sea's face on the CPU, from the ocean's first cascade (ADR 0033), the same waves
+//! the GPU sums, so what floats rides them as drawn; the shorter cascades are left out (about
+//! 4.7 cm rms). Choppy waves shift the surface sideways, taken back off in `SHIFTS` rounds.
 
 use glam::Vec2;
 
@@ -82,10 +64,9 @@ impl Swell {
         }
     }
 
-    /// The share each wave is drawn at round a point so far from the eye: the shader's fade
-    /// with distance times what its mip leaves of the wave there (about a box as wide as the
-    /// grid's cell, which keeps `sin(πx)/(πx)` of a wave `1/x` cells long and nothing of one
-    /// shorter than a cell). Whole with no eye.
+    /// The share each wave is drawn at so far from the eye: the shader's fade times what its mip
+    /// leaves (a box a grid cell wide keeps `sin(πx)/(πx)` of a wave `1/x` cells long). Whole
+    /// with no eye.
     pub fn shares(&self, distance: Option<f32>) -> [f32; MAX_WAVES] {
         let mut shares = [1.0; MAX_WAVES];
         let Some(distance) = distance else {
@@ -153,9 +134,8 @@ fn box_filter(x: f32) -> f32 {
     sin_cos(p).0 / p
 }
 
-/// The sine and cosine of `x`, to about 1e-7 past the rounding of `x` itself: the angle taken
-/// to within π/4 of a quarter turn in double precision, then a short series. Several times
-/// quicker than `f32::sin_cos`, which counts here: every piece afloat sums every wave at four
+/// The sine and cosine of `x` to about 1e-7: reduced in f64, then a short series. Several times
+/// quicker than `f32::sin_cos`, which counts: every piece afloat sums every wave at four
 /// corners, twice a frame.
 fn sin_cos(x: f32) -> (f32, f32) {
     let q = (x as f64 * std::f64::consts::FRAC_2_PI).round();

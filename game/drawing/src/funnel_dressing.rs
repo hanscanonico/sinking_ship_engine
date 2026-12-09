@@ -1,12 +1,6 @@
-//! What a funnel of hers carries, drawn into the mesh of her standing part so it falls with her
-//! (StructureView) (Unity's `FunnelDressing`): a black rim proud of her top; up her fore face
-//! the steam pipe to her whistle, WHISTLE_AT of her standing height up; up her after face the
-//! waste steam pipe to its mouth WASTE_RISE over her top; and a clamp holding each pipe every
-//! CLAMP_SPACING — the Godot game's DeckWorks.funnel. A funnel of BIG_FROM round or more takes
-//! them all twice the size. Drawn only (D6).
-//!
-//! The client calls `dress` for each funnel of her standing part (C# `StructureView`), into
-//! that part's builder.
+//! What a funnel carries, drawn into her standing part's mesh so it falls with her: a rim,
+//! the whistle's steam pipe up her fore face, the waste steam pipe up her after face, clamps.
+//! A funnel of BIG_FROM round or more takes them twice the size. Drawn only.
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;

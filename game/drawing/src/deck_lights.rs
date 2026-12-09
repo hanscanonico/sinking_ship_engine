@@ -1,23 +1,6 @@
-//! The lights on her open decks (Unity's `DeckLights`; the Godot game's DeckLights), where
-//! `deck_light_places` puts them: a door's lamp in the caged well-glass fitting
-//! (`lamp_fittings::hang`), the sidelights and the stern light lanterns of plain boxes — a
-//! screen board in its light's colour, a dark body and cap, a pane of coloured glass. Each is a
-//! light of its own in physical units, lighting the open air and nothing inside her: a door's
-//! lamp a filament's lumens at its colour, a lantern's what comes through its coloured glass;
-//! and its glass is as bright as its lamp, in nits. Each burns as the pose has the cell behind
-//! it lit — on her generator, dim on her emergency power, out on nothing, flickering a moment as
-//! its power drops (`ship_lamps::glow`) — and goes out once that cell's water, or the sea,
-//! reaches its glass.
-//!
-//! **Client glue.** At load, `DeckLights::new(deck_light_places::all(..))`: for each light a
-//! Shoal `LocalLight` at `glass` on `LAYER_OPEN_AIR`, no shadow, range `range(kind)`, radius
-//! `radius(kind)`; a door's a point coloured `kelvin(ship_lamps::KELVIN)`, a lantern's a spot
-//! along `facing` (outer half-angle `arc(kind)/2`, inner 0.9 of it) coloured `colour_of(kind)`.
-//! A door's fitting is `lamp_fittings::hang` of `door_hung`; a lantern's boxes are `lantern`
-//! (unit cubes, each painted its finish, tinted where it says, on `LAYER_OPEN_AIR`). Each tick,
-//! `show(pose, Some(seconds))`; then each light on as `on(i)` at
-//! `lumens_to_candela(lumens(i))` (a spot: Unity's lumen spot is HDRP's, candela = lumens/4π),
-//! and its glowing part's emission `colour_of(kind) × glow_nits(i)`.
+//! The lights on her open decks where `deck_light_places` puts them: a door's caged lamp, and
+//! sidelights and a stern light as lanterns of plain boxes, lighting the open air only. Each
+//! burns as its cell is lit (`ship_lamps::glow`) and goes out once water reaches its glass.
 
 use crate::deck_light_places::{self, Kind, Light, LANTERN, LANTERN_CAP, LANTERN_GLASS};
 use crate::lamp_places::{self, Hung};
@@ -125,7 +108,7 @@ pub fn door_hung(placed: &Light) -> Hung {
 }
 
 /// The power a light burns on under a pose: its cell's at the point it is wired from, and none
-/// once that cell's water stands at its glass — nor once the sea does (#234).
+/// once that cell's water stands at its glass — nor once the sea does.
 pub fn power_of(light: &Light, pose: &ShipPose) -> Power {
     let cell = pose.cell_at(light.behind);
     let glass = pose.world_height(light.glass);

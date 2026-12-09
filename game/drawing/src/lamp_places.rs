@@ -1,12 +1,6 @@
-//! Where a room's lamp hangs and on what, from her layout alone (Unity's `LampPlaces`): under
-//! the deckhead over the room's middle where there is one within reach — an opal globe in a
-//! brass gallery where people live, a caged well-glass fitting everywhere else —, else the
-//! caged fitting on the nearest of the room's walls, else under whatever deckhead there is,
-//! however high. A room with none of them keeps its light where it always was, with no fitting
-//! to show for it. The fitting's sizes are its model's (tools/models/lamps.py). Ship space, the
-//! sim's axes, in the sim's doubles: what is placed here is held to the C# to the bit.
-//!
-//! **Client glue.** None: `ship_lamps::plan` reads it, and `lamp_fittings` hangs each fitting.
+//! Where a room's lamp hangs and on what, from her layout alone: under the deckhead over its
+//! middle (a globe where people live, a caged fitting elsewhere), else on its nearest wall. Ship
+//! space, the sim's doubles: what is placed here is held to the C# to the bit.
 
 use crate::room_kind::RoomKind;
 use crate::ship_drawing::DECK_THICKNESS;
@@ -122,12 +116,9 @@ const WITHIN: [(f64, f64); 17] = [
     (-0.45, -0.45),
 ];
 
-/// A great room — a dining saloon, a public room, a saloon, a landing, an engine room or a
-/// stokehold (`great`) — is lit as a cabin is: each of its lamps an electrolier of as many
-/// bulbs as give the floor of its square LIGHTING lumens to the square metre, and reaching
-/// MARGIN times as far as the far corner of its square. A lamp hung higher than
-/// `ship_lamps::HEIGHT` carries as many more again as the square of how much higher it is.
-/// Never more than MOST_BULBS, nor further than REACH_MOST.
+/// A great room's lamps are electroliers of as many bulbs as give its square LIGHTING lumens a
+/// square metre, reaching MARGIN times its far corner, more if hung over `ship_lamps::HEIGHT`
+/// (by the square of how much higher); never more than MOST_BULBS, nor further than REACH_MOST.
 pub const LIGHTING: f64 = 90.0;
 pub const MOST_BULBS: i32 = 16;
 pub(crate) const MARGIN: f64 = 1.4;
@@ -193,10 +184,8 @@ pub fn along(length: f64) -> i32 {
     i32::max(1, (length / SPACING).ceil() as i32)
 }
 
-/// Every lamp of a room: the one of `of` where it needs only one; else one over the middle of
-/// each square of a grid laid over it, under the deckhead there wherever one is within reach,
-/// else under however high a deckhead it has — none where it is open to the sky —, or the one
-/// of `of` where no square has a deckhead at all.
+/// Every lamp of a room: the one of `of` where one is enough; else one over each square of a
+/// grid laid over it, under its deckhead there, or the one of `of` where no square has one.
 pub fn all(
     layout: &ShipLayout,
     room: &ShipRoom,
@@ -310,10 +299,9 @@ fn under(middle: Vec2, deckhead: f64, globe: bool) -> Hung {
     Hung::new(mount + (Vec3::DOWN * drop), mount, Vec3::DOWN, globe, true)
 }
 
-/// A layout's platforms and box blockers indexed over her plane (SpatialIndex), so that
-/// `deckhead` and `wall` look only at those near a point and not at every one she has: each
-/// handed back in the order a scan of every one meets them, so each answers as that scan does,
-/// to the bit. Made for one layout.
+/// A layout's platforms and box blockers indexed over her plane, so `deckhead` and `wall` look
+/// only near a point; each handed back in the order a full scan meets them, so the answer is the
+/// scan's to the bit. Made for one layout.
 pub struct Overhead {
     platforms: SpatialIndex,
     blockers: SpatialIndex,

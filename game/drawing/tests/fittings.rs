@@ -1,7 +1,5 @@
-//! Her fittings placed from her layout (Unity's FittingsTests, FurnitureTests, MachineryTests,
-//! as far as they read no model's corners). Unity's digests were taken in its mirrored axes
-//! with the models' triangles counted, so they cannot match here; the structural facts they
-//! guarded are asserted instead.
+//! Her fittings placed from her layout. Unity's digests were taken in its mirrored axes with the
+//! models' triangles counted, so they cannot match here; their structural facts are asserted.
 
 mod common;
 

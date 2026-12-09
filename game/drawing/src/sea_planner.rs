@@ -1,15 +1,6 @@
-//! What the sea does round her as she sinks, step by step, as cues (Unity's `SeaPlanner`): a
-//! splash where someone goes into it; bubbles over an open deck as the sea reaches its middle;
-//! and where the sea crosses a deck out in the open air, white water along the line (Wash),
-//! climbing as she settles, and spray bursting where that line meets the deck's edge, the
-//! harder the faster the sea climbs; a lurch slapping sheets of it up her low side; in the
-//! plunge, the sea breaking over her sides, boiling up astern, and boiling where she went down.
-//! Once her hull has parted, each on the piece of her it lies on and read as that piece stands
-//! (`fx_pieces`): a deck across a cut is two stretches, each crossed by the sea as its own piece
-//! has it, and its torn end an edge the sea throws spray off. The Godot game's FxPlanner (its
-//! splashes and floods) and FxWaterlines. Presentation state only.
-//!
-//! **Client glue.** None of its own: `SinkingFx::step` runs it and the client plays its cues.
+//! What the sea does round her as she sinks, as cues: splashes, bubbles over drowned decks,
+//! white water and spray where the sea crosses an open deck, lurch sheets, the plunge's breaking
+//! and boiling; once she parts, per piece (`fx_pieces`). `SinkingFx::step` runs it.
 
 use crate::cover::covered;
 use crate::fx_cue::{FxCue, Piece, What};
@@ -47,10 +38,9 @@ pub(crate) const SPLASH_FALL: f64 = 6.0;
 pub const SPLASH_LEAST: f64 = 0.35;
 /// Seconds of bubbles over a deck that has just gone under.
 pub(crate) const BUBBLES_SECONDS: f64 = 5.0;
-/// The plunge: everything the sea does is `PLUNGE_BOOST` harder; it breaks over her sides from
-/// `SWALLOW` under a deck's edge to `SWALLOW` over it, every `SWALLOW_TICKS`, `PLUNGE_RISE`
-/// high, leaning `PLUNGE_LEAN` back over her; a lurch slaps it `LURCH_RISE` up her low side.
-/// Sheets of it run her length `LURCH_SPACING` apart, `SHEET_CLEAR` outside her shell.
+/// The plunge: the sea is `PLUNGE_BOOST` harder and breaks over her sides within `SWALLOW` of a
+/// deck's edge, every `SWALLOW_TICKS`; a lurch slaps it `LURCH_RISE` up her low side, in sheets
+/// `LURCH_SPACING` apart, `SHEET_CLEAR` outside her shell.
 pub(crate) const PLUNGE_BOOST: f64 = 1.6;
 pub(crate) const SWALLOW: f64 = 0.8;
 pub(crate) const SWALLOW_TICKS: i32 = 24;

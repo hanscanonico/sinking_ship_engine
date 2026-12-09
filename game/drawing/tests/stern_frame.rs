@@ -11,10 +11,8 @@ use drawing::paint::ShipPaint;
 use drawing::ship_drawing;
 use drawing::stern_gear::SternGear;
 
-/// Her rudder is a blade, not a box (ADR 0041): streamlined across, thickest a third of its
-/// chord aft of its round fore edge and thin at its after edge; and over her screw's aperture
-/// her stern frame closes up into her bottom from the rudder's stock to her sternpost, so the
-/// rudder hangs on her and not off her past an open slot under her counter.
+/// Her rudder is a streamlined blade, not a box (ADR 0041), and over her screw's aperture her
+/// stern frame closes up into her bottom, so the rudder hangs on her, not past an open slot.
 #[test]
 fn her_rudder_is_a_blade_hung_under_her_counter() {
     for name in ["titanic", "steamer"] {
@@ -67,10 +65,8 @@ fn her_rudder_is_a_blade_hung_under_her_counter() {
     }
 }
 
-/// Her rudder and its stern frame are painted by height as her shell is (ADR 0043): her bottom's
-/// paint under her boot line, her topsides' over it, so the Titanic's rudder shows no red over
-/// the sea under her counter; laid out on her paint up from her boot line and far along from
-/// her shell's, so her livery's bands run onto it and nothing laid along her shell does.
+/// Her rudder and stern frame are painted by height as her shell is (ADR 0043): no red over
+/// the sea on the Titanic's, her livery's bands running onto it but nothing laid along her.
 #[test]
 fn her_rudder_is_painted_by_height() {
     for name in ["titanic", "steamer", "freighter"] {
@@ -120,10 +116,8 @@ fn her_rudder_is_painted_by_height() {
     }
 }
 
-/// Her rudder and her screw hang on a stern frame, not on nothing (#166): along her centreline,
-/// from the rudder's fore edge forward to where her run comes down to the rudder's foot, her
-/// bottom's paint runs unbroken low under her — her sole piece under the screw, her deadwood up
-/// into her bottom —, so lifted out of the sea they are hers.
+/// Her rudder and screw hang on a stern frame, not on nothing: along her centreline her
+/// bottom's paint runs unbroken from the rudder's fore edge forward to where her run comes down.
 #[test]
 fn her_rudder_hangs_on_a_frame_down_to_her_keel() {
     for name in ["steamer", "trawler", "tug", "barque"] {
@@ -169,9 +163,8 @@ fn her_rudder_hangs_on_a_frame_down_to_her_keel() {
 }
 
 /// A steamer turns a screw and a barque under sail none; her anchors hang either side of her
-/// bow over her waterline, where her last section leaves room for a hawse (the steamer's and
-/// the barque's; the Titanic's last of 419 sections is her stem, too fine for one, as in
-/// Unity's rule).
+/// bow over her waterline where a section leaves room for a hawse (the Titanic's stem is too
+/// fine at her last section, so her count is not held).
 #[test]
 fn her_screw_and_her_anchors_are_dressed() {
     for (name, screwed) in [("steamer", true), ("barque", false), ("titanic", true)] {

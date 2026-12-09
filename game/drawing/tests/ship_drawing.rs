@@ -1,11 +1,5 @@
-//! The meshes a ship is drawn with (ShipDrawing), held to her data (Unity's
-//! `ShipDrawingTests`): nothing of her is drawn outside the box her layout and her sections
-//! span, and her axes are the sim's on the way (axes).
-//!
-//! Not ported: `TheSunsNearCascadesTakeInARoom` reads Unity's HDRP volume asset (the client's
-//! lighting now). `TheWallOverADoorIsAWallNotGear` found her doorways with C2's
-//! `DoorFittings.Doorways`; here the walls over her doorways are found as what they are — boxes
-//! hanging from a deck over a walkable floor, a doorway's height over it.
+//! The meshes a ship is drawn with (ShipDrawing), held to her data: nothing of her is drawn
+//! outside the box her layout and sections span, and her axes are the sim's on the way.
 
 mod common;
 
@@ -133,10 +127,9 @@ fn walls_under<'a>(layout: &'a ShipLayout, rim: &ShipBlocker) -> Vec<&'a ShipBlo
         .collect()
 }
 
-/// The wall over a doorway hangs from the deck over it: it is a wall, in the house's white and
-/// lined as its room is, never her dark steel of gear on a deck (#223), while a hatch on a
-/// deck still is. A wall over a doorway is found as a box hanging from a deck (one rests on
-/// it), its foot a doorway's height over a deck under it.
+/// The wall over a doorway, a box hanging from a deck with its foot a doorway's height over the
+/// deck under it, is a wall (the house's white, lined as its room), never her dark steel of gear
+/// on a deck, while a hatch on a deck still is.
 #[test]
 fn the_wall_over_a_door_is_a_wall_not_gear() {
     for ship in ["steamer", "ferry", "titanic"] {
@@ -183,10 +176,9 @@ fn the_wall_over_a_door_is_a_wall_not_gear() {
     }
 }
 
-/// The rim over the Titanic's deckhouse forward of her second funnel (a 0.2 m slab at 10.8 m
-/// on walls up to 11 m, flush with their faces) stands proud of them, so it no longer fights
-/// them for their plane in teeth along her roof edge (#188); a hatch on a deck and a wall are
-/// no rims.
+/// The rim over the Titanic's deckhouse forward of her second funnel (a 0.2 m slab at 10.8 m on
+/// walls up to 11 m, flush with their faces) stands proud of them, so it doesn't fight them for
+/// their plane; a hatch on a deck and a wall are no rims.
 #[test]
 fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
     let titanic = common::ship("titanic");
@@ -231,7 +223,7 @@ fn a_roofs_rim_stands_proud_of_the_walls_under_it() {
 }
 
 /// A roof's rim stands over the tops of the walls under it, which rise to its own: in one
-/// plane, their white fought its steel in ragged patches over a deckhouse's roof (#219).
+/// plane, their white fought its steel in ragged patches over a deckhouse's roof.
 #[test]
 fn a_roofs_rim_stands_over_the_tops_of_its_walls() {
     for ship in ["trawler", "tug", "barque", "ferry"] {
@@ -273,10 +265,9 @@ fn a_roofs_rim_stands_over_the_tops_of_its_walls() {
     }
 }
 
-/// A doorway's head within a deckhouse's roof, rising to its top: both rims, both their tops
-/// stood proud in one plane, and the head's white fought the roof's planks in a torn patch
-/// over the barque's charthouse door (#282). Over every head, one face looks up within a hand
-/// of its top: the roof's.
+/// A doorway's head within a deckhouse's roof, rising to its top: both are rims, and over every
+/// head one face looks up within a hand of its top, the roof's, so the two don't fight in one
+/// plane (the barque's charthouse door).
 #[test]
 fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
     for ship in ["barque", "trawler", "tug"] {
@@ -310,10 +301,9 @@ fn a_doorways_head_under_a_roof_leaves_its_top_to_the_roof() {
     }
 }
 
-/// The lip a roof's rim overhangs its walls by is drawn as what it looks down into, as the
-/// Titanic's aft deckhouse's, a tenth of a metre past its aft wall, in the open air: drawn as
-/// one face with the rest of its underside, whose middle is in the house, it was on the
-/// indoor layer and a black stripe under the rim (#219). Her rims alone are drawn.
+/// The lip a roof's rim overhangs its walls by is drawn as what it looks down into: the
+/// Titanic's aft deckhouse's, a tenth of a metre past its aft wall, in the open air, not a black
+/// stripe on the indoor layer. Her rims alone are drawn.
 #[test]
 fn a_roofs_lip_looks_down_into_the_open_air() {
     let layout = common::ship("titanic");
@@ -457,11 +447,9 @@ fn the_steamer_is_drawn_within_her_data() {
     assert!(!indoor.is_empty(), "the faces that look into her cells");
 }
 
-/// A roof that is a blocker with no deck on it — the freighter's officers' cabins' — is drawn
-/// its whole thickness, its top out of doors: drawn BLOCKER_SHORT short as if a deck stood on
-/// it, it was a sliver four centimetres thick that the sun's shadow leaked round onto the tops
-/// of the walls under it (#182), and its top, inside her cell's box, was on the indoor layer,
-/// black from above in the sky's light (#176).
+/// A roof that is a blocker with no deck on it (the freighter's officers' cabins') is drawn its
+/// whole thickness, its top out of doors: not a 4 cm sliver leaking the sun's shadow onto the
+/// walls under it, nor black from above on the indoor layer.
 #[test]
 fn a_roof_with_no_deck_on_it_is_whole_and_its_top_out_of_doors() {
     let layout = common::ship("freighter");

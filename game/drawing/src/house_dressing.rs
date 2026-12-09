@@ -1,28 +1,6 @@
-//! What a 1912 deckhouse wears on her open decks beyond its trim (ADR 0043): the busy boat deck
-//! of a liner, from her data's walls alone. On a casing's face the open air sees (`house_trim`'s
-//! faces with no room behind: a Titanic's boat-deck houses), a teak door at each end and along a
-//! long face, a row of windows WINDOW_PITCH apart (`house_trim`'s), and fire buckets beside a
-//! long end's door; on one too low over its deck for windows (a casing standing up through a
-//! raised roof), a row of round ports; on every house's face, a deck lamp on its wall over a
-//! head's height, and on a passenger ship's (BENCHED) face along her length with deck enough
-//! before it, teak benches with a clear way left past them; on a casing's roof, skylights down
-//! its middle, mushroom vents at its corners and cowl vents at its ends, clear of her funnels
-//! and of what else stands on it. Each stands on the deck before its face (`Dressing::floor`):
-//! the one its wall stands on, or a raised roof's round it. Nothing is set where anything of her
-//! data stands before it (a box, a boat, a stair, a rail, a ladder, an opening of hers, a door's
-//! leaf), nor where no deck of hers lies before it.
-//!
-//! The pieces are the kit's: `window_frame` and `porthole_outer` (their panes the dark of a
-//! room, Finish::Curtained, a window's with a blind drawn part way down behind it, a quad of
-//! Finish::Blind), `wood_leaf` shut in the doors' frame (`wood_frame_bar`, `wood_frame_block`,
-//! `wood_sill`), `bulkhead_light` (its glass and bulb Finish::DeckLamp), `deck_bench`,
-//! `fire_buckets`, `skylight_bay` and `skylight_end`, `mushroom_vent`, `cowl_vent`. The panes,
-//! blinds and lamps glow as her lit ports do at night (the client writes their glow,
-//! `paints::ports_lit`).
-//!
-//! Drawn only: the sim reads none of it, and nothing here is in the way of a body: no bench but
-//! with CLEAR_WAY left before it, nothing on her rails (her lifebuoys there are the match's), and
-//! a roof the open air sees is one nobody stands on (`house_trim::is_roof`).
+//! What a 1912 deckhouse wears on her open decks beyond its trim (ADR 0043): doors, windows,
+//! fire buckets or round ports on a casing's open faces; lamps and benches on every house's
+//! face; skylights and vents on a casing's roof. Nothing where her data stands before it.
 
 use crate::axes;
 use crate::boat_fittings;
@@ -185,10 +163,9 @@ pub fn dressed(layout: &ShipLayout, wall: &ShipBlocker) -> bool {
     wall.name.is_empty() && !boat_fittings::is_boat(layout, wall)
 }
 
-/// How one face of a house is dressed (`Dressing`), its port lights and windows given
-/// (`house_trim::ports_in` with `house_trim::windows`), clear of what stands before it and of
-/// the leaves given (each with the height it lies at). A casing's face has doors, windows and
-/// fire buckets as well as lamps and benches; a house's with a room behind has her data's.
+/// How one face of a house is dressed, its port lights and windows given, clear of what stands
+/// before it and of the leaves given (each with its height). A casing's face has doors, windows
+/// and fire buckets as well as lamps and benches; a house's with a room behind has her data's.
 pub fn dressing(
     layout: &ShipLayout,
     face: &Face,

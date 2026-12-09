@@ -1,15 +1,6 @@
-//! The water running off the lens once the eye comes up out of it (Unity's `LensDrops`; the
-//! Godot game's LensDrops): for a moment after it surfaces, a dozen drops and their short
-//! streaks slide down the view, each bending what is behind it, and dry off over
-//! `DRY_SECONDS`. Nothing is drawn under the water, nor once the lens is dry. It is told which
-//! eye is shown and whether that eye is under, frame by frame, and nothing else. Only that same
-//! eye coming up wets the lens: a cut to another seat or camera finds it dry.
-//!
-//! **Client glue.** Each frame call `show_eye` with the eye shown (a seat, or a camera's own
-//! number) and whether it is under the water (`EyeWater`'s or the sea's), then `dry` with the
-//! frame's real seconds (unscaled). While `wet()`, run the full-screen lens-drops pass before the
-//! post effects with `_Wet = shown()` and `_Since = since()` (Unity's
-//! Resources/LensDrops.shader, to be ported to WGSL); skip it otherwise.
+//! Drops running down the lens for a moment after the eye surfaces, drying over `DRY_SECONDS`.
+//! Only the same eye coming up wets it: a cut to another seat or camera finds it dry. The
+//! client runs its full-screen pass while `wet()`, with `shown()` and `since()`.
 
 /// How many seconds after surfacing the last of the water is gone off the lens.
 pub const DRY_SECONDS: f32 = 2.5;

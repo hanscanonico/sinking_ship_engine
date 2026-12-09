@@ -1,19 +1,6 @@
-//! The sea kept off her open decks while they stand clear of it (#234, Unity's `DeckLids`): the
-//! drawn sea's waves reach higher than a low ship's freeboard — the tug's is 0.7 m —, and
-//! nothing over an open deck kept the sea off it, so on a deck the sim has dry the sea's
-//! foaming face was drawn across her planks round people's feet. Each open deck of hers — a
-//! platform no room covers — is laid in tiles at most TILE across, each a lid a hair over the
-//! deck's planks facing up, shown only while all its corners stand CLEAR of the sea's mean
-//! face where her node now stands: once the sea comes over that part of her deck, it is the
-//! sea's and drawn there. Facing up and lying on the planks, a lid hides the sea only where
-//! the deck itself is seen, never beside her. Drawn only, from her data and her pose; nothing
-//! of the match reads it.
-//!
-//! The pure part: the tiles (`tiles`), the one square every lid is drawn with (`square`) and
-//! whether a lid shows (`shown`). The client glue draws one `square` per tile, set over the
-//! tile and stretched to it (`placed`), with only `LAYER_NO_SEA` (it holds the sea off and
-//! casts no shadow; ADR 0004), and each frame shows those whose tile's corners, through her
-//! node's transform, `shown` says are clear.
+//! The sea kept off her open decks while they stand clear of it, as the drawn waves top a low
+//! freeboard: each open deck is tiled in lids a hair over its planks, on `LAYER_NO_SEA` alone
+//! (ADR 0004), each shown while its corners stand CLEAR of the sea's mean face.
 
 use crate::axes;
 use crate::waist_lids;

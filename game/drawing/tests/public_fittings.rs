@@ -1,7 +1,5 @@
-//! A liner's dining saloons, public rooms and landings (PublicFittings), held to her data
-//! (Unity's PublicFittingsTests): the Titanic's rooms each dressed in the manner the Godot game
-//! dresses them (what stands off a wall is held over the fleet in `wall_dresser`). Her lamps are
-//! C3's (LampPlaces), as `dress` hangs them.
+//! A liner's dining saloons, public rooms and landings (PublicFittings), held to her data: the
+//! Titanic's rooms each dressed as the Godot game dresses them.
 
 mod common;
 

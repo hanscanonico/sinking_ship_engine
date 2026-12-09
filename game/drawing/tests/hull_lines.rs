@@ -1,8 +1,5 @@
-//! Every ship drawn with a ship's lines (Unity's `HullLinesTests`): where her stern stands
-//! square, a counter rising out of the sea to a taffrail (HullShape.Counter); a ship under
-//! sail's stem sweeping forward up from her forefoot and her waist bulwarked too
-//! (HullShape.Sail); and all of it inside her data's shell but that bulwark, her decks and
-//! rails within it.
+//! Every ship drawn with a ship's lines: a counter where her stern stands square, a sweeping
+//! stem and bulwarked waist under sail, all inside her data's shell but that bulwark.
 
 mod common;
 
@@ -169,11 +166,9 @@ fn top(shape: &HullShape, station: usize) -> f64 {
     line[line.len() - 1].y
 }
 
-/// The Titanic's counter closes round in plan onto her sternpost (ADR 0041): her data rounds
-/// her stern in under her poop but its last section stood 3.7 m broad and flat across, a box.
-/// Her breadth at her sheer runs from nothing at her end out to her data's last section's,
-/// steepest at her end, and on out as her data has it; a stern her data keeps square (the
-/// freighter's, the small Titanic's) is left square.
+/// The Titanic's counter closes round in plan onto her sternpost (ADR 0041), her breadth from
+/// nothing at her end out to her data's last section's, steepest at her end; a stern her data
+/// keeps square (the freighter's, the small Titanic's) is left square.
 #[test]
 fn the_titanics_counter_closes_round_in_plan() {
     let widest = |shape: &HullShape, station: usize| {

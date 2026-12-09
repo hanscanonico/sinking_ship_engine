@@ -1,11 +1,6 @@
-//! What of her body one worker draws at a time (Unity's `BodyRun`, `ShipDrawing::body`): a
-//! run of her decks; the beams under a run of her rooms' deckheads, or their cornices; her
-//! stairs; a run of her blockers; her ladders, a stretch of her shell's lofts, or her stern
-//! and her deck plating — each in Body's order, so the runs of a large ship shared out between
-//! workers, each drawn into builders of its own and appended in turn, are the faces one
-//! builder draws, in the same order, to the bit (Bodywork). Most of a Titanic's load was her
-//! body drawn on one worker (#312), and then on a dozen in runs, one of them as dear as a few
-//! others together.
+//! What of her body one worker draws at a time: a run of her decks, rooms' beams or cornices,
+//! stairs, blockers, ladders, shell lofts or stern, each in Body's order, so runs drawn on
+//! several workers and appended in turn give the faces one builder draws, to the bit.
 
 use crate::mesh_builder;
 use crate::ship_drawing;
@@ -60,12 +55,12 @@ pub const ALONE: usize = 1500;
 
 /// How many runs of about the same weight a large ship's body is shared out in: dozens to a
 /// worker, so however a run's weight misjudges it, the last to finish is short — a Titanic's
-/// workers each busy within a tenth of the others (#312).
+/// workers each busy within a tenth of the others.
 pub const SHARES: usize = 512;
 
 /// What the parts of her body that are not one box each cost, in pieces of faces: the beams
 /// under a room's deckhead and its cornice, worked out and drawn, and her lofts and her
-/// stern's plating per metre of her length — roughly as a Titanic's were timed (#312).
+/// stern's plating per metre of her length — roughly as a Titanic's were timed.
 pub(crate) const BEAM_PIECES: f64 = 60.0;
 pub(crate) const CORNICE_PIECES: f64 = 12.0;
 pub(crate) const LOFT_PIECES: f64 = 300.0;
@@ -118,10 +113,9 @@ impl BodyRun {
     }
 }
 
-/// Her body in runs, in Body's order: runs of her decks, of her rooms' beams, of their
-/// cornices, her stairs, runs of her blockers, her lofts' stretches — her ladders with the
-/// first, her stern with the last —, each run as dear as a share of her whole (SHARES) or one
-/// deck or blocker dearer; a ship with no more blockers than ALONE drawn whole.
+/// Her body in runs, in Body's order (her ladders with the first run, her stern with the last),
+/// each as dear as a share of her whole (SHARES) or one deck or blocker dearer; a ship with no
+/// more blockers than ALONE drawn whole.
 pub fn of(layout: &ShipLayout, shares: usize, alone: usize) -> Vec<BodyRun> {
     let mut runs = Vec::new();
     if layout.blockers.len() <= alone {

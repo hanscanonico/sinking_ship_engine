@@ -1,7 +1,6 @@
-//! What she is anchored and moored by (MooringFittings), held to her data (Unity's
-//! MooringTests): bitts either side at each end on bare deck, and the Titanic's cable led from
-//! each cable holder to its hawse pipe. Unity's EachPartLiesInsideItsBox read the kit's models;
-//! here each part's pivot is held to its footprint.
+//! What she is anchored and moored by (MooringFittings), held to her data: bitts either side at
+//! each end on bare deck, the Titanic's cable from each cable holder to its hawse pipe, and each
+//! part's pivot inside its footprint.
 
 mod common;
 

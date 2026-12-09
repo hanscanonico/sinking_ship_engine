@@ -1,23 +1,6 @@
-//! Lifeboats hung from their davits' heads beside the open long edges of every deck that stands
-//! high enough over the deck beneath, where the air beyond the edge is open — not a railed
-//! edge, nor the seam where a deck cut round an opening meets another piece of itself (the
-//! Godot game's ShipFittings._lifeboats and Lifeboat) (Unity's `HungBoats` and `BoatSwing`):
-//! the steamer's boat deck carries hers so. A run of them on a side hangs from the line through
-//! its davits' heads (`swing_step`): plumb in the world as she lists, so on her low side they
-//! swing out clear of her and on her high side in, lying against her past her boats' list
-//! limit; a lurch sets them swinging. The boat is the stowed boat's model (`boat_fittings::BOAT`)
-//! drawn at a lifeboat's length, without its chocks or its varnished wood; its davits are the
-//! boat davit's model turned out over the side, its bar standing on her and its blocks and fall
-//! swinging with the boat. A boat stowed on chocks where her data has a box stays
-//! BoatFittings'. Drawn only: no rule reads where a boat hangs (D6).
-//!
-//! Unity hung them as GameObjects under her node, each run's under a node swung by its
-//! BoatSwing. Here `hang` hands each run with its pieces, each placed in her ship space and
-//! marked whether it swings with the run (about `Run::pivot`) or stands on her; every piece is
-//! drawn out in the open air. `dress` sets them down among her fittings, what swings on the
-//! hinge of its boat (`hinge`: a pendulum about the line through its davits' heads, its weight
-//! at the boat's middle, stopped by her side as `plumb` is), which the client swings as her
-//! motion pulls it (`hinge_swing`); `swing_step` is Unity's BoatSwing as it stepped a run.
+//! Lifeboats hung from their davits beside the open long edges of a high deck. A run swings
+//! as one about the line through its davits' heads, plumb in the world as she lists but
+//! stopped by her side (`swing_step`, stepped by the client); drawn only, read by no rule.
 
 use crate::axes;
 use crate::boat_fittings;
@@ -44,10 +27,9 @@ pub const SPACING: f64 = 5.0;
 /// A boat's model drawn at a lifeboat's length.
 pub(crate) const BOAT_SCALE: f32 = (LENGTH / 9.0) as f32;
 
-/// How far out of the deck's edge a davit's foot stands, and how far out from it its head
-/// reaches, over the boat's middle, and how high over the deck it stands: the Godot game's
-/// davit's reach, the boat davit's model (its head 1.8 m out and 3.4 m up) drawn to it, and up
-/// as tall as keeps a boat's cover over a jump off the deck.
+/// How far out of the deck's edge a davit's foot stands, how far out its head reaches (over
+/// the boat's middle), and how high it stands: tall enough that a boat's cover clears a jump
+/// off the deck.
 pub(crate) const DAVIT_OUT: f64 = 0.065;
 pub(crate) const HEAD_OUT: f64 = 0.785;
 pub(crate) const DAVIT_UP: f32 = 0.6;
@@ -267,10 +249,9 @@ pub fn dress(fittings: &mut Fittings) {
     }
 }
 
-/// The hinge a boat of a run hangs on, at so far along her: the line through its davits' heads,
-/// along her, a positive turn swinging it toward her starboard side as `plumb` has it; its weight
-/// at the boat's middle under it; in toward her middle line no further than her boats' list
-/// limit, out as far as OUT_MOST.
+/// The hinge a boat of a run hangs on at `at` along her: the line through its davits' heads (a
+/// positive turn toward starboard), its weight at the boat's middle; in no further than her
+/// boats' list limit, out as far as OUT_MOST.
 pub fn hinge(run: &Run, at: f64) -> Hinge {
     let pin = axes::point(Vec3::new(at, run.pivot.y, run.pivot.z));
     let hangs = run.deck + HOOKED - GUNWALE * BOAT_SCALE as f64 * 0.5;
@@ -296,10 +277,9 @@ pub fn plumb(down: Vec3, side: i32, limit: f64) -> f64 {
     }
 }
 
-/// One step of the pendulum toward plumb, so many seconds long, stopped dead where it lies
-/// against her (BoatSwing.Step). The client keeps each run's swing and swinging, starts its
-/// swing at plumb, steps it by at most LONGEST_STEP at a time, and turns the run's swinging
-/// pieces by -swing about her length through its pivot.
+/// One step of the pendulum toward plumb, stopped dead against her. The client starts a
+/// run's swing at plumb, steps by at most LONGEST_STEP, and turns its swinging pieces by
+/// -swing about her length through its pivot.
 pub fn swing_step(
     swing: &mut f64,
     swinging: &mut f64,

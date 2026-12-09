@@ -1,8 +1,5 @@
-//! The strip of a cell's box that lies outside its walls (Unity's `Eaves`).
-//!
-//! What it gathers when first asked (the boxes round each cell, her blockers filed by square)
-//! it keeps, so `under` is `&mut self`: one sorting's own, on one thread. A round's bands are
-//! filed when the round is gathered, not when first asked, which answers the same.
+//! The strip of a cell's box that lies outside its walls. What it gathers when first asked it
+//! keeps, so `under` is `&mut self`: one sorting's own, on one thread.
 
 use crate::cover;
 use crate::hull_shape::HullShape;
@@ -42,16 +39,9 @@ const EDGE: f64 = 0.001;
 /// The side of a square of her plan her blockers and decks are filed by, for Promenade, in metres.
 const SQUARE: f64 = 2.0;
 
-/// The strip of a cell's box that lies outside its walls: a cell's box reaches as far as its
-/// roof, and a deckhouse's roof stands out past its walls, so the hand's breadth between the
-/// outside of a wall and the edge of the box is in the cell but under the open sky — what
-/// looks at it looks out of her, not in (#153). A point is under the eaves when it stands
-/// between a wall of hers and a side of its cell no further apart than Reach, nothing of hers
-/// between it and the side, and past the side the open air (OpenAir) with nothing over it
-/// — or a promenade under a deck, open at its side to the sea (Promenade), the wall then as
-/// much as PromenadeReach in from the side: the Titanic's A deck under her boat deck (#187),
-/// screened forward of her lounge (#228).
-/// The inside of a room has no wall that near behind what it looks out at, even by a doorway.
+/// The strip of a cell's box outside its walls, under a roof that stands out past them: in the
+/// cell but under the sky. A point is under it within Reach of its cell's side with open air
+/// past it, or within PromenadeReach of a promenade open to the sea (Promenade).
 pub struct Eaves {
     layout: Arc<ShipLayout>,
     cells: Arc<CellMap>,
@@ -108,10 +98,8 @@ impl Eaves {
 
     /// Whether a point looks out of its cell's side one way, that side so far off.
     fn open(&mut self, cell: i32, point: Vec3, way: Vec3, far: f64) -> bool {
-        // Past the side the open air first: most points of her look out of their cell's side
-        // into another cell, and walking across to the side (Roomless) is the dearer question,
-        // most of a Titanic's load when it was asked first (#298). Each point on the way out
-        // worked out as it is first wanted: most are never wanted (#312).
+        // The open air past the side first: walking across to the side (Roomless) is dearer.
+        // Each point on the way out is worked out only when first wanted; most never are.
         let past = point + way * (far + PAST);
         if !open_air(&self.cells, &self.shell, past) {
             return false;
@@ -121,11 +109,9 @@ impl Eaves {
             return false;
         }
 
-        // Further in than PromenadeReach, only across what no room of hers holds (#204); and
-        // further in than Reach, only through no wall at its height on the way to the side,
-        // as the walls round it are asked below. That asked before the walks out (Roomless,
-        // Promenade), the cheaper question: most points along her A deck's houses look down
-        // her promenade at a wall short of its end, and the walks were most of her load (#312).
+        // Further in than PromenadeReach, only across what no room holds; further than Reach, only
+        // through no wall at its height (asked below). That cheaper question comes before the walks
+        // out (Roomless, Promenade).
         if far > PROMENADE_REACH && !over_sheer(&self.shell, point) {
             return false;
         }
@@ -188,10 +174,8 @@ impl Eaves {
     }
 
     /// Whether all a point looks across to its cell's side, so far off, is held by no room of
-    /// hers (RoomSpace), over her sheer where no plating of hers walls it in: open deck
-    /// inside a cell's box, as her promenade forward of her lounge is inside her A deck's —
-    /// which the Godot game, sorting by her rooms and not her cells, draws in the open air
-    /// (#204).
+    /// hers (RoomSpace), over her sheer: open deck inside a cell's box, as her promenade
+    /// forward of her lounge is.
     fn roomless(&mut self, point: Vec3, way: Vec3, far: f64) -> bool {
         if !over_sheer(&self.shell, point) {
             return false;
@@ -210,13 +194,9 @@ impl Eaves {
         true
     }
 
-    /// Whether what a point looks out at past its cell's side is a promenade open to the sea
-    /// (#187): going on out the same way a Step at a time, in the open air (OpenAir) and
-    /// through no blocker of hers standing at the point's height, it comes out from under
-    /// every deck and roof of hers within PromenadeOut — and there no deck of hers lies under
-    /// it, so it has come out over her side, to the sea. It may go through one wall on the
-    /// way, a screen along her side (#228). A recess roofed over that opens onto an open deck
-    /// of hers, as under her B deck's overhang aft over her after well deck, is not one.
+    /// Whether a point looks out past its cell's side at a promenade open to the sea: stepping
+    /// on through the open air and no blocker at its height (one screen wall allowed), it leaves
+    /// every deck and roof within PromenadeOut and comes out over her side, not onto her deck.
     fn promenade(&mut self, point: Vec3, way: Vec3, far: f64) -> bool {
         let layout = Arc::clone(&self.layout);
         let mut screen: Option<usize> = None;
@@ -235,7 +215,7 @@ impl Eaves {
                     continue;
                 }
                 // One wall at the point's height it goes through: a screen along her side, as
-                // her A deck's forward of her lounge, windowed to the sea (#228) — so long as
+                // her A deck's forward of her lounge, windowed to the sea — so long as
                 // past it, it comes out over the sea.
                 if blocker.bottom <= point.y && blocker.top > point.y {
                     if screen.is_some_and(|s| s != index) || !room_walls::is_wall(blocker) {
@@ -265,7 +245,7 @@ impl Eaves {
 
     /// Her blockers whose plan may hold a point's, in her layout's order: Promenade asks it
     /// at every step out from every point near a cell's side, and went through all of a
-    /// Titanic's blockers each time, most of her load (#298).
+    /// Titanic's blockers each time, most of her load.
     fn near(&mut self, at: Vec3) -> &[usize] {
         let layout = &self.layout;
         let filed = self.blockers.get_or_insert_with(|| {
@@ -340,11 +320,9 @@ impl Eaves {
     }
 }
 
-/// Whether a ship point is in the open air as her cells and her shell have it: in none of
-/// her cells, and over her sheer — where no plating of hers stands between it and her
-/// inside (HullShape), so not the sliver between a cell and her side. Her shell is asked
-/// first, the cheaper question: two of three points her eaves ask of stand under her
-/// sheer, and finding the cell a point is in was most of the asking (#312).
+/// Whether a ship point is in the open air as her cells and her shell have it: in none of her
+/// cells, and over her sheer, so not the sliver between a cell and her side. The shell is asked
+/// first, the cheaper question.
 pub fn open_air(cells: &CellMap, shell: &HullShape, point: Vec3) -> bool {
     // Over her keel and clear of her sides (HullShape.OverKeelClear: Keel and Breadth, her
     // stations searched once and no line of hers walked).
@@ -362,11 +340,9 @@ pub fn over_sheer(shell: &HullShape, at: Vec3) -> bool {
     !shell.reaches(x, at.y, if at.z >= 0.0 { 1 } else { -1 })
 }
 
-/// Whether a wall round a cell — a blocker's box (RoundOf), not a deck — stands at a
-/// point's height between it and a point past its cell's side (Open). Only the boxes of
-/// the round that stand across the line the way runs along are asked (Round): no other
-/// can stand on the way. Going through every box round a cell, thousands of a Titanic's,
-/// was most of her eaves, and then the squares of her plan the way runs through (#312).
+/// Whether a wall round a cell (a blocker's box, not a deck) stands at a point's height between
+/// it and a point past its cell's side. Only the round's boxes across the way's line are asked:
+/// no other can stand on the way.
 fn walled(round: &Round, across: &[usize], point: Vec3, past: Vec3) -> bool {
     across.iter().any(|&index| {
         let wall = round.boxes[index];
@@ -396,12 +372,8 @@ fn holds(blocker: &ShipBlocker, at: Vec3) -> bool {
 const BAND: f64 = 1.0;
 const MOST_BANDS: usize = 4096;
 
-/// The boxes round a cell (RoundOf), in their order, and filed by the stretch of her each
-/// stands over across her and along her: a level line along her at a z crosses no box
-/// whose own z-span does not hold z, and one across her at an x none whose x-span does not
-/// hold x (Box.Crosses), so the boxes filed in the band of her that z, or x, falls in are
-/// every box such a line can cross, and more, in their order. A cell of a Titanic's has
-/// hundreds round it, and every point looking out of it went through them all (#312).
+/// The boxes round a cell, in their order, filed by the band of her each spans along and
+/// across: a level line at a z (or x) can only cross the boxes filed in its band.
 struct Round {
     boxes: Vec<Box>,
     by_z: Vec<Vec<usize>>,

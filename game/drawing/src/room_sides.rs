@@ -1,7 +1,5 @@
-//! The four sides of a room of hers (Unity's `RoomSides`), as what dresses its walls reads them
-//! (the Godot game's RoomDressing.Wall): the way out of the room through each, its face — the
-//! face toward the room of the wall that stands along it, or the room's edge where none does
-//! —, whether her shell is beyond it (the sea), and where along it a wall stands behind a
+//! The four sides of a room of hers, as what dresses its walls reads them: the way out through
+//! each, its face, whether her shell is beyond it, and where along it a wall stands behind a
 //! fitting, so nothing is hung in a doorway. Read from her data alone.
 
 use crate::axes;

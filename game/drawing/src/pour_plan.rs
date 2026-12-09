@@ -1,20 +1,6 @@
-//! Where water pours through an opening inside her, and how hard (Unity's `PourPlan`; the
-//! Godot game's InnerWater: _find_wet, _show_pour, _blow, and InnerWaterSheets.rooms): wherever
-//! one side's water stands over the opening's bottom and `POURS` higher than the other's, a
-//! sheet hangs from where it leaves the higher side to where it meets the lower — or the floor
-//! there —, falling along the world's down and thrown out as a jet is by the head over it;
-//! through a hole in a deck or a porthole a second sheet across the first; froth where it
-//! lands; each kept inside the cell it falls into. What is shut until it fails pours once the
-//! pose has it given way — a thin trickle while it only leaks —; a watertight door pours
-//! through what its leaf has not covered. Never through the gash, a deck's gaps or a leak, nor
-//! down through a well's open top. And a cell whose water reaches an opening's top blows its
-//! air out there, a burst of bubbles on its water. Presentation only (D5): everything is in her
-//! ship space, on the sim's axes.
-//!
-//! **Client glue.** `InnerPours` draws the `Sheet`s (see `inner_pours`); the client renders
-//! their quads with the pour shader (a scrolling falling-water texture, `strength` its
-//! opacity, `outdoor` sky-lit, else on `LAYER_INSIDE`) and plays each `Burst` as bubbles on the
-//! water of its cell.
+//! Where water pours through an opening inside her, and how hard: a sheet from where it leaves
+//! the higher side to where it meets the lower, thrown out by the head over it, and froth where
+//! it lands. Never through the gash, a deck's gaps or a leak. Presentation only, in ship space.
 
 use crate::shell_lining;
 use sim::aabb::Aabb;
@@ -71,22 +57,20 @@ pub enum Crossing {
     Round,
 }
 
-/// A pour as drawn at a moment, in her ship space: a sheet `width` across along `across` and
-/// `tall` down along the world's down (`up` its up), its middle at `middle`, `normal` pointing
-/// into the side it falls into; thrown `thrown` metres out along `normal` by its foot; as hard
-/// as `strength` (`THINNEST`…1); lit by the sky where `outdoor`. Its crossing, if any, as wide as
-/// `cross_width`; its froth at `lands`, `landing_across` along `across` by `landing_along` along
-/// `normal`. All kept in `room`. The water it brings, m³ a second (none known: -1), and the
-/// cell it lands in (`SEA` for the sea), for its spread over the water there (ADR 0055).
+/// A pour as drawn at a moment, in her ship space: a sheet `width` along `across` by `tall`
+/// down the world's down, its froth at `lands`, all kept in `room`.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct Sheet {
     pub middle: Vec3,
     pub across: Vec3,
     pub up: Vec3,
+    /// Points into the side it falls into.
     pub normal: Vec3,
     pub width: f64,
     pub tall: f64,
+    /// Metres out along `normal` by its foot.
     pub thrown: f64,
+    /// `THINNEST`…1.
     pub strength: f64,
     pub outdoor: bool,
     pub crossing: Crossing,
@@ -95,7 +79,9 @@ pub struct Sheet {
     pub landing_across: f64,
     pub landing_along: f64,
     pub room: Aabb,
+    /// The water it brings, m³ a second (none known: -1), for its spread (ADR 0055).
     pub flow: f64,
+    /// The cell it lands in, `SEA` for the sea.
     pub lands_in: i32,
 }
 
@@ -147,9 +133,8 @@ pub struct PourPlan {
 }
 
 impl PourPlan {
-    /// The pours of a structure through the openings water can pass after the hit
-    /// (`SinkSchedule::passages`) and, once each gives way, those shut until it fails
-    /// (`SinkSchedule::failing`); with her layout, a pour in from the sea hangs off the lining
+    /// The pours through the openings water can pass after the hit and, once each gives way,
+    /// those shut until it fails; with her layout, a pour in from the sea hangs off the lining
     /// of the room inside (`shell_lining`).
     pub fn new(
         structure: Arc<ShipStructure>,
@@ -253,10 +238,9 @@ impl PourPlan {
         self.sides[index * 2 + side]
     }
 
-    /// The openings whose pours may show between two poses — every frame draws only those —,
-    /// worked out once for the pair (a tick), and the air those that do not pour blow out since
-    /// last told, into bursts, their water standing now at the world heights `levels` has (the
-    /// cells', interpolated as drawn). Asked again of the same two poses, it does nothing.
+    /// The openings whose pours may show between two poses, worked out once per pair (a tick),
+    /// and the air those that do not pour blew out since last told, into bursts, at the world
+    /// heights `levels` has. Asked again of the same two poses, it does nothing.
     pub fn find(
         &mut self,
         then: &Arc<ShipPose>,
@@ -339,10 +323,9 @@ impl PourPlan {
         }
     }
 
-    /// The pour through an opening found wet, at the moment drawn: the cells' water at the
-    /// world heights `levels` has, the sea at 0, under the pose now, on the ship as drawn — the
-    /// world's up in her axes and the world height of her origin. Its sheet where it pours; and
-    /// the air blown out of a side whose water has just reached its top, into bursts.
+    /// The pour through an opening found wet, at the moment drawn (cells at the world heights
+    /// `levels` has, the sea at 0): its sheet where it pours, and the air blown out of a side
+    /// whose water has just reached its top, into bursts.
     pub fn plan(
         &mut self,
         index: usize,

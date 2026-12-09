@@ -1,7 +1,6 @@
-//! What the Unity version's `Assets/Game` worked out without Unity: her meshes from her
-//! layout, and later her fittings, lamps, water and the people on her (`docs/client-plan.md`).
-//! Engine-free: it depends on the sim and `glam`, never on `shoal/*`; `game/client` turns
-//! what it makes into draw items.
+//! Her meshes from her layout, and her fittings, lamps, water and the people on her
+//! (`docs/client-plan.md`). Engine-free: it depends on the sim and `glam`, never on `shoal/*`;
+//! `game/client` turns what it makes into draw items.
 
 // Ports keep the C# loops over indices that walk several arrays at once.
 #![allow(clippy::needless_range_loop)]

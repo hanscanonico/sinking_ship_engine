@@ -1,19 +1,6 @@
-//! Her furnaces' fires drawn (Unity's `FurnaceFires`; `Furnaces`, C2's, says where each is and
-//! how it burns): each boiler front's glowing slots and ashpits — its model's Fire finish — and
-//! one warm light thrown out of the front into its stokehold, the light of all three furnaces of
-//! it together: a spot so it never lights through the boiler behind it, with no shadow, lit only
-//! near the eye; and a second, smaller, thrown back onto the front from before it, so the front
-//! stands in its own fire's light (#231). All three waver as a fire does, and dim and go out as
-//! the water in its cell comes up to the grate, as the pose has it. Presentation only.
-//!
-//! **Client glue.** At load, `FurnaceFires::new` of C2's `Furnaces.Of` fires (each its grate,
-//! mouth and way out, ship space). Per fire two Shoal spots on `LAYER_INSIDE`, no shadow, coloured
-//! COLOUR: the fire's at `mouth` along `out` (outer half-angle ANGLE/2, inner a fifth of that),
-//! range RANGE; the wash at `washes(fire)` along −`out` (WASH_ANGLE, WASH_RANGE). The front's Fire
-//! finish is a mesh of its own (off the shadows, `LAYER_INSIDE` + `LAYER_NO_SEA`). Each tick
-//! `show(|fire| Furnaces::burning(pose, grate))`; each frame `waver(seconds, eye, Furnaces::flame)`
-//! and, for each fire it hands back, set the lights on as `on` at `lumens_to_candela(LUMENS ×
-//! level)` and `WASH_LUMENS × level`, and the glow's emission `GLOW × NITS × level`.
+//! Her furnaces' fires drawn: each boiler front's glow (its model's Fire finish), a warm spot out
+//! of the front into its stokehold and a smaller wash back onto the front, neither shadowed; they
+//! waver, and dim and go out as the water reaches the grate. Presentation only.
 
 use glam::Vec3 as GVec3;
 use sim::vec3::Vec3;
@@ -41,7 +28,7 @@ pub const WASH_RANGE: f32 = 3.0;
 /// How far from the eye a fire still wavers and is lit at all: as far as her lamps.
 pub const REACH: f32 = crate::ship_lamps::REACH;
 
-/// A boiler front's fire, as C2's `Furnaces` finds it: the middle of its grate and of its mouth,
+/// A boiler front's fire, as `furnaces` finds it: the middle of its grate and of its mouth,
 /// ship space, and the way out of it, level.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Fire {

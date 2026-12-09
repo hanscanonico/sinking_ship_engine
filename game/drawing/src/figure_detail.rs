@@ -1,17 +1,6 @@
-//! How much of a seat's figure is drawn this frame, and whether it is posed anew (Unity's
-//! `LODGroup` on `SeatFigure`: its whole meshes while it stands taller than `FAR_AT` of the
-//! window's height, its thinned ones (PART_LOD1) under that). A crowd of 128 seats asks more:
-//! a figure out of the eye's view is neither posed nor drawn — unless it stands near enough
-//! that its shadow may fall into the view, when it is drawn thinned for its shadow —, nor is
-//! one so far off that it stands a few pixels tall; and a thinned figure is posed anew only
-//! every few frames, its last pose drawn where it stands now in between.
-//!
-//! The choice holds a little either side of each line (HOLD), so a figure standing on one does
-//! not flicker between its meshes.
-//!
-//! Engine-free: the client hands it the eye (its place, the way it looks, its field of view
-//! and the window's shape), each figure's middle in the world and its height, and the detail
-//! the figure was drawn at last; it says what to draw it at now.
+//! How much of a seat's figure is drawn this frame, and whether it is posed anew: whole meshes
+//! near, thinned ones (PART_LOD1) far, none out of view (unless its shadow may fall in) or a few
+//! pixels tall; thinned ones posed every few frames. HOLD keeps it from flickering at a line.
 
 use crate::seat_figure::FAR_AT;
 use glam::Vec3;

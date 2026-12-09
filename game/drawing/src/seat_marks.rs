@@ -1,14 +1,6 @@
-//! What of the first-person HUD moves with the eye frame by frame (Unity's `SeatMarks`, the
-//! Godot game's FirstPersonHud._draw_live): over every brawler in sight within CHEVRON_RANGE a
-//! chevron in its colour, a ring of its stamina — its warmth in the sea — and its name, smaller
-//! and fading toward the range's end; a wedge at the screen's edge for each shove winding up
-//! beside or behind close enough to land, on its side's edge, or the bottom's as it comes round
-//! behind; and under the crosshair, from the player's own eyes, what a Grab press would do on
-//! deck or that pressing on would climb out in the sea. Sight is the sim's own answer
-//! (`Surfaces::line_of_sight`), so no mark shows through a wall.
-//!
-//! Engine-free: the client projects world points to its HUD's pixels (`project`) and draws the
-//! marks (`Mark`, `Wedge::shape`) and the prompt's words (`Prompt`) in its own type.
+//! What of the first-person HUD moves with the eye each frame: chevrons over brawlers in sight
+//! (colour, stamina ring, name), edge wedges for shoves winding up nearby, the prompt under the
+//! crosshair. Sight is the sim's (`Surfaces::line_of_sight`): no mark shows through a wall.
 
 use crate::figure_look;
 use crate::pose_parts;
@@ -147,10 +139,9 @@ pub enum Prompt {
     Grab(Pressed),
 }
 
-/// The chevrons over every other brawler in sight of a seat's eyes within range, nearest last so
-/// it draws over: each brawler's head lifted, placed in the world by its piece's pose and handed
-/// to `project` — none behind the eye — on a screen of a size. Sight is asked of `surfaces`
-/// while she is whole.
+/// The chevrons over every other brawler in sight of a seat's eyes within range, nearest last
+/// so it draws over, each head placed in the world and handed to `project` (none behind the
+/// eye). Sight is asked of `surfaces` while she is whole.
 pub fn chevrons(
     seats: &[Arc<Snapshot>],
     eyes: i32,

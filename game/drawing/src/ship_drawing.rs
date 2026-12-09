@@ -1,26 +1,6 @@
-//! A ship's meshes, generated from her ShipLayout and nothing else (D6, Unity's `ShipDrawing`):
-//! a plank top on every platform over a painted underside, treads up every ramp, a box or a
-//! cylinder for every blocker — her walls among them, the gaps between them her doorways —, a
-//! ladder down her side from every boarding ladder, and her shell (HullDrawing); each face in
-//! the paint of what it is (ShipPaint), and inside her in the lining of the room it looks into
-//! (Line). In her own space, in the sim's axes (`axes`). Drawn only: the sim never reads a
-//! mesh, and no collider is made of one.
-//!
-//! Ported against Unity's:
-//! - **No excluder.** Unity drew three builders, open, indoor and a copy of indoor for the
-//!   sea's excluder; here a builder's `indoor` is its own (`MeshBuilder::indoor`), and the
-//!   client draws the indoor builder's items with `LAYER_NO_SEA` (ADR 0004). `Sorting::set`
-//!   gives a builder an indoor builder where it has none.
-//! - **Indices for identity.** Unity held her blockers and platforms by reference (a set of
-//!   blockers furnished, `DrawnApart`'s sets); here by index in her layout. Where Unity
-//!   compared two blockers by reference (`Roofed`, `Rim`, `RimCuts`), `std::ptr::eq` does.
-//! - **Caches behind mutexes.** What a sorting remembers (her eaves, the rooms' linings, the
-//!   last drawn cell) is worked out through `&mut self`; the builder's closures are `Fn + Send
-//!   + Sync`, so each sits in a `Mutex`, only ever taken by the one worker drawing with it.
-//! - **Seams in order.** Unity found them on workers at once (`Shared`); here one after
-//!   another, as one worker finds them: the same seams, in the same order.
-//! - `Props` takes the props' states as the sim gives them (`PropState`), and leaves the
-//!   models of a kit (`ModelKit`, `PropModels`: the client's) to a callback.
+//! A ship's meshes from her ShipLayout alone: planked platforms, treads up ramps, a box or
+//! cylinder per blocker, side ladders and her shell, each face in its paint or its room's
+//! lining. Drawn only; faces looking into her go to a builder's `indoor` (ADR 0004).
 
 use crate::axes::{self, BOW, STARBOARD};
 use crate::body_run::{self, BodyRun};
@@ -108,18 +88,9 @@ fn has_cells(layout: &ShipLayout) -> bool {
         .is_some_and(|structure| structure.sections.len() >= 2)
 }
 
-/// Her body — everything but her railings — into a builder and its indoor builder: open, the
-/// faces that look at the open air; indoor, those that look into one of her cells, which the
-/// sky does not light (and the client keeps the sea off, ADR 0004). A ship with no structure
-/// has no cells, and is all open. What is drawn apart — a deck that collapses, a funnel — is
-/// left out (StructureView draws it), and her stairs — and their flights' stepped side rails,
-/// which the stairs' handrails stand for —, her boats and her ventilators too where their
-/// models are drawn for them (StairFittings, BoatFittings, VentFittings); where her stairs
-/// are drawn here, those side rails are drawn as rails (SideRail), not boxes; and the boxes
-/// furnished given (FurnitureFittings, by index in her layout). Given a run, only that run of
-/// her body is drawn (BodyRun, Bodywork), sorted as the sorting given sorts or as one made for
-/// it; given took, each step's name is told it as the step is done (LoadClock).
-/// The builder comes back with the modes it was given.
+/// Her body but her railings into a builder and its indoor builder (faces looking into a cell,
+/// kept from the sea, ADR 0004); a ship with no structure is all open. What is drawn apart, or
+/// modelled (stairs, boats, vents) or furnished, is left out; given a run, only that run.
 #[allow(clippy::too_many_arguments)]
 pub fn body(
     layout: &Arc<ShipLayout>,
@@ -316,10 +287,9 @@ fn body_sorted(
     }
 }
 
-/// Her whole body as the client draws it with no kit of models: her stairs, her boats and her
-/// vents drawn as boxes, nothing apart and nothing furnished, into one builder whose `indoor`
-/// builder holds the faces looking into her (drawn with `LAYER_NO_SEA` and `LAYER_INSIDE`,
-/// ADR 0004). Shared out in runs (BodyRun) by the spreader given, as Bodywork does.
+/// Her whole body with no kit of models (stairs, boats and vents as boxes, nothing apart or
+/// furnished), into one builder whose `indoor` builder holds the faces looking into her (ADR
+/// 0004). Shared out in runs (BodyRun) by the spreader given.
 pub fn body_builder(layout: &Arc<ShipLayout>, spread: crate::bodywork::Spread) -> MeshBuilder {
     crate::bodywork::Bodywork::of(layout, None, true, false, false, None, None, spread).builder()
 }
@@ -339,10 +309,9 @@ pub fn platform(mesh: &mut MeshBuilder, platform: &sim::ship_platform::ShipPlatf
     );
 }
 
-/// Sets a builder of a part of her drawn apart to sort its faces as Body sorts hers — into
-/// those looking into a cell, drawn in its indoor builder — and to bring its corners in onto
-/// her shell, over her frame (BodyFrame::of, once for all her parts: it is most of a second of
-/// a Titanic's). Nothing for a ship with no cells.
+/// Sets a builder of a part drawn apart to sort its faces as Body does (indoors into its indoor
+/// builder) and to bring its corners in onto her shell, over her frame (worked out once for all
+/// her parts: it is dear). Nothing for a ship with no cells.
 pub fn inside(layout: &Arc<ShipLayout>, open: &mut MeshBuilder, frame: Option<&BodyFrame>) {
     let Some(frame) = frame else {
         return;
@@ -356,11 +325,9 @@ pub fn inside(layout: &Arc<ShipLayout>, open: &mut MeshBuilder, frame: Option<&B
     open.seams = frame.seams.clone();
 }
 
-/// What every run of one piece's body shares (Body, BodyRun): her drawn shell, her cells, her
-/// rooms' space and the seams her walls cut her faces at (Seams), worked out once — none of it
-/// changed once made, so read by the runs' workers at once, where each worker keeps its own
-/// sorting and linings (Sorting), which remember what they were asked. None for a ship with no
-/// cells.
+/// What every run of one piece's body shares: her drawn shell, cells, rooms' space and seams,
+/// worked out once and never changed, so the runs' workers read it at once (each keeps its own
+/// Sorting). None for a ship with no cells.
 pub struct BodyFrame {
     pub shell: Arc<HullShape>,
     pub cells: Arc<CellMap>,
@@ -369,7 +336,7 @@ pub struct BodyFrame {
 
     /// Her port lights and windows, as the trim of her houses' walls keeps clear of them
     /// (HouseTrim.PortLights): worked out once, where every face of those walls split her
-    /// portholes afresh (#312).
+    /// portholes afresh.
     pub lights: Option<PortLights>,
 }
 
@@ -395,7 +362,7 @@ impl BodyFrame {
         let mut frame = BodyFrame::bare(layout)?;
 
         // Her walls asked of with eaves of one sorting, the seams gathered in her layout's
-        // order, as one sorting finds them (#312).
+        // order, as one sorting finds them.
         let indoors = indoors_over(layout, None, Some(&frame))?;
         let mut all = Vec::new();
         seams_of(layout, &*indoors, 0, layout.blockers.len(), &mut all);
@@ -405,12 +372,9 @@ impl BodyFrame {
     }
 }
 
-/// How a worker's builders sort her faces indoors or out and coat those inside her, over her
-/// frame (Indoors, Line), set on each builder it draws into (Set) as Body sets one: a worker's
-/// own, since what it remembers of what it is asked — the walls round a cell under her eaves,
-/// each room's lining and deckhead, the cell of the last point it found indoors — it keeps as
-/// it goes, so each run a worker draws after its first finds it set up (Bodywork, #312). None
-/// for a ship with no cells.
+/// How a worker's builders sort her faces indoors or out and coat those inside. A worker's own:
+/// it remembers what it is asked (eaves, linings, last cell), behind mutexes for the builder's
+/// `Fn + Send + Sync` closures, only that worker taking them. None for a ship with no cells.
 pub struct Sorting {
     /// Her rooms' linings and her cells, as her beams and cornices are worked out over them.
     pub linings: Arc<Mutex<RoomLining>>,
@@ -449,7 +413,7 @@ impl Sorting {
     }
 
     /// What stands near each of her rooms, as her beams and cornices find it: this worker's,
-    /// made when first asked for and kept for every run it draws (Neighbourhood, #312).
+    /// made when first asked for and kept for every run it draws (Neighbourhood).
     pub fn neighbourhood(&mut self) -> &mut Neighbourhood {
         let layout = &self.layout;
         self.neighbourhood
@@ -505,9 +469,8 @@ struct Seam {
     high: f32,
 }
 
-/// Where her faces are cut (MeshBuilder.seams): along each face of a wall of hers that parts a
-/// cell's inside from the open air — what lies a hair inside the wall is sorted with the room
-/// it walls, so it is the wall's outside face —, on the decks it stands on, under the
+/// Where her faces are cut: along each face of a wall parting a cell's inside from the open air
+/// (the wall's outside face, as a hair inside is the room's), on the decks under it, the
 /// deckheads over it and across the walls it meets. None where nothing is sorted.
 pub fn seams(layout: &ShipLayout, indoors: Option<&dyn Fn(Vec3) -> bool>) -> Option<SeamsFn> {
     let indoors = indoors?;
@@ -698,21 +661,16 @@ pub fn fitted(shell: &HullShape, mut point: Vec3) -> Vec3 {
     point
 }
 
-/// The sorting of a builder's faces into those that look into a cell of hers, inside her
-/// shell, and the rest — the rest taking in the strip of a cell's box under its roof's eaves,
-/// outside its walls (Eaves), which a wall's outside face looks at. A point inside her drawn
-/// shell is in a cell whose box holds it even where the sim's own hull
-/// (ShipStructure.HalfBreadth, which CellMap holds a cell to) stands inside the drawn one, as at
-/// a tug's bow: else the inside of her plating there was sorted into the open air plate by
-/// plate, a fan of sky-lit white and unlit black (#177).
+/// The sorting of a builder's faces into those looking into a cell of hers, inside her shell,
+/// and the rest, eaves included. A point inside her drawn shell is in the cell whose box holds
+/// it even where the sim's hull stands inside the drawn one, as at a tug's bow.
 pub fn indoors(layout: &Arc<ShipLayout>) -> Option<IndoorsFn> {
     indoors_over(layout, None, None)
 }
 
-/// The same sorting over a frame of hers worked out once (BodyFrame::bare), its eaves its
-/// own: one worker's, since its eaves remember what they are asked, where the frame is read by
-/// every worker at once — her fittings' families, each dressed on a worker of its own
-/// (ShipFittings, #312). None for a ship with no cells.
+/// The same sorting over a frame worked out once (BodyFrame::bare), its eaves its own: one
+/// worker's, as its eaves remember what they are asked while every worker reads the frame.
+/// None for a ship with no cells.
 pub fn indoors_in(layout: &Arc<ShipLayout>, frame: Option<&BodyFrame>) -> Option<IndoorsFn> {
     frame.and_then(|frame| indoors_over(layout, None, Some(frame)))
 }
@@ -877,12 +835,9 @@ fn lined_paint(paint: usize) -> bool {
         || paint == ShipPaint::House.index()
 }
 
-/// Sets a builder to paint each face inside her in the lining of the room it looks into
-/// (RoomLining) — a deck's planks, a wall's or a deckhead's white become that room's floor,
-/// walls and deckhead —, a wall under its room's dado rail in its dado and cut along the rail,
-/// with the rail along the cut in the dado's paint; in no room, the lining of the cell it looks
-/// into. Her iron and her stairs keep their own. Returns the rooms' linings and her cells, or
-/// None for a ship with no cells to line.
+/// Sets a builder to paint each face inside her in the lining of the room it looks into (or of
+/// its cell, in no room), a wall under the dado rail in its dado, cut along the rail; her iron
+/// and stairs keep their own. The rooms' linings and cells, or None with no cells to line.
 pub fn line(layout: &Arc<ShipLayout>, mesh: &mut MeshBuilder) -> Option<Lined> {
     let lined = line_over(layout, None, None)?;
     mesh.coat = Some(Arc::clone(&lined.coat));
@@ -1062,12 +1017,9 @@ pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railin
     }
 }
 
-/// Her loose props where two snapshots' entries have them, each that is aboard and in
-/// nobody's hands: those a kit models (modelled, the client's `PropModels`), handed to model
-/// with their index, place and whether they stand inside her — the client drawing an indoor
-/// one's model with `LAYER_NO_SEA`, where Unity put its box in the sea's excluder —; any other,
-/// or with no kit, a box, unturned. Her lifebuoys are LooseView's. Given on, only those where
-/// it is true of: a piece's own crates, once she is in pieces.
+/// Her loose props aboard and in nobody's hands where both snapshots have them: those the kit
+/// models (`modelled`) handed to `model` (index, place, whether indoors), the rest boxes,
+/// unturned. Her lifebuoys are LooseView's. Given `on`, only those it is true of.
 #[allow(clippy::too_many_arguments)]
 pub fn props(
     mesh: &mut MeshBuilder,
@@ -1117,10 +1069,9 @@ pub fn props(
     }
 }
 
-/// Whether her props are drawn anywhere else than they were last (Props): each one's state and
-/// its place between two snapshots, kept in seen for the next asking. The same places draw the
-/// same boxes, so a mesh of them that has not moved need not be made again — most of a large
-/// ship's props stand still most of a match.
+/// Whether her props are drawn anywhere else than they were last: each one's state and place
+/// between two snapshots, kept in `seen` for the next asking, so a mesh of props that have not
+/// moved is not made again.
 pub fn props_moved(
     then: &[PropState],
     now: &[PropState],
@@ -1203,10 +1154,9 @@ fn stair(mesh: &mut MeshBuilder, ramp: &ShipRamp) {
     }
 }
 
-/// Whether a deck of hers stands on a blocker: one at its top over some of its footprint, whose
-/// planks would fight its top for the same plane. Only then is it drawn BLOCKER_SHORT short; a
-/// roof of hers that is a blocker, with no deck on it, keeps its whole thickness, and its top,
-/// over her cell's box, is out of doors (#176, #182).
+/// Whether a deck of hers stands on a blocker's top over some of its footprint, so its planks
+/// would fight that top for the plane; only then is the blocker drawn BLOCKER_SHORT short. A
+/// roof that is a blocker with no deck on it keeps its thickness, its top out of doors.
 pub fn decked(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     let area = blocker.area;
     layout.platforms.iter().any(|platform| {
@@ -1214,11 +1164,9 @@ pub fn decked(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     })
 }
 
-/// Whether a blocker lies wholly within a larger roof's rim (Rim) that rises to its own top: a
-/// doorway's head under a deckhouse's roof slab. Each a rim (RimBox), both their tops stood
-/// RIM_PROUD proud in one plane, and the head's white fought the roof's planks in a torn patch
-/// over the door (#282). Drawn BLOCKER_SHORT short, as under a deck (Decked), its top is the
-/// roof's to show.
+/// Whether a blocker lies within a larger roof's rim rising to its own top: a doorway's head
+/// under a deckhouse's roof slab. Both rims would stand RIM_PROUD in one plane and fight, so it
+/// is drawn BLOCKER_SHORT short and its top is the roof's to show.
 pub fn roofed(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     if blocker.shape != BlockerShape::Box {
         return false;
@@ -1250,11 +1198,9 @@ fn bears(rim: &ShipBlocker, wall: &ShipBlocker) -> bool {
         && wall.area.intersects(rim.area, false)
 }
 
-/// Whether a blocker is the rim of a roof borne on walls (#188): a box no thicker than a slab
-/// (RoomWalls.WALL_MAX), standing on no deck of hers but on walls that rise to it, their faces
-/// flush with its sides. Drawn RIM_PROUD wider and higher (RimBox), so its sides stand clear of
-/// the walls' faces under it — sharing the plane, the two fought for it, and the rim's dark
-/// steel showed through the white walls in teeth along a deckhouse's roof edge.
+/// Whether a blocker is the rim of a roof borne on walls: a box no thicker than a slab
+/// (RoomWalls.WALL_MAX) on no deck but on walls rising to it, flush with its sides. Drawn
+/// RIM_PROUD wider and higher (RimBox), so it doesn't fight the walls' faces for their plane.
 pub fn rim(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     if blocker.shape != BlockerShape::Box || blocker.top - blocker.bottom > room_walls::WALL_MAX {
         return false;
@@ -1270,15 +1216,9 @@ pub fn rim(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     layout.blockers.iter().any(|wall| bears(blocker, wall))
 }
 
-/// A roof's rim (Rim), RIM_PROUD proud of its walls every way: out past their faces, and up
-/// over their tops, which rise to its own — sharing its top's plane, their white fought its
-/// steel in ragged patches over a deckhouse's roof (#219). Its underside is cut where the
-/// outermost wall under it stands, so the lip it overhangs its walls by is sorted as the open
-/// air it looks down into, not with the rest of it into the house's cell: one face, it was on
-/// the indoor layer, a black stripe under the rim (#219). Painted as the Godot game paints a
-/// slab over a room (ShipArt._blocker): its sides and underside the house's white of the walls
-/// it stands on, a roof's top planked as a deck, a doorway's head white all over — not the dark
-/// steel of gear on a deck, a black band round a deckhouse's top at dusk.
+/// A roof's rim, RIM_PROUD proud of its walls every way so it doesn't fight their faces and
+/// tops for a plane; its underside cut at the outermost wall, so the lip is sorted as the open
+/// air it overhangs. Its sides and underside the walls' white, a roof's top planked as a deck.
 fn rim_box(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -1390,11 +1330,8 @@ fn rim_cuts(layout: &ShipLayout, rim: &ShipBlocker, from: f64, to: f64, along_x:
 }
 
 /// Whether a box of hers is gear on a deck, painted her dark steel: lower than GEAR_HEIGHT and
-/// standing on a deck of hers. One that hangs — the wall over a doorway, from its head to the
-/// deckhead — is a wall, the house's white and lined as its room is: drawn as gear, it was a
-/// dark unlined panel over every door, inside her and out (#223). Nor is one a deck rests on
-/// (deck_on): a raised roof's casing, the side of a house, which stood along the Titanic's boat
-/// deck as a near-black band a metre high.
+/// standing on a deck. One that hangs (the wall over a doorway) is a wall, white and lined, and
+/// so is one a deck rests on (a raised roof's casing, a house's side).
 pub fn gear(layout: &ShipLayout, blocker: &ShipBlocker, bottom: f32, top: f32) -> bool {
     if top - bottom >= GEAR_HEIGHT || bottom <= -0.01 {
         return false;

@@ -1,12 +1,6 @@
-//! The letters her door signs are lettered in (Unity's `SignFont`): each glyph of Playfair
-//! Display that a room's name may need, in English, French or Spanish, baked once into one
-//! picture (the Letters finish's map), with where each is in it and how it stands on its line.
-//! A sign's words are laid out from it as so many little quads (Lettering), gathered with her
-//! fittings, so the Titanic's two thousand signs cost a few meshes and one material.
-//!
-//! Unity's was a `ScriptableObject` that its scene authoring filled; here a plain struct the
-//! client fills from the baked picture's table (`fill`). Its UVs are as the picture was baked,
-//! v up from the picture's foot; `lettering` flips them for wgpu, whose v runs down.
+//! The letters her door signs are lettered in: each glyph of Playfair Display a room's name may
+//! need, baked once into one picture with where each is and how it stands on its line, so her
+//! signs cost a few meshes. The client `fill`s it; UVs are v up, flipped by `lettering`.
 
 /// A rectangle as Unity's `Rect`: its least corner and its size.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]

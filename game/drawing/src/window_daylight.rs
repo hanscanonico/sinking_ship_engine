@@ -1,18 +1,6 @@
-//! The day let in through her windows and portholes (Unity's `WindowDaylight`, #176): her rooms
-//! see none of the sky, so a wheelhouse glazed all round was as dark by day as a hold. Each pane
-//! that shows the day from inside her (`port_fittings`, `Fittings::daylit`) is a rectangle of
-//! light as wide and high as its glass, facing into her room, as bright as the sky it looks out
-//! at through the glass — DAY_NITS with the sun high, less as the sun goes down (`nits`) —,
-//! lighting only what is inside her and casting no shadow. A pool of MOST lights is laid each
-//! frame on the panes nearest the eye within REACH; a pane under the sea or under its room's
-//! water lets no day in. Presentation only (D5): it reads the pose.
-//!
-//! **Client glue.** Each frame call `WindowDaylight::show` with the pose, the eye (ship space)
-//! and `nits(sun elevation)`, and lay one light on each `PaneLight` it hands back, on
-//! `LAYER_INSIDE`, no shadow, reaching RANGE. Unity's was an HDRP rectangle light in nits;
-//! Shoal has points and spots only, so the client stands a spot at the pane facing `inward`
-//! (outer cone 90°, soft) of `nits × wide × high` candela — a Lambertian panel's intensity on
-//! its axis — with its radius the pane's half diagonal.
+//! The day let in through her windows and portholes: each daylit pane is a rectangle of light
+//! the size of its glass, facing in, as bright as the sky it sees (`nits`), lighting only her
+//! insides, shadowless; the MOST nearest the eye within REACH, none under water.
 
 use crate::axes;
 pub use crate::fittings::Pane;

@@ -1,11 +1,6 @@
-//! The piece of her a sinking's effect is on once her hull has parted (Unity's `FxPieces`;
-//! SH33, the Godot game's FxPieces and PieceViews): a point is on the piece standing whose
-//! stretch it lies along — of the pieces she is in, aft to fore, the last that begins at or
-//! aft of it, so a point between two torn ends goes with the fore one and none is ever on no
-//! piece —, a seat's cue on the piece its seat is on; and each is read and drawn as that piece
-//! stands (`ShipPose::of_piece`), never as the whole ship's pose, which follows only her first
-//! piece. While she is whole, or for a hull that never breaks, the one piece is the whole ship
-//! and its pose the pose itself. Presentation only.
+//! The piece of her a sinking's effect is on once her hull has parted: the last piece, aft to
+//! fore, that begins at or aft of its point (so none is on no piece), a seat's cue its seat's;
+//! each read and drawn as that piece stands (`ShipPose::of_piece`), never the whole ship's pose.
 
 use crate::fx_cue::FxCue;
 use crate::sinking_fx::whole;

@@ -1,14 +1,6 @@
-//! One sound the match asks for on a tick (Unity's `AudioCue`, the Godot game's AudioCue):
-//! what, whose, where in ship space, and how loud. `CuePlanner` makes them from snapshots,
-//! events and her pose; the client plays them. A cue is presentation only (D12): nothing reads
-//! it back.
-//!
-//! **Client glue.** Plain data for `shoal_audio`: `game/sound`'s `CueKind` and `Ground` carry
-//! the same names (`CueKind::name`, `Ground::name`), so the client maps one onto the other by
-//! name. A positional cue's `position` is in the space of the piece of her it is on (`piece`,
-//! 0 for her whole or her first): set it in the world by that piece's pose
-//! (`ShipPose::of_piece`) before handing it to the mixer; one not positional sounds in the
-//! head.
+//! One sound the match asks for on a tick: what, whose, where and how loud. Presentation only.
+//! `game/sound`'s `CueKind` and `Ground` share its names, so the client maps them by name; a
+//! positional cue's `position` is in the space of its `piece`, set by that piece's pose.
 
 use sim::vec3::Vec3;
 

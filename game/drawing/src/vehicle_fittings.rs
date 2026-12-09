@@ -1,18 +1,6 @@
-//! A ferry's vehicle deck dressed (the Godot game's VehicleDeck), in the models of
-//! tools/models/holds.py (Unity's `VehicleFittings`): down its length the yellow lines of its
-//! lanes, LANE apart from its middle and LINE_OFF_WALL and more off its sides, broken round
-//! every stair up from it or down through it, which is kept clear inside a yellow box, and round
-//! everything standing on it; a lashing point LASHING_OFF either side of a line every
-//! LASHING_SPAN; up each of its sides along her a stiffener every STIFFENER_PITCH and a fire
-//! hose box every FIRE_HOSE_SPACING, clear of her stairs; and on a side long enough NO SMOKING
-//! NOTICE_IN from either end and amidships that no passenger is to stay on it at sea. All of it
-//! flat: paint on the deck, the rest no deeper on the wall than a wall fitting. A notice is the
-//! model's blank enamel plate in its red rim, drawn to its words, and its words are lettered on
-//! it from the SignFont in the language played (`Kit::said`), as her door signs are
-//! (CorridorFittings).
-//!
-//! Ported against Unity's: a placed part's room is held by its index in her layout;
-//! `placements` takes the sorting indoors or out it reads (Unity's made its own).
+//! A ferry's vehicle deck dressed (tools/models/holds.py): lane lines, lashing points,
+//! stiffeners, fire hose boxes and NO SMOKING notices lettered in the language played. All of
+//! it flat: paint on the deck, the rest no deeper on the wall than a wall fitting.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};

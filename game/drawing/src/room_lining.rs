@@ -1,7 +1,5 @@
-//! Each room's lining (Unity's `RoomLining`).
-//!
-//! What it works out when first asked (each room's lining per kind of cell, its deckhead) it
-//! keeps, so its questions are `&mut self`; a builder's closures hold it behind a mutex.
+//! Each room's lining. What it works out when first asked it keeps, so its questions are
+//! `&mut self`; a builder's closures hold it behind a mutex.
 
 use crate::paint::{Lining, ShipPaint};
 use crate::public_fittings::{self, Style};
@@ -64,15 +62,9 @@ const fn plain(wall: ShipPaint, floor: ShipPaint, overhead: ShipPaint) -> Lining
     Lining::new(wall, floor, overhead, None)
 }
 
-/// Each room's lining (Lining), by its kind (RoomKinds) and its name, as the Godot game lines
-/// it (RoomDressing._linings and the liner dressers' linings()): an engine room's grey-green
-/// plate over chequer plate, a hold's rough timber, a wheelhouse panelled in teak, a dining
-/// saloon's white enamel over a panelled dado, a public room's own panelling — mahogany in a
-/// smoking room, walnut in a restaurant, oak on a landing —, a first-class corridor's white
-/// over a dado on a carpet, white glazed tile in a bath and the rooms of her service, pine
-/// in third class's berths; and every other room the ship's own, cream over a dark panelled
-/// dado on boards. And the room a point of her stands in, so a face is painted in the
-/// lining of the room it looks into (ShipDrawing.Line).
+/// Each room's lining by its kind and name (an engine room's plate, a hold's timber, a public
+/// room's panelling, a bath's tile; else the ship's cream over a dark dado), and the room a point
+/// stands in, so a face is painted in the lining of the room it looks into.
 pub struct RoomLining {
     layout: Arc<ShipLayout>,
     index: RoomIndex,
@@ -199,11 +191,9 @@ impl RoomLining {
     }
 }
 
-/// What a room of a kind and a name lines itself with, in a cell of a kind (Unity's `For`). A
-/// room of no kind of its own — a passage, a cuddy, a cabin, a saloon, a room in steerage —
-/// keeps the ship's own: cream over a dado where people live, and in her machinery's spaces
-/// and her holds' the cell's (OfCell), where the Godot game's cream walls would stand among
-/// boilers.
+/// What a room of a kind and a name lines itself with, in a cell of a kind. A room of no kind of
+/// its own keeps the ship's cream over a dado where people live, and in her machinery spaces and
+/// holds the cell's (OfCell), so no cream walls stand among boilers.
 pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
     use ShipPaint as P;
     match kind {
@@ -227,7 +217,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::Panelling))
         }
         // A gymnasium's floor is a chequer of linoleum tiles, not a galley's red quarry
-        // tile: under its two lamps the red stood black down its length (#279).
+        // tile: under its two lamps the red stood black down its length.
         RoomKind::Service => plain(
             P::WallTile,
             if room_kinds::says(name, Says::Gymnasium) {
