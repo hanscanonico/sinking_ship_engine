@@ -10,6 +10,7 @@ use std::sync::Arc;
 use common::bots::{self, dry, graph_over, platform_named};
 use common::{deck, sims};
 use sim::ai::walk_graph::Portal;
+use sim::ai::way_through::Doorway;
 use sim::ai::{BotFloorWay, WalkGraph, WayThrough};
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
@@ -567,17 +568,20 @@ fn every_passage_through_her_coal_opens_both_ways_at_its_ends() {
         for door in found {
             doors += 1;
             for way in [door.outward, -door.outward] {
+                let doorway = Doorway {
+                    surfaces: &her.surfaces,
+                    rules: &rules,
+                    door: &door,
+                    floor_height: room.floor_height,
+                    begins: None,
+                };
                 let off = WayThrough::doorway(
-                    &her.surfaces,
-                    &rules,
-                    &door,
-                    room.floor_height,
+                    &doorway,
                     way,
                     true,
                     WayThrough::STRIDE,
                     f64::NEG_INFINITY,
                     f64::INFINITY,
-                    None,
                 );
                 assert!(
                     !off.is_nan(),

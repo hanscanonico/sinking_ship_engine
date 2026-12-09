@@ -97,13 +97,9 @@ impl BotReckoning {
             .expect("stood on its surfaces")
             .borrow();
         let seen_pos = Self::vec3_of(me, "pos");
-        let seen_vel = Self::vec3_of(me, "vel");
         let height = self.rules.height_at(&surfaces, seen_pos);
         let pace = self.pace(height);
-        let surface = Self::int_of(me, "surface");
-        let at = self.walked(
-            &surfaces, seen_pos, seen_vel, surface, seen_tick, pace, eased,
-        );
+        let at = self.walked(&surfaces, me, seen_tick, pace, eased);
         if surfaces.blocked(seen_pos, at, height, self.rules.step_height) {
             return reckoned;
         }
@@ -111,19 +107,19 @@ impl BotReckoning {
         at
     }
 
-    #[allow(clippy::too_many_arguments)]
+    /// Where the walks sent since its view's tick take it from where `me` was seen, at a pace.
     fn walked(
         &self,
         surfaces: &Surfaces,
-        seen_pos: Vec3,
-        seen_vel: Vec3,
-        surface: i32,
+        me: &Snapshot,
         seen_tick: i32,
         pace: f64,
         eased: bool,
     ) -> Vec3 {
+        let seen_pos = Self::vec3_of(me, "pos");
+        let seen_vel = Self::vec3_of(me, "vel");
         let dt = Ticks::SECONDS_PER_TICK;
-        let mut surface = surface;
+        let mut surface = Self::int_of(me, "surface");
         let mut vel = Vec2::new(seen_vel.x, seen_vel.z);
         let mut at = seen_pos;
         let length = self.sent_ticks.len() as i32;

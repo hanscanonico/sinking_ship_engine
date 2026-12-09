@@ -10,7 +10,7 @@ use indexmap::IndexMap;
 
 use crate::common::{bots, data_root, deck, sinking};
 use crate::told::{hundredths, text2, text3, text_rect};
-use sim::ai::way_through::WayThrough;
+use sim::ai::way_through::{Doorway, WayThrough};
 use sim::ai::WalkGraph;
 use sim::plane_shapes::PlaneShapes;
 use sim::rect2::Rect2;
@@ -987,17 +987,20 @@ fn room_way_problems(layout: &ShipLayout) -> Vec<String> {
 
             onto_floor = true;
             let through = |outward: Vec2| {
+                let doorway = Doorway {
+                    surfaces: &surfaces,
+                    rules: &rules,
+                    door: &door,
+                    floor_height: room.floor_height,
+                    begins: None,
+                };
                 WayThrough::doorway(
-                    &surfaces,
-                    &rules,
-                    &door,
-                    room.floor_height,
+                    &doorway,
                     outward,
                     true,
                     WayThrough::STRIDE,
                     f64::NEG_INFINITY,
                     f64::INFINITY,
-                    None,
                 )
             };
             if !through(door.outward).is_nan() {
