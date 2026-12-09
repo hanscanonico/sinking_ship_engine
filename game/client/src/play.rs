@@ -103,6 +103,25 @@ impl Play {
         }
     }
 
+    /// The eye kicked by a hit or her sinking (D14) as the settings' view kick has it, `dt`
+    /// seconds on. Its pitch and yaw only: Shoal's camera has no roll.
+    fn kick(&mut self, dt: f32) {
+        let strength = self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick);
+        let offset = self.view.kick(strength, dt);
+        if offset == Vec3::ZERO {
+            return;
+        }
+        let forward = self.camera.forward();
+        let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+        let eye = drawing::eye::Eye {
+            position: self.camera.position,
+            forward,
+            up: right.cross(forward),
+            fov_y: self.camera.fov_y,
+        };
+        (self.camera.yaw, self.camera.pitch) = eye.kicked(offset).yaw_pitch();
+    }
+
     /// What is drawn this frame, from the camera as it stands; her fittings placed on `pool`'s
     /// threads (the renderer's, idle while the frame is made: ADR 0044).
     pub fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
@@ -216,6 +235,9 @@ impl Play {
             self.sky.nudge_by(nudge, tick, end, length);
         }
         (self.light, self.sun) = self.sky.lighting(tick, end, length);
+        if let Some(flow) = &self.flow {
+            applied::cut(&mut self.light, flow.settings());
+        }
         self.mains = drawing::dusk::mains(self.sky.time, tick, end);
         if let Some(lamps) = &mut self.her.worn.lamps {
             lamps.set_mains(self.mains);
@@ -476,9 +498,11 @@ impl Play {
                     ctx.renderer.antialias = applied::antialias(&settings);
                     ctx.renderer.indirect = applied::indirect(&settings);
                     if window {
+                        use shell::game_settings::Window;
                         ctx.window.set_fullscreen(match settings.window {
-                            shell::game_settings::Window::Windowed => None,
-                            _ => Some(shoal_app::Fullscreen::Borderless(None)),
+                            Window::Windowed => None,
+                            Window::Borderless => Some(shoal_app::Fullscreen::Borderless(None)),
+                            Window::Exclusive => Some(shoal_app::fullscreen::exclusive(ctx.window)),
                         });
                     }
                 }
@@ -590,6 +614,7 @@ impl Game for Play {
 
         let clock = std::time::Instant::now();
         self.follow();
+        self.kick(dt as f32);
         if self.view.game.is_none() {
             // No match shown: the menu's camera drifting about the ship it offers.
             let (w, h) = ctx.renderer.size();

@@ -47,8 +47,7 @@ ship_lamps::ShipLamps::recache_near — missing feature: MatchView.Update/FarCul
 view_cameras::ViewCameras::detached — missing feature: MatchView/MatchHud read it to switch to observer/free view; client has only main.rs's own bare fly camera
 view_cameras::ViewCameras::new — missing feature: MatchView builds ViewCameras (observer, deck-bounded free cam, ghost walk); client lacks observer, follow, ghost
 view_cameras::ViewCameras::walking — missing feature: MatchView/MatchHud read it for the ghost walked on her decks (B); client has no ghost walk
-view_kick::ViewKick::set_strength — missing feature: MatchView.Update sets _kick.Strength from viewKick and kicks/shakes the eye; client has setting, no kick
-view_kick::ViewKick::strength — missing feature: the getter for the same setting; client never makes a ViewKick, so hits and the sinking never kick or shake the view
+view_kick::ViewKick::strength — tooling: the getter; the client sets the settings' view kick each frame and never reads it back
 waist_lids::lids — missing feature: MatchView builds WaistLids for a sail ship's bulwarked waist (#222); client draws no lids, so sea can sheet inside bulwarks
 waist_lids::shown — missing feature: WaistLids shows each lid per frame while clear of the sea; client has no waist lids (nor DeckLids)
 
@@ -114,7 +113,6 @@ deck_lights::DeckLights::glow_nits — dead: Unity works this out inline in Deck
 deck_lights::door_hung — dead: Unity's DeckLights.cs:78 hangs the door lamp's fitting; client/src/deck_lamps.rs deliberately draws only a glass globe (GLASS_RADIUS)
 dusk::chosen — dead: Unity's SkyClock.cs:40 calls it; client main.rs does `time_argued(args).unwrap_or(settings.time_of_day())` instead (no capture branch)
 eye::Eye::from_view — dead: Plays the role of Unity's eyes.transform.TransformPoint; the client never builds an Eye and places the arms itself (client/src/arms.rs `camera.position + axes*held`)
-eye::Eye::yaw_pitch — dead: Rust-only (Shoal's camera angles); the client keeps the free camera's yaw and pitch itself (applied::flown) and builds a shoal Camera directly
 eye::look — dead: Port of Unity's MatchView.Look; replaced by client/src/view.rs `eye()` (its own EYE_HEIGHT, eye hold via Seen::eye_hold from match_loop)
 eye_reflection::EyeReflection::new — dead: Unity's MatchView.cs:1179 puts a reflection probe in each piece's room; replaced by room_daylight (ADR 0045: "the client sets none")
 eye_reflection::multiplier — dead: Unity sets the probe intensity with it (EyeReflection.cs:87/92); the client sets no room probe, room_daylight's specular replaces it (ADR 0045)

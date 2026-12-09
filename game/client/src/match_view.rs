@@ -7,6 +7,7 @@ use crate::bindings::{self, KeyBindings, KeyInput};
 use crate::dressing::{waterline, Placed};
 use crate::match_loop::{self, MatchLoop, Shown, Ticking};
 use crate::{sinking, view};
+use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
 use shoal_jobs::Task;
@@ -39,6 +40,9 @@ pub struct MatchView {
     pub replay_at: Option<(i32, i32, bool)>,
     /// Times the sim's own pace the match is stepped at (`--speed`).
     pub speed: f64,
+    /// The eyes' share of a hit or of her sinking (D14), and the tick it last followed.
+    kick: ViewKick,
+    kicked: i32,
 }
 
 impl MatchView {
@@ -56,6 +60,8 @@ impl MatchView {
             made_on: Arc::default(),
             replay_at,
             speed,
+            kick: ViewKick::default(),
+            kicked: -1,
         }
     }
 
@@ -128,7 +134,16 @@ impl MatchView {
     pub fn follow(&self) -> Option<Camera> {
         let seat = self.eyes()?;
         let game = self.game.as_ref()?;
-        let (yaw, pitch) = if seat as i32 == game.local_seat {
+        let (yaw, pitch) = self.look_of(game, seat);
+        Some(view::eye(
+            &game.then, &game.now, seat, yaw, pitch, self.alpha,
+        ))
+    }
+
+    /// The yaw and pitch a seat's eyes look along this frame: the local seat's as wished, any
+    /// other's its facing.
+    fn look_of(&self, game: &Shown, seat: usize) -> (f64, f64) {
+        if seat as i32 == game.local_seat {
             let wish = *game.wish();
             (wish.yaw, wish.pitch)
         } else {
@@ -136,10 +151,35 @@ impl MatchView {
             let turn = (to - from + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
                 - std::f64::consts::PI;
             (from + turn * self.alpha, -0.1)
-        };
-        Some(view::eye(
-            &game.then, &game.now, seat, yaw, pitch, self.alpha,
-        ))
+        }
+    }
+
+    /// The view kick this frame, `dt` seconds after the last, at `strength` (the settings'
+    /// view kick): the ticks come since followed for the seat looked through, a tick the
+    /// window skipped too. Pitch, yaw and roll in radians; none for the free eye.
+    pub fn kick(&mut self, strength: f32, dt: f32) -> Vec3 {
+        self.kick.set_strength(strength);
+        let seat = self.eyes();
+        if let Some(game) = &self.game {
+            if game.now.tick != self.kicked {
+                let yaw = seat.map_or(0.0, |seat| self.look_of(game, seat).0);
+                let seat = seat.map_or(-1, |seat| seat as i32);
+                let skipped = game.then.tick != self.kicked && game.then.tick != game.now.tick;
+                if skipped {
+                    let then = &game.then;
+                    self.kick.follow(&then.snapshot, &then.events, seat, yaw);
+                }
+                self.kick
+                    .follow(&game.now.snapshot, &game.now.events, seat, yaw);
+                self.kicked = game.now.tick;
+            }
+        }
+        self.kick.advance(dt);
+        if seat.is_some() {
+            self.kick.offset()
+        } else {
+            Vec3::ZERO
+        }
     }
 
     /// Once the local seat is out (or for a watcher): Q / E step through the dry seats' eyes,
@@ -176,6 +216,8 @@ impl MatchView {
         self.ticking = None;
         self.game = None;
         self.lit = -1;
+        self.kick = ViewKick::default();
+        self.kicked = -1;
     }
 }
 

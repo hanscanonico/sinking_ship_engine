@@ -55,6 +55,7 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         end_tick: schedule.end_tick(),
         eyes: -1,
         eye_hold: 1.0,
+        events: Arc::from([]),
     }
 }
 

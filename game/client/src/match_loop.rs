@@ -34,6 +34,7 @@ use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
 use sim::shape_warmer::{Rest, ShapeWarmer};
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
+use sim::sim_event::SimEvent;
 use sim::snapshot_field::field;
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
@@ -141,6 +142,8 @@ pub struct Seen {
     /// How much of its lean off its body's upright the eye of `eyes` may take (`eye_hold`):
     /// 1 where nothing is near, less where a wall would stand in its way.
     pub eye_hold: f64,
+    /// What happened on the tick: the shoves and her sinking's events the view kick feels.
+    pub events: Arc<[SimEvent]>,
 }
 
 /// How the match stands towards its end as of a tick, made on the match thread from its
@@ -716,6 +719,7 @@ impl MatchLoop {
         if let Some(notice) = self.replay_notice() {
             now.prompt = Arc::from(notice);
         }
+        now.events = Arc::from(events.as_slice());
         self.then = std::mem::replace(&mut self.now, now);
         let t3 = std::time::Instant::now();
         if let Some(hearing) = &mut self.hearing {
@@ -829,6 +833,7 @@ pub(crate) fn seen(
         ending,
         eyes,
         eye_hold: eye_hold(runner, eyes),
+        events: Arc::from([]),
     }
 }
 
