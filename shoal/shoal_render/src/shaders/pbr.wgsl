@@ -36,11 +36,9 @@ struct VsOut {
 const WET_EDGE: f32 = 0.05;
 const WET_ROUGHNESS: f32 = 0.12;
 
-// How wet a point is: its item's amount below its height, fading over the edge; or, wet
-// against the sea, within its reach of the sea there and where the sea has stood on her
-// (sea_contact.wgsl), the live sea read only where `live` (not in the depth prepass). `view_z`
-// is the point's distance along the view, for the pixel's reach on the sea.
-// (A smoothstep by hand: `below` may be 1e30, where its edges would round to one point.)
+// How wet a point is: its item's amount below its height, fading over the edge; or, wet against
+// the sea, within its reach of the live sea (read only where `live`) and where it has stood on
+// her. `view_z`: distance along the view. A hand-made smoothstep, as `below` may be 1e30.
 fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
     if (wet.z > 0.5) {
         if (wet.x <= 0.0) { return 0.0; }
@@ -55,12 +53,9 @@ fn wetness(wet: vec3<f32>, world: vec3<f32>, view_z: f32, live: bool) -> f32 {
 // least: over half a pixel, so its run of pixels never breaks up. lib.rs's WIRE_LEAST_PX.
 const WIRE_LEAST_PX: f32 = 0.6;
 
-// A wire's corner `p` (its mesh along +X, y and z its offset from that axis) placed by `model`
-// in the world, pushed out from its axis to at least WIRE_LEAST_PX of a pixel at the axis's
-// distance (the frame's pixel there: its distance over the projection's focal length, from
-// view_proj's second row, which is that length times a unit row of the view). Opaque, a wire
-// far off is drawn a pixel wide rather than its true fraction of one; FXAA smooths its steps.
-// Near, where it is wider than that, it is drawn as modelled.
+// A wire's corner `p` (mesh along +X, y and z off the axis) placed by `model`, pushed out to at
+// least WIRE_LEAST_PX of the pixel at the axis's distance (distance over the focal length, from
+// view_proj's second row), so a far wire is drawn a pixel wide; near, as modelled.
 fn wire_widened(model: mat4x4<f32>, p: vec3<f32>) -> vec3<f32> {
     let axis = (model * vec4<f32>(p.x, 0.0, 0.0, 1.0)).xyz;
     let out = (model * vec4<f32>(0.0, p.y, p.z, 0.0)).xyz;
@@ -98,12 +93,9 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     return o;
 }
 
-// Geometric specular anti-aliasing (Tokuyoshi and Kaplanyan 2021): a highlight narrower than a
-// pixel flickers as the normal under it turns from pixel to pixel, so the GGX alpha is widened
-// by how much the shading normal changes across the pixel. Flat faces keep their roughness;
-// normal-mapped planks and curved rails seen far off or edge-on are roughened.
-// The variance of the pixel's filter in screen space (1 / 2 pi), and the most it may add to
-// alpha squared.
+// Geometric specular anti-aliasing (Tokuyoshi and Kaplanyan 2021): GGX alpha widened by how much
+// the shading normal changes across the pixel, so sub-pixel highlights don't flicker. The
+// filter's screen-space variance (1 / 2π), and the most it may add to alpha squared.
 const SPEC_AA_VARIANCE: f32 = 0.15915494;
 const SPEC_AA_MAX: f32 = 0.18;
 
@@ -228,10 +220,8 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 
     var col = vec3<f32>(0.0);
     if (nl > 0.0 || shade_wraps()) {
-        // Her shadows (shadows.wgsl), and the face's own: a face turned from the sun gets none
-        // of it however its normal map leans, which an item casting no shadow (the arms in
-        // first person) would otherwise not show. A model that wraps light round or lets it
-        // through (shading_models.wgsl) moves that edge, and looks through the part for it.
+        // Her shadows, and the face's own: a face turned from the sun gets none however its normal
+        // map leans (the arms cast none). Wrapping or see-through models move that edge.
         var sh = sun_shadow_at(shade_shadow_from(i.world, geo, l), shade_shadow_normal(geo, l), i.view_z, i.clip.xy)
             * shade_terminator(dot(geo, l));
         // Under a cloud the sun is dimmed as on the sea round her (cloud_sun_shadow).

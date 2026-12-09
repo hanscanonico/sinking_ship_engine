@@ -1,32 +1,6 @@
 // Ice laid over a material (ADR 0031, 0049; `Ice` in lib.rs): snow, bare ice, blue creases, a
-// wet band, sparkle and light through it, per fragment. `mat` is its material, whose plate holds
-// the ice's strengths when its first is negative (a strake never is).
-//
-// - Snow lies granular, rough and white on what faces up (as much as `snow` says); the rest is
-//   bare ice, its own albedo pale blue-cyan (ICE_BARE), streaked, glossy.
-// - Creases and crevasses go deep blue (`deep`) and are shaded.
-// - Within `band` of the sea it is wet: darker, bluer (ICE_WET_TINT), nearly a mirror.
-// - Light through it (a cheap thick translucency, after Barré-Brisebois and Bouchard): the sun's
-//   light that has run `path` metres through the ice comes out of the faces turned from the
-//   sun, wrapped past their terminator, spread over their back and gathered toward an eye that
-//   looks at the sun through it, each channel dimmed by Beer–Lambert with ICE_EXTINCTION, so it
-//   comes out cyan through a thin edge and deep blue through a metre or two. `path` is read off
-//   the sun's shadow map (the point's depth toward the sun less the nearest surface's), so thin
-//   edges and spires glow and a thick body does not, and whatever else stands in the sun's way
-//   (her hull) puts it out. Past the cascades, a guess from the mesh's curve. The sky's light
-//   comes through it too, from the face's far side, over the guessed thickness.
-// - Sparkle: flakes on the snow and the bare ice, a tiny mirror a cell leant at random, that
-//   catch the sun as they turn to the half vector; two sizes, each faded out once a pixel
-//   outgrows its cell, so nothing aliases (TAA smooths what is left within a pixel). Lit by
-//   the sun past her shadows (pbr.wgsl's `glint`).
-//
-// Nothing here gives light of its own: every term is the sun's or the sky's, so at night (ADR
-// 0042) the ice is as dark as the night is.
-//
-// Its mesh carries each corner's curve in its tangent's w, ICE_CARRIER plus a number from -1
-// (deep in a crease) to 1 (a thin, sharp edge). Its material has no normal map, so pbr.wgsl's
-// bitangent, n x t times that w, only scales the slope it is given along v: `ice_at` divides
-// it back out.
+// wet band, sparkle and light through it (after Barré-Brisebois and Bouchard, its path read off
+// the sun's shadow map). `mat`'s plate holds its strengths when its first is negative.
 
 #import common
 #import material
@@ -35,7 +9,9 @@
 #import plating
 #import shadows
 
-// What a corner's curve rides on in its tangent's w (drawing's `ice_carving::CARRIER`).
+// What a corner's curve rides on in its tangent's w (drawing's `ice_carving::CARRIER`), plus -1
+// (deep crease) to 1 (thin edge). pbr.wgsl's bitangent is scaled by that w: `ice_at` divides
+// it back out.
 const ICE_CARRIER: f32 = 2.0;
 // How much of the light each channel loses a metre through ice (linear rgb, per metre): red
 // first, so what comes through is cyan through a thin edge and blue through a thick one.
@@ -48,10 +24,9 @@ const ICE_SNOW_ROUGH: f32 = 0.82;
 const ICE_BARE_ROUGH: f32 = 0.32;
 const ICE_WET_ROUGH: f32 = 0.06;
 const ICE_CREASE_ROUGH: f32 = 0.45;
-// Light through it: how far past its terminator the sun wraps round into it (of n.l) and how
-// much of the wrapped light is let through; how much comes out spread over the faces turned
-// from the sun; how much is gathered toward an eye looking at the sun through it, how tightly,
-// and how far the face's normal bends the way it comes out.
+// Light through it: how far the sun wraps past the terminator (of n.l) and the share let
+// through; the spread over faces turned from the sun; the gathering toward an eye looking at
+// the sun through it, how tight, and how far the normal bends its way out.
 const ICE_WRAP: f32 = 0.4;
 const ICE_WRAP_SHARE: f32 = 0.5;
 const ICE_BACK: f32 = 0.35;
@@ -63,11 +38,9 @@ const ICE_BEND: f32 = 0.4;
 const ICE_THICK: f32 = 2.0;
 const ICE_THIN: f32 = 0.25;
 const ICE_SKY_THROUGH: f32 = 0.4;
-// Sparkle: the flakes' cells (metres), the share of cells that hold one, how far a flake's
-// mirror leans off the face at most (of its normal), the cosine to the half vector over which
-// one starts to and fully catches the sun, and how bright a flake caught is against the sun's
-// light (F over its lobe's solid angle). On average some 1 % of the sun's light: a sparkle, not
-// a sheen.
+// Sparkle: the flakes' cells (m), the share holding one, a flake's most lean (of its normal),
+// the half-vector cosines from which one starts to and fully catches the sun, and a caught
+// flake's brightness (F over its lobe's solid angle): about 1 % of the sun's light overall.
 const ICE_GLINT_CELL: f32 = 0.02;
 const ICE_GLINT_SHARE: f32 = 0.3;
 const ICE_GLINT_CELL_WIDE: f32 = 0.09;
