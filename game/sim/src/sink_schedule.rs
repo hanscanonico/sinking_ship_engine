@@ -107,13 +107,9 @@ pub struct SinkSchedule {
     keyframes: Vec<SinkKeyframe>,
     /// In the scenario's order.
     events: Vec<Scheduled>,
-    hit: Option<Arc<IcebergHit>>,
-    damage: Option<Arc<HitDamage>>,
     hit_tick: i32,
-    /// The physics' sinking: how the hit was chosen, the bake, her cells, and the doors the ship shuts with the seconds each takes.
-    choice: Option<Arc<must_sink::Choice>>,
-    timeline: Option<Arc<SinkTimeline>>,
-    cells: Option<Arc<CellMap>>,
+    /// The physics' sinking, `None` for an authored one; and the doors the ship shuts with the seconds each takes.
+    baked: Option<Baked>,
     /// Her cells, when she has a structure but is never struck and rides at rest — no hit, no keyframes: every one of them dry, as her cells are before any hit; else null.
     dry_cells: Option<Arc<CellMap>>,
     doors: Vec<String>,
@@ -151,12 +147,21 @@ pub struct SinkSchedule {
     /// subclasses' overrides of Posed, PhysicsTick, PieceGoneTick, Passages and Timeline);
     /// `None` for the match's own.
     hooks: Option<Arc<dyn SinkScheduleHooks>>,
-    /// The sea's constants it was baked under (WaterFronts).
-    sea: Option<Arc<SeaPhysics>>,
     /// What asking for poses keeps between asks — never match state, no snapshot or digest
     /// holds it. Behind a `Mutex` so a pose is asked with `&self` of the `Arc<SinkSchedule>`
     /// every reader shares; only the sim's thread asks (bots read the pose they are handed).
     cache: Mutex<PoseCache>,
+}
+
+/// A physical sinking, whole: the hit and how it was chosen, its damage, the bake, her cells
+/// and the sea's constants it was baked under (WaterFronts). All of them or none.
+struct Baked {
+    choice: Arc<must_sink::Choice>,
+    hit: Arc<IcebergHit>,
+    damage: Arc<HitDamage>,
+    timeline: Arc<SinkTimeline>,
+    cells: Arc<CellMap>,
+    sea: Arc<SeaPhysics>,
 }
 
 /// What a schedule keeps between asks for poses (PoseAt, WaterFronts): the C# schedule's own
@@ -308,12 +313,8 @@ impl SinkSchedule {
             keyframe_ticks,
             keyframes,
             events,
-            hit: None,
-            damage: None,
             hit_tick: -1,
-            choice: None,
-            timeline: None,
-            cells: None,
+            baked: None,
             dry_cells,
             doors: Vec::new(),
             door_times: Vec::new(),
@@ -342,7 +343,6 @@ impl SinkSchedule {
             falls: Vec::new(),
             aground_tick: -1,
             hooks: None,
-            sea: None,
             cache: Mutex::new(PoseCache::default()),
         };
         let Some(structure) = structure else {
@@ -359,7 +359,6 @@ impl SinkSchedule {
                     .unwrap_or_else(|error| panic!("{error}")),
             ),
         };
-        schedule.sea = Some(Arc::clone(&physics));
         let choice = if let Some(chosen) = chosen {
             chosen
         } else if scenario.explicit_hit.is_some() {
@@ -374,22 +373,26 @@ impl SinkSchedule {
                 &physics,
             )
         };
-        schedule.choice = Some(Arc::clone(&choice));
         let hit = choice.hit.clone().expect("a chosen hit");
         let damage = choice.damage.clone().expect("a chosen hit's damage");
         let timeline = choice.timeline.clone().expect("a chosen hit's bake");
         schedule.hit_tick = start_tick + Ticks::from_seconds(hit.moment);
-        schedule.hit = Some(hit);
-        schedule.damage = Some(Arc::clone(&damage));
-        schedule.timeline = Some(Arc::clone(&timeline));
+        let cells = Arc::new(CellMap::new(Arc::clone(&structure)));
+        schedule.baked = Some(Baked {
+            choice: Arc::clone(&choice),
+            hit,
+            damage: Arc::clone(&damage),
+            timeline: Arc::clone(&timeline),
+            cells: Arc::clone(&cells),
+            sea: Arc::clone(&physics),
+        });
         schedule.clock = scenario.clock;
         let pacing = match &scenario.pacing {
             Some(own) => Arc::clone(own),
             None => scenario.paced(needed(data_root.as_deref())),
         };
         schedule.paced = pacing.clock_of(&timeline.sunk);
-        schedule.cells = Some(Arc::new(CellMap::new(Arc::clone(&structure))));
-        schedule.cut(&structure);
+        schedule.cut(&structure, &timeline, &cells);
         for opening in &structure.openings {
             if opening.shuts_at_hit && !damage.jammed.contains(&opening.name) {
                 schedule.doors.push(opening.name.clone());
@@ -483,8 +486,12 @@ impl SinkSchedule {
     }
 
     /// Every piece of her the timeline has, cut from a structure (PieceStructure): its structure, cells and centre of mass, where each of its cells' numbers lie in the timeline — the first leaf of it that has the cell — and where across the world its centre keeps its place: under the pose of the piece it broke from at the second it did.
-    fn cut(&mut self, structure: &Arc<ShipStructure>) {
-        let timeline = Arc::clone(self.timeline.as_ref().expect("a timeline"));
+    fn cut(
+        &mut self,
+        structure: &Arc<ShipStructure>,
+        timeline: &SinkTimeline,
+        cells: &Arc<CellMap>,
+    ) {
         let leaves = &timeline.leaves;
         let mut firsts = Vec::new();
         let mut first = 0;
@@ -501,7 +508,7 @@ impl SinkSchedule {
                 PieceStructure::cut(structure, span.x, span.y)
             };
             self.piece_cells.push(if piece == 0 {
-                Arc::clone(self.cells.as_ref().expect("her cells"))
+                Arc::clone(cells)
             } else {
                 Arc::new(CellMap::new(Arc::clone(&made)))
             });
@@ -540,7 +547,7 @@ impl SinkSchedule {
             } else {
                 0.0
             };
-            let parent = self.placed(timeline.parents[piece], frame, next, weight, born);
+            let parent = self.placed(timeline, timeline.parents[piece], frame, next, weight, born);
             self.anchors.push(parent.transform * self.pivots[piece]);
         }
     }
@@ -655,7 +662,7 @@ impl SinkSchedule {
             return answer;
         }
 
-        if self.timeline.is_some() {
+        if self.baked.is_some() {
             self.tick_of(seconds)
         } else {
             -1
@@ -670,7 +677,7 @@ impl SinkSchedule {
 
     /// The physics second after the hit a match tick stands at, or 0 without a physical sinking: what a transcript tells of how far the sinking had come.
     pub fn physics_at(&self, tick: i32) -> f64 {
-        if self.timeline.is_some() {
+        if self.baked.is_some() {
             self.seconds_at(tick)
         } else {
             0.0
@@ -678,8 +685,7 @@ impl SinkSchedule {
     }
 
     /// How far, 0…1, a tick's physics second stands from a kept state to the next.
-    fn weight(&self, frame: i32, tick: i32) -> f64 {
-        let timeline = self.timeline.as_ref().expect("a timeline");
+    fn weight(&self, timeline: &SinkTimeline, frame: i32, tick: i32) -> f64 {
         let next = SimMath::min_i32(frame + 1, timeline.count() - 1);
         let span = timeline.times[next as usize] - timeline.times[frame as usize];
         if span <= 0.0 {
@@ -694,13 +700,12 @@ impl SinkSchedule {
     }
 
     /// The kept state a tick stands at or after, the next, the weight between them and its physics second: the hit's first state, and 0, before the hit.
-    fn reading(&self, tick: i32) -> (i32, i32, f64, f64) {
-        let timeline = self.timeline.as_ref().expect("a timeline");
+    fn reading(&self, timeline: &SinkTimeline, tick: i32) -> (i32, i32, f64, f64) {
         let mut frame = 0;
         let mut weight = 0.0;
         if tick > self.hit_tick {
             frame = timeline.frame_at(self.seconds_at(tick));
-            weight = self.weight(frame, tick);
+            weight = self.weight(timeline, frame, tick);
         }
 
         let next = SimMath::min_i32(frame + 1, timeline.count() - 1);
@@ -749,8 +754,8 @@ impl SinkSchedule {
             return pose;
         }
 
-        if self.timeline.is_some() {
-            let mut physical = self.physical(tick);
+        if let Some(baked) = &self.baked {
+            let mut physical = self.physical(&baked.timeline, tick);
             self.happened(&mut physical, tick);
             physical.share_with_pieces();
             return physical;
@@ -827,14 +832,13 @@ impl SinkSchedule {
     }
 
     /// The pose the bake has at a tick, read between the two kept states either side of its physics second: her rotation blended from one to the other (SinkTimeline.Blend), the sea's height up her and every cell's water carried between them, and every cell's pocket as the timeline reads it (SinkTimeline.Pocket); at rest before the hit and as last kept after the end. She turns about her centre of mass, which keeps its place across the world, and stands as high as the sea up her says — at rest at her freeboard, as an authored pose does. Her trim and heel are read off the rotation.
-    fn physical(&self, tick: i32) -> ShipPose {
-        let timeline = self.timeline.as_ref().expect("a timeline");
-        let (frame, next, weight, seconds) = self.reading(tick);
-        let mut pose = self.piece_pose(0, frame, next, weight, seconds);
+    fn physical(&self, timeline: &SinkTimeline, tick: i32) -> ShipPose {
+        let (frame, next, weight, seconds) = self.reading(timeline, tick);
+        let mut pose = self.piece_pose(timeline, 0, frame, next, weight, seconds);
         if self.structures.len() > 1 {
             pose.standing = timeline.pieces_at(seconds);
             for piece in 1..self.structures.len() as i32 {
-                let own = self.piece_pose(piece, frame, next, weight, seconds);
+                let own = self.piece_pose(timeline, piece, frame, next, weight, seconds);
                 pose.pieces.push(Arc::new(own));
             }
         }
@@ -877,7 +881,8 @@ impl SinkSchedule {
 
     /// Where each cell's first water has run to (WaterFronts, #642): a pure function of the timeline, made once — again as more of a timeline still coming comes — `None` without a physical sinking or with no cell spreading. Her whole ship's cells: a piece she breaks into keeps its water as before.
     pub fn water_fronts(&self) -> Option<Arc<WaterFronts>> {
-        let timeline = self.timeline.as_ref()?;
+        let baked = self.baked.as_ref()?;
+        let timeline = &baked.timeline;
         if timeline.passages.is_empty() {
             return None;
         }
@@ -891,21 +896,18 @@ impl SinkSchedule {
 
         let structure = &self.structures[0];
         let wet: Vec<u8> = (0..structure.cells.len() as i32)
-            .map(|cell| u8::from(self.holds_water(cell, 0)))
+            .map(|cell| u8::from(self.holds_water(baked, cell, 0)))
             .collect();
         let rises: Vec<f64> = (0..timeline.count())
             .map(|frame| {
-                let leaf = timeline.leaf_of(self.standing_at(0, timeline.times[frame as usize]));
+                let standing = self.standing_at(timeline, 0, timeline.times[frame as usize]);
+                let leaf = timeline.leaf_of(standing);
                 self.freeboard - (timeline.sea_of(frame, leaf) - timeline.rest)
             })
             .collect();
-        let mut more: Vec<ShipOpening> = Vec::new();
-        if let Some(damage) = &self.damage {
-            more.extend(damage.openings.iter().cloned());
-        }
-
+        let mut more: Vec<ShipOpening> = baked.damage.openings.clone();
         more.extend(self.failing.iter().cloned());
-        let sea = self.sea.as_ref().expect("the sea it was baked under");
+        let sea = &baked.sea;
         let mut fronts = WaterFronts::new(
             Arc::clone(timeline),
             Arc::clone(structure),
@@ -920,7 +922,7 @@ impl SinkSchedule {
         // A cell holding water already as its first front starts — through a leak or a deck's
         // gaps, which start none — keeps it everywhere.
         for cell in fronts.spreading_cells().to_vec() {
-            if self.holds_water(cell, timeline.frame_at(fronts.span_of(cell).x)) {
+            if self.holds_water(baked, cell, timeline.frame_at(fronts.span_of(cell).x)) {
                 fronts.drop(cell);
             }
         }
@@ -937,16 +939,16 @@ impl SinkSchedule {
     }
 
     /// Whether a cell of her whole ship holds water at a kept state: more than CellMap.Dry over its floor's lowest corner as she lies then.
-    fn holds_water(&self, cell: i32, frame: i32) -> bool {
-        let timeline = self.timeline.as_ref().expect("a timeline");
+    fn holds_water(&self, baked: &Baked, cell: i32, frame: i32) -> bool {
+        let timeline = &baked.timeline;
         let seconds = timeline.times[frame as usize];
         let turn = Basis::from_quat(timeline.blend(
             frame,
             frame,
             0.0,
-            timeline.leaf_of(self.standing_at(0, seconds)),
+            timeline.leaf_of(self.standing_at(timeline, 0, seconds)),
         ));
-        let box_ = self.cells.as_ref().expect("her cells").box_of(cell);
+        let box_ = baked.cells.box_of(cell);
         let mut lowest = f64::INFINITY;
         for corner in floor_corners(box_) {
             lowest = SimMath::min(lowest, (turn * corner).y);
@@ -958,16 +960,27 @@ impl SinkSchedule {
 
     /// Her trim and heel at a tick, in degrees, as her bake has them (LeansOf): her first piece's, which her pose at the tick has (Physical), read the same way but without the rest of the pose — what the HUD's phase banner asks each frame (#410).
     pub fn leans_at(&self, tick: i32) -> Vec<f64> {
-        let timeline = self.timeline.as_ref().expect("a timeline");
-        let (frame, next, weight, seconds) = self.reading(tick);
-        let leaf = timeline.leaf_of(self.standing_at(0, seconds));
+        let Some(baked) = &self.baked else {
+            let pose = self.posed(tick);
+            return vec![pose.trim_deg, pose.heel_deg];
+        };
+        let timeline = &baked.timeline;
+        let (frame, next, weight, seconds) = self.reading(timeline, tick);
+        let leaf = timeline.leaf_of(self.standing_at(timeline, 0, seconds));
         Self::leans_of(Basis::from_quat(timeline.blend(frame, next, weight, leaf)))
     }
 
     /// A piece's pose some weight of the way from a kept state to the next, so many seconds of physics after the hit (Physical): where the piece of her standing then that it is part of — or, once it has broken, the first it broke into — stands, with its rotation and sea, turned about its centre of mass, which keeps its place across the world, as high as the sea up it says; its own cells' water and air as the timeline has them.
-    fn piece_pose(&self, piece: i32, frame: i32, next: i32, weight: f64, seconds: f64) -> ShipPose {
-        let timeline = self.timeline.as_ref().expect("a timeline");
-        let mut pose = self.placed(piece, frame, next, weight, seconds);
+    fn piece_pose(
+        &self,
+        timeline: &SinkTimeline,
+        piece: i32,
+        frame: i32,
+        next: i32,
+        weight: f64,
+        seconds: f64,
+    ) -> ShipPose {
+        let mut pose = self.placed(timeline, piece, frame, next, weight, seconds);
         let origin = pose.transform.origin;
         pose.cells = Some(Arc::clone(&self.piece_cells[piece as usize]));
         let cells = &self.cell_of[piece as usize];
@@ -990,9 +1003,16 @@ impl SinkSchedule {
     }
 
     /// A piece's pose as PiecePose has it, but for its cells: where it stands.
-    fn placed(&self, piece: i32, frame: i32, next: i32, weight: f64, seconds: f64) -> ShipPose {
-        let timeline = self.timeline.as_ref().expect("a timeline");
-        let standing = self.standing_at(piece, seconds);
+    fn placed(
+        &self,
+        timeline: &SinkTimeline,
+        piece: i32,
+        frame: i32,
+        next: i32,
+        weight: f64,
+        seconds: f64,
+    ) -> ShipPose {
+        let standing = self.standing_at(timeline, piece, seconds);
         let leaf = timeline.leaf_of(standing);
         let sea = SimMath::lerp(
             timeline.sea_of(frame, leaf),
@@ -1032,14 +1052,14 @@ impl SinkSchedule {
 
     /// Her pose at a tick as PoseAt has it but for what is in her — where she and each piece of her standing then stand, and her watertight doors — read off the timeline alone, never kept: the frames a ShapeWarmer foresees her pieces turning onto, asked off the main thread. Null without a physical sinking.
     pub fn placed_at(&self, tick: i32) -> Option<Arc<ShipPose>> {
-        let timeline = self.timeline.as_ref()?;
-        let (frame, next, weight, seconds) = self.reading(tick);
-        let mut pose = self.placed(0, frame, next, weight, seconds);
+        let timeline = &self.baked.as_ref()?.timeline;
+        let (frame, next, weight, seconds) = self.reading(timeline, tick);
+        let mut pose = self.placed(timeline, 0, frame, next, weight, seconds);
         self.doors_of(&mut pose, tick, seconds);
         if self.structures.len() > 1 {
             pose.standing = timeline.pieces_at(seconds);
             for piece in 1..self.structures.len() as i32 {
-                let mut own = self.placed(piece, frame, next, weight, seconds);
+                let mut own = self.placed(timeline, piece, frame, next, weight, seconds);
                 own.doors_shut = pose.doors_shut.clone();
                 own.opened = pose.opened.clone();
                 pose.pieces.push(Arc::new(own));
@@ -1050,8 +1070,7 @@ impl SinkSchedule {
     }
 
     /// The piece of her standing so many seconds after the hit that a piece is part of — itself, or a piece it broke from that had not broken by then — or, once it has broken by then, the first it broke into: whose place in the world it has.
-    fn standing_at(&self, piece: i32, seconds: f64) -> i32 {
-        let timeline = self.timeline.as_ref().expect("a timeline");
+    fn standing_at(&self, timeline: &SinkTimeline, piece: i32, seconds: f64) -> i32 {
         let mut at = piece;
         while timeline.born[at as usize] > seconds {
             at = timeline.parents[at as usize];
@@ -1114,8 +1133,8 @@ impl SinkSchedule {
 
     /// The tick the sinking ends on: the bake's last kept second, or an authored fixture's last keyframe. What was the cap, before the physics (§5b.4).
     pub fn end_tick(&self) -> i32 {
-        if let Some(timeline) = &self.timeline {
-            return self.tick_of(timeline.length());
+        if let Some(baked) = &self.baked {
+            return self.tick_of(baked.timeline.length());
         }
 
         match self.keyframe_ticks.last() {
@@ -1159,15 +1178,15 @@ impl SinkSchedule {
 
     /// Where a piece runs along her, and the piece it broke from (SinkTimeline.SpanOf, SinkTimeline.Parents).
     pub fn span_of(&self, piece: i32) -> Vec2 {
-        match &self.timeline {
-            Some(timeline) => timeline.span_of(piece),
+        match &self.baked {
+            Some(baked) => baked.timeline.span_of(piece),
             None => Vec2::new(f64::NEG_INFINITY, f64::INFINITY),
         }
     }
 
     pub fn parent_of(&self, piece: i32) -> i32 {
-        match &self.timeline {
-            Some(timeline) => timeline.parents[piece as usize],
+        match &self.baked {
+            Some(baked) => baked.timeline.parents[piece as usize],
             None => -1,
         }
     }
@@ -1179,7 +1198,7 @@ impl SinkSchedule {
 
     /// How the match's hit was chosen and baked, or null without a physical sinking.
     pub fn choice(&self) -> Option<Arc<must_sink::Choice>> {
-        self.choice.clone()
+        self.baked.as_ref().map(|baked| Arc::clone(&baked.choice))
     }
 
     /// The openings water can pass after the hit, as the physics has them (SinkStepper): those that start open or were left open, and the gash's — a door the ship shuts, while the pose has it open. Empty without a physical sinking.
@@ -1209,17 +1228,17 @@ impl SinkSchedule {
             return answer;
         }
 
-        self.timeline.clone()
+        self.baked.as_ref().map(|baked| Arc::clone(&baked.timeline))
     }
 
     /// The match's iceberg hit as drawn, or null for none.
     pub fn hit(&self) -> Option<Arc<IcebergHit>> {
-        self.hit.clone()
+        self.baked.as_ref().map(|baked| Arc::clone(&baked.hit))
     }
 
     /// What the hit does to the ship — its gash and the fittings it finds — or null for none.
     pub fn damage(&self) -> Option<Arc<HitDamage>> {
-        self.damage.clone()
+        self.baked.as_ref().map(|baked| Arc::clone(&baked.damage))
     }
 
     /// The tick the iceberg strikes, or -1 for none.
@@ -1229,7 +1248,7 @@ impl SinkSchedule {
 
     /// The name of the phase the sinking is in at a tick, or "" before it has one. The physics' is named from where she stands then (§5b.4): Holed until a cell takes water, then Flooding; Listing, By the head or By the stern once she leans past their marks; Capsizing past its list; Aground once she has touched the bottom; Afloat once the water has stopped. An authored fixture's is the last keyframe's by then that names one.
     pub fn phase_at(&self, tick: i32) -> String {
-        if self.timeline.is_some() {
+        if self.baked.is_some() {
             return self.physical_phase(tick);
         }
 
