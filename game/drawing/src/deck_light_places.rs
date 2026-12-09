@@ -134,8 +134,7 @@ pub(crate) fn is_helm(layout: &ShipLayout, room: &ShipRoom) -> bool {
 }
 
 fn named(room: &ShipRoom) -> bool {
-    let name = room.name.to_lowercase();
-    name.contains("wheelhouse") || name.contains("pilothouse")
+    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Bridge)
 }
 
 /// A lamp over a doorway with one of her cells on its one side and on its other a deck under the
