@@ -2,6 +2,8 @@
 //! every dining table with a chair at each quarter facing it, and none of her furniture standing
 //! in anything nor on a seat's start.
 
+use sim::surfaces::ObstacleBody;
+use sim::surfaces::RailBody;
 use std::sync::{Arc, OnceLock};
 
 use indexmap::IndexSet;
@@ -84,14 +86,16 @@ fn no_piece_of_furniture_stands_in_anything_or_on_a_start() {
         let floor = surfaces.under(prop.pos, rules.step_height, index);
         assert_ne!(floor, Surfaces::NONE, "prop {index} stands on her deck");
         let held = surfaces.obstacle_contacts(
-            prop.pos,
-            prop.radius,
-            prop.height,
-            rules.step_height,
-            index,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: prop.pos,
+                radius: prop.radius,
+                body_height: prop.height,
+                step: rules.step_height,
+                except_prop: index,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert_eq!(
@@ -103,11 +107,13 @@ fn no_piece_of_furniture_stands_in_anything_or_on_a_start() {
         assert_eq!(
             surfaces
                 .rail_contacts(
-                    prop.pos,
-                    prop.radius,
-                    floor,
-                    rules.step_height,
-                    rules.railing_height,
+                    &RailBody {
+                        ship_point: prop.pos,
+                        radius: prop.radius,
+                        surface: floor,
+                        step: rules.step_height,
+                        railing_height: rules.railing_height
+                    },
                     None,
                     None
                 )

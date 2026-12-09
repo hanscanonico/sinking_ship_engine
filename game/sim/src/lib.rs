@@ -1,9 +1,6 @@
 //! Deterministic 30 Hz match simulation, engine-free: one module per file of the Unity port's C#
 //! sim, its type names kept (docs/porting.md). Who owns what is docs/sim-architecture.md.
 
-// Fifteen functions take the C# signatures' parameters one to one (docs/porting.md).
-#![allow(clippy::too_many_arguments)]
-
 pub mod ai;
 pub mod data;
 pub mod sinking;

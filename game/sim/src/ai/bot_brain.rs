@@ -5,7 +5,7 @@
 use crate::ai::bot_bonuses::BotBonuses;
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::bot_floors::BotFloors;
-use crate::ai::bot_footing::BotFooting;
+use crate::ai::bot_footing::{BotFooting, Margin};
 use crate::ai::bot_headway::BotHeadway;
 use crate::ai::bot_pacing::BotPacing;
 use crate::ai::bot_profile::BotProfile;
@@ -14,7 +14,7 @@ use crate::ai::bot_reckoning::BotReckoning;
 use crate::ai::bot_refuge::BotRefuge;
 use crate::ai::bot_stair::BotStair;
 use crate::ai::bot_swim::BotSwim;
-use crate::ai::bot_targeting::BotTargeting;
+use crate::ai::bot_targeting::{BotTargeting, Stakes};
 use crate::ai::bot_view::BotView;
 use crate::ai::cargo_dodge::CargoDodge;
 use crate::ai::snap;
@@ -30,7 +30,7 @@ use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
-use crate::shove_resolver::{Candidate, ShoveResolver};
+use crate::shove_resolver::{Attempt, Candidate, ShoveResolver};
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
 use crate::snapshot_field::Snapshot;
@@ -183,6 +183,17 @@ pub struct BotBrain {
     found: WalkSearch,
 }
 
+/// What the bot sees this tick: the view's snapshot, its own entry and its mark's, where it
+/// reckons it stands now, her pose.
+#[derive(Clone, Copy)]
+struct Sight<'a> {
+    seen: &'a Snapshot,
+    me: &'a Snapshot,
+    mark: Option<&'a Snapshot>,
+    now_pos: Vec3,
+    pose: &'a Arc<ShipPose>,
+}
+
 /// What a think reads of the ground where the bot stands (BotBrain::read_ground): the walk graph
 /// searched from there, the share of her under, her highest zone, its refuge, zone and heights.
 struct Ground {
@@ -265,10 +276,15 @@ fn lands_from(
         rules.body_radius,
         rules.height_at(&surfaces, pos),
     );
-    ShoveResolver::lands(
+    // Whose shove it is Lands never asks: none's.
+    let attempt = Attempt::new(
+        -1,
         from,
         rules.body_radius,
         Vec2::from_angle(InputFrame::yaw_angle(look)),
+    );
+    ShoveResolver::lands(
+        &attempt,
         &candidate,
         rules.shove_reach,
         rules.shove_cone_deg,
@@ -309,7 +325,6 @@ impl BotBrain {
 
     /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules the match's (MatchConfig.BonusRules), null for a match without bonuses.
     /// C# defaults: bonusRules = null.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         bot_seat: i32,
         profile: Arc<BotProfile>,
@@ -476,7 +491,14 @@ impl BotBrain {
         self.think_in -= 1;
         let mark = mark.as_deref();
         let steer = self.steer(&seen, &me, mark, now_pos, &pose);
-        let buttons = self.buttons(&seen, &me, mark, &steer, now_pos, tick, &pose);
+        let sight = Sight {
+            seen: &seen,
+            me: &me,
+            mark,
+            now_pos,
+            pose: &pose,
+        };
+        let buttons = self.buttons(&sight, &steer, tick);
         if steer.move_ != Vec2::ZERO && !self.walking {
             self.walked_from = tick;
         }
@@ -568,17 +590,14 @@ impl BotBrain {
     }
 
     /// The buttons it presses this tick: a grab for what it goes to take, else a charge it holds, else a shove, else what its steer pressed.
-    #[allow(clippy::too_many_arguments)]
-    fn buttons(
-        &mut self,
-        seen: &Snapshot,
-        me: &Snapshot,
-        mark: Option<&Snapshot>,
-        steer: &Steer,
-        now_pos: Vec3,
-        tick: i32,
-        pose: &Arc<ShipPose>,
-    ) -> i32 {
+    fn buttons(&mut self, sight: &Sight<'_>, steer: &Steer, tick: i32) -> i32 {
+        let Sight {
+            seen,
+            me,
+            mark,
+            now_pos,
+            pose,
+        } = *sight;
         let mut buttons = steer.buttons;
 
         // A Grab press goes alone: a shove pressed with it would start its windup, and a body
@@ -691,7 +710,14 @@ impl BotBrain {
         self.climb_or_not(&mut ground, my_pos, my_surface, pose);
         self.press(me, mark, my_pos, &ground, pose);
         let swimmer = self.targeting.swimmer_near(&seen, my_pos);
-        self.does = self.arbitrate(&seen, me, mark, now_pos, pose, swimmer, ground.highest);
+        let sight = Sight {
+            seen: &seen,
+            me,
+            mark,
+            now_pos,
+            pose,
+        };
+        self.does = self.arbitrate(&sight, swimmer, ground.highest);
         if self.does == Intent::Guard {
             self.target = swimmer;
         }
@@ -784,15 +810,10 @@ impl BotBrain {
             .floor_height(my_zone, my_pos, pose);
 
         // Its floor going under, and every dry way from it too: it wades out (BotRefuge).
-        let wade = self.refuges.wade_out(
-            my_zone,
-            my_pos,
-            my_surface,
-            pose,
-            refuge,
-            self.goal,
-            self.wading,
-        );
+        let onward = self.wading && self.goal != my_zone;
+        let wade = self
+            .refuges
+            .wade_out(my_zone, my_pos, my_surface, pose, refuge, onward);
         refuge = match wade.last() {
             None => refuge,
             Some(last) => last.to_zone,
@@ -817,16 +838,14 @@ impl BotBrain {
         ground: &mut Ground,
         pose: &Arc<ShipPose>,
     ) {
-        self.target = self.targeting.choose(
-            seen,
-            me,
-            &mut ground.found,
-            pose,
-            ground.highest,
-            self.target,
-            ground.refuge,
-            ground.under,
-        );
+        let stakes = Stakes {
+            perch: ground.highest,
+            refuge: ground.refuge,
+            under: ground.under,
+        };
+        self.target = self
+            .targeting
+            .choose(seen, me, &mut ground.found, pose, stakes, self.target);
 
         // Seen in the air, it keeps the ring or bonus it goes for, still there: a drop is no news.
         let takes = self.does == Intent::TakeBuoy || self.does == Intent::TakeBonus;
@@ -1010,17 +1029,14 @@ impl BotBrain {
     /// The arbiter: the first urgent intent whose reason holds, else the best scored, the current
     /// one kept unless beaten by the hysteresis; with none scoring, SeekHigh. Standing on the
     /// highest already, it hunts instead, at survival_hunt_scale.
-    #[allow(clippy::too_many_arguments)]
-    fn arbitrate(
-        &mut self,
-        seen: &Snapshot,
-        me: &Snapshot,
-        mark: Option<&Snapshot>,
-        now_pos: Vec3,
-        pose: &Arc<ShipPose>,
-        swimmer: i32,
-        highest: i32,
-    ) -> Intent {
+    fn arbitrate(&mut self, sight: &Sight<'_>, swimmer: i32, highest: i32) -> Intent {
+        let Sight {
+            seen,
+            me,
+            mark,
+            now_pos,
+            pose,
+        } = *sight;
         if let Some(urgent) = self.urgent(seen, me, mark, now_pos, pose, swimmer) {
             return urgent;
         }
@@ -1332,15 +1348,15 @@ impl BotBrain {
         let gravity = pose.ship_gravity(self.rules.gravity);
         let uphill = -Vec2::new(gravity.x, gravity.z).normalized();
         let footing = self.footing.borrow();
-        let away = BotFooting::away(&footing.dangers(
-            now_pos,
-            snap::int(me, "surface"),
+        let away = BotFooting::away(&footing.dangers(&Margin {
+            my_pos: now_pos,
+            my_surface: snap::int(me, "surface"),
             pose,
             mark,
-            Vec2::ZERO,
-            true,
-            0.0,
-        ));
+            stair_ahead: Vec2::ZERO,
+            heed_drops: true,
+            beyond: 0.0,
+        }));
         steer.move_ = footing.clear_heading(
             now_pos,
             (uphill + away).normalized(),
@@ -1540,25 +1556,22 @@ impl BotBrain {
         let stair_ahead = self.stair.ahead(&self.legs, my_surface, now_pos, pose);
         let heed_drops = !steer.heedless;
         let footing = self.footing.borrow();
-        let mut dangers = footing.dangers(
-            now_pos,
+        let margin = Margin {
+            my_pos: now_pos,
             my_surface,
             pose,
             mark,
             stair_ahead,
             heed_drops,
-            0.0,
-        );
+            beyond: 0.0,
+        };
+        let also = Margin {
+            my_pos: self.edge_also,
+            ..margin
+        };
+        let mut dangers = footing.dangers(&margin);
         if self.edge_also != now_pos {
-            for danger in footing.dangers(
-                self.edge_also,
-                my_surface,
-                pose,
-                mark,
-                stair_ahead,
-                heed_drops,
-                0.0,
-            ) {
+            for danger in footing.dangers(&also) {
                 if !dangers.contains(&danger) {
                     dangers.push(danger);
                 }
@@ -1569,27 +1582,9 @@ impl BotBrain {
         let mut headed = false;
         if move_ != Vec2::ZERO {
             let heading = move_.normalized();
-            headed = footing.danger_toward(
-                now_pos,
-                my_surface,
-                pose,
-                mark,
-                stair_ahead,
-                heading,
-                heed_drops,
-                0.0,
-            );
+            headed = footing.danger_toward(&margin, heading);
             if !headed && self.edge_also != now_pos {
-                headed = footing.danger_toward(
-                    self.edge_also,
-                    my_surface,
-                    pose,
-                    mark,
-                    stair_ahead,
-                    heading,
-                    heed_drops,
-                    0.0,
-                );
+                headed = footing.danger_toward(&also, heading);
             }
 
             let ahead = now_pos + (Vec3::new(heading.x, 0.0, heading.y) * footing.margin);
@@ -1635,16 +1630,7 @@ impl BotBrain {
             cleared = steer.move_.normalized();
         }
 
-        if !footing.danger_toward(
-            now_pos,
-            my_surface,
-            pose,
-            mark,
-            stair_ahead,
-            cleared,
-            heed_drops,
-            0.0,
-        ) {
+        if !footing.danger_toward(&margin, cleared) {
             move_ = cleared;
         }
 

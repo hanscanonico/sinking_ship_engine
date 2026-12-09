@@ -4,7 +4,7 @@
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
 use crate::ai::walk_pieces::WalkPieces;
-use crate::ai::way_through::WayThrough;
+use crate::ai::way_through::{Doorway, WayThrough};
 use crate::brawl_rules::BrawlRules;
 use crate::rect2::Rect2;
 use crate::shared::Shared;
@@ -215,19 +215,29 @@ impl WalkDoors {
                     let high = lane[2];
                     let deck = graph.room_of(other) == Self::NONE;
                     let ways = if deck { 2 } else { 1 };
+                    // A way out may begin anywhere on a floor; on a stair only where its zone (that
+                    // of the end it is nearer in height) is the one it leads out of, as no body
+                    // walks there from the floor the stair cuts.
                     let begins = |point: Vec3, surface: i32, outward: Vec2| {
-                        self.begins(point, surface, outward, graph, room, door, other)
+                        if !self.surfaces.borrow().is_ramp(surface) {
+                            return true;
+                        }
+
+                        let zone = graph.zone_at(point, surface);
+                        if outward != door.outward {
+                            return zone == other;
+                        }
+
+                        zone != Self::NONE && graph.room_of(zone) == room
                     };
-                    let offs = WayThrough::crossings(
-                        &self.surfaces,
+                    let doorway = Doorway {
+                        surfaces: &self.surfaces,
                         rules,
                         door,
                         floor_height,
-                        low,
-                        high,
-                        ways,
-                        Some(&begins),
-                    );
+                        begins: Some(&begins),
+                    };
+                    let offs = WayThrough::crossings(&doorway, low, high, ways);
                     for (way, &off) in offs.iter().enumerate() {
                         if off.is_nan() {
                             continue;
@@ -267,31 +277,6 @@ impl WalkDoors {
         }
 
         found
-    }
-
-    /// Whether a way out through a door may begin where a body's feet stand on a surface: anywhere
-    /// on a floor; on a stair only where its zone (that of the end it is nearer in height) is the
-    /// one the way leads out of, as no body walks there from the floor the stair cuts.
-    fn begins(
-        &self,
-        point: Vec3,
-        surface: i32,
-        outward: Vec2,
-        graph: &WalkGraph,
-        room: i32,
-        door: &ship_room::Door,
-        other: i32,
-    ) -> bool {
-        if !self.surfaces.borrow().is_ramp(surface) {
-            return true;
-        }
-
-        let zone = graph.zone_at(point, surface);
-        if outward != door.outward {
-            return zone == other;
-        }
-
-        zone != Self::NONE && graph.room_of(zone) == room
     }
 
     /// The zone a door out of a room gives onto a body's width out: read at its middle, then every

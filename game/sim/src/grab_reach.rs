@@ -58,6 +58,14 @@ impl Default for Pressed {
     }
 }
 
+/// Who presses Grab: a player so tall where it stands, in the frame `up`.
+#[derive(Clone, Copy)]
+pub struct Grabber<'a> {
+    pub player: &'a PlayerState,
+    pub up: i32,
+    pub height: f64,
+}
+
 /// What a Grab press does, in a match on one layout under its rules.
 #[derive(Clone, Debug)]
 pub struct GrabReach {
@@ -91,19 +99,17 @@ impl GrabReach {
         }
     }
 
-    /// What a Grab press by a player does now — it so tall where it stands, in the frame up, its hands holding the prop held (-1 for none) — with the bonuses aboard and props as the match has them, and her as surfaces has her.
+    /// What a Grab press by a grabber does now — its hands holding the prop held (-1 for none) — with the bonuses aboard and props as the match has them, and her as surfaces has her.
     pub fn press(
         &self,
-        player: &PlayerState,
-        up: i32,
-        height: f64,
+        by: Grabber<'_>,
         held: i32,
         aboard: &[BonusState],
         props: &[impl PropSlot],
         surfaces: &Surfaces,
     ) -> Pressed {
         let mut made = Pressed {
-            aboard: self.bonus_taken(player, up, height, aboard, surfaces),
+            aboard: self.bonus_taken(by, aboard, surfaces),
             ..Pressed::default()
         };
         if made.aboard != -1 {
@@ -114,9 +120,7 @@ impl GrabReach {
             made.let_go = held;
         } else {
             made.prop = Self::take(
-                player,
-                up,
-                height,
+                by,
                 props,
                 &self.ship,
                 &self.rules,
@@ -154,7 +158,12 @@ impl GrabReach {
         let held = PropState::held_in(snapshot, seat, Some(&self.holdable));
         let props = PropState::some_of(snapshot, &self.holdable);
         let up = MatchState::up_of(snapshot, &entry);
-        self.press(&player, up, height, held, &aboard, &props, surfaces)
+        let by = Grabber {
+            player: &player,
+            up,
+            height,
+        };
+        self.press(by, held, &aboard, &props, surfaces)
     }
 
     /// The props of a layout a Grab press may take (PropKind.Holdable), by index in order: the only ones a hand ever holds — a laid saloon's furniture none of them.
@@ -173,19 +182,18 @@ impl GrabReach {
         found
     }
 
-    /// The prop a player would take with a Grab press now, by its index in the layout's props,
+    /// The prop a grabber would take with a Grab press now, by its index in the layout's props,
     /// only `holdable`'s asked of when given; -1 for none, as with its hands full.
     pub fn take(
-        player: &PlayerState,
-        up: i32,
-        height: f64,
+        by: Grabber<'_>,
         props: &[impl PropSlot],
         layout: &Arc<ShipLayout>,
         rules: &Arc<BrawlRules>,
         surfaces: &Surfaces,
         holdable: Option<&[i32]>,
     ) -> i32 {
-        if !grabs(player, up) {
+        let player = by.player;
+        if !grabs(player, by.up) {
             return -1;
         }
 
@@ -213,8 +221,7 @@ impl GrabReach {
 
             let prop = &layout.props[candidate.prop as usize];
             let gap = gap(
-                player,
-                height,
+                by,
                 candidate.pos,
                 prop.height,
                 prop.radius,
@@ -231,16 +238,9 @@ impl GrabReach {
         best
     }
 
-    /// The bonus of aboard — its place among them — a Grab press by a player takes, whatever its hands hold and whatever bonuses it has, as Take() reaches a prop; -1 for none. What a press does first (Press), and what a bot asks of the bonus it goes for.
-    pub fn bonus_taken(
-        &self,
-        player: &PlayerState,
-        up: i32,
-        height: f64,
-        aboard: &[BonusState],
-        surfaces: &Surfaces,
-    ) -> i32 {
-        if aboard.is_empty() || !grabs(player, up) {
+    /// The bonus of aboard — its place among them — a Grab press by a grabber takes, whatever its hands hold and whatever bonuses it has, as Take() reaches a prop; -1 for none. What a press does first (Press), and what a bot asks of the bonus it goes for.
+    pub fn bonus_taken(&self, by: Grabber<'_>, aboard: &[BonusState], surfaces: &Surfaces) -> i32 {
+        if aboard.is_empty() || !grabs(by.player, by.up) {
             return -1;
         }
 
@@ -250,8 +250,7 @@ impl GrabReach {
             let kind = &self.kinds[bonus.kind as usize];
             let at = self.ship.bonus_spots[bonus.spot as usize].point;
             let gap = gap(
-                player,
-                height,
+                by,
                 at,
                 kind.height,
                 kind.radius,
@@ -278,11 +277,9 @@ fn grabs(player: &PlayerState, up: i32) -> bool {
         && !player.is_frozen()
 }
 
-/// How far beyond the body's edge and a thing's — standing at a point, so tall, of a radius — a player so tall reaches for it; infinity where it does not, or no nearer than nearest.
-#[allow(clippy::too_many_arguments)]
+/// How far beyond the body's edge and a thing's — standing at a point, so tall, of a radius — a grabber reaches for it; infinity where it does not, or no nearer than nearest.
 fn gap(
-    player: &PlayerState,
-    height: f64,
+    by: Grabber<'_>,
     at: Vec3,
     tall: f64,
     radius: f64,
@@ -290,6 +287,7 @@ fn gap(
     surfaces: &Surfaces,
     nearest: f64,
 ) -> f64 {
+    let Grabber { player, height, .. } = by;
     let feet = player.pos;
     if at.y + tall < feet.y - rules.step_height || at.y > feet.y + height {
         return f64::INFINITY;

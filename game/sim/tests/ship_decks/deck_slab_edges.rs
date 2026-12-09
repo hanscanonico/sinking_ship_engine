@@ -2,6 +2,7 @@
 //! test: a deck over another is a slab that holds a body back at its edge only; one wholly in
 //! under its area is under the deck, never thrown out to its nearest side through her walls.
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use crate::common::{deck, sims, sinking};
@@ -53,14 +54,16 @@ fn held(layout: &ShipLayout, at: Vec3, there: bool) -> Vec<Contact> {
     let rules = deck::rules();
     let reference = deck::surfaces(&Arc::new(layout.clone()));
     reference.obstacle_contacts(
-        at,
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        there,
+        &ObstacleBody {
+            ship_point: at,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there,
+        },
         None,
     )
 }
@@ -112,14 +115,16 @@ fn a_slab_never_moves_a_body_under_it_farther_than_a_body_overlaps_its_edge() {
                 )
                 .held();
                 let contacts = reference.obstacle_contacts(
-                    at,
-                    rules.body_radius,
-                    rules.body_height,
-                    rules.step_height,
-                    Surfaces::NONE,
-                    f64::INFINITY,
-                    -1.0,
-                    true,
+                    &ObstacleBody {
+                        ship_point: at,
+                        radius: rules.body_radius,
+                        body_height: rules.body_height,
+                        step: rules.step_height,
+                        except_prop: Surfaces::NONE,
+                        crawl_height: f64::INFINITY,
+                        crawl_reach: -1.0,
+                        there: true,
+                    },
                     None,
                 );
                 for contact in contacts {

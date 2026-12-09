@@ -9,6 +9,7 @@ use std::sync::Arc;
 use common::bots::{self, dry, pose_of};
 use common::{deck, sims, sinking};
 use indexmap::IndexSet;
+use sim::ai::way_through::Doorway;
 use sim::ai::{WalkGraph, WayThrough};
 use sim::ship_ramp::RampAxis;
 use sim::ship_room::{Door, ShipRoom};
@@ -312,17 +313,20 @@ fn doorway(
     way: Vec2,
     rails: bool,
 ) -> f64 {
-    WayThrough::doorway(
+    let doorway = Doorway {
         surfaces,
         rules,
         door,
-        floor,
+        floor_height: floor,
+        begins: None,
+    };
+    WayThrough::doorway(
+        &doorway,
         way,
         rails,
         WayThrough::STRIDE,
         f64::NEG_INFINITY,
         f64::INFINITY,
-        None,
     )
 }
 
@@ -477,16 +481,14 @@ fn a_doorway_no_body_gets_through_has_no_portal_and_a_way_round() {
         assert!(off.is_nan(), "no body gets through it");
     }
 
-    let offs = WayThrough::crossings(
-        &her.surfaces,
-        &her.rules,
-        &door,
-        beside_the_stair().y,
-        f64::NEG_INFINITY,
-        f64::INFINITY,
-        2,
-        None,
-    );
+    let doorway = Doorway {
+        surfaces: &her.surfaces,
+        rules: &her.rules,
+        door: &door,
+        floor_height: beside_the_stair().y,
+        begins: None,
+    };
+    let offs = WayThrough::crossings(&doorway, f64::NEG_INFINITY, f64::INFINITY, 2);
     assert!(offs[0].is_nan() && offs[1].is_nan(), "no way either way");
     assert_eq!(
         her.doorways_at(beside_the_stair()),

@@ -8,6 +8,7 @@ use crate::player_state::{PlayerBody, PlayerState};
 use crate::prop_state::PropState;
 use crate::sim_math::SimMath;
 use crate::surfaces;
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -41,14 +42,16 @@ impl BodyHold {
         }
 
         surfaces.obstacle_contacts(
-            feet,
-            rules.body_radius,
-            height,
-            step,
-            Surfaces::NONE,
-            crawl,
-            -1.0,
-            true,
+            &ObstacleBody {
+                ship_point: feet,
+                radius: rules.body_radius,
+                body_height: height,
+                step,
+                except_prop: Surfaces::NONE,
+                crawl_height: crawl,
+                crawl_reach: -1.0,
+                there: true,
+            },
             None,
         )
     }

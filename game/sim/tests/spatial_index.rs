@@ -4,6 +4,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::{deck, sims, snapshots, titanic_scale};
@@ -194,14 +195,16 @@ fn answers(surfaces: &Surfaces, from: Vec3, to: Vec3, pose: &ShipPose) -> Vec<St
         surfaces.landing(from, Surfaces::NONE).to_string(),
         bits(surfaces.ceiling(from, step)),
         told(&surfaces.obstacle_contacts(
-            from,
-            radius,
-            tall,
-            step,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: from,
+                radius,
+                body_height: tall,
+                step,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         )),
         surfaces.blocked(from, to, tall, step).to_string(),
@@ -610,14 +613,16 @@ fn surface_spanning_bands_is_found_from_either() {
     for y in [0.0, 2.0] {
         let beside = Vec3::new(0.0, y, 6.0 - (rules.body_radius * 0.5)).held();
         let contacts = banded.obstacle_contacts(
-            beside,
-            rules.body_radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: beside,
+                radius: rules.body_radius,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert_eq!(contacts.len(), 1, "the wall holds back feet at {y} m");

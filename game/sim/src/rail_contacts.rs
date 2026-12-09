@@ -6,7 +6,7 @@ use crate::geometry2d::Geometry2D;
 use crate::plane_shapes::PlaneShapes;
 use crate::rect2::Rect2;
 use crate::surfaces;
-use crate::surfaces::{Contact, Surfaces};
+use crate::surfaces::{Contact, RailBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
@@ -52,14 +52,17 @@ impl RailContacts {
     /// its centre crossed. One per direction.
     pub fn walked(
         s: &Surfaces,
-        ship_point: Vec3,
+        body: &RailBody,
         came_from: Vec2,
-        radius: f64,
-        surface: i32,
-        step: f64,
-        railing_height: f64,
         _into: Option<&[surfaces::Contact]>,
     ) -> Vec<surfaces::Contact> {
+        let RailBody {
+            ship_point,
+            radius,
+            surface,
+            step,
+            railing_height,
+        } = *body;
         let mut contacts = crossed(s, came_from, ship_point, radius, step, railing_height);
         let mut held: Vec<i32> = contacts.iter().map(|contact| contact.railing).collect();
         let now = s.under(ship_point, step, Surfaces::NONE);

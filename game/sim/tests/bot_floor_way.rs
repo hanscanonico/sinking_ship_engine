@@ -3,6 +3,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::{deck, flooding};
@@ -333,14 +334,16 @@ fn a_bot_goes_round_the_windlass_to_its_target_on_her_forecastle() {
         assert_ne!(surface, Surfaces::NONE, "on a floor at {point}");
         let feet = Vec3::new(point.x, surfaces.height_at(surface, point), point.z).held();
         let held = surfaces.obstacle_contacts(
-            feet,
-            FEET,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: feet,
+                radius: FEET,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: rules.crawl_height,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert!(held.is_empty(), "never in her gear at {point}");

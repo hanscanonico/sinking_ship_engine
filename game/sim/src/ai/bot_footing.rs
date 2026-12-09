@@ -10,10 +10,25 @@ use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::{SnapValue, Snapshot};
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
+
+/// The margin round a bot asked about (Dangers, DangerToward): its feet at a point on a surface
+/// under a pose, the mark it goes at, the way a stair leads ahead; edges heeded or not, and
+/// probed so far past the margin.
+#[derive(Clone, Copy)]
+pub struct Margin<'a> {
+    pub my_pos: Vec3,
+    pub my_surface: i32,
+    pub pose: &'a Arc<ShipPose>,
+    pub mark: Option<&'a Snapshot>,
+    pub stair_ahead: Vec2,
+    pub heed_drops: bool,
+    pub beyond: f64,
+}
 
 /// One bot's edge margin and footing questions, by its seat's own rules.
 pub struct BotFooting {
@@ -116,8 +131,16 @@ impl BotFooting {
         let beyond = self.slide_reach(pose, my_vel);
         let outs: &[f64] = if beyond > 0.0 { &[0.0, beyond] } else { &[0.0] };
         for &past in outs {
-            let push =
-                Self::away(&self.dangers(my_pos, my_surface, pose, mark, Vec2::ZERO, true, past));
+            let margin = Margin {
+                my_pos,
+                my_surface,
+                pose,
+                mark,
+                stair_ahead: Vec2::ZERO,
+                heed_drops: true,
+                beyond: past,
+            };
+            let push = Self::away(&self.dangers(&margin));
             if push != Vec2::ZERO && push.dot(downhill) < 0.0 {
                 return true;
             }
@@ -156,49 +179,28 @@ impl BotFooting {
         push.limit_length(1.0)
     }
 
-    /// The directions of the probes at the margin round a point — beyond past it — that are wet or past an open edge, as DangerToward finds them.
+    /// The directions of the probes round a margin — beyond past it — that are wet or past an open edge, as DangerToward finds them.
     /// C# defaults: heedDrops = true, beyond = 0.0.
-    pub fn dangers(
-        &self,
-        my_pos: Vec3,
-        my_surface: i32,
-        pose: &Arc<ShipPose>,
-        mark: Option<&Snapshot>,
-        stair_ahead: Vec2,
-        heed_drops: bool,
-        beyond: f64,
-    ) -> Vec<Vec2> {
+    pub fn dangers(&self, margin: &Margin<'_>) -> Vec<Vec2> {
         (0..Self::PROBES)
             .map(Self::probe)
-            .filter(|&direction| {
-                self.danger_toward(
-                    my_pos,
-                    my_surface,
-                    pose,
-                    mark,
-                    stair_ahead,
-                    direction,
-                    heed_drops,
-                    beyond,
-                )
-            })
+            .filter(|&direction| self.danger_toward(margin, direction))
             .collect()
     }
 
     /// Whether the margin probe from a point along a direction, plus beyond, is wet (heeding
     /// water) or past an open edge (heed_drops), even a step down: a trench is an edge. Safe past
     /// a railing, through a gap lined up for a shove, into sea the mark leaves, off stair_ahead.
-    pub fn danger_toward(
-        &self,
-        my_pos: Vec3,
-        my_surface: i32,
-        pose: &Arc<ShipPose>,
-        mark: Option<&Snapshot>,
-        stair_ahead: Vec2,
-        direction: Vec2,
-        heed_drops: bool,
-        beyond: f64,
-    ) -> bool {
+    pub fn danger_toward(&self, margin: &Margin<'_>, direction: Vec2) -> bool {
+        let Margin {
+            my_pos,
+            my_surface,
+            pose,
+            mark,
+            stair_ahead,
+            heed_drops,
+            beyond,
+        } = *margin;
         let probe = my_pos + (Vec3::new(direction.x, 0.0, direction.y) * (self.margin + beyond));
         let surfaces = self.surfaces.borrow();
         if self.heed_water && surfaces.wet(probe, pose) {
@@ -310,16 +312,16 @@ impl BotFooting {
 
     /// Whether feet at a point would stand inside something that holds a body back — a stair's solid side, a deck's edge too high to step onto — as the sim asks it of a body on its feet, which ducks under what it can crawl under.
     pub fn walled(&self, point: Vec3) -> bool {
-        self.surfaces.borrow().any_obstacle(
-            point,
-            self.rules.body_radius * 0.1,
-            self.rules.body_height,
-            self.rules.step_height,
-            Surfaces::NONE,
-            self.rules.crawl_height,
-            self.rules.body_radius,
-            false,
-        )
+        self.surfaces.borrow().any_obstacle(&ObstacleBody {
+            ship_point: point,
+            radius: self.rules.body_radius * 0.1,
+            body_height: self.rules.body_height,
+            step: self.rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: self.rules.crawl_height,
+            crawl_reach: self.rules.body_radius,
+            there: false,
+        })
     }
 
     /// A wish turned as little as it can, a probe direction at a time either way, so that the walk's next edge margin neither runs into a blocker or a stair's side nor, when keepTo lists surfaces, steps onto any surface but those or a platform of the zones keepZones; unturned when every way does.

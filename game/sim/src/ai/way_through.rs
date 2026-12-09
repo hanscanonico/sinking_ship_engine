@@ -10,6 +10,8 @@ use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::ship_room;
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
+use crate::surfaces::ObstacleBody;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -60,14 +62,16 @@ impl WayThrough {
     ) -> Vec3 {
         for feet in Self::along(&layout.ramps[index as usize]) {
             let contacts = surfaces.obstacle_contacts(
-                feet,
-                rules.body_radius * Self::INSIDE,
-                rules.body_height,
-                rules.step_height,
-                Surfaces::NONE,
-                rules.crawl_height,
-                rules.body_radius,
-                false,
+                &ObstacleBody {
+                    ship_point: feet,
+                    radius: rules.body_radius * Self::INSIDE,
+                    body_height: rules.body_height,
+                    step: rules.step_height,
+                    except_prop: Surfaces::NONE,
+                    crawl_height: rules.crawl_height,
+                    crawl_reach: rules.body_radius,
+                    there: false,
+                },
                 None,
             );
             if !contacts.is_empty() {
@@ -144,45 +148,15 @@ impl WayThrough {
     /// Offsets from a door's middle toward its To end where the portals out of its room's floor
     /// and back in stand, low to high, tried every Stride then Fine; NaN for a way no body goes,
     /// only the way out where ways is 1. Surfaces is borrowed per question: begins asks it too.
-    pub fn crossings(
-        surfaces: &Shared<Surfaces>,
-        rules: &Arc<BrawlRules>,
-        door: &ship_room::Door,
-        floor_height: f64,
-        low: f64,
-        high: f64,
-        ways: i32,
-        begins: Option<Begins<'_>>,
-    ) -> Vec<f64> {
+    pub fn crossings(doorway: &Doorway<'_>, low: f64, high: f64, ways: i32) -> Vec<f64> {
+        let door = doorway.door;
         let mut offs = vec![0.0; ways as usize];
         let outs = [door.outward, -door.outward];
         for (way, off_way) in offs.iter_mut().enumerate() {
             let outward = outs[way];
-            let mut off = Self::doorway(
-                surfaces,
-                rules,
-                door,
-                floor_height,
-                outward,
-                true,
-                Self::STRIDE,
-                low,
-                high,
-                begins,
-            );
+            let mut off = Self::doorway(doorway, outward, true, Self::STRIDE, low, high);
             if off.is_nan() {
-                off = Self::doorway(
-                    surfaces,
-                    rules,
-                    door,
-                    floor_height,
-                    outward,
-                    true,
-                    Self::FINE,
-                    low,
-                    high,
-                    begins,
-                );
+                off = Self::doorway(doorway, outward, true, Self::FINE, low, high);
             }
 
             *off_way = off;
@@ -195,17 +169,20 @@ impl WayThrough {
     /// from its room's floor: at the middle, then every stride either way within the jambs, low to
     /// high (Crosses); NaN where nowhere. A stride finer than Stride skips what Stride has tried.
     pub fn doorway(
-        surfaces: &Shared<Surfaces>,
-        rules: &Arc<BrawlRules>,
-        door: &ship_room::Door,
-        floor_height: f64,
+        doorway: &Doorway<'_>,
         outward: Vec2,
         rails: bool,
         stride: f64,
         low: f64,
         high: f64,
-        begins: Option<Begins<'_>>,
     ) -> f64 {
+        let Doorway {
+            surfaces,
+            rules,
+            door,
+            floor_height,
+            begins,
+        } = *doorway;
         let room = SimMath::max((door.width() * 0.5) - rules.body_radius, 0.0);
         let steps = SimMath::floor_to_int(room / stride);
         for index in 0..(steps * 2) + 1 {
@@ -279,23 +256,27 @@ impl WayThrough {
                 } else {
                     point = point.with_y(deck.height_at(surface, point));
                     let mut held = deck.obstacle_contacts(
-                        point,
-                        radius,
-                        rules.body_height,
-                        rules.step_height,
-                        Surfaces::NONE,
-                        rules.crawl_height,
-                        -1.0,
-                        false,
+                        &ObstacleBody {
+                            ship_point: point,
+                            radius,
+                            body_height: rules.body_height,
+                            step: rules.step_height,
+                            except_prop: Surfaces::NONE,
+                            crawl_height: rules.crawl_height,
+                            crawl_reach: -1.0,
+                            there: false,
+                        },
                         None,
                     );
                     if rails {
                         held.extend(deck.rail_contacts(
-                            point,
-                            radius,
-                            if stood { stood_on } else { surface },
-                            rules.step_height,
-                            rules.railing_height,
+                            &RailBody {
+                                ship_point: point,
+                                radius,
+                                surface: if stood { stood_on } else { surface },
+                                step: rules.step_height,
+                                railing_height: rules.railing_height,
+                            },
                             Some(came),
                             None,
                         ));
@@ -345,6 +326,18 @@ impl WayThrough {
 
         false
     }
+}
+
+/// A door of a room asked how bodies go through it (Crossings, Doorway): the room's floor at a
+/// height, her Surfaces (borrowed per question), the bodies' rules, and where a way may begin
+/// (None: anywhere).
+#[derive(Clone, Copy)]
+pub struct Doorway<'a> {
+    pub surfaces: &'a Shared<Surfaces>,
+    pub rules: &'a Arc<BrawlRules>,
+    pub door: &'a ship_room::Door,
+    pub floor_height: f64,
+    pub begins: Option<Begins<'a>>,
 }
 
 /// Whether a way may begin where a body stands with its feet at a point on a surface, the way out (WalkDoors.Begins). Called with Surfaces borrowed by nobody: it may ask it itself.

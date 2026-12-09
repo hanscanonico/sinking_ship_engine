@@ -21,6 +21,7 @@ use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::Snapshot;
+use sim::surfaces::ObstacleBody;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -98,14 +99,16 @@ fn the_steamer_s_crates_stand_clear_by_the_hatch() {
             "its height",
         );
         let contacts = surfaces.obstacle_contacts(
-            prop.pos,
-            prop.radius,
-            prop.height,
-            rules.step_height,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: prop.pos,
+                radius: prop.radius,
+                body_height: prop.height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert!(contacts.is_empty(), "crate {index} is clear of everything");
@@ -909,14 +912,16 @@ fn an_open_deck_s_crate_is_swept_away_at_crate_adrift_depth() {
         sim.surfaces
             .borrow()
             .obstacle_contacts(
-                feet,
-                rules.body_radius,
-                rules.body_height,
-                0.0,
-                Surfaces::NONE,
-                f64::INFINITY,
-                -1.0,
-                false,
+                &ObstacleBody {
+                    ship_point: feet,
+                    radius: rules.body_radius,
+                    body_height: rules.body_height,
+                    step: 0.0,
+                    except_prop: Surfaces::NONE,
+                    crawl_height: f64::INFINITY,
+                    crawl_reach: -1.0,
+                    there: false
+                },
                 None
             )
             .is_empty(),

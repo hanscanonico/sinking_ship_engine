@@ -11,7 +11,7 @@ use crate::bonus_rules::BonusRules;
 use crate::bonus_state::BonusState;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::Up;
-use crate::grab_reach::GrabReach;
+use crate::grab_reach::{GrabReach, Grabber};
 use crate::input_frame::InputFrame;
 use crate::player_state::{PlayerBody, PlayerState};
 use crate::prop_state::PropState;
@@ -212,7 +212,12 @@ impl BotBonuses {
         for at in from {
             player.pos = at;
             let height = self.rules.height_at(surfaces, at);
-            let takes = reach.bonus_taken(&player, Up::Deck as i32, height, &aboard, surfaces);
+            let by = Grabber {
+                player: &player,
+                up: Up::Deck as i32,
+                height,
+            };
+            let takes = reach.bonus_taken(by, &aboard, surfaces);
             if takes == -1 || aboard[takes as usize].spot != self.spot {
                 return 0;
             }

@@ -9,6 +9,7 @@ use crate::rect2::Rect2;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -540,16 +541,16 @@ impl WalkPieces {
         }
 
         let feet = Vec3::new(point.x, surfaces.height_at(surface, point), point.z);
-        if surfaces.any_obstacle(
-            feet,
-            self.radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
-        ) {
+        if surfaces.any_obstacle(&ObstacleBody {
+            ship_point: feet,
+            radius: self.radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        }) {
             return 0;
         }
 

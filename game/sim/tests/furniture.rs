@@ -20,6 +20,7 @@ use sim::shove_resolver::Hit;
 use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
+use sim::surfaces::ObstacleBody;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -508,14 +509,16 @@ fn a_table_has_a_lid_to_stand_on_and_a_chair_none() {
         "a fall goes on to the deck"
     );
     let held = surfaces.obstacle_contacts(
-        Vec3::new(2.5, 0.0, 0.0),
-        0.4,
-        1.7,
-        step,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: Vec3::new(2.5, 0.0, 0.0),
+            radius: 0.4,
+            body_height: 1.7,
+            step,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     );
     assert_eq!(held.len(), 1, "but the chair holds a body back");

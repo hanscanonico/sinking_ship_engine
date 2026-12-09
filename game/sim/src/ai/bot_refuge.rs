@@ -85,8 +85,8 @@ impl BotRefuge {
     }
 
     /// The wade out (WalkGraph.WadeOut) to the nearest floor climb_margin_m out of the water, when
-    /// neither its own floor nor its refuge is; or, wading for a goal not reached, on through the
-    /// water on the way. Empty when it need not, or has no way.
+    /// neither its own floor nor its refuge is; or, `onward` (wading for a goal not its zone), on
+    /// through the water on the way. Empty when it need not, or has no way.
     pub fn wade_out(
         &self,
         zone: i32,
@@ -94,8 +94,7 @@ impl BotRefuge {
         surface: i32,
         pose: &Arc<ShipPose>,
         refuge: i32,
-        goal: i32,
-        wading: bool,
+        onward: bool,
     ) -> Vec<walk_graph::Portal> {
         let mut graph = self.graph.borrow_mut();
         if zone == WalkGraph::NONE || graph.floor_height(zone, at, pose) >= self.clear_by {
@@ -105,7 +104,7 @@ impl BotRefuge {
         let trapped = refuge != WalkGraph::NONE
             && graph.room_of(refuge) != WalkGraph::NONE
             && graph.lowest_above_water(refuge, pose) < self.clear_by;
-        if !trapped && !(wading && goal != zone) {
+        if !trapped && !onward {
             return Vec::new();
         }
 
