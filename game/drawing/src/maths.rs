@@ -72,6 +72,21 @@ pub fn fnv1a(values: &[u64]) -> u32 {
     hash
 }
 
+/// The `most` first of some items in an order, as sorting them all would put them: the rest
+/// are left unordered behind them.
+pub fn first_of<T>(
+    items: &mut [T],
+    most: usize,
+    order: impl Fn(&T, &T) -> std::cmp::Ordering + Copy,
+) -> &[T] {
+    if items.len() > most {
+        items.select_nth_unstable_by(most, order);
+    }
+    let kept = items.len().min(most);
+    items[..kept].sort_unstable_by(order);
+    &items[..kept]
+}
+
 /// Unity's `Mathf.Lerp`: the share clamped.
 pub fn lerp(from: f32, to: f32, share: f32) -> f32 {
     from + ((to - from) * share.clamp(0.0, 1.0))

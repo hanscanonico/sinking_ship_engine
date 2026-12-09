@@ -25,6 +25,7 @@
 use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
+use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
 use crate::room_lining::{self, RoomLining};
 use crate::window_daylight;
@@ -449,12 +450,11 @@ impl RoomDaylight {
             .map(|(k, b)| (b.distance(eye), k))
             .filter(|(d, _)| *d < REACH)
             .collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        near.truncate(MOST);
-        let mut shown_as = vec![usize::MAX; self.boxes.len()];
-        for (shown, &(_, k)) in near.iter().enumerate() {
-            shown_as[k] = shown;
-        }
+        let near = first_of(&mut near, MOST, |a, b| {
+            a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+        });
+        // Of MOST rooms at most, a room's place among them is found by walking them.
+        let shown_as = |box_index: usize| near.iter().position(|&(_, k)| k == box_index);
         let rooms = near
             .iter()
             .map(|&(_, k)| {
@@ -467,20 +467,22 @@ impl RoomDaylight {
             })
             .collect();
         let mut lit = Vec::new();
-        for &(_, k) in &near {
+        for (shown, &(_, k)) in near.iter().enumerate() {
             for &index in &self.of_box[k] {
                 let opening = &self.openings[index];
                 let beyond = match opening.beyond {
                     Beyond::Open => None,
-                    Beyond::Room(other) if shown_as[other] != usize::MAX => Some(shown_as[other]),
-                    Beyond::Room(_) => continue,
+                    Beyond::Room(other) => match shown_as(other) {
+                        Some(beyond) => Some(beyond),
+                        None => continue,
+                    },
                 };
                 let through = self.letting(pose, opening);
                 if through <= 0.0 {
                     continue;
                 }
                 lit.push(ShownOpening {
-                    room: shown_as[k],
+                    room: shown,
                     corner: opening.corner,
                     along: opening.along,
                     up: opening.up,

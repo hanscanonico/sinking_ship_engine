@@ -39,6 +39,7 @@
 use crate::axes;
 use crate::lamp_places::{self, Hung, Overhead};
 use crate::lamp_swing::LampSwing;
+use crate::maths::first_of;
 use crate::room_kinds;
 use crate::window_daylight::{self, Pane};
 use glam::{Quat, Vec2 as GVec2, Vec3 as GVec3};
@@ -401,6 +402,21 @@ struct State {
     glass: f32,
 }
 
+/// The lamps and rooms `shade` ranks by how far they are seen, and the shadows it turns.
+#[derive(Default)]
+struct Scratch {
+    near: Vec<(f64, usize)>,
+    lamps_by: Vec<(f64, usize)>,
+    rooms_by: Vec<(f64, usize)>,
+    rank: Vec<u8>,
+    turned: Vec<(f32, usize)>,
+}
+
+/// Nearest first; of two as near, the lower index (C#'s sort was unstable).
+fn nearest(a: &(f64, usize), b: &(f64, usize)) -> std::cmp::Ordering {
+    a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+}
+
 /// Her lamps, lit as the pose has her rooms and shaded for the eye.
 pub struct ShipLamps {
     layout: Arc<ShipLayout>,
@@ -413,6 +429,8 @@ pub struct ShipLamps {
     room_near: Vec<bool>,
     walls_near: Vec<bool>,
     shadowed: Vec<usize>,
+    /// What `shade` sorts, kept from frame to frame.
+    scratch: Scratch,
     shaded_from: Vec3,
     shaded_lit: bool,
     showed: bool,
@@ -514,6 +532,7 @@ impl ShipLamps {
             room_near: Vec::new(),
             walls_near: Vec::new(),
             shadowed: Vec::new(),
+            scratch: Scratch::default(),
             shaded_from: Vec3::INF,
             shaded_lit: false,
             showed: false,
@@ -856,9 +875,17 @@ impl ShipLamps {
         self.in_reach.resize(count, true);
         self.room_near.resize(count, true);
         self.walls_near.resize(count, true);
-        let mut near: Vec<(f64, usize)> = Vec::new();
-        let mut lamps_by: Vec<(f64, usize)> = Vec::new();
-        let mut rooms_by: Vec<(f64, usize)> = Vec::new();
+        let mut scratch = std::mem::take(&mut self.scratch);
+        let Scratch {
+            near,
+            lamps_by,
+            rooms_by,
+            rank,
+            ..
+        } = &mut scratch;
+        near.clear();
+        lamps_by.clear();
+        rooms_by.clear();
         for index in 0..count {
             let lamp = &self.lamps[index];
             let on = self.states[index].set > Power::Dark as i32;
@@ -889,15 +916,13 @@ impl ShipLamps {
             }
         }
 
-        // C#'s sort of these is unstable; ties broken by lamp here, the same every run.
-        lamps_by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        rooms_by.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        let mut rank = vec![0u8; count];
-        for &(_, lamp) in lamps_by.iter().take(MOST_LAMPS) {
+        rank.clear();
+        rank.resize(count, 0);
+        for &(_, lamp) in first_of(lamps_by, MOST_LAMPS, nearest) {
             rank[lamp] |= 1;
         }
 
-        for (at, &(far, lamp)) in rooms_by.iter().take(MOST_ROOMS).enumerate() {
+        for (at, &(far, lamp)) in first_of(rooms_by, MOST_ROOMS, nearest).iter().enumerate() {
             rank[lamp] |= if at < MOST_WALLED && far < WALL_REACH as f64 {
                 6
             } else {
@@ -921,7 +946,6 @@ impl ShipLamps {
             }
         }
 
-        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
         self.shadowed.clear();
 
         // A jump, or the first shading since she was shown lit.
@@ -931,7 +955,7 @@ impl ShipLamps {
         self.shaded_from = eye;
         self.shaded_lit = self.showed;
         let mut placing = 0;
-        for &(_, lamp) in near.iter().take(self.shadowed_now) {
+        for &(_, lamp) in first_of(near, self.shadowed_now, nearest) {
             if !jumped && !self.states[lamp].shadow {
                 // Newly shadowed: PLACED_A_FRAME a frame, the nearest first.
                 if placing >= PLACED_A_FRAME {
@@ -957,6 +981,7 @@ impl ShipLamps {
             state.shadow = wanted;
         }
 
+        self.scratch = scratch;
         self.turn_shadows(turn);
     }
 
@@ -967,7 +992,8 @@ impl ShipLamps {
             return;
         }
 
-        let mut turned: Vec<(f32, usize)> = Vec::new();
+        let mut turned = std::mem::take(&mut self.scratch.turned);
+        turned.clear();
         for &index in &self.shadowed {
             let angle = angle_deg(self.states[index].drawn_at, turn);
             if angle >= SHADOW_TURN {
@@ -975,14 +1001,15 @@ impl ShipLamps {
             }
         }
 
-        turned.sort_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-        for &(_, index) in turned.iter().take(TURNED_A_FRAME) {
+        let furthest = |a: &(f32, usize), b: &(f32, usize)| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1));
+        for &(_, index) in first_of(&mut turned, TURNED_A_FRAME, furthest) {
             let state = &mut self.states[index];
             state.version += 1;
             state.drawn_at = turn;
             self.redraws += 1;
             self.turned_redraws += 1;
         }
+        self.scratch.turned = turned;
     }
 
     /// A lamp's kept shadow drawn again, where it casts one: its light has moved off where the
