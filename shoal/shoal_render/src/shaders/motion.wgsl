@@ -1,7 +1,6 @@
-// Motion for temporal anti-aliasing (taa.rs, ADR 0037), with pbr.wgsl: the vertex stages carry
-// each point's place this frame and last, both unjittered, and the depth prepass writes the
-// difference as the pixel's velocity. Motion blur and any pass that reprojects last frame (as
-// screen-space reflections may) read it too.
+// Motion for TAA (taa.rs, ADR 0037), with pbr.wgsl: the vertex stages carry each point's place
+// this frame and last, both unjittered, and the depth prepass writes the difference as the
+// pixel's velocity, which motion blur and reprojecting passes read too.
 
 struct Motion {
     view_proj: mat4x4<f32>,       // this frame's, unjittered

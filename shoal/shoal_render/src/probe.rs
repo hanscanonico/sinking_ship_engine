@@ -1,7 +1,6 @@
-//! One room reflection probe (Unity's EyeReflection): a cube map of the room the eye is in,
-//! captured from inside it through the ordinary passes and box-projected onto the room, so a
-//! mirror, a pane or a varnished leaf inside a ship mirrors the room at its own brightness
-//! rather than black. It lights only what is on `LAYER_INSIDE`; elsewhere the sky does.
+//! One room reflection probe (Unity's EyeReflection): a cube map of the eye's room captured
+//! through the ordinary passes and box-projected onto it, so a mirror inside a ship reflects the
+//! room rather than black. It lights only `LAYER_INSIDE`; elsewhere the sky does.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec3;

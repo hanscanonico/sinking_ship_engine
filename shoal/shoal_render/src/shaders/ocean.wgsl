@@ -1,13 +1,6 @@
-// The open sea (ADR 0033): a camera-centred polar grid displaced by three cascades of FFT waves
-// (`ocean_sim.wgsl`: 250 m, 37 m and 5 m patches), each sampled at the mip whose texel is as
-// wide as the grid cell (in the vertex stage) or the pixel's reach on the water (in the
-// fragment stage).
-//
-// Drawn as a filtered rough surface (after LEADR, ADR 0021): what a mip leaves out of the
-// slopes, the waves too fine for the pixel, goes into the roughness instead (its variance read
-// from the spectrum's own table), widening the sun's lobe, spreading the sky's reflection and
-// lowering the Fresnel of grazing views. Far off it is the same sea, its waves all in its
-// roughness: none aliases into streaks, and none is lost.
+// The open sea (ADR 0033): a camera-centred polar grid displaced by three FFT cascades, each
+// sampled at the mip matching the grid cell (vertex) or the pixel's reach (fragment). LEADR
+// (ADR 0021): the slopes a mip leaves out go into roughness, so far waves never alias or vanish.
 
 #import common
 #import sea_contact
@@ -70,12 +63,9 @@ const HORIZON_BLEND: f32 = 3.0;
 // How much each cascade's folds foam: the swell's and the chop's; the ripples' none.
 const CASCADE_FOAM: vec3<f32> = vec3<f32>(1.0, 1.0, 0.0);
 
-// Ice under the sea seen through it (ADR 0049): the sea mask's value where the nearest surface
-// is ice (pbr.wgsl's SEA_MASK_ICE, 0.25); how much of the light each channel loses a metre
-// on its way down to it and back up the view through the water (linear rgb, per metre: red
-// first, so the ice shows pale turquoise near the surface and fades to the sea's blue deeper);
-// the ice's albedo under the sea; and how much nearer than round her the foam hugs it (a
-// growler is washed by the swell, not ringed).
+// Ice seen through the sea (ADR 0049): the sea mask's value from which the surface is ice
+// (pbr.wgsl's SEA_MASK_ICE, 0.25); its loss a metre down and back (linear rgb, red first), its
+// albedo under the sea, and how much nearer its foam hugs it than hers.
 const SEA_ICE_FROM: f32 = 0.125;
 const SEA_ICE_DOWN: vec3<f32> = vec3<f32>(0.6, 0.16, 0.12);
 const SEA_ICE_SEEN: vec3<f32> = vec3<f32>(0.9, 0.3, 0.24);
@@ -137,16 +127,12 @@ fn vs(@location(0) local: vec2<f32>) -> VsOut {
 
 @fragment
 fn fs(i: VsOut) -> @location(0) vec4<f32> {
-    // How far a pixel reaches on the water, its longest way: taken while every pixel of the
-    // quad is still running. At a grazing view it runs away from the eye: a wave running
-    // across the view is filtered as much as one running along it, else its crests,
-    // unfiltered, would draw the sun's and the sky's glitter out into streaks to the horizon.
+    // How far a pixel reaches on the water, its longest way, taken while the whole quad runs: at
+    // grazing views a wave across the view is filtered as much as along it, or glitter streaks.
     let foot = max(length(dpdx(i.rest)), length(dpdy(i.rest)));
-    // Not over her inside. A room probe's capture is not masked (its mask is not bound
-    // here): a probe below her waterline mirrors the sea's surface across the room.
-    // Not where the sea in front of her inside lies outside her (`held_dry`): a deckhouse gone
-    // under is under the sea.
-    // Ice behind (SEA_ICE_FROM up to the half): seen through the water.
+    // Not over her inside, nor where the sea before it lies outside her (`held_dry`: a deckhouse
+    // gone under). A probe's capture is unmasked: below her waterline it mirrors the sea's surface.
+    // Ice behind (SEA_ICE_FROM up to the half) is seen through the water.
     var mask = 0.0;
     if (!capturing()) {
         mask = textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r;
@@ -221,32 +207,25 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     let l = normalize(g.sun_dir.xyz);
     let nv = max(dot(n, v), 1e-3);
     let nl = max(dot(n, l), 0.0);
-    // The sky in it. A ray reflected under the horizon meets the next wave and sees the sky
-    // over it (mirrored). The slopes too fine to draw spread the reflected rays about alpha
-    // wide, and those under the horizon are shadowed by the waves: the rest lean that much
-    // off it, so the bright band low in the sky is averaged with the sky above instead of
-    // glaring. The facets seen face the eye by as much, which takes the edge off grazing
-    // views' Fresnel; a rough surface's tops out lower too (Lagarde's rough Schlick, F0 0.02).
+    // The sky in it: rays reflected under the horizon see the sky over the next wave, and the
+    // slopes too fine to draw lean them alpha off it, softening the low bright band and grazing
+    // Fresnel (Lagarde's rough Schlick, F0 0.02).
     var r = reflect(-v, n);
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
     let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(1.0 - nv_seen, 5.0);
     let reflection = sky_with_clouds_rough(normalize(r), alpha);
 
-    // Light leaving the water from under its surface: the deep colour lit by the sky and the
-    // sun, turning towards the scatter colour as the view grazes (its light comes from nearer
-    // the surface, through more of the water's fine matter) and over anything a metre or two
-    // behind the sea, which throws the light back.
+    // Light from under the surface: the deep colour lit by sky and sun, turning to the scatter
+    // colour at grazing views and over anything a metre or two behind the sea.
     let sun_up = max(l.y, 0.0);
     let sky_irr = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0));
     let turbid = 0.2 * (1.0 - nv) * (1.0 - nv) + 0.3 * exp(-behind / 3.0);
     let tint = mix(ocean.deep.rgb, ocean.shallow.rgb * 0.3, turbid);
     var body_sun = tint * g.sun_color.rgb * (sun_up * 0.47 / PI);
     var body = tint * sky_irr / PI;
-    // Light through the thin top of a wave (HDRP's scattering colour): a crest standing over
-    // the mean level glows in the scatter colour, the more the higher it stands against the
-    // sea's height and the more edge-on it is seen; most when the eye looks towards the sun
-    // (forward scattering), a little from the sky all round.
+    // Light through a wave's thin top (HDRP's scattering colour): a crest glows the more it stands
+    // over the mean and edge-on, most toward the sun (forward scattering), a little from the sky.
     let height = i.world.y - ocean.params.x;
     let crest = smoothstep(0.0, 0.6 * max(ocean.wind.z, 0.05), height) * (0.5 + 0.5 * (1.0 - nv));
     let forward = pow(max(dot(v, -l), 0.0), 4.0) * smoothstep(0.0, 0.1, l.y);
@@ -327,12 +306,9 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
 const SEA_GLOW_BODY: f32 = 1.0;
 const SEA_GLOW_GLINT: f32 = 0.7;
 
-// What the sea at `p` sends the eye (along `v`) of a lit ship's long glow (ADR 0042): its light
-// falling into the water and coming back out in the water's colour (`tint`), past the surface's
-// Fresnel; and its glitter, GGX over the sea's roughness `alpha` from the point of the line
-// nearest the mirrored ray (Karis's tube light), the lobe widened by the line's reach and then
-// by its length as the water sees it, each normalised by as much. The glitter is a streak down
-// the water under each stretch of her, as long as the waves are rough.
+// What the sea at `p` sends the eye of a ship's long glow (ADR 0042): its light back out of the
+// water in `tint` past the Fresnel, and its glitter, GGX over `alpha` from the line's nearest
+// point to the mirrored ray (Karis's tube light), widened by the line's reach and length.
 fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32>, fresnel: f32) -> vec3<f32> {
     let to_near = glow_nearest(p) - p;
     let falling = glow_fluence(p) * max(dot(n, normalize(to_near + vec3<f32>(0.0, 1e-4, 0.0))), 0.0);
@@ -369,17 +345,9 @@ fn sea_glow(p: vec3<f32>, n: vec3<f32>, v: vec3<f32>, alpha: f32, tint: vec3<f32
     return body + candela * (ggx * norm * vis * f * nl / d2 * SEA_GLOW_GLINT);
 }
 
-// The foam round her waterline (ADR 0048), from her plan in the frame's `sea_contact`:
-// - at rest a ragged band of lace SKIRT_WIDTH out from her side, SKIRT_REST of a sheet;
-// - where she pushes into the sea (settling, heeling, trimming or drifting into it there; or
-//   rising out of it, the water pouring off her, by RISE_SHARE) it churns, `1 - e^(-push /
-//   CHURN_SPEED)` (a Titanic settles at 0.01 m/s mid-sinking, 0.04 just after the hit and
-//   0.3–0.7 as she plunges: about a third, nine tenths and all of it): it widens toward
-//   SKIRT_MOST and whitens to a sheet, the water under it pale with air (SKIRT_PALE), and
-//   streams out from her at SKIRT_FLOW m/s;
-// - over her, where the sea has closed on her deck, it boils for OVER_REACH metres deep (more
-//   as she churns), most where the sea crosses her sheer;
-// - none where she stands clear over the sea (her keel lifted out of it).
+// The foam round her waterline (ADR 0048, `sea_contact`): a ragged lace band at rest, churned
+// where she pushes into the sea (1 - e^(-push / CHURN_SPEED); a Titanic settles at 0.01 m/s),
+// whitening and streaming out; boiling over her deck where the sea has closed on it.
 const SKIRT_WIDTH: f32 = 2.2;
 const SKIRT_MOST: f32 = 10.0;
 const SKIRT_REST: f32 = 0.5;
@@ -461,10 +429,8 @@ fn patch_foam(p: vec2<f32>) -> vec2<f32> {
         let d = p - f.middle_along.xy;
         let local = abs(vec2<f32>(dot(d, across), dot(d, along)));
         let half = max(f.size_strength.xy * 0.5, vec2<f32>(0.05));
-        // Its shape: a rounded box, no corners (a superellipse of PATCH_ROUND, 1 at its
-        // rectangle's edges), so a splash's round lies round and a stretch along a gash lies
-        // long. Its rim wanders with the water, in and out by a fifth of its reach, and the
-        // fade runs over PATCH_FADE of it inside that.
+        // A rounded box (a superellipse of PATCH_ROUND, 1 at the rectangle's edges), its rim
+        // wandering in and out by a fifth of its reach, faded over PATCH_FADE of it inside that.
         let q = local / half;
         let r = pow(pow(q.x, PATCH_ROUND) + pow(q.y, PATCH_ROUND) + 1e-6, 1.0 / PATCH_ROUND);
         let rag = value_noise(p * 0.9 + f.middle_along.xy) * 0.6
@@ -524,11 +490,9 @@ fn bubble_holes(p: vec2<f32>, age: f32) -> f32 {
     return hole;
 }
 
-// How much foam shows at rest position `p` where `cover` (0…1) of it lies. Fresh foam (1)
-// is a sheet; as it ages towards 0 it thins into patches and lace, its bubbles bursting into
-// holes: its age is a threshold over a pattern of value noise drifting with the wind and
-// churned by a slow warp. `foot` is a pixel's reach on the water: detail finer than that gives
-// way to its mean, and the edges soften, so far foam is a smooth haze of the same cover.
+// How much foam shows at rest position `p` where `cover` (0…1) lies: fresh foam is a sheet,
+// ageing into lace as a threshold over wind-drifted, warped value noise; detail finer than a
+// pixel's reach `foot` gives way to its mean, so far foam is a smooth haze of the same cover.
 fn foam_at(p: vec2<f32>, t: f32, cover: f32, foot: f32) -> f32 {
     let wind = ocean.wind.xy;
     let q = p - wind * (0.4 * t);

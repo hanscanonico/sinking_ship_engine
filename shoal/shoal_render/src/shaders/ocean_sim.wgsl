@@ -1,13 +1,6 @@
-// The sea's waves summed each frame (ADR 0033): three cascades of 256² plane waves, their
-// spectrum made on the CPU (`ocean_spectrum.rs`), turned on to the sea's clock here and summed
-// by an inverse FFT along rows and then along columns, each row in one workgroup. What comes
-// out, per cascade, is laid in two textures with their mips: the displacement (sideways x,
-// height, sideways z, foam) and the derivatives (height's slope along x and z, and how the
-// sideways shift stretches the surface along x and along z).
-//
-// Every field is a function of the spectrum and the sea's clock alone. The foam besides keeps
-// what it had, fading, where the surface no longer folds; summed again at the same time it is
-// the same (the fresh foam's maximum with its own old self, unfaded).
+// The sea's waves summed each frame (ADR 0033): three 256² cascades from the CPU's spectrum,
+// inverse FFT along rows then columns, into displacement (x, height, z, foam) and derivatives
+// (slopes x, z; stretches x, z). Foam keeps its fading old self where the surface stops folding.
 
 const SIZE: u32 = 256u;
 const LOG_SIZE: u32 = 8u;

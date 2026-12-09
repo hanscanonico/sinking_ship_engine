@@ -366,10 +366,9 @@ impl Renderer {
         }
     }
 
-    /// The skinned items batched after the `placed` instances of the items; the palette offset
-    /// rides in the normal matrix's unused fourth column. Returns their batches, instances and
-    /// last frame's models; those of a stale material are counted in `stale_items`. Their
-    /// instances are left in `scratch.skin_instances`.
+    /// The skinned items batched after the `placed` instances, the palette offset in the normal
+    /// matrix's unused fourth column. Returns their batches, instances and last frame's models
+    /// (instances left in `scratch.skin_instances`); a stale material's count in `stale_items`.
     fn skinned_instances(
         &mut self,
         placed: usize,

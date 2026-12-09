@@ -78,10 +78,9 @@ fn window_mirrored(world: vec3<f32>, r: vec3<f32>, rough: f32) -> vec3<f32> {
     return mix(sharp, sh_irradiance(r) / PI, smoothstep(0.1, 0.8, rough));
 }
 
-// The view through a window's glass at `world`, the eye's way `v` (toward the eye), the glass's
-// normal `n` (into the room) and its place on its paint `uv`: what lies beyond as far as the eye
-// sees, turned a little by the glass's waves, the salt on it lit by the day, through `through`
-// of the glass less what its faces mirror away. Absolute luminance, not yet kept.
+// The view through a window's glass at `world` (`v` toward the eye, `n` into the room, `uv` on
+// its paint): what lies beyond, turned by the glass's waves, its salt lit by the day, through
+// `through` less its faces' mirror. Absolute luminance, not yet kept.
 fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -> vec3<f32> {
     let through = mat.see_absorb.rgb;
     if (all(through <= vec3<f32>(0.0))) { return vec3<f32>(0.0); }
@@ -100,10 +99,9 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     return seen * through * (1.0 - mirrored);
 }
 
-// The view through kept as the eye adapted to it sees it: its luminance pre-exposed by the
-// frame's exposure kept as it is up to the knee, and over it only `keep` of its stops, its hue
-// kept. A room probe's capture keeps it by the frame's exposure too, so the window mirrored in
-// the room is the one the eye sees. Absolute luminance in and out.
+// The view through kept as the adapted eye sees it: pre-exposed luminance kept up to the knee,
+// over it only `keep` of its stops, hue kept; a probe's capture keeps it by the frame's exposure
+// too, so the mirrored window matches. Absolute luminance in and out.
 fn window_kept(c: vec3<f32>) -> vec3<f32> {
     let knee = mat.see_scatter.x;
     let keep = mat.see_scatter.y;

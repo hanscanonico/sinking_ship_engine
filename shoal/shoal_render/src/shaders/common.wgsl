@@ -55,12 +55,9 @@ fn sky_radiance(dir_in: vec3<f32>) -> vec3<f32> {
     return col;
 }
 
-// The sky as a face mirrors it along `dir`, its mirror spread `wide` radians up and down: the sky
-// table steps at the horizon (the haze over it, the sea's short path under it), and a face's
-// lobe, or a pixel's spread of directions, sees both sides of it at once. Within `wide` of the
-// horizon, the sky just over it and the sea's just under it at the lobe's edges, mixed by how
-// far up the lobe stands: a horizon a mirror's breadth soft, never a hard line a leaning plate
-// or a rivet's dimple flips across.
+// The sky as a face mirrors it along `dir`, its lobe `wide` radians up and down: within `wide`
+// of the horizon (where the sky table steps) the sky just over it and the sea just under it are
+// mixed by how far up the lobe stands, so a leaning plate never flips across a hard line.
 fn sky_reflected(dir_in: vec3<f32>, wide: f32) -> vec3<f32> {
     let dir = normalize(dir_in);
     let flat = length(dir.xz);
@@ -91,14 +88,9 @@ fn sun_disk(dir: vec3<f32>) -> vec3<f32> {
     return l * min(1.0, most / max(max(l.r, max(l.g, l.b)), 1e-20));
 }
 
-// The cloud layer: fair-weather cumulus and stratocumulus on a flat layer `g.clouds.z` metres
-// up. One ray-plane hit per pixel; its density a value-noise fbm cut by the cover; lit by the
-// sun as it reaches the layer through the air (reddening as it sets, and lighting the layer a
-// little after it has left the sea), through what lies toward it in octaves of multiple
-// scattering (Wrenninge's: each less dimmed, less forward and weaker than the last), with a
-// powder term, and by the sky above it. A function of the match clock only, so a shot is the same
-// at the same moment. `sky_radiance` stays cloudless: the fog's inscatter and the SH irradiance
-// see the clear sky (a cloud's mean light is about the sky's it hides).
+// The cloud layer (cumulus and stratocumulus on a flat layer `g.clouds.z` m up): one ray-plane
+// hit, value-noise fbm cut by the cover, lit by the sun in Wrenninge's multiple-scattering
+// octaves and by the sky; a function of the match clock only. `sky_radiance` stays cloudless.
 
 // The multiple-scattering octaves: how many, and how much each dims the sun's optical depth,
 // keeps of the light and keeps of the forward lobe from the last.
@@ -265,11 +257,9 @@ fn sky_with_clouds(dir: vec3<f32>) -> vec3<f32> {
     return sky_with_clouds_rough(dir, 0.0);
 }
 
-// The sky and its clouds as a rough mirror sees them: its slopes spread the reflected rays about
-// `spread` radians, so the clouds in it are as blurred as that, not drawn sharp. The night's
-// stars and Milky Way are in it behind the clouds (ADR 0042), each star no wider than
-// STAR_MOST_WIDE: a rippled mirror breaks a star into glints, it does not smear it out; nothing
-// by day.
+// The sky and its clouds in a rough mirror spreading rays `spread` radians, the clouds blurred
+// as much; the night's stars behind them (ADR 0042), each no wider than STAR_MOST_WIDE, so a
+// rippled mirror breaks a star into glints rather than smearing it.
 fn sky_with_clouds_rough(dir: vec3<f32>, spread: f32) -> vec3<f32> {
     let c = cloud_layer(dir, 3.0 * cloud_pixel() + spread);
     let stars = night_stars(dir, cloud_pixel() + spread) * STAR_MIRRORED;
@@ -352,11 +342,8 @@ fn fog_height(world: vec3<f32>, sky: f32) -> vec4<f32> {
 }
 
 // ---- The air (ADR 0035) -------------------------------------------------------------------------
-// A physically based atmosphere after Hillaire (2020). The frame's air step (atmosphere.wgsl,
-// fog_volume.wgsl) works out before the lit pass: the transmittance table (Bruneton's mapping),
-// the sky-view table (the sky as the eye sees it, Hillaire's mapping), the sky's SH, and over the
-// eye's frustum the aerial perspective and the fog. Lengths in the atmosphere are kilometres, from
-// its planet's centre straight under the eye; the world's up is its zenith there.
+// Hillaire (2020), worked out by the air step (atmosphere.wgsl, fog_volume.wgsl) before the lit
+// pass. Lengths are km from the planet's centre under the eye; the world's up is its zenith.
 
 struct Air {
     rayleigh: vec4<f32>,    // rgb scattering per km at the sea, w = scale height (km)
@@ -594,11 +581,9 @@ fn moon_disk(dir_in: vec3<f32>) -> vec3<f32> {
     return MOON_TINT * (air.moon.w / (PI * r * r) * lit * edge) * t;
 }
 
-// The stars: each cell of a cube over the sky holds one, its magnitude drawn so the sky holds as
-// many as the real one (STAR_COUNT to the eye's limit, 2.8 times as many each magnitude fainter),
-// a Gaussian about a pixel wide carrying its light, coloured by its temperature, twinkling more
-// toward the horizon, dimmed by the air; with the Milky Way behind them. A function of the match
-// clock only.
+// The stars: one a cell of a cube over the sky, magnitudes drawn as the real sky's (STAR_COUNT
+// to the eye's limit, 2.8 times as many each magnitude fainter), a pixel-wide Gaussian coloured
+// by temperature, twinkling toward the horizon; the Milky Way behind. Match clock only.
 const STAR_CELLS: f32 = 512.0;
 const STAR_COUNT: f32 = 9000.0;
 const STAR_LIMIT: f32 = 6.5;
@@ -700,11 +685,8 @@ fn night_stars(dir_in: vec3<f32>, pixel: f32) -> vec3<f32> {
 }
 
 // ---- The long glow (ADR 0042) -------------------------------------------------------------------
-// A line of light standing over the sea from `air.glow_from.xyz` to `air.glow_to.xyz`, sending
-// `air.glow_light.rgb` candela a metre of it every way, no nearer than `air.glow_from.w` metres:
-// a lit ship's ports, windows and deck lamps seen as one (`Lighting::glow`). It lights the fog
-// round it (fog_volume.wgsl), the sea under it (ocean.wgsl) and the clouds over it
-// (`cloud_layer`). None where `air.glow_light.w` is 0.
+// A line of light from `air.glow_from.xyz` to `air.glow_to.xyz`, `air.glow_light.rgb` candela a
+// metre every way, no nearer than `air.glow_from.w` m; off where `air.glow_light.w` is 0.
 
 fn glow_on() -> bool {
     return air.glow_light.w > 0.5;

@@ -2,11 +2,9 @@
 
 use std::sync::{Arc, Mutex};
 
-/// Sampled textures a shader stage may bind. A lit fragment's layout holds 16 (its material's,
-/// the shadows, the probe, the screen's indirect light, ADR 0036, the air's tables and volumes,
-/// ADR 0035, and the shadows' blue noise, ADR 0037), the transparent pass's 18 with the scene's
-/// colour and depth, over wgpu's default of 16; every desktop GPU takes many more (D3D12 at least 64, Vulkan on NVIDIA
-/// about a million).
+/// Sampled textures a shader stage may bind: a lit fragment holds 16, the transparent pass 18
+/// (with the scene's colour and depth), over wgpu's default of 16; every desktop GPU takes many
+/// more (D3D12 at least 64).
 pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;
 
 /// The limits the renderer asks of a device whose adapter offers `offered`: wgpu's defaults, a
@@ -21,10 +19,9 @@ pub fn required_limits(offered: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
-/// The optional features the renderer asks of a device whose adapter offers `offered`: BC
-/// textures (baked textures are BC7/BC5 when the GPU takes them; every desktop GPU does), and a
-/// first instance in indirect draws (the multi-draws of ADR 0047; without it they are drawn one
-/// by one).
+/// The optional features the renderer asks of a device offering `offered`: BC textures (the
+/// baked BC7/BC5), and a first instance in indirect draws (ADR 0047's multi-draws; without it
+/// batches are drawn one by one).
 pub fn wanted_features(offered: wgpu::Features) -> wgpu::Features {
     offered & (wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::INDIRECT_FIRST_INSTANCE)
 }
@@ -88,10 +85,8 @@ pub struct GpuContext {
     pub info: GpuInfo,
 }
 
-/// The DX12 shader compiler (ADR 0053): DXC from `dxcompiler.dll`, beside the executable in a
-/// shipped game or in the checkout's `vendor/dxc/`. FXC, wgpu's fallback, takes 40 s over the
-/// PBR pipeline that DXC compiles in 1 to 2; this build (gnullvm) cannot link DXC statically.
-/// Without the file, wgpu's own search: `dxcompiler.dll` on the DLL path, else FXC.
+/// The DX12 shader compiler (ADR 0053): DXC from `dxcompiler.dll` beside the executable or in
+/// `vendor/dxc/` (FXC takes 40 s over the PBR pipeline, DXC 1 to 2), else wgpu's own search.
 /// `WGPU_DX12_COMPILER=fxc` (or `dxc`) overrides it.
 fn dx12_compiler() -> wgpu::Dx12Compiler {
     let dll = shoal_paths::find(

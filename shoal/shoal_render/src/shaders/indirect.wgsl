@@ -152,12 +152,9 @@ fn probe_irradiance(world: vec3<f32>, n: vec3<f32>) -> vec4<f32> {
     return vec4<f32>(max(r, vec3<f32>(0.0)), clamp(edge / probe.capture.w, 0.0, 1.0));
 }
 
-// The ambient light a face sends to the eye: diffuse from the bounce rays where they met
-// something and the sky's, the room's (`room`: rooms.wgsl's irradiance along the bent normal,
-// and how much of it to take) or the room probe's irradiance (along the bent normal, occluded
-// by GTAO with its bounces) where they did not; specular from the screen's reflection where it
-// found one and `env` (the sky, the room, the probe, a window's) occluded by the bent cone where
-// not. `spec` is the split-sum's scale (env_brdf and the horizon), `occlusion` the material's own.
+// The ambient light a face sends the eye. Diffuse: the bounce rays' where they met something,
+// else the room's (`room`), the probe's or the sky's irradiance along the bent normal, by GTAO.
+// Specular: the screen's reflection, else `env` under the bent cone. `spec`: split-sum scale.
 fn indirect_light(
     s: Indirect, world: vec3<f32>, n: vec3<f32>, v: vec3<f32>, albedo: vec3<f32>,
     diffuse_col: vec3<f32>, env: vec3<f32>, spec: vec3<f32>, rough: f32, inside: bool, sky: f32,

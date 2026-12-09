@@ -261,11 +261,9 @@ fn the_dear_parts_switch_off_and_on() {
     }
 }
 
-/// The GPU timed (ADR 0050): every pass's `timestamp_writes`, every step's stamps on its
-/// encoder and every part's inside its pass are checked by wgpu as a GPU's would be, over frames
-/// with every pass (cube faces, the sea, the transparent pass, TAA and FXAA, a room probe's
-/// refresh), the runs cut finely so passes are split. The noop backend's stamps read 0, so no
-/// times come of them. A device without the features times nothing, and draws the same.
+/// The GPU timed (ADR 0050): every timestamp write is checked by wgpu over frames with every
+/// pass, the runs cut finely so passes split (the noop stamps read 0). A device without the
+/// features times nothing and draws the same.
 #[test]
 fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     for timestamps in [true, false] {
@@ -477,14 +475,9 @@ fn far_items_are_drawn_at_coarser_levels() {
     assert!(shadows(&chosen) < shadows(&held));
 }
 
-/// What a frame of a crowded match costs to prepare and record on the CPU, wgpu's own checks
-/// and encoding included (the backend's are not): a ship of some 41,000 items rocking a little
-/// every frame, 200 lamps whose 36 cube faces due are redrawn every frame, the eye walking
-/// along her, and every eighth frame a different list. Run with `cargo test --release -p
-/// shoal_render --test noop_frame -- --ignored --nocapture`; `SHOAL_PROFILE=1` adds the phases
-/// every 60th frame (ADR 0040). The meshes are pooled and the batches drawn as multi-draws (ADR
-/// 0047); `SHOAL_BENCH_WAYS=all` times the frame again with the batches drawn one by one, then
-/// without the pool as well (as before ADR 0047).
+/// A crowded match's frame on the CPU, wgpu's checks included: ~41,000 items rocking, 200 lamps,
+/// the eye walking. Run in release with `--ignored --nocapture`; `SHOAL_PROFILE=1` adds phases
+/// (ADR 0040), `SHOAL_BENCH_WAYS=all` the batches one by one and unpooled (ADR 0047).
 #[test]
 #[ignore = "a benchmark"]
 fn a_crowded_frame_is_timed() {

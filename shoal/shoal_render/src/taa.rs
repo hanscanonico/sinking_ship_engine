@@ -1,18 +1,6 @@
-//! Temporal anti-aliasing (ADR 0037): the projection jittered by a sub-pixel offset each frame
-//! (Halton 2, 3), every opaque pixel's motion written by the depth prepass (the camera's and its
-//! item's, a skinned figure's bones included), and a resolve that reprojects last frame's
-//! picture by that motion, clips it to the neighbourhood's colour spread in YCoCg and blends a
-//! tenth of the new frame in. A finishing pass then sharpens the result (AMD's contrast-adaptive
-//! sharpening) and, when asked, blurs it along the motion (a short camera shutter) or by depth
-//! (depth of field), writing the HDR target the exposure meter, bloom and the tonemap read.
-//!
-//! The sea is not in the prepass: its pixels reproject by the camera alone and keep less
-//! history. See-through surfaces and sprites, drawn after, write how much they cover into a
-//! reactive mask that keeps their pixels' history short.
-//!
-//! The jitter is the frame's index into the sequence, so a run of frames is the same every time.
-//! A still (`Renderer::capture`) is `SHOT_SAMPLES` frames of the same instant, each jittered by
-//! the next offset, averaged: a supersampled picture, the same on every run.
+//! Temporal anti-aliasing (ADR 0037): Halton (2, 3) jitter, prepass motion vectors, the last
+//! frame reprojected, clipped in YCoCg and blended a tenth new, then CAS sharpening, motion blur
+//! and depth of field. The sea and see-through surfaces keep less history (a reactive mask).
 
 use bytemuck::{Pod, Zeroable};
 #[cfg(test)]
@@ -98,10 +86,9 @@ pub fn clip_to_uv(clip: Vec4) -> Vec2 {
     Vec2::new(ndc.x * 0.5 + 0.5, 0.5 - ndc.y * 0.5)
 }
 
-/// The velocity of a world point from where it was last frame (`prev_world`, seen through
-/// `prev_vp`) to where it is (`world`, through `vp`), both unjittered: where it was minus where it
-/// is, in UV. A pixel finds its history at its own UV plus this. As `motion.wgsl` and
-/// `taa.wgsl` work it out.
+/// The velocity of a world point, both views unjittered: where it was (`prev_world` through
+/// `prev_vp`) minus where it is (`world` through `vp`), in UV; as `motion.wgsl` and `taa.wgsl`
+/// work it out.
 #[cfg(test)]
 pub fn velocity_uv(vp: Mat4, prev_vp: Mat4, world: Vec3, prev_world: Vec3) -> Vec2 {
     clip_to_uv(prev_vp * prev_world.extend(1.0)) - clip_to_uv(vp * world.extend(1.0))

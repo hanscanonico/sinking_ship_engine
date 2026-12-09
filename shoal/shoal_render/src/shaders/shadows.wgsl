@@ -1,12 +1,6 @@
-// Soft sun shadows (ADR 0037), with pbr.wgsl and lights.wgsl: percentage-closer soft shadows
-// over the cascades. A search of the shadow map round the point finds what stands between it
-// and the sun and how far up; the sun's disc (its angular radius, `g.sun_dir.w`, times
-// SUN_SOFTNESS) widens the filter by that height, so a shadow is sharp where its caster meets
-// the ground and soft further off. Both the search and the filter are Vogel discs turned per
-// pixel by blue noise (lights.wgsl's `shadow_turn`), which TAA averages over frames. The point
-// looked up is moved off its face along the face's normal, and its depth toward the sun, by a
-// share of a texel that grows with the slope; the last part of each cascade is blended into the
-// next.
+// Soft sun shadows (ADR 0037): PCSS over the cascades, the blocker search and the filter Vogel
+// discs turned per pixel by blue noise (lights.wgsl's `shadow_turn`), the penumbra by the sun's
+// disc (`g.sun_dir.w` × SUN_SOFTNESS); slope-scaled normal and depth bias; cascades blended.
 
 #import common
 #import shadow_map

@@ -23,10 +23,8 @@ pub struct RendererConfig {
     /// What is printed of the frame's times; `gpu` wants a context opened with
     /// [`GpuOptions::timestamps`].
     pub profile: Profile,
-    /// The share of the window's size across and down the scene is drawn at
-    /// ([`Renderer::set_render_scale`]): 1, the window's own.
-    ///
-    /// [`Renderer::set_render_scale`]: crate::Renderer::set_render_scale
+    /// The share of the window's size across and down the scene is drawn at (1: the window's own;
+    /// [`Renderer::set_render_scale`](crate::Renderer::set_render_scale)).
     pub render_scale: f32,
 }
 
@@ -46,10 +44,7 @@ impl Default for RendererConfig {
 }
 
 impl RendererConfig {
-    /// The defaults as the `SHOAL_*` variables change them (`SHOAL_SERIAL_RECORD=1`,
-    /// `SHOAL_RECORD_JOBS=n`, `SHOAL_MULTI_DRAW=0`, `SHOAL_MESH_POOL=0`, `SHOAL_LOD=0`,
-    /// `SHOAL_LOD_REORDER=1`, `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS`, `SHOAL_LOD_CULL_TEXELS`,
-    /// `SHOAL_LOD_EXACT_CASCADES`, `SHOAL_PROFILE`).
+    /// The defaults as the `SHOAL_*` variables `from_vars` reads change them.
     pub fn from_env() -> RendererConfig {
         Self::from_vars(|name| std::env::var(name).ok())
     }

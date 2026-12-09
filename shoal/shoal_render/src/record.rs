@@ -1,11 +1,6 @@
-//! A frame's passes cut into runs of steps, each run recorded and finished on its own command
-//! encoder, the runs on several threads at once (ADR 0018).
-//!
-//! The passes are laid end to end as one row of steps (a draw, a cube face, a pass of its own
-//! such as the light clusters). A run is a stretch of that row; the runs are submitted in row
-//! order, so the GPU does the same work in the same order as one encoder would. A pass a cut
-//! falls inside is begun again in the next run, loading what the first part stored instead of
-//! clearing it.
+//! A frame's passes cut into runs of steps, each recorded on its own encoder, in parallel
+//! (ADR 0018). Runs are submitted in row order, so the GPU does what one encoder would; a pass
+//! a cut falls inside is begun again in the next run, loading what the first part stored.
 
 use std::ops::Range;
 
@@ -159,12 +154,9 @@ impl Plan {
             passes: Vec::new(),
             costs: Vec::new(),
         };
-        // Costs in about 0.05 µs, as timed pass by pass on the software adapter
-        // (`Profile::passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
-        // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
-        // A batch in a multi-draw costs about 1 in any pass (wgpu's check of its arguments), on
-        // the noop backend (ADR 0047); a new multi-draw is begun where the buffers or the
-        // material change (a shadow pass or cube face binds none), which their binding covers.
+        // Costs in ~0.05 µs, timed on the software adapter (`Profile::passes`): mesh buffers 9, a
+        // material 4, a draw 2 (shadow) / 3 (prepass) / 9 (lit), a cube face 8; a multi-drawn batch
+        // about 1 (ADR 0047), a new multi-draw begun where the buffers or the material change.
         let skin = prep.skin.len() as u32;
         let costs = |batches: &[crate::Batch], draw: u32, binds_material: bool| -> Vec<u32> {
             let draw = if multi_draw { 1 } else { draw };
@@ -377,10 +369,9 @@ impl Renderer {
         commands
     }
 
-    /// Draws `batches`, a stretch of one pass's (their draw arguments one after another), into
-    /// `pass`; with `materials`, binding each one's material (group 1) as it changes. As
-    /// multi-draws (ADR 0047) when on: each run of batches of one material over the same buffers
-    /// is one, the same draws in the same order. Returns the draw commands recorded.
+    /// Draws `batches` (a stretch of one pass's) into `pass`, binding each one's material (group 1)
+    /// as it changes when given `materials`; as multi-draws when on (ADR 0047), one per run of a
+    /// material over the same buffers. Returns the draw commands recorded.
     fn draw_batches<'a>(
         &'a self,
         pass: &mut wgpu::RenderPass<'_>,
@@ -430,10 +421,9 @@ impl Renderer {
         commands
     }
 
-    /// Records every run of `plan`, each on an encoder of its own, the runs in parallel on the
-    /// renderer's pool (or one after another on this thread, to time them alone); returns
-    /// their command buffers in row order, what they drew, the batches' draw commands, and each
-    /// run's recording time.
+    /// Records every run of `plan` on its own encoder, in parallel on the renderer's pool (or in
+    /// turn on this thread, to time them alone); returns their command buffers in row order, what
+    /// they drew, the batches' draw commands and each run's recording time.
     pub(crate) fn record_runs(
         &self,
         plan: &Plan,
@@ -772,10 +762,9 @@ impl Renderer {
         stats.draw_calls += stats.sprite_runs;
     }
 
-    /// Steps `steps` of the transparent pass (ADR 0028): first the copy of the lit pass's
-    /// colour water reads (when water is seen), then the see-through batches back to front over
-    /// the lit pass, then the sprites. Depth tested against the prepass and the sea, never
-    /// written.
+    /// Steps of the transparent pass (ADR 0028): the copy of the lit colour water reads (when
+    /// water is seen), then see-through batches back to front, then sprites. Depth tested against
+    /// the prepass and the sea, never written.
     fn record_clear(
         &self,
         enc: &mut wgpu::CommandEncoder,
