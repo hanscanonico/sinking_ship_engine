@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Lists comment blocks longer than --max lines in the tracked .rs and .wgsl files.
 
-A block is a run of lines holding nothing but comments (`//`, `///`, `//!`, `/* */`).
+A block is a run of lines holding nothing but comments (`//`, `///`, `//!`, `/* */`); a line
+wider than --width counts as the lines it would wrap to, so a one-line paragraph is caught.
 Not counted: `# Safety` doc sections, blocks holding `SAFETY:`, fenced code in doc comments.
 Prints `path:line: N lines` per block; exits 1 if any.
 """
@@ -84,14 +85,14 @@ def comment_lines(text):
     return out
 
 
-def blocks(text):
+def blocks(text, width=100):
     """(first line, counted lines) per comment block."""
     found = []
     run = []
 
     def close():
         if run:
-            found.append((run[0][0], counted(run)))
+            found.append((run[0][0], counted(run, width)))
         run.clear()
 
     for number, comment in enumerate(comment_lines(text), 1):
@@ -103,7 +104,7 @@ def blocks(text):
     return found
 
 
-def counted(run):
+def counted(run, width):
     if any("SAFETY:" in c for _, c in run):
         return 0
     total = 0
@@ -118,7 +119,7 @@ def counted(run):
         if body.startswith("#"):
             safety = body.lstrip("#").strip().lower() == "safety"
         if not safety:
-            total += 1
+            total += max(1, -(-len(comment) // width)) if width else 1
     return total
 
 
@@ -140,12 +141,15 @@ def tracked(paths):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--max", type=int, default=3, help="longest block allowed (3)")
+    parser.add_argument(
+        "--width", type=int, default=100, help="a wider line counts as several (100; 0: off)"
+    )
     parser.add_argument("--paths", nargs="*", help="only files under these folders")
     args = parser.parse_args()
     over = 0
     for name in tracked(args.paths):
         text = Path(name).read_text(encoding="utf-8", errors="replace")
-        for line, size in blocks(text):
+        for line, size in blocks(text, args.width):
             if size > args.max:
                 print(f"{name}:{line}: {size} lines")
                 over += 1
