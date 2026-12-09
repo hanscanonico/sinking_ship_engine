@@ -29,7 +29,7 @@ use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
 use sim::player_state::PlayerBody;
-use sim::replay_file::ReplayFile;
+use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
 use sim::shared::Shared;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::field;
@@ -413,6 +413,8 @@ pub struct MatchLoop {
     recorded: Option<Option<Arc<ReplayFile>>>,
     /// A replay's end: one past its log's last tick; none for a match played or watched.
     replay_end: Option<i32>,
+    /// A replay's checkpoints, held to it as it plays (ADR 0057); none for a match.
+    check: Option<ReplayCheck>,
 }
 
 impl MatchLoop {
@@ -494,6 +496,7 @@ impl MatchLoop {
             recording: None,
             recorded: None,
             replay_end: Some(log.last_tick() + 1),
+            check: Some(ReplayCheck::of(replay)),
         }
     }
 
@@ -590,6 +593,7 @@ impl MatchLoop {
             recording: None,
             recorded: None,
             replay_end: None,
+            check: None,
         }
     }
 
@@ -611,6 +615,9 @@ impl MatchLoop {
         let t2 = std::time::Instant::now();
         let mut now = seen(&self.runner, hud, feed, ending, eyes);
         now.prompt = prompt;
+        if let Some(notice) = self.replay_notice() {
+            now.prompt = Arc::from(notice);
+        }
         self.then = std::mem::replace(&mut self.now, now);
         let t3 = std::time::Instant::now();
         if let Some(hearing) = &mut self.hearing {
@@ -631,6 +638,22 @@ impl MatchLoop {
                 ms(t3, t4),
                 ms(t4, std::time::Instant::now())
             );
+        }
+    }
+
+    /// What a replay shows in its prompt's place: that it diverged from the match recorded,
+    /// from then on, or for its first five seconds that it is too old to be checked.
+    fn replay_notice(&mut self) -> Option<String> {
+        let check = self.check.as_mut()?;
+        if let Some(tick) = check.check_runner(&self.runner) {
+            eprintln!("replay: diverged at tick {tick}");
+        }
+        match check.verdict() {
+            Verdict::Diverged(_) => check.notice(),
+            Verdict::Unverified if self.runner.tick() < 5 * sim::ticks::Ticks::RATE => {
+                check.notice()
+            }
+            _ => None,
         }
     }
 
