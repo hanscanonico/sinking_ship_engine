@@ -89,7 +89,18 @@ fn a_doorway_half_under_levels_without_a_slosh_at_a_30_s_step() {
         Vec3::new(10.0, 1.05, 5.0),
         Vec3::new(0.0, 2.1, 1.1),
     );
-    let structure = barge(BROAD, BROAD, -20.0, 20.0, 10.0, tanks, vec![doorway], 8);
+    let structure = barge(
+        Hull {
+            length: BROAD,
+            beam: BROAD,
+            keel: -20.0,
+            deck: 20.0,
+            draught: 10.0,
+            count: 8,
+        },
+        tanks,
+        vec![doorway],
+    );
     let mut stepper = stepper_of(structure, flows());
     let mut state = filled(&mut stepper, &[6.0, 0.5]);
     for _ in 0..10 {
@@ -130,7 +141,18 @@ fn tank_fills_from_the_sea_in_the_closed_form_time() {
         Vec3::new(0.0, 0.5, 5.0),
         Vec3::new(0.0, 1.0, 0.25),
     );
-    let structure = barge(BROAD, BROAD, -2.0, 20.0, 8.0, tank, vec![hole], 8);
+    let structure = barge(
+        Hull {
+            length: BROAD,
+            beam: BROAD,
+            keel: -2.0,
+            deck: 20.0,
+            draught: 8.0,
+            count: 8,
+        },
+        tank,
+        vec![hole],
+    );
     let mut stepper = stepper_of(structure, flows());
     let mut state = filled(&mut stepper, &[1.0]);
     let sea = state.sea;
@@ -244,7 +266,18 @@ fn spill_over_a_sill_matches_the_weir_law() {
         Vec3::new(0.0, 3.0, 3.0),
     );
     gap.kind = OpeningKind::OverWall;
-    let structure = barge(BROAD, BROAD, -20.0, 20.0, 10.0, cells, vec![gap], 8);
+    let structure = barge(
+        Hull {
+            length: BROAD,
+            beam: BROAD,
+            keel: -20.0,
+            deck: 20.0,
+            draught: 10.0,
+            count: 8,
+        },
+        cells,
+        vec![gap],
+    );
     let mut stepper = stepper_of(structure, flows());
     for depth in [0.1, 0.4, 1.2] {
         let state = filled(&mut stepper, &[2.0 + depth, 0.0]);
@@ -417,7 +450,18 @@ fn middle_holed_barge() -> ShipStructure {
         Vec3::new(0.0, 0.0, 0.0),
         Vec3::new(1.0, 0.0, 1.0),
     );
-    barge(40.0, 8.0, -10.0, 0.0, 5.0, middle, vec![hole, hatch], 10)
+    barge(
+        Hull {
+            length: 40.0,
+            beam: 8.0,
+            keel: -10.0,
+            deck: 0.0,
+            draught: 5.0,
+            count: 10,
+        },
+        middle,
+        vec![hole, hatch],
+    )
 }
 
 fn sea() -> SeaPhysics {
@@ -469,19 +513,28 @@ fn opening(name: &str, joins: &[&str], centre: Vec3, size: Vec3) -> ShipOpening 
     }
 }
 
-/// A box barge of count sections from her keel to her deck, floating draught deep, her
-/// cells and openings these.
-#[allow(clippy::too_many_arguments)]
-fn barge(
+/// A box barge's hull: so long and broad, of count sections from her keel to her deck,
+/// floating draught deep.
+#[derive(Clone, Copy)]
+struct Hull {
     length: f64,
     beam: f64,
     keel: f64,
     deck: f64,
     draught: f64,
-    cells: Vec<FloodCell>,
-    openings: Vec<ShipOpening>,
     count: i32,
-) -> ShipStructure {
+}
+
+/// A box barge of a hull, her cells and openings these.
+fn barge(hull: Hull, cells: Vec<FloodCell>, openings: Vec<ShipOpening>) -> ShipStructure {
+    let Hull {
+        length,
+        beam,
+        keel,
+        deck,
+        draught,
+        count,
+    } = hull;
     let mut structure = ShipStructure::default();
     for index in 0..count {
         structure.sections.push(HullSection {
@@ -525,7 +578,18 @@ fn two_tanks() -> SinkStepper {
         Vec3::new(0.0, 1.0, 0.5),
     );
     stepper_of(
-        barge(BROAD, BROAD, -20.0, 20.0, 10.0, tanks, vec![orifice], 8),
+        barge(
+            Hull {
+                length: BROAD,
+                beam: BROAD,
+                keel: -20.0,
+                deck: 20.0,
+                draught: 10.0,
+                count: 8,
+            },
+            tanks,
+            vec![orifice],
+        ),
         flows(),
     )
 }
@@ -600,14 +664,16 @@ fn filled_through_full(holes: &[f64], sea_height: f64, seconds: f64) -> f64 {
     ));
     heads.push(top);
     let structure = barge(
-        BROAD,
-        BROAD,
-        -2.0,
-        60.0,
-        sea_height + 2.0,
+        Hull {
+            length: BROAD,
+            beam: BROAD,
+            keel: -2.0,
+            deck: 60.0,
+            draught: sea_height + 2.0,
+            count: 8,
+        },
         tanks,
         openings,
-        8,
     );
     let mut stepper = stepper_of(structure, without_air());
     let mut state = filled(&mut stepper, &heads);

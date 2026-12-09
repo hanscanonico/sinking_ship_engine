@@ -153,17 +153,14 @@ fn matches_play_as_godots() {
             looks[seat as usize] = player.last_look;
         }
 
-        let events = play(
-            &mut sim,
-            &named,
+        let script = Script {
+            named: &named,
             start,
-            TICKS,
-            &mut rng,
-            &looks,
+            ticks: TICKS,
+            looks: &looks,
             printed,
-            Some(&mut tallies),
-            None,
-        );
+        };
+        let events = play(&mut sim, &script, &mut rng, Some(&mut tallies), None);
         let same = same_until(&events, &printed.events);
         if same < events.len().max(printed.events.len()) {
             strayed_events += 1;
@@ -249,17 +246,14 @@ fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
     }
 
     let mut last = Tally::default();
-    let events = play(
-        &mut sim,
-        "match",
-        0,
-        MATCH_TICKS,
-        rng,
-        &looks,
+    let script = Script {
+        named: "match",
+        start: 0,
+        ticks: MATCH_TICKS,
+        looks: &looks,
         printed,
-        None,
-        Some(&mut last),
-    );
+    };
+    let events = play(&mut sim, &script, rng, None, Some(&mut last));
     let same = same_until(&events, &printed.events);
     println!(
         "the match: {same} of {} events the same before one differs ({} told here); at its last checkpoint {} of {} off Godot's, the others within {:.3e}: {}",
@@ -285,21 +279,34 @@ fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
     assert!(last.strays <= MATCH_STRAYS, "{}", last.strayed.join("; "));
 }
 
+/// What Godot's script played of a brawl: its name, so many ticks from a start, the seats'
+/// looks it began with, and what it printed.
+#[derive(Clone, Copy)]
+struct Script<'a> {
+    named: &'a str,
+    start: i32,
+    ticks: i32,
+    looks: &'a [i32],
+    printed: &'a Printed,
+}
+
 /// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as
 /// Godot's script draws them; its events as Godot's script prints them, its seats and props
 /// held to Godot's after the ticks it printed.
-#[allow(clippy::too_many_arguments)]
 fn play(
     sim: &mut MatchSim,
-    named: &str,
-    start: i32,
-    ticks: i32,
+    script: &Script<'_>,
     rng: &mut SimRng,
-    looks: &[i32],
-    printed: &Printed,
     mut tallies: Option<&mut Vec<Tally>>,
     mut last: Option<&mut Tally>,
 ) -> Vec<String> {
+    let Script {
+        named,
+        start,
+        ticks,
+        looks,
+        printed,
+    } = *script;
     let seats = sim.config.seats as usize;
     let mut moves = vec![Vec2i::new(0, 0); seats];
     let mut look = looks.to_vec();

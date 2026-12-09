@@ -143,17 +143,15 @@ fn wet_brawls_play_as_godots() {
             player.cold = 1.0 + (0.5 * seat as f64);
         }
 
-        let played = play(
-            &mut sim,
-            &named,
+        let script = Script {
+            named: &named,
             start,
-            TICKS,
-            &told,
-            &mut rng,
-            None,
+            ticks: TICKS,
+            told: &told,
+            first: None,
             printed,
-            &mut tallies,
-        );
+        };
+        let played = play(&mut sim, &script, &mut rng, &mut tallies);
         events += printed.events.len();
         let same = same_until(&played, &printed.events);
         if same < played.len().max(printed.events.len()) {
@@ -218,12 +216,15 @@ fn buoy(rng: &mut SimRng, printed: &Printed) {
     let first = IndexMap::from([(0, InputFrame::GRAB)]);
     scene(
         &mut sim,
-        "buoy",
-        90,
-        &[0, 9, 29, 59, 89],
+        &Script {
+            named: "buoy",
+            start: 0,
+            ticks: 90,
+            told: &[0, 9, 29, 59, 89],
+            first: Some(&first),
+            printed,
+        },
         rng,
-        Some(&first),
-        printed,
         2,
     );
     let kinds = kinds(&printed.events);
@@ -284,12 +285,15 @@ fn bonus(rng: &mut SimRng, printed: &Printed) {
     let first = IndexMap::from([(0, InputFrame::GRAB)]);
     scene(
         &mut sim,
-        "bonus",
-        60,
-        &[0, 9, 29, 59],
+        &Script {
+            named: "bonus",
+            start: 0,
+            ticks: 60,
+            told: &[0, 9, 29, 59],
+            first: Some(&first),
+            printed,
+        },
         rng,
-        Some(&first),
-        printed,
         2,
     );
     assert!(
@@ -319,12 +323,15 @@ fn swim(rng: &mut SimRng, printed: &Printed) {
     spawned(&sim, "swim", printed);
     scene(
         &mut sim,
-        "swim",
-        150,
-        &[0, 9, 29, 59, 149],
+        &Script {
+            named: "swim",
+            start: 0,
+            ticks: 150,
+            told: &[0, 9, 29, 59, 149],
+            first: None,
+            printed,
+        },
         rng,
-        None,
-        printed,
         2,
     );
 }
@@ -346,31 +353,29 @@ fn spawned(sim: &MatchSim, named: &str, printed: &Printed) {
     }
 }
 
-/// Plays a scene and holds it to Godot's: its events the same, every one, and no more than so
-/// many of its seats and props off Godot's over the ticks told.
-#[allow(clippy::too_many_arguments)]
-fn scene(
-    sim: &mut MatchSim,
-    named: &str,
+/// What Godot's script played of a scene: its name, so many ticks from a start, the ticks it
+/// told the seats and props at, the first tick's buttons, and what it printed.
+#[derive(Clone, Copy)]
+struct Script<'a> {
+    named: &'a str,
+    start: i32,
     ticks: i32,
-    told: &[i32],
-    rng: &mut SimRng,
-    first: Option<&IndexMap<i32, i32>>,
-    printed: &Printed,
-    strays: i32,
-) {
-    let mut tallies: Vec<Tally> = told.iter().map(|_| Tally::default()).collect();
-    let events = play(
-        sim,
+    told: &'a [i32],
+    first: Option<&'a IndexMap<i32, i32>>,
+    printed: &'a Printed,
+}
+
+/// Plays a scene from its start and holds it to Godot's: its events the same, every one, and no more than so
+/// many of its seats and props off Godot's over the ticks told.
+fn scene(sim: &mut MatchSim, script: &Script<'_>, rng: &mut SimRng, strays: i32) {
+    let Script {
         named,
-        0,
-        ticks,
         told,
-        rng,
-        first,
         printed,
-        &mut tallies,
-    );
+        ..
+    } = *script;
+    let mut tallies: Vec<Tally> = told.iter().map(|_| Tally::default()).collect();
+    let events = play(sim, script, rng, &mut tallies);
     let off: i32 = tallies.iter().map(|tally| tally.strays).sum();
     let asked: i32 = tallies.iter().map(|tally| tally.asked).sum();
     let farthest = tallies
@@ -429,18 +434,20 @@ fn until_godots_verdict(ours: &[String], godots: &[String]) -> (Vec<String>, Vec
 /// Steps a sim so many ticks, its seats handed the stream's frames as Godot's script draws them
 /// (on the first tick, `first`'s seats those buttons and no stick, the draws taken all the same);
 /// events as the script prints them, seats and props held to Godot's after the ticks `told`.
-#[allow(clippy::too_many_arguments)]
 fn play(
     sim: &mut MatchSim,
-    named: &str,
-    start: i32,
-    ticks: i32,
-    told: &[i32],
+    script: &Script<'_>,
     rng: &mut SimRng,
-    first: Option<&IndexMap<i32, i32>>,
-    printed: &Printed,
     tallies: &mut [Tally],
 ) -> Vec<String> {
+    let Script {
+        named,
+        start,
+        ticks,
+        told,
+        first,
+        printed,
+    } = *script;
     let seats = sim.config.seats as usize;
     let mut moves = vec![Vec2i::new(0, 0); seats];
     let mut looks = vec![0; seats];

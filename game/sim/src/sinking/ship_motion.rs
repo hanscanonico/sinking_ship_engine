@@ -1038,7 +1038,7 @@ fn across_line(
 
 /// Into `plane`, a section's strips of waterplane under a rotation: their area and first and
 /// second moments about her centre of mass. `across` is the up's square reach in its plane.
-#[allow(clippy::too_many_arguments)]
+#[allow(clippy::too_many_arguments)] // free of ShipMotion so its buffers borrow apart; a hot kernel
 fn strips(
     rotation: &[f64],
     section_x: f64,
