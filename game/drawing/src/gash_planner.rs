@@ -270,7 +270,10 @@ impl GashPlanner {
             return;
         }
 
-        let side = self.schedule.hit().expect("a hit").side as f64;
+        let Some(hit) = self.schedule.hit() else {
+            return;
+        };
+        let side = hit.side as f64;
         let room = &structure.cells[cell];
         let inner = if side > 0.0 { room.low.z } else { room.high.z };
         let z = opening.centre.z - side * OFF_SHELL.min((opening.centre.z - inner).abs() * 0.5);
@@ -424,8 +427,11 @@ impl GashPlanner {
     /// room's lining wherever a stretch opens a room people walk in — round its part over the
     /// floor, never under it —, and on her hull wherever one to the sea stood over it.
     fn rents(&self, damage: &HitDamage, struck: i32, cues: &mut Vec<FxCue>) {
+        let Some(hit) = self.schedule.hit() else {
+            return;
+        };
         let pose = self.schedule.pose_at(struck);
-        let side = self.schedule.hit().expect("a hit").side as f64;
+        let side = hit.side as f64;
         for (index, opening) in damage.openings.iter().enumerate() {
             let half = opening.size * 0.5;
             let mut a = opening.centre - Vec3::new(half.x, 0.0, 0.0);

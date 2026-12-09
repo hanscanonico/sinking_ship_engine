@@ -523,22 +523,19 @@ impl CuePlanner {
         let seat = sim_event.seat;
         let at = (seat >= 0 && (seat as usize) < now.len()).then(|| &now[seat as usize]);
         let target = sim_event.target;
-        match sim_event.kind {
-            EventKind::ShoveLanded
-                if at.is_some() && target >= 0 && (target as usize) < now.len() =>
-            {
+        match (sim_event.kind, at) {
+            (EventKind::ShoveLanded, Some(at)) if target >= 0 && (target as usize) < now.len() => {
                 let mut impact = self.at_seat(CueKind::Impact, tick, &now[target as usize]);
-                impact.heavy = self.full_charge(at.unwrap());
+                impact.heavy = self.full_charge(at);
                 cues.push(impact);
             }
-            EventKind::Vaulted if at.is_some() => {
-                cues.push(self.at_seat(CueKind::Vault, tick, at.unwrap()));
+            (EventKind::Vaulted, Some(at)) => {
+                cues.push(self.at_seat(CueKind::Vault, tick, at));
             }
-            EventKind::Fell if at.is_some() => {
-                cues.push(self.at_seat(CueKind::Fall, tick, at.unwrap()));
+            (EventKind::Fell, Some(at)) => {
+                cues.push(self.at_seat(CueKind::Fall, tick, at));
             }
-            EventKind::Landed if at.is_some() => {
-                let at = at.unwrap();
+            (EventKind::Landed, Some(at)) => {
                 let mut landing = self.at_seat(CueKind::Landing, tick, at);
                 landing.gain = SimMath::lerp(
                     LANDING_SOFT,
@@ -552,11 +549,10 @@ impl CuePlanner {
                 );
                 cues.push(landing);
             }
-            EventKind::EnteredWater if at.is_some() => {
-                cues.push(self.at_seat(CueKind::Splash, tick, at.unwrap()));
+            (EventKind::EnteredWater, Some(at)) => {
+                cues.push(self.at_seat(CueKind::Splash, tick, at));
             }
-            EventKind::ClimbedOut if at.is_some() => {
-                let at = at.unwrap();
+            (EventKind::ClimbedOut, Some(at)) => {
                 let mut climbed = self.at_seat(CueKind::Landing, tick, at);
                 climbed.gain = LANDING_SOFT;
                 climbed.on = Ground::Wet;
@@ -565,37 +561,35 @@ impl CuePlanner {
                 dripping.gain = CLIMB_OUT_SPLASH;
                 cues.push(dripping);
             }
-            EventKind::PropHit if at.is_some() => {
-                let mut struck = self.at_seat(CueKind::Thud, tick, at.unwrap());
+            (EventKind::PropHit, Some(at)) => {
+                let mut struck = self.at_seat(CueKind::Thud, tick, at);
                 struck.heavy = true;
                 cues.push(struck);
             }
-            EventKind::Bowled if at.is_some() => {
-                cues.push(self.at_seat(CueKind::Impact, tick, at.unwrap()));
+            (EventKind::Bowled, Some(at)) => {
+                cues.push(self.at_seat(CueKind::Impact, tick, at));
             }
-            EventKind::PropGrabbed | EventKind::PropLetGo | EventKind::KnockedLoose
-                if at.is_some() =>
-            {
-                cues.push(self.at_seat(CueKind::Grab, tick, at.unwrap()));
+            (EventKind::PropGrabbed | EventKind::PropLetGo | EventKind::KnockedLoose, Some(at)) => {
+                cues.push(self.at_seat(CueKind::Grab, tick, at));
             }
-            EventKind::BonusTaken if at.is_some() => {
-                cues.push(self.at_seat(CueKind::BonusTaken, tick, at.unwrap()));
+            (EventKind::BonusTaken, Some(at)) => {
+                cues.push(self.at_seat(CueKind::BonusTaken, tick, at));
             }
-            EventKind::DoubleLifeSpent if at.is_some() => {
-                cues.push(self.at_seat(CueKind::DoubleLifeSpent, tick, at.unwrap()));
+            (EventKind::DoubleLifeSpent, Some(at)) => {
+                cues.push(self.at_seat(CueKind::DoubleLifeSpent, tick, at));
             }
-            EventKind::RailingBroke if sim_event.railing >= 0 => {
+            (EventKind::RailingBroke, _) if sim_event.railing >= 0 => {
                 let middle = self
                     .layout
                     .railing_middle(sim_event.railing, self.rules.railing_height * 0.5);
                 cues.push(self.placed(CueKind::Crack, tick, middle));
             }
-            EventKind::KnockedBackIn if at.is_some() => {
-                let mut thrown = self.at_seat(CueKind::Splash, tick, at.unwrap());
+            (EventKind::KnockedBackIn, Some(at)) => {
+                let mut thrown = self.at_seat(CueKind::Splash, tick, at);
                 thrown.heavy = true;
                 cues.push(thrown);
             }
-            EventKind::MatchEnded => {
+            (EventKind::MatchEnded, _) => {
                 let won = seat == self.local_seat && seat >= 0;
                 cues.push(SoundCue::new(
                     if won {
@@ -607,25 +601,25 @@ impl CuePlanner {
                     -1,
                 ));
             }
-            EventKind::ShipLurching => {
+            (EventKind::ShipLurching, _) => {
                 cues.push(self.placed(CueKind::Horn, tick, self.hull_middle()));
             }
-            EventKind::Holed => self.holed(tick, cues),
-            EventKind::FunnelStraining | EventKind::FunnelFalling => {
+            (EventKind::Holed, _) => self.holed(tick, cues),
+            (EventKind::FunnelStraining | EventKind::FunnelFalling, _) => {
                 self.funnel(sim_event, pose, cues);
             }
-            EventKind::OpeningGaveWay => {
+            (EventKind::OpeningGaveWay, _) => {
                 let mut bursting =
                     self.placed(CueKind::Crack, tick, self.failing_at(&sim_event.cell));
                 bursting.heavy = true;
                 cues.push(bursting);
             }
-            EventKind::KnockedDown if at.is_some() => {
-                let mut down = self.at_seat(CueKind::Impact, tick, at.unwrap());
+            (EventKind::KnockedDown, Some(at)) => {
+                let mut down = self.at_seat(CueKind::Impact, tick, at);
                 down.heavy = true;
                 cues.push(down);
             }
-            EventKind::PlatformCollapsing | EventKind::PlatformCollapsed => {
+            (EventKind::PlatformCollapsing | EventKind::PlatformCollapsed, _) => {
                 let mut giving = self.placed(
                     CueKind::Collapse,
                     tick,
@@ -637,10 +631,10 @@ impl CuePlanner {
 
                 cues.push(giving);
             }
-            EventKind::HullStressed | EventKind::HullHinging | EventKind::HullParted => {
+            (EventKind::HullStressed | EventKind::HullHinging | EventKind::HullParted, _) => {
                 self.breaking(sim_event, cues);
             }
-            EventKind::Grounded | EventKind::PlungeBegan => {
+            (EventKind::Grounded | EventKind::PlungeBegan, _) => {
                 let low = self.low_end(pose, self.lowest_standing(pose));
                 let mut groan = self.placed(CueKind::Groan, tick, low);
                 groan.heavy = true;
