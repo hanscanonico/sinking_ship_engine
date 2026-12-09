@@ -1737,7 +1737,9 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) {
-        let dodge = self.dodge.way_out(seen, now_pos, pose);
+        let dodge = self
+            .dodge
+            .way_out(seen, now_pos, pose, &self.surfaces.borrow());
         if dodge == Vec2::ZERO {
             return;
         }
