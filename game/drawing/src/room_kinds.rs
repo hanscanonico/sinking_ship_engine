@@ -170,6 +170,61 @@ pub fn named(name: &str) -> Option<RoomKind> {
         .map(|&(_, kind)| kind)
 }
 
+/// What a room's name says of it past its kind: her rooms' English words read in one place.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Says {
+    FirstClass,
+    ThirdClass,
+    Officers,
+    Dining,
+    Galley,
+    Gymnasium,
+    Post,
+    TurkishBath,
+    SwimmingBath,
+    Gallery,
+    BoatDeck,
+    Fish,
+    Coal,
+    Sails,
+    Mail,
+    Bosun,
+    Stokehold,
+    Mess,
+}
+
+impl Says {
+    /// The words, any one of which says it.
+    fn words(self) -> &'static [&'static str] {
+        match self {
+            Says::FirstClass => &["first"],
+            Says::ThirdClass => &["third"],
+            Says::Officers => &["officers"],
+            Says::Dining => &["dining"],
+            Says::Galley => &["galley"],
+            Says::Gymnasium => &["gymnasium"],
+            Says::Post => &["post"],
+            Says::TurkishBath => &["turkish"],
+            Says::SwimmingBath => &["swimming"],
+            Says::Gallery => &["gallery"],
+            Says::BoatDeck => &["boat deck"],
+            Says::Fish => &["fish"],
+            Says::Coal => &["coal", "bunker"],
+            Says::Sails => &["sail"],
+            Says::Mail => &["mail", "baggage"],
+            Says::Bosun => &["bosun"],
+            Says::Stokehold => &["stokehold"],
+            Says::Mess => &["mess"],
+        }
+    }
+}
+
+/// Whether a room's name, any case, says a thing of it.
+pub fn says(name: &str, what: Says) -> bool {
+    let named = name.to_lowercase();
+    what.words().iter().any(|word| named.contains(word))
+}
+
 fn kind_of(
     index: usize,
     room: &ShipRoom,

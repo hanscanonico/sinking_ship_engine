@@ -30,6 +30,7 @@ use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::public_fittings::{self as public, Lamps};
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
 use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
@@ -292,28 +293,28 @@ impl Work<'_> {
         self.find_glass();
         for (index, kind) in kinds.iter().enumerate() {
             let room = &layout.rooms[index];
-            let named = room.name.to_lowercase();
+            let says = |what| room_kinds::says(&room.name, what);
             let glass = self.glass_of(index);
             match kind {
                 RoomKind::Bath => {
-                    if named.contains("turkish") {
+                    if says(Says::TurkishBath) {
                         self.turkish(index, &glass);
-                    } else if named.contains("swimming") {
+                    } else if says(Says::SwimmingBath) {
                         self.swimming(index, &glass);
                     }
                 }
                 RoomKind::Squash => {
-                    if !named.contains("gallery") {
+                    if !says(Says::Gallery) {
                         self.squash(index);
                     }
                 }
                 RoomKind::Service => {
-                    if named.contains("galley") {
+                    if says(Says::Galley) {
                         self.galley(index, &glass);
-                    } else if named.contains("gymnasium") {
+                    } else if says(Says::Gymnasium) {
                         self.gymnasium(index, &glass);
                     } else if is_office(room) {
-                        self.office(index, &glass, named.contains("post"));
+                        self.office(index, &glass, says(Says::Post));
                     }
                 }
                 RoomKind::Helm => self.helm(index, &glass),

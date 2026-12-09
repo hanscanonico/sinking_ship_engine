@@ -41,6 +41,7 @@ use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
@@ -160,28 +161,28 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
     if room.crawl_space {
         return None;
     }
-    let name = room.name.to_lowercase();
+    let says = |what| room_kinds::says(&room.name, what);
     let liner = layout.resource_name.contains("titanic");
     let below = room.floor_height < 0.0;
     match kind {
-        RoomKind::Hold => Some(if name.contains("fish") {
+        RoomKind::Hold => Some(if says(Says::Fish) {
             Stowage::Fish
-        } else if name.contains("coal") || name.contains("bunker") {
+        } else if says(Says::Coal) {
             Stowage::Coal
-        } else if name.contains("sail") {
+        } else if says(Says::Sails) {
             Stowage::Sails
-        } else if name.contains("mail") || name.contains("baggage") {
+        } else if says(Says::Mail) {
             Stowage::Mail
-        } else if name.contains("bosun") {
+        } else if says(Says::Bosun) {
             Stowage::Bosun
         } else {
             Stowage::Cargo
         }),
         RoomKind::Vehicle => Some(Stowage::Cars),
-        RoomKind::Engine if name.contains("stokehold") => Some(Stowage::Coal),
-        RoomKind::Steerage if name.contains("sail") => Some(Stowage::Sails),
+        RoomKind::Engine if says(Says::Stokehold) => Some(Stowage::Coal),
+        RoomKind::Steerage if says(Says::Sails) => Some(Stowage::Sails),
         RoomKind::Berths if below && !liner => Some(Stowage::Chests),
-        RoomKind::Saloon | RoomKind::Steerage if below && !liner && name.contains("mess") => {
+        RoomKind::Saloon | RoomKind::Steerage if below && !liner && says(Says::Mess) => {
             Some(Stowage::Chests)
         }
         _ => None,

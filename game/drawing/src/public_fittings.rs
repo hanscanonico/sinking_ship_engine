@@ -30,6 +30,7 @@ use crate::fittings::{Fittings, Kit};
 use crate::lamp_fittings::Hung;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
 use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, BESIDE, BODY_REACH, GLASS_CLEAR};
@@ -202,7 +203,7 @@ pub fn dress(fittings: &mut Fittings) {
         let middle = room.area.get_center();
         let inside = fittings.inside(axes::point_of(middle.x, room.floor_height + 1.0, middle.y));
         let mut painted = None;
-        if placed.part == CAPITAL && room.name.to_lowercase().contains("dining") {
+        if placed.part == CAPITAL && room_kinds::says(&room.name, Says::Dining) {
             painted = Some(Finish::Brass);
         } else if matches!(placed.part, BASE | SHAFT | CAPITAL) && style_of(room) == Style::Smoking
         {
@@ -222,7 +223,12 @@ pub fn dress(fittings: &mut Fittings) {
 
 /// What a public room is dressed as: the first of STYLES its name holds.
 pub fn style_of(room: &ShipRoom) -> Style {
-    let named = room.name.to_lowercase();
+    style_named(&room.name)
+}
+
+/// What a public room of a name, any case, is dressed as.
+pub fn style_named(name: &str) -> Style {
+    let named = name.to_lowercase();
     STYLES
         .iter()
         .find(|(word, _)| named.contains(word))
@@ -346,7 +352,7 @@ impl Publics<'_> {
         self.find_glass();
         let size = |room: &ShipRoom| room.area.size.x * room.area.size.y;
         for (index, room) in layout.rooms.iter().enumerate() {
-            if room.name.to_lowercase().contains("galley")
+            if room_kinds::says(&room.name, Says::Galley)
                 && self
                     .galley
                     .is_none_or(|galley| size(room) > size(&layout.rooms[galley]))
@@ -366,10 +372,7 @@ impl Publics<'_> {
 
     /// A dining saloon (LinerDining.build): the first-class one grand, the others plain.
     fn dining(&mut self, room: usize, glass: &[Pane]) {
-        let first = self.layout.rooms[room]
-            .name
-            .to_lowercase()
-            .contains("first");
+        let first = room_kinds::says(&self.layout.rooms[room].name, Says::FirstClass);
         let around = self.walls.of(room);
         for wall in &around {
             let posts = pilasters(wall, if first { FIRST_PITCH } else { PLAIN_PITCH }, first);
@@ -475,10 +478,7 @@ impl Publics<'_> {
             Style::Landing | Style::Entrance => {
                 self.panelled_clock(room, glass);
                 if style == Style::Landing {
-                    let domed = self.layout.rooms[room]
-                        .name
-                        .to_lowercase()
-                        .contains("boat deck")
+                    let domed = room_kinds::says(&self.layout.rooms[room].name, Says::BoatDeck)
                         && self.hang_dome(room);
                     self.chandeliers(room, domed);
                 }
