@@ -21,8 +21,8 @@ fn noop_renderer(width: u32, height: u32) -> Renderer {
         .expect("the noop adapter");
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("noop"),
-        required_features: shoal_render::gpu::wanted_features(adapter.features()),
-        required_limits: shoal_render::gpu::required_limits(&adapter.limits()),
+        required_features: shoal_render::wanted_features(adapter.features()),
+        required_limits: shoal_render::required_limits(&adapter.limits()),
         ..Default::default()
     }))
     .expect("the noop device");
@@ -221,7 +221,7 @@ fn lod_counts() {
     let mut sums: Vec<(String, (u64, u64))> = Vec::new();
     for levels in [false, true] {
         let mut r = noop_renderer(width, height);
-        r.lod_levels = levels;
+        r.set_lod_levels(levels);
         r.lod = if levels {
             LodSettings::from_env()
         } else {
@@ -276,14 +276,15 @@ fn lod_counts() {
                     let t = std::time::Instant::now();
                     stats = Some(r.bench_frame(&items, &cam, &light).0);
                     let mark = |name: &str| {
-                        r.prepare_marks
+                        r.timings()
+                            .prepare_marks
                             .iter()
                             .find(|m| m.0 == name)
                             .map_or(0.0, |m| m.1)
                     };
                     times[w].push([
                         t.elapsed().as_secs_f64() * 1e3,
-                        r.prepared_in.as_secs_f64() * 1e3,
+                        r.timings().prepared_in.as_secs_f64() * 1e3,
                         mark("passes") - mark("seen"),
                     ]);
                 }

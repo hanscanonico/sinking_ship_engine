@@ -1004,10 +1004,11 @@ impl Game for Play {
             && (self.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
         {
             let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+            let t = r.timings();
             // The render split (ADR 0050): waiting for the window's target is the GPU (or the
             // swap chain) behind; recording and submitting are the CPU's.
             let render = clock.elapsed() - posed;
-            let rest = render.saturating_sub(r.acquired_in + r.encoded_in + r.submitted_in);
+            let rest = render.saturating_sub(t.acquired_in + t.encoded_in + t.submitted_in);
             let gpu = r.gpu_summary().map_or(String::new(), |g| {
                 format!(
                     "; gpu busy {:.2} ms, frame to frame {:.2} ms",
@@ -1024,12 +1025,12 @@ impl Game for Play {
                 ms(scened - sunk_at),
                 ms(posed - scened),
                 ms(render),
-                ms(r.acquired_in),
-                ms(r.encoded_in),
-                ms(r.prepared_in),
-                ms(r.submitted_in),
-                ms(r.queued_in),
-                ms(r.presented_in),
+                ms(t.acquired_in),
+                ms(t.encoded_in),
+                ms(t.prepared_in),
+                ms(t.submitted_in),
+                ms(t.queued_in),
+                ms(t.presented_in),
                 ms(rest),
             );
         }

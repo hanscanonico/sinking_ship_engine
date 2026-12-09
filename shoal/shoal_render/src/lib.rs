@@ -4,37 +4,37 @@
 //! mesh.
 
 mod antialias;
-pub mod atmosphere;
+mod atmosphere;
 mod batch;
-pub mod camera;
+mod camera;
 mod capture;
 mod contact;
 mod cull;
 mod exposure;
 mod frame;
 mod frame_group;
-pub mod gpu;
+mod gpu;
 mod gtao;
-pub mod lighting;
+mod lighting;
 mod lights;
 mod livery;
 mod lod;
 mod material;
-pub mod mesh;
+mod mesh;
 mod motion;
 pub mod noise;
-pub mod ocean;
+mod ocean;
 mod ocean_sim;
 pub mod ocean_spectrum;
 mod overlay;
 mod pipelines;
 mod pool;
-pub mod post;
+mod post;
 mod prepare;
 mod probe;
 mod probe_sh;
 mod record;
-pub mod rooms;
+mod rooms;
 mod screen;
 mod sea_contact;
 mod shading;
@@ -44,7 +44,7 @@ mod slots;
 mod sprites;
 mod ssgi;
 mod ssr;
-pub mod taa;
+mod taa;
 mod tail;
 mod targets;
 mod timing;
@@ -54,8 +54,8 @@ pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
 pub use camera::Camera;
 pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
-pub use gpu::{GpuContext, GpuError, GpuInfo};
-pub use lighting::Lighting;
+pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo};
+pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use livery::{
     code, glyph_bits, roman, Band, DraftMarks, Letters, Livery, PortRow, ALPHABET, GLYPHS, LETTERS,
@@ -64,7 +64,9 @@ pub use livery::{
 pub use lod::LodSettings;
 pub use material::{Flow, Ice, MaterialDesc, Plating, Surface, Water, Window};
 pub use mesh::{MeshData, Vertex};
-pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
+pub use ocean::{
+    DryHold, FoamPatch, OceanSettings, Wave, MAX_DRY_HOLDS, MAX_FOAM_PATCHES, MAX_WAVES,
+};
 pub use overlay::OverlayTarget;
 pub use post::Grade;
 pub use probe::{RoomProbe, PROBE_MIPS, PROBE_SIZE};
@@ -77,6 +79,8 @@ pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary};
 pub use upload::{Added, BcFormat};
+
+use std::time::Duration;
 
 use glam::{Mat4, Vec4};
 
@@ -329,31 +333,33 @@ pub(crate) struct SceneTables {
     pub(crate) mesh_pool: pool::MeshPool,
 }
 
+/// What the last frame drawn took on the CPU, part by part: for profiling and benches.
+#[derive(Clone, Debug, Default)]
+pub struct FrameTimings {
+    /// Waiting for the window's target (`Surface::get_current_texture`): long when the GPU or
+    /// the swap chain is behind.
+    pub acquired_in: Duration,
+    /// Recording (culling, sorting, instances, passes), apart from waiting for its target.
+    pub encoded_in: Duration,
+    /// How much of that culling, batching and the instances' upload took.
+    pub prepared_in: Duration,
+    /// How much of that the queue took to hand out the instances' staging memory.
+    pub staged_in: Duration,
+    /// `Queue::submit`, `Queue::present`, and the two together.
+    pub queued_in: Duration,
+    pub presented_in: Duration,
+    pub submitted_in: Duration,
+    /// The batching's phases, each the ms from its start to the phase's end
+    /// (`SHOAL_PROFILE=1` prints them).
+    pub prepare_marks: Vec<(&'static str, f64)>,
+    /// Draw commands the passes recorded, a multi-draw counted once (`FrameStats::draw_calls`
+    /// counts the draws it holds).
+    pub recorded_draws: u32,
+}
+
 pub struct Renderer {
     pub ctx: GpuContext,
-    /// How long the last frame `render_with` drew took to record on the CPU (culling, sorting,
-    /// instances, passes), apart from waiting for its target.
-    pub encoded_in: std::time::Duration,
-    /// How much of that the last frame's culling, batching and instance upload took
-    /// (`prepare_instances`).
-    pub prepared_in: std::time::Duration,
-    /// How much of that the queue took to hand out the instances' staging memory (on wgpu's
-    /// noop backend a fresh zeroed allocation; on D3D12 placed memory).
-    pub staged_in: std::time::Duration,
-    /// How long the last frame `render_with` drew took to submit its command buffers and
-    /// present (wgpu's checks of the buffers' resources and the backend's submission):
-    /// `queued_in` and `presented_in` together.
-    pub submitted_in: std::time::Duration,
-    /// How long the last frame `render_with` drew waited for its target
-    /// (`Surface::get_current_texture`): long when the GPU or the swap chain is behind.
-    pub acquired_in: std::time::Duration,
-    /// How long its `Queue::submit` took.
-    pub queued_in: std::time::Duration,
-    /// How long its `Queue::present` took.
-    pub presented_in: std::time::Duration,
-    /// The last batching's phases (`prepare_instances`), each the ms from its start to the
-    /// phase's end, as `SHOAL_PROFILE=1` prints them: for benches.
-    pub prepare_marks: Vec<(&'static str, f64)>,
+    timings: FrameTimings,
     /// How many runs a frame's passes are recorded in, in parallel (ADR 0018): 1 on the calling
     /// thread, n > 1 exactly n, 0 (the default) one per pool thread (at most 8) worth one.
     /// `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
@@ -380,21 +386,14 @@ pub struct Renderer {
     /// device can (`multi_draw_supported`).
     multi_draw: bool,
     multi_draw_supported: bool,
-    /// Whether meshes added from now on go into the pool (`SHOAL_MESH_POOL=0` turns it off):
-    /// a run of draws then binds no buffers between them.
-    pub pool_meshes: bool,
-    /// How many draw commands the last frame's passes recorded, a multi-draw counted once
-    /// (`FrameStats::draw_calls` counts the draws it holds).
-    pub recorded_draws: u32,
+    /// Whether meshes added from now on go into the pool (`set_pool_meshes`).
+    pool_meshes: bool,
     /// Which level of detail each pass draws an item at, and which casters a cascade leaves out
     /// (ADR 0051): read every frame. `SHOAL_LOD=0` starts it `LodSettings::OFF`.
     pub lod: LodSettings,
-    /// Whether meshes added from now on get coarser levels and a depth chain, and whether the
-    /// camera's LOD0 is reordered for the vertex cache too (ADR 0051). `SHOAL_LOD=0` turns the
-    /// levels off (each mesh then drawn as given, by every pass); `SHOAL_LOD_REORDER=1` turns
-    /// the reordering on (off by default: what is drawn near the eye stays bit for bit).
-    pub lod_levels: bool,
-    pub lod_reorder: bool,
+    /// What meshes added from now on are given (`set_lod_levels`, `set_lod_reorder`).
+    lod_levels: bool,
+    lod_reorder: bool,
     /// The last frame's batch order and a hash of the (material, mesh) of each item it was
     /// worked out for: a frame drawing the same items in the same order reuses it.
     order_cache: (u64, Vec<u32>),
@@ -586,14 +585,7 @@ impl Renderer {
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
         let mut r = Self {
             ctx,
-            encoded_in: std::time::Duration::ZERO,
-            prepared_in: std::time::Duration::ZERO,
-            staged_in: std::time::Duration::ZERO,
-            submitted_in: std::time::Duration::ZERO,
-            acquired_in: std::time::Duration::ZERO,
-            queued_in: std::time::Duration::ZERO,
-            presented_in: std::time::Duration::ZERO,
-            prepare_marks: Vec::new(),
+            timings: FrameTimings::default(),
             record_jobs: record_jobs_from_env(),
             surface_config,
             failure,
@@ -610,7 +602,6 @@ impl Renderer {
             multi_draw: multi_draw_supported && !env_off("SHOAL_MULTI_DRAW"),
             multi_draw_supported,
             pool_meshes: !env_off("SHOAL_MESH_POOL"),
-            recorded_draws: 0,
             order_cache: (0, Vec::new()),
             scratch: batch::Scratch::default(),
             layouts,
@@ -785,6 +776,36 @@ impl Renderer {
         }
         self.ctx.surface = Some(surface);
         self.surface_lost = false;
+    }
+
+    /// What the last frame drawn took on the CPU, part by part.
+    pub fn timings(&self) -> &FrameTimings {
+        &self.timings
+    }
+
+    /// Whether meshes added from now on go into the shared pool, so that a run of draws binds
+    /// no buffers between them (ADR 0047); meshes already added stay where they are. On unless
+    /// `SHOAL_MESH_POOL=0`.
+    pub fn set_pool_meshes(&mut self, pool: bool) {
+        self.pool_meshes = pool;
+    }
+
+    pub fn pool_meshes(&self) -> bool {
+        self.pool_meshes
+    }
+
+    /// Whether meshes added from now on get coarser levels and a depth chain (ADR 0051);
+    /// meshes already added keep theirs. Without, each is drawn as given by every pass. On
+    /// unless `SHOAL_LOD=0`.
+    pub fn set_lod_levels(&mut self, levels: bool) {
+        self.lod_levels = levels;
+    }
+
+    /// Whether meshes added from now on have their LOD0 reordered for the vertex cache too
+    /// (what is drawn near the eye then changes in its triangles' order). Off unless
+    /// `SHOAL_LOD_REORDER=1`.
+    pub fn set_lod_reorder(&mut self, reorder: bool) {
+        self.lod_reorder = reorder;
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

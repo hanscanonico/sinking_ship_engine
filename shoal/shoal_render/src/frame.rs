@@ -409,7 +409,7 @@ impl Renderer {
         let profile = self.profile.encode && self.frame.is_multiple_of(60);
         let preparing = std::time::Instant::now();
         let prep = self.prepare_instances(items, &lf.faces, &mut stats, true);
-        self.prepared_in = preparing.elapsed();
+        self.timings.prepared_in = preparing.elapsed();
         self.reset = false;
         mark("prepared");
         {
@@ -469,7 +469,7 @@ impl Renderer {
         };
         let (mut cmds, commands, times) =
             self.record_runs(&plan, &runs, &prep, &targets, &mut stats, !each_pass);
-        self.recorded_draws = commands;
+        self.timings.recorded_draws = commands;
         mark("passes");
         self.screen_gpu
             .advance(&self.indirect, self.view.view_proj, cam.position);
@@ -534,7 +534,7 @@ impl Renderer {
         }
         let acquiring = std::time::Instant::now();
         let acquired = surface.get_current_texture();
-        self.acquired_in = acquiring.elapsed();
+        self.timings.acquired_in = acquiring.elapsed();
         let (frame, suboptimal) = match acquired {
             wgpu::CurrentSurfaceTexture::Success(f) => (f, false),
             wgpu::CurrentSurfaceTexture::Suboptimal(f) => (f, true),
@@ -558,18 +558,18 @@ impl Renderer {
         let encoding = std::time::Instant::now();
         self.timer.open(&self.ctx.device);
         let (mut cmds, stats) = self.encode(items, cam, light, &view);
-        self.encoded_in = encoding.elapsed();
+        self.timings.encoded_in = encoding.elapsed();
         let over = self.overlay_commands(&view, overlay);
         cmds.push(over);
         cmds.extend(self.timer.close(&self.ctx.device));
         let submitting = std::time::Instant::now();
         self.ctx.queue.submit(cmds);
-        self.queued_in = submitting.elapsed();
+        self.timings.queued_in = submitting.elapsed();
         self.timer.submitted();
         let presenting = std::time::Instant::now();
         self.ctx.queue.present(frame);
-        self.presented_in = presenting.elapsed();
-        self.submitted_in = self.queued_in + self.presented_in;
+        self.timings.presented_in = presenting.elapsed();
+        self.timings.submitted_in = self.timings.queued_in + self.timings.presented_in;
         if suboptimal {
             self.reconfigure_surface();
         }

@@ -116,6 +116,7 @@ pub fn pack_rgb10a2(c: Vec3) -> u32 {
 }
 
 /// An `Rgb10a2Unorm` texel's colour.
+#[cfg(test)]
 pub fn unpack_rgb10a2(t: u32) -> Vec3 {
     let f = |s: u32| ((t >> s) & 1023) as f32 / 1023.0;
     Vec3::new(f(0), f(10), f(20))

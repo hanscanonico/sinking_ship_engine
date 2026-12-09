@@ -182,8 +182,8 @@ impl Renderer {
         if self.profile.encode && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
         }
-        self.prepare_marks.clear();
-        self.prepare_marks.extend_from_slice(&marks);
+        self.timings.prepare_marks.clear();
+        self.timings.prepare_marks.extend_from_slice(&marks);
         Prepared {
             main,
             shadow,
@@ -436,7 +436,7 @@ impl Renderer {
             .queue
             .write_buffer_with(&self.instances.buffer, 0, size)
             .expect("the instance buffer holds this frame's instances");
-        self.staged_in = staging.elapsed();
+        self.timings.staged_in = staging.elapsed();
         mark("staged");
         let (mut rest, skinned) = view.slice(..).split_at(placed * INSTANCE_SIZE);
         let mut pieces = Vec::new();
