@@ -226,6 +226,62 @@ fn par_helpers_propagate_panics() {
     }
 }
 
+/// Counts itself made and dropped, so a test can see nothing leaks.
+#[derive(Debug)]
+struct Counted<'a>(&'a AtomicUsize);
+
+impl Drop for Counted<'_> {
+    fn drop(&mut self) {
+        self.0.fetch_add(1, Ordering::Relaxed);
+    }
+}
+
+#[test]
+fn par_helpers_drop_what_they_made_when_one_panics() {
+    for threads in [1, 3, 8] {
+        let pool = JobPool::new(threads);
+        for grain in [1, 4, 70] {
+            let (made, dropped) = (AtomicUsize::new(0), AtomicUsize::new(0));
+            let items: Vec<usize> = (0..200).collect();
+            let r = panic::catch_unwind(AssertUnwindSafe(|| {
+                pool.par_map(&items, grain, |&i| {
+                    assert!(i != 123, "item 123");
+                    made.fetch_add(1, Ordering::Relaxed);
+                    Counted(&dropped)
+                })
+            }));
+            assert_eq!(panic_message(r.unwrap_err()), "item 123");
+            assert_eq!(
+                made.load(Ordering::Relaxed),
+                dropped.load(Ordering::Relaxed)
+            );
+
+            let (made, dropped) = (AtomicUsize::new(0), AtomicUsize::new(0));
+            let mut out = vec![Counted(&dropped)];
+            let r = panic::catch_unwind(AssertUnwindSafe(|| {
+                pool.par_extend(&mut out, 200, grain, |r| {
+                    let short = r.contains(&150);
+                    r.take_while(move |&i| !short || i != 150).map(|_| {
+                        made.fetch_add(1, Ordering::Relaxed);
+                        Counted(&dropped)
+                    })
+                })
+            }));
+            assert!(panic_message(r.unwrap_err()).starts_with("par_extend"));
+            assert_eq!(out.len(), 1);
+            assert_eq!(
+                made.load(Ordering::Relaxed),
+                dropped.load(Ordering::Relaxed)
+            );
+            drop(out);
+            assert_eq!(
+                dropped.load(Ordering::Relaxed),
+                made.load(Ordering::Relaxed) + 1
+            );
+        }
+    }
+}
+
 #[test]
 fn par_for_covers_every_index_once() {
     for threads in [1, 2, 7] {

@@ -5,8 +5,10 @@
 use std::path::Path;
 
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_render::{SkinnedVertex, Vertex};
+use shoal_mesh::{SkinnedVertex, Vertex};
 
+#[cfg(feature = "gpu")]
+pub use crate::gpu::GpuFigure;
 use crate::{AssetError, Image, ModelMaterial};
 
 /// A local transform as glTF animates it.
@@ -524,56 +526,5 @@ mod tests {
         walk.sample(0.0, true, &mut a);
         walk.sample(walk.duration * 0.5, true, &mut b);
         assert!(a.iter().zip(&b).any(|(x, y)| x.r.dot(y.r).abs() < 0.999));
-    }
-}
-
-/// A figure's meshes and materials on the GPU, drawn by part name.
-#[derive(Clone, Debug)]
-pub struct GpuFigure {
-    pub parts: Vec<(
-        String,
-        shoal_render::SkinnedMeshHandle,
-        shoal_render::MaterialHandle,
-    )>,
-}
-
-impl GpuFigure {
-    /// Upload the parts whose names `keep` accepts (outfits and LODs are separate parts).
-    pub fn upload(
-        fig: &Figure,
-        r: &mut shoal_render::Renderer,
-        keep: impl Fn(&str) -> bool,
-    ) -> Self {
-        let materials = crate::upload_materials(&fig.materials, &fig.images, r);
-        let fallback = r.add_material(&shoal_render::MaterialDesc::default());
-        let parts = fig
-            .parts
-            .iter()
-            .filter(|p| keep(&p.name))
-            .map(|p| {
-                let mesh = r.add_skinned_mesh(&p.vertices, &p.indices);
-                let mat = p.material.map(|i| materials[i]).unwrap_or(fallback);
-                (p.name.clone(), mesh, mat)
-            })
-            .collect();
-        Self { parts }
-    }
-
-    /// Skinned draws for one figure whose joints start at `palette_offset`.
-    pub fn draw(
-        &self,
-        transform: Mat4,
-        palette_offset: u32,
-        out: &mut Vec<shoal_render::SkinnedItem>,
-    ) {
-        for (_, mesh, material) in &self.parts {
-            out.push(shoal_render::SkinnedItem {
-                mesh: *mesh,
-                material: *material,
-                transform,
-                palette_offset,
-                layers: shoal_render::LAYER_OPEN_AIR,
-            });
-        }
     }
 }

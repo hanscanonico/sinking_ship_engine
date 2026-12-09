@@ -1,0 +1,10 @@
+[package]
+name = "shoal_mesh"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "Meshes as plain data: the vertex layouts, CPU meshes and glTF material factors the asset cache stores and the renderer draws. No GPU."
+
+[dependencies]
+glam.workspace = true
+bytemuck.workspace = true

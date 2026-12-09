@@ -4,7 +4,7 @@
 
 use glam::Vec2;
 
-/// The most waves the ocean's first cascade holds (`shoal_render::ocean::MAX_WAVES`).
+/// The most waves the ocean's first cascade holds (`shoal_render::MAX_WAVES`).
 pub const MAX_WAVES: usize = 160;
 
 /// Rounds of taking the sideways shift back off a point to find the face over it.

@@ -8,16 +8,19 @@ use std::path::{Path, PathBuf};
 use std::time::{Instant, UNIX_EPOCH};
 
 use glam::{Mat4, Vec3};
-use shoal_render::{BcFormat, MaterialDesc, MaterialHandle, Renderer, TextureHandle, Vertex};
+use shoal_mesh::{MaterialFactors, Vertex};
 
 use crate::bc::{self, Quality, TexFormat};
 use crate::cache::{self, Blob, SourceStamp};
-use crate::figure::{Figure, GpuFigure};
+#[cfg(feature = "gpu")]
+pub use crate::gpu::upload_texture;
+
+use crate::figure::Figure;
 use crate::hash::{combine, hash_bytes, par_map, threads};
 use crate::mips::{mip_chain, MipKind};
 use crate::{
-    decode_image, make_orm, read_file, read_materials, read_parts, AssetError, GpuModel, Image,
-    MaterialLook, ModelMaterial,
+    decode_image, make_orm, read_file, read_materials, read_parts, AssetError, Image, MaterialLook,
+    ModelMaterial,
 };
 
 /// Extension chunk of a figure's skeleton and skinned parts.
@@ -102,7 +105,7 @@ pub struct TextureRef {
 pub struct BakedMaterial {
     pub name: String,
     /// Factors and UV transform; the texture handles are filled in at upload.
-    pub desc: MaterialDesc,
+    pub desc: MaterialFactors,
     /// Indices into [`BakedModel::textures`].
     pub base_color: Option<usize>,
     pub normal: Option<usize>,
@@ -221,77 +224,6 @@ impl AssetLibrary {
                 .values()
                 .map(|t| t.file_bytes())
                 .sum::<usize>()
-    }
-
-    /// Upload every texture once and every model, on this thread.
-    pub fn upload(&self, r: &mut Renderer) -> Vec<GpuModel> {
-        let mut keys: Vec<u64> = self.textures.keys().copied().collect();
-        keys.sort_unstable();
-        let handles: HashMap<u64, TextureHandle> = keys
-            .into_iter()
-            .map(|k| (k, upload_texture(&self.textures[&k], r)))
-            .collect();
-        self.models
-            .iter()
-            .map(|m| GpuModel::upload_baked(m, &handles, r))
-            .collect()
-    }
-}
-
-/// Upload one baked texture: as is when the GPU takes its format, else decoded to RGBA8.
-pub fn upload_texture(tex: &BakedTexture, r: &mut Renderer) -> TextureHandle {
-    let bc = match tex.format {
-        TexFormat::Bc7Unorm => Some(BcFormat::Bc7Unorm),
-        TexFormat::Bc7Srgb => Some(BcFormat::Bc7Srgb),
-        TexFormat::Bc5Unorm => Some(BcFormat::Bc5Unorm),
-        TexFormat::Rgba8Unorm | TexFormat::Rgba8Srgb => None,
-    };
-    match bc {
-        Some(f) if r.supports_bc() => r.add_texture_bc(f, tex.width, tex.height, &tex.mips()),
-        Some(_) => {
-            let levels: Vec<Vec<u8>> = (0..tex.mip_count()).map(|i| tex.decode_rgba8(i)).collect();
-            let refs: Vec<&[u8]> = levels.iter().map(|l| l.as_slice()).collect();
-            r.add_texture_rgba8_mips(tex.width, tex.height, &refs, tex.format.is_srgb())
-        }
-        None => r.add_texture_rgba8_mips(tex.width, tex.height, &tex.mips(), tex.format.is_srgb()),
-    }
-}
-
-impl GpuModel {
-    /// Upload a baked model whose textures are already on the GPU (`textures` by key).
-    pub fn upload_baked(
-        model: &BakedModel,
-        textures: &HashMap<u64, TextureHandle>,
-        r: &mut Renderer,
-    ) -> Self {
-        let tex = |i: Option<usize>| i.map(|i| textures[&model.textures[i].key]);
-        let materials: Vec<MaterialHandle> = model
-            .materials
-            .iter()
-            .map(|m| {
-                let mut d = m.desc.clone();
-                d.base_color_tex = tex(m.base_color);
-                d.normal_tex = tex(m.normal);
-                d.orm_tex = tex(m.orm);
-                r.add_material(&d)
-            })
-            .collect();
-        let fallback = r.add_material(&MaterialDesc::default());
-        let parts = model
-            .parts
-            .iter()
-            .map(|p| {
-                let mesh = r.add_mesh_slices(model.vertices(p), model.indices(p));
-                let mat = p.material.map(|i| materials[i]).unwrap_or(fallback);
-                (mesh, mat, p.transform)
-            })
-            .collect();
-        Self {
-            parts,
-            roots: model.parts.iter().map(|p| p.root_name.clone()).collect(),
-            bounds_min: model.bounds_min,
-            bounds_max: model.bounds_max,
-        }
     }
 }
 
@@ -670,7 +602,7 @@ impl BakedFigure {
             .iter()
             .map(|m| ModelMaterial {
                 name: m.name.clone(),
-                desc: m.desc.clone(),
+                desc: m.desc,
                 base_color: m.base_color,
                 normal: m.normal,
                 orm: m.orm,
@@ -698,30 +630,6 @@ pub struct FigureLibrary {
     pub textures: HashMap<u64, BakedTexture>,
     /// Bytes read from the cache.
     pub file_bytes: usize,
-}
-
-impl FigureLibrary {
-    /// Upload the parts `keep(figure index, part name)` accepts, with only the textures and
-    /// materials those parts use (each texture once over every figure), on this thread.
-    pub fn upload(&self, r: &mut Renderer, keep: impl Fn(usize, &str) -> bool) -> Vec<GpuFigure> {
-        let mut handles: HashMap<u64, TextureHandle> = HashMap::new();
-        let mut out = Vec::with_capacity(self.figures.len());
-        for (i, f) in self.figures.iter().enumerate() {
-            for p in f.figure.parts.iter().filter(|p| keep(i, &p.name)) {
-                let Some(m) = p.material.map(|m| &f.figure.materials[m]) else {
-                    continue;
-                };
-                for t in [m.base_color, m.normal, m.orm].into_iter().flatten() {
-                    let key = f.textures[t].key;
-                    if let std::collections::hash_map::Entry::Vacant(e) = handles.entry(key) {
-                        e.insert(upload_texture(&self.textures[&key], r));
-                    }
-                }
-            }
-            out.push(GpuFigure::upload_baked(f, &handles, r, |n| keep(i, n)));
-        }
-        out
-    }
 }
 
 /// Load every figure in `glbs` and the textures they use, on all cores; a glTF without a skin
@@ -752,45 +660,6 @@ pub fn load_or_bake_figures(
             Ok((load_figures(glbs, cache_dir)?, Some(report)))
         }
         Err(e) => Err(e),
-    }
-}
-
-impl GpuFigure {
-    /// Upload a baked figure's parts that `keep` accepts, whose textures are already on the
-    /// GPU (`textures` by key; [`FigureLibrary::upload`] does both). Only the materials those
-    /// parts use are made.
-    pub fn upload_baked(
-        fig: &BakedFigure,
-        textures: &HashMap<u64, TextureHandle>,
-        r: &mut Renderer,
-        keep: impl Fn(&str) -> bool,
-    ) -> Self {
-        let f = &fig.figure;
-        let mut materials: Vec<Option<MaterialHandle>> = vec![None; f.materials.len()];
-        let mut fallback = None;
-        let mut parts = Vec::new();
-        for p in f.parts.iter().filter(|p| keep(&p.name)) {
-            let material = match p.material {
-                Some(i) => match materials[i] {
-                    Some(h) => h,
-                    None => {
-                        let m = &f.materials[i];
-                        let tex = |t: Option<usize>| t.map(|t| textures[&fig.textures[t].key]);
-                        let mut d = m.desc.clone();
-                        d.base_color_tex = tex(m.base_color);
-                        d.normal_tex = tex(m.normal);
-                        d.orm_tex = tex(m.orm);
-                        let h = r.add_material(&d);
-                        materials[i] = Some(h);
-                        h
-                    }
-                },
-                None => *fallback.get_or_insert_with(|| r.add_material(&MaterialDesc::default())),
-            };
-            let mesh = r.add_skinned_mesh(&p.vertices, &p.indices);
-            parts.push((p.name.clone(), mesh, material));
-        }
-        Self { parts }
     }
 }
 
@@ -997,7 +866,7 @@ fn plan(
         .iter()
         .map(|m| BakedMaterial {
             name: m.name.clone(),
-            desc: m.desc.clone(),
+            desc: m.desc,
             base_color: tex(TexRole::BaseColor, [m.base_color, None]),
             normal: tex(TexRole::Normal, [m.normal, None]),
             orm: tex(TexRole::Orm, [m.occlusion, m.metallic_roughness]),
