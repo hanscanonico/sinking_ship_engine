@@ -85,6 +85,15 @@ pub fn eye(then: &Seen, now: &Seen, seat: usize, yaw: f64, pitch: f64, alpha: f6
     camera
 }
 
+/// Whether Tab may take the eye out of a seat's eyes to fly free: not while the player has a
+/// dry seat of their own in this match, whose keys and mouse the free eye would take, leaving
+/// it standing where it was, still, till it drowned (the replay of 2026-12-09, 04:44 on). A
+/// watcher (a replay's too: no seat of its own), a seat out of the match, may; and a free eye
+/// may always come back. `local` is the body of the seat played here, if any.
+pub fn may_fly_free(free: bool, local: Option<PlayerBody>) -> bool {
+    free || local.is_none_or(|body| body == PlayerBody::Out)
+}
+
 /// The stand-in figures: a body and a nose to show which way it faces, a paint for each
 /// seat.
 pub struct Figures {
@@ -162,4 +171,24 @@ fn hue_rgb(h: f32) -> Vec3 {
         0.75 - 0.6 * (k.min(4.0 - k).clamp(0.0, 1.0))
     };
     Vec3::new(k(5.0), k(3.0), k(1.0))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tab_never_takes_the_eye_from_a_dry_seat_of_ones_own() {
+        for body in [
+            PlayerBody::Grounded,
+            PlayerBody::Airborne,
+            PlayerBody::Swimming,
+        ] {
+            assert!(!may_fly_free(false, Some(body)), "{body:?}");
+            // Back into its eyes, if a playtest freed it.
+            assert!(may_fly_free(true, Some(body)), "{body:?}");
+        }
+        assert!(may_fly_free(false, Some(PlayerBody::Out)));
+        assert!(may_fly_free(false, None), "a watcher, or a replay");
+    }
 }
