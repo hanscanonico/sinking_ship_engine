@@ -1,10 +1,6 @@
-//! The sim's JSON reader (`Data/Json.cs`): the whole of the grammar, no more, with nothing
-//! from a crate. A text that is not JSON, or an object naming a field twice, is a
-//! `DataError` saying where.
-//!
-//! C# walks the text's UTF-16 units; this walks its UTF-8 bytes, which comes to the same
-//! values and the same refusals (every character the grammar names is ASCII), and counts a
-//! refusal's column in UTF-16 units, as C# does.
+//! The sim's JSON reader: the whole of the grammar, no more, with nothing from a crate. A text
+//! that is not JSON, or an object naming a field twice, is a `DataError` saying where; a
+//! refusal's column counts UTF-16 units, as the Unity port's does.
 
 use crate::data::data_exception::DataError;
 use crate::data::json_value::{JsonKind, JsonValue};

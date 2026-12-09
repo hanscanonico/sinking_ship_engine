@@ -1,7 +1,5 @@
-//! Reads the parts of a ship's layout from their exported JSON (`Data/ShipLoaders.cs`): one
-//! function a class, each taking the object and where it is, reading every field the class
-//! has in the Godot game and refusing any other (DataReader); the layout itself, whole, with
-//! her rooms, her props and her structure.
+//! Reads the parts of a ship's layout from their exported JSON: one function a class, reading
+//! every field the class has in the Godot game and refusing any other (DataReader).
 
 use std::sync::Arc;
 
@@ -110,10 +108,8 @@ impl ShipLoaders {
         Ok(spot)
     }
 
-    /// A ship's layout, whole: every part of her, her rooms, her props — each handed the
-    /// kinds there are (ShipProp.Kinds), when given — and her structure, `None` on a ship the
-    /// physics does not float.
-    /// C# defaults: kinds = null.
+    /// A ship's layout, whole: every part of her, her rooms, her props (each handed `kinds` when
+    /// given) and her structure, `None` on a ship the physics does not float.
     pub fn read_ship_layout(
         value: &JsonValue,
         where_: &str,
