@@ -17,7 +17,9 @@
 //! (8; a Titanic crowd holds 2 to 3 GB by her end), `--out dir` (`soak-out/`),
 //! `--stuck-seconds S` and `--stuck-metres M` (the stuck detector: 20 s, 0.5 m), `--quick` (5
 //! small ships, seeds 1..4, 8 seats: about 10 s), `--trace FROM..TO` with `--trace-seats a,b`
-//! (every tick between, each seat's body, place, intent and input, to stderr).
+//! (every tick between, each seat's body, place, intent and input, to stderr), `--no-replay`
+//! (skip playing each match again from its log), `--accept` (this run's digests become the
+//! baseline's).
 //!
 //! Each match is the game's own (`bots::config`, every seat a bot of her tier), stepped on the
 //! thread that plays it, its seats asked in turn: a match plays to the same digest on any
@@ -47,6 +49,15 @@
 //!   allocator of the soak's own counts each thread's bytes; a match's memory once loaded, at
 //!   its most and at its end is in the report).
 //!
+//! - **replay** (hard): the match played again from its input log, its seats fed the frames they
+//!   sent, ends on another tick or digest (D4).
+//!
+//! **The digest baseline** (`soak_baseline.txt` beside this crate, ADR 0059): each match's digest
+//! by ship, seed and seats as last accepted, the `--quick` set's committed. A match in it ends
+//! SAME or CHANGED, as `tools/looks.py` tells its shots: "soak digests: SAME" or "CHANGED n of
+//! m". A change to the bots or the sim changes them; `--accept` writes this run's into it (the
+//! commit says why). Exits 1 on CHANGED unless accepted.
+//!
 //! Writes `report.md` (a summary per ship and seats, and the first few repro lines of each kind)
 //! and `report.json` (every match). Exits 1 on any panic or hard violation.
 
@@ -56,6 +67,7 @@ use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
 use sim::faces::Faces;
 use sim::input_frame::InputFrame;
+use sim::input_log::InputLog;
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_runner::MatchRunner;
@@ -97,6 +109,10 @@ struct Options {
     /// `--trace FROM..TO`: every tick between, a line per seat of `trace_seats` (all if empty).
     trace: Option<(i32, i32)>,
     trace_seats: Vec<i32>,
+    /// Whether each match is played again from its log (`--no-replay` skips it).
+    replay: bool,
+    /// Whether this run's digests are written into the baseline (`--accept`).
+    accept: bool,
 }
 
 /// Seconds a match may run past her sinking's end before it is called unended: once she is
@@ -158,6 +174,8 @@ fn options() -> Options {
         stuck_metres: 0.5,
         trace: None,
         trace_seats: Vec::new(),
+        replay: true,
+        accept: false,
     };
     if args.iter().any(|a| a == "--quick") {
         o.ships = ["barque", "ferry", "steamer", "trawler", "tug"]
@@ -174,6 +192,12 @@ fn options() -> Options {
         };
         match args[i].as_str() {
             "--quick" => {
+                i += 1;
+                continue;
+            }
+            "--no-replay" | "--accept" => {
+                o.replay &= args[i] != "--no-replay";
+                o.accept |= args[i] == "--accept";
                 i += 1;
                 continue;
             }
@@ -456,6 +480,9 @@ struct Outcome {
     memory: Memory,
     /// The eye in her solids, by place (`EyeHit::place`).
     eyes: BTreeMap<String, EyePlace>,
+    /// The input log's bytes as a replay keeps them (ADR 0060), and the seconds its replay took.
+    log_bytes: usize,
+    replay_s: f64,
 }
 
 /// A place where a seat's eye was in her solids during a match: seat-ticks there, the first
@@ -1034,6 +1061,8 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         sunk_s: -1,
         memory: Memory::default(),
         eyes: BTreeMap::new(),
+        log_bytes: 0,
+        replay_s: 0.0,
     };
     let seats = match panic::catch_unwind(|| takes(ship, seats)) {
         Ok(Ok(played)) => played,
@@ -1127,6 +1156,22 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
         outcome.left = runner.sim.state.remaining();
         outcome.digest = runner.digest.hex().to_owned();
         memory.end = live_bytes() - before;
+        let log = Arc::new(runner.input_log.clone());
+        outcome.log_bytes = log.to_bytes().len();
+        drop(runner);
+        if o.replay {
+            let replayed = Instant::now();
+            if let Some(why) = replays(&config, &log, outcome.ticks, &outcome.digest) {
+                outcome.findings.add(Finding {
+                    kind: "replay",
+                    hard: true,
+                    tick: outcome.ticks,
+                    seat: -1,
+                    detail: why,
+                });
+            }
+            outcome.replay_s = replayed.elapsed().as_secs_f64();
+        }
     }));
     outcome.wall_s = started.elapsed().as_secs_f64();
     // Everything the match made is dropped by now but the outcome's own few strings.
@@ -1156,6 +1201,91 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     }
     outcome.tick_ms = quantiles(&times);
     outcome
+}
+
+/// Plays a match again from its log, every seat fed what it sent: why it is not the match
+/// played, to the tick and digest it ended on, or `None` when it is.
+fn replays(
+    config: &Arc<MatchConfig>,
+    log: &Arc<InputLog>,
+    ticks: i32,
+    digest: &str,
+) -> Option<String> {
+    let mut replay = MatchRunner::new(MatchSim::create(config), log.replay_sources());
+    while !replay.is_over() && replay.tick() < ticks {
+        replay.step();
+    }
+    (replay.tick() != ticks || replay.digest.hex() != digest).then(|| {
+        format!(
+            "replayed from its log to tick {} digest {}, played to tick {ticks} digest {digest}",
+            replay.tick(),
+            replay.digest.hex()
+        )
+    })
+}
+
+// ---------------------------------------------------------------------------------------------
+// The digest baseline
+
+/// The baseline's file: committed beside the crate, whatever folder the soak is run from.
+fn baseline_path() -> PathBuf {
+    PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("soak_baseline.txt")
+}
+
+/// The baseline's digests by ship, seed and seats: a line each, `ship seed seats ticks digest`.
+fn read_baseline() -> BTreeMap<(String, u64, usize), String> {
+    let text = std::fs::read_to_string(baseline_path()).unwrap_or_default();
+    text.lines()
+        .filter(|line| !line.starts_with('#') && !line.trim().is_empty())
+        .filter_map(|line| {
+            let words: Vec<&str> = line.split_whitespace().collect();
+            let [ship, seed, seats, ticks, digest] = words[..] else {
+                return None;
+            };
+            let key = (ship.to_owned(), seed.parse().ok()?, seats.parse().ok()?);
+            Some((key, format!("{ticks} {digest}")))
+        })
+        .collect()
+}
+
+/// What a played match is held to in the baseline: its ticks and digest.
+fn played_as(m: &Outcome) -> String {
+    format!("{} {}", m.ticks, m.digest)
+}
+
+/// Each played match against the baseline: the changed ones' lines, and how many were held.
+fn compare_baseline(outcomes: &[Outcome]) -> (Vec<String>, usize) {
+    let baseline = read_baseline();
+    let mut changed = Vec::new();
+    let mut held = 0;
+    for m in outcomes.iter().filter(|m| m.skipped.is_none()) {
+        let Some(was) = baseline.get(&(m.ship.clone(), m.seed, m.asked)) else {
+            continue;
+        };
+        held += 1;
+        if *was != played_as(m) {
+            changed.push(format!("{}: was {was}, now {}", m.repro(), played_as(m)));
+        }
+    }
+    (changed, held)
+}
+
+/// Writes this run's digests into the baseline, keeping the lines of matches it did not play.
+fn accept_baseline(outcomes: &[Outcome]) {
+    let mut baseline = read_baseline();
+    for m in outcomes
+        .iter()
+        .filter(|m| m.skipped.is_none() && m.panic.is_none())
+    {
+        baseline.insert((m.ship.clone(), m.seed, m.asked), played_as(m));
+    }
+    let mut text = String::from(
+        "# The soak's digests (ADR 0059): ship seed seats ticks digest. Written by --accept.\n",
+    );
+    for ((ship, seed, seats), played) in &baseline {
+        let _ = writeln!(text, "{ship} {seed} {seats} {played}");
+    }
+    std::fs::write(baseline_path(), text).expect("the soak's baseline");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -1203,7 +1333,7 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
         } else {
             let _ = write!(
                 j,
-                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
+                "\"ticks\": {}, \"seconds\": {:.1}, \"sunk_s\": {}, \"over\": {}, \"winner\": {}, \"left\": {}, \"digest\": {}, \"load_s\": {:.2}, \"wall_s\": {:.2}, \"replay_s\": {:.2}, \"log_bytes\": {}, \"memory\": {}, \"tick_ms\": {{\"p50\": {:.3}, \"p99\": {:.3}, \"max\": {:.3}}}, \"worst_ticks\": [{}], \"panic\": {}, \"counts\": {{{}}}, \"findings\": [",
                 m.ticks,
                 m.ticks as f64 / Ticks::RATE as f64,
                 m.sunk_s,
@@ -1213,6 +1343,8 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
                 json_text(&m.digest),
                 m.load_s,
                 m.wall_s,
+                m.replay_s,
+                m.log_bytes,
                 m.memory.json(),
                 m.tick_ms.0,
                 m.tick_ms.1,
@@ -1297,15 +1429,18 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     let _ = writeln!(r, "## By ship and seats\n");
     let _ = writeln!(
         r,
-        "| Ship | Seats | Matches | Ended | Length (s) min / median / max | Sunk at (s) | Winners | Panics | Violations | Tick p50 / p99 / max (ms) | Load (s) | Memory peak (MB) |"
+        "| Ship | Seats | Matches | Ended | Length (s) min / median / max | Sunk at (s) | Winners | Panics | Violations | Tick p50 / p99 / max (ms) | Load (s) | Memory peak (MB) | Replay log (KB) |"
     );
     let _ = writeln!(
         r,
-        "|---|---:|---:|---:|---|---:|---|---:|---|---|---:|---:|"
+        "|---|---:|---:|---:|---|---:|---|---:|---|---|---:|---:|---:|"
     );
     for ((ship, seats), ms) in &groups {
         if let Some(why) = ms.iter().find_map(|m| m.skipped.as_ref()) {
-            let _ = writeln!(r, "| {ship} | {seats} | skipped: {why} | | | | | | | | | |");
+            let _ = writeln!(
+                r,
+                "| {ship} | {seats} | skipped: {why} | | | | | | | | | | |"
+            );
             continue;
         }
         let mut lengths: Vec<f64> = ms
@@ -1347,6 +1482,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
         let max = ms.iter().map(|m| m.tick_ms.2).fold(0.0, f64::max);
         let load = ms.iter().map(|m| m.load_s).sum::<f64>() / ms.len() as f64;
         let peak = ms.iter().map(|m| mb(m.memory.peak)).fold(0.0, f64::max);
+        let log_kb = ms.iter().map(|m| m.log_bytes).max().unwrap_or(0) as f64 / 1024.0;
         let played = ms[0].seats;
         let seats = if played == *seats {
             seats.to_string()
@@ -1355,7 +1491,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
         };
         let _ = writeln!(
             r,
-            "| {ship} | {seats} | {} | {} | {:.0} / {:.0} / {:.0} | {sunk} | {winners} | {} | {counts} | {p50:.2} / {p99:.2} / {max:.1} | {load:.2} | {peak:.0} |",
+            "| {ship} | {seats} | {} | {} | {:.0} / {:.0} / {:.0} | {sunk} | {winners} | {} | {counts} | {p50:.2} / {p99:.2} / {max:.1} | {load:.2} | {peak:.0} | {log_kb:.0} |",
             ms.len(),
             ms.iter().filter(|m| m.over).count(),
             lengths[0],
@@ -1481,6 +1617,13 @@ fn main() {
             .location()
             .map(|l| format!(" ({}:{})", l.file(), l.line()))
             .unwrap_or_default();
+        // RUST_BACKTRACE set: the panic's stack too, to follow a finding.
+        if std::env::var_os("RUST_BACKTRACE").is_some() {
+            eprintln!(
+                "panic: {message}{at}\n{}",
+                std::backtrace::Backtrace::force_capture()
+            );
+        }
         PANIC.with(|p| *p.borrow_mut() = Some(format!("{message}{at}")));
     }));
 
@@ -1600,7 +1743,25 @@ fn main() {
         outcomes.len(),
         o.out.join("report.md").display()
     );
-    if failed > 0 {
+    let (changed, held) = compare_baseline(&outcomes);
+    for line in &changed {
+        eprintln!("  changed {line}");
+    }
+    let accepted = if o.accept {
+        accept_baseline(&outcomes);
+        format!(", accepted into {}", baseline_path().display())
+    } else {
+        String::new()
+    };
+    if changed.is_empty() {
+        eprintln!("soak digests: SAME ({held} held to the baseline){accepted}");
+    } else {
+        eprintln!(
+            "soak digests: CHANGED {} of {held}{accepted}",
+            changed.len()
+        );
+    }
+    if failed > 0 || (!changed.is_empty() && !o.accept) {
         std::process::exit(1);
     }
 }
