@@ -251,20 +251,7 @@ impl WalkGraph {
         rules: Arc<BrawlRules>,
     ) -> Self {
         let step = rules.step_height;
-        let mut platform_rooms = Vec::with_capacity(layout.platforms.len());
-        for platform in &layout.platforms {
-            let mut rooms = Vec::new();
-            for (room, data) in layout.rooms.iter().enumerate() {
-                if SimMath::abs(data.floor_height - platform.height) <= step
-                    && data.area.intersects(platform.area, true)
-                {
-                    rooms.push(room as i32);
-                }
-            }
-
-            platform_rooms.push(rooms);
-        }
-
+        let platform_rooms = Self::platform_rooms(&layout, step);
         let pieces = Shared::new(WalkPieces::new(
             Arc::clone(&layout),
             surfaces.clone(),
@@ -316,62 +303,100 @@ impl WalkGraph {
             layout,
         };
         graph.link_decks();
-        let zones = graph.zone_count as usize;
+        graph.find_zones(&rules);
+        graph.find_portals(&rules);
+        graph.keep_portals();
+        graph.keep_still_points();
+        let leaves = graph.surfaces.borrow().doors.clone();
+        graph.door_leaves = WalkDoorLeaves::new(leaves, &graph.portals, graph.body_radius, step);
+        graph
+    }
+
+    /// Per platform, the rooms whose floor stands on it, within a step of its height.
+    fn platform_rooms(layout: &ShipLayout, step: f64) -> Vec<Vec<i32>> {
+        let mut platform_rooms = Vec::with_capacity(layout.platforms.len());
+        for platform in &layout.platforms {
+            let mut rooms = Vec::new();
+            for (room, data) in layout.rooms.iter().enumerate() {
+                if SimMath::abs(data.floor_height - platform.height) <= step
+                    && data.area.intersects(platform.area, true)
+                {
+                    rooms.push(room as i32);
+                }
+            }
+
+            platform_rooms.push(rooms);
+        }
+
+        platform_rooms
+    }
+
+    /// Each zone's platforms, once the decks are linked, and its pace: a crawl space's slower.
+    fn find_zones(&mut self, rules: &BrawlRules) {
+        let zones = self.zone_count as usize;
         let mut zone_platforms: Vec<Vec<i32>> = vec![Vec::new(); zones];
-        for (platform, &deck) in graph.decks.iter().enumerate() {
+        for (platform, &deck) in self.decks.iter().enumerate() {
             zone_platforms[deck as usize].push(platform as i32);
         }
 
-        graph.zone_platforms = zone_platforms;
+        self.zone_platforms = zone_platforms;
         {
-            let ways = Arc::make_mut(&mut graph.ways);
+            let ways = Arc::make_mut(&mut self.ways);
             ways.out = vec![Vec::new(); zones];
             ways.pace = vec![1.0; zones];
-            for zone in 0..graph.room_zones {
-                let room = graph.pieces.borrow().room_of(zone);
-                if graph.layout.rooms[room as usize].crawl_space {
+            for zone in 0..self.room_zones {
+                let room = self.pieces.borrow().room_of(zone);
+                if self.layout.rooms[room as usize].crawl_space {
                     ways.pace[zone as usize] = rules.walk_speed / rules.crawl_speed;
                 }
             }
         }
+    }
 
-        graph.doors.pieces = Some(graph.pieces.clone());
-        WalkDoors::find_depths(&mut graph);
-        graph.add_ramps(&rules);
-        for portal in graph.doors.portals(&graph, &rules) {
-            graph.add(portal);
+    /// The portals between zones: her stairs, then her doorways, the pieces glued to her main deck.
+    fn find_portals(&mut self, rules: &Arc<BrawlRules>) {
+        let zones = self.zone_count as usize;
+        self.doors.pieces = Some(self.pieces.clone());
+        WalkDoors::find_depths(self);
+        self.add_ramps(rules);
+        for portal in self.doors.portals(self, rules) {
+            self.add(portal);
         }
 
-        let main_deck = graph.main_deck();
-        let glued = graph.pieces.borrow_mut().glue(
-            &mut graph.portals,
-            &mut graph.ramp_zones,
+        let main_deck = self.main_deck();
+        let glued = self.pieces.borrow_mut().glue(
+            &mut self.portals,
+            &mut self.ramp_zones,
             main_deck,
-            graph.zone_count,
+            self.zone_count,
         );
         if glued {
-            let ways = Arc::make_mut(&mut graph.ways);
+            let ways = Arc::make_mut(&mut self.ways);
             ways.out = vec![Vec::new(); zones];
-            for (index, portal) in graph.portals.iter().enumerate() {
+            for (index, portal) in self.portals.iter().enumerate() {
                 ways.out[portal.from_zone as usize].push(index as i32);
             }
         }
+    }
 
-        let count = graph.portals.len();
-        graph.flooded = vec![0; zones];
-        graph.doomed = vec![0; zones];
-        graph.heights = vec![0.0; zones];
-        graph.lowest = vec![0.0; zones];
-        graph.portal_wet = vec![0; count];
-        graph.portal_shut = vec![0; count];
+    /// What is kept per zone and per portal for the answers on the water, and each portal's ends and length.
+    fn keep_portals(&mut self) {
+        let zones = self.zone_count as usize;
+        let count = self.portals.len();
+        self.flooded = vec![0; zones];
+        self.doomed = vec![0; zones];
+        self.heights = vec![0.0; zones];
+        self.lowest = vec![0.0; zones];
+        self.portal_wet = vec![0; count];
+        self.portal_shut = vec![0; count];
         let mut ends = Vec::with_capacity(count * 2);
         {
-            let ways = Arc::make_mut(&mut graph.ways);
+            let ways = Arc::make_mut(&mut self.ways);
             ways.portal_to = Vec::with_capacity(count);
             ways.portal_entry = Vec::with_capacity(count);
             ways.portal_exit = Vec::with_capacity(count);
             ways.portal_length = Vec::with_capacity(count);
-            for portal in &graph.portals {
+            for portal in &self.portals {
                 ways.portal_to.push(portal.to_zone);
                 ways.portal_entry.push(portal.entry.held());
                 ways.portal_exit.push(portal.exit.held());
@@ -382,14 +407,19 @@ impl WalkGraph {
             }
         }
 
-        graph.ends = StillPoints::new(&ends);
-        let middles: Vec<Vec3> = (0..graph.room_zones)
-            .map(|zone| graph.room_middle(graph.room_of(zone)))
+        self.ends = StillPoints::new(&ends);
+    }
+
+    /// The points of her the answers on the water read (StillPoints): the rooms' middles, the platforms' centres and the zones' corners.
+    fn keep_still_points(&mut self) {
+        let zones = self.zone_count as usize;
+        let middles: Vec<Vec3> = (0..self.room_zones)
+            .map(|zone| self.room_middle(self.room_of(zone)))
             .collect();
-        graph.middles = StillPoints::new(&middles);
+        self.middles = StillPoints::new(&middles);
 
         // Each platform's middle at its height, where Surfaces.Flooded reads its water.
-        let centres: Vec<Vec3> = graph
+        let centres: Vec<Vec3> = self
             .layout
             .platforms
             .iter()
@@ -398,28 +428,25 @@ impl WalkGraph {
                 Vec3::new(middle.x, deck.height, middle.y)
             })
             .collect();
-        graph.centres = StillPoints::new(&centres);
+        self.centres = StillPoints::new(&centres);
         let mut corners = Vec::new();
         let mut zone_corners = vec![0i32; zones + 1];
-        for zone in 0..graph.zone_count {
+        for zone in 0..self.zone_count {
             zone_corners[zone as usize] = corners.len() as i32;
-            if zone < graph.room_zones {
-                let room = &graph.layout.rooms[graph.room_of(zone) as usize];
+            if zone < self.room_zones {
+                let room = &self.layout.rooms[self.room_of(zone) as usize];
                 Self::add_corners(&mut corners, room.area, room.floor_height);
             } else {
-                for &platform in &graph.zone_platforms[zone as usize] {
-                    let deck = &graph.layout.platforms[platform as usize];
+                for &platform in &self.zone_platforms[zone as usize] {
+                    let deck = &self.layout.platforms[platform as usize];
                     Self::add_corners(&mut corners, deck.area, deck.height);
                 }
             }
         }
 
         zone_corners[zones] = corners.len() as i32;
-        graph.zone_corners = zone_corners;
-        graph.corners = StillPoints::new(&corners);
-        let leaves = graph.surfaces.borrow().doors.clone();
-        graph.door_leaves = WalkDoorLeaves::new(leaves, &graph.portals, graph.body_radius, step);
-        graph
+        self.zone_corners = zone_corners;
+        self.corners = StillPoints::new(&corners);
     }
 
     /// The graph `new` builds over a Surfaces, made by copying one already built over another — of the same layout's shape and never honoured either (ShapeStock.DeckOf's like): its zones, portals, doorways and pieces read as they were read over that one, and nothing yet known of any pose, as `new` leaves it. Building reads only what a Surfaces is built with, never what a pose or a crate does to it, so the two are the same graph; the copy shares nothing that changes, and costs a small part of a build (ADR 0010). What `like` has been asked since it was built makes no difference.
