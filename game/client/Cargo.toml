@@ -34,7 +34,7 @@ shoal_audio = { path = "../../shoal/shoal_audio" }
 # The key bindings' file (src/bindings.rs); the kit's tests read assets/manifest.json.
 serde_json.workspace = true
 # What the game says as it runs, to its log file (src/logs.rs).
-log = { version = "0.4", features = ["std"] }
+log = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 # The noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).
