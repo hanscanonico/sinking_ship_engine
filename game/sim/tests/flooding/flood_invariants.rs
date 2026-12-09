@@ -1,13 +1,6 @@
-//! FloodInvariantsTests (from the Godot tests/unit/core/test_flood_invariants.gd, test for
-//! test). The flooding's invariants (FloodWatch, #619) at every step of whole ships' bakes: the
-//! steamer's, the trawler's and the tug's sure hits, each baked to her end in her open sea,
-//! keep her water conserved cell by cell, running down its head, within her cells' boxes,
-//! rising only where something higher feeds it, and her pockets to Boyle's law. And the watch
-//! itself sees a breach planted in a step. Run on the ships as the Godot game steps them
-//! (structure_as_godot_steps; the hit's gashes as Godot holds them, damage_as_godot_holds).
-//!
-//! The last two tests here are not C#'s: they take the steps of the tug's sure hit by
-//! SinkStepper::advance alone, the watch and the stepper's hooks checked without a bake.
+//! The flooding's invariants (FloodWatch) at every step of whole bakes of the steamer's,
+//! trawler's and tug's sure hits, run as Godot steps them; the watch catches a planted breach;
+//! and the last two tests check the watch on SinkStepper::advance alone, without a bake.
 
 use std::sync::Arc;
 
@@ -113,10 +106,8 @@ fn the_watch_sees_water_run_up_its_head() {
 
 #[test]
 fn a_pocket_read_past_its_floor_makes_no_air() {
-    // The ferry's open-sea hit on seed 11: a pocket of hers is left less room than
-    // pocket_least, its push worked out at that room; a later step its room grows past it and
-    // the air its floor left unread is read again — what was a gain. (The freighter's coast
-    // sure hit did, 0.89 m3 in wing_1_p, until stalled held groups were solved in turn, #632.)
+    // The ferry's open-sea hit on seed 11: a pocket is left less room than pocket_least, its push
+    // worked at that room; a later step its room grows past it and the unread air is read again.
     let watch = watched_in("ferry", "open_sea", 11);
     let mut watch = watch.borrow_mut();
     let counts = watch.counts.clone();

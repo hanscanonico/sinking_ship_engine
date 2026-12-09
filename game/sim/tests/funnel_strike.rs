@@ -1,7 +1,5 @@
-//! FunnelStrikeTests, from the Godot tests/unit/core/test_funnel_strike.gd. A funnel coming down
-//! knocks down every body in the strip it lands across on the tick it lands (SH31, D12): a rule, as
-//! a crate's impact is — staggered, sent out of the strip to the side its centre is on, no brace
-//! taking anything off — and nothing else.
+//! A funnel coming down knocks down every body in the strip it lands across, on that tick, as a
+//! crate's impact does: staggered, sent to its own side of the strip, no brace helping.
 
 mod common;
 

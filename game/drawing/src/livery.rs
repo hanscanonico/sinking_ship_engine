@@ -88,113 +88,12 @@ pub struct Scheme {
     pub lettering: Srgb,
 }
 
-/// Black topsides' paint.
-pub const BLACK: Srgb = [0.19, 0.19, 0.2];
-/// White and cream as her houses' paint has them (SceneAuthoring's PaintWhite).
-pub const WHITE: Srgb = [1.0, 0.99, 0.95];
-/// Gold-leaf yellow: a White Star liner's sheer line and name.
-pub const GOLD: Srgb = [0.86, 0.66, 0.24];
-/// A name's and a sheer line's white.
-pub(crate) const LETTER_WHITE: Srgb = [0.92, 0.91, 0.86];
-/// Red funnels: a coaster's and a tug's.
-pub const FUNNEL_RED: Srgb = [0.62, 0.15, 0.08];
-/// A funnel's black top, a black funnel.
-pub(crate) const FUNNEL_BLACK: Srgb = [0.12, 0.12, 0.12];
-/// A tramp's company colour.
-pub(crate) const FUNNEL_BROWN: Srgb = [0.42, 0.2, 0.1];
-/// Copper sheathing gone dull, on a sailing ship's bottom.
-pub const COPPER: Srgb = [0.56, 0.37, 0.23];
-/// A ferry's dark blue hull.
-pub(crate) const NAVY: Srgb = [0.07, 0.1, 0.2];
 /// A draft mark's white.
 pub const DRAFT_WHITE: Srgb = [0.9, 0.9, 0.86];
 
-/// A scheme with nothing over Unity's paints, of this age.
-const fn plain(age: f32) -> Scheme {
-    Scheme {
-        hull: None,
-        bottom: None,
-        house: None,
-        funnel: None,
-        funnel_top: None,
-        sheer_line: None,
-        boot_top: None,
-        upper: None,
-        age,
-        bow: "",
-        stern: "",
-        port_of: "",
-        lettering: LETTER_WHITE,
-    }
-}
-
-/// Each type's scheme, by her data's name: a liner new from her builders, the rest working
-/// ships of some years, the tug and the trawler the most worn.
+/// Each type's scheme, by her data's name: her entry in `data/ships.json` (`ship_looks`).
 pub fn scheme(name: &str) -> Scheme {
-    match name {
-        "titanic" | "small_titanic" => Scheme {
-            sheer_line: Some((GOLD, 0.12, 0.22)),
-            bow: "TITANIC",
-            stern: "TITANIC",
-            port_of: "LIVERPOOL",
-            lettering: GOLD,
-            ..plain(0.25)
-        },
-        "steamer" => Scheme {
-            funnel: Some(FUNNEL_RED),
-            funnel_top: Some(FUNNEL_BLACK),
-            sheer_line: Some((LETTER_WHITE, 0.08, 0.18)),
-            bow: "GLENCOE",
-            stern: "GLENCOE",
-            port_of: "GLASGOW",
-            ..plain(0.7)
-        },
-        "tug" => Scheme {
-            funnel: Some(FUNNEL_RED),
-            funnel_top: Some(FUNNEL_BLACK),
-            sheer_line: Some((LETTER_WHITE, 0.08, 0.15)),
-            bow: "VIGILANT",
-            stern: "VIGILANT",
-            port_of: "LIVERPOOL",
-            ..plain(1.3)
-        },
-        "trawler" => Scheme {
-            funnel: Some(FUNNEL_BLACK),
-            funnel_top: Some(FUNNEL_BLACK),
-            bow: "GY 207",
-            stern: "NORTHERN GEM",
-            port_of: "GRIMSBY",
-            ..plain(1.7)
-        },
-        "freighter" => Scheme {
-            funnel: Some(FUNNEL_BROWN),
-            funnel_top: Some(FUNNEL_BLACK),
-            sheer_line: Some((LETTER_WHITE, 0.1, 0.2)),
-            boot_top: Some(([0.36, 0.09, 0.06], 0.45)),
-            bow: "ARDMORE",
-            stern: "ARDMORE",
-            port_of: "CARDIFF",
-            ..plain(1.1)
-        },
-        "ferry" => Scheme {
-            hull: Some(NAVY),
-            upper: Some((WHITE, 2.4)),
-            bow: "PRINCESS MAY",
-            stern: "PRINCESS MAY",
-            port_of: "STRANRAER",
-            ..plain(0.6)
-        },
-        "barque" => Scheme {
-            bottom: Some(COPPER),
-            sheer_line: Some((WHITE, 0.5, 0.45)),
-            bow: "LOCH LINNHE",
-            stern: "LOCH LINNHE",
-            port_of: "GLASGOW",
-            lettering: GOLD,
-            ..plain(0.9)
-        },
-        _ => plain(0.8),
-    }
+    crate::ship_looks::of(name).scheme
 }
 
 /// How high a liner's name stands for her length (a Titanic's 0.46 m), and the least and most.

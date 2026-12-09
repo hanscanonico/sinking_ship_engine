@@ -176,10 +176,8 @@ pub fn run() {
     let config = config_argued(&args);
     log::info!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    // The bots think on half the threads, at the frame's own priority: on all but two, a
-    // tick landing mid-frame held the frame's jobs back (the crowd's frame p99 23.4 ms against
-    // 21.8 on half); below its priority, their ticks' p99 went from 13 to 32 ms (ADR 0044,
-    // amended).
+    // The bots think on half the threads, at the frame's own priority (ADR 0044): on all but two,
+    // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
     let pool = Arc::new(JobPool::with_priority(
         (threads / 2).max(1),
         Priority::Normal,
@@ -225,9 +223,14 @@ pub fn run() {
             scripted: args.frames.is_some() || args.grab.is_some() || driven,
             settings_folder: args.settings.clone().unwrap_or_else(|| {
                 if driven {
-                    // Fresh at each playtest: one script's settings never carry to the next.
+                    // Fresh at each playtest, in English: scripts press the UI's English words.
                     let folder = std::path::PathBuf::from("playtest-out/settings");
                     let _ = std::fs::remove_dir_all(&folder);
+                    let mut fresh = shell::game_settings::GameSettings {
+                        language: "en".into(),
+                        ..Default::default()
+                    };
+                    let _ = fresh.save(&shell::game_settings::GameSettings::path_in(&folder));
                     folder
                 } else {
                     flow::settings_folder()

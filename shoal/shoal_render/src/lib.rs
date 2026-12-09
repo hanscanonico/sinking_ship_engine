@@ -416,6 +416,8 @@ pub struct Renderer {
     /// The surface's set-up last reconfigured for being suboptimal: once per set-up, not
     /// every frame a surface stays so.
     suboptimal_for: Option<frame::SurfaceSetUp>,
+    /// How often the targets and the frame's group were made again since the renderer was.
+    remade: (u32, u32),
     output_format: wgpu::TextureFormat,
     /// What is printed of the frame's times (`RendererConfig::profile`).
     profile: timing::Profile,
@@ -679,6 +681,7 @@ impl Renderer {
             failure,
             surface_lost: false,
             suboptimal_for: None,
+            remade: (0, 0),
             output_format,
             profile,
             timer,
@@ -929,6 +932,12 @@ impl Renderer {
         self.render_scale
     }
 
+    /// How often the screen's targets and the frame's bind group were made again since the
+    /// renderer was made: a size or a scale changed, the instances outgrew their buffer.
+    pub fn remade(&self) -> (u32, u32) {
+        self.remade
+    }
+
     /// The size the scene is drawn at: the window's ([`Renderer::size`]) at a render scale of 1.
     pub fn scene_size(&self) -> (u32, u32) {
         self.scene
@@ -936,6 +945,7 @@ impl Renderer {
 
     /// Every target sized by the window or the scene made again at their sizes now.
     fn remake_targets(&mut self) {
+        self.remade.0 += 1;
         let (width, height) = (self.width, self.height);
         let scene = upscale::scene_size((width, height), self.render_scale);
         self.scene = scene;

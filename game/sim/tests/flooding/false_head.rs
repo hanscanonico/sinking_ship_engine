@@ -1,7 +1,5 @@
-//! FalseHeadTests (from the Godot tests/unit/core/test_false_head.gd). A wall gives way to the
-//! water's true push (SinkFailures). A cell's head over its ceiling is water past its box on
-//! the thin surface there, so a slip of a few m³ reads as metres of head: true only where a
-//! surface somewhere in her stands that high to drive it.
+//! A wall gives way to the water's true push (SinkFailures): a cell's head over its ceiling reads
+//! metres from a slip of a few m³, true only where a surface in her stands that high to drive it.
 
 use std::sync::Arc;
 

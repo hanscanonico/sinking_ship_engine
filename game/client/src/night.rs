@@ -1,9 +1,6 @@
-//! Her glow over the sea at night (ADR 0042): her lit ports, windows and deck lamps seen from
-//! without as one line of light (Shoal's `Lighting::glow`) along her length at the mean height
-//! of her decks plus `ABOVE_DECK`, from her stern to her bow as each end's piece of her lies,
-//! cut at the sea; as bright as `dusk::GLOW_LUMENS` a metre of her times the share of her rooms
-//! her lamps light (`paints::ports_lit`) and her mains (`dusk::mains`). It lights the fog round
-//! her, the sea under her and the clouds over her; nothing at all by day.
+//! Her glow over the sea at night (ADR 0042): her lit ports and lamps seen from without as one
+//! line of light along her length, cut at the sea, as bright as `dusk::GLOW_LUMENS` a metre
+//! times the share of her rooms lit and her mains. Nothing at all by day.
 
 use drawing::dusk;
 use glam::{Mat4, Vec3};

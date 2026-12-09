@@ -1,15 +1,9 @@
-//! Surfaces held to what the Godot game answers (the C# `SurfacesGoldenTests`, its
-//! `SurfacesGoldens` printed by tools/godot_goldens/surfaces.gd, the game's extension off): a
-//! thousand seeded points over each ship, each with a second a short walk off. Every point is
-//! the very 32-bit floats Godot's Vector3 held. What is counted or chosen — the floor under a
-//! point, where it lands, whether a walk is blocked, railed, drops or is seen along, how many
-//! things hold a body back and which railing each is — is asserted the same; a height or a
-//! ceiling, which Godot works in 64-bit scalars from the same data, to the last bit. A
-//! contact's normal and depth and a clear stretch's ends Godot works in 32-bit vectors where
-//! the sim keeps 64 bits: those are held to Near.
-//!
-//! `tests/golden/surfaces.txt` is the C# file's lines, made by script, never by hand:
-//! `sed -n 's/^ *"\(.*\)",$/\1/p' SurfacesGoldens.cs > surfaces.txt`.
+//! Surfaces held to the Godot game's at seeded points over each ship: what is counted or chosen
+//! the same, a height or ceiling to the bit, what Godot works in 32-bit vectors to Near. Its file
+//! `tests/golden/surfaces.txt` is the C# `SurfacesGoldens` lines, by script, never by hand:
+//! ```sh
+//! sed -n 's/^ *"\(.*\)",$/\1/p' SurfacesGoldens.cs > surfaces.txt
+//! ```
 
 mod common;
 

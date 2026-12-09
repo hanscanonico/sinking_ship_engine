@@ -1,7 +1,5 @@
-//! The rest of C#'s SinkDataTests: what data_loaders.rs leaves — a resource written as a file
-//! of its own ({"external": path}, DataFiles), and the two small value classes ported with the
-//! loaders (SnapshotField, BonusState). EveryScenarioLoadsSound and
-//! AScenarioReadsItsPartsInlineAndFromTheirOwnFiles are data_loaders.rs'.
+//! The rest of SinkDataTests, beside data_loaders.rs: a resource written as a file of its own
+//! ({"external": path}) and the small value classes SnapshotField and BonusState.
 
 use sim::bonus_state::BonusState;
 use sim::data::{DataFiles, Json};

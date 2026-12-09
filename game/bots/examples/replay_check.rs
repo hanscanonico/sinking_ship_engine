@@ -1,11 +1,6 @@
 //! A recorded replay played back on the CPU, every tick checked as the soak checks a match
-//! (`bots::checks`: outside her decks, off its floor, the eye in her solids), and one seat
-//! followed: a line each second, and each time its body, piece, surface or room changes.
-//! The eye in her solids (ADR 0054) is a line each time a seat's eye goes into one, with what
-//! it stands on, what its eye is in and how deep, and a summary by place at the end. Each of
-//! the file's digest checkpoints is held to the match played again (ADR 0057): the first that
-//! differs is told as "diverged at", and the verdict closes the run.
-//!
+//! (`bots::checks`, ADR 0054), one seat followed, and the file's digest checkpoints held to the
+//! match played again (ADR 0057): the first that differs is told as "diverged at".
 //! ```sh
 //! cargo run --release -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
 //! ```

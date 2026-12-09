@@ -1,9 +1,6 @@
-//! C#'s TitanicLeakageTests, test for test (from the Godot tests/unit/core/test_titanic_leakage.gd).
-//! Her boundaries that are not watertight leak (#513): every hatch trunk's casing weeps through
-//! its seams into each cell standing beside it, as does the end wall two of her deckhouses
-//! share. Each leak's area is the seams' gaps (tools/titanic_leakage.py, its sizes and their
-//! sources there): tenths of a millimetre along a few metres of seam per square metre of
-//! casing, never the casing opened. C#'s OneTimeSetUp structure is a OnceLock here.
+//! TitanicLeakageTests (Godot tests/unit/core/test_titanic_leakage.gd): her boundaries that are
+//! not watertight leak through their seams into each cell beside them, each leak's area the
+//! seams' gaps (tools/titanic_leakage.py), never the casing opened.
 
 mod common;
 

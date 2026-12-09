@@ -4,6 +4,8 @@
 
 **The bar: bit-for-bit.** The C# sim works in `f64` with its own trigonometry and no fused multiply-add. Rust does the same, so every golden in `game/sim/tests/golden/` (copied from the Unity repo, unchanged) must match **exactly**, not approximately. A golden that differs is a translation bug.
 
+**The bots are ours (ADR 0059).** What hangs on the bots (`sim::ai`, whole matches of bots) is held to goldens of our own in `game/sim/tests/ours/`, written anew by `REWRITE_OURS=1 cargo test --release -p sim --test whole_matches --test walk_graph_golden --test bot_floor_way_golden`, with the reason in the commit. The bots may part from the C#; the rest of the sim may not.
+
 ## Layout
 
 - One Rust module per C# file: `SinkStepper.cs` → `game/sim/src/sinking/sink_stepper.rs` (the C# `Sinking/` and `Ai/` folders become `sinking` and `ai` modules; the rest sits at the crate root). Type names stay as in C# (`SinkStepper`), members become `snake_case`.

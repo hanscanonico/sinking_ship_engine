@@ -1,12 +1,6 @@
-//! TitanicCollisionBulkheadTests, from the Godot tests/unit/core/test_titanic_collision_bulkhead.gd,
-//! test for test. Bulkhead A, her collision bulkhead, stands whole on the plates (#565). Under F
-//! deck her floors stop at it: forward of it the chain locker, the stores in her eyes and the peak
-//! tank wait for a floor of hers to stand on. On G deck it was cut at their faces and then left
-//! open where they stood, 3.07 m into the greasers' quarters and 1.57 m into the leading firemen's,
-//! and on the orlop and the lower orlop into No. 1 hold: doorways onto nothing. A body in any of
-//! those rooms pressing forward stays aft of A, held by its wall.
-//!
-//! The C# fixture built the match once for the class; here each test builds its own.
+//! TitanicCollisionBulkheadTests (Godot test_titanic_collision_bulkhead.gd): bulkhead A stands
+//! whole; rooms forward of it under F deck have no floor of hers, and the rooms it opened onto on
+//! G deck and the orlops are walled: a body pressing forward stays aft of A.
 
 mod common;
 

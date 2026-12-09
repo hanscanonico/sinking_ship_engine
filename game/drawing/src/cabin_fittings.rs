@@ -7,6 +7,7 @@ use crate::fittings::{Fittings, Kit};
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
 use crate::room_furniture::{BERTH_LENGTH, BERTH_RISE, BERTH_WIDTH};
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
 use crate::survey::Survey;
@@ -80,10 +81,7 @@ pub(crate) const FITTED: usize = 3;
 pub(crate) const GLASS_CLEAR: f64 = 0.45;
 pub(crate) const FOLD_CLEAR: f64 = 0.1;
 
-/// The names of the traced staterooms, and the counts a name's first word gives
-/// (CabinDressing.STATEROOMS, BERTH_COUNTS).
-const STATEROOMS: [&str; 2] = ["stateroom", "third-class room"];
-
+/// The counts a name's first word gives (CabinDressing.BERTH_COUNTS).
 const COUNTS: [(&str, i32); 9] = [
     ("single", 1),
     ("one", 1),
@@ -141,8 +139,7 @@ pub fn drawn(survey: &Survey) -> Vec<usize> {
 
 /// Whether a room is a traced stateroom, by its name.
 pub fn is_stateroom(room: &ShipRoom) -> bool {
-    let named = room.name.to_lowercase();
-    STATEROOMS.iter().any(|word| named.contains(word))
+    room_kinds::says(&room.name, Says::Stateroom)
 }
 
 /// How many berths a room's name says it sleeps ("three-berth …"), or 0.

@@ -64,12 +64,9 @@ const WATCH_EVERY: Duration = Duration::from_secs(1);
 /// How long after a failed attempt a lost device is looked for again.
 const RETRY_EVERY: Duration = Duration::from_secs(2);
 
-/// The game's audio: a [`Controller`] (every method of which it derefs to) whose mixer
-/// runs on the sound card's callback, or — with no card, or [`SILENT_ENV`] set — on a
-/// thread that pulls and discards samples in real time, so voices start, play out and end
-/// exactly as they would aloud. A device that fails (unplugged) or stops being the default is
-/// replaced at the next [`AudioEngine::update`] by the default one, the mix carrying on. Not
-/// `Send`: keep it on the thread that made it.
+/// The game's audio: a [`Controller`] (derefs to it) whose mixer runs on the sound card's
+/// callback, or with none (or [`SILENT_ENV`]) on a thread discarding samples in real time, so
+/// voices end as they would aloud. Not `Send`: keep it on the thread that made it.
 pub struct AudioEngine {
     controller: Controller,
     backend: String,
@@ -163,10 +160,9 @@ impl AudioEngine {
         self.controller.update();
     }
 
-    /// If the device failed or another became the default: a stream opened on the default
-    /// device as it is now, the mix carrying on into it at its rate (the silent backend's
-    /// thread started anew, for it has no device). Looked for again every couple of seconds
-    /// while there is none. Whether an output was opened anew.
+    /// If the device failed or another became the default, a stream opened on the default one,
+    /// the mix carrying on into it; tried again every couple of seconds while there is none.
+    /// Whether an output was opened anew.
     pub fn recover(&mut self) -> bool {
         if !self.lost.load(Ordering::Relaxed) || self.retry_at.is_some_and(|at| Instant::now() < at)
         {

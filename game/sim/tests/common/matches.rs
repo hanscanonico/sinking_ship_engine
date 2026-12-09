@@ -77,10 +77,8 @@ pub fn plain_kind() -> BonusKind {
     }
 }
 
-/// SimFixtures.bonus_rules: bonus rules (#307) of some kinds — Double life alone when none
-/// are given, every one as likely — the first coming first seconds in, then every interval
-/// give or take jitter, at most so many aboard at once. C# defaults: first 1, interval 45,
-/// jitter 0, most 2, kinds none.
+/// Bonus rules of `kinds` (Double life alone when none), all as likely: the first `first` seconds
+/// in, then every `interval` give or take `jitter`, at most `most` aboard at once.
 pub fn bonus_rules_of(
     first: f64,
     interval: f64,

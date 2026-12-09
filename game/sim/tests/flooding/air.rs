@@ -1,7 +1,5 @@
-//! AirTests (from the Godot tests/unit/core/test_air.gd): the air in her cells (SinkAir) — a
-//! closed tank 10 m down fills 2.18 m as Boyle has it, a vented one to the sea's level, a
-//! pocket leaks at its leak rate, a box upside down traps air under its old floor, and trapped
-//! air slows the inflow by its push.
+//! The air in her cells (SinkAir): a closed tank fills as Boyle has it, a vented one to the sea's
+//! level, a pocket leaks at its rate, a box upside down traps air, and trapped air slows inflow.
 
 use std::sync::Arc;
 
@@ -134,10 +132,8 @@ fn pocket_leaks_at_its_leak_rate() {
 
 #[test]
 fn upside_down_box_traps_air_under_its_old_floor() {
-    // The same box, its hatch in its ceiling, 5 to 10 m under the sea either way up. Upright,
-    // the air goes up through the hatch and the sea fills it; upside down, the hatch is under
-    // it and the air stays against its old floor, squeezed as the closed tank's is — read from
-    // world heights, with no rule for which way up she is.
+    // The same box, its hatch in its ceiling, 5 to 10 m under either way up: upright the air goes
+    // out and the sea fills it; upside down it stays, squeezed, read from world heights alone.
     let mut upright = box_(Vec3::new(-5.0, -10.0, -5.0), Vec3::new(5.0, -5.0, 5.0));
     let start = upright.start();
     let state = run(&mut upright, start, 1.0, 3600.0);

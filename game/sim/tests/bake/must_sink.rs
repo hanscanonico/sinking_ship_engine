@@ -1,11 +1,6 @@
-//! MustSinkTests: every match's hit sinks her (§5b.1, Q18): the must-sink rule draws,
-//! quick-checks, bakes, draws again within its bounds and falls back on heavier hits and her
-//! sure hit — bakes alone, no match played (§5b.4). Explicit hits bypass it. On the steamer as
-//! the sim loads her.
-//!
-//! Not here: AHullAfloatUpsideDownAtTheCapIsDrawnAgain, which bakes the Sewol from C#'s
-//! WreckHull test helper (P1's wrecks, not yet in tests/); MustSink::played's cases of it are
-//! held below.
+//! MustSinkTests: every match's hit sinks her. The must-sink rule draws, quick-checks, bakes,
+//! draws again and falls back on heavier hits and her sure hit; explicit hits bypass it. Bakes
+//! alone on the steamer, no match played.
 
 use std::sync::{Arc, OnceLock};
 

@@ -1,17 +1,6 @@
-//! Faces, Pieces.Cut and RoomIndex held to what the Godot game answers (the C#
-//! `FacesGoldenTests`, its `FacesGoldens` printed by tools/godot_goldens/faces.gd, the game's
-//! extension off), on the steamer and the freighter. Her solids are held as Godot's AABBs hold
-//! them (Faces.Solid), so every frame's layout is Godot's to the last bit — a digest of its
-//! blockers — and at seeded points of each frame the floor under a point, where it lands, its
-//! ceiling and its landing's height are too; what holds a body back there is counted the same,
-//! its normal and depth, which Godot works in 32-bit vectors, held within Near. The frame a
-//! match stands in with her turned square onto each of her axes, and a pose framed there, are
-//! exact: such a turn a 32-bit float holds. Her layout cut in two at 1.25 m is Godot's to the
-//! last bit, each half's parts and the railings of hers they are by a digest; and the room at
-//! seeded points of her is the same, by RoomIndex and by her layout.
-//!
-//! `tests/golden/faces.txt` is the C# file's lines, made by script, never by hand:
-//! `python tools/cs_goldens.py ../sinking_ship_unity/sim/Core.Tests/FacesGoldens.cs faces`.
+//! Faces, Pieces.Cut and RoomIndex held to the Godot game's answers on the steamer and freighter.
+//! `tests/golden/faces.txt` is made by script, never by hand: `python tools/cs_goldens.py
+//! ../sinking_ship_unity/sim/Core.Tests/FacesGoldens.cs faces`.
 
 mod common;
 

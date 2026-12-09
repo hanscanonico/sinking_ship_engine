@@ -1,23 +1,6 @@
-//! SinkBakeGoldenTests: HitMapper, MustSink, SinkBake with BakePiece and HullBreak, and
-//! SinkTimeline, held to what the Godot game chooses and bakes (`golden/sink_bake.txt`, moved
-//! from SinkBakeGoldens by `tools/cs_goldens.py`, printed by tools/godot_goldens/sink_bake.gd):
-//! every ship and scenario under data/sinking at seed 1701, and the steamer's at 7 and 4242.
-//!
-//! The rule is run as a match runs it, and its hit, the walls it weakens, the doors that jam and
-//! each gash's area are Godot's to the last bit, each gash's centre, size and trace once cast to
-//! 32-bit floats. That damage, so cast, is baked again on the ship as Godot steps her: every
-//! step's second and her water go into a running SHA-256 held to Godot's every 200 steps, and
-//! how she ends, her events, every number the timeline keeps and the timeline read between its
-//! states are Godot's to the last bit — until her hull parts, from where she is held to her
-//! outcome (PARTED_SHARE). A funnel's fall's way (ALONG_WITHIN) and the second a cell's lamps
-//! short (SHORT_WITHIN) are not Godot's bits.
-//!
-//! The bake the rule itself kept, on gashes where the sim works them out, must still be
-//! Godot's hit to the last bit, every gash within LOADED_GASH, and come to the same end, gone
-//! within GONE_SHARE of Godot's second and its samples within LOADED_LEVEL before anything
-//! else gives way in her than in Godot's.
-//!
-//! C# runs the Titanics in its Slow category; here every run is a test of its own.
+//! SinkBakeGoldenTests: the must-sink rule and its bake on every scenario, held to Godot's
+//! (`golden/sink_bake.txt`, by `tools/cs_goldens.py`): the hit to the last bit, the bake's steps
+//! by a running SHA-256 until her hull parts, then her outcome; the tolerances are the consts.
 
 mod common;
 

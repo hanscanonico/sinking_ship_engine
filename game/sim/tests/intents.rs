@@ -1,7 +1,6 @@
-//! C#'s IntentsTests, test for test (from the Godot tests/unit/ai/test_intents.gd): BotBrain
-//! v1's intents (§7): lining a shove up toward the water, bracing a charge, recovering uphill,
-//! keeping a choice against dithering, and going at whoever stands highest — each stepped
-//! through the sim, the bot behind its delayed view (D10).
+//! IntentsTests (Godot tests/unit/ai/test_intents.gd): BotBrain's intents (lining a shove up
+//! toward the water, bracing, recovering uphill, keeping a choice, going at the highest), each
+//! stepped through the sim, the bot behind its delayed view.
 
 mod common;
 
@@ -276,12 +275,9 @@ fn hysteresis_prevents_dithering() {
 
 #[test]
 fn intent_hysteresis_holds_between_close_scores() {
-    // The bot's target, by the open starboard edge, stands a body's width from it at one think
-    // and two at the next: lining the shove up scores just above going straight at it, then
-    // just below — by less than the hysteresis either way. The bot keeps the intent it chose;
-    // without hysteresis it swaps at every think. It spars no more, so a drop that near is one
-    // to line up; and it fights from the first think (refuge_from nothing), over the open deck,
-    // its perch, where a hunt is kept as any intent is.
+    // The target stands a body's width from the open starboard edge at one think, two at the next:
+    // lining up scores just above going straight, then just below, within the hysteresis. The bot
+    // keeps its intent (without hysteresis it swaps every think); no sparring, no refuge sought.
     let edge = open_deck().platforms[0].area.end().y;
     let stride = deck::rules().body_radius * 2.0;
     let mut with = -1;
@@ -389,11 +385,9 @@ fn a_bot_does_not_commit_with_a_threat_at_its_back() {
 
 #[test]
 fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
-    // The flat deck down by the head, the sea over its middle — every deck it has, under — and
-    // the bot's target standing a metre aft of the waterline, held there: put back where it
-    // stands every tick, so what is measured is how close the bot comes, not where its shoves
-    // send the target. With its late margin the normal bot goes in closer to the water after it
-    // than without.
+    // Down by the head, the sea over the deck's middle, the target held a metre aft of the
+    // waterline (put back every tick): with its late margin the normal bot comes closer to the
+    // water after it than without.
     let trim = 5.0;
     let shares = [0.0, tier("normal").late_margin_share];
     let mut nearest = [0.0; 2];
@@ -456,11 +450,9 @@ fn king_of_hill_targets_the_highest_seat() {
     assert_eq!(targets["easy"], 1, "easy goes at whoever stands nearest");
 }
 
-/// Down by the head and seen going further, with the foot of the boat deck's stairs a hand
-/// above the sea: the bridge still stands highest, a seat waits up there, but a bot on the boat
-/// deck that has watched the water come up forward goes down while the way aft is dry and
-/// makes for the poop deck, the end she rises by. The C# passes either way, writing "pending:
-/// #275" when the bot stays on the bridge.
+/// Down by the head, the boat deck's stair foot a hand above the sea: a bot that has watched the
+/// water come up forward leaves the bridge for the poop deck while the way aft is dry. A bot that
+/// stays prints "pending" and passes, as in C#.
 #[test]
 fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
     let layout = deck::layout("steamer");
@@ -516,10 +508,9 @@ fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
     assert!(reached, "it made the poop deck dry");
 }
 
-/// Settled half a metre, the cabins' floor a hand above the sea: a bot in a starboard cabin
-/// climbs out, its target on the bridge — out to the corridor, up the aft stair, round its head
-/// and forward past the hatch, up the boat deck's stairs. It never turns back down a stair it
-/// has come up, nor stalls at the foot of the next.
+/// Settled half a metre, the cabins' floor a hand above the sea: a bot in a starboard cabin climbs
+/// out to its target on the bridge by corridor, aft stair and boat deck stairs, never turning
+/// back down a stair it came up nor stalling at the foot of the next.
 #[test]
 fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
     let layout = deck::layout("steamer");
@@ -741,9 +732,8 @@ fn a_bot_beside_a_stair_walks_along_it_to_its_foot() {
     }
 }
 
-/// Settled half a metre, the cabins' floor a hand above the sea: a bot in a starboard cabin,
-/// its target still in a port one and a third seat on the bridge. It climbs out once, and up on
-/// the main deck — out of the sea's reach, so it climbs no further — it does not go back down
+/// Settled half a metre: a bot in a starboard cabin, its target in a port one, a third seat on the
+/// bridge. It climbs out once to the main deck, out of the sea's reach, and does not go back down
 /// after its target into rooms the sea is about to take.
 #[test]
 fn a_bot_that_climbed_out_does_not_go_back_down_after_its_target() {

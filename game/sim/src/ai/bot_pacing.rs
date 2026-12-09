@@ -1,16 +1,11 @@
-//! How hard a bot fights, as its last think found the match (SH7d, R3). Early on, the ship
-//! level, it spars (BotProfile.SparMargin): the margin fades as her deck area goes under, and
-//! while it spars it is a shove's whole carry more: a seat sent over is a life, not position,
-//! when outliving them is the game. Late in the sinking it presses, by late_hunt_gain times the
-//! share under. Only the sinking paces it: every match plays to her end (ADR 0056), so neither
-//! the clock nor the seats left hurry it along.
-//!
-//! Ported from the C# `Ai/BotPacing.cs`, its survival pace (#61) — the battle royale's gone.
+//! How hard a bot fights, as its last think found the match: early, the ship level, it spars, the
+//! margin fading as her deck goes under; late it presses by late_hunt_gain. Only the sinking paces
+//! it: every match plays to her end (ADR 0056).
 
 use crate::ai::bot_profile::BotProfile;
 use std::sync::Arc;
 
-/// How hard a bot fights, as its last think found the match (SH7d, R3): early on it spars, by a margin that fades as her deck area goes under and is a shove's whole carry more while it lasts; late in the sinking it presses. Only the sinking paces it (ADR 0056).
+/// How hard a bot fights, as its last think found the match: early on it spars, by a margin that fades as her deck area goes under and is a shove's whole carry more while it lasts; late in the sinking it presses. Only the sinking paces it (ADR 0056).
 #[derive(Clone, Debug)]
 pub struct BotPacing {
     /// What the hunt and line-up scores are multiplied by: 1 with every deck dry, more the more are under.

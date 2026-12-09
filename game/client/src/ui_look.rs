@@ -1,12 +1,6 @@
-//! The game's UI look: its typefaces and colours (the Unity game's `Menu.uss`,
-//! `MatchHud.uss` and `MatchResults.uss`), shared by [`crate::hud`] and [`crate::menus`].
-//!
-//! Every screen is laid out on the Unity panel's reference of 1080 logical pixels high
-//! (`MatchHud.asset`: scale with screen size, match height), so a 1600 × 900 window draws
-//! the same layout as a 1920 × 1080 one at five sixths the size. Below that the scale stops
-//! at [`MIN_SCALE`], so the HUD's smallest words stay readable in a 1280 × 720 window (the
-//! layout is anchored to the screen's edges and middle, and takes the room). Start each
-//! frame with `ctx.begin(size, ui_scale(size), input)`.
+//! The game's UI look: its typefaces and colours, shared by [`crate::hud`] and [`crate::menus`].
+//! Laid out on 1080 logical pixels high, the scale stopping at [`MIN_SCALE`] so the HUD's words
+//! stay readable at 1280 × 720. Start each frame with `ctx.begin(size, ui_scale(size), input)`.
 
 use shoal_ui::{
     fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, ListStyle, SliderStyle, TextStyle,

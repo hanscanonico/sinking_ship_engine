@@ -1,17 +1,6 @@
-//! Every dry zone reachable from one place, and the cheapest way to each: what one
-//! WalkGraph.Search finds, for RouteIn and HighestIn to read as often as they like. Lazy: which
-//! zones it reaches is a walk over the open portals, done once asked; the cheapest ways a
-//! Dijkstra that settles zones only until the one asked for is — in the same order, ties to the
-//! lower zone, as one run to its end — so a zone's cost and way are the same whenever they are
-//! asked. One that searches again and again — a bot's think, a walk graph's own ways — starts
-//! the same search again (Reset) rather than making one anew: on a liner its arrays are
-//! thousands of zones long. The Godot game hands every question to its extension where that is
-//! loaded (#410); this is its GDScript, the reference, and the only path here.
-//!
-//! Ported from the C# `Ai/WalkSearch.cs`. The C# hands a search the graph's own arrays
-//! (`Walk`); here they are one immutable `WalkWays` behind an `Arc`, and the portals a way of
-//! searching may not take an `Arc<Vec<u8>>` the graph keeps for its pose, so a search shares
-//! them without copying and stays `Send` (docs/sim-architecture.md).
+//! Every dry zone reachable from one place and the cheapest way to each. Lazy: a Dijkstra settles
+//! zones only until the one asked for, ties to the lower zone, so an answer is the same whenever
+//! it is asked. Searching again (Reset) keeps the arrays: on a liner they are thousands long.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
@@ -30,7 +19,8 @@ pub struct WalkWays {
     pub pace: Vec<f64>,
 }
 
-/// Every dry zone reachable from one place, and the cheapest way to each: what one WalkGraph.Search finds, for RouteIn and HighestIn to read as often as they like. Lazy: which zones it reaches is a walk over the open portals, done once asked; the cheapest ways a Dijkstra that settles zones only until the one asked for is — in the same order, ties to the lower zone, as one run to its end — so a zone's cost and way are the same whenever they are asked. One that searches again and again — a bot's think, a walk graph's own ways — starts the same search again (Reset) rather than making one anew: on a liner its arrays are thousands of zones long. The Godot game hands every question to its extension where that is loaded (#410); this is its GDScript, the reference, and the only path here.
+/// What one WalkGraph search finds, for RouteIn and HighestIn to read as often as they like. It
+/// shares the graph's WalkWays and blocked portals by Arc, without copying, so it stays `Send`.
 #[derive(Clone, Debug)]
 pub struct WalkSearch {
     /// Per zone, the distance walked to reach it, or INF; final once the zone is settled.
@@ -86,7 +76,8 @@ impl WalkSearch {
         }
     }
 
-    /// Starts it again over so many zones with nothing reached, as a new search over them stands — what it found before forgotten, its arrays kept where they are the size — until Walk() and Reach() give it where it starts. Only for a search nobody reads any more: whatever still holds it reads the new one.
+    /// Starts it again over so many zones with nothing reached, keeping its arrays where they are
+    /// the size, until Walk() and Reach() say where it starts. Only for a search nobody reads.
     pub fn reset(&mut self, zones: i32) {
         let zones = zones as usize;
         if self.cost.len() != zones {
@@ -228,7 +219,9 @@ impl WalkSearch {
         legs.reverse();
     }
 
-    /// How far apart two points are as Godot's 32-bit vectors measure it: each difference, square, sum and the root rounded to a 32-bit float as it is worked out. A way's cost is a sum of these, and of two ways as long the one that costs a float's last digit less is the one taken — and where a zone is entered then says what every way on through it costs (WalkGraphGoldenTests: with the distances left in doubles, 21 of 2,700 seeded routes took the other of two such ways).
+    /// How far apart two points are as Godot's 32-bit vectors measure it, each step rounded to f32.
+    /// Ties between ways come down to a float's last digit: in doubles, 21 of 2,700 seeded routes
+    /// took the other of two such ways (WalkGraphGoldenTests).
     pub fn apart(a: Vec3, b: Vec3) -> f64 {
         let single = SimMath::round_to_single;
         let x = single(single(b.x) - single(a.x));

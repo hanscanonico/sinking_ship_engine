@@ -1,9 +1,6 @@
-//! Her drawing for a match's ship: her body, her fittings, her railings, what swings and glows
-//! on her, the boxes the sea is held off in (`Dressing`), and around it what lives as long as a
-//! ship or a seat count is shown (`Her`): her paints' textures, her sinking drawn, the spray,
-//! the figures and the people. Built once for a ship and put aside while the menu shows another.
-//! Its CPU half (`Prepared`: her body cut, her fittings gathered from the model kit, read once
-//! for the process) is made on a thread of its own, the GPU half sewn on the window's once it is.
+//! Her drawing for a match's ship (`Dressing`), and what lives as long as a ship or seat count is
+//! shown (`Her`): built once for a ship and put aside while the menu shows another. Its CPU half
+//! (`Prepared`) is made on a thread of its own, the GPU half sewn on the window's once it is.
 
 use crate::match_loop::Shown;
 use crate::{afloat, crash, daylight, deck_lamps, dry, far, fitted, kit, lamps, lit_panes};
@@ -230,10 +227,8 @@ impl Dressing {
         }
     }
 
-    /// Her shell's ports lit as her lamps are (`lit`, `paints::ports_lit`) and the day has
-    /// gone: her shell's two materials written again only when it has changed by more than
-    /// `paints::PORTS_SETTLED`; her houses' panes, blinds and deck lamps with them (ADR 0043).
-    /// Her panes lit for the sun and her mains. False with no paints: nothing dressed.
+    /// Her ports, panes, blinds and deck lamps lit for her lamps, the sun and her mains (ADR 0043);
+    /// her shell's materials written again only past `paints::PORTS_SETTLED`. False with no paints.
     pub fn light_ports(&mut self, r: &mut Renderer, sun: f32, mains: f32, lit: f32) -> bool {
         let Some(paints) = &self.paints else {
             return false;
@@ -441,11 +436,9 @@ impl Her {
         self.sinking = Some(sinking::SinkingView::new(r, config, paints));
     }
 
-    /// Her drawing for the config, made anew only for another ship or another number of
-    /// seats: her seats' at once, her ship's prepared on a thread of its own and worn once
-    /// [`Her::sew`] finds it ready. The ship dressed before is put aside (`Her::spare`) as
-    /// another is worn, and taken back at once rather than built again when she is wanted
-    /// next; the one aside before her is freed.
+    /// Her drawing for the config, made anew only for another ship or seat count: her ship's
+    /// prepared on a thread of its own and worn once [`Her::sew`] finds it ready. The ship before
+    /// is put aside (`Her::spare`) and taken back rather than built again; the one before it freed.
     pub fn dress(
         &mut self,
         r: &mut Renderer,

@@ -1,15 +1,6 @@
-//! Her lit panes (C3's LitPanes, its client glue): the panes `port_fittings` sets down apart a
-//! hair proud of her dark glass where a room of hers lies behind them, one group to a cell, each
-//! drawn while the pose has its cell lit and glowing as its room's walls do
-//! (`drawing::lit_panes::light`), and hidden once its water or the sea stands at its lowest
-//! pane. Three materials serve them all, one to a power (her generator's, her emergency's, none:
-//! the day's light in the room alone), written again only when the day or her mains change
-//! their glow (ADR 0042: at night her mains fail at the end of her sinking, `dusk::mains`).
-//!
-//! The rest of what her fittings set down apart are her panes' broken looks, by their openings'
-//! names (Unity's `LitPanes.Others`, `BrokenGlass`): each drawn over its pane once the pose has
-//! its opening given way — the glass gone but for shards round its rim — and hidden again by a
-//! pose before that (a replay sought back).
+//! Her lit panes (C3's LitPanes): one group to a cell, drawn while the pose has its cell lit and
+//! hidden once water reaches its lowest pane; three materials, one to a power (ADR 0042). Also
+//! her panes' broken looks (`BrokenGlass`), each drawn once its opening has given way.
 
 use crate::fitted::Gathered;
 use drawing::broken_glass::BrokenGlass;

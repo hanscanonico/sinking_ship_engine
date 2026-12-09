@@ -118,10 +118,8 @@ fn height_of(layout: &ShipLayout, name: &str) -> f64 {
     layout.platforms[deck::platform_named(layout, name) as usize].height
 }
 
-/// A body falling past the steamer's bridge's aft edge, its feet a little under the deck,
-/// flying forward into it: held off the edge from outside, its circle against it, every tick
-/// on — never let in over it with its middle and pushed back out (#472) — and down to the boat
-/// deck.
+/// A body falling past the steamer's bridge's aft edge, flying forward into it: held off the edge
+/// from outside every tick, never let in over it and pushed back out, and down to the boat deck.
 #[test]
 fn a_body_falling_into_a_deck_edge_is_held_off_it() {
     let rules = matches::rules();

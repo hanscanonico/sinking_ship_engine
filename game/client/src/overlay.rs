@@ -1,10 +1,6 @@
-//! What is drawn over the frame (the shell's screens on `shoal_ui`): the screens of the
-//! flow's state — the main menu (baking while a match is made), the credits, the settings,
-//! the pause, the out plate and the results — over the HUD of the tick shown and the
-//! knockout feed. The match thread makes the match's models (ADR 0007), the flow keeps the
-//! rest; this only draws them and gives back what was pressed, as the flow's [`Press`]es.
-//! The UI is built on the CPU ([`Overlay::build`]); its renderer is made on the first frame
-//! drawn, for the target's format.
+//! What is drawn over the frame (the shell's screens on `shoal_ui`): the flow's screens over the
+//! HUD and the knockout feed. It only draws the models and gives back what was pressed, as the
+//! flow's [`Press`]es; built on the CPU ([`Overlay::build`]), its renderer made on first draw.
 
 use crate::bindings::KeyInput;
 use crate::flow::{Flow, Press, ReplayPress, State, WatchedFrom};

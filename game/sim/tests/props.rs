@@ -1,7 +1,6 @@
-//! C#'s PropsTests, test for test (from the Godot tests/unit/core/test_props.gd). The ship's
-//! loose cargo (SH10): crates slide on their own grip angle, meet the ship through Surfaces,
-//! stagger or push the brawlers they run into, take shoves, and go into the sea — and all of it
-//! is in the snapshot (D5).
+//! PropsTests (Godot tests/unit/core/test_props.gd): loose cargo slides on its own grip angle,
+//! meets the ship through Surfaces, staggers or pushes brawlers, takes shoves and goes into the
+//! sea, all of it in the snapshot.
 
 mod common;
 
@@ -286,10 +285,8 @@ fn shoved_crate_moves_less_than_a_brawler() {
 /// The frames of a scripted scene's tick.
 type Scene = dyn Fn(i32) -> Vec<Option<InputFrame>>;
 
-/// A scripted scene carries everything a crate can be in: on the flat deck in a lurch to
-/// starboard, seat 0 shoves a crate into seat 1, who freezes in the hit-stop and staggers,
-/// while a second crate slides into the starboard rail, breaks it, goes over the edge and is
-/// lost in the sea — a sim rebuilt from any of it must continue.
+/// A scripted scene of everything a crate can be in (shoved into a seat in a lurch, breaking the
+/// rail, lost in the sea): a sim rebuilt from any of it continues.
 #[test]
 fn crate_state_survives_snapshot_continuation() {
     let rules = rules();

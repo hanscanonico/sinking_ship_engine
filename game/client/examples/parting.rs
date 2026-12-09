@@ -1,9 +1,9 @@
-//! The tick she parts, timed as the game steps it (ADR 0020, 0060): a bots-only match made as
-//! `MatchLoop` makes one, her shapes warmed ahead and the rest beside her (`Warming`), against
-//! the same match cold, its shapes built by their first readers. Each steps to some seconds
-//! past her parting; the slowest ticks of each are printed, with where she parted.
+//! The tick she parts, timed as the game steps it (ADR 0020, 0060): a match with her shapes warmed
+//! ahead (`Warming`) against the same match cold; the slowest ticks of each are printed.
 //!
-//! `cargo run --release -p last_one_dry --example parting -- [ship [seats [fast]]]`
+//! ```sh
+//! cargo run --release -p last_one_dry --example parting -- [ship [seats [fast]]]
+//! ```
 
 use last_one_dry::match_loop::{MatchLoop, Warming};
 use shoal_jobs::JobPool;

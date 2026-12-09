@@ -1,8 +1,6 @@
-//! ShippedWaterTests (from the Godot tests/unit/core/test_shipped_water.gd): green water over
-//! an open well's edges (ShippedWater, R23) — nothing in a still sea until the edge is under,
-//! the weir's depth to the one and a half over an edge in a wave, freeing ports holding the
-//! well where shipping equals draining, loose water on a wide deck heeling her more than in a
-//! narrow tank — and the sea she is struck in, drawn once after the first hit's draws.
+//! Green water over an open well's edges (ShippedWater): none in a still sea until the edge is
+//! under, the weir's flow in a wave, freeing ports balancing it, loose water heeling her, and the
+//! sea she is struck in drawn once after the first hit's draws.
 
 use std::sync::Arc;
 
@@ -94,12 +92,9 @@ fn a_still_sea_ships_nothing_until_the_edge_is_under() {
 
 #[test]
 fn a_wave_ships_the_weirs_depth_to_the_one_and_a_half_over_an_edge() {
-    // A crest 0.5 m over the still sea; the edges 0.25 m over it: q = discharge × L × √(2g) ×
-    // 0.25^1.5 an edge. Pitched, each edge slopes: along it the crest's depth over it runs
-    // straight from u0 to u1, and q = discharge × √(2g) × L (u0^2.5 − u1^2.5) / (2.5 (u0 −
-    // u1)), where it stays over the edge. Once the well's own water stands over the edge, the
-    // crest comes over that water and it goes back over the edge into the trough: halfway
-    // between the edge and the crest, as much each way.
+    // Crest 0.5 m over the still sea, edges 0.25 m over it: q = discharge × L × √(2g) × 0.25^1.5
+    // an edge; pitched, q = discharge × √(2g) × L (u0^2.5 − u1^2.5) / (2.5 (u0 − u1)). Water
+    // over the edge flows both ways, split halfway between the edge and the crest.
     let sea = flows();
     let structure = barge_with_well(false);
     let mut shipped = ShippedWater::new(&structure, waves_reaching(0.5), &sea);
@@ -139,10 +134,8 @@ fn a_wave_ships_the_weirs_depth_to_the_one_and_a_half_over_an_edge() {
 
 #[test]
 fn freeing_ports_hold_the_well_where_shipping_equals_draining() {
-    // The crest 0.25 m over both 20 m edges ships discharge × 40 × √(2g) × 0.25^1.5; the ports,
-    // under the sea, drain discharge × 16 × √(2g h), h the well's water over the sea: they
-    // balance at h = (40 / 16)² × 0.25³ = 0.0977 m, under the edges — at a second's step or the
-    // bake's longest, its head solved for the step as a stiff cell's is.
+    // The crest ships discharge × 40 × √(2g) × 0.25^1.5 over both 20 m edges and the ports drain
+    // discharge × 16 × √(2g h): they balance at h = (40 / 16)² × 0.25³ = 0.0977 m, under the edges.
     let expected = SimMath::pow(2.0 * WELL_LENGTH / PORTS, 2.0) * SimMath::pow(0.25, 3.0);
     let damage = HitDamage {
         wave_height: waves_reaching(0.5),

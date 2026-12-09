@@ -1,11 +1,5 @@
-//! SinkingPhysicsGoldenTests: ShipMotion, Seabed, Attitude, LevelHull, HullGirder and OpeningFlow
-//! held to what the Godot game answers (`tests/golden/sinking_physics.txt`, printed by
-//! tools/godot_goldens/sinking_physics.gd), every answer to the last bit. The box barge is given
-//! the very bits Godot worked from; the steamer, the Titanic and the trawler are asked as the
-//! sim loads them, which is as Godot holds them.
-//!
-//! Not here yet: the `into` and `shipped` lines ask ShippedWater, which is not ported; they are
-//! counted, so the lines read still match the C#'s, and left unasked.
+//! ShipMotion, Seabed, Attitude, LevelHull, HullGirder, OpeningFlow and ShippedWater held to the
+//! Godot game's answers to the last bit (`tests/golden/sinking_physics.txt`).
 
 use crate::box_barge::BoxBarge;
 use crate::common::flooding::{sea, structure};

@@ -1,12 +1,6 @@
-//! C#'s TitanicWholeCellsTests, test for test (from the Godot
-//! tests/unit/core/test_titanic_whole_cells.gd). A cell of the Titanic's her sections fill but
-//! for their outlines' simplifying is whole (#365): tools/gen_titanic.py writes a fill at or
-//! over SHAPE_WHOLE, read to the four decimals it is written to, as shape 1, so no cell pokes
-//! out of her (CellMap asking her hull of every point of it) by the luck of the fourth decimal.
-//! Once her boiler room 2 was such a cell, a hair under whole, and the room behind its
-//! watertight door stood sealed from the walk graph; her sisters' C deck cell over x
-//! 19.18–36.46 (c_deck_3) was still written 0.9999, its fill a hair under SHAPE_WHOLE before
-//! rounding. Her sisters are read as their structures alone (flooding::fixture_structure).
+//! TitanicWholeCellsTests (Godot tests/unit/core/test_titanic_whole_cells.gd): a cell her
+//! sections fill but for their outlines' simplifying is whole: a fill at or over SHAPE_WHOLE, at
+//! its four written decimals, is shape 1, so no cell pokes out of her by the fourth decimal.
 
 mod common;
 

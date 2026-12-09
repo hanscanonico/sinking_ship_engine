@@ -1,8 +1,6 @@
-//! DoubleLifeTests, from the Godot tests/unit/core/test_double_life.gd, test for test. Double life
-//! (#307, #310): when the cold meter of a seat that has it runs out in the sea, it fills up again,
-//! once, and the bonus is spent — whatever rate the meter drains at. An unspent spare counts as a
-//! full meter more of cold left in the last swim; going down with a piece of her that is gone, it
-//! saves nobody.
+//! Double life: the cold meter of a seat that has it fills again once when it runs out in the
+//! sea, whatever its drain rate. An unspent spare counts as a full meter more in the last swim;
+//! going down with a piece of her that is gone, it saves nobody.
 
 mod common;
 
@@ -126,10 +124,9 @@ fn the_spare_drains_at_whatever_rate_the_meter_does() {
     );
 }
 
-/// The last swim (MatchVerdict.by_the_cold) goes to the most cold left, and places by it: an
-/// unspent spare counts as a full meter more. With every deck under, a swimmer on a low meter with
-/// a Double life outlasts one on a fuller meter without; and where two spares tie for the most,
-/// all go out, the places by the cold each had left with its spare.
+/// The last swim (MatchVerdict.by_the_cold) goes to the most cold left, an unspent spare counting
+/// as a full meter: a low meter with a Double life outlasts a fuller one without, and tied spares
+/// all go out, placed by the cold each had left.
 #[test]
 fn an_unspent_spare_counts_as_a_full_meter_more_in_the_last_swim() {
     // Her sinking over from the first tick: past her plunge, a lone seat left has outlasted her.

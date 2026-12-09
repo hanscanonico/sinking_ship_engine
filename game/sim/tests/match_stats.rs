@@ -142,10 +142,8 @@ fn stats_come_from_events_only() {
     let order: Vec<i32> = told.standings().iter().map(|line| line.seat).collect();
     assert_eq!(order, vec![1, 0, 2], "standings run best place first");
 
-    // A played match: the stats fed while it ran equal the stats rebuilt from its events
-    // alone, they agree with the final snapshot, and the sim's live fields can change under
-    // them without moving a number. Struck by the fast hit, so she is gone, and the match
-    // over, within minutes.
+    // A played match's stats fed live equal those rebuilt from its events alone and agree with
+    // the final snapshot, untouched by the sim's live fields. The fast hit ends it in minutes.
     let mut config = MatchConfig::from_rules(&matches::match_rules("default"), 1701, 6, "", None);
     let mut struck = (*config.scenario.copy()).clone();
     struck.explicit_hit = Some(Arc::new(sinking::hit("fast")));

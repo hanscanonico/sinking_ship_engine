@@ -1,8 +1,6 @@
-//! The match-played half of C#'s SinkEventsTests (from the Godot
-//! tests/unit/core/test_sink_events.gd): an authored sinking's scheduled events — lurches,
-//! collapses, failing railings and the plunge — as the bodies of a match meet them, none of
-//! them snapshot state (D5). The schedule's half (EventsArePureInSeedAndTick to
-//! AnAuthoredTickSPoseIsBuiltOnceAndShared) is sink_schedule.rs'.
+//! SinkEventsTests' match-played half (Godot tests/unit/core/test_sink_events.gd): an authored
+//! sinking's lurches, collapses, failing railings and plunge as a match's bodies meet them, none
+//! of them snapshot state. The schedule's half is sink_schedule.rs'.
 
 mod common;
 

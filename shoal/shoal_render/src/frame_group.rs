@@ -282,6 +282,7 @@ pub(crate) fn make_clear_group(
 impl Renderer {
     /// The frame's bind group made again over its buffers as they are now.
     pub(crate) fn remake_frame_bind_group(&mut self) {
+        self.remade.1 += 1;
         self.frame_bind_group = make(
             &self.ctx.device,
             &self.layouts.frame,

@@ -1,18 +1,6 @@
-//! Her lamps as Shoal lights (C3's ShipLamps, its client glue): a lamp under the deckhead of
-//! every room, lit as her pose has the room's cell lit, made each frame into a `LocalLight` in
-//! the world where her pose carries it, lighting what is inside her and nothing in the open
-//! air. An electrolier also throws a spot down onto its floor. Its globe's shadow is kept for
-//! the lamps nearest the eye (`casts_shadow`), redrawn as ShipLamps says.
-//!
-//! A lamp that hangs from her deckhead (`drawing::lamp_hang`: a globe on its cord, a
-//! chandelier) is drawn, and swung with her (`swinging`); its light is lit where the swing has
-//! its bulb and its downlight thrown the way it hangs, and its kept shadow is drawn again once
-//! its light has swung SWAY_REDRAW off where it was drawn from, SWAYED_A_FRAME of them a frame.
-//! The rest are lit where ShipLamps plans them, with no fitting drawn.
-//!
-//! At the end of a night's sinking her mains fail (`drawing::dusk::mains`, ADR 0042): every
-//! lamp gives that share of its light, and its glass glows as on her emergency power while they
-//! sag past MAINS_DIM, and goes dark once they are out (`mains_power`).
+//! Her lamps as Shoal lights (C3's ShipLamps): one under every room's deckhead, lighting inside her
+//! only, nearest the eye shadowed; those that hang are drawn and swung with her (`swinging`). At
+//! a night's end her mains fail (ADR 0042) and every lamp gives that share of its light.
 
 use crate::kit::{KitGpu, ModelKit, PieceKey};
 use crate::swinging::LampItem;
@@ -112,10 +100,9 @@ impl Lamps {
         self.lamps.show(pose, Some(seconds));
     }
 
-    /// Her lamps that hang to swing (`lamp_hang::pendants`, her chandeliers' places given)
-    /// and their items, drawn with the kit: a globe's gallery and opal, and its cord in brass; a
-    /// chandelier's pieces. What glows of each is its opal, lit as its lamp is. None casts a
-    /// shadow: each hangs about a light. On the render thread.
+    /// Her lamps that hang to swing (`lamp_hang::pendants`) and their items, drawn with the kit;
+    /// what glows of each is its opal, lit as its lamp is. None casts a shadow: each hangs about a
+    /// light. On the render thread.
     pub fn hanging(
         &self,
         r: &mut Renderer,
@@ -211,13 +198,9 @@ impl Lamps {
         (pendants, items)
     }
 
-    /// Her lamps this frame as lights in the world, `ship` her matrix as drawn, those near the
-    /// eye shadowed.
-    ///
-    /// `ship` is her matrix as a whole (which lamps the eye is near); `piece` the matrix of the
-    /// piece of her an x along her lies on, which each lamp is placed by once she parts; `hung`
-    /// where a hanging lamp's light is as it swings, in that piece's space, and its turn off
-    /// plumb to her deckhead (`Swinging::lamp`).
+    /// Her lamps this frame as lights in the world, those near the eye shadowed: `ship` her matrix
+    /// as a whole, `piece` that of the piece of her at an x along her (a lamp's once she parts),
+    /// `hung` a hanging lamp's light as it swings, in that piece's space (`Swinging::lamp`).
     pub fn lights(
         &mut self,
         ship: Mat4,

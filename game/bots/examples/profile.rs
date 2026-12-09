@@ -1,15 +1,9 @@
-//! Where a crowd's bots spend a tick (ADR 0015): each tick's two spreads (the seats' frames,
-//! then what they make of the snapshot) timed seat by seat on the game's pool, so that the
-//! wall time can be set beside the CPU the seats took and the slowest seat's share of it.
-//!
+//! Where a crowd's bots spend a tick (ADR 0015): each tick's two spreads (the seats' frames, then
+//! their looks at the snapshot) timed seat by seat, set against the CPU the seats took and its
+//! even split over the pool; then the heaviest ticks one by one.
 //! ```sh
 //! cargo run --release -p bots --example profile -- titanic 128 --seconds 60
 //! ```
-//!
-//! Prints, over the ticks after the warm-up: the tick's wall time, the frames' and the looks'
-//! wall times, the CPU the seats took in all, the slowest seat's time, and how far the wall
-//! time stands above an even split of the CPU over the pool (the fork-join's wait). Then the
-//! heaviest ticks one by one.
 
 use shoal_jobs::JobPool;
 use sim::spread::{SeatSlot, Spread};

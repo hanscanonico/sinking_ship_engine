@@ -129,7 +129,7 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
         return None;
     }
     let says = |what| room_kinds::says(&room.name, what);
-    let liner = layout.resource_name.contains("titanic");
+    let liner = crate::ship_looks::of(&layout.resource_name).liner;
     let below = room.floor_height < 0.0;
     match kind {
         RoomKind::Hold => Some(if says(Says::Fish) {

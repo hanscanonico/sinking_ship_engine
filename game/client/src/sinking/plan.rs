@@ -1,8 +1,6 @@
-//! What her sinking will draw, read once off her schedule (on the match thread, which alone
-//! asks it): each piece of her as her drawing cuts it (Unity's `DrawingWork.Drawn`), what of
-//! each is drawn apart from its body (`DrawnApart`), the decks that collapse and where they
-//! land (`StructureView`'s decks), her furnaces' fires and the iceberg she strikes. Plain data
-//! once made: the window thread reads it, never the schedule.
+//! What her sinking will draw, read once off her schedule on the match thread (which alone asks
+//! it): her pieces, what is drawn apart, the decks that collapse, her fires and the iceberg.
+//! Plain data once made: the window thread reads it, never the schedule.
 
 use drawing::deck_wreck;
 use drawing::drawn_apart::DrawnApart;
@@ -136,11 +134,9 @@ pub struct FunnelPlan {
     pub rest: f64,
 }
 
-/// What a piece's water, pours and pockets are drawn from (Unity's `MatchView` making
-/// `InnerWater`, `PourPlan` and `PocketPlan` per piece): its layout, its shell as drawn, and the
-/// openings water and air pass through — her whole ship every one, a piece those it keeps
-/// (`AirVents::kept`). And what its currents are made of (`Currents::of_piece`, ADR 0055): the
-/// rules, the openings besides its structure's (her damage's and what fails), gravity.
+/// What a piece's water, pours and pockets are drawn from: its layout, its shell as drawn, the
+/// openings water and air pass (`AirVents::kept` for a piece), and what its currents are made
+/// of (`Currents::of_piece`, ADR 0055).
 pub struct WaterOf {
     pub layout: Arc<ShipLayout>,
     pub shell: Arc<HullShape>,

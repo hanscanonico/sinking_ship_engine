@@ -1,9 +1,6 @@
-//! The air pockets a bot in the water knows of (§5b.3, Q22, D10): the cells it has seen holding
-//! trapped air over water — from its eye, nothing between — each with the spot where a swimmer
-//! floats in it, its head in the air; kept until it sees one gone. Seen, never foreseen: only
-//! the pose its view hands it. Nothing here rolls the bot's stream.
-//!
-//! Ported from the C# `Ai/BotPockets.cs`.
+//! The air pockets a bot in the water knows of: cells it has seen holding trapped air over water,
+//! each with the spot a swimmer floats in it, kept until it sees one gone. Seen, never foreseen;
+//! nothing here rolls the bot's stream.
 
 use crate::brawl_rules::BrawlRules;
 use crate::shared::Shared;
@@ -14,7 +11,8 @@ use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The air pockets a bot in the water knows of (§5b.3, Q22, D10): the cells it has seen holding trapped air over water — from its eye, nothing between — each with the spot where a swimmer floats in it, its head in the air; kept until it sees one gone. Seen, never foreseen: only the pose its view hands it. Nothing here rolls the bot's stream.
+/// The air pockets a bot has seen from its eye, nothing between, as the pose its view hands it
+/// shows them.
 pub struct BotPockets {
     surfaces: Shared<Surfaces>,
     rules: Arc<BrawlRules>,

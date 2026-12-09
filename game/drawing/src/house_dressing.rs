@@ -87,9 +87,6 @@ pub(crate) const BENCH_PITCH: f64 = 6.0;
 pub(crate) const BENCH_END: f64 = 1.2;
 pub const CLEAR_WAY: f64 = 0.9;
 
-/// The ships whose decks are a passenger's promenade, and have benches: her data's name.
-pub(crate) const BENCHED: [&str; 4] = ["titanic", "small_titanic", "steamer", "ferry"];
-
 /// Fire buckets on a casing's end face at least BUCKETS_FACE long: so far aside of its middle
 /// (its door's), and the rack's height (its half length is `wall_dresser::BUCKETS_HALF`).
 pub(crate) const BUCKETS_FACE: f64 = 5.0;
@@ -306,7 +303,7 @@ pub fn dressing(
 
     // Benches along her length, against a face with deck enough before it to pass them by;
     // clear of its doors and its door leaves, under its windows as they come.
-    let benched = BENCHED.contains(&layout.resource_name.as_str());
+    let benched = crate::ship_looks::of(&layout.resource_name).benches;
     if benched && face.along_x && length >= BENCH_FACE {
         let doors: Vec<(f64, f64)> = dressing
             .doors

@@ -1,11 +1,6 @@
-//! The C# `TitanicScale` (the Godot tests' fixture tests/fixtures/titanic_scale.gd). A layout
-//! at the Titanic's scale for the spatial index's bench and tests (SH18): 270 m by 28 m, nine
-//! decks 2.8 m apart, each cut into nine bays. Below the top deck every bay of a deck has a
-//! corridor down her middle between walls with a door into each room, rooms 5 m long either
-//! side, her hull's sides as walls, and a stair up out of the corridor's port half into a hole
-//! in the deck above; the top deck is open, railed along both sides and her ends, with four
-//! funnels. Built the same every time, here — never in the menu or the Fleet — and floated
-//! high and level: nothing of her is ever wet.
+//! A layout at the Titanic's scale for the spatial index's bench and tests: 270 m by 28 m, nine
+//! decks of nine bays, corridors, rooms, stairs and an open railed top deck with four funnels.
+//! Built the same every time, floated high and level: nothing of her is ever wet.
 
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;

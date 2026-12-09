@@ -1,7 +1,6 @@
-//! SinkStepperGoldenTests: SinkStepper, with SinkAir, SinkFailures, SinkOpenings, ShipPower and
-//! FunnelStays, held to what the Godot game's stepper does with the same hull and hit — the
-//! barge and the ships as Godot steps them to the last bit, every state chained into a digest;
-//! the ships as the sim loads them within LoadedShare while the same things give way in them.
+//! SinkStepper and what it steps with held to the Godot game's stepper on the same hull and hit:
+//! the barge and the ships to the last bit, each state chained into a digest; the ships as loaded
+//! within LoadedShare.
 
 use std::sync::Arc;
 

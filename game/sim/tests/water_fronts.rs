@@ -1,10 +1,6 @@
-//! WaterFrontsTests: a cell's first water runs out from where it comes in (#642,
-//! WaterFronts) — a gravity current whose front goes at dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3),
-//! beyond which its floor holds no water (WetAt false, WaterHeight its floor) until a front
-//! covers it.
-//!
-//! SameSeedSameFrontsAndARestoredMatchGoesOnTheSame is two tests here: the schedule's half,
-//! and the match it plays.
+//! WaterFrontsTests: a cell's first water runs out from where it comes in as a gravity current,
+//! its front at dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3); past the front its floor holds no water
+//! (WetAt false, WaterHeight its floor).
 
 mod common;
 

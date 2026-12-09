@@ -1,11 +1,6 @@
-//! TitanicStaticTests (from the Godot tests/unit/core/test_titanic_static.gd, test for test).
-//! The Titanic's flooding, standing still (SH34): her compartments opened to the sea, each
-//! flooded cell's water up to the sea's plane at whatever attitude she settles at, and she
-//! floated on them until her lift and her weight agree. The assertions are the 1912 inquiry's
-//! evidence and the research's numbers (§SH34), each at the draught its source took — the
-//! night's, as her data floats her, or the design's load waterline Wilding's flooding plans were
-//! drawn at; her watertight compartment is every cell between two of her bulkheads under their
-//! tops, her double bottom left intact. Her sisters are read as their structures alone.
+//! TitanicStaticTests (Godot tests/unit/core/test_titanic_static.gd): compartments flooded to the
+//! sea's plane and she floated on them, held to the 1912 inquiry at each source's draught. A
+//! compartment: every cell between two bulkheads under their tops, her double bottom kept.
 
 use crate::common::{flooding, sinking as data};
 use sim::sinking::hydrostatics::Sea;
@@ -317,11 +312,9 @@ fn any_three_of_the_first_four_float() {
 
 #[test]
 fn the_three_compartment_exceptions_founder() {
-    // She was built for two (BOT); at her design's load waterline some three adjacent
-    // compartments sink her. The inquiry names none but the forward four, which float at the
-    // night's waterline (above); the exception asserted is the one its evidence brackets — No. 3
-    // hold with boiler rooms 6 and 5, the two whose flooding "sealed the doom of the ship" (BOT)
-    // — and the rest are printed: the model's, not a source's.
+    // Built for two (BOT); at the design's load waterline some three adjacent compartments sink
+    // her. Asserted: No. 3 hold with boiler rooms 6 and 5, which "sealed the doom of the ship"
+    // (BOT); the rest are printed, the model's, not a source's.
     let mut titanic = titanic();
     titanic.at_load();
     let mut foundering = Vec::new();
@@ -385,13 +378,9 @@ fn trim_per_thousand_tons_forward_about_her_pivot() {
 
 #[test]
 fn the_nights_damage_is_the_inquirys() {
-    // BOT: damage "at about 10 feet above the level of the keel", from the forepeak to No. 5
-    // boiler room "at 2 feet from the watertight bulkhead between Nos. 5 and 6"; Wilding, 20422:
-    // the holes' aggregate area "somewhere about 12 square feet". Its total area — every hole the
-    // bake opens, the firemen's passage's with her shell's — is the calibration value (R32): as a
-    // discharge area (× 0.6) in the research's 0.5–1.1 m², at its foot so that she lasts the
-    // night as long as her data lets her (TitanicNightTests); about 9 square feet, the foot of
-    // the 9–15 that test holds her to.
+    // BOT: damage "at about 10 feet above the level of the keel", forepeak to No. 5 boiler room
+    // 2 ft from its bulkhead; Wilding: "somewhere about 12 square feet". The total area is the
+    // calibration value, about 9 ft², the foot of the 9–15 TitanicNightTests holds her to.
     let titanic = titanic();
     let structure = &titanic.structure;
     let hit = data::hit("titanic_night");
@@ -433,12 +422,9 @@ fn the_nights_damage_is_the_inquirys() {
 
 #[test]
 fn the_inquirys_counterfactual_bulkhead_to_c_deck_floats_her() {
-    // BOT, "Watertight subdivision": "with the bulkhead abaft No. 5 boiler room carried to C
-    // deck the ship would have remained afloat if the compartments certainly known to have been
-    // damaged had been flooded" (Scarrott, 518) — the night's six, at the night's draught.
-    // Bulkhead F raised to C deck, the six are one space under it: every cell between her bow
-    // and F under C deck, her double bottom kept. Without it (above) the first five already
-    // founder.
+    // BOT: with bulkhead F carried to C deck "the ship would have remained afloat" with the six
+    // compartments known damaged flooded (Scarrott, 518): every cell from her bow to F under C
+    // deck, double bottom kept. Without it (above) the first five already founder.
     let titanic = titanic();
     let bulkhead_f = &titanic.walls[5];
     let cells: Vec<FloodCell> = titanic
@@ -469,10 +455,8 @@ fn the_inquirys_counterfactual_bulkhead_to_c_deck_floats_her() {
 
 #[test]
 fn her_sisters_carry_their_bulkheads() {
-    // The Shipbuilder, 1914: Britannic's "sixteen transverse bulkheads, five of which extend to
-    // a height of over 40 feet above the deepest load-line", and "a complete inner skin" along
-    // her boiler and engine rooms; the Olympic altered "by the introduction of an inner skin".
-    // Test-only hulls, played by name as her variants, never in the fleet.
+    // The Shipbuilder, 1914: Britannic's bulkheads raised and her inner skin, the Olympic's added
+    // inner skin. Test-only hulls, played by name as her variants, never in the fleet.
     for sister in ["titanic_olympic_1913", "titanic_britannic"] {
         let structure = flooding::fixture_structure(sister);
         assert!(
