@@ -1,8 +1,6 @@
-//! C#'s FloatingCratesTests, test for test (from the Godot
-//! tests/unit/core/test_floating_crates.gd). Crates afloat (SH10): as she heels and trims her
-//! water runs to her low side and carries a floating crate there, whatever its height in her —
-//! into her railings and walls, or off an open edge into the sea — a shove or a push sends one
-//! farther than one standing, a body may stand on its lid, and all of it is in the snapshot (D5).
+//! Crates afloat: as she heels her water carries a floating crate to her low side, into her rails
+//! or over an open edge; a shove sends one farther, a body may stand on its lid, and all of it is
+//! in the snapshot.
 
 mod common;
 

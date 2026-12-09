@@ -1,19 +1,6 @@
-//! The pieces a room's floor falls into for a body (§7, #501, #505): a room is one zone of the
-//! walk graph only while a body could walk its floor from any of its ways — doorways and the
-//! ends of flights in it — to any other. Three flights side by side across a passage, a boiler
-//! block across a stokehold, an oil tank across a passage: each cuts its room in two, and a
-//! route through the room from one side to the other walks a bot into it for good. So a room's
-//! floor is read over BotFloorWay's squares, each one a body BotFloorWay.Snug of its radius
-//! round could stand on — the squares a bot's way round by the floor is found over — and the
-//! squares that touch, eight ways and never across a corner, are its pieces. Each piece one of
-//! its ways lands in is a zone of its own: the room's own index for the piece its first way
-//! lands in, one after the rooms (first zone on) for each other. A piece no way lands in is
-//! left the room's, as a body standing in it was before. A room read split over squares of Cell
-//! is read again over squares of Fine: a doorway's clear width has room for a body's middle
-//! that the coarse squares' middles can miss. Asked of Surfaces once, as the graph is built,
-//! before any crate or railing moves.
-//!
-//! Ported from the C# `Ai/WalkPieces.cs`.
+//! The pieces a room's floor falls into for a body: a room is one zone only while a body could
+//! walk its floor from any of its ways to any other (a boiler block across a stokehold cuts it in
+//! two). Asked of Surfaces once, as the graph is built, before any crate or railing moves.
 
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::ai::walk_graph;
@@ -52,7 +39,9 @@ impl Way {
     }
 }
 
-/// The pieces a room's floor falls into for a body (§7, #501, #505): a room is one zone of the walk graph only while a body could walk its floor from any of its ways — doorways and the ends of flights in it — to any other. Three flights side by side across a passage, a boiler block across a stokehold, an oil tank across a passage: each cuts its room in two, and a route through the room from one side to the other walks a bot into it for good. So a room's floor is read over BotFloorWay's squares, each one a body BotFloorWay.Snug of its radius round could stand on — the squares a bot's way round by the floor is found over — and the squares that touch, eight ways and never across a corner, are its pieces. Each piece one of its ways lands in is a zone of its own: the room's own index for the piece its first way lands in, one after the rooms (first zone on) for each other. A piece no way lands in is left the room's, as a body standing in it was before. A room read split over squares of Cell is read again over squares of Fine: a doorway's clear width has room for a body's middle that the coarse squares' middles can miss. Asked of Surfaces once, as the graph is built, before any crate or railing moves.
+/// Each room's pieces: BotFloorWay's squares a snug body stands on, touching eight ways, never
+/// across a corner. The piece its first way lands in keeps the room's index; each other piece a
+/// way lands in is a zone after the rooms. Split over Cell, a room is read again over Fine.
 pub struct WalkPieces {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -185,7 +174,9 @@ impl WalkPieces {
         }
     }
 
-    /// The zone of the piece of a room a body walking in from a point (x/z), on its edge, the way inward first stands in (WalkedIn), else is pushed aside onto (WalkedBeside) — by the solid under a stair's head beside the walk through the Titanic's T.R.S.'s doorway aft on D deck: the room's own where it is not split; -1 where it is and the body comes to stand in none.
+    /// The zone of the piece a body walking in from a point on a room's edge first stands in
+    /// (WalkedIn), else is pushed aside onto (WalkedBeside): the room's own where it is not split;
+    /// -1 where it is and the body stands in none.
     pub fn zone_in(&self, room: i32, from: Vec2, inward: Vec2) -> i32 {
         let Some(grid) = self.grid_of.get(&room) else {
             return room;
@@ -199,7 +190,9 @@ impl WalkPieces {
         }
     }
 
-    /// Puts back into its room's own zone each piece of a split room that no route from start (her main deck's zone) reaches along the portals (of zoneCount zones): a sealed pocket, held as part of its room as it was before the room was read in pieces — with a piece a route does reach, where the room's own is one no route reaches. A pocket a body cannot walk out of is the layout's to open (NoSealedRoom), and until it is, a route through the room to it is the one it had. Each portal and ramp end at a piece put back is moved to the room's own zone, and the piece's zone is left with none. True when any piece was.
+    /// Puts back into its room's own zone each piece of a split room that no route from start
+    /// reaches, moving its portals' and ramps' ends there: a sealed pocket is the layout's to open
+    /// (NoSealedRoom). True when any piece was put back.
     pub fn glue(
         &mut self,
         portals: &mut [walk_graph::Portal],
@@ -295,7 +288,9 @@ impl WalkPieces {
         reached
     }
 
-    /// The pieces of a room over squares side across: the grid laid on the room's area, square for square on BotFloorWay's grid — from world multiples of the side — and per square its piece, or -1 where no body stands. A piece no square of which is on the room's floor, all of it on a stair, is none: a body standing on a stair is in the zone of the stair's end it is nearer (WalkGraph.ZoneAt), never in the room's (#561).
+    /// The pieces of a room over squares of a side, on BotFloorWay's grid: per square its piece,
+    /// -1 where no body stands. A piece wholly on a stair is none: a body on a stair is in the zone
+    /// of the end it is nearer (WalkGraph.ZoneAt).
     fn read(&self, room: i32, side: f64) -> Grid {
         let data = &self.layout.rooms[room as usize];
         let area = data.area;
@@ -389,7 +384,9 @@ impl WalkPieces {
         landed
     }
 
-    /// The piece of a grid a body walking in from a point the way inward first stands in, read every half a square along its middle as far as a body's width in; -1 where it stands in none. Not the nearest piece to a point a body's width in, which can lie past a wall (#561: in the Titanic's grand staircase on C deck a partition stands 0.72 m in from its doorway aft, and a body's width in is past it).
+    /// The piece a body walking in from a point first stands in, read every half square along its
+    /// middle up to a body's width in; -1 for none. Not the nearest piece a body's width in, which
+    /// can lie past a wall (Titanic's grand staircase, C deck: a partition 0.72 m in from a door).
     fn walked_in(&self, grid: &Grid, from: Vec2, inward: Vec2) -> i32 {
         let side = grid.side;
         let step = side * 0.5;
@@ -411,7 +408,9 @@ impl WalkPieces {
         -1
     }
 
-    /// The piece of a grid of the nearest square within a body's radius of a walk in from a point the way inward, read every half a square along it as far as a body's width in, nearest the doorway first: a body walking in there, standing on no square, is pushed aside onto it. -1 where there is none. A square a body stands on stands a body's radius clear of every wall, so none this near the walk is past one.
+    /// The piece of the nearest square within a body's radius of a walk in from a point, nearest
+    /// the doorway first, up to a body's width in: where a body on no square is pushed. -1 for
+    /// none. Every square stands a radius clear of walls, so none this near is past one.
     fn walked_beside(&self, grid: &Grid, from: Vec2, inward: Vec2) -> i32 {
         let step = grid.side * 0.5;
         let mut along = step * 0.5;
@@ -530,7 +529,9 @@ impl WalkPieces {
         stands
     }
 
-    /// What a body with its feet at a point would stand on: OnFloor on a floor within a step of its height, OnStair on a stair's end there, which a body walks across; 0 where it stands on neither, or something holds it back (BotFloorWay.Stands): every obstacle and every railing the sim holds it by — on a stair, the floor's railings along its sides by its head (Surfaces.RailContacts, #552, #561).
+    /// What a body with its feet at a point would stand on: OnFloor within a step of its height,
+    /// OnStair on a stair's end; 0 on neither or where held back (BotFloorWay.Stands), on a stair
+    /// by the floor's railings along its sides by its head too (Surfaces.RailContacts).
     fn stands(&self, surfaces: &Surfaces, point: Vec3) -> i32 {
         let rules = &self.rules;
         let surface = surfaces.under(point, rules.step_height, Surfaces::NONE);

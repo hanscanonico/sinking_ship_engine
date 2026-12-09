@@ -1,10 +1,9 @@
-//! ShoveResolver held to what the Godot game answers (the C# `ShoveResolverGoldenTests`, its
-//! `ShoveResolverGoldens` printed by tools/godot_goldens/shove_resolver.gd): crowds of bodies
-//! on each ship, each seat's shove bent by Autoaim and all of them resolved at once. Who hits
-//! whom is asserted the same; a bent facing, which Godot works in 32-bit vectors, to Near.
-//!
-//! `tests/golden/shove_resolver.txt` is the C# file's lines, made by script, never by hand:
-//! `sed -n 's/^ *"\(.*\)",$/\1/p' ShoveResolverGoldens.cs > shove_resolver.txt`.
+//! ShoveResolver held to the Godot game's: crowds on each ship, shoves bent by Autoaim and
+//! resolved at once; who hits whom the same, a bent facing to Near. Its file
+//! `tests/golden/shove_resolver.txt` is C#'s `ShoveResolverGoldens` lines, by script, not hand:
+//! ```sh
+//! sed -n 's/^ *"\(.*\)",$/\1/p' ShoveResolverGoldens.cs > shove_resolver.txt
+//! ```
 
 mod common;
 

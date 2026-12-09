@@ -1,7 +1,5 @@
-//! BotSwimTests.cs: BotSwimTests (where a bot in the sea swims, BotSwim), BotReplansTests (a bot counts its fresh searches) and BotTrappedTests
-//! (a bot trapped below deck wades out), from the Godot tests/unit/ai/test_bot_swim.gd,
-//! test_bot_replans.gd and test_bot_trapped.gd. BotSearchTests (the last bot goes looking, #737)
-//! went with the battle royale (ADR 0056).
+//! Where a bot in the sea swims (BotSwim), how it counts its fresh searches, and how one trapped
+//! below deck wades out.
 
 mod common;
 
@@ -18,10 +16,9 @@ use sim::{MatchSim, Ticks, Vec3};
 
 const SEED: i64 = 1701;
 
-/// Settled by the head, the lower deck under the sea and the main deck still dry: a bot shoved
-/// down the aft stair into the flooded corridor swims back to the stair it came down and up it,
-/// before the cold takes it. No climb out stands within a swim of where it is, so the way out is
-/// the walk graph's.
+/// Settled by the head, the lower deck under the sea: a bot shoved down the aft stair into the
+/// flooded corridor swims back up it before the cold takes it, by the walk graph's way, no climb
+/// out being within a swim.
 #[test]
 fn a_swimmer_in_a_flooded_corridor_swims_out_up_the_stair() {
     let layout = deck::layout("steamer");
@@ -59,11 +56,9 @@ fn a_swimmer_in_a_flooded_corridor_swims_out_up_the_stair() {
     assert!(dry, "it stood on the main deck: at {:?}", duel.seat().pos);
 }
 
-/// The sea 2.4 m over her main deck, the deckhouse's rooms flooded over their door lintels, each
-/// holding the air between them and its ceiling (SH29): a bot afloat in the saloon's pocket, with
-/// nothing to climb onto there, waits until its meter is down to what the swim out to the boat
-/// deck costs, then ducks out under the door's lintel and climbs onto dry footing before the cold
-/// takes it (§5b.3, Q22).
+/// The sea 2.4 m over her main deck, the deckhouse's rooms flooded to their pockets: a bot afloat
+/// in the saloon waits until its meter is down to what the swim to the boat deck costs, then
+/// ducks out under the lintel and climbs onto dry footing.
 #[test]
 fn bot_waits_in_a_pocket_then_swims_on() {
     let layout = deck::layout("steamer");
@@ -157,10 +152,9 @@ fn a_bot_put_off_its_route_searches_a_fresh_one() {
     );
 }
 
-/// Settled a metre, trimmed two degrees bow up: the engine room's floor is a hand under the sea,
-/// its doorways and stair foot with it, while the forward hold's middle and the stair out of it
-/// stand dry. A bot in the narrow strip of the engine room by the hold's bulkhead wades through the
-/// doorway into the hold and climbs on out of it to the main deck (seed 21's seat 7).
+/// Settled a metre and trimmed bow up, the engine room's floor a hand under the sea: a bot by the
+/// hold's bulkhead wades through into the dry hold and climbs out to the main deck (seed 21's
+/// seat 7).
 #[test]
 fn a_bot_trapped_below_deck_wades_out() {
     let layout = deck::layout("steamer");

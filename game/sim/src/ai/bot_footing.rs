@@ -1,10 +1,6 @@
-//! What a walk from where a bot stands would meet, for one bot's edge margin: the water, an
-//! open edge, the trench between two decks, a wall or a stair's solid side; what the deck round
-//! a seat would do with a shove; and whether the deck pulls the bot, by its seat's own rules.
-//! Every answer is asked of Surfaces (D6, D13) under the pose handed in; nothing here remembers
-//! a tick.
-//!
-//! Ported from the C# `Ai/BotFooting.cs`.
+//! What a walk from where a bot stands would meet, for its edge margin: water, an open edge, the
+//! trench between two decks, a wall or a stair's side; what a shove would do; whether the deck
+//! pulls the bot. Asked of Surfaces under the pose handed in; nothing here remembers a tick.
 
 use crate::ai::bot_view::BotView;
 use crate::ai::walk_graph::WalkGraph;
@@ -19,7 +15,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// What a walk from where a bot stands would meet, for one bot's edge margin: the water, an open edge, the trench between two decks, a wall or a stair's solid side; what the deck round a seat would do with a shove; and whether the deck pulls the bot, by its seat's own rules. Every answer is asked of Surfaces (D6, D13) under the pose handed in; nothing here remembers a tick.
+/// One bot's edge margin and footing questions, by its seat's own rules.
 pub struct BotFooting {
     /// How far from water and open edges the bot keeps, in metres: its profile's edge margin, or less once few dry decks are left to share.
     pub margin: f64,
@@ -100,7 +96,9 @@ impl BotFooting {
         (speed + (0.5 * self.rules.idle_slide(pose.slope_deg()) * self.lag_s)) * self.lag_s
     }
 
-    /// Whether the deck under a pose, tilted past the bot's grip angle, would carry it, going at a velocity, toward water or an open edge within its margin and its SlideReach (#341). Stood idle up the slope from there, the deck would bring it into its margin too fast to stop before its lag let it see where it was: at 40° a bot with Sure footing went over the edge that way. Asked at the margin too: on a narrow deck the farther probes find its high edge as well, which would balance the low one out.
+    /// Whether the deck, tilted past the bot's grip angle, would carry it at a velocity into its
+    /// margin toward water or an edge within SlideReach, too fast to stop within its lag (at 40° a
+    /// Sure bot went over). Asked at the margin: further out a narrow deck's high edge balances it.
     pub fn slipping(
         &self,
         my_pos: Vec3,
@@ -187,8 +185,9 @@ impl BotFooting {
             .collect()
     }
 
-    /// Whether the probe at the margin from a point along a direction — beyond past it — is wet or past an open edge: walking there would drop off it, even onto a surface within a step of its feet beyond — a trench is an edge. One past a railing of the surface is safe; one through a gap is not, unless the mark is lined up for a shove through it — nor one into the sea, when the mark is climbing out of it there. On a stair whose way on is stairAhead, an open edge ahead of it is the stair's far end and its sides, and is no danger. Unless heedDrops, only a wet one is; unless HeedWater, only one past an edge.
-    /// C# defaults: beyond = 0.0.
+    /// Whether the margin probe from a point along a direction, plus beyond, is wet (heeding
+    /// water) or past an open edge (heed_drops), even a step down: a trench is an edge. Safe past
+    /// a railing, through a gap lined up for a shove, into sea the mark leaves, off stair_ahead.
     pub fn danger_toward(
         &self,
         my_pos: Vec3,
@@ -214,7 +213,9 @@ impl BotFooting {
             && !self.lined_up(my_pos, probe, mark)
     }
 
-    /// Whether any probe at a reach round a point is wet or past an edge, railed or not, even onto a deck beyond — a trench is an edge: the look further out that says whether the margin's probes are worth making until the next think. A railing counts — a step along it may bring a gap in it into the margin.
+    /// Whether any probe at a reach round a point is wet or past an edge, railed or not (a step
+    /// along a railing may bring a gap into the margin): whether the margin's probes are worth
+    /// making until the next think.
     pub fn danger_within(&self, my_pos: Vec3, pose: &Arc<ShipPose>, reach: f64) -> bool {
         let surfaces = self.surfaces.borrow();
         (0..Self::PROBES).map(Self::probe).any(|direction| {
@@ -234,7 +235,9 @@ impl BotFooting {
         })
     }
 
-    /// How far a walk from a point on a surface along a direction goes before it meets the water or a drop within a reach — a body's width at a time — or INF when it meets neither, or a wall stands before it, or, unless throughRailings, a railing of a surface it walked on does: a deck in pieces railed along its outer one's edge stops a walk from an inner one.
+    /// How far a walk from a point on a surface along a direction goes, a body's width at a time,
+    /// before water or a drop within a reach; INF for neither, a wall first, or (unless
+    /// through_railings) a railing first: a deck railed along its outer piece stops an inner walk.
     pub fn edge_toward(
         &self,
         from: Vec3,

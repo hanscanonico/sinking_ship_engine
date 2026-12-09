@@ -58,25 +58,10 @@ pub const LEG_MADE: f32 = 0.16;
 pub(crate) const DROP: f32 = 0.16;
 pub(crate) const BOARD: f32 = 0.045;
 
-/// The words in a room's name that lay its tables with a cloth: where passengers dine or sit.
-/// Every other table is a bare board.
-pub(crate) const LAID_WORDS: [&str; 10] = [
-    "saloon",
-    "lounge",
-    "dining",
-    "café",
-    "cafe",
-    "restaurant",
-    "sitting room",
-    "stateroom",
-    "smoking",
-    "reading",
-];
-
-/// Whether a room's tables are laid with a cloth (LAID_WORDS) rather than bare boards.
+/// Whether a room's tables are laid with a cloth (`Says::Laid`: where passengers dine or sit)
+/// rather than bare boards.
 pub fn laid(room: &ShipRoom) -> bool {
-    let named = room.name.to_lowercase();
-    LAID_WORDS.iter().any(|word| named.contains(word))
+    crate::room_kinds::says(&room.name, crate::room_kinds::Says::Laid)
 }
 
 /// A table's legs: how far in from its cloth's corners, how thick, and how far apart along a

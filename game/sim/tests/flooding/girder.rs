@@ -1,8 +1,6 @@
-//! GirderTests (from the Godot tests/unit/core/test_girder.gd), §5b.4 layer 1: her hull as a
-//! girder (HullGirder) against the textbook's closed forms — a load in the middle of a girder
-//! held up evenly bends it by PL/8 there; a load at one end, held up by a lift that grows toward
-//! it as a trimmed box's does, bends it by 4PL/27 a third of the way along from it (Rawson &
-//! Tupper); and what no lift meets is taken off along her, so her ends carry none.
+//! Her hull as a girder (HullGirder) against the textbook: a central load on an even support
+//! bends it by PL/8, an end load on a trimmed box's lift by 4PL/27 a third along (Rawson &
+//! Tupper), and her ends carry no unmet load.
 
 use std::sync::Arc;
 

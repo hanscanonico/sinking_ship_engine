@@ -1,7 +1,5 @@
-//! A bot's difficulty (D10) — this and nothing else: §7's knobs, the weights its intents are
-//! scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
-//!
-//! Ported from the C# `Ai/BotProfile.cs`.
+//! A bot's difficulty and nothing else: its knobs, the weights its intents are scored by, and what
+//! it perceives. The numbers live in Data/bots/*.json, one file per tier.
 
 use crate::bonus_kind::BonusKind;
 use crate::data::bot_loaders::BotLoaders;
@@ -31,7 +29,7 @@ macro_rules! knob_fields {
     };
 }
 
-/// A bot's difficulty (D10) — this and nothing else: §7's knobs, the weights its intents are scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
+/// A bot's difficulty — this and nothing else: its knobs, the weights its intents are scored by, and what it perceives. The numbers live in Data/bots/*.json, one file per tier.
 #[derive(Clone, Debug)]
 pub struct BotProfile {
     /// Where the tier stands among the others, easiest first: the order the menu lists them in.
@@ -62,10 +60,12 @@ pub struct BotProfile {
     /// Late in the sinking a bot presses. Times the share of her deck area under water: how much more the hunt and the line-up score, and the share of its edge margin it gives up — the last perches are fought for at their edges, not shared.
     pub late_hunt_gain: f64,
     pub late_margin_share: f64,
-    /// While the ship is level a bot spars: it charges nobody, holds a shove that would send a seat at the water, an open drop or a railing it could go over within SparMargin(), and lines up none at a drop nearer than that — a shove costs position, not a life. The margin shrinks as her deck area goes under and is gone once SparUntil of it is: the sinking makes the fight a fight to the death.
+    /// While the ship is level a bot spars: no charge, no shove or line-up sending a seat at water,
+    /// an open drop or a railing within SparMargin(). The margin fades as her deck area goes under
+    /// and is gone at spar_until of it.
     pub spar_margin_m: f64,
     pub spar_until: f64,
-    /// Sparring, a bot that has held its shove at one seat this many seconds running — a shove that would send it at a railing, say, backed into a corner — lets that seat be for SparReleaseS and goes at another (#776): it neither stands over it nor lets it go.
+    /// Sparring, a bot that has held its shove at one seat this many seconds running — a shove that would send it at a railing, say, backed into a corner — lets that seat be for SparReleaseS and goes at another: it neither stands over it nor lets it go.
     pub spar_patience_s: f64,
     pub spar_release_s: f64,
     /// How much a bot would rather go at whoever stands highest than at whoever stands nearest, 0…1.
@@ -88,10 +88,14 @@ pub struct BotProfile {
     pub mistake_rate: f64,
     pub mistake_seconds: f64,
     pub heedless_lapses: f64,
-    /// The climb intent's weight: once the floor it stands on — its room's lowest corner, or the open deck where it stands — is less than this many metres above the sea, or, once RefugeFrom of the ship is under water, a portal on its way to its refuge lower than its feet is less than RefugeMarginM, the bot makes for its refuge.
+    /// It climbs out for its refuge once its floor is under this many metres above the sea, or,
+    /// past refuge_from, once a portal on its way there lower than its feet is under
+    /// refuge_margin_m.
     pub climb_margin_m: f64,
     pub refuge_margin_m: f64,
-    /// A bot's refuge, where it climbs out and flees to: the highest ground it can reach — once the share RefugeFrom of her deck area is under water, the highest less RefugeRiseS seconds of how fast it has seen the water under each come up over its last RefugeWindowS (BotRefuge); a refuge once made for is kept through a lurch, and else unless another would stand RefugeKeepM higher: a heel swinging across by a little does not swap it.
+    /// Its refuge is the highest ground it can reach; past refuge_from, marked down refuge_rise_s
+    /// seconds of the water's rise seen over refuge_window_s. Kept through a lurch, and else unless
+    /// another stands refuge_keep_m higher, so a small heel swinging across does not swap it.
     pub refuge_window_s: f64,
     pub refuge_rise_s: f64,
     pub refuge_keep_m: f64,
@@ -104,14 +108,18 @@ pub struct BotProfile {
     pub guard_range_m: f64,
     /// Told of a lurch, a bot within this many metres of the side it will put down, or of an unrailed drop that way, walks away from it; any farther, it stays.
     pub ride_margin_m: f64,
-    /// Whether a bot steps out of the path of a crate it sees sliding at it (SH10): the easy tier is caught by the cargo.
+    /// Whether a bot steps out of the path of a crate it sees sliding at it: the easy tier is caught by the cargo.
     pub dodges_cargo: bool,
-    /// Once this share of her deck area is under water, a bot with its hands empty goes for the nearest lifebuoy it can walk to within BuoyRangeM (#273), scored BuoyWeight by that share against its other intents: the easy tier only when it is late; and one that steals charges a seat holding one, so as to take it as it falls.
+    /// Once buoy_from of her deck area is under, a bot with empty hands goes for the nearest
+    /// lifebuoy within buoy_range_m, scored buoy_weight by that share; one that steals charges a
+    /// seat holding one.
     pub buoy_from: f64,
     pub buoy_weight: f64,
     pub buoy_range_m: f64,
     pub steals: bool,
-    /// A bot goes below decks for a bonus aboard (#307) worth more to it than its own bonus, a walk of BonusRangeM or less away, scored BonusWeight times how much more it is worth — less, by up to BonusWalkShare of that, the farther it lies within that range — against its other intents, while the floor the bonus lies on, the floor of every room on its way and both ends of every portal there stand BonusMarginM or more above the water: the easy tier only near and well clear of it, the hard one deeper, later and farther. A bot climbs out of any floor nearer the sea than ClimbMarginM, so its bonus margin is never less (Problems). What a bonus of each kind is worth to it is BonusWorth's; a kind the table leaves out is worth nothing to it, and it never goes for one. BonusRangeM is its range on a hull BonusRangeHullM long or shorter; on a longer one it grows with her length (BonusRange).
+    /// A bonus worth more than its own, in range, scores bonus_weight times the gain, less up to
+    /// bonus_walk_share the farther it lies, while its floor and way stand bonus_margin_m above the
+    /// water (never below climb_margin_m). Kinds bonus_worth leaves out are never gone for.
     pub bonus_weight: f64,
     pub bonus_range_m: f64,
     pub bonus_range_hull_m: f64,
@@ -121,7 +129,9 @@ pub struct BotProfile {
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
     /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
     pub hysteresis: f64,
-    /// A bot sees a body only where no wall, deck or hull stands between their eyes, and hears one within HearingM through anything; it remembers where it last saw or heard one for MemorySeconds. Where either stands in a cell nothing lights (SH31), it sees no farther than DarkSightM, so the dark is as fair to it as to a player.
+    /// It sees a body with no wall, deck or hull between their eyes, hears one within hearing_m
+    /// through anything, and remembers it memory_seconds; in an unlit cell it sees no farther than
+    /// dark_sight_m.
     pub eye_height_m: f64,
     pub hearing_m: f64,
     pub memory_seconds: f64,
@@ -298,12 +308,16 @@ impl BotProfile {
         Arc::new(big)
     }
 
-    /// Its bonus range on a hull so many metres long (ShipStructure.Length): BonusRangeM on one no longer than BonusRangeHullM — the steamer's, which the ranges were weighed on — and in proportion to her length on a longer one, so that a bot on the Titanic goes as far through her, for her size, as one on the steamer does (#340).
+    /// Its bonus range on a hull so many metres long: bonus_range_m up to bonus_range_hull_m (the
+    /// steamer's, where the ranges were weighed), in proportion beyond, so a bot on the Titanic
+    /// goes as far through her, for her size.
     pub fn bonus_range(&self, hull_length: f64) -> f64 {
         self.bonus_range_m * SimMath::max(1.0, hull_length / self.bonus_range_hull_m)
     }
 
-    /// What a bonus of a kind is worth to the tier, nothing for one its table leaves out. The Godot game keeps each file's resource once, so the kind a match's bonus rules name is the very one the profile's table does; here each file read is a kind of its own, and one read from the same file (BonusKind.ResourcePath) is that kind too.
+    /// What a bonus of a kind is worth to the tier, 0 for one its table leaves out. A kind read
+    /// from the same file (BonusKind.ResourcePath) is the same kind, as the Godot game keeps a file
+    /// once.
     pub fn worth_of(&self, kind: &Arc<BonusKind>) -> f64 {
         for (worth, value) in &self.bonus_worth {
             if Arc::ptr_eq(worth, kind) {

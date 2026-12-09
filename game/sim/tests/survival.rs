@@ -1,9 +1,6 @@
-//! SurvivalTests, from the Godot tests/unit/core/test_survival.gd. Survival (#60), the goal every
-//! match plays for since the battle royale went (ADR 0056): everyone tries to stay in as long as
-//! possible while she sinks, so a lone seat left plays on until her sinking is over — end_tick()
-//! — or until it goes out; the places are still the order seats go out in. The data hash is the
-//! sim's own (MatchConfig::data_hash): the text it hashes is not the Godot walk's, so the hashes
-//! pinned here are the sim's, taken again whenever the default match's data moves.
+//! SurvivalTests (Godot tests/unit/core/test_survival.gd), every match's goal (ADR 0056): a lone
+//! seat left plays on until her sinking is over or it goes out; places are the order seats go out
+//! in. The data hashes pinned are the sim's own, taken again when the default data moves.
 
 mod common;
 

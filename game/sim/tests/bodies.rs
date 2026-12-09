@@ -1,8 +1,6 @@
-//! BodiesTests, from the Godot tests/unit/core/test_bodies.gd: bodies push bodies (§6): their
-//! circles separate, and a body that runs into another hands over part of its speed — the two part
-//! along the line between them as bodies of one mass do, with body_restitution of the speed they
-//! closed at — and a staggered body running into one still on its feet at body_impact_speed or more
-//! bowls it over: staggered as by a shove, and credited to whatever sent the first.
+//! Bodies push bodies: their circles separate, a body running into another hands over part of its
+//! speed (body_restitution), and a staggered body at body_impact_speed or more bowls over one on
+//! its feet, credited to whatever sent the first (Godot's test_bodies.gd).
 
 mod common;
 

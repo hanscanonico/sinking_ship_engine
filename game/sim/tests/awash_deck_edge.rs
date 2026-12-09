@@ -1,10 +1,5 @@
-//! C#'s AwashDeckEdgeTests, test for test (from the Godot
-//! tests/unit/core/test_awash_deck_edge.gd). A deck the sea stands over deep enough to swim in
-//! is a floor to a swimmer coming in over its edge from the open sea: it floats over the edge
-//! and onto the deck. The water still rising under it — as it does all through a sinking — it
-//! was put its own height under that deck instead, the deck it had just come onto read as the
-//! ceiling over its head, and swam on under the deck: through her side, where the deck's edge
-//! is all that stands between the sea and the space under it.
+//! A deck awash is a floor to a swimmer coming in over its edge from the sea: it floats onto the
+//! deck and never under it, though the water keeps rising (Godot's test_awash_deck_edge.gd).
 
 mod common;
 
@@ -82,10 +77,9 @@ fn tug_sim() -> (ShipLayout, MatchSim) {
     (tug, sim)
 }
 
-/// Steps a sim 3 s with seat 0 pressing a way, a swimmer come to the edge at EDGE_Z of a deck
-/// at height 0 from the sea to starboard of it: at every tick it is in the sea beside the deck
-/// or on the deck, never under it; and it ends on the deck, its whole circle past the edge.
-/// `place` names the case.
+/// Steps a sim 3 s, seat 0 pressing `press`, a swimmer at the edge of a deck at height 0: each tick
+/// it is in the sea beside the deck or on it, never under it, and it ends on the deck. `place`
+/// names the case.
 fn boards(sim: &mut MatchSim, press: Vec2, place: &str) {
     let rules = matches::rules();
     sim.state.seats[0].cold = 100.0;
@@ -136,10 +130,9 @@ fn a_swimmer_steering_into_an_awash_deck_s_edge_comes_onto_the_deck() {
     }
 }
 
-/// The tug as she is 57 s into seed 3's fast sinking, level: the sea 0.6 m over her towing
-/// deck and rising, the deck's own cell full to it, a swimmer alongside at her starboard ladder
-/// pressing in. Nothing of hers stands between the sea and the space under that deck's edge:
-/// put under the deck, it swam in to her engine room's wall and was held there.
+/// The tug 57 s into seed 3's fast sinking, level: the sea 0.6 m over her towing deck and rising,
+/// a swimmer at her starboard ladder pressing in. Nothing of hers stands between the sea and the
+/// space under that deck's edge.
 #[test]
 fn a_swimmer_at_the_tug_s_awash_towing_deck_comes_aboard() {
     let rules = matches::rules();

@@ -1,10 +1,6 @@
-//! C#'s BonusSeaTests, test for test (from the Godot tests/unit/core/test_bonus_sea.gd). The sea
-//! decides (#307, #311). A bonus aboard is lost when water stands at its spot, when she turns
-//! past the floor it lies on, or when the piece of her it lies in is gone: gone from the
-//! snapshot, the sim saying so and the transcript telling it. A planned bonus comes only to an
-//! open spot — none lying there, and no water standing anywhere on its room's floor as the water
-//! stands now, never as the timeline has it next (D10) — so nothing brings a lost one back.
-//! BelowDecks' holds flood as sims::flooding sinks her.
+//! The sea decides: a bonus aboard is lost when water stands at its spot, when she turns past its
+//! floor, or when its piece of her is gone; a planned bonus comes only to an open spot, read from
+//! the water as it stands now. BelowDecks' holds flood as sims::flooding sinks her.
 
 mod common;
 
@@ -109,11 +105,9 @@ fn trimmed() -> SinkScenario {
     )
 }
 
-/// The weak hull's match on her pinned breaks_in_two seed, which parts her in two
-/// (test_breaking), played with rules and two bonus spots alone: ASTRIDE's, then one of the
-/// test's own on her main deck on the cut she parts at, clear of the sea as she parts; and the
-/// first tick it stands in two pieces of her. The C# bakes her once for the suite and changes
-/// its rules; each config here bakes her anew.
+/// The weak hull's match on her pinned breaks_in_two seed, with `rules` and two bonus spots alone:
+/// ASTRIDE's, and one on her main deck on the cut she parts at; and the first tick she stands in
+/// two pieces.
 fn broken(rules: BonusRules) -> (Arc<MatchConfig>, i32) {
     let mut config = sinking::breaking(2, Some(Arc::new(rules)));
     let schedule = config.schedule();
@@ -356,11 +350,9 @@ fn a_bonus_is_lost_where_she_parts_under_it() {
     );
 }
 
-/// Once she has parted, a spot on a piece of her opens by the part of its room on that piece,
-/// in that piece's water — the rest went with another piece of her. On the weak hull, her
-/// middle port cabin, astride the cut, has its floor read wet whole under its fore piece's
-/// pose, yet dry on that piece, with no water at its spot: a Double life planned then comes to
-/// it — the spot on the cut, between her pieces, never open.
+/// Once she has parted, a spot opens by its room's part on its own piece, in that piece's water: a
+/// Double life planned then comes to her middle port cabin, astride the cut, whose floor reads wet
+/// whole yet dry on its piece; never to the spot on the cut itself.
 #[test]
 fn a_room_astride_her_parting_opens_by_its_part_on_the_spot_s_piece() {
     let (config, parted) = broken(bonus_rules(600.0, 45.0));
@@ -396,10 +388,9 @@ fn a_room_astride_her_parting_opens_by_its_part_on_the_spot_s_piece() {
     assert_eq!(came[0].spot, 0, "to the cabin's spot");
 }
 
-/// A spot is open only while no water stands anywhere on its room's floor: the sea over the
-/// first hold's after end, every bonus planned comes to the second hold's spot, whatever its
-/// pick — on an even keel the picks land on both. A bonus lying at the first hold's spot stays,
-/// the water short of it.
+/// A spot is open only while no water stands anywhere on its room's floor: with the sea over the
+/// first hold's after end, every bonus planned comes to the second hold's spot. One already lying
+/// at the first hold's spot stays, the water short of it.
 #[test]
 fn a_spot_opens_only_while_its_room_s_floor_is_dry() {
     let mut sim = sims::bonus_sim(Some(bonus_rules(600.0, 45.0)), 1, None, Some(trimmed()));

@@ -1,7 +1,5 @@
-//! BreathTests, from the Godot tests/unit/core/test_breath.gd, test for test. The breath (#861): a
-//! swimmer's runs out with its head under the water — held down by a deck with no air under it,
-//! or dunked on the way in — and comes back with its head in the air; the cold is the water's on
-//! its body, whatever its head is in. A seat whose breath runs out drowns.
+//! The breath: a swimmer's runs out with its head under water and comes back in the air; the cold
+//! is the water's on its body. A seat whose breath runs out drowns.
 
 mod common;
 

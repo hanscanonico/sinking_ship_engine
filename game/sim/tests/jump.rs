@@ -218,11 +218,9 @@ fn a_jump_does_not_clear_a_railing() {
 fn a_jump_reaches_the_hatch_top() {
     let rules = rules();
 
-    // The steamer's hatch is 0.8 m high, x 4…8 on the main deck: a walk is stopped at its side,
-    // and so is a jump taken a stride short of it — in the air a body steps onto nothing, so the
-    // side holds it off until its feet clear it (#472) — but one taken from further back clears
-    // the side and lands on top — a hatch as high on the flat deck, as a run-up aft of the
-    // steamer's passes under her boat deck.
+    // The steamer's hatch (0.8 m high, x 4…8): a walk stops at its side, and so does a jump a
+    // stride short of it, the side holding the body off till its feet clear it; one from further
+    // back lands on top (on the flat deck: a run-up aft of hers passes under her boat deck).
     let mut walked = steamer_sim(1);
     sims::place(&mut walked, 0, Vec3::new(2.0, 0.0, 0.0), 0.0);
     sims::step_frame(&mut walked, frame(0, Vec2::RIGHT, 0), Ticks::RATE);
@@ -302,10 +300,8 @@ fn a_jump_under_a_low_deck_stops_at_the_ceiling() {
     );
 }
 
-/// A head stopped at a slab's underside stays out of it: its feet are a float32, and one that
-/// rounded up left the head a hair inside, so the next tick held the body as standing in the slab
-/// and threw it out past the slab's nearest edge, metres off, through every wall between (the
-/// Titanic's deckhouses, under a 10.8 m slab).
+/// A head stopped at a slab's underside stays out of it, its float32 feet rounded either way: a
+/// head a hair inside is a body in the slab, thrown out past its nearest edge, metres off.
 #[test]
 fn a_jump_under_a_slab_lands_where_it_rose() {
     let rules = rules();
@@ -596,9 +592,8 @@ fn a_jumper_shoved_in_the_air_flies_with_full_knockback() {
 fn a_jump_goes_up_the_worlds_up() {
     let rules = rules();
 
-    // A jump rises along the world's up, not the deck's (D8, SH32): from rest on a deck past the
-    // grip angle it comes down where it left — the deck's pull across it in the air undoes the
-    // lean of its take-off — while the body beside it that stayed slid on downhill; a jump never
+    // A jump rises along the world's up, not the deck's: from rest on a deck past the grip angle
+    // it comes down where it left, while the body beside it slides on downhill; a jump never
     // carries a body uphill.
     let mut sim = sims::sim(2, Some(sims::tilted(rules.grip_angle_deg + 8.0, 0.0)), None);
     sims::place(&mut sim, 0, Vec3::new(0.0, 0.0, -2.0), 0.0);
@@ -764,10 +759,9 @@ fn continues(snapshots: &[Arc<Snapshot>], start: usize, config: &Arc<MatchConfig
 
 #[test]
 fn a_jump_continues_exactly_from_any_snapshot() {
-    // On the steamer: seat 0 jumps under the bridge, its head stopped by it, twice; seat 1 runs
-    // out of the saloon and jumps in its doorway, under the lintel, and comes down against the
-    // hatch's side; seat 2 jumps in place on the main deck. A sim rebuilt from a snapshot taken
-    // rising, at the apex or falling continues as the first did.
+    // Seat 0 jumps under the bridge, its head stopped, twice; seat 1 jumps in the saloon's doorway
+    // and comes down against the hatch's side; seat 2 jumps in place. A sim rebuilt from a
+    // snapshot taken rising, at the apex or falling continues as the first did.
     let mut sim = steamer_sim(3);
     sims::place(&mut sim, 0, Vec3::new(-2.5, 2.5, 0.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(2.0, 0.0, 0.0), 0.0);

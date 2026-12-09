@@ -1,15 +1,6 @@
-//! The walk graph held to the Godot game's (the C# `WalkGraphGoldenTests`, its
-//! `WalkGraphGoldens` printed by tools/godot_goldens/walk_graph.gd, the game's extension off):
-//! for every ship of Data/ships, how many zones and portals her decks' graph has and a digest
-//! of what is counted or chosen in it — each zone's room, each platform's deck, each portal's
-//! zones and ramp; her portals themselves; and three hundred seeded walks, from a point on one
-//! platform to the zone of another, with her level and dry and with her main deck a metre
-//! under. What is counted or chosen is asserted the same: the zones of both points, whether a
-//! way is found, how many portals long and which, the highest zone reached. A portal's ends
-//! and the point a walk is steered to, which Godot keeps in 32-bit vectors, and a way's cost,
-//! which Godot sums from 32-bit distances, are held to Near.
-//!
-//! `tests/golden/walk_graph.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! The walk graph on every ship held to `tests/ours/walk_graph.txt` (ADR 0059; begun as the C#
+//! `WalkGraphGoldens`, `REWRITE_OURS=1` writes it anew): zones, portals and 300 seeded walks the
+//! same, a portal's ends, a steered point and a way's cost to Near.
 
 mod common;
 
@@ -28,12 +19,7 @@ const ROUTES: i32 = 300;
 const PORTALS_WHOLE: i32 = 500;
 
 fn lines() -> Vec<String> {
-    let path = common::manifest_dir().join("tests/golden/walk_graph.txt");
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-        .lines()
-        .map(str::to_string)
-        .collect()
+    common::ours_lines("walk_graph")
 }
 
 fn ships() -> Vec<String> {
@@ -54,6 +40,12 @@ fn every_ship_of_the_golden_is_held() {
 /// One test per ship would be the C#'s; one walks them all, naming the ship that parts.
 #[test]
 fn walk_graph_is_godots() {
+    if common::rewriting_ours() {
+        let told: Vec<String> = ships().iter().flat_map(|ship| told(ship)).collect();
+        common::write_ours("walk_graph", &(told.join("\n") + "\n"));
+        return;
+    }
+
     for ship in ships() {
         walk_graph_is_godots_on(&ship);
     }

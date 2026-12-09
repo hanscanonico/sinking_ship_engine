@@ -1,8 +1,6 @@
-//! The C# `SurfacesTests`, ported from the Godot tests/unit/core/test_surfaces.gd, test for
-//! test. Surfaces as the steamer's spatial authority: heights, steps, falls, landings and the
-//! wet test, all asked of Surfaces. Where the Godot suite takes a match only for its pose, its
-//! schedule or its surfaces and never steps it, the schedule is built here as a match builds it
-//! (deck::match_schedule) and the surfaces honour its first pose (deck::match_surfaces).
+//! SurfacesTests (Godot tests/unit/core/test_surfaces.gd): Surfaces as the steamer's spatial
+//! authority, its heights, steps, falls, landings and wet test. A match's pose, schedule and
+//! surfaces come from deck::match_schedule and deck::match_surfaces.
 
 mod common;
 
@@ -340,11 +338,9 @@ fn a_floor_under_the_sea_in_a_dry_cell_is_dry() {
     }
 }
 
-/// A room's floor lies in one cell of hers (FloodCell), its area out to its walls' middles,
-/// where the cells past them begin: whether water stands anywhere on it (#311) is read in its
-/// own cell alone. The steamer's cabin corridor trimmed by the head, its lowest corners forward
-/// on the cell past its fore wall: water there leaves the corridor's floor dry; its own cell's
-/// water over that corner wets it.
+/// A room's floor lies in one cell of hers, out to its walls' middles, wet only by that cell's
+/// water. The steamer's cabin corridor trimmed by the head: water in the cell past its fore wall
+/// leaves its floor dry; its own cell's over that corner wets it.
 #[test]
 fn a_room_s_floor_is_wet_by_its_own_cell_s_water_alone() {
     let layout = steamer_arc();
@@ -387,10 +383,9 @@ fn a_room_s_floor_is_wet_by_its_own_cell_s_water_alone() {
     );
 }
 
-/// A pose — her cells' — trimmed so many degrees by the head, each cell's water at its floor's
-/// lowest corner: dry, as SinkSchedule has an authored pose's cells. Worked out here, as it
-/// works them out, because it keeps cells only for a sinking with no keyframes: a trimmed one
-/// has the sea in her.
+/// A pose trimmed so many degrees by the head, each cell's water at its floor's lowest corner,
+/// dry, as SinkSchedule has an authored pose's cells; worked out here since it keeps cells only
+/// for a sinking with no keyframes.
 fn by_the_head(pose: &ShipPose, trim_deg: f64) -> ShipPose {
     let mut made = pose.clone();
     made.transform = Transform3D::new(
@@ -772,10 +767,9 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
     );
 }
 
-/// The tug's towing deck at its port forward corner, 0.5 m under the sea's reach: the deck
-/// x -11.6..-5.0, z -4..4, railed along z = -4; with a stair, the stair up its side,
-/// x -7.8..-5.0, z -3.5..-2.4, and the casing wall at x -5.0 beside its head — the slot between
-/// the stair's side and the railing 0.5 m wide, narrower than a body (#790).
+/// The tug's towing deck at its port forward corner, 0.5 m under the sea's reach, railed along
+/// z = -4; with `stair`, a stair up its side by the casing wall, the slot between the stair and
+/// the railing 0.5 m wide, narrower than a body.
 fn railed_corner(stair: bool) -> ShipLayout {
     let mut layout = ShipLayout {
         freeboard: 3.0,
@@ -810,10 +804,9 @@ fn railed_corner(stair: bool) -> ShipLayout {
 
 #[test]
 fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
-    // A swimmer along the deck's railed side, just off its end, pressing along it: the climb
-    // would stand it on the railing's line, which holds it 0.4 m in. On open deck it stands
-    // where that leaves it; with the stair's side there, in a slot narrower than itself, it
-    // finds no way up there rather than being stood inside the stair (#790).
+    // A swimmer pressing along the railed side just off its end: the climb would stand it on the
+    // railing's line, 0.4 m in. On open deck it stands there; in the slot by the stair, narrower
+    // than itself, it finds no way up rather than being stood inside the stair.
     let rules = deck::rules();
     let sea = -0.5;
     let feet = Vec3::new(-4.25, sea - rules.swim_depth, -4.0).held();
@@ -1176,10 +1169,9 @@ fn walls_stop_bodies_and_shoves() {
     assert!(nearest > -2.9, "it never got past the slot's near side");
 }
 
-/// Two shovers landing on one staggered body send it at up to twice the restagger knockback,
-/// two-thirds of a metre a tick at 30 Hz: more than a wall's half-thickness and a body's radius
-/// together. Whatever its speed and however close it stood, it stops at the wall's face on its
-/// own side.
+/// Two shovers landing on one staggered body send it up to twice the restagger knockback, more
+/// than a wall's half-thickness and a body's radius a tick; whatever its speed or closeness, it
+/// stops at the wall's face on its own side.
 #[test]
 fn a_stacked_shove_never_carries_a_body_through_a_wall() {
     let rules = deck::rules();
@@ -1211,10 +1203,9 @@ fn a_stacked_shove_never_carries_a_body_through_a_wall() {
     }
 }
 
-/// A body slammed up a steep stair faster than it can climb — more than a step's rise in one
-/// tick — is held on the stair where the rise runs out, never pushed out of the stair's side or
-/// head: at the aft companionway's head, that is through the hull's after wall under the main
-/// deck. Come up to the head, it goes on over the wall's top onto the deck, flush with it.
+/// A body slammed up a steep stair faster than it climbs stops on the stair where the rise runs
+/// out, never pushed out of its side or head (at the aft companionway, through the hull's after
+/// wall); come up to the head, it goes on over the wall's top onto the deck, flush with it.
 #[test]
 fn a_body_slammed_up_a_stair_is_held_on_it() {
     let rules = deck::rules();
@@ -1306,10 +1297,8 @@ fn falling_into_a_companionway_lands_on_the_stair() {
     let layout = steamer_arc();
     let surfaces = deck::surfaces(&layout);
 
-    // The aft companionway: a stair rising aft out of the cabin corridor, under an opening in
-    // the main deck railed on three sides. A body pinned against the rail across the opening's
-    // forward end takes a quick shove aft, goes over the rail, and comes down on the stair
-    // below — not on the lower deck, not past it.
+    // The aft companionway, under a deck opening railed on three sides: a body pinned against the
+    // forward rail, shoved aft, goes over it and comes down on the stair, not the deck below.
     let mut stair = Surfaces::NONE;
     for (ramp, laid) in layout.ramps.iter().enumerate() {
         if laid.area.has_point(Vec2::new(-11.5, 0.0)) {
@@ -1368,10 +1357,9 @@ fn falling_into_a_companionway_lands_on_the_stair() {
 
 #[test]
 fn room_is_wet_when_its_cell_water_is_above_its_floor() {
-    // Compartments (D7, SH26): a body standing in a room starts swimming on the tick its cell's
-    // water stands wade_depth over its feet; a room whose cell stays dry stays dry, its floor
-    // under the sea outside or not. The forward compartments holed: the hold floods, the after
-    // cabins behind their shut door do not.
+    // Compartments: a body in a room swims once its cell's water stands wade_depth over its feet;
+    // a room whose cell stays dry stays dry, under the sea outside or not. Forward holed: the hold
+    // floods, the after cabins behind their shut door do not.
     let layout = steamer();
     let mut sinking = (*sinking::scenario("steamer_open_sea").copy()).clone();
     sinking.explicit_hit = Some(Arc::new(sinking::explicit_hit(

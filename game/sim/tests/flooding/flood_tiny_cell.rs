@@ -1,8 +1,6 @@
-//! FloodTinyCellTests (from the Godot tests/unit/core/test_flood_tiny_cell.gd). A tiny cell
-//! held beside a big room filling from the sea, joined by a wide open hole, as the Titanic's
-//! tunnels stand beside their boiler rooms: it follows the room's level. Held for its
-//! stiffness it passes what its solve said, not all the room's rise in the step, so its water
-//! neither swings each step nor runs past its box and reads as metres of head.
+//! A tiny cell joined by a wide hole to a big room filling from the sea, as the Titanic's tunnels
+//! by their boiler rooms: it follows the room's level, without swinging each step or running past
+//! its box into metres of head.
 
 use std::sync::Arc;
 

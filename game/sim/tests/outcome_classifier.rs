@@ -9,10 +9,9 @@ use sim::sinking::sink_timeline::{Event, EventKind, TimelineEnd};
 use sim::sinking::{OutcomeClassifier, SinkTimeline};
 use sim::SimMath;
 
-/// A timeline by hand: rows of [seconds, trim_deg, heel_deg], ending as end — gone at the
-/// last row's second, when Gone — carrying events. Her turn at a row is the Godot test's
-/// Basis(BACK, -trim) * Basis(RIGHT, heel), written out row by row. (Its sines are SimMath's,
-/// where the C# test's are `Math`'s: held to the labels, never to bits.)
+/// A timeline by hand: rows of [seconds, trim_deg, heel_deg] ending as `end`, with `events`; a
+/// row's turn is the Godot test's Basis(BACK, -trim) * Basis(RIGHT, heel). SimMath's sines, not
+/// C#'s, so held to the labels, never to bits.
 fn timeline(rows: &[[f64; 3]], end: TimelineEnd, events: Vec<Event>) -> Arc<SinkTimeline> {
     let mut made = SinkTimeline::default();
     for row in rows {

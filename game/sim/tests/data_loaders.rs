@@ -1,8 +1,5 @@
-//! Every file of `data/` the sim reads loads through its class's loader, whole (a loader
-//! refuses a field it does not read), and what the C# loader tests check of the data holds
-//! here too: ShipDataTests' part counts, SinkDataTests' scenarios, PropKindsTests' kinds,
-//! BotProfileTests' tiers and BonusRulesTests' default bonus rules. The checks that need a
-//! class's `Problems()` or the sim itself wait for their work package (docs/port-plan.md).
+//! Every file of `data/` the sim reads loads through its class's loader, whole, and holds what
+//! the C# loader tests check of the data.
 
 mod common;
 

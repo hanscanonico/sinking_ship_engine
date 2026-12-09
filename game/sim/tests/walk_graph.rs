@@ -191,10 +191,9 @@ fn path_from_the_hold_to_the_poop_deck() {
 
 #[test]
 fn a_way_out_of_the_stokehold_and_none_back_into_it_flooded() {
-    // The steamer's stokehold, down on her tank top (#74): a body under its galleries finds its
-    // way out up a stair to them, round them, through a bulkhead's doorway and up on deck; once
-    // its floor is under, no route goes down into it, though its galleries stay dry. Dry inside
-    // her, though under her waterline, as the physics has her before the hit.
+    // The steamer's stokehold: a body under its galleries finds its way up to them, through a
+    // bulkhead's doorway and up on deck; once its floor is under, no route goes into it, though
+    // its galleries stay dry. Dry inside her, as before the hit.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let step = step();
@@ -351,10 +350,9 @@ fn paths_cross_walls_only_through_doors() {
     );
 }
 
-/// Just short of the head of the steamer's port stair from the boat deck down to the main deck,
-/// within its width but a hand outside the line a body walks down it lined up, a body walks on
-/// onto the stair, closing on that line as it goes: it is at the head (#543). A body as far short
-/// of the head but too far out to the side to line up by it still goes to the head's middle first.
+/// A body just short of the head of the steamer's port stair down from the boat deck, within its
+/// width but off its line, walks onto the stair closing on the line; one too far to the side to
+/// line up goes to the head's middle first.
 #[test]
 fn a_body_at_a_stairs_head_within_its_width_walks_on_onto_it() {
     let layout = steamer();
@@ -447,10 +445,9 @@ fn path_avoids_a_ramp_whose_foot_is_under() {
     );
 }
 
-/// Down by the head, the bridge stands highest now. Seen settling further by the head over its
-/// window, the water under the bridge and the decks forward of it has come up faster than under
-/// the poop deck, and the bot marks them down by what it saw: the poop deck is its refuge. A level
-/// ship seen settling evenly keeps the highest ground.
+/// Down by the head the bridge stands highest, but a bot that saw the water rise faster under it
+/// and the decks forward than under the poop deck takes the poop deck for its refuge. Seen
+/// settling evenly, it keeps the highest ground.
 #[test]
 fn the_refuge_is_marked_down_by_the_water_seen_rising() {
     let layout = steamer();
@@ -1107,11 +1104,9 @@ fn honour(surfaces: &Shared<Surfaces>, pose: &Arc<ShipPose>) {
 
 #[test]
 fn a_wade_goes_through_water_but_never_a_shut_door_or_a_flooded_zone() {
-    // The wade out (BotRefuge) goes through doorways and stair feet under water, never a
-    // watertight door shut across its doorway nor into a zone flooded. Dry, it finds just what the
-    // walk finds, its doors open or shut — shut, they cut both short. The engine room a hand
-    // under, it reaches past the water that stops the walk, and still into no zone flooded, though
-    // a swim goes on into one.
+    // The wade out (BotRefuge) goes through doorways and stair feet under water, never through a
+    // shut watertight door nor into a flooded zone. Dry, it finds what the walk finds; the engine
+    // room a hand under, it reaches past the water that stops the walk.
     let layout = steamer();
     let (surfaces, graph) = graph_over(&layout);
     let start = Vec3::new(3.5, -2.6, 2.4).held();
@@ -1248,10 +1243,9 @@ fn each_way_of_searching_keeps_its_own_closed_portals() {
     assert!(differ, "the ways part somewhere as she floods");
 }
 
-/// Test data, no ship's: a cabin on the upper deck (0 m) whose fore side, open, gives onto the top
-/// of a box stood flush with that deck in a hole cut in it; under the hole a stair runs from the
-/// lower deck (−2.5 m) up to the upper deck forward of the hole, under the box's middle — the box's
-/// footing.
+/// Test data: a cabin on the upper deck (0 m) opening forward onto a box flush with that deck in
+/// a hole; under the hole a stair from the lower deck (−2.5 m) up to the upper deck forward of
+/// it, under the box's middle, the box's footing.
 fn box_over_a_stair_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,
@@ -1280,10 +1274,9 @@ fn box_over_a_stair_layout() -> ShipLayout {
 
 #[test]
 fn a_doorway_onto_a_box_top_standing_on_a_stair_reads_the_stairs_end() {
-    // A door's depth is found before any stair's ends are (WalkDoors.FindDepths): the box top
-    // through the cabin's fore doorway, whose footing is the stair, is no zone then, never a stair
-    // end not yet found (#579). Once they are, a body on it is at the stair's end nearer its
-    // height, the upper deck forward, and the doorway leads there.
+    // A door's depth is found before any stair's ends (WalkDoors.FindDepths): the box top, whose
+    // footing is the stair, is no zone then. Once they are, a body on it is at the stair's end
+    // nearer its height, the upper deck forward, and the doorway leads there.
     let layout = Arc::new(box_over_a_stair_layout());
     let surfaces = Shared::new(deck::surfaces(&layout));
     let top = Vec3::new(0.8, 0.0, 0.0).held();
@@ -1335,11 +1328,9 @@ fn on_stair(surfaces: &Shared<Surfaces>, stair: i32, x: f64, z: f64) -> Vec3 {
     at.with_y(surfaces.borrow().height_at(stair, at)).held()
 }
 
-/// A body on a stair within a step of the floor at its foot is on that floor (#562): the stair's
-/// sides are a step up off it there, so its route to that floor's zone sets out from where it
-/// stands, never on along the stair past its foot, and its route back up takes the stair. Further
-/// up, down the stair first; within a step of its head, still through the head, where its sides
-/// drop away.
+/// A body on a stair within a step of its foot is on that floor: its route there sets out from
+/// where it stands, and its route back up takes the stair. Further up, down the stair first;
+/// within a step of its head, through the head, where its sides drop away.
 #[test]
 fn a_body_on_a_stairs_foot_routes_from_the_floor_there() {
     let layout = Arc::new(two_way_layout());
@@ -1390,10 +1381,9 @@ fn a_body_on_a_stairs_foot_routes_from_the_floor_there() {
     }
 }
 
-/// A bot's last leg down a stair is behind it within a step of the stair's foot, where it is on
-/// that floor (BotStair.Through, #562): it goes straight for what it is taking. Its last leg up
-/// one is not, within a step of its head: the stair's sides drop away there, and it goes on
-/// through the head.
+/// A bot's last leg down a stair is behind it within a step of the foot (BotStair.Through), and
+/// it goes straight for its goal; its last leg up is not, within a step of the head, where the
+/// sides drop away, and it goes on through the head.
 #[test]
 fn a_bots_last_leg_down_a_stair_is_through_within_a_step_of_its_foot() {
     let layout = Arc::new(two_way_layout());

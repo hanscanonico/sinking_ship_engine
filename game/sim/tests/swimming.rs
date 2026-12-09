@@ -623,10 +623,9 @@ fn a_swimmer_under_a_flooding_deck_stays_inside_the_hull() {
     );
 }
 
-/// The steamer level with the sea a metre over her main deck: her hold, its bilge and wings
-/// and her forepeak full; under the forecastle the air trapped in the space over the hold, its
-/// water 0.2 m over the hold's open top, its air 0.8 m of sea over the atmosphere's (SH29); her
-/// engine room flooding, its air free; seat 1 dry on the bridge.
+/// The steamer level, the sea a metre over her main deck: hold and forepeak full, air trapped over
+/// the hold under the forecastle (water 0.2 m over its top, at 0.8 m of sea over the atmosphere),
+/// her engine room flooding, its air free; seat 1 dry on the bridge.
 fn bow_under() -> MatchSim {
     let layout = deck::layout("steamer");
     let mut sim = sims::sim(2, None, Some(layout.clone()));
@@ -807,10 +806,9 @@ fn swimmer_crosses_a_flooded_doorway_to_the_next_pocket() {
 
 #[test]
 fn swimmer_climbs_onto_a_dry_face_in_a_pocket() {
-    // The deckhouse hall's air held as a pocket by the pose, its water half a metre deep, and
-    // a bench in it 0.75 m up — test data: the steamer upright has no dry face in a pocket, an
-    // upturned hull's old floors are its (SH32). A swimmer beside the bench climbs onto it as
-    // onto a deck edge, stands dry there, and its meter refills.
+    // The deckhouse hall's air a pocket, its water 0.5 m deep, a bench in it 0.75 m up (test data:
+    // an upturned hull's old floors are a pocket's dry faces): a swimmer beside the bench climbs
+    // onto it as onto a deck edge, stands dry, and its meter refills.
     let rules = rules();
     let mut layout = deck::layout("steamer");
     layout.platforms.push(ShipPlatform {
@@ -863,12 +861,9 @@ fn swimmer_climbs_onto_a_dry_face_in_a_pocket() {
     );
 }
 
-/// The ferry's crew quarters 0.4 m deep in their own water, the bilge under their floor and
-/// the wing tanks past their side walls dry, as her heel pools it there (seed 23, a minute
-/// in): a seat off its feet in it lies on the room's floor. Under that floor is another cell,
-/// and its water is not the swimmer's: read there, the room's floor was no bottom, the swimmer
-/// sank through it, and the deck's edge threw it out sideways, through the room's side wall
-/// into the wing tank.
+/// The ferry's crew quarters 0.4 m deep in their own water, the cells under and beside them dry
+/// (seed 23, a minute in): a seat off its feet lies on the room's floor. Read in the cell under
+/// it, the floor was no bottom, and the swimmer sank through it and out through the side wall.
 #[test]
 fn a_swimmer_in_a_shallow_flooded_room_stays_on_its_floor() {
     let rules = rules();
@@ -920,11 +915,9 @@ fn a_swimmer_in_a_shallow_flooded_room_stays_on_its_floor() {
     );
 }
 
-/// The trawler's working deck half a metre under — too deep to stand in, a seat once off its
-/// feet there swims — the wing under it dry (seed 10, 5:40): a seat off its feet in that water
-/// swims over the head of the companionway down to the side passage. There its feet are in the
-/// wing's cell, which holds no water: it is out of the water over the stair, stands on it and
-/// walks down it.
+/// The trawler's working deck half a metre under, the wing under it dry (seed 10, 5:40): a seat
+/// swims over the companionway's head down to the side passage, where its feet are in the dry
+/// wing's cell: out of the water over the stair, it stands on it and walks down.
 #[test]
 fn a_swimmer_carried_over_a_dry_compartment_lands_on_its_floor() {
     let rules = rules();

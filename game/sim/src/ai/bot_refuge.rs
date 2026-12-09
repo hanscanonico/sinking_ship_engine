@@ -1,13 +1,6 @@
-//! A bot's refuge once the ship founders (§5b.3, D10): of the zones it can reach, the one
-//! standing highest now, marked down by how fast the water under it has come up toward it over
-//! the bot's own view window — its floor over its water then against now, as the bot saw both —
-//! times refuge_rise_s: seen, never foreseen. Nothing is extrapolated from her lean. A refuge
-//! once made for is kept through a lurch — a swing, not the way she founders — and else unless
-//! another would stand refuge_keep_m higher. And where a bot below deck wades to when every dry
-//! way it has leads only to floors going under, and whether its way dips toward the water on
-//! the way there.
-//!
-//! Ported from the C# `Ai/BotRefuge.cs`.
+//! A bot's refuge once the ship founders: the reachable zone standing highest now, marked down by
+//! how fast it has seen the water rise under it (seen, never foreseen), kept through a lurch; and
+//! where a bot below decks wades to when every dry way leads to floors going under.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::walk_graph;
@@ -20,7 +13,7 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot's refuge once the ship founders (§5b.3, D10): of the zones it can reach, the one standing highest now, marked down by how fast the water under it has come up toward it over the bot's own view window — its floor over its water then against now, as the bot saw both — times refuge_rise_s: seen, never foreseen. Nothing is extrapolated from her lean. A refuge once made for is kept through a lurch — a swing, not the way she founders — and else unless another would stand refuge_keep_m higher. And where a bot below deck wades to when every dry way it has leads only to floors going under, and whether its way dips toward the water on the way there.
+/// A bot's refuge: kept unless another would stand refuge_keep_m higher.
 pub struct BotRefuge {
     graph: Shared<WalkGraph>,
     window: i32,
@@ -91,7 +84,9 @@ impl BotRefuge {
         best
     }
 
-    /// The wade out (WalkGraph.WadeOut) for a bot standing in a zone at a point on a surface under a pose, to the nearest floor climb_margin_m out of its water: its own floor not, and refuge — the best its dry ways reach — a room whose floor is not either; or, wading for a goal and not there yet, on through whatever water lies on the way. Empty when it need not, or has no way.
+    /// The wade out (WalkGraph.WadeOut) to the nearest floor climb_margin_m out of the water, when
+    /// neither its own floor nor its refuge is; or, wading for a goal not reached, on through the
+    /// water on the way. Empty when it need not, or has no way.
     pub fn wade_out(
         &self,
         zone: i32,

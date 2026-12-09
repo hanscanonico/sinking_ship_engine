@@ -1,15 +1,6 @@
-//! A finished match kept to be watched again (R1, #209): the choices it was built from
-//! (MatchChoices), every frame it was stepped with (InputLog), when it was recorded, and a
-//! summary for a list. A replay is the sim run again from the log (D4), so the file carries
-//! nothing of what happened — the same seed and frames make it again. Playable() refuses a file
-//! whose data changed, or whose match started mid-way (a jump, which the choices cannot
-//! rebuild): never replayed wrong. The bytes: Magic and Format, the recorded-at time, the
-//! summary, from format 2 the build and the digest's checkpoints (ADR 0057), every choice by
-//! name (MatchChoices.Fields), then the log's own bytes (InputLog.ToBytes). The Godot game
-//! reads the default match's data where it is given no rules; the sim has no Data folder of its
-//! own, so the match rules are always given.
-//!
-//! Ported from the C# `ReplayFile.cs`; the build and the checkpoints are the port's own.
+//! A finished match kept to be watched again: its choices, its InputLog, when it was recorded, a
+//! summary and the digest's checkpoints (ADR 0057). The sim replays the log, so the file holds
+//! nothing of what happened; Playable() refuses changed data or a match started mid-way.
 
 use crate::byte_cursor::ByteCursor;
 use crate::input_log::InputLog;
@@ -22,7 +13,8 @@ use crate::match_transcript::MatchTranscript;
 use crate::snapshot_digest::Checkpoint;
 use std::sync::Arc;
 
-/// A finished match kept to be watched again (R1, #209): the choices it was built from (MatchChoices), every frame it was stepped with (InputLog), when it was recorded, and a summary for a list. A replay is the sim run again from the log (D4), so the file carries nothing of what happened but the digest's checkpoints, which tell where a replay stops making it (ReplayCheck).
+/// A finished match kept to be watched again; its checkpoints tell where a replay stops making it
+/// again (ReplayCheck).
 #[derive(Clone, Debug)]
 pub struct ReplayFile {
     pub choices: Option<MatchChoices>,
@@ -71,8 +63,9 @@ impl Default for ReplayFile {
 impl ReplayFile {
     pub const MAGIC: &str = "SSRP";
 
-    /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057); 1 still reads.
-    pub const FORMAT: i32 = 2;
+    /// 3 from when its log kept its frames as runs and a crowd's match could be kept (ADR 0062);
+    /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057). 1 and 2 still read.
+    pub const FORMAT: i32 = 3;
 
     /// The choices a file of this format may name that there are no longer any of, read and let
     /// be: the goal, gone once every match was played for survival (ADR 0056). A file of the
@@ -141,6 +134,8 @@ impl ReplayFile {
         self.log.as_ref().expect("a replay's log").replay_sources()
     }
 
+    /// Magic, Format, recorded-at, the summary, the build and checkpoints (from format 2), every
+    /// choice by name (MatchChoices.Fields), then the log's own bytes.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut written = ByteCursor::new();
         written.put_bytes(Self::MAGIC.as_bytes());
@@ -170,8 +165,9 @@ impl ReplayFile {
         written.bytes()
     }
 
-    /// The file some bytes hold, as ToBytes wrote it; null for a buffer cut short, garbled, of another layout, or naming a choice there is none of. fixtures is the folder its choices find a tool's test fixtures in (MatchChoices.Fixtures), which no file keeps.
-    /// C# defaults: fixtures = "".
+    /// The file some bytes hold, as to_bytes wrote them; None for bytes cut short, garbled, of
+    /// another layout or naming an unknown choice. `fixtures` is the folder its choices find test
+    /// fixtures in.
     pub fn from_bytes(bytes: &[u8], fixtures: &str) -> Option<ReplayFile> {
         let mut read = ByteCursor::from_bytes(bytes);
         let magic = read.bytes_next();
@@ -181,7 +177,7 @@ impl ReplayFile {
         }
 
         let format = read.s32();
-        if format != 1 && format != Self::FORMAT {
+        if !(1..=Self::FORMAT).contains(&format) {
             return None;
         }
 

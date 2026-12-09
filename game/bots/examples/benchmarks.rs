@@ -1,19 +1,10 @@
-//! The README's CPU benchmarks (ADR 0001's definition of done): for each case, a match's load
-//! (her config, her sinking schedule, the sim and every bot's floors) and its ticks (sim and
-//! bots together, the warm-up left out), on a job pool sized as the game sizes it: every
-//! hardware thread but two, which the game keeps for its window and its match threads
-//! (ADR 0007). Prints the machine, then a markdown table.
-//!
+//! The README's CPU benchmarks (ADR 0001): each case's load and ticks, every seat a bot, on the
+//! game's pool (hardware threads - 2, ADR 0007). Cases `ship:seats` (titanic:8 titanic:64
+//! titanic:128 steamer:8); `--seconds` 120, `--warmup` 5 left out, `--seed` 1701, `--threads`.
 //! ```sh
 //! cargo run --release -p bots --example benchmarks
 //! cargo run --release -p bots --example benchmarks -- --seconds 60 --warmup 5 titanic:8 steamer:8
 //! ```
-//!
-//! Cases are `ship:seats` (default `titanic:8 titanic:64 titanic:128 steamer:8`). Options:
-//! `--seconds N` of match ticked per case (120), `--warmup S` seconds of it left out of the
-//! ticks' figures (5), `--seed N` (1701), `--threads N` for the pool (hardware threads - 2).
-//! Each case is the game's own: `bots::config` (Crowd mode from 64 seats, ADR 0006) and
-//! `bots::bots_only` (floors copied from one walk graph, ADR 0010), every seat a bot.
 
 use shoal_jobs::JobPool;
 use sim::spread::{SeatSlot, Spread};

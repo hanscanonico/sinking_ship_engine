@@ -1,22 +1,6 @@
-//! What a bot perceives (D10): the snapshot from reaction_ticks ago, cut down to the bodies it
-//! could have perceived from where it stood then — those its eyes see, with no wall, deck or
-//! hull between (Surfaces.LineOfSight, the HUD's own question), and those within its hearing
-//! through anything, as a person hears footsteps; in the dark — either of them in a cell
-//! nothing lights, as the pose has it (SH31) — no farther than dark_sight_m — plus where it
-//! last perceived each of the others, for as long as it remembers; and the ship's current pose,
-//! the water with it. What a player sees on screen, never the schedule's future (Q16, R16). The
-//! cargo and the railings' hits left (SH10) come through as the delayed snapshot has them: for
-//! the MVP every crate is seen, walls or not, and only bodies are looked for, heard and
-//! remembered. So do the bonuses aboard (#307): the feed has told every player each one's kind
-//! and room. A bot thinks in the frame of the faces the match stood on then (Faces, SH32): the
-//! snapshot it reads has its bodies' points there, and the pose reads in it — "down" is the
-//! pose's. Once she has broken (SH33) it thinks on the piece of her it stood on then: its pose,
-//! its frame, its floors (BotFloors.Footing), every body it perceives carried into that piece's
-//! space as it stands now (Pieces.SeenFrom).
-//!
-//! Ported from the C# `Ai/BotView.cs`. The snapshots it is pushed are shared (`&Arc<Snapshot>`);
-//! a snapshot perceived in part is a copy of its fields made afresh, where the C# refills one
-//! dictionary of its own.
+//! What a bot perceives: the snapshot from reaction_ticks ago, cut down to the bodies it could see
+//! (no wall between; dark_sight_m in the dark) or hear, plus where it last perceived the others,
+//! and the ship's pose: what a player sees on screen, never the schedule's future.
 
 use crate::ai::bot_floors::BotFloors;
 use crate::ai::bot_profile::BotProfile;
@@ -34,7 +18,9 @@ use indexmap::IndexMap;
 use std::collections::VecDeque;
 use std::sync::Arc;
 
-/// What a bot perceives (D10): the snapshot from reaction_ticks ago, cut down to the bodies it could have perceived from where it stood then — those its eyes see, with no wall, deck or hull between (Surfaces.LineOfSight, the HUD's own question), and those within its hearing through anything, as a person hears footsteps; in the dark — either of them in a cell nothing lights, as the pose has it (SH31) — no farther than dark_sight_m — plus where it last perceived each of the others, for as long as it remembers; and the ship's current pose, the water with it. What a player sees on screen, never the schedule's future (Q16, R16). The cargo and the railings' hits left (SH10) come through as the delayed snapshot has them: for the MVP every crate is seen, walls or not, and only bodies are looked for, heard and remembered. So do the bonuses aboard (#307): the feed has told every player each one's kind and room. A bot thinks in the frame of the faces the match stood on then (Faces, SH32): the snapshot it reads has its bodies' points there, and the pose reads in it — "down" is the pose's. Once she has broken (SH33) it thinks on the piece of her it stood on then: its pose, its frame, its floors (BotFloors.Footing), every body it perceives carried into that piece's space as it stands now (Pieces.SeenFrom).
+/// What a bot perceives. Cargo, railings and bonuses come through whole, as the feed tells every
+/// player; it thinks in the frame of the faces the match stood on then and, once she breaks, on the
+/// piece of her it stood on, every body carried into that piece's space (Pieces.SeenFrom).
 pub struct BotView {
     seat: i32,
     delay: i32,

@@ -1,8 +1,6 @@
-//! The cases of the C# `InputLogTests`, `ReplayFileTests` and `ReplayListingTests` that play
-//! or make a match (the others are in `replays.rs` and `input_log.rs`): a replay file carries a
-//! match's choices and its input log through bytes and back and plays the same match again,
-//! digest for digest (D4); a file whose data changed, or whose match did not start at tick 0,
-//! is refused (R1, #209) and its row says why (R6, #214). The matches are the bots'.
+//! The C# `InputLogTests`, `ReplayFileTests` and `ReplayListingTests` cases that play a match: a
+//! replay file plays the same match again, digest for digest; one whose data changed, or whose
+//! match did not start at tick 0, is refused and its row says why. Played by bots.
 
 mod common;
 
@@ -380,7 +378,7 @@ fn a_file_of_format_1_still_reads_and_plays_unverified() {
     old_log.put_string(&config.data_hash_before_sea());
     old_log.put_s32(log.s32());
     old_log.put_s32(log.s32());
-    old_log.put_bytes(&log.bytes_next());
+    old_log.put_bytes(&rows_of(&played.input_log));
     let mut written = ByteCursor::new();
     written.put_bytes(ReplayFile::MAGIC.as_bytes());
     written.put_s32(1);
@@ -407,6 +405,72 @@ fn a_file_of_format_1_still_reads_and_plays_unverified() {
     assert!(told.is_empty());
     assert_eq!(check.verdict(), Verdict::Unverified);
     assert!(check.notice().is_some(), "said to be unverified");
+}
+
+/// A log's frames as formats 1 and 2 kept them: a row of seven integers a seat a tick.
+fn rows_of(log: &InputLog) -> Vec<u8> {
+    let mut rows = Vec::new();
+    for tick in log.first_tick..=log.last_tick() {
+        for seat in 0..log.seats {
+            let row = match log.frame(tick, seat) {
+                None => [0; 7],
+                Some(frame) => [
+                    1,
+                    frame.seat,
+                    frame.tick,
+                    frame.move_.x,
+                    frame.move_.y,
+                    frame.buttons,
+                    frame.look_yaw,
+                ],
+            };
+            for field in row {
+                rows.extend_from_slice(&field.to_le_bytes());
+            }
+        }
+    }
+
+    rows
+}
+
+/// A crowd's match (ADR 0006) is kept as a replay (ADR 0062): its choices say it is a crowd,
+/// and make it again, digest for digest. Its log is far smaller as runs than as rows.
+#[test]
+fn a_crowds_replay_plays_its_match_again() {
+    let rules = rules();
+    let mut chosen = choices();
+    chosen.ship = "barque".into();
+    chosen.seats = 64;
+    assert!(
+        !chosen.problems(&rules).is_empty(),
+        "64 seats are no barque's own"
+    );
+    chosen.crowd = true;
+    assert_eq!(chosen.problems(&rules), Vec::<String>::new());
+    let played = played(&rules, Some(chosen.clone()));
+    assert_eq!(played.sim.config.seats, 64);
+    let file = ReplayFile::record(&chosen, &played.input_log, RECORDED_AT, &rules)
+        .with_checkpoints(&played, BUILD);
+    let bytes = file.to_bytes();
+    let rows = rows_of(&played.input_log).len();
+    assert!(
+        bytes.len() * 7 < rows,
+        "{} bytes for a log of {rows} in rows",
+        bytes.len()
+    );
+    let mut back = ReplayFile::from_bytes(&bytes, "").expect("the bytes read back");
+    assert!(back.choices.as_ref().unwrap().crowd);
+    assert!(back.playable(&rules), "a crowd's replay is playable");
+    let (check, told) = played_again(&mut back, &rules);
+    assert!(told.is_empty(), "no divergence: {told:?}");
+    assert_eq!(check.verdict(), Verdict::Verified);
+
+    let mut too_many = chosen.clone();
+    too_many.seats = 129;
+    assert!(
+        !too_many.problems(&rules).is_empty(),
+        "a crowd is up to 128"
+    );
 }
 
 /// The sea and the grid are in the data hash (ADR 0057): another number in either is other data.

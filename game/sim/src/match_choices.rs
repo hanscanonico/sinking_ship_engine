@@ -1,20 +1,9 @@
-//! What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace and
-//! bonuses, whether they play it or only watch it, and, from the command line only, scenario
-//! and hit. A choice left unmade means the match data's, and this is the only place that fills
-//! the data's value in. The menu and the command line both start here; it answers for itself
-//! against the match rules — its Problems(), and the Config() it makes — and resolves the same
-//! choices to the same config every time: it never draws a seed (D13). Each entry point fills a
-//! blank seed its own way before asking for a config: the command line with its default, the
-//! menu with the seed its next match drew ahead. The Godot game finds the test fixtures a tool
-//! may name — the explicit hits, a scenario's file, the test-only ships — in its own project;
-//! the sim has no project, so the folder they lie in is given (Fixtures), no choice of the
-//! match's and in no replay; with none given no hit is found by name and no test-only ship
-//! plays. And a file a choice names is a path to its JSON, where the Godot game's is a res://
-//! path, read only where fixtures are given: choices read from a shared replay name no file.
-//!
-//! Ported from the C# `MatchChoices.cs`.
+//! What a player picks before a match (GLOSSARY), and the only place an unmade choice is filled
+//! with the match data's. Menu and command line both start here; the same choices resolve to the
+//! same config every time: it never draws a seed.
 
 use crate::byte_cursor::Variant;
+use crate::crowd;
 use crate::data::data_files::DataFiles;
 use crate::data::data_reader::DataReader;
 use crate::data::json::Json;
@@ -30,7 +19,9 @@ use indexmap::IndexMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace and bonuses, whether they play it or only watch it, and, from the command line only, scenario and hit. A choice left unmade means the match data's, and this is the only place that fills the data's value in. The menu and the command line both start here; it answers for itself against the match rules — its Problems(), and the Config() it makes — and resolves the same choices to the same config every time: it never draws a seed (D13). Each entry point fills a blank seed its own way before asking for a config: the command line with its default, the menu with the seed its next match drew ahead. The Godot game finds the test fixtures a tool may name — the explicit hits, a scenario's file, the test-only ships — in its own project; the sim has no project, so the folder they lie in is given (Fixtures), no choice of the match's and in no replay; with none given no hit is found by name and no test-only ship plays. And a file a choice names is a path to its JSON, where the Godot game's is a res:// path.
+/// The choices of one match. The test fixtures a tool may name (hits, a scenario's file, test-only
+/// ships) lie in the `fixtures` folder, no choice of the match's and in no replay; without it, no
+/// hit is found by name and no test-only ship plays.
 #[derive(Clone, Debug)]
 pub struct MatchChoices {
     /// A ship of the Fleet, or a test-only one, by name; empty for the match data's.
@@ -43,14 +34,17 @@ pub struct MatchChoices {
     pub seed_text: String,
     /// Her sinking on the match data's fast_clock (MatchConfig.Quickened).
     pub fast: bool,
-    /// Whether bonuses come aboard (#307) as the match data's bonus rules bring them — the menu's Bonuses, ticked —, or none at all: on unless the player or the command line turns them off, for a player and a tool alike.
+    /// Whether bonuses come aboard as the match data's bonus rules bring them — the menu's Bonuses, ticked —, or none at all: on unless the player or the command line turns them off, for a player and a tool alike.
     pub bonuses: bool,
     /// One of a ship's scenarios by name (steamer_coast), whose ship it names when Ship does not, or a test fixture's by the path of its file; empty for her open sea. The command line's only.
     pub scenario: String,
-    /// An explicit hit to strike her with, past the must-sink rule (§5b.1): its file, or its name among Hits — hers before any ship's; empty for the must-sink rule's. The command line's only.
+    /// An explicit hit to strike her with, past the must-sink rule: its file, or its name among Hits — hers before any ship's; empty for the must-sink rule's. The command line's only.
     pub hit: String,
     /// Whether the match is only watched (GLOSSARY: Watch): nobody plays it, bots take every seat, the local seat's with them — the menu's Watch rather than its Play. Never her sinking's: two matches that differ only in it sink alike.
     pub watch: bool,
+    /// Whether the seats are a crowd (ADR 0006): 64 to 128, more than her data takes, on her
+    /// layout crowded round her spawns (`crowd::crowd_config`). Kept so a crowd's replay plays.
+    pub crowd: bool,
     /// The folder the test fixtures lie in — its ships the fleet's test-only ones, its sinking/hits the hits a tool names; empty for none. No choice of the match's.
     pub fixtures: String,
     /// The ships and scenarios these choices have asked the fleet for, by name, kept by them and by every copy of them: the Godot game's loader hands out one ship a file, so two configs of the same choices play the very same ship (MatchConfig.ShareSinking).
@@ -71,6 +65,7 @@ impl Default for MatchChoices {
             scenario: String::new(),
             hit: String::new(),
             watch: false,
+            crowd: false,
             fixtures: String::new(),
             layouts: Arc::new(Mutex::new(IndexMap::new())),
             scenarios: Arc::new(Mutex::new(IndexMap::new())),
@@ -82,7 +77,7 @@ impl MatchChoices {
     /// The explicit hits a tool can name (--hit=NAME): the test fixtures', each a ship's NAME_HIT or any ship's HIT, under the fixtures' folder.
     pub const HITS: &str = "sinking/hits";
 
-    /// The pace a player's match starts on — the menu's Fast sinking, and `make run`'s — unless they ask for the fast one: paced, her slow, realistic pace (Q20, amended 2026-10-26; fast from 2026-10-22 until then). Fast starts paced as well: the tools play the clock their transcripts are timed on.
+    /// The pace a player's match starts on — the menu's Fast sinking, and `make run`'s — unless they ask for the fast one: paced, her slow, realistic pace. Fast starts paced as well: the tools play the clock their transcripts are timed on.
     pub const PLAYERS_FAST: bool = false;
 
     /// C#'s `new MatchChoices()`.
@@ -102,13 +97,12 @@ impl MatchChoices {
             ("scenario".into(), Variant::from(self.scenario.as_str())),
             ("hit".into(), Variant::from(self.hit.as_str())),
             ("watch".into(), Variant::from(self.watch)),
+            ("crowd".into(), Variant::from(self.crowd)),
         ]
     }
 
-    /// Makes the choice called a name a value; false, and nothing made, for a name there is no choice of or a value of another kind than that choice's.
-    ///
-    /// A Variant holds a whole number as C#'s `long`, so "seats" takes one in an int's range,
-    /// as C#'s `int` and `long` cases do together.
+    /// Makes the choice called `field` a value; false, and nothing made, for no such choice or a
+    /// value of another kind. "seats" takes a whole number only in an i32's range.
     pub fn set(&mut self, field: &str, value: Variant) -> bool {
         match (field, value) {
             ("ship", Variant::String(text)) => self.ship = text,
@@ -122,6 +116,7 @@ impl MatchChoices {
             ("scenario", Variant::String(text)) => self.scenario = text,
             ("hit", Variant::String(text)) => self.hit = text,
             ("watch", Variant::Bool(flag)) => self.watch = flag,
+            ("crowd", Variant::Bool(flag)) => self.crowd = flag,
             _ => return false,
         }
 
@@ -142,7 +137,7 @@ impl MatchChoices {
         copy
     }
 
-    /// Whether these choices and others shape the same sinking under the match rules: the same ship, scenario, hit and pace — whatever their seeds, seats, tiers and bonuses: bonuses never touch her sinking (D7).
+    /// Whether these choices and others shape the same sinking under the match rules: the same ship, scenario, hit and pace — whatever their seeds, seats, tiers and bonuses: bonuses never touch her sinking.
     pub fn sinks_alike(&self, other: &MatchChoices, match_rules: &Arc<MatchRules>) -> bool {
         self.ship_name(match_rules) == other.ship_name(match_rules)
             && self.scenario == other.scenario
@@ -193,7 +188,9 @@ impl MatchChoices {
                 self.fleet_names(match_rules)
             )),
             Ok(Some(layout)) => {
-                if self.seats != 0
+                if self.crowd {
+                    found.extend(self.crowd_problems(match_rules, &named, &layout));
+                } else if self.seats != 0
                     && (self.seats < layout.min_seats || self.seats > layout.max_seats)
                 {
                     found.push(format!(
@@ -251,6 +248,33 @@ impl MatchChoices {
         found
     }
 
+    /// Why a crowd of these seats does not stand on her decks; empty when it does.
+    fn crowd_problems(
+        &self,
+        match_rules: &MatchRules,
+        named: &str,
+        layout: &ShipLayout,
+    ) -> Vec<String> {
+        if !(crowd::FEWEST..=crowd::MOST).contains(&self.seats) {
+            return vec![format!(
+                "seats: a crowd is {} to {} seats, not {}",
+                crowd::FEWEST,
+                crowd::MOST,
+                self.seats
+            )];
+        }
+
+        let rules = match_rules.rules.as_ref().expect("the rules' brawl rules");
+        if crowd::crowded(layout, self.seats, rules).is_none() {
+            return vec![format!(
+                "seats: {named}'s decks have no room for a crowd of {}",
+                self.seats
+            )];
+        }
+
+        Vec::new()
+    }
+
     /// Why the seed as typed is no seed — not a whole number of 0 or more —; empty when it is one or is blank. What the command line's paths that play the seed alone (the server, the benches) refuse it on.
     pub fn seed_problems(&self) -> Vec<String> {
         let typed = self.seed_text.trim();
@@ -261,10 +285,8 @@ impl MatchChoices {
         vec![format!("seed: {typed} is not a whole number of 0 or more")]
     }
 
-    /// The seed as a number; -1 when it is blank, or no seed (SeedProblems).
-    ///
-    /// C#'s `long.TryParse` with a leading sign allowed: digits after an optional + or -,
-    /// what Rust's `i64` parse takes too.
+    /// The seed as a number (a leading sign allowed); -1 when it is blank, or no seed
+    /// (SeedProblems).
     pub fn seed_number(&self) -> i64 {
         match self.seed_text.trim().parse::<i64>() {
             Ok(number) if number >= 0 => number,
@@ -272,8 +294,9 @@ impl MatchChoices {
         }
     }
 
-    /// The match these choices make under the match rules: every unmade choice the data's, and its bonus rules too, unless bonuses are off — then it has none, and no bonus ever comes —, and no seat played locally when they only watch. baked, when given, is the sinking they make, made already for another match drawn on choices that sink alike (SinksAlike): played as it is, so the two share its bake. Asking for one while they have problems, or before their seed is filled in, is an error, and null.
-    /// C# defaults: baked = null.
+    /// The match these choices make: unmade choices the data's, no bonus rules with bonuses off, no
+    /// local seat when they only watch. `baked`, when given, is a sinking made for another match
+    /// whose choices sink alike (SinksAlike), shared. None with problems or a blank seed.
     pub fn config(
         &mut self,
         match_rules: &Arc<MatchRules>,
@@ -316,10 +339,15 @@ impl MatchChoices {
             sinking = Arc::clone(baked);
         }
 
+        let seats = if self.crowd {
+            layout.max_seats
+        } else {
+            full.seats
+        };
         let mut made = MatchConfig::new(
             &match_rules.data_root,
             self.seed_number(),
-            full.seats,
+            seats,
             Arc::clone(match_rules.rules.as_ref().expect("the rules' brawl rules")),
             layout,
             sinking,
@@ -332,6 +360,11 @@ impl MatchChoices {
         } else {
             None
         };
+        if self.crowd {
+            // Her match at her own most seats, then crowded, as the menu makes a crowd's.
+            made = crowd::crowd_config(&made, full.seats)?;
+        }
+
         Some(Arc::new(made))
     }
 
@@ -397,7 +430,7 @@ impl MatchChoices {
         Ok(sinking)
     }
 
-    /// The scenario's sinking: one of the Fleet's by name, or with fixtures given a test fixture's by its file's path — an authored roll (the fixtures' sinking/rolling_over.json) a capture stages her on to look at her faces (SH32), never a match's. Why, where it does not read.
+    /// The scenario's sinking: one of the Fleet's by name, or with fixtures given a test fixture's by its file's path — an authored roll (the fixtures' sinking/rolling_over.json) a capture stages her on to look at her faces, never a match's. Why, where it does not read.
     fn setting(&self, match_rules: &MatchRules) -> Result<Option<Arc<SinkScenario>>, String> {
         let kept = self
             .scenarios

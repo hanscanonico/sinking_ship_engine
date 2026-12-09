@@ -1,15 +1,6 @@
-//! SideBySideBakesTests (the sim's own, of no Godot test): the must-sink rule's bakes run side
-//! by side (SideBySideBakes) choose what they choose run one after another
-//! (MatchConfig.bake_some), to the bit — the same hit, damage and counts, and every state its
-//! timeline keeps — at every width: over a Titanic whose rule bakes five hits (three drawn, a
-//! rung and the sure hit), a small_titanic's three, a steamer whose quick check throws two out,
-//! and ships her first hit sinks. Stopped part way, the rule finishes one bake after another on
-//! the very same choice.
-//!
-//! C#'s SideBySideBakes lives beside the sim, not in it (the Socket package: threads); nothing
-//! of the Rust port runs it yet, so its port is here, on scoped threads: each bake the rule
-//! makes (Choosing.next) run a slice at a time on a worker of its own, so many at once, and
-//! handed back (Choosing.baked) as each ends.
+//! The must-sink rule's bakes run side by side (SideBySideBakes) choose what they choose run in
+//! turn (MatchConfig.bake_some), to the bit, at every width; stopped part way, the rule finishes
+//! in turn on the same choice. C#'s SideBySideBakes is ported here, on scoped threads.
 
 use std::sync::atomic::{AtomicBool, AtomicI64, Ordering};
 use std::sync::mpsc;
@@ -30,10 +21,8 @@ const SLICE: i64 = 8;
 /// How long the caller waits on its workers between looks at whether it is to stop.
 const LOOK: Duration = Duration::from_millis(20);
 
-/// SideBySideBakes.Bake: bakes a config's sinking — every hit the rule makes baked side by side,
-/// so many at once, till the rule has chosen or stop says to; whether it has — at once for a
-/// match with nothing to bake. Stepped hears how many steps a worker took, from that worker's
-/// thread.
+/// Bakes a config's sinking, every hit the rule makes baked side by side, till the rule has
+/// chosen or `stop` says to; returns whether it has. `stepped` hears each worker's steps.
 fn bake_side_by_side(
     config: &MatchConfig,
     width: usize,

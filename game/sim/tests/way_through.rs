@@ -1,11 +1,6 @@
-//! WayThroughTests, from the Godot tests/unit/ai/test_way_through.gd: the walk graph's portals are
-//! only where a body could get through (WayThrough, #501). A flight stacked under another in one
-//! well is no way, nor one a solid stands in (#537, #541), and a doorway onto a stair's foot gives
-//! onto the stair, never the deck under it. On the Titanic a doorway over a stair's head, across the
-//! railing along its side, lets no body through (#561). A join beside a flight's side lets none
-//! through either way. Every doorway of hers that opened onto a flight's side or high end, or onto
-//! a solid's face, is laid so a body goes through it, or walled (#514). Her other ships lose no
-//! portal.
+//! WayThroughTests (Godot tests/unit/ai/test_way_through.gd): the walk graph's portals are only
+//! where a body gets through (WayThrough): not under a stacked flight, through a solid, across a
+//! stair's railing or a flight's side; a doorway onto a stair's foot gives onto the stair.
 
 mod common;
 
@@ -404,11 +399,9 @@ fn rules() -> Arc<BrawlRules> {
     Arc::new(deck::rules())
 }
 
-/// A hold, a tween deck over it and a landing over that — test data. Two flights stand in one well
-/// of the tween deck, x -2…4: one up from the hold rising forward to the tween deck (UNDER), one on
-/// up from the tween deck rising aft to the landing (OVER_IT), its wedge over the first's (#514).
-/// Aft of the well, x -10…-4, another flight up from the hold rises aft to the tween deck
-/// (ANOTHER_WAY).
+/// Test data: a hold, a tween deck and a landing. In one well of the tween deck (x -2…4) UNDER
+/// rises forward from the hold to the tween deck and OVER_IT on aft to the landing, its wedge
+/// over the first's; aft (x -10…-4) ANOTHER_WAY rises aft from the hold to the tween deck.
 fn stacked_well() -> ShipLayout {
     let mut layout = layout_of(vec![
         platform("hold", rect(-12.0, -4.0, 24.0, 8.0), 0.0),
@@ -603,10 +596,9 @@ fn a_body_at_rest_walks_into_e_decks_rooms_aft_of_c_and_back_out() {
     }
 }
 
-/// The after second-class entrance's doorway to port on B deck opens over the head of its stair
-/// down to C deck, across the railing along the stair's side: no body walks out through the
-/// doorway, nor in, and the graph has no portal through it (#561). Its doorway to starboard lets a
-/// body through both ways, and her deck past the doorway to port is reached round by another.
+/// The after second-class entrance's port doorway on B deck opens over its stair's head across
+/// the railing: no body walks through it and the graph has no portal there. The starboard one
+/// lets a body through both ways, and the deck to port is reached round by another.
 #[test]
 fn a_doorway_over_a_railed_stairs_head_lets_no_body_through() {
     let her = Titanic::new();
@@ -663,10 +655,8 @@ fn a_doorway_over_a_railed_stairs_head_lets_no_body_through() {
     }
 }
 
-/// A portal's room end is the piece a body walking in through the doorway first stands in. Into
-/// the T.R.S. through its doorway aft the solid under the stair's head pushes a body aside onto the
-/// floor by the doorway, and that floor is the way's end. The doorway keeps a portal either way
-/// (#561).
+/// A portal's room end is the piece a body walking in through the doorway first stands in: into
+/// the T.R.S. aft, the solid under the stair's head pushes it onto the floor by the doorway.
 #[test]
 fn a_way_in_pushed_aside_by_a_stairs_solid_ends_beside_it() {
     let her = Titanic::new();
@@ -677,10 +667,9 @@ fn a_way_in_pushed_aside_by_a_stairs_solid_ends_beside_it() {
     );
 }
 
-/// A way through a doorway begins where a body stands in the zone it leads out of. Where a stair
-/// runs under or through a doorway, a body walking through it there stands on the stair, and a body
-/// on a stair is in the zone of the end it is nearer in height: the graph has no portal there
-/// (#551).
+/// A way through a doorway begins where a body stands in the zone it leaves. Where a stair runs
+/// under or through the doorway, a body there stands on the stair, in the zone of the end nearer
+/// its height: the graph has no portal there.
 #[test]
 fn no_doorways_way_through_begins_on_a_stair_out_of_another_zone() {
     let her = Titanic::new();
@@ -925,10 +914,9 @@ fn a_body_walks_up_and_down_her_port_ladder_to_d_deck_aft_of_c() {
 
 #[test]
 fn a_doorway_onto_a_stairs_foot_gives_onto_the_stair() {
-    // A cabin, x -4…0 and z -2…2, walled but for its forward side, on a deck that runs on forward
-    // under a steep flight rising forward from the doorway, as wide as the doorway, 2 m up over
-    // x 0…2.4 to a landing — test data. The doorway gives onto no zone, and the cabin's way out is
-    // up the flight (#537).
+    // Test data: a cabin walled but for its forward side, on a deck running on under a steep
+    // flight up from the doorway, as wide as it, to a landing 2 m up. The doorway gives onto no
+    // zone, and the cabin's way out is up the flight.
     let rules = rules();
     let mut layout = layout_of(vec![
         platform("deck", rect(-6.0, -4.0, 8.4, 8.0), 0.0),

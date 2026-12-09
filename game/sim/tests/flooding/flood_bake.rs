@@ -1,10 +1,5 @@
-//! FloodBakeTests (from the Godot tests/unit/core, test for test, the one-test files that
-//! hold a whole bake to the physics: test_flood_released.gd, test_flood_step_sill.gd,
-//! test_flood_full_well.gd, test_flood_step_bounds.gd, test_flood_step_shipped.gd and
-//! test_boats_useless.gd — one module, a test each, named for its file). The C# keeps each
-//! of them again as a class of its own (FloodReleasedTests, FloodStepSillTests,
-//! FloodFullWellTests, FloodStepBoundsTests, FloodStepShippedTests, BoatsUselessTests): the
-//! same tests, ported here once.
+//! Whole bakes held to the physics, a test per Godot one-test file (test_flood_released.gd and
+//! its siblings), each named for its file.
 
 use std::sync::Arc;
 
@@ -51,12 +46,9 @@ const PORTS: f64 = 16.0;
 const CREST: f64 = 0.25;
 const STEP_SECONDS: f64 = 5.0;
 
-/// test_flood_released.gd. Cells held together whose solve does not close (#632): in a deep
-/// plunge a group of full cells beside a squeezed pocket has slopes Newton's method cannot
-/// follow, and let go to the capped sweep its water ran up its head — 52 m of it on the small
-/// Titanic's seed 1, after_hold_fwd into electric_room at 2920 s. Solved alone in turn until
-/// they creep to their heads, then by Newton's method from there, the group closes instead.
-/// (C#'s Slow category.)
+/// test_flood_released.gd. Cells held together whose solve does not close: solved alone in turn
+/// until they creep to their heads, then by Newton's method, the group closes instead of running
+/// its water 52 m up its head (the small Titanic, seed 1).
 #[test]
 fn a_stiff_group_let_go_runs_no_water_up_its_head() {
     let structure = Arc::new(structure("small_titanic"));
@@ -86,13 +78,9 @@ fn a_stiff_group_let_go_runs_no_water_up_its_head() {
     );
 }
 
-/// test_flood_step_sill.gd. A cell whose surface hovers at a sill it spills over (#632): the
-/// trawler's seed 1 brings the fish hold's water to the sill of the gaps in its floor from
-/// about 250 s, the gash filling it and the engine room's door taking the rest. Swept in turn,
-/// the gaps took the gash's water on the steps it was swept first and none on the others, so
-/// at a 5 s step the bilge under it filled and she lay at her list for 1593 s, at 1.25 s she
-/// rolled over at 885 s. Held at the sill, its head solved for the step with every opening at
-/// once, her end no longer hangs on the step.
+/// test_flood_step_sill.gd. A cell whose surface hovers at a sill it spills over is held at the
+/// sill, its head solved with every opening at once, so the trawler's end no longer hangs on the
+/// step (seed 1 rolled her over at 885 s at a 1.25 s step, yet listed her to 1593 s at 5 s).
 #[test]
 fn a_cell_hovering_at_a_sill_leaves_her_end_to_the_physics() {
     let step_max = sea().step_max;
@@ -109,11 +97,9 @@ fn a_cell_hovering_at_a_sill_leaves_her_end_to_the_physics() {
     );
 }
 
-/// test_flood_full_well.gd. A full open well whose edges stand under the still sea is the
-/// sea's own: nothing comes over its edges (ShippedWater.ship), and the solve of its head
-/// counts nothing coming over them either — or its freeing ports pass out what that solve
-/// counted on coming in, and the well drains under the sea it stands open to (#619: the tug's
-/// towing deck, 14 cm under the sea in one step of her seed 1's bake).
+/// test_flood_full_well.gd. A full open well whose edges stand under the still sea is the sea's
+/// own: nothing ships over its edges in its head's solve either, or it drains under the sea it
+/// stands open to (the tug's towing deck, seed 1).
 #[test]
 fn a_full_well_under_the_sea_stays_full() {
     let mut stepper = well_stepper();
@@ -188,12 +174,8 @@ fn no_cell_gives_more_than_it_holds_at_the_longest_step() {
 /// bake held to a second does.
 #[test]
 fn the_shipped_step_sinks_her_as_a_second_does() {
-    // The step the physics chooses reaches step_max while little changes: on twenty match hits
-    // she is gone within a tenth of when the bake held to a second has her gone. With the
-    // failures stage off, the hits chosen under it too: a door or a wall's panel the water
-    // stands just under the head of, as a list lingers, may give way at one step and not the
-    // other — a threshold, which no step converges across (R21); the failures' own landing is
-    // test_failures'.
+    // At step_max, on twenty match hits she is gone within a tenth of the 1 s bake's time. The
+    // failures stage is off: a give-way threshold a lingering list hovers at converges at no step.
     let structure = Arc::new(structure("steamer"));
     let scenario = Arc::new(scenario("steamer_open_sea"));
     let mut chosen = sea();
@@ -229,10 +211,8 @@ fn the_shipped_step_sinks_her_as_a_second_does() {
     );
 }
 
-/// test_boats_useless.gd. A side's lifeboats go useless as news once (§5b.1): the ferry and the
-/// Titanic hang several boats a side, and the timeline — so the transcript and the HUD — says
-/// it once. The seed is the Godot tests' pinned "heavy_list" (tests/fixtures/pinned_seeds.tres),
-/// 130.
+/// test_boats_useless.gd. A side's lifeboats go useless as news once: on the ferry and the
+/// Titanic the timeline says it once, on the Godot tests' pinned "heavy_list" seed, 130.
 #[test]
 fn a_side_with_two_boats_is_announced_useless_once() {
     // heavy_list with a second boat hung on each side, as the ferry and the Titanic hang

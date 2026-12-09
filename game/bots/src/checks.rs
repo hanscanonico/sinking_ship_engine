@@ -1,8 +1,6 @@
-//! What must hold of a seat every tick of a match, asked one way by the soak
-//! (`examples/soak.rs`, ADR 0020) and the replay checker (`examples/replay_check.rs`): how far
-//! it stands outside her decks, whether a seat on its feet is on its floor, and whether its eye
-//! is in her solids (`sim::eye_clearance`, ADR 0054). Each answers of the match as a tick has
-//! left it and changes nothing of it.
+//! What must hold of a seat every tick, asked alike by the soak (ADR 0020) and the replay
+//! checker: how far it stands outside her decks, whether a seat on its feet is on its floor, and
+//! whether its eye is in her solids (ADR 0054). Reads the match; changes nothing of it.
 
 use sim::eye_clearance::{self, Clip, EyeRoom};
 use sim::faces::{Faces, Up};
@@ -133,11 +131,9 @@ impl EyeHit {
     }
 }
 
-/// The eye check: each seat on its feet has its eye — `EYE_HEIGHT` over its feet along the
-/// world's up, on its body's upright — tested against her solids as drawn, in the frame it
-/// stands in: where it is at the tick, and along the way from where it was the tick before,
-/// as the window draws it between the two. Holds each piece's and frame's solids (`EyeRoom`)
-/// once built, until its layout changes.
+/// The eye check: each seat on its feet has its eye, `EYE_HEIGHT` up its body's upright, tested
+/// against her solids as drawn, at the tick and along the way from the tick before. Holds each
+/// piece's and frame's solids (`EyeRoom`) until its layout changes.
 #[derive(Default)]
 pub struct EyeCheck {
     rooms: BTreeMap<(i32, i32), EyeRoom>,

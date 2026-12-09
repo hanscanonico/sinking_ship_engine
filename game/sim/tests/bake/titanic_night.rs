@@ -1,12 +1,6 @@
-//! TitanicNightTests (from the Godot tests/unit/core/test_titanic_night.gd, test for test). The
-//! Titanic on the night's damage (SH34): the explicit hit the 1912 inquiry describes
-//! (titanic_night — starboard, 10 ft over her keel, from 2 ft abaft bulkhead E into her
-//! forepeak, its total area the research's calibration value, R32), baked once and read against
-//! the research's timeline of the night (§SH34, Dynamic): the water aboard, her trim and list,
-//! her forecastle, her lights, her break, her stern and her end. Her data is tuned to it and the
-//! physics is not: what her data meets is asserted, and what it cannot is pending with the
-//! number the bake measured. Times are physics seconds after the hit; lists positive to
-//! starboard, trims bow down (OutcomeClassifier.LeansOf). The night is baked once for the binary.
+//! TitanicNightTests (Godot tests/unit/core/test_titanic_night.gd): the Titanic baked once on the
+//! 1912 inquiry's damage, read against the night's timeline; what her data can't meet is pending.
+//! Times: physics seconds after the hit; list positive to starboard, trim bow down.
 
 use std::sync::{Arc, OnceLock};
 
@@ -84,10 +78,8 @@ const SQUARE_FOOT: f64 = 0.3048 * 0.3048;
 const DRY_ROOMS: [&str; 3] = ["boiler_room_1", "boiler_room_2", "boiler_room_3"];
 const AREAS: [f64; 3] = [9.0, 12.0, 15.0];
 
-/// The night baked once: her structure, the sea, her scenario, the night's damage and its
-/// timeline; the water aboard at ABOARD_AT, in m³, and the second it was measured at; and her
-/// bake to DRY_UNTIL, whole, every state of it kept — its seconds, its cells' water and how many
-/// cells.
+/// The night baked once: her structure, sea, scenario, damage and timeline; the water aboard at
+/// ABOARD_AT (m³) and the second it was measured; her bake to DRY_UNTIL, every state kept.
 struct Night {
     structure: Arc<ShipStructure>,
     sea: Arc<SeaPhysics>,

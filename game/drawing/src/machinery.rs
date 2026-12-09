@@ -4,6 +4,7 @@
 
 use crate::room_furniture;
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
@@ -20,9 +21,6 @@ pub enum Piece {
     Boiler,
     Turbine,
 }
-
-/// A room whose name has this in it holds a turbine: its largest machinery box.
-pub(crate) const TURBINE_NAME: &str = "turbine";
 
 /// A box taller than this on a room's floor is machinery (ShipSpace.FURNITURE_HEIGHT).
 pub const FURNITURE_HEIGHT: f64 = 1.2;
@@ -114,7 +112,8 @@ pub fn of<'a>(layout: &'a ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -
                 largest = Some(b);
             }
         }
-        let turbine = room.name.to_lowercase().contains(TURBINE_NAME);
+        // A room whose name says turbine holds one: its largest machinery box.
+        let turbine = room_kinds::says(&room.name, Says::Turbine);
         for &b in &boxes {
             let blocker = &layout.blockers[b];
             let largest = largest.expect("boxes are not empty");

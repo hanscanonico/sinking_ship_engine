@@ -1,7 +1,6 @@
-//! StillPointsTests: StillPoints answers for every point of her what ShipPose and Surfaces
-//! answer for it (D7) — its height in the world, whether it is wet and how far it stands above
-//! its water, pose after pose: level and heeled, dry, flooded and with no cells at all — and
-//! again for a pose it read before, or one with another CellMap.
+//! StillPointsTests: StillPoints answers for every point what ShipPose and Surfaces answer
+//! (height, wet, height over its water), pose after pose: level, heeled, dry, flooded, with no
+//! cells; and again for a pose read before, or another CellMap.
 
 mod common;
 

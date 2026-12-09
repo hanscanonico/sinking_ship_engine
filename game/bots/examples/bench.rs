@@ -1,7 +1,6 @@
-//! How long a match's ticks take, sim and bots together, its seats asked in turn and then
-//! side by side on a job pool: `cargo run --release -p bots --example bench -- [ship] [seats]
-//! [seconds] [seed]` (titanic, 8, 120, 1701). Prints each run's median, p99 and worst tick
-//! and whether both runs reached the same digest.
+//! How long a match's ticks take, sim and bots together, its seats asked in turn and then on a
+//! job pool: `cargo run --release -p bots --example bench -- [ship] [seats] [seconds] [seed]`
+//! (titanic, 8, 120, 1701). Prints each run's median, p99 and worst tick, and if digests agree.
 
 use shoal_jobs::JobPool;
 use sim::spread::{InOrder, SeatSlot, Spread};

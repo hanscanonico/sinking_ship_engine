@@ -25,13 +25,54 @@ pub fn data_root() -> PathBuf {
     manifest_dir().join("../../data")
 }
 
-/// Holds a text to `tests/golden/NAME.txt`, to the byte (C#'s `Goldens.Check`). On a
-/// difference it names the first line that parts, and writes the text worked out beside
-/// the target folder for a diff.
+/// Holds a text to `tests/golden/NAME.txt`, the reference's answer, to the byte (C#'s
+/// `Goldens.Check`). On a difference it names the first line that parts, and writes the text
+/// worked out beside the target folder for a diff.
 pub fn check_golden(golden: &str, text: &str) {
-    let path = manifest_dir()
-        .join("tests/golden")
-        .join(format!("{golden}.txt"));
+    check_text(&manifest_dir().join("tests/golden"), golden, text);
+}
+
+/// Where the bots' own goldens are (ADR 0059): answers that hang on what the bots decide.
+pub fn ours_dir() -> PathBuf {
+    manifest_dir().join("tests/ours")
+}
+
+/// Whether this run writes the bots' own goldens anew (`REWRITE_OURS=1`) rather than holding to them.
+#[allow(clippy::disallowed_methods)] // the test's, not a match's: it chooses to write or to check
+pub fn rewriting_ours() -> bool {
+    std::env::var("REWRITE_OURS").is_ok_and(|value| value == "1")
+}
+
+/// The lines of `tests/ours/NAME.txt`.
+pub fn ours_lines(golden: &str) -> Vec<String> {
+    let path = ours_dir().join(format!("{golden}.txt"));
+    std::fs::read_to_string(&path)
+        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
+        .lines()
+        .map(str::to_string)
+        .collect()
+}
+
+/// Writes `tests/ours/NAME.txt` anew, as `REWRITE_OURS=1` asks.
+pub fn write_ours(golden: &str, text: &str) {
+    let path = ours_dir().join(format!("{golden}.txt"));
+    std::fs::write(&path, text).unwrap_or_else(|error| panic!("{}: {error}", path.display()));
+    eprintln!("rewrote {}", path.display());
+}
+
+/// Holds a text to `tests/ours/NAME.txt`, one of the bots' own goldens, to the byte; with
+/// `REWRITE_OURS=1` it writes the text there instead.
+pub fn check_ours(golden: &str, text: &str) {
+    if rewriting_ours() {
+        write_ours(golden, text);
+        return;
+    }
+
+    check_text(&ours_dir(), golden, text);
+}
+
+fn check_text(folder: &std::path::Path, golden: &str, text: &str) {
+    let path = folder.join(format!("{golden}.txt"));
     let recorded = std::fs::read_to_string(&path)
         .unwrap_or_else(|error| panic!("{}: {error}", path.display()));
     if text == recorded {

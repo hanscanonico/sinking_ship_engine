@@ -1,8 +1,6 @@
-//! The C# `MatchChoicesTests` (ported from the Godot tests/unit/core/test_match_choices.gd):
-//! what a player picks before a match, from the menu or the command line, answering for itself
-//! against the match rules — its problems, and the config it makes. Where the C# holds a
-//! config's ship, scenario or hit to the same file read anew, number for number
-//! (`MatchConfig::describe`), so does this.
+//! MatchChoicesTests (Godot tests/unit/core/test_match_choices.gd): what a player picks before a
+//! match, answering for itself against the rules: its problems and the config it makes, its
+//! ship, scenario or hit held to the same file read anew (`MatchConfig::describe`).
 
 mod common;
 
