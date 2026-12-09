@@ -1,19 +1,6 @@
-//! Her machinery spaces dressed (Machinery says what is where), in the models of
-//! tools/models/machinery.py (Unity's `MachineryFittings`): an engine's box in so many
-//! cylinders' bays along it (Machinery::bays), each scaled along its axes to its share of the
-//! box, its driver's controls on its after face; a condenser's or a pump's box in its model
-//! scaled to the box; a boiler's box as a Scotch boiler lying along it, its shell as high as the
-//! box is broad, the uptake over it to the box's top, and a furnace front on each fired end; a
-//! boiler set in a bulkhead as the end of its shell standing STUB out of the bulkhead on its
-//! saddles, its front on it, drawn to its radius — a front's fire, its Fire finish, left to
-//! FurnaceFires, which puts it out as the water comes; a turbine's box as a low-pressure
-//! turbine, its shaft along her. On their walls: a pipe along each side her shell is beyond
-//! over a head's height, clear of her stairs; a gauge board and fire buckets on the after
-//! bulkhead; and in a boiler room the coal heaped against its forward bulkhead, the cross
-//! bunker's, up to COAL_HEAP but in its doorways, a shovel and a rake hung on it. Everything
-//! stands inside its box or no deeper on its wall than a wall fitting (D6). And nothing stands
-//! out through her drawn shell: where her data's box reaches past it what dresses it is
-//! brought in onto her plating (`Placement::fit_to_shell`, ShipDrawing.Fitted).
+//! Her machinery spaces dressed (Machinery says what is where, tools/models/machinery.py).
+//! Everything stands inside its box or no deeper on its wall than a wall fitting, and is
+//! brought in onto her plating where her box reaches past her shell (`Placement::fit_to_shell`).
 
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery::{self, Found, Piece};

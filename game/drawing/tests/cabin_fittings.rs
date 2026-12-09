@@ -1,8 +1,6 @@
-//! The walls of the rooms people sleep in (CabinFittings, RoomWalls), held to her data
-//! (Unity's CabinFittingsTests): the steamer's cabins and deckhouse cabins dressed as the Godot
-//! game dresses them, the Titanic's staterooms with their upper berths in their boxes (what stands
-//! off a wall is held over the fleet in `wall_dresser`). With no models here, a part's place is
-//! held to where it was meant to stand (its pivot on the wall's face, or in its box).
+//! The walls of the rooms people sleep in (CabinFittings), held to her data. With no models
+//! here, a part's place is held to where it was meant to stand; what stands off a wall is held
+//! over the fleet in `wall_dresser`.
 
 mod common;
 

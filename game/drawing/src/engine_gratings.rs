@@ -1,13 +1,6 @@
-//! The steel gratings of her machinery's galleries (new: the Godot game lays none) (Unity's
-//! `EngineGratings`): a deck of her data that is a machinery space's floor and stands more than
-//! OVER over the floor of another, under it, where machinery stands, and a stair comes up to it
-//! from that floor — the steamer's engine room flat round the stokehold's opening — is laid
-//! with floor_grating (tools/models/machinery.py) in near-square panels of about a metre, its
-//! bars along her, flush with the deck: their top machinery.py's GRATING_PROUD over it, nothing
-//! a body stands on moved (D6).
-//!
-//! Ported against Unity's: a panel's room is held by its index in her layout; `placements`
-//! takes the sorting indoors or out her machinery is read with (Unity's made its own).
+//! The steel gratings of her machinery's galleries (the Godot game lays none): a machinery deck
+//! standing over another, reached by a stair from it, is laid with floor_grating panels of
+//! about a metre, flush with the deck. Nothing a body stands on moves.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};

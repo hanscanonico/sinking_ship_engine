@@ -1,16 +1,6 @@
-//! What stands on her open decks, on every box DeckFurniture says is a piece of it (Unity's
-//! `DeckFittings`): the model of its kind (tools/models/deck.py) set down on the box's foot and
-//! scaled along each of its axes to the box, so its sides stand where the box's do and its top
-//! is the box's (D6) — but a bench's back and arms, which stand over its seat under a step, as
-//! the Godot game's. A skylight's box taller than RAISED is a raised skylight: a steel casing
-//! in so many bays, painted white as her houses, up to a skylight of its own height on it. A
-//! skylight is so many bays along its longer side between its two ends, a seat locker so many
-//! bays, so neither is stretched past its look; a hatch's coaming under its tarpaulin is drawn
-//! CLEAT_OUT inside its box all round, in bays of its boards along it, its tarpaulin tarred and
-//! its coaming painted as her houses (TARRED), and its cleats stand in that margin at their own
-//! size, CLEAT_SPAN apart at most, over its battens. A bench and a locker face away from what
-//! stands at their backs (DeckFurniture.BackOf). The box is what a body is held off; the model
-//! only dresses it.
+//! What stands on her open decks, on every box DeckFurniture says is a piece of it: its model
+//! (tools/models/deck.py) scaled to the box, but a bench's back and arms. The box is what a
+//! body is held off; the model only dresses it.
 
 use crate::deck_furniture::{self, Found, Piece};
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};

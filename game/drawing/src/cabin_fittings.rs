@@ -1,25 +1,6 @@
-//! The walls of the rooms people sleep in dressed (the Godot game's CabinDressing and
-//! LinerBerths), in the models of tools/models/cabins.py, from her data alone (Unity's
-//! `CabinFittings`):
-//!
-//! a cabin below her main deck (RoomKind::Steerage) a berth slung over a head's height along
-//! one of its side walls, a washstand by her side and a locker by the door on the other,
-//! and by turns a luggage rack, a picture or a coat; a cabin too narrow for furniture
-//! (Cuddy) its berth folded up flat on the long wall with the most room, a luggage rack
-//! over it, a washstand and a coat across; a traced stateroom (Cabin, named a stateroom or
-//! a third-class room) its upper berths on their posts, the berths its name counts that
-//! no box stands for folded flat on its walls, a washstand and a locker where a wall has
-//! room left; a block of berths (Berths) berths slung along every wall long enough, a
-//! washstand and a locker under every third. Curtains are drawn back from each of their
-//! windows.
-//!
-//! Under a head's height everything stands flat on a wall, on a stretch of it with nothing
-//! standing before it — no box, no stair, no pane, no door's leaf lying open (Fittings::
-//! leaves) —, so nothing stands in a body's way where her data says it can walk; a slung
-//! berth hangs over a head's height, where the deckhead leaves room for its chains, and an
-//! upper berth fills the box of hers it stands for. Drawn only (D6).
-//!
-//! Ported against Unity's: rooms and blockers are held by their index in her layout.
+//! The walls of the rooms people sleep in dressed, in the models of tools/models/cabins.py.
+//! Under a head's height everything stands flat on a clear stretch of wall; a slung berth hangs
+//! over a head's height. Drawn only.
 
 use crate::axes;
 use crate::fittings::{Fittings, Kit};

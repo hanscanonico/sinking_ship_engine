@@ -1,19 +1,6 @@
-//! Everything a layout of hers is dressed with that never moves, but her lamps (ShipLamps hangs
-//! those as it makes them): each family set down from the layout the Fittings were made for —
-//! the whole ship's, or a piece's —, in turn (`dress`), or side by side and appended in the same
-//! turn (`dress_beside`) (Unity's `ShipFittings`).
-//!
-//! **Client glue.** Unity's `OnAWorker` dressed each family on a worker of its own into fittings
-//! of its own (`Fittings::beside`, `beside_unlaid` for those that keep clear of no leaf), her
-//! doors in runs of doorways once their leaves were laid out (`door_fittings::lay`,
-//! `door_fittings::dress_run`), and appended each in turn (`Fittings::append`): to the bit what
-//! `dress` sets down in turn. The client runs that fan-out on `shoal_jobs` through
-//! `dress_beside`'s `spread`.
-//!
-//! Her rigging (`rig_fittings`) is the last family: Unity dressed it apart, after the rest, by
-//! the match's rules; here it reads them off the fittings (`Fittings::with_rules`), and she is
-//! not rigged where they were given none. Every family of Unity's is ported (`TO_COME` is
-//! empty).
+//! Everything a layout of hers is dressed with that never moves, but her lamps: each family in
+//! turn (`dress`), or side by side and appended in the same order (`dress_beside`, which the
+//! client spreads on `shoal_jobs`). Her rigging is the last family, read off the match's rules.
 
 use crate::fittings::Fittings;
 
@@ -76,10 +63,9 @@ pub fn dress(fittings: &mut Fittings) {
     fittings.family = "";
 }
 
-/// What `dress` sets down, each family into fittings of its own beside these (as Unity's
-/// `OnAWorker` dresses them on workers) and appended in turn: the same placements, in the same
-/// order. `spread` dresses each fittings given with the family beside it, on whatever workers
-/// it likes ([`in_turn`] on this one); it must have dressed them all when it returns.
+/// What `dress` sets down, each family into fittings of its own and appended in turn: the same
+/// placements in the same order. `spread` dresses each fittings with its family on whatever
+/// workers it likes ([`in_turn`] on this one), and must have dressed them all when it returns.
 pub fn dress_beside<'a>(
     fittings: &mut Fittings<'a>,
     spread: impl Fn(&mut [Fittings<'a>], &[Family]),

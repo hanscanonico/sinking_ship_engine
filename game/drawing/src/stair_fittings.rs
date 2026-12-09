@@ -1,18 +1,6 @@
-//! Her stairs, each put together for one ramp of her layout to its own rise, run and width
-//! (Unity's `StairFittings`): treads as wide as the stair between two stringers, each tread's
-//! top at the height the ramp has under its middle — what a body walks is the ramp, and the
-//! treads keep to it within half a step —; a stringer down each side, leant to the stair's
-//! pitch and cut off at the floor it stands on and the deck it reaches; and a handrail on
-//! stanchions up each side. Where people live it is joinery — wooden treads over closed
-//! risers, wooden stringers, brass rails —, in the open air planks on white iron, and in her
-//! working spaces a ladder-way of chequer plate on dark iron. Two ramps of one flight side by
-//! side share no stringer and no rail between them. All of it stands inside the ramp's own
-//! rectangle. The sizes are the models' (tools/models/stairs.py).
-//!
-//! Her body's side of it: which ramps share a side (`shared`) and which of her blockers are a
-//! flight's side rails her body leaves out where her stairs are dressed (`is_side_rail`,
-//! ShipDrawing::body), and draws as rails where it draws her stairs itself (`SideRail`); and
-//! `dress`, which places the models through `Fittings`.
+//! Her stairs, each built for one ramp to its own rise, run and width: treads within half a
+//! step of the ramp a body walks, stringers and handrails, all inside the ramp's rectangle.
+//! Also which blockers are a flight's side rails her body leaves out (`is_side_rail`).
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
@@ -54,10 +42,8 @@ pub(crate) const TOP_RAIL: f32 = 0.90;
 pub(crate) const END_POST: f32 = 0.12;
 pub(crate) const POST_SPACING: f32 = 1.1;
 
-/// Her stairs dressed (Unity's `StairFittings.Dress`): for each ramp of her layout, its treads
-/// (closed by risers where people live), a stringer up each side not shared with another ramp
-/// of its flight, cut at the floor it stands on and the deck it reaches, stanchions and two
-/// rails.
+/// Her stairs dressed: for each ramp its treads (closed by risers where people live), a
+/// stringer up each side not shared with another ramp of its flight, stanchions and two rails.
 pub fn dress(fittings: &mut Fittings) {
     let layout = fittings.layout();
     if !fittings.kit().has(TREAD) || !fittings.kit().has(PLATE_TREAD) {
@@ -289,13 +275,9 @@ pub(crate) const RAIL_NEAR: f64 = 0.15;
 pub(crate) const RAIL_OVER_LEAST: f64 = 0.6;
 pub(crate) const RAIL_OVER_MOST: f64 = 1.6;
 
-/// Whether a blocker is one of a flight's side rails (the Godot game's
-/// ShipArt.FLIGHT_SIDE_RAIL, which its data names and this port's does not): a thin box along
-/// a ramp's long side, within its run, its top a rail's height over the ramp's slope there —
-/// the stepped boxes that hold a body on a stair, a step of them to each stretch of it. The
-/// stair's own handrail stands at that side (Dress), so they are not drawn where her stairs
-/// are: a saw of black and white steps over every deck stair. Where her body draws her stairs
-/// itself (no kit), it draws each as the rail it stands for (`SideRail`).
+/// Whether a blocker is one of a flight's side rails: a thin box along a ramp's long side, its
+/// top a rail's height over the slope. The stair's own handrail stands there, so they are not
+/// drawn where her stairs are dressed; with no kit her body draws each as a rail (`SideRail`).
 pub fn is_side_rail(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     rail_ramp(layout, blocker).is_some()
 }
@@ -345,13 +327,9 @@ pub(crate) const SIDE_RAIL_BAR: f32 = 0.04;
 pub(crate) const SIDE_STANCHION: f32 = 0.035;
 pub(crate) const SIDE_FOOT: f32 = 0.1;
 
-/// One step of a flight's side rail as a ship's stair has it, for her body drawn with no kit
-/// of models (ShipDrawing::body drawing her stairs itself): a handrail at the step's top over
-/// the stair's slope, run along that slope from one end of the step to the other — the steps
-/// of a side together one straight rail up the flight —, a mid rail at half that, and a
-/// stanchion at the step's middle from the stringer to the handrail. Not the solid box the sim
-/// holds a body on the stair with: drawn so, each step was a white slab taller than a man down
-/// the side of every open stair, and her decks seen from outboard a ziggurat of them.
+/// One step of a flight's side rail, for her body drawn with no kit: a handrail along the
+/// slope, a mid rail and a stanchion, not the solid box the sim holds a body with (drawn so,
+/// every open stair had a white slab taller than a man down its side).
 #[derive(Clone, Copy, Debug)]
 pub struct SideRail {
     /// The handrail's and the mid rail's ends, at the step's two ends along the ramp.

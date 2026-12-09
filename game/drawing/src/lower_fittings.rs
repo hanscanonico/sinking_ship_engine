@@ -1,11 +1,6 @@
-//! What her lower spaces are for (the Godot game's LowerSpaces), on the boxes of her data
-//! standing on their floors, in the models of tools/models/holds.py (Unity's `LowerFittings`):
-//! in her shaft tunnel, each low box is her propeller shaft's run — the shaft along the box
-//! between its guards, on a plummer block every PLUMMER_SPACING, a coupling every
-//! COUPLING_SPACING —; in her steering gear, each machinery box is the steering engine with her
-//! rudder's head and its quadrant on it; in her chain locker, each is a bin, its cable hanging
-//! down the face toward the room's middle; in a tank room, each is a tank. Each part is scaled
-//! along its axes to the box it dresses: the box is what a body is held off (D6).
+//! What her lower spaces are for, on the boxes standing on their floors (tools/models/holds.py):
+//! her shaft's run, her steering engine, chain lockers and tanks. Each part is scaled along its
+//! axes to the box it dresses: the box is what a body is held off.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::room_furniture;

@@ -1,7 +1,5 @@
-//! A liner's baths, her squash court, her rooms of service and a wheelhouse
-//! (ServiceFittings), held to her data (Unity's ServiceFittingsTests): the Titanic's rooms each
-//! dressed in their manner, a wheelhouse its wheel (what stands off a wall is held over the
-//! fleet in `wall_dresser`).
+//! A liner's baths, squash court, service rooms and a wheelhouse (ServiceFittings), held to her
+//! data: the Titanic's rooms each dressed in their manner, a wheelhouse its wheel.
 
 mod common;
 
