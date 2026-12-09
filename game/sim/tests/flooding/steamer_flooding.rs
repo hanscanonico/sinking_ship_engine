@@ -1,8 +1,6 @@
-//! SteamerFloodingTests (from the Godot tests/unit/core/test_steamer_flooding.gd), §5b.4 layer
-//! 3, the steamer: pinned seeds' match hits — bow_down_slow, stern_down, heavy_list,
-//! two_compartments_and_open_ports, fwd_pocket, door_gives_way, funnel_on_the_bridge, on her
-//! coast on_her_side — and explicit hits, each baked alone and with its holes' area × 0.9 and
-//! × 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
+//! SteamerFloodingTests (Godot test_steamer_flooding.gd), §5b.4 layer 3: her pinned seeds' match
+//! hits and the explicit hits, each baked at its holes' area × 0.9, 1.0 and 1.1 to the same
+//! outcome, so the seeds sit far from every threshold (R21). Labels and bands, never times.
 
 use std::f64::consts::PI;
 use std::sync::{Arc, OnceLock};

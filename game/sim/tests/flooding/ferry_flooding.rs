@@ -1,8 +1,6 @@
-//! FerryFloodingTests (from the Godot tests/unit/core/test_ferry_flooding.gd), §5b.4 layer 3,
-//! the ferry (SH35): the open car deck's capsize — a gash in her starboard wing tanks forward
-//! with her bow door left open, as the Herald of Free Enterprise sailed, and the same hit with
-//! it shut — and light_hit, a scrape over her waterline. Each baked alone and with its holes'
-//! area × 0.9 and × 1.1 to the same outcome (R21). Outcomes are labels and bands.
+//! FerryFloodingTests (Godot test_ferry_flooding.gd), §5b.4 layer 3 (SH35): the open car deck's
+//! capsize with her bow door open and shut, and light_hit, each baked at its holes' area × 0.9,
+//! 1.0 and 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
 
 use std::sync::{Arc, OnceLock};
 

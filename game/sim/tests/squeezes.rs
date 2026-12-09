@@ -1,8 +1,6 @@
-//! SqueezesTests (from the Godot tests/unit/core/test_squeezes.gd): a body goes only where it
-//! fits (#591). A body its contacts leave pressed into less room than its width by more than
-//! it gives (body_give) goes back to where its step began and stops there
-//! (Movement.Unsqueeze): it stands at a gap's mouth, never in it, never pressed into either
-//! side. A gap no narrower than its give allows still lets it through, as her 0.75 m flights.
+//! SqueezesTests (Godot test_squeezes.gd): a body goes only where it fits (#591). Pressed into
+//! less room than its width by more than it gives (body_give), it goes back to where its step
+//! began (Movement.Unsqueeze); a gap no narrower than its give lets it through, as 0.75 m flights.
 
 mod common;
 

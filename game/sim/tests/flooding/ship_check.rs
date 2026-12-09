@@ -1,7 +1,6 @@
-//! ShipCheckTests (from the Godot tests/unit/core/test_ship_check.gd): `make ship-check`'s
-//! float check on every ship under data/ships/ with a structure. Intact, she floats level at
-//! her stated waterline (§5b.2); she founders on her sure hit within the bake's cap of every
-//! scenario of hers (§5b.1), onto the bottom of a coast's (SH32). The tolerances are est.
+//! ShipCheckTests (Godot test_ship_check.gd), `make ship-check` on every structured ship: intact,
+//! she floats level at her stated waterline (§5b.2); she founders on her sure hit within the
+//! cap of every scenario of hers (§5b.1), onto a coast's bottom (SH32). Tolerances are est.
 
 use std::sync::Arc;
 

@@ -1,8 +1,6 @@
-//! FreighterFloodingTests (from the Godot tests/unit/core/test_freighter_flooding.gd), §5b.4
-//! layer 3, the ore freighter (SH38): breaking in two — a gash amidships into her middle hold,
-//! whose water sags her girder until she parts there —, the same gash into her fore tank that
-//! sinks her whole, her sure hit founding her in both her scenarios, and light_hit. The
-//! signature baked alone and with its holes' area × 0.9 and × 1.1 to the same outcome (R21).
+//! FreighterFloodingTests (Godot test_freighter_flooding.gd), §5b.4 layer 3 (SH38): her hold
+//! flooded breaks her in two (baked at its holes' area × 0.9, 1.0 and 1.1, R21), her fore end
+//! flooded sinks her whole, her sure hit founders her in both scenarios, light_hit leaves her.
 
 use std::sync::{Arc, OnceLock};
 

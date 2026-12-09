@@ -1,8 +1,6 @@
-//! BarqueFloodingTests (from the Godot tests/unit/core/test_barque_flooding.gd), §5b.4 layer 3,
-//! the barque (SH37): the knockdown — a gash in her starboard side tank with her companionways
-//! and main hatch left open, as the Marques sailed, and the same hit with them shut — and
-//! light_hit, a scrape over her waterline. Each baked alone and with its holes' area × 0.9 and
-//! × 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
+//! BarqueFloodingTests (Godot test_barque_flooding.gd), §5b.4 layer 3 (SH37): the knockdown with
+//! her companionways open and shut, and light_hit, each baked at its holes' area × 0.9, 1.0
+//! and 1.1 to the same outcome (R21). Outcomes are labels and bands, never exact times.
 
 use std::sync::{Arc, OnceLock};
 

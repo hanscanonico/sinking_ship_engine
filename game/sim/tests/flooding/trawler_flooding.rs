@@ -1,8 +1,6 @@
-//! TrawlerFloodingTests (from the Godot tests/unit/core/test_trawler_flooding.gd), §5b.4 layer
-//! 3, the trawler (SH30): her pinned seeds' match hits — open_hatch, from SH32
-//! capsize_inverted — and the explicit hits light_hit and everything_shut, each baked alone and
-//! with its holes' area × 0.9 and × 1.1 to the same outcome, so the seeds sit far from every
-//! threshold (R21). Outcomes are labels and bands, never exact times.
+//! TrawlerFloodingTests (Godot test_trawler_flooding.gd), §5b.4 layer 3 (SH30): open_hatch and
+//! capsize_inverted's match hits, light_hit and everything_shut, each baked at its holes' area
+//! × 0.9, 1.0 and 1.1 to the same outcome (R21). Outcomes are labels and bands.
 
 use std::sync::{Arc, OnceLock};
 

@@ -1,8 +1,6 @@
-//! TugFloodingTests (from the Godot tests/unit/core/test_tug_flooding.gd), §5b.4 layer 3, the
-//! tug (SH36): how fast she goes by the stern once the sea stands on her low towing deck — a
-//! gash in her aft peak with the casing door left open, and the same hit with it shut —
-//! light_hit, a scrape over her waterline, and her sure hit on her coast. The first three baked
-//! alone and with their holes' area × 0.9 and × 1.1 to the same outcome (R21).
+//! TugFloodingTests (Godot test_tug_flooding.gd), §5b.4 layer 3 (SH36): her casing door open and
+//! shut, and light_hit, each baked at its holes' area × 0.9, 1.0 and 1.1 to the same outcome
+//! (R21); and her sure hit on her coast, aground with her wheelhouse dry.
 
 use std::sync::{Arc, OnceLock};
 

@@ -1,7 +1,6 @@
-//! WaterOverAFullCellTests (from the Godot tests/unit/core/test_water_over_a_full_cell.gd): the
-//! water over a point in a full cell (ShipPose.WaterHeight). Where the cell over it — or the
-//! sea, over her topmost — stands lower than the full cell's ceiling there, its top is that
-//! ceiling, never the lower water's level under the very floor asked about.
+//! WaterOverAFullCellTests (Godot test_water_over_a_full_cell.gd), ShipPose.WaterHeight: where
+//! the cell over a full one — or the sea, over her topmost — stands lower than its ceiling
+//! there, its water tops at that ceiling, never under the very floor asked about.
 
 use std::sync::Arc;
 
