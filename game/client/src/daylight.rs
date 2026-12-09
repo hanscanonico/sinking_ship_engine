@@ -1,11 +1,6 @@
-//! The day let into her rooms through their openings, and their own light bounced round them
-//! (ADR 0045; `drawing::room_daylight`, its client glue): each frame the rooms nearest the eye
-//! and their openings open at her pose, each room's box and each opening's rectangle set in the
-//! world on the piece of her the room is on (`Renderer::set_rooms`). Shoal lights a face inside
-//! her by them in place of the sky's dimmed irradiance: what each opening sends it, the sky
-//! through it or the next room's lining, and its room's lining's radiosity from all that comes
-//! in (the sky, the sun through what faces it, its lamps). This replaces the spot a pane stood
-//! at (ADR 0034's `WindowDaylight` glue): a pane is one opening among the rest.
+//! The day let into her rooms through their openings, and their light bounced round them
+//! (ADR 0045, `drawing::room_daylight`): each frame the rooms nearest the eye and their openings
+//! are set in the world on their piece of her (`Renderer::set_rooms`). A pane is one opening.
 
 use drawing::fittings::Pane;
 use drawing::room_daylight::RoomDaylight;

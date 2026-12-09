@@ -1,10 +1,6 @@
-//! Her hull as the boxes the sea is held off in (`shoal_render::DryHold`): where the nearest
-//! surface is her inside, the sea is not drawn only if its surface there lies within her
-//! hull, so a dry room under her waterline shows no sea and a deckhouse gone under does.
-//!
-//! Her drawn shell (`HullShape`) cut along her into [`BOXES`] stretches, each from her keel
-//! to her sheer and as wide as she is anywhere in it; each placed every frame by the piece of
-//! her standing under its middle, so the boxes part with her.
+//! Her hull as the boxes the sea is held off in (`shoal_render::DryHold`), so a dry room under her
+//! waterline shows no sea and a deckhouse gone under does: her shell cut into [`BOXES`] stretches,
+//! keel to sheer, each placed every frame by its piece of her, so the boxes part with her.
 
 use drawing::hull_shape::HullShape;
 use glam::{Mat4, Vec3};

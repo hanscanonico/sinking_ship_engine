@@ -1,10 +1,6 @@
-//! Her indoor fittings left undrawn far from the eye (`drawing::far_cull`, Unity's FarCull).
-//!
-//! What stands in her rooms (items on her layer, not the open air's) is binned into cells of
-//! CELL metres in her own space, each held by a FarCull as the box round its items. Every
-//! frame the eye, taken into her space, says which cells are drawn. Her body and what stands
-//! in the open air (railings, boats, funnels) are always drawn, so nothing opens up behind what
-//! goes: her plating stands between the eye and every room far off.
+//! Her indoor fittings left undrawn far from the eye (`drawing::far_cull`): binned into cells of
+//! CELL metres in her space, which the eye says are drawn each frame. Her body and the open air's
+//! items are always drawn, so her plating stands between the eye and every room far off.
 
 use drawing::far_cull::FarCull;
 use glam::{Mat4, Vec3};
@@ -93,10 +89,9 @@ impl FarFittings {
         })
     }
 
-    /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`:
-    /// each cell under `piece(x)`, the matrix of the piece of hers standing at her `x` (her
-    /// whole matrix until she parts). With a pool, the items are placed on its threads
-    /// (ADR 0044); `out` is the same either way.
+    /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`, each
+    /// cell under `piece(x)`, the matrix of her piece at `x`. With a pool, the items are placed on
+    /// its threads (ADR 0044); `out` is the same either way.
     pub fn drawn(
         &mut self,
         ship: Mat4,

@@ -1,19 +1,6 @@
-//! How each material of a figure is lit (ADR 0039), and its skin and hair readied for it as
-//! the figure is loaded.
-//!
-//! Each slot is lit by what it is made of (`figure_look::matter_of`): skin, hair and eyes by
-//! their own models, each piece of clothing by its weave's cloth, leather and horn as the
-//! standard (`shading_of`).
-//!
-//! Skin lets light through where it is thin, so each corner of a skin part carries how thin it
-//! is in its tangent's w (`thin_skin`): a ray cast from it straight into the part, the first of
-//! the part's faces met from within within THIN_REACH its thickness, 2 + exp(-thickness /
-//! THIN_METRES) kept (2 where none is met). Hair is lit along its strands, so each corner of a
-//! hair part carries the strand's way in its tangent, combed out from a point (`comb`): from the
-//! crown on a head of hair, from the middle of the brows, from under the nose on a moustache;
-//! and how near that root it is in its tangent's w, 2 + 1 at the root to 2 + 0 at the furthest.
-//! Neither part has a normal map, so nothing else reads their tangents. It is all plain
-//! arithmetic in a fixed order: the same files make the same figures.
+//! How each material of a figure is lit (ADR 0039), by what it is made of (`matter_of`). Skin
+//! carries how thin it is in its tangent's w (`thin_skin`), hair its strand's way in its tangent
+//! and its nearness to the root in w (`comb`); neither has a normal map to read them otherwise.
 
 use drawing::figure_look::{self, Matter};
 use glam::{Vec2, Vec3};

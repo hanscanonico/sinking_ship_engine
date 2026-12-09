@@ -1,27 +1,6 @@
-//! A working man's braces made anew on the clothes under them, once for each figure as it is
-//! loaded (ADR 0032).
-//!
-//! The figures' `Braces` (made by the Unity repo's `tools/figures/dress.py`) are two flat
-//! ribbons cast onto the shirt in its T-pose: a row of two corners 34 mm apart every 3 cm up
-//! each strap, the pair lifted 9 mm off the shirt along its normal at the row's middle (the lift
-//! meant for the shirt's front, used all the way), each corner given the skin of the shirt corner
-//! nearest the row's middle. So they stood 9 to 16 mm off the cloth in every pose, ran straight
-//! from row to row across its folds and over its edges, and stopped 2 to 5 cm short of the
-//! trousers. On the stout and the slight figures some rays went in through gaps in the shirt
-//! and the rows are joined out of their order: sheets 40 cm long run from the small of the back
-//! through the body to the shoulder.
-//!
-//! So each strap is cast again here along the path `dress.py` took ([`WAIST`], [`CHEST`], the
-//! strap's way across the chest and back), onto the clothes as the game has them ([`UNDER`]),
-//! from the trousers' waistband in front ([`LAP`] under its top, where braces button on), up,
-//! over the shoulder and down to the waistband behind: a row every [`ROW`] of it at most. Each
-//! corner is then laid on the outermost of the clothes under it, [`LIFT`] off them along their
-//! normal there, with that normal and with the clothes' own skin at that very point: their
-//! three corners' weights blended as the point lies between them. The near strap has each quad
-//! split in four [`SPLITS`] times, the corners so made settled onto the folds as a taut strap
-//! lies ([`settle`]); the far figure's ([`FAR_BRACES`]) is the rows as cast. Only the file's
-//! material for the braces is kept. All of it is plain arithmetic in a fixed order: the same
-//! files make the same braces every time.
+//! A working man's braces made anew on the clothes under them, once per figure (ADR 0032): the
+//! file's own braces float off the cloth and cut through the body, so each strap is cast again
+//! along `dress.py`'s path and laid [`LIFT`] off the outermost clothes, in their own skin.
 
 use glam::{Vec2, Vec3};
 use shoal_asset::figure::{Figure, FigurePart};
@@ -53,12 +32,8 @@ pub const LAP: f32 = 0.015;
 /// into a fold, metres; over a deeper drop it is left on the line, as a taut strap bridges it.
 pub const DIP: f32 = 0.006;
 
-/// The path `dress.py` cast the braces along, in the figure's own space (+Y up, +Z ahead, +X
-/// its left), metres: up the front from the waist to the chest, a strap's middle `FRONT_X`
-/// off the figure's middle at the waist and `FRONT_X + FRONT_OUT` at the chest; over the
-/// shoulder round a line across the body at the chest's height, `SHOULDER_X` (and up to
-/// `SHOULDER_OUT` more over the top) off its middle; down the back from there, coming in by
-/// `BACK_IN` to the waist.
+/// The path `dress.py` cast the braces along, in the figure's own space (+Y up, +Z ahead, +X its
+/// left), metres: up the front from the waist to the chest, over the shoulder, down the back.
 pub const WAIST: f32 = 1.045;
 pub const CHEST: f32 = 1.30;
 const FRONT_X: f32 = 0.070;
@@ -164,10 +139,8 @@ struct Middle {
     normal: Vec3,
 }
 
-/// Both straps, as rows of two corners across each, cast onto the clothes along `dress.py`'s
-/// path from the waistband in front to the waistband behind, and their quads: each corner made
-/// like `like` (the file's own braces' first corner), its normal the clothes', its cloth laid
-/// out in metres (across, along).
+/// Both straps cast onto the clothes along `dress.py`'s path, as rows of two corners and their
+/// quads: each corner made like `like`, its normal the clothes', its cloth laid out in metres.
 pub fn straps(
     clothes: &Clothes,
     waist: &[Vec3],
@@ -209,10 +182,8 @@ pub fn straps(
     (vertices, indices)
 }
 
-/// The middles of one strap (side: -1 its right, 1 its left), in order from the waistband in
-/// front, up, over the shoulder and down to the waistband behind: each the outermost of the
-/// clothes met by a ray at the path from outside, as `dress.py` cast them. A ray that meets
-/// none is passed over.
+/// The middles of one strap (side: -1 its right, 1 its left), from the waistband in front over
+/// the shoulder to the one behind: each the outermost clothes a ray from outside meets, or none.
 fn path(clothes: &Clothes, waist: &[Vec3], side: f32) -> Vec<Middle> {
     // A ray that slipped past the clothes' edges to some piece of them deep within comes back
     // further from the path's last middle than its steps since could carry it: passed over.
@@ -562,10 +533,8 @@ pub fn lay(vertices: &[SkinnedVertex], clothes: &Clothes, lift: f32) -> Vec<Skin
         .collect()
 }
 
-/// The corners a split made, settled onto the clothes as a taut strap lies: down onto them
-/// where they are at most [`DIP`] under the line between the corners laid either side (a
-/// fold), out of them where they stand over it, and left on that line over anything deeper
-/// (the edge of the shirt's front, a step), carried there by the clothes under them.
+/// The corners a split made, settled onto the clothes as a taut strap lies: down into a fold at
+/// most [`DIP`] deep, out of cloth standing over the line, and left on it over a deeper step.
 pub fn settle(vertices: &mut [SkinnedVertex], clothes: &Clothes, lift: f32) {
     for vertex in vertices {
         let Some(found) = under(vertex, clothes) else {

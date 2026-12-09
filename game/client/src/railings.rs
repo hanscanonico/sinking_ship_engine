@@ -1,11 +1,6 @@
-//! Her railings (Unity's `ShowRailings` over `ShipDrawing.Railings`): every span standing a
-//! top rail and two under it on stanchions; a span the match has broken, or her sinking has
-//! failed, what it leaves (`railing_remains`); a span on a deck that has collapsed, nothing.
-//!
-//! Her spans are binned by where their middles lie along her, BIN metres to a bin, each bin its
-//! own meshes in her space: a bin is drawn on the piece of her its middle stands on (as her
-//! fittings are, `far`), and only the bins where a span has changed are built again. The faces
-//! looking into her (a rail round a hole in a deck) are sorted indoors as her body's are.
+//! Her railings: every span a top rail and two under it on stanchions; a broken or failed span
+//! what it leaves, one on a collapsed deck nothing. Spans are binned BIN metres along her, a bin
+//! drawn on the piece its middle stands on, and only changed bins built again.
 
 use crate::body;
 use drawing::mesh_builder::IndoorsFn;
