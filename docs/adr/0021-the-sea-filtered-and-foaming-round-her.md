@@ -1,6 +1,6 @@
 # 0021 — The sea filtered as a rough surface, and foaming where it meets her
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06); superseded in part by 0033; revised by 0048
 
 ## Context
 

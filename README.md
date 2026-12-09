@@ -23,7 +23,7 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 
 **The engine (`shoal/`)**
 - `shoal_jobs`: a work-stealing pool whose results never depend on the thread count. `shoal_ecs`: an archetype ECS with deterministic parallel queries.
-- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, GTAO, screen-space reflections, bounced light and contact shadows ([ADR 0036](docs/adr/0036-indirect-light-from-the-screen.md)), bloom, fog, AgX, and FXAA with specular anti-aliasing ([ADR 0022](docs/adr/0022-anti-aliasing.md)). It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)). See-through glass and water are drawn back to front after the sea, water bending, tinting and blurring the scene behind it ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
+- `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, GTAO, screen-space reflections, bounced light and contact shadows ([ADR 0036](docs/adr/0036-indirect-light-from-the-screen.md)), bloom, fog, AgX, and temporal anti-aliasing with soft shadows ([ADR 0037](docs/adr/0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md); FXAA and specular anti-aliasing from [ADR 0022](docs/adr/0022-anti-aliasing.md) remain, FXAA as a setting). It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)). See-through glass and water are drawn back to front after the sea, water bending, tinting and blurring the scene behind it ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
 - `shoal_asset`: glTF, baked offline into a cache of GPU-ready meshes and BC7/BC5 textures, loaded with one read per file ([ADR 0003](docs/adr/0003-baked-asset-cache.md)).
 - `shoal_audio`: a lock-free mixer with buses and 3D voices. `shoal_ui`: text, panels and menu widgets. `shoal_app`: the window, input and frame loop.
 
@@ -37,8 +37,27 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
 - Replays play at 1× only: no seek bar, speed or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
 - Her pours are still opaque sheets, and her portholes and windows dark glass with no hole behind them ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
-- Crowd mode's frame p99 (17.1 ms) is still just over the 16.7 ms target.
+- Crowd mode's frame p99 (17.1 ms) was just over the 16.7 ms target when last measured (2026-12-06, commit `be914bb`, see [Benchmarks](#benchmarks)).
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
+
+## Setting it up
+
+Git LFS, Rust (rustup) and Python 3 first. Then, once per clone:
+
+```sh
+pwsh scripts/setup.ps1      # Windows
+sh scripts/setup.sh         # Linux
+```
+
+It pulls the art from Git LFS (~220 MB), installs the pre-commit hook (`tools/hooks`), the Rust
+toolchain `rust-toolchain.toml` pins, the Python tools' packages (`tools/requirements.txt`:
+Pillow; the art export also needs Blender 4.5), and bakes the asset cache (`-NoBake` /
+`--no-bake` to leave it to the first start).
+
+**Linux**: CI builds and tests it on Ubuntu; it needs ALSA's headers to build
+(`libasound2-dev`). On Windows the game draws with DX12 (ADR 0001); elsewhere with the backend
+`wgpu` picks (Vulkan on Linux). `WGPU_BACKEND=vulkan` and the like override it. The benchmarks
+and the looks' baseline are taken on Windows.
 
 ## Running it
 
@@ -60,7 +79,8 @@ Once you are out, the view goes to the best-placed seat still dry: Q / E step th
 | Tool | What it does | Command |
 |---|---|---|
 | Playtest | The real game played by a script (buttons pressed by their words: `press Settings`, `until Watch replay`), by a bot in your seat (`--autopilot`) or by random hands (`chaos`), from a match or from the menu (`--menu`, keys and clicks). It takes screenshots and writes a JSON-lines log of the state and the events: body changes, the feed, banners, slow frames with their cause (`PROFILE=1`), the results. Script commands are listed in `game/client/src/playtest.rs`. | `last_one_dry --autopilot --speed 3 --drive scripts/playtests/autopilot.txt` |
-| Looks | 16 deterministic shots across the fleet, compared pixel by pixel with an accepted baseline, with a contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
+| Looks | 17 deterministic shots across the fleet (`--list`), compared pixel by pixel with the accepted baseline in `looks/baseline` (tracked, in LFS); any pixel changed marks a shot. A contact sheet and diff pictures. | `python tools/looks.py`, then `--accept` |
+| Check | What CI runs: `cargo fmt --check`, clippy, the tests in the `ci` profile (optimised, debug assertions and overflow checks on), the quick soak, the GLB check. CI also runs Miri on `shoal_jobs` and `cargo deny check` (`deny.toml`). | `./play check` |
 | Benchmarks | Load, frame and tick times on the CPU and in the game. | `pwsh scripts/bench.ps1` |
 
 Bugs found by playing it so far: the view stayed under the sea at your drowned body for the rest of the match (spectating is now ported); fists curled into coils; the free camera started inside your own head; a sunlit window flooded a dark room with bloom; `--ship tug` crashed asking for more seats than she takes; the first seconds of every Titanic match stalled 50–110 ms a frame uploading her hull; the menu's Replays did nothing; the credits said the game was made with Unity; the match's HUD stayed in English whatever the language; after a match the menu's ship had no hull.
@@ -79,6 +99,10 @@ cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 
 Checked: positions and speeds finite, seats on their floors and inside her, knockouts consistent, every match over by her sinking's end + 300 s (`--max-seconds N` to cap it otherwise), no panic. Stuck bots (asking to walk, going nowhere for 20 s on a floor they grip) are reported but do not fail. Each match runs on a thread of its own and plays the same whatever `--threads` is, so a finding's repro line (`ship=… seed=… seats=… tick=… seat=…`) replays it. It writes `soak-out/report.md` and `report.json`, with the slowest ticks split into sim and bots and each match's memory, and exits 1 on a panic, a hard violation or a leak (memory still held once a match is dropped). Matches run heaviest first within a memory budget (`--memory-gb`, 8 by default): a 64-seat Titanic holds up to 3 GB by her end.
 
 ## Benchmarks
+
+*Every figure here was measured on 2026-12-06 at commit `be914bb`, before temporal
+anti-aliasing (ADR 0037), the FFT sea (ADR 0033) and levels of detail (ADR 0051): the GPU rows
+are stale until `pwsh scripts/bench.ps1` is run again.*
 
 ADR 0001's targets, on the Titanic with 8 seats unless a row says otherwise.
 
@@ -115,19 +139,19 @@ Machine: 13th Gen Intel(R) Core(TM) i7-13650HX, 20 hardware threads, windows; bo
 | 8 | **6.43 s** | 8.68 ms | **12.28 ms** | 20.97 ms | 1.16 ms | **3.29 ms** | 34.01 ms |
 | 128 | **6.43 s** | 10.39 ms | **17.13 ms** | 33.44 ms | 7.27 ms | **10.52 ms** | 65.97 ms |
 
-GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machine as the CPU table, 2026-12-06. Cold load had the asset cache baked (as the release ships it) and the operating system's file cache warm from earlier runs; a first start after a reboot reads the same 400 MiB from disk. The frames are recorded on several threads since ADR 0018 (the 8-seat p99 went from 15.47 ms to 12.28 ms, the crowd's from 19.97 ms to 17.13 ms). Cold load went from 5.84 s to 6.43 s over the same commits; rebuilding older commits on the same day gave 6.05–6.29 s for the old one and 6.3–6.6 s for those between, a creep of a few tenths with no one commit to blame.
+GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machine as the CPU table, 2026-12-06, commit `be914bb`. Cold load had the asset cache baked (as the release ships it) and the operating system's file cache warm from earlier runs; a first start after a reboot reads the same 400 MiB from disk. The frames are recorded on several threads since ADR 0018 (the 8-seat p99 went from 15.47 ms to 12.28 ms, the crowd's from 19.97 ms to 17.13 ms). Cold load went from 5.84 s to 6.43 s over the same commits; rebuilding older commits on the same day gave 6.05–6.29 s for the old one and 6.3–6.6 s for those between, a creep of a few tenths with no one commit to blame.
 
 ## Release build
 
-`pwsh scripts/package.ps1` builds the game (profile `dist`: release without line tables) and writes `dist/LastOneDry-<version>-windows-x64.zip`. The zip holds the executable, `assets/`, `data/`, the asset cache baked beside the executable (`last_one_dry --bake`), the licence, this README and `RUN.txt`. The game reads its files from beside its executable when an `assets` folder is there, and from this checkout otherwise (`shoal/shoal_paths`). The cache names its sources by their path from the cache, so it stays valid wherever the zip is unpacked. `-NoCache` leaves the cache out; the game then bakes it on its first start. The 0.1.0 zip is 370 MiB, 572 MiB unpacked, of which 393 MiB is the cache.
+`pwsh scripts/package.ps1` builds the game (profile `dist`: release without line tables) and writes `dist/LastOneDry-<version>-windows-x64.zip`. The zip holds the executable, `assets/`, `data/`, the asset cache baked beside the executable (`last_one_dry --bake`), the licence, this README and `RUN.txt`. The game reads its files from beside its executable when an `assets` folder is there, and from this checkout otherwise (`shoal/shoal_paths`). The cache names its sources by their path from the cache, so it stays valid wherever the zip is unpacked. `-NoCache` leaves the cache out; the game then bakes it on its first start. The zip also carries `THIRD-PARTY-NOTICES.txt`, the licence of every Rust crate in the build, written by [cargo-about](https://github.com/EmbarkStudios/cargo-about) (`about.toml`, `about.hbs`; packaging needs `cargo about` installed), and DXC's licences in `licenses/dxc`. CI holds the crates to the licences `deny.toml` allows. The 0.1.0 zip is 370 MiB, 572 MiB unpacked, of which 393 MiB is the cache.
 
 ## Layout
 
 - `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_ecs`, `shoal_asset` (glTF and the baked cache), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
 - `game/`: the game. `sim` (the deterministic match), `bots` (the bots, side by side), `drawing` (her drawing, the people, effects, as data), `sound`, `shell` (menus, HUD, settings, words), `client` (the executable).
 - `data/`: ships, rules, bots and words, as JSON. `assets/`: the art and sounds (Git LFS).
-- `docs/adr/`: architecture decisions. `scripts/`: benchmarks and packaging.
+- `docs/adr/`: architecture decisions, indexed in [docs/adr/README.md](docs/adr/README.md). `scripts/`: setup, benchmarks and packaging. `tools/`: the looks, the art pipeline, the git hook. `looks/baseline`: the accepted shots.
 
 ## License
 
-MIT for the code. Art is CC0 from the sources listed in [assets/SOURCES.md](assets/SOURCES.md).
+MIT for the code. The art is CC0 or made for the game, except the fonts (Playfair Display, Inter), under the SIL Open Font License 1.1 (`assets/fonts/OFL*.txt`); every source is listed in [assets/SOURCES.md](assets/SOURCES.md). The Rust crates' licences ship in a release's `THIRD-PARTY-NOTICES.txt`.

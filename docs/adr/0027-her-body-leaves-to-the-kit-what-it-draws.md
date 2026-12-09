@@ -1,6 +1,6 @@
 # 0027 — Her body leaves to the kit what the kit draws
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06)
 
 ## Context
 

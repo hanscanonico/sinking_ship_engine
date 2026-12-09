@@ -1,6 +1,6 @@
 # 0007 — The match steps on a thread of its own
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0044
 
 ## Context
 

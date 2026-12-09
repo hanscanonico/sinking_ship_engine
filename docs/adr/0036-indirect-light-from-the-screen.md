@@ -1,6 +1,6 @@
 # 0036 — Indirect light from the screen
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0039, 0052
 
 ## Context
 

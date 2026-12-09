@@ -1,6 +1,6 @@
 # 0024 — Wreckage afloat on the drawn sea, on the sea's clock
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06); revised by 0033
 
 ## Context
 

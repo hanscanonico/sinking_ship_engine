@@ -1,6 +1,6 @@
 # 0022 — Anti-aliasing after the tonemap, and specular anti-aliasing
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); superseded in part by 0037
 
 ## Context
 

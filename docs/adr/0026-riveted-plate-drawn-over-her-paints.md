@@ -1,6 +1,6 @@
 # 0026 — Riveted plate drawn over her paints, in the fragment stage
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0038
 
 ## Context
 

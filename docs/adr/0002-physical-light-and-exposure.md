@@ -1,6 +1,6 @@
 # 0002 — Physical light units, pre-exposure and automatic exposure
 
-**Status:** accepted · 2026-12-05
+Status: accepted (2026-12-05); revised by 0037
 
 ## Context
 

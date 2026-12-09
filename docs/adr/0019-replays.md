@@ -1,6 +1,6 @@
 # 0019 — Replays recorded, listed and watched
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06)
 
 ## Context
 

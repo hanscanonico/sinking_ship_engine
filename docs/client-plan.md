@@ -1,5 +1,9 @@
 # Porting the presentation: seven packages
 
+Status: carried out (2026-12-06 to 2026-12-09): the game plays on the ported presentation.
+Some classes were folded into others or left out, so search `game/` for one before porting it;
+what the game still lacks is in the README's "Not yet". Kept for its conventions below.
+
 The Unity version's `Assets/Game` (218 files, 70 700 lines) turns the sim into a picture and a
 game: her meshes generated from her `ShipLayout` (D6), her fittings, lamps, water, the
 people on her, the eye, and the shell round a match. Most of it is pure C#: 150 of the files

@@ -1,6 +1,6 @@
 # 0004 — Interiors: rendering layers and one room probe
 
-Status: accepted (2026-12-05)
+Status: accepted (2026-12-05); revised by 0017, 0036, 0045
 
 ## Context
 
