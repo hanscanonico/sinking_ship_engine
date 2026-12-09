@@ -16,7 +16,9 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
         .unwrap_or_else(|e| crate::crash::fatal(&format!("--shot: {e}")));
     let mut r = Renderer::new(ctx, 1600, 900);
     r.ocean = Some(OceanSettings::default());
-    play.dress(&mut r);
+    let config = Arc::clone(&play.config);
+    play.her.dress_now(&mut r, &config, &play.pool);
+    play.camera = crate::dressing::outside_camera(&config.ship);
     if let Some(ticks) = args.ticks {
         step_to(&mut play, args, ticks);
     }

@@ -3,7 +3,7 @@
 
 use crate::bindings::KeyBindings;
 use crate::dev::{Dev, Driven};
-use crate::dressing::{outside_camera, Her};
+use crate::dressing::{outside_camera, Dressed, Her};
 use crate::match_loop::{MatchLoop, Ticking};
 use crate::match_view::{self, MatchView};
 use crate::{applied, audio, crash, flow, menu_view, night, overlay, paints, sinking, spray};
@@ -293,19 +293,39 @@ impl Play {
 
     /// Her drawing for the config (`Her::dress`): the eye put back outside her when she is
     /// dressed anew.
-    pub fn dress(&mut self, r: &mut Renderer) {
-        if self.her.dress(r, &self.config, &self.pool) {
-            self.camera = outside_camera(&self.config.ship);
+    pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
+        match self.her.dress(r, &config, &self.pool) {
+            Dressed::Kept => self.config = config,
+            Dressed::Changed => self.wear(config),
+            Dressed::Pending => {}
+        }
+    }
+
+    /// Her drawing for `config` worn: what is drawn and the eye outside her are hers.
+    fn wear(&mut self, config: Arc<MatchConfig>) {
+        self.camera = outside_camera(&config.ship);
+        self.config = config;
+    }
+
+    /// Her drawing prepared off the window, worn as soon as it is ready.
+    fn sew(&mut self, r: &mut Renderer) {
+        if let Some(config) = self.her.sew(r) {
+            self.wear(config);
         }
     }
 
     /// The match made, if it is: handed her sinking's ticker, its hearing, its words and its
     /// recording, and set ticking.
     fn take_made(&mut self, ctx: &mut Ctx) {
+        // A match made waits for her drawing: it is drawn from its first tick.
+        if self.her.is_pending() {
+            return;
+        }
         let Some(made) = self.view.making.as_ref().and_then(|task| task.take()) else {
             return;
         };
         self.view.making = None;
+        self.her.free_spare(ctx.renderer);
         let result = made.map(|mut game| {
             if let Some(sinking) = &self.her.sinking {
                 game.sinking = Some(sinking.ticker());
@@ -435,9 +455,7 @@ impl Play {
                     session,
                     recording,
                 } => {
-                    self.config = Arc::clone(&config);
-                    self.dress(ctx.renderer);
-                    self.her.free_spare(ctx.renderer);
+                    self.dress(ctx.renderer, Arc::clone(&config));
                     if let Some(audio) = &mut self.audio {
                         audio.begin_match(&config, local_seat.max(0));
                     }
@@ -451,9 +469,7 @@ impl Play {
                     ));
                 }
                 Effect::WatchReplay { config, replay } => {
-                    self.config = Arc::clone(&config);
-                    self.dress(ctx.renderer);
-                    self.her.free_spare(ctx.renderer);
+                    self.dress(ctx.renderer, Arc::clone(&config));
                     if let Some(audio) = &mut self.audio {
                         audio.begin_match(&config, 0);
                     }
@@ -509,8 +525,7 @@ impl Play {
                 Effect::ShowShip(config) => {
                     // Behind the menu only: a match made or being made keeps its own.
                     if self.view.game.is_none() && self.view.making.is_none() {
-                        self.config = config;
-                        self.dress(ctx.renderer);
+                        self.dress(ctx.renderer, config);
                     }
                 }
                 Effect::Quit => ctx.exit(),
@@ -587,13 +602,16 @@ impl Game for Play {
         let window = !self.start.scripted;
         self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
         self.perform(ctx, start);
-        self.dress(ctx.renderer);
+        if !self.her.is_pending() {
+            self.dress(ctx.renderer, Arc::clone(&self.config));
+        }
     }
 
     /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
+        self.sew(ctx.renderer);
         self.take_made(ctx);
         self.take_shown(ctx);
         let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());

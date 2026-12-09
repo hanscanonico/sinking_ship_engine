@@ -2,16 +2,18 @@
 //! on her, the boxes the sea is held off in (`Dressing`), and around it what lives as long as a
 //! ship or a seat count is shown (`Her`): her paints' textures, her sinking drawn, the spray,
 //! the figures and the people. Built once for a ship and put aside while the menu shows another.
+//! Its CPU half (`Prepared`: her body cut, her fittings gathered from the model kit, read once
+//! for the process) is made on a thread of its own, the GPU half sewn on the window's once it is.
 
 use crate::match_loop::Shown;
 use crate::{afloat, crash, daylight, deck_lamps, dry, far, fitted, kit, lamps, lit_panes};
 use crate::{night, paints, people, railings, sinking, spray, swinging, view};
 use glam::{Mat4, Vec3};
-use shoal_jobs::JobPool;
+use shoal_jobs::{JobPool, Task};
 use shoal_render::{Camera, DrawItem, MaterialHandle, Renderer};
 use sim::match_config::MatchConfig;
 use sim::ship_layout::ShipLayout;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Where her drawing stands this frame: her body's matrix, and each piece of her as her
 /// sinking has it between the two ticks shown; before a match, her whole on her waterline.
@@ -270,12 +272,21 @@ impl Dressing {
     }
 
     /// Her drawing built for a config's ship, her paints' materials over `uploaded`.
-    fn anew(
-        r: &mut Renderer,
-        config: &MatchConfig,
-        pool: &JobPool,
-        uploaded: &paints::Uploaded,
-    ) -> Dressing {
+    /// Her drawing's GPU half, sewn from what was prepared for her.
+    fn sewn(r: &mut Renderer, prepared: Prepared, uploaded: &paints::Uploaded) -> Dressing {
+        let t = std::time::Instant::now();
+        let Prepared {
+            config,
+            body,
+            kit,
+            gathered,
+            lamps,
+            daylight,
+            dry,
+            afloat,
+            glow_line,
+            took,
+        } = prepared;
         let mut her = Dressing {
             ship: config.ship.resource_name.clone(),
             ..Dressing::default()
@@ -288,9 +299,8 @@ impl Dressing {
         let paints = paints::ship_materials(r, uploaded, Some(&livery));
         her.paints = Some(paints.clone());
         her.ports_lit = -1.0;
-        her.body = ship_items(r, &config.ship, &paints);
-        let lamps = plan_lamps(&config.ship);
-        let dressed = fittings(r, config, pool, &lamps);
+        her.body = crate::body::upload_chunked(r, &body, Mat4::IDENTITY, &paints);
+        let dressed = sew_fittings(r, &kit, &gathered, &lamps, daylight);
         her.lit_with_her_ports = dressed.lit_with_her_ports;
         her.fittings = Some(far::FarFittings::of(r, dressed.still));
         log::info!(
@@ -303,14 +313,14 @@ impl Dressing {
         deck.tick(&resting(&config.ship), 0.0);
         log::info!("{} lights on her open decks", deck.count());
         her.deck_lamps = Some(deck);
-        her.glow_line = night::GlowLine::of(&config.ship);
+        her.glow_line = glow_line;
         let (pendants, hung) = dressed.hanging;
         her.swinging = Some(swinging::Swinging::new(dressed.hinged).with_lamps(pendants, hung));
         her.daylight = Some(dressed.daylight);
         her.lamps = Some(lamps);
-        her.dry = dry::DryHull::of(&config.ship);
+        her.dry = dry;
         log::info!("her hull held dry in {} boxes", her.dry.count());
-        her.afloat = afloat::HullPlan::of(&config.ship);
+        her.afloat = afloat;
         her.ship_added = Some(r.take_added());
         // Built after what is freed with her (`ship_added`): their bins are built again
         // as spans break, and freed by `Railings::free`.
@@ -318,8 +328,79 @@ impl Dressing {
             railings::Railings::new(r, &config.ship, config.rules.railing_height, &paints);
         log::info!("{} railing spans", railings.count());
         her.railings = Some(railings);
+        log::info!(
+            "{}: prepared off the window in {took:?}, sewn on it in {:?}",
+            her.ship,
+            t.elapsed()
+        );
         her
     }
+}
+
+/// Her drawing's CPU half, made off the window thread: her body cut for its upload, her
+/// fittings gathered, her lamps planned, the day her panes let in, her hull's dry boxes and
+/// her plan afloat.
+pub(crate) struct Prepared {
+    config: Arc<MatchConfig>,
+    body: crate::body::Chunked,
+    kit: Arc<kit::ModelKit>,
+    gathered: fitted::Gathered,
+    lamps: lamps::Lamps,
+    daylight: daylight::Daylight,
+    dry: dry::DryHull,
+    afloat: afloat::HullPlan,
+    glow_line: Option<night::GlowLine>,
+    took: std::time::Duration,
+}
+
+impl Prepared {
+    /// Her drawing's CPU half for a config, her fittings gathered side by side on `pool`.
+    fn of(config: Arc<MatchConfig>, pool: &JobPool) -> Result<Prepared, String> {
+        let t = std::time::Instant::now();
+        let layout = &config.ship;
+        let built = crate::body::build(layout);
+        let (corners, triangles) = built.counts();
+        let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
+        let body = crate::body::chunked(&built);
+        log::info!(
+            "{}: {corners} + {inner_corners} indoor corners, {triangles} + {inner_triangles} indoor triangles, built in {:?}",
+            layout.resource_name,
+            t.elapsed()
+        );
+        let lamps = plan_lamps(layout);
+        let kit = model_kit()?;
+        let gathered = gather(&config, &kit, pool);
+        let daylight = daylight::Daylight::new(layout, gathered.panes.clone());
+        let (rooms, openings) = daylight.count();
+        log::info!("{rooms} rooms let the day in by {openings} openings");
+        Ok(Prepared {
+            body,
+            kit,
+            gathered,
+            lamps,
+            daylight,
+            dry: dry::DryHull::of(layout),
+            afloat: afloat::HullPlan::of(layout),
+            glow_line: night::GlowLine::of(layout),
+            took: t.elapsed(),
+            config,
+        })
+    }
+}
+
+/// Her drawing's CPU half being made: what it made, or why it could not.
+type Preparing = Task<Result<Prepared, String>>;
+
+/// How `Her::dress` found her: already worn (kept, or taken back from aside), or being
+/// prepared, to be worn once `Her::sew` finds it ready.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Dressed {
+    /// Her drawing kept as it was: the same ship.
+    Kept,
+    /// Another ship worn now, taken back from aside.
+    Changed,
+    /// Being prepared.
+    Pending,
 }
 
 /// What lives as long as a ship and a seat count are shown, around her drawing: her paints'
@@ -329,6 +410,8 @@ impl Dressing {
 pub struct Her {
     /// The ship and seats her drawing was made for.
     dressed: Option<(String, i32)>,
+    /// The drawing of the ship wanted next, being prepared, and the config it is for.
+    pending: Option<(Arc<MatchConfig>, Preparing)>,
     /// Her paints' textures on the GPU (`paints::upload`), uploaded once.
     uploaded: Option<paints::Uploaded>,
     /// The ship dressed.
@@ -359,23 +442,86 @@ impl Her {
     }
 
     /// Her drawing for the config, made anew only for another ship or another number of
-    /// seats. The ship dressed before is put aside (`Her::spare`), and taken back rather than
-    /// built again when she is wanted next; the one aside before her is freed. Whether it was
-    /// made anew (the eye is put back outside her).
-    pub fn dress(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, pool: &JobPool) -> bool {
-        let wanted = (config.ship.resource_name.clone(), config.seats);
-        let was = self.dressed.replace(wanted.clone());
-        let ship_too = was.as_ref().is_none_or(|was| was.0 != wanted.0);
-        let seats_too = was.as_ref().is_none_or(|was| was.1 != wanted.1);
-        if !ship_too && !seats_too {
-            // Her drawing kept, but never her sinking's: it is planned from this config's
-            // own seed and schedule (the match's, which the match has built once already),
-            // not from the last config's — another seed's sinking, its schedule built again
-            // on the match's first tick.
-            self.fresh_sinking(r, config);
-            return false;
+    /// seats: her seats' at once, her ship's prepared on a thread of its own and worn once
+    /// [`Her::sew`] finds it ready. The ship dressed before is put aside (`Her::spare`) as
+    /// another is worn, and taken back at once rather than built again when she is wanted
+    /// next; the one aside before her is freed.
+    pub fn dress(
+        &mut self,
+        r: &mut Renderer,
+        config: &Arc<MatchConfig>,
+        pool: &Arc<JobPool>,
+    ) -> Dressed {
+        let ship = &config.ship.resource_name;
+        match &mut self.pending {
+            Some((wanted, _)) if wanted.ship.resource_name == *ship => {
+                *wanted = Arc::clone(config);
+                return Dressed::Pending;
+            }
+            // Another ship asked for meanwhile: what was being prepared is let go.
+            _ => self.pending = None,
         }
-        let made = std::time::Instant::now();
+        self.load_once(r);
+        if self.dressed.as_ref().is_some_and(|(worn, _)| worn == ship) {
+            self.wear(r, config, "kept");
+            return Dressed::Kept;
+        }
+        if self.spare.as_ref().is_some_and(|spare| spare.ship == *ship) {
+            let back = self.spare.take().unwrap_or_default();
+            self.put_on(r, back);
+            self.wear(r, config, "taken back");
+            return Dressed::Changed;
+        }
+        let (config, pool) = (Arc::clone(config), Arc::clone(pool));
+        let made = {
+            let config = Arc::clone(&config);
+            Task::spawn("dressing", move || Prepared::of(config, &pool))
+        };
+        self.pending = Some((config, made));
+        Dressed::Pending
+    }
+
+    /// The ship being prepared worn if she is ready: the config she was dressed for, then.
+    pub fn sew(&mut self, r: &mut Renderer) -> Option<Arc<MatchConfig>> {
+        let prepared = self.pending.as_ref()?.1.take()?;
+        let (config, _) = self.pending.take()?;
+        self.sew_in(r, &config, prepared);
+        Some(config)
+    }
+
+    fn sew_in(
+        &mut self,
+        r: &mut Renderer,
+        config: &Arc<MatchConfig>,
+        prepared: Result<Result<Prepared, String>, String>,
+    ) {
+        let prepared = prepared
+            .and_then(|made| made)
+            .unwrap_or_else(|why| crash::fatal(&format!("her drawing: {why}")));
+        if let Some(uploaded) = &self.uploaded {
+            let worn = Dressing::sewn(r, prepared, uploaded);
+            self.put_on(r, worn);
+            self.wear(r, config, "anew");
+        }
+    }
+
+    /// Whether a ship is being prepared, to be worn yet.
+    pub fn is_pending(&self) -> bool {
+        self.pending.is_some()
+    }
+
+    /// Her drawing for a config made now, whatever it takes (a shot's).
+    #[cfg(feature = "dev")]
+    pub fn dress_now(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, pool: &Arc<JobPool>) {
+        if self.dress(r, config, pool) == Dressed::Pending {
+            if let Some((config, task)) = self.pending.take() {
+                self.sew_in(r, &config, task.wait());
+            }
+        }
+    }
+
+    /// Her paints' textures and the spray's pictures, uploaded the first time.
+    fn load_once(&mut self, r: &mut Renderer) {
         if self.uploaded.is_none() {
             let textures = paints::PaintTextures::load()
                 .unwrap_or_else(|e| crash::fatal(&format!("her paints' textures: {e}")));
@@ -386,46 +532,40 @@ impl Her {
                 .unwrap_or_else(|why| crash::fatal(&format!("the spray's pictures: {why}")));
             self.spray = Some(spray);
         }
-        let mut taken_back = false;
-        if ship_too {
-            // The last ship's drawing put aside, and the one aside before it freed unless she
-            // is the ship wanted: then hers is taken back as it was, nothing built.
-            let aside = std::mem::take(&mut self.worn);
-            let kept = aside.ship_added.is_some().then_some(aside);
-            match std::mem::replace(&mut self.spare, kept) {
-                Some(back) if back.ship == wanted.0 => {
-                    self.worn = back;
-                    taken_back = true;
-                }
-                spare => {
-                    if let Some(spare) = spare {
-                        spare.free(r);
-                    }
-                    if let Some(uploaded) = &self.uploaded {
-                        self.worn = Dressing::anew(r, config, pool, uploaded);
-                    }
-                }
-            }
+    }
+
+    /// Another ship's drawing worn: the one worn put aside, the one aside before it freed.
+    fn put_on(&mut self, r: &mut Renderer, dressing: Dressing) {
+        let aside = std::mem::replace(&mut self.worn, dressing);
+        let kept = aside.ship_added.is_some().then_some(aside);
+        if let Some(spare) = std::mem::replace(&mut self.spare, kept) {
+            spare.free(r);
         }
+    }
+
+    /// The drawing worn now for a config: her sinking drawn anew for it (planned from its own
+    /// seed and schedule, never the last config's), its seats' figures and people for another
+    /// number of seats.
+    fn wear(&mut self, r: &mut Renderer, config: &Arc<MatchConfig>, how: &str) {
+        let made = std::time::Instant::now();
+        let wanted = (config.ship.resource_name.clone(), config.seats);
+        let was = self.dressed.replace(wanted.clone());
+        let seats_too = was.is_none_or(|was| was.1 != wanted.1);
         self.fresh_sinking(r, config);
         if seats_too {
             let seats = config.seats as usize;
             self.figures = Some(view::Figures::new(r, seats));
             self.people = Some(people::People::new(r, seats, (*config.rules).clone()));
         }
-        log::info!(
-            "dressed {} for {} seats (her {}, the seats {}) in {:?}",
-            wanted.0,
-            wanted.1,
-            match (ship_too, taken_back) {
-                (false, _) => "kept",
-                (true, true) => "taken back",
-                (true, false) => "anew",
-            },
-            if seats_too { "anew" } else { "kept" },
-            made.elapsed()
-        );
-        true
+        if how != "kept" || seats_too {
+            log::info!(
+                "dressed {} for {} seats (her {how}, the seats {}) in {:?}",
+                wanted.0,
+                wanted.1,
+                if seats_too { "anew" } else { "kept" },
+                made.elapsed()
+            );
+        }
     }
 
     /// The ship put aside freed (when a match is made: only the menu goes back and forth).
@@ -453,6 +593,7 @@ pub fn waterline(layout: &ShipLayout) -> f32 {
 }
 
 /// Her body's draw items, in her own space: the frame places them.
+#[cfg(test)]
 pub(crate) fn ship_items(
     r: &mut Renderer,
     layout: &Arc<ShipLayout>,
@@ -490,41 +631,72 @@ pub(crate) struct Fittings {
     panes: lit_panes::LitPanesView,
 }
 
-/// Her fittings dressed from the model kit (baked into the asset cache the first time).
+/// The model kit, read once for the process (baked into the asset cache the first time).
+fn model_kit() -> Result<Arc<kit::ModelKit>, String> {
+    static KIT: OnceLock<Arc<kit::ModelKit>> = OnceLock::new();
+    if let Some(kit) = KIT.get() {
+        return Ok(Arc::clone(kit));
+    }
+    let t = std::time::Instant::now();
+    let kit = kit::ModelKit::load(&kit::models_dir())
+        .map_err(|e| format!("her fittings' models: {e:?}"))?;
+    log::info!("the model kit read in {:?}", t.elapsed());
+    Ok(Arc::clone(KIT.get_or_init(|| Arc::new(kit))))
+}
+
+/// Her fittings gathered from the kit, side by side on `pool`.
+fn gather(config: &MatchConfig, kit: &kit::ModelKit, pool: &JobPool) -> fitted::Gathered {
+    let t = std::time::Instant::now();
+    let gathered = fitted::gather_ship(
+        &config.ship,
+        kit,
+        Some(&config.rules),
+        fitted::spread_on(pool),
+    );
+    log::info!(
+        "fittings: {:?} gathered in {:?}",
+        gathered.counts(kit),
+        t.elapsed()
+    );
+    gathered
+}
+
+/// Her fittings dressed from the model kit, all at once (the tests' and the counts').
+#[cfg(test)]
 pub(crate) fn fittings(
     r: &mut Renderer,
     config: &MatchConfig,
     pool: &JobPool,
     lamps: &lamps::Lamps,
 ) -> Fittings {
+    let kit = model_kit().unwrap_or_else(|why| crash::fatal(&why));
+    let gathered = gather(config, &kit, pool);
+    let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
+    sew_fittings(r, &kit, &gathered, lamps, daylight)
+}
+
+/// Her fittings gathered, on the GPU.
+fn sew_fittings(
+    r: &mut Renderer,
+    kit: &kit::ModelKit,
+    gathered: &fitted::Gathered,
+    lamps: &lamps::Lamps,
+    daylight: daylight::Daylight,
+) -> Fittings {
     let t = std::time::Instant::now();
-    let kit = kit::ModelKit::load(&kit::models_dir())
-        .unwrap_or_else(|e| crash::fatal(&format!("her fittings' models: {e:?}")));
-    let read = t.elapsed();
-    let gathered = fitted::gather_ship(
-        &config.ship,
-        &kit,
-        Some(&config.rules),
-        fitted::spread_on(pool),
-    );
-    let gathered_in = t.elapsed();
-    let mut gpu = kit::KitGpu::new(r, &kit);
-    let fitted = fitted::upload(r, &mut gpu, &kit, &gathered);
-    let hanging = lamps.hanging(r, &mut gpu, &kit, &gathered.chandeliers);
+    let mut gpu = kit::KitGpu::new(r, kit);
+    let fitted = fitted::upload(r, &mut gpu, kit, gathered);
+    let hanging = lamps.hanging(r, &mut gpu, kit, &gathered.chandeliers);
     log::info!(
-        "fittings: {:?}, {} meshes, {} sets apart, {} items swinging, {} lamps hanging; kit read in {read:?}, gathered by {gathered_in:?}, all in {:?}",
-        gathered.counts(&kit),
+        "fittings: {} meshes, {} sets apart, {} items swinging, {} lamps hanging, uploaded in {:?}",
         gpu.meshes(),
         fitted.aparts.len(),
         fitted.hinged.len(),
         hanging.0.len(),
         t.elapsed()
     );
-    let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
-    let (rooms, openings) = daylight.count();
-    log::info!("{rooms} rooms let the day in by {openings} openings");
     let lamplit = gpu.material(drawing::paint::Finish::Lamplit, false);
-    let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, &gathered, lamplit);
+    let panes = lit_panes::LitPanesView::new(r, &fitted.aparts, gathered, lamplit);
     Fittings {
         still: fitted.items,
         hinged: fitted.hinged,
@@ -580,4 +752,26 @@ pub fn room_camera(layout: &ShipLayout, named: &str, ship: Mat4) -> Camera {
     let mut camera = Camera::look_at(ship.transform_point3(eye), ship.transform_point3(ahead));
     camera.near = 0.05;
     camera
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Her drawing's CPU half is made on a thread of its own, the model kit read once.
+    #[test]
+    fn her_drawing_is_prepared_off_the_window() {
+        let config = bots::config("trawler", 1701, 8);
+        let pool = Arc::new(JobPool::new(2));
+        let made = {
+            let (config, pool) = (Arc::clone(&config), Arc::clone(&pool));
+            Task::spawn("dressing", move || Prepared::of(config, &pool))
+        };
+        let prepared = made.wait().expect("no panic").expect("prepared");
+        assert_eq!(prepared.config.ship.resource_name, "trawler");
+        assert!(!prepared.gathered.instances.is_empty(), "her fittings");
+        assert!(prepared.lamps.count() > 0, "her lamps");
+        let again = model_kit().expect("the kit");
+        assert!(Arc::ptr_eq(&prepared.kit, &again), "read once");
+    }
 }
