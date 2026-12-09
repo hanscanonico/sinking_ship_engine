@@ -76,7 +76,7 @@ impl Piece {
 /// A part of the kit: its pieces, a finish each, and its box in its own space.
 #[derive(Clone, Debug)]
 pub struct Part {
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg_attr(not(test), allow(dead_code))] // Read by the tests, and in a debugger.
     pub name: String,
     pub pieces: Vec<Piece>,
     pub min: Vec3,
@@ -188,8 +188,8 @@ impl ModelKit {
     }
 
     /// Every model of `dir` read straight from its glTF: corners and material factors, no
-    /// picture (`shoal_asset::load_gltf_meshes`). For the CPU's work and the tests.
-    #[cfg_attr(not(test), allow(dead_code))]
+    /// picture (`shoal_asset::load_gltf_meshes`). For the tests.
+    #[cfg(test)]
     pub fn read(dir: &Path) -> Result<ModelKit, AssetError> {
         let glbs = bake::find_models(dir);
         let models = std::thread::scope(|s| {
@@ -310,7 +310,7 @@ impl ModelKit {
         self.index.get(name).copied()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub fn parts(&self) -> &[Part] {
         &self.parts
     }
@@ -326,7 +326,7 @@ impl ModelKit {
     }
 
     /// How many baked textures the looks use (none when read from the glTF alone).
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub fn texture_count(&self) -> usize {
         self.textures.len()
     }

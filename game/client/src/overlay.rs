@@ -57,7 +57,6 @@ const BUTTONS: [shoal_app::MouseButton; 5] = [
 
 impl Heard {
     /// What the window's input says this frame.
-    #[allow(dead_code)] // Read each frame once main.rs draws the flow's screens.
     pub fn of(input: &shoal_app::Input) -> Heard {
         let pressed = |keys: &[KeyCode]| keys.iter().any(|k| input.pressed(*k));
         let left = input.mouse(shoal_app::MouseButton::Left);
@@ -138,6 +137,7 @@ pub struct Overlay {
 impl Overlay {
     /// The last frame's words and where to press each, as fractions of the window across
     /// and down: what a playtest's `press` looks through.
+    #[cfg(feature = "dev")]
     pub fn labels(&self) -> Vec<(String, (f64, f64), bool)> {
         let (w, h) = self.screen;
         if w <= 0.0 || h <= 0.0 {
@@ -158,7 +158,8 @@ impl Overlay {
     }
 
     pub fn new() -> Self {
-        let (ctx, look) = UiLook::context().unwrap_or_else(|e| panic!("the UI's fonts: {e:?}"));
+        let (ctx, look) = UiLook::context()
+            .unwrap_or_else(|e| crate::crash::fatal(&format!("the UI's fonts: {e:?}")));
         Self {
             ctx,
             look,
@@ -172,6 +173,7 @@ impl Overlay {
     }
 
     /// The HUD and the feed of a match shown, over the frame, and no screen (a shot).
+    #[cfg(feature = "dev")]
     pub fn draw(&mut self, target: &mut OverlayTarget, shown: Option<&Shown>) {
         let heard = Heard::default();
         let view = View {
@@ -291,7 +293,11 @@ impl Overlay {
             match flow.state() {
                 State::Menu | State::Making { rematch: false } => {
                     let menu_view = MenuView {
-                        version: shell::menu_text::version(env!("CARGO_PKG_VERSION")),
+                        version: format!(
+                            "{} · {}",
+                            shell::menu_text::version(env!("CARGO_PKG_VERSION")),
+                            env!("LAST_ONE_DRY_COMMIT")
+                        ),
                         typed: heard.typed.clone(),
                     };
                     presses.extend(
@@ -464,6 +470,7 @@ mod tests {
             settings_folder: folder.clone(),
             credits: crate::flow::credits_register(),
             seed: 3,
+            system_language: String::new(),
         })
         .expect("the flow");
         (flow, folder)
@@ -555,6 +562,7 @@ mod tests {
             settings_folder: folder.clone(),
             credits: crate::flow::credits_register(),
             seed: 3,
+            system_language: String::new(),
         })
         .expect("the flow");
         let mut overlay = Overlay::new();

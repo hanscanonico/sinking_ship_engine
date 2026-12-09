@@ -193,7 +193,7 @@ pub enum Press {
     Replays(ReplaysChoice),
     /// A replay's keys and buttons.
     Replay(ReplayPress),
-    /// The pause key (Esc, a pad's Start), heard while the match is played.
+    /// The pause key (Esc, or the window losing its focus), heard while the match is played.
     PauseKey,
     /// A click on the world while the pointer is free: take it for the look.
     Click,
@@ -257,6 +257,9 @@ pub struct Setup {
     pub credits: PathBuf,
     /// Where the seeds drawn for blank-seed matches start (a clock's reading: never the sim's).
     pub seed: u64,
+    /// The system's language ([`system_language`]): what the game speaks until the player
+    /// picks one.
+    pub system_language: String,
 }
 
 /// The game round the matches: the screen up and the shell's models behind it.
@@ -313,7 +316,7 @@ impl Flow {
             Arc::new(MatchRules::load(&root, MatchRules::DEFAULT_PATH).map_err(|e| e.to_string())?);
         let settings_path = GameSettings::path_in(&setup.settings_folder);
         let settings = GameSettings::read(&settings_path);
-        let lang = language_of(&settings, &setup.data_root);
+        let lang = language_of(&settings, &setup.system_language, &setup.data_root);
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
         let bindings = KeyBindings::read(&bindings_path);
         let keys = bindings.words(&lang);
@@ -392,12 +395,6 @@ impl Flow {
         &self.settings
     }
 
-    #[allow(dead_code)]
-    /// Where the settings are kept.
-    pub fn settings_path(&self) -> &Path {
-        &self.settings_path
-    }
-
     /// The keys the local seat plays with, as the player bound them.
     pub fn bindings(&self) -> &KeyBindings {
         &self.bindings
@@ -451,7 +448,7 @@ impl Flow {
     }
 
     /// Where the replays are kept.
-    #[allow(dead_code)]
+    #[cfg(test)]
     pub fn replay_store(&self) -> &ReplayStore {
         &self.store
     }
@@ -476,8 +473,8 @@ impl Flow {
         self.replay.is_some()
     }
 
-    #[allow(dead_code)]
     /// The match rules the menu's choices answer to.
+    #[cfg(test)]
     pub fn rules(&self) -> &Arc<MatchRules> {
         &self.rules
     }
@@ -492,8 +489,8 @@ impl Flow {
         matches!(self.state, State::Making { .. })
     }
 
-    #[allow(dead_code)]
     /// Whether the pause is up (the pause's own `shown`: paused, out of the menu).
+    #[cfg(test)]
     pub fn paused(&self) -> bool {
         pause_menu::shown(self.state == State::Paused, false, false)
     }
@@ -599,6 +596,29 @@ impl Flow {
             Effect::HoldInput(false),
             Effect::GrabCursor(true),
         ]
+    }
+
+    /// The match thread died (a panic in a tick, its report written): the match is dropped and
+    /// the menu says so. Nothing out of a match.
+    pub fn failed(&mut self, caught: &crate::crash::Caught) -> Vec<Effect> {
+        if !self.in_match() {
+            return Vec::new();
+        }
+        let mut effects = self.back_to_menu();
+        self.menu.problem = match &caught.report {
+            Some(path) => format!(
+                "{}\n{}",
+                self.lang.t("The match stopped on an error. Its report:"),
+                path.display()
+            ),
+            None => format!(
+                "{} {}",
+                self.lang.t("The match stopped on an error:"),
+                caught.text
+            ),
+        };
+        effects.push(Effect::GrabCursor(false));
+        effects
     }
 
     /// A press heard this frame: what it asks of the window.
@@ -932,7 +952,7 @@ impl Flow {
 
     fn save_settings(&mut self) {
         if let Err(why) = self.settings.save(&self.settings_path) {
-            eprintln!(
+            log::warn!(
                 "the settings could not be saved to {}: {why}",
                 self.settings_path.display()
             );
@@ -945,7 +965,7 @@ impl Flow {
             return;
         }
         if let Err(why) = self.bindings.save(&self.bindings_path) {
-            eprintln!(
+            log::warn!(
                 "the keys could not be saved to {}: {why}",
                 self.bindings_path.display()
             );
@@ -963,12 +983,35 @@ impl Flow {
     }
 }
 
-/// The language the settings name, else English.
-fn language_of(settings: &GameSettings, data_root: &Path) -> Language {
-    if settings.language.is_empty() {
-        Language::english()
-    } else {
-        Language::load(&settings.language, data_root)
+/// The language the settings name, else the system's (`shell::language::chosen`): one on
+/// offer, else English.
+fn language_of(settings: &GameSettings, system: &str, data_root: &Path) -> Language {
+    let code = shell::language::chosen("", &settings.language, system);
+    Language::load(&code, data_root)
+}
+
+/// The system's language as a code (`fr-FR`), or "" where it says none: the user's locale
+/// on Windows, `LC_ALL`, `LC_MESSAGES` or `LANG` elsewhere.
+pub fn system_language() -> String {
+    #[cfg(windows)]
+    {
+        #[link(name = "kernel32")]
+        extern "system" {
+            fn GetUserDefaultLocaleName(name: *mut u16, size: i32) -> i32;
+        }
+        let mut name = [0u16; 85];
+        // SAFETY: the buffer holds LOCALE_NAME_MAX_LENGTH (85) UTF-16 units, as the call asks.
+        let written = unsafe { GetUserDefaultLocaleName(name.as_mut_ptr(), name.len() as i32) };
+        let len = usize::try_from(written).unwrap_or(0).saturating_sub(1);
+        String::from_utf16_lossy(&name[..len.min(name.len())])
+    }
+    #[cfg(not(windows))]
+    {
+        ["LC_ALL", "LC_MESSAGES", "LANG"]
+            .iter()
+            .filter_map(|key| std::env::var(key).ok())
+            .find(|value| !value.is_empty())
+            .unwrap_or_default()
     }
 }
 
@@ -1029,6 +1072,7 @@ mod tests {
             settings_folder: folder.to_path_buf(),
             credits: credits_register(),
             seed: 1701,
+            system_language: String::new(),
         })
         .expect("the flow")
     }
@@ -1274,6 +1318,58 @@ mod tests {
         );
         flow.press(Press::Settings(SettingsInput::Back));
         assert_eq!(flow.state(), State::Paused);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
+    fn a_match_thread_that_died_returns_to_the_menu_saying_so() {
+        let folder = temp_folder("failed");
+        let mut flow = flow(&folder);
+        let caught = crate::crash::Caught {
+            text: "the sea came in".into(),
+            report: Some(PathBuf::from("crash-2026-12-09_14-05-03.txt")),
+        };
+        assert!(flow.failed(&caught).is_empty(), "nothing out of a match");
+        flow.press(Press::Menu(MenuInput::Seed("7".into())));
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        assert_eq!(flow.state(), State::Playing);
+        let effects = flow.failed(&caught);
+        assert_eq!(flow.state(), State::Menu);
+        assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+        assert!(flow
+            .menu()
+            .problem
+            .contains("crash-2026-12-09_14-05-03.txt"));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// `main`'s match of `--ship --seed --seats` is made here now, as `bots::config` made it.
+    #[test]
+    fn the_command_lines_match_is_the_one_bots_config_made() {
+        let folder = temp_folder("argued");
+        let flow = flow(&folder);
+        for (ship, seed, seats) in [("tug", 7, 6), ("steamer", 1701, 8)] {
+            let mut choices = MatchChoices::new();
+            choices.ship = ship.into();
+            choices.seed_text = seed.to_string();
+            choices.seats = seats as i32;
+            let ours = config_of(flow.rules(), &choices).expect("a match");
+            let theirs = bots::config(ship, seed, seats);
+            assert_eq!(ours.data_hash(), theirs.data_hash(), "{ship}");
+            assert_eq!(
+                (ours.match_seed, ours.seats, ours.humans, &ours.bot_tier),
+                (
+                    theirs.match_seed,
+                    theirs.seats,
+                    theirs.humans,
+                    &theirs.bot_tier
+                ),
+                "{ship}"
+            );
+            assert_eq!(ours.bonus_rules.is_some(), theirs.bonus_rules.is_some());
+        }
         let _ = std::fs::remove_dir_all(&folder);
     }
 

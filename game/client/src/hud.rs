@@ -216,7 +216,7 @@ pub fn draw_hud(
         draw_readouts(ui, look, readouts, area);
     }
     if model.veil.breath < 1.0 {
-        draw_breath(ui, look, &model.veil, c);
+        draw_breath(ui, look, &model.veil, &model.breath, c);
     }
 }
 
@@ -413,7 +413,7 @@ fn meter(ui: &mut Ui, bar: Rect, value: f32, fill: Color) {
 }
 
 /// The breath's name and bar, 92 px under the middle (`.breath`).
-fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, c: Vec2) {
+fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, name: &str, c: Vec2) {
     let style = look.hud(16.0, false).align(Align::Center).shadow(
         1.0,
         1.0,
@@ -422,7 +422,7 @@ fn draw_breath(ui: &mut Ui, look: &UiLook, veil: &Veil, c: Vec2) {
     );
     let lay = ui.text_in(
         Rect::new(c.x - 120.0, c.y + 92.0, 240.0, 20.0),
-        "Breath",
+        name,
         &style,
         VAlign::Top,
     );
