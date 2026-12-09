@@ -1,22 +1,14 @@
-//! Whether a bot walking gets anywhere (D10), as its thinks see it. It makes headway each time
-//! it stands a body's radius from every one of the last Been places it made headway at;
-//! standing, it is where it would walk from. Jiggling against a wall is no headway — nor is
-//! walking to and fro between two places a body's radius apart, as a bot does that turns off
-//! the wall at the end of a pocket of the floor and back into it: on the Titanic's boat deck
-//! one did so for six minutes between her officers' house and the winch beside it, each of the
-//! two places headway from the other. Stalled so for long enough, its brain goes round
-//! (BotBrain): by the floor (BotFloorWay.RoundAbout) and, still stalled after that, through the
-//! rooms beside its deck, turn about — the floor first, as rooms that lead round a wall lead
-//! back to it as well.
-//!
-//! Ported from the C# `Ai/BotHeadway.cs`.
+//! Whether a bot walking gets anywhere, as its thinks see it: headway is standing a body's radius
+//! from each of the last places it made headway at, so jiggling at a wall or pacing between two
+//! spots is none. Stalled long enough, its brain goes round by the floor, then through the rooms.
 
 use crate::brawl_rules::BrawlRules;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Whether a bot walking gets anywhere (D10), as its thinks see it. It makes headway each time it stands a body's radius from every one of the last Been places it made headway at; standing, it is where it would walk from. Jiggling against a wall is no headway — nor is walking to and fro between two places a body's radius apart, as a bot does that turns off the wall at the end of a pocket of the floor and back into it: on the Titanic's boat deck one did so for six minutes between her officers' house and the winch beside it, each of the two places headway from the other. Stalled so for long enough, its brain goes round (BotBrain): by the floor (BotFloorWay.RoundAbout) and, still stalled after that, through the rooms beside its deck, turn about — the floor first, as rooms that lead round a wall lead back to it as well.
+/// A bot's headway as its thinks see it. Several last places, not one, catch a bot pacing to and
+/// fro at a pocket's end: one did so on the Titanic's boat deck for six minutes.
 #[derive(Clone, Debug)]
 pub struct BotHeadway {
     radius: f64,

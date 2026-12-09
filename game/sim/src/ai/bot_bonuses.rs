@@ -1,17 +1,6 @@
-//! A bot and the bonuses aboard (#307) as its delayed view shows them (D10) — every one, walls
-//! or not, as the props are: the feed has told every player each one's kind and room. The bonus
-//! it goes for, chosen at a think: of a kind worth something to it — each it takes adds to
-//! those it has, one more of a kind it has worth as much less as it gives less
-//! (BonusKind.NextShare) — a walk of its range or less away — bonus_range_m, grown on a hull
-//! longer than the steamer's (BotProfile.BonusRange) — while the floor it lies on and the
-//! lowest point of its way there stand bonus_margin_m or more above the water as its view has
-//! the water now — never as the timeline has it next; the best for its worth, less the farther
-//! it lies. Unlike a lifebuoy, it goes down toward the water for one by design. Then the Grab
-//! press that takes it once a press would (GrabReach), never a second before its view shows the
-//! first. And the spare cold meters its own bonuses give it, unspent (Double life): more time
-//! in the sea, which its swim counts on. Nothing here rolls the bot's stream.
-//!
-//! Ported from the C# `Ai/BotBonuses.cs`.
+//! A bot and the bonuses aboard as its delayed view shows them: the one it goes for, the Grab press
+//! that takes it, and the spare cold meters its own bonuses give it. Nothing here rolls the bot's
+//! stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -36,7 +25,9 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot and the bonuses aboard (#307) as its delayed view shows them (D10) — every one, walls or not, as the props are: the feed has told every player each one's kind and room. The bonus it goes for, chosen at a think: of a kind worth something to it — each it takes adds to those it has, one more of a kind it has worth as much less as it gives less (BonusKind.NextShare) — a walk of its range or less away — bonus_range_m, grown on a hull longer than the steamer's (BotProfile.BonusRange) — while the floor it lies on and the lowest point of its way there stand bonus_margin_m or more above the water as its view has the water now — never as the timeline has it next; the best for its worth, less the farther it lies. Unlike a lifebuoy, it goes down toward the water for one by design. Then the Grab press that takes it once a press would (GrabReach), never a second before its view shows the first. And the spare cold meters its own bonuses give it, unspent (Double life): more time in the sea, which its swim counts on. Nothing here rolls the bot's stream.
+/// A bot's bonuses: it goes for one worth something to it, within its range, whose floor and way
+/// there stand bonus_margin_m above the water as its view has it now, never as the timeline will.
+/// Unlike a lifebuoy, it goes down toward the water for one by design.
 #[derive(Clone, Debug)]
 pub struct BotBonuses {
     /// The bonus spot of the bonus it goes for, by its index in the layout's, as the last think chose it; -1 for none.
@@ -97,7 +88,9 @@ impl BotBonuses {
         }
     }
 
-    /// Picks the bonus to go for at a think, from a seat in a snapshot, among those found — a search of the graph from where it stands — reaches under a pose: of a kind worth something to it (Worth), less for each of the kind it has (BonusKind.NextShare), a walk of its range or less away, its floor and its way there its margin above the water (Clear) — the best by its worth, less by up to bonus_walk_share of that the farther away it lies. Returns its score, that by bonus_weight, or 0 with none to go for: none, too, off her decks, where a body takes nothing (GrabReach) and her spots are no points of the frame it finds its way in.
+    /// Picks the bonus to go for at a think among those `found` reaches: worth something to it, in
+    /// range, its floor and way clear of the water, the best by worth less the farther it lies. Its
+    /// score by bonus_weight, or 0 with none (always off her decks, where nothing is taken).
     pub fn choose(
         &mut self,
         seen: &Snapshot,
@@ -188,7 +181,9 @@ impl BotBonuses {
         vec![at, at]
     }
 
-    /// A Grab press on a tick when a press by the bot — a seat in a snapshot, carried to a point and looking a yaw — would take the bonus it goes for, as the surfaces have her; else nothing. None while its view predates its last. A press that reaches no bonus lets go of what the hands hold: holding a prop, it presses only once a press would take the bonus from where its view shows it, too.
+    /// A Grab press on a tick when a press would take the bonus it goes for; None while its view
+    /// predates its last press. Holding a prop, it presses only once a press would take the bonus,
+    /// as a press that reaches none lets go of what the hands hold.
     pub fn grab(
         &mut self,
         seen: &Snapshot,
@@ -236,7 +231,9 @@ impl BotBonuses {
         self.rules.cold_meter * spares as f64
     }
 
-    /// How high above the water there is in her now under a pose the floor under a body at a point in the layout's room of an index — None on an open deck — stands (ShipPose.AboveWaterHeld): a room's by its lowest corner, where the water comes in first, an open deck's where the body stands. A dry room on dry cells stands clear of any water, however far below the sea outside her it lies (#340); a room with water in it, or in a cell under it, as far as its floor is over that. A room's corners are where a body's middle can come to, a body's radius in from the middle of its walls its area runs out to: at her shell that middle lies past her cells, where the sea outside her would read as water in the room (#491).
+    /// How far above the water in her the floor under a body stands (ShipPose.AboveWaterHeld): a
+    /// room's at its lowest corner, a body's radius in from its walls so the sea outside her shell
+    /// is not read as room water; an open deck's (negative `room_index`) at `at`.
     pub fn floor_held(&self, room_index: i32, at: Vec3, pose: &Arc<ShipPose>) -> f64 {
         if room_index < 0 || room_index as usize >= self.layout.rooms.len() {
             return pose.above_water_held(at);
