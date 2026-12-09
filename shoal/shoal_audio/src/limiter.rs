@@ -1,10 +1,6 @@
-//! The master bus's limiter: whatever the voices sum to, the mix leaves the mixer no louder
-//! than a ceiling under full scale, so it never clips.
-//!
-//! A peak limiter without look-ahead: a stereo frame louder than the ceiling turns the gain
-//! down at once to just what brings it to the ceiling (both sides alike, so the image holds),
-//! and the gain comes back up toward unity with a one-pole release. Quiet mixes pass through
-//! untouched. Allocation-free and lock-free, it runs in the audio callback.
+//! The master bus's peak limiter, without look-ahead: a frame over the ceiling turns the gain
+//! down at once (both sides alike, so the image holds), and a one-pole release brings it back.
+//! Allocation-free and lock-free, it runs in the audio callback.
 
 /// The loudest a sample leaves the mixer, linear (−0.3 dBFS): a little under full scale, so a
 /// device's resampling cannot carry a peak over it.

@@ -1,7 +1,6 @@
-//! The frame cap: frames begin no closer together than a period, by sleeping before a frame
-//! that would come early. Deadlines are kept on a grid (each the last plus the period), so the
-//! rate holds on average whatever the sleep's granularity; a frame later than a whole period
-//! starts the grid again rather than racing to catch up.
+//! The frame cap: frames begin no closer together than a period. Deadlines are kept on a grid,
+//! so the rate holds on average whatever the sleep's granularity; a frame later than a whole
+//! period starts the grid again rather than racing to catch up.
 
 use std::time::{Duration, Instant};
 

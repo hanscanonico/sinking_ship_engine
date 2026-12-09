@@ -1,7 +1,5 @@
-//! Plays one sound file on the default output device and waits for it to end.
-//!
+//! Plays one sound file on the default output device (`SHOAL_AUDIO=silent`: to nowhere).
 //! `cargo run -p shoal_audio --example play -- assets/audio/brawl/impact_0.wav`
-//! (`SHOAL_AUDIO=silent` plays it to nowhere.)
 
 use std::time::{Duration, Instant};
 
