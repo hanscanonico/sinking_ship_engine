@@ -19,11 +19,9 @@ struct Post {
 // [linear pre-exposure, EV100, -, -] (ADR 0002): what the frame's light was multiplied by.
 @group(0) @binding(5) var<storage, read> exposure_state: array<f32, 4>;
 
-// The Purkinje shift (ADR 0042). Over MESOPIC_TOP (nits) the cones see alone; under
-// MESOPIC_FOOT the rods alone, and between them the rods take over as the light falls (on a log
-// scale). The rods see no colour, more of blue-green and next to nothing of red: their light is
-// the scotopic luminance (Larson, Rushmeier and Piatko 1997, from CIE XYZ), scaled so white
-// keeps its brightness, seen in PURKINJE_TINT, the cool cast night has.
+// The Purkinje shift (ADR 0042): cones alone over MESOPIC_TOP nits, rods alone under
+// MESOPIC_FOOT, blended on a log scale between; the rods' light is the scotopic luminance
+// (Larson, Rushmeier and Piatko 1997), white kept as bright, seen in PURKINJE_TINT.
 const MESOPIC_TOP: f32 = 3.0;
 const MESOPIC_FOOT: f32 = 0.001;
 const PURKINJE_TINT: vec3<f32> = vec3<f32>(0.72, 0.86, 1.0);

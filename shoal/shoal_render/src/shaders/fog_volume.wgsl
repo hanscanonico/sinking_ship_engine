@@ -129,10 +129,9 @@ fn inject(@builtin(global_invocation_id) id: vec3<u32>) {
     textureStore(fog_scatter_out, id, vec4<f32>(light * (scatter * pre_exposure()), density));
 }
 
-// A column of froxels added up from the eye: each slice its 3 x 3 neighbours' tent across, its
-// light integrated exactly over its own extinction along the ray (not the view axis); texel s
-// holds the light and the transmittance from the eye to its far side. The fog hides no more than
-// its most opacity (`g.fog.w`).
+// A column of froxels summed from the eye, each slice tent-filtered over its 3 x 3 neighbours
+// and integrated over its own extinction along the ray: texel s holds light and transmittance
+// to its far side. The fog hides no more than `g.fog.w`.
 @compute @workgroup_size(8, 8, 1)
 fn integrate(@builtin(global_invocation_id) id: vec3<u32>) {
     let size = textureDimensions(fog_out);

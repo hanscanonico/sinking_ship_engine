@@ -79,10 +79,9 @@ struct Gathered {
     through: vec3<f32>,
 };
 
-// The light scattered toward the eye along `dir` from `origin` between `t0` and `t1` (km), over
-// what `so_far` gathered nearer the eye: the sun's single scattering past the planet's shadow and
-// the multiple scattering from its table, each step integrated exactly over its own extinction
-// (Hillaire's). With `crowd` the steps crowd toward `t0`.
+// The light scattered toward the eye along `dir` from `origin` between `t0` and `t1` (km) over
+// `so_far`: single scattering past the planet's shadow and the multiple-scattering table, each
+// step integrated over its own extinction (Hillaire's). `crowd` crowds steps toward `t0`.
 fn gather(origin: vec3<f32>, dir: vec3<f32>, sun: vec3<f32>, t0: f32, t1: f32, steps: i32, crowd: bool, so_far: Gathered) -> Gathered {
     var out = so_far;
     let light_in = air.sun.rgb / air.sun.w;
@@ -148,11 +147,9 @@ fn transmittance(@builtin(global_invocation_id) id: vec3<u32>) {
 var<workgroup> ms_light: array<vec3<f32>, 64>;
 var<workgroup> ms_transfer: array<vec3<f32>, 64>;
 
-// The multiple-scattering table (Hillaire's section 5.5): a workgroup a texel (the sun's
-// cosine, the height), a thread one of 64 directions over the sphere. Each gathers the light of
-// the sun scattered once toward it (and off the sea's face) and the share of an even light round
-// it the air there passes on; their mean over the sphere, summed as a geometric series of
-// orders, is the light every further order of scattering adds.
+// The multiple-scattering table (Hillaire's section 5.5): a workgroup a texel (sun cosine,
+// height), a thread one of 64 directions; their mean of the once-scattered light and the share
+// passed on, summed as a geometric series, is what every further order adds.
 @compute @workgroup_size(64, 1, 1)
 fn multi_scattering(@builtin(workgroup_id) wg: vec3<u32>, @builtin(local_invocation_index) li: u32) {
     let size = textureDimensions(air_out);
@@ -267,10 +264,9 @@ fn sh_band(c: u32) -> f32 {
 var<workgroup> sh_sums: array<vec4<f32>, 576>;
 var<workgroup> sh_up: array<vec3<f32>, 64>;
 
-// The sky's irradiance as nine SH coefficients, convolved with the cosine lobe: 512 directions of
-// equal area (16 bands by 32 round), 8 a thread, the sky-view table's light and the night's
-// glow; under the horizon the sea's diffuse light (`air_ground`), added once the sky's light
-// falling on it is known.
+// The sky's irradiance as nine cosine-convolved SH: 512 equal-area directions (16 by 32), 8 a
+// thread, of the sky-view table and the night's glow; under the horizon the sea's diffuse light
+// (`air_ground`), added once the sky's light on it is known.
 @compute @workgroup_size(64, 1, 1)
 fn sky_sh(@builtin(local_invocation_index) li: u32) {
     var acc: array<vec4<f32>, 9>;
