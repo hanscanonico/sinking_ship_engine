@@ -1,10 +1,6 @@
-//! The sim's only door to std's float maths (`SimMath.cs`).
-//!
-//! It opens on four functions: `sqrt`, `floor`, `ceil` and `abs`, which IEEE 754 gives one
-//! answer each, on every platform. Everything else is worked here from those and from
-//! arithmetic — the rounding too —, and the trigonometry and the power are the sim's own
-//! (`ExactMath`): the platform's are its C library's, and two platforms parted on them.
-//! Add no call to std's float maths that is not one of the four.
+//! The sim's only door to std's float maths: `sqrt`, `floor`, `ceil` and `abs`, which IEEE 754
+//! gives one answer each on every platform. Everything else is worked from those (ExactMath):
+//! platforms' C libraries disagree. Add no other call to std's float maths.
 
 use crate::exact_math::ExactMath;
 
@@ -78,10 +74,8 @@ impl SimMath {
         Self::round_half_away(value) as i64
     }
 
-    /// The 32-bit float nearest a number, a tie going to the even one, as a cast to one
-    /// rounds it: worked on the double's bits as whole numbers — its significand cut to
-    /// the float's last place, a half rounded to the even one —, so every runtime agrees
-    /// and nothing is divided. Past the greatest 32-bit float it is infinite.
+    /// The 32-bit float nearest a number, a tie to even, as a cast rounds it; worked on the
+    /// double's bits as whole numbers so every runtime agrees. Past the greatest float, infinite.
     pub fn round_to_single(value: f64) -> f64 {
         let bits = value.to_bits() as i64;
         let biased = ((bits >> 52) & 0x7FF) as i32;

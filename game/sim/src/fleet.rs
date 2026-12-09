@@ -1,14 +1,6 @@
-//! The ships a match can be played on, by name (SH30): each one's layout and structure
-//! Data/ships/NAME.json, struck in her open-sea scenario Data/sinking/NAME_open_sea.json — or
-//! in another of hers, Data/sinking/NAME_SETTING.json, a coast's shallow water (SH32). The
-//! menu's ship picker, --ship, --scenario and the tools' SHIP= and SCENARIO= all ask here
-//! (D13); the match data names the default (MatchRules). A test-only ship (SH33) — a variant of
-//! one of the fleet's, NAME_VARIANT, under the tests' fixture ships — plays by name, struck in
-//! her ship's open sea, and is never among Names(): the menu never offers one. The Godot game
-//! asks its resource loader by res:// path; here a fleet is of a Data folder, and of the folder
-//! the test-only ships lie in when there is one.
-//!
-//! Ported from the C# `Fleet.cs`, whole.
+//! The ships a match can be played on, by name: each one's layout Data/ships/NAME.json, struck in
+//! Data/sinking/NAME_open_sea.json or another of her scenarios, NAME_SETTING.json. A test-only
+//! ship (NAME_VARIANT, under the fixture ships) plays by name but is never among Names().
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
@@ -22,7 +14,7 @@ use crate::sink_scenario::SinkScenario;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// The ships a match can be played on, by name (SH30): each one's layout and structure Data/ships/NAME.json, struck in her open-sea scenario Data/sinking/NAME_open_sea.json — or in another of hers, Data/sinking/NAME_SETTING.json, a coast's shallow water (SH32). The menu's ship picker, --ship, --scenario and the tools' SHIP= and SCENARIO= all ask here (D13); the match data names the default (MatchRules). A test-only ship (SH33) — a variant of one of the fleet's, NAME_VARIANT, under the tests' fixture ships — plays by name, struck in her ship's open sea, and is never among Names(): the menu never offers one. The Godot game asks its resource loader by res:// path; here a fleet is of a Data folder, and of the folder the test-only ships lie in when there is one.
+/// The ships a match can be played on, by name, from a Data folder and its test-only ships' folder.
 #[derive(Clone, Debug)]
 pub struct Fleet {
     data_root: String,

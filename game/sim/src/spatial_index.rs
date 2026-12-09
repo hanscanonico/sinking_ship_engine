@@ -1,18 +1,6 @@
-//! A uniform grid in ship space (D6, SH18): a rectangle of the ship plane (x, z) cut into
-//! square cells of a side the data gives (IndexRules), each listing, in the order they went in,
-//! the items whose areas reach into it; and each cell cut again into bands of a height the data
-//! gives, each listing those of them whose heights reach into it. A point off the grid is in
-//! the nearest cell on its edge, and a height above or below every band in the nearest band, so
-//! nothing is ever off it. Items go in in ascending number, and Near() answers in ascending
-//! number, each once: the order a scan of every item meets them in (D4), so a caller asking it
-//! in place of the whole list meets the same candidates in the same order and decides as it
-//! did. A side of infinity is one cell, a band of infinity one band, and Near() that scan; and
-//! a query reaching more cells than the data's scan_over is handed every item — that scan
-//! itself, cheaper than gathering them.
-//!
-//! Ported from the C# `SpatialIndex.cs`. Each list it holds is an `Arc`, so what C# hands out
-//! as the list itself (a cell's own, a block kept) is handed out here as that `Arc`
-//! (`near_shared`, `along_shared`); `near` and `along` hand a copy.
+//! A uniform grid in ship space (x, z), each cell cut again into height bands. Near() answers
+//! in ascending item number, each once: the order a scan of every item meets them in, so a
+//! caller using it in place of the whole list decides as it did. Lists are shared as `Arc`s.
 
 use crate::floor_clearances::cs_compare;
 use crate::rect2::Rect2;
@@ -24,7 +12,7 @@ use crate::vec2i::Vec2i;
 use indexmap::IndexMap;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-/// A uniform grid in ship space (D6, SH18): a rectangle of the ship plane (x, z) cut into square cells of a side the data gives (IndexRules), each listing, in the order they went in, the items whose areas reach into it; and each cell cut again into bands of a height the data gives, each listing those of them whose heights reach into it. A point off the grid is in the nearest cell on its edge, and a height above or below every band in the nearest band, so nothing is ever off it. Items go in in ascending number, and Near() answers in ascending number, each once: the order a scan of every item meets them in (D4), so a caller asking it in place of the whole list meets the same candidates in the same order and decides as it did. A side of infinity is one cell, a band of infinity one band, and Near() that scan; and a query reaching more cells than the data's scan_over is handed every item — that scan itself, cheaper than gathering them.
+/// A uniform grid of ship-plane cells, each cut into height bands; see the module.
 #[derive(Debug)]
 pub struct SpatialIndex {
     origin: Vec2,
@@ -93,8 +81,8 @@ impl SpatialIndex {
 
     pub const STRETCH_SLACK: f64 = 0.001;
 
-    /// A grid over bounds (x/z) of cells so many metres square, cut into bands so many metres high from the heights' low (x) to its high (y), that hands a query reaching more than scanOver cells every item.
-    /// C# defaults: heights = default, band = double.PositiveInfinity, scanOver = double.PositiveInfinity.
+    /// A grid over bounds (x/z) of `side`-metre cells, cut into `band`-metre bands from the
+    /// heights' low (x) to high (y); a query reaching more than `scan_over` cells gets every item.
     pub fn new(bounds: Rect2, side: f64, heights: Vec2, band: f64, scan_over: f64) -> Self {
         let size = Vec2i::new(
             SimMath::floor_to_int(bounds.size.x / side) + 1,
@@ -266,8 +254,8 @@ impl SpatialIndex {
         self.last = -1;
     }
 
-    /// The items whose areas reach the cells a box (x/z) touches, in the bands from a bottom up to a top, in ascending number, each once: every item whose area meets the box and whose heights meet those is among them. What it hands back may be a cell's own list: never added to.
-    /// C# defaults: bottom = double.NegativeInfinity, top = double.PositiveInfinity.
+    /// The items whose areas reach the cells a box (x/z) touches, in the bands from a bottom up to
+    /// a top, in ascending number, each once. It may be a cell's own list: never added to.
     pub fn near(&self, box_: Rect2, bottom: f64, top: f64) -> Vec<i32> {
         self.near_shared(box_, bottom, top).to_vec()
     }
@@ -290,10 +278,8 @@ impl SpatialIndex {
             return Arc::clone(&cells[cell as usize]);
         }
 
-        // The kept blocks are a cache, shared by whoever reads her decks (a bot's walk graph
-        // asks of them side by side with the others'): a question finding it busy gathers its
-        // block itself rather than wait, and the lock is never held while a block is gathered.
-        // What a block holds is the same whoever gathers it, so nothing depends on who won.
+        // The kept blocks are a cache shared across readers: a question finding it busy gathers
+        // its block itself rather than wait. A block is the same whoever gathers it.
         if let Some(kept) = self.kept_if_free() {
             if let Some(found) = kept.blocks.get(&block) {
                 return Arc::clone(found);
@@ -364,11 +350,9 @@ impl SpatialIndex {
         }
     }
 
-    /// Whether any item Near() would hand for a box answers yes: each item of each cell the
-    /// box reaches asked straight from the cell's list — an item over several cells asked once
-    /// for each — with nothing gathered, sorted or kept. The same items as Near()'s, so a
-    /// question whose answer is the same whatever order its items are met in, and however
-    /// often, answers as it would over Near()'s list (ADR 0015).
+    /// Whether any item Near() would hand for a box answers yes, asked straight from the cells'
+    /// lists, an item over several cells once per cell: only for questions whose answer is the
+    /// same whatever the order and repetition of the items (ADR 0015).
     pub fn any_near(
         &self,
         box_: Rect2,
@@ -451,15 +435,15 @@ impl SpatialIndex {
         self.kept.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
-    /// The items whose areas may reach the straight line from a start to an end (x/z), in the bands from a bottom up to a top: Near() of the line's box for a line no longer than StretchCells cells, else of the box of each stretch of it that long, a hair over, one after the other — an item over two stretches is there twice, and the order is theirs. Every item whose area meets the line is among them: for a question any one of them answers, so a line the length of her is never handed every item she has, nor a box of cells mostly off the line.
-    /// C# defaults: bottom = double.NegativeInfinity, top = double.PositiveInfinity.
+    /// The items whose areas may reach the line from a start to an end (x/z), between a bottom and
+    /// a top: Near() of each StretchCells-long stretch in turn, an item over two stretches twice,
+    /// so a long line is never handed every item. Every item meeting the line is among them.
     pub fn along(&self, start: Vec2, end: Vec2, bottom: f64, top: f64) -> Vec<i32> {
         self.along_shared(start, end, bottom, top).to_vec()
     }
 
-    /// Along(), a line of more than one stretch gathered into a list of the caller's, emptied first, rather than a new one (none, a new one): what it hands back is that list or one of Near()'s, to be read — never added to — before that list is handed in again.
-    ///
-    /// Here every answer is a list of its own; `into` is not written to.
+    /// Along(), gathered into the caller's list: here every answer is a list of its own and
+    /// `into` is not written to.
     pub fn along_into(
         &self,
         start: Vec2,

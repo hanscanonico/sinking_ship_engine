@@ -1,11 +1,6 @@
-//! Whose eyes the view is in (D13, the single picker): the local seat's while it is dry; once
-//! it is out, the best-placed dry seat's by MatchStats, until Q / E or the d-pad cycles to
-//! another, which it keeps until that one is out too. Who is dry is the snapshot's to say (D5).
-//! A watcher's (no local seat, -1) has no eyes of its own: it starts in the best-placed dry
-//! seat's and keeps to whichever seat it is in — never jumping to another as the standings
-//! change — until that one is out, or Q / E moves it.
-//!
-//! Ported from the C# `SpectateOrder.cs`.
+//! Whose eyes the view is in: the local seat's while it is dry; once out, the best-placed dry
+//! seat's, kept until that one is out too or Q / E cycles. A watcher (no local seat, -1) starts
+//! in the best-placed dry seat's and never jumps as the standings change.
 
 use crate::match_stats::MatchStats;
 use crate::shared::Shared;
@@ -13,7 +8,7 @@ use crate::sim_math::SimMath;
 use crate::snapshot_field::field;
 use crate::snapshot_field::Snapshot;
 
-/// Whose eyes the view is in (D13, the single picker): the local seat's while it is dry; once it is out, the best-placed dry seat's by MatchStats, until Q / E or the d-pad cycles to another, which it keeps until that one is out too. Who is dry is the snapshot's to say (D5). A watcher's (no local seat, -1) has no eyes of its own: it starts in the best-placed dry seat's and keeps to whichever seat it is in — never jumping to another as the standings change — until that one is out, or Q / E moves it.
+/// Whose eyes the view is in, for a local seat or a watcher.
 #[derive(Clone, Debug)]
 pub struct SpectateOrder {
     local: i32,
@@ -71,7 +66,7 @@ impl SpectateOrder {
         self.picked = dry[SimMath::pos_mod(at + step, dry.len() as i32) as usize];
     }
 
-    /// The seat a step on from a seat round every one of so many seats, out or not: a replay's cycling (R5), where the snapshot keeps every seat where it ended and any pair of eyes may be looked through.
+    /// The seat a step on from a seat round every one of so many seats, out or not: a replay's cycling, where the snapshot keeps every seat where it ended and any pair of eyes may be looked through.
     pub fn every(seat: i32, step: i32, count: i32) -> i32 {
         SimMath::pos_mod(seat + step, count)
     }

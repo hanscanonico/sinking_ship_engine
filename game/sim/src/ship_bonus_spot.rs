@@ -1,12 +1,10 @@
-//! A bonus spot of hers (D6, #307): a point on a floor in a room below her main deck — a room
-//! whose floor stands under zero — where a bonus can come aboard, one in each such room. Her
-//! layout puts it there; the seed says which spot and when (BonusPlan).
-//!
-//! Ported from the C# `ShipBonusSpot.cs`, whole.
+//! A bonus spot of hers: a point on the floor of a room below her main deck, one per such room,
+//! where a bonus can come aboard. The seed says which spot and when (BonusPlan).
 
 use crate::vec3::Vec3;
 
-/// A bonus spot of hers (D6, #307): a point on a floor in a room below her main deck — a room whose floor stands under zero — where a bonus can come aboard, one in each such room. Her layout puts it there; the seed says which spot and when (BonusPlan).
+/// A bonus spot of hers: a point on the floor of a room below her main deck, one per such room,
+/// where a bonus can come aboard. The seed says which spot and when (BonusPlan).
 #[derive(Clone, Debug)]
 pub struct ShipBonusSpot {
     /// Where a bonus there lies, ship-local: a point on its room's floor.

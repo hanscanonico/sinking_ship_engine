@@ -1,10 +1,6 @@
-//! How bonuses come aboard (#307), the match data's (MatchRules.BonusRules): the kinds a bonus
-//! may be and their odds, when the first comes, how far apart the next ones come and by how
-//! much that varies, and the most aboard at once. A seat takes any number of them, of any kind
-//! (BonusKind.StackShare). Every time is on her sinking's clock, quickened with her on the fast
-//! clock (BonusPlan). A match without bonuses has none.
-//!
-//! Ported from the C# `BonusRules.cs`.
+//! How bonuses come aboard (MatchRules.BonusRules): the kinds and their odds, when the first
+//! comes, how far apart the next ones come, and the most aboard at once. Every time is on her
+//! sinking's clock, quickened with her on the fast clock (BonusPlan).
 
 use crate::bonus_kind::BonusKind;
 use crate::brawl_rules::BrawlRules;
@@ -14,7 +10,7 @@ use crate::snapshot_field::field;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// How bonuses come aboard (#307), the match data's (MatchRules.BonusRules): the kinds a bonus may be and their odds, when the first comes, how far apart the next ones come and by how much that varies, and the most aboard at once. A seat takes any number of them, of any kind (BonusKind.StackShare). Every time is on her sinking's clock, quickened with her on the fast clock (BonusPlan). A match without bonuses has none.
+/// How bonuses come aboard: the kinds and their odds, their timing, and the most aboard at once.
 #[derive(Clone, Debug)]
 pub struct BonusRules {
     /// The kinds a bonus may be, and per kind its odds: a weight, each kind's chance its share of their sum.
@@ -60,7 +56,7 @@ impl BonusRules {
         found
     }
 
-    /// The kinds of the bonuses a seat has in a snapshot — whose seats are listed by id, maybe only some of them (SH22) — of a match played with the rules (KindsOf); none for a seat with none, or one the snapshot does not list.
+    /// The kinds of the bonuses a seat has in a snapshot — whose seats are listed by id, maybe only some of them — of a match played with the rules (KindsOf); none for a seat with none, or one the snapshot does not list.
     pub fn of_seat(
         rules: Option<&Arc<BonusRules>>,
         snapshot: &Snapshot,
@@ -73,8 +69,8 @@ impl BonusRules {
         }
     }
 
-    /// Every reason these rules cannot be played — their kinds' beside brawlRules, the match's, when they are given, for one of each and for any number (BonusKind.Problems), and those of a seat holding any number of every kind at once (SeatRules.AtMost); empty when they can.
-    /// C# defaults: brawlRules = null.
+    /// Every reason these rules cannot be played, their kinds' and those of a seat holding any
+    /// number of every kind at once, beside `brawl_rules` when given; empty when they can.
     pub fn problems(&self, brawl_rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.kinds.is_empty() || self.odds.len() != self.kinds.len() {

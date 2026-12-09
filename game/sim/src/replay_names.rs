@@ -1,12 +1,10 @@
-//! How a saved replay is named, and which of them a prune drops (R3, #211). A name starts with
-//! when the replay was recorded, year first, so names sort as the replays were played; the
-//! moment is passed in — no clock in the sim.
-//!
-//! Ported from the C# `ReplayNames.cs`.
+//! How a saved replay is named, and which of them a prune drops. A name starts with when it was
+//! recorded, year first, so names sort by time; the moment is passed in, as the sim has no clock.
 
 use crate::sim_math::SimMath;
 
-/// How a saved replay is named, and which of them a prune drops (R3, #211). A name starts with when the replay was recorded, year first, so names sort as the replays were played; the moment is passed in — no clock in the sim.
+/// How a saved replay is named, and which of them a prune drops. A name starts with when it was
+/// recorded, year first, so names sort by time; the moment is passed in, as the sim has no clock.
 pub struct ReplayNames;
 
 impl ReplayNames {

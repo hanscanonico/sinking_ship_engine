@@ -1,23 +1,21 @@
-//! A flat, standable rectangle in ship space (D6): x toward the bow, z to starboard, at a
-//! height above the main deck.
-//!
-//! Ported from the C# `ShipPlatform.cs`.
+//! A flat, standable rectangle in ship space: x toward the bow, z to starboard, at a height
+//! above the main deck.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 
-/// A flat, standable rectangle in ship space (D6): x toward the bow, z to starboard, at a height above the main deck.
+/// A flat, standable rectangle in ship space: x toward the bow, z to starboard, at a height above the main deck.
 #[derive(Clone, Debug)]
 pub struct ShipPlatform {
-    /// What the deck is called, for people reading the data and the tests, and what a scenario's collapse names it by (D7).
+    /// What the deck is called, for people reading the data and the tests, and what a scenario's collapse names it by.
     pub name: String,
     /// The rectangle in the ship's x/z plane: position is its (x, z) minimum corner.
     pub area: Rect2,
     pub height: f64,
     /// A slab, its underside at its height whatever stands under it: a face of the ship turned to a floor (Faces), whose solid is a blocker of its own. Else a deck over none is the top of the hull, solid all the way down (Surfaces).
     pub slab: bool,
-    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it (#148). No rule reads it; bots leave it out of her deck area (WalkGraph).
+    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it. No rule reads it; bots leave it out of her deck area (WalkGraph).
     pub fitted: bool,
 }
 

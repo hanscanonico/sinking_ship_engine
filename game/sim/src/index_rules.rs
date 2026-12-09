@@ -1,16 +1,12 @@
-//! The spatial index's cells (SpatialIndex, SH18), in metres; the numbers live in
-//! Data/sim/index.json. They are meant to change how fast the sim answers, not what: but some
-//! answers come in their cells' order, so a match's data hash takes them in (ADR 0057). A side
-//! of infinity makes a grid of one cell, and a band of infinity one band — every query a scan
-//! of everything, as before the index.
-//!
-//! Ported from the C# `IndexRules.cs`, whole.
+//! The spatial index's cells (SpatialIndex), in metres; the numbers live in Data/sim/index.json.
+//! Some answers come in their cells' order, so a match's data hash takes them in (ADR 0057). A
+//! side of infinity makes a grid of one cell, and a band of infinity one band.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::rules_loaders::RulesLoaders;
 
-/// The spatial index's cells (SpatialIndex, SH18), in metres; the numbers live in Data/sim/index.json. A side of infinity makes a grid of one cell, and a band of infinity one band — every query a scan of everything, as before the index.
+/// The spatial index's cells (SpatialIndex), in metres; the numbers live in Data/sim/index.json. A side of infinity makes a grid of one cell, and a band of infinity one band — every query a scan of everything, as before the index.
 #[derive(Clone, Debug)]
 pub struct IndexRules {
     /// The side of a cell of the grid each Surfaces keeps of its surfaces and railings.

@@ -1,8 +1,5 @@
-//! How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and which
-//! rules, ship and sinking scenario it plays, and how bonuses come aboard — the menu's default;
-//! the seat counts a match takes are its ship's (ShipLayout).
-//!
-//! Ported from the C# `MatchRules.cs`.
+//! How a match is set up (Data/match/*.json): seats, the bot fill, the countdown, and which rules,
+//! ship, scenario and bonuses it plays by default; the seat counts it takes are its ship's.
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
@@ -26,9 +23,9 @@ pub struct MatchRules {
     pub rules: Option<Arc<BrawlRules>>,
     pub ship: Option<Arc<ShipLayout>>,
     pub sinking: Option<Arc<SinkScenario>>,
-    /// The scenario clock a fast match plays at (Q20): her paced clock that many times quicker, its limits too — the same sinking played sooner.
+    /// The scenario clock a fast match plays at: her paced clock that many times quicker, its limits too — the same sinking played sooner.
     pub fast_clock: f64,
-    /// How bonuses come aboard (#307), the match config's to check (MatchConfig.Problems); null for matches without bonuses.
+    /// How bonuses come aboard, the match config's to check (MatchConfig.Problems); null for matches without bonuses.
     pub bonus_rules: Option<Arc<BonusRules>>,
     /// The Data folder these were loaded from, which a match made of them reads the rest of its data in (MatchConfig.DataRoot): no number of the match's. The Godot game's data is its project's, wherever it is asked.
     pub data_root: String,

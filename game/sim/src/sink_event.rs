@@ -1,10 +1,8 @@
-//! One scheduled event of an authored sinking — a test fixture's (D7): when it happens, how
-//! long it is telegraphed, and what it does. Which side a lurch puts down and which platform
-//! gives way are its own numbers, never a rule.
-//!
-//! Ported from the C# `SinkEvent.cs`.
+//! One scheduled event of an authored sinking, a test fixture's: when it happens, how long it
+//! is telegraphed, and what it does.
 
-/// Lurch: the heel swings out by HeelDeg and back over Duration, so every body past the grip angle slides with the deck. Collapse: every platform called Platform stops being a surface. RailingFail: the layout's railing at Railing stops holding. Plunge: the plunge begins — it marks the keyframes, it moves nothing.
+/// Lurch: the heel swings out by HeelDeg and back over Duration. Collapse: a platform stops
+/// being a surface. RailingFail: a railing stops holding. Plunge: marks the keyframes only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
@@ -30,7 +28,8 @@ impl EventKind {
     }
 }
 
-/// One scheduled event of an authored sinking — a test fixture's (D7): when it happens, how long it is telegraphed, and what it does. Which side a lurch puts down and which platform gives way are its own numbers, never a rule.
+/// One scheduled event of an authored sinking, a test fixture's: when it happens, how long it
+/// is telegraphed, and what it does.
 #[derive(Clone, Debug)]
 pub struct SinkEvent {
     pub kind: EventKind,

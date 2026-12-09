@@ -1,14 +1,6 @@
-//! Surfaces' working of the railings that hold back a body on its feet (Surfaces.RailContacts,
-//! D6): standing on a surface, and walking there this tick from where it stood. Surfaces stays
-//! the only door: it alone asks these, handing itself in, and they read Surfaces' own lists as
-//! Surfaces keeps them, as ObstacleContacts does. A railing holds a body whatever surface it
-//! stepped from, on the side it came from (#592). A body reads the railings of the surface it
-//! stands on; one that walked onto another this tick reads that one's too, and any railing
-//! whose span its centre crossed holds it back on the side its centre came from. On main a body
-//! stepping from a landing past a stair's side railing onto the deck the railing belongs to met
-//! it there, from the deck's side, and was pushed on out through it.
-//!
-//! Ported from the C# `RailContacts.cs`.
+//! Surfaces' working of the railings that hold back a body on its feet. A railing holds a body
+//! on the side it came from, whatever surface it stepped from: one whose span the body's
+//! centre crossed this tick holds it too.
 
 use crate::geometry2d::Geometry2D;
 use crate::plane_shapes::PlaneShapes;
@@ -18,7 +10,7 @@ use crate::surfaces::{Contact, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
-/// Surfaces' working of the railings that hold back a body on its feet (Surfaces.RailContacts, D6).
+/// Surfaces' working of the railings that hold back a body on its feet (Surfaces.RailContacts).
 pub struct RailContacts;
 
 impl RailContacts {
@@ -55,9 +47,9 @@ impl RailContacts {
         stand(s, surface, ship_point, radius, step, railing_height, None)
     }
 
-    /// Every railing that holds back a circle of a radius on its feet that has walked this tick from cameFrom (x/z) to a point, off a surface: those it meets standing on the surface and on the surface it stands over now, within a step — that one's, where both hold it by one railing — and every railing whose span its centre crossed on the way (Crossed), in their stead. One per direction. Made in into when it is given, emptied first.
-    ///
-    /// Here always a list of its own; `into` is not written to.
+    /// Every railing holding back a circle on its feet that walked this tick from `came_from` to a
+    /// point: those of the surface it stood on and the one it stands over now, and any whose span
+    /// its centre crossed. One per direction.
     pub fn walked(
         s: &Surfaces,
         ship_point: Vec3,
@@ -160,7 +152,8 @@ fn stand(
     false
 }
 
-/// Every railing whose span a centre walking straight from cameFrom (x/z) to a point crosses, its deck no more than a step over the feet nor railingHeight or more under them, as on a stair beside it: each holding a circle of a radius back on the side of its line the centre came from, however far past the line the centre is.
+/// Every railing whose span a centre walking straight from `came_from` to a point crosses, its
+/// deck within reach of the feet: each holds the circle back on the side it came from.
 fn crossed(
     s: &Surfaces,
     came_from: Vec2,

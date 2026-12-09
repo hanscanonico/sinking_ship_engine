@@ -1,7 +1,5 @@
-//! Everything about a match that changes as it is played. MatchSim mutates it; ToDict() is the
-//! snapshot's state (D5).
-//!
-//! Ported from the C# `MatchState.cs`.
+//! Everything about a match that changes as it is played. MatchSim mutates it; `to_dict` is
+//! the snapshot's state.
 
 use crate::bonus_state::BonusState;
 use crate::bonus_state::BONUS_FIELDS;
@@ -46,7 +44,7 @@ impl MatchPhase {
     }
 }
 
-/// Everything about a match that changes as it is played. MatchSim mutates it; ToDict() is the snapshot's state (D5).
+/// Everything about a match that changes as it is played. MatchSim mutates it; ToDict() is the snapshot's state.
 #[derive(Clone, Debug)]
 pub struct MatchState {
     /// The next tick to be stepped.
@@ -57,20 +55,21 @@ pub struct MatchState {
     pub rng: SimRng,
     /// Indexed by seat id, ascending.
     pub seats: Vec<PlayerState>,
-    /// The ship's loose cargo, indexed as ShipLayout.Props (SH10).
+    /// The ship's loose cargo, indexed as ShipLayout.Props.
     pub props: Vec<PropState>,
-    /// The bonuses aboard (#307), in the order they came.
+    /// The bonuses aboard, in the order they came.
     pub bonuses: Vec<BonusState>,
-    /// Per railing of the layout, the hits it has left; a span at 0 is broken (SH10).
+    /// Per railing of the layout, the hits it has left; a span at 0 is broken.
     pub railing_hp: Vec<f64>,
-    /// Per piece of her (Pieces, SH33; the whole ship alone while she does not break), which of its axes the match stands on there as up (Faces.Up, SH32): whose faces are floors, and the frame the facing, look and move of every seat on it are in; -1 for a piece she has not broken into yet.
+    /// Per piece of her (Pieces; the whole ship alone while she does not break), which of its axes the match stands on there as up (Faces.Up): whose faces are floors, and the frame the facing, look and move of every seat on it are in; -1 for a piece she has not broken into yet.
     pub up: Vec<i32>,
     /// The last stepped tick's events: hints for presentation, not state.
     pub events: Vec<SimEvent>,
     /// BrokenRailings()'s last answer, and the hits it was worked out from: RailingHp is written in place by whoever hits a span, so the cache is kept by the hits it read.
     broken: Vec<i32>,
     broken_from: Vec<f64>,
-    /// The railings' hits as the last snapshot handed them out (ToDict): the next hands out the very same array while RailingHp is the same to the bit — a liner has more than a thousand railings, a snapshot is made every tick and a hit is rare. Never edited: a changed hit makes a new one, and nothing writes into a snapshot's.
+    /// The railings' hits as the last snapshot handed them out, handed out again while unchanged: a
+    /// liner has over a thousand railings and a snapshot is made every tick. Never edited.
     hp_shown: Option<Arc<Vec<f64>>>,
 }
 
@@ -174,7 +173,7 @@ impl MatchState {
         field(snapshot, "up").as_ints()[field(entry, "piece").as_i32() as usize]
     }
 
-    /// The entry of a seat among seats — a snapshot's, listed by id and maybe only some of them (SH22) — or none: null, where the Godot game hands back an empty dictionary.
+    /// The entry of a seat among seats — a snapshot's, listed by id and maybe only some of them — or none: null, where the Godot game hands back an empty dictionary.
     pub fn entry_of(seats: &[Arc<Snapshot>], seat: i32) -> Option<Arc<Snapshot>> {
         seats
             .iter()
@@ -235,7 +234,8 @@ impl MatchState {
         broken
     }
 
-    /// The snapshot's state: its seed and its generator's state 64-bit numbers, its seats, props, bonuses and events lists of their entries, its railings' hits a double[] and its frames a list of ints. Each list is made as long as it will be at once: a liner's crates are hundreds, and a snapshot is made every tick.
+    /// The snapshot's state. Each list is made as long as it will be at once: a liner's crates are
+    /// hundreds, and a snapshot is made every tick.
     pub fn to_dict(&mut self, version: i32) -> Snapshot {
         let seat_entries: Vec<Arc<Snapshot>> = self
             .seats
@@ -276,8 +276,8 @@ impl MatchState {
         snapshot
     }
 
-    /// The state a snapshot — a ToDict() of one — holds again, without the last tick's events: a report of that tick, not state. Of kept, the crates of the state it follows, each the snapshot has as it stands is its own again (PropState.FromSnapshot); those made anew go in made.
-    /// C# defaults: kept = null, made = null.
+    /// The state a snapshot holds again, without the last tick's events (a report, not state). The
+    /// crates of `kept` the snapshot has as they stand are its own again; those made anew go in `made`.
     pub fn from_dict(
         snapshot: &Snapshot,
         kept: Option<&[PropState]>,

@@ -1,15 +1,6 @@
-//! Her pieces as a match stands on them (§5b.3, "Pieces"; D6, SH33): one per piece of her the
-//! schedule has (SinkSchedule.PieceCount) — the whole ship first, her own layout and Surfaces;
-//! each piece she breaks into her layout cut to its stretch (Cut), its decks torn back tear
-//! metres from every cut (SeaPhysics), so a body at a torn end falls. A piece's space is her
-//! ship space, set in the world by the piece's own pose (ShipPose.OfPiece): a body lives in the
-//! space of the piece under it, and one that leaves its piece's stretch in the air or the sea
-//! and is over another piece's is carried across through the world (Carry). Each piece is asked
-//! as the whole ship is — its Faces, its Surfaces per frame, the one door to every spatial
-//! question on it (D13) — built the first time it is. A piece's layout numbers its railings and
-//! ladders its own way: Rail() turns one of its railings into hers.
-//!
-//! Ported from the C# `Pieces.cs`.
+//! Her pieces as a match stands on them: the whole ship first, then each piece she breaks
+//! into, its layout cut to its stretch. A body lives in the space of the piece under it, and
+//! one that leaves its stretch over another piece is carried across through the world (Carry).
 
 use crate::basis::Basis;
 use crate::faces::Faces;
@@ -47,7 +38,9 @@ impl CutPiece {
     }
 }
 
-/// Her pieces as a match stands on them (§5b.3, "Pieces"; D6, SH33): one per piece of her the schedule has (SinkSchedule.PieceCount) — the whole ship first, her own layout and Surfaces; each piece she breaks into her layout cut to its stretch (Cut), its decks torn back tear metres from every cut (SeaPhysics), so a body at a torn end falls. A piece's space is her ship space, set in the world by the piece's own pose (ShipPose.OfPiece): a body lives in the space of the piece under it, and one that leaves its piece's stretch in the air or the sea and is over another piece's is carried across through the world (Carry). Each piece is asked as the whole ship is — its Faces, its Surfaces per frame, the one door to every spatial question on it (D13) — built the first time it is. A piece's layout numbers its railings and ladders its own way: Rail() turns one of its railings into hers.
+/// Her pieces as a match stands on them: the whole ship first, then each piece she breaks
+/// into, its layout cut to its stretch. A body lives in the space of the piece under it, and
+/// one that leaves its stretch over another piece is carried across through the world (Carry).
 pub struct Pieces {
     layout: Arc<ShipLayout>,
     schedule: Arc<SinkSchedule>,
@@ -77,8 +70,8 @@ impl Pieces {
     const SEAT_POINTS: [&'static str; 2] = ["pos", "climb_to"];
     const SEAT_SPEEDS: [&'static str; 2] = ["vel", "held_vel"];
 
-    /// The pieces of a layout a schedule has, the whole ship's faces given; each piece's faces keeping to keepDeg and turning as turns says (Faces), its decks torn back as the sea's constants say (the Godot game reads its data's), its shapes kept in a stock when given.
-    /// C# defaults: stock = null.
+    /// The pieces of a layout a schedule has, given the whole ship's faces; each piece's faces keep
+    /// to `keep_deg` and turn as `turns` says, its decks torn back as the sea's constants say.
     pub fn new(
         layout: Arc<ShipLayout>,
         schedule: Arc<SinkSchedule>,
@@ -220,8 +213,8 @@ impl Pieces {
         }
     }
 
-    /// Stands a piece's decks' Surfaces as a pose — the whole ship's, or the piece's own — has it at its tick (Surfaces.Honour): the piece's pose, its railings failed and those of hers broken by the match among its own numbers, and of the crates of the props those over its stretch. The whole ship, piece 0, may be handed only the crates changed since it last stood them, stood (Surfaces.Honour).
-    /// C# defaults: stood = false.
+    /// Stands a piece's decks' Surfaces as a pose has it at its tick: its railings failed or broken
+    /// and the crates over its stretch. Piece 0 may be handed only the crates changed (`stood`).
     pub fn honour(
         &mut self,
         piece: i32,
@@ -465,8 +458,9 @@ impl Pieces {
         }
     }
 
-    /// A layout cut to a span along her, its structure the piece's (PieceStructure): every platform, ramp, wall and room cut at the span's ends and every deck torn back tear metres from an end that is a cut — not one of hers, ends — a stair cut keeping its slope; railings and ladders cut with their decks, each numbered among the piece's, rails filled with the railing of hers each is; a round blocker kept where its middle stands. Her crates and spawns all kept, numbered as hers. Exact keeps an area that lies wholly within the span as it was, where the Godot game, and so the match, works its numbers again (Drawn).
-    /// C# defaults: exact = false.
+    /// A layout cut to a span along her: everything cut at the span's ends, decks torn back `tear`
+    /// metres from a cut end, railings and ladders renumbered as the piece's, crates kept as hers.
+    /// `exact` keeps an area wholly within the span as it was, numbers not worked again.
     pub fn cut(
         layout: &Arc<ShipLayout>,
         structure: Option<&Arc<ShipStructure>>,
