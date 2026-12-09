@@ -27,6 +27,9 @@ pub struct InputLog {
     hashed_fields: Option<DataFields>,
     hashed: String,
     count: i32,
+    /// The layout it was read from (ToBytes): a log of format 1 hashed its data without the
+    /// sea and the grid (MatchConfig.DataHashBeforeSea).
+    format: i32,
 }
 
 impl InputLog {
@@ -36,7 +39,8 @@ impl InputLog {
     /// The bytes' first four, and the layout they announce (ToBytes).
     pub const MAGIC: &str = "SSIL";
 
-    pub const FORMAT: i32 = 1;
+    /// 2 from when the data hash took in the sea and the grid (ADR 0057); 1 still reads.
+    pub const FORMAT: i32 = 2;
 
     /// A log of config's match from a tick, under its data's hash as a warmer kept it ahead (MatchConfig.KeptDataHash); config may be `None` for a log about to be filled from bytes (FromBytes).
     /// C# defaults: fromTick = 0.
@@ -50,6 +54,7 @@ impl InputLog {
             hashed_fields: None,
             hashed: String::new(),
             count: 0,
+            format: Self::FORMAT,
         };
         if let Some(config) = config {
             log.match_seed = config.match_seed;
@@ -66,7 +71,7 @@ impl InputLog {
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut written = ByteCursor::new();
         written.put_bytes(Self::MAGIC.as_bytes());
-        written.put_s32(Self::FORMAT);
+        written.put_s32(self.format);
         written.put_s64(self.match_seed);
         written.put_s32(self.seats);
         written.put_string(&self.data_hash);
@@ -84,7 +89,12 @@ impl InputLog {
     /// The log some bytes hold, as ToBytes wrote it; null for a buffer cut short, garbled, or of another layout.
     pub fn from_bytes(bytes: &[u8]) -> Option<InputLog> {
         let mut read = ByteCursor::from_bytes(bytes);
-        if read.bytes_next() != Self::MAGIC.as_bytes() || read.s32() != Self::FORMAT {
+        if read.bytes_next() != Self::MAGIC.as_bytes() {
+            return None;
+        }
+
+        let format = read.s32();
+        if format != 1 && format != Self::FORMAT {
             return None;
         }
 
@@ -113,6 +123,7 @@ impl InputLog {
             .map(|bits| i32::from_le_bytes([bits[0], bits[1], bits[2], bits[3]]))
             .collect();
         log.count = count;
+        log.format = format;
         Some(log)
     }
 
@@ -171,6 +182,10 @@ impl InputLog {
     pub fn matches(&self, config: &MatchConfig) -> bool {
         if config.match_seed != self.match_seed || config.seats != self.seats {
             return false;
+        }
+
+        if self.format == 1 {
+            return config.data_hash_before_sea() == self.data_hash;
         }
 
         let known = match &self.hashed_fields {

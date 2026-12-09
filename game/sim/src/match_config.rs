@@ -28,6 +28,7 @@ use crate::sink_schedule::SinkSchedule;
 use crate::sinking::must_sink;
 use crate::sinking::must_sink::MustSink;
 use crate::sinking::sea_physics::SeaPhysics;
+use crate::sinking::sink_pacing::SinkPacing;
 use crate::sinking::sink_timeline::SinkTimeline;
 use crate::ticks::Ticks;
 use std::sync::Arc;
@@ -39,8 +40,9 @@ struct Hashed {
     pub fields: DataFields,
     pub hash: String,
 }
-/// What DataHash is a function of (DataFields): the rules, ship, scenario and bonus rules as
-/// the instances themselves, and the countdown. C#'s `object?[]` of six, less the goal.
+/// What DataHash is a function of (DataFields): the rules, ship, scenario, bonus rules, sea and
+/// grid as the instances themselves, and the countdown. C#'s `object?[]` of six, less the goal,
+/// with the sea and the grid (ADR 0057).
 #[derive(Clone, Debug)]
 pub struct DataFields {
     pub rules: Arc<BrawlRules>,
@@ -48,6 +50,33 @@ pub struct DataFields {
     pub scenario: Arc<SinkScenario>,
     pub countdown_ticks: i32,
     pub bonus_rules: Option<Arc<BonusRules>>,
+    pub sea: Option<Arc<SeaPhysics>>,
+    pub grid: Option<Arc<IndexRules>>,
+}
+
+/// What a config reads from its Data folder, read as it is made so bad data is one of its
+/// problems rather than a panic on the match's thread: each the data, or why it did not read.
+struct Loaded {
+    sea: Result<Arc<SeaPhysics>, String>,
+    grid: Result<Arc<IndexRules>, String>,
+    pacing: Result<Arc<SinkPacing>, String>,
+}
+
+impl Loaded {
+    fn from(data_root: &str) -> Self {
+        let text = |error: crate::data::data_exception::DataError| error.to_string();
+        Loaded {
+            sea: SeaPhysics::load_default(data_root)
+                .map(Arc::new)
+                .map_err(text),
+            grid: IndexRules::load_default(data_root)
+                .map(Arc::new)
+                .map_err(text),
+            pacing: SinkPacing::load_default(data_root)
+                .map(Arc::new)
+                .map_err(text),
+        }
+    }
 }
 
 /// A value's saved numbers, as text (MatchConfig.Describe): what DataHash hashes and what
@@ -101,6 +130,7 @@ pub struct MatchConfig {
     choosing: OnceLock<Shared<must_sink::Choosing>>,
     /// Its sinking received from the host (ReceiveSinking).
     received: Option<Arc<must_sink::Choice>>,
+    loaded: Loaded,
     sea: OnceLock<Arc<SeaPhysics>>,
     grid: OnceLock<Arc<IndexRules>>,
     kinds: OnceLock<Arc<PropKinds>>,
@@ -138,6 +168,7 @@ impl MatchConfig {
             shapes: OnceLock::new(),
             choosing: OnceLock::new(),
             received: None,
+            loaded: Loaded::from(data_root),
             sea: OnceLock::new(),
             grid: OnceLock::new(),
             kinds: OnceLock::new(),
@@ -216,13 +247,42 @@ impl MatchConfig {
         Some(Arc::new(quick))
     }
 
-    /// The sea's physics of its Data folder, read on first asking.
+    /// The sea's physics of its Data folder, read as the config was made; a sea that did not
+    /// read is one of its problems, and asking for it then panics.
     pub fn sea(&self) -> Arc<SeaPhysics> {
         Arc::clone(self.sea.get_or_init(|| {
-            Arc::new(
-                SeaPhysics::load_default(&self.data_root).unwrap_or_else(|error| panic!("{error}")),
+            Arc::clone(
+                self.loaded
+                    .sea
+                    .as_ref()
+                    .unwrap_or_else(|error| panic!("{error}")),
             )
         }))
+    }
+
+    /// Its sea as given or read, `None` where it did not read: what the data hash describes.
+    fn sea_if_any(&self) -> Option<Arc<SeaPhysics>> {
+        match self.sea.get() {
+            Some(given) => Some(Arc::clone(given)),
+            None => self.loaded.sea.as_ref().ok().cloned(),
+        }
+    }
+
+    /// Its grid as given or read, `None` where it did not read.
+    fn grid_if_any(&self) -> Option<Arc<IndexRules>> {
+        match self.grid.get() {
+            Some(given) => Some(Arc::clone(given)),
+            None => self.loaded.grid.as_ref().ok().cloned(),
+        }
+    }
+
+    /// The pacing its sinking plays at: the scenario's own, or the Data folder's as read when
+    /// the config was made (SinkScenario.Paced).
+    pub fn pacing(&self) -> Result<Arc<SinkPacing>, String> {
+        match &self.scenario.pacing {
+            Some(own) => Ok(Arc::clone(own)),
+            None => self.loaded.pacing.clone(),
+        }
     }
 
     /// Gives the config a sea of its own before anything asks for it: what C# does by changing
@@ -241,11 +301,15 @@ impl MatchConfig {
         }
     }
 
-    /// The spatial index's cells of its Data folder, read on first asking.
+    /// The spatial index's cells of its Data folder, read as the config was made; a grid that
+    /// did not read is one of its problems, and asking for it then panics.
     pub fn grid(&self) -> Arc<IndexRules> {
         Arc::clone(self.grid.get_or_init(|| {
-            Arc::new(
-                IndexRules::load_default(&self.data_root).unwrap_or_else(|error| panic!("{error}")),
+            Arc::clone(
+                self.loaded
+                    .grid
+                    .as_ref()
+                    .unwrap_or_else(|error| panic!("{error}")),
             )
         }))
     }
@@ -434,12 +498,52 @@ impl MatchConfig {
                 .push("match: the sinking's iceberg hit needs a ship with a structure".to_string());
         }
 
+        found.extend(self.data_problems());
         found
     }
 
-    /// A hash of every number the match loaded: the rules, ship and scenario, the countdown, the kinds of her props (#273), the bonus rules and their kinds (#307), and the goal every match plays for now — survival's (ADR 0056) — as the hash has always said it, so a replay recorded for survival still plays and one of the battle royale's never does. The sim's own hash, not the Godot game's.
+    /// Why the sea, the grid or the pacing it reads from its Data folder cannot serve: each
+    /// read as the config was made, the sea and the pacing asked only of a sinking physics plays.
+    fn data_problems(&self) -> Vec<String> {
+        let mut found = Vec::new();
+        match self.grid_if_any() {
+            Some(grid) => found.extend(grid.problems()),
+            None => found.extend(self.loaded.grid.clone().err()),
+        }
+
+        if self.ship.structure.is_none() || !self.scenario.is_physical() {
+            return found;
+        }
+
+        match self.sea_if_any() {
+            Some(sea) => found.extend(sea.problems()),
+            None => found.extend(self.loaded.sea.clone().err()),
+        }
+
+        if self.scenario.pacing.is_none() {
+            match &self.loaded.pacing {
+                Ok(pacing) => found.extend(pacing.problems()),
+                Err(error) => found.push(error.clone()),
+            }
+        }
+
+        found
+    }
+
+    /// A hash of every number the match loaded: the rules, ship and scenario, the countdown, the kinds of her props (#273), the bonus rules and their kinds (#307), the goal every match plays for now — survival's (ADR 0056) — as the hash has always said it, so a replay recorded for survival still plays and one of the battle royale's never does, and the sea and the grid (ADR 0057). The sim's own hash, not the Godot game's.
     pub fn data_hash(&self) -> String {
-        // C# describes a list of these: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`.
+        self.hash_of(true)
+    }
+
+    /// The data hash as input logs of format 1 kept it, without the sea and the grid: what a
+    /// replay recorded before them is held to (InputLog.Matches).
+    pub fn data_hash_before_sea(&self) -> String {
+        self.hash_of(false)
+    }
+
+    fn hash_of(&self, with_sea: bool) -> String {
+        // C# describes a list of these: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`,
+        // then here the sea and the grid.
         let mut text = String::from("[");
         self.rules.describe_into(&mut text);
         text.push(',');
@@ -456,6 +560,12 @@ impl MatchConfig {
         }
 
         text.push_str(Self::SURVIVAL_GOAL);
+        if with_sea {
+            text.push(',');
+            self.sea_if_any().describe_into(&mut text);
+            text.push(',');
+            self.grid_if_any().describe_into(&mut text);
+        }
 
         text.push(']');
         let mut hex = String::with_capacity(64);
@@ -497,20 +607,31 @@ impl MatchConfig {
             scenario: Arc::clone(&self.scenario),
             countdown_ticks: self.countdown_ticks,
             bonus_rules: self.bonus_rules.clone(),
+            sea: self.sea_if_any(),
+            grid: self.grid_if_any(),
         }
     }
 
-    /// Whether this config holds the very data some fields (DataFields) kept, told without walking her ship: the same rules, ship and bonus rules — the instances (`Arc::ptr_eq`) —, the same countdown, and a scenario that is the same or describes the same.
+    /// Whether this config holds the very data some fields (DataFields) kept, told without walking her ship: the same rules, ship and bonus rules — the instances (`Arc::ptr_eq`) —, the same countdown, and a scenario, sea and grid that are the same or describe the same (each config reads its own sea and grid).
     pub fn holds(&self, fields: &DataFields) -> bool {
-        let same_bonus = match (&self.bonus_rules, &fields.bonus_rules) {
-            (None, None) => true,
-            (Some(mine), Some(theirs)) => Arc::ptr_eq(mine, theirs),
-            _ => false,
-        };
+        fn same<T>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
+            match (mine, theirs) {
+                (None, None) => true,
+                (Some(mine), Some(theirs)) => Arc::ptr_eq(mine, theirs),
+                _ => false,
+            }
+        }
+
+        fn alike<T: Describe + 'static>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
+            same(mine, theirs) || MatchConfig::describe(mine) == MatchConfig::describe(theirs)
+        }
+
         Arc::ptr_eq(&self.rules, &fields.rules)
             && Arc::ptr_eq(&self.ship, &fields.ship)
             && self.countdown_ticks == fields.countdown_ticks
-            && same_bonus
+            && same(&self.bonus_rules, &fields.bonus_rules)
+            && alike(&self.sea_if_any(), &fields.sea)
+            && alike(&self.grid_if_any(), &fields.grid)
             && (Arc::ptr_eq(&self.scenario, &fields.scenario)
                 || Self::describe(&*self.scenario) == Self::describe(&*fields.scenario))
     }
@@ -1133,6 +1254,65 @@ describe_fields!(crate::sinking::weak_spot::WeakSpot {
     ",Share=" => share,
     ",Wrecks=" => wrecks,
     ",X=" => x,
+});
+
+describe_fields!(crate::sinking::sea_physics::SeaPhysics {
+    "Air=" => air,
+    ",AirDensity=" => air_density,
+    ",AirPressure=" => air_pressure,
+    ",Attitude=" => attitude,
+    ",Bending=" => bending,
+    ",Breaking=" => breaking,
+    ",CapsizedMovement=" => capsized_movement,
+    ",CreakShare=" => creak_share,
+    ",Discharge=" => discharge,
+    ",Failures=" => failures,
+    ",FallWarning=" => fall_warning,
+    ",Flooding=" => flooding,
+    ",FullSurface=" => full_surface,
+    ",GoneDepth=" => gone_depth,
+    ",Gravity=" => gravity,
+    ",HingeKeeps=" => hinge_keeps,
+    ",HingeSeconds=" => hinge_seconds,
+    ",KeepAir=" => keep_air,
+    ",KeepLevel=" => keep_level,
+    ",KeepTurnDeg=" => keep_turn_deg,
+    ",LampDrop=" => lamp_drop,
+    ",LurchRateDeg=" => lurch_rate_deg,
+    ",LurchWarning=" => lurch_warning,
+    ",MostPieces=" => most_pieces,
+    ",PermeabilityAccommodation=" => permeability_accommodation,
+    ",PermeabilityBunker=" => permeability_bunker,
+    ",PermeabilityCargo=" => permeability_cargo,
+    ",PermeabilityMachinery=" => permeability_machinery,
+    ",PermeabilityOpenWell=" => permeability_open_well,
+    ",PermeabilityStores=" => permeability_stores,
+    ",PermeabilityVoid=" => permeability_void,
+    ",PocketLeast=" => pocket_least,
+    ",SeaDensity=" => sea_density,
+    ",SeabedContacts=" => seabed_contacts,
+    ",SeabedFriction=" => seabed_friction,
+    ",SeabedSink=" => seabed_sink,
+    ",ShippingDischarge=" => shipping_discharge,
+    ",ShortestPiece=" => shortest_piece,
+    ",SinkDrag=" => sink_drag,
+    ",SpreadFroude=" => spread_froude,
+    ",SteelDensity=" => steel_density,
+    ",StepListDeg=" => step_list_deg,
+    ",StepMax=" => step_max,
+    ",StepMin=" => step_min,
+    ",StepSink=" => step_sink,
+    ",StepTrimDeg=" => step_trim_deg,
+    ",StressedShare=" => stressed_share,
+    ",Tear=" => tear,
+    ",WaveReach=" => wave_reach,
+});
+
+describe_fields!(crate::index_rules::IndexRules {
+    "BodyCell=" => body_cell,
+    ",ScanOver=" => scan_over,
+    ",SurfaceBand=" => surface_band,
+    ",SurfaceCell=" => surface_cell,
 });
 
 describe_enums!(

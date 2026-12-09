@@ -5,7 +5,8 @@
 //! cell from one behind it; and the doors that jam and the portholes left open drawn at their
 //! rates. Each seed's first draw, as a match draws it before the must-sink rule (MustSinkTests)
 //! has its say. The drawn values are also held to what Godot 4.7.1 drew
-//! (tests/golden/ship_structure.txt, its `hit` and `log_even` lines).
+//! (tests/golden/ship_structure.txt, its `hit` and `log_even` lines), and the sea's data to
+//! its `sea` line.
 
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
@@ -13,6 +14,8 @@ use std::sync::Arc;
 use crate::common::flooding;
 use crate::common::sinking as data;
 use sim::player_state::Cause;
+use sim::sinking::flood_cell::CellKind;
+use sim::sinking::sea_physics::SeaPhysics;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
 use sim::sinking::{HitDamage, HitMapper, IcebergHit, ShipOpening, ShipStructure};
 use sim::{MatchSim, MatchTranscript, Rect2, SeedStreams, ShipLayout, SimEvent, SimMath};
@@ -670,6 +673,7 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
     let number = |text: &str| -> f64 { text.parse().expect("a number") };
     let mut hits = 0;
     let mut scales = 0;
+    let mut seas = 0;
     for line in golden.lines() {
         let told: Vec<&str> = line.split(' ').collect();
         if told[0] == "hit" {
@@ -715,6 +719,22 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
                 hit.side_name(),
                 if hit.side == 1 { "starboard" } else { "port" }
             );
+        } else if told[0] == "sea" {
+            // `sea problems N cargo P open_well Q`: the data's sea, read as Godot read it.
+            seas += 1;
+            let sea = SeaPhysics::load_default(&flooding::root()).expect("the sea's data");
+            assert_eq!(
+                sea.problems().len().to_string(),
+                told[2],
+                "{line}: {:?}",
+                sea.problems()
+            );
+            assert_eq!(sea.permeability(CellKind::Cargo), number(told[4]), "{line}");
+            assert_eq!(
+                sea.permeability(CellKind::OpenWell),
+                number(told[6]),
+                "{line}"
+            );
         } else if told[0] == "log_even" {
             scales += 1;
             let bits: i64 = told[1].parse().expect("bits");
@@ -731,6 +751,7 @@ fn a_hit_is_drawn_as_the_godot_game_draws_it() {
 
     assert_eq!(hits, 4);
     assert_eq!(scales, 5);
+    assert_eq!(seas, 1);
 }
 
 #[test]
