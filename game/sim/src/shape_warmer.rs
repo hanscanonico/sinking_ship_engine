@@ -2,7 +2,7 @@
 //! turns does not build tens of thousands of plates in one frame. Nothing depends on it having
 //! run. `Ahead` runs before she is shown; `Rest` into a stock aside, on any thread, during play.
 
-use crate::ai::bot_floors::{FrameKit, WalkKit};
+use crate::ai::bot_floors::{BotFloors, FrameKit, WalkKit};
 use crate::ai::bot_input_source::BotInputSource;
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
@@ -101,6 +101,7 @@ impl Rest {
             Arc::clone(&self.rules),
             Arc::clone(&self.sea),
             Arc::clone(&self.aside),
+            Arc::clone(&self.grid),
             self.bots,
         );
         if kit.walk(self.from, i32::MAX, stop) {
@@ -121,6 +122,7 @@ struct Kit {
     schedule: Arc<SinkSchedule>,
     rules: Arc<BrawlRules>,
     stock: Arc<ShapeStock>,
+    grid: Arc<IndexRules>,
     pieces: Pieces,
     bots: Option<Pieces>,
     /// The pieces of her it has met standing.
@@ -130,6 +132,7 @@ struct Kit {
 }
 
 impl Kit {
+    #[allow(clippy::too_many_arguments)]
     pub fn new(
         ship: Arc<ShipLayout>,
         schedule: Arc<SinkSchedule>,
@@ -137,6 +140,7 @@ impl Kit {
         rules: Arc<BrawlRules>,
         sea: Arc<SeaPhysics>,
         stock: Arc<ShapeStock>,
+        grid: Arc<IndexRules>,
         bots: bool,
     ) -> Self {
         let pieces_of = || {
@@ -158,6 +162,7 @@ impl Kit {
             schedule,
             rules,
             stock,
+            grid,
             pieces,
             bots,
             stood: IndexSet::new(),
@@ -251,7 +256,8 @@ impl Kit {
         }
     }
 
-    /// A piece's shapes (Pieces.Faces), and with bots their faces of it and its decks' walk graph.
+    /// A piece's shapes (Pieces.Faces), and with bots their faces of it and its decks' walk
+    /// graph, a copy of the one every bot's floors copy (BotFloors::like_in), built here too.
     fn warm_piece(&mut self, piece: i32) {
         self.pieces.faces(piece);
         self.built += 1;
@@ -259,14 +265,18 @@ impl Kit {
         if let Some(bots) = &mut self.bots {
             if !self.stock.has(&key) {
                 let faces = bots.faces(piece);
-                let (layout, surfaces) = {
-                    let mut own = faces.borrow_mut();
-                    (
-                        own.layout(Up::Deck as i32),
-                        own.surfaces(Up::Deck as i32, None),
-                    )
-                };
-                let graph = WalkGraph::new(layout, surfaces, Arc::clone(&self.rules));
+                let deck = Up::Deck as i32;
+                let like = BotFloors::like_in(
+                    &self.stock,
+                    &self.grid,
+                    &self.rules,
+                    &faces,
+                    piece,
+                    deck,
+                    &[],
+                );
+                let surfaces = faces.borrow_mut().surfaces(deck, None);
+                let graph = WalkGraph::built_like(&like, surfaces);
                 let kit = WalkKit {
                     faces,
                     graph: Shared::new(graph),
@@ -276,19 +286,26 @@ impl Kit {
         }
     }
 
-    /// A frame of a piece's with each door so far shut (Faces.StockFrame), and with bots their own of it and its walk graph.
+    /// A frame of a piece's with each door so far shut (Faces.StockFrame), and with bots their
+    /// own of it and its walk graph, a copy of the one every bot's floors copy, as for a piece.
     fn warm_frame(&mut self, piece: i32, up: i32, shut: &[f64]) {
         self.pieces.faces(piece).borrow().stock_frame(up, shut);
         self.built += 1;
         let key = ShapeStock::key_up("walk", piece, up, shut);
         if let Some(bots) = &mut self.bots {
             if !self.stock.has(&key) {
-                let made = bots.faces(piece).borrow().frame_of(up, shut);
-                let graph = WalkGraph::new(
-                    Arc::clone(&made.layout),
-                    made.surfaces.clone(),
-                    Arc::clone(&self.rules),
+                let faces = bots.faces(piece);
+                let like = BotFloors::like_in(
+                    &self.stock,
+                    &self.grid,
+                    &self.rules,
+                    &faces,
+                    piece,
+                    up,
+                    shut,
                 );
+                let made = faces.borrow().frame_of(up, shut);
+                let graph = WalkGraph::built_like(&like, made.surfaces.clone());
                 let kit = FrameKit {
                     layout: made.layout,
                     surfaces: made.surfaces,
@@ -321,6 +338,7 @@ impl ShapeWarmer {
             Arc::clone(&config.rules),
             config.sea(),
             config.shapes(),
+            config.grid(),
             bots,
         )
     }

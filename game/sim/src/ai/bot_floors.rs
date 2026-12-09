@@ -5,6 +5,7 @@
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::{Faces, Frame, Up};
+use crate::index_rules::IndexRules;
 use crate::match_config::MatchConfig;
 use crate::match_state::MatchState;
 use crate::pieces::Pieces;
@@ -239,8 +240,32 @@ impl BotFloors {
             shut
         };
         let stock = self.config.shapes();
+        let grid = self.config.grid();
+        Some(Self::like_in(
+            &stock,
+            &grid,
+            &self.rules,
+            faces,
+            piece,
+            up,
+            &shut,
+        ))
+    }
+
+    /// The graph `like` copies for a piece's frame with each door so far shut, kept in a stock
+    /// under "walk-like" and built by its first asker: a bot, or a ShapeWarmer ahead of them all
+    /// (its own faces of the piece, which build the same frame).
+    pub(crate) fn like_in(
+        stock: &ShapeStock,
+        grid: &Arc<IndexRules>,
+        rules: &Arc<BrawlRules>,
+        faces: &Shared<Faces>,
+        piece: i32,
+        up: i32,
+        shut: &[f64],
+    ) -> Arc<WalkGraph> {
         let once = stock.take(
-            &ShapeStock::key_up("walk-like", piece, up, &shut),
+            &ShapeStock::key_up("walk-like", piece, up, shut),
             OnceLock::<Arc<WalkGraph>>::new,
         );
         let graph = once.get_or_init(|| {
@@ -249,20 +274,20 @@ impl BotFloors {
                 // Surfaces kept in the stock for every reader of that piece.
                 let layout = faces.borrow_mut().layout(up);
                 let deck = stock.take(&ShapeStock::key("deck", piece), || {
-                    Surfaces::new(Arc::clone(&layout), Some(self.config.grid()), None)
+                    Surfaces::new(Arc::clone(&layout), Some(Arc::clone(grid)), None)
                 });
                 let own = Surfaces::new(Arc::clone(&layout), None, Some(&deck));
                 Frame::new(layout, Shared::new(own))
             } else {
-                faces.borrow().frame_of(up, &shut)
+                faces.borrow().frame_of(up, shut)
             };
             Arc::new(WalkGraph::new(
                 frame.layout,
                 frame.surfaces,
-                Arc::clone(&self.rules),
+                Arc::clone(rules),
             ))
         });
-        Some(Arc::clone(graph))
+        Arc::clone(graph)
     }
 
     /// Stands a footing's Surfaces as a player sees them in a snapshot, under a pose read in its frame: on its piece's decks with the railings the snapshot has broken and its crates; the faces it turns up have neither (Faces), whatever a snapshot jumped onto one still holds (MatchJump).
