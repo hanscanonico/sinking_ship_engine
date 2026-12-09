@@ -50,6 +50,7 @@ mod tail;
 mod targets;
 mod timing;
 mod upload;
+mod upscale;
 mod wgsl;
 
 pub use antialias::Antialias;
@@ -86,6 +87,7 @@ pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};
 pub use upload::{Added, BcFormat};
+pub use upscale::LEAST_RENDER_SCALE;
 
 use std::time::Duration;
 
@@ -427,8 +429,14 @@ pub struct Renderer {
     profile: timing::Profile,
     /// The GPU's timestamps (ADR 0050).
     timer: timing::GpuTimer,
+    /// The window's size (what is shown and the overlay drawn over), and the scene's: the
+    /// window's at a render scale of 1, else a share of it brought up to it (ADR 0063).
     width: u32,
     height: u32,
+    render_scale: f32,
+    scene: (u32, u32),
+    upscale_pipe: Option<upscale::UpscalePipe>,
+    upscale: Option<upscale::Upscale>,
     frame: u64,
 
     targets: Targets,
@@ -546,6 +554,8 @@ impl Renderer {
     ) -> Self {
         let width = width.max(1);
         let height = height.max(1);
+        let render_scale = upscale::held(config.render_scale);
+        let scene = upscale::scene_size((width, height), render_scale);
         let device = &ctx.device;
         let (surface_config, output_format) = configure_surface(&ctx, width, height);
         let failure = gpu::watch(device);
@@ -578,16 +588,23 @@ impl Renderer {
         });
         let shadow = shadow::ShadowGpu::new(device, &layouts.shadow, &instances.buffer);
 
-        let targets = Targets::new(device, width, height);
+        let targets = Targets::new(device, scene.0, scene.1);
+        // FXAA follows the tonemap, at the window's size.
         let fxaa = antialias::Fxaa::new(device, output_format, width, height);
-        let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, width, height);
+        let exposure_gpu = exposure::ExposureGpu::new(device, &targets.hdr_view, scene.0, scene.1);
+        let upscale_pipe = (scene != (width, height)).then(|| upscale::UpscalePipe::new(device));
+        let upscale = upscale_pipe.as_ref().map(|pipe| {
+            let view = &targets.hdr_view;
+            upscale::Upscale::new(device, pipe, view, &linear_clamp, (width, height))
+        });
         let post_gpu = tail::PostGpu::new(
             device,
             output_format,
             &targets,
+            upscale.as_ref().map(|u| &u.view),
             &linear_clamp,
             &exposure_gpu.state,
-            (width, height),
+            scene,
         );
         let lights_gpu = lights::LightsGpu::new(device, &instances.buffer);
         let probe_gpu = probe::ProbeGpu::new(device);
@@ -597,8 +614,8 @@ impl Renderer {
         let taa = taa::Taa::new(
             device,
             &Self::taa_inputs(&targets, &linear_clamp, &exposure_gpu),
-            width,
-            height,
+            scene.0,
+            scene.1,
         );
         let air = atmosphere::AirGpu::new(
             device,
@@ -619,7 +636,7 @@ impl Renderer {
                 normal: &targets.normal_view,
                 hdr: &targets.hdr_view,
             },
-            (width, height),
+            scene,
         );
         // The sea before the frame's group: its cascades are bound there too (ADR 0048).
         let ocean_gpu = ocean::OceanGpu::new(
@@ -671,6 +688,10 @@ impl Renderer {
             timer,
             width,
             height,
+            render_scale,
+            scene,
+            upscale_pipe,
+            upscale,
             frame: 0,
             targets,
             globals,
@@ -885,13 +906,50 @@ impl Renderer {
         }
         self.width = width;
         self.height = height;
-        let device = &self.ctx.device;
         if let (Some(surface), Some(config)) = (&self.ctx.surface, &mut self.surface_config) {
             config.width = width;
             config.height = height;
-            surface.configure(device, config);
+            surface.configure(&self.ctx.device, config);
         }
-        self.targets = Targets::new(device, width, height);
+        self.remake_targets();
+    }
+
+    /// The share of the window's size across and down the scene is drawn at, brought up to the
+    /// window's before the tonemap (ADR 0063): held to `LEAST_RENDER_SCALE` ..= 1. The overlay
+    /// is drawn at the window's size whatever it is. A change starts the history afresh.
+    pub fn set_render_scale(&mut self, scale: f32) {
+        let scale = upscale::held(scale);
+        if scale == self.render_scale {
+            return;
+        }
+        self.render_scale = scale;
+        if upscale::scene_size((self.width, self.height), scale) != self.scene {
+            self.remake_targets();
+            self.reset = true;
+        }
+    }
+
+    pub fn render_scale(&self) -> f32 {
+        self.render_scale
+    }
+
+    /// The size the scene is drawn at: the window's ([`Renderer::size`]) at a render scale of 1.
+    pub fn scene_size(&self) -> (u32, u32) {
+        self.scene
+    }
+
+    /// Every target sized by the window or the scene made again at their sizes now.
+    fn remake_targets(&mut self) {
+        let (width, height) = (self.width, self.height);
+        let scene = upscale::scene_size((width, height), self.render_scale);
+        self.scene = scene;
+        let device = &self.ctx.device;
+        self.targets = Targets::new(device, scene.0, scene.1);
+        self.upscale = (scene != (width, height)).then(|| {
+            let pipe = (self.upscale_pipe).get_or_insert_with(|| upscale::UpscalePipe::new(device));
+            let view = &self.targets.hdr_view;
+            upscale::Upscale::new(device, pipe, view, &self.linear_clamp, (width, height))
+        });
         self.ocean_gpu.set_targets(
             device,
             &self.targets.sea_mask_view,
@@ -906,18 +964,19 @@ impl Renderer {
         self.post_gpu.resize(
             device,
             &self.targets,
+            self.upscale.as_ref().map(|u| &u.view),
             &self.linear_clamp,
             &self.exposure_gpu.state,
-            (width, height),
+            scene,
         );
         self.fxaa.resize(device, width, height);
         self.exposure_gpu
-            .resize(device, &self.targets.hdr_view, width, height);
+            .resize(device, &self.targets.hdr_view, scene.0, scene.1);
         self.taa.resize(
             device,
             &Self::taa_inputs(&self.targets, &self.linear_clamp, &self.exposure_gpu),
-            width,
-            height,
+            scene.0,
+            scene.1,
         );
         self.screen_gpu.resize(
             device,
@@ -928,7 +987,7 @@ impl Renderer {
                 normal: &self.targets.normal_view,
                 hdr: &self.targets.hdr_view,
             },
-            (width, height),
+            scene,
         );
         self.remake_frame_bind_group();
     }

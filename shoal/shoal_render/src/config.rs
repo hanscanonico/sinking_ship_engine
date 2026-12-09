@@ -23,6 +23,11 @@ pub struct RendererConfig {
     /// What is printed of the frame's times; `gpu` wants a context opened with
     /// [`GpuOptions::timestamps`].
     pub profile: Profile,
+    /// The share of the window's size across and down the scene is drawn at
+    /// ([`Renderer::set_render_scale`]): 1, the window's own.
+    ///
+    /// [`Renderer::set_render_scale`]: crate::Renderer::set_render_scale
+    pub render_scale: f32,
 }
 
 impl Default for RendererConfig {
@@ -35,6 +40,7 @@ impl Default for RendererConfig {
             lod_reorder: false,
             lod: LodSettings::default(),
             profile: Profile::default(),
+            render_scale: 1.0,
         }
     }
 }
@@ -72,6 +78,7 @@ impl RendererConfig {
                 lod_from_vars(&var)
             },
             profile: Profile::parse(var("SHOAL_PROFILE").as_deref()),
+            render_scale: d.render_scale,
         }
     }
 }

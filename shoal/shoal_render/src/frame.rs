@@ -104,7 +104,8 @@ impl Renderer {
             (true, Some(k)) => k,
             (true, None) => (self.frame % 64) as u32,
         };
-        let ndc = taa::jitter_ndc(jitter, self.width, self.height);
+        // The jitter is a share of the scene's pixel; the picture keeps the window's shape.
+        let ndc = taa::jitter_ndc(jitter, self.scene.0, self.scene.1);
         let aspect = self.width as f32 / self.height as f32;
         let splits = camera::cascade_splits(cam.near, SHADOW_DISTANCE, CASCADES, 0.75);
         let sun = light.sun_dir.normalize();
@@ -123,7 +124,7 @@ impl Renderer {
                 position: cam.position,
                 cascades: mats,
                 splits: [splits[0], splits[1], splits[2], splits[3]],
-                size: (self.width, self.height),
+                size: self.scene,
                 capture: false,
                 jitter: ndc,
                 noise_frame: noise_frame as f32,
@@ -394,8 +395,8 @@ impl Renderer {
             &self.view.view_proj,
             cam.fov_y,
             aspect,
-            self.width,
-            self.height,
+            self.scene.0,
+            self.scene.1,
         );
         stats.lights = lf.lights;
         stats.dropped = Dropped {

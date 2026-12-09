@@ -163,6 +163,47 @@ fn a_frame_is_recorded_against_every_layout() {
     }
 }
 
+/// The scene drawn at a share of the window's size and brought up to it (ADR 0063): the frames
+/// and the captures are the window's size whatever the scale, with TAA, FXAA and none, across a
+/// resize, and back at 1 the scene is the window's own again.
+#[test]
+fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
+    let config = RendererConfig {
+        render_scale: 0.5,
+        ..Default::default()
+    };
+    let mut r = Renderer::with_config(noop_context(), 320, 180, frame_pool(), &config);
+    assert_eq!((r.size(), r.scene_size()), ((320, 180), (160, 90)));
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    for (k, aa) in [Antialias::Taa, Antialias::Fxaa, Antialias::Off]
+        .into_iter()
+        .enumerate()
+    {
+        r.antialias = aa;
+        r.bench_frame(&items, &cam, &light);
+        let (w, h, _, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), r.size(), "{aa:?}");
+        if k == 1 {
+            r.resize(250, 140);
+            assert_eq!(r.scene_size(), (125, 70));
+            r.set_render_scale(0.3);
+            assert_eq!(r.scene_size(), (75, 42));
+        }
+    }
+    assert_eq!(r.size(), (250, 140));
+    r.set_render_scale(1.0);
+    assert_eq!(r.scene_size(), r.size());
+    r.capture(&items, &cam, &light);
+}
+
 /// The GPU timed (ADR 0050): every pass's `timestamp_writes`, every step's stamps on its
 /// encoder and every part's inside its pass are checked by wgpu as a GPU's would be, over frames
 /// with every pass (cube faces, the sea, the transparent pass, TAA and FXAA, a room probe's
