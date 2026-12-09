@@ -219,6 +219,45 @@ pub struct Water {
     pub contact: f32,
     /// How much it blurs what is behind it: metres of blur for each metre of water crossed.
     pub murk: f32,
+    /// Whether it lies still or flows, and how (ADR 0055).
+    pub flow: Flow,
+}
+
+/// How a water's face moves (ADR 0055). Water that flows reads its flow at each corner of its
+/// mesh: the tangent's direction (its own mesh's axes) and, in the tangent's `w`, its speed in
+/// metres a second. Its ripples are carried downstream at that speed (a flow map: two copies of
+/// them, each carried from where it started for a period, blended so neither is carried far),
+/// shorter and steeper the faster it goes, and whitewater broken up over it where it is fast.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub enum Flow {
+    /// Its ripples run every way on the world's level, as on a tank's water: its corners'
+    /// tangents are not read.
+    #[default]
+    Still,
+    /// A body of water flowing over its face: whitewater covers about half of it where it goes
+    /// `foam` metres a second.
+    Body { foam: f32 },
+    /// A sheet of water `thick` metres thick falling down its face (a pour), its whitewater
+    /// streaked down it as a `Body`'s; its edges (uv x 0 and 1) ragged, what is behind seen
+    /// through it as through so much water.
+    Sheet { thick: f32, foam: f32 },
+    /// Froth over other water: its whitewater alone, the rest of it clear (blended over what is
+    /// drawn already); fading out short of its uv's round (0.5 from its uv's middle) where
+    /// `round`, else covering its whole face.
+    Froth { round: bool },
+}
+
+impl Flow {
+    /// As clear.wgsl reads it (`Material.see_flow`): the kind (0 still, 1 a body, 2 a sheet,
+    /// 3 froth), its foam's speed, a sheet's thickness, and froth's round (1) or not.
+    fn packed(&self) -> [f32; 4] {
+        match *self {
+            Flow::Still => [0.0; 4],
+            Flow::Body { foam } => [1.0, foam.max(0.0), 0.0, 0.0],
+            Flow::Sheet { thick, foam } => [2.0, foam.max(0.0), thick.max(1e-3), 0.0],
+            Flow::Froth { round } => [3.0, 0.0, 0.0, if round { 1.0 } else { 0.0 }],
+        }
+    }
 }
 
 impl Water {
@@ -233,6 +272,7 @@ impl Water {
         ripple_length: 0.6,
         contact: 0.05,
         murk: 0.04,
+        flow: Flow::Still,
     };
 }
 
@@ -250,11 +290,12 @@ impl Surface {
 
     /// As the material's uniform carries it (pbr.wgsl's `Material.see_*`): absorb and the kind
     /// (0 opaque, 1 glass, 2 water, 3 window); scatter and murk; refraction, ripple, its
-    /// length, contact. A window's: through and its kind; knee, keep, wave, haze; zeros.
-    fn packed(&self) -> [[f32; 4]; 3] {
+    /// length, contact; its flow (`Flow::packed`). A window's: through and its kind; knee,
+    /// keep, wave, haze; zeros.
+    fn packed(&self) -> [[f32; 4]; 4] {
         match self {
-            Surface::Opaque => [[0.0; 4]; 3],
-            Surface::Glass => [[0.0, 0.0, 0.0, 1.0], [0.0; 4], [0.0; 4]],
+            Surface::Opaque => [[0.0; 4]; 4],
+            Surface::Glass => [[0.0, 0.0, 0.0, 1.0], [0.0; 4], [0.0; 4], [0.0; 4]],
             Surface::Water(w) => [
                 w.absorb.max(Vec3::ZERO).extend(2.0).into(),
                 w.scatter.max(Vec3::ZERO).extend(w.murk.max(0.0)).into(),
@@ -264,6 +305,7 @@ impl Surface {
                     w.ripple_length.max(1e-3),
                     w.contact.max(1e-4),
                 ],
+                w.flow.packed(),
             ],
             Surface::Window(w) => [
                 w.through.max(Vec3::ZERO).extend(3.0).into(),
@@ -273,6 +315,7 @@ impl Surface {
                     w.wave.max(0.0),
                     w.haze.max(0.0),
                 ],
+                [0.0; 4],
                 [0.0; 4],
             ],
         }
@@ -599,7 +642,7 @@ struct MaterialU {
     /// `Plating::packed`.
     plate: [[f32; 4]; 3],
     /// `Surface::packed`.
-    see: [[f32; 4]; 3],
+    see: [[f32; 4]; 4],
     /// `Shading::packed`.
     shading: [[f32; 4]; 2],
     /// `Livery::packed`.
@@ -1244,14 +1287,16 @@ fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
 }
 
 /// The places of see-through items (their bounding spheres in the world, by place `k` in the
-/// batch order) as they are drawn: the one whose sphere's middle lies furthest from `eye`
-/// first, a tie to the one first in the batch order, so the order is the same on every run.
-fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32)>) -> Vec<u32> {
-    let mut far: Vec<(f32, u32)> = items
-        .map(|(sphere, k)| (sphere.truncate().distance_squared(eye), k))
+/// batch order, and whether each lies over other water: froth, ADR 0055) as they are drawn:
+/// what lies over other water after all the rest, and among each the one whose sphere's middle
+/// lies furthest from `eye` first, a tie to the one first in the batch order, so the order is
+/// the same on every run.
+fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, bool)>) -> Vec<u32> {
+    let mut far: Vec<(bool, f32, u32)> = items
+        .map(|(sphere, k, over)| (over, sphere.truncate().distance_squared(eye), k))
         .collect();
-    far.sort_unstable_by(|a, b| b.0.total_cmp(&a.0).then(a.1.cmp(&b.1)));
-    far.into_iter().map(|(_, k)| k).collect()
+    far.sort_unstable_by(|a, b| a.0.cmp(&b.0).then(b.1.total_cmp(&a.1)).then(a.2.cmp(&b.2)));
+    far.into_iter().map(|(_, _, k)| k).collect()
 }
 
 /// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
@@ -2922,6 +2967,22 @@ impl Renderer {
                 })
             })
             .collect();
+        // Each material's whether it lies over other water (froth, ADR 0055): drawn after it.
+        let overs: Vec<bool> = self
+            .materials
+            .each()
+            .map(|m| {
+                m.is_some_and(|m| {
+                    matches!(
+                        m.desc.surface,
+                        Surface::Water(Water {
+                            flow: Flow::Froth { .. },
+                            ..
+                        })
+                    )
+                })
+            })
+            .collect();
         let bounds: Vec<Option<Vec4>> = self
             .meshes
             .each()
@@ -3035,7 +3096,10 @@ impl Renderer {
             seen.iter()
                 .enumerate()
                 .filter(|(_, v)| v.mask & SEEN_CLEAR != 0)
-                .map(|(k, v)| (v.sphere, k as u32)),
+                .map(|(k, v)| {
+                    let over = overs.get(v.material.0 as usize).copied().unwrap_or(false);
+                    (v.sphere, k as u32, over)
+                }),
         );
         let refracts = far_first
             .iter()
@@ -4418,6 +4482,7 @@ mod tests {
             ("see_absorb", see),
             ("see_scatter", see + 16),
             ("see_shape", see + 32),
+            ("see_flow", see + 48),
             ("shading", offset_of!(MaterialU, shading)),
             ("shading_more", offset_of!(MaterialU, shading) + 16),
             ("livery", offset_of!(MaterialU, livery)),
@@ -4433,7 +4498,7 @@ mod tests {
     /// reads), glass 1, water 2 with its parameters where the shader looks for them.
     #[test]
     fn a_surface_is_packed_as_clear_wgsl_reads_it() {
-        assert_eq!(Surface::Opaque.packed(), [[0.0; 4]; 3]);
+        assert_eq!(Surface::Opaque.packed(), [[0.0; 4]; 4]);
         assert_eq!(Surface::Glass.packed()[0][3], 1.0);
         let w = Water {
             absorb: Vec3::new(0.5, 0.2, 0.3),
@@ -4443,6 +4508,10 @@ mod tests {
             ripple_length: 0.7,
             contact: 0.04,
             murk: 0.03,
+            flow: Flow::Sheet {
+                thick: 0.05,
+                foam: 2.0,
+            },
         };
         assert_eq!(
             Surface::Water(w).packed(),
@@ -4450,9 +4519,17 @@ mod tests {
                 [0.5, 0.2, 0.3, 2.0],
                 [0.01, 0.06, 0.05, 0.03],
                 [1.0, 0.05, 0.7, 0.04],
+                [2.0, 2.0, 0.05, 0.0],
             ],
             "refraction kept to 0..1"
         );
+        assert_eq!(
+            Flow::Still.packed(),
+            [0.0; 4],
+            "still water reads no tangent"
+        );
+        assert_eq!(Flow::Body { foam: 1.5 }.packed(), [1.0, 1.5, 0.0, 0.0]);
+        assert_eq!(Flow::Froth { round: true }.packed(), [3.0, 0.0, 0.0, 1.0]);
         let wgsl = include_str!("shaders/clear.wgsl");
         assert!(wgsl.contains("const SEE_WATER: f32 = 2.0;"));
         assert!(Surface::Water(Water::MURKY).see_through() && Surface::Glass.see_through());
@@ -4472,7 +4549,12 @@ mod tests {
         };
         assert_eq!(
             Surface::Window(w).packed(),
-            [[0.8, 0.85, 0.0, 3.0], [0.5, 1.0, 0.01, 0.02], [0.0; 4],],
+            [
+                [0.8, 0.85, 0.0, 3.0],
+                [0.5, 1.0, 0.01, 0.02],
+                [0.0; 4],
+                [0.0; 4]
+            ],
             "through kept to zero or more, keep to 0..1"
         );
         let wgsl = include_str!("shaders/window.wgsl");
@@ -4625,22 +4707,30 @@ mod tests {
         let eye = Vec3::new(0.0, 1.0, 0.0);
         let at = |x: f32, r: f32| Vec4::new(x, 1.0, 0.0, r);
         let items = [
-            (at(2.0, 9.0), 0),
-            (at(-8.0, 0.1), 1),
-            (at(5.0, 1.0), 2),
-            (at(-2.0, 0.5), 3),
+            (at(2.0, 9.0), 0, false),
+            (at(-8.0, 0.1), 1, false),
+            (at(5.0, 1.0), 2, false),
+            (at(-2.0, 0.5), 3, false),
         ];
         assert_eq!(back_to_front(eye, items.into_iter()), vec![1, 2, 0, 3]);
         assert!(back_to_front(eye, std::iter::empty()).is_empty());
+        // Froth over the water, however far, after all of it.
+        let frothed = [
+            (at(0.5, 1.0), 0, false),
+            (at(9.0, 0.5), 1, true),
+            (at(-4.0, 9.0), 2, false),
+            (at(1.0, 0.5), 3, true),
+        ];
+        assert_eq!(back_to_front(eye, frothed.into_iter()), vec![2, 0, 1, 3]);
     }
 
     #[test]
     fn a_material_matches_the_wgsl_layout() {
-        // 4 vec4 + the plating's 3 vec4 + the see-through's 3 vec4 + the shading's 2 vec4 +
+        // 4 vec4 + the plating's 3 vec4 + the see-through's 4 vec4 + the shading's 2 vec4 +
         // the livery's (pbr.wgsl's Material).
         assert_eq!(
             std::mem::size_of::<MaterialU>(),
-            (12 + livery::LIVERY_VEC4S) * 16
+            (13 + livery::LIVERY_VEC4S) * 16
         );
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {

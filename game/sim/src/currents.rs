@@ -499,6 +499,15 @@ impl Currents {
     /// Readies the passages a pose has — matched afresh when they are others — and forgets
     /// every speed found under another pose.
     fn ready_for(&mut self, pose: &Arc<ShipPose>) {
+        // The pose readied last, asked again: its passages are those matched for it (a pose is
+        // never changed), so nothing is to be done — without comparing every name, which a
+        // drawing asking at many points would pay for each time (ADR 0055).
+        if let Some(kept) = &self.pose {
+            if Arc::ptr_eq(kept, pose) {
+                return;
+            }
+        }
+
         // C#'s ReferenceEquals on the pose's list: here its names, the same to the letter,
         // match the same openings.
         if pose.passages != self.names {

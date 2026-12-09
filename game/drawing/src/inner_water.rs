@@ -7,7 +7,10 @@
 //! while a cell's first water is still running across its floor only as far as its fronts have
 //! run (`front_mask`), never closer than `CLEAR` over its floor and with a lip of white water
 //! `LIP` wide at each front. A cell full to its ceiling shows nothing of its own. Each cell's
-//! water sloshes as she turns (`CellSlosh`).
+//! water sloshes as she turns (`CellSlosh`). Where her water flows (`WaterFlow`, ADR 0055) a
+//! cell's sheet is cut `FLOW_STEP` small and each corner carries the flow there in its
+//! tangent — its way across her, `w` its speed in m/s — for the water's shader to carry its
+//! ripples and whitewater along; still water's corners carry a speed of 0.
 //!
 //! Unity took her transform in the world; here the ship as drawn is given as the world's up in
 //! her ship space (unit) and her origin's world height — the bow's and starboard's rise are
@@ -18,13 +21,16 @@
 //! them, the match's seconds and the eye in her ship space; upload `mesh()` (`to_mesh`, one
 //! dynamic mesh under her node) with `PAINTS` materials in order: shallow, deep, a front's lip,
 //! under a pocket (the HDRP water's look becomes the client's water shader). Draw it on her
-//! indoor layers with `LAYER_NO_SEA` (ADR 0004).
+//! indoor layers with `LAYER_NO_SEA` (ADR 0004). For it to flow, give it a `WaterFlow`
+//! (`with_flow`) and set that under each frame's pose before `show` (`flow_mut`).
 
 use crate::axes::point_of;
 use crate::cell_slosh::CellSlosh;
 use crate::front_mask;
 use crate::hull_shape::HullShape;
 use crate::mesh_builder::MeshBuilder;
+use crate::water_flow::{FlowGrid, WaterFlow};
+use glam::Vec4 as Tangent;
 use sim::aabb::Aabb;
 use sim::ship_pose::ShipPose;
 use sim::sinking::cell_map::CellMap;
@@ -54,6 +60,14 @@ pub const POCKET_PAINT: usize = 3;
 /// one frame in `EVERY`, in turn with the rest, and kept as it was drawn between.
 pub const NEAR: f64 = 30.0;
 pub const EVERY: usize = 6;
+/// The longest edge of a piece of a flowing cell's sheet, in metres: its flow is read at each
+/// corner and drawn straight between.
+pub const FLOW_STEP: f64 = 0.5;
+/// A flow slower than this, in m/s, is drawn as none.
+pub const FLOW_LEAST: f64 = 1e-3;
+/// A cell's flow grid is made afresh one build in `FLOW_EVERY`, in turn with the rest, and kept
+/// between: its flow changes as slowly as her water's levels do.
+pub const FLOW_EVERY: usize = 8;
 
 pub struct InnerWater {
     structure: Arc<ShipStructure>,
@@ -73,6 +87,12 @@ pub struct InnerWater {
     after: Vec<f64>,
     /// Her shell as it is drawn, which her water is held inside of too.
     shell: Option<Arc<HullShape>>,
+    /// How her water flows, if it is told; per cell, its flow grid as last made (none: still)
+    /// and whether one has been; and whether the cell being drawn flows.
+    flow: Option<WaterFlow>,
+    grids: Vec<Option<FlowGrid>>,
+    gridded: Vec<bool>,
+    flowing: bool,
 }
 
 impl InnerWater {
@@ -97,7 +117,22 @@ impl InnerWater {
             before: Vec::new(),
             after: Vec::new(),
             shell,
+            flow: None,
+            grids: vec![None; count],
+            gridded: vec![false; count],
+            flowing: false,
         }
+    }
+
+    /// Its water flowing as `flow` has it (ADR 0055).
+    pub fn with_flow(mut self, flow: WaterFlow) -> InnerWater {
+        self.flow = Some(flow);
+        self
+    }
+
+    /// How its water flows, to be set under each frame's pose before `show`.
+    pub fn flow_mut(&mut self) -> Option<&mut WaterFlow> {
+        self.flow.as_mut()
     }
 
     /// Her water as last shown.
@@ -155,6 +190,16 @@ impl InnerWater {
                     level -= slope.dot(middle);
                 }
 
+                let aabb = self.cells.box_of(cell as i32);
+                if let Some(flow) = self.flow.as_mut() {
+                    if !self.gridded[cell] || (cell + self.shown).is_multiple_of(FLOW_EVERY) {
+                        let floor = lowest(aabb, aabb.position.y + CellMap::DRY, up);
+                        let depth = (level - floor).max(0.0) / up.y.max(0.05);
+                        self.grids[cell] = flow.grid(cell as i32, aabb, depth);
+                        self.gridded[cell] = true;
+                    }
+                }
+                self.flowing = self.grids[cell].is_some();
                 let pocket =
                     now.is_some_and(|now| cell < now.pockets.len() && now.pockets[cell] > 0.0);
                 let masked = now.is_some_and(|now| {
@@ -173,12 +218,53 @@ impl InnerWater {
                     self.sheet(&mut builder, cell, level, sheet, pocket);
                 }
 
+                self.carry(&mut builder, cell);
                 self.all.append(&builder);
                 self.each[cell] = builder;
             }
         }
 
         &self.all
+    }
+
+    /// Writes into each corner of a cell's sheet the flow there (ADR 0055): its way across her
+    /// in the tangent, its speed in `w`; none where the cell's water is still.
+    fn carry(&mut self, builder: &mut MeshBuilder, cell: usize) {
+        let still = |tangent: Tangent| {
+            if tangent.truncate().length_squared() > 1e-12 {
+                tangent.truncate().extend(0.0)
+            } else {
+                Tangent::new(1.0, 0.0, 0.0, 0.0)
+            }
+        };
+        let Some(grid) = self.grids[cell].as_ref().filter(|_| self.flowing) else {
+            builder.retangent(0, |_, tangent| still(tangent));
+            return;
+        };
+
+        builder.retangent(0, |point, tangent| {
+            let moving = grid.at(point.x as f64, point.z as f64);
+            let speed = moving.length();
+            if speed < FLOW_LEAST {
+                still(tangent)
+            } else {
+                Tangent::new(
+                    (moving.x / speed) as f32,
+                    0.0,
+                    (moving.y / speed) as f32,
+                    speed as f32,
+                )
+            }
+        });
+    }
+
+    /// How many pieces a flowing cell's face this wide is cut into across: one where it is still.
+    fn pieces(&self, wide: f64) -> usize {
+        if self.flowing {
+            ((wide / FLOW_STEP).ceil() as usize).max(1)
+        } else {
+            1
+        }
     }
 
     /// Whether a cell's box lies further than `NEAR` from a point of her ship space.
@@ -220,13 +306,15 @@ impl InnerWater {
             let now_port = point_of(bow, rest + slope * port, port);
             let now_starboard = point_of(bow, rest + slope * starboard, starboard);
             if joined {
-                builder.quad(
+                let wide = (before_starboard - before_port)
+                    .length()
+                    .max((now_starboard - now_port).length());
+                cut(
+                    builder,
                     paint,
-                    before_port,
-                    before_starboard,
-                    now_starboard,
-                    now_port,
+                    [before_port, before_starboard, now_starboard, now_port],
                     facing,
+                    self.pieces(wide as f64),
                 );
             }
 
@@ -282,6 +370,8 @@ impl InnerWater {
             let after = self.cut(aabb, level, up, to, lip, &mut after_spans);
             if before == after {
                 for span in 0..after {
+                    let wide = (before_spans[2 * span + 1] - before_spans[2 * span])
+                        .max(after_spans[2 * span + 1] - after_spans[2 * span]);
                     strip_quad(
                         builder,
                         paint,
@@ -289,6 +379,7 @@ impl InnerWater {
                         up,
                         [from, before_spans[2 * span], before_spans[2 * span + 1]],
                         [to, after_spans[2 * span], after_spans[2 * span + 1]],
+                        self.pieces(wide),
                     );
                 }
             } else {
@@ -302,6 +393,7 @@ impl InnerWater {
                         up,
                         [from, low, high],
                         [to, low, high],
+                        self.pieces(high - low),
                     );
                 }
             }
@@ -426,7 +518,7 @@ impl InnerWater {
 }
 
 /// A quad of a cell's water on its level, from one station's span across her (bow, port,
-/// starboard) to another's.
+/// starboard) to another's, cut into so many pieces across.
 fn strip_quad(
     builder: &mut MeshBuilder,
     paint: usize,
@@ -434,15 +526,49 @@ fn strip_quad(
     up: Vec3,
     from: [f64; 3],
     to: [f64; 3],
+    pieces: usize,
 ) {
-    builder.quad(
+    cut(
+        builder,
         paint,
-        on_level(level, up, from[0], from[1]),
-        on_level(level, up, from[0], from[2]),
-        on_level(level, up, to[0], to[2]),
-        on_level(level, up, to[0], to[1]),
+        [
+            on_level(level, up, from[0], from[1]),
+            on_level(level, up, from[0], from[2]),
+            on_level(level, up, to[0], to[2]),
+            on_level(level, up, to[0], to[1]),
+        ],
         point_of(up.x, up.y, up.z),
+        pieces,
     );
+}
+
+/// A flat quad (its corners in order round it, the first two one station's span across her
+/// and the last two the next's, ending where it began) cut into so many pieces across her, each
+/// a quad of its own.
+fn cut(
+    builder: &mut MeshBuilder,
+    paint: usize,
+    [a, b, c, d]: [glam::Vec3; 4],
+    facing: glam::Vec3,
+    pieces: usize,
+) {
+    if pieces <= 1 {
+        builder.quad(paint, a, b, c, d, facing);
+        return;
+    }
+
+    let share = |piece: usize| piece as f32 / pieces as f32;
+    for piece in 0..pieces {
+        let (low, high) = (share(piece), share(piece + 1));
+        builder.quad(
+            paint,
+            a.lerp(b, low),
+            a.lerp(b, high),
+            d.lerp(c, high),
+            d.lerp(c, low),
+            facing,
+        );
+    }
 }
 
 /// The point of the water's level over ship (bow, starboard).

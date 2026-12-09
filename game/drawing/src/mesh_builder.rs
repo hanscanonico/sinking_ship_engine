@@ -883,6 +883,14 @@ impl MeshBuilder {
         }
     }
 
+    /// Each corner's tangent from the `from`th on made again from its point and the tangent it
+    /// has: what a water's flow is carried in (ADR 0055).
+    pub fn retangent(&mut self, from: usize, mut tangent: impl FnMut(Vec3, Vec4) -> Vec4) {
+        for at in from..self.points.len() {
+            self.tangents[at] = tangent(self.points[at], self.tangents[at]);
+        }
+    }
+
     /// Corners and triangles gathered.
     pub fn counts(&self) -> (usize, usize) {
         (

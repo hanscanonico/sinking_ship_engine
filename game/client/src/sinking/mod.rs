@@ -42,6 +42,7 @@ pub mod plan;
 pub mod scene;
 pub mod tick;
 pub mod water;
+pub mod water_look;
 
 #[cfg(test)]
 mod tests;

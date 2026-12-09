@@ -51,10 +51,13 @@ struct Material {
     plate_run: vec4<f32>,
     grime: vec4<f32>,
     // Seen through (clear.wgsl, ADR 0028): absorb rgb, kind (0 opaque, 1 glass, 2 water);
-    // scatter rgb, murk; refraction, ripple slope, ripple length, contact. Opaque is zeros.
+    // scatter rgb, murk; refraction, ripple slope, ripple length, contact; its flow (ADR
+    // 0055): kind (0 still, 1 a body, 2 a sheet, 3 froth), foam's speed, a sheet's thickness,
+    // froth's round. Opaque is zeros.
     see_absorb: vec4<f32>,
     see_scatter: vec4<f32>,
     see_shape: vec4<f32>,
+    see_flow: vec4<f32>,
     // How it is lit (shading_models.wgsl, ADR 0039): the kind and its own. Standard is zeros.
     shading: vec4<f32>,
     shading_more: vec4<f32>,

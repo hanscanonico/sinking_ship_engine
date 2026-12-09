@@ -12,6 +12,7 @@ use drawing::iceberg::Iceberg;
 use drawing::iceberg_planner::{self, Model};
 use glam::{DQuat, DVec3};
 use sim::air_vents::AirVents;
+use sim::brawl_rules::BrawlRules;
 use sim::funnel_fall::FunnelFall;
 use sim::funnel_rest::FunnelRest;
 use sim::match_config::MatchConfig;
@@ -138,12 +139,16 @@ pub struct FunnelPlan {
 /// What a piece's water, pours and pockets are drawn from (Unity's `MatchView` making
 /// `InnerWater`, `PourPlan` and `PocketPlan` per piece): its layout, its shell as drawn, and the
 /// openings water and air pass through — her whole ship every one, a piece those it keeps
-/// (`AirVents::kept`).
+/// (`AirVents::kept`). And what its currents are made of (`Currents::of_piece`, ADR 0055): the
+/// rules, the openings besides its structure's (her damage's and what fails), gravity.
 pub struct WaterOf {
     pub layout: Arc<ShipLayout>,
     pub shell: Arc<HullShape>,
     pub passages: Vec<ShipOpening>,
     pub failing: Vec<ShipOpening>,
+    pub rules: Arc<BrawlRules>,
+    pub currents_more: Vec<ShipOpening>,
+    pub gravity: f64,
 }
 
 impl SinkingPlan {
@@ -236,6 +241,12 @@ impl SinkingPlan {
                 }
             })
             .collect();
+        // What her currents pass besides her structure's openings, as the sim's (`of_piece`).
+        let mut currents_more: Vec<ShipOpening> = Vec::new();
+        if let Some(damage) = schedule.damage() {
+            currents_more.extend(damage.openings.iter().cloned());
+        }
+        currents_more.extend(schedule.failing().iter().cloned());
         let waters = layouts
             .iter()
             .enumerate()
@@ -253,6 +264,9 @@ impl SinkingPlan {
                     shell: Arc::new(HullShape::of(layout)),
                     passages,
                     failing,
+                    rules: Arc::clone(&config.rules),
+                    currents_more: currents_more.clone(),
+                    gravity: config.sea().gravity,
                 })
             })
             .collect();

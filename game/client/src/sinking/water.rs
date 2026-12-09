@@ -15,17 +15,19 @@
 //! shadow.
 
 use super::plan::{SinkingPlan, WaterOf};
+use super::water_look::*;
 use crate::match_loop::Seen;
-use crate::paints;
 use drawing::inner_pours::{self, InnerPours, Placed, Shape};
 use drawing::inner_water::{self, InnerWater};
 use drawing::pocket_plan::PocketPlan;
 use drawing::pour_plan::PourPlan;
-use glam::{Mat4, Vec3, Vec4};
+use drawing::water_flow::WaterFlow;
+use glam::{Mat4, Vec3};
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshData,
-    MeshHandle, Renderer, Surface, Vertex, Water, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialHandle, MeshData, MeshHandle,
+    Renderer, Vertex, Wet, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
+use sim::currents::Currents;
 use sim::ticks::Ticks;
 use std::sync::Arc;
 
@@ -48,11 +50,6 @@ pub fn sea_wet(layers: u32) -> Wet {
         Wet::DRY
     }
 }
-
-/// Her water inside: the sea come in through her plating, murky North-Atlantic green-blue
-/// (`Water::MURKY`), its still face as smooth as Unity's (smoothness 0.96).
-pub const INNER_WATER: Water = Water::MURKY;
-pub const INNER_WATER_ROUGHNESS: f32 = 0.04;
 
 /// The meshes a pour's sheets are drawn in: a fall or froth, inside her or in the open air.
 pub const POURS: usize = 4;
@@ -157,6 +154,18 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
         let Some(Some(water)) = pieces.get_mut(piece.index) else {
             continue;
         };
+        // The pours first: where they land, their water spreads (ADR 0055).
+        water.pours.show(
+            &piece.levels,
+            &piece.then,
+            &piece.now,
+            piece.up,
+            piece.rise,
+            job.poured,
+        );
+        if let Some(flow) = water.water.flow_mut() {
+            flow.under(Arc::clone(&piece.now), &water.pours.pours().landings);
+        }
         water.water.show(
             &piece.levels,
             piece.up,
@@ -166,14 +175,6 @@ fn build(pieces: &mut [Option<PieceWater>], job: Job) -> Built {
             piece.alpha,
             job.seconds,
             Some(piece.seen),
-        );
-        water.pours.show(
-            &piece.levels,
-            &piece.then,
-            &piece.now,
-            piece.up,
-            piece.rise,
-            job.poured,
         );
         let mut meshes = WaterMeshes::default();
         let (vertices, parts) = water.water.mesh().to_mesh();
@@ -359,8 +360,15 @@ impl SinkingWater {
 
 fn piece_water(of: &WaterOf) -> PieceWater {
     let structure = Arc::clone(of.layout.structure.as_ref().expect("a structure"));
+    let currents = Currents::new(
+        Some(Arc::clone(&of.rules)),
+        Arc::clone(&structure),
+        Some(of.currents_more.clone()),
+        of.gravity,
+    );
     PieceWater {
-        water: InnerWater::new(Arc::clone(&structure), Some(Arc::clone(&of.shell))),
+        water: InnerWater::new(Arc::clone(&structure), Some(Arc::clone(&of.shell)))
+            .with_flow(WaterFlow::new(Some(currents))),
         pours: InnerPours::new(
             PourPlan::new(
                 Arc::clone(&structure),
@@ -400,7 +408,10 @@ pub fn split(vertices: &[Vertex], parts: &[Vec<u32>], out: &mut Vec<MeshData>) {
 /// A frame's pours as meshes in her ship space, by `FALL`/`FROTH` (+ `OUTDOOR`): each placed
 /// sheet's unit mesh turned, scaled and set where it hangs, a fall bent out by its throw
 /// (`Pour.hlsl`: the throw times the square root of how far down it the corner is) and drawn
-/// from both faces.
+/// from both faces. Each corner carries the water's flow there (ADR 0055): a fall's down along
+/// it as fast as it has fallen to there (`falling_speed`), froth's out from its middle, as fast
+/// as `FROTH_SPEED` (`strength` of the way from its least to its most) there and slowing to
+/// none at its round.
 pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
     out.resize_with(POURS, MeshData::default);
     for mesh in out.iter_mut() {
@@ -408,7 +419,7 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
         mesh.indices.clear();
     }
     let (fall_corners, fall_uv, fall_triangles) = inner_pours::fall();
-    let (patch_corners, patch_uv, patch_triangles) = inner_pours::patch();
+    let (patch_corners, patch_uv, patch_triangles) = inner_pours::froth();
     for sheet in placed {
         let kind = match sheet.shape {
             Shape::Fall => FALL,
@@ -441,10 +452,14 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
                     + right * (local.x * size.x)
                     + up * (local.y * size.y)
                     + forward * (local.z * size.z);
+                let flow = match sheet.shape {
+                    Shape::Fall => fall_flow(uv[1], right, up, forward, size, thrown),
+                    Shape::Patch => froth_flow(local, right, forward, size, sheet.strength),
+                };
                 mesh.vertices.push(Vertex {
                     pos: point.into(),
                     normal: (facing * side).into(),
-                    tangent: Vec4::new(right.x, right.y, right.z, side).into(),
+                    tangent: flow.into(),
                     uv: *uv,
                 });
             }
@@ -472,48 +487,17 @@ pub struct WaterGpu {
 
 impl WaterGpu {
     pub fn new(r: &mut Renderer) -> Self {
-        let srgb = |[red, green, blue]: [f32; 3]| {
-            Vec4::new(
-                paints::linear(red),
-                paints::linear(green),
-                paints::linear(blue),
-                1.0,
-            )
-        };
-        let water = |r: &mut Renderer, colour: [f32; 3], roughness: f32, emissive: Vec3| {
-            r.add_material(&MaterialDesc {
-                base_color: srgb(colour),
-                roughness,
-                emissive,
-                casts_shadow: false,
-                ..Default::default()
-            })
-        };
-        // Shallow and deep are the same see-through water (how deep it is shows through it),
-        // a material each so each is freed once; under a pocket it glows besides with 1.5 nits
-        // of the sea's light (Unity's InnerWaterPocket); a front's lip is Unity's
-        // InnerWaterLip, opaque froth.
-        let see_through = |r: &mut Renderer, emissive: Vec3| {
-            r.add_material(&MaterialDesc {
-                roughness: INNER_WATER_ROUGHNESS,
-                emissive,
-                casts_shadow: false,
-                surface: Surface::Water(INNER_WATER),
-                ..Default::default()
-            })
-        };
-        let pocket_glow = Vec3::from(inner_pours::POCKET_COLOUR) * 1.5;
         let sheets = [
-            see_through(r, Vec3::ZERO),
-            see_through(r, Vec3::ZERO),
-            water(r, [0.7, 0.76, 0.76], 0.85, Vec3::ZERO),
-            see_through(r, pocket_glow),
+            r.add_material(&sheet_look(Vec3::ZERO)),
+            r.add_material(&sheet_look(Vec3::ZERO)),
+            r.add_material(&froth_look(false)),
+            r.add_material(&sheet_look(
+                Vec3::from(inner_pours::POCKET_COLOUR) * POCKET_GLOW,
+            )),
         ];
-        // Pour.hlsl's water and foam halfway for a fall (streaked white in Unity), its foam for
-        // the froth.
         let pours = [
-            water(r, [0.48, 0.59, 0.6], 0.3, Vec3::ZERO),
-            water(r, [0.85, 0.88, 0.88], 0.7, Vec3::ZERO),
+            r.add_material(&fall_look()),
+            r.add_material(&froth_look(true)),
         ];
         WaterGpu {
             sheets,
