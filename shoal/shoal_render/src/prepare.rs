@@ -14,8 +14,9 @@ use crate::{
     Prepared, Renderer, SkinnedItem, Surface, Water, CASCADES, SHADOW_SIZE,
 };
 
-/// What batching looks up by handle, made afresh each frame.
-struct Lookups {
+/// What batching looks up by handle, refilled each frame.
+#[derive(Default)]
+pub(crate) struct Lookups {
     /// Each material's (casts a shadow, is seen through, is water).
     looks: Vec<Option<(bool, bool, bool)>>,
     /// Each material's whether it lies over other water (froth, ADR 0055): drawn after it.
@@ -47,7 +48,8 @@ impl Renderer {
         motion: bool,
     ) -> Prepared {
         let clock = std::time::Instant::now();
-        let mut marks: Vec<(&str, f64)> = Vec::new();
+        let mut marks = std::mem::take(&mut self.timings.prepare_marks);
+        marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
         let cam_f = cull::Frustum::new(&self.view.view_proj, true);
         let cascade_f: Vec<cull::Frustum> = if self.view.sun_casts {
@@ -66,7 +68,8 @@ impl Renderer {
                 && self.tables.materials.live(it.material.0)),
             "a draw item of a removed mesh or material"
         );
-        let lookups = self.lookups();
+        let mut lookups = std::mem::take(&mut self.scratch.lookups);
+        self.fill_lookups(&mut lookups);
         // How levels are chosen this frame (ADR 0051): the eye, and each cascade's texel.
         let choosing = lod::Choosing {
             settings: self.lod,
@@ -182,8 +185,8 @@ impl Renderer {
         if self.profile.encode && self.frame.is_multiple_of(60) {
             eprintln!("shoal prepare: {marks:?}, {total} instances");
         }
-        self.timings.prepare_marks.clear();
-        self.timings.prepare_marks.extend_from_slice(&marks);
+        self.timings.prepare_marks = marks;
+        self.scratch.lookups = lookups;
         Prepared {
             main,
             shadow,
@@ -194,89 +197,81 @@ impl Renderer {
         }
     }
 
-    /// What batching looks up by handle this frame.
-    fn lookups(&self) -> Lookups {
-        let looks = self
-            .tables
-            .materials
-            .each()
-            .map(|m| {
-                m.map(|m| {
-                    let s = m.desc.surface;
-                    (
-                        m.casts_shadow && !s.see_through(),
-                        s.see_through(),
-                        matches!(s, Surface::Water(_)),
-                    )
-                })
-            })
-            .collect();
-        let overs = self
-            .tables
-            .materials
-            .each()
-            .map(|m| {
-                m.is_some_and(|m| {
-                    matches!(
-                        m.desc.surface,
-                        Surface::Water(Water {
-                            flow: Flow::Froth { .. },
-                            ..
-                        })
-                    )
-                })
-            })
-            .collect();
-        let bounds = self
-            .tables
-            .meshes
-            .each()
-            .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds))
-            .collect();
-        let pages = self
-            .tables
-            .meshes
-            .each()
-            .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page))
-            .collect();
-        let mut levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]> = Vec::new();
-        let ranges: Vec<[u32; 4]> = if self.multi_draw {
-            self.tables
-                .meshes
-                .each()
-                .map(|m| {
-                    m.map_or([0; 4], |m| {
-                        let at = if m.chain.count > 1 || m.depth != m.chain {
-                            let mut r = [[0; 2]; 2 * lod::MAX_LEVELS];
-                            let both = m.chain.levels.iter().chain(&m.depth.levels);
-                            for (r, l) in r.iter_mut().zip(both) {
-                                *r = [l.index_count, l.first_index];
-                            }
-                            levels.push(r);
-                            levels.len() as u32 - 1
-                        } else {
-                            u32::MAX
-                        };
-                        [
-                            m.gpu.index_count,
-                            m.gpu.first_index,
-                            m.gpu.base_vertex as u32,
-                            at,
-                        ]
-                    })
-                })
-                .collect()
-        } else {
-            Vec::new()
-        };
-        Lookups {
-            looks,
-            overs,
-            bounds,
-            pages,
-            ranges,
-            levels,
+    /// Gives a frame's camera and cascade batch lists back, to be filled again next frame.
+    pub(crate) fn recycle(&mut self, prep: Prepared) {
+        let lists = std::iter::once(prep.main).chain(prep.shadow);
+        for ((_, batches), mut list) in self.scratch.passes.iter_mut().zip(lists) {
+            list.clear();
+            *batches = list;
         }
+    }
+
+    /// What batching looks up by handle this frame, into `l`'s lists.
+    fn fill_lookups(&self, l: &mut Lookups) {
+        let materials = &self.tables.materials;
+        l.looks.clear();
+        l.looks.extend(materials.each().map(|m| {
+            m.map(|m| {
+                let s = m.desc.surface;
+                (
+                    m.casts_shadow && !s.see_through(),
+                    s.see_through(),
+                    matches!(s, Surface::Water(_)),
+                )
+            })
+        }));
+        l.overs.clear();
+        l.overs.extend(materials.each().map(|m| {
+            m.is_some_and(|m| {
+                matches!(
+                    m.desc.surface,
+                    Surface::Water(Water {
+                        flow: Flow::Froth { .. },
+                        ..
+                    })
+                )
+            })
+        }));
+        let meshes = &self.tables.meshes;
+        l.bounds.clear();
+        l.bounds.extend(
+            meshes
+                .each()
+                .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds)),
+        );
+        l.pages.clear();
+        l.pages.extend(
+            meshes
+                .each()
+                .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page)),
+        );
+        l.levels.clear();
+        l.ranges.clear();
+        if !self.multi_draw {
+            return;
+        }
+        let levels = &mut l.levels;
+        l.ranges.extend(meshes.each().map(|m| {
+            m.map_or([0; 4], |m| {
+                let at = if m.chain.count > 1 || m.depth != m.chain {
+                    let mut r = [[0; 2]; 2 * lod::MAX_LEVELS];
+                    let both = m.chain.levels.iter().chain(&m.depth.levels);
+                    for (r, l) in r.iter_mut().zip(both) {
+                        *r = [l.index_count, l.first_index];
+                    }
+                    levels.push(r);
+                    levels.len() as u32 - 1
+                } else {
+                    u32::MAX
+                };
+                [
+                    m.gpu.index_count,
+                    m.gpu.first_index,
+                    m.gpu.base_vertex as u32,
+                    at,
+                ]
+            })
+        }));
     }
 
     /// Batch order: by material then mesh, the item index breaking ties, into the order cache.

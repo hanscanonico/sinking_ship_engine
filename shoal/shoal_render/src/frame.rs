@@ -327,6 +327,7 @@ impl Renderer {
             );
             let runs = plan.runs(self.record_jobs, self.jobs.threads());
             let (cmds, _, _) = self.record_runs(&plan, &runs, &prep, &targets, &mut stats, true);
+            self.recycle(prep);
             self.ctx.queue.submit(cmds);
         }
         let mut enc = self
@@ -361,7 +362,8 @@ impl Renderer {
         output: &wgpu::TextureView,
     ) -> (Vec<wgpu::CommandBuffer>, FrameStats) {
         let clock = std::time::Instant::now();
-        let mut marks: Vec<(&str, f64)> = Vec::new();
+        let mut marks = std::mem::take(&mut self.scratch.encode_marks);
+        marks.clear();
         let mut mark = |name: &'static str| marks.push((name, clock.elapsed().as_secs_f64() * 1e3));
         // A switch into TAA, or a cut, starts its history and the motion afresh.
         if self.antialias != self.last_antialias {
@@ -417,16 +419,11 @@ impl Renderer {
         self.timings.prepared_in = preparing.elapsed();
         self.reset = false;
         mark("prepared");
-        {
-            let views: Vec<Option<&wgpu::TextureView>> = self
-                .tables
-                .textures
-                .each()
-                .map(|t| t.map(|t| &t.view))
-                .collect();
-            self.sprites_gpu
-                .prepare(&self.ctx.device, &self.ctx.queue, cam.position, &views);
-        }
+        let textures = &self.tables.textures;
+        self.sprites_gpu
+            .prepare(&self.ctx.device, &self.ctx.queue, cam.position, |i| {
+                textures.get(i).map(|t| &t.view)
+            });
         mark("sprites");
         // The tail (exposure, bloom, tonemap, FXAA) is cheap and writes the meter's state:
         // recorded here, before the passes borrow the renderer, and submitted after them.
@@ -505,6 +502,8 @@ impl Renderer {
                 each.join("\n  ")
             );
         }
+        self.recycle(prep);
+        self.scratch.encode_marks = marks;
         self.frame += 1;
         (cmds, stats)
     }

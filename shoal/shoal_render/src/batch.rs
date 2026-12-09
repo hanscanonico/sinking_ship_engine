@@ -184,6 +184,10 @@ pub(crate) struct Scratch {
     /// order is sorted on (ADR 0044).
     pub(crate) pairs: Vec<u32>,
     pub(crate) sort: SortScratch,
+    /// What batching looks up by handle, refilled each frame.
+    pub(crate) lookups: crate::prepare::Lookups,
+    /// The phases of a frame's recording, as `SHOAL_PROFILE=1` prints them.
+    pub(crate) encode_marks: Vec<(&'static str, f64)>,
 }
 
 /// The item at place `k` of the batch order appended to a pass, drawn at level `lod`: `k` kept
