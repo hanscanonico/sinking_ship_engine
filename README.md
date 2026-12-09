@@ -15,7 +15,7 @@ This time the game runs on **Shoal**, an engine written from scratch in Rust on 
 Playable, pre-release. You play solo against bots: menu, match, pause, results, settings and replays. The targets come from [ADR 0001](docs/adr/0001-foundations.md); see [Benchmarks](#benchmarks) for where they stand.
 
 **The match (`game/sim`, `game/bots`)**
-- The Godot game's deterministic 30 Hz sim and its bots, ported file for file. They are held to the Unity port's golden answers, including three whole matches played to their digest.
+- The Godot game's deterministic 30 Hz sim and its bots, ported file for file. The sim's rules are held to the Unity port's golden answers; the bots have answers of our own, including three whole matches played to their digest ([ADR 0059](docs/adr/0059-the-bots-answers-are-ours.md)).
 - The bots think side by side on Shoal's job pool. A match plays to the same digest on 1 thread or 20 ([ADR 0005](docs/adr/0005-bots-side-by-side.md)). Each bot's floors are copied from one walk graph built once ([ADR 0010](docs/adr/0010-decks-walk-graph-built-once.md)).
 - **Crowd mode**: the Titanic with 64 to 128 seats (`--seats 128`). It changes her layout, not the rules ([ADR 0006](docs/adr/0006-crowd-mode.md)).
 - The match steps on a thread of its own, so a slow tick delays the match, not the frame ([ADR 0007](docs/adr/0007-match-thread.md)).

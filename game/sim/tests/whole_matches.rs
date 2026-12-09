@@ -1,18 +1,18 @@
-//! The three whole-match goldens, the port's acceptance test: matches of bots on sinking
-//! ships, held to the C#'s transcripts and digests (DeterminismTests.GoldenForEveryPlatform,
-//! BattleRoyaleDigestsTests, SurvivalTranscriptTests) until the battle royale went (ADR 0056);
-//! since, every match is played for survival, and the first two goldens are the sim's own.
+//! The three whole-match goldens: matches of bots on sinking ships, once held to the C#'s
+//! transcripts and digests (DeterminismTests.GoldenForEveryPlatform, BattleRoyaleDigestsTests,
+//! SurvivalTranscriptTests). What the bots decide is ours now (ADR 0059): they are held to
+//! `tests/ours/`, and `REWRITE_OURS=1` writes them anew.
 
 mod common;
 
-use common::check_golden;
+use common::check_ours;
 use common::whole_matches;
 
 /// C#'s DeterminismTests.GoldenForEveryPlatform.
 #[test]
 fn golden_for_every_platform() {
     let (runner, text) = whole_matches::golden_1701_8();
-    check_golden("golden_1701_8", &text);
+    check_ours("golden_1701_8", &text);
     assert!(runner.is_over(), "the golden match ends");
 }
 
@@ -20,7 +20,7 @@ fn golden_for_every_platform() {
 /// survival.
 #[test]
 fn fast_hit_digests_are_unchanged() {
-    check_golden("fast_hit_digests", &whole_matches::fast_hit_digests());
+    check_ours("fast_hit_digests", &whole_matches::fast_hit_digests());
 }
 
 /// C#'s SurvivalTranscriptTests: who was in at the plunge, and the transcript for this
@@ -40,5 +40,5 @@ fn the_survival_transcript() {
         .filter(|line| line.contains(" seat ") && line.contains(" out · "))
         .count();
     assert_eq!(outs, 8, "every seat goes out with its place");
-    check_golden("survival_1_8", &told);
+    check_ours("survival_1_8", &told);
 }

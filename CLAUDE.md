@@ -8,7 +8,7 @@ line to the index.
 ## References (read, never edit from here)
 
 - `../sinking_ship` — Godot game, the reference for behaviour (`core/`, `ai/`, `data/`).
-- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim` is held to; `Assets/Art` is the art source.
+- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim`'s rules are held to (`game/sim/tests/golden/`); the bots have goldens of our own (`game/sim/tests/ours/`, ADR 0059); `Assets/Art` is the art source.
 
 ## Rules
 
@@ -22,6 +22,7 @@ line to the index.
 ```sh
 cargo test --workspace            # everything; sim goldens included
 cargo test -p sim                 # the sim only
+REWRITE_OURS=1 cargo test --release -p sim --test whole_matches --test walk_graph_golden --test bot_floor_way_golden   # rewrite the bots' own goldens (ADR 0059); say why in the commit
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 ./play check                      # what CI runs, in its order (below)
