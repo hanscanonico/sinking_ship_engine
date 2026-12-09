@@ -1,9 +1,6 @@
-//! Every bot has floors of its own (ADR 0005), and the walk graph of a piece of her, or of a
-//! frame she turns onto with her watertight doors at rest, is the same for all of them: it is
-//! built once a match and copied for each (ADR 0010, ADR 0020), never built again by every bot
-//! on the tick they all see her part. Found by the soak (`cargo run --release -p bots --example
-//! soak`): on a Titanic of 64 bots, the tick they saw her part took 7 s in turn, every bot
-//! building her pieces' graphs.
+//! Every bot has floors of its own (ADR 0005), but the walk graph of a piece of her is built once
+//! a match and copied for each (ADR 0010, ADR 0020), never rebuilt by every bot the tick she
+//! parts: on a Titanic of 64 bots that tick took 7 s.
 
 mod common;
 

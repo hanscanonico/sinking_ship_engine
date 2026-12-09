@@ -1,7 +1,6 @@
-//! C#'s SeatRulesTests: the rules as they stand for one seat (SeatRules, #309) — with empty
-//! hands the brawl rules' own; holding a prop, its kind's carry costs; with a bonus, what its
-//! kind gives (#316); and as a played match's snapshot shows them
-//! (ASeatsRulesReadFromASnapshotFollow…).
+//! SeatRulesTests: the rules as they stand for one seat (SeatRules): with empty hands the brawl
+//! rules', holding a prop its kind's carry costs, with a bonus what it gives; and as a snapshot
+//! shows them.
 
 mod common;
 

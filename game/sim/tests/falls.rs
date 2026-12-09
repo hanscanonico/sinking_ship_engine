@@ -1,7 +1,6 @@
-//! C#'s FallsTests, test for test (from the Godot tests/unit/core/test_falls.gd). Falling water
-//! and air going free hit bodies (#631, Falls): water pouring down a hole in a floor knocks a
-//! body under it off its feet, and dunks a swimmer under it and throws it outward; air going
-//! free out of a pocket blows the swimmers by its way out clear.
+//! Falling water and air going free hit bodies (Falls): water pouring down a hole knocks a body
+//! off its feet or dunks a swimmer and throws it outward; air venting from a pocket blows
+//! swimmers clear.
 
 mod common;
 
@@ -58,10 +57,8 @@ const WELL: Vec2 = Vec2 { x: 1.0, y: 2.0 };
 /// The tick the hold's air goes free at.
 const VENTS: i32 = 5;
 
-/// A schedule of the test's own: her poses as a calm deck's (`base`, a schedule built alike
-/// without these hooks), every one with a structure's cells' water at some levels (world
-/// heights) and their air at some pockets, some flows through the openings named; and, with
-/// venting, the hold's air going free at VENTS.
+/// A schedule of the test's own: a calm deck's poses (`base`), each with its cells' water and air
+/// at given world heights, flows through named openings, and with venting the hold's air at VENTS.
 struct Falling {
     base: SinkSchedule,
     structure: Arc<ShipStructure>,

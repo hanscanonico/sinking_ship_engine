@@ -1,9 +1,6 @@
-//! The C# `SpatialIndexTests`, ported from the Godot tests/unit/core/test_spatial_index.gd,
-//! test for test. The spatial index (SH18): a uniform grid in ship space behind Surfaces, the
-//! bodies' contacts and the shoves' candidates, whose answers are a scan's in a scan's order —
-//! it changes how fast the sim answers, never what (D4). The Godot suite changes the one shared
-//! IndexRules for a match and puts it back; a config reads its own here (MatchConfig.Grid), so
-//! the test's match's own is given.
+//! SpatialIndexTests (Godot tests/unit/core/test_spatial_index.gd): the uniform grid behind
+//! Surfaces, contacts and shove candidates answers as a scan, in a scan's order: it changes how
+//! fast the sim answers, never what. Each test's match is given its grid (MatchConfig.Grid).
 
 mod common;
 
@@ -394,13 +391,9 @@ fn iteration_order_is_deterministic() {
         );
     }
 
-    // Bodies pressed together push apart pair by pair in seat order, each push moving the next
-    // pair: a crowd on a grid of the data's cells ends every tick exactly where it ends with
-    // one cell, a scan of every pair. Each pair below stands across a line of the grid, out of
-    // touch as the pass begins. Of the first three, the first two overlap by 0.1 m, and pushing
-    // apart carries the second into the third, a hair farther than touching; the next three
-    // stand on one spot, and their first two pushes carry the second 0.7 m into the fourth,
-    // 1.25 m off. The last walks and shoves.
+    // Bodies pressed together push apart pair by pair in seat order: a crowd on the data's grid
+    // ends every tick where it ends with one cell. Each pair stands across a grid line, and the
+    // pushes carry bodies on into the next ones (overlaps of 0.1 m and 0.7 m); the last walks.
     let body_cell = deck::grid().body_cell;
     let line = -15.0 + (8.0 * body_cell);
     let spot = Vec3::new(line - 0.825, 0.0, 0.0).held();

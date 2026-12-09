@@ -1,10 +1,6 @@
-//! CargoMomentumTests, from the Godot tests/unit/core/test_cargo_momentum.gd, test for test. Cargo
-//! keeps its momentum (§6, SH10): a crate running into another hands it its speed by their masses —
-//! parting with crate_restitution of the speed they met at, from crate_impact_speed up, and going
-//! on together below it — and its shover with it; a staggered body slamming into a crate at
-//! crate_impact_speed or more sends it sliding the same way, the crate credited to the shove that
-//! sent the body. A body on its feet leans on a crate as on a wall: a laden crate does not give to
-//! a walk.
+//! Cargo keeps its momentum: crates trade speed by their masses (crate_restitution from
+//! crate_impact_speed up, together below it), a staggered body sends a crate sliding, credited to
+//! its shove, and a body on its feet leans on a crate as on a wall.
 
 mod common;
 

@@ -1,19 +1,6 @@
-//! MatchSim in the water, on a second ship, held to what the Godot game's does (the C#
-//! `WetMatchGoldenTests`, its `WetMatchGoldens` printed by tools/godot_goldens/wet_match.gd,
-//! the game's extension off) with scripted seats, no bots: every seat handed a frame a tick
-//! drawn from a seeded stream, as `match_sim_golden` draws them.
-//!
-//! Twelve brawls of 120 ticks on the trawler as an authored sinking takes her main deck a metre
-//! under and heels her, eight seats in two rows on the points Godot printed, each with little of
-//! its cold meter left. Then three scenes on her, level and calm: "buoy", a seat taking the
-//! lifebuoy off her forecastle rail; "bonus", a seat taking a Double life at a bonus spot of
-//! hers; and "swim", four seats in the sea round her until the cold has taken three.
-//!
-//! A scene's seats start where Godot's did, to the last bit, and after one tick every seat and
-//! prop of every run is within a 32-bit float's rounding of Godot's, the tick's events the
-//! same; later ticks count the seats and props still with Godot's, to what the C# allows.
-//!
-//! `tests/golden/wet_match.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! MatchSim in the water on the trawler held to the Godot game's (`tests/golden/wet_match.txt`,
+//! by `tools/cs_goldens.py`): scripted brawls as she goes under, then a buoy, a bonus and a swim.
+//! Starts to the bit; after a tick within 32-bit rounding; later, strays to the C#'s count.
 
 mod common;
 
@@ -436,10 +423,9 @@ fn until_godots_verdict(ours: &[String], godots: &[String]) -> (Vec<String>, Vec
     }
 }
 
-/// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as
-/// Godot's script draws them — on the first tick, for the seats of first, those buttons and no
-/// stick instead, the draws taken all the same; its events as Godot's script prints them, its
-/// seats and props held to Godot's after the ticks told.
+/// Steps a sim so many ticks, its seats handed the stream's frames as Godot's script draws them
+/// (on the first tick, `first`'s seats those buttons and no stick, the draws taken all the same);
+/// events as the script prints them, seats and props held to Godot's after the ticks `told`.
 #[allow(clippy::too_many_arguments)]
 fn play(
     sim: &mut MatchSim,

@@ -1,14 +1,5 @@
-//! BotFloorWayTests and WalkPiecesTests (both of the C# `BotFloorWayTests.cs`).
-//!
-//! BotFloorWayTests, from the Godot tests/unit/ai/test_bot_floor_way.gd: a bot's way over the
-//! floor to its next portal (BotFloorWay, #491), on the Titanic's G deck aft of O: the passage
-//! there holds the foot of the stair down from F deck and, beside it, the head of the stair on
-//! down to her after hold, and its door aft lies behind both. And on her forecastle, round her
-//! deck gear (#497): to its target there, and to the step up onto her head.
-//!
-//! WalkPiecesTests, from the Godot tests/unit/ai/test_walk_pieces.gd: a room's floor in the
-//! pieces a body walks between (WalkPieces, #501). The fourth test there compares the native
-//! extension's reading with the GDScript's, and there is no extension here.
+//! A bot's way over the floor to its next portal (BotFloorWay), on the Titanic's G deck and
+//! forecastle; and a room's floor in the pieces a body walks between (WalkPieces).
 
 mod common;
 
@@ -268,10 +259,9 @@ fn a_bot_goes_round_the_stairs_in_the_passage_to_its_door() {
     );
 }
 
-/// Off the foot of the ladder it came down, a bot's route goes on through a join 8 m wide behind
-/// that ladder, whose point (WalkGraph.Toward) stays a body's width ahead along the bot's own
-/// line: it goes round the ladder by the floor, every step on her D deck's floor, to the join
-/// (#501 rows 20 and 21).
+/// Off the foot of a ladder, a bot's route goes through an 8 m join behind it whose point
+/// (WalkGraph.Toward) stays a body's width ahead along its line: it goes round the ladder on her
+/// D deck's floor to the join.
 #[test]
 fn a_bot_goes_round_the_ladder_it_came_down_to_a_wide_join_behind_it() {
     let ship = titanic();
@@ -326,10 +316,8 @@ fn a_bot_walks_straight_where_it_can() {
     );
 }
 
-/// On her forecastle, from the head of the ladder up out of her forward well to port, a seat by
-/// the starboard ladder's head stands behind the steam windlass: the way round to it goes forward
-/// of the windlass and round her foremast's fore side, never a step into what stands on her deck
-/// (#497).
+/// On her forecastle, a seat by the starboard ladder's head stands behind the steam windlass: the
+/// way round goes forward of the windlass and round her foremast, never into her deck gear.
 #[test]
 fn a_bot_goes_round_the_windlass_to_its_target_on_her_forecastle() {
     let ship = titanic();
@@ -438,10 +426,9 @@ fn a_bot_beside_a_stairs_head_never_walks_across_its_railing() {
     }
 }
 
-/// On the steamer's main deck aft, starboard, a bot's route goes on up the bridge's starboard
-/// stair, whose foot lies forward; its way round is back through the saloon. From aft, further
-/// than Narrow off the stair's foot, no way round is found all the way, and the bot walks on
-/// forward; nearing the foot it looks again, and walks back aft round by the saloon (#567).
+/// On the steamer's main deck aft, a bot's route goes up the bridge's starboard stair, its way
+/// round back through the saloon: from further than Narrow off the stair's foot none is found and
+/// it walks on; nearing the foot it looks again and goes round.
 #[test]
 fn a_bot_looks_again_for_a_way_round_once_near_its_legs_end() {
     let ship = ship_of(deck::layout("steamer"));

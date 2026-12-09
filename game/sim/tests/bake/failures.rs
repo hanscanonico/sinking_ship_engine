@@ -1,13 +1,6 @@
-//! FailuresTests (from the Godot tests/unit/core/test_failures.gd). §5b.4 layer 1: things that
-//! give way (SinkFailures, §5b.1) — a collapse is one-way; her generator, stopped by a list, runs
-//! again only once she is back within its margin; her pumps lift water only while it runs; her
-//! mains stop once no boiler room stays dry; and a door in a wall the hit weakened keeps the
-//! share of its heads the hit left it; a shut door leaks at one head of water across it and
-//! gives way at another, landed on by the bake; a hinged door opens with the flow at its leak
-//! head and holds against it; a funnel falls past a limit of its stays along the world's down;
-//! and the generator's cell flooding puts her lights out, her emergency power first. Box barges
-//! broad and deep enough that their tanks' water barely moves the sea up them, with the attitude
-//! and air stages off where the heads are the point (§5b.3).
+//! FailuresTests (Godot tests/unit/core/test_failures.gd): things that give way (SinkFailures):
+//! collapses, her generator, pumps and mains, weakened and shut doors, a falling funnel, her
+//! lights; on box barges broad and deep enough that their tanks' water barely lifts the sea.
 
 use std::sync::Arc;
 

@@ -1,9 +1,6 @@
-//! C#'s BonusTakingTests, test for test (from the Godot tests/unit/core/test_bonus_taking.gd).
-//! Taking a bonus (#307, #310): a Grab press takes a bonus in reach before any prop, as it takes
-//! a prop — on its feet on her decks, idle, neither staggered nor frozen, within grab reach
-//! beyond the body's edge and the bonus's, in front, at a height it reaches, no blocker between
-//! — but with the hands full too. It is used up at once: gone from the snapshot and one more
-//! among the seat's bonuses, beside any it had, until the seat is out.
+//! Taking a bonus: a Grab press takes a bonus in reach before any prop, under a prop's conditions
+//! but with the hands full too. It is used up at once: gone from the snapshot and counted among
+//! the seat's bonuses until the seat is out.
 
 mod common;
 

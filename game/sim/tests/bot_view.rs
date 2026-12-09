@@ -1,11 +1,6 @@
-//! BotViewTests, from the Godot tests/unit/ai/test_bot_view.gd: what a bot perceives (D10, Q16):
-//! the snapshot reaction_ticks old, the bodies its eyes see through no wall, those within earshot
-//! through anything, where it last perceived the rest for a while, and the pose now — never the
-//! schedule's future.
-//!
-//! The C# also holds, by reflection, that no field of BotView is a SinkSchedule, an IcebergHit or a
-//! HitDamage. Rust has no reflection: `BotView`'s fields (src/ai/bot_view.rs) hold snapshots, a
-//! pose, its floors and its profile's numbers, and nothing else could reach it.
+//! What a bot perceives: the snapshot reaction_ticks old, the bodies its eyes see through no wall,
+//! those within earshot through anything, where it last saw the rest, and the pose now; never the
+//! schedule's future, which no field of `BotView` can reach.
 
 mod common;
 
@@ -181,10 +176,8 @@ fn view_has_no_future_schedule() {
 
 #[test]
 fn view_shows_no_hit_before_it_happens() {
-    // Two steamer matches on one seed, one struck by the iceberg and one not: until it strikes,
-    // bots play them alike — none acts on a hit to come — and a bot sees the strike only once its
-    // delayed snapshot reaches the tick it happened on. Struck by the seed's first draw, given: it
-    // strikes early.
+    // Two steamer matches on one seed, one struck by the iceberg early: until it strikes, bots
+    // play them alike, and a bot sees the strike only once its delayed snapshot reaches that tick.
     let mut struck = sinking::scenario("steamer_open_sea");
     let bands = struck.hit.clone().expect("her hit's bands");
     struck.explicit_hit = Some(Arc::new(IcebergHit::draw(

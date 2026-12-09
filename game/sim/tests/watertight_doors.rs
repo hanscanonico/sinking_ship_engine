@@ -1,8 +1,6 @@
-//! WatertightDoorsTests, from the Godot tests/unit/core/test_watertight_doors.gd. The watertight
-//! doors (§5b.2, SH26): the ship slides them shut at the hit over their shut time — physics
-//! seconds, on her paced clock (Q20) — a jammed one stays open, and a shutting door is a sliding
-//! blocker that pushes anyone in its gap to the side their centre is on — then holds them there,
-//! as a wall does.
+//! WatertightDoorsTests (Godot tests/unit/core/test_watertight_doors.gd): the doors slide shut at
+//! the hit over their shut time on her paced clock, a jammed one stays open, and a shutting door
+//! pushes anyone in its gap to the side their centre is on, then holds them as a wall does.
 
 mod common;
 

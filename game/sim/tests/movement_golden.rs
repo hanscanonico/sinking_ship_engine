@@ -1,16 +1,6 @@
-//! Movement and Hazards held to what the Godot game's do (the C# `MovementGoldenTests`, its
-//! `MovementGoldens` printed by tools/godot_goldens/movement.gd, the game's extension off):
-//! forty episodes of sixty ticks on the steamer, each a world made anew as a match makes its
-//! own, on an authored sinking that heels her to 30° — eight seats on the points Godot printed,
-//! handed seeded walks, braces, jumps and knocks, her props sliding as she tilts — the tick run
-//! as MatchSim runs it without its shoves and its water rules.
-//!
-//! Godot keeps a body's point and speed in 32-bit vectors; the sim keeps 64 bits. So after one
-//! tick every seat and prop is held within a 32-bit float's rounding of Godot's (FIRST_NEAR),
-//! and what is counted or chosen the same; later ticks count the seats and props still with
-//! Godot's and hold how many are not to the strays the C# allows (TOLD).
-//!
-//! `tests/golden/movement.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! Movement and Hazards held to the Godot game's (`tests/golden/movement.txt`, from the C#
+//! `MovementGoldenTests` by `tools/cs_goldens.py`): forty seeded 60-tick episodes on the heeling
+//! steamer. After a tick within a 32-bit float's rounding (FIRST_NEAR); later, strays to TOLD.
 
 mod common;
 
@@ -290,10 +280,9 @@ fn run_episode(episode: i32, rng: &mut SimRng, printed: &Printed, tally: &mut Ta
     }
 }
 
-/// Every seat and prop of a state against Godot's after the same tick: one with Godot's — its
-/// body, surface and stagger the same, its point and speed near — adds how far off it is to the
-/// farthest yet; another is counted, and named. After the first tick the tick's events and
-/// broken railings are Godot's too.
+/// Every seat and prop of a state against Godot's after the same tick: one with Godot's (body,
+/// surface, stagger the same, point and speed near) adds its distance to the farthest yet;
+/// another is counted and named. After the first tick, events and broken railings too.
 fn hold(
     episode: i32,
     at: i32,

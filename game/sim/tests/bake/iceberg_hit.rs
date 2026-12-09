@@ -1,12 +1,6 @@
-//! IcebergHitTests (from the Godot tests/unit/core/test_iceberg_hit.gd, test for test). The
-//! match's iceberg hit (§5b.1, D4): drawn first off the sinking stream from its scenario's bands,
-//! a pure function of (ship, scenario, seed); its gash one opening per cell of the steamer it
-//! crosses within its bite, where it crosses — to the sea from the cell at her shell, into that
-//! cell from one behind it; and the doors that jam and the portholes left open drawn at their
-//! rates. Each seed's first draw, as a match draws it before the must-sink rule (MustSinkTests)
-//! has its say. The drawn values are also held to what Godot 4.7.1 drew
-//! (tests/golden/ship_structure.txt, its `hit` and `log_even` lines), and the sea's data to
-//! its `sea` line.
+//! IcebergHitTests (Godot tests/unit/core/test_iceberg_hit.gd): the match's hit, drawn first off
+//! the sinking stream, pure in (ship, scenario, seed), its gash an opening per cell it crosses;
+//! held to Godot 4.7.1's draws too (tests/golden/ship_structure.txt: `hit`, `log_even`, `sea`).
 
 use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;

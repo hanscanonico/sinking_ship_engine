@@ -1,8 +1,6 @@
-//! C#'s FurnitureTests, test for test (from the Godot tests/unit/core/test_furniture.gd).
-//! Furniture among her props (PropKind, Hazards): a dining table and a chair are crates of kinds
-//! of their own — lifted by the water only at a draft of their own and riding that deep, afloat
-//! aboard rather than lost, giving way to a body walking into them, a chair harmless and with no
-//! lid — and no shove sends a prop faster than itself.
+//! Furniture among her props: a dining table and a chair are crates of their own kinds, lifted by
+//! water at their own draft, afloat aboard, giving way to a walker, a chair harmless and lidless;
+//! and no shove sends a prop faster than itself.
 
 mod common;
 
@@ -404,10 +402,8 @@ fn over(vector: Vec2, divisor: f64) -> Vec2 {
     (vector / SimMath::round_to_single(divisor)).held()
 }
 
-/// A platform's goldens hold its matches to the bit: a crate heavier than a body is sent as it
-/// always was, the shove's speed times the body's mass over the crate's in that order — the
-/// weight worked out first rounds apart for some shoves. The vectors of the Godot test are
-/// worked here as its 32-bit ones are (times, over).
+/// A crate heavier than a body is sent at the shove's speed times the body's mass over the
+/// crate's, in that order, as the goldens hold it to the bit; the Godot test's vectors as 32-bit.
 #[test]
 fn a_laden_crate_is_sent_to_the_bit_as_before_furniture() {
     let mut sim = sims::sim(

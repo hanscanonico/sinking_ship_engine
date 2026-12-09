@@ -1,11 +1,6 @@
-//! SinkScheduleTests and the schedule's half of SinkEventsTests: the authored sinking — her
-//! keyframes and events — as a schedule plays it, pure in (scenario, tick), and the physical
-//! one — a bake — as it plays on her paced clock. Where the Godot suite asks a MatchConfig for
-//! its schedule, the schedule is built here as a match builds it (`data::match_schedule`), the
-//! must-sink rule's choice on the match's seed handed to it as the config hands its own.
-//!
-//! What SinkEventsTests asks of a match played (bodies sliding, dropping, landing, swimming)
-//! is P4's, but for the match of MirroredScenarioAlsoGoesUnder.
+//! SinkScheduleTests and SinkEventsTests' schedule half: the authored sinking as a schedule plays
+//! it, pure in (scenario, tick), and a bake on her paced clock; schedules built as a match builds
+//! them (`data::match_schedule`), the must-sink rule's choice on the match's seed handed in.
 
 mod common;
 

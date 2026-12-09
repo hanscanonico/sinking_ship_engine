@@ -1,9 +1,5 @@
 //! SharedPosesTests: a pose holds what its tick alone makes, whatever was asked before, on the
-//! weak hull's breaking match (SimFixtures.breaking).
-//!
-//! C#'s poses hand on the same flows, doors and failures from one tick to the next by
-//! reference; the Rust pose holds its own values (`Vec`, `IndexMap`), so of
-//! APoseSharesWhatHoldsTheSameAndMakesAfreshWhatChanged only what the values say is held here.
+//! weak hull's breaking match. Rust poses hold their own values, so only what they say is held.
 
 mod common;
 

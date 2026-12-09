@@ -1,11 +1,6 @@
-//! The sim's own trigonometry, power and rounding (`ExactMath`, `SimMath`), three ways
-//! (ExactMathTests.cs): to the bit against the table every platform is held to
-//! (`tests/golden/exact_math.txt`), within a unit in the last place of this platform's own
-//! library over seeded numbers, and at the edges — zeros and their signs, the infinities,
-//! NaN, the quarter turns.
-//!
-//! The platform's functions are called here, and only here, to measure the sim's against.
-//! The numbers asked are written as the C# test writes them, π's neighbours too.
+//! The sim's own trigonometry, power and rounding (`ExactMath`, `SimMath`): to the bit against
+//! `tests/golden/exact_math.txt`, within an ulp of this platform's library over seeded numbers,
+//! and at the edges. Only here are the platform's functions called, to measure the sim's against.
 
 #![allow(
     clippy::disallowed_methods,
@@ -417,10 +412,8 @@ fn the_rounding_is_the_runtimes_to_the_bit() {
     }
 }
 
-/// Every place a double can round to a 32-bit float awkwardly — a float, the halfway
-/// point between it and the next, a double's last place either side of both — at every
-/// exponent a float has, through its subnormals, to the edge of its overflow and under
-/// its least step, rounds as a cast to a float rounds it.
+/// Every awkward place a double rounds to a 32-bit float (a float, the halfway point, a last
+/// place either side), at every exponent through subnormals and overflow, rounds as a cast does.
 #[test]
 fn every_floats_edges_round_as_a_cast_rounds_them() {
     let mut numbers = Numbers::new(11);

@@ -1,27 +1,6 @@
-//! SinkScheduleGoldenTests: SinkSchedule, and what reads its poses — ShipPose, WaterFronts,
-//! Currents, AirVents and the water questions of Surfaces — held to what the Godot game answers
-//! over a baked timeline (`golden/sink_schedule.txt`, moved from SinkScheduleGoldens by
-//! `tools/cs_goldens.py`, printed by tools/godot_goldens/sink_schedule.gd, the game's extension
-//! off). The schedule is handed the bake the bake's own goldens hold to Godot's last bit
-//! (sink_bake_golden.rs: the rule's hit, its damage as Godot holds it, baked on the ship as
-//! Godot steps her), so until her hull parts every tick the schedule works out — the hit, her
-//! end, her going, each event's, each fall's — and everything it only reads off the timeline —
-//! her lights, her doors, her flows — is asserted the same, and what it announces on every tick
-//! is held by a digest.
-//!
-//! A pose is not Godot's bits: Godot keeps her transform, a Basis and a Vector3, in 32-bit
-//! floats, and the sim in 64. Her leans, her transform, her cells' water and what is read off
-//! them at a point are held within the shares of `within`, measured on these runs. What is
-//! chosen off a pose at a point — its cell, whether it is wet, the way out of the sea — is
-//! asserted the same too, and holds at these seeded points.
-//!
-//! Once a hinge forms in her hull and it parts, her pieces are cut where the sim worked them out
-//! and Godot's on 32-bit vectors (PieceStructure), and the bakes differ from there: from that
-//! tick on only her pieces, their spans, which stand and how many cells each has are asserted;
-//! and where her cells' first water runs (WaterFronts), made from the whole timeline, is held
-//! only on the runs whose hull stays whole.
-//!
-//! C# runs the Titanic in its Slow category; here every run is a test of its own.
+//! SinkScheduleGoldenTests: SinkSchedule and what reads its poses, held to Godot's over a baked
+//! timeline (`golden/sink_schedule.txt`, by `tools/cs_goldens.py`): bits until her hull parts but
+//! a pose's 32-bit numbers (`within`), then only her pieces; water fronts on whole hulls only.
 
 mod common;
 

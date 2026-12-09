@@ -1,7 +1,6 @@
-//! CrawlTests, from the Godot tests/unit/core/test_crawl.gd, test for test. Crawling (#148, part
-//! 2): a body crawls wherever the headroom over its floor is less than body_height and at least
-//! crawl_height — no button, nothing new in its frames (D3) — at crawl_speed, crawl_height tall,
-//! and never jumps; a floor with less headroom than crawl_height takes no body.
+//! Crawling: a body crawls, without a button, wherever the headroom over its floor is under
+//! body_height and at least crawl_height, at crawl_speed and never jumping; a floor with less
+//! headroom takes no body.
 
 mod common;
 
@@ -227,10 +226,9 @@ fn a_crawler_cannot_jump() {
 
 #[test]
 fn a_crawler_in_a_flooding_crawl_space_swims_and_breathes_in_its_pocket() {
-    // The steamer's aft port cabin with a roof a metre over its floor, aft of x −10.4 — test data
-    // — and its cell flooded 0.8 m deep, 0.2 m under that roof, its air trapped over the water. A
-    // crawler under the roof floats, its head under the roof and in the trapped air, and its meter
-    // drains at the pocket's rate.
+    // Test data: the steamer's aft port cabin roofed a metre over its floor, flooded 0.8 m deep
+    // with its air trapped. A crawler there floats with its head in the trapped air, its meter
+    // draining at the pocket's rate.
     let rules = deck::rules();
     let floor_y = -2.6;
     let roof_y = floor_y + 1.0;

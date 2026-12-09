@@ -1,7 +1,6 @@
-//! The C# `MatchJumpTests` (ported from the Godot tests/unit/core/test_match_jump.gd): a match
-//! jumped to a moment of its sinking (MatchJump): a snapshot at that tick, live, every seat on
-//! footing the sea has not reached — and a match like any other from there, continued exactly
-//! from its own snapshot (D5). The jumped match is played by bots.
+//! MatchJumpTests (Godot tests/unit/core/test_match_jump.gd): a match jumped to a moment of its
+//! sinking (a live snapshot, every seat on footing the sea has not reached) continues exactly
+//! from its own snapshot. Played by bots.
 
 mod common;
 

@@ -1,8 +1,6 @@
-//! WalkGraphSpacesTests and WalkGraphTrawlerSpacesTests: the steamer's and the trawler's old
-//! voids made places (#148): from every space fitted into them the bots' walk graph finds a
-//! way up to her deck, and a body crawls up out of her double bottom through a manhole and
-//! walks on up on deck; once a space's floor is under, no route goes down into it; her deck
-//! area is her decks'; and a body walks down every stair into them and back up.
+//! WalkGraphSpacesTests and WalkGraphTrawlerSpacesTests: from every space in the steamer's and
+//! the trawler's old voids the walk graph finds a way up on deck and a body walks it, down and
+//! back up; a space whose floor is under takes no route in.
 
 mod common;
 
@@ -222,10 +220,9 @@ fn walk_stair(layout: &Arc<ShipLayout>, from: Vec3, to: Vec3, beyond: f64) -> (b
     (false, crawled)
 }
 
-/// Past a hatch's far edge the deck it is cut in is too low to stand under: going down, a body
-/// ducks under that edge as its stair goes on down under it, crawling on into a crawl space;
-/// coming up, it steps off a ladder's 45° pitch onto the deck at its head, or onto a bulkhead's
-/// top flush with that deck.
+/// Past a hatch's far edge the deck is too low to stand under: going down, a body ducks under it
+/// as its stair goes on into a crawl space; coming up, it steps off a ladder's 45° pitch onto the
+/// deck at its head, or onto a bulkhead's top flush with that deck.
 #[test]
 fn a_body_walks_down_every_stair_into_her_old_voids_and_back_up() {
     let layout = Arc::new(deck::layout("steamer"));

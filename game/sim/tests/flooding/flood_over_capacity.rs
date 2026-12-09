@@ -1,9 +1,5 @@
-//! FloodOverCapacityTests (from the Godot tests/unit/core/test_flood_over_capacity.gd). No
-//! cell keeps water its box cannot hold while the cell over it has room: past its capacity a
-//! cell holds only the thin surface's few m³, however its held cells' solve together ends.
-//! Where that solve does not close, a pocket of squeezed air one small pipe away must not leave
-//! the rest of the group holding each other at one level, the water each should have passed on
-//! stuck in its box.
+//! No cell keeps water its box cannot hold while the cell over it has room, however its held
+//! group's solve ends; a squeezed pocket one pipe away must not hold the rest of the group level.
 
 use std::sync::Arc;
 

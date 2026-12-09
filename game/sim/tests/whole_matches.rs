@@ -1,7 +1,5 @@
-//! The three whole-match goldens: matches of bots on sinking ships, once held to the C#'s
-//! transcripts and digests (DeterminismTests.GoldenForEveryPlatform, BattleRoyaleDigestsTests,
-//! SurvivalTranscriptTests). What the bots decide is ours now (ADR 0059): they are held to
-//! `tests/ours/`, and `REWRITE_OURS=1` writes them anew.
+//! The three whole-match goldens: bots' matches on sinking ships, held to `tests/ours/` (ADR
+//! 0059; begun as the C#'s transcripts and digests); `REWRITE_OURS=1` writes them anew.
 
 mod common;
 

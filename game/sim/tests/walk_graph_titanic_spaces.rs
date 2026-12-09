@@ -1,13 +1,6 @@
-//! WalkGraphTitanicSpacesTests, from the Godot tests/unit/ai/test_walk_graph_titanic_spaces.gd: the
-//! Titanic's old voids and empty spaces made places (#148): from every space fitted into them the
-//! bots' walk graph finds a way up to her forward well deck; a body crawls up out of No. 3 hold's
-//! double bottom and the turbine room's through a manhole, walks up the firemen's passage's stair
-//! into No. 2 hold and along the working passage on E deck aft through a bulkhead's door; once a
-//! space's floor is under, no route goes down into it.
-//!
-//! And DoorwayWaysTests, from test_doorway_ways.gd: every way the walk graph keeps through a
-//! doorway beside a stair, on the Titanic and her two sisters, is one a body walks in the sim
-//! (#561, #575).
+//! WalkGraphTitanicSpacesTests (Godot test_walk_graph_titanic_spaces.gd): from every space in
+//! the Titanic's old voids the walk graph finds a way up and a body walks it. DoorwayWaysTests:
+//! every way kept through a doorway beside a stair is one a body walks, on her and her sisters.
 
 mod common;
 
@@ -302,10 +295,8 @@ fn a_body_walks_aft_along_the_working_passage_through_a_bulkheads_door() {
     assert_eq!(*passed.last().unwrap(), goal, "through the bulkhead's door");
 }
 
-/// A body standing still in the depth of a door through a bulkhead — floor in no room, between the
-/// rooms either side, each stopping at its own wall: bulkhead D's and C's on F deck (wtd_f_d,
-/// wtd_f_c) — stands in the room nearer it, and walks on through the door into the other, either
-/// way.
+/// A body standing still in the depth of a bulkhead's door (wtd_f_d, wtd_f_c), floor in no room,
+/// stands in the room nearer it and walks on through into the other, either way.
 #[test]
 fn a_body_standing_in_a_bulkhead_doors_depth_walks_on_through_it() {
     let layout = small();
