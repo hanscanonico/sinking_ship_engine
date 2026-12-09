@@ -22,23 +22,27 @@ fn watching() -> bool {
     WATCHING.try_with(|w| w.get()).unwrap_or(false)
 }
 
+// SAFETY: every call is passed on to the system allocator as it came; counting never allocates.
 unsafe impl GlobalAlloc for Counting {
     unsafe fn alloc(&self, layout: Layout) -> *mut u8 {
         if watching() {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
         }
+        // SAFETY: the caller's layout, passed on unchanged.
         unsafe { System.alloc(layout) }
     }
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {
         if watching() {
             FREES.fetch_add(1, Ordering::Relaxed);
         }
+        // SAFETY: the caller's pointer and layout, passed on unchanged.
         unsafe { System.dealloc(ptr, layout) }
     }
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
         if watching() {
             ALLOCS.fetch_add(1, Ordering::Relaxed);
         }
+        // SAFETY: the caller's pointer, layout and size, passed on unchanged.
         unsafe { System.realloc(ptr, layout, new_size) }
     }
 }

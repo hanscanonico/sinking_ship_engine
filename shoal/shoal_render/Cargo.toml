@@ -25,3 +25,6 @@ naga.workspace = true
 image.workspace = true
 # The noop backend: tests/noop_frame.rs checks the layouts without a GPU.
 wgpu = { workspace = true, features = ["noop"] }
+
+[lints]
+workspace = true

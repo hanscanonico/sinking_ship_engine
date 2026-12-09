@@ -8,3 +8,6 @@ description = "Meshes as plain data: the vertex layouts, CPU meshes and glTF mat
 [dependencies]
 glam.workspace = true
 bytemuck.workspace = true
+
+[lints]
+workspace = true

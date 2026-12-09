@@ -14,3 +14,6 @@ serde_json.workspace = true
 # CuePlanner's cues (both engine-free).
 sim = { path = "../sim" }
 drawing = { path = "../drawing" }
+
+[lints]
+workspace = true

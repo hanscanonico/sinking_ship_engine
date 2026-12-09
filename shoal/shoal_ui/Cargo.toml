@@ -18,3 +18,6 @@ shoal_render = { path = "../shoal_render" }
 image.workspace = true
 # Validates the WGSL on the CPU (the version wgpu 31 uses).
 naga.workspace = true
+
+[lints]
+workspace = true

@@ -6,3 +6,6 @@ license.workspace = true
 description = "Where a game's files are: beside its executable when shipped, else in the source tree it was built from."
 
 [dependencies]
+
+[lints]
+workspace = true

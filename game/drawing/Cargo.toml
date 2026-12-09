@@ -15,3 +15,6 @@ bots = { path = "../bots" }
 serde_json.workspace = true
 # The iceberg tests read the bergs out of assets/models/icebergs.glb.
 gltf.workspace = true
+
+[lints]
+workspace = true

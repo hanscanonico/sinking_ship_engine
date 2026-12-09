@@ -7,3 +7,6 @@ description = "Deterministic 30 Hz match simulation ported from the Godot game's
 
 [dependencies]
 indexmap.workspace = true
+
+[lints]
+workspace = true

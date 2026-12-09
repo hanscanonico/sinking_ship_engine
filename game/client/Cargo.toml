@@ -40,3 +40,6 @@ log = { workspace = true, features = ["std"] }
 # The noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).
 wgpu = { workspace = true, features = ["noop"] }
 pollster.workspace = true
+
+[lints]
+workspace = true

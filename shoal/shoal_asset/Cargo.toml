@@ -34,3 +34,6 @@ required-features = ["gpu"]
 [[example]]
 name = "figures"
 required-features = ["gpu"]
+
+[lints]
+workspace = true

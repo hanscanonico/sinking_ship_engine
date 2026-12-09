@@ -6,3 +6,6 @@ license.workspace = true
 description = "Work-stealing job system: fork-join over all cores with deterministic result ordering."
 
 [dependencies]
+
+[lints]
+workspace = true

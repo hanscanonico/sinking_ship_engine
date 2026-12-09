@@ -10,3 +10,6 @@ sim = { path = "../sim" }
 shoal_jobs = { path = "../../shoal/shoal_jobs" }
 # Her data beside a shipped executable, else this checkout's (`data_root`).
 shoal_paths = { path = "../../shoal/shoal_paths" }
+
+[lints]
+workspace = true
