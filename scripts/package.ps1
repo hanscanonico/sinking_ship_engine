@@ -1,8 +1,8 @@
 <#
 .SYNOPSIS
   Builds the game (the `dist` profile: release without line tables) and packs a Windows zip:
-  the executable, the files it reads at run time, its baked asset cache, the licence, the
-  README and a note on running it.
+  the executable, the files it reads at run time, its baked asset cache, the licences (its
+  own, the Rust crates' and DXC's), the README and a note on running it.
 
 .DESCRIPTION
   The game finds its files beside its executable when an `assets` folder is there
@@ -13,7 +13,12 @@
       assets/        models, textures, figures, audio, fonts, SOURCES.md (the credits)
       data/          ships, rules, bots, locale...
       asset-cache/   the baked cache (ADR 0003), made here with `last_one_dry --bake`
-      LICENSE, README.md, RUN.txt
+      licenses/dxc/  the DXC shader compiler's licences
+      LICENSE, THIRD-PARTY-NOTICES.txt, README.md, RUN.txt
+
+  THIRD-PARTY-NOTICES.txt is the licence and copyright notice of every Rust crate in the
+  build, written by cargo-about (about.toml, about.hbs): it needs `cargo about` installed
+  (`cargo install --locked cargo-about`, or the binary from its GitHub releases).
 
   The cache names its sources by their path from the cache, so it holds wherever the zip is
   unpacked and the game starts without baking. Without it (deleted, or -NoCache) the game
@@ -43,6 +48,9 @@ function Get-Size([string]$path) {
     return '{0:N0} MiB' -f ($bytes / 1MB)
 }
 
+& $cargo about --version *> $null
+if ($LASTEXITCODE -ne 0) { throw 'cargo-about is missing: cargo install --locked cargo-about (the crates'' notices ship in the zip)' }
+
 $version = (Select-String -Path game/client/Cargo.toml -Pattern '^version = "(.+)"').Matches[0].Groups[1].Value
 $name = "LastOneDry-$version-windows-x64"
 Write-Host "== $name"
@@ -62,6 +70,9 @@ Copy-Item $exe $game
 Copy-Item -Recurse assets (Join-Path $game 'assets')
 Copy-Item -Recurse data (Join-Path $game 'data')
 Copy-Item LICENSE, README.md $game
+Write-Host '== the crates'' licences (cargo-about)'
+& $cargo about generate --workspace --fail -o (Join-Path $game 'THIRD-PARTY-NOTICES.txt') about.hbs
+if ($LASTEXITCODE -ne 0) { throw 'cargo-about could not write the notices' }
 # The DX12 shader compiler (ADR 0053): without it the game falls back to FXC, ~50 s at start.
 Copy-Item vendor/dxc/dxcompiler.dll $game
 $dxcLicenses = New-Item -ItemType Directory -Force (Join-Path $game 'licenses/dxc')
@@ -86,7 +97,9 @@ Keep the folders beside the executable: it reads assets/ and data/ from there, a
 textures and models from asset-cache/ (rebuilt there on start if it is missing or stale).
 Settings are kept in %APPDATA%\LastOneDry.
 
-Code: MIT (LICENSE). Art: CC0, credited in assets/SOURCES.md.
+Code: MIT (LICENSE); the Rust crates it is built from: THIRD-PARTY-NOTICES.txt; the DXC
+shader compiler: licenses/dxc. Art: CC0, the fonts under the SIL Open Font License 1.1
+(assets/fonts/OFL*.txt); all credited in assets/SOURCES.md.
 Source: https://github.com/hanscanonico/sinking_ship_engine
 "@ | Set-Content -Path (Join-Path $game 'RUN.txt') -Encoding utf8
 
