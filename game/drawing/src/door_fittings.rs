@@ -899,7 +899,7 @@ mod tests {
         let (hinge, _) = leaf();
         let listed = |toward_room: f32| {
             let turn = glam::Quat::from_rotation_x(toward_room.to_radians());
-            turn.inverse() * GVec3::NEG_Y * crate::flotsam::GRAVITY
+            turn.inverse() * GVec3::NEG_Y * crate::maths::GRAVITY
         };
         assert!(listed(6.0).z > 0.0, "downhill toward the room");
         let mut swing = Swing::default();

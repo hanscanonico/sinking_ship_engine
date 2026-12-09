@@ -46,7 +46,7 @@
 use crate::axes;
 use crate::fx_cue::{FxCue, Kind};
 use crate::gash_planner;
-use crate::maths::{lerp, linear, Draws};
+use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
     Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet, Space,
 };
@@ -166,8 +166,6 @@ pub const MIST_OPACITY: f32 = 0.14;
 pub const HUSHED: f32 = 8.0;
 pub const HUSH_EASE: f32 = 2.0;
 pub const SPECK: f32 = 0.3;
-
-pub const GRAVITY: f32 = 9.8;
 
 /// The plunge's spray raining before a first-person eye (the Godot game's FxAroundEye.rain):
 /// thin streaks blown out of a box RAIN_AHEAD before the eye, RAIN_OVER over it and

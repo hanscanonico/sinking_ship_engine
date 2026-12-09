@@ -11,7 +11,7 @@
 //! shoves no harder than MOST_SHOVE and MOST_SPIN_RATE; ticks further apart than LONGEST_GAP,
 //! or one back from the last, start it again. Presentation only, from the poses as drawn.
 
-use crate::flotsam::GRAVITY;
+use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
 /// The most of her own acceleration a thing aboard is shoved by, m/s², and the most her turn

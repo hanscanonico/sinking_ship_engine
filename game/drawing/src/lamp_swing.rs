@@ -21,7 +21,7 @@
 //! under what is felt where it hangs; `ShipLamps::swing` keeps Unity's one pendulum for her
 //! whole ship.
 
-use crate::flotsam::GRAVITY;
+use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
 /// How hard the hang pulls back toward plumb, and how fast a swing dies, per second.

@@ -274,7 +274,7 @@ impl Clock {
 mod tests {
     use super::*;
 
-    const G: f32 = crate::flotsam::GRAVITY;
+    const G: f32 = crate::maths::GRAVITY;
 
     /// A leaf a metre wide on an upright axis, its far edge out along +x, free to turn
     /// a quarter turn either way.

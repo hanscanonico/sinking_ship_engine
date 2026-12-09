@@ -32,8 +32,8 @@
 use crate::axes;
 use crate::figure_move::FigureMove;
 use crate::figure_moves;
-use crate::gash_fx::{System, GRAVITY};
-use crate::maths::{lerp, linear, Draws};
+use crate::gash_fx::System;
+use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
     Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet,
 };

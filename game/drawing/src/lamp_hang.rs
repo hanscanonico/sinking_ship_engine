@@ -236,8 +236,8 @@ impl Pendant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flotsam::GRAVITY;
     use crate::lamp_places::Hung;
+    use crate::maths::GRAVITY;
     use crate::ship_lamps::RoomBox;
     use sim::rect2::Rect2;
     use sim::vec2::Vec2;

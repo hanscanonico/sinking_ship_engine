@@ -36,13 +36,12 @@
 //! `pieces()` entry that is out at its `at` turned by `turn`. `clear` on a replay seek.
 
 use crate::fx_cue::Piece;
-use crate::maths::Draws;
+use crate::maths::{Draws, GRAVITY};
 use crate::mesh_builder::MeshBuilder;
 use crate::swell::{Swell, MAX_WAVES};
 use glam::{Quat, Vec2, Vec3};
 
 pub const CAP: usize = 18;
-pub const GRAVITY: f32 = 9.8;
 /// Seconds a piece is in the air, at least and at most.
 pub const FLIGHT_LEAST: f32 = 0.45;
 pub const FLIGHT_MOST: f32 = 1.6;

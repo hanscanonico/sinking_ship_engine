@@ -35,8 +35,8 @@
 
 use crate::axes;
 use crate::eye::EYE_HEIGHT;
-use crate::flotsam::GRAVITY;
 use crate::maths::Draws;
+use crate::maths::GRAVITY;
 use crate::mesh_builder::MeshBuilder;
 use glam::{EulerRot, Quat};
 use sim::rect2::Rect2;
