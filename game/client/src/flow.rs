@@ -49,6 +49,10 @@ use crate::match_loop::{Ending, Recording};
 /// The folder the replays are kept in, in the settings folder.
 pub const REPLAYS_FOLDER: &str = "replays";
 
+/// Seconds a ship picked on the menu stands picked before she is dressed behind it: stepping
+/// through the fleet dresses only the ship stopped on, not each one stepped over.
+pub const SHIP_SETTLES: f64 = 0.25;
+
 /// How far the player's clock stands from UTC, in seconds (a replay's name and its row are
 /// in the player's own time): the system's time zone on Windows, with its daylight saving
 /// when in force; UTC elsewhere.
@@ -282,6 +286,8 @@ pub struct Flow {
     seeds: u64,
     /// The time of the frame, in seconds: the results' press guard is read against it.
     now: f64,
+    /// When the ship picked last on the menu is to be shown behind it ([`SHIP_SETTLES`]).
+    ship_due: Option<f64>,
     /// The replays kept beside the settings, and how many of the newest.
     store: ReplayStore,
     keep_newest: i32,
@@ -357,6 +363,7 @@ impl Flow {
             results: None,
             seeds: setup.seed | 1,
             now: 0.0,
+            ship_due: None,
         })
     }
 
@@ -518,6 +525,13 @@ impl Flow {
     pub fn update(&mut self, now: f64, ending: Option<&Ending>) -> Vec<Effect> {
         self.now = now;
         let mut effects = Vec::new();
+        if self.ship_due.is_some_and(|due| now >= due) {
+            self.ship_due = None;
+            // Behind the menu only: a match made since has her ship already.
+            if self.config.is_none() {
+                effects.extend(self.menu_ship());
+            }
+        }
         let Some(ending) = ending else {
             return effects;
         };
@@ -592,12 +606,12 @@ impl Flow {
         match (self.state, press) {
             (State::Menu, Press::Menu(input)) => {
                 let ship = self.menu.ship;
-                let mut effects = match self.menu.input(&self.rules, input) {
+                let effects = match self.menu.input(&self.rules, input) {
                     Some(action) => self.menu_action(action),
                     None => Vec::new(),
                 };
                 if self.menu.ship != ship && self.state == State::Menu {
-                    effects.extend(self.menu_ship());
+                    self.ship_due = Some(self.now + SHIP_SETTLES);
                 }
                 effects
             }
@@ -1367,6 +1381,27 @@ mod tests {
     }
 
     #[test]
+    fn a_ship_played_before_she_settles_is_never_shown_behind_the_match() {
+        let folder = temp_folder("settle");
+        let mut flow = flow(&folder);
+        let tug = ship_named(&flow, "tug");
+        let trawler = ship_named(&flow, "trawler");
+        let picked = if flow.menu().ship == tug {
+            trawler
+        } else {
+            tug
+        };
+        flow.press(Press::Menu(MenuInput::Ship(picked)));
+        let (config, _) = started(&flow.press(Press::Menu(MenuInput::Play)));
+        assert_eq!(
+            config.ship.resource_name,
+            flow.menu().picked_layout().unwrap().resource_name
+        );
+        assert!(shown(&flow.update(SHIP_SETTLES * 2.0, None)).is_none());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    #[test]
     fn the_menu_shows_the_ship_it_offers() {
         let folder = temp_folder("show");
         let mut flow = flow(&folder);
@@ -1380,14 +1415,26 @@ mod tests {
         } else {
             ship_named(&flow, "tug")
         };
+        // Stepped over on the way (picked, then another picked before she settles): never
+        // shown; the one stopped on shown once she has stood SHIP_SETTLES.
+        let passed = ship_named(&flow, "barque");
+        assert!(shown(&flow.press(Press::Menu(MenuInput::Ship(passed)))).is_none());
+        assert!(shown(&flow.update(0.1, None)).is_none());
         let effects = flow.press(Press::Menu(MenuInput::Ship(other)));
-        let picked = shown(&effects).expect("a ship change shows her");
+        assert!(
+            shown(&effects).is_none(),
+            "not yet: she may be stepped over"
+        );
+        assert!(shown(&flow.update(0.1 + SHIP_SETTLES * 0.5, None)).is_none());
+        let picked = shown(&flow.update(0.1 + SHIP_SETTLES, None)).expect("she settled");
         assert_eq!(picked.ship.resource_name, offered(&flow));
         assert_ne!(picked.ship.resource_name, start.ship.resource_name);
         assert_eq!(picked.seats, flow.menu().picked(false).seats);
+        assert!(shown(&flow.update(1.0, None)).is_none(), "shown once");
 
         // The same ship again, or her seats, or the menu's other fields: nothing to redraw.
         assert!(shown(&flow.press(Press::Menu(MenuInput::Ship(other)))).is_none());
+        assert!(shown(&flow.update(2.0, None)).is_none());
         assert!(shown(&flow.press(Press::Menu(MenuInput::Seats(0)))).is_none());
         assert!(shown(&flow.press(Press::Menu(MenuInput::Fast(true)))).is_none());
 

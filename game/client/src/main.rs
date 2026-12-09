@@ -82,6 +82,40 @@ pub fn asset_path(rel: &str) -> std::path::PathBuf {
     )
 }
 
+/// A ship's drawing as `Play::dress` builds it, put aside while another is dressed (the
+/// menu's ships picked back and forth): her name, and what `Play` holds of her.
+#[derive(Default)]
+struct Dressing {
+    ship: String,
+    body: Vec<DrawItem>,
+    fittings: Option<far::FarFittings>,
+    railings: Option<railings::Railings>,
+    swinging: Option<swinging::Swinging>,
+    lamps: Option<lamps::Lamps>,
+    daylight: Option<daylight::Daylight>,
+    lit_panes: Option<lit_panes::LitPanesView>,
+    deck_lamps: Option<deck_lamps::DeckLamps>,
+    glow_line: Option<night::GlowLine>,
+    paints: Option<Vec<shoal_render::MaterialHandle>>,
+    ports_lit: f32,
+    lit_with_her_ports: Vec<(shoal_render::MaterialHandle, Vec3)>,
+    ship_added: Option<shoal_render::Added>,
+    dry: dry::DryHull,
+    afloat: afloat::HullPlan,
+}
+
+impl Dressing {
+    /// What she holds on the GPU given back.
+    fn free(self, r: &mut Renderer) {
+        if let Some(added) = &self.ship_added {
+            r.free_added(added);
+        }
+        if let Some(railings) = self.railings {
+            railings.free(r);
+        }
+    }
+}
+
 struct Play {
     config: Arc<MatchConfig>,
     pool: Arc<JobPool>,
@@ -171,8 +205,11 @@ struct Play {
     /// Her houses' panes, blinds and deck lamps' materials, with their glow lit
     /// (`KitGpu::lit_with_her_ports`, ADR 0043): written as her ports are.
     lit_with_her_ports: Vec<(shoal_render::MaterialHandle, Vec3)>,
-    /// What the GPU was given for the ship dressed (her body and fittings), freed for the next.
+    /// What the GPU was given for the ship dressed (her body and fittings), freed with her.
     ship_added: Option<shoal_render::Added>,
+    /// The ship dressed before her, put aside on the GPU while the menu shows another: picked
+    /// back, she is a swap rather than a build. Freed once a match is made.
+    spare: Option<Dressing>,
     /// Her hull as the boxes the sea is held off in.
     dry: dry::DryHull,
     /// The faint light the eye lends a room whose lamps have failed.
@@ -1023,7 +1060,8 @@ impl Play {
     }
 
     /// Her drawing for the config, made anew only for another ship or another number of
-    /// seats. What the last ship took on the GPU stays there: the renderer frees nothing yet.
+    /// seats. The ship dressed before is put aside (`Play::spare`), and taken back rather than
+    /// built again when she is wanted next; the one aside before her is freed.
     fn dress(&mut self, r: &mut Renderer) {
         let wanted = (self.config.ship.resource_name.clone(), self.config.seats);
         let was = self.dressed.replace(wanted.clone());
@@ -1038,25 +1076,96 @@ impl Play {
             return;
         }
         let made = std::time::Instant::now();
-        let uploaded = self.uploaded.get_or_insert_with(|| {
+        if self.uploaded.is_none() {
             let textures = paints::PaintTextures::load()
                 .unwrap_or_else(|e| panic!("her paints' textures: {e}"));
-            paints::upload(r, &textures)
-        });
+            self.uploaded = Some(paints::upload(r, &textures));
+        }
         if self.spray.is_none() {
             self.spray =
                 Some(spray::Spray::new(r).unwrap_or_else(|why| panic!("the spray: {why}")));
         }
+        let mut taken_back = false;
         if ship_too {
-            // The last ship's body, fittings and their materials and textures freed: what was
-            // added while she was dressed, her paints' materials with them (their textures were
-            // uploaded before, and are kept).
-            if let Some(last) = self.ship_added.take() {
-                r.free_added(&last);
+            // The last ship's drawing put aside, and the one aside before it freed unless she
+            // is the ship wanted: then hers is taken back as it was, nothing built.
+            let mut aside = Dressing {
+                ship: was.map(|was| was.0).unwrap_or_default(),
+                ..Dressing::default()
+            };
+            self.swap_dressing(&mut aside);
+            let kept = aside.ship_added.is_some().then_some(aside);
+            match std::mem::replace(&mut self.spare, kept) {
+                Some(mut back) if back.ship == wanted.0 => {
+                    self.swap_dressing(&mut back);
+                    taken_back = true;
+                }
+                spare => {
+                    if let Some(spare) = spare {
+                        spare.free(r);
+                    }
+                    self.dress_anew(r);
+                }
             }
-            if let Some(last) = self.railings.take() {
-                last.free(r);
-            }
+        }
+        self.fresh_sinking(r);
+        if seats_too {
+            let seats = self.config.seats as usize;
+            self.figures = Some(view::Figures::new(r, seats));
+            self.people = Some(people::People::new(r, seats, (*self.config.rules).clone()));
+        }
+        println!(
+            "dressed {} for {} seats (her {}, the seats {}) in {:?}",
+            wanted.0,
+            wanted.1,
+            match (ship_too, taken_back) {
+                (false, _) => "kept",
+                (true, true) => "taken back",
+                (true, false) => "anew",
+            },
+            if seats_too { "anew" } else { "kept" },
+            made.elapsed()
+        );
+        self.camera = outside_camera(&self.config.ship);
+    }
+
+    /// Swaps the ship dressed's drawing with one put aside (`Dressing`): all of it but her
+    /// name, which the caller keeps.
+    fn swap_dressing(&mut self, d: &mut Dressing) {
+        use std::mem::swap;
+        swap(&mut self.body, &mut d.body);
+        swap(&mut self.fittings, &mut d.fittings);
+        swap(&mut self.railings, &mut d.railings);
+        swap(&mut self.swinging, &mut d.swinging);
+        swap(&mut self.lamps, &mut d.lamps);
+        swap(&mut self.daylight, &mut d.daylight);
+        swap(&mut self.lit_panes, &mut d.lit_panes);
+        swap(&mut self.deck_lamps, &mut d.deck_lamps);
+        swap(&mut self.glow_line, &mut d.glow_line);
+        swap(&mut self.paints, &mut d.paints);
+        swap(&mut self.ports_lit, &mut d.ports_lit);
+        swap(&mut self.lit_with_her_ports, &mut d.lit_with_her_ports);
+        swap(&mut self.ship_added, &mut d.ship_added);
+        swap(&mut self.dry, &mut d.dry);
+        swap(&mut self.afloat, &mut d.afloat);
+    }
+
+    /// The ship put aside freed (when a match is made: only the menu goes back and forth).
+    fn free_spare(&mut self, r: &mut Renderer) {
+        if let Some(spare) = self.spare.take() {
+            spare.free(r);
+        }
+    }
+
+    /// Her drawing built for the config's ship, over none (`dress`).
+    fn dress_anew(&mut self, r: &mut Renderer) {
+        let Some(uploaded) = &self.uploaded else {
+            return;
+        };
+        {
+            // What is added from here is hers, freed with her (`Dressing::free`): her body,
+            // fittings and their materials and textures, her paints' materials with them (their
+            // textures were uploaded before, and are kept).
             r.record_added();
             let livery = drawing::livery::ShipLivery::of(&self.config.ship);
             let paints = paints::ship_materials(r, uploaded, Some(&livery));
@@ -1095,21 +1204,6 @@ impl Play {
             println!("{} railing spans", railings.count());
             self.railings = Some(railings);
         }
-        self.fresh_sinking(r);
-        if seats_too {
-            let seats = self.config.seats as usize;
-            self.figures = Some(view::Figures::new(r, seats));
-            self.people = Some(people::People::new(r, seats, (*self.config.rules).clone()));
-        }
-        println!(
-            "dressed {} for {} seats (her {}, the seats {}) in {:?}",
-            wanted.0,
-            wanted.1,
-            if ship_too { "anew" } else { "kept" },
-            if seats_too { "anew" } else { "kept" },
-            made.elapsed()
-        );
-        self.camera = outside_camera(&self.config.ship);
     }
 
     /// Does what the flow asks of the window.
@@ -1125,6 +1219,7 @@ impl Play {
                 } => {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
+                    self.free_spare(ctx.renderer);
                     let mut audio = audio::MatchAudio::new(&config, local_seat.max(0));
                     if let Some(flow) = &self.flow {
                         audio.set_volumes(flow.settings());
@@ -1142,6 +1237,7 @@ impl Play {
                 Effect::WatchReplay { config, replay } => {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
+                    self.free_spare(ctx.renderer);
                     let mut audio = audio::MatchAudio::new(&config, 0);
                     if let Some(flow) = &self.flow {
                         audio.set_volumes(flow.settings());
@@ -1482,6 +1578,7 @@ fn main() {
         ports_lit: -1.0,
         lit_with_her_ports: Vec::new(),
         ship_added: None,
+        spare: None,
         dry: dry::DryHull::default(),
         eye_fill: drawing::eye_fill::EyeFill::default(),
         afloat: afloat::HullPlan::default(),
