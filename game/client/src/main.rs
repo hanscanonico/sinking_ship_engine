@@ -34,6 +34,8 @@ mod hud;
 mod kit;
 mod lamps;
 mod lit_panes;
+#[cfg(test)]
+mod lod_counts;
 mod match_loop;
 mod menu_view;
 mod menus;
@@ -43,6 +45,7 @@ mod paints;
 mod people;
 mod playtest;
 mod prop_models;
+mod railings;
 mod results;
 mod sinking;
 mod spray;
@@ -64,6 +67,10 @@ use std::sync::Arc;
 
 /// When the process started (`main`'s first line): the cold load is timed from it.
 static STARTED: std::sync::OnceLock<std::time::Instant> = std::sync::OnceLock::new();
+
+/// The eye fill's light's id: apart from her lamps' (`2 * lamp`), her deck lamps' (from
+/// `1 << 36`) and a pocket's (`1 << 42`).
+const EYE_FILL_LIGHT_ID: u64 = 1 << 44;
 
 /// `assets/<rel>`: beside a shipped game's executable, else this checkout's (`shoal_paths`).
 pub fn asset_path(rel: &str) -> std::path::PathBuf {
@@ -87,6 +94,8 @@ struct Play {
     /// Her fittings from the model kit, each in her own space at its place.
     /// Her fittings, what stands in her rooms left undrawn far from the eye.
     fittings: Option<far::FarFittings>,
+    /// Her railings, as the match has broken them and her sinking failed them.
+    railings: Option<railings::Railings>,
     /// Her fittings that swing on hinges as she moves: her doors' leaves.
     swinging: Option<swinging::Swinging>,
     figures: Option<view::Figures>,
@@ -137,6 +146,11 @@ struct Play {
     fps: f32,
     /// Straight into a match of the config given, past the menu (`--play`).
     play_now: bool,
+    /// Straight into a replay, past the menu: the file's bytes (`--replay FILE`).
+    replay_file: Option<Vec<u8>>,
+    /// The replay stepped at once to this tick, in this seat's eyes (`--at MM:SS[.s]`,
+    /// `--seat N`), and whether it stands still there (paused where `--at` is given).
+    replay_at: Option<(i32, i32, bool)>,
     /// A run timed or grabbed (`--frames`, `--grab`): kept in a window, its frames neither
     /// waiting on the screen nor capped, whatever the settings say.
     scripted: bool,
@@ -161,6 +175,8 @@ struct Play {
     ship_added: Option<shoal_render::Added>,
     /// Her hull as the boxes the sea is held off in.
     dry: dry::DryHull,
+    /// The faint light the eye lends a room whose lamps have failed.
+    eye_fill: drawing::eye_fill::EyeFill,
     /// Her hull's plan at the waterline, as the sea meets it (ADR 0048).
     afloat: afloat::HullPlan,
     /// Frames shown since the start.
@@ -329,6 +345,18 @@ impl Play {
                 _ => fittings.drawn(ship, |_| ship, self.camera.position, &mut items, pool),
             }
         }
+        if let Some(railings) = &self.railings {
+            match (&self.sinking, &self.game) {
+                (Some(view), Some(game)) => {
+                    let alpha = self.alpha;
+                    railings.drawn(
+                        |x| view.matrix_along(&game.then, &game.now, alpha, x),
+                        &mut items,
+                    );
+                }
+                _ => railings.drawn(|_| ship, &mut items),
+            }
+        }
         if self.lit_shown {
             self.lit_and_lamps(ship, &mut items);
         }
@@ -429,6 +457,43 @@ impl Play {
             lights.extend(deck.lights(piece, &self.camera, self.mains));
         }
         lights
+    }
+
+    /// The faint light the eye lends a room whose lamps have failed (`drawing::eye_fill`, the
+    /// Godot game's EyeFill), stepped `seconds` toward what the power of the eye's cell asks: a
+    /// point at the eye lighting her inside, no shadow; none with no match shown or while out.
+    /// Without it a room under her waterline goes black once her generator drowns.
+    fn eye_fill(&mut self, seconds: f32) -> Option<shoal_render::LocalLight> {
+        use sim::sinking::ship_power::Power;
+        let Some(game) = &self.game else {
+            self.eye_fill = drawing::eye_fill::EyeFill::default();
+            return None;
+        };
+        let ship = self.ship_matrix();
+        let eye = self.camera.position;
+        let along = ship.inverse().transform_point3(eye).x;
+        let piece = match &self.sinking {
+            Some(view) => view.matrix_along(&game.then, &game.now, self.alpha, along),
+            None => ship,
+        };
+        let local = piece.inverse().transform_point3(eye);
+        let at = sim::Vec3::new(local.x as f64, local.y as f64, local.z as f64);
+        let pose = &game.now.pose;
+        let lit = Power::from_i32(pose.lit_at(at)).unwrap_or(Power::Main);
+        let under = pose.water_height(at) > at.y;
+        self.eye_fill.show(lit, seconds, under);
+        self.eye_fill.on().then(|| shoal_render::LocalLight {
+            id: EYE_FILL_LIGHT_ID,
+            kind: shoal_render::LightKind::Point,
+            position: eye,
+            direction: Vec3::NEG_Y,
+            color: drawing::eye_fill::COLOUR,
+            intensity: shoal_render::lumens_to_candela(self.eye_fill.lumens()),
+            range: drawing::eye_fill::RANGE,
+            radius: 0.5,
+            shadow: None,
+            layers: shoal_render::LAYER_INSIDE,
+        })
     }
 
     /// Her rooms lit through their openings this frame (ADR 0045), each on the piece of her it
@@ -606,8 +671,14 @@ impl Game for Play {
             seed,
         })
         .unwrap_or_else(|e| panic!("the flow: {e}"));
-        // Straight into the match, or the menu over the ship it offers.
-        let start = if self.play_now {
+        // Straight into a replay or the match, or the menu over the ship it offers.
+        let start = if let Some(bytes) = self.replay_file.take() {
+            flow.watch_file(&bytes, self.replay_at.is_some_and(|(_, _, paused)| paused))
+                .unwrap_or_else(|why| {
+                    eprintln!("--replay: {why}");
+                    std::process::exit(2)
+                })
+        } else if self.play_now {
             flow.play_config(Arc::clone(&self.config))
         } else {
             flow.menu_ship()
@@ -629,11 +700,21 @@ impl Game for Play {
         if let Some(made) = self.making.as_ref().and_then(|task| task.take()) {
             self.making = None;
             let result = made.map(|mut game| {
-                if let Some(audio) = &self.audio {
-                    game.hearing = Some(audio.hearing());
-                }
                 if let Some(sinking) = &self.sinking {
                     game.sinking = Some(sinking.ticker());
+                }
+                // `--replay --at`: stepped there before it is heard, so no sound is owed.
+                if let Some((tick, seat, _)) = self.replay_at.take() {
+                    let skipping = std::time::Instant::now();
+                    game.skip_to(tick, seat);
+                    println!(
+                        "replay: at tick {} in seat {seat}'s eyes, stepped in {:.1} s",
+                        game.now.tick,
+                        skipping.elapsed().as_secs_f64()
+                    );
+                }
+                if let Some(audio) = &self.audio {
+                    game.hearing = Some(audio.hearing());
                 }
                 // The HUD and the feed in the menu's language, with the player's keys.
                 if let Some(flow) = &self.flow {
@@ -757,6 +838,18 @@ impl Game for Play {
                 w as f32 / h.max(1) as f32,
             );
         }
+        if let (Some(railings), Some(paints)) = (&mut self.railings, &self.paints) {
+            // Her spans as the tick shown has them: those the match has broken by its hits,
+            // those her sinking has failed, those on decks collapsed.
+            let seen = self.game.as_ref().map(|game| {
+                let hp = match game.now.snapshot.get("railing_hp") {
+                    Some(sim::snapshot_field::SnapValue::Amounts(hp)) => hp.as_slice(),
+                    _ => &[],
+                };
+                (&*game.now.pose, hp)
+            });
+            railings.show(ctx.renderer, seen, paints);
+        }
         let pool = Arc::clone(ctx.renderer.job_pool());
         let mut items = self.scene(Some(&pool));
         let drawn_at = clock.elapsed();
@@ -776,6 +869,7 @@ impl Game for Play {
         }
         let heard_at = clock.elapsed();
         let mut lights = self.lights();
+        lights.extend(self.eye_fill(dt as f32));
         let lit_at = clock.elapsed();
         let r = &mut *ctx.renderer;
         // A cut (into or out of a match, to another seat's eyes, into or out of the free eye, or
@@ -960,6 +1054,9 @@ impl Play {
             if let Some(last) = self.ship_added.take() {
                 r.free_added(&last);
             }
+            if let Some(last) = self.railings.take() {
+                last.free(r);
+            }
             r.record_added();
             let livery = drawing::livery::ShipLivery::of(&self.config.ship);
             let paints = paints::ship_materials(r, uploaded, Some(&livery));
@@ -973,11 +1070,8 @@ impl Play {
             self.fittings = Some(far::FarFittings::of(r, fittings));
             println!("{} cells' panes glow as they are lit", panes.count());
             self.lit_panes = Some(panes);
-            let mut deck = deck_lamps::DeckLamps::new(
-                r,
-                &self.config.ship,
-                self.config.rules.railing_height,
-            );
+            let mut deck =
+                deck_lamps::DeckLamps::new(r, &self.config.ship, self.config.rules.railing_height);
             // Lit as she rests, before any match.
             deck.tick(&resting(&self.config.ship), 0.0);
             println!("{} lights on her open decks", deck.count());
@@ -990,6 +1084,16 @@ impl Play {
             println!("her hull held dry in {} boxes", self.dry.count());
             self.afloat = afloat::HullPlan::of(&self.config.ship);
             self.ship_added = Some(r.take_added());
+            // Built after what is freed with her (`ship_added`): their bins are built again
+            // as spans break, and freed by `Railings::free`.
+            let railings = railings::Railings::new(
+                r,
+                &self.config.ship,
+                self.config.rules.railing_height,
+                &paints,
+            );
+            println!("{} railing spans", railings.count());
+            self.railings = Some(railings);
         }
         self.fresh_sinking(r);
         if seats_too {
@@ -1203,7 +1307,9 @@ fn resting(layout: &ShipLayout) -> sim::ship_pose::ShipPose {
 
 /// The time of day argued on the command line, `--time=night` or `--time night`.
 fn time_argued(args: &[String]) -> Option<drawing::dusk::TimeOfDay> {
-    let at = args.iter().position(|a| a == "--time" || a.starts_with("--time="))?;
+    let at = args
+        .iter()
+        .position(|a| a == "--time" || a.starts_with("--time="))?;
     let value = match args[at].strip_prefix("--time=") {
         Some(value) => value,
         None => args.get(at + 1)?.as_str(),
@@ -1306,6 +1412,10 @@ fn main() {
             arg("--log").map_or("playtest-out/log.jsonl", |s| s.as_str()),
             arg("--quit-after").and_then(|n| n.parse().ok()),
         )
+        .map(|p| match arg("--replay") {
+            Some(_) => p.timed_from_match_shown(),
+            None => p,
+        })
         .unwrap_or_else(|why| {
             eprintln!("the playtest's script: {why}");
             std::process::exit(2)
@@ -1319,6 +1429,7 @@ fn main() {
         body: Vec::new(),
         drawn: Vec::new(),
         fittings: None,
+        railings: None,
         swinging: None,
         figures: None,
         lamps: None,
@@ -1352,6 +1463,18 @@ fn main() {
         fps: 0.0,
         play_now: args.iter().any(|a| a == "--play")
             || (playtest.is_some() && !args.iter().any(|a| a == "--menu")),
+        replay_file: arg("--replay").map(|path| {
+            std::fs::read(path).unwrap_or_else(|why| {
+                eprintln!("--replay {path}: {why}");
+                std::process::exit(2)
+            })
+        }),
+        replay_at: arg("--replay").map(|_| {
+            let seconds =
+                arg("--at").map_or(0.0, |at| sim::match_args::MatchArgs::clock_seconds(at));
+            let tick = (seconds * sim::ticks::Ticks::RATE as f64).round() as i32;
+            (tick, number("--seat", 0) as i32, arg("--at").is_some())
+        }),
         scripted: arg("--frames").is_some() || arg("--grab").is_some() || playtest.is_some(),
         dressed: None,
         uploaded: None,
@@ -1360,6 +1483,7 @@ fn main() {
         lit_with_her_ports: Vec::new(),
         ship_added: None,
         dry: dry::DryHull::default(),
+        eye_fill: drawing::eye_fill::EyeFill::default(),
         afloat: afloat::HullPlan::default(),
         sinking: None,
         spray: None,
@@ -1498,6 +1622,8 @@ fn main() {
         items.extend(drawn);
         let mut lights = play.lights();
         lights.extend(lit);
+        // A still's eye fill as it stands, faded in whole.
+        lights.extend(play.eye_fill(drawing::eye_fill::FADE));
         if let Some(fittings) = &play.fittings {
             let (cells, off) = fittings.counts();
             println!("fittings: {off} of {cells} cells of her rooms undrawn, far off");

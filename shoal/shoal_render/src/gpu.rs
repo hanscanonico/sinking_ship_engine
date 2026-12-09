@@ -43,6 +43,28 @@ pub struct GpuContext {
     pub info: GpuInfo,
 }
 
+/// The DX12 shader compiler (ADR 0053): DXC from `dxcompiler.dll`, beside the executable in a
+/// shipped game or in the checkout's `vendor/dxc/`. FXC, wgpu's fallback, takes 40 s over the
+/// PBR pipeline that DXC compiles in 1 to 2; this build (gnullvm) cannot link DXC statically.
+/// Without the file, wgpu's own search: `dxcompiler.dll` on the DLL path, else FXC.
+/// `WGPU_DX12_COMPILER=fxc` (or `dxc`) overrides it.
+fn dx12_compiler() -> wgpu::Dx12Compiler {
+    let dll = shoal_paths::find(
+        "dxcompiler.dll",
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../vendor/dxc/dxcompiler.dll"
+        ),
+    );
+    if dll.is_file() {
+        wgpu::Dx12Compiler::DynamicDxc {
+            dxc_path: dll.to_string_lossy().into_owned(),
+        }
+    } else {
+        wgpu::Dx12Compiler::Auto
+    }
+}
+
 impl GpuContext {
     /// Open the discrete GPU. With a `target`, also make a surface on it.
     pub fn new(target: Option<wgpu::SurfaceTarget<'static>>) -> Self {
@@ -51,7 +73,14 @@ impl GpuContext {
         if cfg!(windows) {
             desc.backends = wgpu::Backends::DX12;
         }
-        let instance = wgpu::Instance::new(desc.with_env());
+        desc.backend_options.dx12.shader_compiler = dx12_compiler();
+        let desc = desc.with_env();
+        let compiler = match desc.backend_options.dx12.shader_compiler {
+            wgpu::Dx12Compiler::Fxc => "FXC",
+            wgpu::Dx12Compiler::Auto => "DXC if on PATH, else FXC",
+            _ => "DXC",
+        };
+        let instance = wgpu::Instance::new(desc);
         let surface = target.map(|t| instance.create_surface(t).expect("surface"));
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             // Optimus laptops: ask for the discrete GPU, never the integrated one.
@@ -67,7 +96,10 @@ impl GpuContext {
         let ai = adapter.get_info();
         let info = GpuInfo {
             name: ai.name.clone(),
-            backend: format!("{:?}", ai.backend),
+            backend: match ai.backend {
+                wgpu::Backend::Dx12 => format!("Dx12, {compiler}"),
+                other => format!("{other:?}"),
+            },
         };
         // `SHOAL_PROFILE=gpu`: timestamp queries too (ADR 0050); not asked otherwise.
         let mut features = wanted_features(adapter.features());

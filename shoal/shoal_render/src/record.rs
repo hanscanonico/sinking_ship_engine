@@ -196,7 +196,9 @@ impl Plan {
         }
         plan.push(
             Pass::Depth,
-            costs(&prep.main, 3, true).into_iter().chain([2 + 16 * skin]),
+            costs(&prep.main, 3, true)
+                .into_iter()
+                .chain([2 + 16 * skin]),
         );
         if t.screen {
             // Some twenty fullscreen passes begun: the pyramid's mips and the parts'.
@@ -208,7 +210,10 @@ impl Plan {
         let sprites = if t.sprites { 6 * sprite_runs as u32 } else { 0 };
         let clear = t.clear;
         let tail = 20 + 22 * skin + if clear { 0 } else { sprites };
-        plan.push(Pass::Lit, costs(&prep.main, 9, true).into_iter().chain([tail]));
+        plan.push(
+            Pass::Lit,
+            costs(&prep.main, 9, true).into_iter().chain([tail]),
+        );
         if clear {
             // The copy and the pass begun, each see-through batch, then the sprites.
             plan.push(
@@ -309,10 +314,12 @@ impl<'a> Bound<'a> {
     }
 }
 
-fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::GpuMesh, b: &crate::Batch) {
+/// Batch `b` of mesh `m` drawn alone, at its level of detail (ADR 0051).
+fn draw(pass: &mut wgpu::RenderPass<'_>, m: &crate::MeshSlot, b: &crate::Batch) {
+    let (first, count) = m.range(b.lod);
     pass.draw_indexed(
-        m.first_index..m.first_index + m.index_count,
-        m.base_vertex,
+        first..first + count,
+        m.gpu.base_vertex,
         b.start..b.start + b.count,
     );
 }
@@ -415,7 +422,7 @@ impl Renderer {
                 );
                 k = end;
             } else {
-                draw(pass, m, b);
+                draw(pass, self.mesh_slot(b.mesh), b);
                 k += 1;
             }
             commands += 1;
@@ -747,7 +754,8 @@ impl Renderer {
         for b in batches {
             stats.draw_calls += 1;
             stats.instances += b.count;
-            stats.triangles += self.mesh_slot(b.mesh).triangles as u64 * b.count as u64;
+            let (_, indices) = self.mesh_slot(b.mesh).range(b.lod);
+            stats.triangles += u64::from(indices / 3) * u64::from(b.count);
         }
     }
 
@@ -908,6 +916,7 @@ mod tests {
             start: k as u32,
             count: 1,
             draw: k as u32,
+            lod: 0,
         };
         Prepared {
             main: (0..main).map(batch).collect(),

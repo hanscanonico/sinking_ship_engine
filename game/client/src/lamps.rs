@@ -125,11 +125,24 @@ impl Lamps {
     ) -> (Vec<Pendant>, Vec<(usize, LampItem)>) {
         let globe = kit.part(drawing::lamp_fittings::GLOBE);
         let chandelier = kit.part(drawing::public_fittings::CHANDELIER);
+        let caged = kit.part(drawing::lamp_fittings::CAGED);
         let cord = kit.part(lamp_hang::CORD_PART);
         let mut pendants = lamp_hang::pendants(self.lamps.lamps(), chandeliers);
+        // Her caged fittings drawn with them, still, their bulbs lit as their lamps are.
+        let hung: std::collections::HashSet<usize> =
+            pendants.iter().filter_map(|p| p.lamp).collect();
+        pendants.extend(
+            self.lamps
+                .lamps()
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| !hung.contains(index))
+                .filter_map(|(index, lamp)| lamp_hang::caged(index, lamp)),
+        );
         pendants.retain(|p| match p.fitting {
             lamp_hang::Fitting::Globe => globe.is_some(),
             lamp_hang::Fitting::Chandelier(_) => chandelier.is_some(),
+            lamp_hang::Fitting::Caged(_) => caged.is_some(),
         });
         let warm = kelvin(ship_lamps::KELVIN);
         let glows = [
@@ -142,12 +155,24 @@ impl Lamps {
             ),
             gpu.glowing(r, kit, Finish::Opal, warm * glow_nits(ship_lamps::LUMENS)),
         ];
+        // A caged fitting's bulb glows behind its well glass as a globe does.
+        let bulbs = [
+            gpu.material(Finish::Glow, false),
+            gpu.glowing(
+                r,
+                kit,
+                Finish::Glow,
+                warm * ship_lamps::EMERGENCY * glow_nits(ship_lamps::EMERGENCY_LUMENS),
+            ),
+            gpu.glowing(r, kit, Finish::Glow, warm * glow_nits(ship_lamps::LUMENS)),
+        ];
         let layers = crate::fitted::layers(true);
         let mut items = Vec::new();
         for (at, pendant) in pendants.iter().enumerate() {
             let part = match pendant.fitting {
                 lamp_hang::Fitting::Globe => globe,
                 lamp_hang::Fitting::Chandelier(_) => chandelier,
+                lamp_hang::Fitting::Caged(_) => caged,
             }
             .expect("a part the kit has");
             let place = pendant.fitting();
@@ -161,7 +186,11 @@ impl Lamps {
                 let mesh = gpu.mesh(r, kit, key);
                 let item = DrawItem::new(mesh, gpu.material(piece.finish, false), place)
                     .with_layers(layers);
-                let glows = (piece.finish == Finish::Opal).then_some(glows);
+                let glows = match piece.finish {
+                    Finish::Opal => Some(glows),
+                    Finish::Glow => Some(bulbs),
+                    _ => None,
+                };
                 items.push((at, LampItem { item, glows }));
             }
             if let (Some(cord), Some(place)) = (cord, pendant.cord()) {

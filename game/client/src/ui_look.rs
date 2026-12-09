@@ -8,8 +8,6 @@
 //! layout is anchored to the screen's edges and middle, and takes the room). Start each
 //! frame with `ctx.begin(size, ui_scale(size), input)`.
 
-#![allow(dead_code)]
-
 use shoal_ui::{
     fonts_dir, ButtonStyle, Color, FontError, FontId, Fonts, ListStyle, SliderStyle, TextStyle,
     ToggleStyle, UiContext,
@@ -270,6 +268,8 @@ impl UiLook {
     }
 
     /// A list of rows (the dropdowns' popup look).
+    // No menu has a dropdown yet.
+    #[allow(dead_code)]
     pub fn list(&self) -> ListStyle {
         ListStyle {
             row_height: 28.0,

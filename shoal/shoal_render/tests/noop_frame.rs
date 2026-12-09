@@ -260,11 +260,7 @@ fn pooled_meshes_are_drawn_rewritten_and_freed() {
     let b = r.add_mesh(&cube);
     let empty = r.add_mesh(&MeshData::default());
     let item = |m: MeshHandle, material, x: f32| {
-        DrawItem::new(
-            m,
-            material,
-            Mat4::from_translation(Vec3::new(x, 1.0, -6.0)),
-        )
+        DrawItem::new(m, material, Mat4::from_translation(Vec3::new(x, 1.0, -6.0)))
     };
     let cam = Camera {
         position: Vec3::new(0.0, 2.0, 0.0),
@@ -309,6 +305,75 @@ fn pooled_meshes_are_drawn_rewritten_and_freed() {
     draw(&mut r, &[item(d, paint, 0.0)]);
 }
 
+/// Levels of detail (ADR 0051): far items are drawn coarser by the camera and the cascades, the
+/// same either as multi-draws or one by one; with the choice off every pass draws LOD0, and the
+/// camera exactly what it drew without levels at all.
+#[test]
+fn far_items_are_drawn_at_coarser_levels() {
+    let ball = MeshData::sphere(0.5, 32, 64);
+    let cam = Camera {
+        position: Vec3::new(0.0, 2.0, 0.0),
+        ..Default::default()
+    };
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let frame = |levels: bool, lod: LodSettings| {
+        let mut r = Renderer::new(noop_context(), 320, 180);
+        r.lod_levels = levels;
+        r.lod = lod;
+        let paint = r.add_material(&MaterialDesc::default());
+        let one = r.add_mesh(&ball);
+        let parts = r.add_mesh_parts(&ball.vertices, &[&ball.indices[..], &ball.indices[..96]]);
+        let items: Vec<DrawItem> = [3.0, 12.0, 40.0, 90.0]
+            .into_iter()
+            .flat_map(|d| {
+                [one, parts[0], parts[1]]
+                    .into_iter()
+                    .enumerate()
+                    .map(move |(k, m)| {
+                        let at = Vec3::new(k as f32 - 1.0, 1.0, -d);
+                        DrawItem::new(m, paint, Mat4::from_translation(at))
+                    })
+            })
+            .collect();
+        let mut drawn = Vec::new();
+        for multi in [true, false] {
+            r.set_multi_draw(multi);
+            let (_, _, _, stats) = r.capture(&items, &cam, &light);
+            drawn.push(stats);
+        }
+        let (a, b) = (&drawn[0], &drawn[1]);
+        assert_eq!(
+            (a.draw_calls, a.instances, a.triangles),
+            (b.draw_calls, b.instances, b.triangles),
+            "the same draws either way"
+        );
+        assert_eq!((a.camera, a.cascades), (b.camera, b.cascades));
+        drawn.swap_remove(0)
+    };
+    let before = frame(false, LodSettings::OFF);
+    let held = frame(true, LodSettings::OFF);
+    let chosen = frame(true, LodSettings::default());
+    assert_eq!(held.camera, before.camera, "LOD0 as before");
+    assert_eq!(held.triangles, before.triangles);
+    assert!(held
+        .cascades
+        .iter()
+        .all(|c| c.coarser == 0 && c.left_out == 0));
+    for (h, b) in held.cascades.iter().zip(&before.cascades) {
+        assert_eq!((h.instances, h.triangles), (b.instances, b.triangles));
+        assert!(h.vertices < b.vertices, "the depth chain's LOD0 is welded");
+    }
+    assert!(chosen.camera.coarser > 0, "{:?}", chosen.camera);
+    assert!(chosen.camera.triangles < held.camera.triangles);
+    assert!(
+        chosen.cascades.iter().any(|c| c.coarser > 0),
+        "{:?}",
+        chosen.cascades
+    );
+    let shadows = |s: &FrameStats| s.cascades.iter().map(|c| c.triangles).sum::<u64>();
+    assert!(shadows(&chosen) < shadows(&held));
+}
+
 /// What a frame of a crowded match costs to prepare and record on the CPU, wgpu's own checks
 /// and encoding included (the backend's are not): a ship of some 41,000 items rocking a little
 /// every frame, 200 lamps whose 36 cube faces due are redrawn every frame, the eye walking
@@ -333,7 +398,11 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     let mut r = Renderer::new(noop_context(), 1920, 1080);
     r.pool_meshes = pool;
     r.set_multi_draw(multi_draw);
-    assert_eq!(r.multi_draw(), multi_draw, "the noop device draws multi-draws");
+    assert_eq!(
+        r.multi_draw(),
+        multi_draw,
+        "the noop device draws multi-draws"
+    );
     r.ocean = Some(OceanSettings::default());
     let mut seed = 12345u64;
     let mut rnd = move || {
@@ -369,10 +438,13 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     for c in 0..400 {
         let lists: Vec<&[u32]> = (0..12).map(|_| &cube.indices[..]).collect();
         let at = place(&mut rnd);
-        for (p, h) in r.add_mesh_parts(&cube.vertices, &lists).into_iter().enumerate() {
+        for (p, h) in r
+            .add_mesh_parts(&cube.vertices, &lists)
+            .into_iter()
+            .enumerate()
+        {
             her.push(
-                DrawItem::new(h, paints[(c * 5 + p) % paints.len()], at)
-                    .with_layers(LAYER_INSIDE),
+                DrawItem::new(h, paints[(c * 5 + p) % paints.len()], at).with_layers(LAYER_INSIDE),
             );
         }
     }
@@ -415,7 +487,11 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         items.clear();
         // Every eighth frame a cell of her rooms goes undrawn, far off (as `far.rs` leaves
         // them): the list is not last frame's, and its batch order is sorted afresh.
-        let shown = if k.is_multiple_of(8) { her.len() - 120 } else { her.len() };
+        let shown = if k.is_multiple_of(8) {
+            her.len() - 120
+        } else {
+            her.len()
+        };
         items.extend(her[..shown].iter().map(|it| DrawItem {
             transform: ship * it.transform,
             ..*it
@@ -459,11 +535,15 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         .ok()
         .and_then(|ms| ms.parse::<f64>().ok())
         .map(|ms| {
-            let background = std::env::var("SHOAL_BENCH_TICK_PRIORITY")
-                .is_ok_and(|p| p == "background");
+            let background =
+                std::env::var("SHOAL_BENCH_TICK_PRIORITY").is_ok_and(|p| p == "background");
             println!(
                 "a tick of {ms} ms every 33 ms beside, its threads {}",
-                if background { "below the frame's" } else { "as the frame's" }
+                if background {
+                    "below the frame's"
+                } else {
+                    "as the frame's"
+                }
             );
             TickLoad::start(ms, background)
         });

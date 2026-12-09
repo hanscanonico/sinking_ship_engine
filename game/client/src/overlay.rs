@@ -271,6 +271,10 @@ impl Overlay {
                     hud::draw_hud(&mut ui, look, model, self.veils.as_ref());
                 }
                 hud::draw_feed(&mut ui, look, &shown.now.feed);
+                hud::draw_prompt(&mut ui, look, &shown.now.prompt);
+                if let Some(flow) = view.flow {
+                    hud::draw_wedges(&mut ui, &shown.wedges(flow.settings().fov_deg));
+                }
             }
         }
         if let (Some(fps), Some(flow)) = (view.fps, view.flow) {

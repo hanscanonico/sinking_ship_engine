@@ -453,7 +453,10 @@ mod tests {
         let sh = sky();
         let seen = lins.apertures[0].under(&sh);
         let looking_out = sh_irradiance(&sh, Vec3::X) / PI;
-        assert!((seen - looking_out).length() < 1e-3 * looking_out.length(), "{seen} {looking_out}");
+        assert!(
+            (seen - looking_out).length() < 1e-3 * looking_out.length(),
+            "{seen} {looking_out}"
+        );
     }
 
     #[test]
@@ -470,7 +473,10 @@ mod tests {
         let through = 1.1 * 2.0 * sh_irradiance(&sh, Vec3::X);
         let expected = through * 0.5 / (area * 0.5);
         let got = lins.rooms[0].under(&sh);
-        assert!((got - expected).length() < 1e-3 * expected.length(), "{got} {expected}");
+        assert!(
+            (got - expected).length() < 1e-3 * expected.length(),
+            "{got} {expected}"
+        );
     }
 
     #[test]
@@ -539,7 +545,10 @@ mod tests {
         assert!(next.x > 0.0 && next.x < lit.x, "{lit} {next}");
         // The doorway seen from the dark room shines as the lit room's lining.
         let doorway = lins.apertures[1].under(&sh);
-        assert!((doorway - lit / PI).length() < 1e-3 * lit.length(), "{doorway} {lit}");
+        assert!(
+            (doorway - lit / PI).length() < 1e-3 * lit.length(),
+            "{doorway} {lit}"
+        );
     }
 
     #[test]
@@ -569,12 +578,16 @@ mod tests {
         assert_eq!(u.head, [2, MAX_APERTURES as u32, 0, 0]);
         assert_eq!(u.rooms[0].span[0], 0);
         assert_eq!(u.rooms[1].span[0], u.rooms[0].span[1]);
-        assert_eq!(u.rooms[0].span[1] + u.rooms[1].span[1], MAX_APERTURES as u32);
+        assert_eq!(
+            u.rooms[0].span[1] + u.rooms[1].span[1],
+            MAX_APERTURES as u32
+        );
     }
 
     #[test]
     fn a_turned_room_is_found_in_its_own_frame() {
-        let place = Mat4::from_rotation_translation(Quat::from_rotation_y(0.7), Vec3::new(3.0, 1.0, -2.0));
+        let place =
+            Mat4::from_rotation_translation(Quat::from_rotation_y(0.7), Vec3::new(3.0, 1.0, -2.0));
         let to_box = place.inverse();
         let half = Vec3::new(2.0, 1.0, 0.5);
         let inside = place.transform_point3(Vec3::new(1.9, 0.0, 0.0));

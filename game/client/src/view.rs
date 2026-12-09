@@ -11,8 +11,9 @@ use sim::player_state::PlayerBody;
 use sim::transform3d::Transform3D;
 use sim::{Basis, Faces};
 
-/// How high a seat's eyes are over its feet (MatchView.EyeHeight).
-pub const EYE_HEIGHT: f64 = 1.6;
+/// How high a seat's eyes are over its feet (MatchView.EyeHeight): the sim's, which the
+/// soak's eye check and the layout's headroom test hold her to (ADR 0054).
+pub const EYE_HEIGHT: f64 = sim::eye_clearance::EYE_HEIGHT;
 
 /// A transform of hers (ship space to the world) as glam's double-precision parts.
 pub fn parts(t: &Transform3D) -> (DVec3, DQuat) {
@@ -80,7 +81,7 @@ pub fn eye(then: &Seen, now: &Seen, seat: usize, yaw: f64, pitch: f64, alpha: f6
     let flat = DVec3::new(ahead.x, 0.0, ahead.z).normalize_or(DVec3::X);
     let look = flat * pitch.cos() + DVec3::Y * pitch.sin();
     let mut camera = Camera::look_at(eye.as_vec3(), (eye + look).as_vec3());
-    camera.near = 0.05;
+    camera.near = drawing::eye::NEAR;
     camera
 }
 

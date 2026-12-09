@@ -239,14 +239,24 @@ pub(crate) fn pack(s: &IndirectSettings, f: &FrameView) -> ScreenU {
     }
 }
 
+/// How near the eye a lamp may be and still cast the contact shadows, metres. A light at the eye
+/// (a fill carried with it) throws every shadow straight back behind what casts it, out of
+/// sight, and its march toward the lamp runs along the view, not across the screen: it only
+/// blackens a ragged rim round whatever is near the eye.
+pub(crate) const CONTACT_LAMP_OFF_EYE: f32 = 0.5;
+
 /// The lamp a frame's contact shadows are cast from: of the lamps whose reach holds the eye, the
 /// one whose light there is strongest (candela times its brightest channel over the square of
-/// its distance, no nearer than a metre); the first of equals. None with no lamp in reach.
+/// its distance, no nearer than a metre); the first of equals. None with no lamp in reach. A
+/// lamp within `CONTACT_LAMP_OFF_EYE` of the eye is passed over.
 pub(crate) fn contact_lamp(lights: &[LocalLight], eye: Vec3) -> Option<Vec3> {
     let mut best: Option<(f32, Vec3)> = None;
     for l in lights {
         let d2 = (l.position - eye).length_squared();
-        if l.intensity <= 0.0 || d2 >= l.range * l.range {
+        if l.intensity <= 0.0
+            || d2 >= l.range * l.range
+            || d2 < CONTACT_LAMP_OFF_EYE * CONTACT_LAMP_OFF_EYE
+        {
             continue;
         }
         let strength = l.intensity * l.color.max_element() / d2.max(1.0);
@@ -993,6 +1003,16 @@ mod tests {
         // Of two equals, the first.
         let twins = [lamp(2.0, 50.0, 8.0), lamp(-2.0, 50.0, 8.0)];
         assert_eq!(contact_lamp(&twins, eye), Some(Vec3::new(2.0, 2.0, 0.0)));
+        // A light carried at the eye is passed over, however bright: the next is taken.
+        let at_eye = LocalLight {
+            position: eye,
+            ..lamp(0.0, 1e4, 6.0)
+        };
+        assert_eq!(contact_lamp(&[at_eye], eye), None);
+        assert_eq!(
+            contact_lamp(&[at_eye, lamp(4.0, 100.0, 8.0)], eye),
+            Some(Vec3::new(4.0, 2.0, 0.0))
+        );
     }
 
     /// The uniform as screen.wgsl lays out its `ScreenU` (naga's layout) and as `pack` writes

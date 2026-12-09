@@ -62,6 +62,10 @@ Copy-Item $exe $game
 Copy-Item -Recurse assets (Join-Path $game 'assets')
 Copy-Item -Recurse data (Join-Path $game 'data')
 Copy-Item LICENSE, README.md $game
+# The DX12 shader compiler (ADR 0053): without it the game falls back to FXC, ~50 s at start.
+Copy-Item vendor/dxc/dxcompiler.dll $game
+$dxcLicenses = New-Item -ItemType Directory -Force (Join-Path $game 'licenses/dxc')
+Copy-Item vendor/dxc/*.txt, vendor/dxc/README.md $dxcLicenses
 @"
 Last One Dry $version (Shoal), Windows x64
 ==========================================

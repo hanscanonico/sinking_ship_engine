@@ -5,8 +5,8 @@ use wgpu::util::DeviceExt;
 
 use crate::slots::Room;
 use crate::{
-    GpuMaterial, GpuMesh, GpuTexture, MaterialHandle, MeshData, MeshHandle, MeshSlot, Renderer,
-    TextureHandle, Vertex,
+    lod, GpuMaterial, GpuMesh, GpuTexture, MaterialHandle, MeshData, MeshHandle, MeshSlot,
+    Renderer, TextureHandle, Vertex,
 };
 
 /// Every mesh buffer can be written again (`update_mesh`).
@@ -53,30 +53,130 @@ impl Renderer {
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
     }
 
+    /// What is made of a mesh's indices as it is added (ADR 0051).
+    fn lod_making(&self) -> lod::Making {
+        lod::Making {
+            levels: self.lod_levels,
+            reorder: self.lod_reorder,
+        }
+    }
+
     /// Upload a mesh from borrowed slices (e.g. straight out of a baked file): into the mesh
-    /// pool (ADR 0047), or buffers of its own when the pool is off or the mesh is empty.
+    /// pool (ADR 0047), or buffers of its own when the pool is off or the mesh is empty. Its
+    /// levels of detail are made from it (ADR 0051), their indices after its own.
     pub fn add_mesh_slices(&mut self, vertices: &[Vertex], indices: &[u32]) -> MeshHandle {
-        let bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
-        let room = Room {
-            vertices: vertices.len() as u64,
-            indices: indices.len() as u64,
-            shared: false,
+        self.add_parts(vertices, &[indices], false)[0]
+    }
+
+    /// Upload one set of corners and several index lists over them, a mesh handle to each —
+    /// a stretch of a ship with a list per paint: the parts share one range of corners and one
+    /// of indices (in the pool, or buffers of their own), each drawn from its own stretch of
+    /// the indices and culled by the corners it uses.
+    ///
+    /// Each part's levels of detail are made from it, side by side on the renderer's pool (ADR
+    /// 0051), its borders kept (the next stretch meets them): every part's LOD0 first, in order,
+    /// then each part's coarser levels, then its depth chain.
+    pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
+        self.add_parts(vertices, parts, true)
+    }
+
+    /// `add_mesh_parts`, the parts' borders locked in their coarser levels or not.
+    fn add_parts(
+        &mut self,
+        vertices: &[Vertex],
+        parts: &[&[u32]],
+        locked: bool,
+    ) -> Vec<MeshHandle> {
+        let bounds: Vec<glam::Vec4> = parts
+            .iter()
+            .map(|part| crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)))
+            .collect();
+        let made = self.make_levels(vertices, parts, &bounds, locked);
+        // The index list laid out: every part's LOD0, then each part's coarser levels, then
+        // each part's depth chain (where it is not its LOD0 alone); where each level starts.
+        let mut all: Vec<u32> = Vec::new();
+        let mut at: Vec<[[u32; lod::MAX_LEVELS]; 2]> = vec![[[0; lod::MAX_LEVELS]; 2]; parts.len()];
+        let lay = |all: &mut Vec<u32>, at: &mut u32, indices: &[u32]| {
+            *at = all.len() as u32;
+            all.extend_from_slice(indices);
         };
-        let (gpu, pooled) = self.mesh_buffers(vertices, indices, 1);
-        MeshHandle(self.meshes.insert(MeshSlot {
-            gpu: GpuMesh {
-                index_count: indices.len() as u32,
-                ..gpu
-            },
-            triangles: indices.len() as u32 / 3,
-            bounds,
-            room: Room {
-                // A pooled mesh rewritten takes buffers of its own.
-                shared: pooled.is_some(),
-                ..room
-            },
-            pooled,
-        }))
+        for (k, (camera, _)) in made.iter().enumerate() {
+            lay(&mut all, &mut at[k][0][0], &camera.indices[0]);
+        }
+        for (k, (camera, _)) in made.iter().enumerate() {
+            for (l, indices) in camera.indices.iter().enumerate().skip(1) {
+                lay(&mut all, &mut at[k][0][l], indices);
+            }
+        }
+        for (k, (_, depth)) in made.iter().enumerate() {
+            for (l, indices) in depth.iter().flat_map(|d| d.indices.iter().enumerate()) {
+                lay(&mut all, &mut at[k][1][l], indices);
+            }
+        }
+        let (gpu, pooled) = self.mesh_buffers(vertices, &all, parts.len() as u32);
+        let mut handles = Vec::with_capacity(parts.len());
+        for (k, (part, (camera, depth))) in parts.iter().zip(&made).enumerate() {
+            let chain = camera.chain(|l| gpu.first_index + at[k][0][l]);
+            let depth = match depth {
+                Some(d) => d.chain(|l| gpu.first_index + at[k][1][l]),
+                // Its LOD0 drawn whole by the depth-only passes too.
+                None => {
+                    let l = chain.levels[0];
+                    lod::Chain::single(l.first_index, l.index_count, l.vertices)
+                }
+            };
+            let slot = self.meshes.insert(MeshSlot {
+                gpu: GpuMesh {
+                    vertices: gpu.vertices.clone(),
+                    indices: gpu.indices.clone(),
+                    first_index: chain.levels[0].first_index,
+                    index_count: part.len() as u32,
+                    base_vertex: gpu.base_vertex,
+                },
+                triangles: part.len() as u32 / 3,
+                bounds: bounds[k],
+                room: Room {
+                    vertices: vertices.len() as u64,
+                    indices: all.len() as u64,
+                    // A pooled mesh rewritten takes buffers of its own.
+                    shared: parts.len() > 1 || pooled.is_some(),
+                },
+                pooled,
+                chain,
+                depth,
+            });
+            handles.push(MeshHandle(slot));
+        }
+        handles
+    }
+
+    /// Each part's two chains (ADR 0051): the camera's, and the depth-only passes' over its
+    /// corners welded by position (none where that is the camera's LOD0 again, or levels are
+    /// off). Made side by side on the renderer's pool when there is anything to make.
+    fn make_levels(
+        &self,
+        vertices: &[Vertex],
+        parts: &[&[u32]],
+        bounds: &[glam::Vec4],
+        locked: bool,
+    ) -> Vec<(lod::Made, Option<lod::Made>)> {
+        let making = self.lod_making();
+        let weld = making.levels.then(|| lod::weld(vertices));
+        let make = |&(part, radius): &(&[u32], f32)| {
+            let camera = lod::make(vertices, part, radius, making, lod::For::Camera { locked });
+            let depth = weld.as_ref().map(|weld| {
+                let welded = lod::welded(part, weld);
+                lod::make(vertices, &welded, radius, making, lod::For::Depth)
+            });
+            let depth = depth.filter(|d| d.indices.len() > 1 || d.indices[0] != camera.indices[0]);
+            (camera, depth)
+        };
+        let each: Vec<(&[u32], f32)> = parts.iter().zip(bounds).map(|(p, b)| (*p, b.w)).collect();
+        if making == lod::Making::NONE {
+            each.iter().map(make).collect()
+        } else {
+            self.jobs.par_map(&each, 1, make)
+        }
     }
 
     /// Buffers for `users` meshes over these corners and indices: a place in the pool when it
@@ -89,9 +189,9 @@ impl Renderer {
     ) -> (GpuMesh, Option<(u32, u32)>) {
         let device = &self.ctx.device;
         if self.pool_meshes {
-            if let Some(p) =
-                self.mesh_pool
-                    .add(device, &self.ctx.queue, vertices, indices, users)
+            if let Some(p) = self
+                .mesh_pool
+                .add(device, &self.ctx.queue, vertices, indices, users)
             {
                 return (
                     GpuMesh {
@@ -125,39 +225,6 @@ impl Renderer {
             },
             None,
         )
-    }
-
-    /// Upload one set of corners and several index lists over them, a mesh handle to each —
-    /// a stretch of a ship with a list per paint: the parts share one range of corners and one
-    /// of indices (in the pool, or buffers of their own), each drawn from its own stretch of
-    /// the indices and culled by the corners it uses.
-    pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
-        let all: Vec<u32> = parts.iter().flat_map(|p| p.iter().copied()).collect();
-        let (gpu, pooled) = self.mesh_buffers(vertices, &all, parts.len() as u32);
-        let mut first = gpu.first_index;
-        let mut handles = Vec::with_capacity(parts.len());
-        for part in parts {
-            let slot = self.meshes.insert(MeshSlot {
-                gpu: GpuMesh {
-                    vertices: gpu.vertices.clone(),
-                    indices: gpu.indices.clone(),
-                    first_index: first,
-                    index_count: part.len() as u32,
-                    base_vertex: gpu.base_vertex,
-                },
-                triangles: part.len() as u32 / 3,
-                bounds: crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)),
-                room: Room {
-                    vertices: vertices.len() as u64,
-                    indices: all.len() as u64,
-                    shared: parts.len() > 1 || pooled.is_some(),
-                },
-                pooled,
-            });
-            first += part.len() as u32;
-            handles.push(MeshHandle(slot));
-        }
-        handles
     }
 
     /// Rewrite a mesh with new corners and indices, its bounds with them: in place while they
@@ -215,6 +282,9 @@ impl Renderer {
         slot.gpu.index_count = indices.len() as u32;
         slot.triangles = indices.len() as u32 / 3;
         slot.bounds = crate::cull::mesh_sphere(vertices.iter().map(|v| v.pos));
+        // A mesh rewritten as things change is drawn whole: no levels are made for it.
+        slot.chain = lod::Chain::single(0, indices.len() as u32, vertices.len() as u32);
+        slot.depth = slot.chain;
     }
 
     /// Free a mesh: its buffers go once nothing else holds them (the GPU done with the frames

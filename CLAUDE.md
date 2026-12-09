@@ -54,10 +54,22 @@ before and after any change to what is drawn; look at `looks-out/sheet.png` and 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
 python tools/looks.py --accept     # the shots just taken become the baseline (looks-out/baseline)
+```
+
+A bug the owner saw in a match: their replays are in `%APPDATA%/LastOneDry/replays` (newest
+last by name). Check it on the CPU first, then open it at the moment on the GPU, paused:
+
+```sh
+cargo run --release -p bots --example replay_check -- FILE.replay --seat 0   # every tick checked, the seat traced
+last_one_dry --replay FILE.replay --at 01:01.5 --seat 0 --drive "wait 2; key space; wait 0.5; key space; shot a.png; quit"
+```
+
+A `--replay` script runs by the wall clock from the moment the replay is shown. In Git Bash,
+write paths inside `--drive "…"` as `C:/…`: they are not converted there.
 
 The soak (CPU, no window): bots-only matches played to their end, every tick checked
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
-stuck bots reported softly). Run it after changing the sim or the bots; a finding's repro line
+stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
 it tick by tick. ADR 0020.
 
@@ -67,6 +79,8 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 ```
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
+Once per clone, `sh tools/hooks/install.sh`: a pre-commit hook holds staged Rust files to
+rustfmt, as CI's `cargo fmt --check` does.
 
 ## Working with sub-agents
 

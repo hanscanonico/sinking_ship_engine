@@ -7,12 +7,10 @@
 
 use crate::sim_math::SimMath;
 use crate::sinking::sea_physics::SeaPhysics;
-use std::sync::Arc;
 
 /// The laws water passes an opening by (§5b.1), as SinkStepper's step asks them: the orifice law where both sides stand over it, the weir law over a sill, a wall's opening part under and part over, each solved over the step where it has a closed form. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Metres, seconds.
 #[derive(Clone, Debug)]
 pub struct OpeningFlow {
-    g: f64,
     discharge: f64,
     /// √(2g), and ⅔ × discharge — the weir law's first product — worked out once: each law takes them as it would have worked them, and the solve asks the laws millions of times a bake.
     root_two_g: f64,
@@ -27,7 +25,6 @@ impl OpeningFlow {
         let g = sea.gravity;
         let discharge = sea.discharge;
         OpeningFlow {
-            g,
             discharge,
             root_two_g: SimMath::sqrt(2.0 * g),
             weir_discharge: 2.0 / 3.0 * discharge,

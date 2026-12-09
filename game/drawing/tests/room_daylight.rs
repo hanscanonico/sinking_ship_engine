@@ -52,7 +52,9 @@ fn the_tugs_casing_door_lets_the_day_in() {
     let (rooms, openings) = found.show(&resting(&layout), eye);
     assert!(!rooms.is_empty());
     assert!(
-        openings.iter().any(|o| o.beyond.is_none() && o.area_is_doorway()),
+        openings
+            .iter()
+            .any(|o| o.beyond.is_none() && o.area_is_doorway()),
         "the doorway is lit at rest"
     );
 }
@@ -98,7 +100,11 @@ fn every_opening_lies_on_its_room() {
             }
         }
         for room in found.boxes() {
-            assert!((0.05..=0.85).contains(&room.albedo), "{name}: {}", room.albedo);
+            assert!(
+                (0.05..=0.85).contains(&room.albedo),
+                "{name}: {}",
+                room.albedo
+            );
         }
     }
 }

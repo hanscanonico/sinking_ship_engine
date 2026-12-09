@@ -9,14 +9,18 @@
 //! `cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]`
 
 #[path = "../src/hud.rs"]
+#[allow(dead_code)]
 mod hud;
 #[path = "../src/menus.rs"]
+#[allow(dead_code)]
 mod menus;
 #[path = "../src/results.rs"]
+#[allow(dead_code)]
 mod results;
 #[path = "../../../shoal/shoal_ui/examples/hud/soft.rs"]
 mod soft;
 #[path = "../src/ui_look.rs"]
+#[allow(dead_code)]
 mod ui_look;
 #[path = "../src/veil.rs"]
 #[allow(dead_code)]
@@ -250,6 +254,13 @@ fn main() {
         hud::draw_hud(ui, &look, mid, None);
         hud::draw_feed(ui, &look, mid_feed);
         hud::draw_prompt(ui, &look, "G to grab the lifebuoy");
+        // Shoves winding up beside and behind: one to starboard, one to port, one coming
+        // round behind.
+        let wedge = |bearing: f32, seat: i32| drawing::seat_marks::Wedge {
+            bearing,
+            colour: drawing::seat_marks::colour_of(seat),
+        };
+        hud::draw_wedges(ui, &[wedge(1.1, 2), wedge(-1.9, 5), wedge(2.8, 3)]);
         hud::draw_fps(ui, &look, 60.0);
     });
     if mid.chips.is_empty() {

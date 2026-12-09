@@ -47,6 +47,10 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         snapshot: Arc::new(snapshot),
         hud: None,
         feed: Arc::default(),
+        prompt: Arc::from(""),
+        rules: Arc::default(),
+        bonuses: None,
+        config: None,
         ending: Default::default(),
         end_tick: schedule.end_tick(),
         eyes: -1,
@@ -777,4 +781,40 @@ fn her_track_is_her_pose_and_tells_how_she_settles() {
         })
         .collect();
     println!("bow/stern m/s by minute: {}", speeds.join(", "));
+}
+
+#[test]
+fn her_watertight_doors_slide_shut_after_the_hit() {
+    let config = config("steamer", 1701, true);
+    let structure = config.ship.structure.clone().expect("her structure");
+    let doors: Vec<_> = structure
+        .openings
+        .iter()
+        .filter(|door| door.shuts_at_hit)
+        .collect();
+    assert_eq!(doors.len(), 2, "the steamer's two watertight doors");
+    let hit = config.schedule().hit_tick();
+    let mut alone = Alone::new(&config, hit - 2);
+    assert!(
+        alone.step(off_her()).leaves.is_empty(),
+        "open before the hit"
+    );
+    let mut most = 0;
+    let mut widest = 0.0f32;
+    through(&mut alone, hit + 30 * Ticks::RATE, off_her(), |_, frame| {
+        most = most.max(frame.leaves.len());
+        for (at, _) in &frame.leaves {
+            let (size, ..) = at.to_scale_rotation_translation();
+            widest = widest.max(size.x.max(size.z));
+        }
+    });
+    assert_eq!(most, doors.len(), "each door's leaf drawn once it shuts");
+    let doorway = doors
+        .iter()
+        .map(|door| door.size.x.max(door.size.z) as f32)
+        .fold(0.0, f32::max);
+    assert!(
+        widest > 0.0 && widest <= doorway + 1e-3,
+        "a leaf no wider than its doorway: {widest} of {doorway}"
+    );
 }

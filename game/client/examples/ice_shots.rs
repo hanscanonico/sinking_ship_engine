@@ -37,7 +37,10 @@ fn part(model: &shoal_asset::Model, name: &str) -> (Vec<sim::Vec3>, Vec<sim::Vec
 
 fn main() {
     let args: Vec<String> = std::env::args().collect();
-    let out = args.get(1).cloned().unwrap_or_else(|| "captures/ice".into());
+    let out = args
+        .get(1)
+        .cloned()
+        .unwrap_or_else(|| "captures/ice".into());
     let width: u32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(480);
     let height: u32 = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(270);
     let fast = args.iter().any(|a| a == "fast");
@@ -64,7 +67,11 @@ fn main() {
         let corners: Vec<sim::Vec3> = corners.iter().map(|&c| c * size).collect();
         let tall = (most - least) * size;
         // A growler floats a fifth out of the sea (`GROWLER_FREEBOARD`); the berg as modelled.
-        let over = if growler { 0.2 * tall - most * size } else { 0.0 };
+        let over = if growler {
+            0.2 * tall - most * size
+        } else {
+            0.0
+        };
         let carving = Carving {
             sea: -over,
             height: if growler { tall } else { most * size },

@@ -14,6 +14,7 @@ mod gtao;
 pub mod lighting;
 mod lights;
 mod livery;
+mod lod;
 pub mod mesh;
 mod motion;
 pub mod noise;
@@ -51,6 +52,7 @@ pub use livery::{
     code, glyph_bits, roman, Band, DraftMarks, Letters, Livery, PortRow, ALPHABET, GLYPHS, LETTERS,
     PORT_LINE, PORT_LINE_UNDER, PORT_ROWS, UP_TO_THE_SKY,
 };
+pub use lod::LodSettings;
 pub use mesh::{MeshData, Vertex};
 pub use ocean::{DryHold, FoamPatch, OceanSettings, MAX_DRY_HOLDS, MAX_FOAM_PATCHES};
 pub use overlay::OverlayTarget;
@@ -525,6 +527,26 @@ pub struct FrameStats {
     /// Sprites drawn, and the runs (draw calls) they took.
     pub sprites: u32,
     pub sprite_runs: u32,
+    /// What the camera's passes drew of the items (the depth prepass and the lit pass each),
+    /// each sun cascade, and the cube faces together; the skinned and the see-through apart
+    /// (ADR 0051).
+    pub camera: PassGeometry,
+    pub cascades: [PassGeometry; CASCADES],
+    pub faces: PassGeometry,
+}
+
+/// What one pass drew of the items: their instances, its batches, and the triangles and corners
+/// they took (each instance counted with its mesh's level: the corners its triangles use, so the
+/// vertex shader's work at best).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct PassGeometry {
+    pub instances: u32,
+    pub batches: u32,
+    pub triangles: u64,
+    pub vertices: u64,
+    /// Instances drawn at a coarser level than LOD0, and items left out for being too small.
+    pub coarser: u32,
+    pub left_out: u32,
 }
 
 impl FrameStats {
@@ -644,6 +666,28 @@ pub(crate) struct MeshSlot {
     /// The place it holds in the mesh pool (`MeshPool::release` when it goes or is rewritten),
     /// and the pool's page it is in.
     pub(crate) pooled: Option<(u32, u32)>,
+    /// Its levels of detail (ADR 0051): the camera's chain, LOD0 its `gpu` range, and the depth
+    /// chain the depth-only passes draw (its corners welded by position); their index ranges in
+    /// the same buffers after LOD0's. Without levels, both LOD0 alone.
+    pub(crate) chain: lod::Chain,
+    pub(crate) depth: lod::Chain,
+}
+
+impl MeshSlot {
+    /// The chain a batch's level `lod` is of: the depth chain's with `lod::DEPTH`.
+    pub(crate) fn chain_of(&self, lod: u8) -> &lod::Chain {
+        if lod & lod::DEPTH != 0 {
+            &self.depth
+        } else {
+            &self.chain
+        }
+    }
+
+    /// Level `lod`'s first index and index count.
+    pub(crate) fn range(&self, lod: u8) -> (u32, u32) {
+        let l = self.chain_of(lod).level(lod);
+        (l.first_index, l.index_count)
+    }
 }
 
 pub(crate) struct GpuMaterial {
@@ -699,6 +743,8 @@ struct Batch {
     /// Its draw's arguments' place in the frame's (`Renderer::draw_args`): a pass's batches
     /// follow one another there, so a stretch of them is one multi-draw (ADR 0047).
     draw: u32,
+    /// The level of detail its mesh is drawn at (ADR 0051): 0 the mesh as added.
+    lod: u8,
 }
 
 pub struct Renderer {
@@ -764,6 +810,18 @@ pub struct Renderer {
     /// How many draw commands the last frame's passes recorded, a multi-draw counted once
     /// (`FrameStats::draw_calls` counts the draws it holds).
     pub recorded_draws: u32,
+    /// Which level of detail each pass draws an item at, and which casters a cascade leaves out
+    /// (ADR 0051): read every frame. `SHOAL_LOD=0` starts it `LodSettings::OFF`.
+    pub lod: LodSettings,
+    /// Whether meshes added from now on get coarser levels and a depth chain, and whether the
+    /// camera's LOD0 is reordered for the vertex cache too (ADR 0051). `SHOAL_LOD=0` turns the
+    /// levels off (each mesh then drawn as given, by every pass); `SHOAL_LOD_REORDER=1` turns
+    /// the reordering on (off by default: what is drawn near the eye stays bit for bit).
+    pub lod_levels: bool,
+    pub lod_reorder: bool,
+    /// The eye levels are chosen from, and its pixels per metre at a metre's distance: written
+    /// with the globals (a frame's camera, or a probe face's).
+    lod_eye: (Vec3, f32),
     /// The last frame's batch order and a hash of the (material, mesh) of each item it was
     /// worked out for: a frame drawing the same items in the same order reuses it.
     order_cache: (u64, Vec<u32>),
@@ -893,6 +951,8 @@ struct Seen {
     mesh: MeshHandle,
     material: MaterialHandle,
     mask: u8,
+    /// Drawn at LOD0 by every pass (a wire, ADR 0025: its corners are its axis's offsets).
+    fixed: bool,
 }
 
 impl Seen {
@@ -902,6 +962,7 @@ impl Seen {
         mesh: MeshHandle(0),
         material: MaterialHandle(0),
         mask: 0,
+        fixed: false,
     };
 
     /// Item `it` culled: `bounds` holds each mesh's sphere (none for a removed or empty mesh),
@@ -942,6 +1003,7 @@ impl Seen {
             mesh: it.mesh,
             material: it.material,
             mask,
+            fixed: it.wire,
         }
     }
 }
@@ -967,27 +1029,78 @@ struct Scratch {
     sort: SortScratch,
 }
 
-/// The item at place `k` of the batch order appended to a pass: `k` kept in `slots` for its
-/// instance, and the pass's last batch grown when it draws the same mesh and material, else a
-/// new one begun.
+/// The item at place `k` of the batch order appended to a pass, drawn at level `lod`: `k` kept
+/// in `slots` for its instance, and the pass's last batch grown when it draws the same mesh,
+/// material and level, else a new one begun.
 fn add_to_batches(
     slots: &mut Vec<u32>,
     batches: &mut Vec<Batch>,
     mesh: MeshHandle,
     material: MaterialHandle,
+    lod: u8,
     k: u32,
 ) {
     slots.push(k);
     let n = slots.len() as u32 - 1;
     match batches.last_mut() {
-        Some(b) if b.mesh == mesh && b.material == material => b.count += 1,
+        Some(b) if b.mesh == mesh && b.material == material && b.lod == lod => b.count += 1,
         _ => batches.push(Batch {
             mesh,
             material,
             start: n,
             count: 1,
             draw: 0,
+            lod,
         }),
+    }
+}
+
+/// A pass's items gathered into batches, in batch order, each at the level the pass chose for
+/// it (ADR 0051). The items of one mesh and material follow one another in the batch order;
+/// those at LOD0 are batched as they come, as without levels, and those at coarser levels held
+/// until the mesh or material changes, then batched level by level after them. So a pass whose
+/// items are all at LOD0 has the batches it had without levels, in the same order.
+struct Gather {
+    held: [Vec<u32>; lod::MAX_LEVELS],
+    run: Option<(MeshHandle, MaterialHandle)>,
+    /// `lod::DEPTH` for a depth-only pass (its levels the depth chain's), else 0.
+    chain: u8,
+}
+
+impl Gather {
+    fn new(chain: u8) -> Gather {
+        Gather {
+            held: Default::default(),
+            run: None,
+            chain,
+        }
+    }
+
+    /// Item `k` drawn at level `level` of the pass's chain.
+    fn add(&mut self, slots: &mut Vec<u32>, batches: &mut Vec<Batch>, s: &Seen, level: u8, k: u32) {
+        if self.run != Some((s.mesh, s.material)) {
+            self.flush(slots, batches);
+            self.run = Some((s.mesh, s.material));
+        }
+        if level == 0 {
+            add_to_batches(slots, batches, s.mesh, s.material, self.chain, k);
+        } else {
+            self.held[level as usize].push(k);
+        }
+    }
+
+    /// The run's coarser levels batched, each after the last.
+    fn flush(&mut self, slots: &mut Vec<u32>, batches: &mut Vec<Batch>) {
+        let Some((mesh, material)) = self.run.take() else {
+            return;
+        };
+        for (level, held) in self.held.iter_mut().enumerate().skip(1) {
+            for &k in held.iter() {
+                let lod = level as u8 | self.chain;
+                add_to_batches(slots, batches, mesh, material, lod, k);
+            }
+            held.clear();
+        }
     }
 }
 
@@ -2057,6 +2170,10 @@ impl Renderer {
             bloom_up,
             bloom_layout,
             meshes: slots::Slots::default(),
+            lod: LodSettings::from_env(),
+            lod_levels: !env_off("SHOAL_LOD"),
+            lod_reorder: std::env::var_os("SHOAL_LOD_REORDER").is_some_and(|v| v == "1"),
+            lod_eye: (Vec3::ZERO, 1.0),
             jobs: std::sync::Arc::new(shoal_jobs::JobPool::new(
                 std::thread::available_parallelism().map_or(4, |n| n.get()),
             )),
@@ -2631,6 +2748,18 @@ impl Renderer {
         self.mesh_slot(mesh).bounds
     }
 
+    /// A mesh's levels of detail (ADR 0051), LOD0 first, of the camera's chain or (`depth`) the
+    /// depth-only passes': each one's triangles, the corners they use, and how far it strays
+    /// from LOD0 (metres, in the mesh's own space). Panics for a mesh removed.
+    pub fn mesh_levels(&self, mesh: MeshHandle, depth: bool) -> Vec<(u32, u32, f32)> {
+        let slot = self.mesh_slot(mesh);
+        let chain = if depth { &slot.depth } else { &slot.chain };
+        chain.levels[..chain.count as usize]
+            .iter()
+            .map(|l| (l.index_count / 3, l.vertices, l.error))
+            .collect()
+    }
+
     /// What a material was made from, its textures included: a game makes a copy with a
     /// change (a figure's clothes in a seat's colour) by adding the changed description.
     pub fn material_desc(&self, material: MaterialHandle) -> &MaterialDesc {
@@ -2806,26 +2935,54 @@ impl Renderer {
             .each()
             .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page))
             .collect();
-        // Each mesh's index count, first index and base vertex, for its draws' arguments.
-        let ranges: Vec<[u32; 3]> = if self.multi_draw {
+        // Each mesh's index count, first index and base vertex, for its draws' arguments, and
+        // where its levels' are in `levels` (ADR 0051: the camera's chain, then the depth
+        // chain; u32::MAX for a mesh whose every level is its LOD0).
+        let mut levels: Vec<[[u32; 2]; 2 * lod::MAX_LEVELS]> = Vec::new();
+        let ranges: Vec<[u32; 4]> = if self.multi_draw {
             self.meshes
                 .each()
                 .map(|m| {
-                    m.map_or([0; 3], |m| {
-                        [m.gpu.index_count, m.gpu.first_index, m.gpu.base_vertex as u32]
+                    m.map_or([0; 4], |m| {
+                        let at = if m.chain.count > 1 || m.depth != m.chain {
+                            let mut r = [[0; 2]; 2 * lod::MAX_LEVELS];
+                            let both = m.chain.levels.iter().chain(&m.depth.levels);
+                            for (r, l) in r.iter_mut().zip(both) {
+                                *r = [l.index_count, l.first_index];
+                            }
+                            levels.push(r);
+                            levels.len() as u32 - 1
+                        } else {
+                            u32::MAX
+                        };
+                        [
+                            m.gpu.index_count,
+                            m.gpu.first_index,
+                            m.gpu.base_vertex as u32,
+                            at,
+                        ]
                     })
                 })
                 .collect()
         } else {
             Vec::new()
         };
-        // Sorts a depth-only pass's batches by page, then mesh: each batch's page is looked up
-        // once and kept in its `draw` (numbered only once the lists are laid).
+        // How levels are chosen this frame (ADR 0051): the eye, and each cascade's texel.
+        let choosing = lod::Choosing {
+            settings: self.lod,
+            eye: self.lod_eye.0,
+            pixels_per_metre: self.lod_eye.1,
+            texels: self
+                .cascade_mats
+                .map(|m| lod::cascade_texel(&m, SHADOW_SIZE)),
+        };
+        // Sorts a depth-only pass's batches by page, then mesh, then level: each batch's page
+        // is looked up once and kept in its `draw` (numbered only once the lists are laid).
         let by_buffers = |batches: &mut Vec<Batch>| {
             for b in batches.iter_mut() {
                 b.draw = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
             }
-            batches.sort_unstable_by_key(|b| (u64::from(b.draw) << 32) | u64::from(b.mesh.0));
+            batches.sort_unstable_by_key(|b| (b.draw, b.mesh.0, b.lod));
         };
         // Batch order: by material then mesh, the item index breaking ties. The same items as
         // last frame (her body and fittings, drawn every frame) keep last frame's order.
@@ -2886,28 +3043,54 @@ impl Renderer {
         let mut clear_pass: (Vec<u32>, Vec<Batch>) = (Vec::new(), Vec::new());
         for &k in &far_first {
             let s = &seen[k as usize];
-            add_to_batches(&mut clear_pass.0, &mut clear_pass.1, s.mesh, s.material, k);
+            add_to_batches(
+                &mut clear_pass.0,
+                &mut clear_pass.1,
+                s.mesh,
+                s.material,
+                0,
+                k,
+            );
         }
         // Each pass's batches in a scan of its own, the passes side by side: the camera's
         // (bit 0 of an item's mask), then each shadow cascade's (bit 1 + c). A pass keeps the
         // place behind each of its instances; the instances themselves are written once,
-        // straight into the upload, at the end.
+        // straight into the upload, at the end. Each item is drawn at the level the pass
+        // chooses for it, or left out (ADR 0051): what each pass left out is counted.
         scratch.masks.clear();
         scratch.masks.extend(seen.iter().map(|v| v.mask));
         scratch.passes.resize_with(1 + CASCADES, Default::default);
+        let mut left_out = [0u32; 1 + CASCADES];
         {
             let (masks, seen, by_buffers) = (&scratch.masks, &scratch.seen, &by_buffers);
-            self.jobs.par_chunks_mut(&mut scratch.passes, 1, |p, pass| {
-                let (slots, batches) = &mut pass[0];
+            let (meshes, choosing) = (&self.meshes, &choosing);
+            let passes = scratch.passes.iter_mut().zip(left_out.iter_mut());
+            let mut passes: Vec<_> = passes.collect();
+            self.jobs.par_chunks_mut(&mut passes, 1, |p, pass| {
+                let ((slots, batches), out) = &mut pass[0];
                 slots.clear();
                 batches.clear();
                 let bit = 1u8 << p;
+                // The camera's chain, or the depth-only passes' (ADR 0051).
+                let mut gather = Gather::new(if p == 0 { 0 } else { lod::DEPTH });
                 for (k, &mask) in masks.iter().enumerate() {
-                    if mask & bit != 0 {
-                        let s = &seen[k];
-                        add_to_batches(slots, batches, s.mesh, s.material, k as u32);
+                    if mask & bit == 0 {
+                        continue;
+                    }
+                    let s = &seen[k];
+                    let lod = match meshes.get(s.mesh.0) {
+                        Some(m) => {
+                            let chain = if p == 0 { &m.chain } else { &m.depth };
+                            choosing.choose(p, s.sphere, m.bounds.w, chain, s.fixed)
+                        }
+                        None => lod::Choice::Level(0),
+                    };
+                    match lod {
+                        lod::Choice::Level(l) => gather.add(slots, batches, s, l, k as u32),
+                        lod::Choice::Out => **out += 1,
                     }
                 }
+                gather.flush(slots, batches);
                 // A shadow pass draws depth only, so its draws may go in any order: by the
                 // pool's page, then by mesh, the parts of one `add_mesh_parts` (sharing
                 // buffers) follow one another and are bound once (ADR 0018, 0047).
@@ -2958,7 +3141,9 @@ impl Renderer {
                         for &k in &near {
                             let s = &seen[k as usize];
                             if f.sees(s.sphere) {
-                                add_to_batches(&mut slots, &mut batches, s.mesh, s.material, k);
+                                // The depth chain's LOD0: the same depth, from welded corners.
+                                let (mesh, material, lod) = (s.mesh, s.material, lod::DEPTH);
+                                add_to_batches(&mut slots, &mut batches, mesh, material, lod, k);
                             }
                         }
                         by_buffers(&mut batches);
@@ -2991,6 +3176,42 @@ impl Renderer {
             .iter()
             .map(|(slots, _)| slots.len() as u32)
             .sum::<u32>();
+        // What each pass draws of the items (ADR 0051): the camera's, each cascade's, the faces'.
+        let geometry = |batches: &[Batch]| {
+            let mut g = PassGeometry::default();
+            for b in batches {
+                let Some(m) = self.meshes.get(b.mesh.0) else {
+                    continue;
+                };
+                let l = m.chain_of(b.lod).level(b.lod);
+                g.instances += b.count;
+                g.batches += 1;
+                g.triangles += u64::from(l.index_count / 3) * u64::from(b.count);
+                g.vertices += u64::from(l.vertices) * u64::from(b.count);
+                if b.lod & !lod::DEPTH != 0 {
+                    g.coarser += b.count;
+                }
+            }
+            g
+        };
+        stats.camera = PassGeometry {
+            left_out: left_out[0],
+            ..geometry(&lists[0])
+        };
+        for c in 0..CASCADES {
+            stats.cascades[c] = PassGeometry {
+                left_out: left_out[1 + c],
+                ..geometry(&lists[1 + c])
+            };
+        }
+        for face in &lists[2 + CASCADES..] {
+            let g = geometry(face);
+            let f = &mut stats.faces;
+            f.instances += g.instances;
+            f.batches += g.batches;
+            f.triangles += g.triangles;
+            f.vertices += g.vertices;
+        }
         // Each batch's draw arguments, the lists one after another (ADR 0047): a stretch of a
         // pass's batches is a stretch of them, one multi-draw.
         let mut draw = 0u32;
@@ -2999,7 +3220,7 @@ impl Renderer {
             draw += 1;
         }
         if self.multi_draw {
-            self.write_draw_args(&lists, draw as u64, &ranges);
+            self.write_draw_args(&lists, draw as u64, &ranges, &levels);
         }
         mark("args");
         let mut lists = lists.into_iter();
@@ -3143,11 +3364,8 @@ impl Renderer {
             let same = !self.reset
                 && self.motion.same_items(hash, items.len())
                 && scratch.last_models.len() == n;
-            let (main_slots, models, last) = (
-                &scratch.passes[0].0,
-                &scratch.models,
-                &scratch.last_models,
-            );
+            let (main_slots, models, last) =
+                (&scratch.passes[0].0, &scratch.models, &scratch.last_models);
             scratch.prev.clear();
             scratch.prev.extend(
                 main_slots
@@ -3180,8 +3398,15 @@ impl Renderer {
 
     /// Each batch's draw arguments into `draw_args` at its `draw`: `lists` holds `count` batches
     /// in all, their `draw` numbering them in order; `ranges` each mesh's index count, first
-    /// index and base vertex.
-    fn write_draw_args(&mut self, lists: &[Vec<Batch>], count: u64, ranges: &[[u32; 3]]) {
+    /// index, base vertex and where `levels` holds its levels' index counts and first indices
+    /// (ADR 0051).
+    fn write_draw_args(
+        &mut self,
+        lists: &[Vec<Batch>],
+        count: u64,
+        ranges: &[[u32; 4]],
+        levels: &[[[u32; 2]; 2 * lod::MAX_LEVELS]],
+    ) {
         if count > self.draw_args_capacity {
             self.draw_args_capacity = count.next_power_of_two();
             self.draw_args = Self::make_draw_args_buffer(&self.ctx.device, self.draw_args_capacity);
@@ -3195,8 +3420,17 @@ impl Renderer {
         let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
         for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
             // A batch's mesh is held (culling draws nothing of a removed one).
-            let [index_count, first_index, base_vertex] =
-                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 3]);
+            let [mut index_count, mut first_index, base_vertex, at] =
+                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 4]);
+            if b.lod != 0 && at != u32::MAX {
+                let depth = if b.lod & lod::DEPTH != 0 {
+                    lod::MAX_LEVELS
+                } else {
+                    0
+                };
+                [index_count, first_index] =
+                    levels[at as usize][depth + (b.lod & !lod::DEPTH) as usize];
+            }
             let a = [index_count, b.count, first_index, base_vertex, b.start];
             out.write(bytemuck::cast(a));
         }
@@ -3263,6 +3497,11 @@ impl Renderer {
         // jittered one.
         let vp = setup.proj * setup.view;
         self.view_proj = vp;
+        // A metre at a metre's distance spans the projection's y scale over half the height.
+        self.lod_eye = (
+            setup.position,
+            setup.proj.y_axis.y.abs() * setup.size.1 as f32 * 0.5,
+        );
         let jvp = taa::jittered(vp, setup.jitter);
         self.eye = setup.position;
         let sun = light.sun_dir.normalize();
@@ -4368,7 +4607,10 @@ mod tests {
     #[test]
     fn the_shadow_passes_read_an_instances_model_alone() {
         let src = include_str!("shaders/shadow.wgsl");
-        let reads: Vec<&str> = src.match_indices("instances[").map(|(at, _)| &src[at..]).collect();
+        let reads: Vec<&str> = src
+            .match_indices("instances[")
+            .map(|(at, _)| &src[at..])
+            .collect();
         assert!(!reads.is_empty());
         for read in reads {
             assert!(read.starts_with("instances[ii].model "), "{}", &read[..40]);

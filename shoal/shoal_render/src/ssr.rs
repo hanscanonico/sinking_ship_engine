@@ -14,10 +14,14 @@ pub const SSR_STRENGTH: f32 = 1.0;
 pub const SSR_THICKNESS: f32 = 0.15;
 /// ...and that much more for each metre the surface lies from the eye.
 pub const SSR_THICKNESS_PER_M: f32 = 0.015;
-/// The roughest face it reflects on; rougher ones keep the probe's or the sky's alone.
-pub const SSR_MAX_ROUGHNESS: f32 = 0.6;
+/// The roughest face it reflects on; rougher ones keep the probe's or the sky's alone. One
+/// mirror ray stands for the whole lobe, so a face this rough (her cabin floors' planks, 0.35
+/// to 0.5) took a sharp, half-size image whose edges ran plank by plank where rays met and
+/// missed: bright streaks down her passages. Gloss (glass, wet faces at 0.12, brass at 0.22)
+/// keeps it.
+pub const SSR_MAX_ROUGHNESS: f32 = 0.35;
 /// The roughness it starts to fade from toward `SSR_MAX_ROUGHNESS`.
-pub const SSR_FADE_FROM: f32 = 0.4;
+pub const SSR_FADE_FROM: f32 = 0.2;
 
 /// The reflection premultiplied by its weight (rgb, pre-exposed) and the weight (a).
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;

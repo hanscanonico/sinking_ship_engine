@@ -15,7 +15,7 @@ pub struct Spray {
     cards: Vec<Sprite>,
 }
 
-const LOOKS: [SpriteLook; 12] = [
+const LOOKS: [SpriteLook; 14] = [
     SpriteLook::Water,
     SpriteLook::Stream,
     SpriteLook::Rain,
@@ -28,6 +28,8 @@ const LOOKS: [SpriteLook; 12] = [
     SpriteLook::Grit,
     SpriteLook::Runnel,
     SpriteLook::Breath,
+    SpriteLook::Spark,
+    SpriteLook::Scuff,
 ];
 
 impl Spray {
@@ -37,6 +39,10 @@ impl Spray {
         for look in LOOKS {
             let path = look.texture();
             if pictures.contains_key(path) {
+                continue;
+            }
+            if look == SpriteLook::Scuff {
+                pictures.insert(path, scuffs(r)?);
                 continue;
             }
             let img = image::open(crate::asset_path(path))
@@ -63,6 +69,25 @@ impl Spray {
     }
 }
 
+/// The bracing scuffs' picture (`brawl_marks::picture`), over the brace's arc the rules give:
+/// RGBA, sRGB, straight alpha, row 0 toward the brace's back.
+///
+/// (The client has one set of rules: `data/rules`.)
+fn scuffs(r: &mut Renderer) -> Result<TextureHandle, String> {
+    use drawing::brawl_marks::{picture, PICTURE_SIZE};
+    let rules = sim::match_rules::MatchRules::load(
+        &bots::data_root(),
+        sim::match_rules::MatchRules::DEFAULT_PATH,
+    )
+    .map_err(|e| format!("the brace's arc: {e}"))?;
+    // The brace covers its arc either side of its facing (`brawl_marks::fitted`'s half arc).
+    let brawl = rules.rules.ok_or("the brace's arc: no brawl rules")?;
+    let half_arc = brawl.brace_arc_deg.to_radians();
+    let pixels: Vec<u8> = picture(PICTURE_SIZE, half_arc).concat();
+    let size = PICTURE_SIZE as u32;
+    Ok(r.add_texture_rgba8(size, size, &pixels, true))
+}
+
 /// A grain as a card showing `picture`.
 pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
     let shape = match (g.stretch, g.lying) {
@@ -79,7 +104,12 @@ pub fn card(g: &Grain, picture: TextureHandle) -> Sprite {
         size: g.size,
         rotation: g.rotation,
         colour: Vec4::new(g.colour.x, g.colour.y, g.colour.z, g.colour.w * g.fade),
-        glow: g.look.glow(g.inside),
+        // A charge's spark glows in its own colour, as bright as its colour has it (in and
+        // out of her: it is its own light).
+        glow: match g.look {
+            SpriteLook::Spark => g.colour.truncate() * (g.colour.w * g.fade),
+            look => look.glow(g.inside),
+        },
         shape,
         texture: picture,
         tile,
@@ -189,7 +219,28 @@ mod tests {
     fn every_look_has_its_picture() {
         let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../assets");
         for look in LOOKS {
+            if look == SpriteLook::Scuff {
+                continue;
+            }
             assert!(root.join(look.texture()).is_file(), "{:?}", look);
         }
+    }
+
+    /// The scuffs' picture is baked rather than read: as wide as the brace's arc the rules give,
+    /// clear at its back corners, dust somewhere in it.
+    #[test]
+    fn the_scuffs_picture_is_baked_over_the_rules_brace_arc() {
+        use drawing::brawl_marks::{picture, PICTURE_SIZE};
+        let rules = sim::match_rules::MatchRules::load(
+            &bots::data_root(),
+            sim::match_rules::MatchRules::DEFAULT_PATH,
+        )
+        .expect("the rules");
+        let arc = rules.rules.expect("brawl rules").brace_arc_deg;
+        assert!(arc > 0.0);
+        let pixels = picture(PICTURE_SIZE, arc.to_radians());
+        assert_eq!(pixels.len(), PICTURE_SIZE * PICTURE_SIZE);
+        assert_eq!(pixels[0][3], 0, "row 0 is its back: clear");
+        assert!(pixels.iter().any(|p| p[3] > 100), "dust somewhere");
     }
 }

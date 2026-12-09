@@ -31,6 +31,7 @@ use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
 use sim::funnel_fall::FunnelFall;
 use sim::funnel_rest::FunnelRest;
+use sim::match_config::MatchConfig;
 use sim::sinking::cell_map::CellMap;
 use sim::ticks::Ticks;
 use sim::transform3d::Transform3D;
@@ -122,6 +123,15 @@ pub struct Frame {
     pub rents: Vec<(usize, Mat4)>,
     /// The wreckage afloat: what each is, and its world matrix.
     pub flotsam: Vec<(Piece, Mat4)>,
+    /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
+    /// one of her cells (drawn indoors, the sea kept off it).
+    pub rings: Vec<(Mat4, bool)>,
+    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its cylinder's
+    /// middle, scaled to its kind's size), its kind, and whether it is inside one of her cells.
+    pub bonuses: Vec<(Mat4, usize, bool)>,
+    /// Her watertight doors' leaves as far across their doorways as they are shut: each a unit
+    /// box's world matrix, and whether it is inside one of her cells.
+    pub leaves: Vec<(Mat4, bool)>,
     /// Her furnaces' fires lit near the eye.
     pub fires: Vec<FireShown>,
     /// The particles (`GashFx::sprites`) and the foam lying on the sea (`GashFx::foam`).
@@ -317,6 +327,159 @@ impl SinkingScene {
         self.draw(&standing, &matrices, tick, now, &seen);
         self.water
             .show(then, now, alpha, &standing, &matrices, eye.at);
+    }
+
+    /// Her lifebuoys as drawn between two ticks (Unity's `LooseView.ShowRings`): hung on their
+    /// railings, held before their holders, lying loose; each under the piece of her it hangs
+    /// on, indoors where one of that piece's cells covers it. A ring held by the seat whose
+    /// eyes these are turns with the eye's own look, as the local seat's wish does.
+    pub fn place_rings(
+        &mut self,
+        config: &MatchConfig,
+        then: &Seen,
+        now: &Seen,
+        alpha: f64,
+        eye: &Eye,
+    ) {
+        self.frame.rings.clear();
+        // Her sinking shown alone (the tests', a still's before any match) has no props.
+        if then.snapshot.get("props").is_none() || now.snapshot.get("props").is_none() {
+            return;
+        }
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let matrix = |piece: i32| {
+            let piece = if piece >= 0 && (piece as usize) < count {
+                piece
+            } else {
+                0
+            };
+            (piece, piece_matrix(then, now, piece, alpha))
+        };
+        let local = eye.seat.and_then(|seat| {
+            let piece = now.seats.get(seat)?.piece;
+            let to_ship = matrix(piece).1.inverse();
+            let ahead = to_ship.transform_vector3(eye.looking);
+            (ahead.x.abs() + ahead.z.abs() > 1e-4)
+                .then(|| (seat as i32, (ahead.z as f64).atan2(ahead.x as f64)))
+        });
+        let standing = standing(now);
+        let rings = drawing::loose_view::rings(
+            &config.ship,
+            &config.rules,
+            &then.snapshot,
+            &now.snapshot,
+            alpha,
+            local,
+        );
+        for ring in rings.into_iter().flatten() {
+            let on = match ring.hang {
+                drawing::loose_view::Hang::Piece(piece) => piece,
+                drawing::loose_view::Hang::Along => self
+                    .plan
+                    .as_ref()
+                    .map_or(0, |plan| plan.along(&standing, ring.middle.x)),
+            };
+            let (on, ship) = matrix(on);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                ring.middle,
+            );
+            let at = ship
+                * Mat4::from_rotation_translation(ring.turn(), drawing::axes::point(ring.middle));
+            self.frame.rings.push((at, inside));
+        }
+    }
+
+    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each an
+    /// upright cylinder of its kind's size on its spot, under the piece of her its spot lies
+    /// along, indoors where one of that piece's cells covers it.
+    pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
+        self.frame.bonuses.clear();
+        let Some(rules) = &config.bonus_rules else {
+            return;
+        };
+        let placed = drawing::loose_view::bonuses(
+            &now.snapshot,
+            &[],
+            &rules.kinds,
+            &config.ship.bonus_spots,
+        );
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let standing = standing(now);
+        for bonus in placed.into_iter().flatten() {
+            let along = self
+                .plan
+                .as_ref()
+                .map_or(0, |plan| plan.along(&standing, bonus.middle.x));
+            let on = if along >= 0 && (along as usize) < count {
+                along
+            } else {
+                0
+            };
+            let ship = piece_matrix(then, now, on, alpha);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                bonus.middle,
+            );
+            let at = ship
+                * Mat4::from_scale_rotation_translation(
+                    Vec3::new(bonus.radius, bonus.height, bonus.radius),
+                    Quat::IDENTITY,
+                    drawing::axes::point(bonus.middle),
+                );
+            self.frame.bonuses.push((at, bonus.kind, inside));
+        }
+    }
+
+    /// Her watertight doors' leaves (Unity's `StructureView.ShowLeaves`): each as far across
+    /// its doorway as the poses between the two ticks have it shut (`DoorLeaves::shut_in`), a
+    /// steel slab `LEAF_THICKNESS` thick from the jamb it slides from, under the piece its
+    /// doorway lies along, indoors where one of that piece's cells covers it. None shut at all,
+    /// or burst, is not drawn.
+    pub fn place_leaves(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
+        use sim::door_leaves::DoorLeaves;
+        self.frame.leaves.clear();
+        let Some(structure) = &config.ship.structure else {
+            return;
+        };
+        let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
+        let standing = standing(now);
+        for door in structure.openings.iter().filter(|door| door.shuts_at_hit) {
+            let was = DoorLeaves::shut_in(&then.pose, &door.name);
+            let is = DoorLeaves::shut_in(&now.pose, &door.name);
+            let burst = now
+                .pose
+                .opened
+                .get(&door.name)
+                .is_some_and(|&opened| opened >= 2);
+            let shut = was + (is - was) * alpha;
+            if shut <= 0.0 || burst {
+                continue;
+            }
+            let leaf = DoorLeaves::leaf(door, shut.min(1.0), LEAF_THICKNESS);
+            let middle = leaf.get_center();
+            let along = self
+                .plan
+                .as_ref()
+                .map_or(0, |plan| plan.along(&standing, middle.x));
+            let on = if along >= 0 && (along as usize) < count {
+                along
+            } else {
+                0
+            };
+            let ship = piece_matrix(then, now, on, alpha);
+            let inside = drawing::cover::covered(
+                self.cells.get(on as usize).and_then(Option::as_ref),
+                middle,
+            );
+            let at = ship
+                * Mat4::from_scale_rotation_translation(
+                    drawing::axes::point(leaf.size).abs(),
+                    Quat::IDENTITY,
+                    drawing::axes::point(middle),
+                );
+            self.frame.leaves.push((at, inside));
+        }
     }
 
     /// The eye in the space of the piece it looks from, and whether it is out on an open deck
@@ -681,6 +844,9 @@ struct Seen_ {
 }
 
 /// The pieces of her standing at a tick, aft to fore: her whole ship while she is whole.
+/// How thick a watertight door's leaf is drawn, in metres (Unity's `StructureView.LeafThickness`).
+pub const LEAF_THICKNESS: f64 = 0.06;
+
 pub fn standing(seen: &Seen) -> Vec<i32> {
     if seen.pose.pieces.is_empty() || seen.pose.standing.is_empty() {
         vec![0]

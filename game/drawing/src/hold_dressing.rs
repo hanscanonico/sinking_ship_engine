@@ -375,9 +375,7 @@ impl<'a> Stow<'a> {
                 {
                     let (x, z) = (opening.centre.x, opening.centre.z);
                     let (w, d) = (opening.size.x, opening.size.z);
-                    holes.push(
-                        Rect2::from_xywh(x - w * 0.5, z - d * 0.5, w, d).grow(HOLE_CLEAR),
-                    );
+                    holes.push(Rect2::from_xywh(x - w * 0.5, z - d * 0.5, w, d).grow(HOLE_CLEAR));
                 }
             }
         }
@@ -481,11 +479,9 @@ impl<'a> Stow<'a> {
             return Some("deck");
         }
         let top = self.floor + high;
-        if self
-            .solids
-            .iter()
-            .any(|&(plan, bottom, t)| bottom < top && t > self.floor + 0.02 && plan.intersects(inner, false))
-        {
+        if self.solids.iter().any(|&(plan, bottom, t)| {
+            bottom < top && t > self.floor + 0.02 && plan.intersects(inner, false)
+        }) {
             return Some("solid");
         }
         let near = |list: &[Rect2]| list.iter().any(|r| r.intersects(area, false));
@@ -540,20 +536,67 @@ impl<'a> Stow<'a> {
             let along_her = side.outward.y != 0.0;
             match stowage {
                 Stowage::Fish if along_her => self.pounds(side, number, pieces),
-                Stowage::Fish => self.row(side, number, 0.7, 0.85, STACK_HIGHEST, 0.1, pieces, Self::fish_end),
+                Stowage::Fish => self.row(
+                    side,
+                    number,
+                    0.7,
+                    0.85,
+                    STACK_HIGHEST,
+                    0.1,
+                    pieces,
+                    Self::fish_end,
+                ),
                 Stowage::Cargo | Stowage::Bosun | Stowage::Mail => {
                     let fill: Fill<'a> = match stowage {
                         Stowage::Bosun => Self::bosun,
                         Stowage::Mail => Self::mail,
                         _ => Self::cargo,
                     };
-                    self.row(side, number, CARGO_SLOT, CARGO_DEEP, CARGO_HIGH, CARGO_GAP, pieces, fill)
+                    self.row(
+                        side, number, CARGO_SLOT, CARGO_DEEP, CARGO_HIGH, CARGO_GAP, pieces, fill,
+                    )
                 }
-                Stowage::Coal => self.row(side, number, COAL_SLOT, COAL_DEEP, COAL_MOST, 0.4, pieces, Self::coal),
-                Stowage::Sails => self.row(side, number, SAIL_SLOT, SAIL_DEEP, 0.9, 0.3, pieces, Self::sails),
-                Stowage::Cars if along_her => self.row(side, number, CAR_SLOT, CAR_DEEP, 0.35, CAR_GAP, pieces, Self::cars),
+                Stowage::Coal => self.row(
+                    side,
+                    number,
+                    COAL_SLOT,
+                    COAL_DEEP,
+                    COAL_MOST,
+                    0.4,
+                    pieces,
+                    Self::coal,
+                ),
+                Stowage::Sails => self.row(
+                    side,
+                    number,
+                    SAIL_SLOT,
+                    SAIL_DEEP,
+                    0.9,
+                    0.3,
+                    pieces,
+                    Self::sails,
+                ),
+                Stowage::Cars if along_her => self.row(
+                    side,
+                    number,
+                    CAR_SLOT,
+                    CAR_DEEP,
+                    0.35,
+                    CAR_GAP,
+                    pieces,
+                    Self::cars,
+                ),
                 Stowage::Cars => {}
-                Stowage::Chests => self.row(side, number, CHEST_SLOT, CHEST.y as f64 + 0.02, 0.5, CHEST_GAP, pieces, Self::chest),
+                Stowage::Chests => self.row(
+                    side,
+                    number,
+                    CHEST_SLOT,
+                    CHEST.y as f64 + 0.02,
+                    0.5,
+                    CHEST_GAP,
+                    pieces,
+                    Self::chest,
+                ),
             }
         }
     }
@@ -625,7 +668,16 @@ impl<'a> Stow<'a> {
             let board_high = (POUND_HIGH - 0.02 * (POUND_BOARDS - 1) as f64) / POUND_BOARDS as f64;
             for level in 0..POUND_BOARDS {
                 let up = level as f64 * (board_high + 0.02);
-                pieces.push(board(side, room, a + 0.05, b - 0.05, front, up, board_high, 0.04));
+                pieces.push(board(
+                    side,
+                    room,
+                    a + 0.05,
+                    b - 0.05,
+                    front,
+                    up,
+                    board_high,
+                    0.04,
+                ));
             }
             // What is in it.
             let inner_from = a + 0.06;
@@ -639,7 +691,16 @@ impl<'a> Stow<'a> {
                     for column in 0..columns {
                         let middle = inner_from + long * (column as f64 + 0.5);
                         let levels = 2 + (seed >> (4 + column)) as usize % 2;
-                        boxes(side, room, middle, off + 0.04, levels, headroom, seed ^ column as u32, pieces);
+                        boxes(
+                            side,
+                            room,
+                            middle,
+                            off + 0.04,
+                            levels,
+                            headroom,
+                            seed ^ column as u32,
+                            pieces,
+                        );
                     }
                 }
                 9 => {}
@@ -684,7 +745,11 @@ impl<'a> Stow<'a> {
             });
             // A board across the pound at it, from the side to its front.
             let start = point(side, at, off, 0.0);
-            let scale = GVec3::new(POUND_DEEP as f32 - 0.06, 0.04 / BOARD_THICK, POUND_HIGH as f32 - 0.05);
+            let scale = GVec3::new(
+                POUND_DEEP as f32 - 0.06,
+                0.04 / BOARD_THICK,
+                POUND_HIGH as f32 - 0.05,
+            );
             // Across the pound: its across inward, its face along the side.
             pieces.push(Piece {
                 part: BOARD,
@@ -701,7 +766,16 @@ impl<'a> Stow<'a> {
         let room = self.index;
         let middle = (slot.from + slot.to) * 0.5;
         match seed % 6 {
-            0 => coils(&slot.side, room, middle, slot.off + 0.4, 2 + (seed >> 4) as usize % 2, seed, Finish::Tarpaulin, pieces),
+            0 => coils(
+                &slot.side,
+                room,
+                middle,
+                slot.off + 0.4,
+                2 + (seed >> 4) as usize % 2,
+                seed,
+                Finish::Tarpaulin,
+                pieces,
+            ),
             1 => pieces.push(heap(
                 &slot.side,
                 room,
@@ -717,7 +791,16 @@ impl<'a> Stow<'a> {
             _ => {
                 for row in 0..2 {
                     let levels = 3 + (seed >> (3 + 2 * row)) as usize % (BOXES_MOST - 2);
-                    boxes(&slot.side, room, middle, slot.off + row as f64 * (FISH_BOX.y as f64 + 0.03), levels, slot.headroom, seed.rotate_left(5 * row as u32 + 1), pieces);
+                    boxes(
+                        &slot.side,
+                        room,
+                        middle,
+                        slot.off + row as f64 * (FISH_BOX.y as f64 + 0.03),
+                        levels,
+                        slot.headroom,
+                        seed.rotate_left(5 * row as u32 + 1),
+                        pieces,
+                    );
                 }
             }
         }
@@ -731,7 +814,16 @@ impl<'a> Stow<'a> {
             5 => tarpaulin(slot, self.index, seed, pieces),
             6 => {
                 crates(&slot.half(true), self.index, seed, None, pieces);
-                coils(&slot.side, self.index, slot.middle() + 0.4, slot.off + 0.35, 2, seed, Finish::Canvas, pieces);
+                coils(
+                    &slot.side,
+                    self.index,
+                    slot.middle() + 0.4,
+                    slot.off + 0.35,
+                    2,
+                    seed,
+                    Finish::Canvas,
+                    pieces,
+                );
             }
             _ => sacks(slot, self.index, seed, pieces),
         }
@@ -742,8 +834,26 @@ impl<'a> Stow<'a> {
             0 => crates(slot, self.index, seed, None, pieces),
             1 => tarpaulin(slot, self.index, seed, pieces),
             _ => {
-                coils(&slot.side, self.index, slot.middle() - 0.38, slot.off + 0.35, 3, seed, Finish::Canvas, pieces);
-                coils(&slot.side, self.index, slot.middle() + 0.4, slot.off + 0.35, 2, seed >> 3, Finish::Tarpaulin, pieces);
+                coils(
+                    &slot.side,
+                    self.index,
+                    slot.middle() - 0.38,
+                    slot.off + 0.35,
+                    3,
+                    seed,
+                    Finish::Canvas,
+                    pieces,
+                );
+                coils(
+                    &slot.side,
+                    self.index,
+                    slot.middle() + 0.4,
+                    slot.off + 0.35,
+                    2,
+                    seed >> 3,
+                    Finish::Tarpaulin,
+                    pieces,
+                );
             }
         }
     }
@@ -757,7 +867,8 @@ impl<'a> Stow<'a> {
 
     fn coal(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
         let share = ((seed >> 4) % 1000) as f64 / 1000.0;
-        let high = (COAL_LEAST + (COAL_MOST - COAL_LEAST) * share).min(slot.headroom - UNDER_DECKHEAD);
+        let high =
+            (COAL_LEAST + (COAL_MOST - COAL_LEAST) * share).min(slot.headroom - UNDER_DECKHEAD);
         pieces.push(heap(
             &slot.side,
             self.index,
@@ -776,9 +887,18 @@ impl<'a> Stow<'a> {
         let (across, inward) = frame(&slot.side);
         let start = slot.side_start(slot.from + 0.1);
         let thick = 0.3f32;
-        let scale = GVec3::new(SAIL_LONG / BUNDLE_SIZE.x, thick / BUNDLE_SIZE.y, thick / BUNDLE_SIZE.z);
+        let scale = GVec3::new(
+            SAIL_LONG / BUNDLE_SIZE.x,
+            thick / BUNDLE_SIZE.y,
+            thick / BUNDLE_SIZE.z,
+        );
         let mut put = |off: f64, up: f64, shift: f64| {
-            let at = point(&slot.side, start + shift * slot.side.sign(), off, up + thick as f64 * 0.5);
+            let at = point(
+                &slot.side,
+                start + shift * slot.side.sign(),
+                off,
+                up + thick as f64 * 0.5,
+            );
             pieces.push(Piece {
                 part: BUNDLE,
                 place: stand_scaled(at, across, inward, GVec3::Y, scale),
@@ -814,7 +934,12 @@ impl<'a> Stow<'a> {
         let middle = slot.to - 0.35;
         let levels = 1 + seed as usize % 3;
         for level in 0..levels {
-            let at = point(&slot.side, middle, slot.off + CHOCK.y as f64 * 0.5 + 0.03, level as f64 * CHOCK.z as f64);
+            let at = point(
+                &slot.side,
+                middle,
+                slot.off + CHOCK.y as f64 * 0.5 + 0.03,
+                level as f64 * CHOCK.z as f64,
+            );
             let way = rotate(across, jitter(seed >> (5 + level), 0.12));
             pieces.push(Piece {
                 part: CRATE,
@@ -829,9 +954,18 @@ impl<'a> Stow<'a> {
 
     fn chest(&self, slot: &Slot, seed: u32, pieces: &mut Vec<Piece>) {
         let (across, inward) = frame(&slot.side);
-        let at = point(&slot.side, slot.middle(), slot.off + CHEST.y as f64 * 0.5, 0.0);
+        let at = point(
+            &slot.side,
+            slot.middle(),
+            slot.off + CHEST.y as f64 * 0.5,
+            0.0,
+        );
         let way = rotate(across, jitter(seed >> 2, 0.04));
-        let finish = if seed.is_multiple_of(3) { Finish::Tread } else { Finish::Wood };
+        let finish = if seed.is_multiple_of(3) {
+            Finish::Tread
+        } else {
+            Finish::Wood
+        };
         pieces.push(Piece {
             part: CRATE,
             place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, CHEST / CRATE_SIZE),
@@ -925,13 +1059,27 @@ fn point(side: &Side, along: f64, off: f64, up: f64) -> GVec3 {
 fn plan(side: &Side, from: f64, to: f64, near: f64, far: f64) -> Rect2 {
     let a = side.plan_at(from, near);
     let b = side.plan_at(to, far);
-    Rect2::from_xywh(a.x.min(b.x), a.y.min(b.y), (a.x - b.x).abs(), (a.y - b.y).abs())
+    Rect2::from_xywh(
+        a.x.min(b.x),
+        a.y.min(b.y),
+        (a.x - b.x).abs(),
+        (a.y - b.y).abs(),
+    )
 }
 
 /// A board standing on its edge along a side, from one distance along it to another, its face
 /// so far off the side, its foot so high, so high and so thick.
 #[allow(clippy::too_many_arguments)]
-fn board(side: &Side, room: usize, from: f64, to: f64, off: f64, up: f64, high: f64, thick: f32) -> Piece {
+fn board(
+    side: &Side,
+    room: usize,
+    from: f64,
+    to: f64,
+    off: f64,
+    up: f64,
+    high: f64,
+    thick: f32,
+) -> Piece {
     let (across, inward) = frame(side);
     let start = if side.sign() > 0.0 { from } else { to };
     Piece {
@@ -984,18 +1132,40 @@ fn heap(
 /// A stack of fish boxes so many high (under the deckhead and STACK_HIGHEST), its back so far
 /// off a side, its middle so far along it; each box a little turned and shifted by the seed.
 #[allow(clippy::too_many_arguments)]
-fn boxes(side: &Side, room: usize, middle: f64, off: f64, levels: usize, headroom: f64, seed: u32, pieces: &mut Vec<Piece>) {
+fn boxes(
+    side: &Side,
+    room: usize,
+    middle: f64,
+    off: f64,
+    levels: usize,
+    headroom: f64,
+    seed: u32,
+    pieces: &mut Vec<Piece>,
+) {
     let (across, _) = frame(side);
     let high = FISH_BOX.z as f64;
-    let most = ((STACK_HIGHEST.min(headroom - UNDER_DECKHEAD)) / high).floor().max(0.0) as usize;
+    let most = ((STACK_HIGHEST.min(headroom - UNDER_DECKHEAD)) / high)
+        .floor()
+        .max(0.0) as usize;
     for level in 0..levels.min(most) {
         let wobble = seed.rotate_left(3 * level as u32 + 2);
         let along = middle + jitter(wobble, 0.025) as f64;
-        let at = point(side, along, off + FISH_BOX.y as f64 * 0.5 + jitter(wobble >> 7, 0.015) as f64, level as f64 * high);
+        let at = point(
+            side,
+            along,
+            off + FISH_BOX.y as f64 * 0.5 + jitter(wobble >> 7, 0.015) as f64,
+            level as f64 * high,
+        );
         let way = rotate(across, jitter(wobble >> 13, 0.05));
         pieces.push(Piece {
             part: CRATE,
-            place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, FISH_BOX / CRATE_SIZE),
+            place: stand_scaled(
+                at,
+                way,
+                way.cross(GVec3::Y),
+                GVec3::Y,
+                FISH_BOX / CRATE_SIZE,
+            ),
             coats: Coats::default(),
             room,
             cut_under: f32::NAN,
@@ -1005,7 +1175,16 @@ fn boxes(side: &Side, room: usize, middle: f64, off: f64, levels: usize, headroo
 
 /// Coils of rope laid one on another, so far along a side and off it.
 #[allow(clippy::too_many_arguments)]
-fn coils(side: &Side, room: usize, middle: f64, off: f64, count: usize, seed: u32, finish: Finish, pieces: &mut Vec<Piece>) {
+fn coils(
+    side: &Side,
+    room: usize,
+    middle: f64,
+    off: f64,
+    count: usize,
+    seed: u32,
+    finish: Finish,
+    pieces: &mut Vec<Piece>,
+) {
     let (across, _) = frame(side);
     for level in 0..count {
         let turn = ((seed.rotate_left(7 * level as u32) % 628) as f32) / 100.0;
@@ -1051,15 +1230,26 @@ fn crates(slot: &Slot, room: usize, seed: u32, painted: Option<Finish>, pieces: 
             });
         }
     }
-    let most = (((slot.headroom - UNDER_DECKHEAD - lift).min(CARGO_HIGH)) / CRATE_SIZE.z as f64).floor().max(0.0) as usize;
+    let most = (((slot.headroom - UNDER_DECKHEAD - lift).min(CARGO_HIGH)) / CRATE_SIZE.z as f64)
+        .floor()
+        .max(0.0) as usize;
     for column in 0..columns {
         let middle = slot.from + long * (column as f64 + 0.5) / columns as f64;
         let levels = (1 + (seed >> (2 * column + 3)) as usize % 3).min(most);
         for level in 0..levels {
             let wobble = seed.rotate_left(5 * (column * 3 + level) as u32 + 1);
-            let turn = if level + 1 == levels { jitter(wobble, 0.12) } else { jitter(wobble, 0.03) };
+            let turn = if level + 1 == levels {
+                jitter(wobble, 0.12)
+            } else {
+                jitter(wobble, 0.03)
+            };
             let way = rotate(across, turn);
-            let at = point(side, middle, slot.off + CRATE_SIZE.y as f64 * 0.5 + 0.02, lift + level as f64 * CRATE_SIZE.z as f64);
+            let at = point(
+                side,
+                middle,
+                slot.off + CRATE_SIZE.y as f64 * 0.5 + 0.02,
+                lift + level as f64 * CRATE_SIZE.z as f64,
+            );
             pieces.push(Piece {
                 part: CRATE,
                 place: stand_scaled(at, way, way.cross(GVec3::Y), GVec3::Y, GVec3::ONE),
@@ -1104,7 +1294,11 @@ fn tarpaulin(slot: &Slot, room: usize, seed: u32, pieces: &mut Vec<Piece>) {
     let side = &slot.side;
     let (across, inward) = frame(side);
     let high = (0.9 + 0.3 * (seed % 3) as f64).min(slot.headroom - UNDER_DECKHEAD);
-    let size = GVec3::new((slot.to - slot.from) as f32 - 0.1, slot.deep as f32 - 0.05, high as f32);
+    let size = GVec3::new(
+        (slot.to - slot.from) as f32 - 0.1,
+        slot.deep as f32 - 0.05,
+        high as f32,
+    );
     let at = point(side, slot.middle(), slot.off + size.y as f64 * 0.5, 0.0);
     pieces.push(Piece {
         part: CRATE,

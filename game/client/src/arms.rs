@@ -366,6 +366,9 @@ pub struct Arms {
     pose: Vec<Trs>,
     globals: Vec<Mat4>,
     joints: Vec<Mat4>,
+    /// The holder in the world as last shown, and whether inside her: where its charge's
+    /// sparks fly (`seat_charge`, own); none while hidden.
+    held: Option<(Mat4, bool)>,
 }
 
 impl Arms {
@@ -377,11 +380,21 @@ impl Arms {
             pose: Vec::new(),
             globals: Vec::new(),
             joints: Vec::new(),
+            held: None,
         }
     }
 
     pub fn hide(&mut self) {
         self.arms.hide();
+        self.held = None;
+    }
+
+    /// The sparks off its fists while a charge is held, flying away from the eye (Unity's
+    /// `SeatCharge`, own), as the crowd's are drawn.
+    pub fn grains(&self, out: &mut Vec<drawing::gash_fx::Sprite>) {
+        if let Some((holder, inside)) = self.held {
+            people::charge_sprites(self.arms.charge(), holder, inside, out);
+        }
     }
 
     /// A seat's arms this frame, posed and placed before the eye: its parts into `items`, its
@@ -425,6 +438,13 @@ impl Arms {
             &mut self.joints,
         );
         let transform = rig.placed(&frame, own.camera.position, axes);
+        let eye = Mat4::from_cols(
+            axes.x_axis.extend(0.0),
+            axes.y_axis.extend(0.0),
+            axes.z_axis.extend(0.0),
+            own.camera.position.extend(1.0),
+        );
+        self.held = Some((eye * frame.holder, frame.inside));
         let palette_offset = palette.len() as u32;
         palette.extend_from_slice(&self.joints);
         let look = crowd.look(own.seat);

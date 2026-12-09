@@ -95,14 +95,19 @@ mod tests {
         assert!(line.aft.y + lift > ABOVE_DECK, "over her decks");
         let resting = Mat4::from_translation(Vec3::Y * lift);
         let afloat = line.placed(|_| resting).expect("afloat");
-        assert_eq!(afloat, (line.aft + Vec3::Y * lift, line.fore + Vec3::Y * lift));
+        assert_eq!(
+            afloat,
+            (line.aft + Vec3::Y * lift, line.fore + Vec3::Y * lift)
+        );
         // Down by the head, her bow under: cut at the sea.
-        let down = |x: f32| {
-            Mat4::from_translation(Vec3::Y * (lift - 60.0 * (x - line.aft.x) / length))
-        };
+        let down =
+            |x: f32| Mat4::from_translation(Vec3::Y * (lift - 60.0 * (x - line.aft.x) / length));
         let (a, b) = line.placed(down).expect("her stern still out");
         assert!((b.y - OVER_SEA).abs() < 1e-3 && a.y > OVER_SEA, "{a} {b}");
-        assert_eq!(line.placed(|_| Mat4::from_translation(Vec3::Y * (lift - 100.0))), None);
+        assert_eq!(
+            line.placed(|_| Mat4::from_translation(Vec3::Y * (lift - 100.0))),
+            None
+        );
 
         let mut light = Lighting::default();
         glow(&mut light, Some(afloat), 1.0);
