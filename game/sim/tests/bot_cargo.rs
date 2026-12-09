@@ -254,8 +254,8 @@ fn under_survival_a_bot_leaves_a_target_below_decks_alone() {
     for _ in 0..20 * Ticks::RATE {
         duel.step();
         let bot = &duel.sim.state.seats[0];
-        nearest = nearest.min(bot.pos.distance_to(duel.sim.state.seats[1].pos));
-        highest = highest.max(bot.pos.y);
+        nearest = SimMath::min(nearest, bot.pos.distance_to(duel.sim.state.seats[1].pos));
+        highest = SimMath::max(highest, bot.pos.y);
         went_at = went_at || at_it(&duel.bot.brain);
     }
 
@@ -282,7 +282,7 @@ fn under_survival_a_bot_fights_for_the_spot_it_is_on_once_she_founders() {
         for _ in 0..10 * Ticks::RATE {
             duel.step();
             let seats = &duel.sim.state.seats;
-            nearest = nearest.min(seats[0].pos.distance_to(seats[1].pos));
+            nearest = SimMath::min(nearest, seats[0].pos.distance_to(seats[1].pos));
             went_at = went_at || at_it(&duel.bot.brain);
         }
 

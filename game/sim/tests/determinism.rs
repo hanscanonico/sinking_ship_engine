@@ -17,6 +17,7 @@ use sim::player_state::{PlayerAction, PlayerBody};
 use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
 use sim::sim_event::EventKind;
+use sim::sim_math::SimMath;
 use sim::snapshot_field::Snapshot;
 use sim::{InputFrame, MatchConfig, MatchRunner, MatchSim, MatchState, Ticks, Vec2, Vec3};
 
@@ -529,7 +530,7 @@ fn continuation_with_each_kinds_edge_in_play() {
         }
 
         played.push(sim.snapshot());
-        highest = highest.max(sim.state.seats[0].pos.y);
+        highest = SimMath::max(highest, sim.state.seats[0].pos.y);
     }
 
     assert!(

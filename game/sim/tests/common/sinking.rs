@@ -3,7 +3,7 @@
 
 #![allow(dead_code)]
 
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
@@ -233,8 +233,8 @@ pub fn grid() -> Arc<IndexRules> {
 /// SimFixtures.match_hit: the steamer's match hit on a seed in her open sea, as the must-sink
 /// rule chooses it; worked out once per seed for every test of the binary.
 pub fn match_hit(seed: i64) -> Arc<Choice> {
-    static MATCH_HITS: OnceLock<Mutex<HashMap<i64, Arc<Choice>>>> = OnceLock::new();
-    let hits = MATCH_HITS.get_or_init(|| Mutex::new(HashMap::new()));
+    static MATCH_HITS: OnceLock<Mutex<IndexMap<i64, Arc<Choice>>>> = OnceLock::new();
+    let hits = MATCH_HITS.get_or_init(|| Mutex::new(IndexMap::new()));
     let mut hits = hits.lock().unwrap_or_else(|poisoned| poisoned.into_inner());
     Arc::clone(hits.entry(seed).or_insert_with(|| {
         MustSink::choose(
@@ -324,8 +324,8 @@ pub fn surface_points(layout: &ShipLayout) -> Vec<Vec3> {
 /// TestData.WeakChoice: the weak hull's (steamer_weak) match hit on a pinned seed in her open
 /// sea, as the must-sink rule chooses it; worked out once per seed for every test of the binary.
 pub fn weak_choice(seed_name: &str) -> Arc<Choice> {
-    static WEAK_CHOICES: OnceLock<Mutex<HashMap<String, Arc<Choice>>>> = OnceLock::new();
-    let choices = WEAK_CHOICES.get_or_init(|| Mutex::new(HashMap::new()));
+    static WEAK_CHOICES: OnceLock<Mutex<IndexMap<String, Arc<Choice>>>> = OnceLock::new();
+    let choices = WEAK_CHOICES.get_or_init(|| Mutex::new(IndexMap::new()));
     let mut choices = choices
         .lock()
         .unwrap_or_else(|poisoned| poisoned.into_inner());

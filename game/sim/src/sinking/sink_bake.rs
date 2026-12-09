@@ -33,7 +33,7 @@ use crate::sinking::sink_timeline;
 use crate::sinking::sink_timeline::SinkTimeline;
 use crate::sinking::sink_timeline::TimelineEnd;
 use crate::vec2::Vec2;
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::sync::Arc;
 
 /// The kept numbers per leaf: seas, rotations, heads, waters and pockets, and her lights.
@@ -664,7 +664,7 @@ impl SinkBake {
             lits: Vec::new(),
         };
         let leaf_pieces = self.leaves();
-        let mut places: HashMap<(i32, i32), Vec<i32>> = HashMap::new();
+        let mut places: IndexMap<(i32, i32), Vec<i32>> = IndexMap::new();
         let mut pose_at = 0;
         let mut cell_at = 0;
         for state in 0..self.times.len() {
@@ -721,7 +721,7 @@ impl SinkBake {
     /// Each of a leaf's cells' place among a piece's, by name (the first of a name), -1 for
     /// none.
     fn cells_in(leaf: &BakePiece, piece: &BakePiece) -> Vec<i32> {
-        let mut first: HashMap<String, i32> = HashMap::new();
+        let mut first: IndexMap<String, i32> = IndexMap::new();
         {
             let stepper = piece.stepper.borrow();
             for cell in 0..piece.state.water.len() as i32 {

@@ -18,6 +18,9 @@ use sim::replay_timeline::ReplayTimeline;
 
 const PLAYED: i32 = 120;
 
+/// The build the tests record by: the version alone.
+const BUILD: &str = env!("CARGO_PKG_VERSION");
+
 fn rules() -> Arc<MatchRules> {
     Arc::new(
         MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the match rules"),
@@ -64,7 +67,7 @@ const NOON: Stamp = Stamp {
 fn a_match_is_kept_and_plays_back_to_the_same_snapshot() {
     let rules = rules();
     let (chosen, runner) = played(&rules, "1701");
-    let mut recorded = ReplayStore::record(&chosen, &runner, &rules, 1_765_022_400);
+    let mut recorded = ReplayStore::record(&chosen, &runner, &rules, 1_765_022_400, BUILD);
     assert!(
         recorded.playable(&rules),
         "{}",
@@ -132,7 +135,7 @@ fn a_match_is_kept_and_plays_back_to_the_same_snapshot() {
 fn the_store_keeps_the_newest_so_many_and_forgets_what_is_no_replay() {
     let rules = rules();
     let (chosen, runner) = played(&rules, "7");
-    let recorded = ReplayStore::record(&chosen, &runner, &rules, 0);
+    let recorded = ReplayStore::record(&chosen, &runner, &rules, 0, BUILD);
     let folder = TempFolder::new("pruned");
     let store = ReplayStore::new(&folder.0);
     std::fs::create_dir_all(&folder.0).unwrap();

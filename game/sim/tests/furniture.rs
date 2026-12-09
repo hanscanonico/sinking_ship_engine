@@ -128,9 +128,10 @@ fn shoved(sim: &mut MatchSim, prop: usize, ticks: i32) -> f64 {
         let buttons = if tick == 0 { SHOVE } else { 0 };
         sims::step_frame(sim, sims::frame(0, Vec2::ZERO, buttons, f64::NAN), 1);
         let vel = sim.state.props[prop].vel;
-        fastest = fastest.max(SimMath::round_to_single(
-            Vec2::new(vel.x, vel.z).held().length(),
-        ));
+        fastest = SimMath::max(
+            fastest,
+            SimMath::round_to_single(Vec2::new(vel.x, vel.z).held().length()),
+        );
     }
 
     fastest
@@ -223,8 +224,8 @@ fn a_chair_afloat_in_water_wavering_at_its_draft_is_announced_once() {
         again += sims::of(&sims::step_ticks(&mut sim, 1), EventKind::PropAfloat).len();
         let chair = &sim.state.props[0];
         stood += i32::from(chair.body != PropBody::Floating);
-        lowest = lowest.min(chair.pos.y);
-        highest = highest.max(chair.pos.y);
+        lowest = SimMath::min(lowest, chair.pos.y);
+        highest = SimMath::max(highest, chair.pos.y);
     }
 
     assert_eq!(again, 0, "not announced again while it stays afloat");

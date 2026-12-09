@@ -8,6 +8,7 @@
 mod common;
 
 use common::flooding;
+use sim::sim_math::SimMath;
 use sim::sinking::ship_opening::{OpeningKind, ShipOpening};
 use sim::sinking::ship_structure::ShipStructure;
 use sim::vec2::Vec2;
@@ -74,8 +75,9 @@ fn beside(name: &str) -> Vec<(String, f64)> {
             let other = 2 - axis;
             let touches = (cell.low[axis] - it.high[axis]).abs() < 1e-4
                 || (cell.high[axis] - it.low[axis]).abs() < 1e-4;
-            let tall = cell.high.y.min(it.high.y) - cell.low.y.max(it.low.y);
-            let wide = cell.high[other].min(it.high[other]) - cell.low[other].max(it.low[other]);
+            let tall = SimMath::min(cell.high.y, it.high.y) - SimMath::max(cell.low.y, it.low.y);
+            let wide = SimMath::min(cell.high[other], it.high[other])
+                - SimMath::max(cell.low[other], it.low[other]);
             if touches && tall > 1e-3 && wide > 1e-3 {
                 // A cell found on both axes keeps its place and takes the later face, as a
                 // Godot Dictionary's key does.

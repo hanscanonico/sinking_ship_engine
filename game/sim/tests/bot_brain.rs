@@ -494,7 +494,7 @@ fn bot_braces_against_a_facing_windup() {
     );
     let cases = ["reads it", "no read", "turned away", "spent"];
     let seen = [Arc::clone(&winding), Arc::clone(&winding), turned, spent];
-    let mut answers = std::collections::HashMap::new();
+    let mut answers = indexmap::IndexMap::new();
     for (index, case) in cases.iter().enumerate() {
         let read = if *case == "no read" { 0.0 } else { 1.0 };
         let mut source = BotInputSource::new(1, reading(read, 0.0), Arc::clone(&sim.config), None);

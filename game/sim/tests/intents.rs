@@ -209,9 +209,9 @@ fn bot_recovers_uphill_near_an_edge() {
     for _ in 0..2 * Ticks::RATE {
         runner.step();
         let z = runner.seat().pos.z;
-        highest = highest.min(z);
+        highest = SimMath::min(highest, z);
         if highest < rim {
-            slid_to = slid_to.max(z);
+            slid_to = SimMath::max(slid_to, z);
         }
     }
 
@@ -422,7 +422,7 @@ fn late_in_the_sinking_a_bot_presses_closer_to_the_water() {
             // How far up the deck from the sea its feet are, in metres.
             let above = runner.sim.pose().world_height(runner.seat().pos)
                 / ExactMath::sin(SimMath::deg_to_rad(trim));
-            nearest[index] = nearest[index].min(above);
+            nearest[index] = SimMath::min(nearest[index], above);
         }
     }
 
@@ -591,7 +591,7 @@ fn a_bot_climbing_out_from_below_decks_never_turns_back_on_a_stair() {
             lower.push(passed[index]);
         }
 
-        highest = highest.max(floors[index]);
+        highest = SimMath::max(highest, floors[index]);
     }
 
     assert!(
@@ -651,7 +651,7 @@ fn a_bot_off_a_stairs_foot_does_not_turn_back_up_it() {
         down = down || bot.surface == deck_surface;
         let on_stair = runner.sim.surfaces.borrow().is_ramp(bot.surface);
         back_up = back_up || (down && on_stair && bot.pos.y > runner.sim.config.rules.step_height);
-        nearest = nearest.min(bot.pos.distance_to(runner.sim.state.seats[1].pos));
+        nearest = SimMath::min(nearest, bot.pos.distance_to(runner.sim.state.seats[1].pos));
     }
 
     assert!(down, "it came down onto the deck");
@@ -677,8 +677,8 @@ fn a_bot_out_of_the_seas_reach_stops_climbing() {
         runner.step();
         climbed = climbed || runner.bot.brain.does == Intent::ClimbOut;
         let bot = runner.seat().pos;
-        nearest = nearest.min(bot.distance_to(runner.sim.state.seats[1].pos));
-        highest = highest.max(bot.y);
+        nearest = SimMath::min(nearest, bot.distance_to(runner.sim.state.seats[1].pos));
+        highest = SimMath::max(highest, bot.y);
     }
 
     assert!(climbed, "it climbed out");
@@ -785,7 +785,10 @@ fn on_a_dry_ship_a_bot_goes_below_decks_after_its_target() {
     let mut nearest = f64::INFINITY;
     for _ in 0..20 * Ticks::RATE {
         runner.step();
-        nearest = nearest.min(runner.seat().pos.distance_to(runner.sim.state.seats[1].pos));
+        nearest = SimMath::min(
+            nearest,
+            runner.seat().pos.distance_to(runner.sim.state.seats[1].pos),
+        );
     }
 
     assert_eq!(runner.bot.brain.target, 1, "it went after its target");

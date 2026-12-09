@@ -339,7 +339,7 @@ impl BakePiece {
     pub const STILL_TURN: f64 = 1e-6;
 
     /// The cosine of 45°.
-    pub const SQRT_HALF: f64 = 0.7071067811865476;
+    pub const SQRT_HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
     /// The piece of an id the bake follows with a stepper under the sea, from a state — its state at the hit, or as a break left it — its gaps from there with more of the break's after its own (HullBreak.Gaps).
     /// C# defaults: more = null.

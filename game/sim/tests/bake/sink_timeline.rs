@@ -3,7 +3,7 @@
 //! at their own seconds, each warned before it happens; its bytes read back exactly; and its
 //! digest moved by any byte. Bakes alone, no match played.
 
-use std::collections::HashSet;
+use indexmap::IndexSet;
 use std::sync::Arc;
 
 use crate::common::flooding;
@@ -84,7 +84,7 @@ impl Reading {
         let (f, n) = (frame as usize, next as usize);
         let span = timeline.times[n] - timeline.times[f];
         let weight = if span > 0.0 {
-            ((seconds - timeline.times[f]) / span).clamp(0.0, 1.0)
+            SimMath::clamp((seconds - timeline.times[f]) / span, 0.0, 1.0)
         } else {
             0.0
         };
@@ -185,22 +185,26 @@ fn compaction_stays_within_tolerance() {
         let at = SimMath::round_half_away(times[state] * SinkTimeline::PER_SECOND)
             / SinkTimeline::PER_SECOND;
         let read = Reading::new(&timeline, at);
-        worst_level = worst_level.max((read.sea - seas[state]).abs());
+        worst_level = SimMath::max(worst_level, (read.sea - seas[state]).abs());
         for cell in 0..cells {
             let off = read.heads[cell] - heads[state * cells + cell];
 
             // Up her, and in the world, where her height in the sea carries it too.
-            worst_level = worst_level
-                .max(off.abs())
-                .max((off - read.sea + seas[state]).abs());
+            worst_level = SimMath::max(
+                SimMath::max(worst_level, off.abs()),
+                (off - read.sea + seas[state]).abs(),
+            );
             let truth = baked_pockets[state * cells + cell];
             let pocket = read.pockets[cell];
             assert_eq!(pocket > 0.0, truth > 0.0, "a pocket where the bake has one");
-            worst_air = worst_air.max((pocket - truth).abs());
+            worst_air = SimMath::max(worst_air, (pocket - truth).abs());
             pockets += i32::from(truth > 0.0);
         }
 
-        worst_turn = worst_turn.max(degrees_apart(&read.quaternion, &truth(&rotations, state)));
+        worst_turn = SimMath::max(
+            worst_turn,
+            degrees_apart(&read.quaternion, &truth(&rotations, state)),
+        );
     }
 
     assert!(
@@ -224,12 +228,16 @@ fn compaction_stays_within_tolerance() {
     while seconds < timeline.length() {
         let one = Reading::new(&timeline, seconds);
         let other = Reading::new(&every, seconds);
-        between_level = between_level.max((one.sea - other.sea).abs());
+        between_level = SimMath::max(between_level, (one.sea - other.sea).abs());
         for cell in 0..timeline.cells as usize {
-            between_level = between_level.max((one.heads[cell] - other.heads[cell]).abs());
+            between_level =
+                SimMath::max(between_level, (one.heads[cell] - other.heads[cell]).abs());
         }
 
-        between_turn = between_turn.max(degrees_apart(&one.quaternion, &other.quaternion));
+        between_turn = SimMath::max(
+            between_turn,
+            degrees_apart(&one.quaternion, &other.quaternion),
+        );
         seconds += BETWEEN;
     }
 
@@ -255,7 +263,7 @@ fn events_keep_their_exact_times() {
         .collect();
     let timeline = SinkTimeline::from_bytes(&bake.timeline().to_bytes()).expect("read back");
     assert_eq!(timeline.events.len(), baked.len(), "every event kept");
-    let mut kinds = HashSet::new();
+    let mut kinds = IndexSet::new();
     for (happened, &seconds) in timeline.events.iter().zip(&baked) {
         kinds.insert(happened.kind);
         assert!(
@@ -522,7 +530,7 @@ fn her_flooding_is_recorded_as_she_takes_it() {
         }
 
         let water: f64 = waters[state * cells..state * cells + cells].iter().sum();
-        most = most.max(water);
+        most = SimMath::max(most, water);
         held.push(most);
     }
 

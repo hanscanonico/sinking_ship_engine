@@ -17,13 +17,16 @@ use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
-use sim::replay_file::ReplayFile;
+use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
 use sim::replay_listing::ReplayListing;
 use sim::ticks::Ticks;
 
 const SEED: i64 = 1701;
 const RECORDED_AT: i64 = 1_760_000_000;
 const PLAYED_SECONDS: i32 = 20;
+
+/// The build the tests record and play by: the version alone.
+const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 fn rules() -> Arc<MatchRules> {
     matches::match_rules("default")
@@ -55,7 +58,7 @@ fn played(rules: &Arc<MatchRules>, chosen: Option<MatchChoices>) -> MatchRunner 
 fn bytes_before_bonuses(file: &ReplayFile) -> Vec<u8> {
     let mut written = ByteCursor::new();
     written.put_bytes(ReplayFile::MAGIC.as_bytes());
-    written.put_s32(ReplayFile::FORMAT);
+    written.put_s32(1);
     written.put_s64(file.recorded_at);
     written.put_string(&file.ship);
     written.put_s64(file.match_seed);
@@ -287,4 +290,223 @@ fn a_file_that_cannot_be_played_says_why() {
         ReplayListing::row(&jumped, ReplayListing::MIDWAY)["reason"],
         ReplayListing::MIDWAY
     );
+}
+
+/// A recorded match kept with its runner's checkpoints (ADR 0057), its bytes read back.
+fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRunner, ReplayFile) {
+    let made = choices().config(rules, None).expect("a match");
+    let mut played = RunMatch::bots_only(&made);
+    played.run(seconds * Ticks::RATE);
+    let file = ReplayFile::record(&choices(), &played.input_log, RECORDED_AT, rules)
+        .with_checkpoints(&played, BUILD);
+    (played, file)
+}
+
+/// The match a file makes, played again to its end, each step held to its checkpoints: the
+/// ticks a divergence was told at.
+fn played_again(file: &mut ReplayFile, rules: &Arc<MatchRules>) -> (ReplayCheck, Vec<i32>) {
+    let config = file.config(rules).expect("its match");
+    let mut replay = MatchRunner::new(MatchSim::create(&config), file.replay_sources());
+    let mut check = ReplayCheck::of(file, BUILD);
+    let mut told = Vec::new();
+    while !replay.is_over() && replay.tick() < file.ticks {
+        replay.step();
+        told.extend(check.check_runner(&replay));
+    }
+
+    (check, told)
+}
+
+#[test]
+fn a_file_keeps_its_build_and_checkpoints_through_bytes_and_holds_to_them() {
+    let rules = rules();
+    let (played, file) = recorded_with_checkpoints(&rules, 25);
+    let ticks: Vec<i32> = file.checkpoints.iter().map(|kept| kept.tick).collect();
+    assert_eq!(
+        ticks,
+        [300, 600, 750],
+        "every ten seconds, and where it ended"
+    );
+    assert_eq!(
+        file.checkpoints[2].digest,
+        played.digest.hex(),
+        "the last is the digest"
+    );
+    let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
+    assert_eq!(back.format, ReplayFile::FORMAT);
+    assert_eq!(back.build, BUILD, "the build handed in");
+    assert_eq!(back.checkpoints, file.checkpoints);
+    assert!(back.playable(&rules), "playable as recorded");
+    let (check, told) = played_again(&mut back, &rules);
+    assert!(told.is_empty(), "no divergence: {told:?}");
+    assert_eq!(check.verdict(), Verdict::Verified);
+    assert_eq!(check.notice(), None);
+}
+
+#[test]
+fn a_tampered_checkpoint_is_told_at_its_tick() {
+    let rules = rules();
+    let (_, mut file) = recorded_with_checkpoints(&rules, 25);
+    file.checkpoints[1].digest = "0".repeat(64);
+    file.build = "0.0.9+abc".into();
+    let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
+    let (check, told) = played_again(&mut back, &rules);
+    assert_eq!(told, [600], "told once, at the checkpoint that differs");
+    assert_eq!(check.verdict(), Verdict::Diverged(600));
+    let notice = check.notice().expect("a notice");
+    assert!(notice.contains("diverged at 00:20.0"), "{notice}");
+    assert!(
+        notice.ends_with(&format!("(recorded by 0.0.9+abc, played by {BUILD})")),
+        "both builds named: {notice}"
+    );
+}
+
+/// A file of format 1, before the checkpoints: its log's hash leaves out the sea and the grid,
+/// as it did then. It reads, plays, and is unverified.
+#[test]
+fn a_file_of_format_1_still_reads_and_plays_unverified() {
+    let rules = rules();
+    let (played, file) = recorded_with_checkpoints(&rules, 5);
+    let config = choices().config(&rules, None).expect("a match");
+    let mut log = ByteCursor::from_bytes(&played.input_log.to_bytes());
+    let magic = log.bytes_next();
+    assert_eq!(log.s32(), InputLog::FORMAT);
+    let mut old_log = ByteCursor::new();
+    old_log.put_bytes(&magic);
+    old_log.put_s32(1);
+    old_log.put_s64(log.s64());
+    old_log.put_s32(log.s32());
+    let _ = log.string();
+    old_log.put_string(&config.data_hash_before_sea());
+    old_log.put_s32(log.s32());
+    old_log.put_s32(log.s32());
+    old_log.put_bytes(&log.bytes_next());
+    let mut written = ByteCursor::new();
+    written.put_bytes(ReplayFile::MAGIC.as_bytes());
+    written.put_s32(1);
+    written.put_s64(file.recorded_at);
+    written.put_string(&file.ship);
+    written.put_s64(file.match_seed);
+    written.put_s32(file.seats);
+    written.put_s32(file.ticks);
+    written.put_s32(file.winner);
+    written.put_s32(0);
+    let fields = file.choices.as_ref().unwrap().fields();
+    written.put_s32(fields.len() as i32);
+    for (field, value) in &fields {
+        written.put_string(field);
+        written.put_var(value);
+    }
+
+    written.put_bytes(&old_log.bytes());
+    let mut back = ReplayFile::from_bytes(&written.bytes(), "").expect("a file of format 1");
+    assert_eq!((back.format, back.build.as_str()), (1, ""));
+    assert!(back.checkpoints.is_empty());
+    assert!(back.playable(&rules), "held to the hash of its day");
+    let (check, told) = played_again(&mut back, &rules);
+    assert!(told.is_empty());
+    assert_eq!(check.verdict(), Verdict::Unverified);
+    assert!(check.notice().is_some(), "said to be unverified");
+}
+
+/// The sea and the grid are in the data hash (ADR 0057): another number in either is other data.
+#[test]
+fn the_data_hash_takes_in_the_sea_and_the_grid() {
+    let rules = rules();
+    let plain = config_of(&rules);
+    let wetter = config_of(&rules);
+    let mut sea = (*wetter.sea()).clone();
+    sea.discharge *= 0.5;
+    let wetter_sea = config_of(&rules);
+    wetter_sea.give_sea(sea);
+    let finer = config_of(&rules);
+    let mut grid = (*finer.grid()).clone();
+    grid.surface_cell *= 2.0;
+    let finer_grid = config_of(&rules);
+    finer_grid.give_grid(grid);
+    assert_eq!(
+        plain.data_hash(),
+        wetter.data_hash(),
+        "the same data, read twice"
+    );
+    assert_ne!(plain.data_hash(), wetter_sea.data_hash(), "another sea");
+    assert_ne!(plain.data_hash(), finer_grid.data_hash(), "another grid");
+    assert_eq!(
+        plain.data_hash_before_sea(),
+        wetter_sea.data_hash_before_sea(),
+        "the hash of format 1 leaves them out"
+    );
+    assert!(
+        plain.holds(&wetter.data_fields()),
+        "a sea read again is the same"
+    );
+    assert!(
+        !plain.holds(&wetter_sea.data_fields()),
+        "another sea is not"
+    );
+}
+
+/// Choices read from a corrupt or a hostile file — a path where a name goes, a file that is no
+/// JSON, a ship that does not read — are problems, never a panic, and never a file read.
+#[test]
+fn hostile_or_corrupt_choices_are_problems() {
+    let rules = rules();
+    let folder = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("hostile_choices");
+    let ships = folder.join("ships");
+    std::fs::create_dir_all(&ships).unwrap();
+    let garbage = folder.join("garbage.json");
+    std::fs::write(&garbage, "{ not json").unwrap();
+    std::fs::write(ships.join("steamer_broken.json"), "{ not json").unwrap();
+    let garbage = garbage.to_string_lossy().replace('\\', "/");
+    let named = |what: &str, set: &dyn Fn(&mut MatchChoices)| {
+        let mut chosen = choices();
+        set(&mut chosen);
+        let mut file = ReplayFile::record(
+            &chosen,
+            &InputLog::new(Some(&config_of(&rules)), 0),
+            0,
+            &rules,
+        );
+        let bytes = file.to_bytes();
+        let mut back = ReplayFile::from_bytes(&bytes, "").expect("it reads");
+        assert_eq!(
+            ReplayListing::reason(Some(&mut back), &rules),
+            ReplayListing::CHANGED,
+            "{what}"
+        );
+        assert!(!file.playable(&rules), "{what}");
+    };
+    named("a scenario's path", &|c| c.scenario = garbage.clone());
+    named("a scenario out of the folder", &|c| {
+        c.scenario = "steamer_/../../rules/brawl".into()
+    });
+    named("a hit's path", &|c| c.hit = garbage.clone());
+    named("a ship out of the folder", &|c| {
+        c.ship = "../ships/steamer".into()
+    });
+    named("a tier out of the folder", &|c| {
+        c.bot_tier = "../rules/brawl".into()
+    });
+
+    let mut fixtures = choices();
+    fixtures.fixtures = folder.to_string_lossy().into_owned();
+    fixtures.scenario = garbage.clone();
+    let found = fixtures.problems(&rules);
+    assert!(
+        found
+            .iter()
+            .any(|problem| problem.contains("does not read")),
+        "a fixture that is no JSON: {found:?}"
+    );
+    let mut broken = choices();
+    broken.fixtures = folder.to_string_lossy().into_owned();
+    broken.ship = "steamer_broken".into();
+    let found = broken.problems(&rules);
+    assert!(
+        found
+            .iter()
+            .any(|problem| problem.contains("steamer_broken does not read")),
+        "a ship that does not read: {found:?}"
+    );
+    assert!(broken.config(&rules, None).is_none());
 }

@@ -36,7 +36,7 @@ use crate::sinking::ship_structure::ShipStructure;
 use crate::spatial_index::SpatialIndex;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
-use std::collections::{HashMap, HashSet};
+use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
 
 /// Water falling through a hole in a floor onto the deck below (Pours): the hole, the m³ a second through it, how fast it goes through — u0 — and the side under it, a cell or -1 for the sea.
@@ -149,7 +149,7 @@ impl Currents {
             pours: Vec::new(),
             poured: None,
         };
-        let mut named: HashSet<String> = HashSet::new();
+        let mut named: IndexSet<String> = IndexSet::new();
         let mut all = structure.openings.clone();
         if let Some(more) = more {
             all.extend(more);
@@ -233,7 +233,7 @@ impl Currents {
 
     /// Its openings among a pose's passages (ShipPose.Passages), in passage order: per one, the opening, its passage's place among them, its first side, its second — a cell, or -1 for the sea — as the currents match them (WaterFronts).
     pub fn joined(&self, passages: &[String]) -> Vec<Joining> {
-        let mut at: HashMap<&str, usize> = HashMap::new();
+        let mut at: IndexMap<&str, usize> = IndexMap::new();
         for (index, opening) in self.openings.iter().enumerate() {
             at.insert(&opening.name, index);
         }
@@ -530,7 +530,7 @@ impl Currents {
         self.used.clear();
         self.passage.clear();
         self.holes.clear();
-        let mut at: HashMap<&str, usize> = HashMap::new();
+        let mut at: IndexMap<&str, usize> = IndexMap::new();
         for (index, opening) in self.openings.iter().enumerate() {
             at.insert(&opening.name, index);
         }

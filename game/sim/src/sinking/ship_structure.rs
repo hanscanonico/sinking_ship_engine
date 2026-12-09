@@ -590,3 +590,26 @@ fn reach(section: &HullSection, y: f64, way: i32) -> f64 {
         SimMath::abs(z)
     }
 }
+
+// Its data hash's walk (MatchConfig.Describe), here where its cache can be named.
+crate::match_config::describe_fields!(crate::sinking::ship_structure::ShipStructure {
+    "AddedMass=" => added_mass,
+    ",Cells=" => cells,
+    ",Fittings=" => fittings,
+    ",HeaveDamping=" => heave_damping,
+    ",HitZoneX=" => hit_zone_x,
+    ",HitZoneY=" => hit_zone_y,
+    ",KeelY=" => keel_y,
+    ",Mass=" => mass,
+    ",Openings=" => openings,
+    ",PitchDamping=" => pitch_damping,
+    ",PitchRadius=" => pitch_radius,
+    ",RollDamping=" => roll_damping,
+    ",RollRadius=" => roll_radius,
+    ",SectionTolerance=" => section_tolerance,
+    ",Sections=" => sections,
+    ",Strength=" => strength,
+    ",SureHit=" => sure_hit,
+    ",Walls=" => walls,
+    ",WaterlineY=" => waterline_y,
+} unhashed: ends);

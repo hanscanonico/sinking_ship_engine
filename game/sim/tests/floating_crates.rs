@@ -19,6 +19,7 @@ use sim::ship_platform::ShipPlatform;
 use sim::ship_pose::ShipPose;
 use sim::ship_prop::ShipProp;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sim_text::SimText;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::Snapshot;
@@ -239,7 +240,7 @@ fn a_floating_crate_drifting_through_a_railing_gap_is_lost() {
             break;
         }
 
-        deepest = deepest.max(water(&sim, sim.state.props[0].pos));
+        deepest = SimMath::max(deepest, water(&sim, sim.state.props[0].pos));
     }
 
     assert_eq!(

@@ -10,7 +10,7 @@
 //! the sim has no project, so the folder they lie in is given (Fixtures), no choice of the
 //! match's and in no replay; with none given no hit is found by name and no test-only ship
 //! plays. And a file a choice names is a path to its JSON, where the Godot game's is a res://
-//! path.
+//! path, read only where fixtures are given: choices read from a shared replay name no file.
 //!
 //! Ported from the C# `MatchChoices.cs`.
 
@@ -170,7 +170,7 @@ impl MatchChoices {
         full.ship = self.ship_name(match_rules);
         if self.seats == 0 {
             full.seats = match_rules.seats;
-            if let Some(layout) = self.layout(match_rules, &full.ship) {
+            if let Ok(Some(layout)) = self.layout(match_rules, &full.ship) {
                 full.seats = layout.seats_near(match_rules.seats);
             }
         }
@@ -187,11 +187,12 @@ impl MatchChoices {
         let mut found = Vec::new();
         let named = self.ship_name(match_rules);
         match self.layout(match_rules, &named) {
-            None => found.push(format!(
+            Err(error) => found.push(format!("ship: {named} does not read: {error}")),
+            Ok(None) => found.push(format!(
                 "ship: no ship called {named}; the fleet has {}",
                 self.fleet_names(match_rules)
             )),
-            Some(layout) => {
+            Ok(Some(layout)) => {
                 if self.seats != 0
                     && (self.seats < layout.min_seats || self.seats > layout.max_seats)
                 {
@@ -200,22 +201,50 @@ impl MatchChoices {
                         layout.min_seats, layout.max_seats, self.seats
                     ));
                 }
+
+                let theirs = match_rules.ship.as_ref().expect("the match rules' ship");
+                if self.scenario.is_empty() && !Arc::ptr_eq(&layout, theirs) {
+                    match self.open_sea_of(match_rules, &named) {
+                        Ok(Some(_)) => {}
+                        Ok(None) => found.push(format!("ship: {named} has no open sea")),
+                        Err(error) => {
+                            found.push(format!("ship: {named}'s open sea does not read: {error}"))
+                        }
+                    }
+                }
             }
         }
 
-        if !self.scenario.is_empty()
-            && (self.setting(match_rules).is_none()
-                || (!Self::is_file(&self.scenario)
-                    && self.fleet_of(match_rules).ship_of(&self.scenario) != named))
-        {
-            found.push(format!(
-                "scenario: {} is no scenario of {named}",
-                self.scenario
-            ));
+        if !self.bot_tier.is_empty() && !self.has_tier(match_rules) {
+            found.push(format!("bot_tier: no tier called {}", self.bot_tier));
         }
 
-        if !self.hit.is_empty() && self.hit_of(match_rules, &named).is_none() {
-            found.push(format!("hit: {} is not an IcebergHit", self.hit));
+        if !self.scenario.is_empty() {
+            match self.setting(match_rules) {
+                Err(error) => found.push(format!(
+                    "scenario: {} does not read: {error}",
+                    self.scenario
+                )),
+                Ok(made) => {
+                    if made.is_none()
+                        || (!Self::is_file(&self.scenario)
+                            && self.fleet_of(match_rules).ship_of(&self.scenario) != named)
+                    {
+                        found.push(format!(
+                            "scenario: {} is no scenario of {named}",
+                            self.scenario
+                        ));
+                    }
+                }
+            }
+        }
+
+        if !self.hit.is_empty() {
+            match self.hit_of(match_rules, &named) {
+                Err(error) => found.push(format!("hit: {} does not read: {error}", self.hit)),
+                Ok(None) => found.push(format!("hit: {} is not an IcebergHit", self.hit)),
+                Ok(Some(_)) => {}
+            }
         }
 
         found.extend(self.seed_problems());
@@ -259,23 +288,22 @@ impl MatchChoices {
             return None;
         }
 
+        // Problems() read each of these: none fails but for a file changed since.
         let full = self.filled(match_rules);
-        let layout = self.layout(match_rules, &full.ship).expect("a ship");
+        let layout = self.layout(match_rules, &full.ship).ok().flatten()?;
         let mut sinking = Arc::clone(match_rules.sinking.as_ref().expect("the rules' sinking"));
         let theirs = match_rules.ship.as_ref().expect("the rules' ship");
-        if !Arc::ptr_eq(&layout, theirs) {
-            sinking = self
-                .open_sea_of(match_rules, &full.ship)
-                .expect("her open sea");
+        if !Arc::ptr_eq(&layout, theirs) && self.scenario.is_empty() {
+            sinking = self.open_sea_of(match_rules, &full.ship).ok().flatten()?;
         }
 
         if !self.scenario.is_empty() {
-            sinking = self.setting(match_rules).expect("the scenario");
+            sinking = self.setting(match_rules).ok().flatten()?;
         }
 
         if !self.hit.is_empty() {
             let mut copied = (*sinking.copy()).clone();
-            copied.explicit_hit = self.hit_of(match_rules, &full.ship);
+            copied.explicit_hit = self.hit_of(match_rules, &full.ship).ok().flatten();
             sinking = Arc::new(copied);
         }
 
@@ -317,54 +345,60 @@ impl MatchChoices {
         }
     }
 
-    /// The ship called a name: the match rules' own when it is hers, else the Fleet's; null when there is none.
-    ///
-    /// C#'s fleet throws on a ship file that does not read; here that is a panic.
-    fn layout(&self, match_rules: &MatchRules, named: &str) -> Option<Arc<ShipLayout>> {
+    /// The ship called a name: the match rules' own when it is hers, else the Fleet's; null when there is none, and why where her file does not read (C#'s fleet throws).
+    fn layout(
+        &self,
+        match_rules: &MatchRules,
+        named: &str,
+    ) -> Result<Option<Arc<ShipLayout>>, String> {
         let theirs = match_rules.ship.as_ref().expect("the match rules' ship");
         if named == Fleet::name_of(theirs) {
-            return Some(Arc::clone(theirs));
+            return Ok(Some(Arc::clone(theirs)));
         }
 
         let kept = self.layouts.lock().expect("layouts").get(named).cloned();
         if let Some(layout) = kept {
-            return layout;
+            return Ok(layout);
         }
 
         let layout = self
             .fleet_of(match_rules)
             .layout(named)
-            .unwrap_or_else(|error| panic!("ship {named}: {error}"))
+            .map_err(|error| error.to_string())?
             .map(Arc::new);
         self.layouts
             .lock()
             .expect("layouts")
             .insert(named.to_string(), layout.clone());
-        layout
+        Ok(layout)
     }
 
-    /// The open-sea scenario of the ship called a name, the fleet's, asked once.
-    fn open_sea_of(&self, match_rules: &MatchRules, named: &str) -> Option<Arc<SinkScenario>> {
+    /// The open-sea scenario of the ship called a name, the fleet's, asked once; why, where it does not read.
+    fn open_sea_of(
+        &self,
+        match_rules: &MatchRules,
+        named: &str,
+    ) -> Result<Option<Arc<SinkScenario>>, String> {
         let key = format!("{named}{}", Fleet::OPEN_SEA);
         let kept = self.scenarios.lock().expect("scenarios").get(&key).cloned();
         if let Some(sinking) = kept {
-            return sinking;
+            return Ok(sinking);
         }
 
         let sinking = self
             .fleet_of(match_rules)
             .scenario(named)
-            .unwrap_or_else(|error| panic!("scenario {key}: {error}"))
+            .map_err(|error| error.to_string())?
             .map(Arc::new);
         self.scenarios
             .lock()
             .expect("scenarios")
             .insert(key, sinking.clone());
-        sinking
+        Ok(sinking)
     }
 
-    /// The scenario's sinking: one of the Fleet's by name, or a test fixture's by its file's path — an authored roll (the fixtures' sinking/rolling_over.json) a capture stages her on to look at her faces (SH32), never a match's.
-    fn setting(&self, match_rules: &MatchRules) -> Option<Arc<SinkScenario>> {
+    /// The scenario's sinking: one of the Fleet's by name, or with fixtures given a test fixture's by its file's path — an authored roll (the fixtures' sinking/rolling_over.json) a capture stages her on to look at her faces (SH32), never a match's. Why, where it does not read.
+    fn setting(&self, match_rules: &MatchRules) -> Result<Option<Arc<SinkScenario>>, String> {
         let kept = self
             .scenarios
             .lock()
@@ -372,30 +406,27 @@ impl MatchChoices {
             .get(&self.scenario)
             .cloned();
         if let Some(sinking) = kept {
-            return sinking;
+            return Ok(sinking);
         }
 
         let mut sinking = None;
         if !Self::is_file(&self.scenario) {
-            sinking = self
-                .fleet_of(match_rules)
-                .setting(&self.scenario)
-                .unwrap_or_else(|error| panic!("scenario {}: {error}", self.scenario))
-                .map(Arc::new);
-        } else if Path::new(&self.scenario).is_file() {
+            if Self::is_plain(&self.scenario) {
+                sinking = self
+                    .fleet_of(match_rules)
+                    .setting(&self.scenario)
+                    .map_err(|error| error.to_string())?
+                    .map(Arc::new);
+            }
+        } else if !self.fixtures.is_empty() && Path::new(&self.scenario).is_file() {
             let text = std::fs::read_to_string(&self.scenario)
-                .unwrap_or_else(|error| panic!("{}: {error}", self.scenario));
-            let value = Json::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+                .map_err(|error| format!("{}: {error}", self.scenario))?;
+            let value = Json::parse(&text).map_err(|error| error.to_string())?;
             if DataReader::class_of(&value) == "SinkScenario" {
-                let root = if self.fixtures.is_empty() {
-                    match_rules.data_root.clone()
-                } else {
-                    self.fixtures.clone()
-                };
-                let files = DataFiles::new(root);
+                let files = DataFiles::new(self.fixtures.clone());
                 sinking = Some(Arc::new(
                     SinkingLoaders::read_sink_scenario(&value, &self.scenario, Some(&files))
-                        .unwrap_or_else(|error| panic!("{error}")),
+                        .map_err(|error| error.to_string())?,
                 ));
             }
         }
@@ -404,17 +435,21 @@ impl MatchChoices {
             .lock()
             .expect("scenarios")
             .insert(self.scenario.clone(), sinking.clone());
-        sinking
+        Ok(sinking)
     }
 
-    /// The hit's IcebergHit: the file it gives, or by name one of Hits — the ship's own called a name, her fleet ship's for a test-only one (titanic_britannic strikes as titanic), then any ship's.
-    fn hit_of(&self, match_rules: &MatchRules, named: &str) -> Option<Arc<IcebergHit>> {
+    /// The hit's IcebergHit: the file it gives, or by name one of Hits — the ship's own called a name, her fleet ship's for a test-only one (titanic_britannic strikes as titanic), then any ship's. Only where fixtures are given; why, where it does not read.
+    fn hit_of(
+        &self,
+        match_rules: &MatchRules,
+        named: &str,
+    ) -> Result<Option<Arc<IcebergHit>>, String> {
+        if self.fixtures.is_empty() {
+            return Ok(None);
+        }
+
         let mut path = PathBuf::from(&self.hit);
         if !self.hit.contains('/') {
-            if self.fixtures.is_empty() {
-                return None;
-            }
-
             for owner in [
                 named.to_string(),
                 self.fleet_of(match_rules).ship_of(named),
@@ -433,25 +468,44 @@ impl MatchChoices {
         }
 
         if !path.is_file() {
-            return None;
+            return Ok(None);
         }
 
-        let text = std::fs::read_to_string(&path).ok()?;
-        let value = Json::parse(&text).unwrap_or_else(|error| panic!("{error}"));
+        let Ok(text) = std::fs::read_to_string(&path) else {
+            return Ok(None);
+        };
+        let value = Json::parse(&text).map_err(|error| error.to_string())?;
         if DataReader::class_of(&value) != "IcebergHit" {
-            return None;
+            return Ok(None);
         }
 
         let where_ = path.to_string_lossy();
-        Some(Arc::new(
-            SinkingLoaders::read_iceberg_hit(&value, &where_)
-                .unwrap_or_else(|error| panic!("{error}")),
-        ))
+        SinkingLoaders::read_iceberg_hit(&value, &where_)
+            .map(|hit| Some(Arc::new(hit)))
+            .map_err(|error| error.to_string())
     }
 
     /// Whether a scenario is named by its file's path, not by its name in the fleet.
     fn is_file(scenario: &str) -> bool {
         scenario.ends_with(".json")
+    }
+
+    /// Whether a name is only a name — letters, digits and underscores — and no path out of
+    /// the folder it is looked for in.
+    fn is_plain(name: &str) -> bool {
+        !name.is_empty()
+            && name
+                .chars()
+                .all(|glyph| glyph.is_ascii_alphanumeric() || glyph == '_' || glyph == '-')
+    }
+
+    /// Whether the bot tier names a profile of the Data folder (BotProfile.ForTier).
+    fn has_tier(&self, match_rules: &MatchRules) -> bool {
+        Self::is_plain(&self.bot_tier)
+            && Path::new(&match_rules.data_root)
+                .join("bots")
+                .join(format!("{}.json", self.bot_tier))
+                .is_file()
     }
 
     fn fleet_names(&self, match_rules: &MatchRules) -> String {

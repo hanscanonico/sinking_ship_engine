@@ -15,6 +15,7 @@ use sim::prop_state::PropBody;
 use sim::ship_pose::ShipPose;
 use sim::ship_prop::ShipProp;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sink_schedule::{SinkSchedule, SinkScheduleHooks};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::FloodCell;
@@ -222,7 +223,7 @@ fn drift(sim: &mut MatchSim, seat: i32) -> Vec2 {
 fn swim(sim: &mut MatchSim, seat: i32, pos: Vec3) {
     sims::swim(sim, seat, pos, 0.0);
     let player = &mut sim.state.seats[seat as usize];
-    player.pos = player.pos.with_y(player.pos.y.max(pos.y)).held();
+    player.pos = player.pos.with_y(SimMath::max(player.pos.y, pos.y)).held();
 }
 
 /// Whether some events have a seat going into the water.

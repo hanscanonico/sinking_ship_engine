@@ -48,8 +48,8 @@ fn box_cut_matches_monte_carlo_at_random_attitudes() {
                 if corner & 4 != 0 { high.z } else { low.z },
             );
             let height = -sea.depth(at.x, at.y, at.z);
-            lowest = lowest.min(height);
-            highest = highest.max(height);
+            lowest = SimMath::min(lowest, height);
+            highest = SimMath::max(highest, height);
         }
 
         sea.height = lowest + ((highest - lowest) * rng.randf_range(0.2, 0.8));
@@ -85,7 +85,7 @@ fn box_cut_matches_monte_carlo_at_random_attitudes() {
         for axis in 0..3 {
             let under = f64::from(under);
             let mean = sums[axis] / under;
-            let error = (((squares[axis] / under) - (mean * mean)).max(0.0) / under).sqrt();
+            let error = (SimMath::max((squares[axis] / under) - (mean * mean), 0.0) / under).sqrt();
             within(
                 centre[axis],
                 mean,

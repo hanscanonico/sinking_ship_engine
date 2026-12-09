@@ -629,3 +629,62 @@ fn a_fast_match_is_deterministic() {
         "the same seed, inputs and pace, the same digest"
     );
 }
+
+/// The sea, the grid and the pacing a config reads from its Data folder are read as it is made
+/// and their faults are its problems: never a panic on the first ask, on the match's thread.
+#[test]
+fn bad_sea_grid_or_pacing_data_are_problems_when_the_config_is_made() {
+    let rules = rules();
+    let nowhere = std::path::Path::new(env!("CARGO_TARGET_TMPDIR")).join("no_data_folder");
+    let made = MatchConfig::new(
+        &nowhere.to_string_lossy(),
+        1701,
+        8,
+        Arc::clone(rules.rules.as_ref().unwrap()),
+        Arc::clone(rules.ship.as_ref().unwrap()),
+        Arc::clone(rules.sinking.as_ref().unwrap()),
+        0,
+    );
+    let found = made.problems();
+    for file in [
+        "physics/sea.json",
+        "sim/index.json",
+        "rules/sink_pacing.json",
+    ] {
+        assert!(
+            found.iter().any(|problem| problem.contains(file)),
+            "{file} unread is a problem: {found:?}"
+        );
+    }
+    assert!(
+        !made.data_hash().is_empty(),
+        "hashed without them, no panic"
+    );
+
+    let config = MatchConfig::from_rules(&rules, 1701, 0, "", None);
+    assert!(config.problems().is_empty(), "{:?}", config.problems());
+    let mut sea = (*config.sea()).clone();
+    sea.gravity = 0.0;
+    let heavy = MatchConfig::from_rules(&rules, 1701, 0, "", None);
+    heavy.give_sea(sea);
+    assert!(
+        heavy
+            .problems()
+            .iter()
+            .any(|problem| problem.starts_with("sea: gravity")),
+        "{:?}",
+        heavy.problems()
+    );
+    let mut grid = (*config.grid()).clone();
+    grid.body_cell = 0.0;
+    let gridless = MatchConfig::from_rules(&rules, 1701, 0, "", None);
+    gridless.give_grid(grid);
+    assert!(
+        gridless
+            .problems()
+            .iter()
+            .any(|problem| problem.starts_with("index:")),
+        "{:?}",
+        gridless.problems()
+    );
+}

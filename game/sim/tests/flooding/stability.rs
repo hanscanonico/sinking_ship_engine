@@ -92,7 +92,7 @@ fn rotation_stays_square_through_a_full_roll() {
             rotation = Attitude::squared(&Attitude::pitched(&rotation, -0.001));
         }
 
-        worst = worst.max(Attitude::squareness(&rotation));
+        worst = SimMath::max(worst, Attitude::squareness(&rotation));
     }
 
     assert!(worst < 1e-12, "square at every step: {worst:?}");

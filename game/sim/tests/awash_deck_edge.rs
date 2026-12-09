@@ -97,7 +97,7 @@ fn boards(sim: &mut MatchSim, press: Vec2, place: &str) {
         let swimmer = &sim.state.seats[0];
         if swimmer.pos.z <= EDGE_Z && swimmer.pos.y < -0.001 {
             under += 1;
-            lowest = lowest.min(swimmer.pos.y);
+            lowest = SimMath::min(lowest, swimmer.pos.y);
         }
 
         assert!(

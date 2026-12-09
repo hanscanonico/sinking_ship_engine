@@ -31,6 +31,7 @@ use std::sync::Arc;
 use common::golden_text::{self, number, numbers, same, words};
 use common::{deck, flooding, sha256};
 use sim::shared::Shared;
+use sim::sim_math::SimMath;
 use sim::sinking::must_sink::{Choice, MustSink};
 use sim::sinking::sink_timeline::{EventKind, SinkTimeline};
 use sim::sinking::{HitDamage, HullBreak, SinkBake, SinkStepper};
@@ -437,7 +438,7 @@ fn godots_choice(
     let damage = damage_as_godot_holds(choice.damage.as_ref().expect("its damage"));
     let mut cap = scenario.bake_cap;
     if !choice.sure && scenario.explicit_hit.is_none() && scenario.sinks_within > 0.0 {
-        cap = scenario.sinks_within.min(scenario.bake_cap);
+        cap = SimMath::min(scenario.sinks_within, scenario.bake_cap);
     }
 
     let stepper = SinkStepper::new(
@@ -488,12 +489,12 @@ fn as_floats(value: Vec3) -> Vec3 {
 fn first_parting(timeline: &SinkTimeline) -> f64 {
     let mut first = f64::INFINITY;
     for &born in timeline.born.iter().skip(1) {
-        first = first.min(born);
+        first = SimMath::min(first, born);
     }
 
     for told in &timeline.events {
         if told.kind == EventKind::Hinging {
-            first = first.min(told.seconds);
+            first = SimMath::min(first, told.seconds);
         }
     }
 
@@ -757,7 +758,7 @@ impl Tally {
             return;
         }
 
-        let off = (actual - expected).abs() / expected.abs().max(1.0);
+        let off = (actual - expected).abs() / SimMath::max(expected.abs(), 1.0);
         if self.worst.get(kind).is_none_or(|&worst| off > worst) {
             self.worst.insert(kind.to_string(), off);
             self.place

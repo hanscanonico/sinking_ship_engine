@@ -55,6 +55,7 @@ fn bake_choosing(
     stop: Option<&(dyn Fn() -> bool + Sync)>,
     stepped: Option<&(dyn Fn(i64) + Sync)>,
 ) -> bool {
+    #[allow(clippy::disallowed_methods)] // the test is a host's: it runs bakes side by side
     std::thread::scope(|scope| {
         let (ended, back) = mpsc::channel::<(usize, Bake)>();
         // Each running bake's key and whether it is still wanted.

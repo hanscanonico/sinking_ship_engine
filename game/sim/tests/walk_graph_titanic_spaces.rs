@@ -19,6 +19,7 @@ use indexmap::IndexMap;
 use sim::ai::walk_graph::Portal;
 use sim::ai::WalkGraph;
 use sim::player_state::PlayerBody;
+use sim::sim_math::SimMath;
 use sim::{MatchSim, Shared, ShipLayout, Surfaces, Vec2, Vec3};
 
 const TANK_TOP: f64 = -18.1875;
@@ -437,8 +438,8 @@ fn doorway_sim(layout: &Arc<ShipLayout>) -> MatchSim {
 fn by_a_stair(layout: &ShipLayout, portal: &Portal) -> bool {
     let at = Vec2::new(portal.entry.x, portal.entry.z);
     layout.ramps.iter().any(|ramp| {
-        let low = ramp.start_height.min(ramp.end_height) - STOREY;
-        let high = ramp.start_height.max(ramp.end_height) + STOREY;
+        let low = SimMath::min(ramp.start_height, ramp.end_height) - STOREY;
+        let high = SimMath::max(ramp.start_height, ramp.end_height) + STOREY;
         portal.entry.y >= low && portal.entry.y <= high && ramp.area.grow(NEAR).has_point(at)
     })
 }

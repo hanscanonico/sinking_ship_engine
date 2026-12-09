@@ -724,7 +724,7 @@ fn telegraph_comes_first_then_the_event() {
         None,
         None,
     );
-    let mut announced = std::collections::HashMap::new();
+    let mut announced = indexmap::IndexMap::new();
     for tick in 0..6 * Ticks::RATE {
         for sim_event in schedule.events_at(tick) {
             announced.insert(sim_event.kind, tick);

@@ -5,5 +5,17 @@ disallowed-methods = [
   "f64::ln_1p", "f64::log", "f64::log2", "f64::log10", "f64::hypot", "f64::mul_add",
   "f64::round", "f64::cbrt", "f64::sinh", "f64::cosh", "f64::tanh", "f64::to_radians",
   "f64::to_degrees", "f32::sin", "f32::cos", "f32::powf", "f32::mul_add",
+  # NaN and ±0 go another way than in C#'s Math.Min/Max/Clamp: SimMath::min/max/clamp copy those.
+  { path = "f64::min", reason = "use SimMath::min (C#'s NaN and ±0)" },
+  { path = "f64::max", reason = "use SimMath::max (C#'s NaN and ±0)" },
+  { path = "f64::clamp", reason = "use SimMath::clamp (C#'s NaN and ±0)" },
   "std::time::Instant::now", "std::time::SystemTime::now", "std::thread::spawn",
+  { path = "std::thread::scope", reason = "the sim starts no thread: spread work with a Spread" },
+  { path = "std::thread::available_parallelism", reason = "results must not depend on the cores" },
+  { path = "std::env::var", reason = "a match is a function of its config, not the environment" },
+  { path = "std::env::var_os", reason = "a match is a function of its config, not the environment" },
+]
+disallowed-types = [
+  { path = "std::collections::HashMap", reason = "iteration order is random: IndexMap or BTreeMap" },
+  { path = "std::collections::HashSet", reason = "iteration order is random: IndexSet or BTreeSet" },
 ]

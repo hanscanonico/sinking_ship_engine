@@ -267,7 +267,7 @@ fn a_body_knocked_down_under_a_pour_is_washed_out_from_under_it() {
     )
     .held();
     assert!(
-        outside.x.max(outside.y) > 0.0,
+        SimMath::max(outside.x, outside.y) > 0.0,
         "washed out of the cascade's footprint"
     );
     assert!(

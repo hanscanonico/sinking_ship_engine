@@ -23,6 +23,14 @@ use indexmap::IndexMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
+/// The digest as it stood once a tick was stepped: what a replay keeps to tell, played again,
+/// where it stopped making the match it recorded (ADR 0057).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Checkpoint {
+    pub tick: i32,
+    pub digest: String,
+}
+
 /// The records of a list last folded in, and their text.
 #[derive(Clone, Debug)]
 struct Told {
@@ -47,6 +55,9 @@ pub struct SnapshotDigest {
 }
 
 impl SnapshotDigest {
+    /// How often a runner keeps a checkpoint of the digest: every ten seconds, on a fold.
+    pub const CHECKPOINT_TICKS: i32 = 10 * Ticks::RATE;
+
     pub fn new() -> Self {
         SnapshotDigest::default()
     }

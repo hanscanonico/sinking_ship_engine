@@ -83,7 +83,7 @@ impl SinkAir {
     pub const OUTSIDE: i32 = -1;
 
     /// The sine of 45°: an opening whose face turns further than this toward the world's up lies flat, and air passes it only upward.
-    pub const SQRT_HALF: f64 = 0.7071067811865476;
+    pub const SQRT_HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
     pub fn new(sea: &SeaPhysics) -> Self {
         SinkAir {
