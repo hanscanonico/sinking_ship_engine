@@ -25,6 +25,9 @@ const SEED: i64 = 1701;
 const RECORDED_AT: i64 = 1_760_000_000;
 const PLAYED_SECONDS: i32 = 20;
 
+/// The build the tests record and play by: the version alone.
+const BUILD: &str = env!("CARGO_PKG_VERSION");
+
 fn rules() -> Arc<MatchRules> {
     matches::match_rules("default")
 }
@@ -295,7 +298,7 @@ fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRun
     let mut played = RunMatch::bots_only(&made);
     played.run(seconds * Ticks::RATE);
     let file = ReplayFile::record(&choices(), &played.input_log, RECORDED_AT, rules)
-        .with_checkpoints(&played);
+        .with_checkpoints(&played, BUILD);
     (played, file)
 }
 
@@ -304,7 +307,7 @@ fn recorded_with_checkpoints(rules: &Arc<MatchRules>, seconds: i32) -> (MatchRun
 fn played_again(file: &mut ReplayFile, rules: &Arc<MatchRules>) -> (ReplayCheck, Vec<i32>) {
     let config = file.config(rules).expect("its match");
     let mut replay = MatchRunner::new(MatchSim::create(&config), file.replay_sources());
-    let mut check = ReplayCheck::of(file);
+    let mut check = ReplayCheck::of(file, BUILD);
     let mut told = Vec::new();
     while !replay.is_over() && replay.tick() < file.ticks {
         replay.step();
@@ -331,12 +334,7 @@ fn a_file_keeps_its_build_and_checkpoints_through_bytes_and_holds_to_them() {
     );
     let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
     assert_eq!(back.format, ReplayFile::FORMAT);
-    assert_eq!(back.build, ReplayFile::BUILD);
-    assert!(
-        back.build.starts_with(env!("CARGO_PKG_VERSION")),
-        "{}",
-        back.build
-    );
+    assert_eq!(back.build, BUILD, "the build handed in");
     assert_eq!(back.checkpoints, file.checkpoints);
     assert!(back.playable(&rules), "playable as recorded");
     let (check, told) = played_again(&mut back, &rules);
@@ -350,12 +348,17 @@ fn a_tampered_checkpoint_is_told_at_its_tick() {
     let rules = rules();
     let (_, mut file) = recorded_with_checkpoints(&rules, 25);
     file.checkpoints[1].digest = "0".repeat(64);
+    file.build = "0.0.9+abc".into();
     let mut back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
     let (check, told) = played_again(&mut back, &rules);
     assert_eq!(told, [600], "told once, at the checkpoint that differs");
     assert_eq!(check.verdict(), Verdict::Diverged(600));
     let notice = check.notice().expect("a notice");
     assert!(notice.contains("diverged at 00:20.0"), "{notice}");
+    assert!(
+        notice.ends_with(&format!("(recorded by 0.0.9+abc, played by {BUILD})")),
+        "both builds named: {notice}"
+    );
 }
 
 /// A file of format 1, before the checkpoints: its log's hash leaves out the sea and the grid,

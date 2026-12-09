@@ -21,8 +21,7 @@ slipped through:
 ## Decision
 
 1. **Replay format 2** (`ReplayFile::FORMAT`). After the summary the file keeps the build that
-   recorded it (`ReplayFile::BUILD`: the sim's version and the short commit, `0.1.0+1a2b3c4d5`,
-   written by `game/sim/build.rs`; the version alone without git) and the digest's
+   recorded it and the digest's
    **checkpoints**: `(tick, digest)` every 10 s of the log (`SnapshotDigest::CHECKPOINT_TICKS`,
    kept by `MatchRunner` as it steps) and one where it ended. A checkpoint falls on a fold of
    the digest, so it covers the state at its tick exactly.
@@ -33,7 +32,12 @@ slipped through:
    verdict. The client puts the notice in the prompt's place under the crosshair: from the
    divergence on, and for the first 5 s of a file that cannot be checked.
 3. **The build is told, not enforced.** Another build may well play the same match; the
-   checkpoints say whether it does.
+   checkpoints say whether it does. The sim does not know its build: the caller names it, where
+   the replay is written (`ReplayFile::with_checkpoints`, through `ReplayStore::record`) and
+   where it is played again (`ReplayCheck::of`), and a divergence names both. The client names
+   itself `{version}+{commit}`, the commit `LAST_ONE_DRY_COMMIT` from its own build script
+   (`unknown` without one); `replay_check` and the tests give the version alone. So only the
+   binary that embeds the commit is built again as HEAD moves, never the sim and what uses it.
 4. **Format 1 still reads**, unverified: no build, no checkpoints. Its input log (`SSIL` format 1)
    is held to the data hash of its day, without the sea and the grid
    (`MatchConfig::data_hash_before_sea`), so the owner's replays still play. Logs are format 2
@@ -58,6 +62,6 @@ slipped through:
 - Every replay saved before this plays, unverified. A replay saved from now on tells whether the
   build playing it makes its match, and where it stopped doing so.
 - A replay grows by 72 bytes a checkpoint, 6 a minute of match.
-- `game/sim` gained a build script; the sim is built again when HEAD moves (a commit or a
-  checkout), so its crates downstream are too.
+- A replay recorded by a test, or by a client built without its build script, names
+  only a version: the checkpoints still hold it, the build line says less.
 - The default match's data hash changed (`tests/survival.rs` pins both, before and with the sea).

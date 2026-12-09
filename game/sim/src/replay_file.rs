@@ -40,7 +40,8 @@ pub struct ReplayFile {
     pub ended: bool,
     /// The layout it was read from: 1 for a file of before the checkpoints, which is unverified.
     pub format: i32,
-    /// The build that recorded it (BUILD); empty for a file of format 1.
+    /// The build that recorded it, as the game named itself (with_checkpoints); empty for a file
+    /// of format 1, or one recorded with no runner at hand.
     pub build: String,
     /// The digest every ten seconds of the log and where it ended, as recorded; none for a
     /// file of format 1, or one recorded with no runner at hand.
@@ -61,7 +62,7 @@ impl Default for ReplayFile {
             winner: -1,
             ended: false,
             format: Self::FORMAT,
-            build: Self::BUILD.to_string(),
+            build: String::new(),
             checkpoints: Vec::new(),
         }
     }
@@ -72,9 +73,6 @@ impl ReplayFile {
 
     /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057); 1 still reads.
     pub const FORMAT: i32 = 2;
-
-    /// This build: the sim's version and, where git answered as it was built, its commit.
-    pub const BUILD: &str = env!("SIM_BUILD");
 
     /// The choices a file of this format may name that there are no longer any of, read and let
     /// be: the goal, gone once every match was played for survival (ADR 0056). A file of the
@@ -100,14 +98,17 @@ impl ReplayFile {
             winner: -1,
             ended: false,
             format: Self::FORMAT,
-            build: Self::BUILD.to_string(),
+            build: String::new(),
             checkpoints: Vec::new(),
         }
     }
 
-    /// The file with the digest's checkpoints of the runner that played its log.
-    pub fn with_checkpoints(mut self, runner: &MatchRunner) -> ReplayFile {
+    /// The file with the digest's checkpoints of the runner that played its log, and the build
+    /// that played it as the game names itself: a value handed in, so no build of the sim
+    /// depends on its commit.
+    pub fn with_checkpoints(mut self, runner: &MatchRunner, build: &str) -> ReplayFile {
         self.checkpoints = runner.checkpoints();
+        self.build = build.to_string();
         self
     }
 
@@ -266,14 +267,21 @@ pub enum Verdict {
 #[derive(Clone, Debug)]
 pub struct ReplayCheck {
     checkpoints: Vec<Checkpoint>,
+    /// The build that recorded the file, and the one playing it again.
+    recorded_by: String,
+    played_by: String,
     next: usize,
     diverged: Option<i32>,
 }
 
 impl ReplayCheck {
-    pub fn of(file: &ReplayFile) -> ReplayCheck {
+    /// A file's checkpoints, to be held to the match a build plays again (named as the game
+    /// names itself).
+    pub fn of(file: &ReplayFile, build: &str) -> ReplayCheck {
         ReplayCheck {
             checkpoints: file.checkpoints.clone(),
+            recorded_by: file.build.clone(),
+            played_by: build.to_string(),
             next: 0,
             diverged: None,
         }
@@ -319,13 +327,26 @@ impl ReplayCheck {
         }
     }
 
+    /// The builds that recorded it and play it, where they differ: likely why it diverged.
+    pub fn builds(&self) -> String {
+        if self.recorded_by == self.played_by || self.recorded_by.is_empty() {
+            return String::new();
+        }
+
+        format!(
+            " (recorded by {}, played by {})",
+            self.recorded_by, self.played_by
+        )
+    }
+
     /// The words a player is shown of it, where there is something to say: that it diverged
     /// and when, or that it cannot be checked.
     pub fn notice(&self) -> Option<String> {
         match self.verdict() {
             Verdict::Diverged(tick) => Some(format!(
-                "This replay diverged at {}: it no longer plays the match recorded",
-                MatchTranscript::clock(tick)
+                "This replay diverged at {}: it no longer plays the match recorded{}",
+                MatchTranscript::clock(tick),
+                self.builds()
             )),
             Verdict::Unverified => Some("An older replay: what it shows is unverified".into()),
             Verdict::Holding | Verdict::Verified => None,

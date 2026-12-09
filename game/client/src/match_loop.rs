@@ -496,7 +496,7 @@ impl MatchLoop {
             recording: None,
             recorded: None,
             replay_end: Some(log.last_tick() + 1),
-            check: Some(ReplayCheck::of(replay)),
+            check: Some(ReplayCheck::of(replay, &build_id())),
         }
     }
 
@@ -542,7 +542,13 @@ impl MatchLoop {
         }
         let at = shell::replays::unix_now();
         let started = std::time::Instant::now();
-        let mut file = ReplayStore::record(&recording.choices, &self.runner, &recording.rules, at);
+        let mut file = ReplayStore::record(
+            &recording.choices,
+            &self.runner,
+            &recording.rules,
+            at,
+            &build_id(),
+        );
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
@@ -679,6 +685,16 @@ impl Drop for MatchLoop {
     fn drop(&mut self) {
         self.record();
     }
+}
+
+/// The build a replay is recorded by and played again by (ADR 0057): the game's version and
+/// the commit its build script found, where it has one.
+pub(crate) fn build_id() -> String {
+    format!(
+        "{}+{}",
+        env!("CARGO_PKG_VERSION"),
+        option_env!("LAST_ONE_DRY_COMMIT").unwrap_or("unknown")
+    )
 }
 
 /// What the runner's match shows now.

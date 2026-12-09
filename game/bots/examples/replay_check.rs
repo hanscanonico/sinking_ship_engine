@@ -21,6 +21,9 @@ use sim::ticks::Ticks;
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+/// The build playing the replay again: the version alone (the game adds its commit).
+const BUILD: &str = env!("CARGO_PKG_VERSION");
+
 /// Lines of findings at the most.
 const MOST_LINES: i32 = 200;
 
@@ -60,10 +63,10 @@ fn main() {
         } else {
             &replay.build
         },
-        ReplayFile::BUILD,
+        BUILD,
         replay.checkpoints.len()
     );
-    let mut verify = ReplayCheck::of(&replay);
+    let mut verify = ReplayCheck::of(&replay, BUILD);
     let config = replay.config(&rules).expect("its config");
     let mut runner = MatchRunner::new(MatchSim::create(&config), replay.replay_sources());
 
@@ -204,7 +207,7 @@ fn main() {
     );
     match verify.verdict() {
         Verdict::Verified => println!("verified: every checkpoint's digest as recorded"),
-        Verdict::Diverged(tick) => println!("diverged at {}", clock(tick)),
+        Verdict::Diverged(tick) => println!("diverged at {}{}", clock(tick), verify.builds()),
         Verdict::Unverified => println!("unverified: a file with no checkpoints (format 1)"),
         Verdict::Holding => println!("unfinished: checkpoints past where the replay stopped"),
     }
