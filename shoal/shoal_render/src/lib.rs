@@ -1,7 +1,6 @@
 //! Shoal's renderer: forward PBR on wgpu, HDR with bloom and AgX tonemapping, TAA (FXAA as a
-//! fallback), soft cascaded sun shadows, a physically based sky and atmosphere with SH ambient
-//! and volumetric fog (ADR 0035), colour grading, and instanced draws batched by material and
-//! mesh.
+//! fallback), soft cascaded sun shadows, a physical sky with SH ambient and volumetric fog
+//! (ADR 0035), colour grading, and instanced draws batched by material and mesh.
 
 mod antialias;
 mod atmosphere;
@@ -133,15 +132,9 @@ pub const LAYER_NO_SEA: u32 = 4;
 /// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
 
-/// How wet an item is (ADR 0016): `amount` (0 dry … 1 soaked) of its faces lower than the
-/// world height `below` — a band fading over `WET_EDGE` metres there — darkened and made glossy
-/// as wet paint, steel and wood are (Lagarde's wet surfaces: albedo toward its square, roughness
-/// toward `WET_ROUGHNESS`). `below` infinite wets it all (a soaked deck).
-///
-/// With `sea` set (`Wet::sea`, ADR 0048) `below` is a reach over the sea as drawn instead: wet
-/// up to that far, and a share of the waves' height more, over the live sea's face at each
-/// point, its top edge ragged; and, for her (`Renderer::set_hull_afloat`), wherever the sea has
-/// stood on her over the last minutes, drying since.
+/// How wet an item is (ADR 0016): `amount` (0 dry … 1 soaked) of its faces under world height
+/// `below` (infinite: all of it), fading over `WET_EDGE` metres; darkened and glossed after
+/// Lagarde's wet surfaces. With `sea` set (ADR 0048), `below` is a reach over the live sea.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wet {
     pub amount: f32,
@@ -200,13 +193,9 @@ pub struct DrawItem {
     pub layers: u32,
     /// How wet it is: dry by default.
     pub wet: Wet,
-    /// Drawn as a wire (ADR 0025): its mesh modelled along its +X, each corner's y and z its
-    /// offset from that axis, its paint's u along X and v round it in units of its own space.
-    /// Far off, the lit passes push each corner out from the axis to `WIRE_LEAST_PX` of a
-    /// pixel, so a stay or an aerial thinner than a pixel is still drawn whole, a pixel wide,
-    /// rather than broken into dashes or lost; near, it is drawn as modelled. Its paint is laid
-    /// on in metres however far its transform stretches it. Shadows are cast at its true
-    /// thickness.
+    /// Drawn as a wire (ADR 0025): modelled along +X, corners' y and z their offset from the axis,
+    /// paint's u along X and v round it, in metres. Far off, corners are pushed out to
+    /// `WIRE_LEAST_PX` so a sub-pixel stay is drawn whole, not dashed; shadows keep its thickness.
     pub wire: bool,
 }
 
@@ -786,10 +775,9 @@ impl Renderer {
         self.multi_draw_supported
     }
 
-    /// Times the GPU's passes with timestamp queries (ADR 0050), when the device was given
-    /// `TIMESTAMP_QUERY` ([`timing_features`], [`GpuOptions::timestamps`]; `Profile::gpu`
-    /// starts this on), or stops. Every 60 frames read, the
-    /// averages are printed to stderr. Returns whether the GPU is timed now.
+    /// Times the GPU's passes with timestamp queries (ADR 0050) when the device has
+    /// `TIMESTAMP_QUERY` ([`timing_features`]), printing averages to stderr every 60 frames, or
+    /// stops. Returns whether the GPU is timed now.
     pub fn set_gpu_timing(&mut self, on: bool) -> bool {
         if on != self.timer.on() {
             self.timer = timing::GpuTimer::new(&self.ctx.device, &self.ctx.queue, on);
@@ -1044,10 +1032,9 @@ impl Renderer {
             .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
     }
 
-    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, more
-    /// as she moves through it, and her plating wet against the sea (`Wet::sea`) dries where
-    /// the sea has left her. None: no foam of hers, and her plating wet against the sea as it
-    /// stands only.
+    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, and her
+    /// plating wet against the sea (`Wet::sea`) dries where it has left her. None: no foam, and
+    /// that plating wet against the sea as it stands only.
     pub fn set_hull_afloat(&mut self, hull: Option<HullAfloat>) {
         self.hull_afloat = hull;
     }
@@ -1096,11 +1083,9 @@ pub fn pool_per_core() -> std::sync::Arc<JobPool> {
     std::sync::Arc::new(JobPool::new(threads))
 }
 
-/// Whether the device can draw a pass's batches as multi-draws (ADR 0047): indirect draws, and
-/// a first instance in their arguments (each batch's instances are found by it). On D3D12 the
-/// shader's instance index takes the first instance of an indirect draw only through wgpu's
-/// checks of the arguments, which write it beside them: the instance's
-/// `VALIDATION_INDIRECT_CALL`, on unless `WGPU_VALIDATION_INDIRECT_CALL=0`.
+/// Whether the device can draw batches as multi-draws (ADR 0047): indirect draws with a first
+/// instance. On D3D12 that first instance reaches the shader only through wgpu's
+/// `VALIDATION_INDIRECT_CALL` (on unless `WGPU_VALIDATION_INDIRECT_CALL=0`).
 fn multi_draw_supported(ctx: &GpuContext) -> bool {
     let first_instance = ctx
         .device
@@ -1155,10 +1140,8 @@ mod tests {
     use super::*;
     use glam::Vec3;
 
-    /// A wire's least reach from its axis as pbr.wgsl's `wire_widened` works it out from the
-    /// frame's view_proj and height alone (its distance over the focal length in its second
-    /// row) is WIRE_LEAST_PX of the frame's pixels there, whichever way the eye looks; and the
-    /// shader keeps the renderer's constant.
+    /// pbr.wgsl's `wire_widened`, from the frame's view_proj and height alone, reaches
+    /// WIRE_LEAST_PX of the frame's pixels whichever way the eye looks, and keeps the constant.
     #[test]
     fn a_wires_least_reach_is_so_many_of_the_frames_pixels() {
         let (w, h) = (1600.0f32, 900.0f32);

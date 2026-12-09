@@ -1,8 +1,6 @@
-//! The renderer's tables of meshes, materials and textures (ADR 0016, 0063): a handle is a
-//! slot's number and the slot's generation then, a freed slot is taken again by the next thing
-//! added under a new generation, and a mesh's buffers know how much they hold so a mesh
-//! rewritten every frame is written in place while it fits. Plain bookkeeping, no device: the
-//! tests run on the CPU.
+//! The renderer's tables of meshes, materials and textures (ADR 0016, 0063): handles are a slot
+//! and its generation, a freed slot reused under a new one; a mesh rewritten every frame is
+//! written in place while it fits. Plain bookkeeping, no device.
 
 /// A slot and its generation when its thing was put there: names that thing only, never one
 /// put in the same slot after it was removed.
@@ -203,10 +201,9 @@ pub(crate) struct Rewrite {
 pub(crate) const LEAST_ROOM: u64 = 64;
 
 impl Room {
-    /// What rewriting the mesh with so many corners and indices takes: in place where they fit
-    /// its own buffers; else buffers grown to the next power of two (a mesh redrawn every frame
-    /// that grows a little does not reallocate every frame). A shared part always gets buffers
-    /// of its own.
+    /// What rewriting the mesh with so many corners and indices takes: in place where they fit;
+    /// else buffers grown to the next power of two, so a slowly growing mesh does not reallocate
+    /// every frame. A shared part always gets buffers of its own.
     pub fn rewrite(&self, vertices: u64, indices: u64) -> Rewrite {
         let grow = |had: u64, need: u64| {
             (self.shared || need > had).then(|| need.max(LEAST_ROOM).next_power_of_two())

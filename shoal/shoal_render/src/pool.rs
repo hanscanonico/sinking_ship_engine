@@ -1,8 +1,6 @@
 //! The mesh pool (ADR 0047): static meshes sub-allocated in a few large vertex and index
-//! buffers, so that consecutive draws of different meshes bind no buffers between them and a
-//! run of them can be one multi-draw. Each page is a vertex buffer and an index buffer; a mesh
-//! (or every part of one `add_mesh_parts`) takes a range of each in one page, drawn by its base
-//! vertex and first index. The ranges' bookkeeping is plain and runs on the CPU in the tests.
+//! buffers, so consecutive draws bind no buffers between them and a run can be one multi-draw.
+//! A mesh (or an `add_mesh_parts`) takes a range of one page, drawn by base vertex and first index.
 
 use crate::Vertex;
 

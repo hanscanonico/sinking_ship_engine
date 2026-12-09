@@ -1,27 +1,6 @@
-//! The GPU's time, pass by pass (ADR 0050): timestamp queries written round every pass, every
-//! step of the frame and the dispatches and draws inside some passes, resolved at the end of a
-//! frame into a buffer read back a few frames later, never waiting for the GPU.
-//!
-//! Off unless asked (`Profile::gpu` and `GpuOptions::timestamps`; the game's `SHOAL_PROFILE=gpu`):
-//! then the device is asked for timestamp queries, and every 60 frames read the averages are
-//! printed, a line per pass sorted by cost. Off, no query is made and a pass's
-//! `timestamp_writes` is `None`, as before. Without the features (the noop backend, a GPU that
-//! has none) it says so once and stays off.
-//!
-//! What is timed:
-//! - a **pass**: every render and compute pass, from its own `timestamp_writes`;
-//! - a **step**: one of a frame's steps (ADR 0018's `record::Pass`, the tail, the overlay),
-//!   from timestamps written on its encoder before and after it
-//!   (`TIMESTAMP_QUERY_INSIDE_ENCODERS`). What it holds outside its passes is the barriers,
-//!   the copies and wgpu's own work between passes: the check of the indirect draws' arguments
-//!   (a compute dispatch before each pass that multi-draws, ADR 0047) is there;
-//! - a **part** of a pass: the dispatches of a compute pass, the items, the people, the sea,
-//!   the sky of a render pass, from timestamps written inside it
-//!   (`TIMESTAMP_QUERY_INSIDE_PASSES`). Work inside a pass overlaps, so a part's time is where
-//!   the GPU's progress stood, not that part's work alone.
-//!
-//! The room probe's capture (`Renderer::refresh_room_probe`) is timed with the frame drawn
-//! after it and reported apart, its steps only.
+//! The GPU's time pass by pass (ADR 0050): timestamps round every pass, every frame step and
+//! parts inside passes, read back a few frames later without waiting. Off unless asked; work
+//! inside a pass overlaps, so a part's time is where the GPU's progress stood, not its own.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU8, Ordering};

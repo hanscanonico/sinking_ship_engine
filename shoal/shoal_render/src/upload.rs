@@ -69,14 +69,9 @@ impl Renderer {
         self.add_parts(vertices, &[indices], false)[0]
     }
 
-    /// Upload one set of corners and several index lists over them, a mesh handle to each —
-    /// a stretch of a ship with a list per paint: the parts share one range of corners and one
-    /// of indices (in the pool, or buffers of their own), each drawn from its own stretch of
-    /// the indices and culled by the corners it uses.
-    ///
-    /// Each part's levels of detail are made from it, side by side on the renderer's pool (ADR
-    /// 0051), its borders kept (the next stretch meets them): every part's LOD0 first, in order,
-    /// then each part's coarser levels, then its depth chain.
+    /// Upload one set of corners and several index lists over it (a ship's stretch, a list per
+    /// paint), a handle to each, culled by the corners it uses. Each part's LODs are made side by
+    /// side on the pool (ADR 0051) with its borders kept, since the next stretch meets them.
     pub fn add_mesh_parts(&mut self, vertices: &[Vertex], parts: &[&[u32]]) -> Vec<MeshHandle> {
         self.add_parts(vertices, parts, true)
     }
@@ -229,10 +224,9 @@ impl Renderer {
         )
     }
 
-    /// Rewrite a mesh with new corners and indices, its bounds with them: in place while they
-    /// fit its buffers, else into new buffers with room to grow (ADR 0016). For a mesh redrawn
-    /// as things change (her water, her pours). A part of `add_mesh_parts` rewritten takes
-    /// buffers of its own and leaves its fellows as they were. Panics for a mesh removed.
+    /// Rewrite a mesh's corners, indices and bounds: in place while they fit, else into new
+    /// buffers with room to grow (ADR 0016). A part of `add_mesh_parts` takes buffers of its own,
+    /// leaving its fellows. Panics for a mesh removed.
     pub fn update_mesh(&mut self, mesh: MeshHandle, data: &MeshData) {
         self.update_mesh_slices(mesh, &data.vertices, &data.indices);
     }
@@ -290,10 +284,9 @@ impl Renderer {
         slot.depth = slot.chain;
     }
 
-    /// Free a mesh: its buffers go once nothing else holds them (the GPU done with the frames
-    /// that drew it; the other parts of an `add_mesh_parts` removed too), and its handle is
-    /// stale: an item drawing it after is skipped (a panic in a debug build), and its slot is
-    /// the next mesh added's under a new generation. Removing it twice does nothing.
+    /// Free a mesh: its buffers go once nothing holds them (the GPU done with its frames, the other
+    /// `add_mesh_parts` parts removed). Its handle goes stale (an item drawing it is skipped, a
+    /// debug panic) and its slot is reused under a new generation. A second removal does nothing.
     pub fn remove_mesh(&mut self, mesh: MeshHandle) {
         if let Some(MeshSlot {
             pooled: Some((taken, _)),
