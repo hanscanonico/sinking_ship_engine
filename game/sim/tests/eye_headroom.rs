@@ -22,6 +22,7 @@ use sim::eye_clearance::{
 };
 use sim::ship_blocker::BlockerShape;
 use sim::ship_ramp::RampAxis;
+use sim::sim_math::SimMath;
 use sim::{BrawlRules, ShipLayout, Surfaces, Vec3};
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -75,7 +76,7 @@ fn samples(low: f64, high: f64, step: f64) -> Vec<f64> {
     if high <= low {
         return vec![(low + high) * 0.5];
     }
-    let n = ((high - low) / step).ceil().max(1.0) as usize;
+    let n = SimMath::max(((high - low) / step).ceil(), 1.0) as usize;
     (0..=n)
         .map(|i| low + (high - low) * i as f64 / n as f64)
         .collect()
@@ -137,7 +138,7 @@ fn reaches(layout: &ShipLayout, solid: Solid) -> (f64, f64, f64) {
             (
                 r.base() - STAIR_DEPTH,
                 r.base(),
-                r.start_height.max(r.end_height),
+                SimMath::max(r.start_height, r.end_height),
             )
         }
         Solid::Blocker(i) => {
@@ -160,13 +161,13 @@ fn distance_to(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     if let Solid::Blocker(i) = solid {
         let b = &layout.blockers[i];
         if b.shape == BlockerShape::Cylinder {
-            return (sim::Vec2::new(x, z).distance_to(b.centre) - b.radius).max(0.0);
+            return SimMath::max(sim::Vec2::new(x, z).distance_to(b.centre) - b.radius, 0.0);
         }
     }
     let area = footprint(layout, solid);
     let end = area.end();
-    let dx = (area.position.x - x).max(x - end.x).max(0.0);
-    let dz = (area.position.y - z).max(z - end.y).max(0.0);
+    let dx = SimMath::max(SimMath::max(area.position.x - x, x - end.x), 0.0);
+    let dz = SimMath::max(SimMath::max(area.position.y - z, z - end.y), 0.0);
     (dx * dx + dz * dz).sqrt()
 }
 
@@ -245,10 +246,10 @@ fn scan_decks(ship: &str, room: &EyeRoom, rules: &BrawlRules, found: &mut Found)
             }
             let (a, b) = (over.end(), deck.area.end());
             let lo = sim::Vec2::new(
-                over.position.x.max(deck.area.position.x),
-                over.position.y.max(deck.area.position.y),
+                SimMath::max(over.position.x, deck.area.position.x),
+                SimMath::max(over.position.y, deck.area.position.y),
             );
-            let hi = sim::Vec2::new(a.x.min(b.x), a.y.min(b.y));
+            let hi = sim::Vec2::new(SimMath::min(a.x, b.x), SimMath::min(a.y, b.y));
             for x in samples(lo.x + INSET, hi.x - INSET, DECK_STEP) {
                 for z in samples(lo.y + INSET, hi.y - INSET, DECK_STEP) {
                     let feet = Vec3::new(x, deck.height, z);

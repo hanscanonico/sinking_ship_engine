@@ -12,7 +12,7 @@
 //! written as its shortest text: it is read as that float (`SimMath::round_to_single`), 0.1
 //! as 0.100000001490116…, so the sim plays the numbers the Godot game plays.
 
-use std::collections::HashSet;
+use indexmap::IndexSet;
 
 use crate::data::data_exception::DataError;
 use crate::data::json_value::{JsonKind, JsonValue};
@@ -30,7 +30,7 @@ pub struct DataReader<'a> {
     value: &'a JsonValue,
     where_: String,
     /// The fields read; only asked whether it holds one, never walked.
-    read: HashSet<String>,
+    read: IndexSet<String>,
 }
 
 impl<'a> DataReader<'a> {
@@ -55,7 +55,7 @@ impl<'a> DataReader<'a> {
             )));
         }
 
-        let mut read = HashSet::new();
+        let mut read = IndexSet::new();
         read.insert(CLASS_FIELD.to_string());
         Ok(DataReader {
             value,

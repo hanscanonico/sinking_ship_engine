@@ -14,6 +14,7 @@ use crate::box_barge::BoxBarge;
 use crate::common::flooding::{held_at, structure};
 use crate::common::sinking::{scenario, sea};
 use sim::shared::Shared;
+use sim::sim_math::SimMath;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::flood_watch::Law;
 use sim::sinking::must_sink::{Choice, MustSink};
@@ -163,7 +164,7 @@ fn no_cell_gives_more_than_it_holds_at_the_longest_step() {
         while state.seconds < scenario.bake_cap && state.above > -longest.gone_depth {
             state = stepper.advance(&state);
             for &water in &state.water {
-                least = least.min(water);
+                least = SimMath::min(least, water);
             }
         }
 

@@ -1,7 +1,7 @@
 //! TiltedBoxGoldenTests: TiltedBox held to what the Godot game's answers, to the last bit —
 //! the three exact boxes as given, and her cells as the sim loads them.
 
-use std::collections::HashMap;
+use indexmap::IndexMap;
 
 use crate::common::flooding;
 use crate::common::golden_text::{self, same, same_all};
@@ -10,7 +10,7 @@ use sim::vec3::Vec3;
 
 #[test]
 fn exact_boxes_answer_as_godots_to_the_last_bit() {
-    let mut boxes: HashMap<String, TiltedBox> = HashMap::new();
+    let mut boxes: IndexMap<String, TiltedBox> = IndexMap::new();
     let mut asked = 0;
     for line in golden_text::lines("tilted_box") {
         let words = golden_text::words(&line);
@@ -64,8 +64,8 @@ fn exact_boxes_answer_as_godots_to_the_last_bit() {
                 }
             }
             "common" => {
-                let mut a = boxes.remove(words[1]).unwrap();
-                let mut b = boxes.remove(words[2]).unwrap();
+                let mut a = boxes.swap_remove(words[1]).unwrap();
+                let mut b = boxes.swap_remove(words[2]).unwrap();
                 let mut breaks = [a.bottom(), a.top(), b.bottom(), b.top()];
                 let level = TiltedBox::common_level(
                     &mut a,
@@ -89,7 +89,7 @@ fn exact_boxes_answer_as_godots_to_the_last_bit() {
 #[test]
 fn her_cells_as_loaded_answer_to_the_last_bit() {
     let sea = flooding::sea();
-    let mut ships: HashMap<String, ShipStructure> = HashMap::new();
+    let mut ships: IndexMap<String, ShipStructure> = IndexMap::new();
     let mut asked = 0;
     for line in golden_text::lines("tilted_box") {
         let words = golden_text::words(&line);

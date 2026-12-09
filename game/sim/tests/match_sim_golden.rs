@@ -457,11 +457,19 @@ fn hold(
             && player.hitstop == int(&words[14])
             && player.charge == int(&words[15])
             && player.shoves == int(&words[19]);
-        let mut far = farthest(player.pos, &numbers(words, 4, 3))
-            .max(farthest(player.vel, &numbers(words, 7, 3)));
-        far = far.max((player.stamina - golden_text::number(&words[16])).abs());
-        far = far.max((player.cold - golden_text::number(&words[17])).abs());
-        far = far.max((player.fall_from - golden_text::number(&words[18])).abs());
+        let mut far = SimMath::max(
+            farthest(player.pos, &numbers(words, 4, 3)),
+            farthest(player.vel, &numbers(words, 7, 3)),
+        );
+        far = SimMath::max(
+            far,
+            (player.stamina - golden_text::number(&words[16])).abs(),
+        );
+        far = SimMath::max(far, (player.cold - golden_text::number(&words[17])).abs());
+        far = SimMath::max(
+            far,
+            (player.fall_from - golden_text::number(&words[18])).abs(),
+        );
         count(
             &format!("seat {named} {at} {}", player.seat),
             same,
@@ -476,8 +484,10 @@ fn hold(
         let same = prop.body as i32 == int(&words[10])
             && prop.surface == int(&words[11])
             && prop.holder == int(&words[12]);
-        let far = farthest(prop.pos, &numbers(words, 4, 3))
-            .max(farthest(prop.vel, &numbers(words, 7, 3)));
+        let far = SimMath::max(
+            farthest(prop.pos, &numbers(words, 4, 3)),
+            farthest(prop.vel, &numbers(words, 7, 3)),
+        );
         count(
             &format!("prop {named} {at} {}", prop.prop),
             same,
@@ -499,14 +509,17 @@ fn count(what: &str, same: bool, far: f64, near: f64, tally: &mut Tally) {
         return;
     }
 
-    tally.farthest = tally.farthest.max(far);
+    tally.farthest = SimMath::max(tally.farthest, far);
 }
 
 fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
-    (actual.x - expected[0])
-        .abs()
-        .max((actual.y - expected[1]).abs())
-        .max((actual.z - expected[2]).abs())
+    SimMath::max(
+        SimMath::max(
+            (actual.x - expected[0]).abs(),
+            (actual.y - expected[1]).abs(),
+        ),
+        (actual.z - expected[2]).abs(),
+    )
 }
 
 /// How many events two runs tell the same, in order, before one differs.

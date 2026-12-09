@@ -14,6 +14,7 @@ use sim::player_state::{Cause, PlayerAction, PlayerBody, PlayerState};
 use sim::rect2::Rect2;
 use sim::ship_platform::ShipPlatform;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sim_text::SimText;
 use sim::sink_scenario::SinkScenario;
 use sim::surfaces::Surfaces;
@@ -87,7 +88,7 @@ fn entering_the_sea_starts_swimming() {
     let mut deepest = f64::INFINITY;
     for _ in 0..2 * Ticks::RATE {
         step(&mut sim);
-        deepest = deepest.min(seat(&sim, 0).pos.y);
+        deepest = SimMath::min(deepest, seat(&sim, 0).pos.y);
     }
 
     let swimmer = seat(&sim, 0);
@@ -146,7 +147,7 @@ fn drop_into_the_sea(height: f64) -> [f64; 2] {
             break;
         }
 
-        deepest = deepest.max(sea - faller.pos.y);
+        deepest = SimMath::max(deepest, sea - faller.pos.y);
         if entered < 0 && faller.body == PlayerBody::Swimming {
             entered = tick;
         }
@@ -729,7 +730,7 @@ fn pocket_rate_applies_only_with_the_head_in_trapped_air() {
         sims::swim(&mut sim, 0, point, 0.0);
 
         // Under a full cell's deck its head is pressed against the deck, under water.
-        let y = seat(&sim, 0).pos.y.min(point.y);
+        let y = SimMath::min(seat(&sim, 0).pos.y, point.y);
         put(&mut sim, 0, y);
         sims::step_ticks(&mut sim, Ticks::RATE);
         let rate = if *place == "in the pocket" {
@@ -785,7 +786,7 @@ fn swimmer_crosses_a_flooded_doorway_to_the_next_pocket() {
     let press = sims::frame(0, Vec2::RIGHT, 0, f64::NAN);
     for _ in 0..2 * Ticks::RATE {
         sims::step_frame(&mut sim, press, 1);
-        lowest = lowest.min(seat(&sim, 0).pos.y);
+        lowest = SimMath::min(lowest, seat(&sim, 0).pos.y);
     }
 
     sims::step_ticks(&mut sim, Ticks::RATE);
@@ -1317,7 +1318,7 @@ fn a_swimmer_lifted_under_a_deck_is_stopped_by_it() {
 
                 step(&mut sim);
                 let swimmer = seat(&sim, 0);
-                highest = highest.max(swimmer.pos.y);
+                highest = SimMath::max(highest, swimmer.pos.y);
                 swam = swam && swimmer.body == PlayerBody::Swimming;
             }
 
@@ -1355,7 +1356,7 @@ fn a_swimmer_lifted_under_the_sky_rises_out_of_the_water() {
         }
 
         step(&mut sim);
-        highest = highest.max(seat(&sim, 0).pos.y);
+        highest = SimMath::max(highest, seat(&sim, 0).pos.y);
     }
 
     assert!(

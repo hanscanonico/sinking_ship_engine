@@ -34,7 +34,7 @@ use crate::sinking::sink_timeline::{self, EventKind};
 use crate::sinking::tilted_box::TiltedBox;
 use crate::sinking::weak_spot::WeakSpot;
 use crate::vec2::Vec2;
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::sync::Arc;
 
 /// Breaking (§5b.1, "Bending and breaking"; §5b.3, "Pieces"; SH33): the physics' last stage, over the pieces SinkStepper steps — a whole ship is one. A piece's bending at each of its weak spots (WeakSpot; HullGirder.ShareAt) is measured against the share of her strength the spot keeps, and at 1 a hinge starts there: the first spot to reach it, the most overloaded of those that reach it in one step. Over hinge_seconds the hinge loses all but hinge_keeps of that strength; overloaded still against what it keeps then, or once it is, the piece parts there into two, each its own stepper over its own cut of her structure (PieceStructure) — its own sections, cells, mass, attitude and bending check — carrying on from the piece's state: the same second, attitude and motion; each cell's water, a cell cut in two sharing it by the volume each half holds at its level; its air the same way; what had given way and what had fallen. The piece away from her generator is dark from then on: the break cuts the cables. The watertight walls the weak spot wrecks (WeakSpot.Wrecks) give way as she parts there. Never more than most_pieces pieces, none shorter than shortest_piece of her length (SeaPhysics, est.). Every threshold is a gap the bake lands a step on (Gaps), never a draw (D4). Only +, −, ×, ÷ on 64-bit floats run here (R21).
@@ -318,7 +318,7 @@ impl HullBreak {
             next_step: before.next_step,
             ..Default::default()
         };
-        let mut cells: HashMap<String, usize> = HashMap::new();
+        let mut cells: IndexMap<String, usize> = IndexMap::new();
         for cell in 0..before.water.len() {
             cells.insert(parent_stepper.cell_name(cell as i32), cell);
         }
@@ -420,7 +420,7 @@ impl HullBreak {
 
         let mut openings = structure.openings.clone();
         openings.extend(SinkFailures::panels(structure));
-        let mut named: HashMap<&str, &ShipOpening> = HashMap::new();
+        let mut named: IndexMap<&str, &ShipOpening> = IndexMap::new();
         for opening in &openings {
             named.insert(&opening.name, opening);
         }

@@ -12,6 +12,7 @@ use sim::player_state::{PlayerAction, PlayerBody};
 use sim::rect2::Rect2;
 use sim::ship_blocker::ShipBlocker;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::snapshot_field::Snapshot;
 use sim::{InputFrame, MatchConfig, MatchSim, ShipLayout, Ticks, Vec2, Vec2i, Vec3};
 
@@ -82,7 +83,7 @@ fn fly(sim: &mut MatchSim, seat: i32, frame: InputFrame) -> (f64, i32) {
     sims::step_frame(sim, press, 1);
     while sim.state.seats[s].body == AIRBORNE && ticks < FLIGHT_LIMIT {
         ticks += 1;
-        apex = apex.max(sim.state.seats[s].pos.y);
+        apex = SimMath::max(apex, sim.state.seats[s].pos.y);
         sims::step_frame(sim, frame, 1);
     }
 
@@ -96,7 +97,7 @@ fn fly_on(sim: &mut MatchSim, seat: i32) -> (f64, i32) {
     let mut ticks = 1;
     while sim.state.seats[s].body == AIRBORNE && ticks < FLIGHT_LIMIT {
         sims::step_frame(sim, idle(seat), 1);
-        apex = apex.max(sim.state.seats[s].pos.y);
+        apex = SimMath::max(apex, sim.state.seats[s].pos.y);
         ticks += 1;
     }
 
@@ -808,7 +809,7 @@ fn a_jump_continues_exactly_from_any_snapshot() {
 
     let mut doorway: f64 = 0.0;
     for snapshot in &played {
-        doorway = doorway.max(snapshots::seats(snapshot)[1]["pos"].as_vec3().y);
+        doorway = SimMath::max(doorway, snapshots::seats(snapshot)[1]["pos"].as_vec3().y);
     }
 
     assert!(

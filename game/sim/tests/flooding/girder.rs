@@ -9,6 +9,7 @@ use std::sync::Arc;
 use crate::box_barge::BoxBarge;
 use crate::common::flooding::sea;
 use sim::shared::Shared;
+use sim::sim_math::SimMath;
 use sim::sinking::{GirderStrength, HitDamage, HullGirder, SinkBake, SinkStepper};
 
 /// A girder cut into this many stations, and the share its moments come within.
@@ -140,7 +141,7 @@ fn a_load_no_lift_meets_leaves_her_ends_free() {
     let even = vec![load / STATIONS as f64; STATIONS];
     let mut worst: f64 = 0.0;
     for moment in HullGirder::moments(&bounds, &even) {
-        worst = worst.max(moment.abs());
+        worst = SimMath::max(worst, moment.abs());
     }
 
     within(

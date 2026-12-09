@@ -2,10 +2,8 @@
 
 mod common;
 
-use std::collections::HashSet;
-
 use common::{deck, sims, snapshots};
-use indexmap::IndexMap;
+use indexmap::{IndexMap, IndexSet};
 use sim::brawl_rules::BrawlRules;
 use sim::player_state::PlayerAction;
 use sim::sim_event::{EventKind, SimEvent};
@@ -214,7 +212,7 @@ fn hitstop_survives_snapshot_continuation() {
     }
 
     let mut frozen_starts = 0;
-    let mut stops: HashSet<i32> = HashSet::new();
+    let mut stops: IndexSet<i32> = IndexSet::new();
     for start in 0..played.len() - 1 {
         let mut frozen = false;
         for entry in snapshots::seats(&played[start]).iter() {

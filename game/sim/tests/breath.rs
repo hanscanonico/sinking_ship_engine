@@ -11,6 +11,7 @@ use common::{bots, deck, matches, sims};
 use indexmap::IndexMap;
 use sim::match_transcript::MatchTranscript;
 use sim::player_state::{Cause, PlayerBody, PlayerState};
+use sim::sim_math::SimMath;
 use sim::{MatchSim, Ticks, Vec3};
 
 /// The steamer held with her forward hold flooded to the deck over it, and the 'tween deck over
@@ -84,7 +85,7 @@ fn a_fall_into_the_sea_takes_a_breath_that_comes_back() {
     let mut least = f64::INFINITY;
     for _ in 0..4 * Ticks::RATE {
         sims::step_ticks(&mut sim, 1);
-        least = least.min(sim.state.seats[0].breath);
+        least = SimMath::min(least, sim.state.seats[0].breath);
     }
 
     let swimmer = &sim.state.seats[0];

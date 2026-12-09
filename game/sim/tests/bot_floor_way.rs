@@ -259,7 +259,7 @@ fn a_bot_goes_round_the_stairs_in_the_passage_to_its_door() {
     for &(point, surface) in &stood {
         assert_ne!(surface, Surfaces::NONE, "on a floor at {point}");
         assert!(!surfaces.is_ramp(surface), "on no stair at {point}");
-        furthest_round = furthest_round.min(point.z);
+        furthest_round = SimMath::min(furthest_round, point.z);
     }
 
     assert!(
@@ -356,7 +356,7 @@ fn a_bot_goes_round_the_windlass_to_its_target_on_her_forecastle() {
             None,
         );
         assert!(held.is_empty(), "never in her gear at {point}");
-        furthest_fore = furthest_fore.max(point.x);
+        furthest_fore = SimMath::max(furthest_fore, point.x);
     }
 
     assert!(

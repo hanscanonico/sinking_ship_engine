@@ -16,7 +16,7 @@ use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::vec3::Vec3;
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// Per point, its cell and the point straight down on that cell's floor (Locate).
@@ -463,7 +463,7 @@ impl StillPoints {
 
         // A point met again — a corner rooms share — has the cells found for it first. Only
         // looked up: a point's cells are its own whatever order the points come in.
-        let mut found: HashMap<[u64; 3], Vec<i32>> = HashMap::new();
+        let mut found: IndexMap<[u64; 3], Vec<i32>> = IndexMap::new();
         for &at in points {
             chain_from.push(chain_cells.len() as i32);
             let Some(map) = map else {

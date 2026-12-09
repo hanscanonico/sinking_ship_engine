@@ -12,6 +12,7 @@ use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
 use crate::ship_layout::ShipLayout;
 use crate::ship_ramp::RampAxis;
+use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
@@ -181,7 +182,10 @@ fn span(
                 RampAxis::X => (ramp.height_at(x - grow, z), ramp.height_at(x + grow, z)),
                 RampAxis::Z => (ramp.height_at(x, z - grow), ramp.height_at(x, z + grow)),
             };
-            Some((a.min(b) - STAIR_DEPTH - grow, a.max(b) + grow))
+            Some((
+                SimMath::min(a, b) - STAIR_DEPTH - grow,
+                SimMath::max(a, b) + grow,
+            ))
         }
         Solid::Blocker(i) => {
             let blocker = &layout.blockers[i];
@@ -191,7 +195,7 @@ fn span(
                     Vec2::new(x, z).distance_to(blocker.centre) <= blocker.radius + grow
                 }
             };
-            let top = top_of(i, blocker.top).max(blocker.bottom);
+            let top = SimMath::max(top_of(i, blocker.top), blocker.bottom);
             over.then_some((blocker.bottom - grow, top + grow))
         }
     }
@@ -249,7 +253,7 @@ impl EyeRoom {
     /// The cell a point is in, held to the grid.
     fn cell_of(&self, x: f64, z: f64) -> (usize, usize) {
         let at = |v: f64, from: f64, count: usize| {
-            (((v - from) / Self::CELL).floor().max(0.0) as usize).min(count - 1)
+            (SimMath::max(((v - from) / Self::CELL).floor(), 0.0) as usize).min(count - 1)
         };
         (
             at(x, self.origin.x, self.columns),

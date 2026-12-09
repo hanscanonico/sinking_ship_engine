@@ -7,10 +7,8 @@
 //! has its say. The drawn values are also held to what Godot 4.7.1 drew
 //! (tests/golden/ship_structure.txt, its `hit` and `log_even` lines).
 
-use std::collections::HashSet;
+use indexmap::{IndexMap, IndexSet};
 use std::sync::Arc;
-
-use indexmap::IndexMap;
 
 use crate::common::flooding;
 use crate::common::sinking as data;
@@ -184,7 +182,7 @@ fn sign(value: f64) -> i32 {
 #[test]
 fn hit_is_pure_in_ship_scenario_and_seed() {
     let steamer = steamer();
-    let mut seen = HashSet::new();
+    let mut seen = IndexSet::new();
     for seed_value in [1, 2, 3, SEED] {
         let first = told_struck(&steamer.schedule(seed_value));
         assert_eq!(
@@ -381,7 +379,7 @@ fn both_sides_and_both_ends_are_drawn() {
     let steamer = steamer();
     let mut starboard = 0;
     let mut port = 0;
-    let mut opened_cells = HashSet::new();
+    let mut opened_cells = IndexSet::new();
     for seed_value in 1..SPREAD_SEEDS + 1 {
         let schedule = steamer.schedule(seed_value);
         if schedule.hit.side == 1 {

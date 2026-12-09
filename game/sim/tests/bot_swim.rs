@@ -13,6 +13,7 @@ use common::{deck, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::WalkGraph;
 use sim::player_state::PlayerBody;
+use sim::sim_math::SimMath;
 use sim::{MatchSim, Ticks, Vec3};
 
 const SEED: i64 = 1701;
@@ -190,7 +191,7 @@ fn a_bot_trapped_below_deck_wades_out() {
             break;
         }
 
-        highest = highest.max(seat.pos.y);
+        highest = SimMath::max(highest, seat.pos.y);
         if highest >= 0.0 && !duel.sim.surfaces.borrow().is_ramp(seat.surface) {
             break;
         }
