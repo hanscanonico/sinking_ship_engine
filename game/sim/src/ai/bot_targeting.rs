@@ -33,6 +33,8 @@ pub struct BotTargeting {
     pub drop_way: Vec2,
     pub drop_distance: f64,
     seat: i32,
+    /// The piece of her its floors are of: a seat on another stands on surfaces of its own.
+    piece: i32,
     windup_ticks: i32,
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
@@ -53,6 +55,7 @@ pub struct BotTargeting {
 impl BotTargeting {
     pub fn new(
         seat: i32,
+        piece: i32,
         profile: Arc<BotProfile>,
         rules: Arc<BrawlRules>,
         footing: Shared<BotFooting>,
@@ -71,6 +74,7 @@ impl BotTargeting {
             drop_way: Vec2::ZERO,
             drop_distance: f64::INFINITY,
             seat,
+            piece,
             windup_ticks: Ticks::from_seconds(rules.shove_windup),
             profile,
             rules,
@@ -119,6 +123,7 @@ impl BotTargeting {
             if seat == self.seat
                 || snap::flag(entry, "out")
                 || snap::int(entry, "state") == PlayerBody::Swimming as i32
+                || snap::int(entry, "piece") != self.piece
             {
                 continue;
             }
@@ -224,7 +229,7 @@ impl BotTargeting {
                 let way = Vec2::new(at.x - my_pos.x, at.z - my_pos.z).normalized();
                 let edge = self.footing.borrow().edge_toward(
                     at,
-                    snap::int(entry, "surface"),
+                    snap::surface_on(entry, self.piece),
                     way,
                     spar,
                     pose,
@@ -396,7 +401,7 @@ impl BotTargeting {
             }
         }
 
-        let surface = snap::int(entry, "surface");
+        let surface = snap::surface_on(entry, self.piece);
         let edges: Vec<f64> = {
             let footing = self.footing.borrow();
             (0..BotFooting::PROBES)
@@ -443,9 +448,10 @@ impl BotTargeting {
     }
 
     fn zone_of(&self, entry: &Snapshot) -> i32 {
-        self.walk_graph
-            .borrow()
-            .zone_at(snap::vec3(entry, "pos"), snap::int(entry, "surface"))
+        self.walk_graph.borrow().zone_at(
+            snap::vec3(entry, "pos"),
+            snap::surface_on(entry, self.piece),
+        )
     }
 
     /// The nearest seat seen in the sea within guard_range_m of a point, or -1: one there may climb out at the bot's feet.

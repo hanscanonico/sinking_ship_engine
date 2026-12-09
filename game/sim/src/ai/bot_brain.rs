@@ -44,7 +44,7 @@ use crate::ai::walk_graph::WalkGraph;
 use crate::ai::walk_search::WalkSearch;
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
-use crate::faces::Up;
+use crate::faces::{Faces, Up};
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
@@ -216,6 +216,7 @@ struct FloorParts {
 impl FloorParts {
     fn new(
         seat: i32,
+        up: i32,
         profile: &Arc<BotProfile>,
         rules: &Arc<BrawlRules>,
         graph: &Shared<WalkGraph>,
@@ -234,6 +235,7 @@ impl FloorParts {
             floor_way: BotFloorWay::new(graph.clone(), Arc::clone(rules), profile.think_period),
             targeting: BotTargeting::new(
                 seat,
+                up / Faces::UP_COUNT,
                 Arc::clone(profile),
                 Arc::clone(rules),
                 footing.clone(),
@@ -349,7 +351,7 @@ impl BotBrain {
         // StandOn(Faces.Up.Deck): the brain's first floors.
         let up = Up::Deck as i32;
         let walk_graph = floors.borrow_mut().graph(up, None);
-        let parts = FloorParts::new(bot_seat, &profile, &rules, &walk_graph);
+        let parts = FloorParts::new(bot_seat, up, &profile, &rules, &walk_graph);
         reckoning.stand_on(parts.footing.clone(), parts.surfaces.clone());
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
@@ -588,7 +590,7 @@ impl BotBrain {
         }
 
         self.up = up;
-        let parts = FloorParts::new(self.seat, &self.profile, &self.rules, &graph);
+        let parts = FloorParts::new(self.seat, up, &self.profile, &self.rules, &graph);
         self.walk_graph = graph;
         self.surfaces = parts.surfaces;
         self.footing = parts.footing;
@@ -1156,7 +1158,10 @@ impl BotBrain {
         );
         let standoff = (self.rules.body_radius * 2.0) + self.rules.shove_reach;
         let point = at + (Vec2::from_angle(bearing + turn) * standoff);
-        let keep_to = [snap::int(me, "surface"), snap::int(seen_mark, "surface")];
+        let keep_to = [
+            snap::int(me, "surface"),
+            snap::surface_on(seen_mark, self.piece()),
+        ];
         let keep_zones = [self.zone_of(Some(me)), self.zone_of(mark)];
         steer.move_ = self.footing.borrow().clear_heading(
             my_pos,
@@ -1387,7 +1392,7 @@ impl BotBrain {
             } else {
                 on
             },
-            snap::int(seen_mark, "surface"),
+            snap::surface_on(seen_mark, self.piece()),
         ];
         let keep_zones = [self.zone_of(Some(me)), self.zone_of(mark)];
         steer.move_ = self
@@ -1774,10 +1779,15 @@ impl BotBrain {
     fn zone_of(&self, entry: Option<&Snapshot>) -> i32 {
         match entry {
             None => WalkGraph::NONE,
-            Some(entry) => self
-                .walk_graph
-                .borrow()
-                .zone_at(snap::vec3(entry, "pos"), snap::int(entry, "surface")),
+            Some(entry) => self.walk_graph.borrow().zone_at(
+                snap::vec3(entry, "pos"),
+                snap::surface_on(entry, self.piece()),
+            ),
         }
+    }
+
+    /// The piece of her its floors are of now.
+    fn piece(&self) -> i32 {
+        self.up / Faces::UP_COUNT
     }
 }
