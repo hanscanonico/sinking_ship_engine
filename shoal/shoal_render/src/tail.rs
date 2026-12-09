@@ -210,13 +210,15 @@ fn make_tonemap_bind_group(
 
 impl Renderer {
     /// TAA (its resolve and finishing pass, over the HDR target), exposure metering, bloom, the
-    /// tonemap and FXAA to `output`, once the HDR target is drawn.
+    /// tonemap and FXAA to `output`, once the HDR target is drawn. Without `bloom` (a strength
+    /// of 0, which mixes none of it in) its chain is left as it was (ADR 0063).
     pub(crate) fn encode_tail(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
         output: &wgpu::TextureView,
         dt: f32,
         taa_frame: &taa::TaaFrame,
+        bloom: bool,
     ) {
         if self.antialias == Antialias::Taa {
             self.taa
@@ -227,7 +229,11 @@ impl Renderer {
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);
 
         // Bloom: down the chain, then back up adding each level into the one above.
-        let levels = self.post_gpu.bloom.mip_views.len();
+        let levels = if bloom {
+            self.post_gpu.bloom.mip_views.len()
+        } else {
+            0
+        };
         for i in 0..levels {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("bloom down"),
@@ -247,7 +253,7 @@ impl Renderer {
             pass.set_bind_group(0, &self.post_gpu.bloom.down_groups[i], &[]);
             pass.draw(0..3, 0..1);
         }
-        for i in (0..levels - 1).rev() {
+        for i in (0..levels.saturating_sub(1)).rev() {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("bloom up"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {

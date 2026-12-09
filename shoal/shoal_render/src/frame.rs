@@ -438,7 +438,13 @@ impl Renderer {
                 label: Some("frame tail"),
             });
         let tail_step = self.timer.begin_step(&mut tail, "tail");
-        self.encode_tail(&mut tail, output, dt, &taa_frame);
+        self.encode_tail(
+            &mut tail,
+            output,
+            dt,
+            &taa_frame,
+            light.bloom_strength != 0.0,
+        );
         self.timer.end_step(&mut tail, tail_step);
         mark("tail");
 

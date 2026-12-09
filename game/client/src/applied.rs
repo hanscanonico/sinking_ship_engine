@@ -98,6 +98,7 @@ pub fn indirect(settings: &GameSettings) -> IndirectSettings {
         reflections: !turns_off(preset, Part::Ssr),
         bounce: !turns_off(preset, Part::Ssgi),
         contact_shadows: !turns_off(preset, Part::ContactShadows),
+        transparent_reflections: true,
     }
 }
 

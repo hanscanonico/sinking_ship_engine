@@ -204,6 +204,35 @@ fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
     r.capture(&items, &cam, &light);
 }
 
+/// The Low preset's switches (ADR 0063): the fog without its volume, water without the screen's
+/// reflections, bloom at 0 without its passes; a frame of each is recorded against its layouts,
+/// and turned on again the next frame is as before.
+#[test]
+fn the_dear_parts_switch_off_and_on() {
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
+    r.ocean = Some(OceanSettings::default());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let water = r.add_material(&MaterialDesc {
+        surface: Surface::Water(Water::default()),
+        ..Default::default()
+    });
+    let items = [DrawItem::new(
+        ball,
+        water,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let mut light = Lighting::from_sun_elevation(10.0, 200.0);
+    for on in [false, true, false] {
+        r.volumetrics = on;
+        r.indirect.transparent_reflections = on;
+        light.bloom_strength = if on { 0.06 } else { 0.0 };
+        r.bench_frame(&items, &cam, &light);
+        let (w, h, _, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), (320, 180));
+    }
+}
+
 /// The GPU timed (ADR 0050): every pass's `timestamp_writes`, every step's stamps on its
 /// encoder and every part's inside its pass are checked by wgpu as a GPU's would be, over frames
 /// with every pass (cube faces, the sea, the transparent pass, TAA and FXAA, a room probe's

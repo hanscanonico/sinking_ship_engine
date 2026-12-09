@@ -361,6 +361,8 @@ struct Passes {
     aerial: Pass,
     inject: Pass,
     integrate: Pass,
+    /// The fog without its volume, in `inject` and `integrate`'s place.
+    flat: Pass,
 }
 
 /// What a compute pass binds, by binding number.
@@ -658,6 +660,18 @@ impl AirGpu {
                 ],
                 &[(1, Bind::Texture(&scatter, D3)), (2, Bind::Store(&fog, D3))],
             ),
+            flat: compute_pass(
+                device,
+                &fog_module,
+                "flat",
+                &[
+                    (0, Bind::Uniform(globals)),
+                    (6, Bind::Storage(exposure_state, false)),
+                    (B_AIR, Bind::Uniform(&uniform)),
+                    (B_SH, Bind::Storage(&sh, false)),
+                ],
+                &[(2, Bind::Store(&fog, D3))],
+            ),
         };
         Self {
             uniform,
@@ -765,8 +779,13 @@ impl AirGpu {
 
     /// The frame's air step: the tables when due, the sky-view table, the sky's SH, the aerial
     /// perspective and the fog. After the sun's shadow cascades and the lamps' clusters, before
-    /// the lit pass.
-    pub fn record(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
+    /// the lit pass. Without `volumetrics` the fog is the height fog summed in one pass.
+    pub fn record(
+        &self,
+        enc: &mut wgpu::CommandEncoder,
+        timer: &crate::timing::GpuTimer,
+        volumetrics: bool,
+    ) {
         let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
             label: Some("air"),
             timestamp_writes: timer.compute("air"),
@@ -809,6 +828,11 @@ impl AirGpu {
             (AERIAL_SIZE.0.div_ceil(8), AERIAL_SIZE.1.div_ceil(8), 1),
             "air: aerial perspective",
         );
+        if !volumetrics {
+            let columns = (FOG_SIZE.0.div_ceil(8), FOG_SIZE.1.div_ceil(8), 1);
+            run(&p.flat, columns, "air: fog flat");
+            return;
+        }
         run(
             &p.inject,
             (

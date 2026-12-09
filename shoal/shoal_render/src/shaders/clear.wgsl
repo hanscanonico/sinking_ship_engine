@@ -151,9 +151,9 @@ const WATER_MIRROR_STEPS: u32 = 48u;
 
 // What water mirrors on the screen (ADR 0036): its reflection marched through the nearest-depth
 // pyramid and read from the lit pass's colour (rgb, as lit, not pre-exposed), and how far to
-// believe it (a); none off the screen, on the sky or with the screen's reflections off.
+// believe it (a); none off the screen, on the sky or with the transparent reflections off.
 fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
-    if (ss.on.y <= 0.0 || capturing()) {
+    if (ss.clear.x <= 0.0 || capturing()) {
         return vec4<f32>(0.0);
     }
     let s0 = ss_project(world);
@@ -170,7 +170,7 @@ fn water_screen_mirror(world: vec3<f32>, r: vec3<f32>) -> vec4<f32> {
         return vec4<f32>(0.0);
     }
     let c = textureSampleLevel(scene_color, scene_sampler, hit.xy, 0.0).rgb / pre_exposure();
-    return vec4<f32>(c, met.w * ss.on.y);
+    return vec4<f32>(c, met.w * ss.clear.x);
 }
 
 // Flowing water (ADR 0055; lib.rs's `Flow`). Its ripples and whitewater are carried by a flow

@@ -485,6 +485,9 @@ pub struct Renderer {
     pub exposure: Exposure,
     /// The anti-aliasing, read every frame: TAA by default, FXAA the fallback.
     pub antialias: Antialias,
+    /// The fog's volume (ADR 0035), lit by the shadowed sun, the lamps and a ship's glow; off,
+    /// the height fog lit by the sun and the sky alone, for less (ADR 0063). Read every frame.
+    pub volumetrics: bool,
     fxaa: antialias::Fxaa,
     taa: taa::Taa,
     /// The anti-aliasing the last frame had: a switch to TAA starts its history afresh.
@@ -714,6 +717,7 @@ impl Renderer {
             probe_sh,
             exposure: Exposure::default(),
             antialias: Antialias::default(),
+            volumetrics: true,
             fxaa,
             taa,
             last_antialias: Antialias::default(),

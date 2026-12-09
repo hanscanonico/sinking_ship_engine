@@ -362,7 +362,7 @@ impl Renderer {
                     }
                     self.screen_gpu.encode(enc, &self.indirect, timer);
                 }
-                Pass::Air => self.air.record(enc, timer),
+                Pass::Air => self.air.record(enc, timer, self.volumetrics),
                 Pass::Lit => commands += self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => commands += self.record_clear(enc, prep, t, steps, stats),
                 Pass::History => self.screen_gpu.encode_history(
