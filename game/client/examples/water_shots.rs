@@ -10,14 +10,10 @@
 //!
 //! `cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]`
 
-#[path = "../src/sinking/water_look.rs"]
-#[allow(dead_code)]
-mod water_look;
-
 use drawing::inner_pours;
 use glam::{Mat4, Vec2, Vec3, Vec4};
+use last_one_dry::sinking::water_look::*;
 use shoal_render::*;
-use water_look::*;
 
 /// The water's level and how far its room reaches: x from -LONG to LONG, z from -WIDE to WIDE.
 const LEVEL: f32 = 0.6;

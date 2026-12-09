@@ -568,6 +568,15 @@ impl Mixer {
         self.sample_rate
     }
 
+    /// Renders at another rate from now on (a device opened anew at its own): the voices play
+    /// on, their clips stepped through at the new rate, the limiter's release kept in seconds.
+    pub fn set_sample_rate(&mut self, rate: u32) {
+        if rate != self.sample_rate && rate > 0 {
+            self.sample_rate = rate;
+            self.limiter = Limiter::standard(rate);
+        }
+    }
+
     /// Voices sounding now.
     pub fn active_voices(&self) -> usize {
         self.voices.iter().filter(|v| v.id != 0).count()
