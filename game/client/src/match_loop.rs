@@ -810,11 +810,7 @@ struct Published {
 /// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
 /// clock; one that falls more than a quarter second behind starts its clock again from now
 /// rather than racing to catch up. Paused, it stands still (an offline match waits for its
-/// pause, as the Unity game's does).
-///
-/// A panic in a tick ends the thread and is kept ([`Ticking::failed`]), the match not
-/// recorded. Dropped, it is told to stop and left to finish on its own: its last tick, and
-/// the match recorded as it is left, never hold up the window ([`finish_leaving`]).
+/// pause, as the Unity game's does). A panic in a tick is kept: [`Ticking::failed`].
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
@@ -978,6 +974,8 @@ fn run(
 }
 
 impl Drop for Ticking {
+    /// Told to stop, not joined: its last tick and its recording never hold up the window
+    /// ([`finish_leaving`] joins it as the game ends).
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
