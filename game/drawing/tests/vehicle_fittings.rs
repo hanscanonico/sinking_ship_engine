@@ -5,6 +5,7 @@ mod common;
 
 use drawing::axes;
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use drawing::vehicle_fittings as vehicle;
 use sim::vec2::Vec2;
 
@@ -23,7 +24,7 @@ fn the_ferrys_car_deck_is_laned_and_posted_clear_of_its_stairs() {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     let mut lines = 0;
     let mut notices = 0;
-    for placed in vehicle::placements(&layout, sorting) {
+    for placed in vehicle::placements(&layout, Survey::new(&layout).kinds(), sorting) {
         if placed.part == vehicle::LINE {
             lines += 1;
             let at = placed.place.w_axis.truncate();

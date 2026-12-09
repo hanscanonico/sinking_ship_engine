@@ -1,7 +1,6 @@
 //! Her layout sorted along her into slices (Unity's `Neighbourhood`).
 
 use sim::rect2::Rect2;
-use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
@@ -80,7 +79,7 @@ impl Neighbourhood {
             sort(&mut made.ramps, index, span);
         }
         for (index, blocker) in layout.blockers.iter().enumerate() {
-            let span = made.span(box_of(blocker));
+            let span = made.span(crate::room_walls::plan_of(blocker));
             sort(&mut made.blockers, index, span);
         }
         for (index, room) in layout.rooms.iter().enumerate() {
@@ -128,7 +127,13 @@ impl Neighbourhood {
             }
         }
         for index in found(&self.blockers, first, last) {
-            if meets(box_of(&layout.blockers[index]), x0, z0, x1, z1) {
+            if meets(
+                crate::room_walls::plan_of(&layout.blockers[index]),
+                x0,
+                z0,
+                x1,
+                z1,
+            ) {
                 near.blockers.push(layout.blockers[index].clone());
                 indices.blockers.push(index);
             }
@@ -153,20 +158,6 @@ impl Neighbourhood {
             .min(last)
             .max(first);
         (first as usize, end as usize)
-    }
-}
-
-/// A blocker's footprint: its box, or the square about its circle.
-fn box_of(blocker: &ShipBlocker) -> Rect2 {
-    if blocker.shape == BlockerShape::Box {
-        blocker.area
-    } else {
-        Rect2::from_xywh(
-            blocker.centre.x - blocker.radius,
-            blocker.centre.y - blocker.radius,
-            blocker.radius * 2.0,
-            blocker.radius * 2.0,
-        )
     }
 }
 

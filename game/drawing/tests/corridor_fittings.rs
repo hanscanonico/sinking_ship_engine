@@ -1,9 +1,8 @@
 //! Her passages and corridors (CorridorFittings), held to her data (Unity's
 //! CorridorFittingsTests): a handrail along their long walls at a hand's height, flat on the
-//! wall; nothing under a head's height set down off a wall; a sign over each doorway out of one,
-//! on its head, naming the room beyond. Unity measured the parts' drawn corners from the kit's
-//! models and lettered with the baked font; here a part's place is held to its wall, and the
-//! signs are lettered with a font of even glyphs.
+//! wall; a sign over each doorway out of one, on its head, naming the room beyond (what stands
+//! off a wall is held over the fleet in `wall_dresser`). The signs are lettered with a font of
+//! even glyphs.
 
 mod common;
 
@@ -17,7 +16,6 @@ use std::collections::BTreeSet;
 use std::sync::Arc;
 
 const TOLERANCE: f64 = 0.02;
-const WALL_FITTING: f64 = 0.21;
 
 /// A font of every letter a name may need, each half an em wide.
 fn font() -> SignFont {
@@ -38,35 +36,6 @@ fn placements(layout: &Arc<sim::ship_layout::ShipLayout>) -> (RoomWalls, Vec<Pla
     let mut walls = RoomWalls::new(Arc::clone(layout));
     let placed = corridors::placements(&mut walls, None, None);
     (walls, placed)
-}
-
-#[test]
-fn nothing_under_a_heads_height_stands_out_of_a_wall() {
-    for ship in ["steamer", "small_titanic", "titanic"] {
-        let layout = common::ship(ship);
-        let mut rails = 0;
-        for placed in placements(&layout).1 {
-            let room = &layout.rooms[placed.room];
-            let at = placed.place.w_axis.truncate();
-            if placed.overhead {
-                continue;
-            }
-            rails += (placed.part == corridors::RAIL) as usize;
-            let area = room.area;
-            let (x, z) = (at.x as f64, at.z as f64);
-            let off = (x - area.position.x)
-                .min(area.end().x - x)
-                .min(z - area.position.y)
-                .min(area.end().y - z);
-            assert!(
-                off <= WALL_FITTING,
-                "{ship}: {} stands {off} out in {}",
-                placed.part,
-                room.name
-            );
-        }
-        assert!(rails > 0, "{ship} has no handrails");
-    }
 }
 
 /// The fire buckets over a passage's door hang their shelf at a head's height, as a public

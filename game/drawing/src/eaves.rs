@@ -6,8 +6,10 @@
 
 use crate::cover;
 use crate::hull_shape::HullShape;
+use crate::plan_grid::PlanGrid;
 use crate::room_space::RoomSpace;
 use crate::room_walls;
+use crate::room_walls::plan_of;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
@@ -59,8 +61,8 @@ pub struct Eaves {
     round: HashMap<i32, Arc<Round>>,
     /// Per square of her plan, her blockers and her decks (by index) whose plans reach into
     /// it, in her layout's order; filed when first asked for.
-    blockers: Option<HashMap<(i32, i32), Vec<usize>>>,
-    decks: Option<HashMap<(i32, i32), Vec<usize>>>,
+    blockers: Option<PlanGrid<usize>>,
+    decks: Option<PlanGrid<usize>>,
 }
 
 impl Eaves {
@@ -267,36 +269,26 @@ impl Eaves {
     fn near(&mut self, at: Vec3) -> &[usize] {
         let layout = &self.layout;
         let filed = self.blockers.get_or_insert_with(|| {
-            let mut squares = HashMap::new();
+            let mut squares = PlanGrid::new(SQUARE);
             for (index, blocker) in layout.blockers.iter().enumerate() {
-                let (low, high) = plan(blocker);
-                file(&mut squares, low, high, index);
+                squares.file(plan_of(blocker), index);
             }
             squares
         });
-        filed
-            .get(&(key(at.x), key(at.z)))
-            .map_or(&[][..], Vec::as_slice)
+        filed.at(at.x, at.z)
     }
 
     /// Her decks whose plan may hold a point's, in her layout's order.
     fn decks_near(&mut self, at: Vec3) -> &[usize] {
         let layout = &self.layout;
         let filed = self.decks.get_or_insert_with(|| {
-            let mut squares = HashMap::new();
+            let mut squares = PlanGrid::new(SQUARE);
             for (index, platform) in layout.platforms.iter().enumerate() {
-                file(
-                    &mut squares,
-                    platform.area.position,
-                    platform.area.end(),
-                    index,
-                );
+                squares.file(platform.area, index);
             }
             squares
         });
-        filed
-            .get(&(key(at.x), key(at.z)))
-            .map_or(&[][..], Vec::as_slice)
+        filed.at(at.x, at.z)
     }
 
     fn round_of(&mut self, cell: i32) -> Arc<Round> {
@@ -384,26 +376,8 @@ fn walled(round: &Round, across: &[usize], point: Vec3, past: Vec3) -> bool {
 
 /// A blocker's plan, low corner and high: a box's area, a cylinder's square round it.
 fn plan(blocker: &ShipBlocker) -> (Vec2, Vec2) {
-    if blocker.shape == BlockerShape::Box {
-        (blocker.area.position, blocker.area.end())
-    } else {
-        let radius = Vec2::new(blocker.radius, blocker.radius);
-        (blocker.centre - radius, blocker.centre + radius)
-    }
-}
-
-fn key(along: f64) -> i32 {
-    (along / SQUARE).floor() as i32
-}
-
-/// Files a thing under every square its plan, from its low corner to its high one, reaches
-/// into, edges and all.
-fn file(squares: &mut HashMap<(i32, i32), Vec<usize>>, low: Vec2, high: Vec2, thing: usize) {
-    for x in key(low.x)..=key(high.x) {
-        for z in key(low.y)..=key(high.y) {
-            squares.entry((x, z)).or_default().push(thing);
-        }
-    }
+    let plan = crate::room_walls::plan_of(blocker);
+    (plan.position, plan.end())
 }
 
 /// Whether a blocker's plan holds a point's.

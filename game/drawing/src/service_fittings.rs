@@ -27,20 +27,21 @@
 //! (`public_fittings::hung`).
 
 use crate::axes;
-use crate::cabin_fittings::{self, Pane};
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::public_fittings::{self as public, Lamps};
 use crate::room_kind::RoomKind;
-use crate::room_walls::{RoomWalls, Wall, HEADROOM, OPEN_ROOM, OUTWARD};
-use crate::ship_drawing::DECK_THICKNESS;
-use glam::{Mat4, Vec3 as GVec3};
+use crate::room_kinds::{self, Says};
+use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
+use crate::survey::Survey;
+use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
+use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
-use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::BTreeMap;
 use std::sync::Arc;
+
+pub use crate::wall_dresser::Placed;
 
 pub const POOL_SIDE: &str = "pool_side";
 pub const POOL_RIM: &str = "pool_rim";
@@ -153,17 +154,6 @@ const OFFICES: [&str; 5] = [
     "navigating room",
 ];
 
-/// One part set down: which, where, the room it dresses (by index); whether it hangs wholly over
-/// a head's height; the box it stands in (by index), if any.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Placed {
-    pub part: &'static str,
-    pub place: Mat4,
-    pub room: usize,
-    pub overhead: bool,
-    pub blocker: Option<usize>,
-}
-
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -181,7 +171,7 @@ pub fn dress(fittings: &mut Fittings) {
         // Her lamps, for the Turkish bath's lanterns.
         let lamps = public::hung(layout);
         placements(
-            layout,
+            fittings.survey(),
             sorting,
             Some(&lamps),
             Some(fittings.leaves()),
@@ -197,9 +187,10 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// The boxes drawn as a bath's pool, by index: those ShipDrawing leaves to these models.
-pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<usize> {
-    let mut walls = RoomWalls::new(Arc::clone(layout));
-    let kinds = walls.kinds().to_vec();
+pub fn drawn(survey: &Survey) -> Vec<usize> {
+    let layout = survey.layout();
+    let mut walls = survey.walls();
+    let kinds = survey.kinds();
     let mut found = Vec::new();
     for (index, kind) in kinds.iter().enumerate() {
         if *kind == RoomKind::Bath {
@@ -232,24 +223,18 @@ pub fn is_office(room: &ShipRoom) -> bool {
 /// the rectangles given, at their sills; her lamps are those given, by room (none: no lantern
 /// is hung).
 pub fn placements(
-    layout: &Arc<ShipLayout>,
+    survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     lamps: Option<Lamps>,
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
     let mut work = Work {
-        placed: Vec::new(),
-        layout: Arc::clone(layout),
-        indoors,
+        work: WallDresser::new(survey, indoors, leaves, leaves_at),
         lamps,
-        leaves,
-        leaves_at,
-        walls: RoomWalls::new(Arc::clone(layout)),
-        glass: BTreeMap::new(),
     };
     work.dress();
-    work.placed
+    work.work.placed
 }
 
 /// A wall cut into bays no longer than BAY, end to end.
@@ -274,21 +259,28 @@ fn lerp(a: f64, b: f64, t: f64) -> f64 {
     a + (b - a) * t
 }
 
-/// The work of dressing one layout's rooms: what it reads once, and what it has set down.
+/// The work of dressing one layout's rooms of service: her lamps.
 struct Work<'s> {
-    placed: Vec<Placed>,
-    layout: Arc<ShipLayout>,
-    indoors: Option<&'s dyn Fn(GVec3) -> bool>,
+    work: WallDresser<'s>,
     lamps: Option<Lamps<'s>>,
-    leaves: Option<&'s [Rect2]>,
-    leaves_at: Option<&'s [f64]>,
-    walls: RoomWalls,
-    glass: BTreeMap<usize, Vec<Pane>>,
+}
+
+impl<'s> std::ops::Deref for Work<'s> {
+    type Target = WallDresser<'s>;
+    fn deref(&self) -> &WallDresser<'s> {
+        &self.work
+    }
+}
+
+impl std::ops::DerefMut for Work<'_> {
+    fn deref_mut(&mut self) -> &mut Self::Target {
+        &mut self.work
+    }
 }
 
 impl Work<'_> {
     fn dress(&mut self) {
-        let kinds = self.walls.kinds().to_vec();
+        let kinds = self.survey.kinds();
         if !kinds.iter().any(|kind| {
             matches!(
                 kind,
@@ -298,33 +290,31 @@ impl Work<'_> {
             return;
         }
         let layout = Arc::clone(&self.layout);
-        for pane in cabin_fittings::glass(&layout, &mut self.walls) {
-            self.glass.entry(pane.room).or_default().push(pane);
-        }
+        self.find_glass();
         for (index, kind) in kinds.iter().enumerate() {
             let room = &layout.rooms[index];
-            let named = room.name.to_lowercase();
-            let glass = self.glass.get(&index).cloned().unwrap_or_default();
+            let says = |what| room_kinds::says(&room.name, what);
+            let glass = self.glass_of(index);
             match kind {
                 RoomKind::Bath => {
-                    if named.contains("turkish") {
+                    if says(Says::TurkishBath) {
                         self.turkish(index, &glass);
-                    } else if named.contains("swimming") {
+                    } else if says(Says::SwimmingBath) {
                         self.swimming(index, &glass);
                     }
                 }
                 RoomKind::Squash => {
-                    if !named.contains("gallery") {
+                    if !says(Says::Gallery) {
                         self.squash(index);
                     }
                 }
                 RoomKind::Service => {
-                    if named.contains("galley") {
+                    if says(Says::Galley) {
                         self.galley(index, &glass);
-                    } else if named.contains("gymnasium") {
+                    } else if says(Says::Gymnasium) {
                         self.gymnasium(index, &glass);
                     } else if is_office(room) {
-                        self.office(index, &glass, named.contains("post"));
+                        self.office(index, &glass, says(Says::Post));
                     }
                 }
                 RoomKind::Helm => self.helm(index, &glass),
@@ -343,7 +333,7 @@ impl Work<'_> {
         let mut longest: Option<Wall> = None;
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
-                if self.clear(&wall, a, b, 0.0, 1.3, glass, public::GLASS_CLEAR) {
+                if self.clear(&wall, a, b, 0.0, 1.3, glass, GLASS_CLEAR) {
                     self.put(
                         COURSE,
                         room,
@@ -363,7 +353,7 @@ impl Work<'_> {
                 1.85,
                 2.25,
                 glass,
-                public::GLASS_CLEAR,
+                GLASS_CLEAR,
             ) && self.head_over(&wall, wall.middle()) > 2.25
                 && longest.is_none_or(|l| wall.length() > l.length())
             {
@@ -462,7 +452,7 @@ impl Work<'_> {
         for wall in self.walls.of(room) {
             for (a, b) in bays(&wall) {
                 let along = (a + b) * 0.5;
-                if !self.clear(&wall, a, b, 0.0, DADO_HEIGHT, glass, public::GLASS_CLEAR) {
+                if !self.clear(&wall, a, b, 0.0, DADO_HEIGHT, glass, GLASS_CLEAR) {
                     continue;
                 }
                 self.put(
@@ -504,7 +494,7 @@ impl Work<'_> {
                         0.0,
                         NICHE_TOP,
                         glass,
-                        public::GLASS_CLEAR,
+                        GLASS_CLEAR,
                     )
                 {
                     self.put(
@@ -531,7 +521,7 @@ impl Work<'_> {
                 || hung.out.y > -0.9
                 || mount.y - LANTERN_DROP < floor + HEADROOM
                 || self.walls.over_a_ramp(
-                    Rect2::new(at, Vec2::ZERO).grow(LANTERN_REACH + public::BESIDE),
+                    Rect2::new(at, Vec2::ZERO).grow(LANTERN_REACH + BESIDE),
                     floor - 0.01,
                     mount.y,
                 )
@@ -682,7 +672,7 @@ impl Work<'_> {
         }
         for wall in &around {
             for (a, b) in bays(wall) {
-                if self.clear(wall, a, b, 0.0, 1.3, glass, public::GLASS_CLEAR) {
+                if self.clear(wall, a, b, 0.0, 1.3, glass, GLASS_CLEAR) {
                     self.put(
                         COURSE,
                         room,
@@ -828,6 +818,7 @@ impl Work<'_> {
                         1.15,
                         1.75,
                         glass,
+                        GVec3::ONE,
                     );
                     self.wall_part(
                         public::CLOCK,
@@ -838,8 +829,19 @@ impl Work<'_> {
                         1.85,
                         2.25,
                         glass,
+                        GVec3::ONE,
                     );
-                    self.wall_part(PLAQUE, &wall, spot + 0.8, 1.5, 0.2, 1.3, 1.7, glass);
+                    self.wall_part(
+                        PLAQUE,
+                        &wall,
+                        spot + 0.8,
+                        1.5,
+                        0.2,
+                        1.3,
+                        1.7,
+                        glass,
+                        GVec3::ONE,
+                    );
                 }
             }
         }
@@ -877,6 +879,7 @@ impl Work<'_> {
                     1.15,
                     1.75,
                     glass,
+                    GVec3::ONE,
                 )
             {
                 self.wall_part(
@@ -888,6 +891,7 @@ impl Work<'_> {
                     1.85,
                     2.25,
                     glass,
+                    GVec3::ONE,
                 );
                 from += 0.95;
             }
@@ -903,6 +907,7 @@ impl Work<'_> {
                     0.9,
                     1.8,
                     glass,
+                    GVec3::ONE,
                 );
             }
         }
@@ -960,6 +965,7 @@ impl Work<'_> {
                                 0.0,
                                 WHEEL_TOP,
                                 &[],
+                                GVec3::ONE,
                             )
                         {
                             wheel = at;
@@ -979,6 +985,7 @@ impl Work<'_> {
                     1.55,
                     1.95,
                     glass,
+                    GVec3::ONE,
                 );
                 for beside in [wheel - WHEEL_HALF - 0.12, wheel + WHEEL_HALF + 0.12] {
                     let head = self.head_over(&wall, beside);
@@ -991,7 +998,7 @@ impl Work<'_> {
                             PIPE_MOUTH - 0.1,
                             head - 0.05,
                             glass,
-                            public::GLASS_CLEAR,
+                            GLASS_CLEAR,
                         )
                     {
                         self.put(
@@ -1016,27 +1023,10 @@ impl Work<'_> {
                     0.4,
                     CASE_TOP,
                     glass,
+                    GVec3::ONE,
                 );
             }
         }
-    }
-
-    /// Fire buckets on their shelf over a head's height on a wall at a point along it
-    /// (PublicFittings' own).
-    fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
-        if self.head_over(wall, along) < HEADROOM + public::BUCKETS_HIGH {
-            return false;
-        }
-        self.wall_part(
-            public::BUCKETS,
-            wall,
-            along,
-            HEADROOM - public::BUCKETS_FOOT,
-            public::BUCKETS_HALF,
-            HEADROOM,
-            HEADROOM + public::BUCKETS_HIGH,
-            glass,
-        )
     }
 
     /// The widest stretch of a wall with nothing before it from one height to another, or
@@ -1046,15 +1036,7 @@ impl Work<'_> {
         let mut start = f64::NAN;
         let mut at = wall.from + 0.1;
         while at <= wall.to - 0.1 + 1e-9 {
-            let clear = self.clear(
-                wall,
-                at - 0.05,
-                at + 0.05,
-                low,
-                high,
-                glass,
-                public::GLASS_CLEAR,
-            );
+            let clear = self.clear(wall, at - 0.05, at + 0.05, low, high, glass, GLASS_CLEAR);
             if clear && start.is_nan() {
                 start = at - 0.05;
             }
@@ -1071,156 +1053,8 @@ impl Work<'_> {
         (from, to)
     }
 
-    /// A part flat on a wall, its pivot so far along it and so high, reaching half either side
-    /// and from low to high over its floor: set down only where nothing stands before it.
-    #[allow(clippy::too_many_arguments)]
-    fn wall_part(
-        &mut self,
-        part: &'static str,
-        wall: &Wall,
-        along: f64,
-        height: f64,
-        half: f64,
-        low: f64,
-        high: f64,
-        glass: &[Pane],
-    ) -> bool {
-        if along - half < wall.from - 0.001
-            || along + half > wall.to + 0.001
-            || !self.clear(
-                wall,
-                along - half,
-                along + half,
-                low,
-                high,
-                glass,
-                public::GLASS_CLEAR,
-            )
-        {
-            return false;
-        }
-        self.put(
-            part,
-            wall.room,
-            wall.at(along, height, 0.0),
-            wall.right(),
-            wall.normal(),
-            GVec3::ONE,
-            low >= HEADROOM - 0.001,
-            None,
-        );
-        true
-    }
-
-    /// Whether nothing stands before a stretch of a wall from one height over its floor to
-    /// another — no blocker, no stair, no door's leaf, no screen a step before it — and no pane
-    /// is within reach of it.
-    #[allow(clippy::too_many_arguments)]
-    fn clear(
-        &mut self,
-        wall: &Wall,
-        a: f64,
-        b: f64,
-        low: f64,
-        high: f64,
-        glass: &[Pane],
-        margin: f64,
-    ) -> bool {
-        for pane in glass {
-            let reach = pane.wide * 0.5 + margin;
-            if pane.side == wall.side
-                && b > pane.along - reach
-                && a < pane.along + reach
-                && pane.centre.y - pane.high * 0.5 - public::GLASS_CLEAR < wall.floor + high
-                && pane.centre.y + pane.high * 0.5 + public::GLASS_CLEAR > wall.floor + low
-            {
-                return false;
-            }
-        }
-        let strip = wall.rect(a, b, 0.0, public::FITTING_OUT);
-        if !self
-            .walls
-            .clear(strip, wall.floor + low, wall.floor + high.max(low + 0.1))
-            || self.walls.over_a_ramp(
-                wall.rect(a, b, 0.0, public::BESIDE),
-                wall.floor - 0.01,
-                wall.floor + 2.5,
-            )
-            || !self.walls.clear(
-                wall.rect(a, b, public::FITTING_OUT, public::SCREENED),
-                wall.floor + 1.2,
-                wall.floor + 1.8,
-            )
-        {
-            return false;
-        }
-        if let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) {
-            if leaves.iter().zip(leaves_at).any(|(leaf, &at)| {
-                (at - wall.floor).abs() < 0.3 && leaf.grow(0.05).intersects(strip, false)
-            }) {
-                return false;
-            }
-        }
-        true
-    }
-
     /// How high a room's deckhead stands over its floor at a point of her plan.
     fn over(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
         self.walls.ceiling(room, at.x, at.y) - room.floor_height
-    }
-
-    /// How high over its floor a room is roofed a step in from a wall at a point along it, to
-    /// its deck's underside; NaN where nothing roofs it.
-    fn head_over(&mut self, wall: &Wall, along: f64) -> f64 {
-        let inside = wall.on_plan(along, wall.half + 0.3);
-        let layout = Arc::clone(&self.layout);
-        let ceiling = self
-            .walls
-            .ceiling(&layout.rooms[wall.room], inside.x, inside.y);
-        if (ceiling - (wall.floor + OPEN_ROOM)).abs() < 1e-6 {
-            return f64::NAN;
-        }
-
-        // A deck's underside is its thickness under it; a slab's is its bottom.
-        if layout
-            .platforms
-            .iter()
-            .any(|deck| (deck.height - ceiling).abs() < 1e-6 && deck.contains(inside.x, inside.y))
-        {
-            return ceiling - DECK_THICKNESS as f64 - wall.floor;
-        }
-        ceiling - wall.floor
-    }
-
-    /// Whether what stands beyond a wall, at a body's middle, is outdoors: her side.
-    fn outdoors_beyond(&self, wall: &Wall) -> bool {
-        let Some(indoors) = self.indoors else {
-            return false;
-        };
-        let beyond = wall.on_plan(wall.middle(), -wall.half - 0.3);
-        !indoors(axes::point_of(beyond.x, wall.floor + 1.0, beyond.y))
-    }
-
-    /// A part set down at a point of her ship space, its across and its front ways of her plan,
-    /// scaled along its own axes.
-    #[allow(clippy::too_many_arguments)]
-    fn put(
-        &mut self,
-        part: &'static str,
-        room: usize,
-        at: Vec3,
-        across: Vec2,
-        front: Vec2,
-        scale: GVec3,
-        overhead: bool,
-        blocker: Option<usize>,
-    ) {
-        self.placed.push(Placed {
-            part,
-            place: stand_scaled(axes::point(at), way(across), way(front), GVec3::Y, scale),
-            room,
-            overhead,
-            blocker,
-        });
     }
 }

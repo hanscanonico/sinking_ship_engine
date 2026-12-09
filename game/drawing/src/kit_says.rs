@@ -62,6 +62,7 @@ impl KitSays {
         }
 
         let mut found = HashSet::new();
+        let survey = crate::survey::Survey::new(layout);
         if self.furniture {
             found.extend(
                 furniture_fittings::furnished(layout)
@@ -69,8 +70,8 @@ impl KitSays {
                     .enumerate()
                     .filter_map(|(index, furnished)| furnished.then_some(index)),
             );
-            found.extend(cabin_fittings::drawn(layout));
-            found.extend(service_fittings::drawn(layout));
+            found.extend(cabin_fittings::drawn(&survey));
+            found.extend(service_fittings::drawn(&survey));
         }
 
         if self.gear {
@@ -91,7 +92,7 @@ impl KitSays {
 
         if self.machinery {
             found.extend(machinery::drawn(layout, indoors));
-            found.extend(lower_fittings::drawn(layout));
+            found.extend(lower_fittings::drawn(layout, survey.kinds()));
         }
 
         Some(found)

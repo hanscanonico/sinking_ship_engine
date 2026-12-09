@@ -7,6 +7,7 @@ mod common;
 use drawing::fittings::{EveryPart, Fittings, Indoors};
 use drawing::hold_dressing::{self, Piece, Stowage};
 use drawing::room_kinds;
+use drawing::survey::Survey;
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
@@ -21,7 +22,7 @@ fn indoors(layout: &ShipLayout) -> Indoors<'static> {
 
 fn pieces(layout: &Arc<ShipLayout>) -> Vec<Piece> {
     let inside = indoors(layout);
-    hold_dressing::placements(layout, &*inside, &[])
+    hold_dressing::placements(&Survey::new(layout), &*inside, &[])
 }
 
 /// How many pieces of each part a ship's rooms of each stowage hold.

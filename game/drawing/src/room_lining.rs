@@ -4,8 +4,9 @@
 //! keeps, so its questions are `&mut self`; a builder's closures hold it behind a mutex.
 
 use crate::paint::{Lining, ShipPaint};
+use crate::public_fittings::{self, Style};
 use crate::room_kind::RoomKind;
-use crate::room_kinds;
+use crate::room_kinds::{self, Says};
 use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
 use sim::sinking::cell_map::CellMap;
@@ -204,7 +205,6 @@ impl RoomLining {
 /// and her holds' the cell's (OfCell), where the Godot game's cream walls would stand among
 /// boilers.
 pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
-    let named = name.to_lowercase();
     use ShipPaint as P;
     match kind {
         RoomKind::Engine | RoomKind::Boiler | RoomKind::Shaft | RoomKind::Steering => MACHINERY,
@@ -214,7 +214,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::Helm => plain(P::Panelling, P::CabinFloor, P::CabinWall),
         RoomKind::Dining => Lining::new(
             P::CabinWall,
-            if named.contains("first") {
+            if room_kinds::says(name, Says::FirstClass) {
                 P::Carpet
             } else {
                 P::CabinFloor
@@ -222,7 +222,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
             P::CabinWall,
             Some(P::Panelling),
         ),
-        RoomKind::Public | RoomKind::Staircase => public(&named),
+        RoomKind::Public | RoomKind::Staircase => public(name),
         RoomKind::FirstCorridor => {
             Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::Panelling))
         }
@@ -230,7 +230,7 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         // tile: under its two lamps the red stood black down its length (#279).
         RoomKind::Service => plain(
             P::WallTile,
-            if named.contains("gymnasium") {
+            if room_kinds::says(name, Says::Gymnasium) {
                 P::FloorTile
             } else {
                 P::QuarryTile
@@ -240,9 +240,9 @@ pub fn for_room(kind: RoomKind, name: &str, cell: CellKind) -> Lining {
         RoomKind::Bath => plain(P::WallTile, P::FloorTile, P::Ceiling),
         RoomKind::Squash => plain(P::CabinWall, P::CabinFloor, P::Ceiling),
         RoomKind::Berths => {
-            if named.contains("officers") {
+            if room_kinds::says(name, Says::Officers) {
                 CABIN
-            } else if named.contains("third") {
+            } else if room_kinds::says(name, Says::ThirdClass) {
                 Lining::new(P::Pine, P::CabinFloor, P::CabinWall, Some(P::Panelling))
             } else {
                 plain(P::CabinWall, P::CabinFloor, P::CabinWall)
@@ -261,36 +261,19 @@ pub fn of_cell(cell: CellKind) -> Lining {
     }
 }
 
-/// A public room's, by the first of LinerPublic.STYLES its name holds: the panelling the
-/// Godot game draws over its walls, here its lining. Third class's rooms enamel; a landing
-/// and an entrance oak; the smoking room mahogany and the restaurant walnut; the lounge,
-/// the reading room, the reception room and the café pale; a carpet in the first class's.
-fn public(named: &str) -> Lining {
+/// A public room's, by what it is dressed as (LinerPublic.STYLES): the panelling the Godot
+/// game draws over its walls, here its lining.
+fn public(name: &str) -> Lining {
     use ShipPaint as P;
-    if named.contains("third-class entrance")
-        || named.contains("third-class smoking")
-        || named.contains("general room")
-        || named.contains("open space")
-    {
-        return plain(P::CabinWall, P::CabinFloor, P::CabinWall);
+    match public_fittings::style_named(name) {
+        Style::Third | Style::Cafe => plain(P::CabinWall, P::CabinFloor, P::CabinWall),
+        Style::Landing | Style::Entrance => plain(P::OakPanelling, P::CabinFloor, P::CabinWall),
+        Style::Smoking => plain(P::Panelling, P::CabinFloor, P::CabinWall),
+        Style::Lounge | Style::Reading => {
+            Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::OakPanelling))
+        }
+        Style::Restaurant => plain(P::Panelling, P::Carpet, P::CabinWall),
+        Style::Reception => plain(P::CabinWall, P::Carpet, P::CabinWall),
+        Style::Saloon => CABIN,
     }
-    if named.contains("staircase") || named.contains("entrance") {
-        return plain(P::OakPanelling, P::CabinFloor, P::CabinWall);
-    }
-    if named.contains("smoking") {
-        return plain(P::Panelling, P::CabinFloor, P::CabinWall);
-    }
-    if named.contains("lounge") || named.contains("reading") || named.contains("library") {
-        return Lining::new(P::CabinWall, P::Carpet, P::CabinWall, Some(P::OakPanelling));
-    }
-    if named.contains("café") {
-        return plain(P::CabinWall, P::CabinFloor, P::CabinWall);
-    }
-    if named.contains("restaurant") {
-        return plain(P::Panelling, P::Carpet, P::CabinWall);
-    }
-    if named.contains("reception") {
-        return plain(P::CabinWall, P::Carpet, P::CabinWall);
-    }
-    CABIN
 }
