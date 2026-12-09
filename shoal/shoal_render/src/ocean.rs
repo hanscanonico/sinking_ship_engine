@@ -1,7 +1,6 @@
-//! The open sea (ADR 0033): a JONSWAP spectrum made from a wind, a fetch and a swell, summed on
-//! the GPU each frame in three FFT cascades (`ocean_sim`), and the camera-centred grid it
-//! displaces. The first cascade's waves are summed on the CPU too (`OceanSettings::waves`), for
-//! what floats on the sea drawn.
+//! The open sea (ADR 0033): a JONSWAP spectrum from wind, fetch and swell, summed on the GPU in
+//! three FFT cascades (`ocean_sim`), and the camera-centred grid it displaces. The first
+//! cascade is summed on the CPU too (`OceanSettings::waves`), for what floats on the sea drawn.
 
 use std::sync::Arc;
 
@@ -45,11 +44,9 @@ pub const SEED: u32 = 1912;
 /// The most foam patches drawn at once; more are left out.
 pub const MAX_FOAM_PATCHES: usize = 32;
 
-/// A patch of foam lying on the sea, riding its waves: an oriented rectangle round `middle`
-/// (world x, z), `size.y` long along `along` (unit, world x, z) and `size.x` across it, where
-/// the sea's surface foam shows `surface` strong and its deep foam, the pale water under it,
-/// `deep` strong (each 0…1). It lies as a box with its corners rounded off, its rim
-/// wandering with the water, fading in over the outer part of its reach.
+/// A patch of foam riding the sea: a rectangle round `middle` (world x, z), `size.y` long along
+/// unit `along` and `size.x` across, its surface and deep foam `surface` and `deep` strong
+/// (0…1). Its corners are rounded and its rim wanders with the water, fading in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FoamPatch {
     pub middle: Vec2,
@@ -62,11 +59,9 @@ pub struct FoamPatch {
 /// The most boxes the sea is held off in at once; more are left out.
 pub const MAX_DRY_HOLDS: usize = 16;
 
-/// A box of a hull kept dry: where the nearest surface is one drawn on `LAYER_NO_SEA` (her
-/// inside), the sea is held off only if its surface there lies within one of these. Outside
-/// them, the sea in front of her inside is real sea (a deckhouse gone under), and drawn. The
-/// box is `to_local` (world to the box's frame, its middle at the origin) and `half` its
-/// half-extents there. With none given, her inside holds the sea off wherever it is nearest.
+/// A box of a hull kept dry: where the nearest surface is on `LAYER_NO_SEA` (her inside), the
+/// sea is held off only within one of these (outside, a deckhouse gone under shows the sea).
+/// `to_local`: world to box, middle at origin; `half`: half-extents. None: held off everywhere.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DryHold {
     pub to_local: Mat4,
