@@ -30,7 +30,7 @@ cargo run -p last_one_dry         # the game (add `--frames N` to quit after N f
 CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
 on), the quick soak (`cargo run --profile ci -p bots --example soak -- --quick`) and
-`python tools/check_gltf.py`; beside it, `cargo +nightly miri test -p shoal_jobs` and
+`python tools/check_gltf.py`; beside it, Miri on `shoal_jobs`'s unit and pool tests and
 `cargo deny check` (licences, advisories: `deny.toml`). Rust is pinned in
 `rust-toolchain.toml` (CI takes it from there): a newer one goes in there and in Cargo.toml's
 `rust-version` together, in a change of its own that CI has passed.
