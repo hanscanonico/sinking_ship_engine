@@ -46,6 +46,14 @@ impl Joining {
     }
 }
 
+/// An opening's point nearest a point, and the flat way to it from the point and its length.
+#[derive(Clone, Copy)]
+struct Nearest {
+    near: Vec3,
+    toward: Vec2,
+    away: f64,
+}
+
 /// The currents of one piece of her openings, read under that piece's pose. Through an opening
 /// passing Q the water goes at u0 = Q / A_wet, never faster than √(2 g Δh); drawn in upstream as a
 /// sink, thrown out downstream as a jet. Openings are on a grid by their reach (SpatialIndex).
@@ -298,7 +306,8 @@ impl Currents {
                     depth = SimMath::max(pose.water_height(point) - floor, Self::SHALLOWEST);
                 }
 
-                moved = self.drawn(pose, used, cell, point, near, toward, away, depth);
+                let nearest = Nearest { near, toward, away };
+                moved = self.drawn(pose, used, cell, point, nearest, depth);
             } else if cell == self.sides[(index * 2) + 1 - up] && axis != 1 && past > 0.0 {
                 moved = jet(opening, axis, onward, through, past, point, &rules);
             }
@@ -396,18 +405,16 @@ impl Currents {
     /// How fast the water is drawn in toward an opening at a point upstream of it, on a side
     /// (-1, the sea): from the sea a hemisphere's sink, else a sink spread over the depth —
     /// round a hole in a floor, half round a wall's opening — never faster than through it.
-    #[allow(clippy::too_many_arguments)]
     fn drawn(
         &self,
         pose: &ShipPose,
         used: i32,
         side: i32,
         point: Vec3,
-        near: Vec3,
-        toward: Vec2,
-        away: f64,
+        nearest: Nearest,
         depth: f64,
     ) -> Vec2 {
+        let Nearest { near, toward, away } = nearest;
         if away <= Self::AT_IT {
             return Vec2::ZERO;
         }

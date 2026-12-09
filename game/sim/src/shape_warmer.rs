@@ -32,11 +32,7 @@ fn stopped(stop: Stop<'_>) -> bool {
 /// during play, reading only what never changes once she is made. `take_in` then keeps them in
 /// her stock before her step of tick `by`.
 pub struct Rest {
-    ship: Arc<ShipLayout>,
-    schedule: Arc<SinkSchedule>,
-    rules: Arc<BrawlRules>,
-    sea: Arc<SeaPhysics>,
-    grid: Arc<IndexRules>,
+    made: Made,
     bots: bool,
     from: i32,
     into: Arc<ShapeStock>,
@@ -59,11 +55,13 @@ impl Rest {
             SimMath::max_i32(0, from - (2 * ShapeWarmer::STRIDE))
         };
         Rest {
-            ship: Arc::clone(&config.ship),
-            schedule,
-            rules: Arc::clone(&config.rules),
-            sea: config.sea(),
-            grid: config.grid(),
+            made: Made {
+                ship: Arc::clone(&config.ship),
+                schedule,
+                rules: Arc::clone(&config.rules),
+                sea: config.sea(),
+                grid: config.grid(),
+            },
             bots,
             from,
             into,
@@ -80,28 +78,25 @@ impl Rest {
     /// Warms the rest into its own stock, once; stop, asked between shapes, ends it early. Returns how many shapes it built.
     /// C# defaults: stop = null.
     pub fn warm(&self, stop: Stop<'_>) -> i32 {
-        let like = ShapeStock::deck_of(&self.aside, &self.ship, &self.grid);
+        let made = &self.made;
+        let like = ShapeStock::deck_of(&self.aside, &made.ship, &made.grid);
         let deck = Surfaces::new(
-            Arc::clone(&self.ship),
-            Some(Arc::clone(&self.grid)),
+            Arc::clone(&made.ship),
+            Some(Arc::clone(&made.grid)),
             Some(&like),
         );
         let whole = Faces::new(
-            Arc::clone(&self.ship),
+            Arc::clone(&made.ship),
             Shared::new(deck),
-            self.rules.brace_holds_to,
-            self.sea.capsized_movement,
+            made.rules.brace_holds_to,
+            made.sea.capsized_movement,
             Some(Arc::clone(&self.aside)),
             0,
         );
         let mut kit = Kit::new(
-            Arc::clone(&self.ship),
-            Arc::clone(&self.schedule),
+            made.clone(),
             Shared::new(whole),
-            Arc::clone(&self.rules),
-            Arc::clone(&self.sea),
             Arc::clone(&self.aside),
-            Arc::clone(&self.grid),
             self.bots,
         );
         if kit.walk(self.from, i32::MAX, stop) {
@@ -115,6 +110,17 @@ impl Rest {
     pub fn take_in(&self) -> i32 {
         self.into.take_in(&self.aside)
     }
+}
+
+/// What of a match a warmer builds from, none of it changed once she is made: her layout and
+/// timeline, the brawl rules, the sea and the grid.
+#[derive(Clone)]
+struct Made {
+    ship: Arc<ShipLayout>,
+    schedule: Arc<SinkSchedule>,
+    rules: Arc<BrawlRules>,
+    sea: Arc<SeaPhysics>,
+    grid: Arc<IndexRules>,
 }
 
 /// What a warmer builds with: her pieces over a stock, and the bots' own when it builds theirs.
@@ -132,17 +138,14 @@ struct Kit {
 }
 
 impl Kit {
-    #[allow(clippy::too_many_arguments)]
-    pub fn new(
-        ship: Arc<ShipLayout>,
-        schedule: Arc<SinkSchedule>,
-        whole: Shared<Faces>,
-        rules: Arc<BrawlRules>,
-        sea: Arc<SeaPhysics>,
-        stock: Arc<ShapeStock>,
-        grid: Arc<IndexRules>,
-        bots: bool,
-    ) -> Self {
+    pub fn new(made: Made, whole: Shared<Faces>, stock: Arc<ShapeStock>, bots: bool) -> Self {
+        let Made {
+            ship,
+            schedule,
+            rules,
+            sea,
+            grid,
+        } = made;
         let pieces_of = || {
             Pieces::new(
                 Arc::clone(&ship),
@@ -331,16 +334,14 @@ impl ShapeWarmer {
     /// The kit a warmer of a match builds with, on her stock and faces.
     fn kit_of(sim: &MatchSim, bots: bool) -> Kit {
         let config = &sim.config;
-        Kit::new(
-            Arc::clone(&config.ship),
-            Arc::clone(&sim.schedule),
-            sim.faces.clone(),
-            Arc::clone(&config.rules),
-            config.sea(),
-            config.shapes(),
-            config.grid(),
-            bots,
-        )
+        let made = Made {
+            ship: Arc::clone(&config.ship),
+            schedule: Arc::clone(&sim.schedule),
+            rules: Arc::clone(&config.rules),
+            sea: config.sea(),
+            grid: config.grid(),
+        };
+        Kit::new(made, sim.faces.clone(), config.shapes(), bots)
     }
 
     /// Warms a match's stock whole; stop, asked between shapes, ends it early. Returns how many shapes it built.
