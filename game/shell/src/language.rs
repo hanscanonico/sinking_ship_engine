@@ -1,12 +1,6 @@
-//! The language the game speaks (the Unity game's Language): English, as the code writes
-//! it, or French or Spanish from the catalogues under `data/locale` — the Godot game's own
-//! `fr.po` and `es.po`, and beside each the words only the ports have (`fr.unity.po`).
-//!
-//! The English text is the key: whatever the code composes asks [`Language::t`] for its
-//! pattern and fills it in after ([`Language::f`], the [`f!`](crate::f) macro), and a msgid
-//! no catalogue has stays English. Unity kept the language in a static; here it is a value
-//! the client holds and hands to whatever words itself, so changing the language is making
-//! a new one, and tests never share one.
+//! The language the game speaks: English as the code writes it, or a catalogue under
+//! `data/locale`. The English text is the key ([`Language::t`], [`f!`](crate::f)); a value, not
+//! a static, so changing the language is making a new one and tests never share one.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};

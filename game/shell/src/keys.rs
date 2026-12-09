@@ -1,7 +1,5 @@
-//! What the HUD and the menus say to press (the Unity game's InputPrompts.Word and .Both,
-//! as the HUD reads them). The bindings themselves (KeyBindings, the pads) are the client's:
-//! it hands the words in as a [`KeyWords`], and [`KeyWords::keyboard`] is the game's
-//! default keyboard and mouse.
+//! What the HUD and the menus say to press. The bindings are the client's: it hands the words
+//! in as a [`KeyWords`]; [`KeyWords::keyboard`] is the default keyboard and mouse.
 
 use indexmap::IndexMap;
 

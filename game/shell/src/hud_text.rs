@@ -1,8 +1,5 @@
-//! What the HUD says, from the snapshot and nothing else (D5): the Unity game's HudText —
-//! the Godot game's Hud and its match scene's words, ported as they stand — seats left, the
-//! match clock, the countdown and its "Go!", what the match is played for, the keys while
-//! play begins, and the line along the bottom once the local seat is out, each in the
-//! language in use.
+//! What the HUD says, from the snapshot and nothing else: seats left, the clock, the countdown,
+//! the goal, the keys while play begins and the line once the local seat is out.
 
 use std::sync::Arc;
 
