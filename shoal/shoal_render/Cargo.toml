@@ -18,7 +18,7 @@ shoal_paths = { path = "../shoal_paths" }
 meshopt-pure = { version = "1.3", default-features = false }
 
 [dev-dependencies]
-naga = { version = "31", features = ["wgsl-in"] }
+naga.workspace = true
 image.workspace = true
 # The noop backend: tests/noop_frame.rs checks the layouts without a GPU.
 wgpu = { workspace = true, features = ["noop"] }

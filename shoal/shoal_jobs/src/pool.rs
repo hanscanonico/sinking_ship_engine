@@ -196,7 +196,8 @@ pub enum Priority {
 
 /// Lowers the calling thread's priority as `priority` asks.
 fn set_priority(priority: Priority) {
-    #[cfg(windows)]
+    // Miri cannot call into kernel32: under it the thread keeps its priority.
+    #[cfg(all(windows, not(miri)))]
     if priority == Priority::Background {
         #[link(name = "kernel32")]
         extern "system" {
@@ -211,7 +212,7 @@ fn set_priority(priority: Priority) {
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
         }
     }
-    #[cfg(not(windows))]
+    #[cfg(any(not(windows), miri))]
     let _ = priority;
 }
 

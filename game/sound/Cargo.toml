@@ -9,7 +9,7 @@ description = "Last One Dry as heard: the Unity game's MatchAudio, SoundBank, Am
 shoal_audio = { path = "../../shoal/shoal_audio" }
 glam.workspace = true
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json.workspace = true
 # MatchAudio's readings of the match (`readings`): the sim's snapshots and poses, and
 # CuePlanner's cues (both engine-free).
 sim = { path = "../sim" }

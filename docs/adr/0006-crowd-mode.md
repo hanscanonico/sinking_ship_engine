@@ -1,6 +1,6 @@
 # 0006 — Crowd mode: her layout crowded, her match unchanged
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0056
 
 ## Context
 

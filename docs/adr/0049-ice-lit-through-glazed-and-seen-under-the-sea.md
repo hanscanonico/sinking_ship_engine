@@ -1,6 +1,6 @@
 # 0049 — Ice lit through, glazed, sparkling, and seen under the sea
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07); amended 2026-12-07
 
 ## Context
 

@@ -1,0 +1,24 @@
+Last One Dry: third-party notices
+=================================
+
+The game is built from these Rust crates. Each licence below is followed by the crates it
+covers and the text they ship it with. Written by cargo-about (about.toml, about.hbs).
+
+Overview
+--------
+{{#each overview}}
+{{{name}}} ({{count}})
+{{/each}}
+
+{{#each licenses}}
+--------------------------------------------------------------------------------
+{{{name}}}
+
+Used by:
+{{#each used_by}}
+  {{crate.name}} {{crate.version}}{{#if crate.repository}}  {{crate.repository}}{{/if}}
+{{/each}}
+
+{{{text}}}
+
+{{/each}}

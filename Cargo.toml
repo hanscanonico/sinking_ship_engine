@@ -20,6 +20,7 @@ members = [
 [workspace.package]
 edition = "2021"
 license = "MIT"
+rust-version = "1.100.1"
 
 [workspace.dependencies]
 glam = { version = "0.34", features = ["bytemuck"] }
@@ -30,6 +31,9 @@ pollster = "1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
 gltf = { version = "1.4", default-features = false, features = ["import", "utils", "names", "KHR_materials_emissive_strength", "KHR_texture_transform", "extras"] }
 indexmap = "2"
+serde_json = "1"
+# Tracks wgpu's major version: the shader tests parse WGSL as wgpu does.
+naga = { version = "31", features = ["wgsl-in"] }
 
 [profile.dev]
 opt-level = 1
@@ -42,17 +46,17 @@ lto = "thin"
 codegen-units = 1
 debug = "line-tables-only"
 
-# What CI tests with (`cargo test --profile ci`): optimised as release, debug assertions off,
-# but none of what makes the shipped build slow to link (thin LTO, one codegen unit, line
-# tables), which every test binary paid again: 38 of a Windows run's 44 minutes. opt-level 2:
-# at 3, rustc (1.99, 1.100.1) segfaults in LLVM's register allocator building `drawing` and
-# `last_one_dry` for Linux.
+# What CI tests with (`cargo test --profile ci`): optimised, with debug assertions and overflow
+# checks, without the shipped build's slow link (38 of a Windows run's 44 minutes). opt-level 2:
+# at 3, rustc 1.99 and 1.100.1 segfault in LLVM's register allocator on Linux.
 [profile.ci]
 inherits = "release"
 opt-level = 2
 lto = false
 codegen-units = 16
 debug = false
+debug-assertions = true
+overflow-checks = true
 
 # What scripts/package.ps1 ships: the release build without its line tables (127 MiB of them).
 [profile.dist]

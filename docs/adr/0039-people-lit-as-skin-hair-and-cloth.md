@@ -1,6 +1,6 @@
 # 0039 — People lit as skin, hair and cloth
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); amended 2026-12-06
 
 ## Context
 
