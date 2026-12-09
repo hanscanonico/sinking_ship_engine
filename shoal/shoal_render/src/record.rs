@@ -160,7 +160,7 @@ impl Plan {
             costs: Vec::new(),
         };
         // Costs in about 0.05 µs, as timed pass by pass on the software adapter
-        // (`SHOAL_PROFILE=passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
+        // (`Profile::passes`): binding a mesh's buffers costs 9, a material 4, a draw 2 in
         // a shadow pass, 3 in the depth prepass and 9 in the lit pass, a cube face itself 8.
         // A batch in a multi-draw costs about 1 in any pass (wgpu's check of its arguments), on
         // the noop backend (ADR 0047); a new multi-draw is begun where the buffers or the
@@ -245,7 +245,7 @@ impl Plan {
         }
     }
 
-    /// A run per pass, for timing each (`SHOAL_PROFILE=passes`).
+    /// A run per pass, for timing each (`Profile::passes`).
     pub fn each_pass(&self) -> Vec<Range<usize>> {
         self.passes.iter().map(|(_, r)| r.clone()).collect()
     }
@@ -362,7 +362,7 @@ impl Renderer {
                     }
                     self.screen_gpu.encode(enc, &self.indirect, timer);
                 }
-                Pass::Air => self.air.record(enc, timer),
+                Pass::Air => self.air.record(enc, timer, self.volumetrics),
                 Pass::Lit => commands += self.record_lit(enc, prep, t, steps, stats),
                 Pass::Clear => commands += self.record_clear(enc, prep, t, steps, stats),
                 Pass::History => self.screen_gpu.encode_history(
@@ -911,8 +911,8 @@ mod tests {
 
     fn prepared(main: usize, clear: usize) -> Prepared {
         let batch = |k: usize| crate::Batch {
-            mesh: MeshHandle(k as u32),
-            material: MaterialHandle(0),
+            mesh: MeshHandle::placeholder(k as u32),
+            material: MaterialHandle::placeholder(0),
             start: k as u32,
             count: 1,
             draw: k as u32,

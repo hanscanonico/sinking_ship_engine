@@ -385,7 +385,7 @@ impl Renderer {
             &self
                 .tables
                 .textures
-                .get(h.unwrap_or(d).0)
+                .get(h.unwrap_or(d).key())
                 .expect("a material's texture removed")
                 .view
         };
@@ -424,7 +424,7 @@ impl Renderer {
                 },
             ],
         });
-        MaterialHandle(self.tables.materials.insert(GpuMaterial {
+        MaterialHandle::of(self.tables.materials.insert(GpuMaterial {
             bind_group,
             uniform: buf,
             casts_shadow: m.casts_shadow,
@@ -445,7 +445,7 @@ impl Renderer {
         let gpu = self
             .tables
             .materials
-            .get_mut(material.0)
+            .get_mut(material.key())
             .expect("update_material: a material removed");
         self.ctx
             .queue

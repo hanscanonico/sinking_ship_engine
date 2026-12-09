@@ -33,6 +33,8 @@ struct ScreenU {
     contact: vec4<f32>,
     // The lamp contact shadows are cast from (xyz), w 1 when there is one.
     lamp: vec4<f32>,
+    // How strongly water shows the screen's reflections (x; 0 off).
+    clear: vec4<f32>,
 };
 
 @group(0) @binding(15) var<uniform> ss: ScreenU;

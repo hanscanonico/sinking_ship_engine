@@ -64,8 +64,23 @@ impl std::error::Error for GpuError {
     }
 }
 
+/// How the GPU is opened (ADR 0063): its caller's choice, as Shoal reads no environment of its
+/// own (wgpu's `WGPU_*` variables still apply).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct GpuOptions {
+    /// The software adapter (WARP on DX12): the renderer on the CPU alone while another process
+    /// holds the GPU.
+    pub fallback_adapter: bool,
+    /// Timestamp queries asked of the device when offered, so its passes can be timed (ADR 0050,
+    /// [`RendererConfig::profile`](crate::RendererConfig::profile)'s `gpu`).
+    pub timestamps: bool,
+}
+
 pub struct GpuContext {
     pub instance: wgpu::Instance,
+    /// The instance's flags as made, wgpu's variables applied: whether wgpu checks indirect
+    /// draws (ADR 0047).
+    pub flags: wgpu::InstanceFlags,
     pub adapter: wgpu::Adapter,
     pub device: wgpu::Device,
     pub queue: wgpu::Queue,
@@ -98,6 +113,14 @@ fn dx12_compiler() -> wgpu::Dx12Compiler {
 impl GpuContext {
     /// Open the discrete GPU. With a `target`, also make a surface on it.
     pub fn new(target: Option<wgpu::SurfaceTarget<'static>>) -> Result<Self, GpuError> {
+        Self::with_options(target, GpuOptions::default())
+    }
+
+    /// [`GpuContext::new`], opened as `options` ask.
+    pub fn with_options(
+        target: Option<wgpu::SurfaceTarget<'static>>,
+        options: GpuOptions,
+    ) -> Result<Self, GpuError> {
         // DX12 on Windows (ADR 0001); WGPU_BACKEND=vulkan and the like override it.
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         if cfg!(windows) {
@@ -110,6 +133,7 @@ impl GpuContext {
             wgpu::Dx12Compiler::Auto => "DXC if on PATH, else FXC",
             _ => "DXC",
         };
+        let flags = desc.flags;
         let instance = wgpu::Instance::new(desc);
         let surface = target
             .map(|t| instance.create_surface(t))
@@ -119,10 +143,7 @@ impl GpuContext {
             // Optimus laptops: ask for the discrete GPU, never the integrated one.
             power_preference: wgpu::PowerPreference::HighPerformance,
             compatible_surface: surface.as_ref(),
-            // `SHOAL_FALLBACK_ADAPTER=1`: the software adapter (WARP on DX12), to run the
-            // renderer on the CPU alone while another process holds the GPU.
-            force_fallback_adapter:
-                std::env::var_os("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),
+            force_fallback_adapter: options.fallback_adapter,
             ..Default::default()
         }))
         .map_err(GpuError::Adapter)?;
@@ -134,9 +155,9 @@ impl GpuContext {
                 other => format!("{other:?}"),
             },
         };
-        // `SHOAL_PROFILE=gpu`: timestamp queries too (ADR 0050); not asked otherwise.
+        // Timestamp queries only when asked (ADR 0050).
         let mut features = wanted_features(adapter.features());
-        if crate::timing::wanted() {
+        if options.timestamps {
             features |= crate::timing::timing_features(adapter.features());
         }
         let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
@@ -148,6 +169,7 @@ impl GpuContext {
         .map_err(GpuError::Device)?;
         Ok(Self {
             instance,
+            flags,
             adapter,
             device,
             queue,

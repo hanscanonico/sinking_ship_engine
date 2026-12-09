@@ -133,8 +133,9 @@ pub(crate) struct SpritesGpu {
     sampler: wgpu::Sampler,
     buffer: wgpu::Buffer,
     capacity: u64,
-    /// Per texture handle, built when first drawn, rebuilt when the buffer grows.
-    groups: Vec<Option<wgpu::BindGroup>>,
+    /// Per texture slot, the handle it was built for, built when first drawn, rebuilt when the
+    /// buffer grows or another texture takes the slot.
+    groups: Vec<Option<(TextureHandle, wgpu::BindGroup)>>,
     pub pending: Vec<Sprite>,
     scratch: Vec<SpriteU>,
     pub runs: Vec<Run>,
@@ -241,18 +242,20 @@ impl SpritesGpu {
     }
 
     /// Sorts the pending sprites from `eye`, uploads them and makes the groups their pictures
-    /// need. `view_of` finds the renderer's textures by handle.
+    /// need. `view_of` finds the renderer's textures by handle (none for a stale one). Returns
+    /// how many sprites have a stale handle: they are not drawn.
     pub fn prepare<'v>(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         eye: Vec3,
-        view_of: impl Fn(u32) -> Option<&'v wgpu::TextureView>,
-    ) {
+        view_of: impl Fn(TextureHandle) -> Option<&'v wgpu::TextureView>,
+    ) -> u32 {
         sorted(&self.pending, eye, &mut self.scratch, &mut self.runs);
         if self.scratch.is_empty() {
-            return;
+            return 0;
         }
+        let mut stale = 0;
         let need = self.scratch.len() as u64;
         if need > self.capacity {
             self.capacity = need.next_power_of_two();
@@ -261,16 +264,17 @@ impl SpritesGpu {
         }
         queue.write_buffer(&self.buffer, 0, bytemuck::cast_slice(&self.scratch));
         for r in &self.runs {
-            let i = r.texture.0 as usize;
+            let i = r.texture.index() as usize;
             if self.groups.len() <= i {
                 self.groups.resize_with(i + 1, || None);
             }
-            // A picture removed is not drawn (ADR 0016).
-            let Some(view) = view_of(r.texture.0) else {
+            // A picture removed is not drawn (ADR 0016, 0063).
+            let Some(view) = view_of(r.texture) else {
+                stale += r.count;
                 continue;
             };
-            if self.groups[i].is_none() {
-                self.groups[i] = Some(device.create_bind_group(&wgpu::BindGroupDescriptor {
+            if self.groups[i].as_ref().is_none_or(|(h, _)| *h != r.texture) {
+                let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
                     label: Some("sprites"),
                     layout: &self.layout,
                     entries: &[
@@ -287,15 +291,20 @@ impl SpritesGpu {
                             resource: wgpu::BindingResource::Sampler(&self.sampler),
                         },
                     ],
-                }));
+                });
+                self.groups[i] = Some((r.texture, group));
             }
         }
+        if stale > 0 {
+            self.runs.retain(|r| view_of(r.texture).is_some());
+        }
+        stale
     }
 
-    /// Forgets the group made for a texture's slot: the texture was removed, and the slot may
-    /// be taken by another.
-    pub fn forget_texture(&mut self, slot: u32) {
-        if let Some(group) = self.groups.get_mut(slot as usize) {
+    /// Forgets the group made for a texture: it was removed, and its slot may be taken by
+    /// another.
+    pub fn forget_texture(&mut self, texture: TextureHandle) {
+        if let Some(group) = self.groups.get_mut(texture.index() as usize) {
             *group = None;
         }
     }
@@ -318,7 +327,11 @@ impl SpritesGpu {
         });
         pass.set_bind_group(0, frame, &[]);
         for r in &self.runs {
-            if let Some(Some(group)) = self.groups.get(r.texture.0 as usize) {
+            let made = self.groups.get(r.texture.index() as usize);
+            let made = made
+                .and_then(Option::as_ref)
+                .filter(|(h, _)| *h == r.texture);
+            if let Some((_, group)) = made {
                 pass.set_bind_group(1, group, &[]);
                 pass.draw(0..6, r.start..r.start + r.count);
             }
@@ -339,7 +352,7 @@ mod tests {
             colour: Vec4::ONE,
             glow: Vec3::ZERO,
             shape: SpriteShape::Facing,
-            texture: TextureHandle(texture),
+            texture: TextureHandle::placeholder(texture),
             tile: Sprite::WHOLE,
             layers: 1,
         }
@@ -354,7 +367,7 @@ mod tests {
         assert_eq!(xs, [5.0, 4.0, 3.0, 2.0, 1.0]);
         let shape: Vec<(u32, u32, u32)> = runs
             .iter()
-            .map(|r| (r.texture.0, r.start, r.count))
+            .map(|r| (r.texture.index(), r.start, r.count))
             .collect();
         assert_eq!(shape, [(0, 0, 2), (1, 2, 1), (0, 3, 2)]);
     }

@@ -30,8 +30,8 @@
 //! the camera's LOD0, so fewer corners are shaded twice (depth is the nearest whatever the order
 //! drawn; far levels' ties matter little). The camera's LOD0 keeps the order given, so what is
 //! drawn near the eye is what was before, bit for bit: reordered, where two of its triangles lie
-//! in the same plane the later one drawn would win the lit pass's tie. `SHOAL_LOD_REORDER=1`
-//! reorders it too.
+//! in the same plane the later one drawn would win the lit pass's tie.
+//! `RendererConfig::lod_reorder` reorders it too.
 //!
 //! **Chosen per item, per pass** ([`Chain::pick`]): the coarsest level whose error, carried into
 //! the world by the item's scale, is under what the pass can show. The camera's passes (one
@@ -310,30 +310,6 @@ impl LodSettings {
         cull_texels: 0.0,
         exact_cascades: crate::CASCADES as u8,
     };
-
-    /// The defaults, or as `SHOAL_LOD=0` (off) and `SHOAL_LOD_PIXELS`, `SHOAL_LOD_TEXELS`,
-    /// `SHOAL_LOD_CULL_TEXELS`, `SHOAL_LOD_EXACT_CASCADES` set them.
-    pub fn from_env() -> LodSettings {
-        if crate::env_off("SHOAL_LOD") {
-            return LodSettings::OFF;
-        }
-        let number = |name: &str, or: f32| {
-            std::env::var(name)
-                .ok()
-                .and_then(|v| v.parse::<f32>().ok())
-                .filter(|v| v.is_finite() && *v >= 0.0)
-                .unwrap_or(or)
-        };
-        let d = LodSettings::default();
-        LodSettings {
-            select: true,
-            pixels: number("SHOAL_LOD_PIXELS", d.pixels),
-            texels: number("SHOAL_LOD_TEXELS", d.texels),
-            cull_texels: number("SHOAL_LOD_CULL_TEXELS", d.cull_texels),
-            exact_cascades: number("SHOAL_LOD_EXACT_CASCADES", f32::from(d.exact_cascades))
-                .min(crate::CASCADES as f32) as u8,
-        }
-    }
 }
 
 /// What a frame's passes choose levels by: the camera's eye and pixels per metre at a metre's

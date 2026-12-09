@@ -17,12 +17,12 @@ use crate::{
 /// What batching looks up by handle, refilled each frame.
 #[derive(Default)]
 pub(crate) struct Lookups {
-    /// Each material's (casts a shadow, is seen through, is water).
-    looks: Vec<Option<(bool, bool, bool)>>,
+    /// Each material slot's generation and (casts a shadow, is seen through, is water).
+    looks: Vec<crate::batch::Look>,
     /// Each material's whether it lies over other water (froth, ADR 0055): drawn after it.
     overs: Vec<bool>,
-    /// Each mesh's bounding sphere; none for a removed or empty mesh.
-    bounds: Vec<Option<Vec4>>,
+    /// Each mesh slot's generation and bounding sphere; none for a removed or empty mesh.
+    bounds: Vec<(u32, Option<Vec4>)>,
     /// Each mesh's page of the pool (ADR 0047), past them all when it has buffers of its own:
     /// a depth-only pass's batches are sorted by it first, so a page's draws follow one
     /// another and are one multi-draw.
@@ -61,11 +61,11 @@ impl Renderer {
         } else {
             Vec::new()
         };
-        // A removed mesh or material is drawn nowhere (and panics in a debug build: ADR 0016);
-        // a mesh with nothing in it is drawn nowhere either.
+        // A stale handle is drawn nowhere and counted (and panics in a debug build: ADR 0016,
+        // 0063); a mesh with nothing in it is drawn nowhere either.
         debug_assert!(
-            items.iter().all(|it| self.tables.meshes.live(it.mesh.0)
-                && self.tables.materials.live(it.material.0)),
+            items.iter().all(|it| self.tables.meshes.live(it.mesh.key())
+                && self.tables.materials.live(it.material.key())),
             "a draw item of a removed mesh or material"
         );
         let mut lookups = std::mem::take(&mut self.scratch.lookups);
@@ -97,11 +97,14 @@ impl Renderer {
         );
         mark("seen");
         let seen = &scratch.seen;
-        stats.culled = seen
-            .iter()
-            .filter(|v| v.mask & (1 | SEEN_CLEAR) == 0)
-            .count() as u32;
-        let (clear_pass, refracts) = see_through_batches(self.view.eye, seen, &lookups.overs);
+        let (mut culled, mut stale) = (0, 0);
+        for v in seen {
+            stale += u32::from(v.stale);
+            culled += u32::from(v.mask & (1 | SEEN_CLEAR) == 0);
+        }
+        stats.culled = culled;
+        stats.stale += stale;
+        let refracts = see_through_batches(self.view.eye, seen, &lookups.overs, &mut scratch.clear);
         let left_out = pass_batches(
             &self.jobs,
             &mut scratch,
@@ -110,12 +113,13 @@ impl Renderer {
             &lookups.pages,
         );
         mark("passes");
-        let mut per_light = face_batches(&self.jobs, faces, &mut scratch, &lookups.pages);
+        face_batches(&self.jobs, faces, &mut scratch, &lookups.pages);
         mark("faces culled");
         // The instance buffer: the camera's pass, each cascade's, the see-through items', each
         // face's, then the skinned. A batch's start, counted from its pass's first instance, is
         // moved to where that pass begins.
-        let mut lists: Vec<Vec<Batch>> = Vec::with_capacity(2 + CASCADES + faces.len());
+        let mut lists = std::mem::take(&mut scratch.lists);
+        lists.clear();
         let mut placed = 0u32;
         let mut lay = |count: usize, mut batches: Vec<Batch>| {
             for b in &mut batches {
@@ -127,8 +131,8 @@ impl Renderer {
         for (slots, batches) in scratch.passes.iter_mut() {
             lay(slots.len(), std::mem::take(batches));
         }
-        lay(clear_pass.0.len(), clear_pass.1);
-        for (slots, batches) in per_light.iter_mut().flatten() {
+        lay(scratch.clear.0.len(), std::mem::take(&mut scratch.clear.1));
+        for (slots, batches) in &mut scratch.faces[..faces.len()] {
             lay(slots.len(), std::mem::take(batches));
         }
         let placed = placed as usize;
@@ -148,31 +152,40 @@ impl Renderer {
             self.write_draw_args(&lists, draw as u64, &lookups.ranges, &lookups.levels);
         }
         mark("args");
-        let mut lists = lists.into_iter();
-        let main = lists.next().unwrap_or_default();
-        let shadow: Vec<Vec<Batch>> = lists.by_ref().take(CASCADES).collect();
-        let clear = lists.next().unwrap_or_default();
-        let face_batches: Vec<Vec<Batch>> = lists.collect();
+        let mut shadow = std::mem::take(&mut scratch.shadow_lists);
+        let mut face_batches = std::mem::take(&mut scratch.face_lists);
+        let (main, clear) = {
+            let mut lists = lists.drain(..);
+            let main = lists.next().unwrap_or_default();
+            shadow.clear();
+            shadow.extend(lists.by_ref().take(CASCADES));
+            let clear = lists.next().unwrap_or_default();
+            face_batches.clear();
+            face_batches.extend(lists);
+            (main, clear)
+        };
+        scratch.lists = lists;
+        mark("faces");
+        let (skin_batches, skin_prev) =
+            self.skinned_instances(placed, motion, &mut stats.stale, &mut scratch);
+        let total = placed + scratch.skin_instances.len();
+        self.grow_instances(total);
         // Each pass's places in the buffer's order, and whether the camera draws them (with
         // the normal matrix) or a shadow pass (the model alone).
-        let mut segments: Vec<(&[u32], bool)> = Vec::with_capacity(2 + CASCADES + faces.len());
-        for (p, (slots, _)) in scratch.passes.iter().enumerate() {
-            segments.push((slots, p == 0));
-        }
-        segments.push((&clear_pass.0, true));
-        for (slots, _) in per_light.iter().flatten() {
-            segments.push((slots, false));
-        }
-        mark("faces");
-        let (skin_batches, skin_instances, skin_prev) = self.skinned_instances(placed, motion);
-        let total = placed + skin_instances.len();
-        self.grow_instances(total);
+        let passes = scratch.passes.iter().enumerate();
+        let segments = (passes.map(|(p, (slots, _))| (&slots[..], p == 0)))
+            .chain(std::iter::once((&scratch.clear.0[..], true)))
+            .chain(
+                scratch.faces[..faces.len()]
+                    .iter()
+                    .map(|(s, _)| (&s[..], false)),
+            );
         self.upload_instances(
             items,
             &order,
             &scratch.models,
-            &segments,
-            &skin_instances,
+            segments,
+            &scratch.skin_instances,
             &mut mark,
         );
         mark("uploaded");
@@ -197,31 +210,50 @@ impl Renderer {
         }
     }
 
-    /// Gives a frame's camera and cascade batch lists back, to be filled again next frame.
+    /// Gives a frame's batch lists back, to be filled again next frame.
     pub(crate) fn recycle(&mut self, prep: Prepared) {
-        let lists = std::iter::once(prep.main).chain(prep.shadow);
-        for ((_, batches), mut list) in self.scratch.passes.iter_mut().zip(lists) {
+        let s = &mut self.scratch;
+        let Prepared {
+            main,
+            mut shadow,
+            mut faces,
+            mut skin,
+            mut clear,
+            ..
+        } = prep;
+        let lists = std::iter::once(main).chain(shadow.drain(..));
+        for ((_, batches), mut list) in s.passes.iter_mut().zip(lists) {
             list.clear();
             *batches = list;
         }
+        for ((_, batches), mut list) in s.faces.iter_mut().zip(faces.drain(..)) {
+            list.clear();
+            *batches = list;
+        }
+        (s.shadow_lists, s.face_lists) = (shadow, faces);
+        clear.clear();
+        s.clear.1 = clear;
+        skin.clear();
+        s.skin_batches = skin;
     }
 
     /// What batching looks up by handle this frame, into `l`'s lists.
     fn fill_lookups(&self, l: &mut Lookups) {
         let materials = &self.tables.materials;
         l.looks.clear();
-        l.looks.extend(materials.each().map(|m| {
-            m.map(|m| {
+        l.looks.extend(materials.each().map(|(generation, m)| {
+            let look = m.map(|m| {
                 let s = m.desc.surface;
                 (
                     m.casts_shadow && !s.see_through(),
                     s.see_through(),
                     matches!(s, Surface::Water(_)),
                 )
-            })
+            });
+            (generation, look)
         }));
         l.overs.clear();
-        l.overs.extend(materials.each().map(|m| {
+        l.overs.extend(materials.each().map(|(_, m)| {
             m.is_some_and(|m| {
                 matches!(
                     m.desc.surface,
@@ -234,16 +266,17 @@ impl Renderer {
         }));
         let meshes = &self.tables.meshes;
         l.bounds.clear();
-        l.bounds.extend(
-            meshes
-                .each()
-                .map(|m| m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds)),
-        );
+        l.bounds.extend(meshes.each().map(|(generation, m)| {
+            (
+                generation,
+                m.filter(|m| m.gpu.index_count > 0).map(|m| m.bounds),
+            )
+        }));
         l.pages.clear();
         l.pages.extend(
             meshes
                 .each()
-                .map(|m| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page)),
+                .map(|(_, m)| m.and_then(|m| m.pooled).map_or(u32::MAX, |(_, page)| page)),
         );
         l.levels.clear();
         l.ranges.clear();
@@ -251,7 +284,7 @@ impl Renderer {
             return;
         }
         let levels = &mut l.levels;
-        l.ranges.extend(meshes.each().map(|m| {
+        l.ranges.extend(meshes.each().map(|(_, m)| {
             m.map_or([0; 4], |m| {
                 let at = if m.chain.count > 1 || m.depth != m.chain {
                     let mut r = [[0; 2]; 2 * lod::MAX_LEVELS];
@@ -299,7 +332,7 @@ impl Renderer {
         let geometry = |batches: &[Batch]| {
             let mut g = PassGeometry::default();
             for b in batches {
-                let Some(m) = self.tables.meshes.get(b.mesh.0) else {
+                let Some(m) = self.tables.meshes.get(b.mesh.key()) else {
                     continue;
                 };
                 let l = m.chain_of(b.lod).level(b.lod);
@@ -335,22 +368,29 @@ impl Renderer {
 
     /// The skinned items batched after the `placed` instances of the items; the palette offset
     /// rides in the normal matrix's unused fourth column. Returns their batches, instances and
-    /// last frame's models.
+    /// last frame's models; those of a stale material are counted in `stale_items`. Their
+    /// instances are left in `scratch.skin_instances`.
     fn skinned_instances(
         &mut self,
         placed: usize,
         motion: bool,
-    ) -> (Vec<SkinBatch>, Vec<InstanceU>, Vec<[[f32; 4]; 4]>) {
+        stale_items: &mut u32,
+        scratch: &mut Scratch,
+    ) -> (Vec<SkinBatch>, Vec<[[f32; 4]; 4]>) {
         let mut sk: Vec<SkinnedItem> = std::mem::take(&mut self.skin.pending);
         sk.sort_by_key(|it| (it.material, it.mesh));
-        let mut skin_batches: Vec<SkinBatch> = Vec::new();
-        let mut skin_instances: Vec<InstanceU> = Vec::new();
+        let mut skin_batches = std::mem::take(&mut scratch.skin_batches);
+        skin_batches.clear();
+        let skin_instances = &mut scratch.skin_instances;
+        skin_instances.clear();
         let materials = &self.tables.materials;
-        debug_assert!(
-            sk.iter().all(|it| materials.live(it.material.0)),
-            "a skinned item of a removed material"
-        );
-        for it in sk.iter().filter(|it| materials.live(it.material.0)) {
+        let stale = sk
+            .iter()
+            .filter(|it| !materials.live(it.material.key()))
+            .count();
+        debug_assert!(stale == 0, "a skinned item of a removed material");
+        *stale_items += stale as u32;
+        for it in sk.iter().filter(|it| materials.live(it.material.key())) {
             let mut normal = [[0.0f32; 4]; 4];
             normal[3][0] = it.palette_offset as f32;
             normal[3][1] = it.layers as f32;
@@ -369,9 +409,11 @@ impl Renderer {
                 }),
             }
         }
-        let skin_models: Vec<[[f32; 4]; 4]> = skin_instances.iter().map(|i| i.model).collect();
+        let skin_models = &mut scratch.skin_models;
+        skin_models.clear();
+        skin_models.extend(skin_instances.iter().map(|i| i.model));
         let skin_hash = skinned::skin_hash(
-            sk.iter().filter(|it| materials.live(it.material.0)),
+            sk.iter().filter(|it| materials.live(it.material.key())),
             self.skin.pending_palette.len(),
         );
         self.skin.pending = sk;
@@ -379,10 +421,10 @@ impl Renderer {
             &self.ctx.device,
             &self.ctx.queue,
             skin_hash,
-            &skin_models,
+            skin_models,
             motion,
         );
-        (skin_batches, skin_instances, skin_prev)
+        (skin_batches, skin_prev)
     }
 
     /// The instance buffer grown to hold `total` instances, and every group that binds it made
@@ -411,16 +453,16 @@ impl Renderer {
     /// Every pass's instances written where the queue stages them, in slices side by side, then
     /// the skinned. A shadow pass reads an instance's model alone (`shaders/shadow.wgsl`), so
     /// the normal matrix is worked out only for what the camera draws (ADR 0040).
-    fn upload_instances(
+    fn upload_instances<'a>(
         &mut self,
         items: &[DrawItem],
         order: &[u32],
         models: &[[[f32; 4]; 4]],
-        segments: &[(&[u32], bool)],
+        segments: impl Iterator<Item = (&'a [u32], bool)> + Clone,
         skin_instances: &[InstanceU],
         mark: &mut impl FnMut(&'static str),
     ) {
-        let placed: usize = segments.iter().map(|(slots, _)| slots.len()).sum();
+        let placed: usize = segments.clone().map(|(slots, _)| slots.len()).sum();
         let total = placed + skin_instances.len();
         let Some(size) = wgpu::BufferSize::new((total * INSTANCE_SIZE) as u64) else {
             return;
@@ -435,7 +477,7 @@ impl Renderer {
         mark("staged");
         let (mut rest, skinned) = view.slice(..).split_at(placed * INSTANCE_SIZE);
         let mut pieces = Vec::new();
-        for &(slots, camera) in segments {
+        for (slots, camera) in segments {
             for piece in slots.chunks(INSTANCES_PER_UPLOAD_JOB) {
                 let (head, tail) = rest.split_at(piece.len() * INSTANCE_SIZE);
                 pieces.push((piece, camera, head));
@@ -523,8 +565,10 @@ impl Renderer {
         let (args, _) = view.slice(..).into_chunks::<{ DRAW_ARGS_SIZE as usize }>();
         for (out, b) in args.into_iter().zip(lists.iter().flatten()) {
             // A batch's mesh is held (culling draws nothing of a removed one).
-            let [mut index_count, mut first_index, base_vertex, at] =
-                ranges.get(b.mesh.0 as usize).copied().unwrap_or([0; 4]);
+            let [mut index_count, mut first_index, base_vertex, at] = ranges
+                .get(b.mesh.index() as usize)
+                .copied()
+                .unwrap_or([0; 4]);
             if b.lod != 0 && at != u32::MAX {
                 let depth = if b.lod & lod::DEPTH != 0 {
                     lod::MAX_LEVELS
@@ -544,9 +588,12 @@ impl Renderer {
 /// looked up once and kept in its `draw` (numbered only once the lists are laid).
 fn by_buffers(pages: &[u32], batches: &mut [Batch]) {
     for b in batches.iter_mut() {
-        b.draw = pages.get(b.mesh.0 as usize).copied().unwrap_or(u32::MAX);
+        b.draw = pages
+            .get(b.mesh.index() as usize)
+            .copied()
+            .unwrap_or(u32::MAX);
     }
-    batches.sort_unstable_by_key(|b| (b.draw, b.mesh.0, b.lod));
+    batches.sort_unstable_by_key(|b| (b.draw, b.mesh.index(), b.lod));
 }
 
 /// One parallel pass over the items in batch order: each one's model, bounding sphere and
@@ -583,21 +630,28 @@ fn cull_items(
 
 /// The see-through items the eye sees, back to front (ADR 0028), as one pass's places and
 /// batches; and whether any of them is water.
-fn see_through_batches(eye: glam::Vec3, seen: &[Seen], overs: &[bool]) -> (PassList, bool) {
+fn see_through_batches(
+    eye: glam::Vec3,
+    seen: &[Seen],
+    overs: &[bool],
+    clear_pass: &mut PassList,
+) -> bool {
     let far_first = back_to_front(
         eye,
         seen.iter()
             .enumerate()
             .filter(|(_, v)| v.mask & SEEN_CLEAR != 0)
             .map(|(k, v)| {
-                let over = overs.get(v.material.0 as usize).copied().unwrap_or(false);
+                let over = overs.get(v.material.index() as usize).copied();
+                let over = over.unwrap_or(false);
                 (v.sphere, k as u32, over)
             }),
     );
     let refracts = far_first
         .iter()
         .any(|&k| seen[k as usize].mask & WATER != 0);
-    let mut clear_pass: PassList = (Vec::new(), Vec::new());
+    clear_pass.0.clear();
+    clear_pass.1.clear();
     for &k in &far_first {
         let s = &seen[k as usize];
         add_to_batches(
@@ -609,7 +663,7 @@ fn see_through_batches(eye: glam::Vec3, seen: &[Seen], overs: &[bool]) -> (PassL
             k,
         );
     }
-    (clear_pass, refracts)
+    refracts
 }
 
 /// The camera's (bit 0 of an item's mask) and each cascade's (bit 1 + c) batches, each pass a
@@ -641,7 +695,7 @@ fn pass_batches(
                 continue;
             }
             let s = &seen[k];
-            let lod = match meshes.get(s.mesh.0) {
+            let lod = match meshes.get(s.mesh.key()) {
                 Some(m) => {
                     let chain = if p == 0 { &m.chain } else { &m.depth };
                     choosing.choose(p, s.sphere, m.bounds.w, chain, s.fixed)
@@ -665,21 +719,28 @@ fn pass_batches(
 }
 
 /// Cube faces being redrawn this frame: what casts within the light's reach (found once for
-/// the six faces of a light) and in the face's frustum, over the casters only. Each light's
-/// faces' places and batches.
+/// the six faces of a light) and in the face's frustum, over the casters only. Each face's
+/// places and batches, into `scratch.faces`.
 fn face_batches(
     jobs: &shoal_jobs::JobPool,
     faces: &[lights::FaceJob],
     scratch: &mut Scratch,
     pages: &[u32],
-) -> Vec<Vec<PassList>> {
-    let seen = &scratch.seen;
-    scratch.casters.clear();
-    scratch.casters.extend(
-        (0..scratch.masks.len() as u32).filter(|&k| scratch.masks[k as usize] & CASTS != 0),
-    );
-    let casters = &scratch.casters;
-    let mut lights_of: Vec<std::ops::Range<usize>> = Vec::new();
+) {
+    let Scratch {
+        seen,
+        masks,
+        casters,
+        near,
+        lights_of,
+        light_of_face,
+        faces: lists,
+        ..
+    } = scratch;
+    casters.clear();
+    casters.extend((0..masks.len() as u32).filter(|&k| masks[k as usize] & CASTS != 0));
+    lights_of.clear();
+    light_of_face.clear();
     for (k, f) in faces.iter().enumerate() {
         match lights_of.last_mut() {
             Some(r)
@@ -689,34 +750,38 @@ fn face_batches(
             }
             _ => lights_of.push(k..k + 1),
         }
+        light_of_face.push(lights_of.len() as u32 - 1);
     }
-    jobs.par_map(&lights_of, 1, |r| {
-        let light = &faces[r.start];
-        let near: Vec<u32> = casters
-            .iter()
-            .copied()
-            .filter(|&k| {
-                let s = seen[k as usize].sphere;
-                (s.truncate() - light.light_pos).length() <= light.range + s.w
-            })
-            .collect();
-        faces[r.clone()]
-            .iter()
-            .map(|job| {
-                let f = cull::Frustum::new(&job.view_proj, true);
-                let mut slots: Vec<u32> = Vec::new();
-                let mut batches: Vec<Batch> = Vec::new();
-                for &k in &near {
-                    let s = &seen[k as usize];
-                    if f.sees(s.sphere) {
-                        // The depth chain's LOD0: the same depth, from welded corners.
-                        let (mesh, material, lod) = (s.mesh, s.material, lod::DEPTH);
-                        add_to_batches(&mut slots, &mut batches, mesh, material, lod, k);
-                    }
-                }
-                by_buffers(pages, &mut batches);
-                (slots, batches)
-            })
-            .collect()
-    })
+    if near.len() < lights_of.len() {
+        near.resize_with(lights_of.len(), Vec::new);
+    }
+    if lists.len() < faces.len() {
+        lists.resize_with(faces.len(), Default::default);
+    }
+    let (seen, casters, lights_of, light_of_face) =
+        (&*seen, &*casters, &*lights_of, &*light_of_face);
+    jobs.par_chunks_mut(&mut near[..lights_of.len()], 1, |l, near| {
+        let light = &faces[lights_of[l].start];
+        near[0].clear();
+        near[0].extend(casters.iter().copied().filter(|&k| {
+            let s = seen[k as usize].sphere;
+            (s.truncate() - light.light_pos).length() <= light.range + s.w
+        }));
+    });
+    let near = &*near;
+    jobs.par_chunks_mut(&mut lists[..faces.len()], 1, |k, list| {
+        let (slots, batches) = &mut list[0];
+        slots.clear();
+        batches.clear();
+        let f = cull::Frustum::new(&faces[k].view_proj, true);
+        for &i in &near[light_of_face[k] as usize] {
+            let s = &seen[i as usize];
+            if f.sees(s.sphere) {
+                // The depth chain's LOD0: the same depth, from welded corners.
+                let (mesh, material, lod) = (s.mesh, s.material, lod::DEPTH);
+                add_to_batches(slots, batches, mesh, material, lod, i);
+            }
+        }
+        by_buffers(pages, batches);
+    });
 }

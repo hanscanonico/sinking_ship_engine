@@ -39,7 +39,7 @@ fn main() {
     std::fs::create_dir_all(&out).expect("out dir");
 
     let ctx = GpuContext::new(None).expect("a GPU");
-    let mut r = Renderer::new(ctx, width, height);
+    let mut r = Renderer::new(ctx, width, height, shoal_render::pool_per_core());
     r.exposure = Exposure::Fixed { ev100: 13.5 };
     if fast {
         r.antialias = Antialias::Fxaa;

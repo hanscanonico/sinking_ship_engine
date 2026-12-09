@@ -25,7 +25,12 @@ fn main() {
         (Some(load_gltf(path).expect("load")), None)
     };
     let load = t.elapsed();
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1600, 900);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        1600,
+        900,
+        shoal_render::pool_per_core(),
+    );
     let t = std::time::Instant::now();
     let gpu = match (&model, &lib) {
         (Some(m), _) => GpuModel::upload(m, &mut r),

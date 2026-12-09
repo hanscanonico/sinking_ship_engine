@@ -1,6 +1,6 @@
 # 0047 — A pass drawn in few commands: the mesh pool and multi-draws
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07); revised by 0063
 
 ## Context
 

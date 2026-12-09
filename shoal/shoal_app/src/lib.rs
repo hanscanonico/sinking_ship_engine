@@ -13,7 +13,7 @@ use std::time::{Duration, Instant};
 pub use fixed_step::FixedStep;
 pub use input::Input;
 pub use pacing::FramePacer;
-use shoal_render::{GpuContext, GpuError, Renderer};
+use shoal_render::{GpuContext, GpuError, GpuOptions, JobPool, Renderer, RendererConfig};
 use winit::application::ApplicationHandler;
 pub use winit::event::MouseButton;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
@@ -77,6 +77,12 @@ pub struct AppConfig {
     pub vsync: bool,
     /// Frames at most so many a second; `None` for no cap ([`Ctx::set_max_fps`]).
     pub max_fps: Option<f64>,
+    /// How the GPU is opened, and what the renderer is made with (ADR 0063).
+    pub gpu: GpuOptions,
+    pub renderer: RendererConfig,
+    /// The pool the renderer culls, batches and records on, which the game may share
+    /// (`Renderer::job_pool`); `None` for one of a thread per core.
+    pub jobs: Option<Arc<JobPool>>,
 }
 
 impl Default for AppConfig {
@@ -90,6 +96,9 @@ impl Default for AppConfig {
             fullscreen: false,
             vsync: true,
             max_fps: None,
+            gpu: GpuOptions::default(),
+            renderer: RendererConfig::default(),
+            jobs: None,
         }
     }
 }
@@ -320,12 +329,14 @@ impl<G: Game> ApplicationHandler for App<G> {
             Err(e) => return self.fail(el, AppError::Window(e)),
         };
         let size = window.inner_size();
-        let ctx = match GpuContext::new(Some(window.clone().into())) {
+        let ctx = match GpuContext::with_options(Some(window.clone().into()), self.config.gpu) {
             Ok(ctx) => ctx,
             Err(e) => return self.fail(el, AppError::Gpu(e)),
         };
         println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
-        let mut renderer = Renderer::new(ctx, size.width, size.height);
+        let jobs = (self.config.jobs.clone()).unwrap_or_else(shoal_render::pool_per_core);
+        let mut renderer =
+            Renderer::with_config(ctx, size.width, size.height, jobs, &self.config.renderer);
         renderer.set_vsync(self.config.vsync);
         self.renderer = Some(renderer);
         window.request_redraw();

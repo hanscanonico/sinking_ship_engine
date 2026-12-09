@@ -11,7 +11,12 @@ fn main() {
     let lamps: usize = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(300);
     let frames: usize = args.get(3).and_then(|s| s.parse().ok()).unwrap_or(120);
     let sun: f32 = args.get(4).and_then(|s| s.parse().ok()).unwrap_or(-14.0);
-    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), 1920, 1080);
+    let mut r = Renderer::new(
+        GpuContext::new(None).expect("a GPU"),
+        1920,
+        1080,
+        shoal_render::pool_per_core(),
+    );
     let meshes = [
         r.add_mesh(&MeshData::cuboid(Vec3::ONE)),
         r.add_mesh(&MeshData::sphere(0.5, 12, 16)),

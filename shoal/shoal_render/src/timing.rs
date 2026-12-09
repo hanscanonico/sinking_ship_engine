@@ -2,7 +2,7 @@
 //! step of the frame and the dispatches and draws inside some passes, resolved at the end of a
 //! frame into a buffer read back a few frames later, never waiting for the GPU.
 //!
-//! Off unless `SHOAL_PROFILE` holds `gpu` (`SHOAL_PROFILE=gpu`, or `gpu,passes` and the like):
+//! Off unless asked (`Profile::gpu` and `GpuOptions::timestamps`; the game's `SHOAL_PROFILE=gpu`):
 //! then the device is asked for timestamp queries, and every 60 frames read the averages are
 //! printed, a line per pass sorted by cost. Off, no query is made and a pass's
 //! `timestamp_writes` is `None`, as before. Without the features (the noop backend, a GPU that
@@ -34,9 +34,10 @@ const SLOTS: usize = 4;
 /// Frames read before the averages are printed.
 const PRINT_EVERY: u32 = 60;
 
-/// What `SHOAL_PROFILE` asks for: its value is a list of words split by commas.
+/// What a renderer prints of its times (ADR 0050, 0063): none by default. `parse` reads the
+/// words of a list split by commas, as the game's `SHOAL_PROFILE` gives them.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub(crate) struct Profile {
+pub struct Profile {
     /// The CPU's phases every 60th frame (`shoal prepare`, `shoal encode`): any word but `gpu`.
     pub encode: bool,
     /// Every 60th frame recorded a pass at a time (`passes`).
@@ -46,7 +47,7 @@ pub(crate) struct Profile {
 }
 
 impl Profile {
-    pub(crate) fn parse(value: Option<&str>) -> Profile {
+    pub fn parse(value: Option<&str>) -> Profile {
         let mut p = Profile::default();
         for word in value.into_iter().flat_map(|v| v.split(',')).map(str::trim) {
             match word {
@@ -60,25 +61,15 @@ impl Profile {
         }
         p
     }
-
-    pub(crate) fn from_env() -> Profile {
-        let v = std::env::var_os("SHOAL_PROFILE");
-        Profile::parse(v.as_ref().map(|v| v.to_string_lossy()).as_deref())
-    }
 }
 
 /// The features GPU timing asks of a device whose adapter offers `offered`
-/// (`GpuContext::new` asks them when `SHOAL_PROFILE` holds `gpu`).
+/// (`GpuContext::with_options` asks them with `GpuOptions::timestamps`).
 pub fn timing_features(offered: wgpu::Features) -> wgpu::Features {
     offered
         & (wgpu::Features::TIMESTAMP_QUERY
             | wgpu::Features::TIMESTAMP_QUERY_INSIDE_ENCODERS
             | wgpu::Features::TIMESTAMP_QUERY_INSIDE_PASSES)
-}
-
-/// Whether `SHOAL_PROFILE` asks for the GPU's times.
-pub(crate) fn wanted() -> bool {
-    Profile::from_env().gpu
 }
 
 /// What a timed stretch is.
@@ -156,7 +147,7 @@ struct Sums {
 /// The GPU timer (ADR 0050). Its stamps are taken from `&self` on any recording thread; a
 /// frame is opened, closed and read from `&mut self` on the renderer's.
 pub struct GpuTimer {
-    /// Wanted (`SHOAL_PROFILE=gpu` or `Renderer::set_gpu_timing`) and offered.
+    /// Wanted (`Profile::gpu` or `Renderer::set_gpu_timing`) and offered.
     on: bool,
     encoders: bool,
     passes: bool,

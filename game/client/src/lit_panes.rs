@@ -197,7 +197,11 @@ mod tests {
 
     /// Her panes with no lit room behind them, one porthole that can break at x 4 by name.
     fn view() -> LitPanesView {
-        let item = DrawItem::new(MeshHandle(3), MaterialHandle(7), Mat4::IDENTITY);
+        let item = DrawItem::new(
+            MeshHandle::placeholder(3),
+            MaterialHandle::placeholder(7),
+            Mat4::IDENTITY,
+        );
         let mut broken = BTreeMap::new();
         broken.insert(
             "port_3".to_string(),
@@ -210,7 +214,7 @@ mod tests {
             groups: Vec::new(),
             glass: RefCell::new(BrokenGlass::new(broken.keys().cloned())),
             broken,
-            materials: [MaterialHandle(0); 3],
+            materials: [MaterialHandle::placeholder(0); 3],
             base: MaterialDesc::default(),
             written: None,
         }
@@ -231,7 +235,7 @@ mod tests {
         assert!(items.is_empty(), "only leaking: whole");
         view.drawn(&pose(2), piece, &mut items);
         assert_eq!(items.len(), 1, "given way: broken");
-        assert_eq!(items[0].mesh, MeshHandle(3));
+        assert_eq!(items[0].mesh, MeshHandle::placeholder(3));
         assert_eq!(items[0].transform, piece(4.0));
         items.clear();
         view.drawn(&pose(0), piece, &mut items);

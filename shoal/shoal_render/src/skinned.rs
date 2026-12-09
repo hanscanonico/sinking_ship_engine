@@ -57,7 +57,7 @@ pub(crate) fn skin_hash<'a>(
     for it in items {
         for v in [
             u64::from(it.mesh.0),
-            u64::from(it.material.0),
+            u64::from(it.material.index()) | u64::from(it.material.key().generation) << 32,
             u64::from(it.palette_offset),
         ] {
             hash = (hash ^ v).wrapping_mul(0x0000_0100_0000_01b3);
@@ -331,7 +331,7 @@ mod tests {
     fn item(mesh: u32, offset: u32) -> SkinnedItem {
         SkinnedItem {
             mesh: SkinnedMeshHandle(mesh),
-            material: MaterialHandle(1),
+            material: MaterialHandle::placeholder(1),
             transform: Mat4::IDENTITY,
             palette_offset: offset,
             layers: 1,

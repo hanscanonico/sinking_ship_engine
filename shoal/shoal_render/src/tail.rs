@@ -1,5 +1,6 @@
-//! The frame's tail, once the HDR target is drawn: TAA, the exposure meter, bloom, the tonemap
-//! with its grade, and FXAA.
+//! The frame's tail, once the HDR target is drawn: TAA, the exposure meter, bloom, the scene
+//! brought up to the window's size when drawn smaller (ADR 0063), the tonemap with its grade,
+//! and FXAA.
 
 use crate::frame::PostU;
 use crate::targets::{BloomChain, Targets};
@@ -23,10 +24,13 @@ pub(crate) struct PostGpu {
 }
 
 impl PostGpu {
+    /// The tonemap reads `upscaled` when the scene is brought up to the window's size, else the
+    /// HDR target; bloom always the HDR target, the scene's size `(width, height)`.
     pub fn new(
         device: &wgpu::Device,
         output_format: wgpu::TextureFormat,
         targets: &Targets,
+        upscaled: Option<&wgpu::TextureView>,
         linear_clamp: &wgpu::Sampler,
         exposure: &wgpu::Buffer,
         (width, height): (u32, u32),
@@ -110,7 +114,7 @@ impl PostGpu {
         let tonemap_group = make_tonemap_bind_group(
             device,
             &tonemap_layout,
-            targets,
+            upscaled.unwrap_or(&targets.hdr_view),
             &bloom,
             linear_clamp,
             &post,
@@ -135,6 +139,7 @@ impl PostGpu {
         &mut self,
         device: &wgpu::Device,
         targets: &Targets,
+        upscaled: Option<&wgpu::TextureView>,
         linear_clamp: &wgpu::Sampler,
         exposure: &wgpu::Buffer,
         (width, height): (u32, u32),
@@ -150,7 +155,7 @@ impl PostGpu {
         self.tonemap_group = make_tonemap_bind_group(
             device,
             &self.tonemap_layout,
-            targets,
+            upscaled.unwrap_or(&targets.hdr_view),
             &self.bloom,
             linear_clamp,
             &self.uniform,
@@ -164,7 +169,7 @@ impl PostGpu {
 fn make_tonemap_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,
-    targets: &Targets,
+    hdr: &wgpu::TextureView,
     bloom: &BloomChain,
     sampler: &wgpu::Sampler,
     post: &wgpu::Buffer,
@@ -177,7 +182,7 @@ fn make_tonemap_bind_group(
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(&targets.hdr_view),
+                resource: wgpu::BindingResource::TextureView(hdr),
             },
             wgpu::BindGroupEntry {
                 binding: 1,
@@ -205,28 +210,30 @@ fn make_tonemap_bind_group(
 
 impl Renderer {
     /// TAA (its resolve and finishing pass, over the HDR target), exposure metering, bloom, the
-    /// tonemap and FXAA to `output`, once the HDR target is drawn.
+    /// tonemap and FXAA to `output`, once the HDR target is drawn. Without `bloom` (a strength
+    /// of 0, which mixes none of it in) its chain is left as it was (ADR 0063).
     pub(crate) fn encode_tail(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
         output: &wgpu::TextureView,
         dt: f32,
         taa_frame: &taa::TaaFrame,
+        bloom: bool,
     ) {
         if self.antialias == Antialias::Taa {
-            self.taa.write(
-                &self.ctx.queue,
-                taa_frame,
-                &self.post_fx,
-                (self.width, self.height),
-            );
+            self.taa
+                .write(&self.ctx.queue, taa_frame, &self.post_fx, self.scene);
             self.taa.encode(enc, &self.targets.hdr_view, &self.timer);
         }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);
 
         // Bloom: down the chain, then back up adding each level into the one above.
-        let levels = self.post_gpu.bloom.mip_views.len();
+        let levels = if bloom {
+            self.post_gpu.bloom.mip_views.len()
+        } else {
+            0
+        };
         for i in 0..levels {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("bloom down"),
@@ -246,7 +253,7 @@ impl Renderer {
             pass.set_bind_group(0, &self.post_gpu.bloom.down_groups[i], &[]);
             pass.draw(0..3, 0..1);
         }
-        for i in (0..levels - 1).rev() {
+        for i in (0..levels.saturating_sub(1)).rev() {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("bloom up"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -270,6 +277,11 @@ impl Renderer {
             });
             pass.set_bind_group(0, &self.post_gpu.bloom.up_groups[i], &[]);
             pass.draw(0..3, 0..1);
+        }
+
+        // The scene drawn smaller brought up to the window's size, for the tonemap to read.
+        if let (Some(up), Some(pipe)) = (&self.upscale, &self.upscale_pipe) {
+            up.encode(enc, pipe, &self.timer);
         }
 
         // Tonemap to the output, or to FXAA's target and FXAA from there to the output.
