@@ -1,7 +1,9 @@
 //! Data-parallel helpers whose results never depend on the thread count.
 
+use std::mem;
 use std::ops::Range;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::ptr;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
 use std::thread;
 
 use crate::JobPool;
@@ -45,6 +47,90 @@ impl Drop for StopOnPanic<'_> {
         if thread::panicking() {
             self.next.store(self.chunks, Ordering::Relaxed);
         }
+    }
+}
+
+/// `len` slots past `base` that chunks of `grain` fill in parallel. If the
+/// call unwinds before [`Slots::finish`], the items of every finished chunk
+/// are dropped (an unfinished chunk drops its own in [`Filling`]).
+struct Slots<U> {
+    base: SendPtr<U>,
+    len: usize,
+    grain: usize,
+    /// One bit per chunk, set once all its slots are written.
+    done: Vec<AtomicU64>,
+}
+
+impl<U> Slots<U> {
+    fn new(base: *mut U, len: usize, grain: usize) -> Self {
+        let words = chunk_count(len, grain).div_ceil(64);
+        Slots {
+            base: SendPtr(base),
+            len,
+            grain,
+            done: (0..words).map(|_| AtomicU64::new(0)).collect(),
+        }
+    }
+
+    /// Writes `make(i)` into every slot `i` of chunk `c`, in order.
+    ///
+    /// # Safety
+    ///
+    /// `base` must have room for `len` items, and each chunk index must be
+    /// filled at most once, so no two writes touch the same slot.
+    unsafe fn fill(&self, c: usize, mut make: impl FnMut(usize) -> U) {
+        let range = chunk_range(c, self.len, self.grain);
+        let mut filling = Filling {
+            // SAFETY: `range.start <= len`, inside the room the caller vouched for.
+            start: unsafe { self.base.get().add(range.start) },
+            written: 0,
+        };
+        for i in range {
+            let item = make(i);
+            // SAFETY: `i < len`, and slot `i` belongs to chunk `c` alone.
+            unsafe { self.base.get().add(i).write(item) };
+            filling.written += 1;
+        }
+        mem::forget(filling);
+        self.done[c / 64].fetch_or(1 << (c % 64), Ordering::Relaxed);
+    }
+
+    /// Every chunk is filled: the items now belong to the caller.
+    fn finish(mut self) {
+        self.done.clear();
+    }
+}
+
+impl<U> Drop for Slots<U> {
+    fn drop(&mut self) {
+        for (w, word) in self.done.iter_mut().enumerate() {
+            let mut bits = *word.get_mut();
+            while bits != 0 {
+                let c = w * 64 + bits.trailing_zeros() as usize;
+                bits &= bits - 1;
+                let range = chunk_range(c, self.len, self.grain);
+                // SAFETY: chunk `c` finished, so its slots hold items nobody
+                // else owns, and every thread that wrote them has stopped.
+                unsafe {
+                    let start = self.base.get().add(range.start);
+                    ptr::drop_in_place(ptr::slice_from_raw_parts_mut(start, range.len()));
+                }
+            }
+        }
+    }
+}
+
+/// The slots a chunk has written so far, dropped if `make` panics part-way.
+struct Filling<U> {
+    start: *mut U,
+    written: usize,
+}
+
+impl<U> Drop for Filling<U> {
+    fn drop(&mut self) {
+        // SAFETY: the first `written` slots from `start` were written by this
+        // chunk and not yet handed on (`fill` forgets a finished `Filling`).
+        unsafe { ptr::drop_in_place(ptr::slice_from_raw_parts_mut(self.start, self.written)) };
     }
 }
 
@@ -107,7 +193,7 @@ impl JobPool {
 
     /// Maps `items` through `f` in parallel, `grain` items a chunk (0 is treated as 1):
     /// `out[i] == f(&items[i])` whatever the thread count. Panics with `f`'s first panic,
-    /// leaking (not dropping) the results already computed.
+    /// after dropping the results already computed.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(3);
     /// let names = pool.par_map(&[3, 1, 2], 1, |n| "x".repeat(*n));
@@ -122,15 +208,13 @@ impl JobPool {
         let grain = grain.max(1);
         let len = items.len();
         let mut out: Vec<U> = Vec::with_capacity(len);
-        let dst = SendPtr(out.as_mut_ptr());
+        let slots = Slots::new(out.as_mut_ptr(), len, grain);
         self.run_chunks(chunk_count(len, grain), |c| {
-            for i in chunk_range(c, len, grain) {
-                // SAFETY: `i < len <= capacity`, and each index belongs to
-                // exactly one chunk, claimed by exactly one thread, so no two
-                // writes touch the same slot.
-                unsafe { dst.get().add(i).write(f(&items[i])) };
-            }
+            // SAFETY: `out` has room for `len`, and `run_chunks` hands each
+            // chunk index to exactly one call.
+            unsafe { slots.fill(c, |i| f(&items[i])) };
         });
+        slots.finish();
         // SAFETY: `run_chunks` returned normally, so every chunk ran to
         // completion and all `len` slots were initialised.
         unsafe { out.set_len(len) };
@@ -156,19 +240,19 @@ impl JobPool {
         out.reserve(n);
         let len = out.len();
         // SAFETY: `reserve` made room for `n` more past `len`.
-        let base = SendPtr(unsafe { out.as_mut_ptr().add(len) });
+        let slots = Slots::new(unsafe { out.as_mut_ptr().add(len) }, n, grain);
         self.run_chunks(chunk_count(n, grain), |c| {
-            let range = chunk_range(c, n, grain);
-            let mut items = f(range.clone());
-            for i in range {
-                let item = items
+            let mut items = f(chunk_range(c, n, grain));
+            let mut next = || {
+                items
                     .next()
-                    .expect("par_extend: f(range) yields an item for every place of its range");
-                // SAFETY: `i < n`, inside the reserved room, and each place belongs
-                // to exactly one chunk, claimed by exactly one thread.
-                unsafe { base.get().add(i).write(item) };
-            }
+                    .expect("par_extend: f(range) yields an item for every place of its range")
+            };
+            // SAFETY: the room past `len` holds `n`, and `run_chunks` hands each
+            // chunk index to exactly one call.
+            unsafe { slots.fill(c, |_| next()) };
         });
+        slots.finish();
         // SAFETY: `run_chunks` returned normally, so every chunk ran to completion
         // and all `n` places past `len` were written.
         unsafe { out.set_len(len + n) };
