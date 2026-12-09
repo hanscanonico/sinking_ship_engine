@@ -10,6 +10,8 @@ use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::ship_room;
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
+use crate::surfaces::ObstacleBody;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -60,14 +62,16 @@ impl WayThrough {
     ) -> Vec3 {
         for feet in Self::along(&layout.ramps[index as usize]) {
             let contacts = surfaces.obstacle_contacts(
-                feet,
-                rules.body_radius * Self::INSIDE,
-                rules.body_height,
-                rules.step_height,
-                Surfaces::NONE,
-                rules.crawl_height,
-                rules.body_radius,
-                false,
+                &ObstacleBody {
+                    ship_point: feet,
+                    radius: rules.body_radius * Self::INSIDE,
+                    body_height: rules.body_height,
+                    step: rules.step_height,
+                    except_prop: Surfaces::NONE,
+                    crawl_height: rules.crawl_height,
+                    crawl_reach: rules.body_radius,
+                    there: false,
+                },
                 None,
             );
             if !contacts.is_empty() {
@@ -279,23 +283,27 @@ impl WayThrough {
                 } else {
                     point = point.with_y(deck.height_at(surface, point));
                     let mut held = deck.obstacle_contacts(
-                        point,
-                        radius,
-                        rules.body_height,
-                        rules.step_height,
-                        Surfaces::NONE,
-                        rules.crawl_height,
-                        -1.0,
-                        false,
+                        &ObstacleBody {
+                            ship_point: point,
+                            radius,
+                            body_height: rules.body_height,
+                            step: rules.step_height,
+                            except_prop: Surfaces::NONE,
+                            crawl_height: rules.crawl_height,
+                            crawl_reach: -1.0,
+                            there: false,
+                        },
                         None,
                     );
                     if rails {
                         held.extend(deck.rail_contacts(
-                            point,
-                            radius,
-                            if stood { stood_on } else { surface },
-                            rules.step_height,
-                            rules.railing_height,
+                            &RailBody {
+                                ship_point: point,
+                                radius,
+                                surface: if stood { stood_on } else { surface },
+                                step: rules.step_height,
+                                railing_height: rules.railing_height,
+                            },
                             Some(came),
                             None,
                         ));

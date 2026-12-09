@@ -2,6 +2,7 @@
 //! layout lint over every layout under data/ships/ — the shape of a ship, not any one ship's
 //! numbers. A layout is her data's (no baked authoring scene here); C#'s OneTimeSetUp a OnceLock.
 
+use sim::surfaces::ObstacleBody;
 use std::collections::BTreeMap;
 use std::sync::{Arc, OnceLock};
 
@@ -319,14 +320,16 @@ fn spawns_stand_clear_of_every_blocker() {
         let surfaces = surfaces_of(layout);
         for &spawn in &layout.spawns {
             let contacts = surfaces.obstacle_contacts(
-                spawn,
-                rules.body_radius,
-                rules.body_height,
-                rules.step_height,
-                Surfaces::NONE,
-                f64::INFINITY,
-                -1.0,
-                false,
+                &ObstacleBody {
+                    ship_point: spawn,
+                    radius: rules.body_radius,
+                    body_height: rules.body_height,
+                    step: rules.step_height,
+                    except_prop: Surfaces::NONE,
+                    crawl_height: f64::INFINITY,
+                    crawl_reach: -1.0,
+                    there: false,
+                },
                 None,
             );
             assert!(
@@ -866,14 +869,16 @@ fn props_start_on_a_surface_clear_of_blockers_or_on_their_span() {
                 "{named}"
             );
             let contacts = surfaces.obstacle_contacts(
-                prop.pos,
-                prop.radius,
-                prop.height,
-                step,
-                index as i32,
-                f64::INFINITY,
-                -1.0,
-                false,
+                &ObstacleBody {
+                    ship_point: prop.pos,
+                    radius: prop.radius,
+                    body_height: prop.height,
+                    step,
+                    except_prop: index as i32,
+                    crawl_height: f64::INFINITY,
+                    crawl_reach: -1.0,
+                    there: false,
+                },
                 None,
             );
             assert!(contacts.is_empty(), "{named} is held back");

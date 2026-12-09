@@ -8,6 +8,7 @@ use crate::brawl_rules::BrawlRules;
 use crate::rect2::Rect2;
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -554,16 +555,16 @@ impl BotFloorWay {
 
         let feet = Vec3::new(point.x, deck.height_at(surface, point), point.z);
         let rules = &self.rules;
-        if deck.any_obstacle(
-            feet,
+        if deck.any_obstacle(&ObstacleBody {
+            ship_point: feet,
             radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
-        ) {
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        }) {
             return false;
         }
 

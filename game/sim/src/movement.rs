@@ -26,6 +26,7 @@ use crate::sim_event::SimEvent;
 use crate::sim_math::SimMath;
 use crate::spatial_index::SpatialIndex;
 use crate::surfaces::Contact;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
@@ -852,11 +853,13 @@ impl Movement {
 
         if player.body == PlayerBody::Grounded {
             return self.surfaces.borrow().rail_contacts(
-                at,
-                self.rules.body_radius,
-                player.surface,
-                self.rules.step_height,
-                self.rules.railing_height,
+                &RailBody {
+                    ship_point: at,
+                    radius: self.rules.body_radius,
+                    surface: player.surface,
+                    step: self.rules.step_height,
+                    railing_height: self.rules.railing_height,
+                },
                 Some(came_from),
                 None,
             );

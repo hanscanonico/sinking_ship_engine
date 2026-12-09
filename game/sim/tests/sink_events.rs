@@ -13,6 +13,7 @@ use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::sink_event::{EventKind as SinkKind, SinkEvent};
+use sim::surfaces::RailBody;
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
@@ -299,11 +300,13 @@ fn failed_railing_stops_holding() {
         sim.surfaces
             .borrow()
             .rail_contacts(
-                at,
-                radius,
-                0,
-                rules.step_height,
-                rules.railing_height,
+                &RailBody {
+                    ship_point: at,
+                    radius,
+                    surface: 0,
+                    step: rules.step_height,
+                    railing_height: rules.railing_height,
+                },
                 None,
                 None,
             )

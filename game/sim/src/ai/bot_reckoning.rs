@@ -11,6 +11,7 @@ use crate::shared::Shared;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::{SnapValue, Snapshot};
 use crate::surfaces;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
@@ -149,11 +150,13 @@ impl BotReckoning {
             let radius = self.rules.body_radius;
             let railing = self.rules.railing_height;
             for held in surfaces.rail_contacts(
-                at,
-                radius,
-                surface,
-                self.rules.step_height,
-                railing,
+                &RailBody {
+                    ship_point: at,
+                    radius,
+                    surface,
+                    step: self.rules.step_height,
+                    railing_height: railing,
+                },
                 Some(came),
                 Some(&self.held),
             ) {

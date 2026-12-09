@@ -4,6 +4,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::{golden_text, matches, sims};
@@ -252,14 +253,16 @@ fn bonus(rng: &mut SimRng, printed: &Printed) {
         }
 
         let held = surfaces.obstacle_contacts(
-            beside,
-            rules.body_radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: beside,
+                radius: rules.body_radius,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         if held.is_empty() {

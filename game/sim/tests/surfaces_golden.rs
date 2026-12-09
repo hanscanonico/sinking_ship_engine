@@ -7,6 +7,8 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
+use sim::surfaces::RailBody;
 use std::sync::Arc;
 
 use common::deck;
@@ -176,26 +178,30 @@ fn point(surfaces: &Surfaces, pose: &ShipPose, rules: &BrawlRules, words: &[&str
     let came = Vec2::new(to.x, to.z);
     let held = if at % 4 == 1 {
         surfaces.obstacle_contacts(
-            from,
-            radius,
-            tall,
-            step,
-            Surfaces::NONE,
-            rules.crawl_height,
-            radius,
-            false,
+            &ObstacleBody {
+                ship_point: from,
+                radius,
+                body_height: tall,
+                step,
+                except_prop: Surfaces::NONE,
+                crawl_height: rules.crawl_height,
+                crawl_reach: radius,
+                there: false,
+            },
             None,
         )
     } else {
         surfaces.obstacle_contacts(
-            from,
-            radius,
-            tall,
-            step,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            at % 4 == 2,
+            &ObstacleBody {
+                ship_point: from,
+                radius,
+                body_height: tall,
+                step,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: at % 4 == 2,
+            },
             None,
         )
     };
@@ -203,11 +209,13 @@ fn point(surfaces: &Surfaces, pose: &ShipPose, rules: &BrawlRules, words: &[&str
     let mut rails = Vec::new();
     if under != Surfaces::NONE {
         rails = surfaces.rail_contacts(
-            from,
-            radius,
-            under,
-            step,
-            rules.railing_height,
+            &RailBody {
+                ship_point: from,
+                radius,
+                surface: under,
+                step,
+                railing_height: rules.railing_height,
+            },
             if at % 2 == 0 { None } else { Some(came) },
             None,
         );

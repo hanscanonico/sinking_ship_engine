@@ -4,6 +4,8 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
+use sim::surfaces::RailBody;
 use std::sync::Arc;
 
 use indexmap::IndexMap;
@@ -597,11 +599,13 @@ fn honour_sees_a_broken_list_edited_in_place() {
     let contacts = |surfaces: &Surfaces| {
         surfaces
             .rail_contacts(
-                starboard,
-                rules.body_radius,
-                0,
-                rules.step_height,
-                rules.railing_height,
+                &RailBody {
+                    ship_point: starboard,
+                    radius: rules.body_radius,
+                    surface: 0,
+                    step: rules.step_height,
+                    railing_height: rules.railing_height,
+                },
                 None,
                 None,
             )
@@ -702,15 +706,17 @@ fn line_of_sight_is_blocked_by_walls_not_by_doorways() {
     assert!(
         !cargo
             .obstacle_contacts(
-                beside,
-                rules.body_radius,
-                rules.body_height,
-                rules.step_height,
-                Surfaces::NONE,
-                f64::INFINITY,
-                -1.0,
-                false,
-                None,
+                &ObstacleBody {
+                    ship_point: beside,
+                    radius: rules.body_radius,
+                    body_height: rules.body_height,
+                    step: rules.step_height,
+                    except_prop: Surfaces::NONE,
+                    crawl_height: f64::INFINITY,
+                    crawl_reach: -1.0,
+                    there: false
+                },
+                None
             )
             .is_empty(),
         "the crate stands there"
@@ -822,11 +828,13 @@ fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
 
         let climb = climb.expect("up onto the open deck");
         let held = surfaces.rail_contacts(
-            climb.stand,
-            rules.body_radius,
-            climb.surface,
-            rules.step_height,
-            rules.railing_height,
+            &RailBody {
+                ship_point: climb.stand,
+                radius: rules.body_radius,
+                surface: climb.surface,
+                step: rules.step_height,
+                railing_height: rules.railing_height,
+            },
             None,
             None,
         );
@@ -836,14 +844,16 @@ fn a_climb_along_a_railing_stands_clear_of_it_and_of_a_stair_beside_it() {
             "where it holds it"
         );
         let walled = surfaces.obstacle_contacts(
-            climb.stand,
-            rules.body_radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: climb.stand,
+                radius: rules.body_radius,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert!(walled.is_empty(), "clear of anything else");

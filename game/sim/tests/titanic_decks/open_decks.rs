@@ -2,6 +2,8 @@
 //! deck every floor a body walks is a room's (#549), on her and her sisters; and on any deck no
 //! doorway opens onto nothing (#565) nor over an unrailed drop (#570).
 
+use sim::surfaces::ObstacleBody;
+use sim::surfaces::RailBody;
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 use indexmap::IndexMap;
@@ -446,18 +448,29 @@ fn opened_over_drops(layout: &ShipLayout, surfaces: &Shared<Surfaces>) -> Vec<St
                 let feet = Vec3::new(inside.x, room.floor_height, inside.y).held();
                 let on = surfaces.under(feet, step, Surfaces::NONE);
                 let blocked = surfaces.obstacle_contacts(
-                    feet,
-                    snug,
-                    rules.body_height,
-                    step,
-                    Surfaces::NONE,
-                    rules.crawl_height,
-                    -1.0,
-                    false,
+                    &ObstacleBody {
+                        ship_point: feet,
+                        radius: snug,
+                        body_height: rules.body_height,
+                        step,
+                        except_prop: Surfaces::NONE,
+                        crawl_height: rules.crawl_height,
+                        crawl_reach: -1.0,
+                        there: false,
+                    },
                     None,
                 );
-                let railed =
-                    surfaces.rail_contacts(feet, snug, on, step, rules.railing_height, None, None);
+                let railed = surfaces.rail_contacts(
+                    &RailBody {
+                        ship_point: feet,
+                        radius: snug,
+                        surface: on,
+                        step,
+                        railing_height: rules.railing_height,
+                    },
+                    None,
+                    None,
+                );
                 if !(blocked.is_empty() && railed.is_empty()) {
                     continue;
                 }
@@ -548,22 +561,26 @@ fn open_deck_past(
 
         let surfaces = surfaces.borrow();
         let blocked = surfaces.obstacle_contacts(
-            feet,
-            snug,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: feet,
+                radius: snug,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: rules.crawl_height,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         let railed = surfaces.rail_contacts(
-            feet,
-            snug,
-            surface,
-            rules.step_height,
-            rules.railing_height,
+            &RailBody {
+                ship_point: feet,
+                radius: snug,
+                surface,
+                step: rules.step_height,
+                railing_height: rules.railing_height,
+            },
             None,
             None,
         );

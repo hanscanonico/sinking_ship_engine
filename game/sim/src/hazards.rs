@@ -26,6 +26,8 @@ use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::spatial_index::SpatialIndex;
 use crate::surfaces;
+use crate::surfaces::ObstacleBody;
+use crate::surfaces::RailBody;
 use crate::surfaces::Surfaces;
 use crate::ticks::Ticks;
 use crate::vec2::Vec2;
@@ -511,11 +513,13 @@ impl Hazards {
         let prop = &self.props[crate_.prop as usize];
         let surfaces = self.surfaces.borrow();
         let railed = surfaces.rail_contacts(
-            crate_.pos,
-            prop.radius,
-            crate_.surface,
-            self.rules.step_height,
-            self.rules.railing_height,
+            &RailBody {
+                ship_point: crate_.pos,
+                radius: prop.radius,
+                surface: crate_.surface,
+                step: self.rules.step_height,
+                railing_height: self.rules.railing_height,
+            },
             None,
             Some(&self.railing),
         );
@@ -524,14 +528,16 @@ impl Hazards {
         }
 
         let held = surfaces.obstacle_contacts(
-            crate_.pos,
-            prop.radius,
-            prop.height,
-            self.rules.step_height,
-            crate_.prop,
-            f64::INFINITY,
-            -1.0,
-            true,
+            &ObstacleBody {
+                ship_point: crate_.pos,
+                radius: prop.radius,
+                body_height: prop.height,
+                step: self.rules.step_height,
+                except_prop: crate_.prop,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: true,
+            },
             Some(&self.blocking),
         );
         !held.is_empty()
@@ -960,14 +966,16 @@ impl Hazards {
             crate_.pos.z,
         );
         let contacts = self.surfaces.borrow().obstacle_contacts(
-            feet,
-            prop.radius,
-            prop.height,
-            self.rules.step_height,
-            crate_.prop,
-            f64::INFINITY,
-            -1.0,
-            true,
+            &ObstacleBody {
+                ship_point: feet,
+                radius: prop.radius,
+                body_height: prop.height,
+                step: self.rules.step_height,
+                except_prop: crate_.prop,
+                crawl_height: f64::INFINITY,
+                crawl_reach: -1.0,
+                there: true,
+            },
             Some(&self.blocking),
         );
         for contact in &contacts {
@@ -1064,11 +1072,13 @@ impl Hazards {
                 )
             } else {
                 surfaces.rail_contacts(
-                    crate_.pos,
-                    prop.radius,
-                    crate_.surface,
-                    self.rules.step_height,
-                    self.rules.railing_height,
+                    &RailBody {
+                        ship_point: crate_.pos,
+                        radius: prop.radius,
+                        surface: crate_.surface,
+                        step: self.rules.step_height,
+                        railing_height: self.rules.railing_height,
+                    },
                     None,
                     Some(&self.railing),
                 )

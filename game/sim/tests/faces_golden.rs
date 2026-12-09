@@ -4,6 +4,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::deck;
@@ -175,14 +176,16 @@ fn at(surfaces: &Surfaces, rules: &BrawlRules, words: &[&str], line: &str) {
         &format!("landing's height: {line}"),
     );
     let held = surfaces.obstacle_contacts(
-        point,
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: point,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     );
     assert_eq!(held.len() as i32, int(words[10]), "obstacles: {line}");

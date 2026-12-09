@@ -10,6 +10,7 @@ use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::{SnapValue, Snapshot};
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -310,16 +311,16 @@ impl BotFooting {
 
     /// Whether feet at a point would stand inside something that holds a body back — a stair's solid side, a deck's edge too high to step onto — as the sim asks it of a body on its feet, which ducks under what it can crawl under.
     pub fn walled(&self, point: Vec3) -> bool {
-        self.surfaces.borrow().any_obstacle(
-            point,
-            self.rules.body_radius * 0.1,
-            self.rules.body_height,
-            self.rules.step_height,
-            Surfaces::NONE,
-            self.rules.crawl_height,
-            self.rules.body_radius,
-            false,
-        )
+        self.surfaces.borrow().any_obstacle(&ObstacleBody {
+            ship_point: point,
+            radius: self.rules.body_radius * 0.1,
+            body_height: self.rules.body_height,
+            step: self.rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: self.rules.crawl_height,
+            crawl_reach: self.rules.body_radius,
+            there: false,
+        })
     }
 
     /// A wish turned as little as it can, a probe direction at a time either way, so that the walk's next edge margin neither runs into a blocker or a stair's side nor, when keepTo lists surfaces, steps onto any surface but those or a platform of the zones keepZones; unturned when every way does.
