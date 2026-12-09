@@ -126,10 +126,9 @@ fn contact_noise(x: f32) -> f32 {
     return mix(contact_hash(c), contact_hash(c + 1), u);
 }
 
-// How wet a point of her plating is (0…1): within `reach` (as her draw item has it) and a share of the waves' height over the live sea here, its top edge ragged along her; and
-// where the sea has stood on her over the last WET_DRY_SECONDS, drying since (her past, given
-// by the client off her schedule). `live` reads the cascades (not in the depth prepass, which
-// runs before they are summed: there the mean sea stands for them). `foot` is a pixel's reach.
+// How wet a point of the hull's plating is (0…1): within `reach` and a share of the waves over the
+// live sea, its top edge ragged, and where the sea stood in the last WET_DRY_SECONDS. `live` reads
+// the cascades (the depth prepass runs before them: the mean sea there); `foot`, a pixel's reach.
 fn sea_wetness(p: vec3<f32>, reach: f32, foot: f32, live: bool) -> f32 {
     let level = sea_contact.sea.x;
     let run_up = WET_RUN_UP * sea_contact.sea.z;

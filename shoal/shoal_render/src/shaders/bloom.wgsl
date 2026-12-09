@@ -1,7 +1,6 @@
-// Bloom: 13-tap downsample (Jimenez, CoD:AW) with a soft threshold on the first pass (none by
-// default: post.rs's BLOOM_THRESHOLD), tent upsample blended back up the chain (each level
-// mixed with the wider one by BLOOM_SCATTER, the pipeline's blend constant), so the top level
-// holds the picture's light, blurred, and no more (ADR 0037).
+// Bloom (ADR 0037): 13-tap downsample (Jimenez, CoD:AW), soft threshold first (post.rs's
+// BLOOM_THRESHOLD, none by default), tent upsample blended up by BLOOM_SCATTER (the pipeline's
+// blend constant), so the top level holds the picture's light, blurred, and no more.
 
 @group(0) @binding(0) var src: texture_2d<f32>;
 @group(0) @binding(1) var samp: sampler;

@@ -1,7 +1,6 @@
 //! Sun, sky and fog settings. The sky is a physically based atmosphere (ADR 0035,
-//! `atmosphere.rs`): the sun's light at the sea is its light outside the air through it, and the
-//! sky's radiance and its irradiance (as spherical harmonics) are worked out from the same air on
-//! the GPU.
+//! `atmosphere.rs`): the sun's light at the sea and the sky's radiance and SH irradiance are all
+//! worked out from the same air.
 
 use glam::Vec3;
 
@@ -61,11 +60,9 @@ pub struct Lighting {
     /// How bright the stars and the Milky Way are (1: as they are); they come out as the sun
     /// goes down.
     pub stars: f32,
-    /// A long glow standing over the sea: a lit ship's ports, windows and deck lamps seen as one
-    /// line of light from `glow_from` to `glow_to`, sending `glow` lumens (linear rgb) all round
-    /// along it, never nearer than `glow_radius` metres. It lights the fog round it, the sea
-    /// under it (its glitter on the water) and the clouds over it (ADR 0042). None (black) by
-    /// default, and then it costs nothing.
+    /// A long glow over the sea: a lit ship's lights as one line from `glow_from` to `glow_to`,
+    /// `glow` lumens (linear rgb) all round, never nearer than `glow_radius` m, lighting fog, sea
+    /// and clouds (ADR 0042). Black by default, costing nothing.
     pub glow_from: Vec3,
     pub glow_to: Vec3,
     pub glow: Vec3,

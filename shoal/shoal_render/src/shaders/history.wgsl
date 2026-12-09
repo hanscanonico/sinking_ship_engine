@@ -1,7 +1,6 @@
-// The history (ADR 0036): the frame's HDR colour as the lit and transparent passes left it, and
-// beside it (a) how far each pixel's point lay from the eye, then box-filtered down its mips.
-// The next frame's reflections and bounced light read it where their rays meet the scene, the
-// mip by the cone they stand for, and check the distance against the point they expect.
+// The history (ADR 0036): the frame's HDR colour after the lit and transparent passes, each
+// pixel's distance from the eye in (a), box-filtered down its mips; next frame's reflections and
+// bounce read it at their cone's mip and check the distance against the point they expect.
 
 #import common
 #import screen

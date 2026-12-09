@@ -1,9 +1,6 @@
-//! Screen-space reflections (ADR 0036): at half size, the view mirrored in the prepass's
-//! shading normal and marched through the nearest-depth pyramid; what it meets read from the
-//! history (the last frame's lit colour where that point stood then) at the mip of the cone the
-//! face's roughness spreads the mirror over, then smoothed by roughness. The lit pass lays it
-//! over the room probe, the sky or a window's view, by how far it believes it: faded at the
-//! screen's edges, on misses and toward the roughest faces it reflects on.
+//! Screen-space reflections (ADR 0036): at half size, marched through the nearest-depth pyramid
+//! and read from the history at the mip of the roughness cone; the lit pass lays it over the
+//! probe, sky or window view, faded at the screen's edges, on misses and on rough faces.
 
 use crate::screen::{run, target, Common, Kit};
 use crate::timing::GpuTimer;
@@ -14,11 +11,8 @@ pub const SSR_STRENGTH: f32 = 1.0;
 pub const SSR_THICKNESS: f32 = 0.15;
 /// ...and that much more for each metre the surface lies from the eye.
 pub const SSR_THICKNESS_PER_M: f32 = 0.015;
-/// The roughest face it reflects on; rougher ones keep the probe's or the sky's alone. One
-/// mirror ray stands for the whole lobe, so a face this rough (her cabin floors' planks, 0.35
-/// to 0.5) took a sharp, half-size image whose edges ran plank by plank where rays met and
-/// missed: bright streaks down her passages. Gloss (glass, wet faces at 0.12, brass at 0.22)
-/// keeps it.
+/// The roughest face it reflects on; rougher keep the probe's or sky's alone. One mirror ray
+/// stands for the whole lobe, so rougher faces (her plank floors, 0.35 to 0.5) streaked.
 pub const SSR_MAX_ROUGHNESS: f32 = 0.35;
 /// The roughness it starts to fade from toward `SSR_MAX_ROUGHNESS`.
 pub const SSR_FADE_FROM: f32 = 0.2;

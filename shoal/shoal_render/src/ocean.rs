@@ -1,7 +1,6 @@
-//! The open sea (ADR 0033): a JONSWAP spectrum made from a wind, a fetch and a swell, summed on
-//! the GPU each frame in three FFT cascades (`ocean_sim`), and the camera-centred grid it
-//! displaces. The first cascade's waves are summed on the CPU too (`OceanSettings::waves`), for
-//! what floats on the sea drawn.
+//! The open sea (ADR 0033): a JONSWAP spectrum from wind, fetch and swell, summed on the GPU in
+//! three FFT cascades (`ocean_sim`), and the camera-centred grid it displaces. The first
+//! cascade is summed on the CPU too (`OceanSettings::waves`), for what floats on the sea drawn.
 
 use std::sync::Arc;
 
@@ -45,11 +44,9 @@ pub const SEED: u32 = 1912;
 /// The most foam patches drawn at once; more are left out.
 pub const MAX_FOAM_PATCHES: usize = 32;
 
-/// A patch of foam lying on the sea, riding its waves: an oriented rectangle round `middle`
-/// (world x, z), `size.y` long along `along` (unit, world x, z) and `size.x` across it, where
-/// the sea's surface foam shows `surface` strong and its deep foam, the pale water under it,
-/// `deep` strong (each 0…1). It lies as a box with its corners rounded off, its rim
-/// wandering with the water, fading in over the outer part of its reach.
+/// A patch of foam riding the sea: a rectangle round `middle` (world x, z), `size.y` long along
+/// unit `along` and `size.x` across, its surface and deep foam `surface` and `deep` strong
+/// (0…1). Its corners are rounded and its rim wanders with the water, fading in.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct FoamPatch {
     pub middle: Vec2,
@@ -63,9 +60,9 @@ pub struct FoamPatch {
 /// the sea off wherever it is the nearest surface.
 pub const MAX_DRY_BOXES: usize = 16;
 
-/// A box the sea may be held off in (ADR 0017, 0066): where the nearest surface is drawn on
-/// `LAYER_NO_SEA`, the sea is left out only if its surface there lies in one of the boxes given.
-/// `to_local`: world to the box's frame, its middle at the origin; `half` its half-extents.
+/// A box the sea may be held off in (ADR 0017, 0066): where the nearest surface is on
+/// `LAYER_NO_SEA`, the sea is left out only within one of the boxes given. `to_local`: world to
+/// box, middle at origin; `half`: half-extents.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct DryBox {
     pub to_local: Mat4,

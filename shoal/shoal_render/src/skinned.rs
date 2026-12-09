@@ -274,11 +274,9 @@ impl SkinGpu {
         self.last.hash = u64::MAX;
     }
 
-    /// Upload the pending palette, growing the buffers when needed, and last frame's palette
-    /// beside it; returns each skinned instance's model last frame. `hash` is this frame's
-    /// [`skin_hash`] and `models` its instances' models: where the figures are not last frame's
-    /// (one came or went), last frame is taken to be this one, with no motion. With `motion`
-    /// false (a probe's face) the frame is not kept as the next one's last.
+    /// Upload the pending palette (growing buffers) and last frame's beside it; returns each
+    /// skinned instance's last-frame model, this frame's where the figures changed ([`skin_hash`]).
+    /// With `motion` false (a probe's face) the frame is not kept as the next one's last.
     pub fn upload_palette(
         &mut self,
         device: &wgpu::Device,

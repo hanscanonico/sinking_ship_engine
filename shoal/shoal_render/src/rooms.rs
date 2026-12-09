@@ -1,29 +1,6 @@
-//! The day in her rooms through their openings, and the light that goes round a room once it
-//! is in (ADR 0045): HDRP's probe volumes, a room at a time and worked out every frame rather
-//! than baked.
-//!
-//! A room is a box ([`RoomLight`]) with the mean albedo of its lining; an opening of it
-//! ([`Aperture`]) is a rectangle in one of its faces — a doorway, a hatch, a pane, a stairwell —
-//! that sees the open air or another room. The lit pass, for a face inside her
-//! (`LAYER_INSIDE`) within a room's box, takes in place of the sky's dimmed irradiance:
-//!
-//! - **what each opening sends it**: the opening as a rectangle of even radiance, its light on
-//!   the face by Lambert's polygon formula (each edge's angle along its plane's normal, Hill's
-//!   fit), exact for a diffuse face and the falloff and the cosine that come with where it
-//!   stands; an opening onto the open air as bright as the sky's irradiance on a face looking
-//!   out through it over π (the frame's own air SH: the sky, its clouds' light and the sea under
-//!   the horizon), times what it lets through (`through`: a pane's glass);
-//! - **the room's own bounce**: everything that comes in (the sky through its openings, the sun
-//!   through those that face it, its lamps' light, its neighbours' through the doorways between)
-//!   spread round its lining as in an integrating sphere: radiosity `ρ Φ / (S (1 − ρ))`, leaning
-//!   `BOUNCE_LEAN` toward the deckhead (the floor takes the light, the deckhead sees the floor);
-//!   one step of it carried on through each doorway between two rooms.
-//!
-//! All of it is linear in the sky's nine SH coefficients, which only the GPU has (the air
-//! step's `air_sh`): the CPU works each room's bounce and each opening's radiance out as nine
-//! weights over them and a colour of its own (the sun's and the lamps' part), and the lit pass
-//! takes their dot product. As the day, her pose and her lamps change the next frame is right:
-//! nothing is baked.
+//! Daylight in her rooms through their openings and its bounce (ADR 0045), as HDRP's probe
+//! volumes but every frame: openings by Lambert's polygon formula, the bounce as an integrating
+//! sphere (`ρ Φ / (S (1 − ρ))`), both as CPU weights over the GPU's nine sky SH coefficients.
 
 use crate::lighting::{sh_basis, Lighting};
 use crate::lights::{LightKind, LocalLight};

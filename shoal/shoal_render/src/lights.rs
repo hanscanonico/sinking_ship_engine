@@ -1,9 +1,6 @@
 //! Local lights: clustered point and spot lights in photometric units (ADR 0002), with cube
-//! shadows cached in an atlas.
-//!
-//! A shadowed light renders its six faces in its own frame (`LightShadow::frame`), so a lamp
-//! that rides with the geometry around it — a ship's lamp in her rooms — keeps its shadow
-//! however she moves; it is drawn again only when its `version` changes.
+//! shadows cached in an atlas, rendered in the light's own frame (`LightShadow::frame`) so a
+//! ship's lamp keeps its shadow however she moves; redrawn only when its `version` changes.
 
 use std::collections::HashMap;
 

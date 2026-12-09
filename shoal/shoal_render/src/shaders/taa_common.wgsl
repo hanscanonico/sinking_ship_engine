@@ -1,15 +1,6 @@
-// Temporal anti-aliasing (taa.rs, ADR 0037): what the resolve (taa.wgsl) and the finishing
-// pass (taa_finish.wgsl) share.
-//
-// The resolve reprojects last frame's picture by each pixel's motion (the depth prepass's, or
-// the camera's worked out from the depth where the prepass drew nothing), clips it to the
-// spread of the new frame's colours round the pixel in YCoCg, and blends the new frame in.
-// Colours are blended compressed (c / (1 + c)), so one bright pixel does not flicker the rest.
-// The history keeps the log2 of the exposure it was taken at in its alpha, and is brought to
-// this frame's exposure before it is used.
-//
-// The finishing pass sharpens the resolved picture (contrast-adaptive sharpening) and, when
-// asked, blurs it along the camera's motion or by its depth, into the HDR target.
+// What TAA's resolve (taa.wgsl) and finishing pass (taa_finish.wgsl) share (taa.rs, ADR 0037).
+// Colours are blended compressed (c / (1 + c)) so one bright pixel doesn't flicker the rest; the
+// history keeps its exposure's log2 in alpha and is brought to this frame's before use.
 
 struct Taa {
     inv_view_proj: mat4x4<f32>,

@@ -1,8 +1,8 @@
-//! Headless capture of the open sea with a block-out ship:
-//! `cargo run -p shoal_render --example seascape -- out.png [sun_elevation] [time]`. Two views
-//! by the sun given, and a third, `_night`, of the night she sank on (ADR 0042): the sun far
-//! under, the stars, her ports lit in a row, two deck lamps, her glow over the sea and the
-//! night's exposure.
+//! Headless capture of the open sea with a block-out ship: two views by the given sun, and a
+//! `_night` one of the night she sank (ADR 0042): stars, her lit ports and deck lamps, her glow.
+//! ```text
+//! cargo run -p shoal_render --example seascape -- out.png [sun_elevation] [time]
+//! ```
 
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::*;

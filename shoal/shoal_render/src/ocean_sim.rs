@@ -1,7 +1,6 @@
-//! The sea's waves summed on the GPU each frame (ADR 0033): the spectrum made on the CPU
-//! (`ocean_spectrum`) uploaded once, then per frame turned on to the sea's clock, summed by an
-//! inverse FFT along rows and columns (`ocean_sim.wgsl`), laid into two texture arrays (a layer
-//! a cascade) and their mips (`ocean_mips.wgsl`), which the sea's shader samples.
+//! The sea's waves summed on the GPU each frame (ADR 0033): the CPU's spectrum uploaded once,
+//! turned on to the sea's clock, inverse-FFT'd along rows and columns (`ocean_sim.wgsl`) into
+//! two texture arrays, a layer a cascade, and their mips (`ocean_mips.wgsl`).
 
 use std::sync::{Arc, Mutex};
 
