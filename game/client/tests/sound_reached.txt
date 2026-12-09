@@ -1,0 +1,15 @@
+# The pub functions of game/sound that the game does not reach, each with why it stays so.
+# Held to the code by drawing_reached.rs (beside this file), as drawing_reached.txt is.
+# Listed on 2026-12-09 as the test was first turned on sound (ADR 0057): untriaged beyond this.
+
+MatchSound::on_events — dead: the client plays drawing's CuePlanner cues (`play_cue`); SoundEvents are for callers without the sim, and there are none
+bonus::BonusSounds::humming — tooling: a count the tests read
+events::HullStrain::strain — dead: CuePlanner (drawing) reads her strain from the sim; this pure part is held by the tests only
+events::footfall_gain — dead: CuePlanner (drawing) sounds the footfalls; this pure part is held by the tests only
+events::plan — dead: SoundEvents planned without the sim; the client plans with drawing's CuePlanner
+events::round_the_listener — dead: CuePlanner (drawing) has its own; this pure part is held by the tests only
+kit::CueKind::is_sting — tooling: the tests' check of the kit's stings
+kit::SoundKit::all_names — tooling: the tests' check that every sound the kit names is on disk
+mix::reverb_wet — missing feature: the room reverb; shoal_audio has none yet
+music::Music::current — tooling: the tune playing, as the tests read it
+ui::play — missing feature: the menus' sounds (Unity's UiSounds); the client's menus are silent, a later package
