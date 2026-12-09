@@ -1,7 +1,7 @@
-//! BotSwimTests.cs: BotSwimTests (where a bot in the sea swims, BotSwim), BotSearchTests (the last
-//! bot goes looking, #737), BotReplansTests (a bot counts its fresh searches) and BotTrappedTests
+//! BotSwimTests.cs: BotSwimTests (where a bot in the sea swims, BotSwim), BotReplansTests (a bot counts its fresh searches) and BotTrappedTests
 //! (a bot trapped below deck wades out), from the Godot tests/unit/ai/test_bot_swim.gd,
-//! test_bot_search.gd, test_bot_replans.gd and test_bot_trapped.gd.
+//! test_bot_replans.gd and test_bot_trapped.gd. BotSearchTests (the last bot goes looking, #737)
+//! went with the battle royale (ADR 0056).
 
 mod common;
 
@@ -125,34 +125,6 @@ fn bot_waits_in_a_pocket_then_swims_on() {
         swimmer.pos
     );
     assert!(swimmer.pos.y >= 2.4, "onto dry footing over the sea");
-}
-
-/// The steamer level, the two last seats: the normal bot on her boat deck and a seat idle in the
-/// forward starboard cabin below, out of its sight and hearing. The bot comes for it within a
-/// minute and a half.
-#[test]
-fn the_last_bot_finds_a_seat_hiding_below_decks() {
-    let layout = deck::layout("steamer");
-    let level = sinking::scenario_of(&[[0.0, 0.0, 0.0, 0.0]], 0.0);
-    let mut sim = sims::sim(2, Some(level), Some(layout));
-    sims::place(&mut sim, 0, Vec3::new(-2.5, 4.7, 0.0), 0.0);
-    sims::place(&mut sim, 1, Vec3::new(-5.2, -2.6, 1.5), 0.0);
-    let mut duel = Duel::new(sim, bot());
-    let mut found_at = -1;
-    for tick in 0..90 * Ticks::RATE {
-        duel.step();
-        if duel.bot.brain.target == 1 {
-            found_at = tick;
-            break;
-        }
-    }
-
-    assert_ne!(
-        found_at,
-        -1,
-        "it found the hider: the bot ended at {:?}",
-        duel.seat().pos
-    );
 }
 
 #[test]

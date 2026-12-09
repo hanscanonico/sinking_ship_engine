@@ -10,7 +10,6 @@ use sim::bonus_kind::BonusKind;
 use sim::bonus_rules::BonusRules;
 use sim::faces::Up;
 use sim::grab_reach::Pressed;
-use sim::match_rules::MatchGoal;
 use sim::match_state::MatchState;
 use sim::player_state::Cause;
 use sim::room_index::RoomIndex;
@@ -139,12 +138,11 @@ impl<'a> Words<'a> {
     }
 
     /// What a seat plays for — asked of the player, or, not playing, told a watcher.
-    pub fn goal(&self, goal: MatchGoal, playing: bool) -> String {
-        self.lang.t(match (goal, playing) {
-            (MatchGoal::Survival, true) => "Stay aboard as long as she floats.",
-            (MatchGoal::Survival, false) => "They stay aboard as long as she floats.",
-            (_, true) => "Be the last one dry. Shove rivals into the sea.",
-            (_, false) => "The last one dry wins.",
+    pub fn goal(&self, playing: bool) -> String {
+        self.lang.t(if playing {
+            "Stay aboard as long as she floats."
+        } else {
+            "They stay aboard as long as she floats."
         })
     }
 

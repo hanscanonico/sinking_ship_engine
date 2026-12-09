@@ -423,7 +423,6 @@ impl MatchSim {
                 &exits,
                 tick,
                 &mut events,
-                self.config.goal,
                 self.schedule.end_tick(),
                 Some(&spares),
             );

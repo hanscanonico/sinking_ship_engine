@@ -132,10 +132,11 @@ fn the_spare_drains_at_whatever_rate_the_meter_does() {
 /// all go out, the places by the cold each had left with its spare.
 #[test]
 fn an_unspent_spare_counts_as_a_full_meter_more_in_the_last_swim() {
-    let rows = [[0.0, 5.0, 0.0, 0.0], [600.0, 5.0, 0.0, 0.0]];
-    let mut duel = sims::config(
+    // Her sinking over from the first tick: past her plunge, a lone seat left has outlasted her.
+    let rows = [[0.0, 5.0, 0.0, 0.0]];
+    let mut duel = sims::config_over(
         2,
-        Some(sinking::scenario_of(&rows, 0.0)),
+        sinking::scenario_of(&rows, 0.0),
         1,
         Some(sims::below_decks(1)),
     );

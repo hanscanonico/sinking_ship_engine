@@ -62,7 +62,6 @@ impl BotInputSource {
             Arc::clone(&config.ship),
             floors,
             SeedStreams::derive_seat(config.match_seed, seat),
-            config.goal,
             config.bonus_rules.clone(),
         );
         BotInputSource { brain, view }

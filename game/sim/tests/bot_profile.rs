@@ -135,12 +135,6 @@ fn each_knob_out_of_range_is_named() {
     let mut lonely = normal.clone();
     lonely.crowd_seats = 0;
     assert_eq!(lonely.problems(), ["bot: crowd_seats must be at least 1"]);
-    let mut eager = normal.clone();
-    eager.hunt_at_seats = -1;
-    assert_eq!(
-        eager.problems(),
-        ["bot: hunt_at_seats must not be negative"]
-    );
     let mut nowhere = normal.clone();
     nowhere.bonus_range_m = 0.0;
     assert_eq!(nowhere.problems(), ["bot: bonus_range_m must be positive"]);
@@ -253,41 +247,15 @@ fn the_spar_margin_fades_as_the_ship_goes_under() {
         let full = profile.spar_margin_m;
         let until = profile.spar_until;
         assert!(until > 0.0, "{name}");
-        assert_eq!(profile.spar_margin(0.0, 0.0), full, "{name}: dry");
-        assert!((profile.spar_margin(until * 0.5, 0.0) - (full * 0.5)).abs() <= 1e-9);
-        assert_eq!(profile.spar_margin(until, 0.0), 0.0, "{name}");
-        assert_eq!(profile.spar_margin(1.0, 0.0), 0.0, "{name}");
+        assert_eq!(profile.spar_margin(0.0), full, "{name}: dry");
+        assert!((profile.spar_margin(until * 0.5) - (full * 0.5)).abs() <= 1e-9);
+        assert_eq!(profile.spar_margin(until), 0.0, "{name}");
+        assert_eq!(profile.spar_margin(1.0), 0.0, "{name}");
     }
 
     let mut never = tier("normal");
     never.spar_until = 0.0;
-    assert_eq!(
-        never.spar_margin(0.0, 0.0),
-        0.0,
-        "spar_until 0: it never spars"
-    );
-}
-
-/// A bot spars only while the match is young too: the nearer of the two fades counts.
-#[test]
-fn the_spar_margin_fades_as_the_match_goes_on() {
-    for name in tiers() {
-        let profile = tier(&name);
-        let full = profile.spar_margin_m;
-        let spar_for = profile.spar_for_s;
-        let near = |value: f64, expected: f64| (value - expected).abs() <= 1e-9;
-        assert!(spar_for > 0.0, "{name}");
-        assert!(near(profile.spar_margin(0.0, spar_for * 0.5), full * 0.5));
-        assert_eq!(profile.spar_margin(0.0, spar_for), 0.0, "{name}");
-        assert_eq!(profile.spar_margin(0.0, spar_for * 4.0), 0.0, "{name}");
-        let under = profile.spar_until * 0.25;
-        assert!(near(profile.spar_margin(under, spar_for * 0.5), full * 0.5));
-        assert!(near(
-            profile.spar_margin(profile.spar_until * 0.75, spar_for * 0.5),
-            full * 0.25
-        ));
-        assert!(profile.hunt_at_seats >= 2, "{name}: the last two hunt");
-    }
+    assert_eq!(never.spar_margin(0.0), 0.0, "spar_until 0: it never spars");
 }
 
 /// Past big_ship_zones a tier thinks every big_ship_think_period, twice its own (#410).

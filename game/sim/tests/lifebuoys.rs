@@ -486,9 +486,9 @@ fn a_loose_ring_floats_at_the_water_on_a_flooding_deck() {
 #[test]
 fn holding_a_ring_to_the_end_wins_the_last_swim() {
     let layout = deck::crated(vec![deck::lifebuoy(Vec3::ZERO, -1)], None);
-    let mut sim = sims::sim(
+    let mut sim = sims::sim_over(
         2,
-        Some(sims::scenario_of(&[[0.0, 5.0, 0.0, 0.0]], 0.0)),
+        sims::scenario_of(&[[0.0, 5.0, 0.0, 0.0]], 0.0),
         Some(layout),
     );
     sims::swim(&mut sim, 0, Vec3::new(-6.0, 0.0, 0.0), 0.0);

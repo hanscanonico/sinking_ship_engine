@@ -2,9 +2,8 @@
 //! `sim/Match` tool: `MatchArgs.cs` and `RunMatch.cs`), shared by the tests and the game's
 //! headless runner:
 //!   --seed=N  --seats=N  --ship=NAME  --scenario=NAME  --stop=MM:SS  --hit=PATH|NAME  --fast[=0]
-//!   --goal=last_standing|survival  --bonuses[=0]  --seconds=S
-//!   --data=FOLDER  --fixtures=FOLDER
-//! --seed, --seats, --ship, --scenario, --hit, --fast, --goal and --bonuses are the match
+//!   --bonuses[=0]  --seconds=S  --data=FOLDER  --fixtures=FOLDER
+//! --seed, --seats, --ship, --scenario, --hit, --fast and --bonuses are the match
 //! choices (MatchChoices), each one not given the match data's; --stop (or --seconds, in
 //! seconds) is the match time a run is stopped at and reported unfinished. The part of the
 //! Godot game's MatchArgs (scenes/match/match_args.gd) a headless match reads, and two
@@ -27,7 +26,7 @@ use std::sync::Arc;
 /// The arguments a headless match takes (C#'s `SinkingShip.Match.MatchArgs`).
 #[derive(Clone, Debug)]
 pub struct MatchArgs {
-    /// The match choices --ship, --seats, --seed, --fast, --goal, --bonuses, --scenario and --hit made.
+    /// The match choices --ship, --seats, --seed, --fast, --bonuses, --scenario and --hit made.
     pub choices: MatchChoices,
     /// Whether --fast or --fast=0 chose the pace, rather than leaving it to who plays.
     pub pace_given: bool,
@@ -82,7 +81,6 @@ impl MatchArgs {
                     parsed.choices.fast = value != "0";
                     parsed.pace_given = true;
                 }
-                "--goal" => parsed.choices.goal = value.to_string(),
                 "--bonuses" => parsed.choices.bonuses = value != "0",
                 "--data" => parsed.data = value.to_string(),
                 "--fixtures" => parsed.choices.fixtures = value.to_string(),
@@ -207,7 +205,6 @@ impl RunMatch {
     ) -> String {
         let mut told = MatchTranscript::new();
         told.hit(&runner.sim.schedule);
-        told.goal(&runner.sim.config);
         told.bonuses(&runner.sim.config);
         while !runner.is_over() && runner.tick() < max_ticks {
             if let Some(before) = before_step.as_mut() {

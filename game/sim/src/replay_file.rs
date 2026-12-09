@@ -58,6 +58,11 @@ impl ReplayFile {
 
     pub const FORMAT: i32 = 1;
 
+    /// The choices a file of this format may name that there are no longer any of, read and let
+    /// be: the goal, gone once every match was played for survival (ADR 0056). A file of the
+    /// battle royale's reads, and its data hash, without survival's goal in it, refuses to play.
+    pub const GONE_CHOICES: &'static [&'static str] = &["goal"];
+
     /// A replay of the match chosen made, stepped with an input log, recorded at unix time at; its summary read off them under the match rules.
     pub fn record(
         chosen: &MatchChoices,
@@ -153,7 +158,7 @@ impl ReplayFile {
         };
         let mut chosen = MatchChoices::new();
         chosen.fixtures = fixtures.to_string();
-        let known = chosen.fields().len() as i32;
+        let known = (chosen.fields().len() + Self::GONE_CHOICES.len()) as i32;
         let count = read.s32();
         if !read.ok || count < 0 || count > known {
             return None;
@@ -163,6 +168,10 @@ impl ReplayFile {
             let field = read.string();
             let value = read.variant();
             let value = value?;
+            if read.ok && Self::GONE_CHOICES.contains(&field.as_str()) {
+                continue;
+            }
+
             if !read.ok || !chosen.set(&field, value) {
                 return None;
             }

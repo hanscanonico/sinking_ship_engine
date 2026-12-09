@@ -366,8 +366,8 @@ mod tests {
             local,
         };
         ResultsModel {
-            title: "Last one dry".into(),
-            headings: ["Place", "Seat", "Time dry", "Shoves landed", "Knock-outs"]
+            title: "Survived 01:30.0 · 1st".into(),
+            headings: ["Place", "Seat", "Survived", "Shoves landed", "Knock-outs"]
                 .map(String::from)
                 .to_vec(),
             rows: vec![row("1st", true), row("2nd", false)],

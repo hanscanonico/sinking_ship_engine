@@ -13,14 +13,14 @@
 //! 02:21.0 · digest 9f3c… sinking at the end of the match: physics 0:02:18 (on the paced clock,
 //! Q20) · seen 25% · sea 1.21 m up her · trim +2.1° · list -0.4° · hold_bilge full · hold 0.3 m
 //! not played: gone at 0:09:12 · trim +31.0° · list +3.2° · founders by the head · fast bending
-//! peak 0.05 of strength, x +1.5 m, sagging A survival match (MatchRules.MatchGoal) says so
-//! first — "goal survival" — and after its verdict how many seats were still in at the plunge:
-//! 3 of 8 seats in at the plunge 04:12.0 What `make match` prints. Seats are sim seat ids.
+//! peak 0.05 of strength, x +1.5 m, sagging After its verdict — "all out" when nobody is left:
+//! every match is played for survival (ADR 0056), where that is no draw — it says how many seats
+//! were still in at the plunge: 3 of 8 seats in at the plunge 04:12.0 What `make match` prints.
+//! Seats are sim seat ids.
 //!
 //! Ported from the C# `MatchTranscript.cs`.
 
 use crate::match_config::MatchConfig;
-use crate::match_rules::MatchGoal;
 use crate::match_runner::MatchRunner;
 use crate::match_sim::MatchSim;
 use crate::sim_event::EventKind;
@@ -55,7 +55,6 @@ static FOUNDERS_BY: [(Outcome, &str); 8] = [
 pub struct MatchTranscript {
     lines: Vec<String>,
     ended: Option<SimEvent>,
-    survival: bool,
     /// The titles of the match's bonus kinds, by index (Bonuses): none until it is told them.
     titles: Vec<String>,
 }
@@ -120,14 +119,6 @@ impl MatchTranscript {
                 Self::sea_state(&damage)
             ),
         );
-    }
-
-    /// The goal a config plays, as the first line, for a survival match; nothing for the battle royale, whose transcripts stay as they were.
-    pub fn goal(&mut self, config: &Arc<MatchConfig>) {
-        self.survival = config.goal == MatchGoal::Survival;
-        if self.survival {
-            self.lines.insert(0, "goal survival".to_string());
-        }
     }
 
     /// The bonus kinds a config plays with (#307), so its bonuses' lines name each by its kind's title; without, by "bonus kind" and its index.
@@ -292,10 +283,9 @@ impl MatchTranscript {
                 Self::clock(runner.tick())
             )),
             Some(ended) if ended.seat == -1 => {
-                // Under survival everyone out is no draw: the last out places first.
-                let verdict = if self.survival { "all out" } else { "draw" };
+                // Everyone out is no draw: the last out places first.
                 self.lines.push(format!(
-                    "{verdict} at {} · digest {digest}",
+                    "all out at {} · digest {digest}",
                     Self::clock(ended.tick)
                 ));
             }
@@ -306,9 +296,7 @@ impl MatchTranscript {
             )),
         }
 
-        if self.survival {
-            self.lines.push(Self::at_the_plunge(&runner.sim));
-        }
+        self.lines.push(Self::at_the_plunge(&runner.sim));
 
         self.sinking(&runner.sim);
     }

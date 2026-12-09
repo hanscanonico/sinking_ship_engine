@@ -1,4 +1,4 @@
-//! What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace, goal and
+//! What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace and
 //! bonuses, whether they play it or only watch it, and, from the command line only, scenario
 //! and hit. A choice left unmade means the match data's, and this is the only place that fills
 //! the data's value in. The menu and the command line both start here; it answers for itself
@@ -21,7 +21,6 @@ use crate::data::json::Json;
 use crate::data::sinking_loaders::SinkingLoaders;
 use crate::fleet::Fleet;
 use crate::match_config::MatchConfig;
-use crate::match_rules::MatchGoal;
 use crate::match_rules::MatchRules;
 use crate::ship_layout::ShipLayout;
 use crate::sink_scenario::SinkScenario;
@@ -31,7 +30,7 @@ use indexmap::IndexMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-/// What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace, goal and bonuses, whether they play it or only watch it, and, from the command line only, scenario and hit. A choice left unmade means the match data's, and this is the only place that fills the data's value in. The menu and the command line both start here; it answers for itself against the match rules — its Problems(), and the Config() it makes — and resolves the same choices to the same config every time: it never draws a seed (D13). Each entry point fills a blank seed its own way before asking for a config: the command line with its default, the menu with the seed its next match drew ahead. The Godot game finds the test fixtures a tool may name — the explicit hits, a scenario's file, the test-only ships — in its own project; the sim has no project, so the folder they lie in is given (Fixtures), no choice of the match's and in no replay; with none given no hit is found by name and no test-only ship plays. And a file a choice names is a path to its JSON, where the Godot game's is a res:// path.
+/// What a player picks before a match (GLOSSARY): ship, seats, bot tier, seed, pace and bonuses, whether they play it or only watch it, and, from the command line only, scenario and hit. A choice left unmade means the match data's, and this is the only place that fills the data's value in. The menu and the command line both start here; it answers for itself against the match rules — its Problems(), and the Config() it makes — and resolves the same choices to the same config every time: it never draws a seed (D13). Each entry point fills a blank seed its own way before asking for a config: the command line with its default, the menu with the seed its next match drew ahead. The Godot game finds the test fixtures a tool may name — the explicit hits, a scenario's file, the test-only ships — in its own project; the sim has no project, so the folder they lie in is given (Fixtures), no choice of the match's and in no replay; with none given no hit is found by name and no test-only ship plays. And a file a choice names is a path to its JSON, where the Godot game's is a res:// path.
 #[derive(Clone, Debug)]
 pub struct MatchChoices {
     /// A ship of the Fleet, or a test-only one, by name; empty for the match data's.
@@ -44,9 +43,7 @@ pub struct MatchChoices {
     pub seed_text: String,
     /// Her sinking on the match data's fast_clock (MatchConfig.Quickened).
     pub fast: bool,
-    /// What the match is played for, by name (Goals); empty for the match data's.
-    pub goal: String,
-    /// Whether bonuses come aboard (#307) as the match data's bonus rules bring them — the menu's Bonuses, ticked —, or none at all, in either goal: on unless the player or the command line turns them off, for a player and a tool alike.
+    /// Whether bonuses come aboard (#307) as the match data's bonus rules bring them — the menu's Bonuses, ticked —, or none at all: on unless the player or the command line turns them off, for a player and a tool alike.
     pub bonuses: bool,
     /// One of a ship's scenarios by name (steamer_coast), whose ship it names when Ship does not, or a test fixture's by the path of its file; empty for her open sea. The command line's only.
     pub scenario: String,
@@ -70,7 +67,6 @@ impl Default for MatchChoices {
             bot_tier: String::new(),
             seed_text: String::new(),
             fast: false,
-            goal: String::new(),
             bonuses: true,
             scenario: String::new(),
             hit: String::new(),
@@ -83,20 +79,11 @@ impl Default for MatchChoices {
 }
 
 impl MatchChoices {
-    /// The goals by name (MatchRules.MatchGoal), as --goal and the menu's Survival name them.
-    pub const LAST_STANDING: &str = "last_standing";
-
-    pub const SURVIVAL: &str = "survival";
-
     /// The explicit hits a tool can name (--hit=NAME): the test fixtures', each a ship's NAME_HIT or any ship's HIT, under the fixtures' folder.
     pub const HITS: &str = "sinking/hits";
 
     /// The pace a player's match starts on — the menu's Fast sinking, and `make run`'s — unless they ask for the fast one: paced, her slow, realistic pace (Q20, amended 2026-10-26; fast from 2026-10-22 until then). Fast starts paced as well: the tools play the clock their transcripts are timed on.
     pub const PLAYERS_FAST: bool = false;
-
-    /// The goals' names, in the order of their numbers.
-    /// C#: `static readonly IReadOnlyList<string> Goals`.
-    pub const GOALS: &'static [&str] = &[Self::LAST_STANDING, Self::SURVIVAL];
 
     /// C#'s `new MatchChoices()`.
     pub fn new() -> Self {
@@ -111,7 +98,6 @@ impl MatchChoices {
             ("bot_tier".into(), Variant::from(self.bot_tier.as_str())),
             ("seed_text".into(), Variant::from(self.seed_text.as_str())),
             ("fast".into(), Variant::from(self.fast)),
-            ("goal".into(), Variant::from(self.goal.as_str())),
             ("bonuses".into(), Variant::from(self.bonuses)),
             ("scenario".into(), Variant::from(self.scenario.as_str())),
             ("hit".into(), Variant::from(self.hit.as_str())),
@@ -132,7 +118,6 @@ impl MatchChoices {
             ("bot_tier", Variant::String(text)) => self.bot_tier = text,
             ("seed_text", Variant::String(text)) => self.seed_text = text,
             ("fast", Variant::Bool(flag)) => self.fast = flag,
-            ("goal", Variant::String(text)) => self.goal = text,
             ("bonuses", Variant::Bool(flag)) => self.bonuses = flag,
             ("scenario", Variant::String(text)) => self.scenario = text,
             ("hit", Variant::String(text)) => self.hit = text,
@@ -157,7 +142,7 @@ impl MatchChoices {
         copy
     }
 
-    /// Whether these choices and others shape the same sinking under the match rules: the same ship, scenario, hit and pace — whatever their seeds, seats, tiers, goals and bonuses: bonuses never touch her sinking (D7).
+    /// Whether these choices and others shape the same sinking under the match rules: the same ship, scenario, hit and pace — whatever their seeds, seats, tiers and bonuses: bonuses never touch her sinking (D7).
     pub fn sinks_alike(&self, other: &MatchChoices, match_rules: &Arc<MatchRules>) -> bool {
         self.ship_name(match_rules) == other.ship_name(match_rules)
             && self.scenario == other.scenario
@@ -179,7 +164,7 @@ impl MatchChoices {
         }
     }
 
-    /// These choices with every unmade one but the seed made as the match rules make it: the data's ship (or the scenario's), seats — as near the data's as she takes —, bot tier and goal — what the menu starts from.
+    /// These choices with every unmade one but the seed made as the match rules make it: the data's ship (or the scenario's), seats — as near the data's as she takes —, and bot tier — what the menu starts from.
     pub fn filled(&mut self, match_rules: &Arc<MatchRules>) -> MatchChoices {
         let mut full = self.with_seed(&self.seed_text);
         full.ship = self.ship_name(match_rules);
@@ -192,10 +177,6 @@ impl MatchChoices {
 
         if self.bot_tier.is_empty() {
             full.bot_tier = match_rules.bot_tier.clone();
-        }
-
-        if self.goal.is_empty() {
-            full.goal = Self::GOALS[match_rules.goal as usize].to_string();
         }
 
         full
@@ -235,14 +216,6 @@ impl MatchChoices {
 
         if !self.hit.is_empty() && self.hit_of(match_rules, &named).is_none() {
             found.push(format!("hit: {} is not an IcebergHit", self.hit));
-        }
-
-        if !self.goal.is_empty() && !Self::GOALS.contains(&self.goal.as_str()) {
-            found.push(format!(
-                "goal: {} is no goal; one of {}",
-                self.goal,
-                Self::GOALS.join(", ")
-            ));
         }
 
         found.extend(self.seed_problems());
@@ -326,7 +299,6 @@ impl MatchChoices {
         );
         made.humans = if self.watch { 0 } else { match_rules.humans };
         made.bot_tier = full.bot_tier.clone();
-        made.goal = MatchGoal::from_i32(Self::index_of(Self::GOALS, &full.goal)).expect("a goal");
         made.bonus_rules = if self.bonuses {
             match_rules.bonus_rules.clone()
         } else {
@@ -484,12 +456,5 @@ impl MatchChoices {
 
     fn fleet_names(&self, match_rules: &MatchRules) -> String {
         self.fleet_of(match_rules).names().join(", ")
-    }
-
-    fn index_of(names: &[&str], name: &str) -> i32 {
-        names
-            .iter()
-            .position(|candidate| *candidate == name)
-            .map_or(-1, |index| index as i32)
     }
 }

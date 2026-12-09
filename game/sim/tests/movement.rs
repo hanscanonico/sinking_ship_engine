@@ -102,13 +102,8 @@ fn walking_off_the_deck_falls_into_the_sea() {
     let kinds: Vec<EventKind> = events.iter().map(|e| e.kind).collect();
     assert_eq!(
         kinds,
-        vec![
-            EventKind::Fell,
-            EventKind::EnteredWater,
-            EventKind::SeatOut,
-            EventKind::MatchEnded,
-        ],
-        "it fell, swam, went out, and the last one dry won"
+        vec![EventKind::Fell, EventKind::EnteredWater, EventKind::SeatOut,],
+        "it fell, swam and went out; the last one dry plays on to her end (ADR 0056)"
     );
     assert_eq!([events[0].tick, events[0].seat], [fell_at, 0]);
     assert_eq!(events[1].seat, 0);

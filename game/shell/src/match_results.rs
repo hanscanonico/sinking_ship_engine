@@ -3,7 +3,6 @@
 //! on them does, as a model the client draws.
 
 use sim::fleet::Fleet;
-use sim::match_rules::MatchGoal;
 use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
 
@@ -83,7 +82,6 @@ impl Words<'_> {
         let config = &sim.config;
         let local = self.seats.local;
         let watched = local < 0;
-        let survival = config.goal == MatchGoal::Survival;
         let rows = stats
             .standings()
             .iter()
@@ -116,8 +114,8 @@ impl Words<'_> {
             )
         });
         ResultsModel {
-            title: self.title(stats, local, survival, false),
-            headings: self.headed(survival),
+            title: self.title(stats, local),
+            headings: self.headed(),
             rows,
             fate: self.fate(
                 Fleet::name_of(&config.ship),
@@ -134,9 +132,9 @@ impl Words<'_> {
     }
 
     /// The out plate of the seat played.
-    pub fn out_plate(&self, stats: &MatchStats, survival: bool, baking: bool) -> OutModel {
+    pub fn out_plate(&self, stats: &MatchStats, baking: bool) -> OutModel {
         OutModel {
-            title: self.title(stats, self.seats.local, survival, false),
+            title: self.title(stats, self.seats.local),
             hint: if baking {
                 self.lang.t(WORKING)
             } else {

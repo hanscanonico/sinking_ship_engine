@@ -178,12 +178,10 @@ fn play_makes_the_choices_or_says_what_is_wrong() {
         .input(&rules, MenuInput::Seed("17a01".into()))
         .is_none());
     assert_eq!(menu.seed, "1701", "the seed field keeps digits");
-    assert!(menu.input(&rules, MenuInput::Survival(true)).is_none());
     match menu.input(&rules, MenuInput::Watch) {
         Some(MenuAction::Play(choices)) => {
             assert_eq!(choices.ship, "steamer");
             assert_eq!(choices.seed_text, "1701");
-            assert_eq!(choices.goal, MatchChoices::SURVIVAL);
             assert!(choices.watch);
         }
         other => panic!("Watch plays: {other:?}"),

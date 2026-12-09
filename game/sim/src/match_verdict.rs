@@ -1,19 +1,19 @@
 //! How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea puts out
-//! on a tick, and each seat's place as it goes out, the match ending as its goal says
-//! (MatchRules.MatchGoal). MatchSim asks it each tick, after the water, in seat order.
+//! on a tick, and each seat's place as it goes out, the match ending once nobody is left, or
+//! one is and her sinking is over (ADR 0056). MatchSim asks it each tick, after the water, in
+//! seat order.
 //!
 //! Ported from the C# `MatchVerdict.cs`. C# hands the seats about as references to the
 //! state's own players and sets a place on them; here a seat out is its seat number (an index
 //! into `MatchState::seats`), and the players read are borrowed.
 
-use crate::match_rules;
 use crate::match_state::{MatchPhase, MatchState};
 use crate::player_state::{PlayerBody, PlayerState};
 use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
 use crate::sinking::cell_map::CellMap;
 
-/// How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea puts out on a tick, and each seat's place as it goes out, the match ending as its goal says (MatchRules.MatchGoal). MatchSim asks it each tick, after the water, in seat order.
+/// How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea puts out on a tick, and each seat's place as it goes out, the match ending once nobody is left, or one is and her sinking is over (ADR 0056). MatchSim asks it each tick, after the water, in seat order.
 pub struct MatchVerdict;
 
 impl MatchVerdict {
@@ -102,14 +102,13 @@ impl MatchVerdict {
         one.shoves > other.shoves
     }
 
-    /// Places exits, the seats out of state's match on a tick (by seat number), into events: seats out on the same tick share a place, unless one outlasts the other (Outlasts) — more cold left, then drier, then more shoves landed — and with every seat out, one alone at the top place has won (MatchState.Winner): the spare meters of spares, those of the seats the last swim put out (ByTheCold) as they stood before they went, counted and no other's. Under the goal LastStanding, one or none left as seats go out ends the match; under Survival none left does, or one once tick reaches overTick — the tick her sinking is over (EndTick) — so a lone seat plays on until then, and a wreck that keeps dry footing (Q21) cannot.
-    /// C# defaults: goal = MatchRules.MatchGoal.LastStanding, overTick = -1, spares = null.
+    /// Places exits, the seats out of state's match on a tick (by seat number), into events: seats out on the same tick share a place, unless one outlasts the other (Outlasts) — more cold left, then drier, then more shoves landed — and with every seat out, one alone at the top place has won (MatchState.Winner): the spare meters of spares, those of the seats the last swim put out (ByTheCold) as they stood before they went, counted and no other's. None left ends the match, or one once tick reaches overTick — the tick her sinking is over (EndTick) — so a lone seat plays on until then, and a wreck that keeps dry footing (Q21) cannot: every match is played for survival (ADR 0056), the battle royale's end — one left as seats go out — gone with it.
+    /// C# defaults: overTick = -1, spares = null.
     pub fn place(
         state: &mut MatchState,
         exits: &[i32],
         tick: i32,
         events: &mut Vec<SimEvent>,
-        goal: match_rules::MatchGoal,
         over_tick: i32,
         spares: Option<&[f64]>,
     ) {
@@ -136,7 +135,7 @@ impl MatchVerdict {
             ));
         }
 
-        if !Self::ends(remaining, !exits.is_empty(), tick, goal, over_tick) {
+        if !Self::ends(remaining, tick, over_tick) {
             return;
         }
 
@@ -149,17 +148,7 @@ impl MatchVerdict {
         events.push(SimEvent::match_ended(tick, winner));
     }
 
-    fn ends(
-        remaining: i32,
-        went: bool,
-        tick: i32,
-        goal: match_rules::MatchGoal,
-        over_tick: i32,
-    ) -> bool {
-        if goal == match_rules::MatchGoal::Survival {
-            return remaining == 0 || (remaining == 1 && tick >= over_tick);
-        }
-
-        went && remaining <= 1
+    fn ends(remaining: i32, tick: i32, over_tick: i32) -> bool {
+        remaining == 0 || (remaining == 1 && tick >= over_tick)
     }
 }

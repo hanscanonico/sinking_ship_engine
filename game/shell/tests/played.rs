@@ -87,7 +87,7 @@ fn a_played_match_is_shown_fed_and_resulted() {
             stats.ended,
         );
         if screen.out_up() && out_plate.is_none() {
-            out_plate = Some(words.out_plate(&stats, false, false));
+            out_plate = Some(words.out_plate(&stats, false));
         }
     }
     assert!(runner.is_over(), "the match ends within {max_ticks} ticks");
@@ -116,10 +116,6 @@ fn a_played_match_is_shown_fed_and_resulted() {
     assert_eq!(rows.len(), 8);
     assert_eq!(rows[0].cells[2], "20", "the winner twice");
     if let Some(plate) = out_plate {
-        assert!(
-            plate.title.contains(" of 8") || plate.title.contains("dry"),
-            "{}",
-            plate.title
-        );
+        assert!(plate.title.starts_with("Survived "), "{}", plate.title);
     }
 }

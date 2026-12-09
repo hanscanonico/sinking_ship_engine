@@ -1069,7 +1069,10 @@ fn bot_leaving_the_bridge_does_not_dither_at_the_ramp_foot() {
     let mut sim = MatchSim::create(&config_of(2, Some(scenario), SEED, Some(layout)));
     sims::place(&mut sim, 0, Vec3::new(-2.5, 4.7, 0.0), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-17.5, 1.2, -2.5), 0.0);
-    let mut runner = with_bot(sim, steady(), Vec::new());
+    // Going at the seat on her main deck, wherever it stands (bots::goes_at_anyone): the way
+    // there from the ramp's foot is what this is about.
+    let going = Arc::new(bots::goes_at_anyone((*steady()).clone()));
+    let mut runner = with_bot(sim, going, Vec::new());
     while runner.sim.state.seats[0].surface != boat_deck
         && runner.sim.state.tick < Ticks::from_seconds(6.0)
     {

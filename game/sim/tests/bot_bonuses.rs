@@ -92,7 +92,7 @@ fn double_life_rules() -> BonusRules {
 
 /// A match of three on the steamer, played with Double life and none of the plan's coming, sunk as
 /// a sinking has her — floating as built when none is given — seats 1 and 2 standing Aside: three
-/// in, the bot is not down to its last rivals, whom it hunts hard (hunt_at_seats).
+/// in.
 fn steamer(sinking: Option<SinkScenario>) -> MatchSim {
     let calm = sinking.unwrap_or_else(sims::calm);
     let mut sim = sims::bonus_sim(

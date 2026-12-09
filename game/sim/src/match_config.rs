@@ -14,7 +14,6 @@ use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
 use crate::fleet::Fleet;
 use crate::index_rules::IndexRules;
-use crate::match_rules;
 use crate::match_rules::MatchRules;
 use crate::prop_kind::PropKind;
 use crate::prop_kinds::PropKinds;
@@ -41,7 +40,7 @@ struct Hashed {
     pub hash: String,
 }
 /// What DataHash is a function of (DataFields): the rules, ship, scenario and bonus rules as
-/// the instances themselves, the countdown and the goal. C#'s `object?[]` of six.
+/// the instances themselves, and the countdown. C#'s `object?[]` of six, less the goal.
 #[derive(Clone, Debug)]
 pub struct DataFields {
     pub rules: Arc<BrawlRules>,
@@ -49,7 +48,6 @@ pub struct DataFields {
     pub scenario: Arc<SinkScenario>,
     pub countdown_ticks: i32,
     pub bonus_rules: Option<Arc<BonusRules>>,
-    pub goal: match_rules::MatchGoal,
 }
 
 /// A value's saved numbers, as text (MatchConfig.Describe): what DataHash hashes and what
@@ -91,8 +89,6 @@ pub struct MatchConfig {
     pub humans: i32,
     /// A BotProfile under Data/bots/, by file name.
     pub bot_tier: String,
-    /// What the seats play for (MatchRules.MatchGoal): the battle royale unless the data says.
-    pub goal: match_rules::MatchGoal,
     /// How bonuses come aboard (#307): the match data's bonus rules, or `None` for a match without bonuses.
     pub bonus_rules: Option<Arc<BonusRules>>,
     /// The Data folder the match reads its sea, its grid and its pacing from.
@@ -113,6 +109,10 @@ pub struct MatchConfig {
 }
 
 impl MatchConfig {
+    /// The goal as the data hash says it (DataHash): survival's number, from when there were
+    /// two (ADR 0056).
+    const SURVIVAL_GOAL: &str = ",1";
+
     /// C# defaults: countdown = 0.
     pub fn new(
         data_root: &str,
@@ -132,7 +132,6 @@ impl MatchConfig {
             countdown_ticks: countdown,
             humans: 0,
             bot_tier: String::new(),
-            goal: match_rules::MatchGoal::LastStanding,
             bonus_rules: None,
             data_root: data_root.to_string(),
             schedule: OnceLock::new(),
@@ -198,7 +197,6 @@ impl MatchConfig {
         );
         config.humans = match_rules.humans;
         config.bot_tier = match_rules.bot_tier.clone();
-        config.goal = match_rules.goal;
         config.bonus_rules = match_rules.bonus_rules.clone();
         config
     }
@@ -439,7 +437,7 @@ impl MatchConfig {
         found
     }
 
-    /// A hash of every number the match loaded: the rules, ship and scenario, the countdown, the kinds of her props (#273), the bonus rules and their kinds (#307), and the goal — but for the battle royale's, which the hash has always left out. The sim's own hash, not the Godot game's.
+    /// A hash of every number the match loaded: the rules, ship and scenario, the countdown, the kinds of her props (#273), the bonus rules and their kinds (#307), and the goal every match plays for now — survival's (ADR 0056) — as the hash has always said it, so a replay recorded for survival still plays and one of the battle royale's never does. The sim's own hash, not the Godot game's.
     pub fn data_hash(&self) -> String {
         // C# describes a list of these: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`.
         let mut text = String::from("[");
@@ -457,10 +455,7 @@ impl MatchConfig {
             bonus_rules.describe_into(&mut text);
         }
 
-        if self.goal != match_rules::MatchGoal::LastStanding {
-            text.push(',');
-            self.goal.describe_into(&mut text);
-        }
+        text.push_str(Self::SURVIVAL_GOAL);
 
         text.push(']');
         let mut hex = String::with_capacity(64);
@@ -502,11 +497,10 @@ impl MatchConfig {
             scenario: Arc::clone(&self.scenario),
             countdown_ticks: self.countdown_ticks,
             bonus_rules: self.bonus_rules.clone(),
-            goal: self.goal,
         }
     }
 
-    /// Whether this config holds the very data some fields (DataFields) kept, told without walking her ship: the same rules, ship and bonus rules — the instances (`Arc::ptr_eq`) —, the same countdown and goal, and a scenario that is the same or describes the same.
+    /// Whether this config holds the very data some fields (DataFields) kept, told without walking her ship: the same rules, ship and bonus rules — the instances (`Arc::ptr_eq`) —, the same countdown, and a scenario that is the same or describes the same.
     pub fn holds(&self, fields: &DataFields) -> bool {
         let same_bonus = match (&self.bonus_rules, &fields.bonus_rules) {
             (None, None) => true,
@@ -517,7 +511,6 @@ impl MatchConfig {
             && Arc::ptr_eq(&self.ship, &fields.ship)
             && self.countdown_ticks == fields.countdown_ticks
             && same_bonus
-            && self.goal == fields.goal
             && (Arc::ptr_eq(&self.scenario, &fields.scenario)
                 || Self::describe(&*self.scenario) == Self::describe(&*fields.scenario))
     }
@@ -1169,7 +1162,6 @@ describe_enums!(
     crate::sinking::flood_cell::CellKind,
     crate::sink_event::EventKind,
     crate::sinking::ship_fitting::FittingKind,
-    crate::match_rules::MatchGoal,
     crate::sinking::ship_opening::OpeningKind,
     crate::sinking::ship_opening::OpeningStart,
     crate::ship_ramp::RampAxis,

@@ -58,7 +58,6 @@ use sim::faces::Faces;
 use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
-use sim::match_rules::MatchGoal;
 use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
@@ -684,11 +683,8 @@ impl Checker {
         }
         self.left = left;
         if live && !sim.is_over() {
-            let ends_at = match sim.config.goal {
-                MatchGoal::Survival => 0,
-                _ => 1,
-            };
-            if left <= ends_at {
+            // A lone seat plays on to her end; nobody left ends it (ADR 0056).
+            if left == 0 {
                 add(
                     "knockouts",
                     true,

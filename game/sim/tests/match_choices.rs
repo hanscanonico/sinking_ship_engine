@@ -13,7 +13,7 @@ use sim::bonus_rules::BonusRules;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_choices::MatchChoices;
 use sim::match_config::{Describe, MatchConfig};
-use sim::match_rules::{MatchGoal, MatchRules};
+use sim::match_rules::MatchRules;
 use sim::match_sim::MatchSim;
 use sim::ship_layout::ShipLayout;
 use sim::sim_event::EventKind;
@@ -44,31 +44,18 @@ fn cli(flags: &[&str]) -> MatchChoices {
 }
 
 /// The menu's choices, as its Play hands them on: every picker set.
-fn menu(
-    ship: &str,
-    seats: i32,
-    seed_text: &str,
-    fast: bool,
-    survival: bool,
-    tier: &str,
-) -> MatchChoices {
+fn menu(ship: &str, seats: i32, seed_text: &str, fast: bool, tier: &str) -> MatchChoices {
     let mut choices = MatchChoices::new();
     choices.ship = ship.into();
     choices.seats = seats;
     choices.bot_tier = tier.into();
     choices.seed_text = seed_text.into();
     choices.fast = fast;
-    choices.goal = if survival {
-        "survival"
-    } else {
-        "last_standing"
-    }
-    .into();
     choices
 }
 
 fn menu_of(ship: &str, seats: i32, seed_text: &str) -> MatchChoices {
-    menu(ship, seats, seed_text, false, false, "normal")
+    menu(ship, seats, seed_text, false, "normal")
 }
 
 /// Choices with Bonuses unticked: the plain brawl.
@@ -89,7 +76,6 @@ enum Field {
     Humans(i32),
     Ship(ShipLayout),
     Scenario(SinkScenario),
-    Goal(MatchGoal),
     CountdownTicks(i32),
     Bonus(Option<BonusRules>),
     Hit(IcebergHit),
@@ -110,7 +96,6 @@ fn alike(config: &MatchConfig, field: &Field) -> bool {
         Field::Humans(humans) => config.humans == *humans,
         Field::Ship(ship) => described(&*config.ship) == described(ship),
         Field::Scenario(scenario) => described(&*config.scenario) == described(scenario),
-        Field::Goal(goal) => config.goal == *goal,
         Field::CountdownTicks(ticks) => config.countdown_ticks == *ticks,
         Field::Bonus(bonus) => match (&config.bonus_rules, bonus) {
             (None, None) => true,
@@ -145,7 +130,6 @@ fn case(what: &str, choices: MatchChoices, rules: &Arc<MatchRules>, expected: Ve
 #[test]
 fn choices_make_configs() {
     let standard = rules("default");
-    let survival = rules("survival");
     let fleet = sinking::fleet();
     let steamer = || sinking::layout("steamer");
     let trawler = || sinking::layout("trawler");
@@ -163,7 +147,6 @@ fn choices_make_configs() {
                 Field::Humans(1),
                 Field::Ship(steamer()),
                 Field::Scenario(steamer_sea()),
-                Field::Goal(MatchGoal::LastStanding),
                 Field::CountdownTicks(Ticks::from_seconds(3.0)),
                 Field::Bonus(bonus_rules()),
             ],
@@ -234,28 +217,10 @@ fn choices_make_configs() {
             vec![Field::Clock(2.0), Field::Hit(sinking::hit("fast"))],
         ),
         case(
-            "the command line's goal",
-            cli(&["--goal=survival"]),
+            "the command line's bonuses off",
+            cli(&["--bonuses=0"]),
             &standard,
-            vec![Field::Goal(MatchGoal::Survival)],
-        ),
-        case(
-            "no goal named plays the data's",
-            cli(&[]),
-            &survival,
-            vec![Field::Goal(MatchGoal::Survival)],
-        ),
-        case(
-            "a goal named over the data's",
-            cli(&["--goal=last_standing"]),
-            &survival,
-            vec![Field::Goal(MatchGoal::LastStanding)],
-        ),
-        case(
-            "the command line's bonuses off, in survival too",
-            cli(&["--bonuses=0", "--goal=survival"]),
-            &standard,
-            vec![Field::Bonus(None), Field::Goal(MatchGoal::Survival)],
+            vec![Field::Bonus(None)],
         ),
         case(
             "the command line's bonuses named on: the data's",
@@ -265,7 +230,7 @@ fn choices_make_configs() {
         ),
         case(
             "the menu's seed, seats and tier",
-            menu("steamer", 5, " 1701 ", false, false, "hard"),
+            menu("steamer", 5, " 1701 ", false, "hard"),
             &standard,
             vec![
                 Field::Seed(1701),
@@ -274,7 +239,6 @@ fn choices_make_configs() {
                 Field::Humans(1),
                 Field::Ship(steamer()),
                 Field::Scenario(steamer_sea()),
-                Field::Goal(MatchGoal::LastStanding),
             ],
         ),
         case(
@@ -285,21 +249,9 @@ fn choices_make_configs() {
         ),
         case(
             "the menu's Fast sinking on any ship",
-            menu("trawler", 6, "1", true, false, "normal"),
+            menu("trawler", 6, "1", true, "normal"),
             &standard,
             vec![Field::Clock(2.0), Field::Ship(trawler())],
-        ),
-        case(
-            "the menu's Survival",
-            menu("steamer", 8, "1", false, true, "normal"),
-            &standard,
-            vec![Field::Goal(MatchGoal::Survival)],
-        ),
-        case(
-            "the menu's Survival unticked over the data's",
-            menu_of("steamer", 8, "1"),
-            &survival,
-            vec![Field::Goal(MatchGoal::LastStanding)],
         ),
         case(
             "the menu's Bonuses ticked: the data's bonus rules",
@@ -314,14 +266,10 @@ fn choices_make_configs() {
             vec![Field::Bonus(None)],
         ),
         case(
-            "the menu's Bonuses unticked in a fast survival",
-            plain(menu("steamer", 8, "1", true, true, "normal")),
-            &survival,
-            vec![
-                Field::Bonus(None),
-                Field::Goal(MatchGoal::Survival),
-                Field::Clock(2.0),
-            ],
+            "the menu's Bonuses unticked in a fast match",
+            plain(menu("steamer", 8, "1", true, "normal")),
+            &standard,
+            vec![Field::Bonus(None), Field::Clock(2.0)],
         ),
     ];
     for ship_name in fleet.names() {
@@ -409,12 +357,6 @@ fn choices_name_their_problems() {
             vec!["steamer_open_sea.json is not an IcebergHit"],
         ),
         (
-            "a goal there is not",
-            cli(&["--goal=tag"]),
-            &standard,
-            vec!["tag is no goal"],
-        ),
-        (
             "a seed that is no number",
             cli(&["--seed=abc"]),
             &standard,
@@ -446,13 +388,9 @@ fn choices_name_their_problems() {
         ),
         (
             "every problem at once",
-            cli(&["--ship=ark", "--seed=x", "--goal=tag"]),
+            cli(&["--ship=ark", "--seed=x"]),
             &standard,
-            vec![
-                "no ship called ark",
-                "tag is no goal",
-                "x is not a whole number",
-            ],
+            vec!["no ship called ark", "x is not a whole number"],
         ),
     ]
     .into_iter()
@@ -565,10 +503,10 @@ fn the_data_hash_covers_the_bonuses_when_they_are_on() {
     );
 }
 
-/// Bonuses are a choice, on by default (#314): off, a match has none at all, in either goal;
-/// on, they come as its rules bring them, here three holds' worth.
+/// Bonuses are a choice, on by default (#314): off, a match has none at all; on, they come as
+/// its rules bring them, here three holds' worth.
 #[test]
-fn with_bonuses_off_no_bonus_ever_comes_in_either_goal() {
+fn with_bonuses_off_no_bonus_ever_comes() {
     let mut below = rules("default").copy();
     below.ship = Some(Arc::new(sims::below_decks(3)));
     below.sinking = Some(Arc::new(sims::calm_until(600.0)));
@@ -576,20 +514,17 @@ fn with_bonuses_off_no_bonus_ever_comes_in_either_goal() {
     below.countdown = 0.0;
     below.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 2.0, 0.0, 3, None)));
     let below = Arc::new(below);
-    for goal in MatchChoices::GOALS {
-        for bonuses in [true, false] {
-            let mut chosen = MatchChoices::new();
-            chosen.seed_text = "1".into();
-            chosen.goal = goal.to_string();
-            chosen.bonuses = bonuses;
-            let mut sim = MatchSim::create(&chosen.config(&below, None).unwrap());
-            let events = sims::step_ticks(&mut sim, Ticks::from_seconds(10.0));
-            let came = sims::of(&events, EventKind::BonusCame);
-            let what = format!("{goal}, bonuses {}", if bonuses { "on" } else { "off" });
-            let expected = if bonuses { 3 } else { 0 };
-            assert_eq!(came.len(), expected, "{what}");
-            assert_eq!(sim.state.bonuses.len(), expected, "{what}: aboard");
-        }
+    for bonuses in [true, false] {
+        let mut chosen = MatchChoices::new();
+        chosen.seed_text = "1".into();
+        chosen.bonuses = bonuses;
+        let mut sim = MatchSim::create(&chosen.config(&below, None).unwrap());
+        let events = sims::step_ticks(&mut sim, Ticks::from_seconds(10.0));
+        let came = sims::of(&events, EventKind::BonusCame);
+        let what = format!("bonuses {}", if bonuses { "on" } else { "off" });
+        let expected = if bonuses { 3 } else { 0 };
+        assert_eq!(came.len(), expected, "{what}");
+        assert_eq!(sim.state.bonuses.len(), expected, "{what}: aboard");
     }
 }
 
@@ -621,12 +556,11 @@ fn watching_plays_nobody_on_the_same_match() {
 
 #[test]
 fn the_menu_starts_from_the_data() {
-    let survival = rules("survival");
-    let full = MatchArgs::parse::<&str>(&[]).choices.filled(&survival);
+    let standard = rules("default");
+    let full = MatchArgs::parse::<&str>(&[]).choices.filled(&standard);
     assert_eq!(full.ship, "steamer");
-    assert_eq!(full.seats, survival.seats);
-    assert_eq!(full.bot_tier, survival.bot_tier);
-    assert_eq!(full.goal, "survival", "the menu's Survival starts ticked");
+    assert_eq!(full.seats, standard.seats);
+    assert_eq!(full.bot_tier, standard.bot_tier);
     assert_eq!(full.seed_text, "", "and its seed blank, to be drawn");
 }
 

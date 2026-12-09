@@ -8,7 +8,6 @@ use std::path::PathBuf;
 
 use shell::language::{self, Language};
 use shell::{dial_text, hud_text, menu_text, results_text, KeyWords, PoCatalog, Seats, Words};
-use sim::match_rules::MatchGoal;
 use sim::match_stats::MatchStats;
 use sim::player_state::Cause;
 use sim::snapshot_field::{SnapValue, Snapshot};
@@ -151,10 +150,7 @@ fn the_hud_speaks_french() {
         assert_eq!(words.seat_name(3), "Bot 3");
         assert_eq!(words.ordinal(1), "1er");
         assert_eq!(words.ordinal(4), "4e");
-        assert_eq!(
-            words.goal(MatchGoal::Survival, true),
-            "Restez à bord tant qu'il flotte."
-        );
+        assert_eq!(words.goal(true), "Restez à bord tant qu'il flotte.");
         assert_eq!(
             words.spectating(Cause::Cold, 5, 8, 3),
             "À la mer — 5e sur 8   ·   par les yeux de Bot 3\nQ / E pour changer"
@@ -381,7 +377,6 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
     );
     let mut more: Vec<&str> = Vec::new();
     more.extend(results_text::HEADINGS);
-    more.extend(results_text::SURVIVAL_HEADINGS);
     more.extend([
         "starboard low",
         "port low",
@@ -393,8 +388,6 @@ fn every_text_the_code_asks_for_is_in_each_catalogue() {
         "Overboard",
         "Stay aboard as long as she floats.",
         "They stay aboard as long as she floats.",
-        "Be the last one dry. Shove rivals into the sea.",
-        "The last one dry wins.",
         "LURCH TO PORT",
         "LURCH TO STARBOARD",
         "LURCH TO PORT — BRACE (%s)",
@@ -501,22 +494,8 @@ fn places_are_written_as_english_writes_them() {
 #[test]
 fn the_goal_is_asked_of_a_player_and_told_a_watcher() {
     say(&Language::english(), |words| {
-        assert_eq!(
-            words.goal(MatchGoal::LastStanding, true),
-            "Be the last one dry. Shove rivals into the sea."
-        );
-        assert_eq!(
-            words.goal(MatchGoal::LastStanding, false),
-            "The last one dry wins."
-        );
-        assert_eq!(
-            words.goal(MatchGoal::Survival, true),
-            "Stay aboard as long as she floats."
-        );
-        assert_eq!(
-            words.goal(MatchGoal::Survival, false),
-            "They stay aboard as long as she floats."
-        );
+        assert_eq!(words.goal(true), "Stay aboard as long as she floats.");
+        assert_eq!(words.goal(false), "They stay aboard as long as she floats.");
     });
 }
 
@@ -629,66 +608,24 @@ fn ended(seats: i32, winner: i32) -> MatchStats {
 }
 
 #[test]
-fn the_last_one_dry_is_told_so() {
-    say(&Language::english(), |words| {
-        assert_eq!(words.title(&ended(6, 0), 0, false, false), "Last one dry!");
-    });
-}
-
-#[test]
-fn a_seat_shoved_over_is_told_who_shoved_it() {
-    say(&Language::english(), |words| {
-        let mut stats = ended(6, 0);
-        stats.seats[3].out_by = 2;
-        assert_eq!(
-            words.title(&stats, 3, false, false),
-            "Overboard — 4th of 6 — shoved by Bot 2"
-        );
-        // A seat that went down inside her was shoved by nobody, whoever touched it last.
-        stats.seats[3].out_cause = Cause::WithHer;
-        assert_eq!(words.title(&stats, 3, false, false), "Sunk — 4th of 6");
-    });
-}
-
-#[test]
-fn the_sea_wins_when_nobody_stays_dry() {
-    say(&Language::english(), |words| {
-        assert_eq!(
-            words.title(&ended(4, -1), 0, false, false),
-            "The sea wins — nobody stays dry"
-        );
-        assert_eq!(
-            words.title(&ended(4, -1), -1, false, false),
-            "The sea wins — nobody stays dry"
-        );
-    });
-}
-
-#[test]
-fn survival_tells_how_long_the_seat_lasted() {
+fn the_title_tells_how_long_the_seat_lasted() {
     say(&Language::english(), |words| {
         let mut stats = ended(4, -1);
-        assert_eq!(
-            words.title(&stats, 1, true, false),
-            "Survived 01:30.0 · 2nd"
-        );
+        assert_eq!(words.title(&stats, 1), "Survived 01:30.0 · 2nd");
         stats.seats[1].out_cause = Cause::WithHer;
         assert_eq!(
-            words.title(&stats, 1, true, false),
+            words.title(&stats, 1),
             "Survived 01:30.0 · 2nd — sunk with her"
         );
+        assert_eq!(words.title(&ended(6, 0), 0), "Survived 01:40.0 · 1st");
     });
 }
 
 #[test]
-fn a_watcher_is_told_who_won() {
+fn a_watcher_is_told_who_lasted_longest() {
     say(&Language::english(), |words| {
         assert_eq!(
-            words.title(&ended(4, 2), -1, false, false),
-            "Last one dry: Bot 3"
-        );
-        assert_eq!(
-            words.title(&ended(4, -1), -1, true, false),
+            words.title(&ended(4, -1), -1),
             "Lasted longest: Bot 1 · 01:40.0"
         );
     });

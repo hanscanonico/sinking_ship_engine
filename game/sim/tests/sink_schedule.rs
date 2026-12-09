@@ -971,6 +971,6 @@ fn an_authored_sinking_names_its_phases_and_ends_on_its_last_keyframe() {
     assert!(schedule.placed_at(100).is_none() && schedule.water_fronts().is_none());
     assert_eq!(
         SinkSchedule::new(Arc::new(data::calm()), 1.0, None, None, None, None, None).end_tick(),
-        0
+        Ticks::from_seconds(sims::HELD)
     );
 }

@@ -15,7 +15,7 @@ use crate::data::json_value::JsonValue;
 use crate::data::ship_loaders::ShipLoaders;
 use crate::data::sinking_loaders::SinkingLoaders;
 use crate::index_rules::IndexRules;
-use crate::match_rules::{MatchGoal, MatchRules};
+use crate::match_rules::MatchRules;
 use crate::prop_kinds::PropKinds;
 use crate::replay_rules::ReplayRules;
 
@@ -244,8 +244,6 @@ impl RulesLoaders {
         }
 
         made.fast_clock = reader.read_double("fast_clock")?;
-        made.goal = MatchGoal::from_i32(reader.read_enum("goal", MatchRules::GOAL_COUNT)?)
-            .expect("read_enum holds a value to its enum's count");
         if let Some(bonus_rules) = reader.read_object("bonus_rules")? {
             made.bonus_rules = Some(Arc::new(DataFiles::read(
                 bonus_rules,

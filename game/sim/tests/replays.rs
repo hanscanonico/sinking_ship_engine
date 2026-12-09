@@ -2,6 +2,7 @@
 //! recorded, its ship and its seed, and pruned by that name (R3, #211); the replay clock steps
 //! the timeline as the speed and the frames add up to (R4, #212).
 
+use sim::byte_cursor::{ByteCursor, Variant};
 use sim::input_log::InputLog;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
@@ -256,7 +257,6 @@ fn every_choice_comes_back_including_the_hit() {
     chosen.seats = 3;
     chosen.bot_tier = "normal".into();
     chosen.fast = true;
-    chosen.goal = MatchChoices::SURVIVAL.into();
     chosen.bonuses = false;
     chosen.scenario = "steamer_coast".into();
     chosen.hit = "bow".into();
@@ -269,6 +269,41 @@ fn every_choice_comes_back_including_the_hit() {
     let back = ReplayFile::from_bytes(&file.to_bytes(), "").expect("the bytes read back");
     assert_eq!(back.choices.unwrap().fields(), chosen.fields());
     assert_eq!(back.recorded_at, 1_760_000_000);
+}
+
+/// A file from before the battle royale went names the goal its match was played for (ADR
+/// 0056): it reads, its goal let be, and its other choices come back — whether it plays is its
+/// data hash's to say.
+#[test]
+fn a_file_naming_the_goal_still_reads() {
+    let mut chosen = choices();
+    chosen.ship = "trawler".into();
+    chosen.seats = 3;
+    let file = ReplayFile {
+        choices: Some(chosen.clone()),
+        log: Some(bare_log()),
+        ..ReplayFile::default()
+    };
+    let mut written = ByteCursor::new();
+    written.put_bytes(ReplayFile::MAGIC.as_bytes());
+    written.put_s32(ReplayFile::FORMAT);
+    written.put_s64(file.recorded_at);
+    written.put_string(&file.ship);
+    written.put_s64(file.match_seed);
+    written.put_s32(file.seats);
+    written.put_s32(file.ticks);
+    written.put_s32(file.winner);
+    written.put_s32(0);
+    let mut fields = chosen.fields();
+    fields.insert(5, ("goal".into(), Variant::from("survival")));
+    written.put_s32(fields.len() as i32);
+    for (field, value) in &fields {
+        written.put_string(field);
+        written.put_var(value);
+    }
+    written.put_bytes(&bare_log().to_bytes());
+    let back = ReplayFile::from_bytes(&written.bytes(), "").expect("an old file reads");
+    assert_eq!(back.choices.unwrap().fields(), chosen.fields());
 }
 
 #[test]

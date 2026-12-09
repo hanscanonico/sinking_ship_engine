@@ -153,14 +153,6 @@ impl BotView {
         BotFloors::footing(self.piece(), self.frame())
     }
 
-    /// How many seats are still in the match in the delayed snapshot: the HUD's "Seats left", which every player reads on screen, not a sighting.
-    pub fn seats_left(&self) -> i32 {
-        snap::records(&self.snapshots[0], "seats")
-            .iter()
-            .filter(|entry| !snap::flag(entry, "out"))
-            .count() as i32
-    }
-
     fn piece(&mut self) -> i32 {
         self.settle_own();
         self.own_piece
