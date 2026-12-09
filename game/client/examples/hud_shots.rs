@@ -8,30 +8,14 @@
 //!
 //! `cargo run --release -p last_one_dry --example hud_shots [-- out_dir [ship]]`
 
-#[path = "../src/hud.rs"]
-#[allow(dead_code)]
-mod hud;
-#[path = "../src/menus.rs"]
-#[allow(dead_code)]
-mod menus;
-#[path = "../src/results.rs"]
-#[allow(dead_code)]
-mod results;
-#[path = "../../../shoal/shoal_ui/examples/hud/soft.rs"]
-mod soft;
-#[path = "../src/ui_look.rs"]
-#[allow(dead_code)]
-mod ui_look;
-#[path = "../src/veil.rs"]
-#[allow(dead_code)]
-mod veil;
-
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 use drawing::dusk::TimeOfDay;
+use last_one_dry::ui_look::{self, UiLook};
+use last_one_dry::{hud, menus, results};
 use shell::game_settings::GameSettings;
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::main_menu::{MainMenu, MenuInput};
@@ -41,13 +25,12 @@ use shell::pause_menu;
 use shell::session::{SessionPoints, SessionTally};
 use shell::settings_menu::SettingsMenu;
 use shell::{KeyWords, Language, Seats, Words};
-use shoal_ui::{Color, Input, UiContext, Vec2};
+use shoal_ui::{soft, Color, Input, UiContext, Vec2};
 use sim::match_args::RunMatch;
 use sim::match_choices::MatchChoices;
 use sim::match_rules::MatchRules;
 use sim::match_stats::MatchStats;
 use sim::snapshot_field::field;
-use ui_look::UiLook;
 
 const BACKGROUND: Color = Color::rgb(22, 36, 56);
 const SIZES: [[u32; 2]; 2] = [[1600, 900], [1280, 720]];

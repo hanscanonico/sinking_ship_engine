@@ -29,6 +29,7 @@ pub mod font;
 pub mod geom;
 pub mod glyphs;
 mod gpu;
+pub mod soft;
 pub mod text;
 mod ui;
 pub mod widgets;

@@ -10,10 +10,8 @@
 //!
 //! `cargo run --release -p last_one_dry --example ice_shots -- [out_dir [width height]] [fast] [only=terms,berg] [ev=14.5]`
 
-#[path = "../src/sinking/ice_look.rs"]
-mod ice_look;
-
 use glam::{Mat4, Vec3};
+use last_one_dry::sinking::ice_look;
 use shoal_render::*;
 
 /// A part of the file's corners and normals, three a face, in its own frame.
