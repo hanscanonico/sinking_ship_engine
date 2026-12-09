@@ -524,8 +524,9 @@ impl BotBrain {
         }
 
         // Out of a crate's way, then off the edges: edge-keeping has the last word — wading
-        // out, off the water only in a lapse.
-        if !steer.heedless {
+        // out, off the water only in a lapse. Standing still, it dodges none: a crate the slope
+        // pins against it is coming for good, and dodging it held it there (ADR 0059).
+        if !steer.heedless && self.stuck < 2 {
             self.out_of_cargo(&mut steer, &seen, now_pos, &pose);
         }
 
