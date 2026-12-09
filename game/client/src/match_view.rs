@@ -1,0 +1,208 @@
+//! The match as the window sees it: the match being made and the one ticking on its own thread
+//! (ADR 0007), the two ticks a frame draws between, whose eyes it is seen through or whether
+//! the eye flies free, and the local seat's wish written from the keys and the mouse.
+
+use crate::applied;
+use crate::bindings::{self, KeyBindings, KeyInput};
+use crate::dressing::{waterline, Placed};
+use crate::match_loop::{self, MatchLoop, Shown, Ticking};
+use crate::{sinking, view};
+use glam::{Mat4, Vec3};
+use shoal_app::{Input, KeyCode};
+use shoal_jobs::Task;
+use shoal_render::Camera;
+use sim::ship_layout::ShipLayout;
+use std::sync::Arc;
+
+pub struct MatchView {
+    pub making: Option<Task<MatchLoop>>,
+    /// Where the match being made is recorded to, handed to it once made.
+    pub recording: Option<Box<match_loop::Recording>>,
+    /// The match on its own thread (ADR 0007), once made.
+    pub ticking: Option<Ticking>,
+    /// What this frame draws of it.
+    pub game: Option<Shown>,
+    /// The tick her lamps were last lit for.
+    pub lit: i32,
+    /// How long each of the match's ticks took to step, in milliseconds.
+    pub steps: Arc<std::sync::Mutex<Vec<f32>>>,
+    /// Flying a free camera rather than looking from the seat's eyes.
+    pub free: bool,
+    /// Where last frame was seen from: whether a match was shown, and whose eyes (none flying
+    /// free). A change is a cut, which starts the renderer's history afresh (ADR 0037).
+    pub seen_from: Option<(bool, Option<usize>)>,
+    pub alpha: f64,
+    /// The frame the first match was made on, for the frame times at exit (0: none yet).
+    pub made_on: Arc<std::sync::atomic::AtomicU64>,
+    /// The replay stepped at once to this tick, in this seat's eyes (`--at MM:SS[.s]`,
+    /// `--seat N`), and whether it stands still there (paused where `--at` is given).
+    pub replay_at: Option<(i32, i32, bool)>,
+    /// Times the sim's own pace the match is stepped at (`--speed`).
+    pub speed: f64,
+}
+
+impl MatchView {
+    pub fn new(replay_at: Option<(i32, i32, bool)>, speed: f64) -> Self {
+        MatchView {
+            making: None,
+            recording: None,
+            ticking: None,
+            game: None,
+            lit: -1,
+            steps: Arc::default(),
+            free: true,
+            seen_from: None,
+            alpha: 0.0,
+            made_on: Arc::default(),
+            replay_at,
+            speed,
+        }
+    }
+
+    /// Her body's matrix this frame: as her pose lies between ticks, or her waterline on the
+    /// sea's face before her match is made.
+    pub fn ship_matrix(&self, layout: &ShipLayout) -> Mat4 {
+        match &self.game {
+            Some(game) => {
+                let (at, turn) = view::place(&game.then, &game.now, 0, self.alpha);
+                view::matrix(at, turn)
+            }
+            None => Mat4::from_translation(Vec3::new(0.0, -waterline(layout), 0.0)),
+        }
+    }
+
+    /// Where her drawing stands this frame, her sinking as `sinking` draws it.
+    pub fn placed<'a>(
+        &'a self,
+        layout: &ShipLayout,
+        sinking: Option<&'a sinking::SinkingView>,
+    ) -> Placed<'a> {
+        Placed {
+            ship: self.ship_matrix(layout),
+            sinking,
+            game: self.game.as_ref(),
+            alpha: self.alpha,
+        }
+    }
+
+    /// The local seat's wish from the keys as bound and the mouse (LocalInputSource): read
+    /// every frame, taken by the seat's source at the next tick.
+    pub fn wish(&self, input: &Input, look: applied::Look, keys: &KeyBindings) {
+        let Some(game) = &self.game else { return };
+        let mut wish = game.wish();
+        if input.grabbed && !self.free {
+            (wish.yaw, wish.pitch) = look.turned(wish.yaw, wish.pitch, input.mouse_delta);
+        }
+        let asked = if self.free {
+            bindings::Asked::default()
+        } else {
+            keys.wish(&|k| match k {
+                KeyInput::Key(code) => input.key(code),
+                KeyInput::Mouse(button) => input.grabbed && input.mouse(button),
+            })
+        };
+        wish.stick = sim::Vec2::new(asked.stick.0, asked.stick.1);
+        wish.buttons = asked.buttons;
+    }
+
+    /// The seat whose eyes the view is in this frame: the local seat's while it is dry, then
+    /// the one the match's `SpectateOrder` picked; none while the eye flies free.
+    pub fn eyes(&self) -> Option<usize> {
+        let game = self.game.as_ref()?;
+        let seat = usize::try_from(game.now.eyes).ok()?;
+        (!self.free && seat < game.now.seats.len()).then_some(seat)
+    }
+
+    /// Whether Tab may free the eye (or bring it back) this frame (`view::may_fly_free`).
+    pub fn may_fly_free(&self) -> bool {
+        let Some(game) = &self.game else { return true };
+        let local = usize::try_from(game.local_seat)
+            .ok()
+            .and_then(|seat| game.now.seats.get(seat))
+            .map(|me| me.body);
+        view::may_fly_free(self.free, local)
+    }
+
+    /// The eye, behind the eyes of the seat looked through unless it flies free: the local
+    /// seat's look as the mouse has it, another seat's the way it faces.
+    pub fn follow(&self) -> Option<Camera> {
+        let seat = self.eyes()?;
+        let game = self.game.as_ref()?;
+        let (yaw, pitch) = if seat as i32 == game.local_seat {
+            let wish = *game.wish();
+            (wish.yaw, wish.pitch)
+        } else {
+            let (from, to) = (game.then.seats[seat].facing, game.now.seats[seat].facing);
+            let turn = (to - from + std::f64::consts::PI).rem_euclid(std::f64::consts::TAU)
+                - std::f64::consts::PI;
+            (from + turn * self.alpha, -0.1)
+        };
+        Some(view::eye(
+            &game.then, &game.now, seat, yaw, pitch, self.alpha,
+        ))
+    }
+
+    /// Once the local seat is out (or for a watcher): Q / E step through the dry seats' eyes,
+    /// C lets the eye fly free or brings it back (MatchView's spectating keys).
+    pub fn spectate(&mut self, input: &Input, keys: &KeyBindings) {
+        let Some(game) = &self.game else { return };
+        let me = usize::try_from(game.local_seat)
+            .ok()
+            .and_then(|seat| game.now.seats.get(seat));
+        if me.is_some_and(|me| me.body != sim::player_state::PlayerBody::Out) {
+            return;
+        }
+        let pressed = |action: &str| {
+            keys.keys_of(action).into_iter().any(|k| match k {
+                KeyInput::Key(code) => input.pressed(code),
+                KeyInput::Mouse(_) => false,
+            })
+        };
+        let step = i32::from(pressed("spectate_next")) - i32::from(pressed("spectate_previous"));
+        let free = pressed("spectate_free");
+        if step != 0 {
+            game.wish().cycle += step;
+            self.free = false;
+        }
+        if free {
+            self.free = !self.free;
+        }
+    }
+
+    /// The match dropped: the one being made, and the one ticking.
+    pub fn stop(&mut self) {
+        self.making = None;
+        self.recording = None;
+        self.ticking = None;
+        self.game = None;
+        self.lit = -1;
+    }
+}
+
+/// The free eye flown by the mouse and the keys (WASD, E up, Q down, Shift faster).
+pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) {
+    if input.grabbed {
+        (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, input.mouse_delta);
+    }
+    let speed = if input.key(KeyCode::ShiftLeft) {
+        40.0
+    } else {
+        8.0
+    } * dt as f32;
+    let f = camera.forward();
+    let right = f.cross(Vec3::Y).normalize();
+    let mut mv = Vec3::ZERO;
+    for (key, way) in [
+        (KeyCode::KeyW, f),
+        (KeyCode::KeyS, -f),
+        (KeyCode::KeyD, right),
+        (KeyCode::KeyA, -right),
+        (KeyCode::KeyE, Vec3::Y),
+        (KeyCode::KeyQ, -Vec3::Y),
+    ] {
+        if input.key(key) {
+            mv += way;
+        }
+    }
+    camera.position += mv * speed;
+}
