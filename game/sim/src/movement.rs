@@ -11,7 +11,7 @@ use crate::faces::Faces;
 use crate::faces::Up;
 use crate::falls::Falls;
 use crate::falls::Hit;
-use crate::hazards::Hazards;
+use crate::hazards::{Blow, Hazards};
 use crate::index_rules::IndexRules;
 use crate::input_frame::InputFrame;
 use crate::match_state::MatchState;
@@ -33,6 +33,15 @@ use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
+
+/// The bodies one step of a move moves, by seat index into the match's, and where each (by
+/// seat) had its feet and stood in the deck plane before the tick's move.
+#[derive(Clone, Copy)]
+struct Moving<'a> {
+    live: &'a [usize],
+    feet_before: &'a [f64],
+    came_from: &'a [Vec2],
+}
 
 /// How bodies move, one tick's steps as MatchSim calls them: walking, friction and gravity,
 /// the move met by blockers, railings and other bodies, what each stands on, and swimming.
@@ -538,21 +547,19 @@ impl Movement {
             }
 
             for contact_pass in 0..Self::CONTACT_PASSES {
-                let mut held = self.blockers(
-                    state,
-                    &live,
-                    &feet_before,
-                    pose_now,
-                    tick,
-                    &mut clear_of_blockers,
-                );
+                let moving = Moving {
+                    live: &live,
+                    feet_before: &feet_before,
+                    came_from: &came_from,
+                };
+                let mut held =
+                    self.blockers(state, &moving, pose_now, tick, &mut clear_of_blockers);
                 held = self.railings(
                     state,
-                    &live,
+                    &moving,
                     pose_now,
                     tick,
                     events,
-                    &came_from,
                     &mut clear_of_railings,
                 ) || held;
                 if contact_pass == Self::CONTACT_PASSES - 1 {
@@ -688,12 +695,14 @@ impl Movement {
     fn blockers(
         &self,
         state: &mut MatchState,
-        live: &[usize],
-        feet_before: &[f64],
+        moving: &Moving<'_>,
         pose_now: &Arc<ShipPose>,
         tick: i32,
         clear: &mut [Option<Vec3>],
     ) -> bool {
+        let Moving {
+            live, feet_before, ..
+        } = *moving;
         let mut moved = false;
         for &seat in live {
             if Self::still_at(clear, &state.seats[seat]) {
@@ -763,17 +772,18 @@ impl Movement {
     /// A railing stops a grounded body crossing it slower than `vault_speed` and tips one at or over
     /// it into the air, damaging the span; it holds a body on the side it came from. A vaulter is
     /// never pulled back. True when it moved anyone.
-    #[allow(clippy::too_many_arguments)]
     fn railings(
         &self,
         state: &mut MatchState,
-        live: &[usize],
+        moving: &Moving<'_>,
         pose_now: &Arc<ShipPose>,
         tick: i32,
         events: &mut Vec<SimEvent>,
-        came_from: &[Vec2],
         clear: &mut [Option<Vec3>],
     ) -> bool {
+        let Moving {
+            live, came_from, ..
+        } = *moving;
         let mut moved = false;
         for &seat in live {
             if Self::still_at(clear, &state.seats[seat]) {
@@ -812,16 +822,13 @@ impl Movement {
                             .expect("a match's Movement has hazards")
                             .borrow_mut();
                         let rail = hazards.rail(contact.railing);
-                        hazards.damage(
-                            state,
-                            rail,
-                            self.rules.vault_damage,
-                            pose_now,
-                            tick,
-                            events,
+                        let blow = Blow {
+                            railing: rail,
+                            amount: self.rules.vault_damage,
                             by,
-                            -1,
-                        );
+                            by_crate: -1,
+                        };
+                        hazards.damage(state, blow, pose_now, tick, events);
                     }
                     // In the air it meets other railings than on its feet: where it stood clear
                     // before is no answer for it now.

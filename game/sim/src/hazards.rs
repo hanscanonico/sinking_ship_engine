@@ -34,6 +34,25 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
+/// What Step's stirring left for StepCrates: whether she rolled off her decks, the crates come
+/// loose and unhung, and those that step (filled in place).
+struct Stirred<'a> {
+    rolled: bool,
+    loose: &'a [i32],
+    unhung: &'a [i32],
+    crates: &'a mut Vec<i32>,
+}
+
+/// A blow to a railing's span (Damage): so much off it, by a seat's vault or a crate (C#'s
+/// defaults: -1 for neither).
+#[derive(Clone, Copy, Debug)]
+pub struct Blow {
+    pub railing: i32,
+    pub amount: f64,
+    pub by: i32,
+    pub by_crate: i32,
+}
+
 /// How a tick takes a crate: none of its loose ones aboard, or at rest, or stepped.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Turn {
@@ -231,17 +250,13 @@ impl Hazards {
         loose.clear();
         unhung.clear();
         self.stirring_into(state, pose, rolled, &mut loose, &mut unhung, &mut crates);
-        self.step_crates(
-            state,
-            pose,
-            &here,
-            tick,
-            events,
+        let stirred = Stirred {
             rolled,
-            &loose,
-            &unhung,
-            &mut crates,
-        );
+            loose: &loose,
+            unhung: &unhung,
+            crates: &mut crates,
+        };
+        self.step_crates(state, pose, &here, tick, events, stirred);
         self.loose = loose;
         self.unhung = unhung;
         self.stepped = crates;
@@ -255,11 +270,14 @@ impl Hazards {
         here: &Arc<ShipPose>,
         tick: i32,
         events: &mut Vec<SimEvent>,
-        rolled: bool,
-        loose: &[i32],
-        unhung: &[i32],
-        crates: &mut Vec<i32>,
+        stirred: Stirred<'_>,
     ) {
+        let Stirred {
+            rolled,
+            loose,
+            unhung,
+            crates,
+        } = stirred;
         self.lose(state, unhung, tick, events);
         if loose.is_empty() {
             return;
@@ -734,19 +752,21 @@ impl Hazards {
         crate_.shoved_at = tick;
     }
 
-    /// Takes an amount off a span — by a seat's vault, or a crate — and breaks it when nothing is left: it is gone from Surfaces at once, under a pose. True when the span is broken.
-    /// C# defaults: by = -1, byCrate = -1.
+    /// Takes a blow's amount off its span and breaks it when nothing is left: it is gone from Surfaces at once, under a pose. True when the span is broken.
     pub fn damage(
         &mut self,
         state: &mut MatchState,
-        railing: i32,
-        amount: f64,
+        blow: Blow,
         pose: &Arc<ShipPose>,
         tick: i32,
         events: &mut Vec<SimEvent>,
-        by: i32,
-        by_crate: i32,
     ) -> bool {
+        let Blow {
+            railing,
+            amount,
+            by,
+            by_crate,
+        } = blow;
         let span = railing as usize;
         if state.railing_hp[span] <= 0.0 {
             return true;
@@ -1096,7 +1116,13 @@ impl Hazards {
             {
                 let span = self.rail(contact.railing);
                 let damage = self.rules.crate_damage;
-                if self.damage(state, span, damage, pose, tick, events, -1, prop) {
+                let blow = Blow {
+                    railing: span,
+                    amount: damage,
+                    by: -1,
+                    by_crate: prop,
+                };
+                if self.damage(state, blow, pose, tick, events) {
                     continue;
                 }
             }
