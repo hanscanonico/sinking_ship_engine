@@ -3,8 +3,7 @@
 //! on by the milestone that builds it. The numbers live in Data/physics/sea.json. SinkStepper
 //! reads them (D13).
 //!
-//! Ported from the C# `Sinking/SeaPhysics.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/SeaPhysics.cs`.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;

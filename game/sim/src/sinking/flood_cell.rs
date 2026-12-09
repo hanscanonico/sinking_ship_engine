@@ -2,8 +2,7 @@
 //! an enclosed room above, or a void nobody walks in. Each room lies in exactly one cell.
 //! Ship-local metres (D6).
 //!
-//! Ported from the C# `Sinking/FloodCell.cs`; bodies are `todo!()` until its work package
-//! (docs/port-plan.md) fills them.
+//! Ported from the C# `Sinking/FloodCell.cs`.
 
 use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_opening::ShipOpening;

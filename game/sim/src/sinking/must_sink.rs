@@ -238,6 +238,7 @@ impl Choosing {
     }
 
     /// The rule's next bake, to be run to its end and handed back (Baked): the next hit it bakes were every bake before it to leave her afloat. Null once it has chosen, once a bake handed back is one it takes — it never takes one after that —, or once its last bake is made.
+    #[allow(clippy::should_implement_trait)] // C#'s Choosing.Next: one bake handed out, no iterator
     pub fn next(&mut self) -> Option<Bake> {
         self.next_at().map(|at| self.bakes[at].clone())
     }
@@ -593,6 +594,7 @@ impl Bake {
     }
 
     /// Lets its states go: the rule needs nothing more of a bake that left her afloat.
+    #[allow(clippy::should_implement_trait)] // C#'s Bake.Drop: its states let go, the bake kept
     pub fn drop(&mut self) {
         self.bake = None;
     }
