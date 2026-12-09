@@ -66,7 +66,7 @@ pub struct Play {
     pub time_argued: Option<drawing::dusk::TimeOfDay>,
     pub overlay: Option<overlay::Overlay>,
     /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
-    pub audio: Option<audio::MatchAudio>,
+    pub audio: Option<audio::Audio>,
     /// The sun's height this frame, degrees.
     pub sun: f32,
     /// The sun of the settings' time of day (or `--sun`), nudged with `[` and `]`.
@@ -299,7 +299,7 @@ impl Play {
                 );
             }
             if let Some(audio) = &self.audio {
-                game.hearing = Some(audio.hearing());
+                game.hearing = audio.hearing();
             }
             // The HUD and the feed in the menu's language, with the player's keys.
             if let Some(flow) = &self.flow {
@@ -416,11 +416,9 @@ impl Play {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
                     self.her.free_spare(ctx.renderer);
-                    let mut audio = audio::MatchAudio::new(&config, local_seat.max(0));
-                    if let Some(flow) = &self.flow {
-                        audio.set_volumes(flow.settings());
+                    if let Some(audio) = &mut self.audio {
+                        audio.begin_match(&config, local_seat.max(0));
                     }
-                    self.audio = Some(audio);
                     self.view.recording = recording;
                     self.view.making = Some(MatchLoop::begin_played(
                         config,
@@ -434,17 +432,17 @@ impl Play {
                     self.config = Arc::clone(&config);
                     self.dress(ctx.renderer);
                     self.her.free_spare(ctx.renderer);
-                    let mut audio = audio::MatchAudio::new(&config, 0);
-                    if let Some(flow) = &self.flow {
-                        audio.set_volumes(flow.settings());
+                    if let Some(audio) = &mut self.audio {
+                        audio.begin_match(&config, 0);
                     }
-                    self.audio = Some(audio);
                     self.view.recording = None;
                     self.view.making = Some(MatchLoop::begin_replay(config, replay));
                 }
                 Effect::StopMatch => {
                     self.view.stop();
-                    self.audio = None;
+                    if let Some(audio) = &mut self.audio {
+                        audio.end_match();
+                    }
                     self.her.fresh_sinking(ctx.renderer, &self.config);
                 }
                 Effect::PauseMatch(paused) => {
@@ -557,6 +555,8 @@ impl Game for Play {
             flow.menu_ship()
         };
         self.flow = Some(flow);
+        // One output for the game, its kit decoding while the menu shows.
+        self.audio = Some(audio::Audio::new());
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         // The window as the settings have it (borderless full screen unless told), but a scripted
         // run's.
@@ -618,17 +618,23 @@ impl Game for Play {
         let mut items = self.scene(Some(&pool));
         let drawn_at = clock.elapsed();
         let eyes = self.view.eyes();
-        if let (Some(audio), Some(game)) = (&mut self.audio, &self.view.game) {
-            audio.set_listener_seat(eyes);
+        if let Some(audio) = &mut self.audio {
             let alpha = self.view.alpha;
+            let piece = self.view.game.as_ref().map(|game| {
+                move |piece| {
+                    let (at, turn) = crate::view::place(&game.then, &game.now, piece, alpha);
+                    crate::view::matrix(at, turn)
+                }
+            });
+            if let Some(heard) = &audio.game {
+                heard.set_listener_seat(eyes);
+            }
+            let piece = piece.as_ref().map(|p| p as &dyn Fn(i32) -> glam::Mat4);
             audio.on_frame(
                 dt as f32,
                 self.camera.position,
                 self.camera.forward(),
-                &|piece| {
-                    let (at, turn) = crate::view::place(&game.then, &game.now, piece, alpha);
-                    crate::view::matrix(at, turn)
-                },
+                piece,
             );
         }
         let heard_at = clock.elapsed();
@@ -731,6 +737,11 @@ impl Game for Play {
         }
         items.clear();
         self.drawn = items;
+        if let (Some(audio), Some(overlay)) = (&mut self.audio, &self.overlay) {
+            for &sound in &overlay.sounds {
+                audio.ui(sound);
+            }
+        }
         for press in presses {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
             self.perform(ctx, effects);

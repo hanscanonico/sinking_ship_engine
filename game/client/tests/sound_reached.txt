@@ -12,4 +12,3 @@ kit::CueKind::is_sting — tooling: the tests' check of the kit's stings
 kit::SoundKit::all_names — tooling: the tests' check that every sound the kit names is on disk
 mix::reverb_wet — missing feature: the room reverb; shoal_audio has none yet
 music::Music::current — tooling: the tune playing, as the tests read it
-ui::play — missing feature: the menus' sounds (Unity's UiSounds); the client's menus are silent, a later package

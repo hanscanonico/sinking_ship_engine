@@ -103,6 +103,11 @@ impl UiContext {
         self.mem.focused
     }
 
+    /// The focusable widget the pointer was over in the frame last built, if any.
+    pub fn hovered(&self) -> Option<crate::widgets::Id> {
+        self.mem.hovered
+    }
+
     /// Give keyboard focus to a widget (e.g. the first button when a menu opens).
     pub fn set_focus(&mut self, id: Option<crate::widgets::Id>) {
         self.mem.focused = id;
