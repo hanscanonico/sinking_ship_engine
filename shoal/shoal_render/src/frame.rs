@@ -504,7 +504,9 @@ impl Renderer {
         (cmds, stats)
     }
 
-    /// Draw a frame to the window. Returns `None` when the surface was lost (it is reconfigured).
+    /// Draw a frame to the window. Returns `None` for a frame not drawn: the window hidden, its
+    /// surface out of date (reconfigured) or lost ([`Renderer::surface_lost`]), or the device
+    /// failed ([`Renderer::device_failure`]).
     pub fn render(
         &mut self,
         items: &[DrawItem],
@@ -527,16 +529,25 @@ impl Renderer {
             .surface
             .as_ref()
             .expect("render() needs a window; use capture()");
+        if self.surface_lost || self.device_failure().is_some() {
+            return None;
+        }
         let acquiring = std::time::Instant::now();
         let acquired = surface.get_current_texture();
         self.acquired_in = acquiring.elapsed();
-        let frame = match acquired {
-            wgpu::CurrentSurfaceTexture::Success(f)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
-            _ => {
-                if let Some(c) = &self.surface_config {
-                    surface.configure(&self.ctx.device, c);
-                }
+        let (frame, suboptimal) = match acquired {
+            wgpu::CurrentSurfaceTexture::Success(f) => (f, false),
+            wgpu::CurrentSurfaceTexture::Suboptimal(f) => (f, true),
+            wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
+                return None;
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Validation => {
+                self.reconfigure_surface();
+                return None;
+            }
+            wgpu::CurrentSurfaceTexture::Lost => {
+                log::warn!("the window's surface was lost");
+                self.surface_lost = true;
                 return None;
             }
         };
@@ -559,7 +570,17 @@ impl Renderer {
         self.ctx.queue.present(frame);
         self.presented_in = presenting.elapsed();
         self.submitted_in = self.queued_in + self.presented_in;
+        if suboptimal {
+            self.reconfigure_surface();
+        }
         Some(stats)
+    }
+
+    /// The surface configured again as it was (it no longer matches the window).
+    fn reconfigure_surface(&self) {
+        if let (Some(surface), Some(config)) = (&self.ctx.surface, &self.surface_config) {
+            surface.configure(&self.ctx.device, config);
+        }
     }
 }
 

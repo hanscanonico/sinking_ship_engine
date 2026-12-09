@@ -24,7 +24,7 @@ fn main() {
     let places = arg(4, 40);
     let (width, height) = (arg(5, 960) as u32, arg(6, 540) as u32);
     let shots = arg(7, 3);
-    let mut r = Renderer::new(GpuContext::new(None), width, height);
+    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), width, height);
     println!(
         "{} ({}), multi-draws {}",
         r.ctx.info.name,

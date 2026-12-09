@@ -670,3 +670,43 @@ impl Drop for TickLoad {
         }
     }
 }
+
+/// A resize remakes every target and the bind groups over them: frames after it record at the
+/// new size against every layout; a size of zero (a minimised window) is ignored.
+#[test]
+fn a_resized_renderer_records_at_its_new_size() {
+    let mut r = Renderer::new(noop_context(), 320, 180);
+    r.ocean = Some(OceanSettings::default());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let cam = Camera::default();
+    for (size, kept) in [
+        ((640, 360), (640, 360)),
+        ((0, 200), (640, 360)),
+        ((97, 61), (97, 61)),
+    ] {
+        r.resize(size.0, size.1);
+        assert_eq!(r.size(), kept);
+        let (w, h, px, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), kept);
+        assert_eq!(px.len(), (w * h * 4) as usize);
+    }
+}
+
+/// A device lost is kept as the renderer's failure, to end the run cleanly, not met later as a
+/// panic.
+#[test]
+fn a_lost_device_is_a_failure_not_a_panic() {
+    let r = Renderer::new(noop_context(), 64, 64);
+    assert_eq!(r.device_failure(), None);
+    r.ctx.device.destroy();
+    let _ = r.ctx.device.poll(wgpu::PollType::wait_indefinitely());
+    let why = r.device_failure().expect("the loss kept");
+    assert!(why.contains("lost"), "{why}");
+}

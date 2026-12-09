@@ -54,7 +54,7 @@ pub use antialias::Antialias;
 pub use atmosphere::Atmosphere;
 pub use camera::Camera;
 pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
-pub use gpu::{GpuContext, GpuInfo};
+pub use gpu::{GpuContext, GpuError, GpuInfo};
 pub use lighting::Lighting;
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use livery::{
@@ -359,6 +359,10 @@ pub struct Renderer {
     /// `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
+    /// The device's loss or fatal error, once it has had one (`gpu::watch`).
+    failure: gpu::Failure,
+    /// The last acquire found the surface lost: it wants making again ([`Renderer::set_surface`]).
+    surface_lost: bool,
     output_format: wgpu::TextureFormat,
     /// What `SHOAL_PROFILE` asks for, read once.
     profile: timing::Profile,
@@ -471,6 +475,7 @@ impl Renderer {
         let height = height.max(1);
         let device = &ctx.device;
         let (surface_config, output_format) = configure_surface(&ctx, width, height);
+        let failure = gpu::watch(device);
         let layouts = pipelines::Layouts::new(device);
         let pipelines = pipelines::Pipelines::new(device, &layouts);
 
@@ -591,6 +596,8 @@ impl Renderer {
             prepare_marks: Vec::new(),
             record_jobs: record_jobs_from_env(),
             surface_config,
+            failure,
+            surface_lost: false,
             output_format,
             profile,
             timer,
@@ -754,6 +761,30 @@ impl Renderer {
         self.surface_config
             .as_ref()
             .is_none_or(|c| c.present_mode == wgpu::PresentMode::AutoVsync)
+    }
+
+    /// Why the GPU can no longer draw (its device lost, or out of memory), once it cannot: the
+    /// frames after draw nothing.
+    pub fn device_failure(&self) -> Option<String> {
+        self.failure
+            .lock()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+    }
+
+    /// Whether the window's surface was lost at the last frame: frames draw nothing until a new
+    /// one is made on the window and given to [`Renderer::set_surface`].
+    pub fn surface_lost(&self) -> bool {
+        self.surface_lost
+    }
+
+    /// Draw to `surface` from now on, configured as the lost one was.
+    pub fn set_surface(&mut self, surface: wgpu::Surface<'static>) {
+        if let Some(config) = &self.surface_config {
+            surface.configure(&self.ctx.device, config);
+        }
+        self.ctx.surface = Some(surface);
+        self.surface_lost = false;
     }
 
     pub fn resize(&mut self, width: u32, height: u32) {

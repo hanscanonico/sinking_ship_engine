@@ -1617,7 +1617,11 @@ fn main() {
         speed: arg("--speed").and_then(|n| n.parse().ok()).unwrap_or(1.0),
     };
     if let Some(path) = arg("--shot") {
-        let mut r = Renderer::new(GpuContext::new(None), 1600, 900);
+        let ctx = GpuContext::new(None).unwrap_or_else(|e| {
+            eprintln!("--shot: {e}");
+            std::process::exit(1)
+        });
+        let mut r = Renderer::new(ctx, 1600, 900);
         r.ocean = Some(OceanSettings::default());
         play.dress(&mut r);
         if let Some(ticks) = arg("--ticks").and_then(|n| n.parse::<i32>().ok()) {
@@ -1770,7 +1774,11 @@ fn main() {
             ..Default::default()
         },
         play,
-    );
+    )
+    .unwrap_or_else(|e| {
+        eprintln!("last_one_dry: {e}");
+        std::process::exit(1)
+    });
     let (med, p99, max) = times.summary();
     println!("frames: median {med:.2} ms, p99 {p99:.2} ms, max {max:.2} ms");
     // The match's frames alone: from a second after it was made, its load and first frames

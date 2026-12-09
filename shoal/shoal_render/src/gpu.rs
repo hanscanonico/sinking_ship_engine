@@ -1,5 +1,7 @@
 //! The GPU connection: instance, adapter, device and (when windowed) the surface.
 
+use std::sync::{Arc, Mutex};
+
 /// Sampled textures a shader stage may bind. A lit fragment's layout holds 16 (its material's,
 /// the shadows, the probe, the screen's indirect light, ADR 0036, the air's tables and volumes,
 /// ADR 0035, and the shadows' blue noise, ADR 0037), the transparent pass's 18 with the scene's
@@ -32,6 +34,34 @@ pub fn wanted_features(offered: wgpu::Features) -> wgpu::Features {
 pub struct GpuInfo {
     pub name: String,
     pub backend: String,
+}
+
+/// Why the GPU could not be opened.
+#[derive(Debug)]
+pub enum GpuError {
+    Surface(wgpu::CreateSurfaceError),
+    Adapter(wgpu::RequestAdapterError),
+    Device(wgpu::RequestDeviceError),
+}
+
+impl std::fmt::Display for GpuError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            GpuError::Surface(e) => write!(f, "no surface could be made on the window: {e}"),
+            GpuError::Adapter(e) => write!(f, "no GPU adapter could draw to it: {e}"),
+            GpuError::Device(e) => write!(f, "the GPU's device could not be opened: {e}"),
+        }
+    }
+}
+
+impl std::error::Error for GpuError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            GpuError::Surface(e) => Some(e),
+            GpuError::Adapter(e) => Some(e),
+            GpuError::Device(e) => Some(e),
+        }
+    }
 }
 
 pub struct GpuContext {
@@ -67,7 +97,7 @@ fn dx12_compiler() -> wgpu::Dx12Compiler {
 
 impl GpuContext {
     /// Open the discrete GPU. With a `target`, also make a surface on it.
-    pub fn new(target: Option<wgpu::SurfaceTarget<'static>>) -> Self {
+    pub fn new(target: Option<wgpu::SurfaceTarget<'static>>) -> Result<Self, GpuError> {
         // DX12 on Windows (ADR 0001); WGPU_BACKEND=vulkan and the like override it.
         let mut desc = wgpu::InstanceDescriptor::new_without_display_handle();
         if cfg!(windows) {
@@ -81,7 +111,10 @@ impl GpuContext {
             _ => "DXC",
         };
         let instance = wgpu::Instance::new(desc);
-        let surface = target.map(|t| instance.create_surface(t).expect("surface"));
+        let surface = target
+            .map(|t| instance.create_surface(t))
+            .transpose()
+            .map_err(GpuError::Surface)?;
         let adapter = pollster::block_on(instance.request_adapter(&wgpu::RequestAdapterOptions {
             // Optimus laptops: ask for the discrete GPU, never the integrated one.
             power_preference: wgpu::PowerPreference::HighPerformance,
@@ -92,7 +125,7 @@ impl GpuContext {
                 std::env::var_os("SHOAL_FALLBACK_ADAPTER").is_some_and(|v| v != "0"),
             ..Default::default()
         }))
-        .expect("no GPU adapter");
+        .map_err(GpuError::Adapter)?;
         let ai = adapter.get_info();
         let info = GpuInfo {
             name: ai.name.clone(),
@@ -112,15 +145,15 @@ impl GpuContext {
             required_limits: required_limits(&adapter.limits()),
             ..Default::default()
         }))
-        .expect("device");
-        Self {
+        .map_err(GpuError::Device)?;
+        Ok(Self {
             instance,
             adapter,
             device,
             queue,
             surface,
             info,
-        }
+        })
     }
 
     /// The surface's preferred sRGB format (the tonemapper writes linear values).
@@ -133,4 +166,44 @@ impl GpuContext {
             .find(|f| f.remove_srgb_suffix() != *f)
             .or_else(|| caps.formats.first().copied())
     }
+}
+
+/// What has gone wrong with a device for good, once it has: its loss, or an error of the GPU's
+/// own (out of memory, internal). Shared with the device's callbacks.
+pub(crate) type Failure = Arc<Mutex<Option<String>>>;
+
+/// Watches `device`: its loss and its uncaptured errors are logged, and the first that leaves it
+/// unusable is kept in the returned failure. A validation error is a bug in the renderer and
+/// panics, as wgpu's own handler does, unless the device has already failed (then it follows).
+pub(crate) fn watch(device: &wgpu::Device) -> Failure {
+    let failure: Failure = Arc::default();
+    let lost = Arc::clone(&failure);
+    device.set_device_lost_callback(move |reason, message| {
+        let why = format!("the GPU's device was lost ({reason:?}): {message}");
+        if reason == wgpu::DeviceLostReason::Destroyed {
+            log::info!("{why}");
+        } else {
+            log::error!("{why}");
+        }
+        fail(&lost, why);
+    });
+    let errors = Arc::clone(&failure);
+    device.on_uncaptured_error(Arc::new(move |error: wgpu::Error| {
+        let failed = errors.lock().unwrap_or_else(|p| p.into_inner()).is_some();
+        if matches!(error, wgpu::Error::Validation { .. }) && !failed {
+            log::error!("wgpu validation error: {error}");
+            panic!("wgpu error: {error}");
+        }
+        log::error!("GPU error: {error}");
+        fail(&errors, format!("the GPU failed: {error}"));
+    }));
+    failure
+}
+
+/// Keeps the first failure.
+fn fail(failure: &Failure, why: String) {
+    failure
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .get_or_insert(why);
 }
