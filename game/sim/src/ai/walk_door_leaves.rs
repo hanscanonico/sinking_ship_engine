@@ -1,10 +1,6 @@
-//! Which of a WalkGraph's portals each watertight door's leaf can stand across, so that a door
-//! sliding forgets only those portals' shut answers (WalkGraph.Shut) rather than every portal's
-//! (#636). Per door a superset, judged from the same line and heights Surfaces.Blocked hands
-//! DoorLeaves.Crossed: a line no shut of the door from 0 to 1 crosses (DoorLeaves.MayCross) is
-//! never listed, and never needs to be.
-//!
-//! Ported from the C# `Ai/WalkDoorLeaves.cs`.
+//! Which of a WalkGraph's portals each watertight door's leaf can stand across, so a door sliding
+//! forgets only those portals' shut answers (WalkGraph.Shut). Per door a superset: a line no shut
+//! of the door crosses (DoorLeaves.MayCross) is never listed.
 
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
@@ -16,7 +12,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Which of a WalkGraph's portals each watertight door's leaf can stand across, so that a door sliding forgets only those portals' shut answers (WalkGraph.Shut) rather than every portal's (#636). Per door a superset, judged from the same line and heights Surfaces.Blocked hands DoorLeaves.Crossed: a line no shut of the door from 0 to 1 crosses (DoorLeaves.MayCross) is never listed, and never needs to be.
+/// Per watertight door, the portals its leaf can stand across (a superset).
 #[derive(Clone, Debug)]
 pub struct WalkDoorLeaves {
     /// Per portal, the line WalkGraph.Shut asks Surfaces.Blocked about — from a body's width before its entry to a body's width past its exit —, laid out flat: its start at index * 2, its end at index * 2 + 1.

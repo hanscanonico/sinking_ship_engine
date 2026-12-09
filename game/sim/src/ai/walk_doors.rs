@@ -1,12 +1,5 @@
-//! The walk graph's doorways (§7): per room the gaps in its walls a body fits through, the half
-//! nearer each room of a door's depth into another where that is in neither — a door through a
-//! bulkhead — and the portals through them, each where a body could go through from the zone it
-//! leads out of (WayThrough.Crossings, Begins). WalkGraph asks it for both as it is built, and
-//! of the depths as it puts a point in a zone (WalkGraph.ZoneOn).
-//!
-//! Ported from the C# `Ai/WalkDoors.cs`. The C# keeps the doors a stair stands in front of in a
-//! set of door objects; here a flag per room per door. `find_depths` reads the graph that holds
-//! these doors while it adds to them, so it takes the graph alone (`WalkGraph::doors`).
+//! The walk graph's doorways: per room the gaps in its walls a body fits through, the half of a
+//! door's depth through a bulkhead nearer each room, and the portals through them (WayThrough).
 
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
@@ -25,7 +18,7 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// The walk graph's doorways (§7): per room the gaps in its walls a body fits through, the half nearer each room of a door's depth into another where that is in neither — a door through a bulkhead — and the portals through them, each where a body could go through from the zone it leads out of (WayThrough.Crossings, Begins). WalkGraph asks it for both as it is built, and of the depths as it puts a point in a zone (WalkGraph.ZoneOn).
+/// The walk graph's doorways per room, their depths, and the portals through them.
 pub struct WalkDoors {
     layout: Arc<ShipLayout>,
     surfaces: Shared<Surfaces>,
@@ -147,7 +140,9 @@ impl WalkDoors {
         SimMath::floor_to_int(x / Self::STRETCH)
     }
 
-    /// The half nearer each room of the depth of every one of its doors onto another room — the floor between their walls, in neither: a door through a bulkhead — held as that room's (DepthRoom) before any portal is found, so a body standing in it has a way on; none where the two rooms meet. Each door is read against the graph's zones with the depths found before it: so it reads the graph whose doors these are as it adds to them.
+    /// Holds as each room's (DepthRoom) the half nearer it of every door's depth onto another room,
+    /// before any portal is found, so a body standing there has a way on. Each door is read against
+    /// the depths found before it, so this takes the graph whose doors these are as it adds them.
     pub fn find_depths(graph: &mut WalkGraph) {
         let rooms = graph.doors().doors.len();
         for room in 0..rooms {
@@ -203,7 +198,9 @@ impl WalkDoors {
         Self::NONE
     }
 
-    /// A portal out through each of a room's doors for each zone of the graph it gives onto (Lanes), and back in from an open deck — a room's own scan adds the way back from a room —, each where a body could go through it that way within that zone's lane, nearest the door's middle (WayThrough.Crossings), beginning in the zone it leads out of and ending in the one it leads into (Begins), as wide as the lane; in the order they are found. Its room's end is the piece a body walking in through the doorway there first stands in (WalkPieces.ZoneIn): where it stands in none a body's width in, no body in the room comes to that way — the Titanic's C deck after second-class entrance's way out onto her well deck, along a strip by a stair's railing narrower than a body (#561) — and the graph leaves it out.
+    /// A portal out through each of a room's doors per zone it gives onto (Lanes), and back in from
+    /// an open deck, nearest the door's middle within the lane (WayThrough.Crossings), as wide as
+    /// the lane. A way whose room end stands in no piece (WalkPieces.ZoneIn) is left out.
     pub fn portals(&self, graph: &WalkGraph, rules: &Arc<BrawlRules>) -> Vec<walk_graph::Portal> {
         let mut found = Vec::new();
         let pieces = self.pieces.as_ref().expect("the graph's pieces");
@@ -272,7 +269,9 @@ impl WalkDoors {
         found
     }
 
-    /// Whether a way through a door of a room onto another zone's floor, the way outward, may begin where a body stands with its feet at a point on a surface (WayThrough.Crossings): anywhere on a floor; on a stair, only where the stair's zone there is the one the way leads out of — a zone of the room's on the way out, the other on the way in. A body on a stair is in the zone of the end it is nearer in height (WalkGraph.ZoneAt): on the foot of a stair run on up through the doorway, or down in the well of one run on under it, it is in the zone the stair leads to, never on the floor the stair cuts, which no body walks from to where it stands (#551). A way ends where the way back would begin (WayThrough.Crosses): a body walking on onto such a stair is in its zone, never in the room past the doorway (#575).
+    /// Whether a way out through a door may begin where a body's feet stand on a surface: anywhere
+    /// on a floor; on a stair only where its zone (that of the end it is nearer in height) is the
+    /// one the way leads out of, as no body walks there from the floor the stair cuts.
     fn begins(
         &self,
         point: Vec3,
@@ -295,7 +294,9 @@ impl WalkDoors {
         zone != Self::NONE && graph.room_of(zone) == room
     }
 
-    /// The zone of the graph that a door out of a room gives onto, a body's width out through it: read at its middle, then every WayThrough.Stride out from it either way as far as a body's radius in from each jamb, past where that is on nothing or on a ramp — a wide doorway's middle can give onto a stair beside the floor it opens onto. None where it is on nothing or a ramp all across, or is the room again.
+    /// The zone a door out of a room gives onto a body's width out: read at its middle, then every
+    /// WayThrough.Stride either way within the jambs past points on nothing or a ramp (a wide
+    /// doorway can open beside a stair). None where all are, or where it is the room again.
     fn gives_onto(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> i32 {
         let floor_height = self.layout.rooms[room as usize].floor_height;
         let steps = SimMath::floor_to_int(
@@ -318,7 +319,9 @@ impl WalkDoors {
         Self::NONE
     }
 
-    /// The lanes of a door out of a room: what a body's width out through it stands on, read every WayThrough.Stride across it as far as a body's radius in from each jamb, in runs of one zone of the graph each — a point on a ramp or on nothing (over a stair's hole) no zone's, so that a stair beside the floor a wide doorway opens onto splits it. Per run whose zone is not the room again, from the From end: the zone, and the offsets from the door's middle its lane spans — to a jamb where the run reaches it, else half a Stride past its last point.
+    /// A door's lanes: runs of one zone each in what a body's width out stands on, read every
+    /// WayThrough.Stride within the jambs (a ramp or nothing is no zone's, so a stair splits it).
+    /// Per run not the room again, from the From end: its zone, then the offsets its lane spans.
     fn lanes(&self, graph: &WalkGraph, room: i32, door: &ship_room::Door, at: usize) -> Vec<f64> {
         let floor_height = self.layout.rooms[room as usize].floor_height;
         let steps = SimMath::floor_to_int(
@@ -369,7 +372,9 @@ impl WalkDoors {
         lanes
     }
 
-    /// The zone a body's width out through a door at an offset from its middle stands in, else a body's radius out where that is on nothing (a floor turning a corner close past the door): None where both are on nothing, OnARamp on a ramp. Where a stair stands in front of the door (_byStairs) its feet are walked out from the door's line a step at a time: through a doorway onto a stair's foot a body walks up the stair, never onto the deck under it, inside the stair's solid.
+    /// The zone a body's width out through a door at an offset stands in, else a body's radius
+    /// out: None on nothing, OnARamp on a ramp. In front of a stair the feet walk out a step at a
+    /// time, so a doorway onto a stair's foot leads up it, not onto the deck inside its solid.
     fn onto(
         &self,
         graph: &WalkGraph,

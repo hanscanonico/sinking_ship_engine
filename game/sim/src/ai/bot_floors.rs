@@ -1,19 +1,6 @@
-//! The ship as bots find their way about her at the attitude of the moment (§5b.3, D10, SH32):
-//! a walk graph of the floors of the frame the match stands in — her own layout's on her decks;
-//! on any other face, the faces turned up then (Faces) — built the first time a bot stands in
-//! that frame, and asked of the frame's own Surfaces. Her faces are square to her axes, so the
-//! floors of the moment change only as the frame does: the graph is rebuilt then, and when a
-//! watertight door's leaf moves in the pose a bot reads (D10) — not every tick, and not
-//! between. "Down" is the pose's, read in that frame (Faces.Framed). Once she has broken (SH33)
-//! each piece of her (Pieces) has its own graphs, of its own floors alone, so no way a bot
-//! finds crosses between two pieces: what a bot stands on is a footing — a piece and a frame
-//! (Footing). Shared by the bots of one match, as the walk graph is: each answers only for the
-//! pose it is handed.
-//!
-//! Ported from the C# `Ai/BotFloors.cs`. The C# knows a snapshot's arrays and a Facts by
-//! reference: here the arrays are the snapshot's own `Arc`s, and a Facts carries the number
-//! of its working out (`made`) for Honour to tell one from another. A ShapeWarmer's kits
-//! (the C#'s `object[]`) are `WalkKit` and `FrameKit`.
+//! The ship as bots find their way about her at the moment's attitude: a walk graph of the floors
+//! of the match's frame, rebuilt as the frame changes or a watertight leaf moves in the pose a bot
+//! reads; once she breaks, each piece has its own (Footing). Shared by a match's bots.
 
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
@@ -59,8 +46,8 @@ pub struct Facts {
 }
 
 impl Facts {
-    /// A snapshot's, its crates each made from its entry — or, the very entry an earlier snapshot had, the crate the earlier made of it: a laid saloon at rest is made once. Its list of them is made as long as they are at once: a liner has hundreds, and a snapshot's are worked out every tick.
-    /// C# defaults: earlier = null.
+    /// A snapshot's facts, each crate made from its entry, or the crate `earlier` made of the very
+    /// same entry: a laid saloon at rest is made once. A liner has hundreds, every tick.
     pub fn new(seen: &Snapshot, earlier: Option<&Facts>) -> Self {
         let railing_hp = match seen.get("railing_hp") {
             Some(SnapValue::Amounts(hp)) => Arc::clone(hp),
@@ -113,7 +100,8 @@ struct Honoured {
     pub facts: i32,
 }
 
-/// The ship as bots find their way about her at the attitude of the moment (§5b.3, D10, SH32): a walk graph of the floors of the frame the match stands in — her own layout's on her decks; on any other face, the faces turned up then (Faces) — built the first time a bot stands in that frame, and asked of the frame's own Surfaces. Her faces are square to her axes, so the floors of the moment change only as the frame does: the graph is rebuilt then, and when a watertight door's leaf moves in the pose a bot reads (D10) — not every tick, and not between. "Down" is the pose's, read in that frame (Faces.Framed). Once she has broken (SH33) each piece of her (Pieces) has its own graphs, of its own floors alone, so no way a bot finds crosses between two pieces: what a bot stands on is a footing — a piece and a frame (Footing). Shared by the bots of one match, as the walk graph is: each answers only for the pose it is handed.
+/// Per footing (a piece and a frame), the walk graph of its floors, built the first time a bot
+/// stands there and asked of that frame's Surfaces; each answer is for the pose it is handed.
 pub struct BotFloors {
     deck: Shared<WalkGraph>,
     config: Arc<MatchConfig>,
@@ -185,8 +173,9 @@ impl BotFloors {
         (piece * Faces::UP_COUNT) + up
     }
 
-    /// The walk graph of a footing (Footing), over its frame's Surfaces with the watertight doors' leaves where a pose has them (Faces.Surfaces) — the pose a bot reads, not the sinking's own; without one, as last built.
-    /// C# defaults: pose = null.
+    /// The walk graph of a footing, over its frame's Surfaces with the watertight doors' leaves
+    /// where a pose has them (Faces.Surfaces): the pose a bot reads, not the sinking's own; without
+    /// one, as last built.
     pub fn graph(&mut self, at: i32, pose: Option<&Arc<ShipPose>>) -> Shared<WalkGraph> {
         if at == Up::Deck as i32 {
             return self.deck.clone();
@@ -234,12 +223,9 @@ impl BotFloors {
         }
     }
 
-    /// The walk graph every bot's floors copy for a footing whose frame is one for them all —
-    /// a piece's decks, or a frame with every watertight door at rest — built once a match by
-    /// the first bot to need it, over a Surfaces of its own never honoured, the others waiting
-    /// for it rather than building it too (ADR 0010, ADR 0020). Building reads only what a
-    /// Surfaces is built with (WalkGraph::built_like), so a copy is the graph each would have
-    /// built. None for a frame with a leaf sliding, which each builds as the C# does.
+    /// The walk graph every bot's floors copy for a footing whose frame is one for all (a piece's
+    /// decks, or every watertight door at rest), built once a match by the first bot to need it
+    /// while the others wait (ADR 0010, ADR 0020). None for a frame with a leaf sliding.
     fn like(&mut self, at: i32, faces: &Shared<Faces>) -> Option<Arc<WalkGraph>> {
         let piece = at / Faces::UP_COUNT;
         let up = at % Faces::UP_COUNT;
@@ -317,7 +303,9 @@ impl BotFloors {
         }
     }
 
-    /// The railings a snapshot has broken and its crates, worked out once for every bot reading that snapshot: its tick names it, and its own railing and crate arrays, which every perceived copy of it shares (BotView), tell it from another snapshot of the same tick. The oldest tick kept gives way to a new one: bots read ticks forward, so it is the one none reads again. Read only, both ways: every bot is handed the same facts, and a snapshot's railing_hp and props must not be edited in place once read.
+    /// A snapshot's broken railings and crates, worked out once for every bot reading it (known by
+    /// its tick and its shared arrays); the oldest tick kept goes first. Read only: every bot gets
+    /// the same facts, so a snapshot's railing_hp and props must not be edited once read.
     pub fn facts_of(&mut self, seen: &Snapshot) -> Arc<Facts> {
         let tick = match seen.get("tick") {
             Some(SnapValue::Int(tick)) => *tick,
