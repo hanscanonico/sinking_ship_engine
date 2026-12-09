@@ -1,39 +1,6 @@
-//! Her sinking as drawn (Unity's `SinkingFx`, `GashFx`, `StructureView`'s decks and funnels,
-//! `DeckDebris`, `Flotsam`, `GashRents`, `FurnaceFires`, `InnerWater`, `InnerPours`, the iceberg,
-//! and `MatchView`'s pieces): what happens
-//! to her as she goes down, over the body the client draws whole.
-//!
-//! - Her body piece by piece once she parts: every piece of her the schedule has, the whole
-//!   ship first, drawn from its own layout as her drawing cuts it (`Pieces.Drawn`), each under
-//!   its own pose; only the pieces standing are drawn, each once. Her body is redrawn so for a
-//!   ship that parts, whose decks collapse or whose funnels fall (those left out of it and drawn
-//!   apart); until it is uploaded, and for any other ship, the body drawn at load stands.
-//! - Her collapsing decks (`DeckWreck`): blinking while warned, falling, breaking up on the
-//!   floor beneath, torn ends left on the walls.
-//! - Her funnels that fall (`ShipPose::falls`): the casing below where each breaks off stays on
-//!   her, the funnel over it leans, shudders and goes over about its rim (`scene::funnel_turned`).
-//! - Her water inside, her pours and her pockets' air (`water`), made again every frame and
-//!   rewritten into the renderer (`Renderer::update_mesh`, ADR 0016).
-//! - The cues of her sinking (`SinkingFx`, her machinery's from `MachineryPlanner`), each on
-//!   the piece of her it is on: particles (`GashFx`, out as `Sprite`s, and the sea's foam as
-//!   `FoamPatch`es), planks raining and gear sliding on her decks and her decks' planks falling
-//!   (`DeckDebris`), the rents in her side (`GashRents`), wreckage afloat (`Flotsam`).
-//! - Her furnaces' fires (`FurnaceFires`): two spots each, wavering near the eye, going out as
-//!   the water reaches their grates.
-//! - The iceberg she strikes and its growlers.
-//!
-//! Two halves for the two threads (ADR 0007, as `audio`'s):
-//!
-//! - [`SinkingTick`], on the match thread: reads her plan off her schedule at the first step,
-//!   and each step plans the cues and puts each on its piece. Published under a mutex held
-//!   only to append and swap.
-//! - [`SinkingView`], on the window thread: takes what was published, plays it on her as she
-//!   is drawn this frame (`scene`, CPU only, by the match's clock), and makes draw items,
-//!   lights and sprites of it (`gpu`). Her pieces' bodies are worked out on a thread of their
-//!   own once her plan comes, and uploaded a piece a frame. What it uploads it frees
-//!   (`SinkingView::free`), and a rent torn again frees its old meshes.
-
-// Until main.rs hooks SinkingView in (the lead's), only the tests reach most of it.
+//! Her sinking as drawn over the body the client draws whole: her parted pieces, collapsing
+//! decks, falling funnels, water inside (`water`), cues, fires and the iceberg. Two halves for two
+//! threads (ADR 0007): [`SinkingTick`] on the match thread, [`SinkingView`] on the window thread.
 
 pub mod bodies;
 pub mod gpu;
@@ -245,10 +212,8 @@ impl SinkingView {
         self.gpu.bodies_ready()
     }
 
-    /// A frame: her sinking as drawn `alpha` of the way from `then` to `now`, seen from `eye`.
-    /// Adds her pieces' bodies (once `draws_body`), her decks' wrecks, the debris, the rents,
-    /// the wreckage afloat and the iceberg to `out`; her fires to `lights`; the particles to
-    /// `sprites`.
+    /// A frame: her sinking as drawn `alpha` of the way from `then` to `now`, seen from `eye`; its
+    /// meshes added to `out`, her fires to `lights`, the particles to `sprites`.
     #[allow(clippy::too_many_arguments)]
     pub fn frame(
         &mut self,
