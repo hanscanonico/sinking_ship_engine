@@ -1,4 +1,4 @@
-//! Her hull as the boxes the sea is held off in (`shoal_render::DryHold`): where the nearest
+//! Her hull as the boxes the sea is held off in (`shoal_render::DryBox`): where the nearest
 //! surface is her inside, the sea is not drawn only if its surface there lies within her
 //! hull, so a dry room under her waterline shows no sea and a deckhouse gone under does.
 //!
@@ -8,7 +8,7 @@
 
 use drawing::hull_shape::HullShape;
 use glam::{Mat4, Vec3};
-use shoal_render::DryHold;
+use shoal_render::DryBox;
 use sim::ship_layout::ShipLayout;
 
 /// How many boxes her hull is cut into.
@@ -80,10 +80,10 @@ impl DryHull {
 
     /// The boxes in the world this frame: `piece` the matrix of the piece of her an x along
     /// her lies on.
-    pub fn holds(&self, piece: impl Fn(f32) -> Mat4) -> Vec<DryHold> {
+    pub fn holds(&self, piece: impl Fn(f32) -> Mat4) -> Vec<DryBox> {
         self.boxes
             .iter()
-            .map(|&(middle, half)| DryHold {
+            .map(|&(middle, half)| DryBox {
                 to_local: (piece(middle.x) * Mat4::from_translation(middle)).inverse(),
                 half,
             })

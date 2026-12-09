@@ -208,7 +208,7 @@ impl Dressing {
     }
 
     /// Her hull's boxes the sea is held off in this frame, each on the piece of her it is in.
-    pub fn dry_holds(&self, at: &Placed) -> Vec<shoal_render::DryHold> {
+    pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
         self.dry.holds(|x| at.piece(x))
     }
 

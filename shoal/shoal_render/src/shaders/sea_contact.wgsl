@@ -1,6 +1,6 @@
-// Where the sea meets her (ADR 0048, sea_contact.rs): the live sea's height from the FFT
-// cascades (ADR 0033), her hull's plan at the waterline, how she moves through the water, and
-// where the sea has stood on her lately: her plating's wetness and the foam round her.
+// Where the sea meets a hull (ADR 0048, sea_contact.rs): the live sea's height from the FFT
+// cascades (ADR 0033), the hull's plan at the waterline, how it moves through the water, and
+// where the sea has stood on it lately: its plating's wetness and the foam round it.
 
 struct SeaContact {
     // x the sea's mean level, y 1 while the sea is drawn, z its significant height (m),
@@ -8,19 +8,19 @@ struct SeaContact {
     sea: vec4<f32>,
     // Per cascade: x 1 / its patch (m), y its texel (m).
     cascades: array<vec4<f32>, 3>,
-    // The world to her ship space: x along her, y up, z across.
+    // The world to the hull's space: x along it, y up, z across.
     to_hull: mat4x4<f32>,
-    // x her aft end, y her fore end (ship x), z 1 / the span her motion is taken over (s),
+    // x its aft end, y its fore end (its x), z 1 / the span its motion is taken over (s),
     // w how many of `past` are given.
     ends: vec4<f32>,
-    // At HULL_STATIONS stations evenly from aft to fore, four a vec4: her half-breadth at her
-    // waterline, her sheer and her keel (ship y).
+    // At HULL_STATIONS stations evenly from aft to fore, four a vec4: its half-breadth at its
+    // waterline, its sheer and its keel (its y).
     breadth: array<vec4<f32>, 8>,
     sheer: array<vec4<f32>, 8>,
     keel: array<vec4<f32>, 8>,
-    // A world point of hers now to where it was `1 / ends.z` seconds ago.
+    // A world point of the hull now to where it was `1 / ends.z` seconds ago.
     moved: mat4x4<f32>,
-    // Per age (youngest first): the world height a point of hers now stood at so long ago, as
+    // Per age (youngest first): the world height a point of the hull now stood at so long ago, as
     // a row (dot with the point, 1); and the ages, seconds, four a vec4.
     past_y: array<vec4<f32>, 8>,
     past_age: array<vec4<f32>, 2>,
@@ -73,17 +73,17 @@ fn sea_height_at(xz: vec2<f32>, foot: f32) -> f32 {
     return sea_contact.sea.x + h;
 }
 
-// A world point in her ship space.
+// A world point in the hull's space.
 fn hull_local(p: vec3<f32>) -> vec3<f32> {
     return (sea_contact.to_hull * vec4<f32>(p, 1.0)).xyz;
 }
 
-// A direction of her ship space in the world (her frame's turn undone: its transpose).
+// A direction of the hull's space in the world (its frame's turn undone: its transpose).
 fn hull_to_world_dir(d: vec3<f32>) -> vec3<f32> {
     return (vec4<f32>(d, 0.0) * sea_contact.to_hull).xyz;
 }
 
-// Her section at ship x: half-breadth at her waterline, sheer and keel, between the stations
+// The hull's section at its x: half-breadth at its waterline, sheer and keel, between the stations
 // about it.
 fn hull_section(x: f32) -> vec3<f32> {
     let ends = sea_contact.ends;
@@ -104,7 +104,7 @@ fn hull_section(x: f32) -> vec3<f32> {
     return mix(a, b, f);
 }
 
-// How fast a point of hers (world) moves, m/s.
+// How fast a point of the hull (world) moves, m/s.
 fn hull_velocity(p: vec3<f32>) -> vec3<f32> {
     let was = (sea_contact.moved * vec4<f32>(p, 1.0)).xyz;
     return (p - was) * sea_contact.ends.z;

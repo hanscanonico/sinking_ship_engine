@@ -781,24 +781,24 @@ fn what_the_tables_cannot_hold_is_counted() {
         surface: 1.0,
         deep: 0.0,
     };
-    let hold = DryHold {
+    let hold = DryBox {
         to_local: Mat4::IDENTITY,
         half: Vec3::ONE,
     };
     r.set_foam_patches(&vec![patch; MAX_FOAM_PATCHES + 3]);
-    r.set_dry_holds(&vec![hold; MAX_DRY_HOLDS + 1]);
+    r.set_dry_boxes(&vec![hold; MAX_DRY_BOXES + 1]);
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(
         stats.dropped,
         Dropped {
             foam_patches: 3,
-            dry_holds: 1,
+            dry_boxes: 1,
             ..Default::default()
         }
     );
     r.set_foam_patches(&[patch]);
-    r.set_dry_holds(&[]);
+    r.set_dry_boxes(&[]);
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(stats.dropped, Dropped::default());
 }

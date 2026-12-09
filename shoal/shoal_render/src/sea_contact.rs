@@ -1,10 +1,6 @@
-//! Where the sea meets her (ADR 0048): what the lit pass and the sea read of each other. The
-//! frame group's bindings 34 to 36 (`sea_contact.wgsl`): a uniform of the sea's level and
-//! cascades and of the hull afloat in it ([`HullAfloat`]: her plan at the waterline, how she
-//! moves through the water and where the sea has stood on her), and the sea's displacement
-//! cascades with a repeating sampler. Her plating reads the live sea's height there for its wet
-//! band (`pbr.wgsl`'s `wetness`, an item `Wet::sea`), and the sea foams round her
-//! (`ocean.wgsl`'s `hull_skirt`).
+//! Where the sea meets a hull (ADR 0048, 0066): the frame group's bindings 34 to 36
+//! (`sea_contact.wgsl`), the sea's level, cascades and [`HullAfloat`], and its displacement
+//! cascades. Wet plating (`Wet::sea`) reads the live sea there; the sea foams round the hull.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Mat4;
@@ -12,32 +8,32 @@ use glam::Mat4;
 use crate::ocean::OceanSettings;
 use crate::ocean_spectrum::{CASCADES, PATCHES, SIZE};
 
-/// Stations along her the hull's plan is given at, evenly from her aft end to her fore end.
+/// Stations the hull's plan is given at, evenly from its aft end to its fore end.
 pub const HULL_STATIONS: usize = 32;
-/// The most moments of her past the sea remembers.
+/// The most moments of the hull's past the sea remembers.
 pub const HULL_PAST: usize = 8;
 
-/// A hull afloat as the sea meets it, given each frame (`Renderer::set_hull_afloat`). Her ship
-/// space: x along her, y up, z across her, her middle line at z = 0.
+/// A hull afloat as the sea meets it, given each frame (`Renderer::set_hull_afloat`): one hull
+/// (ADR 0066). Its own space: x along it, y up, z across it, its middle line at z = 0.
 #[derive(Clone, Debug, PartialEq)]
 pub struct HullAfloat {
-    /// The world to her ship space, this frame.
+    /// The world to the hull's space, this frame.
     pub to_hull: Mat4,
-    /// Her ends, ship x: the stations run evenly between them.
+    /// Its ends, along x: the stations run evenly between them.
     pub aft: f32,
     pub fore: f32,
-    /// Per station: how far out her side stands at her waterline (0 where she has none), her
-    /// sheer and her keel (ship y).
+    /// Per station: how far out its side stands at its waterline (0 where it has none), its
+    /// sheer and its keel (its y).
     pub half_breadth: [f32; HULL_STATIONS],
     pub sheer: [f32; HULL_STATIONS],
     pub keel: [f32; HULL_STATIONS],
-    /// A world point of hers now to where it was `span` seconds ago: how she moves through the
-    /// water (her settling, her heel and trim changing, her drift). Identity for none.
+    /// A world point of the hull now to where it was `span` seconds ago: how it moves through
+    /// the water (settling, heel and trim changing, drift). Identity for none.
     pub moved: Mat4,
     pub span: f32,
-    /// Her past, youngest first (at most HULL_PAST, more left out): an age in seconds, and a
-    /// world point of hers now to where it stood that long ago. None, and her plating is wet
-    /// only where the sea stands now.
+    /// Its past, youngest first (at most HULL_PAST, more left out): an age in seconds, and a
+    /// world point of it now to where it stood that long ago. None: wet only where the sea
+    /// stands now.
     pub past: Vec<(f32, Mat4)>,
 }
 

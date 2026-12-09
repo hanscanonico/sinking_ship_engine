@@ -202,7 +202,7 @@ impl Play {
         let at = self
             .view
             .placed(&self.config.ship, self.her.sinking.as_ref());
-        r.set_dry_holds(&self.her.worn.dry_holds(&at));
+        r.set_dry_boxes(&self.her.worn.dry_boxes(&at));
         r.set_hull_afloat(self.her.worn.hull_afloat(&at));
     }
 

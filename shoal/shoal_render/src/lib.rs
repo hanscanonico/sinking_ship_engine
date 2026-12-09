@@ -66,7 +66,7 @@ pub use mesh::{
     AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,
 };
 pub use ocean::{
-    DryHold, FoamPatch, OceanSettings, Wave, MAX_DRY_HOLDS, MAX_FOAM_PATCHES, MAX_WAVES,
+    DryBox, FoamPatch, OceanSettings, Wave, MAX_DRY_BOXES, MAX_FOAM_PATCHES, MAX_WAVES,
 };
 pub use overlay::OverlayTarget;
 pub use post::Grade;
@@ -121,9 +121,9 @@ slots::handle!(
 /// a ship, which the sky barely lights (`Lighting::inside_sky`) and her lamps do.
 pub const LAYER_OPEN_AIR: u32 = 1;
 pub const LAYER_INSIDE: u32 = 2;
-/// The sea is not drawn where this is the nearest surface: her inside, open wells included
-/// (Unity: the sea's excluder, HDRP's water exclusion), so the sea's surface does not cut
-/// through her rooms and holds.
+/// The sea is not drawn where this is the nearest surface (a hull's inside, open wells included;
+/// Unity: the sea's excluder, HDRP's water exclusion), so its surface does not cut through dry
+/// rooms. [`DryBox`]es narrow it.
 pub const LAYER_NO_SEA: u32 = 4;
 /// The format of the mask the depth prepass writes for `LAYER_NO_SEA`.
 pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8Unorm;
@@ -135,8 +135,8 @@ pub(crate) const SEA_MASK_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R8U
 ///
 /// With `sea` set (`Wet::sea`, ADR 0048) `below` is a reach over the sea as drawn instead: wet
 /// up to that far, and a share of the waves' height more, over the live sea's face at each
-/// point, its top edge ragged; and, for her (`Renderer::set_hull_afloat`), wherever the sea has
-/// stood on her over the last minutes, drying since.
+/// point, its top edge ragged; and, on the hull afloat (`Renderer::set_hull_afloat`), wherever
+/// the sea has stood on it over the last minutes, drying since.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wet {
     pub amount: f32,
@@ -265,12 +265,12 @@ pub struct FrameStats {
 }
 
 /// What a frame left out of what it was given, for want of room: foam patches past
-/// MAX_FOAM_PATCHES, dry holds past MAX_DRY_HOLDS, rooms past MAX_ROOMS and the openings
+/// MAX_FOAM_PATCHES, dry boxes past MAX_DRY_BOXES, rooms past MAX_ROOMS and the openings
 /// that lost their room or came past MAX_APERTURES, lights in view past `MAX_LIGHTS`.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Dropped {
     pub foam_patches: u32,
-    pub dry_holds: u32,
+    pub dry_boxes: u32,
     pub rooms: u32,
     pub apertures: u32,
     pub lights: u32,
@@ -281,7 +281,7 @@ impl Dropped {
     fn kinds(&self) -> [(&'static str, u32); 5] {
         [
             ("foam patches", self.foam_patches),
-            ("dry holds", self.dry_holds),
+            ("dry boxes", self.dry_boxes),
             ("rooms", self.rooms),
             ("room openings", self.apertures),
             ("lights in view", self.lights),
@@ -519,12 +519,12 @@ pub struct Renderer {
     /// The sky, the atmosphere and the fog's tables and volumes (ADR 0035).
     air: atmosphere::AirGpu,
     ocean_gpu: ocean::OceanGpu,
-    /// Where the sea meets her (ADR 0048): the frame's bindings 34 to 36, and the hull given.
+    /// Where the sea meets a hull (ADR 0048): the frame's bindings 34 to 36, and the hull given.
     sea_contact_gpu: sea_contact::SeaContactGpu,
     hull_afloat: Option<HullAfloat>,
     sprites_gpu: sprites::SpritesGpu,
     foam_patches: Vec<FoamPatch>,
-    dry_holds: Vec<DryHold>,
+    dry_boxes: Vec<DryBox>,
     skin: skinned::SkinGpu,
     /// The open sea, drawn when set.
     pub ocean: Option<OceanSettings>,
@@ -760,7 +760,7 @@ impl Renderer {
             hull_afloat: None,
             sprites_gpu,
             foam_patches: Vec::new(),
-            dry_holds: Vec::new(),
+            dry_boxes: Vec::new(),
             skin,
             ocean: None,
             time: 0.0,
@@ -1040,19 +1040,18 @@ impl Renderer {
             .extend_from_slice(&patches[..patches.len().min(MAX_FOAM_PATCHES)]);
     }
 
-    /// The boxes of her hull the sea is held off in (at most MAX_DRY_HOLDS, the first: the rest
-    /// counted in `FrameStats::dropped`), kept until replaced: [`DryHold`].
-    pub fn set_dry_holds(&mut self, holds: &[DryHold]) {
-        self.dropped.dry_holds = holds.len().saturating_sub(MAX_DRY_HOLDS) as u32;
-        self.dry_holds.clear();
-        self.dry_holds
-            .extend_from_slice(&holds[..holds.len().min(MAX_DRY_HOLDS)]);
+    /// The boxes the sea may be held off in (at most MAX_DRY_BOXES, the first: the rest counted
+    /// in `FrameStats::dropped`), kept until replaced: [`DryBox`].
+    pub fn set_dry_boxes(&mut self, holds: &[DryBox]) {
+        self.dropped.dry_boxes = holds.len().saturating_sub(MAX_DRY_BOXES) as u32;
+        self.dry_boxes.clear();
+        self.dry_boxes
+            .extend_from_slice(&holds[..holds.len().min(MAX_DRY_BOXES)]);
     }
 
-    /// The hull afloat in the sea, kept until replaced (ADR 0048): the sea foams round her, more
-    /// as she moves through it, and her plating wet against the sea (`Wet::sea`) dries where
-    /// the sea has left her. None: no foam of hers, and her plating wet against the sea as it
-    /// stands only.
+    /// The hull afloat in the sea, kept until replaced (ADR 0048, 0066): the sea foams round it,
+    /// more as it moves, and its plating wet against the sea (`Wet::sea`) dries where the sea
+    /// has left it. None: no hull's foam, and plating wet against the sea as it stands only.
     pub fn set_hull_afloat(&mut self, hull: Option<HullAfloat>) {
         self.hull_afloat = hull;
     }
