@@ -2018,6 +2018,7 @@ dependencies = [
  "bytemuck",
  "glam",
  "image",
+ "log",
  "meshopt-pure",
  "naga",
  "pollster",

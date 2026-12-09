@@ -6,15 +6,17 @@
 //! screen (vsync) or not, and may be capped to a rate ([`FramePacer`]): both set in
 //! [`AppConfig`] and changed at run time through [`Ctx`].
 
+mod fixed_step;
 pub mod input;
 pub mod pacing;
 
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+pub use fixed_step::FixedStep;
 pub use input::Input;
 pub use pacing::FramePacer;
-use shoal_render::{GpuContext, Renderer};
+use shoal_render::{GpuContext, GpuError, Renderer};
 use winit::application::ApplicationHandler;
 pub use winit::event::MouseButton;
 use winit::event::{DeviceEvent, DeviceId, WindowEvent};
@@ -95,17 +97,67 @@ impl Default for AppConfig {
     }
 }
 
-/// Frame-time statistics gathered over a run.
+/// Why a run ended in failure.
+#[derive(Debug)]
+pub enum AppError {
+    EventLoop(winit::error::EventLoopError),
+    Window(winit::error::OsError),
+    Gpu(GpuError),
+    /// The GPU stopped drawing while running: its device lost, or out of memory.
+    GpuFailed(String),
+}
+
+impl std::fmt::Display for AppError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            AppError::EventLoop(e) => write!(f, "the event loop failed: {e}"),
+            AppError::Window(e) => write!(f, "the window could not be opened: {e}"),
+            AppError::Gpu(e) => e.fmt(f),
+            AppError::GpuFailed(why) => f.write_str(why),
+        }
+    }
+}
+
+impl std::error::Error for AppError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            AppError::EventLoop(e) => Some(e),
+            AppError::Window(e) => Some(e),
+            AppError::Gpu(e) => Some(e),
+            AppError::GpuFailed(_) => None,
+        }
+    }
+}
+
+/// Frame-time statistics gathered over a run: the last [`FrameTimes::KEPT`] frames at most.
 #[derive(Clone, Debug, Default)]
 pub struct FrameTimes {
     pub frames: Vec<f32>,
+    /// How many frames before `frames[0]` were let go to keep the memory bounded.
+    pub dropped: usize,
 }
 
 impl FrameTimes {
-    /// The frames from the `first`th on (none if there are not so many).
+    /// About five hours at 60 frames a second (4 MiB).
+    pub const KEPT: usize = 1 << 20;
+
+    /// One more frame, `ms` long: the oldest half is let go when [`FrameTimes::KEPT`] are held.
+    pub fn push(&mut self, ms: f32) {
+        if self.frames.len() >= Self::KEPT {
+            let half = self.frames.len() / 2;
+            self.frames.drain(..half);
+            self.dropped += half;
+        }
+        self.frames.push(ms);
+    }
+
+    /// The frames from the `first`th of the run on (none if there are not so many; those let
+    /// go are left out).
     pub fn since(&self, first: usize) -> FrameTimes {
+        let from = first.saturating_sub(self.dropped);
         FrameTimes {
-            frames: self.frames.get(first..).unwrap_or_default().to_vec(),
+            frames: self.frames.get(from..).unwrap_or_default().to_vec(),
+            dropped: self.dropped.max(first),
         }
     }
 
@@ -129,12 +181,16 @@ struct App<G: Game> {
     input: Input,
     start: Instant,
     last: Instant,
-    accumulator: f64,
+    clock: FixedStep,
     frames: u64,
     exit: bool,
     initialised: bool,
     times: FrameTimes,
     pacer: FramePacer,
+    /// Minimised (no size) or hidden behind other windows: not drawn, the loop asleep.
+    minimised: bool,
+    occluded: bool,
+    error: Option<AppError>,
 }
 
 impl<G: Game> App<G> {
@@ -165,28 +221,75 @@ impl<G: Game> App<G> {
             std::thread::sleep(wait);
         }
         let now = Instant::now();
-        let dt = (now - self.last).as_secs_f64().min(0.25);
+        let dt = (now - self.last).as_secs_f64().min(fixed_step::MAX_DT);
         self.last = now;
         if !self.initialised {
             self.ctx_call(|g, c| g.init(c));
             self.initialised = true;
         }
-        let tick = 1.0 / self.config.tick_hz;
-        self.accumulator += dt;
-        while self.accumulator >= tick {
+        let tick = self.clock.tick();
+        for _ in 0..self.clock.advance(dt) {
             self.ctx_call(|g, c| g.tick(c, tick));
             self.input.end_tick();
-            self.accumulator -= tick;
         }
-        let alpha = self.accumulator / tick;
-        let t0 = Instant::now();
+        let alpha = self.clock.alpha();
         self.ctx_call(|g, c| g.frame(c, dt, alpha));
         self.input.end_frame();
         self.frames += 1;
         if self.frames > 5 {
-            self.times.frames.push(dt as f32 * 1000.0);
+            self.times.push(dt as f32 * 1000.0);
         }
-        let _ = t0;
+    }
+
+    /// After a frame: a surface lost is made again on the window; a failed device ends the run.
+    fn recover(&mut self) -> Result<(), AppError> {
+        let (Some(window), Some(renderer)) = (&self.window, &mut self.renderer) else {
+            return Ok(());
+        };
+        if let Some(why) = renderer.device_failure() {
+            return Err(AppError::GpuFailed(why));
+        }
+        if renderer.surface_lost() {
+            let surface = renderer
+                .ctx
+                .instance
+                .create_surface(Arc::clone(window))
+                .map_err(|e| AppError::Gpu(GpuError::Surface(e)))?;
+            renderer.set_surface(surface);
+        }
+        Ok(())
+    }
+
+    /// Sleeps the loop while the window cannot be seen, and wakes it when it can.
+    fn watch_visibility(&mut self, el: &ActiveEventLoop, ev: &WindowEvent) {
+        let was_hidden = self.hidden();
+        match ev {
+            WindowEvent::Occluded(occluded) => self.occluded = *occluded,
+            WindowEvent::Resized(s) => self.minimised = s.width == 0 || s.height == 0,
+            _ => return,
+        }
+        if self.hidden() == was_hidden {
+            return;
+        }
+        if self.hidden() {
+            el.set_control_flow(ControlFlow::Wait);
+        } else {
+            el.set_control_flow(ControlFlow::Poll);
+            // The time hidden is not played: the first frame back is one frame long.
+            self.last = Instant::now();
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+        }
+    }
+
+    fn hidden(&self) -> bool {
+        self.minimised || self.occluded
+    }
+
+    fn fail(&mut self, el: &ActiveEventLoop, error: AppError) {
+        self.error.get_or_insert(error);
+        el.exit();
     }
 }
 
@@ -215,9 +318,15 @@ impl<G: Game> ApplicationHandler for App<G> {
         if self.config.fullscreen {
             attrs = attrs.with_fullscreen(Some(winit::window::Fullscreen::Borderless(None)));
         }
-        let window = Arc::new(el.create_window(attrs).expect("window"));
+        let window = match el.create_window(attrs) {
+            Ok(w) => Arc::new(w),
+            Err(e) => return self.fail(el, AppError::Window(e)),
+        };
         let size = window.inner_size();
-        let ctx = GpuContext::new(Some(window.clone().into()));
+        let ctx = match GpuContext::new(Some(window.clone().into())) {
+            Ok(ctx) => ctx,
+            Err(e) => return self.fail(el, AppError::Gpu(e)),
+        };
         println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
         let mut renderer = Renderer::new(ctx, size.width, size.height);
         renderer.set_vsync(self.config.vsync);
@@ -231,6 +340,7 @@ impl<G: Game> ApplicationHandler for App<G> {
 
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, ev: WindowEvent) {
         self.input.window_event(&ev);
+        self.watch_visibility(el, &ev);
         match ev {
             WindowEvent::CloseRequested => el.exit(),
             WindowEvent::Resized(s) => {
@@ -245,7 +355,13 @@ impl<G: Game> ApplicationHandler for App<G> {
                 }
             }
             WindowEvent::RedrawRequested => {
+                if self.hidden() {
+                    return;
+                }
                 self.step();
+                if let Err(e) = self.recover() {
+                    return self.fail(el, e);
+                }
                 if self.exit || self.config.max_frames.is_some_and(|m| self.frames >= m) {
                     el.exit();
                     return;
@@ -263,10 +379,12 @@ impl<G: Game> ApplicationHandler for App<G> {
     }
 }
 
-/// Run `game` until the window closes. Returns the frame times seen.
-pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
-    let el = EventLoop::new().expect("event loop");
+/// Run `game` until the window closes. Returns the frame times seen, or why the window or the
+/// GPU could not go on.
+pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> {
+    let el = EventLoop::new().map_err(AppError::EventLoop)?;
     let pacer = FramePacer::new(config.max_fps);
+    let clock = FixedStep::new(config.tick_hz);
     let mut app = App {
         config,
         game,
@@ -275,14 +393,17 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
         input: Input::default(),
         start: Instant::now(),
         last: Instant::now(),
-        accumulator: 0.0,
+        clock,
         frames: 0,
         exit: false,
         initialised: false,
         times: FrameTimes::default(),
         pacer,
+        minimised: false,
+        occluded: false,
+        error: None,
     };
-    el.run_app(&mut app).expect("run");
+    el.run_app(&mut app).map_err(AppError::EventLoop)?;
     // Let the GPU finish before the device drops (avoids teardown races in drivers).
     if let Some(r) = &app.renderer {
         let _ = r.ctx.device.poll(wgpu::PollType::Wait {
@@ -290,7 +411,10 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> FrameTimes {
             timeout: Some(Duration::from_secs(2)),
         });
     }
-    app.times
+    match app.error {
+        Some(e) => Err(e),
+        None => Ok(app.times),
+    }
 }
 
 #[cfg(test)]
@@ -301,10 +425,26 @@ mod tests {
     fn summary_picks_quantiles() {
         let t = FrameTimes {
             frames: (1..=100).map(|x| x as f32).collect(),
+            dropped: 0,
         };
         let (med, p99, max) = t.summary();
         assert!((med - 50.0).abs() <= 1.0);
         assert!((p99 - 99.0).abs() <= 1.0);
         assert_eq!(max, 100.0);
+    }
+
+    #[test]
+    fn frame_times_stay_bounded_and_count_from_the_runs_start() {
+        let mut t = FrameTimes::default();
+        for i in 0..FrameTimes::KEPT + 10 {
+            t.push(i as f32);
+        }
+        assert!(t.frames.len() <= FrameTimes::KEPT);
+        assert_eq!(t.dropped + t.frames.len(), FrameTimes::KEPT + 10);
+        let late = FrameTimes::KEPT;
+        assert_eq!(t.since(late).frames.first(), Some(&(late as f32)));
+        assert_eq!(t.since(late).frames.len(), 10);
+        // Frames let go are left out, not the frames after them.
+        assert_eq!(t.since(0).frames.first(), Some(&(t.dropped as f32)));
     }
 }

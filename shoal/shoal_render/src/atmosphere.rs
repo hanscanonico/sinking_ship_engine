@@ -193,6 +193,7 @@ pub fn sky_scale(sun_lux: f32, elevation_deg: f32) -> f32 {
 }
 
 /// The view depth (metres) at boundary `k` (0 to FOG_SIZE.2) of the fog's slices.
+#[cfg(test)]
 pub fn fog_slice_depth(k: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
     if k < 1.0 {
@@ -202,6 +203,7 @@ pub fn fog_slice_depth(k: f32) -> f32 {
 }
 
 /// The boundary (0 to FOG_SIZE.2, continuous) at view depth `z`: `fog_slice_depth`'s inverse.
+#[cfg(test)]
 pub fn fog_slice_of(z: f32) -> f32 {
     let n = FOG_SIZE.2 as f32;
     if z < FOG_NEAR {
@@ -212,6 +214,7 @@ pub fn fog_slice_of(z: f32) -> f32 {
 
 /// The transmittance table's coordinates (0 to 1 each, before the half-texel inset) for a ray
 /// from radius `r` at cosine `mu` (Bruneton's mapping, as `common.wgsl: air_transmittance_uv`).
+#[cfg(test)]
 pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
     let h = (top * top - bottom * bottom).max(0.0).sqrt();
@@ -223,6 +226,7 @@ pub fn transmittance_unit(a: &Atmosphere, r: f32, mu: f32) -> (f32, f32) {
 
 /// The ray (r, mu) at transmittance-table coordinates: `transmittance_unit`'s inverse, as
 /// `atmosphere.wgsl: transmittance` works its texels out.
+#[cfg(test)]
 pub fn transmittance_ray(a: &Atmosphere, x_mu: f32, x_r: f32) -> (f32, f32) {
     let (bottom, top) = (a.ground_radius_km, a.top_radius_km);
     let h = (top * top - bottom * bottom).sqrt();

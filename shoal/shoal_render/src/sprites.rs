@@ -247,13 +247,13 @@ impl SpritesGpu {
     }
 
     /// Sorts the pending sprites from `eye`, uploads them and makes the groups their pictures
-    /// need. `views` are the renderer's textures, by handle.
-    pub fn prepare(
+    /// need. `view_of` finds the renderer's textures by handle.
+    pub fn prepare<'v>(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         eye: Vec3,
-        views: &[Option<&wgpu::TextureView>],
+        view_of: impl Fn(u32) -> Option<&'v wgpu::TextureView>,
     ) {
         sorted(&self.pending, eye, &mut self.scratch, &mut self.runs);
         if self.scratch.is_empty() {
@@ -272,7 +272,7 @@ impl SpritesGpu {
                 self.groups.resize_with(i + 1, || None);
             }
             // A picture removed is not drawn (ADR 0016).
-            let Some(view) = views.get(i).copied().flatten() else {
+            let Some(view) = view_of(r.texture.0) else {
                 continue;
             };
             if self.groups[i].is_none() {

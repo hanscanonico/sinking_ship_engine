@@ -416,7 +416,7 @@ impl Renderer {
                     "a pass's batches' draw arguments follow one another"
                 );
                 pass.multi_draw_indexed_indirect(
-                    &self.draw_args,
+                    &self.instances.draw_args,
                     u64::from(b.draw) * crate::DRAW_ARGS_SIZE,
                     (end - k) as u32,
                 );
@@ -505,9 +505,9 @@ impl Renderer {
             let (x, y, size) = lights::face_rect(job.slot, job.face);
             pass.set_viewport(x as f32, y as f32, size as f32, size as f32, 0.0, 1.0);
             pass.set_scissor_rect(x, y, size, size);
-            pass.set_pipeline(&self.tile_clear_pipeline);
+            pass.set_pipeline(&self.pipelines.tile_clear);
             pass.draw(0..3, 0..1);
-            pass.set_pipeline(&self.point_shadow_pipeline);
+            pass.set_pipeline(&self.pipelines.point_shadow);
             let offset = (k as u64 * lights::FACE_UNIFORM_STRIDE) as u32;
             pass.set_bind_group(0, &self.lights_gpu.face_group, &[offset]);
             let batches = &prep.faces[k];
@@ -531,7 +531,7 @@ impl Renderer {
             label: Some("shadow"),
             color_attachments: &[],
             depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &self.shadow_layer_views[c],
+                view: &self.shadow.layer_views[c],
                 depth_ops: Some(wgpu::Operations {
                     load: if steps.start == 0 {
                         wgpu::LoadOp::Clear(1.0)
@@ -546,8 +546,8 @@ impl Renderer {
             ..Default::default()
         });
         let mut laps = self.timer.laps(&mut pass);
-        pass.set_pipeline(&self.shadow_pipeline);
-        pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
+        pass.set_pipeline(&self.pipelines.shadow);
+        pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
         let mut commands = self.draw_batches(&mut pass, &mut bound, mine, false);
@@ -555,7 +555,7 @@ impl Renderer {
         laps.lap(&mut pass, "shadows: items");
         if steps.end > batches.len() && !prep.skin.is_empty() {
             pass.set_pipeline(&self.skin.shadow);
-            pass.set_bind_group(0, &self.shadow_bind_groups[c], &[]);
+            pass.set_bind_group(0, &self.shadow.bind_groups[c], &[]);
             pass.set_bind_group(1, &self.skin.palette_group, &[]);
             for b in &prep.skin {
                 if !self.material_gpu(b.material).casts_shadow {
@@ -636,7 +636,7 @@ impl Renderer {
             ..Default::default()
         });
         let mut laps = self.timer.laps(&mut pass);
-        pass.set_pipeline(&self.pbr_depth_pipeline);
+        pass.set_pipeline(&self.pipelines.pbr_depth);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
@@ -703,7 +703,7 @@ impl Renderer {
             ..Default::default()
         });
         let mut laps = self.timer.laps(&mut pass);
-        pass.set_pipeline(&self.pbr_pipeline);
+        pass.set_pipeline(&self.pipelines.pbr);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         let mut bound = Bound::default();
         let mine = &batches[steps.start.min(batches.len())..steps.end.min(batches.len())];
@@ -738,7 +738,7 @@ impl Renderer {
             self.ocean_gpu.draw(&mut pass, &self.frame_bind_group);
             laps.lap(&mut pass, "main: sea");
         }
-        pass.set_pipeline(&self.sky_pipeline);
+        pass.set_pipeline(&self.pipelines.sky);
         pass.set_bind_group(0, &self.frame_bind_group, &[]);
         pass.draw(0..3, 0..1);
         laps.lap(&mut pass, "main: sky");
@@ -835,7 +835,7 @@ impl Renderer {
             steps.end.saturating_sub(1).min(batches.len()),
         );
         if from < to {
-            pass.set_pipeline(&self.clear_pipeline);
+            pass.set_pipeline(&self.pipelines.clear);
             pass.set_bind_group(0, &self.frame_bind_group, &[]);
             pass.set_bind_group(2, &self.clear_group, &[]);
             let mut bound = Bound::default();

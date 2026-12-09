@@ -56,7 +56,7 @@ use shoal_asset::bake::{
 };
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
-use shoal_render::ocean::Wave;
+use shoal_render::Wave;
 use shoal_render::{
     Camera, MaterialHandle, Renderer, Shading, SkinnedItem, SkinnedMeshHandle, SkinnedVertex,
     LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,

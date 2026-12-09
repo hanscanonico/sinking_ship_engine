@@ -21,14 +21,14 @@ fn noop_context_with(timestamps: bool) -> GpuContext {
         ..Default::default()
     }))
     .expect("the noop adapter");
-    let mut features = shoal_render::gpu::wanted_features(adapter.features());
+    let mut features = shoal_render::wanted_features(adapter.features());
     if timestamps {
         features |= timing_features(adapter.features());
     }
     let (device, queue) = pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("noop"),
         required_features: features,
-        required_limits: shoal_render::gpu::required_limits(&adapter.limits()),
+        required_limits: shoal_render::required_limits(&adapter.limits()),
         ..Default::default()
     }))
     .expect("the noop device");
@@ -245,7 +245,7 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
 #[test]
 fn pooled_meshes_are_drawn_rewritten_and_freed() {
     let mut r = Renderer::new(noop_context(), 160, 90);
-    assert!(r.multi_draw_supported() && r.multi_draw() && r.pool_meshes);
+    assert!(r.multi_draw_supported() && r.multi_draw() && r.pool_meshes());
     let paint = r.add_material(&MaterialDesc::default());
     let pane = r.add_material(&MaterialDesc {
         surface: Surface::Window(Window::default()),
@@ -318,7 +318,7 @@ fn far_items_are_drawn_at_coarser_levels() {
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let frame = |levels: bool, lod: LodSettings| {
         let mut r = Renderer::new(noop_context(), 320, 180);
-        r.lod_levels = levels;
+        r.set_lod_levels(levels);
         r.lod = lod;
         let paint = r.add_material(&MaterialDesc::default());
         let one = r.add_mesh(&ball);
@@ -396,7 +396,7 @@ fn a_crowded_frame_is_timed() {
 /// not, in parallel and (with `serial`) on one thread.
 fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
     let mut r = Renderer::new(noop_context(), 1920, 1080);
-    r.pool_meshes = pool;
+    r.set_pool_meshes(pool);
     r.set_multi_draw(multi_draw);
     assert_eq!(
         r.multi_draw(),
@@ -505,18 +505,18 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
         let (stats, cpu, wall) = r.bench_frame(&items, &cam, &light);
         // The noop backend's staging memory is a fresh zeroed allocation, where D3D12 hands
         // out placed memory: the frame and its batching are given without it.
-        let staged = r.staged_in.as_secs_f64() * 1e3;
+        let staged = r.timings().staged_in.as_secs_f64() * 1e3;
         // Each phase of the batching on its own, the staging apart from "staged".
         let mut phases = Vec::new();
         let mut from = 0.0;
-        for &(name, at) in &r.prepare_marks {
+        for &(name, at) in &r.timings().prepare_marks {
             let ms = at - from;
             phases.push((name, if name == "staged" { ms - staged } else { ms }));
             from = at;
         }
         // The passes recorded (the encoders finished), and the submission (wgpu's checks of
         // the command buffers' resources; on noop nothing waits for a GPU).
-        let prepared = r.prepared_in.as_secs_f64() * 1e3;
+        let prepared = r.timings().prepared_in.as_secs_f64() * 1e3;
         let cpu = cpu.as_secs_f64() * 1e3;
         let recorded = cpu - prepared;
         let submitted = (wall.as_secs_f64() * 1e3) - cpu;
@@ -525,7 +525,7 @@ fn crowded_frames(way: &str, pool: bool, multi_draw: bool, serial: bool) {
             cpu - staged,
             prepared - staged,
             phases,
-            (recorded, submitted, r.recorded_draws),
+            (recorded, submitted, r.timings().recorded_draws),
         )
     };
     // `SHOAL_BENCH_TICK=ms`: a match's tick beside the frames, as in the game, all its bots'
@@ -669,4 +669,78 @@ impl Drop for TickLoad {
             let _ = t.join();
         }
     }
+}
+
+/// A resize remakes every target and the bind groups over them: frames after it record at the
+/// new size against every layout; a size of zero (a minimised window) is ignored.
+#[test]
+fn a_resized_renderer_records_at_its_new_size() {
+    let mut r = Renderer::new(noop_context(), 320, 180);
+    r.ocean = Some(OceanSettings::default());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let cam = Camera::default();
+    for (size, kept) in [
+        ((640, 360), (640, 360)),
+        ((0, 200), (640, 360)),
+        ((97, 61), (97, 61)),
+    ] {
+        r.resize(size.0, size.1);
+        assert_eq!(r.size(), kept);
+        let (w, h, px, _) = r.capture(&items, &cam, &light);
+        assert_eq!((w, h), kept);
+        assert_eq!(px.len(), (w * h * 4) as usize);
+    }
+}
+
+/// A device lost is kept as the renderer's failure, to end the run cleanly, not met later as a
+/// panic.
+#[test]
+fn a_lost_device_is_a_failure_not_a_panic() {
+    let r = Renderer::new(noop_context(), 64, 64);
+    assert_eq!(r.device_failure(), None);
+    r.ctx.device.destroy();
+    let _ = r.ctx.device.poll(wgpu::PollType::wait_indefinitely());
+    let why = r.device_failure().expect("the loss kept");
+    assert!(why.contains("lost"), "{why}");
+}
+
+/// What is given past the GPU's tables is counted in the frame's stats, not lost unseen.
+#[test]
+fn what_the_tables_cannot_hold_is_counted() {
+    let mut r = Renderer::new(noop_context(), 64, 64);
+    r.ocean = Some(OceanSettings::default());
+    let patch = FoamPatch {
+        middle: glam::Vec2::ZERO,
+        along: glam::Vec2::X,
+        size: glam::Vec2::ONE,
+        surface: 1.0,
+        deep: 0.0,
+    };
+    let hold = DryHold {
+        to_local: Mat4::IDENTITY,
+        half: Vec3::ONE,
+    };
+    r.set_foam_patches(&vec![patch; MAX_FOAM_PATCHES + 3]);
+    r.set_dry_holds(&vec![hold; MAX_DRY_HOLDS + 1]);
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
+    assert_eq!(
+        stats.dropped,
+        Dropped {
+            foam_patches: 3,
+            dry_holds: 1,
+            ..Default::default()
+        }
+    );
+    r.set_foam_patches(&[patch]);
+    r.set_dry_holds(&[]);
+    let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
+    assert_eq!(stats.dropped, Dropped::default());
 }

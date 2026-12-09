@@ -41,6 +41,9 @@ fn titanic() -> (ShipLayout, MatchSim) {
     let mut given = sinking::scenario("titanic_open_sea");
     given.hit = None;
     given.explicit_hit = None;
+    // Unstruck she has no keyframes and a lone seat outlasts her at tick 1 (ADR 0056), where
+    // C#'s battle royale played on: held level, as the calm fixture is.
+    given.keyframes = sims::calm().keyframes;
     let mut config = sims::config(1, Some(given), 1, Some(layout.clone()));
     config.countdown_ticks = 0;
     let sim = MatchSim::create(&Arc::new(config));

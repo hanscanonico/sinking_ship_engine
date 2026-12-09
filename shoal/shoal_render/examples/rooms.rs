@@ -12,7 +12,7 @@ fn main() {
     let args: Vec<String> = std::env::args().collect();
     let arg = |i: usize, or: u32| args.get(i).and_then(|s| s.parse().ok()).unwrap_or(or);
     let (width, height) = (arg(1, 640), arg(2, 360));
-    let mut r = Renderer::new(GpuContext::new(None), width, height);
+    let mut r = Renderer::new(GpuContext::new(None).expect("a GPU"), width, height);
     println!("{} ({})", r.ctx.info.name, r.ctx.info.backend);
     let paint = |r: &mut Renderer, c: Vec4, rough: f32| {
         r.add_material(&MaterialDesc {

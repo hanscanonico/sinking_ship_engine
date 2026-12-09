@@ -10,7 +10,7 @@ fn main() {
         .cloned()
         .unwrap_or_else(|| "captures/showcase.png".into());
     let elevation: f32 = args.get(2).and_then(|s| s.parse().ok()).unwrap_or(30.0);
-    let ctx = GpuContext::new(None);
+    let ctx = GpuContext::new(None).expect("a GPU");
     println!("GPU {} ({})", ctx.info.name, ctx.info.backend);
     let mut r = Renderer::new(ctx, 1600, 900);
 
