@@ -1,17 +1,6 @@
-//! Her shell, drawn from the sections her structure is cut in (D6) (Unity's `HullDrawing`):
-//! each section's side from her keel up to her sheer — as far as its outline climbs, or
-//! stands out without falling —, lofted from section to section through every corner of
-//! both, flat across her stern (or rounded in onto her centreline where her counter closes
-//! in plan, ADR 0041) and closed onto her centreline at her stem; red oxide under
-//! her boot line, which is a row of the loft on every section; her houses' white over her
-//! `white_above` where her shell stands a deck higher still (the Godot game's SectionHull: a
-//! Titanic's B and A decks' sides), that height a row of the loft too (ADR 0038); white
-//! inside; her deck plating
-//! out to the shell where her decks' rectangles stop short of it; and a lid over a stretch of
-//! her that no deck covers. Where her sheer steps — a poop, a forecastle — the two sections
-//! are lofted as high as the lower stands, and the higher one's side over that runs on alone
-//! to halfway between them. A plain loft: nothing is fitted to her (no keel bar, rudder,
-//! propeller or anchors), and her break bulkheads are her layout's walls.
+//! Her shell, lofted section to section through every corner of both, from keel to sheer;
+//! her stern flat or rounded in (ADR 0041), her boot line and `white_above` rows of the loft
+//! (ADR 0038); deck plating out to the shell, and lids where no deck covers her.
 
 use crate::axes;
 use crate::axes::BOW;
@@ -64,10 +53,9 @@ pub fn draw(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     into(mesh, layout, shape, 0, 1, 1, true);
 }
 
-/// Her shell into a builder: her lofts from station to station, then her stern and her
-/// deck plating; given shares, only the lofts from the one share of her stations, aft to
-/// fore, and short of the other, out of so many, and the rest only if told — a run of her
-/// body on a worker of its own (BodyRun).
+/// Her shell into a builder: only the lofts of stations `from_share` up to the other share,
+/// out of so many, and her stern and plating only if told: a run of her body on a worker of
+/// its own (BodyRun).
 pub fn into(
     mesh: &mut MeshBuilder,
     layout: &ShipLayout,
@@ -207,14 +195,9 @@ pub fn into(
     plating(mesh, layout, shape);
 }
 
-/// A ring of her skin at a place along her: its points, the way her plating looks at
-/// each — square to the ring, and leaning as her breadth at that height changes from
-/// the station before to the one after, so her plating is shaded as one skin and not
-/// as the flats it is drawn in — and where each is on her paint: how far along her
-/// (round her stern's round in plan, as far round it: `HullShape::paint_u`, ADR 0041),
-/// and how far round her girth over her boot line (under it below 0), so her paint's
-/// strakes run round her bilge as her plates did and her boot line is at v = 0 on every
-/// ship (ADR 0026: the scum band along it).
+/// A ring of her skin: points, normals leaning with her breadth so she shades as one skin,
+/// and paint places: u along her (`HullShape::paint_u`, ADR 0041), v round her girth from
+/// her boot line, so her boot line is at v = 0 on every ship (ADR 0026).
 struct Skin {
     points: Vec<Vec3>,
     normals: Vec<Vec3>,
@@ -313,12 +296,9 @@ fn above(line: &[Vec2], height: f64) -> Vec<Vec2> {
     kept
 }
 
-/// Two stations' lines of a side as two rings of as many points, to loft between: each
-/// line cut at each height of `cuts` in turn (her boot line, her white), and each part
-/// walked by the share of its length at which either line has a corner, so both rings keep
-/// every corner of their own line — a ring is its section's side exactly — and each cut is
-/// a row of every loft. Each ring in (z, y), as her lines are. Returns how many rows each
-/// part has, from the foot, and the two rings.
+/// Two stations' lines as two rings of as many points, in (z, y), each keeping every corner
+/// of its own line and each height of `cuts` a row. Returns how many rows each part has,
+/// from the foot, and the two rings.
 fn rings(
     aft_line: &[Vec2],
     fore_line: &[Vec2],
@@ -409,14 +389,9 @@ fn boot_girth(line: &[Vec2], boot: f64) -> f64 {
     length(&split(line, boot).0)
 }
 
-/// Her paint's `v` at the foot of a side's line: so far round her girth under her boot line;
-/// or on her counter — the line and the one it is lofted to both wholly over it, overhanging
-/// the sea —, as far under its top's height over her boot line as the line is long, so her
-/// paint's `v` runs up her counter's side as her height there, as it does up her upright
-/// sides, and a band of her livery (her gold line) or a row of her ports runs on round her
-/// counter at its own height, not down it; never under 0 (her black over her boot line), where
-/// a low counter runs out flatter than it rises. Where her counter comes down into her run,
-/// as ever: her bottom's paint lofted there is under her boot line's `v`.
+/// Her paint's `v` at the foot of a side's line: minus its girth under her boot line; on her
+/// counter, its height instead, so a livery band runs round her counter at its own height,
+/// not down it; never under 0 there.
 fn foot_v(line: &[Vec2], boot: f64, counter: bool) -> f64 {
     if counter {
         (line[line.len() - 1].y - boot - length(line)).max(0.0)
@@ -425,10 +400,8 @@ fn foot_v(line: &[Vec2], boot: f64, counter: bool) -> f64 {
     }
 }
 
-/// Her paint's `v` at the foot of the part of a side's line over the station beside it (a step
-/// in her sheer): on from the top of the part under it, `below`, its foot's `v` `from`; off her
-/// counter (FootV), as far round her girth from her boot line on the whole line, wherever her
-/// boot line stands on it.
+/// Her paint's `v` at the foot of the part of a line over a step in her sheer: on from the
+/// top of `below` (whose foot's `v` is `from`) on her counter, else from her boot line.
 fn over_v(line: &[Vec2], below: &[Vec2], from: f64, boot: f64, counter: bool) -> f64 {
     if counter {
         from + length(below)
@@ -458,10 +431,9 @@ fn along(line: &[Vec2], share: f64) -> Vec2 {
     line[0]
 }
 
-/// The plates between two rings of a side, in the paints of its parts (`painted`), from its
-/// foot: hull paint outside, and inside her what the room it looks into has on its walls. Her
-/// houses' white is laid out up from her waterline's datum, as a house's wall is up from it
-/// (`v` its height in her space where her side is upright), not up from her boot line.
+/// The plates between two rings, in the paints of its parts, from the foot. Her houses'
+/// white is laid out up from her waterline's datum, as a house's wall is, not from her boot
+/// line.
 fn loft(mesh: &mut MeshBuilder, aft: &Skin, fore: &Skin, parts: &[(usize, ShipPaint)], boot: f64) {
     // Each plate is two triangles: a plate from a full section to one that has closed
     // to a point is far from flat.
@@ -504,11 +476,9 @@ fn plate(mesh: &mut MeshBuilder, paint: usize, corners: [(&Skin, usize); 3], lif
     mesh.curved(ShipPaint::Ceiling.index(), p, n.map(|n| -n), u);
 }
 
-/// A lid from sheer to sheer over a stretch of her that no deck covers at about her
-/// sheer's height: nothing where her two sides meet over her, as over her counter.
-/// None where her side stands over her highest deck there by no more than a bulwark
-/// (Lidded): a trawler's working deck, a tug's towing deck, open to the sky. The corners
-/// aft port, aft starboard, fore starboard, fore port.
+/// A lid from sheer to sheer over a stretch no deck covers, unless `lidded` says it is open
+/// to the sky (a trawler's working deck). Corners: aft port, aft starboard, fore starboard,
+/// fore port.
 fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) {
     let [aft_port, aft_starboard, fore_starboard, fore_port] = corners;
     let sheer = (aft_starboard.y + fore_starboard.y) as f64 * 0.5;
@@ -527,10 +497,8 @@ fn lid(mesh: &mut MeshBuilder, layout: &ShipLayout, x: f64, corners: [Vec3; 4]) 
         return;
     }
 
-    // A deck at her sheer over the stretch's middle may stop short of its ends: where
-    // nothing of hers stands under the sheer there, the lid closes the rest of it, or
-    // a slot opens down into her between the deck's end and the next stretch's lid —
-    // a black gap at the foot of her forecastle's end wall (#172).
+    // A deck at her sheer may stop short of the stretch's ends: the lid closes the rest,
+    // or a black slot opens down into her at the foot of her forecastle's end wall.
     let aft = aft_starboard.x as f64;
     let fore = fore_starboard.x as f64;
     for gap in gaps(layout, aft, fore, sheer, rise) {
@@ -587,11 +555,9 @@ fn open(layout: &ShipLayout, x: f64) -> bool {
         .any(|p| p.area.position.x <= x && p.area.end().x >= x)
 }
 
-/// Whether a stretch of her at x, her sheer there at a height (rising by so much along
-/// the stretch), is closed over by a lid: no deck of hers there at about her sheer's
-/// height, and her sheer more than a bulwark over the highest deck there — a deck a
-/// bulwark under her sheer is open to the sky, and a lid would be drawn as a second
-/// deck at chest height over the one people stand on.
+/// Whether a stretch at x (sheer at `sheer`, rising by `rise`) is lidded: no deck at about
+/// her sheer and her sheer more than a bulwark over the highest deck there. Else a lid would
+/// be a second deck at chest height over the one people stand on.
 pub(crate) fn lidded(layout: &ShipLayout, x: f64, sheer: f64, rise: f64) -> bool {
     let mut highest = f64::NEG_INFINITY;
     for platform in &layout.platforms {
@@ -616,10 +582,8 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
     heights.sort_by(f64::total_cmp);
     heights.dedup();
 
-    // Cut at every station as well as every PlateStep: her breadth runs straight only
-    // from station to station, and a plate across one — her bow's, faired every
-    // EndStep — fell short of her side there in a sliver the sky showed through, a
-    // serrated white edge along the deckhead (#236).
+    // Cut at every station as well as every PLATE_STEP: her breadth runs straight only
+    // between stations, and a plate across one leaves a sliver the sky shows through.
     let steps = ((fore_end - aft_end) / PLATE_STEP).ceil() as i64;
     let mut ends: Vec<f64> = shape.stations.clone();
     for step in 0..=steps {
@@ -630,8 +594,7 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
 
     let mut level: Vec<Rect2> = Vec::new();
     for height in heights {
-        // The decks at this height, gathered once: a Titanic's every deck was asked of at
-        // every plate of every height (#312).
+        // The decks at this height, gathered once, not asked at every plate.
         level.clear();
         level.extend(
             layout
@@ -667,10 +630,8 @@ fn plating(mesh: &mut MeshBuilder, layout: &ShipLayout, shape: &HullShape) {
                     continue;
                 }
 
-                // Where the deck reaches her shell, it is drawn brought in a plate's
-                // thickness inside it (ShipDrawing.Fitted): the plating closes that seam
-                // too, or the sun shone down it onto the top of her side under the deck
-                // in a serrated white line along the deckhead (#236).
+                // A deck reaching her shell is drawn a plate's thickness inside it: the
+                // plating closes that seam too, or the sun shines down it.
                 let w = way as f64;
                 let in_aft = edge.min(shell_aft - SEAM);
                 let in_fore = edge.min(shell_fore - SEAM);

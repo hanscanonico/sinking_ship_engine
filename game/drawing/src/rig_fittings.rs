@@ -1,32 +1,6 @@
-//! Her rigging over her decks, worked out from her data as the Godot game's
-//! DeckWorks.rigging: a signal halyard from each arm of a mast's crosstree (MastFittings)
-//! down to its cleat on that side; a stay from a mast's head to the next spar's along
-//! her, a mast's or a funnel's, and from mast to mast over what stands between; on a ship
-//! of two masts the wireless aerial between their heads, a spreader athwart each; and a
-//! cargo derrick on a mast over the hatch it works (DeckFurniture's hatches within
-//! DERRICK_NEAR and DERRICK_FAR of it along her, on its line), its boom heeled on a
-//! gooseneck band and topped up toward the hatch's middle, its topping lift up to the
-//! mast and its runner down to a hook block. Every line keeps a body's height and jump
-//! clear over every top a body can stand on under it (`clears`), or it is not drawn: no
-//! stay comes down to her deck. Each line is a part of tools/models/rigging.py drawn out
-//! from one end to the other and across to its thickness. A ship under sail is rigged as
-//! a barque instead (SailRig), its lines and spars drawn the same way. Drawn only (D6)
-//! (Unity's `RigFittings`).
-//!
-//! A line hangs (ADR 0025): it sags under the straight run between its ends by its kind's
-//! slack (`slack`) of how far apart they are across her plan — her stays set up taut, her
-//! aerial's light wire and her halyards' rope slack, a runner plumb under its hook — as a
-//! parabola (a catenary this shallow is one), drawn as a few straight pieces along it
-//! (`places`); it hangs less where hanging so low would come into a body's way (`settled`).
-//! The client draws a rope's and a wire's pieces as wires (`fittings::WIRES`): never thinner
-//! than a pixel.
-//!
-//! It reads the match's rules (a body's height, jump and radius): `dress` takes them as
-//! Unity's did; `dress_by_rules`, the family `ship_fittings::FAMILIES` sets down, reads them
-//! off the fittings (`Fittings::with_rules`) and rigs nothing where they were given none.
-//!
-//! Ported against Unity's: a spar is a blocker of her layout, told apart from another by
-//! where it lies in her layout (Unity compared the objects).
+//! Her rigging over her decks: halyards, stays, the aerial and cargo derricks (a barque's
+//! rig under sail). A line hangs by its kind's slack (ADR 0025) and is not drawn unless it
+//! clears a body's height and jump over every top under it (`clears`); drawn only.
 
 use crate::fittings::{cross, Fittings, Kit};
 use crate::{deck_furniture, mast_fittings, sail_rig, stair_fittings};
@@ -667,10 +641,9 @@ pub fn clears(layout: &ShipLayout, rules: &BrawlRules, line: &Line) -> bool {
     clears_tops(rules, &tops, line)
 }
 
-/// A line as it hangs where it clears a body (`clears`): hanging half as low where its sag
-/// would bring it into a body's way, EASED times, then straight; None where even straight it
-/// does not clear. The tops under it are found once: a line hangs straight down from its ends'
-/// plan, never out past it.
+/// A line as it hangs where it clears a body: its sag halved up to EASED times, then straight;
+/// None where even straight it does not clear. The tops under it are found once, as a line
+/// never hangs out past its ends' plan.
 pub fn settled<'a>(layout: &ShipLayout, rules: &BrawlRules, line: Line<'a>) -> Option<Line<'a>> {
     let tops = tops_under(layout, rules, line.from, line.to, true, &line.spars);
     let mut line = line;
@@ -742,11 +715,9 @@ fn floor(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
     }
 }
 
-/// Every top a body can stand on whose round reaches over her plan between two points — a
-/// deck's, a stair's slice by slice, a blocker's but the spars' and a stair's side rails —
-/// grown by a body's radius. Standing, a blocker too tall over its foot for a body's jump to
-/// reach — a charthouse on her poop — as only its own top, which a line clears but a body is
-/// never on, its height and jump taken off it.
+/// Every top a body can stand on reaching over her plan between two points, grown by a
+/// body's radius. With `standing`, a blocker too tall to jump onto (a charthouse) counts only
+/// its own top, its height and jump taken off: a line clears it but no body stands there.
 fn tops_under(
     layout: &ShipLayout,
     rules: &BrawlRules,
@@ -808,8 +779,7 @@ fn tops_under(
 
     for blocker in &layout.blockers {
         // Only what stands under the line is asked any more of: a Titanic's eleven
-        // thousand blockers each went through her stairs and her decks for every line,
-        // fifteen seconds of her load (#298).
+        // thousand blockers, each against her stairs and decks for every line, cost seconds.
         let area = crate::room_walls::plan_of(blocker);
         if !area.grow(reach).intersects(under, true) {
             continue;

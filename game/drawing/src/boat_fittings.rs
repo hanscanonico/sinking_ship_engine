@@ -1,13 +1,6 @@
-//! Her boats, stowed on chocks under their davits where her data has a boat: a box of her
-//! blockers at one of her structure's boat stations (its Lifeboat fittings), on the fitting's
-//! side, out to the edge of the deck it stands on with the sky over it — the Godot game's
-//! DeckFurniture rule, but for the sky: a room's box against her side under a deck is no boat
-//! (Unity's `BoatFittings`). The boat (tools/models/boats.py) fills its box over its stems: a
-//! lifeboat's box is the model's, a smaller boat's — a cutter's — is drawn smaller to it, its
-//! beam all the box leaves past BOAT_OFF from the edge. A davit stands at the deck's edge
-//! DAVIT_IN in from each end, its arm over the boat to its head and its fall down to the
-//! boat's hook. The box is what a body is held off; the boat only dresses it (D6). A station
-//! with no box has no boat drawn.
+//! Her boats on chocks under their davits: a blocker box at a boat station, at a deck's edge
+//! under the sky (a room's box under a deck is no boat). The boat fills its box; the box is
+//! what a body is held off, the boat only dresses it. A station with no box has no boat.
 
 use crate::fittings::{stand, stand_scaled, Fittings};
 use glam::Vec3;

@@ -1,17 +1,6 @@
-//! Her rudder and her propeller, fitted under her run as the Godot game's SectionHull fits them
-//! (_fit_gear) (Unity's `SternGear`): her rudder hung from her keel up past her waterline, its
-//! head up under her bottom wherever it hangs under her; her propeller just forward of it, as
-//! large as her draft has it and no larger than her run leaves room for over her keel — or aft
-//! of her sternpost under her counter, where that leaves it twice the room —, its shaft forward
-//! to her shell. Unlike the Godot game's, they hang on a stern frame: her deadwood down from her
-//! bottom to her keel line, from where her run comes down to it aft to her sternpost just
-//! forward of the screw, her sole piece aft from its foot under the screw to the rudder's
-//! heel, and its arch over the screw's aperture from her sternpost to the rudder's stock up into
-//! her bottom, so lifted clear of the sea they read as part of her, and the rudder never hangs
-//! off her past an open slot under her counter (ADR 0041). Drawn from her drawn shell
-//! (HullShape), never read for the match: the rudder a streamlined blade, the deadwood, sole
-//! piece and arch slabs of her bottom's paint (`draw`), the propeller tools/models/propeller.py's
-//! bronze screw (`dress`). A piece torn at her aft end has none.
+//! Her rudder and propeller under her run, hung on a stern frame (deadwood, sole piece, arch)
+//! so they read as part of her lifted clear of the sea (ADR 0041). Drawn from her drawn shell,
+//! never read for the match; a piece torn at her aft end has none.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, Fittings};
@@ -382,10 +371,8 @@ impl SternGear {
         self.sweep(screw) + APERTURE_CLEAR * screw
     }
 
-    /// The rudder: a blade from its foot up to its head (`rudder_head`), streamlined across — a
-    /// round fore edge on its stock, thickest a third of its chord aft, thinning to its after
-    /// edge (a NACA four-digit section, RUDDER_THICKNESS at its thickest) — and shaded as the
-    /// curve it is; flat across its foot and its head.
+    /// The rudder: a blade from its foot up to `rudder_head`, a NACA four-digit section across
+    /// (RUDDER_THICKNESS at its thickest), shaded as the curve it is, flat at foot and head.
     fn blade(&self, mesh: &mut MeshBuilder) {
         let head = &self.rudder_head;
         if head.len() < 2 {
@@ -469,11 +456,9 @@ impl SternGear {
         });
     }
 
-    /// A flat or curved face of the gear (its corners in order round it, each with its normal)
-    /// painted by height as her shell is: under her boot line her bottom's paint, over it her
-    /// topsides', cut along the line; laid out on the paint `v` up from her boot line and `u`
-    /// along her from RUDDER_U, so her livery's bands run onto it at their heights and none of
-    /// what it lays along her shell (her ports, her name, her draft marks) falls on it.
+    /// A face of the gear (corners in order, each with its normal) painted by height as her
+    /// shell is, cut at her boot line; `u` from RUDDER_U, so her livery's bands run onto it but
+    /// none of her ports, name or draft marks fall on it.
     fn by_height(&self, mesh: &mut MeshBuilder, corners: &[(GVec3, GVec3)]) {
         let boot = self.boot as f32;
         let place = |p: GVec3| glam::Vec2::new(p.x + RUDDER_U, p.y - boot);
