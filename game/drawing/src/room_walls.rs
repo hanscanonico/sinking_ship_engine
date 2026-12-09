@@ -19,10 +19,10 @@ use std::sync::{Arc, OnceLock};
 /// A wall is no thicker than this (ShipSpace.WALL_MAX); one this tall is a full wall
 /// whatever its deckhead.
 pub const WALL_MAX: f64 = 0.3;
-pub const FULL_WALL: f64 = 1.9;
+pub(crate) const FULL_WALL: f64 = 1.9;
 
 /// How far inside a room's edge a point is in it, and what counts as the same height.
-pub const INSIDE_BY: f64 = 0.02;
+pub(crate) const INSIDE_BY: f64 = 0.02;
 pub const SLIVER: f64 = 0.01;
 
 /// The headroom of a room no deck covers, and a head's height: under it nothing stands proud
@@ -32,8 +32,8 @@ pub const HEADROOM: f64 = 1.85;
 
 /// A gap this wide between a side's walls is a doorway, and a point this far past a side is
 /// beyond it.
-pub const DOORWAY: f64 = 0.6;
-pub const PAST: f64 = 0.3;
+pub(crate) const DOORWAY: f64 = 0.6;
+pub(crate) const PAST: f64 = 0.3;
 
 /// The side of the squares her blockers are filed in.
 const CELL: f64 = 4.0;
@@ -42,7 +42,7 @@ const CELL: f64 = 4.0;
 const SLAB_REACH: f64 = 0.1;
 
 /// A side's way out of its room, by number (ShipSpace.OUTWARD): low z, high x, high z, low x.
-pub const OUTWARD: [Vec2; 4] = [
+pub(crate) const OUTWARD: [Vec2; 4] = [
     Vec2::new(0.0, -1.0),
     Vec2::new(1.0, 0.0),
     Vec2::new(0.0, 1.0),
@@ -99,7 +99,7 @@ impl Wall {
     }
 
     /// The point of her plan so far along it and so far into the room off its line.
-    pub fn on_plan(&self, along: f64, depth: f64) -> Vec2 {
+    pub(crate) fn on_plan(&self, along: f64, depth: f64) -> Vec2 {
         let point = if self.along_x() {
             Vec2::new(along, self.line)
         } else {
@@ -125,7 +125,7 @@ impl Wall {
 
     /// Where along it its end by another side is (RoomDressing.Wall.end_by): the end nearer
     /// that side.
-    pub fn end_by(&self, side: usize) -> f64 {
+    pub(crate) fn end_by(&self, side: usize) -> f64 {
         let low = if self.side % 2 == 1 { 0 } else { 3 };
         if side == low {
             self.from
@@ -202,7 +202,7 @@ impl RoomWalls {
     }
 
     /// Every room's kind, if a copy has worked them out (`kinds`).
-    pub fn worked_out_kinds(&self) -> Option<&[RoomKind]> {
+    pub(crate) fn worked_out_kinds(&self) -> Option<&[RoomKind]> {
         self.filing.kinds.get().map(Vec::as_slice)
     }
 
@@ -310,7 +310,7 @@ impl RoomWalls {
 
     /// The gaps along a side of a room between its full walls, a doorway wide at least
     /// (RoomDressing._gaps).
-    pub fn gaps(&mut self, room: usize, side: usize) -> Vec<(f64, f64)> {
+    pub(crate) fn gaps(&mut self, room: usize, side: usize) -> Vec<(f64, f64)> {
         let area = self.filing.layout.rooms[room].area;
         let along_x = side.is_multiple_of(2);
         let low = if along_x {
@@ -461,7 +461,7 @@ impl RoomWalls {
 
     /// Whether an area reaches over a stair standing between two heights
     /// (RoomDressing.over_a_ramp).
-    pub fn over_a_ramp(&self, area: Rect2, low: f64, high: f64) -> bool {
+    pub(crate) fn over_a_ramp(&self, area: Rect2, low: f64, high: f64) -> bool {
         self.filing.layout.ramps.iter().any(|ramp| {
             let top = ramp.start_height.max(ramp.end_height);
             ramp.area.intersects(area, false) && ramp.base() < high && top > low
@@ -500,7 +500,7 @@ impl RoomWalls {
 
     /// The boxes thicker than a wall standing at a height over a room's floor with their
     /// middles in it, by index.
-    pub fn boxes_at(&mut self, room: &ShipRoom, over: f64) -> Vec<usize> {
+    pub(crate) fn boxes_at(&mut self, room: &ShipRoom, over: f64) -> Vec<usize> {
         let layout = Arc::clone(&self.filing.layout);
         self.near(room.area)
             .into_iter()
@@ -557,7 +557,7 @@ pub fn is_wall(blocker: &ShipBlocker) -> bool {
 /// A room's deckhead over a point of an area, as Ceiling works it out, from what Roofing
 /// found for that area (by index into her layout): the same lowest of the same decks and
 /// slabs, without looking them up (RoomSpace asks it millions of times for a Titanic, #298).
-pub fn ceiling_among(
+pub(crate) fn ceiling_among(
     layout: &ShipLayout,
     room: &ShipRoom,
     x: f64,
@@ -593,7 +593,7 @@ pub fn ceiling_among(
 
 /// The point of her plan so far along a side of a room and so far into it off its line
 /// (ShipSpace.on_side).
-pub fn on_side(room: &ShipRoom, side: usize, along: f64, depth: f64) -> Vec2 {
+pub(crate) fn on_side(room: &ShipRoom, side: usize, along: f64, depth: f64) -> Vec2 {
     let line = line_of(room, side);
     let point = if side.is_multiple_of(2) {
         Vec2::new(along, line)
@@ -604,7 +604,7 @@ pub fn on_side(room: &ShipRoom, side: usize, along: f64, depth: f64) -> Vec2 {
 }
 
 /// A side's line: the room's edge it stands on.
-pub fn line_of(room: &ShipRoom, side: usize) -> f64 {
+pub(crate) fn line_of(room: &ShipRoom, side: usize) -> f64 {
     let area = room.area;
     match side {
         0 => area.position.y,
@@ -615,7 +615,7 @@ pub fn line_of(room: &ShipRoom, side: usize) -> f64 {
 }
 
 /// A blocker's plan: a box's area, a cylinder's square round it.
-pub fn plan_of(blocker: &ShipBlocker) -> Rect2 {
+pub(crate) fn plan_of(blocker: &ShipBlocker) -> Rect2 {
     if blocker.shape == BlockerShape::Box {
         return blocker.area;
     }

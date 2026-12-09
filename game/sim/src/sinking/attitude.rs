@@ -1,14 +1,11 @@
-//! Which way the ship points as a whole (§5b.1): a rotation from ship space to the world, nine
-//! numbers row by row, never three angles. She pitches about the world's athwartships axis and
-//! rolls about her own length, so her bow never swings off its heading (she never yaws); each
-//! turn is a small one, built from a power series and squared back up, and every step leaves
-//! the rotation square — its columns unit and at right angles. Only +, −, ×, ÷ and square roots
-//! on 64-bit floats run here — no sine or cosine (D4, R21).
-//!
-//! Ported from the C# `Sinking/Attitude.cs`.
+//! Which way the ship points: a rotation from ship space to the world, nine numbers, never
+//! three angles; she pitches and rolls but never yaws. Only +, -, x, / and square roots run
+//! here, no sine or cosine, and every step keeps the rotation orthonormal.
 
 use crate::sim_math::SimMath;
-/// Which way the ship points as a whole (§5b.1): a rotation from ship space to the world, nine numbers row by row, never three angles. She pitches about the world's athwartships axis and rolls about her own length, so her bow never swings off its heading (she never yaws); each turn is a small one, built from a power series and squared back up, and every step leaves the rotation square — its columns unit and at right angles. Only +, −, ×, ÷ and square roots on 64-bit floats run here — no sine or cosine (D4, R21).
+/// Which way the ship points: a rotation from ship space to the world, nine numbers, never
+/// three angles; she pitches and rolls but never yaws. Only +, -, x, / and square roots run
+/// here, no sine or cosine, and every step keeps the rotation orthonormal.
 pub struct Attitude;
 
 impl Attitude {
@@ -109,7 +106,7 @@ impl Attitude {
         (rotation[6] * x) + (rotation[7] * y) + (rotation[8] * z)
     }
 
-    /// The sine of an angle in degrees, within a right angle either way: its power series to the fifteenth power, always the same eight terms in the same order, so a limit in degrees from the data is read inside the bake without a sine (R21).
+    /// The sine of an angle in degrees, within a right angle either way: its power series to the fifteenth power, always the same eight terms in the same order, so a limit in degrees from the data is read inside the bake without a sine.
     pub fn sine_of_degrees(degrees: f64) -> f64 {
         let x = degrees * SimMath::PI / 180.0;
         let mut term = x;

@@ -245,16 +245,8 @@ impl Taa {
                 crate::uniform_entry(5, frag),
             ],
         });
-        let module = |label, body: &str| {
-            device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(
-                    format!("{}\n{}", include_str!("shaders/taa_common.wgsl"), body).into(),
-                ),
-            })
-        };
-        let resolve_module = module("taa resolve", include_str!("shaders/taa.wgsl"));
-        let finish_module = module("taa finish", include_str!("shaders/taa_finish.wgsl"));
+        let resolve_module = crate::shader(device, "taa resolve", "taa");
+        let finish_module = crate::shader(device, "taa finish", "taa_finish");
         let layout = |label, group: &wgpu::BindGroupLayout| {
             device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(label),

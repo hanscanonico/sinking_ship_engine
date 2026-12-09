@@ -1,7 +1,5 @@
-//! The data folder as the loaders read it (`Data/DataFiles.cs`): each file's JSON by its
-//! path under the folder, parsed once. What resolves a resource written as a file of its
-//! own, `{"external": "rules/brawl.json"}` (the export writes one wherever a resource
-//! refers to another with a file of its own).
+//! The data folder as the loaders read it: each file's JSON by its path under the folder, parsed
+//! once; resolves a resource written as a file of its own, `{"external": "rules/brawl.json"}`.
 
 use indexmap::IndexMap;
 use std::cell::RefCell;

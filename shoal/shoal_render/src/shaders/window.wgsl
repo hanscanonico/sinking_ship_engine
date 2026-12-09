@@ -1,12 +1,9 @@
-// A window's glass (ADR 0034, `Window` in lib.rs), appended to pbr.wgsl (`pbr_source`); `mat`
-// is its material. Drawn opaque on a wall with no hole cut behind it. In the open air it
-// mirrors the open air as it is; inside a ship it mirrors the room (pbr.wgsl's probe) and shows
-// through it what lies beyond along the view, as far as the eye sees: the sky with its sun and
-// clouds, the sea under the horizon, or the dim green under the sea's face. The view is the
-// frame's light at the match's clock, as the sky's: it darkens with the dusk by itself, and
-// tilts in the frame as she heels. An eye whose exposure is set for a dim room sees the day
-// through the glass many stops over white; the view is kept as the eye looking at it adapts:
-// to `knee` as it is, and over it to `keep` of its stops.
+// A window's glass (ADR 0034, `Window` in lib.rs), opaque on a wall: outside it mirrors the open
+// air; inside it mirrors the room and shows the sky, the sea or the green under it beyond, at the
+// match's light, kept as the eye adapts: to `knee` as it is, over it to `keep` of its stops.
+
+#import common
+#import material
 
 // The kind in Material.see_absorb.w (lib.rs's `Surface::packed`).
 const SEE_WINDOW: f32 = 3.0;

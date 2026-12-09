@@ -1,15 +1,13 @@
-//! The pace a replay is watched at (R4, #212): an accumulator of match time, as the scene's
-//! driver keeps for a live match, run at a speed off the replay data's ladder
-//! (ReplayRules.Speeds), paused, or stepped a tick at a time while paused. Engine-free: the
-//! driver feeds it each frame's seconds and steps the timeline as many ticks as it answers, and
-//! reads Alpha() to draw between two ticks.
-//!
-//! Ported from the C# `ReplayClock.cs`.
+//! The pace a replay is watched at: an accumulator of match time run at one of
+//! ReplayRules's `speeds`, paused, or stepped a tick at a time. The driver feeds it each frame's
+//! seconds, steps as many ticks as it answers, and draws between two ticks by `alpha`.
 
 use crate::sim_math::SimMath;
 use crate::ticks::Ticks;
 
-/// The pace a replay is watched at (R4, #212): an accumulator of match time, as the scene's driver keeps for a live match, run at a speed off the replay data's ladder (ReplayRules.Speeds), paused, or stepped a tick at a time while paused. Engine-free: the driver feeds it each frame's seconds and steps the timeline as many ticks as it answers, and reads Alpha() to draw between two ticks.
+/// The pace a replay is watched at: an accumulator of match time run at one of
+/// ReplayRules's `speeds`, paused, or stepped a tick at a time. The driver feeds it each frame's
+/// seconds, steps as many ticks as it answers, and draws between two ticks by `alpha`.
 #[derive(Clone, Debug)]
 pub struct ReplayClock {
     pub paused: bool,

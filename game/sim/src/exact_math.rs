@@ -1,29 +1,14 @@
-//! The sim's own sine, cosine, tangent, arc functions and power (`ExactMath.cs`).
-//!
-//! The same bits on every platform, since nothing here asks the platform's C library. Each
-//! is worked in 64-bit arithmetic from additions, multiplications, divisions, a square root
-//! and a floor (which IEEE 754 rounds one way) and from a number's own bits; no expression
-//! here is a fused multiply-add (docs/porting.md). A NaN answered is always the one NaN.
-//!
-//! The algorithms and their constants are FreeBSD msun's, which are fdlibm's
-//! (<https://github.com/freebsd/freebsd-src/tree/main/lib/msun/src>: k_sin.c, k_cos.c,
-//! k_tan.c, e_rem_pio2.c, k_rem_pio2.c, s_sin.c, s_cos.c, s_tan.c, s_atan.c, e_atan2.c,
-//! e_asin.c, e_pow.c), each within one unit in the last place of the true value, with
-//! one correction to the power's constants, told where they stand. Their notice:
-//!
-//! > Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved.
-//! >
-//! > Developed at SunSoft, a Sun Microsystems, Inc. business.
-//! > Permission to use, copy, modify, and distribute this
-//! > software is freely granted, provided that this notice
-//! > is preserved.
-//!
-//! and k_tan.c's: Copyright 2004 Sun Microsystems, Inc. All Rights Reserved. Permission
-//! to use, copy, modify, and distribute this software is freely granted, provided that
-//! this notice is preserved.
-//!
-//! A constant's comment is its bits; `tests/exact_math.rs` holds a table of answers to the
-//! bit (`tests/golden/exact_math.txt`).
+//! The sim's own sine, cosine, tangent, arc functions and power: the same bits on every platform,
+//! never asking the platform's C library, never a fused multiply-add (docs/porting.md). FreeBSD
+//! msun's (fdlibm's) algorithms, each within one ulp; `tests/exact_math.rs` holds them to the bit.
+
+// fdlibm's notice: Copyright (C) 1993 by Sun Microsystems, Inc. All rights reserved. Developed
+// at SunSoft, a Sun Microsystems, Inc. business. Permission to use, copy, modify, and distribute
+// this software is freely granted, provided that this notice is preserved.
+
+// And k_tan.c's: Copyright 2004 Sun Microsystems, Inc. All Rights Reserved. Permission to use,
+// copy, modify, and distribute this software is freely granted, provided that this notice is
+// preserved.
 
 // fdlibm's constants as written, and its loops and late assignments as C# keeps them, so
 // the two read line for line.
@@ -158,11 +143,9 @@ const CP_HIGH: f64 = 9.61796700954437255859e-01; // 0x3FEEC709E0000000
 const CP_LOW: f64 = -7.02846165095275826516e-09; // 0xBE3E2FE0145B01F5
 const INV_LN2: f64 = 1.44269504088896338700e+00; // 0x3FF71547652B82FE
 
-// 1/ln 2 in two parts, the first of twenty-one bits. fdlibm's own first part
-// (0x3FF7154760000000) has twenty-four, three more than its comment says and than
-// the product below has room for: there its power is a hundred units in the last
-// place out, for a number within 2^-20 of one to a power past 2^31. These two are
-// not fdlibm's; the second is 1/ln 2 less the first, rounded.
+// 1/ln 2 in two parts, the first of twenty-one bits, the second 1/ln 2 less the first, rounded.
+// Not fdlibm's: its first part has twenty-four bits, more than the product below has room for,
+// which puts a power of a number near one past 2^31 a hundred ulps out.
 const INV_LN2_HIGH: f64 = 1.44269466400146484375e+00; // 0x3FF7154700000000
 const INV_LN2_LOW: f64 = 3.76887498563609911454e-07; // 0x3E994AE0BF85DDF4
 

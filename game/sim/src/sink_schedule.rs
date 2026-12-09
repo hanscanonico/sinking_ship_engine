@@ -1,26 +1,6 @@
-//! The one water-and-air authority (D7, D13): the ship's pose at any tick, the water in every
-//! cell and the air trapped over it, which watertight doors are shut, what the sinking has
-//! announced, and the iceberg hit — where it struck and when. A physical scenario's sinking is
-//! baked once, at match start, from the hit the must-sink rule chose (MustSink) or the explicit
-//! one the scenario gives — or received baked, from the host (D11): SinkBake's timeline
-//! (SinkTimeline), read between its kept states — her attitude blended from one to the next as
-//! the timeline blends it, the sea, each cell's water and each cell's pocket carried between
-//! them — her trim and heel read off it for the HUD and every reader, its lurches warned, and
-//! the phase she is in named from where she stands; what lights each cell, what has given way,
-//! and her funnels' falls (SH31) — a funnel landing on a roof too light for it collapses it,
-//! and breaks the railings it lands across, as the authored collapses and railing failures did
-//! (PlaceFalls). A hull that breaks (SH33) has a pose per piece: each piece of her the bake
-//! followed is her structure cut to its stretch (PieceStructure), turning about its own centre
-//! of mass, which keeps the place across the world it had under the pose of the piece it broke
-//! from as it broke; its cells' water and air are the timeline's for the piece of her they were
-//! part of then. Its physics seconds become match ticks once, through her paced clock (Q20,
-//! SinkPacing) — quickened by the scenario's clock — and Ticks (D2). An authored fixture plays
-//! its keyframes and events. Either way, once built it is a pure function of (ship, scenario,
-//! seed, tick) — nothing a player does moves it, and it is never stored in a snapshot (D5). The
-//! Godot game's walk of a piece's cells in the game's extension (NativePose) is not ported: the
-//! GDScript it stands in for is the one path here.
-//!
-//! Ported from the C# `SinkSchedule.cs`.
+//! The one water-and-air authority: the ship's pose at any tick, each cell's water and air,
+//! the doors shut, what the sinking announced, and the iceberg hit. Baked once at match start;
+//! from then a pure function of (ship, scenario, seed, tick), never stored in a snapshot.
 
 use crate::aabb::Aabb;
 use crate::basis::Basis;
@@ -98,7 +78,9 @@ impl Scheduled {
     }
 }
 
-/// The one water-and-air authority (D7, D13): the ship's pose at any tick, the water in every cell and the air trapped over it, which watertight doors are shut, what the sinking has announced, and the iceberg hit — where it struck and when. A physical scenario's sinking is baked once, at match start, from the hit the must-sink rule chose (MustSink) or the explicit one the scenario gives — or received baked, from the host (D11): SinkBake's timeline (SinkTimeline), read between its kept states — her attitude blended from one to the next as the timeline blends it, the sea, each cell's water and each cell's pocket carried between them — her trim and heel read off it for the HUD and every reader, its lurches warned, and the phase she is in named from where she stands; what lights each cell, what has given way, and her funnels' falls (SH31) — a funnel landing on a roof too light for it collapses it, and breaks the railings it lands across, as the authored collapses and railing failures did (PlaceFalls). A hull that breaks (SH33) has a pose per piece: each piece of her the bake followed is her structure cut to its stretch (PieceStructure), turning about its own centre of mass, which keeps the place across the world it had under the pose of the piece it broke from as it broke; its cells' water and air are the timeline's for the piece of her they were part of then. Its physics seconds become match ticks once, through her paced clock (Q20, SinkPacing) — quickened by the scenario's clock — and Ticks (D2). An authored fixture plays its keyframes and events. Either way, once built it is a pure function of (ship, scenario, seed, tick) — nothing a player does moves it, and it is never stored in a snapshot (D5). The Godot game's walk of a piece's cells in the game's extension (NativePose) is not ported: the GDScript it stands in for is the one path here.
+/// The one water-and-air authority: the ship's pose at any tick, each cell's water and air,
+/// the doors shut, what the sinking announced, and the iceberg hit. Baked once at match start;
+/// from then a pure function of (ship, scenario, seed, tick), never stored in a snapshot.
 pub struct SinkSchedule {
     freeboard: f64,
     pivot: Vec3,
@@ -117,13 +99,15 @@ pub struct SinkSchedule {
     passages: Vec<ShipOpening>,
     failing: Vec<ShipOpening>,
     clock: f64,
-    /// Physics seconds after the hit to match seconds, by how far she has flooded (Q20): the physics' own, one to one, until a timeline paces it.
+    /// Physics seconds after the hit to match seconds, by how far she has flooded: the physics' own, one to one, until a timeline paces it.
     paced: PacedClock,
     /// What the physics announces, on its ticks, in the timeline's order; and the tick she is gone, or -1.
     physics_events: Vec<SimEvent>,
     gone_tick: i32,
     plunge_tick: i32,
-    /// Per piece of her (SinkTimeline.Spans): its structure, its cells, its centre of mass, the place across the world that centre keeps (its pivot's while she is whole), every one of its cells' place among the timeline's — a leaf's that it was part of — and the tick it goes, -1 for never; and per hinge, the tick it started and the tick it parted the piece — or its time ran out, for one that held — and the piece it formed in.
+    /// Per piece of her: its structure, cells, centre of mass and the world place that centre
+    /// keeps, its cells' places in the timeline and the tick it goes (-1 never); per hinge, when it
+    /// started and parted (or ran out) and the piece it formed in.
     structures: Vec<Arc<ShipStructure>>,
     piece_cells: Vec<Arc<CellMap>>,
     pivots: Vec<Vec3>,
@@ -164,10 +148,8 @@ struct Baked {
     sea: Arc<SeaPhysics>,
 }
 
-/// What a schedule keeps between asks for poses (PoseAt, WaterFronts): the C# schedule's own
-/// mutable fields, gathered behind its one lock. The C#'s shared rows of flows and shared
-/// door maps, which hand one pose's arrays on to the next, are not kept: a pose here owns
-/// its flows and maps, so each is read afresh — the same values.
+/// What a schedule keeps between asks for poses (PoseAt, WaterFronts), behind its one lock.
+/// A pose owns its flows and door maps, so each is read afresh.
 struct PoseCache {
     /// The poses last asked for and their ticks, the latest first (PoseAt): the ticks a frame asks about — the host's and the client's, the tick shown and the one before it, the sound's a second back, the contact watch's ahead — each built once.
     kept_ticks: Vec<i32>,
@@ -188,10 +170,9 @@ impl Default for PoseCache {
     }
 }
 
-/// A schedule of a tool's or a test's own (C#: a subclass of SinkSchedule overriding its
-/// virtual methods; HeldPose, the tests' fixed and scripted schedules). Each method answers
-/// in place of the base's, or `None` to leave it to the base. Made through a Maker
-/// (MatchConfig.ScheduleAs) or `SinkSchedule::with_hooks`.
+/// A schedule of a tool's or a test's own: each method answers in place of the base's, or
+/// `None` to leave it to the base. Made through MatchConfig.ScheduleAs or
+/// `SinkSchedule::with_hooks`.
 pub trait SinkScheduleHooks: Send + Sync {
     /// Posed: her pose at a tick, built afresh.
     fn posed(&self, _schedule: &SinkSchedule, _tick: i32) -> Option<ShipPose> {
@@ -247,7 +228,7 @@ fn index_of(values: &[i32], value: i32) -> i32 {
 }
 
 impl SinkSchedule {
-    /// The phases the physics names, from where she stands (§5b.4) — Breaking while a hinge forms in her (SH33) — past these many degrees of list she is capsizing, past these listing; past these of trim she is by the head or the stern — whichever lean is the more of its own mark (est.).
+    /// The phases the physics names, from where she stands — Breaking while a hinge forms in her — past these many degrees of list she is capsizing, past these listing; past these of trim she is by the head or the stern — whichever lean is the more of its own mark (est.).
     pub const CAPSIZING_DEG: f64 = 30.0;
 
     pub const LISTING_DEG: f64 = 5.0;
@@ -270,8 +251,9 @@ impl SinkSchedule {
         "Aground",
     ];
 
-    /// The sink stream is the sinking stream, SeedStreams' (match seed, "sink"), and this is the only place it is drawn (D4): the must-sink rule draws every hit it tries from it, on a structure — the hit, then its unevenness, the doors that jam and the openings left open — before the accepted bake, under a sea's physics; or, given a choice — a bake already made, or received — it draws and bakes nothing. Without a structure — the menu's backdrop — no hit is struck. A physical scenario given no sea, or no pacing of its own, reads the Data folder at dataRoot for them, as the Godot game loads its data's.
-    /// C# defaults: structure = null, sea = null, chosen = null, dataRoot = null.
+    /// Draws from the sink stream (SeedStreams, "sink") here only: every hit the must-sink rule
+    /// tries, before the accepted bake; given `chosen` it draws and bakes nothing. Without a
+    /// structure (the menu's backdrop) no hit; a missing sea or pacing is read from `data_root`.
     pub fn new(
         scenario: Arc<SinkScenario>,
         freeboard: f64,
@@ -485,7 +467,8 @@ impl SinkSchedule {
         schedule
     }
 
-    /// Every piece of her the timeline has, cut from a structure (PieceStructure): its structure, cells and centre of mass, where each of its cells' numbers lie in the timeline — the first leaf of it that has the cell — and where across the world its centre keeps its place: under the pose of the piece it broke from at the second it did.
+    /// Every piece of her the timeline has, cut from a structure: its structure, cells and centre
+    /// of mass, its cells' numbers in the timeline, and the world place its centre keeps.
     fn cut(
         &mut self,
         structure: &Arc<ShipStructure>,
@@ -552,8 +535,8 @@ impl SinkSchedule {
         }
     }
 
-    /// The schedule of a config's match: its scenario on its ship, its sinking as the config has it baked or received (MatchConfig.Sinking), its funnels' falls placed on her decks (PlaceFalls). Built as madeAs, a SinkSchedule of a tool's own (MatchConfig.ScheduleAs), when one is given — the same schedule, its class another. Its sea and its pacing are the config's Data folder's.
-    /// C# defaults: madeAs = null.
+    /// The schedule of a config's match: its scenario on its ship, its sinking baked or received,
+    /// its funnels' falls placed; built as `made_as` (MatchConfig.ScheduleAs) when given.
     pub fn for_match(config: &MatchConfig, made_as: Option<Maker>) -> SinkSchedule {
         let sink_stream = SeedStreams::derive(config.match_seed, "sink");
         let sinks = config.ship.structure.is_some() && config.scenario.is_physical();
@@ -589,7 +572,8 @@ impl SinkSchedule {
         self
     }
 
-    /// Places what each funnel's fall does on a layout as the authored collapses and railing failures were placed: the roofs too light for it that it lands on collapse on its landing tick, telegraphed from its creak, and the railings it lands across, so tall, fail then — what lies under it Surfaces' to say, on a grid of the rules' cells.
+    /// Places each funnel's fall on a layout: the roofs too light for it collapse on its landing
+    /// tick, telegraphed from its creak, and the railings it lands across fail then.
     pub fn place_falls(
         &mut self,
         layout: &Arc<ShipLayout>,
@@ -646,13 +630,13 @@ impl SinkSchedule {
         )
     }
 
-    /// The match tick so many seconds of physics after the hit is, through her paced clock, quickened by the scenario's (Q20), and Ticks: the one conversion.
+    /// The match tick so many seconds of physics after the hit is, through her paced clock, quickened by the scenario's, and Ticks: the one conversion.
     fn tick_of(&self, seconds: f64) -> i32 {
         self.hit_tick + Ticks::from_seconds(self.paced.match_of(seconds) / self.clock)
     }
 
-    /// The match tick so many seconds of physics after the hit, or -1 without a physical sinking: where a tool jumps to a moment of the sinking (MatchJump), and by which a page of the timeline is due at a client (TimelineStream).
-    /// C# `virtual`: answered by SinkScheduleHooks where a schedule has them.
+    /// The match tick so many physics seconds after the hit, or -1 without a physical sinking.
+    /// Hookable (SinkScheduleHooks).
     pub fn physics_tick(&self, seconds: f64) -> i32 {
         if let Some(answer) = self
             .hooks
@@ -717,7 +701,7 @@ impl SinkSchedule {
         (frame, next, weight, seconds)
     }
 
-    /// Her pose at a tick: built the first time it is asked for and handed out again to everyone who asks for that tick while it is kept — a value nobody changes (ShipPose), the same answer a fresh schedule builds (D7).
+    /// Her pose at a tick: built the first time it is asked for and handed out again to everyone who asks for that tick while it is kept — a value nobody changes (ShipPose), the same answer a fresh schedule builds.
     pub fn pose_at(&self, tick: i32) -> Arc<ShipPose> {
         // The lock is let go while a pose is made: making it reads the fronts, kept behind it.
         let found = {
@@ -831,7 +815,9 @@ impl SinkSchedule {
         swing
     }
 
-    /// The pose the bake has at a tick, read between the two kept states either side of its physics second: her rotation blended from one to the other (SinkTimeline.Blend), the sea's height up her and every cell's water carried between them, and every cell's pocket as the timeline reads it (SinkTimeline.Pocket); at rest before the hit and as last kept after the end. She turns about her centre of mass, which keeps its place across the world, and stands as high as the sea up her says — at rest at her freeboard, as an authored pose does. Her trim and heel are read off the rotation.
+    /// The pose the bake has at a tick, blended between the kept states either side of its physics
+    /// second; at rest before the hit and as last kept after the end. She turns about her centre
+    /// of mass, which keeps its world place.
     fn physical(&self, timeline: &SinkTimeline, tick: i32) -> ShipPose {
         let (frame, next, weight, seconds) = self.reading(timeline, tick);
         let mut pose = self.piece_pose(timeline, 0, frame, next, weight, seconds);
@@ -879,7 +865,7 @@ impl SinkSchedule {
         pose
     }
 
-    /// Where each cell's first water has run to (WaterFronts, #642): a pure function of the timeline, made once — again as more of a timeline still coming comes — `None` without a physical sinking or with no cell spreading. Her whole ship's cells: a piece she breaks into keeps its water as before.
+    /// Where each cell's first water has run to (WaterFronts): a pure function of the timeline, made once — again as more of a timeline still coming comes — `None` without a physical sinking or with no cell spreading. Her whole ship's cells: a piece she breaks into keeps its water as before.
     pub fn water_fronts(&self) -> Option<Arc<WaterFronts>> {
         let baked = self.baked.as_ref()?;
         let timeline = &baked.timeline;
@@ -958,7 +944,7 @@ impl SinkSchedule {
             > lowest + CellMap::DRY
     }
 
-    /// Her trim and heel at a tick, in degrees, as her bake has them (LeansOf): her first piece's, which her pose at the tick has (Physical), read the same way but without the rest of the pose — what the HUD's phase banner asks each frame (#410).
+    /// Her trim and heel at a tick, in degrees, as her bake has them (LeansOf): her first piece's, which her pose at the tick has (Physical), read the same way but without the rest of the pose — what the HUD's phase banner asks each frame.
     pub fn leans_at(&self, tick: i32) -> Vec<f64> {
         let Some(baked) = &self.baked else {
             let pose = self.posed(tick);
@@ -970,7 +956,8 @@ impl SinkSchedule {
         Self::leans_of(Basis::from_quat(timeline.blend(frame, next, weight, leaf)))
     }
 
-    /// A piece's pose some weight of the way from a kept state to the next, so many seconds of physics after the hit (Physical): where the piece of her standing then that it is part of — or, once it has broken, the first it broke into — stands, with its rotation and sea, turned about its centre of mass, which keeps its place across the world, as high as the sea up it says; its own cells' water and air as the timeline has them.
+    /// A piece's pose some weight of the way from a kept state to the next: where the piece it is
+    /// part of stands, turned about its centre of mass, with its own cells' water and air.
     fn piece_pose(
         &self,
         timeline: &SinkTimeline,
@@ -1050,7 +1037,8 @@ impl SinkSchedule {
         }
     }
 
-    /// Her pose at a tick as PoseAt has it but for what is in her — where she and each piece of her standing then stand, and her watertight doors — read off the timeline alone, never kept: the frames a ShapeWarmer foresees her pieces turning onto, asked off the main thread. Null without a physical sinking.
+    /// Her pose at a tick read off the timeline alone, without what is in her, never kept: for a
+    /// ShapeWarmer off the main thread. `None` without a physical sinking.
     pub fn placed_at(&self, tick: i32) -> Option<Arc<ShipPose>> {
         let timeline = &self.baked.as_ref()?.timeline;
         let (frame, next, weight, seconds) = self.reading(timeline, tick);
@@ -1131,7 +1119,7 @@ impl SinkSchedule {
         found
     }
 
-    /// The tick the sinking ends on: the bake's last kept second, or an authored fixture's last keyframe. What was the cap, before the physics (§5b.4).
+    /// The tick the sinking ends on: the bake's last kept second, or an authored fixture's last keyframe. What was the cap, before the physics.
     pub fn end_tick(&self) -> i32 {
         if let Some(baked) = &self.baked {
             return self.tick_of(baked.timeline.length());
@@ -1148,8 +1136,8 @@ impl SinkSchedule {
         self.gone_tick
     }
 
-    /// The tick a piece of her (SinkTimeline.Spans) is wholly under the sea and going down, or -1 when it never is: what puts out whoever is still in it then — the whole ship's, GoneTick, without a physical sinking.
-    /// C# `virtual`: answered by SinkScheduleHooks where a schedule has them.
+    /// The tick a piece of her is wholly under and going down, or -1 if never: whoever is still in
+    /// it then goes out. Hookable (SinkScheduleHooks).
     pub fn piece_gone_tick(&self, piece: i32) -> i32 {
         if let Some(answer) = self
             .hooks
@@ -1201,8 +1189,8 @@ impl SinkSchedule {
         self.baked.as_ref().map(|baked| Arc::clone(&baked.choice))
     }
 
-    /// The openings water can pass after the hit, as the physics has them (SinkStepper): those that start open or were left open, and the gash's — a door the ship shuts, while the pose has it open. Empty without a physical sinking.
-    /// C# `virtual`: SinkScheduleHooks::passages.
+    /// The openings water can pass after the hit: those open from the start or left open, and the
+    /// gash's. Empty without a physical sinking. Hookable (SinkScheduleHooks::passages).
     pub fn passages(&self) -> Vec<ShipOpening> {
         if let Some(answer) = self.hooks.as_ref().and_then(|hooks| hooks.passages(self)) {
             return answer;
@@ -1246,7 +1234,8 @@ impl SinkSchedule {
         self.hit_tick
     }
 
-    /// The name of the phase the sinking is in at a tick, or "" before it has one. The physics' is named from where she stands then (§5b.4): Holed until a cell takes water, then Flooding; Listing, By the head or By the stern once she leans past their marks; Capsizing past its list; Aground once she has touched the bottom; Afloat once the water has stopped. An authored fixture's is the last keyframe's by then that names one.
+    /// The name of the sinking's phase at a tick, or "": Holed, Flooding, Listing, By the head or
+    /// By the stern, Capsizing, Aground, Afloat, from where she stands; a fixture's by its keyframes.
     pub fn phase_at(&self, tick: i32) -> String {
         if self.baked.is_some() {
             return self.physical_phase(tick);
@@ -1367,10 +1356,8 @@ impl SinkSchedule {
         let tilt = Basis::from_axis_angle(Vec3::BACK, -SimMath::deg_to_rad(trim_deg))
             * Basis::from_axis_angle(Vec3::RIGHT, SimMath::deg_to_rad(heel_deg));
 
-        // How far she has dropped is held as a Godot Vector3 holds it: a deck an authored
-        // sinking puts a rule's depth under the sea (stand_depth, 0.4 m) stands that depth
-        // under it as the 32-bit float has it, a hair over, and a swimmer over it swims on
-        // where the double, a hair under, stood it up (test_swimming's submerged edge).
+        // How far she has dropped is held as a Godot Vector3 holds it, so a deck an authored sinking
+        // puts stand_depth under the sea stands a hair over that, as the 32-bit float has it.
         let origin =
             Vec3::new(0.0, self.freeboard - sink, 0.0).held() + self.pivot - (tilt * self.pivot);
         Transform3D::new(tilt, origin)

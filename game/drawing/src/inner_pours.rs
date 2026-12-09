@@ -18,6 +18,7 @@
 //! discarded). Transparent, depth-write off, on `LAYER_INSIDE` unless `outdoor`. For
 //! `light_pocket`, hang a `POCKET_COLOUR` light of `POCKET_LUMENS` at its point with its reach.
 
+use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
 use crate::pour_plan::{Burst, Crossing, PourPlan, Sheet, FROTH_LIFT, SEA};
 use crate::water_flow::Landing;
@@ -27,8 +28,8 @@ use sim::vec3::Vec3;
 use std::sync::Arc;
 
 /// How many bursts of air break the water at once at most, and how long one takes, in seconds.
-pub const BURSTS: usize = 4;
-pub const BURST_SECONDS: f32 = 2.2;
+pub(crate) const BURSTS: usize = 4;
+pub(crate) const BURST_SECONDS: f32 = 2.2;
 /// How many rows a fall is cut into down its fall, so it can arc.
 pub const ROWS: usize = 10;
 /// How far a fall's bounds reach round it.
@@ -226,9 +227,8 @@ pub fn falling_speed(fall: f64) -> f64 {
     (2.0 * GRAVITY * fall.max(0.0)).sqrt().max(LANDS_LEAST)
 }
 
-/// Gravity, for how fast a pour falls; and the slowest it comes down where it lands, in m/s.
-pub const GRAVITY: f64 = 9.81;
-pub const LANDS_LEAST: f64 = 0.5;
+/// The slowest a pour comes down where it lands, in m/s.
+pub(crate) const LANDS_LEAST: f64 = 0.5;
 
 /// Hangs opening index's pour, its crossing and its landing as the sheet has them.
 fn hang(frame: &mut Pours, index: usize, sheet: &Sheet) {

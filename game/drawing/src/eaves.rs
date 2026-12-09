@@ -25,12 +25,12 @@ pub const REACH: f64 = 0.5;
 /// The furthest a wall stands in from its cell's side for what lies between to look out
 /// over a promenade open to the sea (Promenade), and how far out past the side its open
 /// side is looked for, in steps of Step, in metres.
-pub const PROMENADE_REACH: f64 = 1.0;
-pub const PROMENADE_OUT: f64 = 6.0;
+pub(crate) const PROMENADE_REACH: f64 = 1.0;
+pub(crate) const PROMENADE_OUT: f64 = 6.0;
 pub const STEP: f64 = 0.25;
 
 /// How far past a cell's side the point asked whether it is open air lies.
-pub const PAST: f64 = 0.02;
+pub(crate) const PAST: f64 = 0.02;
 
 /// How far the open air past a cell's side reaches for it to be the open air, not a sliver.
 pub const CLEAR: f64 = 0.1;
@@ -93,7 +93,7 @@ impl Eaves {
 
     /// Whether a ship point in one of her cells is outside its walls, under the eaves of its
     /// roof: the cell it is in (CellMap.CellAt) given.
-    pub fn under_in(&mut self, point: Vec3, cell: i32) -> bool {
+    pub(crate) fn under_in(&mut self, point: Vec3, cell: i32) -> bool {
         if cell == CellMap::NONE {
             return false;
         }

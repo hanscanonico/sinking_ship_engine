@@ -30,7 +30,7 @@ pub const AGAIN: f32 = 4.0;
 pub const EYE_HEIGHT: f32 = crate::eye::EYE_HEIGHT;
 
 /// How far in from its walls the probe's reflection fades out, in metres.
-pub const BLEND: f32 = 0.25;
+pub(crate) const BLEND: f32 = 0.25;
 
 /// How far past the room's walls, deckhead and floor the probe's box reaches (Shoal's
 /// `RoomProbe::over`).
@@ -74,7 +74,7 @@ pub fn box_of(room: &ShipRoom, cells: Option<&CellMap>) -> (GVec3, GVec3) {
 }
 
 /// Where the probe sees from in a room's box: EYE_HEIGHT over its floor, under its deckhead.
-pub fn capture_of(min: GVec3, max: GVec3) -> GVec3 {
+pub(crate) fn capture_of(min: GVec3, max: GVec3) -> GVec3 {
     let middle = (min + max) * 0.5;
     GVec3::new(
         middle.x,

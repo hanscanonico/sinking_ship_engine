@@ -1,13 +1,6 @@
-//! One piece of her hull as the bake follows it (SinkBake): a whole ship is one piece, a broken
-//! one two or three (SH33, HullBreak) — each its own stepper (SinkStepper) over its own
-//! sections, cells, mass and openings, and its own state. Each step it is carried to brings its
-//! events — a cell's first water, a cell full, water first over a low wall or down a stair, a
-//! pocket trapped or let out, a lurch, a side's boats useless, what gives way, the plunge, the
-//! bottom, the piece going — and where a ceiling, a sill or a threshold comes within a step,
-//! how far it stands from each (GapsOf), so the bake lands a step there. How it ends — gone,
-//! afloat, aground — once it does: a piece that has ended is not stepped again.
-//!
-//! Ported from the C# `Sinking/BakePiece.cs`.
+//! One piece of her hull as the bake follows it: its own stepper over its own sections, cells,
+//! mass and openings. Each step brings its events and how far a ceiling, sill or threshold
+//! stands (GapsOf), so the bake lands a step there. A piece that has ended is not stepped again.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -27,7 +20,9 @@ use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use std::sync::Arc;
 
-/// The lurch rule (§5b.4), followed step by step: a lurch while her list changes faster than lurch_rate_deg a second, the list it swings her by added up over it; warned at its precursor — the last time she lost her stability since the lurch before — and never less than lurch_warning seconds ahead, which is where the bake places the warning when the precursor comes later or never. Stood further on end than she is level along her length — past 45° of trim — she has no list to speak of: a roll then is no lurch.
+/// The lurch rule, step by step: a lurch while her list changes faster than `lurch_rate_deg`
+/// a second, warned at its precursor and at least `lurch_warning` seconds ahead. Past 45° of
+/// trim a roll is no lurch.
 #[derive(Clone, Debug)]
 pub struct Lurches {
     pub events: Vec<sink_timeline::Event>,
@@ -105,7 +100,9 @@ impl Lurches {
     }
 }
 
-/// What gives way (SinkFailures), followed step by step: an opening or a wall's panel starting to leak, and giving way; a funnel's fall, warned at its creak — the last time it began to creak while it stood, creak_share of the way to a limit of its stays — and never less than fall_warning seconds ahead, the bake placing the warning where the creak comes later or never; her generator stopping and running again, and her going dark; a cell's water reaching its lamps; and her hull creaking once its bending passes stressed_share of its strength.
+/// What gives way (SinkFailures), step by step: openings and panels leaking and giving way,
+/// funnels falling (warned at their creak, at least `fall_warning` ahead), her power, her
+/// lamps drowned, and her hull creaking past `stressed_share` of its strength.
 #[derive(Clone, Debug)]
 pub struct Failures {
     pub events: Vec<sink_timeline::Event>,
@@ -284,7 +281,9 @@ impl Failures {
     }
 }
 
-/// One piece of her hull as the bake follows it (SinkBake): a whole ship is one piece, a broken one two or three (SH33, HullBreak) — each its own stepper (SinkStepper) over its own sections, cells, mass and openings, and its own state. Each step it is carried to brings its events — a cell's first water, a cell full, water first over a low wall or down a stair, a pocket trapped or let out, a lurch, a side's boats useless, what gives way, the plunge, the bottom, the piece going — and where a ceiling, a sill or a threshold comes within a step, how far it stands from each (GapsOf), so the bake lands a step there. How it ends — gone, afloat, aground — once it does: a piece that has ended is not stepped again.
+/// One piece of her hull as the bake follows it: its own stepper over its own sections, cells,
+/// mass and openings. Each step brings its events and how far a ceiling, sill or threshold
+/// stands (GapsOf), so the bake lands a step there. A piece that has ended is not stepped again.
 #[derive(Clone, Debug)]
 pub struct BakePiece {
     pub stepper: Shared<SinkStepper>,
@@ -320,7 +319,8 @@ pub struct BakePiece {
     /// What gives way, with the failures stage on; and its events (Failures).
     failures: Option<Shared<SinkFailures>>,
     failing: Option<Failures>,
-    /// Per ceiling and sill — every cell's ceiling, then every opening's sill, then with the air stage on every cell's highest opening top, then with the failures stage on every threshold of what can give way (SinkFailures.Gaps) — how far under it the water stood at the last state, and 1 once it was ever under it by more than Reached; and 1 once a step has landed on it, or for a sill no step lands on.
+    /// Per ceiling, sill, opening top and failure threshold, how far under it the water stood at
+    /// the last state; 1 once it was ever under by more than Reached, or once a step landed on it.
     gaps: Vec<f64>,
     under: Vec<u8>,
     landed: Vec<u8>,
@@ -330,7 +330,7 @@ impl BakePiece {
     /// A level this close to a ceiling or a sill, in metres, has reached it: the timeline's millimetre.
     pub const REACHED: f64 = 1e-3;
 
-    /// Less than this many m³ a second of its water changing anywhere, and no door still moving: the water has stopped coming in — or its pumps lift out what still does (SH31) — (est.: a litre a second, under 20 t in the bake's whole cap, where sinking her within it takes hundreds).
+    /// Less than this many m³ a second of its water changing anywhere, and no door still moving: the water has stopped coming in — or its pumps lift out what still does — (est.: a litre a second, under 20 t in the bake's whole cap, where sinking her within it takes hundreds).
     pub const STILL: f64 = 1e-3;
 
     /// Slower than this it lies still: m/s of heave, radians a second of pitch and roll (est.: a millimetre and a twentieth of a degree in a quarter of an hour).
@@ -341,8 +341,8 @@ impl BakePiece {
     /// The cosine of 45°.
     pub const SQRT_HALF: f64 = std::f64::consts::FRAC_1_SQRT_2;
 
-    /// The piece of an id the bake follows with a stepper under the sea, from a state — its state at the hit, or as a break left it — its gaps from there with more of the break's after its own (HullBreak.Gaps).
-    /// C# defaults: more = null.
+    /// The piece of an id the bake follows from a state (at the hit, or as a break left it), its
+    /// gaps from there with `more` of the break's after its own.
     pub fn new(
         piece_stepper: Shared<SinkStepper>,
         sea: Arc<SeaPhysics>,
@@ -488,8 +488,8 @@ impl BakePiece {
         &self.events
     }
 
-    /// How far under each ceiling and sill of its own a step lands on the water of a state stands, the stepper turned to its attitude: the water a cell still has room for, over its average surface — not a full cell's push, which stands over its ceiling —; the higher of an opening's two sides — the sea's, outside — under its sill; then more, the break's (HullBreak.Gaps).
-    /// C# defaults: more = null.
+    /// How far under each of its ceilings and sills the water of a state stands, the stepper turned
+    /// to its attitude; then `more`, the break's (HullBreak.Gaps).
     pub fn gaps_of(&self, at: &FloodState, more: Option<&[f64]>) -> Vec<f64> {
         let more = more.unwrap_or(&[]);
         let cells = self.cells as usize;

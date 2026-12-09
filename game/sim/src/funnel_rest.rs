@@ -1,12 +1,6 @@
-//! How a funnel the sinking fells (SH31, FunnelFall) comes to rest on her, as her layout lays
-//! out what is in its way (D6): where it breaks off — its foot, or where it rises out of a roof
-//! it stands through — and how far over it goes, tipped over its rim there on the side it falls
-//! until its underside meets a wall's top, a roof or a deck. One answer for the two that ask:
-//! FallenFunnels, for what the funnel lying there holds back, and FunnelArt, which draws it — a
-//! funnel propped on a deckhouse holds nobody inside the deckhouse under it (#790). Ship-local
-//! metres.
-//!
-//! Ported from the C# `FunnelRest.cs`.
+//! How a felled funnel comes to rest on her: where it breaks off, and how far over it goes before
+//! its underside meets a wall's top, a roof or a deck. One answer for FallenFunnels and the art
+//! that draws it. Ship-local metres.
 
 use crate::fallen_funnels::FallenFunnels;
 use crate::funnel_fall::FunnelFall;
@@ -20,7 +14,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// How a funnel the sinking fells (SH31, FunnelFall) comes to rest on her, as her layout lays out what is in its way (D6): where it breaks off — its foot, or where it rises out of a roof it stands through — and how far over it goes, tipped over its rim there on the side it falls until its underside meets a wall's top, a roof or a deck. One answer for the two that ask: FallenFunnels, for what the funnel lying there holds back, and FunnelArt, which draws it — a funnel propped on a deckhouse holds nobody inside the deckhouse under it (#790). Ship-local metres.
+/// How a felled funnel comes to rest on her, for FallenFunnels and the art that draws it.
 pub struct FunnelRest;
 
 impl FunnelRest {
@@ -48,7 +42,9 @@ impl FunnelRest {
         pierced
     }
 
-    /// How far over, in degrees, a fall's funnel comes to rest on a layout, broken off so high (BreaksAt): tipped over the rim there, where its underside first meets the top of a blocker — a deckhouse's wall or roof — or a deck standing over its foot in its path, as the layout lays them out (D6); DownDeg, flat on what it broke off from, when nothing is in its way. Its path is its width wide, as long as it stands over its break.
+    /// How far over, in degrees, a fall's funnel comes to rest, broken off at `foot`: tipped over
+    /// the rim there until its underside meets a blocker's top or a deck in its path (its width
+    /// wide); DownDeg, flat, when nothing is in its way.
     pub fn resting(layout: &Arc<ShipLayout>, fall: &FunnelFall, foot: f64) -> f64 {
         let fitting = &fall.fitting;
         let length = fitting.base.y + fitting.height - foot;

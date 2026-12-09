@@ -36,10 +36,7 @@ impl Fxaa {
                 crate::sampler_entry(1, wgpu::SamplerBindingType::Filtering),
             ],
         });
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("fxaa"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/fxaa.wgsl").into()),
-        });
+        let module = crate::shader(device, "fxaa", "fxaa");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("fxaa"),
             bind_group_layouts: &[Some(&layout)],

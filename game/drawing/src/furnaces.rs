@@ -20,15 +20,15 @@ use sim::vec3::Vec3;
 
 /// The middle of a front's three furnaces over its foot, and its grate — the top of its ashpits
 /// —, in the model's metres (machinery.py's furnace_z, the ashpit's top).
-pub const MOUTH: f32 = 1.5;
-pub const GRATE: f32 = 0.92;
+pub(crate) const MOUTH: f32 = 1.5;
+pub(crate) const GRATE: f32 = 0.92;
 
 /// How far proud of the front its light is, in the model's metres: clear of its doors' rings.
-pub const PROUD: f32 = 0.25;
+pub(crate) const PROUD: f32 = 0.25;
 
 /// How far under its grate the water starts to dim a fire, in metres: it is out once the water
 /// is at it.
-pub const DIMMING: f64 = 0.3;
+pub(crate) const DIMMING: f64 = 0.3;
 
 /// How much a fire wavers at most, a share of its full light, and how many times a second it
 /// changes its mind (the Godot game's ShipLamp.FIRE_WAVER and FIRE_RATE).
@@ -124,7 +124,5 @@ pub fn burning(pose: &ShipPose, grate: Vec3) -> f64 {
 /// same moment every time (ShipLamp.flame).
 pub fn flame(clock: f64) -> f64 {
     let moment = (clock * RATE).floor();
-    let mut roll = ((moment * 78.233) + 12.9898).sin() * 43758.5453;
-    roll -= roll.floor();
-    1.0 - (WAVER * roll)
+    1.0 - (WAVER * crate::maths::unit(3, moment as i64))
 }

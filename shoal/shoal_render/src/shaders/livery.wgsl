@@ -1,10 +1,10 @@
-// A livery over a plated material (ADR 0038, `Livery` in livery.rs), worked out from the
-// fragment's place on its paint in metres as plating.wgsl reads it (u along, v up): bands of
-// paint by height, rows of ports (a brass rim round dark glass, glowing as her lit rooms do),
-// her name and draft marks in a block font, and weathering — rust run down from her ports, her
-// hawse and her scuppers, salt dried on her topsides, grime at her waterline. Every edge is
-// filtered by the pixel's footprint: crisp near, its average far off. Appended to pbr.wgsl after
-// plating.wgsl (`pbr_source`); `mat.livery` is its uniform, all zeros (its flag off) for none.
+// A livery over a plated material (ADR 0038, `Livery` in livery.rs), on plating.wgsl's paint in
+// metres: bands, ports, her name and draft marks, rust, salt and grime, each edge filtered by
+// the pixel's footprint. `mat.livery` is its uniform, all zeros (its flag off) for none.
+
+#import common
+#import material
+#import plated
 
 // A port's brass and its glass (linear), and how rough each is.
 const PORT_BRASS: vec3<f32> = vec3<f32>(0.71, 0.34, 0.064);

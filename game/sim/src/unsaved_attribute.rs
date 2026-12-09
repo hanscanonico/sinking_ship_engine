@@ -1,7 +1,3 @@
-//! The C# `UnsavedAttribute.cs`: marks a public field of a data class that no data file
-//! holds, which `MatchConfig.DataHash`'s reflective walk leaves out.
-//!
-//! Rust has no reflection, so there is no attribute: the data hash's walk is written out by
-//! hand for each data class (docs/sim-architecture.md, "The data hash"), and a field C#
-//! marks `[Unsaved]` is simply not in that class's walk. The C# marks these fields:
-//! `ShipLayout.ResourceName`, `BonusKind.ResourcePath` and `ShipProp.Kinds`.
+//! Stands for C#'s `[Unsaved]`: with no reflection, each data class's hash walk is written out
+//! (docs/sim-architecture.md, "The data hash") and leaves out `ShipLayout.ResourceName`,
+//! `BonusKind.ResourcePath` and `ShipProp.Kinds`, which no data file holds.

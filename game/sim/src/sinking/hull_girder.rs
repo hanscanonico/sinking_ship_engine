@@ -1,19 +1,6 @@
-//! Her hull as a girder (§5b.1, "Bending and breaking"; step 9 of the physics): along her,
-//! weight and lift do not match station by station — a flooded bow is heavy at one end while
-//! lift holds up the stern. Her stations are her sections; on each bear her own weight, as her
-//! mass items spread it along the stretch each bears on, the water in every cell, spread along
-//! the cell, and the lift of the section's part under the sea (ShipMotion.LiftUnder), each
-//! turned to bear across her keel as her attitude has it. Adding up the mismatch from her stern
-//! gives the shear; adding up the shear gives the bending moment, positive hogging — her middle
-//! up, her ends down — and what she does not bring to rest by her ends, moving as she is, is
-//! taken off along her evenly (Moments). Each station's moment over her strength
-//! (GirderStrength) is all that decides a break: the worst share is reported, and from SH33 one
-//! at a weak spot of hers at 1 of what the spot keeps starts a hinge there (HullBreak,
-//! ShareAt). Only +, −, ×, ÷ on 64-bit floats run here (D4, R21). Loads as volumes of sea,
-//! moments as volumes of sea times metres; ship-local metres. The Godot game's NativeGirder and
-//! native_off are not here: this is the path they stood in for.
-//!
-//! Ported from the C# `Sinking/HullGirder.cs`.
+//! Her hull as a girder: weight and lift mismatched station by station, summed from her stern,
+//! give the shear, then the bending moment (positive hogging) that decides a break against her
+//! strength (GirderStrength). Loads in m³ of sea, moments in m³·m; only f64 +, −, ×, ÷ here.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -24,7 +11,8 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::ship_motion::ShipMotion;
 use crate::sinking::ship_structure::ShipStructure;
 
-/// Her hull as a girder (§5b.1, "Bending and breaking"; step 9 of the physics): along her, weight and lift do not match station by station — a flooded bow is heavy at one end while lift holds up the stern. Her stations are her sections; on each bear her own weight, as her mass items spread it along the stretch each bears on, the water in every cell, spread along the cell, and the lift of the section's part under the sea (ShipMotion.LiftUnder), each turned to bear across her keel as her attitude has it. Adding up the mismatch from her stern gives the shear; adding up the shear gives the bending moment, positive hogging — her middle up, her ends down — and what she does not bring to rest by her ends, moving as she is, is taken off along her evenly (Moments). Each station's moment over her strength (GirderStrength) is all that decides a break: the worst share is reported, and from SH33 one at a weak spot of hers at 1 of what the spot keeps starts a hinge there (HullBreak, ShareAt). Only +, −, ×, ÷ on 64-bit floats run here (D4, R21). Loads as volumes of sea, moments as volumes of sea times metres; ship-local metres. The Godot game's NativeGirder and native_off are not here: this is the path they stood in for.
+/// Her hull as a girder: weight and lift mismatched station by station give the shear, then
+/// the bending moment, positive hogging; its share of her strength decides a break.
 #[derive(Clone, Debug)]
 pub struct HullGirder {
     motion: Shared<ShipMotion>,
@@ -168,7 +156,7 @@ impl HullGirder {
         state.bending_x = where_;
     }
 
-    /// The bending at x along her at the state last measured, as a share of kept of her strength there — positive hogging (SH33, HullBreak): the moment read straight between the ends of the station it falls in.
+    /// The bending at x along her at the state last measured, as a share of kept of her strength there — positive hogging (HullBreak): the moment read straight between the ends of the station it falls in.
     pub fn share_at(&self, x: f64, kept: f64) -> f64 {
         let mut station = 0;
         let last = self.bounds.len() - 2;
@@ -188,7 +176,9 @@ impl HullGirder {
         }
     }
 
-    /// The bending moment at each of bounds — the ends of stations aft to fore — under loads, per station what bears down on it past its lift, spread evenly along it: the shear from her stern added up along her, and the moment from the shear, positive hogging. A girder that is not at rest — a load not met by its lift, or met off its middle — leaves shear and moment at her far end; those are taken off along her, the shear as an even load, the moment growing evenly from her stern, so her ends carry none.
+    /// The bending moment at each of bounds under loads (per station, its load past its lift),
+    /// positive hogging. What a girder not at rest leaves at her far end is taken off along her,
+    /// so her ends carry none.
     pub fn moments(bounds: &[f64], loads: &[f64]) -> Vec<f64> {
         let mut shear = vec![0.0; loads.len() + 1];
         let mut moment = vec![0.0; loads.len() + 1];

@@ -1,7 +1,5 @@
-//! The two meters a swimmer runs on (#861), each its own: the cold is the water's on its body,
-//! the breath the air its head has not got. MatchSim counts both each tick (Water).
-//!
-//! Ported from the C# `SwimMeters.cs`.
+//! The two meters a swimmer runs on, each its own: the cold is the water's on its body, the
+//! breath the air its head has not got. MatchSim counts both each tick.
 
 use crate::body_water::BodyWater;
 use crate::brawl_rules::BrawlRules;
@@ -15,11 +13,12 @@ use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The two meters a swimmer runs on (#861), each its own: the cold is the water's on its body, the breath the air its head has not got. MatchSim counts both each tick (Water).
+/// The two meters a swimmer runs on: the cold and the breath.
 pub struct SwimMeters;
 
 impl SwimMeters {
-    /// Whether a player, so tall, has its head under the water it swims in under a pose with her as surfaces has her: a swimmer's, not climbing, its head (BrawlRules.HeadHeight) below where that water stands over it (BodyWater.Height) — held down by a deck with no air under it, or dunked by a dive or a pour. Afloat its head rides above the water, in a pocket as on the open sea; and a body on its feet stands no deeper than it wades.
+    /// Whether a swimmer, not climbing, has its head (BrawlRules.HeadHeight) below the water over
+    /// it (BodyWater.Height): held down by a deck with no air under it, or dunked by dive or pour.
     pub fn head_under(
         player: &PlayerState,
         height: f64,
@@ -54,7 +53,7 @@ impl SwimMeters {
         }
     }
 
-    /// One tick of the cold on a player, so tall, swimming and not climbing, its seat's rules mine: its meter drains at pocket_cold_rate of the open water's with its head in trapped air (Q22), at the sea_cold_rate of a prop it holds that keeps it afloat (#273), the lower of the two where both do.
+    /// One tick of the cold on a player, so tall, swimming and not climbing, its seat's rules mine: its meter drains at pocket_cold_rate of the open water's with its head in trapped air, at the sea_cold_rate of a prop it holds that keeps it afloat, the lower of the two where both do.
     pub fn chill(
         player: &mut PlayerState,
         height: f64,

@@ -1,12 +1,10 @@
-//! A boarding ladder down the side of the ship (D6, SH5): a stretch of one platform's edge that
-//! a swimmer can climb up onto it from the sea, however high the platform stands. Nothing else
-//! uses it — a body on deck never climbs down one.
-//!
-//! Ported from the C# `ShipLadder.cs`.
+//! A boarding ladder down the ship's side: a stretch of a platform's edge a swimmer can climb
+//! onto from the sea, however high it stands. A body on deck never climbs down one.
 
 use crate::vec2::Vec2;
 
-/// A boarding ladder down the side of the ship (D6, SH5): a stretch of one platform's edge that a swimmer can climb up onto it from the sea, however high the platform stands. Nothing else uses it — a body on deck never climbs down one.
+/// A boarding ladder down the ship's side: a stretch of a platform's edge a swimmer can climb
+/// onto from the sea, however high it stands. A body on deck never climbs down one.
 #[derive(Clone, Debug)]
 pub struct ShipLadder {
     /// The platform, by its index in ShipLayout.Platforms, it climbs up to.

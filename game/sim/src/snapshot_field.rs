@@ -1,17 +1,6 @@
-//! How a snapshot record's fields are persisted (D5). Each record — MatchState, PlayerState,
-//! PropState and SimEvent — declares Fields beside its ToDict() and FromDict(): one row per key
-//! ToDict() gives, in its order, written as a Row: the variable's name and its Kind, with Key
-//! where the snapshot's key is not the variable's name and Fields, the nested record's table,
-//! on a Records row. A row with no variable of its own (a derived or composite field) names its
-//! key. Every field is in the digest (SnapshotDigest, D4) at its kind's quantum, unless its row
-//! says Digest is false and gives the reason in Why. A kind's quantum is the sim's precision
-//! for it: the finest a value of that kind is told apart, 0 for one kept exactly. A field kept
-//! at a quantum is its whole quanta (Quanta) to the digest and the wire alike; the wire
-//! (WireCodec) maps them, and every other kind, to bytes. The Godot game writes a row as a
-//! Dictionary and takes a field's value as a Variant; here a row is a Row, and Quanta and its
-//! undoing are one function for each shape a value has: a number, a vector, a list of amounts.
-//!
-//! Ported from the C# `SnapshotField.cs`.
+//! How a snapshot record's fields are persisted: one Row per key its ToDict() gives, in order.
+//! Every field is in the digest at its kind's quantum (the finest a value of that kind is told
+//! apart; 0 for exact) unless its row says Digest is false and why.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
@@ -60,11 +49,8 @@ impl Kind {
     }
 }
 
-/// One row of a record's Fields. Every table is a `static` of the record's
-/// (`fields() -> &'static [Row]`), so a row holds its texts and its nested table as
-/// `'static` references and is made by `const fn`s: `Row::new(name, kind)` is C#'s
-/// `new Row(name, kind)` with its defaults, `.keyed(key)`, `.nested(fields)` and
-/// `.undigested(why)` its optional arguments.
+/// One row of a record's Fields. Tables are `static`s, so a row holds `'static` references and
+/// is made by `const fn`s: `Row::new(name, kind)`, then `.keyed`, `.nested`, `.undigested`.
 #[derive(Clone, Copy, Debug)]
 pub struct Row {
     /// The variable's name.
@@ -118,7 +104,7 @@ impl Row {
     }
 }
 
-/// How a snapshot record's fields are persisted (D5). Each record — MatchState, PlayerState, PropState and SimEvent — declares Fields beside its ToDict() and FromDict(): one row per key ToDict() gives, in its order, written as a Row: the variable's name and its Kind, with Key where the snapshot's key is not the variable's name and Fields, the nested record's table, on a Records row. A row with no variable of its own (a derived or composite field) names its key. Every field is in the digest (SnapshotDigest, D4) at its kind's quantum, unless its row says Digest is false and gives the reason in Why. A kind's quantum is the sim's precision for it: the finest a value of that kind is told apart, 0 for one kept exactly. A field kept at a quantum is its whole quanta (Quanta) to the digest and the wire alike; the wire (WireCodec) maps them, and every other kind, to bytes. The Godot game writes a row as a Dictionary and takes a field's value as a Variant; here a row is a Row, and Quanta and its undoing are one function for each shape a value has: a number, a vector, a list of amounts.
+/// How a snapshot record's fields are persisted: the quanta and their undoing, per value shape.
 pub struct SnapshotField;
 
 impl SnapshotField {
@@ -224,10 +210,8 @@ impl SnapshotField {
     }
 }
 
-/// A snapshot record (C#'s `Dictionary<string, object>`): its keys in its `Fields` order
-/// (docs/porting.md, "A snapshot is a Dictionary"). Shared as `Arc<Snapshot>` once made:
-/// the runner hands the same one to every seat, and a bot keeps it by reference
-/// (`Arc::ptr_eq` is C#'s `ReferenceEquals` on a snapshot).
+/// A snapshot record, its keys in its `Fields` order (docs/porting.md). Shared as
+/// `Arc<Snapshot>` once made: `Arc::ptr_eq` stands for C#'s `ReferenceEquals` on one.
 pub type Snapshot = IndexMap<String, SnapValue>;
 
 /// One value of a snapshot (C#'s boxed `object`), one variant a shape the C# puts there.

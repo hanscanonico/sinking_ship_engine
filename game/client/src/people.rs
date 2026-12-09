@@ -45,11 +45,11 @@ use drawing::figure_detail::{self, Detail, Eye};
 use drawing::figure_look::{self, FigureLook};
 use drawing::figure_move::FigureMove;
 use drawing::figure_sway::{self, Around, Bend};
-use drawing::gash_fx::{Sprite, SpriteLook};
 use drawing::people_fx::{self, Body, Own, PeopleFx, State, Wake};
 use drawing::seat_figure::FigureClips;
 use drawing::seat_figures::{PosedParts, SeatFigures};
 use drawing::seat_place;
+use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
     self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,
@@ -1146,7 +1146,7 @@ impl People {
                 let material = *self.band_coats.entry(kind).or_insert_with(|| {
                     let (colour, glow) = drawing::seat_charge::band_colours(of.mark);
                     r.add_material(&shoal_render::MaterialDesc {
-                        base_color: drawing::figure_look::linear(colour),
+                        base_color: drawing::maths::linear(colour),
                         roughness: 0.4,
                         // As bright as a bonus lying aboard is drawn (`BONUS_GLOW`): Unity's
                         // BAND_GLOW blows out to white on Shoal's exposure, as the bonus did.
@@ -1495,7 +1495,7 @@ fn dress(
             let tint = material
                 .tint_slot
                 .as_deref()
-                .map(|slot| figure_look::linear(look.tint(slot)));
+                .map(|slot| drawing::maths::linear(look.tint(slot)));
             if skin.is_none() && tint.is_none() && shading == Shading::Standard {
                 return *own;
             }

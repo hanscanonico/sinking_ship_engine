@@ -31,25 +31,25 @@ use sim::vec3::Vec3;
 pub use crate::house_trim::ports;
 
 pub const OUTER: &str = "porthole_outer";
-pub const INNER: &str = "porthole_inner";
+pub(crate) const INNER: &str = "porthole_inner";
 pub const WINDOW: &str = "window_frame";
 
 /// Each fitting's pane broken: set over it at its place (tools/models/ports.py).
-pub const OUTER_BROKEN: &str = "porthole_outer_broken";
-pub const INNER_BROKEN: &str = "porthole_inner_broken";
-pub const WINDOW_BROKEN: &str = "window_broken";
+pub(crate) const OUTER_BROKEN: &str = "porthole_outer_broken";
+pub(crate) const INNER_BROKEN: &str = "porthole_inner_broken";
+pub(crate) const WINDOW_BROKEN: &str = "window_broken";
 
 /// The glass the porthole models have, and the window the frame was made for.
-pub const GLASS: f32 = 0.32;
+pub(crate) const GLASS: f32 = 0.32;
 pub const WIDE: f32 = 0.55;
 pub const HIGH: f32 = 0.60;
 
 /// How far off its surface a fitting's back stands, so the two are never one face.
-pub const PROUD: f32 = 0.003;
+pub(crate) const PROUD: f32 = 0.003;
 
 /// How far from an opening's plane the wall it is in may stand, and how thick it may be.
 pub const REACH: f64 = 0.26;
-pub const WALL_THICK: f64 = 0.3;
+pub(crate) const WALL_THICK: f64 = 0.3;
 const STEP: f64 = 0.05;
 
 /// How far proud of its dark pane a lit pane stands (Unity's `LitPanes.Proud`, C3's).

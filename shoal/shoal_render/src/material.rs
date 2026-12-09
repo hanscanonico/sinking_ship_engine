@@ -190,7 +190,7 @@ impl Surface {
         matches!(self, Surface::Glass | Surface::Water(_))
     }
 
-    /// As pbr.wgsl's `Material.see_*` reads it: water's absorb and kind (0 opaque, 1 glass,
+    /// As material.wgsl's `Material.see_*` reads it: water's absorb and kind (0 opaque, 1 glass,
     /// 2 water, 3 window), scatter and murk, refraction, ripple, length, contact, then its flow;
     /// a window's through and kind, then knee, keep, wave and haze.
     fn packed(&self) -> [[f32; 4]; 4] {
@@ -248,7 +248,7 @@ pub struct Plating {
 }
 
 impl Plating {
-    /// As the material's uniform carries it (pbr.wgsl's `Material.plate`): none is zeros.
+    /// As the material's uniform carries it (material.wgsl's `Material.plate`): none is zeros.
     fn packed(plating: Option<&Plating>) -> [[f32; 4]; 3] {
         match plating {
             None => [[0.0; 4]; 3],
@@ -286,7 +286,7 @@ pub struct Ice {
 }
 
 impl Ice {
-    /// As the material's uniform carries it, in plating's place (pbr.wgsl's `Material.plate`):
+    /// As the material's uniform carries it, in plating's place (material.wgsl's `Material.plate`):
     /// its grain negated, which no plating's strake is.
     fn packed(&self) -> [[f32; 4]; 3] {
         [
@@ -340,7 +340,7 @@ pub(crate) struct MaterialU {
 }
 
 impl MaterialU {
-    /// A material's uniform as pbr.wgsl's `Material` reads it.
+    /// A material's uniform as material.wgsl's `Material` reads it.
     fn of(m: &MaterialDesc) -> MaterialU {
         MaterialU {
             base_color: m.base_color.into(),
@@ -464,17 +464,13 @@ impl Renderer {
 mod tests {
     use super::*;
 
-    /// A material's uniform as pbr.wgsl lays out its `Material` (naga's layout, the module put
+    /// A material's uniform as material.wgsl lays out its `Material` (naga's layout, the module put
     /// together as the renderer does) and as `add_material` writes it: the same size, every
     /// member at the same offset.
     #[test]
     fn a_materials_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = format!(
-            "{}\n{}",
-            include_str!("shaders/common.wgsl"),
-            crate::pipelines::clear_source()
-        );
+        let src = crate::wgsl::source("clear");
         let module = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("clear: {}", e.emit_to_string(&src)));
         let (_, ty) = module
@@ -587,7 +583,7 @@ mod tests {
     #[test]
     fn a_material_matches_the_wgsl_layout() {
         // 4 vec4 + the plating's 3 vec4 + the see-through's 4 vec4 + the shading's 2 vec4 +
-        // the livery's (pbr.wgsl's Material).
+        // the livery's (material.wgsl's Material).
         assert_eq!(
             std::mem::size_of::<MaterialU>(),
             (13 + livery::LIVERY_VEC4S) * 16

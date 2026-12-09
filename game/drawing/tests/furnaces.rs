@@ -12,7 +12,7 @@ mod sinking_common;
 
 use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::furnaces;
-use drawing::fx_cue::{FxCue, Kind};
+use drawing::fx_cue::{FxCue, Kind, What};
 use drawing::machinery_fittings;
 use drawing::machinery_planner::{self as planner, MachineryPlanner};
 use drawing::sinking_fx::{whole, MachineryCues, SinkingFx};
@@ -154,7 +154,12 @@ fn a_fire_going_out_puffs_steam_out_of_its_front() {
         for cue in &cues {
             if cue.what == Kind::Steam && cue.inside && mouths.contains(&cue.position) {
                 puffs += 1;
-                assert_eq!(cue.seconds, planner::FIRE_OUT);
+                assert_eq!(
+                    cue.what,
+                    What::Steam {
+                        seconds: planner::FIRE_OUT
+                    }
+                );
             }
         }
     }
@@ -196,9 +201,9 @@ fn her_sinking_steams_and_belches() {
         planner.plan(tick - 1, tick, &events, &mut cues);
         for cue in &cues {
             assert!((0.0..=1.0).contains(&cue.strength), "{}", cue.describe());
-            if cue.what == Kind::Steam {
+            if let What::Steam { seconds } = cue.what {
                 steams += 1;
-                assert!(cue.seconds > 0.0);
+                assert!(seconds > 0.0);
             }
 
             belches += usize::from(cue.what == Kind::Belch);

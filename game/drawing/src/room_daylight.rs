@@ -25,6 +25,7 @@
 use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
+use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
 use crate::room_lining::{self, RoomLining};
 use crate::window_daylight;
@@ -41,16 +42,16 @@ use std::sync::Arc;
 /// how many openings each lets light in by at most (its largest).
 pub const MOST: usize = 32;
 pub const REACH: f32 = 30.0;
-pub const MOST_OPENINGS: usize = 12;
+pub(crate) const MOST_OPENINGS: usize = 12;
 
 /// How far either side of a wall or a deck a room is looked for.
-pub const SIDE: f64 = 0.4;
+pub(crate) const SIDE: f64 = 0.4;
 /// How high over a doorway's sill its sides are looked at.
-pub const SIDE_HEIGHT: f64 = 1.0;
+pub(crate) const SIDE_HEIGHT: f64 = 1.0;
 /// A vent smaller than this across lets no light in worth the having (a pipe).
-pub const VENT_LEAST: f64 = 0.3;
+pub(crate) const VENT_LEAST: f64 = 0.3;
 /// How near a deck or a cover's foot must lie to a deck opening's height to close it.
-pub const COVER_NEAR: f64 = 0.1;
+pub(crate) const COVER_NEAR: f64 = 0.1;
 
 /// The albedo of a lining's paint, as its picture and tint come to on average (luminance).
 pub fn albedo(paint: ShipPaint) -> f32 {
@@ -75,7 +76,7 @@ pub fn albedo(paint: ShipPaint) -> f32 {
 
 /// A box's lining's mean albedo: its floor, its deckhead and its walls (a dado under its rail)
 /// by their areas.
-pub fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
+pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
     let s = max - min;
     let floor = s.x * s.z;
     let walls = 2.0 * (s.x + s.z) * s.y;
@@ -408,7 +409,7 @@ impl RoomDaylight {
 
     /// How much of its light an opening lets in at a pose: none under the sea or its room's
     /// water, a watertight door as far as it stands open, one shut as built once it gives way.
-    pub fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
+    pub(crate) fn letting(&self, pose: &ShipPose, opening: &Opening) -> f32 {
         let open = match &opening.gate {
             Gate::Open => 1.0,
             Gate::Leaf(name) => 1.0 - pose.doors_shut.get(name).copied().unwrap_or(0.0) as f32,
@@ -449,12 +450,11 @@ impl RoomDaylight {
             .map(|(k, b)| (b.distance(eye), k))
             .filter(|(d, _)| *d < REACH)
             .collect();
-        near.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)));
-        near.truncate(MOST);
-        let mut shown_as = vec![usize::MAX; self.boxes.len()];
-        for (shown, &(_, k)) in near.iter().enumerate() {
-            shown_as[k] = shown;
-        }
+        let near = first_of(&mut near, MOST, |a, b| {
+            a.0.total_cmp(&b.0).then(a.1.cmp(&b.1))
+        });
+        // Of MOST rooms at most, a room's place among them is found by walking them.
+        let shown_as = |box_index: usize| near.iter().position(|&(_, k)| k == box_index);
         let rooms = near
             .iter()
             .map(|&(_, k)| {
@@ -467,20 +467,22 @@ impl RoomDaylight {
             })
             .collect();
         let mut lit = Vec::new();
-        for &(_, k) in &near {
+        for (shown, &(_, k)) in near.iter().enumerate() {
             for &index in &self.of_box[k] {
                 let opening = &self.openings[index];
                 let beyond = match opening.beyond {
                     Beyond::Open => None,
-                    Beyond::Room(other) if shown_as[other] != usize::MAX => Some(shown_as[other]),
-                    Beyond::Room(_) => continue,
+                    Beyond::Room(other) => match shown_as(other) {
+                        Some(beyond) => Some(beyond),
+                        None => continue,
+                    },
                 };
                 let through = self.letting(pose, opening);
                 if through <= 0.0 {
                     continue;
                 }
                 lit.push(ShownOpening {
-                    room: shown_as[k],
+                    room: shown,
                     corner: opening.corner,
                     along: opening.along,
                     up: opening.up,

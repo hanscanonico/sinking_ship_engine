@@ -1,20 +1,6 @@
-//! Things that give way (§5b.1; steps 3, 9 and 10 of the physics; SH31): SinkStepper's failures
-//! stage. Every shut door, hatch, window and porthole that can fail, every watertight door once
-//! the ship has shut it, and every panel of a watertight wall — where it parts two cells —
-//! starts to leak at one head of water across it and gives way at another, for good: a collapse
-//! is one-way. A hinged door opens at its leak head with the flow and holds against it to its
-//! collapse head. A wall the hit ended beside, and every door in it, gives way at the share of
-//! its strength — its collapse head — the hit left it (HitDamage); its seals leak where they
-//! did. The heads are the stepper's, read across each opening as its flow reads them. It holds
-//! the rest of the fittings the physics fails too — her funnels (FunnelStays), her generator,
-//! emergency power, lights and pumps (ShipPower) — and her bending (HullGirder), and gives the
-//! bake how far she stands from every threshold, so a step lands where each is first passed
-//! (Gaps): every failure is a threshold on the bake's own state, never a draw (D4). Only +, −,
-//! ×, ÷ and square roots on 64-bit floats run here (R21). Heads in metres of sea. The Godot
-//! game's branches on the extension (SinkNative) and its Watched, which hands the extension the
-//! watched openings, are not here: this is the path they stood in for.
-//!
-//! Ported from the C# `Sinking/SinkFailures.cs`.
+//! Things that give way, SinkStepper's failures stage: doors, hatches, windows, portholes and
+//! wall panels leak at one head across them and collapse for good at another; funnels, power
+//! and bending too. Every failure is a threshold on the bake's own state, never a draw.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -38,10 +24,12 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Things that give way (§5b.1; steps 3, 9 and 10 of the physics; SH31): SinkStepper's failures stage. Every shut door, hatch, window and porthole that can fail, every watertight door once the ship has shut it, and every panel of a watertight wall — where it parts two cells — starts to leak at one head of water across it and gives way at another, for good: a collapse is one-way. A hinged door opens at its leak head with the flow and holds against it to its collapse head. A wall the hit ended beside, and every door in it, gives way at the share of its strength — its collapse head — the hit left it (HitDamage); its seals leak where they did. The heads are the stepper's, read across each opening as its flow reads them. It holds the rest of the fittings the physics fails too — her funnels (FunnelStays), her generator, emergency power, lights and pumps (ShipPower) — and her bending (HullGirder), and gives the bake how far she stands from every threshold, so a step lands where each is first passed (Gaps): every failure is a threshold on the bake's own state, never a draw (D4). Only +, −, ×, ÷ and square roots on 64-bit floats run here (R21). Heads in metres of sea. The Godot game's branches on the extension (SinkNative) and its Watched, which hands the extension the watched openings, are not here: this is the path they stood in for.
+/// Things that give way: shut openings and wall panels leak at one head and collapse for good
+/// at another; with funnels, power and bending, every failure is a threshold, never a draw.
 #[derive(Clone, Debug)]
 pub struct SinkFailures {
-    /// Per opening that can fail, in the stepper's order: its index there, the seconds the ship takes to shut it (SinkOpenings.OpenShare: under 0 for one shut from the start) — none fails before it is shut — the heads at which it leaks and gives way — 0 for never — its leak's share of its area, and for a hinged door the side it opens toward, 1 its second, -1 its first, 0 for none.
+    /// Per opening that can fail, in the stepper's order: its index, its shut time, its leak and
+    /// collapse heads (0 for never), its leak share, and a hinged door's side (1, -1, 0).
     index: Vec<i32>,
     shut_time: Vec<f64>,
     leak: Vec<f64>,
@@ -184,7 +172,8 @@ impl SinkFailures {
         made
     }
 
-    /// Watches an opening, the stepper's index, whose sides there are sides and which the ship takes shutTime to shut — one shut until it fails, or a door the ship shuts at the hit and did not jam: the heads it leaks and gives way at — in a wall the hit weakened, the share of its collapse head the hit left it, never leaking later than that — and the side a hinged door opens toward.
+    /// Watches an opening (the stepper's `index`): its leak and collapse heads, lowered in a wall
+    /// the hit weakened, and the side a hinged door opens toward.
     pub fn watch(&mut self, index: i32, opening: &ShipOpening, sides: Vec2i, shut_time: f64) {
         let kept = Self::kept_share(&self.structure, &self.damage, opening);
         self.index.push(index);
@@ -237,7 +226,8 @@ impl SinkFailures {
         }
     }
 
-    /// Fails into the next state — a state stepped seconds by the stepper, which stands turned to it — whatever its heads and attitude have brought to a threshold: each opening at its heads, her funnels, her power and lights; and lifts out to the sea what her pumps lifted over the step while her generator ran, her motion meeting the lighter water in the next step.
+    /// Fails into the next state whatever its heads and attitude brought to a threshold, and
+    /// lifts out to the sea what her pumps lifted while her generator ran.
     pub fn follow(
         &mut self,
         state: &FloodState,
@@ -265,7 +255,8 @@ impl SinkFailures {
         self.power.borrow().follow(state, next, seconds);
     }
 
-    /// How far under each threshold a state stands — per opening that can fail its leak's, then its giving way's; then her funnels' and her power's (FunnelStays, ShipPower) — under 0 past it, whether it has failed there or not, so the bake lands a step where it is first passed; infinity for none to come. Her lamps are none of these: they never move the physics, so no step lands on them (ShipPower.LampGaps).
+    /// How far under each threshold a state stands, under 0 past it and infinity for none to
+    /// come, so the bake lands a step where each is first passed. Lamps are not among them.
     pub fn gaps(&mut self, state: &FloodState, stepper: &SinkStepper) -> Vec<f64> {
         let mut found = vec![0.0; self.gap_count() as usize];
         self.gaps_into(state, stepper, &mut found, 0);
@@ -388,10 +379,8 @@ impl SinkFailures {
             self.across = vec![0.0; self.index.len()];
         }
 
-        // The head each side truly pushes with: the sea's, or a cell's own but over its
-        // ceiling no higher than the surface drives it — past that it is only water over its
-        // box on the thin surface, a step's slip reading as metres of head. Worked here, the
-        // stepper's arrays read once: this runs over every watched opening for every state.
+        // The head each side truly pushes with: the sea's, or a cell's own, capped over its
+        // ceiling at the surface's drive. The stepper's arrays are read once: this runs often.
         let heads = &state.heads;
         let ceilings = stepper.ceilings();
         let sills = stepper.sills();

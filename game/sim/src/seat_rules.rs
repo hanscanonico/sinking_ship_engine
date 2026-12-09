@@ -1,19 +1,6 @@
-//! The rules as they stand for one seat (#307): those a bonus may change — how high it jumps,
-//! the slopes it holds on and stands on, the share of a shove's knockback it takes, how high it
-//! climbs out of the sea and how fast up a ladder — and what the prop in its hands costs it
-//! (#273). The brawl rules' own for a seat with empty hands and no bonus; a held prop's kind
-//! sets its carry costs, and each bonus it has what its kind gives (BonusKind) on top of the
-//! others': the first of a kind brings the rule it changes as far from the brawl rules' as its
-//! kind sets it, and each further one of the kind a share of what the one before it did
-//! (BonusKind.StackShare) — any number of them, every one further, never past what the kind's
-//! most comes to (AtMost). Derived from what the seat has, never in the snapshot: the props say
-//! who holds what (PropState.Holder) and each seat what bonuses it has (PlayerState.Bonuses),
-//! so a snapshot needs nothing more, and the sim, the bots and the HUD each derive it from what
-//! they read. One is shared by every seat it stands for, so read it, never write it. Every
-//! other rule — the brace's hold and the floor it flips to among them — is the brawl rules',
-//! the same for every seat.
-//!
-//! Ported from the C# `SeatRules.cs`.
+//! The rules as they stand for one seat: the brawl rules, changed by its bonuses (each further
+//! one of a kind a share of the one before, BonusKind) and by the prop in its hands. Derived
+//! from what the seat has, never in the snapshot; shared by every seat it stands for: read only.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
@@ -25,7 +12,9 @@ use crate::ship_layout::ShipLayout;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// The rules as they stand for one seat (#307): those a bonus may change — how high it jumps, the slopes it holds on and stands on, the share of a shove's knockback it takes, how high it climbs out of the sea and how fast up a ladder — and what the prop in its hands costs it (#273). The brawl rules' own for a seat with empty hands and no bonus; a held prop's kind sets its carry costs, and each bonus it has what its kind gives (BonusKind) on top of the others': the first of a kind brings the rule it changes as far from the brawl rules' as its kind sets it, and each further one of the kind a share of what the one before it did (BonusKind.StackShare) — any number of them, every one further, never past what the kind's most comes to (AtMost). Derived from what the seat has, never in the snapshot: the props say who holds what (PropState.Holder) and each seat what bonuses it has (PlayerState.Bonuses), so a snapshot needs nothing more, and the sim, the bots and the HUD each derive it from what they read. One is shared by every seat it stands for, so read it, never write it. Every other rule — the brace's hold and the floor it flips to among them — is the brawl rules', the same for every seat.
+/// The rules as they stand for one seat: the brawl rules, changed by its bonuses (each further
+/// one of a kind a share of the one before, BonusKind) and by the prop in its hands. Derived
+/// from what the seat has, never in the snapshot; shared by every seat it stands for: read only.
 #[derive(Clone, Debug)]
 pub struct SeatRules {
     /// How high a jump lifts its feet above where it left the ground (BrawlRules.JumpHeight).
@@ -48,8 +37,8 @@ pub struct SeatRules {
 }
 
 impl SeatRules {
-    /// The rules under the brawl rules for a seat holding held — a kind, or null for empty hands — with bonuses of bonuses — their kinds, two of a kind listed twice: each kind brings what it sets from the brawl rules' own, a ladder's pace by its share more of theirs, as many times as that many of it give together (BonusKind.Stacked). The kinds are counted in the order each first comes, as Godot's dictionary keeps them.
-    /// C# defaults: bonuses = null.
+    /// The rules for a seat holding `held` (or nothing) with `bonuses`, two of a kind listed twice:
+    /// each kind brings its change (BonusKind.Stacked), counted in the order each first comes.
     pub fn of(
         rules: &Arc<BrawlRules>,
         held: Option<&Arc<PropKind>>,
@@ -93,7 +82,9 @@ impl SeatRules {
         seat
     }
 
-    /// Every reason a seat on these rules cannot be played beside the brawl rules its bonuses changed them from (Of) — theirs are theirs to answer for (BrawlRules.Problems): a shove share outside 0…1 or a ladder at no pace; of the slopes, a grip angle past the stand limit, a stand limit not under the brace's hold, which stays theirs for every seat, or a grip angle the deck would not pull a body past against their slide_friction (BrawlRules.PullsAt), each where it differs from theirs; a climb reach lower than theirs; or a speed it gives — its jump's take-off from a level deck (Movement.TakeOff), its pace up a ladder — as fast as the fastest the rules move anything (BrawlRules.FastestSpeed), which the online prediction bounds everything that moves by (ContactWatch).
+    /// Every reason a seat on these rules cannot be played beside the brawl rules they came from:
+    /// out-of-range shares, slopes or reaches, or a speed as fast as the fastest the rules move
+    /// anything, which the online prediction bounds everything by.
     pub fn problems(&self, rules: &Arc<BrawlRules>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.knockback_share < 0.0 || self.knockback_share > 1.0 {
@@ -139,8 +130,8 @@ impl SeatRules {
         found
     }
 
-    /// The rules for a seat as a snapshot — of a match on a layout under the brawl rules, played with bonusRules (null for none) — has it: by the prop it holds there, asked only of holdable (GrabReach.holdable_of) when given, and by its bonuses (BonusRules.OfSeat).
-    /// C# defaults: holdable = null.
+    /// The rules for a seat as a snapshot has it: by the prop it holds there (asked only of
+    /// `holdable` when given) and by its bonuses.
     pub fn in_snapshot(
         snapshot: &Snapshot,
         seat: i32,

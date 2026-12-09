@@ -1,16 +1,6 @@
-//! Maps an iceberg hit onto a ship (§5b.1): the gash, a straight line along her shell within
-//! her hit zone, becomes one thin opening for each cell it crosses within its bite for
-//! least_run or more — to the sea from the cell at her shell, and from a cell behind that one
-//! into it: a gash biting less deep than a side void is wide opens only the void, a deeper one
-//! holes the void's inner wall too — each bigger or smaller than its share of the gash by a
-//! factor from the bands, as real damage is uneven; the watertight walls next to its ends are
-//! weakened; then, from the same stream and in a fixed order, the watertight doors that will
-//! jam open and the openings that were left open. An explicit hit draws nothing: every share is
-//! even and it names its own doors and openings. Pure in (hit, ship, bands, stream), and only
-//! +, −, ×, ÷ run on 64-bit floats here (D4, R21). The Godot game keeps a gash's centre and
-//! size, and its trace, in 32-bit vectors; here they stay the doubles they were worked out as.
-//!
-//! Ported from the C# `Sinking/HitMapper.cs`.
+//! Maps an iceberg hit onto a ship: one thin opening for each cell the gash crosses, uneven
+//! shares drawn from the bands, the walls by its ends weakened, then jammed doors and openings
+//! left open, drawn in a fixed order. Pure in (hit, ship, bands, stream); f64 +, −, ×, ÷ only.
 
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
@@ -23,16 +13,16 @@ use crate::sinking::ship_wall::{ShipWall, WallAxis};
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Maps an iceberg hit onto a ship (§5b.1): the gash, a straight line along her shell within her hit zone, becomes one thin opening for each cell it crosses within its bite for least_run or more — to the sea from the cell at her shell, and from a cell behind that one into it: a gash biting less deep than a side void is wide opens only the void, a deeper one holes the void's inner wall too — each bigger or smaller than its share of the gash by a factor from the bands, as real damage is uneven; the watertight walls next to its ends are weakened; then, from the same stream and in a fixed order, the watertight doors that will jam open and the openings that were left open. An explicit hit draws nothing: every share is even and it names its own doors and openings. Pure in (hit, ship, bands, stream), and only +, −, ×, ÷ run on 64-bit floats here (D4, R21). The Godot game keeps a gash's centre and size, and its trace, in 32-bit vectors; here they stay the doubles they were worked out as.
+/// Maps an iceberg hit onto a ship: one thin opening per cell the gash crosses, the walls by
+/// its ends weakened, jammed doors and openings left open. Pure in (hit, ship, bands, stream).
 pub struct HitMapper;
 
 impl HitMapper {
     /// A stretch of the gash shorter than this is nothing, in metres.
     pub const SLIVER: f64 = 1e-6;
 
-    /// What a hit does to a structure, drawing from the sinking stream each crossed cell's unevenness in her cells' order, then the doors that jam, then the openings left open, each in her openings' order.
-    ///
-    /// The stream is `&mut`: its draws move the caller's stream on, as the C#'s shared one's do.
+    /// What a hit does to a structure, drawing from the sinking stream in a fixed order: each
+    /// crossed cell's unevenness, then the doors that jam, then the openings left open.
     pub fn map(
         hit: &Arc<IcebergHit>,
         structure: &Arc<ShipStructure>,

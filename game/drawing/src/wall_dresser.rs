@@ -20,17 +20,17 @@ use std::sync::Arc;
 
 /// How far out from a wall what stands there leaves no room for a fitting; how far beyond a
 /// pane's half width (and over and under it) a fitting keeps clear of it.
-pub const FITTING_OUT: f64 = 0.15;
-pub const GLASS_CLEAR: f64 = 0.15;
+pub(crate) const FITTING_OUT: f64 = 0.15;
+pub(crate) const GLASS_CLEAR: f64 = 0.15;
 
 /// How far round what is set by a stair the stair keeps it off, and how far a body standing
 /// under something reaches out round it.
-pub const BESIDE: f64 = 0.5;
-pub const BODY_REACH: f64 = 0.4;
+pub(crate) const BESIDE: f64 = 0.5;
+pub(crate) const BODY_REACH: f64 = 0.4;
 
 /// How far before a wall a body's height must stand open for a fitting on it to be seen: none
 /// behind a screen of her data a step in front of it.
-pub const SCREENED: f64 = 1.2;
+pub(crate) const SCREENED: f64 = 1.2;
 
 /// The fire buckets' shelf (MachineryFittings' model): its reach either side of its middle, how
 /// high it stands over its pivot at a head's height, how far under that its brackets start.
@@ -178,14 +178,14 @@ impl<'s> WallDresser<'s> {
     }
 
     /// Her panes found, each kept by the room it looks into.
-    pub fn find_glass(&mut self) {
+    pub(crate) fn find_glass(&mut self) {
         for &pane in self.survey.panes() {
             self.glass.entry(pane.room).or_default().push(pane);
         }
     }
 
     /// The panes looking into a room.
-    pub fn glass_of(&self, room: usize) -> Vec<Pane> {
+    pub(crate) fn glass_of(&self, room: usize) -> Vec<Pane> {
         self.glass.get(&room).cloned().unwrap_or_default()
     }
 
@@ -214,7 +214,7 @@ impl<'s> WallDresser<'s> {
     }
 
     /// Whether a door's leaf lies open over a strip of a floor.
-    pub fn leaf_over(&self, strip: Rect2, floor: f64) -> bool {
+    pub(crate) fn leaf_over(&self, strip: Rect2, floor: f64) -> bool {
         let (Some(leaves), Some(leaves_at)) = (self.leaves, self.leaves_at) else {
             return false;
         };
@@ -225,7 +225,7 @@ impl<'s> WallDresser<'s> {
     }
 
     /// Whether what stands beyond a wall, at a body's middle, is outdoors: her side.
-    pub fn outdoors_beyond(&self, wall: &Wall) -> bool {
+    pub(crate) fn outdoors_beyond(&self, wall: &Wall) -> bool {
         let Some(indoors) = self.indoors else {
             return false;
         };
@@ -281,7 +281,7 @@ impl<'s> WallDresser<'s> {
     /// A part flat on a wall, its pivot so far along it and so high, reaching half either side
     /// and from low to high over its floor, scaled: set down only where nothing stands before it.
     #[allow(clippy::too_many_arguments)]
-    pub fn wall_part(
+    pub(crate) fn wall_part(
         &mut self,
         part: &'static str,
         wall: &Wall,
@@ -322,7 +322,7 @@ impl<'s> WallDresser<'s> {
 
     /// Fire buckets on their shelf over a head's height on a wall at a point along it, where the
     /// deckhead leaves room and nothing a body may stand on is under them.
-    pub fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
+    pub(crate) fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
         if self.head_over(wall, along) < HEADROOM + BUCKETS_HIGH {
             return false;
         }
@@ -357,7 +357,7 @@ impl<'s> WallDresser<'s> {
 
     /// How high over its floor a room is roofed a step in from a wall at a point along it, to
     /// its deckhead's underside; NaN where nothing roofs it.
-    pub fn head_over(&mut self, wall: &Wall, along: f64) -> f64 {
+    pub(crate) fn head_over(&mut self, wall: &Wall, along: f64) -> f64 {
         let inside = wall.on_plan(along, wall.half + 0.3);
         let layout = Arc::clone(&self.layout);
         self.deckhead(&layout.rooms[wall.room], inside) - wall.floor

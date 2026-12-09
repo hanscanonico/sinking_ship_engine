@@ -1,15 +1,12 @@
-//! How much bending her hull carries along her length (§5b.2): the moment, in N·m, at which a
-//! station gives way hogging — the middle up, the ends down — and sagging — the middle down.
-//! The bending her flooding loads put on her is measured against it every step (HullGirder);
-//! from SH33 a weak spot past its share of it starts a hinge (HullBreak). Est. for every ship
-//! (5b.1: a 30 m trawler holds about 66 MN·m).
-//!
-//! Ported from the C# `Sinking/GirderStrength.cs`.
+//! How much bending her hull carries along her length: the moment, in N·m, at which a station
+//! gives way hogging (middle up, ends down) and sagging (middle down). HullGirder measures her
+//! bending against it each step; a weak spot past its share starts a hinge (HullBreak). Est.
 
 use crate::sinking::weak_spot::WeakSpot;
 use std::sync::Arc;
 
-/// How much bending her hull carries along her length (§5b.2): the moment, in N·m, at which a station gives way hogging — the middle up, the ends down — and sagging — the middle down. The bending her flooding loads put on her is measured against it every step (HullGirder); from SH33 a weak spot past its share of it starts a hinge (HullBreak). Est. for every ship (5b.1: a 30 m trawler holds about 66 MN·m).
+/// How much bending her hull carries along her length: the moment, in N·m, at which a station
+/// gives way hogging and sagging. Est. for every ship (a 30 m trawler holds about 66 MN·m).
 #[derive(Clone, Debug)]
 pub struct GirderStrength {
     pub hog: f64,

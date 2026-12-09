@@ -1,11 +1,6 @@
-//! The match, as an engine-free fixed-tick simulation (D1, D2). Step() with one InputFrame per
-//! seat is the only way anything happens (D3); Snapshot() is the whole truth and FromSnapshot()
-//! continues it exactly (D5). Once she breaks (SH33) a tick runs piece by piece of her
-//! (Pieces), aft to fore: the bodies on each move, shove and swim in that piece's space and
-//! frame, under its pose; a body that leaves its piece in the air or the sea over another is
-//! carried across through the world.
-//!
-//! Ported from the C# `MatchSim.cs`.
+//! The match, as an engine-free fixed-tick simulation. `step` with one InputFrame per seat is
+//! the only way anything happens; `snapshot` is the whole truth and `from_snapshot` continues
+//! it exactly. Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
 
 use crate::bonus_plan::BonusPlan;
 use crate::bonus_rules::BonusRules;
@@ -46,15 +41,17 @@ use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// The match, as an engine-free fixed-tick simulation (D1, D2). Step() with one InputFrame per seat is the only way anything happens (D3); Snapshot() is the whole truth and FromSnapshot() continues it exactly (D5). Once she breaks (SH33) a tick runs piece by piece of her (Pieces), aft to fore: the bodies on each move, shove and swim in that piece's space and frame, under its pose; a body that leaves its piece in the air or the sea over another is carried across through the world.
+/// The match, as an engine-free fixed-tick simulation. `step` with one InputFrame per seat is
+/// the only way anything happens; `snapshot` is the whole truth and `from_snapshot` continues
+/// it exactly. Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
 pub struct MatchSim {
     pub config: Arc<MatchConfig>,
     pub schedule: Arc<SinkSchedule>,
-    /// Her own Surfaces, the frame of her decks (D6): what presentation asks.
+    /// Her own Surfaces, the frame of her decks: what presentation asks.
     pub surfaces: Shared<Surfaces>,
-    /// Every face of her as a surface, frame by frame (SH32).
+    /// Every face of her as a surface, frame by frame.
     pub faces: Shared<Faces>,
-    /// Her pieces, the whole ship first (SH33).
+    /// Her pieces, the whole ship first.
     pub pieces: Shared<Pieces>,
     pub state: MatchState,
     /// For tests: every crate stepped every tick, none passed over at rest, on every piece of her — handed to each piece's hazards as the tick stands on it (Hazards.NeverRest), where the Godot game keeps one switch for all of them.
@@ -81,17 +78,18 @@ pub struct MatchSim {
     hitstop_charged_ticks: i32,
     hitstop_braced_ticks: i32,
     credit_window_ticks: i32,
-    /// Per prop of the layout, its kind (#273); and what a Grab press does (GrabReach).
+    /// Per prop of the layout, its kind; and what a Grab press does (GrabReach).
     kinds: Vec<Option<Arc<PropKind>>>,
     reach: GrabReach,
-    /// Per seat, the prop it holds, or -1, and the rules as they stand for it with that in its hands and its bonuses (SeatRules): asked of the props and the seats as the tick starts and kept with them through it (PropState.Holder and PlayerState.Bonuses are the truth), the rules changed with either (Hold, Rerule).
+    /// Per seat, the prop it holds or -1, and its rules with that and its bonuses (SeatRules), read
+    /// as the tick starts and kept through it; PropState.Holder and PlayerState.Bonuses are the truth.
     hands: Vec<i32>,
     rules_by_seat: Vec<Arc<SeatRules>>,
     /// The rules for a seat by what it has, made the first time a seat has it: keyed by the prop it holds (-1 for empty hands) and its bonuses' kinds, by their indices among the bonus rules' (Rerule).
     made_rules: IndexMap<String, Arc<SeatRules>>,
     /// The seats of the piece the tick stands on that pressed Grab, in seat order.
     grabbing: Vec<i32>,
-    /// The bonuses the match plans to bring aboard (#307), drawn once from the config and the seed: none for a match without bonuses.
+    /// The bonuses the match plans to bring aboard, drawn once from the config and the seed: none for a match without bonuses.
     plan: BonusPlan,
     /// Whether the last honour (Honour) stood every crate on the whole ship, piece 0, alone.
     whole: bool,
@@ -260,7 +258,8 @@ impl MatchSim {
         sim
     }
 
-    /// Resets this match to a snapshot, one of its own: what FromSnapshot continues from, without building the ship again — a client predicting does it every snapshot. A crate the snapshot has as this match has it is kept, not made again — and, while she is whole now and was at the last honour, stands where it stood: only the crates made anew are stood again. Every step stands them all first anyway (SinkingEvents).
+    /// Resets this match to a snapshot of its own without building the ship again, as a predicting
+    /// client does every snapshot. Crates the snapshot has as this match has them are kept.
     pub fn restore(&mut self, snapshot: &Snapshot) {
         let version = field(snapshot, "v").as_i32();
         if version != Self::SNAPSHOT_VERSION {
@@ -301,7 +300,7 @@ impl MatchSim {
         self.state.phase == MatchPhase::Ended
     }
 
-    /// One tick, in the fixed order of §4. frames is indexed by seat; a missing (null) frame repeats that seat's last one.
+    /// One tick, in its fixed order. frames is indexed by seat; a missing (null) frame repeats that seat's last one.
     pub fn step(&mut self, frames: &[Option<InputFrame>]) -> Vec<SimEvent> {
         let mut events = Vec::new();
         if self.is_over() {
@@ -383,7 +382,7 @@ impl MatchSim {
         }
 
         // The bonuses aboard as the tick leaves them are those the next tick's presses find, as
-        // its snapshot shows them (D13): the sea takes its own and the plan brings what is due
+        // its snapshot shows them: the sea takes its own and the plan brings what is due
         // once every press of this one is done.
         self.bonuses_lost(&pose_now, tick, &mut events);
         self.bonuses_come(&pose_now, tick, &mut events);
@@ -745,7 +744,7 @@ impl MatchSim {
             player.last_look = valid.look_yaw;
             player.last_buttons = valid.buttons;
 
-            // A seat's facing is its look, by any amount, every tick (D14).
+            // A seat's facing is its look, by any amount, every tick.
             player.facing = InputFrame::yaw_angle(valid.look_yaw);
         }
     }
@@ -758,7 +757,7 @@ impl MatchSim {
             }
 
             // A stagger — a hit's, or a hard landing's — takes the shove being readied, and its
-            // buttons are not read (D3). A charge is paid on release, so nothing was spent and
+            // buttons are not read. A charge is paid on release, so nothing was spent and
             // nothing comes back.
             let action = self.state.seats[s].action;
             let readying = action == PlayerAction::Windup || action == PlayerAction::Charge;

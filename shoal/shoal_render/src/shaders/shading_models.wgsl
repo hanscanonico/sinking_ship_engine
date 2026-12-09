@@ -1,11 +1,9 @@
-// Material models for people (ADR 0039, `Shading` in shading.rs): skin, hair, cloth and eyes,
-// each lit in its own way where the standard metallic-roughness GGX draws skin as rubber, hair
-// as a helmet and cloth as paint. The lit pass begins a pixel's model from its material
-// (`shade_begin`); the sun's light (pbr.wgsl) and each lamp's (lights.wgsl) then ask it for the
-// light a face sends to the eye (`shade_direct`), and the ambient for its gloss (`shade_env`).
-// A pass that begins none (the sprites, the fog, what is seen through) keeps the standard
-// model, as the state starts zeroed, so only the figures' pixels pay. Appended wherever
-// lights.wgsl is; it needs nothing of pbr.wgsl's.
+// Material models for people (ADR 0039, `Shading` in shading.rs): skin, hair, cloth and eyes.
+// The lit pass begins a pixel's model (`shade_begin`); the sun and the lamps ask it for the light
+// sent to the eye (`shade_direct`). A pass that begins none keeps the standard model.
+
+#import common
+#import lit
 
 const SHADE_STANDARD: u32 = 0u;
 const SHADE_SKIN: u32 = 1u;
@@ -304,7 +302,7 @@ fn shade_contact(contact: f32, geo: vec3<f32>, l: vec3<f32>) -> f32 {
     return select(contact, 1.0, shade_turned(geo, l));
 }
 
-// The face's own terminator (lights.wgsl's `terminator`, ADR 0037) for the model: skin's wrap
+// The face's own terminator (lit.wgsl's `terminator`, ADR 0037) for the model: skin's wrap
 // and light through are its own edge, so it has none; hair's and cloth's moved out to where
 // their wrap ends; the rest's as it is.
 fn shade_terminator(geo_nl: f32) -> f32 {

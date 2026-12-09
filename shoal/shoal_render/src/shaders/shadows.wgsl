@@ -8,6 +8,10 @@
 // share of a texel that grows with the slope; the last part of each cascade is blended into the
 // next.
 
+#import common
+#import shadow_map
+#import lights
+
 // The sun's disc as wide as this many times its angular radius (1 the true sun).
 const SUN_SOFTNESS: f32 = 1.5;
 // How far up toward the sun a blocker is searched for, metres: the softest penumbra reached.

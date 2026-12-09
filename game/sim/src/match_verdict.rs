@@ -1,11 +1,5 @@
-//! How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea puts out
-//! on a tick, and each seat's place as it goes out, the match ending once nobody is left, or
-//! one is and her sinking is over (ADR 0056). MatchSim asks it each tick, after the water, in
-//! seat order.
-//!
-//! Ported from the C# `MatchVerdict.cs`. C# hands the seats about as references to the
-//! state's own players and sets a place on them; here a seat out is its seat number (an index
-//! into `MatchState::seats`), and the players read are borrowed.
+//! How the sea settles a match and places its seats: the match ends once nobody is left, or
+//! one is and her sinking is over (ADR 0056). A seat out is its index into `MatchState::seats`.
 
 use crate::match_state::{MatchPhase, MatchState};
 use crate::player_state::{PlayerBody, PlayerState};
@@ -13,11 +7,12 @@ use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
 use crate::sinking::cell_map::CellMap;
 
-/// How the sea settles a match and how its seats are placed (§5b.1, D4): who the sea puts out on a tick, and each seat's place as it goes out, the match ending once nobody is left, or one is and her sinking is over (ADR 0056). MatchSim asks it each tick, after the water, in seat order.
+/// How the sea settles a match and places its seats: the match ends once nobody is left, or
+/// one is and her sinking is over (ADR 0056). A seat out is its index into `MatchState::seats`.
 pub struct MatchVerdict;
 
 impl MatchVerdict {
-    /// The seats of live — the seats on one piece of her (Pieces, SH33): every seat, while she does not break — who go out with that piece on a tick: on the tick it is gone (goneTick), whoever is still inside it, in seat order, as poseNow has its cells — the frame the tick stands in on it (SH32). By seat number.
+    /// The seats of live — the seats on one piece of her (Pieces): every seat, while she does not break — who go out with that piece on a tick: on the tick it is gone (goneTick), whoever is still inside it, in seat order, as poseNow has its cells — the frame the tick stands in on it. By seat number.
     pub fn gone_with(
         live: &[&PlayerState],
         pose_now: &ShipPose,
@@ -34,7 +29,9 @@ impl MatchVerdict {
         going
     }
 
-    /// The seats of left — every seat still in that no piece took with it (GoneWith) — the sea puts out once nothing but the cold can change: every one of them swims and sunk says every surface of her still standing is wade_depth under the sea (Surfaces.Sunk, asked only then). They all go out by the cold, but for the one with the most cold left — its spare meter counted (ColdLeft, spares) — when it has the most alone. In a tie for the most they all go out, and their places say who won, if any (Place): a draw, the sea's, only between seats alike in all it counts. Nothing else ends a match: on a wreck that keeps dry footing — on her side on the bottom, or upside down on her air — it goes on until one seat is left, however long (Q21). By seat number.
+    /// The seats of `left` the sea puts out once nothing but the cold can change (all swim, every
+    /// surface of her is `wade_depth` under): all but the one alone with the most cold left. On a
+    /// wreck that keeps dry footing nothing else ends a match. By seat number.
     pub fn by_the_cold(
         left: &[&PlayerState],
         sunk: &mut dyn FnMut() -> bool,
@@ -78,7 +75,7 @@ impl MatchVerdict {
         going
     }
 
-    /// The cold a player has left, in seconds: its meter's, and each unspent spare meter its bonuses give it (Double life, #307) a full meter more — spares each seat's, by seat, none when empty.
+    /// The cold a player has left, in seconds: its meter's, and each unspent spare meter its bonuses give it (Double life) a full meter more — spares each seat's, by seat, none when empty.
     pub fn cold_left(player: &PlayerState, spares: &[f64]) -> f64 {
         player.cold
             + if !spares.is_empty() {
@@ -88,7 +85,7 @@ impl MatchVerdict {
             }
     }
 
-    /// Whether one places above other, both out on one tick: more cold left (ColdLeft, spares); as much, the drier — fewer ticks swum all match, the game being to be the last one dry (#856); as dry, more shoves landed. Alike in all three, neither does, and they share a place.
+    /// Whether one places above other, both out on one tick: more cold left (ColdLeft, spares); as much, the drier — fewer ticks swum all match, the game being to be the last one dry; as dry, more shoves landed. Alike in all three, neither does, and they share a place.
     pub fn outlasts(one: &PlayerState, other: &PlayerState, spares: &[f64]) -> bool {
         let cold = Self::cold_left(one, spares) - Self::cold_left(other, spares);
         if cold != 0.0 {
@@ -102,8 +99,9 @@ impl MatchVerdict {
         one.shoves > other.shoves
     }
 
-    /// Places exits, the seats out of state's match on a tick (by seat number), into events: seats out on the same tick share a place, unless one outlasts the other (Outlasts) — more cold left, then drier, then more shoves landed — and with every seat out, one alone at the top place has won (MatchState.Winner): the spare meters of spares, those of the seats the last swim put out (ByTheCold) as they stood before they went, counted and no other's. None left ends the match, or one once tick reaches overTick — the tick her sinking is over (EndTick) — so a lone seat plays on until then, and a wreck that keeps dry footing (Q21) cannot: every match is played for survival (ADR 0056), the battle royale's end — one left as seats go out — gone with it.
-    /// C# defaults: overTick = -1, spares = null.
+    /// Places a tick's exits into events: seats out together share a place unless one outlasts the
+    /// other (more cold left, then drier, then more shoves); one alone at the top with every seat
+    /// out has won. The match ends with none left, or at `over_tick` (ADR 0056).
     pub fn place(
         state: &mut MatchState,
         exits: &[i32],

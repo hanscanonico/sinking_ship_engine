@@ -21,40 +21,7 @@
 //! way round, so the way it names is the same (her right is `along × up`); where the sign
 //! could only pick one side of a spread symmetrical about it, it is left as it falls.
 //!
-//! # The `Sprite` contract
-//!
-//! Each frame `sprites` yields one `Sprite` a grain; `foam` yields the patches lying. A sprite
-//! is a card of `size` metres across at `at` (world): turned to the eye and by `rotation`
-//! radians about the line of sight, or — `stretch` given — a card `size` wide along that world
-//! vector (its full length, centred on `at`), turned about it to face the eye; or — `lying`
-//! given — a square lying flat in the plane whose normal that is, turned by `rotation` about
-//! it. `colour` is the system's material colour, linear, straight alpha (its alpha how strong
-//! that kind shows: HDRP's lit material took no colour from a particle). `fade` is what the
-//! system's colour-over-lifetime module asks of the grain's alpha now (1 where it has none):
-//! Unity's material ignored it, so the look it was tuned to is `colour` alone; multiply `fade`
-//! in to draw the fade the modules were written for. `frame` is the tile of the look's sheet it
-//! shows, for a look that plays one. `inside` is spray thrown inside her: give it no glow.
-//!
-//! Every look was Unity's `HDRP/Lit` (`Assets/Art/Materials/Spray.mat`, `Drops.mat`,
-//! `Puffs.mat`, copied per system): transparent, blend mode Alpha (shader premultiplied: source
-//! One, destination OneMinusSrcAlpha), no depth write, lit by the sky, the sun and her lamps
-//! (the rendering layers of both open air and inside: `LAYER_OPEN_AIR | LAYER_INSIDE`),
-//! receiving shadows, casting none, fogged, matte (smoothness 0.1, no metal), no normal map,
-//! single-sided, **no soft particles** (HDRP/Lit has none). On top of the light each glows
-//! `SpriteLook::glow` — a share of white on the screen whatever the exposure (Unity's emissive
-//! with exposure weight 0, not taken by the texture: add it before pre-exposure is undone, as
-//! `seat_charge`'s sparks are) — and none inside her. The texture's alpha times `colour.w`
-//! (times `fade`, if taken) is the card's coverage. Textures, under `assets/`:
-//! - `Water`, `Stream`, `Rain`, `Splinter`: `textures/drop/base_color.png` (a soft round drop);
-//! - `Mist`, `Churn`, `Steam`, `Soot`, `Breath`: `textures/smoke/trail.png`, a 4×4 sheet of the
-//!   funnel smoke's puff ageing, each tile fainter (`frame`, read across then down);
-//! - `Dust`, `Grit`, `Runnel`: `textures/smoke/base_color.png` (one puff).
-//!
-//! Unity sorted none of them; draw them back to front with the rest of the transparent pass.
-//!
-//! A `FoamPatch` is the sea's own foam (Unity's `WaterDecal`, a copy of her wash with no
-//! amplitude): an oriented rectangle on the sea, riding its waves, where the ocean draws its
-//! surface foam `surface` strong and its deep foam `deep` strong (each 0…1, Unity's dimmers).
+//! What it makes is drawn as `sprites::Sprite`s and `sprites::FoamPatch`es.
 //!
 //! # Client glue
 //!
@@ -77,15 +44,15 @@
 //! A replay sought `clear`s it.
 
 use crate::axes;
-use crate::figure_look::linear;
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::gash_planner;
+use crate::maths::{lerp, linear, Draws, GRAVITY};
 use crate::particles::{
-    Amount, Curve, Drawn, Draws, Gradient, Grain, Limit, Particle, ParticleSystem, Settings, Sheet,
-    Space,
+    Amount, Curve, Drawn, Gradient, Grain, Limit, ParticleSystem, Settings, Sheet, Space,
 };
 use crate::people_fx::Wake;
-use glam::{Affine3A, Quat, Vec2, Vec3, Vec4};
+use crate::sprites::{spread, wind, FoamPatch, Sprite, SpriteLook, SMOKE_FRAMES, SOOT_COLOUR};
+use glam::{Affine3A, Vec2, Vec3, Vec4};
 use sim::ticks::Ticks;
 
 /// The most sheets, mists and stretches of foam one strike has (GashPlanner).
@@ -95,11 +62,11 @@ pub const FROTHS: usize = 3;
 
 /// Grains of white water a sheet throws, and a spurt; billows of mist a stretch throws.
 pub const SHEET_GRAINS: usize = 160;
-pub const SPURT_GRAINS: usize = 50;
-pub const MIST_GRAINS: usize = 28;
+pub(crate) const SPURT_GRAINS: usize = 50;
+pub(crate) const MIST_GRAINS: usize = 28;
 
 /// A drop of white water across, at least and at most, in metres.
-pub const LEAST_DROP: f32 = 0.16;
+pub(crate) const LEAST_DROP: f32 = 0.16;
 pub const MOST_DROP: f32 = 0.42;
 
 /// How big a burst's drop is drawn, as a share of the clump LEAST_DROP and MOST_DROP measure:
@@ -110,71 +77,71 @@ pub const SHEET_DEPTH: f32 = 0.3;
 
 /// A drop at its top is STRUCK_SLOWED of its size, at its end STRUCK_FALLEN: the Godot game's
 /// struck curve, STRUCK_TOP of its life up.
-pub const STRUCK_TOP: f32 = 0.45;
-pub const STRUCK_SLOWED: f32 = 0.55;
-pub const STRUCK_FALLEN: f32 = 0.3;
+pub(crate) const STRUCK_TOP: f32 = 0.45;
+pub(crate) const STRUCK_SLOWED: f32 = 0.55;
+pub(crate) const STRUCK_FALLEN: f32 = 0.3;
 
 /// A billow of mist across, in metres; how long one lives, in seconds; how far over the sea and
 /// across the gash it starts; how much of its life it climbs before it stops and drifts; and
 /// how hard the wind and its own weight take it then, in m/s².
-pub const MIST_PUFF: f32 = 1.9;
-pub const MIST_LIFE: f32 = 3.6;
-pub const MIST_FROM: f32 = 0.3;
-pub const MIST_ACROSS: f32 = 0.4;
-pub const MIST_STOPS: f32 = 0.5;
-pub const MIST_DRIFT: f32 = 1.2;
-pub const MIST_SINK: f32 = 0.2;
+pub(crate) const MIST_PUFF: f32 = 1.9;
+pub(crate) const MIST_LIFE: f32 = 3.6;
+pub(crate) const MIST_FROM: f32 = 0.3;
+pub(crate) const MIST_ACROSS: f32 = 0.4;
+pub(crate) const MIST_STOPS: f32 = 0.5;
+pub(crate) const MIST_DRIFT: f32 = 1.2;
+pub(crate) const MIST_SINK: f32 = 0.2;
 
 /// Foam lies on the sea along a stretch of the gash, FROTH_BREADTH across at full and
 /// FROTH_REACH more at its ends, pushed FROTH_DRIFT a second off her side as it lies; over a
 /// boil, its radius round. How white it is is how thick, thinning as its time runs down.
-pub const FROTH_BREADTH: f32 = 3.0;
-pub const FROTH_REACH: f32 = 1.0;
-pub const FROTH_DRIFT: f32 = 0.25;
+pub(crate) const FROTH_BREADTH: f32 = 3.0;
+pub(crate) const FROTH_REACH: f32 = 1.0;
+pub(crate) const FROTH_DRIFT: f32 = 0.25;
 
 /// Over the foam the sea churns white: soft puffs CHURN_LIFT over the sea, CHURN_RATE a second
 /// over a patch at its thickest, each CHURN_PUFF across, rising CHURN_RISE a second for
 /// CHURN_LIFE seconds.
-pub const CHURN_LIFT: f32 = 0.35;
-pub const CHURN_RATE: f32 = 26.0;
-pub const CHURN_PUFF: f32 = 0.9;
-pub const CHURN_RISE: f32 = 0.25;
-pub const CHURN_LIFE: f32 = 1.8;
-pub const CHURN_OPACITY: f32 = 0.22;
+pub(crate) const CHURN_LIFT: f32 = 0.35;
+pub(crate) const CHURN_RATE: f32 = 26.0;
+pub(crate) const CHURN_PUFF: f32 = 0.9;
+pub(crate) const CHURN_RISE: f32 = 0.25;
+pub(crate) const CHURN_LIFE: f32 = 1.8;
+pub(crate) const CHURN_OPACITY: f32 = 0.22;
 
 /// The most patches of foam at once: the stretches and the boils of one strike, and decks
 /// going under.
-pub const PATCHES: usize = FROTHS + gash_planner::BOILS_ALONG as usize + 8;
+pub(crate) const PATCHES: usize = FROTHS + gash_planner::BOILS_ALONG as usize + 8;
 
 /// Grains of the sea jetting in through a metre of the gash, a beat, at full.
-pub const JET_GRAINS: f32 = 220.0;
+pub(crate) const JET_GRAINS: f32 = 220.0;
 
 /// A jet's drop drawn as a streak: so many seconds of its flight long, JET_WIDTH of a sheet's
 /// drop across.
-pub const JET_STREAK: f32 = 0.06;
-pub const JET_WIDTH: f32 = 0.35;
+pub(crate) const JET_STREAK: f32 = 0.06;
+pub(crate) const JET_WIDTH: f32 = 0.35;
 
 /// How near the eyes no puff of the wash is thrown, in metres.
-pub const WASH_CLEAR: f32 = 4.0;
+pub(crate) const WASH_CLEAR: f32 = 4.0;
 
 /// Grains of spray where a waterline meets a deck's edge, and of a splash, at full.
-pub const SPRAY_GRAINS: f32 = 70.0;
-pub const SPLASH_GRAINS: f32 = 50.0;
+pub(crate) const SPRAY_GRAINS: f32 = 70.0;
+pub(crate) const SPLASH_GRAINS: f32 = 50.0;
 
 /// A piece of wreckage coming down on the sea (`splash`) throws ENTRY_GRAINS at full, a crate's
 /// size, ENTRY_RISE_LEAST to ENTRY_RISE_MOST metres up as it comes down harder.
-pub const ENTRY_GRAINS: f32 = 26.0;
-pub const ENTRY_RISE_LEAST: f32 = 0.35;
-pub const ENTRY_RISE_MOST: f32 = 1.1;
+pub(crate) const ENTRY_GRAINS: f32 = 26.0;
+pub(crate) const ENTRY_RISE_LEAST: f32 = 0.35;
+pub(crate) const ENTRY_RISE_MOST: f32 = 1.1;
 
 /// Where a body or a piece comes down on the sea a patch of foam lies, SPLASH_FOAM_LEAST to
 /// SPLASH_FOAM_MOST metres across at a body's size as it came down harder, for
 /// SPLASH_FOAM_SECONDS_LEAST to SPLASH_FOAM_SECONDS_MOST, thinning; at most SPLASHES_LYING at
 /// once, apart from the gash's own PATCHES. No churn over them: they are small.
-pub const SPLASH_FOAM_LEAST: f32 = 1.2;
-pub const SPLASH_FOAM_MOST: f32 = 2.6;
-pub const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
-pub const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
+pub(crate) const SPLASH_FOAM_LEAST: f32 = 1.2;
+pub(crate) const SPLASH_FOAM_MOST: f32 = 2.6;
+pub(crate) const SPLASH_FOAM_SECONDS_LEAST: f32 = 2.5;
+pub(crate) const SPLASH_FOAM_SECONDS_MOST: f32 = 5.0;
 pub const SPLASHES_LYING: usize = 8;
 
 /// Of SPLASHES_LYING, at most WAKES_LYING are swimmers' wakes (`wake`); a splash coming down
@@ -184,307 +151,127 @@ pub const WAKES_LYING: usize = 5;
 /// The wash along a waterline: puffs WASH_PUFF across, WASH_LIFT over the sea, WASH_RATE a
 /// second for each metre of it at full, living WASH_LIFE seconds and drifting up the deck
 /// WASH_DRIFT a second.
-pub const WASH_PUFF: f32 = 1.3;
-pub const WASH_LIFT: f32 = 0.25;
-pub const WASH_RATE: f32 = 12.0;
-pub const WASH_LIFE: f32 = 1.8;
-pub const WASH_DRIFT: f32 = 0.4;
+pub(crate) const WASH_PUFF: f32 = 1.3;
+pub(crate) const WASH_LIFT: f32 = 0.25;
+pub(crate) const WASH_RATE: f32 = 12.0;
+pub(crate) const WASH_LIFE: f32 = 1.8;
+pub(crate) const WASH_DRIFT: f32 = 0.4;
 
 /// How strong each kind shows: its material's alpha.
-pub const WATER_OPACITY: f32 = 0.95;
-pub const MIST_OPACITY: f32 = 0.14;
+pub(crate) const WATER_OPACITY: f32 = 0.95;
+pub(crate) const MIST_OPACITY: f32 = 0.14;
 
 /// Near the eye, white water is thrown as specks, never a blob in its face: a grain within
 /// HUSHED metres is SPECK of its size, coming up to all of it over HUSH_EASE more.
-pub const HUSHED: f32 = 8.0;
-pub const HUSH_EASE: f32 = 2.0;
-pub const SPECK: f32 = 0.3;
-
-pub const GRAVITY: f32 = 9.8;
+pub(crate) const HUSHED: f32 = 8.0;
+pub(crate) const HUSH_EASE: f32 = 2.0;
+pub(crate) const SPECK: f32 = 0.3;
 
 /// The plunge's spray raining before a first-person eye (the Godot game's FxAroundEye.rain):
 /// thin streaks blown out of a box RAIN_AHEAD before the eye, RAIN_OVER over it and
 /// RAIN_UPWIND up the wind, RAIN_BOX big (across, up, ahead), falling along the wind and
 /// RAIN_FALL down it at RAIN_SPEED; RAIN_RATE a second at its worst, as many fewer as it is
 /// weaker.
-pub const RAIN_AHEAD: f32 = 13.0;
-pub const RAIN_OVER: f32 = 4.0;
-pub const RAIN_UPWIND: f32 = 4.0;
-pub const RAIN_BOX: Vec3 = Vec3::new(9.0, 2.0, 4.0);
-pub const RAIN_FALL: f32 = 0.7;
-pub const RAIN_SPEED: f32 = 9.0;
-pub const RAIN_RATE: f32 = 120.0;
-pub const RAIN_DROP: f32 = 0.06;
-pub const RAIN_STREAK: f32 = 0.1;
+pub(crate) const RAIN_AHEAD: f32 = 13.0;
+pub(crate) const RAIN_OVER: f32 = 4.0;
+pub(crate) const RAIN_UPWIND: f32 = 4.0;
+pub(crate) const RAIN_BOX: Vec3 = Vec3::new(9.0, 2.0, 4.0);
+pub(crate) const RAIN_FALL: f32 = 0.7;
+pub(crate) const RAIN_SPEED: f32 = 9.0;
+pub(crate) const RAIN_RATE: f32 = 120.0;
+pub(crate) const RAIN_DROP: f32 = 0.06;
+pub(crate) const RAIN_STREAK: f32 = 0.1;
 
 /// The grit of a deck giving way blowing past the eye from behind (the Godot game's
 /// FxAroundEye.drift): DRIFT_RATE specks a second for DRIFT_SECONDS, out of a box DRIFT_BEHIND
 /// behind the eye and DRIFT_OVER over it, DRIFT_BOX big (along the way from the collapse, up,
 /// across), flung on along that way at DRIFT_SPEED, settling under gravity and the wind into
 /// view ahead; GRIT_SPECK across, shrinking to nothing nearer the eye than GRIT_CLEAR.
-pub const DRIFT_BEHIND: f32 = 1.0;
-pub const DRIFT_OVER: f32 = 1.8;
-pub const DRIFT_BOX: Vec3 = Vec3::new(1.0, 0.4, 3.0);
+pub(crate) const DRIFT_BEHIND: f32 = 1.0;
+pub(crate) const DRIFT_OVER: f32 = 1.8;
+pub(crate) const DRIFT_BOX: Vec3 = Vec3::new(1.0, 0.4, 3.0);
 pub const DRIFT_SECONDS: f32 = 2.5;
-pub const DRIFT_RATE: f32 = 30.0;
+pub(crate) const DRIFT_RATE: f32 = 30.0;
 pub const DRIFT_LIFE: f32 = 2.6;
-pub const DRIFT_SPEED: Vec2 = Vec2::new(2.5, 4.5);
-pub const DRIFT_FALL: f32 = 1.2;
+pub(crate) const DRIFT_SPEED: Vec2 = Vec2::new(2.5, 4.5);
+pub(crate) const DRIFT_FALL: f32 = 1.2;
 pub const GRIT_SPECK: f32 = 0.2;
 pub const GRIT_CLEAR: f32 = 3.0;
 
 /// The grit's colour: splintered wood and soot, darker than a landing's dust (Unity's, sRGB).
-pub const GRIT_COLOUR: Vec4 = Vec4::new(0.32, 0.26, 0.2, 0.9);
+pub(crate) const GRIT_COLOUR: Vec4 = Vec4::new(0.32, 0.26, 0.2, 0.9);
 
 /// Runnels of water streaming down the planks before the eye as she lurches and plunges
 /// (FxAroundEye.runnel): RUNNEL_RATE streaks a second, each RUNNEL across and along, lying on
 /// the planks, from the first RUNNEL_START of the run, RUNNEL_HALF either side of its line, down
 /// the rest of it within a streak's RUNNEL_LIFE, for as long as told.
-pub const RUNNEL: Vec2 = Vec2::new(0.18, 0.9);
-pub const RUNNEL_RATE: f32 = 40.0;
+pub(crate) const RUNNEL: Vec2 = Vec2::new(0.18, 0.9);
+pub(crate) const RUNNEL_RATE: f32 = 40.0;
 pub const RUNNEL_LIFE: f32 = 1.4;
-pub const RUNNEL_START: f32 = 0.25;
-pub const RUNNEL_HALF: f32 = 0.25;
-pub const RUNNEL_OPACITY: f32 = 0.45;
+pub(crate) const RUNNEL_START: f32 = 0.25;
+pub(crate) const RUNNEL_HALF: f32 = 0.25;
+pub(crate) const RUNNEL_OPACITY: f32 = 0.45;
 
 /// A runnel's colour: grey water sheeting over dark planks (Unity's, sRGB).
-pub const RUNNEL_COLOUR: Vec4 = Vec4::new(0.6, 0.66, 0.7, RUNNEL_OPACITY);
+pub(crate) const RUNNEL_COLOUR: Vec4 = Vec4::new(0.6, 0.66, 0.7, RUNNEL_OPACITY);
 
 /// Spray inside her: the sea's grey-green rather than lit white, the drops INSIDE_OPACITY strong
 /// at most and the mist and churn INSIDE_MIST (Unity's, sRGB).
-pub const INSIDE_COLOUR: Vec3 = Vec3::new(0.66, 0.74, 0.74);
+pub(crate) const INSIDE_COLOUR: Vec3 = Vec3::new(0.66, 0.74, 0.74);
 pub const INSIDE_OPACITY: f32 = 0.55;
-pub const INSIDE_MIST: f32 = 0.14;
+pub(crate) const INSIDE_MIST: f32 = 0.14;
 
 /// A landing's dust (the Godot game's LandingDust): DUST_GRAINS puffs, DUST_PUFF across, flung
 /// out over the deck at up to DUST_SPREAD metres a second and DUST_PER_STAGGER more for every
 /// tick of stagger the drop cost, lasting DUST_LIFE. A railing's splinters fly the same, brown.
-pub const DUST_GRAINS: usize = 14;
-pub const DUST_PUFF: f32 = 0.16;
-pub const DUST_SPREAD: f32 = 1.2;
-pub const DUST_PER_STAGGER: f32 = 0.12;
-pub const DUST_LIFE: f32 = 0.45;
-pub const DUST_COLOUR: Vec4 = Vec4::new(0.78, 0.74, 0.66, 0.55);
-pub const SPLINTER_COLOUR: Vec4 = Vec4::new(0.42, 0.28, 0.17, 0.95);
-pub const SPLINTER_SIZE: f32 = 0.05;
+pub(crate) const DUST_GRAINS: usize = 14;
+pub(crate) const DUST_PUFF: f32 = 0.16;
+pub(crate) const DUST_SPREAD: f32 = 1.2;
+pub(crate) const DUST_PER_STAGGER: f32 = 0.12;
+pub(crate) const DUST_LIFE: f32 = 0.45;
+pub(crate) const DUST_COLOUR: Vec4 = Vec4::new(0.78, 0.74, 0.66, 0.55);
+pub(crate) const SPLINTER_COLOUR: Vec4 = Vec4::new(0.42, 0.28, 0.17, 0.95);
+pub(crate) const SPLINTER_SIZE: f32 = 0.05;
 
 /// Steam: STEAM_RATE puffs a second at full, STEAM_PUFF across, rising STEAM_RISE metres a
 /// second, swelling to STEAM_GROWN times their size over STEAM_LIFE seconds — a quick white
 /// burst, gone as it spreads (#276). A belch: SOOT_PUFFS puffs at once, SOOT_PUFF across,
-/// thrown up SOOT_RISE a second, lasting SOOT_LIFE, swelling to SOOT_GROWN times; SOOT_COLOUR
-/// their coal smoke's grey-brown.
-pub const STEAM_RATE: f32 = 22.0;
-pub const STEAM_PUFF: f32 = 1.3;
-pub const STEAM_RISE: f32 = 3.5;
+/// thrown up SOOT_RISE a second, lasting SOOT_LIFE, swelling to SOOT_GROWN times, in
+/// `sprites::SOOT_COLOUR`.
+pub(crate) const STEAM_RATE: f32 = 22.0;
+pub(crate) const STEAM_PUFF: f32 = 1.3;
+pub(crate) const STEAM_RISE: f32 = 3.5;
 pub const STEAM_LIFE: f32 = 1.4;
 pub const STEAM_GROWN: f32 = 4.5;
-pub const STEAM_OPACITY: f32 = 0.6;
-pub const SOOT_PUFFS: f32 = 18.0;
-pub const SOOT_PUFF: f32 = 1.1;
-pub const SOOT_RISE: f32 = 3.5;
-pub const SOOT_LIFE: f32 = 5.0;
-pub const SOOT_GROWN: f32 = 3.0;
-pub const SOOT_OPACITY: f32 = 0.3;
-pub const SOOT_COLOUR: Vec3 = Vec3::new(0.3, 0.27, 0.23);
-
-/// How much of its own colour soot gives off whatever the light, as spray glows white (#276).
-pub const SOOT_GLOW: f32 = 0.5;
+pub(crate) const STEAM_OPACITY: f32 = 0.6;
+pub(crate) const SOOT_PUFFS: f32 = 18.0;
+pub(crate) const SOOT_PUFF: f32 = 1.1;
+pub(crate) const SOOT_RISE: f32 = 3.5;
+pub(crate) const SOOT_LIFE: f32 = 5.0;
+pub(crate) const SOOT_GROWN: f32 = 3.0;
+pub(crate) const SOOT_OPACITY: f32 = 0.3;
 
 /// Steam inside her, off a boiler front as its fire goes out, in puffs STEAM_INSIDE the size of
 /// the open air's and rising as much slower: under 1.6 m, under a stokehold's height (#227).
-pub const STEAM_INSIDE: f32 = 0.27;
+pub(crate) const STEAM_INSIDE: f32 = 0.27;
 
 /// Dust and soot billowing up where something heavy comes down (FailurePlanner): CLOUD_PUFFS of
 /// dust thrown out low across a circle so wide and rising slowly, and as many of soot among them.
-pub const CLOUD_PUFFS: usize = 36;
-pub const CLOUD_RISE: f32 = 1.2;
+pub(crate) const CLOUD_PUFFS: usize = 36;
+pub(crate) const CLOUD_RISE: f32 = 1.2;
 
 /// Wreckage thrown up where something heavy lands (FailurePlanner): DEBRIS_PIECES splinters
 /// flung up and out, falling back.
-pub const DEBRIS_PIECES: usize = 40;
+pub(crate) const DEBRIS_PIECES: usize = 40;
 
 /// How much bigger a wisp of mist or churn is at its end than at its fullest.
-pub const MIST_SPREAD: f32 = 1.3;
+pub(crate) const MIST_SPREAD: f32 = 1.3;
 
-/// How brightly mist glows of the spray's own glow, and its cool grey (sRGB).
-pub const MIST_GLOW: f32 = 0.3;
-pub const MIST_COLOUR: Vec3 = Vec3::new(0.86, 0.9, 0.92);
+/// Mist's cool grey (sRGB).
+pub(crate) const MIST_COLOUR: Vec3 = Vec3::new(0.86, 0.9, 0.92);
 
-/// The spray's and the drops' own colour (their materials', sRGB), and how white each glows on
-/// the screen whatever the exposure (SceneAuthoring's SprayGlow and DropGlow).
-pub const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
-pub const SPRAY_GLOW: f32 = 0.22;
-
-/// What `SpriteLook::Scuff`'s picture is known by: not a file, it is baked at load.
-pub const SCUFF_PICTURE: &str = "baked:brawl_marks";
-pub const DROP_GLOW: f32 = 0.55;
-
-/// How white a breath's vapour glows whatever the exposure: hardly at all, lit as it is.
-pub const BREATH_GLOW: f32 = 0.02;
-
-/// The wind the smoke and spray drift in, in the sim's axes, as an acceleration (Unity's
-/// `StructureView.SmokeWind`, taken unit).
-pub const SMOKE_WIND: Vec3 = Vec3::new(-0.45, 0.1, 0.12);
-
-/// The tiles along a side of the puffs' sheet (Unity's `StructureView.SmokeFrames`).
-pub const SMOKE_FRAMES: u32 = 4;
-
-/// The wind, unit.
-pub fn wind() -> Vec3 {
-    SMOKE_WIND.normalize()
-}
-
-/// How a sprite is drawn: which picture and how it shines (see the module header).
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
-pub enum SpriteLook {
-    /// White water thrown up: a round drop.
-    Water,
-    /// The sea jetting in: a drop streaked along its flight.
-    Stream,
-    /// The plunge's spray raining before the eye: a thin streak.
-    Rain,
-    /// Spray mist and the churn over foam: a puff ageing through the sheet.
-    Mist,
-    Churn,
-    /// Steam off a vent: a puff ageing through the sheet.
-    Steam,
-    /// Soot belched from her funnel: a puff ageing through the sheet.
-    Soot,
-    /// A landing's dust: a flat-coloured puff.
-    Dust,
-    /// Splinters: a flat-coloured drop.
-    Splinter,
-    /// The grit blowing past the eye: a flat-coloured puff.
-    Grit,
-    /// Water streaming down the planks: a puff lying flat on them.
-    Runnel,
-    /// A breath's vapour in the cold (`people_fx`): a puff ageing through the sheet.
-    Breath,
-    /// A charge's spark or speed line (`seat_charge`): a drop streaked along its flight,
-    /// glowing in its own colour (its glow is the client's, from the grain's colour).
-    Spark,
-    /// A bracing body's scuffs on the deck (`brawl_marks`): lying on the planks, its picture
-    /// baked at load (`brawl_marks::picture`) rather than read from a file.
-    Scuff,
-}
-
-/// How a look blends.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Blend {
-    /// Over what is behind it by its alpha (premultiplied in the shader).
-    Alpha,
-    /// Added to what is behind it.
-    Additive,
-}
-
-impl SpriteLook {
-    /// Its picture, under `assets/`.
-    pub fn texture(self) -> &'static str {
-        match self {
-            SpriteLook::Water
-            | SpriteLook::Stream
-            | SpriteLook::Rain
-            | SpriteLook::Splinter
-            | SpriteLook::Spark => "textures/drop/base_color.png",
-            SpriteLook::Scuff => SCUFF_PICTURE,
-            SpriteLook::Mist
-            | SpriteLook::Churn
-            | SpriteLook::Steam
-            | SpriteLook::Soot
-            | SpriteLook::Breath => "textures/smoke/trail.png",
-            SpriteLook::Dust | SpriteLook::Grit | SpriteLook::Runnel => {
-                "textures/smoke/base_color.png"
-            }
-        }
-    }
-
-    /// Its picture's tiles across and down, for a look that ages through a sheet.
-    pub fn sheet(self) -> Option<(u32, u32)> {
-        matches!(
-            self,
-            SpriteLook::Mist
-                | SpriteLook::Churn
-                | SpriteLook::Steam
-                | SpriteLook::Soot
-                | SpriteLook::Breath
-        )
-        .then_some((SMOKE_FRAMES, SMOKE_FRAMES))
-    }
-
-    /// Every look was HDRP/Lit transparent, blend mode Alpha.
-    pub fn blend(self) -> Blend {
-        Blend::Alpha
-    }
-
-    /// Lit by the sky, the sun and her lamps: every look.
-    pub fn lit(self) -> bool {
-        true
-    }
-
-    /// Faded where it meets what is behind it: none was (HDRP/Lit has no soft particles).
-    pub fn soft(self) -> bool {
-        false
-    }
-
-    /// How it glows on the screen whatever the exposure, linear, as a share of white; none
-    /// inside her (her lamps light it, nothing else).
-    pub fn glow(self, inside: bool) -> Vec3 {
-        if inside {
-            return Vec3::ZERO;
-        }
-
-        match self {
-            SpriteLook::Water | SpriteLook::Stream | SpriteLook::Rain => Vec3::splat(DROP_GLOW),
-            SpriteLook::Mist | SpriteLook::Churn => Vec3::splat(SPRAY_GLOW * MIST_GLOW),
-            SpriteLook::Steam => Vec3::splat(SPRAY_GLOW),
-            SpriteLook::Soot => SOOT_COLOUR * SOOT_GLOW,
-            SpriteLook::Breath => Vec3::splat(BREATH_GLOW),
-            SpriteLook::Dust
-            | SpriteLook::Splinter
-            | SpriteLook::Grit
-            | SpriteLook::Runnel
-            | SpriteLook::Spark
-            | SpriteLook::Scuff => Vec3::ZERO,
-        }
-    }
-}
-
-/// A grain as the renderer draws it (see the module header).
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Sprite {
-    /// World.
-    pub at: Vec3,
-    /// Metres across.
-    pub size: f32,
-    /// Radians about the line of sight (or the normal it lies on).
-    pub rotation: f32,
-    /// Linear, straight alpha.
-    pub colour: Vec4,
-    /// What its colour-over-lifetime module asks of its alpha now (not in `colour`).
-    pub fade: f32,
-    pub look: SpriteLook,
-    /// World: drawn stretched along this, its whole length.
-    pub stretch: Option<Vec3>,
-    /// World, unit: drawn lying flat in the plane of this normal.
-    pub lying: Option<Vec3>,
-    /// The tile of its look's sheet.
-    pub frame: Option<u32>,
-    pub inside: bool,
-}
-
-/// A patch of foam lying on the sea (Unity's `WaterDecal`): its middle on the sea's mean plane
-/// (world, y 0), its way along and across (world, unit, level), how big across and along, and
-/// how strong its surface and deep foam are, 0…1.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FoamPatch {
-    pub middle: Vec3,
-    pub along: Vec3,
-    pub across: Vec3,
-    /// Across (x) and along (y), in metres.
-    pub size: Vec2,
-    pub surface: f32,
-    pub deep: f32,
-}
+/// The spray's and the drops' own colour (their materials', sRGB).
+pub(crate) const SPRAY_COLOUR: Vec3 = Vec3::new(0.93, 0.96, 0.98);
 
 /// Its particle systems, by the names Unity's had.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -925,68 +712,71 @@ impl GashFx {
             .transform_vector3(axes::point(cue.toward))
             .normalize_or_zero();
         let strength = cue.strength as f32;
-        let rise = cue.rise as f32;
         match cue.what {
-            Kind::Strike | Kind::Spurt => {
-                let grains = if cue.what == Kind::Strike {
-                    SHEET_GRAINS
-                } else {
-                    SPURT_GRAINS
-                };
-                self.burst(at, to, toward, strength, rise, grains, 22.0);
+            What::Strike { rise } => {
+                self.burst(at, to, toward, strength, rise as f32, SHEET_GRAINS, 22.0);
             }
-            Kind::Spray => {
+            What::Spurt { rise } => {
+                self.burst(at, to, toward, strength, rise as f32, SPURT_GRAINS, 22.0);
+            }
+            What::Spray { rise } => {
                 // A burst at a point, or a sheet along a line: as many more grains as it is long.
                 let sprayed = round_to_int(
                     SPRAY_GRAINS * lerp(0.5, 1.0, strength) * (1.0 + (at.distance(to) / 3.0)),
                 );
-                self.burst(at, to, toward, strength, rise, sprayed, 22.0);
+                self.burst(at, to, toward, strength, rise as f32, sprayed, 22.0);
             }
-            Kind::Splash => {
+            What::Splash { rise, .. } => {
                 let grains = round_to_int(SPLASH_GRAINS * lerp(0.5, 1.0, strength));
-                self.burst(at, at, Vec3::Y, strength, rise, grains, 30.0);
+                self.burst(at, at, Vec3::Y, strength, rise as f32, grains, 30.0);
                 if cue.on_sea && !cue.inside {
                     self.ring(at, strength, 1.0);
                 }
             }
-            Kind::Wash => self.wash(at, to, level(toward), strength),
-            Kind::Jet => self.jet(
+            What::Wash => self.wash(at, to, level(toward), strength),
+            What::Jet { rise, drop, .. } => self.jet(
                 at,
                 to,
                 toward,
                 strength,
-                rise,
-                cue.drop as f32,
+                rise as f32,
+                drop as f32,
                 cue.radius as f32,
             ),
-            Kind::Boil => self.seethe(at, to, strength),
-            Kind::Mist => self.billow(at, to, toward, strength, rise),
-            Kind::Froth => {
+            What::Boil { .. } => self.seethe(at, to, strength),
+            What::Mist { rise } => self.billow(at, to, toward, strength, rise as f32),
+            What::Froth { seconds } => {
                 let breadth = FROTH_BREADTH * strength;
                 self.lay(
                     ((at + to) * 0.5) + (level(toward) * (breadth * 0.5)),
                     level(to - at),
                     Vec2::new(breadth, at.distance(to) + FROTH_REACH),
                     level(toward),
-                    cue,
+                    (strength, seconds),
                 );
             }
-            Kind::Steam => self.plumes.push(Plume {
+            What::Steam { seconds } => self.plumes.push(Plume {
                 at,
                 strength,
-                seconds: cue.seconds as f32,
-                left: cue.seconds as f32,
+                seconds: seconds as f32,
+                left: seconds as f32,
                 owed: 0.0,
                 inside: cue.inside,
             }),
-            Kind::Dust => self.kicked(System::Dust, at, strength, DUST_PUFF),
-            Kind::Splinters => self.kicked(System::Splinters, at, strength, SPLINTER_SIZE),
-            Kind::Belch => self.belch(at, strength),
-            Kind::Cloud => self.cloud(at, cue.radius as f32),
-            Kind::Debris => self.rained(at, cue.radius as f32),
-            Kind::Bubbles => {
+            What::Dust { .. } => self.kicked(System::Dust, at, strength, DUST_PUFF),
+            What::Splinters => self.kicked(System::Splinters, at, strength, SPLINTER_SIZE),
+            What::Belch => self.belch(at, strength),
+            What::Cloud => self.cloud(at, cue.radius as f32),
+            What::Debris => self.rained(at, cue.radius as f32),
+            What::Bubbles { seconds } => {
                 let round = 2.0 * cue.radius as f32;
-                self.lay(at, axes::BOW, Vec2::splat(round), Vec3::ZERO, cue);
+                self.lay(
+                    at,
+                    axes::BOW,
+                    Vec2::splat(round),
+                    Vec3::ZERO,
+                    (strength, seconds),
+                );
             }
             _ => {}
         }
@@ -1150,52 +940,16 @@ impl GashFx {
                 }
             });
             for particle in system.particles() {
-                out.push(self.sprite(which, settings, particle, colour, lying, held));
+                out.push(Sprite::of(
+                    particle,
+                    settings,
+                    held.then_some(&self.runnel_to_world),
+                    lying,
+                    colour,
+                    which.look(),
+                    which.inside(),
+                ));
             }
-        }
-    }
-
-    fn sprite(
-        &self,
-        which: System,
-        settings: &Settings,
-        particle: &Particle,
-        colour: Vec4,
-        lying: Option<Vec3>,
-        held: bool,
-    ) -> Sprite {
-        let (at, velocity) = if held {
-            (
-                self.runnel_to_world.transform_point3(particle.position),
-                self.runnel_to_world.transform_vector3(particle.velocity),
-            )
-        } else {
-            (particle.position, particle.velocity)
-        };
-        let size = particle.size(settings);
-        let stretch = match settings.drawn {
-            Drawn::Stretch {
-                velocity_scale,
-                length_scale,
-            } => {
-                let speed = velocity.length();
-                (speed > 0.0).then(|| {
-                    velocity * (((size * length_scale) + (speed * velocity_scale)) / speed)
-                })
-            }
-            _ => None,
-        };
-        Sprite {
-            at,
-            size,
-            rotation: particle.rotation.to_radians(),
-            colour,
-            fade: particle.colour(settings).w,
-            look: which.look(),
-            stretch,
-            lying,
-            frame: particle.frame(settings),
-            inside: which.inside(),
         }
     }
 
@@ -1235,10 +989,12 @@ impl GashFx {
     }
 
     /// A patch of foam laid on the sea for a cue: its middle, the way along it, how big across
-    /// and along, and the way it drifts off; none when every patch lies.
-    fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, cue: &FxCue) {
+    /// and along, the way it drifts off, and how strong and how many seconds it lies; none
+    /// when every patch lies.
+    fn lay(&mut self, middle: Vec3, along: Vec3, size: Vec2, off: Vec3, lies: (f32, f64)) {
+        let (strength, seconds) = lies;
         let lying = self.laying.iter().filter(|lay| !lay.splash).count();
-        if lying >= PATCHES || cue.seconds <= 0.0 {
+        if lying >= PATCHES || seconds <= 0.0 {
             return;
         }
 
@@ -1253,9 +1009,9 @@ impl GashFx {
                 deep: 0.0,
             },
             off,
-            strength: cue.strength as f32,
-            seconds: cue.seconds as f32,
-            left: cue.seconds as f32,
+            strength,
+            seconds: seconds as f32,
+            left: seconds as f32,
             owed: 0.0,
             splash: false,
             wake: None,
@@ -1898,28 +1654,6 @@ pub fn level(way: Vec3) -> Vec3 {
     } else {
         axes::BOW
     }
-}
-
-/// A way within so many degrees of another, unit, drawn from a stream: turned off it by up to
-/// that much, then round it by any amount.
-pub fn spread(way: Vec3, degrees: f32, draws: &mut Draws) -> Vec3 {
-    let around = draws.share() * 360.0;
-    let off = draws.share() * degrees;
-    let side = way.cross(axes::STARBOARD);
-    let side = if side.length_squared() > 1e-4 {
-        side.normalize()
-    } else {
-        axes::BOW
-    };
-    let axis = way.normalize_or(axes::BOW);
-    let turn = Quat::from_axis_angle(axis, around.to_radians())
-        * Quat::from_axis_angle(side, off.to_radians());
-    (turn * way).normalize_or_zero()
-}
-
-/// Unity's `Mathf.Lerp`: the share clamped.
-fn lerp(from: f32, to: f32, share: f32) -> f32 {
-    from + ((to - from) * share.clamp(0.0, 1.0))
 }
 
 /// Unity's `Mathf.RoundToInt`: halves to even; never below none.

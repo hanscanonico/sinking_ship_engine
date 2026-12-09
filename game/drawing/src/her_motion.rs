@@ -11,16 +11,16 @@
 //! shoves no harder than MOST_SHOVE and MOST_SPIN_RATE; ticks further apart than LONGEST_GAP,
 //! or one back from the last, start it again. Presentation only, from the poses as drawn.
 
-use crate::flotsam::GRAVITY;
+use crate::maths::GRAVITY;
 use glam::{Quat, Vec3};
 
 /// The most of her own acceleration a thing aboard is shoved by, m/s², and the most her turn
 /// speeds up or slows, rad/s².
-pub const MOST_SHOVE: f32 = 3.0;
-pub const MOST_SPIN_RATE: f32 = 0.8;
+pub(crate) const MOST_SHOVE: f32 = 3.0;
+pub(crate) const MOST_SPIN_RATE: f32 = 0.8;
 
 /// Ticks further apart than this, in seconds of the match, are not one motion.
-pub const LONGEST_GAP: f64 = 0.5;
+pub(crate) const LONGEST_GAP: f64 = 0.5;
 
 /// Her frame at a tick: when, how it is turned, and where its origin is, in the world.
 #[derive(Clone, Copy, Debug, PartialEq)]

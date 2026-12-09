@@ -1,16 +1,6 @@
-//! Her funnels as Surfaces meets them once they have come down (SH31, FunnelFall): the upright
-//! blocker each stood as holds nothing over where it broke off any more, and the funnel lying
-//! along the strip it fell across holds a body back as a wall does — from where it broke off to
-//! its girth over that — and stops and hides a shove's line there. It lies as her layout has it
-//! come to rest (FunnelRest): flat along its whole strip with nothing in its way; propped on a
-//! deckhouse it fell onto, only as far along as its underside is still under what is asked
-//! about — a body's head, a line's top — so it holds nobody in the room under it, between
-//! itself and the room's walls (#790). As far down as the pose says (ShipPose.Felled); the
-//! strip's way is the schedule's. Ship-local metres (D6).
-//!
-//! Ported from the C# `FallenFunnels.cs`. C# knows a funnel and a fall by reference; a fall
-//! here holds its own copy of its fitting, so a funnel is known by its name and foot
-//! (`same_fitting`), and a fall by its fitting, way and ticks (`same_fall`).
+//! Her funnels as Surfaces meets them once they have come down (FunnelFall): each lying along the
+//! strip it fell across holds a body back as a wall does and stops a shove's line. Propped on a
+//! deckhouse, it holds nobody in the room under it (FunnelRest). Ship-local metres.
 
 use crate::funnel_fall::FunnelFall;
 use crate::funnel_rest::FunnelRest;
@@ -27,10 +17,11 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Her funnels as Surfaces meets them once they have come down (SH31, FunnelFall): the upright blocker each stood as holds nothing over where it broke off any more, and the funnel lying along the strip it fell across holds a body back as a wall does — from where it broke off to its girth over that — and stops and hides a shove's line there. It lies as her layout has it come to rest (FunnelRest): flat along its whole strip with nothing in its way; propped on a deckhouse it fell onto, only as far along as its underside is still under what is asked about — a body's head, a line's top — so it holds nobody in the room under it, between itself and the room's walls (#790). As far down as the pose says (ShipPose.Felled); the strip's way is the schedule's. Ship-local metres (D6).
+/// Her funnels as Surfaces meets them once they have come down, as far as the pose says.
 #[derive(Clone, Debug)]
 pub struct FallenFunnels {
-    /// Per funnel of the layout's structure, the layout's blocker it stands on, -1 for none; and the falls the pose last honoured has landed. Per fall landed: its foot, as high as it broke off (FunnelRest.BreaksAt); and how far along it lies for each metre over that — infinity lying flat, less propped (FunnelRest.Resting).
+    /// Per funnel, the layout's blocker it stands on (-1 for none); per fall landed, its foot as
+    /// high as it broke off and how far along it lies a metre over that (infinity: flat).
     layout: Arc<ShipLayout>,
     funnels: Vec<ShipFitting>,
     blockers: Vec<i32>,
@@ -40,7 +31,8 @@ pub struct FallenFunnels {
 }
 
 impl FallenFunnels {
-    /// How far, in metres, a funnel's foot may sit under the bottom of the blocker it stands on, and must sit under its top: its foot is single precision, the blocker's heights double — the trawler's stack stands at 2.3 m, its foot at 2.2999999523 (#142) — and a foot that close to a blocker's top stands on it, not in it.
+    /// How far, in metres, a funnel's foot may sit under a blocker's bottom, and must under its
+    /// top: its foot is single precision, the blocker's heights double (2.2999999523 for 2.3).
     pub const FOOT_SLACK: f64 = 0.001;
 
     pub fn new(layout: Arc<ShipLayout>) -> Self {
@@ -87,7 +79,7 @@ impl FallenFunnels {
         round && fitting.base.y >= from && fitting.base.y < to
     }
 
-    /// Takes the falls a pose has landed of its funnels — a piece of her has its own (Pieces, SH33) —; whether they differ from those it had.
+    /// Takes the falls a pose has landed of its funnels — a piece of her has its own (Pieces) —; whether they differ from those it had.
     pub fn honour(&mut self, pose: &ShipPose) -> bool {
         let mut down = Vec::new();
         for fall in &pose.felled {

@@ -1,9 +1,5 @@
-//! The results screen's numbers, built from the match's events and nothing else (D5): places,
-//! time dry and how each seat went out from SeatOut and MatchEnded, shoves landed from
-//! ShoveLanded, and knock-outs and who shoved each seat out from the credit each SeatOut
-//! carries.
-//!
-//! Ported from the C# `MatchStats.cs`.
+//! The results screen's numbers (places, time dry, how each seat went out, shoves landed,
+//! knock-outs and who shoved whom out), built from the match's events and nothing else.
 
 use crate::player_state;
 use crate::sim_event::EventKind;
@@ -58,7 +54,8 @@ impl SeatStats {
     }
 }
 
-/// The results screen's numbers, built from the match's events and nothing else (D5): places, time dry and how each seat went out from SeatOut and MatchEnded, shoves landed from ShoveLanded, and knock-outs and who shoved each seat out from the credit each SeatOut carries.
+/// The results screen's numbers (places, time dry, how each seat went out, shoves landed,
+/// knock-outs and who shoved whom out), built from the match's events and nothing else.
 #[derive(Clone, Debug)]
 pub struct MatchStats {
     pub seats: Vec<SeatStats>,

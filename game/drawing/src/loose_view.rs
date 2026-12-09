@@ -23,16 +23,16 @@ use sim::vec3::Vec3 as SimVec3;
 use std::sync::Arc;
 
 /// How high over its holder's feet a held ring's middle is carried, and how far ahead.
-pub const HELD_HEIGHT: f64 = 1.05;
-pub const HELD_AHEAD: f64 = 0.45;
+pub(crate) const HELD_HEIGHT: f64 = 1.05;
+pub(crate) const HELD_AHEAD: f64 = 0.45;
 
 /// How far under the cap rail a hung ring's top is, and how far outboard of the rail's line its
 /// face is.
-pub const UNDER_CAP: f64 = 0.03;
-pub const HUNG_OUT: f64 = 0.035;
+pub(crate) const UNDER_CAP: f64 = 0.03;
+pub(crate) const HUNG_OUT: f64 = 0.035;
 
 /// How many quarters a ring is painted in, alternating its two paints.
-pub const RING_BANDS: usize = 4;
+pub(crate) const RING_BANDS: usize = 4;
 
 /// How bright a bonus's own light is, in nits for a mark of full white: enough to show in a dark
 /// room in its kind's colour (at 40 it blew out to a white featureless cylinder, #234).
@@ -40,15 +40,15 @@ pub const BONUS_GLOW: f32 = 5.0;
 
 /// How far over a bonus's top its badge's middle floats, how wide the badge is, in metres, and
 /// how many pixels a side its picture is.
-pub const BADGE_LIFT: f64 = 0.3;
+pub(crate) const BADGE_LIFT: f64 = 0.3;
 pub const BADGE_SIZE: f32 = 0.32;
 pub const BADGE_PIXELS: u32 = 128;
 
 /// How bright a badge shows on the screen, whatever the exposure, as a share of its picture.
 pub const BADGE_BRIGHT: f32 = 0.9;
 
-pub const RING_SEGMENTS: usize = 48;
-pub const TUBE_SEGMENTS: usize = 12;
+pub(crate) const RING_SEGMENTS: usize = 48;
+pub(crate) const TUBE_SEGMENTS: usize = 12;
 
 /// The piece of her a thing hangs under.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

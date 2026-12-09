@@ -1,11 +1,6 @@
-//! One seat's request for one tick (D3, `InputFrame.cs`), the only door into the sim.
-//!
-//! Quantized when created: `move_` is a ship-plane (x toward the bow, y to starboard)
-//! whole-number vector whose length never exceeds `AXIS_MAX`, and `look_yaw` the facing the
-//! seat chooses, in `YAW_STEPS` to one turn from the bow toward starboard, so an offline
-//! match and the same match over a wire see identical inputs. Buttons are held state; the
-//! sim derives presses from the previous tick's buttons. Pitch is never here: no rule reads
-//! it (D14).
+//! One seat's request for one tick, the only door into the sim. Quantized when created (`move_`
+//! a whole-number ship-plane vector up to `AXIS_MAX`, `look_yaw` in `YAW_STEPS` a turn) so an
+//! offline match and the same match over a wire see identical inputs. Buttons are held state.
 
 use crate::sim_math::SimMath;
 use crate::vec2::Vec2;
@@ -93,10 +88,8 @@ impl InputFrame {
         steps as f64 * SimMath::TAU / Self::YAW_STEPS as f64
     }
 
-    /// The one place a stick becomes a ship-plane move. The stick is screen-relative
-    /// (x right, y down) and the yaw the look it is relative to, already quantized so
-    /// both ends of a wire turn it alike: stick up walks where you look. The ship never
-    /// yaws, so this rotation is the whole conversion.
+    /// The one place a stick becomes a ship-plane move. The stick is screen-relative (x right,
+    /// y down) and `yaw` already quantized, so both ends of a wire turn it alike.
     pub fn from_screen(stick: Vec2, yaw: i32) -> Vec2i {
         let ahead = Vec2::from_angle(Self::yaw_angle(yaw));
         let right = Vec2::new(-ahead.y, ahead.x);

@@ -21,67 +21,65 @@
 
 use crate::figure_move::FigureMove;
 use crate::figure_spring::{self, Spring};
+use crate::maths::{smoothstep, GRAVITY};
 use crate::seat_figure::model_turn;
 use glam::{Quat, Vec2, Vec3};
 use std::f32::consts::{PI, TAU};
 
-/// m/s²: what a lean stands against.
-pub const GRAVITY: f32 = 9.81;
-
 /// The share of the lean a body speeding up so would need to stand against it (`atan(a/g)`)
 /// it is drawn with, and the most it leans, radians.
-pub const LEAN_SHARE: f32 = 0.45;
-pub const MOST_LEAN: f32 = 14.0 * PI / 180.0;
+pub(crate) const LEAN_SHARE: f32 = 0.45;
+pub(crate) const MOST_LEAN: f32 = 14.0 * PI / 180.0;
 
 /// Seconds its velocity is drawn after the snapshots' in (the larger, the gentler its lean),
 /// and its lean after its velocity's change.
-pub const VELOCITY_SECONDS: f32 = 0.35;
-pub const LEAN_SECONDS: f32 = 0.25;
+pub(crate) const VELOCITY_SECONDS: f32 = 0.35;
+pub(crate) const LEAN_SECONDS: f32 = 0.25;
 
 /// The longest step its lean is drawn on in, seconds.
-pub const LEAN_STEP: f32 = 1.0 / 120.0;
+pub(crate) const LEAN_STEP: f32 = 1.0 / 120.0;
 
 /// The most a body is turned back from square to her deck toward the world's up, radians; a
 /// share further than her tilt it goes, leaning up her slope; and the seconds it takes to stand
 /// up from a crawl or a climb.
-pub const MOST_UPRIGHT: f32 = 32.0 * PI / 180.0;
-pub const UPHILL: f32 = 0.1;
-pub const UPRIGHT_SECONDS: f32 = 0.3;
+pub(crate) const MOST_UPRIGHT: f32 = 32.0 * PI / 180.0;
+pub(crate) const UPHILL: f32 = 0.1;
+pub(crate) const UPRIGHT_SECONDS: f32 = 0.3;
 
 /// How far a shove throws its back at the most (radians, a plain shove's knock `KNOCK` m/s
 /// throwing it once), how soon after it lands the back is furthest and the head after it, how
 /// far the head is thrown of the back's, and how long the whole is drawn for.
-pub const RECOIL: f32 = 18.0 * PI / 180.0;
-pub const KNOCK: f32 = 8.0;
-pub const RECOIL_PEAK: f32 = 0.08;
-pub const HEAD_PEAK: f32 = 0.13;
-pub const HEAD_RECOIL: f32 = 0.7;
-pub const RECOIL_FOR: f32 = 1.0;
+pub(crate) const RECOIL: f32 = 18.0 * PI / 180.0;
+pub(crate) const KNOCK: f32 = 8.0;
+pub(crate) const RECOIL_PEAK: f32 = 0.08;
+pub(crate) const HEAD_PEAK: f32 = 0.13;
+pub(crate) const HEAD_RECOIL: f32 = 0.7;
+pub(crate) const RECOIL_FOR: f32 = 1.0;
 
 /// How far off a shove coming is looked at, metres; how far round from ahead a head turns to
 /// look (radians), and how far it turns and nods doing so; its seconds to turn; how long after
 /// a shove it looks at who shoved it.
-pub const REGARD_RANGE: f32 = 7.0;
-pub const REGARD_ARC: f32 = 110.0 * PI / 180.0;
-pub const HEAD_YAW: f32 = 70.0 * PI / 180.0;
-pub const HEAD_PITCH: f32 = 30.0 * PI / 180.0;
-pub const HEAD_SECONDS: f32 = 0.3;
-pub const REGARD_FOR: f32 = 2.5;
+pub(crate) const REGARD_RANGE: f32 = 7.0;
+pub(crate) const REGARD_ARC: f32 = 110.0 * PI / 180.0;
+pub(crate) const HEAD_YAW: f32 = 70.0 * PI / 180.0;
+pub(crate) const HEAD_PITCH: f32 = 30.0 * PI / 180.0;
+pub(crate) const HEAD_SECONDS: f32 = 0.3;
+pub(crate) const REGARD_FOR: f32 = 2.5;
 
 /// Where its eyes are, a share of its height up it.
-pub const HEAD_HEIGHT: f32 = 0.92;
+pub(crate) const HEAD_HEIGHT: f32 = 0.92;
 
 /// How far a body standing about looks round, radians.
-pub const GLANCE: f32 = 16.0 * PI / 180.0;
+pub(crate) const GLANCE: f32 = 16.0 * PI / 180.0;
 
 /// Seconds a body falls before it flails and before it flails fully; strokes a second its arms
 /// go round; how far they swing, how far out, and how far its legs kick, radians.
-pub const FLAIL_AFTER: f32 = 0.4;
-pub const FLAIL_IN: f32 = 0.5;
-pub const FLAIL_HZ: f32 = 1.7;
-pub const FLAIL_SWING: f32 = 50.0 * PI / 180.0;
-pub const FLAIL_RAISE: f32 = 20.0 * PI / 180.0;
-pub const FLAIL_KICK: f32 = 25.0 * PI / 180.0;
+pub(crate) const FLAIL_AFTER: f32 = 0.4;
+pub(crate) const FLAIL_IN: f32 = 0.5;
+pub(crate) const FLAIL_HZ: f32 = 1.7;
+pub(crate) const FLAIL_SWING: f32 = 50.0 * PI / 180.0;
+pub(crate) const FLAIL_RAISE: f32 = 20.0 * PI / 180.0;
+pub(crate) const FLAIL_KICK: f32 = 25.0 * PI / 180.0;
 
 /// What a figure's pose is bent by over its clips, each a turn in its model's own space (+Z
 /// ahead, +Y up, +X its left) about the bone it bends at: its back's (spread over its spine,
@@ -130,7 +128,7 @@ impl Default for Around {
 /// knock a hit-stop holds back, while it holds), a shove's knock landing on it this frame, and
 /// whether it stands about.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Going {
+pub(crate) struct Going {
     pub figure_move: FigureMove,
     pub feet: Vec3,
     pub turn: Quat,
@@ -143,14 +141,14 @@ pub struct Going {
 
 /// A frame's sway: the turn its root is put through about its pivot, and its pose's bend.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Swayed {
+pub(crate) struct Swayed {
     pub tilt: Quat,
     pub bend: Bend,
 }
 
 /// One figure's sway, between frames.
 #[derive(Clone, Debug)]
-pub struct Sway {
+pub(crate) struct Sway {
     velocity: Spring<Vec3>,
     lean: Spring<Vec3>,
     upright: Spring<f32>,
@@ -308,7 +306,7 @@ impl Sway {
             0.0
         };
         let flailing = if self.falling > 0.0 {
-            smoothstep((self.falling - FLAIL_AFTER) / FLAIL_IN)
+            smoothstep(0.0, 1.0, (self.falling - FLAIL_AFTER) / FLAIL_IN)
         } else {
             0.0
         };
@@ -351,7 +349,7 @@ fn stands_up(figure_move: FigureMove) -> bool {
 }
 
 /// The lean into a velocity's change, as the way its top tips times the angle (radians).
-pub fn lean_of(change: Vec3) -> Vec3 {
+pub(crate) fn lean_of(change: Vec3) -> Vec3 {
     let length = change.length();
     if length < 1e-4 {
         return Vec3::ZERO;
@@ -362,7 +360,7 @@ pub fn lean_of(change: Vec3) -> Vec3 {
 }
 
 /// The turn that brings a body's up toward the world's, a share of the way that it goes.
-pub fn upright_turn(body_up: Vec3, world_up: Vec3, share: f32) -> Quat {
+pub(crate) fn upright_turn(body_up: Vec3, world_up: Vec3, share: f32) -> Quat {
     let world_up = world_up.normalize_or(Vec3::Y);
     let axis = body_up.cross(world_up);
     let sine = axis.length();
@@ -388,14 +386,9 @@ fn tip_toward(way: Vec3, angle: f32) -> Quat {
 
 /// A knock's rise and fall: nothing as it lands, all of it `peak` seconds on, little a few
 /// peaks after.
-pub fn pulse(seconds: f32, peak: f32) -> f32 {
+pub(crate) fn pulse(seconds: f32, peak: f32) -> f32 {
     let t = seconds / peak.max(1e-4);
     t * (1.0 - t).exp()
-}
-
-fn smoothstep(t: f32) -> f32 {
-    let t = t.clamp(0.0, 1.0);
-    t * t * (3.0 - (2.0 * t))
 }
 
 /// How far a turn goes round its up (+Y), radians, the long way never.

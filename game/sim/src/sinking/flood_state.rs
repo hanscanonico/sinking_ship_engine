@@ -1,10 +1,8 @@
-//! The sinking physics' state at one moment (§5b.1): what SinkStepper takes in and gives back —
-//! never changed once given. Match data like the timeline it is baked into, never in a snapshot
-//! (D5). Ship-local metres.
-//!
-//! Ported from the C# `Sinking/FloodState.cs`.
+//! The sinking physics' state at one moment: what SinkStepper takes in and gives back, never
+//! changed once given. Match data like the timeline it is baked into, never in a snapshot.
+//! Ship-local metres.
 
-/// The sinking physics' state at one moment (§5b.1): what SinkStepper takes in and gives back — never changed once given. Match data like the timeline it is baked into, never in a snapshot (D5). Ship-local metres.
+/// The sinking physics' state at one moment: what SinkStepper takes in and gives back — never changed once given. Match data like the timeline it is baked into, never in a snapshot. Ship-local metres.
 #[derive(Clone, Debug, PartialEq)]
 pub struct FloodState {
     /// Physics seconds since the hit, and the steps taken to get here.
@@ -28,14 +26,16 @@ pub struct FloodState {
     /// The step the physics tries next, in seconds, and how far the highest point of her hull stands over the sea, under it when negative (SinkStepper.advance).
     pub next_step: f64,
     pub above: f64,
-    /// The sea as an account (§5b.1): the water it has given her, less what it took back. Her water always adds up to it — water is never made or lost.
+    /// The sea as an account: the water it has given her, less what it took back. Her water always adds up to it — water is never made or lost.
     pub sea_given: f64,
     /// Per opening the stepper moves water through, in its order, what passed in the step that led here: positive from its first side to its second.
     pub moved: Vec<f64>,
-    /// What has given way (SinkFailures, SH31): per opening, in the stepper's order, how far a failure has opened it — 0 for none, its leak's share of its area once it leaks, 1 once it has given way, for good; and per funnel, 1 once it has fallen.
+    /// What has given way (SinkFailures): per opening, in the stepper's order, how far a failure has opened it — 0 for none, its leak's share of its area once it leaks, 1 once it has given way, for good; and per funnel, 1 once it has fallen.
     pub opened: Vec<f64>,
     pub fallen: Vec<u8>,
-    /// Her lights (ShipPower): whether her generator runs, her emergency power does or neither (ShipPower.Power); whether the sea has drowned the generator, for good; the seconds her emergency power has left, under 0 once spent; per cell, 1 once its water has reached its lamps, for good; and per cell what lights it now (ShipPower.Power).
+    /// Her lights (ShipPower): what powers her (ShipPower.Power), whether the generator drowned,
+    /// the seconds of emergency power left (under 0 once spent), and per cell whether its water
+    /// reached its lamps and what lights it now.
     pub power: i32,
     pub drowned: bool,
     pub battery: f64,

@@ -19,7 +19,7 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 
-pub const GRATING: &str = "floor_grating";
+pub(crate) const GRATING: &str = "floor_grating";
 
 /// A gallery stands at least this far over the floor of the machinery space under it.
 pub const OVER: f64 = 1.0;

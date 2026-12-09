@@ -21,16 +21,16 @@ use std::sync::Arc;
 
 /// A pocket leaking its air: bubbles popping on the water over its cell's top, this wide; so
 /// many pockets at once at most; how hard they boil.
-pub const LEAK: f64 = 1.2;
+pub(crate) const LEAK: f64 = 1.2;
 pub const LEAKS: usize = 6;
-pub const LEAK_STRENGTH: f64 = 0.45;
+pub(crate) const LEAK_STRENGTH: f64 = 0.45;
 /// A pocket gone with at least `VENTS` metres of air over its water went free — blown out, a
 /// burst `VENT_BURST` wide — rather than leaking or being squeezed away.
-pub const VENTS: f64 = 0.1;
+pub(crate) const VENTS: f64 = 0.1;
 pub const VENT_BURST: f64 = 2.4;
 /// The light cast up into a pocket round an eye there: its reach as a share of the cell's
 /// longer side, at least and at most.
-pub const SPAN: f64 = 0.8;
+pub(crate) const SPAN: f64 = 0.8;
 pub const REACH_LEAST: f64 = 3.0;
 pub const REACH_MOST: f64 = 8.0;
 

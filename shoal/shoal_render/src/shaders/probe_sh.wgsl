@@ -1,8 +1,6 @@
-// The room probe's irradiance (ADR 0036): its capture projected onto nine spherical harmonics
-// and convolved with the cosine lobe, so the lit pass reads the light the room bounces onto a
-// face of any normal as it reads the sky's (common.wgsl's sh_irradiance, the same basis). One
-// workgroup over the box-filtered capture's 16x16 mip, each thread a fixed share of its texels,
-// summed in a fixed order: the same coefficients every run. Self-contained.
+// The room probe's irradiance (ADR 0036): its capture projected onto nine spherical harmonics,
+// convolved with the cosine lobe (common.wgsl's sh_irradiance basis). One workgroup over the
+// 16x16 mip, each thread a fixed share summed in a fixed order: the same coefficients every run.
 
 @group(0) @binding(0) var cube: texture_cube<f32>;
 @group(0) @binding(1) var samp: sampler;
@@ -16,19 +14,7 @@ const THREADS: u32 = 64u;
 
 var<workgroup> part: array<array<vec4<f32>, 9>, 64>;
 
-// The cube-map direction of a face texel (as probe_filter.wgsl's).
-fn face_dir(face: u32, uv: vec2<f32>) -> vec3<f32> {
-    let u = uv.x * 2.0 - 1.0;
-    let v = uv.y * 2.0 - 1.0;
-    switch face {
-        case 0u: { return normalize(vec3<f32>(1.0, -v, -u)); }
-        case 1u: { return normalize(vec3<f32>(-1.0, -v, u)); }
-        case 2u: { return normalize(vec3<f32>(u, 1.0, v)); }
-        case 3u: { return normalize(vec3<f32>(u, -1.0, -v)); }
-        case 4u: { return normalize(vec3<f32>(u, -v, 1.0)); }
-        default: { return normalize(vec3<f32>(-u, -v, -1.0)); }
-    }
-}
+#import cube_face
 
 @compute @workgroup_size(64)
 fn cs_sh(@builtin(local_invocation_index) li: u32) {

@@ -22,10 +22,11 @@ use drawing::deck_debris::DeckDebris;
 use drawing::deck_wreck::{self, DeckWreck};
 use drawing::flotsam::Flotsam;
 use drawing::furnace_fires::{self, FurnaceFires};
-use drawing::fx_cue::{Kind, Piece};
-use drawing::gash_fx::{FoamPatch, GashFx, Holder, Sprite};
+use drawing::fx_cue::{Piece, What};
+use drawing::gash_fx::{GashFx, Holder};
 use drawing::gash_rents::GashRents;
 use drawing::sinking_fx::{self, RAIN_HOLD, RAIN_SEEN};
+use drawing::sprites::{FoamPatch, Sprite};
 use drawing::swell::Swell;
 use glam::{Affine3A, DMat3, DVec3, Mat4, Quat, Vec3};
 use sim::basis::Basis;
@@ -534,30 +535,30 @@ impl SinkingScene {
         let ship = matrices[piece];
 
         // Nobody sees their own splash: the eyes are in it.
-        if cue.seat >= 0 && Some(cue.seat as usize) == eye.seat {
+        if cue.seat() >= 0 && Some(cue.seat() as usize) == eye.seat {
             return;
         }
 
         match cue.what {
-            Kind::Rent => {
+            What::Rent => {
                 let slot = self.rents.lay(cue);
                 if !self.laid.contains(&slot) {
                     self.laid.push(slot);
                 }
             }
-            Kind::Flotsam => {
+            What::Flotsam { wreck } => {
                 // A piece from under the sea starts from the sea.
                 let mut from = ship.transform_point3(glam_of(cue.position));
                 from.y = from.y.max(0.0);
                 let to = ship.transform_point3(glam_of(cue.end));
                 let away = ship.transform_vector3(glam_of(cue.toward));
                 self.flotsam
-                    .throw(cue.wreck, from, to, glam::Vec2::new(away.x, away.z));
+                    .throw(wreck, from, to, glam::Vec2::new(away.x, away.z));
             }
-            Kind::Planks | Kind::Slide | Kind::Chunks => {
+            What::Planks | What::Slide | What::Chunks => {
                 self.on_decks(played, piece, ship, collapsed, eye, seen);
             }
-            Kind::Rain => {
+            What::Rain => {
                 if seen.out_on_deck {
                     self.fx
                         .rain(eye.at, eye.looking, cue.strength as f32, RAIN_HOLD);
@@ -597,7 +598,7 @@ impl SinkingScene {
             seen.looking
         };
         match cue.what {
-            Kind::Planks => {
+            What::Planks => {
                 let from = ship.transform_point3(glam_of(cue.position));
                 let near = from.distance(eye.at) < RAIN_SEEN;
                 debris.rain(cue.position, cue.radius, near.then_some(eye_in), looking);
@@ -606,8 +607,8 @@ impl SinkingScene {
                     self.fx.drift(from, eye.at);
                 }
             }
-            Kind::Chunks => debris.fall(cue.position, cue.end, cue.radius),
-            Kind::Slide => {
+            What::Chunks => debris.fall(cue.position, cue.end, cue.radius),
+            What::Slide => {
                 if eye.seat.is_none() {
                     return;
                 }

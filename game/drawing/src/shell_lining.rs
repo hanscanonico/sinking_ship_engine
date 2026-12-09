@@ -13,7 +13,7 @@ use sim::sinking::ship_opening::ShipOpening;
 pub const MOST: f64 = 1.6;
 
 /// The thickest a wall may be.
-pub const THICKEST: f64 = 0.3;
+pub(crate) const THICKEST: f64 = 0.3;
 
 /// How far in from the plane of an opening in a wall across her (facing along z), toward
 /// a point of hers inside, the innermost lining's face toward that point stands: 0 where

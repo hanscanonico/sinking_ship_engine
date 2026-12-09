@@ -52,16 +52,7 @@ fn hash3(p: vec3<u32>) -> f32 {
     return f32(h >> 8u) / 16777216.0;
 }
 
-struct Out { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32> };
-
-@vertex
-fn vs(@builtin(vertex_index) vi: u32) -> Out {
-    let p = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u));
-    var o: Out;
-    o.clip = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    o.uv = vec2<f32>(p.x, 1.0 - p.y);
-    return o;
-}
+#import fullscreen
 
 // AgX (Troy Sobotka), polynomial fit by Benjamin Wrensch.
 fn agx_contrast(x: vec3<f32>) -> vec3<f32> {
@@ -91,7 +82,7 @@ fn agx_eotf(c: vec3<f32>) -> vec3<f32> {
 }
 
 @fragment
-fn fs(i: Out) -> @location(0) vec4<f32> {
+fn fs(i: FullOut) -> @location(0) vec4<f32> {
     var c = textureSampleLevel(hdr, samp, i.uv, 0.0).rgb;
     // Bloom moves light rather than adding it: the blurred picture mixed in by its strength.
     c = mix(c, textureSampleLevel(bloom, samp, i.uv, 0.0).rgb, post.bloom_strength);

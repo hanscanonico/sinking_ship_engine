@@ -1,14 +1,6 @@
-//! The typed statement of one match (D13) — the only way a match starts: its seed, its seat
-//! count, the rules, ship and sinking scenario it plays, who fills the seats, and a hash of
-//! that data so a replay refuses to run against changed numbers. Every path that starts from a
-//! player's choices builds one through MatchChoices.config; the fixed-config tools, the
-//! benches, online rooms and the tests build theirs from the rules alone (FromRules). The Godot
-//! game's data is its project's, read wherever a class asks for it; the sim keeps no static
-//! state, so a match's config is where the Data folder it plays from is kept (DataRoot), and
-//! what every part of the match reads from it once — the sea's physics (Sea), the spatial
-//! index's cells (Grid), her props' kinds (Kinds) — is handed down from here.
-//!
-//! Ported from the C# `MatchConfig.cs`.
+//! The typed statement of one match, the only way a match starts: seed, seat count, the rules,
+//! ship and scenario it plays, who fills the seats, and a hash of that data so a replay refuses
+//! changed numbers. The sim keeps no static state, so the Data folder it plays from is kept here.
 
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
@@ -79,14 +71,9 @@ impl Loaded {
     }
 }
 
-/// A value's saved numbers, as text (MatchConfig.Describe): what DataHash hashes and what
-/// tells two scenarios of the same numbers as one. C# walks a class's public fields by
-/// reflection; here each data class implements it by hand: `{Name=value,...}` over its
-/// public fields in ordinal order of their C# (PascalCase) names, those marked Unsaved left
-/// out (unsaved_attribute.rs), a list `[a,b]`, `null` for none, a double its bits as 16 hex
-/// digits, an int or long or enum its decimal number, a bool `true`/`false`, a string in
-/// double quotes. The text must be C#'s to the byte only where a golden holds a hash of it;
-/// none does, so it need only be the same on every machine.
+/// A value's saved numbers as text, what DataHash hashes: `{Name=value,...}` over the public
+/// fields in ordinal order of their C# names (Unsaved ones left out), a double as its 16 hex
+/// bits. No golden holds a hash of it, so it need only be the same on every machine.
 pub trait Describe {
     /// Appends the value's text.
     fn describe_into(&self, text: &mut String);
@@ -101,12 +88,9 @@ impl Hashed {
     }
 }
 
-/// The typed statement of one match (D13) — the only way a match starts: its seed, its seat count, the rules, ship and sinking scenario it plays, who fills the seats, and a hash of that data so a replay refuses to run against changed numbers.
-///
-/// Owned and changed while a match is set up (its fields, ShareSinking, ReceiveSinking),
-/// then shared as `Arc<MatchConfig>` by the sim, its runner and the bots' threads: what it
-/// works out on first asking is behind a `OnceLock` (or a `Mutex` for the kept hash), so every
-/// getter takes `&self` and the config stays `Send + Sync` (docs/sim-architecture.md).
+/// The typed statement of one match. Changed while a match is set up, then shared as
+/// `Arc<MatchConfig>`: what it works out on first asking sits behind a `OnceLock` (the kept hash
+/// a `Mutex`), so every getter takes `&self` and it stays `Send + Sync`.
 pub struct MatchConfig {
     pub match_seed: i64,
     pub seats: i32,
@@ -118,11 +102,11 @@ pub struct MatchConfig {
     pub humans: i32,
     /// A BotProfile under Data/bots/, by file name.
     pub bot_tier: String,
-    /// How bonuses come aboard (#307): the match data's bonus rules, or `None` for a match without bonuses.
+    /// How bonuses come aboard: the match data's bonus rules, or `None` for a match without bonuses.
     pub bonus_rules: Option<Arc<BonusRules>>,
     /// The Data folder the match reads its sea, its grid and its pacing from.
     pub data_root: String,
-    /// Its sinking, baked once from the ship, the scenario and the seed (Schedule()): match data every MatchSim of this match shares, so a sim resumed from a snapshot never bakes it again (D5).
+    /// Its sinking, baked once from the ship, the scenario and the seed (Schedule()): match data every MatchSim of this match shares, so a sim resumed from a snapshot never bakes it again.
     schedule: OnceLock<Arc<SinkSchedule>>,
     /// Her shapes as every reader of the match builds them (Shapes()).
     shapes: OnceLock<Arc<ShapeStock>>,
@@ -176,8 +160,8 @@ impl MatchConfig {
         }
     }
 
-    /// A match from data alone, for a tool or a test. seatCount overrides the data's seat count when positive; shipName names the ship of the fleet it is played on, struck in her open-sea scenario, when it is not the data's — blank for the data's own. The fleet is the rules' Data folder's when none is given (a test's has its test-only ships).
-    /// C# defaults: seatCount = 0, shipName = "", fleet = null.
+    /// A match from data alone, for a tool or a test. A positive `seat_count` overrides the data's;
+    /// a non-blank `ship_name` names the fleet's ship it is played on, in her open sea.
     pub fn from_rules(
         match_rules: &Arc<MatchRules>,
         seed_value: i64,
@@ -232,7 +216,8 @@ impl MatchConfig {
         config
     }
 
-    /// A scenario played on a clock — that many times quicker than her paced clock (Q20), its limits too: the same sinking, baked the same, sooner in match time. A copy, so the loaded data is left as it is and a fast match never shares a normal one's sinking (ShareSinking); the scenario itself when it already plays on that clock.
+    /// A copy of a scenario played that many times quicker, its limits too: the same sinking,
+    /// sooner in match time, never shared with a normal match's.
     pub fn quickened(
         scenario: Option<&Arc<SinkScenario>>,
         clock: f64,
@@ -409,7 +394,7 @@ impl MatchConfig {
         }
     }
 
-    /// Takes another's sinking, baked or under way, when it is this match's too — the same ship, scenario and seed make the same sinking (D7) — and none is under way here; whether it took it.
+    /// Takes another's sinking, baked or under way, when it is this match's too — the same ship, scenario and seed make the same sinking — and none is under way here; whether it took it.
     pub fn share_sinking(&mut self, other: Option<&MatchConfig>) -> bool {
         let Some(other) = other else {
             return false;
@@ -445,7 +430,7 @@ impl MatchConfig {
         }
     }
 
-    /// Plays a timeline, the host's, with the hit it was baked from drawn again here (MustSink.Replay) — never baked here (D11); false, and nothing taken, when this end cannot draw that hit.
+    /// Plays a timeline, the host's, with the hit it was baked from drawn again here (MustSink.Replay) — never baked here; false, and nothing taken, when this end cannot draw that hit.
     pub fn receive_sinking(&mut self, timeline: &Arc<SinkTimeline>) -> bool {
         let sink_stream = SeedStreams::derive(self.match_seed, "sink");
         let structure = self
@@ -530,7 +515,8 @@ impl MatchConfig {
         found
     }
 
-    /// A hash of every number the match loaded: the rules, ship and scenario, the countdown, the kinds of her props (#273), the bonus rules and their kinds (#307), the goal every match plays for now — survival's (ADR 0056) — as the hash has always said it, so a replay recorded for survival still plays and one of the battle royale's never does, and the sea and the grid (ADR 0057). The sim's own hash, not the Godot game's.
+    /// A hash of every number the match loaded, the goal it plays for (ADR 0056), the sea and the
+    /// grid (ADR 0057). The sim's own hash, not the Godot game's.
     pub fn data_hash(&self) -> String {
         self.hash_of(true)
     }
@@ -612,7 +598,8 @@ impl MatchConfig {
         }
     }
 
-    /// Whether this config holds the very data some fields (DataFields) kept, told without walking her ship: the same rules, ship and bonus rules — the instances (`Arc::ptr_eq`) —, the same countdown, and a scenario, sea and grid that are the same or describe the same (each config reads its own sea and grid).
+    /// Whether this config holds the very data `fields` kept, without walking her ship: the same
+    /// rules, ship and bonus rules (`Arc::ptr_eq`), countdown, and an equal scenario, sea and grid.
     pub fn holds(&self, fields: &DataFields) -> bool {
         fn same<T>(mine: &Option<Arc<T>>, theirs: &Option<Arc<T>>) -> bool {
             match (mine, theirs) {
@@ -805,10 +792,9 @@ impl<T: Describe + ?Sized> Describe for Arc<T> {
     }
 }
 
-/// A data class's walk: its saved fields, each with the text before it (`Name=`, a comma
-/// before every one but the first), in the ordinal order of their C# names. The struct is
-/// taken apart whole, so a field neither walked nor listed `unhashed` does not compile.
-/// Used where a struct keeps a private cache, in its own module.
+/// A data class's walk: its saved fields in the ordinal order of their C# names, each with its
+/// `Name=` text. The struct is taken apart whole, so a field neither walked nor listed `unhashed`
+/// does not compile. Used where a struct keeps a private cache, in its own module.
 macro_rules! describe_fields {
     ($($type:ident)::+ { $($label:literal => $field:ident),* $(,)? } $(unhashed: $($skip:ident),+)?) => {
         impl $crate::match_config::Describe for $($type)::+ {
@@ -840,10 +826,8 @@ macro_rules! describe_enums {
     };
 }
 
-// What follows is written by a script from the C# sources (each class's public fields but
-// those marked [Unsaved], in ordinal order of their names) and the Rust structs: every class
-// the data hash's walk reaches from the rules, the ship, the scenario, the prop kinds and the
-// bonus rules.
+// Written by a script from the C# sources and the Rust structs: every class the data hash's walk
+// reaches, each one's public fields but [Unsaved] ones, in ordinal order of their names.
 
 describe_fields!(crate::brawl_rules::BrawlRules {
     "AirControl=" => air_control,

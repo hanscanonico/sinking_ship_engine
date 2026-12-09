@@ -1,21 +1,6 @@
-//! A piece of a broken hull as the physics sees it (§5b.3, "Pieces"; SH33): her structure cut
-//! to the stretch of her length the piece spans, in the same ship-local metres — so a piece's
-//! space is her ship space, turned and set down by the piece's own pose (D6). A section across
-//! the cut is shortened to its part; a cell across it is cut in two, each half its own cell
-//! under the cell's name; a watertight wall standing on the cut is torn away with every opening
-//! in it; an opening along her keeps its part and the share of its area that goes with it; a
-//! mass item bearing across the cut keeps the share of its mass that bears on the piece, spread
-//! evenly as the girder spreads it (HullGirder) — one wholly on the piece keeps its own place;
-//! her fittings go with the piece they stand on — the same fittings, but for an emergency power
-//! losing the cells it lit off it — and her weak spots with the piece they lie inside. Every
-//! cell the cut opens has a TORN opening to the sea over its whole face there: the cut face is
-//! a huge opening (§5b.1). Her radius of gyration for a pitch shrinks with her length, est.
-//! Pure: (structure, from, to) in, the piece out, so the bake that breaks her and the schedule
-//! that draws the pieces cut her alike. The Godot game keeps what it cuts — a cell's corners,
-//! an opening's centre and size, a mass item's centre and stretch, a wall's span — in 32-bit
-//! vectors; here they stay the doubles they were worked out as.
-//!
-//! Ported from the C# `Sinking/PieceStructure.cs`.
+//! A piece of a broken hull as the physics sees it: her structure cut to the stretch the piece
+//! spans, in her ship-local metres, each cut face a huge TORN opening to the sea. Pure in
+//! (structure, from, to), so the bake and the schedule cut her alike.
 
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -33,7 +18,8 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A piece of a broken hull as the physics sees it (§5b.3, "Pieces"; SH33): her structure cut to the stretch of her length the piece spans, in the same ship-local metres — so a piece's space is her ship space, turned and set down by the piece's own pose (D6). A section across the cut is shortened to its part; a cell across it is cut in two, each half its own cell under the cell's name; a watertight wall standing on the cut is torn away with every opening in it; an opening along her keeps its part and the share of its area that goes with it; a mass item bearing across the cut keeps the share of its mass that bears on the piece, spread evenly as the girder spreads it (HullGirder) — one wholly on the piece keeps its own place; her fittings go with the piece they stand on — the same fittings, but for an emergency power losing the cells it lit off it — and her weak spots with the piece they lie inside. Every cell the cut opens has a TORN opening to the sea over its whole face there: the cut face is a huge opening (§5b.1). Her radius of gyration for a pitch shrinks with her length, est. Pure: (structure, from, to) in, the piece out, so the bake that breaks her and the schedule that draws the pieces cut her alike. The Godot game keeps what it cuts — a cell's corners, an opening's centre and size, a mass item's centre and stretch, a wall's span — in 32-bit vectors; here they stay the doubles they were worked out as.
+/// A piece of a broken hull as the physics sees it: her structure cut to the stretch the
+/// piece spans, each cut face a TORN opening to the sea. Pure in (structure, from, to).
 pub struct PieceStructure;
 
 impl PieceStructure {

@@ -1,25 +1,6 @@
-//! The only door to spatial questions about the ship (D6, D13): what a body stands on within a
-//! step, how high a surface is under a point, where a falling body lands, what holds a body
-//! back in the deck plane, whether a shove's line is blocked, whether one body's eyes see
-//! another's, whether a walk ends in a drop, whether a point or a floor is wet, and where a
-//! swimmer climbs out of the sea. Surfaces are numbered platforms first, then ramps, then
-//! blocker tops, each in layout order. A blocker's top is stood on and landed on like a
-//! platform's; a wall is a blocker and its doorways are the gaps between walls. Nothing here
-//! assumes a size or a deck count, and nothing reads the layout's rooms. What still stands is
-//! the pose's to say (D7): a collapsed platform, its ladders and a failed railing are gone from
-//! every answer once Honour() has been handed a pose that says so. The match's own state comes
-//! in the same way (SH10): the railings it has broken are gone like failed ones, and its crates
-//! stand where it says — each an upright circle that holds a body back as a round blocker does,
-//! and whose lid, surface Count() + its index, is stood on and landed on like a blocker's top.
-//! Every query looks only at the surfaces whose areas and heights reach the cells and bands of
-//! its grid (SpatialIndex, SH18) that its own do. The Godot game's Surfaces asks the game's
-//! extension where it is loaded (its `native` mirror); the GDScript it is held to is the one
-//! path here. What ObstacleContacts, RailContacts and ShapeStock read of it — its own lists,
-//! private there by their underscore — is internal here.
-//!
-//! Ported from the C# `Surfaces.cs`. C#'s scratch lists (the crates over a point, what a long
-//! line passes over) are each question's own here, and the grids keep their blocks behind a
-//! lock (SpatialIndex), so every question is `&self`: only Honour changes a Surfaces.
+//! The only door to spatial questions about the ship: standing, landing, holding back, lines of
+//! sight, drops, water. Surfaces are numbered platforms, then ramps, then blocker tops, in
+//! layout order. What still stands is the pose's to say: only Honour() changes a Surfaces.
 
 use crate::brawl_rules::BrawlRules;
 use crate::door_leaves::DoorLeaves;
@@ -89,7 +70,7 @@ impl Climb {
     }
 }
 
-/// The only door to spatial questions about the ship (D6, D13): what a body stands on within a step, how high a surface is under a point, where a falling body lands, what holds a body back in the deck plane, whether a shove's line is blocked, whether one body's eyes see another's, whether a walk ends in a drop, whether a point or a floor is wet, and where a swimmer climbs out of the sea. Surfaces are numbered platforms first, then ramps, then blocker tops, each in layout order. A blocker's top is stood on and landed on like a platform's; a wall is a blocker and its doorways are the gaps between walls. Nothing here assumes a size or a deck count, and nothing reads the layout's rooms. What still stands is the pose's to say (D7): a collapsed platform, its ladders and a failed railing are gone from every answer once Honour() has been handed a pose that says so. The match's own state comes in the same way (SH10): the railings it has broken are gone like failed ones, and its crates stand where it says — each an upright circle that holds a body back as a round blocker does, and whose lid, surface Count() + its index, is stood on and landed on like a blocker's top. Every query looks only at the surfaces whose areas and heights reach the cells and bands of its grid (SpatialIndex, SH18) that its own do.
+/// The only door to spatial questions about the ship; see the module.
 pub struct Surfaces {
     pub(crate) platforms: Arc<Vec<ShipPlatform>>,
     pub(crate) ramps: Arc<Vec<ShipRamp>>,
@@ -103,7 +84,7 @@ pub struct Surfaces {
     pub(crate) layout: Arc<ShipLayout>,
     /// The grid's cells this was built on: what a frame built from it is built on too (Faces).
     pub(crate) rules: Arc<IndexRules>,
-    /// Where her solid props stand as Honour() was last told (PropKind, #273), on their own grid: Hazards tells it of each crate as it moves.
+    /// Where her solid props stand as Honour() was last told (PropKind), on their own grid: Hazards tells it of each crate as it moves.
     pub stands: PropStands,
     /// How many times a pose honoured has changed her for what stands on her: a funnel come down, a deck or a railing gone. A crate at rest is still at rest only while this does not change (Hazards) — and while no door's leaf has slid by it (Doors).
     pub shapes: i32,
@@ -128,7 +109,8 @@ pub struct Surfaces {
     /// The last pose Honour() was handed, and the railings the match had broken with it.
     honoured_pose: Option<Arc<ShipPose>>,
     honoured_by_match: Vec<i32>,
-    /// Per surface, its area, and how low its sides reach and how high it stands — what holds a body back and hides what is behind it: a blocker from its bottom to its top, a ramp from its base to its high end, a deck at its height — a deck over a lower one is a slab, and a deck over none the top of the hull, solid all the way down.
+    /// Per surface, its area, how low its sides reach and how high it stands: a deck over a lower
+    /// one is a slab, a deck over none the top of the hull, solid all the way down.
     pub(crate) areas: Arc<Vec<Rect2>>,
     pub(crate) bottoms: Arc<Vec<f64>>,
     pub(crate) tops: Vec<f64>,
@@ -150,8 +132,8 @@ impl Surfaces {
     /// ObstacleContacts' stair under the feet before it has been looked for.
     pub const UNASKED: i32 = -2;
 
-    /// A layout's surfaces, on a grid of the rules' cells — or, given another Surfaces built over that layout, its built shape shared (ShapeStock). The Godot game reads the data's grid where none is given; here whoever makes one gives it, or the one to share.
-    /// C# defaults: like = null.
+    /// A layout's surfaces, on a grid of the rules' cells, or sharing the built shape of another
+    /// Surfaces over that layout (ShapeStock).
     pub fn new(
         layout: Arc<ShipLayout>,
         grid: Option<Arc<IndexRules>>,
@@ -318,8 +300,9 @@ impl Surfaces {
         }
     }
 
-    /// Takes a pose's collapsed platforms, failed railings and shut watertight doors as the ship's until the next pose, with the railings broken by the match and its crates where the props have them: whoever asks about a tick hands its pose here first. Holds nothing it is not handed, so a match resumed from a snapshot stands on the same ship. Stood: the props are only the crates changed since it last stood them all, each stood alone; the rest stand as they stood.
-    /// C# defaults: broken = null, props = null, stood = false.
+    /// Takes a pose's collapsed platforms, failed railings and shut doors, the match's broken
+    /// railings and its crates as the ship's until the next pose; holds nothing else, so a resumed
+    /// match stands on the same ship. `stood`: `props` holds only crates changed since the last.
     pub fn honour(
         &mut self,
         pose: &Arc<ShipPose>,
@@ -454,8 +437,8 @@ impl Surfaces {
         self.platforms[index as usize].height
     }
 
-    /// The surface a body with its feet at a point stands on: the highest one under it whose height there is within a step of the feet, up or down — never the lid of the crate excepted. None when every surface under it is farther below than that — it falls — or there is none at all.
-    /// C# defaults: exceptProp = None.
+    /// The surface a body with its feet at a point stands on: the highest within a step of them,
+    /// up or down, never the excepted crate's lid. None when it falls or there is none.
     pub fn under(&self, ship_point: Vec3, step: f64, except_prop: i32) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -563,7 +546,9 @@ impl Surfaces {
         lowest
     }
 
-    /// The platform or ramp a body on a surface walks on: a blocker top's is the highest of them under its middle at or below that top, past every blocker top — the deck a wall's top stands flush with, over it across its width there, which a body steps onto it from and walks on as that deck (#558), but not a floor whose edge a step's riser stands half under; else where a body stepping off its middle comes down — or None when that is the sea; any other surface is its own. Its top is read as the layout has it, never as a point's float32: a floor at a height that rounds under it is not passed.
+    /// The platform or ramp a body on a surface walks on: a blocker top's is the highest deck
+    /// under its middle at or below that top, else where it would come down (None: the sea); any
+    /// other surface is its own. Tops are read from the layout, never as a point's f32.
     pub fn footing(&self, surface: i32) -> i32 {
         if surface >= self.first_lid {
             let prop = surface - self.first_lid;
@@ -621,7 +606,8 @@ impl Surfaces {
         best
     }
 
-    /// The platforms a ramp joins: at its start end, then at its end end — the platform at that end's height under the middle of that end's edge, or None, and None too when either corner of the edge stands over no platform at that height. A deck may be several platforms that touch, so an edge may run from one onto the next.
+    /// The platforms a ramp joins, at its start end then its end end: the one at that end's height
+    /// under its edge's middle, or None when either corner of the edge is over no platform there.
     pub fn joins(&self, ramp_surface_id: i32) -> Vec<i32> {
         let ramp = &self.ramps[(ramp_surface_id - self.platforms.len() as i32) as usize];
         let mut joined = vec![0; 2];
@@ -645,8 +631,9 @@ impl Surfaces {
         joined
     }
 
-    /// What holds back a body so tall with its feet at a point, a circle of a radius: every blocker and crate — but the crate excepted — its height overlaps, and every surface's edge too high above its feet to step onto but not clear overhead — a deck over another is a slab, a deck over none the top of a solid hull, a ramp a solid wedge. A body that can crawl crawlHeight tall ducks under any of those whose underside is that high over its feet or higher where it has a floor to crawl on under it, its middle crawlReach in under the edge — the circle's radius when that is negative (ObstacleContacts): a deck edge over a stair, with none, still holds it. On a stair, each is measured from the stair carried on to it, not from the feet: the deck at its head and a wall's top flush with that deck are where it goes, not a step too high, and the stair going on down under a deck edge is a floor to crawl on. The flat pieces that hold it — decks and box blockers — hold it as one: where one piece's corner lies on another's face, carried on toward the body, or inside it, that corner is a seam and holds nothing back (#566). Asked of a body that is there already, to move it out of what it is in, rather than of a place it might stand: a deck over another, a slab, is all edge, and holds a body there only while its circle is over an edge of it — wholly in under its area the body is through the deck, under it or sunk into it, and at no edge of it however far off the nearest one is. One contact per direction, the deepest; a crate's names it (Contact.Prop). ObstacleContacts works it. Made in into when it is given — a list of the asker's, emptied first, what an asker at every step of every crate hands in — else in a list of its own.
-    /// C# defaults: exceptProp = None, crawlHeight = double.PositiveInfinity, crawlReach = -1.0, there = false, into = null.
+    /// What holds back a circle with its feet at a point: blockers and crates its height overlaps,
+    /// and edges too high to step onto but not clear overhead; a crawler ducks under high enough
+    /// ones. Seams between flat pieces hold nothing. One contact per direction, the deepest.
     #[allow(clippy::too_many_arguments)]
     pub fn obstacle_contacts(
         &self,
@@ -674,8 +661,8 @@ impl Surfaces {
         )
     }
 
-    /// Whether anything holds that body back at all: ObstacleContacts(...).Count != 0, to the last case, asked with nothing made — what a bot probing the floor asks.
-    /// C# defaults: exceptProp = None, crawlHeight = double.PositiveInfinity, crawlReach = -1.0, there = false.
+    /// Whether anything holds that body back at all, with nothing made: what a bot probing the
+    /// floor asks.
     #[allow(clippy::too_many_arguments)]
     pub fn any_obstacle(
         &self,
@@ -713,8 +700,9 @@ impl Surfaces {
         RailContacts::any_standing(self, surface, ship_point, radius, step, railing_height)
     }
 
-    /// Every railing that holds back a circle of a radius on its feet on a surface, centred on a point, one per direction. On a platform, the platform's own railings, which keep it on its deck. On a stair, every railing whose deck the feet could step up onto, or whose top stands over them — the floor's railing along the stair's side near its head or foot, across the way off it there (#552) — each held to from the stair's side of its line. A railing holds only along its span: a centre level with a gap is touching nothing. A body that has walked there this tick from cameFrom (x/z) meets those of the surface it stands over too, and any railing it crossed, on the side it came from (RailContacts.Walked, #592). No cameFrom is a Vec2.Inf. Made in into when it is given, as ObstacleContacts is.
-    /// C# defaults: cameFrom = null, into = null.
+    /// Every railing holding back a circle on its feet on a surface, one per direction: on a
+    /// platform its own; on a stair those whose deck it could step onto; plus any it crossed from
+    /// `came_from` (RailContacts.Walked). A rail holds only along its span. Made in `into` if any.
     #[allow(clippy::too_many_arguments)]
     pub fn rail_contacts(
         &self,
@@ -754,8 +742,9 @@ impl Surfaces {
         PlaneShapes::deepest_per_direction(contacts)
     }
 
-    /// Every railing that holds back a body in the air so tall with its feet at a point, a circle of a radius whose centre stood at cameFrom (x/z) before it moved: one standing railingHeight on a deck the body overlaps in height — feet below the rail's top, head above its deck — whose span the circle overlaps, met from its platform's side, where the body came from. One per direction. Made in into when it is given, as ObstacleContacts is.
-    /// C# defaults: into = null.
+    /// Every railing that holds back an airborne body (circle at a point, from cameFrom): one
+    /// whose height it overlaps and whose span its circle meets, met from the side it came
+    /// from; one per direction. Made in `into` when given, as ObstacleContacts is.
     pub fn airborne_rail_contacts(
         &self,
         ship_point: Vec3,
@@ -798,7 +787,9 @@ impl Surfaces {
         PlaneShapes::deepest_per_direction(contacts)
     }
 
-    /// Whether a railing holds back a body on its feet walking the straight path from a point, on a surface, to another (x/z), its feet from the one's height to the other's: a span of the surface's own it crosses; on a stair, one along its side that holds a body there (RailContacts), crossed going away from the stair; and one along the edge of a floor the walk crosses onto at its feet's height, crossed going off that floor (#553) — a railing holds a body on its own floor.
+    /// Whether a railing holds back a body walking straight from a point on a surface to another
+    /// (x/z): the surface's own spans, a stair's side rails crossed going away from it, and a
+    /// floor's edge rail crossed going off that floor.
     pub fn railed(
         &self,
         from_point: Vec3,
@@ -1000,7 +991,9 @@ impl Surfaces {
         clear
     }
 
-    /// Whether nothing stands between the eyes at a point and another (ship space) to hide one from the other under a pose: no blocker — a wall, a funnel — no deck or stair still standing, and not the hull, a deck over none being solid all the way down. The gaps between walls and the openings a deck leaves over a stair hide nothing, so doorways and companionways are seen through; nor does a crate or a railing, as neither stops a shove's line. The one answer to who sees whom (D13): the bots' view and the first-person HUD's marks both ask it.
+    /// Whether nothing (a blocker, a standing deck or stair, the hull) hides two points from each
+    /// other under a pose: doorways and companionways are seen through, as are crates and
+    /// railings. The one answer to who sees whom, for the bots and the HUD alike.
     pub fn line_of_sight(&self, from_point: Vec3, to_point: Vec3, pose: &ShipPose) -> bool {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
@@ -1102,7 +1095,8 @@ impl Surfaces {
         false
     }
 
-    /// Flooded is geometry (D7): below the water a point is in under the schedule's pose — its cell's, found by the pose's CellMap, or the sea's outside her. A cell holding no more than CellMap.Dry over its floor there is dry: a dry cell's water stands at its floor, and a point on it is not wet by its height's last bit.
+    /// Below the water a point is in under the pose: its cell's, or the sea's outside her. A cell
+    /// holding no more than CellMap.Dry is dry, so a point on its floor is not wet by a last bit.
     pub fn wet(&self, ship_point: Vec3, pose: &ShipPose) -> bool {
         let height = pose.world_height(ship_point);
 
@@ -1119,7 +1113,8 @@ impl Surfaces {
         self.wet(self.centre(surface), pose)
     }
 
-    /// Whether water stands anywhere on the floor over an area (x/z) at a height under a pose: on its lowest corner in the world, its first to go under, by the water of the cell its middle lies in — or the sea's, outside her. A room's floor lies in one cell of hers (FloodCell), its area drawn out to its walls' middles, where the cells past them begin: its corners are read in its middle's cell, never in those.
+    /// Whether water stands anywhere on the floor over an area (x/z) under a pose: at its lowest
+    /// corner, read in the cell its middle lies in (a room's area reaches its walls' middles).
     pub fn floor_wet(&self, area: Rect2, height: f64, pose: &ShipPose) -> bool {
         let end = area.end();
         let mut lowest = Vec3::new(area.position.x, height, area.position.y);
@@ -1202,7 +1197,9 @@ impl Surfaces {
         true
     }
 
-    /// Where a swimmer with its feet at a point gets out of the sea under a pose pressing along toward (a unit vector, x/z), a body as the rules size it, climbing as high as climbReach over the water — its own (SeatRules): up a standing ladder it is at that reach of (ShipLayout.LadderAt), however high; else onto the surface past an edge within a radius of its circle that holds it back and stands no more than that above the water it swims in — a railing never stops it, a deck over its head too low to stand up under does: in a pocket it climbs onto a dry face inside it (Q22), never up through the ceiling or out over a wall under it. Either way the climb ends with the circle on a surface a radius past that edge — a deck, a stair or a box's top, never a round blocker's — under less than stand_depth of the sea, clear of everything that would hold it back, with no wall across the way at that height. Null when there is no way out there.
+    /// Where a swimmer at a point, pressing toward a unit vector (x/z), gets out of the sea: up a
+    /// ladder in reach, else over an edge within climbReach of the water onto a surface it can
+    /// stand clear on, under stand_depth of the sea. Never up through a ceiling; null when none.
     pub fn climb_out(
         &self,
         feet: Vec3,
@@ -1262,8 +1259,9 @@ impl Surfaces {
         self.standing(feet, point + (toward * radius * 3.0), top, pose, rules)
     }
 
-    /// The way out of the sea nearest a swimmer with its feet at a point, within a distance across the water and with no wall across the swim, climbing as high as climbReach over the water (ClimbOut): a ladder where ClimbOut takes hold of it, or the point of a surface nearest the swimmer — a ramp's, moved along it to the waterline — when that point stands within that reach above the sea and no deeper than stand_depth under it, and ClimbOut finds a way up there. A surface whose nearest point is out of reach is passed over, even where another part of it is not. Null when there is none. Tried, a distance this question was asked within before, from these feet and under this pose, and came to nothing: every way out nearer than that is known to fail, and is not looked at again (BotSwim asks again further out).
-    /// C# defaults: tried = 0.0.
+    /// The nearest way out of the sea for a swimmer, within a distance and with no wall across the
+    /// swim, that ClimbOut can take; null when none. `tried`: a distance already searched from
+    /// these feet under this pose and failed, so nothing nearer is looked at again.
     pub fn nearest_climb(
         &self,
         feet: Vec3,
@@ -1357,8 +1355,8 @@ impl Surfaces {
         None
     }
 
-    /// The highest of the first so many surfaces — crates' lids last, but the one excepted's — under a point at or below its height; ties go to the lower number. The lids are numbered after every other surface and come after them: a question stopping short of them looks for none.
-    /// C# defaults: exceptProp = None.
+    /// The highest of the first `surfaces` surfaces under a point at or below its height, ties to
+    /// the lower number. Crates' lids are numbered last, so stopping short of them skips them all.
     pub fn highest_at_or_below(&self, ship_point: Vec3, surfaces: i32, except_prop: i32) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
@@ -1388,8 +1386,8 @@ impl Surfaces {
         best
     }
 
-    /// The layout's railing at an index holding back a circle of a radius at a point onto its platform's side, or off it when off, or null when the circle is clear of it or level with no part of its span.
-    /// C# defaults: off = false.
+    /// The railing at an index holding a circle at a point back onto its platform's side (or off
+    /// it, when `off`); None when the circle is clear of its span.
     pub fn rail_contact(&self, index: i32, point: Vec2, radius: f64, off: bool) -> Option<Contact> {
         let railing = &self.railings[index as usize];
         let offset = point - railing.from;
@@ -1440,7 +1438,8 @@ impl Surfaces {
         &self.blockers[(surface - self.first_top) as usize]
     }
 
-    /// A swimmer at a point climbing up onto a top to stand at a place (x/z): on the surface there within a step, in water there shallower than stand_depth under a pose — where a swimmer finds its feet, short of wade_depth, so the next rise does not swim it again (#777) — with nothing holding it back and no wall across the way at that height; null when it cannot. Off any railing first, where it holds the body (#790): never stood in a slot narrower than itself, by a railing beside a stair, wedged there.
+    /// A swimmer at a point climbing onto a top to stand at a place (x/z): within a step, shallower
+    /// than stand_depth, nothing holding it back, never wedged by a railing; null when it cannot.
     fn standing(
         &self,
         feet: Vec3,

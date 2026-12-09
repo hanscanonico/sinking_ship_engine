@@ -1,11 +1,9 @@
-//! A railing span along one platform's edge, in ship space (D6). A gap in a railing is simply
-//! where no span runs.
-//!
-//! Ported from the C# `ShipRailing.cs`.
+//! A railing span along one platform's edge, in ship space. A gap in a railing is simply where
+//! no span runs.
 
 use crate::vec2::Vec2;
 
-/// A railing span along one platform's edge, in ship space (D6). A gap in a railing is simply where no span runs.
+/// A railing span along one platform's edge, in ship space. A gap in a railing is simply where no span runs.
 #[derive(Clone, Debug)]
 pub struct ShipRailing {
     /// The platform, by its index in ShipLayout.Platforms, whose edge this span runs along.

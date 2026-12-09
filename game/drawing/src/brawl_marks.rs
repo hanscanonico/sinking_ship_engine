@@ -18,6 +18,7 @@
 //! the deck at `at` (ship space, under her node), its picture's up along `ahead`, `size`
 //! across and `2 * DEPTH` deep.
 
+use crate::maths::smoothstep_f64;
 use sim::brawl_rules::BrawlRules;
 use sim::faces::Up;
 use sim::player_state::PlayerBody;
@@ -31,40 +32,40 @@ use std::f64::consts::PI;
 /// How far the scuffs reach from the middle of the feet at most, in metres, and as shares of
 /// that: where the smudge starts, its darkest ring, and its far edge.
 pub const SCUFF_REACH: f64 = 0.8;
-pub const SCUFF_FROM: f64 = 0.3;
-pub const SCUFF_DEEPEST: f64 = 0.55;
+pub(crate) const SCUFF_FROM: f64 = 0.3;
+pub(crate) const SCUFF_DEEPEST: f64 = 0.55;
 pub const SCUFF_TO: f64 = 1.0;
 /// The smudge's opacity at its darkest, the skid marks' and the crescent's.
-pub const SMUDGE_ALPHA: f64 = 0.45;
-pub const SKID_ALPHA: f64 = 0.7;
-pub const DUST_ALPHA: f64 = 0.65;
+pub(crate) const SMUDGE_ALPHA: f64 = 0.45;
+pub(crate) const SKID_ALPHA: f64 = 0.7;
+pub(crate) const DUST_ALPHA: f64 = 0.65;
 /// How far in from either end of the arc a band fades out, as a share of the arc.
 pub const FEATHER: f64 = 0.3;
 /// Skid marks across the arc, as shares of it, how wide each is at its widest, in metres, and
 /// between which shares of the reach each runs.
-pub const SKIDS: [f64; 5] = [0.18, 0.36, 0.5, 0.64, 0.82];
-pub const SKID_WIDTH: f64 = 0.035;
-pub const SKID_FROM: f64 = 0.35;
-pub const SKID_TO: f64 = 0.85;
+pub(crate) const SKIDS: [f64; 5] = [0.18, 0.36, 0.5, 0.64, 0.82];
+pub(crate) const SKID_WIDTH: f64 = 0.035;
+pub(crate) const SKID_FROM: f64 = 0.35;
+pub(crate) const SKID_TO: f64 = 0.85;
 /// The crescent's depth, as a share of the reach; pulled in by as much as `DUST_RAGGED` of the
 /// reach and thinned by as much as `DUST_THIN` between its clumps.
-pub const DUST_DEPTH: f64 = 0.2;
-pub const DUST_RAGGED: f64 = 0.05;
-pub const DUST_THIN: f64 = 0.9;
+pub(crate) const DUST_DEPTH: f64 = 0.2;
+pub(crate) const DUST_RAGGED: f64 = 0.05;
+pub(crate) const DUST_THIN: f64 = 0.9;
 /// Reaches tried as the scuffs are fitted; how far a planted body is moved, in metres, or
 /// turned, in radians, before they are fitted again; how near the floor at the scuffs' edge must
 /// lie to the feet's height for the floor to run on.
-pub const FITS: i32 = 4;
-pub const REFIT_MOVE: f64 = 0.05;
-pub const REFIT_TURN: f64 = 0.1;
-pub const FLOOR_STEP: f64 = 0.02;
+pub(crate) const FITS: i32 = 4;
+pub(crate) const REFIT_MOVE: f64 = 0.05;
+pub(crate) const REFIT_TURN: f64 = 0.1;
+pub(crate) const FLOOR_STEP: f64 = 0.02;
 /// How many pixels the picture is across: it covers twice the reach, the feet at its middle.
 pub const PICTURE_SIZE: usize = 256;
 /// How deep over and under the feet the decal reaches, in metres.
 pub const DEPTH: f32 = 0.15;
 /// The scuffs' dark wood dust and the pale torn grain (sRGB bytes).
-pub const SCUFF: [u8; 3] = [0x2b, 0x1d, 0x14];
-pub const SCUFF_DUST: [u8; 3] = [0xe9, 0xd3, 0xa8];
+pub(crate) const SCUFF: [u8; 3] = [0x2b, 0x1d, 0x14];
+pub(crate) const SCUFF_DUST: [u8; 3] = [0xe9, 0xd3, 0xa8];
 /// How smooth scuffed planks are: dry and matte.
 pub const SCUFF_SMOOTHNESS: f32 = 0.15;
 
@@ -271,7 +272,7 @@ pub fn at(along: f64, across: f64, half_arc: f64) -> [u8; 4] {
     }
 
     let share = (angle + half_arc) / (2.0 * half_arc);
-    let fade = smooth_step(0.0, FEATHER, share.min(1.0 - share));
+    let fade = smoothstep_f64(0.0, FEATHER, share.min(1.0 - share));
     let mut rgba = [0.0; 4];
     over(
         &mut rgba,
@@ -308,7 +309,7 @@ pub fn at(along: f64, across: f64, half_arc: f64) -> [u8; 4] {
 
 /// How thin the dust lies a share of the way round the arc, 0…1: a few soft clumps of unequal
 /// size, the same every brace.
-pub fn clump(share: f64) -> f64 {
+pub(crate) fn clump(share: f64) -> f64 {
     let wave = (share * 17.0 + (share * 7.0).sin() * 1.6).sin() * 0.6 + (share * 41.0).sin() * 0.4;
     (0.5 + 0.5 * wave).clamp(0.0, 1.0)
 }
@@ -317,9 +318,9 @@ fn band(reach: f64, from: f64, deepest: f64, to: f64) -> f64 {
     if reach <= from || reach >= to {
         0.0
     } else if reach < deepest {
-        smooth_step(from, deepest, reach)
+        smoothstep_f64(from, deepest, reach)
     } else {
-        smooth_step(to, deepest, reach)
+        smoothstep_f64(to, deepest, reach)
     }
 }
 
@@ -359,9 +360,4 @@ fn over(rgba: &mut [f64; 4], colour: [u8; 3], alpha: f64) {
 fn byte(value: f64) -> u8 {
     // C#'s Math.Round: to even.
     value.round_ties_even().clamp(0.0, 255.0) as u8
-}
-
-fn smooth_step(from: f64, to: f64, value: f64) -> f64 {
-    let t = ((value - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
 }

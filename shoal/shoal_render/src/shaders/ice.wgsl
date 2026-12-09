@@ -1,9 +1,6 @@
-// Ice laid over a material (ADR 0031, 0049; `Ice` in lib.rs): an iceberg's snow, bare glacial
-// ice, blue creases, wet band, sparkle and the light coming through it, worked out per fragment
-// from its place in metres, its height over the sea, how its mesh curves there and how far the
-// sun's light has run through it to reach it. Appended to pbr.wgsl after plating.wgsl
-// (`pbr_source`); `mat` is its material, whose plate holds the ice's strengths when its first is
-// negative (a strake never is).
+// Ice laid over a material (ADR 0031, 0049; `Ice` in lib.rs): snow, bare ice, blue creases, a
+// wet band, sparkle and light through it, per fragment. `mat` is its material, whose plate holds
+// the ice's strengths when its first is negative (a strake never is).
 //
 // - Snow lies granular, rough and white on what faces up (as much as `snow` says); the rest is
 //   bare ice, its own albedo pale blue-cyan (ICE_BARE), streaked, glossy.
@@ -30,6 +27,13 @@
 // (deep in a crease) to 1 (a thin, sharp edge). Its material has no normal map, so pbr.wgsl's
 // bitangent, n x t times that w, only scales the slope it is given along v: `ice_at` divides
 // it back out.
+
+#import common
+#import material
+#import shadow_map
+#import plated
+#import plating
+#import shadows
 
 // What a corner's curve rides on in its tangent's w (drawing's `ice_carving::CARRIER`).
 const ICE_CARRIER: f32 = 2.0;

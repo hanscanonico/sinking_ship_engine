@@ -186,11 +186,7 @@ mod tests {
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = format!(
-            "{}\n{}",
-            include_str!("shaders/common.wgsl"),
-            include_str!("shaders/sea_contact.wgsl")
-        );
+        let src = crate::wgsl::source("sea_contact");
         let module = naga::front::wgsl::parse_str(&src)
             .unwrap_or_else(|e| panic!("sea contact: {}", e.emit_to_string(&src)));
         let (_, ty) = module

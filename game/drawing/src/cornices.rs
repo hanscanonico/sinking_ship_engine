@@ -27,10 +27,10 @@ use std::sync::Arc;
 pub const STEP: f64 = 0.1;
 
 /// A cornice runs no shorter than this.
-pub const SHORTEST: f64 = 0.3;
+pub(crate) const SHORTEST: f64 = 0.3;
 
 /// How far down the wall a cornice reaches: what of the wall must stand behind it.
-pub const DROP: f64 = 0.16;
+pub(crate) const DROP: f64 = 0.16;
 
 /// Its profile, from the wall under it round to the deckhead, as (how far out of the wall,
 /// how far over the deckhead's underside): a fillet, a fascia, a step, the cove in four
@@ -203,17 +203,18 @@ fn along(
 /// Runs of cornice into a builder, each in its own paint whatever the room's coat would make
 /// of it, never cut at a dado.
 pub fn draw(mesh: &mut MeshBuilder, runs: &[Run]) {
-    let coat = mesh.coat.take();
-    for run in runs {
-        mesh.moulding(
-            run.paint.index(),
-            axes::point(run.from),
-            axes::point(run.to),
-            axes::point(Vec3::new(run.inward.x, 0.0, run.inward.y)),
-            &PROFILE,
-            GVec2::ZERO,
-            true,
-        );
-    }
-    mesh.coat = coat;
+    mesh.keeping_modes(|mesh| {
+        mesh.coat = None;
+        for run in runs {
+            mesh.moulding(
+                run.paint.index(),
+                axes::point(run.from),
+                axes::point(run.to),
+                axes::point(Vec3::new(run.inward.x, 0.0, run.inward.y)),
+                &PROFILE,
+                GVec2::ZERO,
+                true,
+            );
+        }
+    });
 }

@@ -1,30 +1,20 @@
-//! Byte layout of the cache files.
-//!
-//! Model file (`<stem>-<path hash>.model`), little-endian:
-//!
+//! Byte layout of the cache files, little-endian. A file is read whole into a 16-byte aligned
+//! buffer, so arrays are borrowed in place (`bytemuck`), never copied. A figure's extension
+//! chunks are each 16-byte aligned and start with their own version, [`FIGURE_CHUNK_VERSION`].
 //! ```text
+//! <stem>-<path hash>.model
 //! 0   "SHOALMDL"  u32 version  u32 0  u64 recipe  u64 key  u64 meta_len  u64 0
 //! 48  meta: sources, bounds, textures, materials, parts, extensions (see write_model)
 //!     zero padding to 16
 //!     bulk: each part's vertices then indices, every array 16-byte aligned
-//! ```
 //!
-//! Texture file (`tex/<key>.tex`):
-//!
-//! ```text
+//! tex/<key>.tex
 //! 0   "SHOALTEX"  u32 version  u32 format  u32 width  u32 height  u32 mips  u32 0
 //! 32  u64 key  u64 0
 //! 48  mips x (u64 offset, u64 len), offsets from the start of the file
 //!     each level's bytes, 16-byte aligned
-//! ```
 //!
-//! Files are read whole with one `std::fs::read` into a 16-byte aligned buffer, so vertex,
-//! index and texel arrays are borrowed in place (`bytemuck`), never copied.
-//!
-//! A skinned figure's model file carries up to three extension chunks (each 16-byte aligned,
-//! each starting with its own `u32` version, [`FIGURE_CHUNK_VERSION`]):
-//!
-//! ```text
+//! figure chunks, in the .model
 //! SKIN  u32 version  u32 0  u64 meta_len
 //!       meta: u32 nodes x (str name, i32 parent, f32x3 t, f32x4 r, f32x3 s)
 //!             u32 joints x (u32 node, f32x16 inverse bind)

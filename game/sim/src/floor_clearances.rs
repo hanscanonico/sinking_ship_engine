@@ -1,18 +1,13 @@
-//! What Surfaces.Under reads to stand feet on a floor without looking at the rest of its cell
-//! (SH18): per cell of a Surfaces' grid, its platforms, and for each the distance from its
-//! height to the heights every other surface of the cell stands at — a ramp anywhere between
-//! its ends — less a slack. Every other surface but a ramp stands at its top, so the nearest of
-//! those is either side of a platform's own height among the cell's heights sorted: a ship on
-//! her side (Faces) has hundreds over a cell, which all against all would take her bots most of
-//! a second to set up.
-//!
-//! Ported from the C# `FloorClearances.cs`.
+//! Per cell of a Surfaces' grid, its platforms and each one's clearance to every other surface of
+//! the cell less a slack, so Surfaces.Under stands feet on a floor without the rest of its cell.
+//! Found from sorted heights, not all against all: a ship on her side has hundreds over a cell.
 
 use crate::sim_math::SimMath;
 use crate::spatial_index::SpatialIndex;
 use std::cmp::Ordering;
 
-/// What Surfaces.Under reads to stand feet on a floor without looking at the rest of its cell (SH18): per cell of a Surfaces' grid, its platforms, and for each the distance from its height to the heights every other surface of the cell stands at — a ramp anywhere between its ends — less a slack. Every other surface but a ramp stands at its top, so the nearest of those is either side of a platform's own height among the cell's heights sorted: a ship on her side (Faces) has hundreds over a cell, which all against all would take her bots most of a second to set up.
+/// Per cell of a Surfaces' grid, its platforms and each one's clearance to the cell's other
+/// surfaces, less a slack: what Surfaces.Under reads to stand feet on a floor.
 #[derive(Clone, Debug)]
 pub struct FloorClearances {
     /// Per cell, its platforms in the order the cell lists them, and their clearances.

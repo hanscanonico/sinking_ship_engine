@@ -1,15 +1,6 @@
-//! A replay played back a tick at a time, and sought to any tick of it (R2, #210): the match's
-//! sim run again from its ReplayFile's log through the one loop (MatchRunner, D13). A position
-//! is the sim's tick — the next to be stepped — from the log's first tick to one past its last,
-//! the state after the last frame. Stepping forward keeps a keyframe — the sim's snapshot —
-//! every keyframe_every ticks of ReplayRules, the first tick included. Seek() restores the
-//! latest keyframe at or before its target (MatchSim.Restore, D5) and steps on to it, keeping
-//! keyframes as it goes past the furthest kept; the events of those steps are dropped, since
-//! presentation resyncs from the snapshot. Keyframes are bounded by the log: at 60 ticks
-//! between them an 8-seat steamer match keeps one snapshot of about 20 kB every two seconds,
-//! some 600 kB a minute of match, however often it is sought.
-//!
-//! Ported from the C# `ReplayTimeline.cs`.
+//! A replay played back a tick at a time and sought to any tick, the sim run again from its log
+//! through MatchRunner. Seeking restores the latest keyframe (a snapshot every keyframe_every
+//! ticks) and steps on; an 8-seat steamer match keeps some 600 kB of them a minute.
 
 use crate::match_config::MatchConfig;
 use crate::match_runner::MatchRunner;
@@ -22,7 +13,9 @@ use crate::snapshot_field::Snapshot;
 use indexmap::IndexMap;
 use std::sync::Arc;
 
-/// A replay played back a tick at a time, and sought to any tick of it (R2, #210): the match's sim run again from its ReplayFile's log through the one loop (MatchRunner, D13). A position is the sim's tick — the next to be stepped — from the log's first tick to one past its last, the state after the last frame. Stepping forward keeps a keyframe — the sim's snapshot — every keyframe_every ticks of ReplayRules, the first tick included. Seek() restores the latest keyframe at or before its target (MatchSim.Restore, D5) and steps on to it, keeping keyframes as it goes past the furthest kept; the events of those steps are dropped, since presentation resyncs from the snapshot. Keyframes are bounded by the log: at 60 ticks between them an 8-seat steamer match keeps one snapshot of about 20 kB every two seconds, some 600 kB a minute of match, however often it is sought.
+/// A replay played back a tick at a time and sought to any tick, the sim run again from its log
+/// through MatchRunner. Seeking restores the latest keyframe (a snapshot every keyframe_every
+/// ticks) and steps on; an 8-seat steamer match keeps some 600 kB of them a minute.
 pub struct ReplayTimeline {
     pub file: ReplayFile,
     // C# `_sim`: the runner's (`runner.sim`): a MatchSim has one owner (docs/sim-architecture.md)
@@ -83,7 +76,7 @@ impl ReplayTimeline {
         &self.runner.sim
     }
 
-    /// The one loop stepping the replay now: a seek back makes another (MatchRunner, D13), so whoever holds it asks again after one. Its sim is Sim(), the same object throughout.
+    /// The one loop stepping the replay now: a seek back makes another (MatchRunner), so whoever holds it asks again after one. Its sim is Sim(), the same object throughout.
     pub fn runner(&self) -> &MatchRunner {
         &self.runner
     }

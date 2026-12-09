@@ -29,21 +29,21 @@ use crate::ship_lamps::Lamp;
 use glam::{Mat4, Quat, Vec3};
 
 /// How far a hanging lamp is drawn swung off plumb to her deckhead at the most, in degrees.
-pub const MOST_SWING: f32 = 60.0;
+pub(crate) const MOST_SWING: f32 = 60.0;
 
 /// How far under its mount a chandelier's light is, among its bulbs, and its weight's middle.
 pub const CHANDELIER_LIGHT: f32 = 0.2;
-pub const CHANDELIER_WEIGHT: f32 = 0.25;
+pub(crate) const CHANDELIER_WEIGHT: f32 = 0.25;
 
 /// How thick a globe's cord is drawn, and the part it is drawn as (made LINE_MADE thick).
-pub const CORD: f32 = 0.012;
+pub(crate) const CORD: f32 = 0.012;
 pub const CORD_PART: &str = rig_fittings::WIRE;
 
 /// A cord shorter than this is none: the gallery is screwed to the deckhead.
-pub const LEAST_CORD: f32 = 0.01;
+pub(crate) const LEAST_CORD: f32 = 0.01;
 
 /// How near a chandelier's mount stands to a lamp's for it to be that lamp's fitting, metres.
-pub const SAME_MOUNT: f32 = 0.05;
+pub(crate) const SAME_MOUNT: f32 = 0.05;
 
 /// What a hanging lamp is drawn as.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -236,8 +236,8 @@ impl Pendant {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::flotsam::GRAVITY;
     use crate::lamp_places::Hung;
+    use crate::maths::GRAVITY;
     use crate::ship_lamps::RoomBox;
     use sim::rect2::Rect2;
     use sim::vec2::Vec2;

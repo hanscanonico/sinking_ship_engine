@@ -1,0 +1,769 @@
+//! The sizes the drawing keeps of its models "as made", held to the models themselves: each
+//! part's bounds read out of assets/models/*.glb, in the part's own space (glTF: x across, y up,
+//! z out of its wall), against the constant that states them. Placement rules are not sizes.
+
+use drawing::{
+    cabin_fittings as cabin, corridor_fittings as corridor, deck_fittings as deck,
+    door_fittings as door, engine_gratings, furniture_fittings as furniture, gear_fittings as gear,
+    hold_fittings as hold, lower_fittings as lower, machinery_fittings as machinery,
+    mast_fittings as mast, mooring_fittings as mooring, port_fittings as port,
+    public_fittings as public, rig_fittings as rig, sail_rig as sail, service_fittings as service,
+    stair_fittings as stair, steam_lines, vent_fittings as vent, wall_dresser,
+};
+use glam::{Mat4, Vec3};
+use std::collections::HashMap;
+
+/// A part's bounds in its own space.
+#[derive(Clone, Copy)]
+struct Bounds {
+    lo: Vec3,
+    hi: Vec3,
+}
+
+/// What of a part's bounds a constant states.
+#[derive(Clone, Copy, Debug)]
+enum Measure {
+    /// Along its X, end to end.
+    Long,
+    /// Along its z, out of its wall or across a deck part's footprint.
+    Deep,
+    /// Its top over its pivot, its foot over it, and how far under it it hangs.
+    Top,
+    Foot,
+    Drop,
+    /// Its top over its foot.
+    Tall,
+    /// Its reach either side of its pivot along X, to its left, to its right.
+    Half,
+    Left,
+    Right,
+    /// Its reach either side of its pivot along z, and how far out of its wall.
+    Side,
+    Out,
+    /// Its reach round its pivot in plan.
+    Radius,
+    /// Its z's far end, and its near end's distance behind its pivot.
+    Back,
+}
+
+impl Measure {
+    fn of(self, b: Bounds) -> f64 {
+        let (lo, hi) = (b.lo.as_dvec3(), b.hi.as_dvec3());
+        match self {
+            Measure::Long => hi.x - lo.x,
+            Measure::Deep => hi.z - lo.z,
+            Measure::Top => hi.y,
+            Measure::Foot => lo.y,
+            Measure::Drop => -lo.y,
+            Measure::Tall => hi.y - lo.y,
+            Measure::Half => hi.x.max(-lo.x),
+            Measure::Left => -lo.x,
+            Measure::Right => hi.x,
+            Measure::Side => hi.z.max(-lo.z),
+            Measure::Out => hi.z,
+            Measure::Radius => hi.x.max(-lo.x).max(hi.z).max(-lo.z),
+            Measure::Back => -lo.z,
+        }
+    }
+}
+
+/// How a constant answers to its model's measure, within its row's tolerance.
+#[derive(Clone, Copy, Debug)]
+enum Fit {
+    /// The same.
+    Equal,
+    /// A clearance: never short of the model by more than DEFAULT, over it by at most the tolerance.
+    Covers,
+    /// A box the part is made to: the model never past it by more than the tolerance.
+    Inside,
+}
+
+const DEFAULT: f64 = 0.005;
+
+/// f32 models read back to f64: a few millionths either way are not a size.
+const READ: f64 = 1e-4;
+
+struct Row {
+    name: String,
+    value: f64,
+    file: &'static str,
+    part: &'static str,
+    measure: Measure,
+    fit: Fit,
+    tolerance: f64,
+}
+
+macro_rules! row {
+    ($value:expr, $file:literal, $part:literal, $measure:ident, $fit:ident) => {
+        row!($value, $file, $part, $measure, $fit, DEFAULT)
+    };
+    ($value:expr, $file:literal, $part:literal, $measure:ident, $fit:ident, $tolerance:expr) => {
+        Row {
+            name: stringify!($value).replace(' ', ""),
+            value: $value as f64,
+            file: $file,
+            part: $part,
+            measure: Measure::$measure,
+            fit: Fit::$fit,
+            tolerance: $tolerance,
+        }
+    };
+}
+
+/// A part's box, long (its X), deep (its glTF z) and high (its top): all three as one fit.
+macro_rules! boxed {
+    ($rows:ident, $value:expr, $file:literal, $part:literal, $fit:ident) => {
+        boxed!($rows, $value, $file, $part, $fit, DEFAULT)
+    };
+    ($rows:ident, $value:expr, $file:literal, $part:literal, $fit:ident, $tolerance:expr) => {
+        $rows.push(row!($value.x, $file, $part, Long, $fit, $tolerance));
+        $rows.push(row!($value.y, $file, $part, Deep, $fit, $tolerance));
+        $rows.push(row!($value.z, $file, $part, Top, $fit, $tolerance));
+    };
+}
+
+fn rows() -> Vec<Row> {
+    let mut rows = vec![
+        // tools/models/cabins.py
+        row!(cabin::WASH_LEFT, "cabins", "washstand", Left, Covers),
+        // Rounded up past the towel rail's end, as cabins.py states it (0.5).
+        row!(
+            cabin::WASH_RIGHT,
+            "cabins",
+            "washstand",
+            Right,
+            Covers,
+            0.015
+        ),
+        row!(cabin::LOCKER_HALF, "cabins", "locker", Half, Equal),
+        row!(cabin::COAT_HALF, "cabins", "coat", Half, Equal),
+        row!(cabin::RACK_HALF, "cabins", "luggage_rack", Half, Equal),
+        // A head's clearance under the rack, rounded up past its roll's top.
+        row!(
+            cabin::RACK_TOP,
+            "cabins",
+            "luggage_rack",
+            Top,
+            Covers,
+            0.025
+        ),
+        row!(cabin::PICTURE_HALF, "cabins", "picture", Half, Equal),
+        row!(cabin::CURTAIN_HEM, "cabins", "curtains", Drop, Equal),
+        row!(cabin::POST_SIDE, "cabins", "berth_post", Long, Equal),
+        // tools/models/public.py
+        row!(
+            public::PILASTER_HALF,
+            "public",
+            "pilaster_base",
+            Half,
+            Equal
+        ),
+        row!(public::BASE_HEIGHT, "public", "pilaster_base", Top, Equal),
+        row!(public::CAPITAL_HEIGHT, "public", "capital", Drop, Equal),
+        row!(public::SCONCE_HALF, "public", "sconce", Half, Equal),
+        row!(public::MIRROR_HALF, "public", "wall_mirror", Half, Covers),
+        // Its cresting's top over its middle, rounded up to the centimetre.
+        row!(
+            public::MIRROR_TOP - public::MIRROR_HEIGHT,
+            "public",
+            "wall_mirror",
+            Top,
+            Covers,
+            0.01
+        ),
+        // A bay a bookcase is drawn out to: its cornice overhangs it.
+        row!(public::BAY_WIDTH, "public", "bookcase", Long, Inside, 0.025),
+        row!(public::BOOKCASE_TOP, "public", "bookcase", Top, Equal),
+        row!(public::CLOCK_RADIUS, "public", "wall_clock", Half, Equal),
+        row!(public::PANEL_HALF, "public", "clock_panel", Half, Equal),
+        row!(public::PANEL_TOP, "public", "clock_panel", Top, Equal),
+        row!(public::SIDEBOARD_HALF, "public", "sideboard", Half, Equal),
+        row!(public::SIDEBOARD_TOP, "public", "sideboard", Top, Covers),
+        row!(public::HATCH_HALF, "public", "serving_hatch", Half, Equal),
+        row!(public::NOTICES_HALF, "public", "notice_board", Half, Covers),
+        row!(
+            public::BASKET_DROP,
+            "public",
+            "hanging_basket",
+            Drop,
+            Covers,
+            0.01
+        ),
+        row!(
+            public::BASKET_REACH,
+            "public",
+            "hanging_basket",
+            Radius,
+            Covers,
+            0.01
+        ),
+        row!(
+            public::CHANDELIER_DROP,
+            "public",
+            "chandelier",
+            Drop,
+            Covers
+        ),
+        row!(
+            public::CHANDELIER_REACH,
+            "public",
+            "chandelier",
+            Radius,
+            Equal
+        ),
+        row!(public::DOME_REACH, "public", "dome", Radius, Equal),
+        // tools/models/service.py
+        row!(service::NICHE_HALF, "service", "niche", Half, Equal),
+        row!(service::NICHE_TOP, "service", "niche", Top, Covers),
+        row!(service::FRIEZE_DEPTH, "service", "frieze", Top, Equal),
+        row!(
+            service::LANTERN_DROP,
+            "service",
+            "bath_lantern",
+            Drop,
+            Covers
+        ),
+        // Rounded up past the lantern's arms.
+        row!(
+            service::LANTERN_REACH,
+            "service",
+            "bath_lantern",
+            Radius,
+            Covers,
+            0.015
+        ),
+        row!(
+            service::FASCIA_DEEP,
+            "service",
+            "gallery_fascia",
+            Drop,
+            Equal
+        ),
+        row!(service::LINE_BROAD, "service", "court_line", Drop, Equal),
+        row!(
+            service::RACK_DROP,
+            "service",
+            "pan_rack",
+            Drop,
+            Covers,
+            0.01
+        ),
+        row!(service::DRESSER_HALF, "service", "dresser", Half, Equal),
+        row!(service::DRESSER_TOP, "service", "dresser", Top, Equal),
+        // A bay the bars stand in, a margin either side.
+        row!(
+            service::BAR_BAY,
+            "service",
+            "wall_bars",
+            Long,
+            Inside,
+            0.015
+        ),
+        row!(service::HOLE_BAY, "service", "pigeonholes", Long, Equal),
+        row!(service::SACK_TOP, "service", "mail_sack", Top, Equal),
+        row!(service::WHEEL_HALF, "service", "wheel_stand", Half, Covers),
+        row!(service::WHEEL_TOP, "service", "wheel_stand", Top, Covers),
+        row!(service::CASE_HALF, "service", "chart_case", Half, Equal),
+        row!(
+            service::CASE_TOP,
+            "service",
+            "chart_case",
+            Top,
+            Covers,
+            0.015
+        ),
+        row!(service::DADO_HEIGHT, "service", "moorish_dado", Top, Equal),
+        // tools/models/corridors.py, machinery.py's fire buckets, doors.py
+        row!(
+            corridor::LIFEBELT_RADIUS,
+            "corridors",
+            "lifebelt",
+            Half,
+            Covers
+        ),
+        row!(corridor::PLATE_HIGH, "corridors", "sign_plate", Tall, Equal),
+        row!(corridor::FRAME_SIDE, "doors", "wood_frame_bar", Left, Equal),
+        // The rack's foot sits a few millimetres under its shelf.
+        row!(
+            corridor::BUCKETS_FOOT,
+            "machinery",
+            "fire_buckets",
+            Foot,
+            Equal,
+            0.01
+        ),
+        row!(
+            corridor::BUCKETS_FOOT + corridor::BUCKETS_HIGH,
+            "machinery",
+            "fire_buckets",
+            Top,
+            Covers
+        ),
+        row!(
+            wall_dresser::BUCKETS_HALF,
+            "machinery",
+            "fire_buckets",
+            Half,
+            Equal
+        ),
+        row!(door::BAR, "doors", "steel_frame_bar", Tall, Equal),
+        row!(door::CORNER, "doors", "steel_frame_corner", Right, Equal),
+        row!(door::BAND, "doors", "steel_frame_bar", Left, Equal),
+        // tools/models/furniture.py's leftovers, holds.py, machinery.py
+        row!(
+            furniture::CLOTH_HEM,
+            "furniture",
+            "table_cloth",
+            Foot,
+            Equal
+        ),
+        row!(furniture::LEG_MADE, "furniture", "table_leg", Top, Equal),
+        row!(
+            engine_gratings::PANEL,
+            "machinery",
+            "floor_grating",
+            Long,
+            Equal
+        ),
+        // A lashing hook past the rack's one end.
+        row!(hold::RACK_LENGTH, "holds", "cargo_rack", Long, Equal, 0.01),
+        row!(
+            machinery::FRONT_DEPTH,
+            "machinery",
+            "boiler_front",
+            Out,
+            Inside
+        ),
+        row!(
+            machinery::FRONT_CIRCLE,
+            "machinery",
+            "boiler_front",
+            Long,
+            Equal
+        ),
+        row!(
+            machinery::SHELL_MADE,
+            "machinery",
+            "boiler_shell",
+            Long,
+            Equal
+        ),
+        // tools/models/mooring.py: a coil's box is loose round its fakes.
+        row!(
+            -mooring::bitts_box().position.x,
+            "mooring",
+            "mooring_bitts",
+            Left,
+            Equal
+        ),
+        row!(
+            mooring::bitts_box().end().x,
+            "mooring",
+            "mooring_bitts",
+            Right,
+            Equal
+        ),
+        row!(
+            -mooring::bitts_box().position.y,
+            "mooring",
+            "mooring_bitts",
+            Back,
+            Equal
+        ),
+        row!(
+            mooring::bitts_box().end().y,
+            "mooring",
+            "mooring_bitts",
+            Out,
+            Equal
+        ),
+        row!(mooring::BITTS_TALL, "mooring", "mooring_bitts", Top, Equal),
+        row!(
+            -mooring::coil_box().position.x,
+            "mooring",
+            "rope_coil",
+            Left,
+            Covers,
+            0.02
+        ),
+        row!(
+            mooring::coil_box().end().x,
+            "mooring",
+            "rope_coil",
+            Right,
+            Covers,
+            0.02
+        ),
+        row!(
+            -mooring::coil_box().position.y,
+            "mooring",
+            "rope_coil",
+            Back,
+            Covers,
+            0.02
+        ),
+        row!(
+            mooring::coil_box().end().y,
+            "mooring",
+            "rope_coil",
+            Out,
+            Covers,
+            0.02
+        ),
+        row!(mooring::COIL_TALL, "mooring", "rope_coil", Top, Inside),
+        row!(mooring::HAWSE_RADIUS, "mooring", "deck_pipe", Radius, Equal),
+        row!(mooring::PIPE_RISE, "mooring", "deck_pipe", Top, Equal),
+        row!(mooring::CHAIN_HALF, "mooring", "chain_cable", Side, Covers),
+        row!(
+            mooring::CHAIN_TALL,
+            "mooring",
+            "chain_cable",
+            Top,
+            Covers,
+            0.01
+        ),
+        // tools/models/masts.py, ports.py, vents.py
+        row!(
+            mast::MADE_FOR + rig::CROSSTREE_REACH,
+            "masts",
+            "mast_crosstree",
+            Half,
+            Equal
+        ),
+        row!(port::WIDE, "ports", "window_broken", Long, Equal),
+        row!(port::HIGH, "ports", "window_broken", Tall, Equal),
+        row!(vent::COWL_TALL, "vents", "cowl_vent", Top, Inside),
+        row!(vent::MUSHROOM_TALL, "vents", "mushroom_vent", Top, Equal),
+        // tools/models/rigging.py, sails.py
+        row!(rig::LINE_MADE, "rigging", "rig_wire", Tall, Equal),
+        row!(rig::BOOM_MADE, "rigging", "derrick_boom", Tall, Equal),
+        row!(
+            rig::SPREADER_MADE,
+            "rigging",
+            "aerial_spreader",
+            Deep,
+            Equal
+        ),
+        row!(
+            rig::GOOSENECK_TALL,
+            "rigging",
+            "gooseneck_band",
+            Right,
+            Equal
+        ),
+        // The hook's point curls a little past HOOK_TALL.
+        row!(rig::HOOK_TALL, "rigging", "hook_block", Left, Equal, 0.015),
+        row!(sail::DEADEYE_SPAN, "sails", "deadeyes", Right, Equal),
+        // The deadeyes' section is a polygon: its flats fall short of its round.
+        row!(sail::DEADEYES_THICK, "sails", "deadeyes", Tall, Equal, 0.01),
+        row!(sail::YARD_MADE, "sails", "yard", Deep, Equal, 0.015),
+        row!(sail::CHANNEL_MADE, "sails", "channel", Out, Equal),
+        // Its iron rim stands outside TOP_HALF.
+        row!(sail::TOP_HALF, "sails", "mast_top", Half, Equal, 0.025),
+        // tools/models/machinery.py's steam line: a pipe banded at its ends.
+        row!(
+            steam_lines::MADE_RADIUS,
+            "machinery",
+            "steam_pipe",
+            Side,
+            Equal,
+            0.01
+        ),
+        row!(
+            steam_lines::VALVE_LENGTH,
+            "machinery",
+            "steam_valve",
+            Long,
+            Equal
+        ),
+        // tools/models/stairs.py
+        row!(stair::TREAD_DEEP, "stairs", "stair_tread", Deep, Equal),
+        row!(stair::TREAD_THICK, "stairs", "stair_tread", Drop, Equal),
+        row!(
+            stair::STRINGER_DEEP,
+            "stairs",
+            "stair_stringer",
+            Tall,
+            Equal
+        ),
+    ];
+
+    // tools/models/deck.py: a bench's back stands over the seat its box is made to.
+    boxed!(rows, deck::SKYLIGHT_BOX, "deck", "skylight_bay", Equal);
+    boxed!(rows, deck::END_BOX, "deck", "skylight_end", Equal);
+    boxed!(rows, deck::LOCKER_BOX, "deck", "locker_bay", Equal);
+    rows.push(row!(deck::BENCH_BOX.x, "deck", "deck_bench", Long, Inside));
+    rows.push(row!(deck::BENCH_BOX.y, "deck", "deck_bench", Deep, Inside));
+    boxed!(rows, deck::HATCH_BOX, "deck", "hatch_cover", Equal);
+    boxed!(rows, deck::POST_BOX, "deck", "towing_post", Inside);
+    boxed!(rows, deck::CASING_BOX, "deck", "skylight_casing", Equal);
+
+    // tools/models/furniture.py: a settee's and an armchair's backs stand over their seats.
+    boxed!(
+        rows,
+        furniture::CLOTH_BOX,
+        "furniture",
+        "table_cloth",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::CARD_TABLE_BOX,
+        "furniture",
+        "card_table",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::DESK_BOX,
+        "furniture",
+        "writing_desk",
+        Equal
+    );
+    boxed!(rows, furniture::MESS_BOX, "furniture", "mess_table", Equal);
+    boxed!(rows, furniture::SEAT_BOX, "furniture", "bench_seat", Equal);
+    rows.push(row!(
+        furniture::SETTEE_BOX.x,
+        "furniture",
+        "settee",
+        Long,
+        Equal
+    ));
+    rows.push(row!(
+        furniture::SETTEE_BOX.y,
+        "furniture",
+        "settee",
+        Deep,
+        Equal
+    ));
+    rows.push(row!(
+        furniture::ARMCHAIR_BOX.x,
+        "furniture",
+        "armchair",
+        Long,
+        Equal
+    ));
+    rows.push(row!(
+        furniture::ARMCHAIR_BOX.y,
+        "furniture",
+        "armchair",
+        Deep,
+        Equal
+    ));
+    boxed!(
+        rows,
+        furniture::COUNTER_BOX,
+        "furniture",
+        "counter_bay",
+        Equal
+    );
+    boxed!(rows, furniture::RANGE_BOX, "furniture", "range_bay", Equal);
+    boxed!(
+        rows,
+        furniture::CRATE_BOX,
+        "furniture",
+        "stores_crate",
+        Equal
+    );
+    boxed!(
+        rows,
+        furniture::APPARATUS_BOX,
+        "furniture",
+        "apparatus",
+        Equal
+    );
+    boxed!(rows, furniture::BERTH_BOX, "furniture", "berth", Equal);
+
+    // tools/models/holds.py and machinery.py
+    boxed!(rows, lower::SHAFT_BOX, "holds", "shaft_run", Equal);
+    boxed!(rows, lower::PLUMMER_BOX, "holds", "plummer_block", Inside);
+    boxed!(rows, lower::STEERING_BOX, "holds", "steering_engine", Equal);
+    boxed!(rows, lower::BIN_BOX, "holds", "chain_bin", Equal);
+    // A fitting on the tank's face, and the bay's, stands a few millimetres proud of its box.
+    boxed!(rows, lower::TANK_BOX, "holds", "tank_body", Inside, 0.01);
+    boxed!(
+        rows,
+        machinery::BAY_BOX,
+        "machinery",
+        "engine_bay",
+        Inside,
+        0.01
+    );
+    boxed!(
+        rows,
+        machinery::AUXILIARY_BOX,
+        "machinery",
+        "aux_machine",
+        Equal
+    );
+    boxed!(
+        rows,
+        machinery::CONDENSER_BOX,
+        "machinery",
+        "condenser",
+        Equal
+    );
+    boxed!(
+        rows,
+        machinery::SHELL_BOX,
+        "machinery",
+        "boiler_shell",
+        Inside
+    );
+    boxed!(
+        rows,
+        machinery::UPTAKE_BOX,
+        "machinery",
+        "boiler_uptake",
+        Equal
+    );
+    boxed!(
+        rows,
+        machinery::TURBINE_BOX,
+        "machinery",
+        "lp_turbine",
+        Equal
+    );
+
+    // tools/models/gear.py: each part is made to its blocker's box, a round one's radius
+    // either way; the blocker is scaled to, so the part never stands past it.
+    for &(name, part, made) in &gear::NAMED {
+        let round = [
+            gear::CAPSTAN_BED,
+            gear::CAPSTAN_BARREL,
+            gear::STEAM_CYLINDER,
+            gear::WILDCAT,
+            gear::CRANE_PEDESTAL,
+            gear::CRUTCH_POST,
+        ]
+        .contains(&part);
+        let (across, deep) = if round {
+            (Measure::Half, Measure::Side)
+        } else {
+            (Measure::Long, Measure::Deep)
+        };
+        for (axis, value, measure) in [
+            ("x", made.x, across),
+            ("y", made.y, deep),
+            ("z", made.z, Measure::Top),
+        ] {
+            rows.push(Row {
+                name: format!("gear_fittings::NAMED[{name:?}].{axis}"),
+                value: value as f64,
+                file: "gear",
+                part: gear_part(part),
+                measure,
+                fit: Fit::Inside,
+                tolerance: DEFAULT,
+            });
+        }
+    }
+    rows.push(row!(gear::CRUTCH.x, "gear", "crutch_head", Half, Inside));
+    rows.push(row!(gear::CRUTCH.y, "gear", "crutch_head", Side, Inside));
+    rows.push(row!(gear::CRUTCH.z, "gear", "crutch_head", Top, Inside));
+    rows
+}
+
+/// A gear part's name, as the 'static the rows keep.
+fn gear_part(part: &str) -> &'static str {
+    [
+        gear::CAPSTAN_BED,
+        gear::CAPSTAN_BARREL,
+        gear::BEDPLATE,
+        gear::STEAM_CYLINDER,
+        gear::WINDLASS_CASE,
+        gear::WINCH_FRAME,
+        gear::WILDCAT,
+        gear::ELECTRIC_WINCH,
+        gear::CRANE_PEDESTAL,
+        gear::CRANE_HOUSE,
+        gear::CRANE_JIB,
+        gear::CRUTCH_POST,
+        gear::CRUTCH_HEAD,
+        gear::DOCKING_WHEEL,
+    ]
+    .into_iter()
+    .find(|p| *p == part)
+    .expect("a gear part")
+}
+
+/// Every point under a node, by the transform down to it.
+fn gather(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mut Option<Bounds>) {
+    let to = to * Mat4::from_cols_array_2d(&node.transform().matrix());
+    take(node, to, buffers, into);
+    for child in node.children() {
+        gather(&child, to, buffers, into);
+    }
+}
+
+/// A node's own mesh's points, by a transform.
+fn take(node: &gltf::Node, to: Mat4, buffers: &[gltf::buffer::Data], into: &mut Option<Bounds>) {
+    let Some(mesh) = node.mesh() else { return };
+    for primitive in mesh.primitives() {
+        let reader = primitive.reader(|b| Some(&buffers[b.index()]));
+        for p in reader.read_positions().expect("positions") {
+            let p = to.transform_point3(Vec3::from(p));
+            let b = into.get_or_insert(Bounds { lo: p, hi: p });
+            b.lo = b.lo.min(p);
+            b.hi = b.hi.max(p);
+        }
+    }
+}
+
+/// Each part's bounds in a model file, by name: a part is a node at its scene's root, read
+/// in its own space (its own transform, which places it in the file, left out).
+fn parts(file: &str) -> HashMap<String, Bounds> {
+    let path = format!(
+        "{}/../../assets/models/{file}.glb",
+        env!("CARGO_MANIFEST_DIR")
+    );
+    let (doc, buffers, _) = gltf::import(&path).unwrap_or_else(|e| panic!("{path}: {e}"));
+    let mut out = HashMap::new();
+    for scene in doc.scenes() {
+        for node in scene.nodes() {
+            let mut bounds = None;
+            take(&node, Mat4::IDENTITY, &buffers, &mut bounds);
+            for child in node.children() {
+                gather(&child, Mat4::IDENTITY, &buffers, &mut bounds);
+            }
+            if let (Some(name), Some(bounds)) = (node.name(), bounds) {
+                out.insert(name.to_string(), bounds);
+            }
+        }
+    }
+    out
+}
+
+#[test]
+fn every_size_as_made_is_its_models() {
+    let mut files: HashMap<&str, HashMap<String, Bounds>> = HashMap::new();
+    let mut wrong = Vec::new();
+    let rows = rows();
+    for row in &rows {
+        let parts = files.entry(row.file).or_insert_with(|| parts(row.file));
+        let bounds = parts
+            .get(row.part)
+            .unwrap_or_else(|| panic!("{}: no part {} in {}.glb", row.name, row.part, row.file));
+        let model = row.measure.of(*bounds);
+        let over = row.value - model;
+        let fits = match row.fit {
+            Fit::Equal => over.abs() <= row.tolerance + READ,
+            Fit::Covers => -DEFAULT - READ <= over && over <= row.tolerance + READ,
+            Fit::Inside => -over <= row.tolerance + READ,
+        };
+        if !fits {
+            wrong.push(format!(
+                "{}: {:.4}, but {}.glb's {} {:?} is {:.4} ({:?}, within {})",
+                row.name, row.value, row.file, row.part, row.measure, model, row.fit, row.tolerance
+            ));
+        }
+    }
+    assert!(rows.len() > 150, "only {} rows", rows.len());
+    assert!(
+        wrong.is_empty(),
+        "{} of {} sizes off their models:\n{}",
+        wrong.len(),
+        rows.len(),
+        wrong.join("\n")
+    );
+}

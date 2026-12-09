@@ -1,7 +1,8 @@
 // Sprites: lit, transparent cards, premultiplied alpha, depth tested and never written.
 
-@group(0) @binding(2) var shadow_map: texture_depth_2d_array;
-@group(0) @binding(3) var shadow_sampler: sampler_comparison;
+#import common
+
+#import shadow_map
 
 struct SpriteU {
     at_size: vec4<f32>,
@@ -143,3 +144,6 @@ fn sprite_color(i: VsOut) -> vec4<f32> {
     let shown = min(col * pre_exposure(), vec3<f32>(60000.0)) + s.glow.rgb;
     return vec4<f32>(shown * a, a);
 }
+
+// What its stages light with, put after them.
+#import lights

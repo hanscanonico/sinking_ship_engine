@@ -1,8 +1,5 @@
-//! Reads the sinking's resources from their exported JSON (`Data/SinkingLoaders.cs`): one
-//! function a class, each taking the object and where it is, reading every field the class
-//! has in the Godot game and refusing any other (DataReader). A class holding another's
-//! calls its loader, so a ship's layout reads her structure with `read_ship_structure` and
-//! a scenario its bands with `read_hit_bands`.
+//! Reads the sinking's resources from their exported JSON: one function a class, reading every
+//! field the class has in the Godot game and refusing any other (DataReader).
 
 use std::sync::Arc;
 
@@ -252,10 +249,8 @@ impl SinkingLoaders {
         Ok(bands)
     }
 
-    /// A sinking scenario. Its pacing, its bands and its explicit hit may each be a file of
-    /// their own (`{"external": path}`), which `files` reads; none is needed where each is
-    /// inline or null.
-    /// C# defaults: files = null.
+    /// A sinking scenario. Its pacing, its bands and its explicit hit may each be a file of their
+    /// own (`{"external": path}`), read from `files`; none is needed where each is inline or null.
     pub fn read_sink_scenario(
         value: &JsonValue,
         where_: &str,

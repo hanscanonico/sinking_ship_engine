@@ -1,24 +1,6 @@
-//! Where a cell's first water has run to (#642, D7): water let onto a dry floor runs out from
-//! where it comes in as a thin gravity current, its front at u = Fr·√(g·h), h the current's
-//! depth just behind it — with q = u·h the flux per metre of front, u = Fr^(2/3)·(g·q)^(1/3)
-//! (Huppert &amp; Simpson 1980; Simpson, Gravity Currents, 1997). From a door or a gash in a
-//! wall the flow Q spreads over a half-disc, q = Q / w with w = max(b, π·r), b the opening's
-//! width and r the front's reach from it; from a hole in a floor — water rising through it, or
-//! a pour landing under it — over a full disc, w = max(its perimeter, 2π·r). Either way w is at
-//! most the widest the cell's floor runs across that way — twice its narrower side for a disc —
-//! so a corridor's front runs on as a 2D current at q = Q / width. Hence dr/dt =
-//! Fr^(2/3)·(g·Q(t)/w(r))^(1/3). Each opening that brings water into a cell (Currents.Joined:
-//! its passages and their sides) starts a front there at the first kept stretch of the timeline
-//! its inflow into that cell runs over — the cell downstream, its water lower than the other
-//! side's, the sea's always upstream — integrated over the timeline's stretches from that
-//! opening's flow (SinkTimeline.Flow) until it covers the cell's floor. A cell holding water at
-//! the hit, and one no front reaches, has none: wet everywhere at once, as before. Its fronts
-//! read beyond every one of them as no water on its floor (ShipPose.Reached), until one covers
-//! the floor; then the cell is wet as before. A pure function of the timeline, made once a
-//! schedule, lazily (SinkSchedule): never in a snapshot, nothing on a clock (D4, D5, D11). Its
-//! points are ship space, x/z.
-//!
-//! Ported from the C# `Sinking/WaterFronts.cs`.
+//! Where a cell's first water has run to: a thin gravity current from each opening, its front
+//! at u = FrÂ·âˆš(gÂ·h) (Huppert & Simpson 1980), until it covers the cell's floor. A pure function
+//! of the timeline, made lazily once a schedule, never in a snapshot; points are ship x/z.
 
 use crate::currents::Currents;
 use crate::ship_pose::ShipPose;
@@ -51,7 +33,7 @@ struct Ran {
     pub done: f64,
 }
 
-/// Where a cell's first water has run to (#642, D7): water let onto a dry floor runs out from where it comes in as a thin gravity current, its front at u = Fr·√(g·h), h the current's depth just behind it — with q = u·h the flux per metre of front, u = Fr^(2/3)·(g·q)^(1/3) (Huppert &amp; Simpson 1980; Simpson, Gravity Currents, 1997). From a door or a gash in a wall the flow Q spreads over a half-disc, q = Q / w with w = max(b, π·r), b the opening's width and r the front's reach from it; from a hole in a floor — water rising through it, or a pour landing under it — over a full disc, w = max(its perimeter, 2π·r). Either way w is at most the widest the cell's floor runs across that way — twice its narrower side for a disc — so a corridor's front runs on as a 2D current at q = Q / width. Hence dr/dt = Fr^(2/3)·(g·Q(t)/w(r))^(1/3). Each opening that brings water into a cell (Currents.Joined: its passages and their sides) starts a front there at the first kept stretch of the timeline its inflow into that cell runs over — the cell downstream, its water lower than the other side's, the sea's always upstream — integrated over the timeline's stretches from that opening's flow (SinkTimeline.Flow) until it covers the cell's floor. A cell holding water at the hit, and one no front reaches, has none: wet everywhere at once, as before. Its fronts read beyond every one of them as no water on its floor (ShipPose.Reached), until one covers the floor; then the cell is wet as before. A pure function of the timeline, made once a schedule, lazily (SinkSchedule): never in a snapshot, nothing on a clock (D4, D5, D11). Its points are ship space, x/z.
+/// Where each cell's first water has run to, per opening's front, under the timeline.
 #[derive(Clone, Debug)]
 pub struct WaterFronts {
     /// Per cell: its first front and how many it has, when the first starts and when one covers its floor — infinity for never — in physics seconds after the hit.
@@ -77,8 +59,9 @@ impl WaterFronts {
     /// The least time a sample spans, in physics seconds.
     pub const SHORTEST: f64 = 1.0 / 120.0;
 
-    /// The fronts of a timeline's cells of a structure — numbered in the timeline as at has them — through its openings and more (Currents.Joined), those holding water at the hit, wet (1 per cell), left without; spreading at a Froude number under a gravity (SeaPhysics). Per kept state, rises is the world height a cell's head stands over (its level, head + rise, against the sea's 0): none, 0 throughout.
-    /// C# defaults: rises = null.
+    /// The fronts of a timeline's cells through its openings, spreading at a Froude number under
+    /// a gravity; cells wet at the hit (1 per cell) have none. `rises`, per kept state, is the
+    /// world height a cell's head stands over; none is 0 throughout.
     pub fn new(
         timeline: Arc<SinkTimeline>,
         structure: Arc<ShipStructure>,
@@ -274,7 +257,8 @@ impl WaterFronts {
         self.rects[front as usize]
     }
 
-    /// When a cell's first front starts and when one covers its floor, in physics seconds after the hit; infinity for never. Each as the 32-bit float nearest it, as the Godot game's Vector2 hands them out: a front starts on a kept state's own second, and the schedule asks which kept state stands at that second (SinkSchedule.WaterFronts) — at the float's, which may be the state before.
+    /// When a cell's first front starts and when one covers its floor, in physics seconds after
+    /// the hit (infinity for never), each as the nearest f32, as the Godot game hands them out.
     pub fn span_of(&self, cell: i32) -> Vec2 {
         Vec2::new(
             SimMath::round_to_single(self.starts[cell as usize]),
@@ -283,12 +267,9 @@ impl WaterFronts {
     }
 }
 
-/// How a front would spread into a cell through an opening, the passage it is in the
-/// timeline, from a cell on its other side (-1, the sea): per stretch between kept states the
-/// flow into it where the water stands higher on the other side — or, from the sea, where the
-/// sea stands over the cell's water (rises) — and the rect it starts from, how wide it is
-/// round, the least and the most it can be wide, and the farthest the cell lets it run; none
-/// where nothing comes in.
+/// How a front would spread into a cell through an opening from the cell on its other side
+/// (-1, the sea): per stretch between kept states the flow into it, and the rect it starts
+/// from, its least and most width and the farthest the cell lets it run; none if nothing enters.
 #[allow(clippy::too_many_arguments)]
 fn spread(
     timeline: &SinkTimeline,

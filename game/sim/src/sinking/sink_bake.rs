@@ -1,21 +1,6 @@
-//! The bake (§5b.1, §5b.4, D7): SinkStepper run once from the hit, over every piece of her hull
-//! (BakePiece) — one, or from SH33 the two or three she breaks into (HullBreak) — each step as
-//! long as the physics chooses (SinkStepper.Advance; the shortest any piece chooses, every
-//! piece stepped by it) but cut short to land where a cell's water reaches its ceiling, the
-//! sill of an opening it spills over or — with the air stage on — the top of the last opening
-//! its air had, so those events stand at their own seconds and a pocket traps the air it had
-//! then — and, with the failures stage on, where anything reaches the threshold it gives way at
-//! (SinkFailures), and where her hull reaches a threshold of its breaking, so each happens at
-//! its own second too; to the end — every piece gone, wholly under and going down or on the
-//! bottom, or the water stopped coming in and it lies still, upright or aground — or the bake's
-//! cap, which finds a piece aground where it rests on the bottom. Every state and every event,
-//! a lurch and a funnel's fall with their warnings, how she broke and the worst her bending
-//! came to go into the timeline it makes (SinkTimeline). It runs a slice at a time — Run()
-//! takes the steps it is allowed — so a scene can spread it across frames (R20): a bake run in
-//! slices is the bake run straight through, step for step, and the stepper stays state in,
-//! state out.
-//!
-//! Ported from the C# `Sinking/SinkBake.cs`.
+//! The bake: SinkStepper run once from the hit to the end over every piece of her hull, each
+//! step cut short to land on any threshold, so events stand at their own seconds. It runs a
+//! slice at a time (Run); a bake run in slices is the bake run straight through.
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
@@ -43,7 +28,8 @@ struct Leafed {
     pub lits: Vec<u8>,
 }
 
-/// The bake (§5b.1, §5b.4, D7): SinkStepper run once from the hit, over every piece of her hull (BakePiece) — one, or from SH33 the two or three she breaks into (HullBreak) — each step as long as the physics chooses (SinkStepper.Advance; the shortest any piece chooses, every piece stepped by it) but cut short to land where a cell's water reaches its ceiling, the sill of an opening it spills over or — with the air stage on — the top of the last opening its air had, so those events stand at their own seconds and a pocket traps the air it had then — and, with the failures stage on, where anything reaches the threshold it gives way at (SinkFailures), and where her hull reaches a threshold of its breaking, so each happens at its own second too; to the end — every piece gone, wholly under and going down or on the bottom, or the water stopped coming in and it lies still, upright or aground — or the bake's cap, which finds a piece aground where it rests on the bottom. Every state and every event, a lurch and a funnel's fall with their warnings, how she broke and the worst her bending came to go into the timeline it makes (SinkTimeline). It runs a slice at a time — Run() takes the steps it is allowed — so a scene can spread it across frames (R20): a bake run in slices is the bake run straight through, step for step, and the stepper stays state in, state out.
+/// The bake: SinkStepper run from the hit to the end over every piece of her hull, each step
+/// cut short to land on any threshold, into a SinkTimeline. Slices give the same bake.
 #[derive(Clone, Debug)]
 pub struct SinkBake {
     sea: Arc<SeaPhysics>,
@@ -71,7 +57,8 @@ pub struct SinkBake {
     lits: Vec<u8>,
     /// Every state's water in her, in m³: every cell of every piece she was in then, each counted once (SinkTimeline.Sunk). Read, never written, outside the bake.
     pub water_held: Vec<f64>,
-    /// The openings the whole ship's stepper moves water through, in its order, by name; and per state, per one of them, the m³ that passed it in the step that led there, either way — every piece's own opening of that name together, once she broke (FloodState.Moved; SinkTimeline.Flows). A field, as WaterHeld is.
+    /// The openings the whole ship's stepper moves water through, by name, and per state per
+    /// opening the m³ that passed it in the step before, every piece's together.
     pub passages: Vec<String>,
     pub passed: Vec<f64>,
     /// The same per piece of her that never broke (Leaves), once the bake is over and she broke: made from the above, each state's numbers for a piece being those of the piece it was part of then.

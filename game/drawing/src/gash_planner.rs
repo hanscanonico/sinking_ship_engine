@@ -10,13 +10,15 @@
 //!
 //! **Client glue.** None of its own: `SinkingFx::step` runs it.
 
-use crate::fx_cue::{FxCue, Kind};
+use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
+use crate::maths::clamp01;
 use crate::sea_planner::sign;
 use crate::sinking_fx::whole;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::sim_math::SimMath;
 use sim::sink_schedule::SinkSchedule;
 use sim::sinking::hit_damage::HitDamage;
 use sim::sinking::ship_opening::ShipOpening;
@@ -37,33 +39,33 @@ pub const MOST_AREA: f64 = 3.0;
 /// The strike's white water, from the least gash to the most: how hard, how high over the sea
 /// it climbs, and how long a sheet of it is along the gash, each thrown up `GASH_OFF` outboard
 /// of her shell.
-pub const LEAST_STRENGTH: f64 = 0.45;
-pub const MOST_STRENGTH: f64 = 1.0;
+pub(crate) const LEAST_STRENGTH: f64 = 0.45;
+pub(crate) const MOST_STRENGTH: f64 = 1.0;
 pub const LEAST_RISE: f64 = 2.4;
 pub const MOST_RISE: f64 = 6.0;
-pub const LEAST_SHEET: f64 = 4.0;
-pub const MOST_SHEET: f64 = 1.4;
-pub const GASH_OFF: f64 = 0.25;
+pub(crate) const LEAST_SHEET: f64 = 4.0;
+pub(crate) const MOST_SHEET: f64 = 1.4;
+pub(crate) const GASH_OFF: f64 = 0.25;
 /// A stretch of the gash `GASH_DEEP` or more under the sea throws `DEEP_SHARE` as hard and as
 /// high as one at the sea.
-pub const GASH_DEEP: f64 = 1.2;
+pub(crate) const GASH_DEEP: f64 = 1.2;
 pub const DEEP_SHARE: f64 = 0.75;
 /// Spray mist billows up as high as these, leaning `MIST_LEAN` out from her a metre climbed.
-pub const LEAST_MIST: f64 = 6.0;
-pub const MOST_MIST: f64 = 7.5;
-pub const MIST_LEAN: f64 = 0.55;
+pub(crate) const LEAST_MIST: f64 = 6.0;
+pub(crate) const MOST_MIST: f64 = 7.5;
+pub(crate) const MIST_LEAN: f64 = 0.55;
 /// Foam lies on the sea along the gash in stretches `FROTH_STRETCH` long, as thick as these.
-pub const FROTH_STRETCH: f64 = 4.0;
-pub const LEAST_FROTH: f64 = 0.6;
-pub const MOST_FROTH: f64 = 1.0;
+pub(crate) const FROTH_STRETCH: f64 = 4.0;
+pub(crate) const LEAST_FROTH: f64 = 0.6;
+pub(crate) const MOST_FROTH: f64 = 1.0;
 /// A burst after the strike climbs `FOLLOW_UP` as high as the strike did there; over a stretch
 /// `GASH_DEEP` under, the boil spits between `LEAST_SPIT` and `MOST_SPIT` high instead. The sea
 /// boils over the gash where it runs deeper than `GASH_BOILS`, in up to `BOILS_ALONG` places.
-pub const FOLLOW_UP: f64 = 0.6;
-pub const LEAST_SPIT: f64 = 0.5;
-pub const MOST_SPIT: f64 = 1.4;
-pub const GASH_BOILS: f64 = 0.3;
-pub const BOILS_ALONG: i32 = 3;
+pub(crate) const FOLLOW_UP: f64 = 0.6;
+pub(crate) const LEAST_SPIT: f64 = 0.5;
+pub(crate) const MOST_SPIT: f64 = 1.4;
+pub(crate) const GASH_BOILS: f64 = 0.3;
+pub(crate) const BOILS_ALONG: i32 = 3;
 /// Inside her, every `BREACH_TICKS` from the strike, the sea comes in through each stretch of
 /// the gash that opens a place people can be so long as the sea outside stands `LEAST_HEAD` or
 /// more over the room's water there. It jets in while that head stays over `JET_SHARE` of the
@@ -71,23 +73,23 @@ pub const BOILS_ALONG: i32 = 3;
 /// `LEAST_JET` to `MOST_JET` thick, thrown at least `JET_LEAST` across; under that it boils up
 /// on the room's water `BOIL_IN` in from her shell, `OFF_SHELL` inboard of it.
 pub const BREACH_TICKS: i32 = 6;
-pub const LEAST_HEAD: f64 = 0.05;
-pub const JET_SHARE: f64 = 0.5;
-pub const FULL_HEAD: f64 = 1.5;
+pub(crate) const LEAST_HEAD: f64 = 0.05;
+pub(crate) const JET_SHARE: f64 = 0.5;
+pub(crate) const FULL_HEAD: f64 = 1.5;
 pub const LEAST_JET: f64 = 0.06;
 pub const MOST_JET: f64 = 0.7;
 pub const JET_LEAST: f64 = 1.5;
-pub const BOIL_IN: f64 = 0.3;
+pub(crate) const BOIL_IN: f64 = 0.3;
 pub const OFF_SHELL: f64 = 0.4;
 /// The rent in her plating along each stretch of the gash: on the room's lining `RENT_PROUD`
 /// in front of the wall between the room and her shell, or `RENT_IN` in from her shell where
 /// none stands, and on her hull `RENT_OUT` out from it, never less than `RENT_LEAST` tall. A
 /// wall is a box no thicker than `WALL_MOST`.
-pub const RENT_IN: f64 = 0.3;
-pub const RENT_PROUD: f64 = 0.02;
-pub const RENT_OUT: f64 = 0.03;
+pub(crate) const RENT_IN: f64 = 0.3;
+pub(crate) const RENT_PROUD: f64 = 0.02;
+pub(crate) const RENT_OUT: f64 = 0.03;
 pub const RENT_LEAST: f64 = 0.4;
-pub const WALL_MOST: f64 = 0.3;
+pub(crate) const WALL_MOST: f64 = 0.3;
 
 /// The most strike sheets, mist stretches and froth stretches a strike throws (Unity's
 /// `GashFx.Strikes`, `Mists`, `Froths`: its particle systems).
@@ -234,7 +236,7 @@ impl GashPlanner {
 
     /// The world height the water in a cell pushes back from under a pose: its level, and over
     /// it the squeeze of the air trapped in it.
-    pub fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
+    pub(crate) fn pushing(&self, pose: &ShipPose, cell: usize) -> f64 {
         let mut level = pose.levels[cell];
         if cell < pose.pockets.len() && pose.pockets[cell] > 0.0 {
             level += (pose.pockets[cell] - self.atmosphere).max(0.0);
@@ -270,7 +272,10 @@ impl GashPlanner {
             return;
         }
 
-        let side = self.schedule.hit().expect("a hit").side as f64;
+        let Some(hit) = self.schedule.hit() else {
+            return;
+        };
+        let side = hit.side as f64;
         let room = &structure.cells[cell];
         let inner = if side > 0.0 { room.low.z } else { room.high.z };
         let z = opening.centre.z - side * OFF_SHELL.min((opening.centre.z - inner).abs() * 0.5);
@@ -298,11 +303,15 @@ impl GashPlanner {
             let fall = (from - inside.max(floor_at)).max(0.0);
             let across = room.high.z - room.low.z - OFF_SHELL;
             let reach = 2.0 * (head * fall.max(0.05)).sqrt();
-            cue = FxCue::new(Kind::Jet, tick, a);
+            let rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
+            let what = What::Jet {
+                rise,
+                drop: fall,
+                source: index as i32,
+            };
+            cue = FxCue::new(what, tick, a);
             cue.toward = Vec3::new(0.0, 0.0, -side);
-            cue.radius = lerp(LEAST_JET, MOST_JET, size(opening.area));
-            cue.rise = JET_LEAST.max(reach.min(across.max(JET_LEAST)));
-            cue.drop = fall;
+            cue.radius = SimMath::lerp(LEAST_JET, MOST_JET, size(opening.area));
         } else {
             a = Vec3::new(
                 a.x,
@@ -314,13 +323,18 @@ impl GashPlanner {
                 place.x.max(place.y.min(pose.height_of(inside, b))),
                 a.z,
             );
-            cue = FxCue::new(Kind::Boil, tick, a);
+            cue = FxCue::new(
+                What::Boil {
+                    source: index as i32,
+                },
+                tick,
+                a,
+            );
         }
 
         cue.end = b;
         cue.inside = true;
         cue.strength = strength;
-        cue.source = index as i32;
         cues.push(cue);
     }
 
@@ -356,7 +370,7 @@ impl GashPlanner {
         self.struck = tick;
         let trace = &damage.trace;
         let length = length(trace);
-        let sheet_length = lerp(LEAST_SHEET, MOST_SHEET, self.size);
+        let sheet_length = SimMath::lerp(LEAST_SHEET, MOST_SHEET, self.size);
         let sheets = 1.max(((length / sheet_length).ceil() as i32).min(STRIKES));
         for index in 0..sheets {
             let a = along(trace, index as f64 / sheets as f64);
@@ -365,8 +379,10 @@ impl GashPlanner {
 
             // Uneven, as the gash is: no two sheets alike.
             let wobble = 0.85 + 0.15 * ((index as f64 + a.x) * 2.3).sin();
-            let mut sheet = self.spray(Kind::Strike, middle, self.hardness(middle) * wobble, tick);
-            sheet.rise = self.rise(middle) * wobble;
+            let strike = What::Strike {
+                rise: self.rise(middle) * wobble,
+            };
+            let mut sheet = self.spray(strike, middle, self.hardness(middle) * wobble, tick);
             sheet.position = self.out(a, sheet.on_sea);
             sheet.end = self.out(b, sheet.on_sea);
             cues.push(sheet);
@@ -403,11 +419,15 @@ impl GashPlanner {
         let fading = 1.0 - since as f64 / span as f64;
         let turn = since / GASH_TICKS;
         let at = along(&damage.trace, pos_mod(turn as f64 * 0.618034 + 0.15, 1.0));
-        let mut burst = self.spray(Kind::Spurt, at, self.hardness(at) * fading, tick);
-        burst.rise = self.rise(at) * FOLLOW_UP * fading;
-        if self.shallow(at) <= 0.0 {
+        let spits = self.shallow(at) <= 0.0;
+        let rise = if spits {
+            SimMath::lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading
+        } else {
+            self.rise(at) * FOLLOW_UP * fading
+        };
+        let mut burst = self.spray(What::Spurt { rise }, at, self.hardness(at) * fading, tick);
+        if spits {
             // Air bursting up through the boil: spits on the sea.
-            burst.rise = lerp(LEAST_SPIT, MOST_SPIT, pos_mod(turn as f64 * 0.382, 1.0)) * fading;
             burst.toward = Vec3::UP;
         }
 
@@ -424,8 +444,11 @@ impl GashPlanner {
     /// room's lining wherever a stretch opens a room people walk in — round its part over the
     /// floor, never under it —, and on her hull wherever one to the sea stood over it.
     fn rents(&self, damage: &HitDamage, struck: i32, cues: &mut Vec<FxCue>) {
+        let Some(hit) = self.schedule.hit() else {
+            return;
+        };
         let pose = self.schedule.pose_at(struck);
-        let side = self.schedule.hit().expect("a hit").side as f64;
+        let side = hit.side as f64;
         for (index, opening) in damage.openings.iter().enumerate() {
             let half = opening.size * 0.5;
             let mut a = opening.centre - Vec3::new(half.x, 0.0, 0.0);
@@ -514,11 +537,11 @@ impl GashPlanner {
         for index in 0..stretches {
             let a = along(trace, index as f64 / stretches as f64);
             let b = along(trace, (index + 1) as f64 / stretches as f64);
-            let mut mist = FxCue::new(Kind::Mist, tick, self.at_waterline(a, GASH_OFF));
+            let rise = SimMath::lerp(LEAST_MIST, MOST_MIST, self.size);
+            let mut mist = FxCue::new(What::Mist { rise }, tick, self.at_waterline(a, GASH_OFF));
             mist.end = self.at_waterline(b, GASH_OFF);
             mist.on_sea = true;
-            mist.strength = lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
-            mist.rise = lerp(LEAST_MIST, MOST_MIST, self.size);
+            mist.strength = SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size);
             mist.toward = Vec3::new(0.0, 1.0, sign(a.z) * MIST_LEAN).normalized();
             cues.push(mist);
         }
@@ -528,11 +551,15 @@ impl GashPlanner {
         for index in 0..stretches {
             let a = along(trace, index as f64 / stretches as f64);
             let b = along(trace, (index + 1) as f64 / stretches as f64);
-            let mut froth = FxCue::new(Kind::Froth, tick, self.at_waterline(a, GASH_OFF));
+            let seconds = GASH_SECONDS;
+            let mut froth = FxCue::new(
+                What::Froth { seconds },
+                tick,
+                self.at_waterline(a, GASH_OFF),
+            );
             froth.end = self.at_waterline(b, GASH_OFF);
             froth.on_sea = true;
-            froth.strength = lerp(LEAST_FROTH, MOST_FROTH, self.size);
-            froth.seconds = GASH_SECONDS;
+            froth.strength = SimMath::lerp(LEAST_FROTH, MOST_FROTH, self.size);
             froth.toward = Vec3::new(0.0, 0.0, sign(a.z));
             cues.push(froth);
         }
@@ -547,10 +574,10 @@ impl GashPlanner {
                 continue;
             }
 
-            let mut boil = FxCue::new(Kind::Bubbles, tick, self.at_waterline(at, 0.6));
+            let seconds = GASH_SECONDS * 0.5f64.max((depth / GASH_DEEP).min(1.0));
+            let mut boil = FxCue::new(What::Bubbles { seconds }, tick, self.at_waterline(at, 0.6));
             boil.on_sea = true;
             boil.radius = 0.8f64.max((length / BOILS_ALONG as f64 * 0.5).min(2.5));
-            boil.seconds = GASH_SECONDS * 0.5f64.max((depth / GASH_DEEP).min(1.0));
             boil.strength = 1.0;
             cues.push(boil);
         }
@@ -567,18 +594,20 @@ impl GashPlanner {
     }
 
     fn hardness(&self, point: Vec3) -> f64 {
-        lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size) * lerp(DEEP_SHARE, 1.0, self.shallow(point))
+        SimMath::lerp(LEAST_STRENGTH, MOST_STRENGTH, self.size)
+            * SimMath::lerp(DEEP_SHARE, 1.0, self.shallow(point))
     }
 
     fn rise(&self, point: Vec3) -> f64 {
-        lerp(LEAST_RISE, MOST_RISE, self.size) * lerp(DEEP_SHARE, 1.0, self.shallow(point))
+        SimMath::lerp(LEAST_RISE, MOST_RISE, self.size)
+            * SimMath::lerp(DEEP_SHARE, 1.0, self.shallow(point))
     }
 
     /// White water thrown up and out of the gash at a point on it: from her shell where it runs
     /// over the sea, from the sea outboard of her where it runs under.
-    fn spray(&self, kind: Kind, point: Vec3, strength: f64, tick: i32) -> FxCue {
+    fn spray(&self, what: What, point: Vec3, strength: f64, tick: i32) -> FxCue {
         let under = point.y < self.waterline();
-        let mut cue = FxCue::new(kind, tick, self.out(point, under));
+        let mut cue = FxCue::new(what, tick, self.out(point, under));
         cue.on_sea = under;
         cue.strength = clamp01(strength);
         cue.toward = Vec3::new(0.0, 2.0, sign(point.z)).normalized();
@@ -620,7 +649,7 @@ pub fn size(area: f64) -> f64 {
 /// in, onto a room's lining, or out, onto her hull — and facing that way.
 fn rent(a: Vec3, b: Vec3, half: f64, off: f64, tick: i32) -> FxCue {
     let across = Vec3::new(0.0, 0.0, off);
-    let mut cue = FxCue::new(Kind::Rent, tick, a + across);
+    let mut cue = FxCue::new(What::Rent, tick, a + across);
     cue.end = b + across;
     cue.radius = half.max(RENT_LEAST * 0.5);
     cue.toward = Vec3::new(0.0, 0.0, sign(off));
@@ -648,14 +677,6 @@ pub fn along(points: &[Vec3], share: f64) -> Vec3 {
     }
 
     points[points.len() - 1]
-}
-
-fn lerp(from: f64, to: f64, weight: f64) -> f64 {
-    from + (to - from) * weight
-}
-
-fn clamp01(value: f64) -> f64 {
-    value.clamp(0.0, 1.0)
 }
 
 fn pos_mod(value: f64, modulus: f64) -> f64 {

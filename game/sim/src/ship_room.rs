@@ -1,10 +1,6 @@
-//! A named room in ship space (D6): an annotation over the platforms it stands on and the walls
-//! round it, read by the lint, the bots' walk graph, the HUD and the greybox. One rule reads
-//! it, and only its floor: a bonus comes to the room's spot only while no water stands anywhere
-//! on it (#311). The walls are blockers and stop bodies as blockers do, and the water inside is
-//! its cells' own, each at its level (D7).
-//!
-//! Ported from the C# `ShipRoom.cs`.
+//! A named room in ship space: an annotation over its platforms and walls, read by the lint,
+//! the bots, the HUD and the greybox. One rule reads it: a bonus comes to its spot only while
+//! its floor is dry.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
@@ -40,7 +36,9 @@ impl Door {
     }
 }
 
-/// A named room in ship space (D6): an annotation over the platforms it stands on and the walls round it, read by the lint, the bots' walk graph, the HUD and the greybox. One rule reads it, and only its floor: a bonus comes to the room's spot only while no water stands anywhere on it (#311). The walls are blockers and stop bodies as blockers do, and the water inside is its cells' own, each at its level (D7).
+/// A named room in ship space: an annotation over its platforms and walls, read by the lint,
+/// the bots, the HUD and the greybox. One rule reads it: a bonus comes to its spot only while
+/// its floor is dry.
 #[derive(Clone, Debug)]
 pub struct ShipRoom {
     pub name: String,

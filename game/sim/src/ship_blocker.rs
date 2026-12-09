@@ -1,8 +1,5 @@
-//! Something solid standing on the ship (D6) — a deckhouse, a funnel, a hatch — as an upright
-//! box or cylinder between two heights, in ship space. Bodies are pushed out of it in the deck
-//! plane, and a shove does not pass through it.
-//!
-//! Ported from the C# `ShipBlocker.cs`.
+//! Something solid standing on the ship (a deckhouse, a funnel, a hatch) as an upright box or
+//! cylinder between two heights. Bodies are pushed out of it, and a shove does not pass it.
 
 use crate::rect2::Rect2;
 use crate::vec2::Vec2;
@@ -29,7 +26,8 @@ impl BlockerShape {
     }
 }
 
-/// Something solid standing on the ship (D6) — a deckhouse, a funnel, a hatch — as an upright box or cylinder between two heights, in ship space. Bodies are pushed out of it in the deck plane, and a shove does not pass through it.
+/// Something solid standing on the ship (a deckhouse, a funnel, a hatch) as an upright box or
+/// cylinder between two heights. Bodies are pushed out of it, and a shove does not pass it.
 #[derive(Clone, Debug)]
 pub struct ShipBlocker {
     pub shape: BlockerShape,
@@ -42,9 +40,11 @@ pub struct ShipBlocker {
     /// The heights its underside and its top stand at.
     pub bottom: f64,
     pub top: f64,
-    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it (#148). No rule reads it.
+    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it. No rule reads it.
     pub fitted: bool,
-    /// What it is, for the art to draw it as: the gear on her open decks by its name — a capstan, an electric winch, a crane (DeckFurniture.GEAR) —, laid at a size its kind is made at, and each other part of a piece made of more than one by its kind's name and its own, a crane's "electric crane house" (DeckGear.PARTS); a hatch's coaming over no opening of her structure's, "hatch" (DeckFurniture.HATCH); empty for a wall, a house, any other hatch and all the rest, which the art reads from its shape and where it stands. No rule reads it.
+    /// What it is, for the art to draw it as: deck gear by its name (DeckFurniture.GEAR), a gear
+    /// part by its kind's and its own, "hatch" for a coaming over no opening; else empty. No rule
+    /// reads it.
     pub name: String,
 }
 

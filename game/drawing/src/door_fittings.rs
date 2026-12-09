@@ -37,17 +37,15 @@ use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use std::collections::HashMap;
 
-pub const SLIDING: &str = "wt_leaf";
-
 /// The doorway the models were made for, which a leaf is scaled from.
 pub const WIDE: f32 = 1.1;
 pub const HIGH: f32 = 2.1;
 
 /// A steel leaf's hinge pin: how far proud of the wall and outside the jamb; a wooden leaf's:
 /// how far proud.
-pub const PIN_OUT: f32 = 0.085;
-pub const PIN_ASIDE: f32 = 0.045;
-pub const WOOD_PIN_OUT: f32 = 0.012;
+pub(crate) const PIN_OUT: f32 = 0.085;
+pub(crate) const PIN_ASIDE: f32 = 0.045;
+pub(crate) const WOOD_PIN_OUT: f32 = 0.012;
 
 /// How long a piece of the steel frame's run is, how far its corner piece reaches along each
 /// leg, and how wide its band is.
@@ -56,21 +54,21 @@ pub const CORNER: f32 = 0.26;
 pub const BAND: f32 = 0.06;
 
 /// How far a leaf stands open, in degrees, and how far off the wall its far edge then comes at the most.
-pub const OPEN_DEG: f32 = 176.0;
-pub const LEAF_OFF: f64 = 0.2;
+pub(crate) const OPEN_DEG: f32 = 176.0;
+pub(crate) const LEAF_OFF: f64 = 0.2;
 
 /// How far off its wall a leaf's far edge comes at the most as it swings with her (`hinge`):
 /// short of where a body's centre comes (the rules' body radius, 0.4).
-pub const SWING_OFF: f64 = 0.3;
+pub(crate) const SWING_OFF: f64 = 0.3;
 
 /// A wall is a box no thicker than this, a doorway a gap in it between these widths and at least so high.
-pub const WALL_THICK: f64 = 0.3;
-pub const NARROWEST: f64 = 0.55;
-pub const WIDEST: f64 = 1.6;
+pub(crate) const WALL_THICK: f64 = 0.3;
+pub(crate) const NARROWEST: f64 = 0.55;
+pub(crate) const WIDEST: f64 = 1.6;
 pub const LOWEST: f64 = 1.7;
 
 /// The highest door: a doorway higher has a board over its door.
-pub const TALLEST: f64 = 2.2;
+pub(crate) const TALLEST: f64 = 2.2;
 
 const NEAR: f64 = 0.011;
 
@@ -267,7 +265,7 @@ pub fn dress(fittings: &mut Fittings) {
 /// The doorways laid out (`lay`) from the first given up to the end given set down, in turn:
 /// each one's frame, and its leaf where one was laid — but not where they lie
 /// (Fittings::leaves), which whoever laid them out keeps.
-pub fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end: usize) {
+pub(crate) fn dress_run(fittings: &mut Fittings, laid: &Laid, first: usize, end: usize) {
     for at in first..end {
         let doorway = &laid.doorways[at];
         let along = axes::point(doorway.point(1.0, 0.0, 0.0));
@@ -901,7 +899,7 @@ mod tests {
         let (hinge, _) = leaf();
         let listed = |toward_room: f32| {
             let turn = glam::Quat::from_rotation_x(toward_room.to_radians());
-            turn.inverse() * GVec3::NEG_Y * crate::flotsam::GRAVITY
+            turn.inverse() * GVec3::NEG_Y * crate::maths::GRAVITY
         };
         assert!(listed(6.0).z > 0.0, "downhill toward the room");
         let mut swing = Swing::default();

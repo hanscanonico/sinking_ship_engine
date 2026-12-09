@@ -44,30 +44,30 @@ pub const STEP: f64 = 0.5;
 /// How long a strip of a spreading cell's sheet is, along her.
 pub const FINE: f64 = 0.125;
 /// How far inside her shell a sheet stops.
-pub const INSET: f64 = 0.03;
+pub(crate) const INSET: f64 = 0.03;
 /// A cell with no more water than this over the lowest of its floor is in the shallow paint.
-pub const SHALLOW: f64 = 0.4;
+pub(crate) const SHALLOW: f64 = 0.4;
 /// How wide the lip of white water at a spreading front is, and how far over its water it lies.
 pub const LIP: f64 = 0.3;
-pub const LIP_LIFT: f64 = 0.004;
+pub(crate) const LIP_LIFT: f64 = 0.004;
 /// The least a spreading cell's water stands over the corner of its floor that lies lowest.
 pub const CLEAR: f64 = 0.008;
 /// The paints of the sheets, in order: shallow, deep, a front's lip, under a pocket.
 pub const PAINTS: usize = 4;
 pub const LIP_PAINT: usize = 2;
-pub const POCKET_PAINT: usize = 3;
+pub(crate) const POCKET_PAINT: usize = 3;
 /// How near the eye a cell's water is drawn again every frame; one further off is drawn again
 /// one frame in `EVERY`, in turn with the rest, and kept as it was drawn between.
 pub const NEAR: f64 = 30.0;
 pub const EVERY: usize = 6;
 /// The longest edge of a piece of a flowing cell's sheet, in metres: its flow is read at each
 /// corner and drawn straight between.
-pub const FLOW_STEP: f64 = 0.5;
+pub(crate) const FLOW_STEP: f64 = 0.5;
 /// A flow slower than this, in m/s, is drawn as none.
-pub const FLOW_LEAST: f64 = 1e-3;
+pub(crate) const FLOW_LEAST: f64 = 1e-3;
 /// A cell's flow grid is made afresh one build in `FLOW_EVERY`, in turn with the rest, and kept
 /// between: its flow changes as slowly as her water's levels do.
-pub const FLOW_EVERY: usize = 8;
+pub(crate) const FLOW_EVERY: usize = 8;
 
 pub struct InnerWater {
     structure: Arc<ShipStructure>,

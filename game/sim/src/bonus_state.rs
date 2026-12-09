@@ -1,8 +1,5 @@
-//! A bonus aboard (#307), as the match has it: which of the plan's bonuses it is (BonusPlan),
-//! its kind and the spot it lies at. It never moves: it lies at its spot until it is taken, or
-//! lost to the sea (#311). Every field is in the snapshot (D5).
-//!
-//! Ported from the C# `BonusState.cs`.
+//! A bonus aboard, as the match has it: which of the plan's bonuses it is (BonusPlan), its kind
+//! and the spot it lies at until it is taken or lost to the sea. Every field is in the snapshot.
 
 use crate::snapshot_field;
 use crate::snapshot_field::field;
@@ -18,7 +15,7 @@ pub(crate) static BONUS_FIELDS: [Row; 3] = [
     Row::new("spot", Kind::Int),
 ];
 
-/// A bonus aboard (#307), as the match has it: which of the plan's bonuses it is (BonusPlan), its kind and the spot it lies at. It never moves: it lies at its spot until it is taken, or lost to the sea (#311). Every field is in the snapshot (D5).
+/// A bonus aboard, as the match has it: which of the plan's bonuses it is (BonusPlan), its kind and the spot it lies at. It never moves: it lies at its spot until it is taken, or lost to the sea. Every field is in the snapshot.
 #[derive(Clone, Debug)]
 pub struct BonusState {
     /// Its index in the match's bonus plan; -1 for one put aboard by hand.

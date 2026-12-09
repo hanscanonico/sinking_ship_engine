@@ -1,13 +1,6 @@
-//! Headless capture of the UI demo: the main menu and a mid-match HUD, drawn with
-//! `Renderer::capture_with` over the tonemapped frame.
-//!
-//! `cargo run -p shoal_ui --example hud -- [out_dir] [scale] [--sky] [--cpu]`
-//!
-//! Writes `out_dir/ui_menu.png` and `out_dir/ui_hud.png` (default `captures/`). `scale` is
-//! the DPI scale (1 gives 1920 × 1080; 1.5 gives 2880 × 1620). `--sky` leaves the HUD over
-//! the renderer's sky and sea instead of a solid colour. `--cpu` opens no GPU: it draws the
-//! same draw lists with a software copy of the shader into `ui_menu_cpu.png` and
-//! `ui_hud_cpu.png`, for comparing.
+//! Headless capture of the UI demo (main menu, mid-match HUD) into `out_dir` (`captures/`):
+//! `cargo run -p shoal_ui --example hud -- [out_dir] [scale] [--sky] [--cpu]`, scale 1 = 1080p.
+//! `--sky` draws over the sky and sea; `--cpu` draws with a software copy of the shader, no GPU.
 
 mod layout;
 mod soft;
