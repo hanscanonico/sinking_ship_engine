@@ -1,13 +1,6 @@
-//! What the match does that is heard, and the cues it makes (the Unity game's AudioCue and
-//! CuePlanner).
-//!
-//! The sim is still being ported, so the match reaches this module as [`SoundEvent`]s: one
-//! variant for each `SimEvent` kind CuePlanner.FromEvent turns into sound, and one for each
-//! thing CuePlanner reads off two snapshots (a stride completed, a shove's action changing,
-//! a crate sliding, the hull's strain building, the water coming in). Each variant names the
-//! sim event or snapshot reading it stands for. Positions are world positions (the client
-//! resolves a seat's or a point's piece of her before it makes the event); when the sim
-//! lands, a small adapter turns its `SimEvent`s and snapshots into these.
+//! What the match does that is heard, as [`SoundEvent`]s for callers without the sim, and the
+//! cues they make. Each variant names the sim event or snapshot reading it stands for;
+//! positions are world positions.
 
 use glam::Vec3;
 

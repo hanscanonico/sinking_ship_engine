@@ -1,11 +1,6 @@
-//! Crowd mode (ADR 0006): a ship played by more seats than her data takes — the Titanic by 64
-//! to 128 — the showcase of an engine whose bots think side by side. Her layout is copied with
-//! her seat cap lifted and her spawns spread: round each of her own spawns, ring by ring on the
-//! deck it stands on, a place a body stands clear of her blockers, her deck's edges and every
-//! place already taken. Nothing else of hers changes, so she sinks as she always does.
-//!
-//! What it makes depends on her layout alone, in a fixed order: the same crowd on every
-//! machine and every thread count.
+//! Crowd mode (ADR 0006): a ship played by more seats than her data takes, her spawns spread ring
+//! by ring round her own, clear of blockers, edges and each other; nothing else of hers changes. It
+//! depends on her layout alone, in a fixed order: the same crowd on every machine and thread.
 
 use crate::brawl_rules::BrawlRules;
 use crate::match_config::MatchConfig;

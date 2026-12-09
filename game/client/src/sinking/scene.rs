@@ -1,17 +1,6 @@
-//! Her sinking as a frame shows it, on the CPU (Unity's `SinkingFx.Step`'s playing half,
-//! `GashFx`, `DeckDebris`, `Flotsam`, `GashRents`, `FurnaceFires`, `StructureView`'s decks and
-//! the iceberg): the steps the match thread published played on the piece of her each is on, as
-//! that piece is drawn this frame, and everything going flown on to the frame's time of the
-//! match. What comes out (`Frame`) is data — matrices, sprites, lights' places — that `gpu`
-//! turns into draw items; nothing here touches a renderer, so the tests read it as it is.
-//!
-//! Time is the match's, never the wall's (Unity's `SinkingFx.To`): a step's grains start at the
-//! tick before it, and a frame flies everything on to the time it draws, between its two ticks.
-//! The one thing on another clock is the wreckage afloat: it rides the sea as drawn, at the
-//! time the ocean is drawn at (`set_sea`), which runs on while the match stands still.
-//! A time back from the last by more than `SEEK` is a seek, and clears what is going; less, it
-//! is held. Unity took half a tick, but there the loop stepped between frames: here a step's
-//! cues can be taken while the frame still draws the tick before it (ADR 0007), a tick back.
+//! Her sinking as a frame shows it, on the CPU: the published steps played on the piece of her
+//! each is on, flown on to the frame's match time, out as data (`Frame`) that `gpu` draws. Time
+//! is the match's but for the wreckage afloat (the sea's); a time back by more than `SEEK` seeks.
 
 use super::plan::SinkingPlan;
 use super::water::SinkingWater;
@@ -330,10 +319,8 @@ impl SinkingScene {
             .show(then, now, alpha, &standing, &matrices, eye.at);
     }
 
-    /// Her lifebuoys as drawn between two ticks (Unity's `LooseView.ShowRings`): hung on their
-    /// railings, held before their holders, lying loose; each under the piece of her it hangs
-    /// on, indoors where one of that piece's cells covers it. A ring held by the seat whose
-    /// eyes these are turns with the eye's own look, as the local seat's wish does.
+    /// Her lifebuoys as drawn between two ticks: hung, held or lying loose, each under the piece
+    /// it hangs on. A ring held by the seat whose eyes these are turns with the eye's own look.
     pub fn place_rings(
         &mut self,
         config: &MatchConfig,
@@ -432,11 +419,9 @@ impl SinkingScene {
         }
     }
 
-    /// Her watertight doors' leaves (Unity's `StructureView.ShowLeaves`): each as far across
-    /// its doorway as the poses between the two ticks have it shut (`DoorLeaves::shut_in`), a
-    /// steel slab `LEAF_THICKNESS` thick from the jamb it slides from, under the piece its
-    /// doorway lies along, indoors where one of that piece's cells covers it. None shut at all,
-    /// or burst, is not drawn.
+    /// Her watertight doors' leaves: each as far across its doorway as the poses have it shut, a
+    /// slab `LEAF_THICKNESS` thick from its jamb, under the piece its doorway lies along. None
+    /// shut at all, or burst, is not drawn.
     pub fn place_leaves(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         use sim::door_leaves::DoorLeaves;
         self.frame.leaves.clear();
@@ -886,10 +871,8 @@ fn to_sim(v: Vec3) -> sim::Vec3 {
     sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
 }
 
-/// Where a falling funnel is turned at a fractional tick, in her ship space (StructureView's
-/// `Turned`, the Godot game's FunnelArt.turned): leaning `LEAN_DEG` and shuddering from its
-/// creak, then over from there, faster as it goes, to `rest` degrees (at least the lean) about
-/// its rim at its foot on the side it falls (`FunnelRest::rim`).
+/// Where a falling funnel is turned at a fractional tick, in her ship space: leaning `LEAN_DEG`
+/// and shuddering, then over, faster as it goes, to `rest` degrees about its rim at its foot.
 pub fn funnel_turned(fall: &FunnelFall, tick: f64, rest: f64, foot: f64) -> Mat4 {
     let seconds = (tick - fall.warned_at as f64) * Ticks::SECONDS_PER_TICK;
     let mut degrees = 0.0;

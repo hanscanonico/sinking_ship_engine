@@ -80,10 +80,9 @@ fn on_the_deck() -> Vec3 {
     Vec3::new(-0.5, DECK, 2.0)
 }
 
-/// Test data, no ship's. A deck at 0 m under an awning, whole forward of z 1 and aft of it only to
-/// port of the wall (x −0.1); aft, to starboard of the wall, a passage a metre lower; a lower deck
-/// under them all; and the wall, from the lower deck up to the deck, x −0.1 to 0.1 and z −3 to 3,
-/// its middle under the deck.
+/// Test data: a deck at 0 m under an awning, aft of z 1 only to port of the wall; a passage a
+/// metre lower to starboard aft; a lower deck under all; and the wall from the lower deck up to
+/// the deck, x −0.1 to 0.1, z −3 to 3.
 fn flush_layout() -> ShipLayout {
     ShipLayout {
         freeboard: 3.0,

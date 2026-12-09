@@ -1,9 +1,5 @@
-//! HalfBreadthTests and SectionAtTests: ShipStructure's index over her sections answers as the
-//! scan does, on every ship and on sections out of order, overlapping or changed. C# holds a
-//! section by reference (`Is.SameAs`); here a section answered is a copy, so it is known by its
-//! X and length (every structure here has its sections at distinct X). C#'s null sections have
-//! no Rust form (a list never holds None): those cases are left out, and so is
-//! TheMatchsDataHashDoesNotSeeTheIndex (MatchConfig is work package P2's).
+//! ShipStructure's index over her sections answers as the scan does, on every ship and on sections
+//! out of order, overlapping or changed; a section answered is a copy, known by its X and length.
 
 use crate::common::flooding;
 use sim::sinking::{HullSection, ShipStructure};

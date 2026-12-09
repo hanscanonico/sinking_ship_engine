@@ -1,23 +1,6 @@
-//! What swings aboard her drawn swinging (`drawing::hinge_swing`): her doors' leaves on their
-//! pins and her boats on their falls (`hung_boats`), each turned about its hinge as her motion pulls it (`drawing::her_motion`), on the piece
-//! of her it stands on once she parts.
-//!
-//! The items are her fittings' own (`Fitted::hinged`), a shared mesh's each, so a leaf swinging
-//! costs no draw of its own: only its transform changes. Only what stands within NEAR of the
-//! eye (NEAR_OPEN out in the open air, where it is seen from further off and is seldom) is swung, in fixed steps of the match's clock; the rest hangs still where its pull would
-//! bring it to rest, HUNG_A_FRAME of them hung again each frame in turn, and what stands in her
-//! rooms is not drawn at all further than FarCull's reach (`far_cull::METRES`), as her other
-//! fittings there are not.
-//!
-//! Her hanging lamps (`drawing::lamp_hang`: her globes on their cords, her chandeliers) swing
-//! here too, each a pendulum of its own (`LampSwing`) about its pivot under her deckhead, stepped
-//! by the same clock: those within NEAR of the eye swung, the rest hung plumb to the pull felt
-//! where they hang, HUNG_A_FRAME of them a frame. Their items are drawn turned with them, a
-//! glowing one as its lamp is lit (`Her::glow`), and their lights are lit where they swing
-//! (`lamp`).
-//!
-//! Her motion is read off her poses at each tick (`tick`): each piece's turn and place in the
-//! world. A seek, a skip or a stall hangs everything still again (`Clock::advance`).
+//! What swings aboard her (`drawing::hinge_swing`, `drawing::lamp_hang`): door leaves, boats on
+//! their falls and hanging lamps, each turned as her motion pulls it. Only what stands within
+//! NEAR of the eye swings; the rest hangs where its pull would bring it, HUNG_A_FRAME a frame.
 
 use drawing::far_cull;
 use drawing::her_motion::HerMotion;

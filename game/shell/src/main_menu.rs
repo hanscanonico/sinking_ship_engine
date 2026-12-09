@@ -1,7 +1,5 @@
-//! The main menu as a model (the Unity game's MainMenu; the Godot game's): the choices it
-//! offers — ship, seats, bot tier, and folded under "Custom match" the seed, the
-//! pace, the bonuses and the time of day —, what each button does, and where the eye stands
-//! over her while it is up. The client draws the fields and hands the presses in.
+//! The main menu as a model: the choices it offers, what each button does, and where the eye
+//! stands over her while it is up. The client draws the fields and hands the presses in.
 
 use std::path::Path;
 use std::sync::Arc;

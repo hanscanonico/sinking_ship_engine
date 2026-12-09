@@ -1,8 +1,6 @@
-//! The C# `FacesTests`, ported from the Godot tests/unit/core/test_faces.gd, test for test.
-//! Every face of the ship's boxes is a surface (§5b.3, SH32): which are floors the attitude
-//! decides — the axis nearest the world's up, kept through the band — and a body is upright to
-//! the world on whichever it stands on. One room on test data: a floor, the deck over it, a wall
-//! at each end, a wall to port and a wall to starboard with a doorway in it.
+//! Every face of the ship's boxes is a surface: the attitude decides which are floors, and a body
+//! is upright to the world on whichever it stands on. One test room: floor, deck over it, four
+//! walls, a doorway in the starboard one.
 
 mod common;
 
@@ -459,10 +457,8 @@ fn brace_holds_up_to_the_band_top() {
 
 #[test]
 fn a_match_continues_exactly_as_she_turns_onto_another_face() {
-    // She rolls from upright onto her side and on over (D5): the frame the match stands in is
-    // in its snapshot, so a sim rebuilt from any snapshot on the way goes on exactly as the
-    // match did — through the turn from her decks to her wall, and from her wall to the
-    // undersides of her decks.
+    // She rolls from upright over onto her side and beyond: a sim rebuilt from any snapshot on
+    // the way goes on exactly as the match did, the frame it stands in being in the snapshot.
     let rolling = sinking::scenario_of(
         &[
             [0.0, -10.0, 0.0, 0.0],
@@ -555,9 +551,8 @@ fn a_door_that_gave_way_is_open_on_any_face() {
 #[test]
 fn no_jump_off_a_face_the_world_turned_under_it() {
     // Kept on her decks however far over she goes (capsized_movement off), a body on her floor
-    // rolled 120° has the world's up under it: no take-off, no stamina spent. The Godot test
-    // turns the shared sea's switch off while its match is made; here a config reads its own
-    // sea, so the match's own is turned off.
+    // rolled 120° takes no take-off and spends no stamina. This config reads its own sea, so the
+    // match's own is turned off.
     let config = sims::config(1, Some(tilted(0.0, 120.0)), 1, Some(room()));
     let mut sea = sinking::sea();
     sea.capsized_movement = false;

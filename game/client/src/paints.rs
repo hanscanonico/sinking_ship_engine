@@ -1,34 +1,7 @@
-//! Her paints as the Unity version drew them: each `ShipPaint` is its
-//! `Assets/Art/Materials/<Paint>.mat` (HDRP Lit, made by `SceneAuthoring.Surface`), a scanned
-//! texture set of `assets/textures` under a tint, tiled so many metres a tile.
-//!
-//! What a `.mat` holds and how it is drawn here:
-//!
-//! - `_BaseColorMap`, `_NormalMap`, `_MaskMap`: the set's `base_color`, `normal` and `orm`
-//!   (`tools/convert_textures.py` turned HDRP's mask, R metal G occlusion A smoothness, into ORM).
-//!   HDRP tiles all three by the base map's `m_Scale` (one over the tile's metres), and her faces
-//!   are laid out in metres (`MeshBuilder`), as Unity's ShipDrawing laid them out.
-//! - `_BaseColor`: the tint, sRGB as Unity keeps it, linear here.
-//! - With a mask map HDRP ignores `_Metallic` and `_Smoothness` and takes the mask's, remapped
-//!   from `_MetallicRemapMin..Max`, `_SmoothnessRemapMin..Max`, `_AORemapMin..Max`: so the
-//!   factors here are 1 and a range other than 0..1 is baked into the paint's ORM
-//!   (`ImageSource::remapped`). Only the ceiling's gloss is held down so (`CeilingGloss`).
-//! - `_NormalScale`: the normal map's strength.
-//! - `_DetailMap` (the slow blotches of `macro`, 13.7 m a tile, at `_DetailAlbedoScale`): Shoal
-//!   has no detail map, so they are not drawn; kept in [`PaintLook::blotches`] for when it does.
-//!
-//! Over her plated paints (shell, bottom, houses, funnels) Shoal lays riveted plate and its
-//! weathering ([`plate_look`], `shoal_render::Plating`, ADR 0026): rivets along the set's straps,
-//! which are her seams, butts and frames, each plate its own, grime streaked down from the
-//! seams, a scum band at her boot line. Her shell's tile is laid wider than Unity's for it.
-//!
-//! Each ship wears her own livery over them (`drawing::livery`, ADR 0038): her type's tints
-//! where they differ from Unity's, her plate weathered as she is worn (`dressed`), and on her
-//! shell's two paints her livery's block (`livery`, Shoal's material extension, ADR 0066).
-//!
-//! [`PaintTextures::load`] reads (baking first whatever is missing, ADR 0003) the textures on
-//! any thread; [`upload`] uploads them once; [`ship_materials`] makes a material to each paint
-//! for the ship dressed.
+//! Her paints as Unity drew them: each `ShipPaint` its `Assets/Art/Materials/<Paint>.mat`, a
+//! scanned set of `assets/textures` under a tint, tiled in metres; HDRP's mask remaps are baked
+//! into the ORM. Plated paints get riveted plate (ADR 0026), each ship her livery (ADR 0038) as
+//! the shell paints' material extension (ADR 0066).
 
 use drawing::livery::{ShipLivery, Srgb};
 use drawing::ShipPaint;
@@ -200,13 +173,9 @@ pub fn linear(srgb: f32) -> f32 {
     }
 }
 
-/// A paint's material, textures apart (they are [`PaintTextures`]'): the tint as linear
-/// albedo, the mask's metal, roughness and occlusion as they are (factors 1), its normal's
-/// strength, the set tiled `metres` wide (or its plate's [`tile`]) and its plate. The tiling runs down the picture as her `v` runs
-/// up (a scale of −1/metres): `MeshBuilder` lays a wall's `v` upward as Unity did, where a
-/// picture's rows run up from its foot, but Shoal reads them down from its head. So a plank
-/// stands as it stood in Unity, and the normal map's green (OpenGL's, up the picture) leans the
-/// way her bitangent (+v) runs.
+/// A paint's material, textures apart: the tint as linear albedo, factors 1, its normal's
+/// strength, the set tiled `metres` wide (or its plate's [`tile`]). The tiling's scale is
+/// −1/metres: Shoal reads pictures down from their head where Unity's `v` ran up.
 pub fn desc(paint: ShipPaint) -> MaterialDesc {
     let look = look(paint);
     let [r, g, b] = look.tint.map(linear);

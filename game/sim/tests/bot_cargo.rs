@@ -95,9 +95,8 @@ fn an_easy_bot_does_not_dodge_cargo() {
     );
 }
 
-/// A match of two on the flat deck with one crate at its middle, tilted past the crate's grip and
-/// short of a body's; the bot a little downhill of the crate and to one side of its line, its
-/// target beyond the crate, uphill, so that left alone it walks up past it. With the sim: downhill,
+/// A match of two on the flat deck, tilted past a crate's grip and short of a body's, the crate at
+/// its middle, the bot downhill of it and aside, its target uphill beyond. With the sim: downhill,
 /// aside, the bot's spot and the target's.
 fn tilted_with_a_crate() -> (MatchSim, Vec2, Vec2, Vec2, Vec2) {
     let crate_ = deck::crate_at(Vec3::ZERO);
@@ -220,9 +219,8 @@ fn a_bot_keeps_off_a_railing_span_the_match_has_broken() {
     );
 }
 
-// ---- BotSurvivalTests: bots under survival (#61), every match's goal (ADR 0056): they climb and fight only over the spot they
-// stand on — Hunt and LineUp score against a target in their refuge or on their highest ground,
-// and elsewhere only at the profile's survival_hunt_scale.
+// ---- BotSurvivalTests: bots under survival, every match's goal (ADR 0056): they climb and fight
+// only over the spot they stand on; elsewhere Hunt and LineUp score at survival_hunt_scale.
 
 const SEED: i64 = 1701;
 
@@ -365,10 +363,9 @@ fn a_survival_bot_spars_by_a_shoves_carry() {
     assert!(!shoves_at_the_rail(3, 0.0, 0.5));
 }
 
-/// Whether the normal bot, a gap inboard of its target a metre from the railing, throws a shove
-/// within a second, so many seats in the match — any third well off down the deck — so many
-/// seconds after it went live, with a spar margin: foundering from the start, refuge_from
-/// nothing, so it fights over the flat deck, its perch.
+/// Whether the normal bot, a gap inboard of its target a metre from the railing, shoves within a
+/// second, with `seats` in the match, `live_s` after it went live and a `spar` margin; foundering
+/// from the start, it fights over the flat deck, its perch.
 fn shoves_at_the_rail(seats: i32, live_s: f64, spar: f64) -> bool {
     let gap = (deck::rules().body_radius * 2.0) + 0.3;
     let target_at = Vec3::new(-6.0, 0.0, 3.0);
@@ -406,12 +403,8 @@ fn shoves_at_the_rail(seats: i32, live_s: f64, spar: f64) -> bool {
     pressed
 }
 
-// ---- BotDeckGearTests: bots round the Titanic's deck gear (#497), her dry world held still. The
-// step up onto her head runs the breadth of her forecastle, and the walk graph's point for it lies
-// on a body's own line, not on her centreline where the steam winch and No. 1 hatch stand; a bot
-// going for a seat in its own zone — behind the steam windlass from the head of the ladder up out
-// of her forward well, behind the electric winch on her poop — goes round by the floor. On main
-// each stalled against the gear.
+// ---- BotDeckGearTests: bots round the Titanic's deck gear, her dry world held still: a bot going
+// for a seat in its own zone behind a windlass or winch goes round by the floor.
 
 const POOP: f64 = 3.3125;
 const FORECASTLE: f64 = 4.3125;
@@ -529,10 +522,9 @@ impl Gear {
     }
 }
 
-/// The step up onto her head is 16.5 m wide: abreast of the steam winch, the walk graph's point
-/// for it lies straight ahead along the body's own line, not on her centreline, and a body walked
-/// by the graph alone goes up onto her head and on to its fore end. On main it walked into the
-/// winch frame at (103.6, 4.31, -1.40).
+/// The step up onto her head is 16.5 m wide: abreast of the steam winch, the walk graph's point for
+/// it lies ahead along the body's own line, not on her centreline, so a body walked by the graph
+/// goes up onto her head without hitting the winch.
 #[test]
 fn the_walk_graph_takes_a_body_up_onto_her_head_along_its_own_line() {
     let gear = Gear::new();
@@ -601,12 +593,9 @@ fn a_bot_on_her_poop_goes_round_the_electric_winch_for_a_seat() {
     );
 }
 
-/// A normal bot on her boat deck beside her officers' house goes for a seat at the head of the
-/// flight onto her raised roof, 80 m aft: too far for a way round by the floor to be found to
-/// (BotFloorWay), so it walks straight, into the pocket between the house and the electric winch.
-/// Making no headway there, it goes round by the floor and on aft. On main it walked to and fro
-/// between (35.94, 8.38, -7.0) and (36.48, 8.38, -6.98) for six minutes of a match, until the sea
-/// took it (BotHeadway).
+/// A normal bot on her boat deck goes for a seat 80 m aft, too far for a way round by the floor
+/// (BotFloorWay), and walks straight into the pocket by the electric winch; making no headway
+/// there (BotHeadway), it goes round by the floor and on aft.
 #[test]
 fn a_bot_on_her_boat_deck_comes_out_of_the_pocket_by_the_electric_winch() {
     let by_the_officers_house = Vec3::new(40.0, BOAT_DECK, -7.0);

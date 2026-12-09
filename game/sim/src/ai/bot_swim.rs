@@ -1,14 +1,6 @@
-//! Where a bot in the sea swims (SH5): for the nearest way out it can reach — round through
-//! open water when the hull or a wall stands across the straight swim — or, where none is in
-//! reach, for the nearest air pocket it has seen that is (BotPockets, SH29); and in a flooded
-//! room with no way out in sight, out by the doorways and stairs the walk graph has from it to
-//! dry ground: the sea takes the stair's foot first, never its head. With its head in a pocket
-//! it climbs onto a dry face there if there is one, else waits, the cold coming slower (Q22),
-//! until its meter is down to what the swim on costs — and its own lag — then goes (§5b.3); a
-//! swim on longer than its meter it does not start. Every answer is asked of Surfaces, the pose
-//! and the walk graph under the pose handed in; nothing here rolls the bot's stream.
-//!
-//! Ported from the C# `Ai/BotSwim.cs`.
+//! Where a bot in the sea swims: for the nearest way out it can reach, round through open water
+//! past a wall, else the nearest air pocket it has seen; from a flooded room, by the walk graph's
+//! way to dry ground. Nothing here rolls the bot's stream.
 
 use crate::ai::bot_pockets::BotPockets;
 use crate::ai::bot_profile::BotProfile;
@@ -26,7 +18,9 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where a bot in the sea swims (SH5): for the nearest way out it can reach — round through open water when the hull or a wall stands across the straight swim — or, where none is in reach, for the nearest air pocket it has seen that is (BotPockets, SH29); and in a flooded room with no way out in sight, out by the doorways and stairs the walk graph has from it to dry ground: the sea takes the stair's foot first, never its head. With its head in a pocket it climbs onto a dry face there if there is one, else waits, the cold coming slower (Q22), until its meter is down to what the swim on costs — and its own lag — then goes (§5b.3); a swim on longer than its meter it does not start. Every answer is asked of Surfaces, the pose and the walk graph under the pose handed in; nothing here rolls the bot's stream.
+/// Where a bot in the sea swims. In a pocket it climbs onto a dry face there, else waits (the cold
+/// slower) until its meter is down to what the swim on costs plus its lag; a swim longer than its
+/// meter it does not start.
 pub struct BotSwim {
     /// The way out the last look found, and the point it swims through on the way — the open water round a wall, the next portal out of a flooded room, or a pocket; null and INF for none.
     pub way_out: Option<surfaces::Climb>,
@@ -102,7 +96,9 @@ impl BotSwim {
         }
     }
 
-    /// Looks for the way out of the sea of a swimmer at a point with so many seconds of cold left — its meter's, and a spare meter's still unspent (BotBonuses.Spare) — by its own rules (SeatRules): the cold lasting the longer the slower it drains, and climbing out up to its climb reach. The nearest way out within the swim that leaves, straight across the water; failing that, the nearest by way of a point of open water a leg or a few off that nothing hides from it; failing that, the nearest pocket it knows within that swim; failing that, the nearest way out within a whole cold meter's swim, so it keeps swimming while there is one; and in a flooded room with none of those, the next portal of the walk graph's way to dry ground. With its head in a pocket it takes a dry face there at once, and anything else only once its cold is down to what that swim costs.
+    /// Looks for the way out for a swimmer with `cold` seconds left (spare meters too): one within
+    /// that swim straight across, else via open water a leg off, else a known pocket, else any
+    /// within a whole meter; in a flooded room, the graph's next portal to dry ground.
     pub fn find(&mut self, cold: f64, now_pos: Vec3, pose: &Arc<ShipPose>, mine: &Arc<SeatRules>) {
         let cold = cold / mine.sea_cold_rate;
         self.climb_reach = mine.climb_reach;

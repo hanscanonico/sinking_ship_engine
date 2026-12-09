@@ -1,29 +1,6 @@
-//! A bot's way over the floor to the portal its route goes through next (D10, #491), or to its
-//! target in its own zone (#497). The walk graph routes as if a zone's floor were open from
-//! portal to portal, and it is not always: a passage holds the solid side of the stair down
-//! into it and, beside it, the hole of the stair on down; a staircase's room walls in its lift
-//! well; a house stands on an open deck, and her gear on her forecastle and poop. While a body
-//! could walk straight at the point its route gives — the next Look metres of that walk on a
-//! floor, or the leg's own stair, clear of all that holds a body back — the bot walks straight
-//! there; else round by the floor: the shortest way to the portal, or the target, over a grid
-//! of Cell squares, each one a body could stand on, never a stair but its own — through
-//! whatever zones the floor runs through, and over squares Finer of Cell across where none is
-//! found over Cell's — then along that way as far as it could walk straight. To an end further
-//! off than Narrow the search settles its Most squares long before it gets there: the way round
-//! is then as much of one as the search found, to the square it settled nearest that end, kept
-//! to the zone the bot stands in — a room nearer the end is no way to it — and from its end the
-//! bot looks again. So it comes out of a pocket of the floor a walk straight at a far stair
-//! runs into, as the Titanic's boat deck has between her officers' house and the winch beside
-//! it; and where that walk would hold but leave its zone short of its portal — into a room
-//! beside her C deck's promenade, whose route is back out by the door it came in by — it keeps
-//! to its zone's floor instead (Leaves). A bot that makes no headway asks for a way round
-//! whatever it found before (RoundAbout). It looks once a think, the bot's own think period,
-//! and walks at what it found in between. Asked of the Surfaces of the frame it stands in;
-//! nothing here rolls the bot's stream. The Godot game runs the search in its extension where
-//! that is loaded, square for square (#410); this is its GDScript, the only path here.
-//!
-//! Ported from the C# `Ai/BotFloorWay.cs`. The C# knows a leg by its Portal object
-//! (ReferenceEquals); a leg is a value here, the same leg while it is the same portal.
+//! A bot's way over the floor to its route's next portal, or its target in its own zone: straight
+//! while a walk the next Look metres holds, else the shortest way over a grid of Cell squares a
+//! body stands on (Finer where Cell's finds none), walked as far as it holds straight.
 
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
@@ -36,7 +13,9 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot's way over the floor to the portal its route goes through next (D10, #491), or to its target in its own zone (#497). The walk graph routes as if a zone's floor were open from portal to portal, and it is not always: a passage holds the solid side of the stair down into it and, beside it, the hole of the stair on down; a staircase's room walls in its lift well; a house stands on an open deck, and her gear on her forecastle and poop. While a body could walk straight at the point its route gives — the next Look metres of that walk on a floor, or the leg's own stair, clear of all that holds a body back — the bot walks straight there; else round by the floor: the shortest way to the portal, or the target, over a grid of Cell squares, each one a body could stand on, never a stair but its own — through whatever zones the floor runs through, and over squares Finer of Cell across where none is found over Cell's — then along that way as far as it could walk straight. To an end further off than Narrow the search settles its Most squares long before it gets there: the way round is then as much of one as the search found, to the square it settled nearest that end, kept to the zone the bot stands in — a room nearer the end is no way to it — and from its end the bot looks again. So it comes out of a pocket of the floor a walk straight at a far stair runs into, as the Titanic's boat deck has between her officers' house and the winch beside it; and where that walk would hold but leave its zone short of its portal — into a room beside her C deck's promenade, whose route is back out by the door it came in by — it keeps to its zone's floor instead (Leaves). A bot that makes no headway asks for a way round whatever it found before (RoundAbout). It looks once a think, the bot's own think period, and walks at what it found in between. Asked of the Surfaces of the frame it stands in; nothing here rolls the bot's stream. The Godot game runs the search in its extension where that is loaded, square for square (#410); this is its GDScript, the only path here.
+/// Finds and keeps a bot's way round by the floor, looking once a think. Beyond Narrow a search
+/// settles at most Most squares and walks to the one nearest the end, kept to the bot's zone,
+/// then looks again; a bot making no headway asks for a way round anyway (RoundAbout).
 pub struct BotFloorWay {
     walk_graph: Shared<WalkGraph>,
     surfaces: Shared<Surfaces>,
@@ -49,7 +28,9 @@ pub struct BotFloorWay {
     /// Ticks to its next look, and where it walks till then: Vec3.Inf for the point its route gives.
     wait: i32,
     aim: Vec3,
-    /// The way round it found last, its points from where it stood to the portal or the target, the leg it is for — null for its target in its own zone — and how many more it may look for along that leg; empty for none. Where that way was looked for to, and whether it stops short of there: as far toward it as the search got (Find).
+    /// The way round found last, from where it stood to the portal or target, its leg (None for the
+    /// target in its own zone) and how many more looks that leg allows; where it was looked for to,
+    /// and whether it stops short of there (Find).
     way: Vec<Vec3>,
     way_leg: Option<walk_graph::Portal>,
     finds: i32,
@@ -61,7 +42,9 @@ pub struct BotFloorWay {
     beyond: bool,
     /// How many squares its last search settled.
     settled: i32,
-    /// What a search keeps per square (Find), kept from search to search and grown to the most squares one has needed, so a search makes none of it: a square holds what this search put there only while its mark is the search's own (Fresh), and is read as unasked, unreached and unsettled till then. The squares still open, likewise.
+    /// Per-square search state, kept and grown from search to search so a search allocates none: a
+    /// square holds this search's data only while its mark is the search's own (Fresh), else reads
+    /// as unasked. Likewise the open squares.
     marks: Vec<i32>,
     stands: Vec<u8>,
     cost: Vec<f64>,
@@ -173,7 +156,9 @@ impl BotFloorWay {
         self.wait <= 0
     }
 
-    /// Where a body at a point on a surface walks to go on along a leg toward to — the walk graph's point for it (WalkGraph.Toward) — or, with no leg, to to in its own zone, where its target stands: to itself while a walk straight at it holds, or the bot is off its feet; else the furthest point along the way round to the leg's entry, or to to, that it could walk straight to — to once that is the way's end, or with no way round found. Between its looks, the same. On the leg's own stair, as it reckons, to: the way round ends at the stair's near end, and it is through it (#550). A railing beside the stair holds its reckoned body off the stair as it holds its body (BotReckoning.BySteps, #557).
+    /// Where a body at a point on a surface walks to go on along a leg toward `to` (or to `to` in
+    /// its own zone, with no leg): `to` while a walk straight holds or it is off its feet, else the
+    /// furthest point of the way round it could walk straight to; on the leg's own stair, `to`.
     pub fn toward(
         &mut self,
         from: Vec3,
@@ -253,7 +238,9 @@ impl BotFloorWay {
         }
     }
 
-    /// One look (Toward): Vec3.Inf to walk at to, else the point of the way round to walk to. At the end of a way that stops short of where it was looked for to, it looks again from there, as often as along a fresh leg: it has come on. A walk straight that holds is taken — but to an end further off than Narrow where it leaves the bot's zone for another than its leg leads into (Leaves), or the bot has asked (RoundAbout). None found, it looks for none again along the leg — unless it looked from where no body could stand, where its reckoning, carried on by a walk that a blocker stopped, puts it: none from there says nothing of the leg, and it looks again next think; or from further than Narrow off its end, where it looks again once within Narrow (#567).
+    /// One look (Toward): Vec3.Inf to walk at `to`, else the point to walk to. A walk straight is
+    /// taken unless it Leaves (beyond Narrow) or RoundAbout asks; a way short of `to` is looked for
+    /// again at its end; none found ends the leg's looks, unless off the floor or beyond Narrow.
     fn look_for(
         &mut self,
         deck: &Surfaces,
@@ -391,7 +378,9 @@ impl BotFloorWay {
         way
     }
 
-    /// Whether a walk straight from a point on a surface at heads, as far as Look and its feet carried as Strays carries them, steps out of the zone it starts in into another than the leg leads into: on from there its route is another, and back the way it came where that zone's way on is through the one it left.
+    /// Whether a walk straight from a point on a surface at heads, up to Look (feet carried as
+    /// Strays carries them), steps out of its zone into another than the leg leads into: from
+    /// there its route is another.
     fn leaves(
         &self,
         deck: &Surfaces,
@@ -460,7 +449,9 @@ impl BotFloorWay {
         kept
     }
 
-    /// Where a body at a point walking at to, the point the walk graph gives it for a leg (WalkGraph.Toward), heads: in front of the leg's way through, that point stays a body's width on along the body's own line, which it walks on to where that line crosses the way through (WalkGraph.Line); else to itself, and to once it lies further.
+    /// Where a body at a point walking at `to`, the walk graph's point for a leg, heads: in front
+    /// of the leg's way through, along its own line to where that crosses it (WalkGraph.Line); else
+    /// `to` itself, and `to` once it lies further.
     fn heads(&self, from: Vec3, leg: Option<&walk_graph::Portal>, to: Vec3) -> Vec3 {
         let Some(leg) = leg else {
             return to;
@@ -585,8 +576,9 @@ impl BotFloorWay {
         )
     }
 
-    /// The shortest way round by the floor from a point to an end — a leg's entry, or the bot's target — over the squares of a grid round the two, Margin past their box, that a body could stand on with its feet at the point's height (Stands, keep), eight ways — never across a corner — as points from the middle of its first square on to the end; empty when the search settles Most squares, or all it can reach, before it comes within a square and a half of the end — and with no shortBy, at once when no square that near stands (Ends): the search could only settle all it can reach. Fine, over squares Finer of Cell across, as many more of them as cover as much floor. With shortBy over 0, a search that ends so gives the way to the square it settled nearest the end — the first such — when that is at least shortBy metres nearer it than the point: that way ends at the square's middle, not at the end. Of two ways as long the one whose cost comes out a hair less is taken, and where the way then turns says what a bot walks at: the grid, the squares' middles and every distance summed are worked as Godot's 32-bit vectors work them (Held, Apart, Diagonal), or the ways are as long and not the same squares (BotFloorWayGoldenTests).
-    /// C# defaults: fine = false, shortBy = 0.0.
+    /// The shortest way by the floor from a point to an end over the squares (Cell, or Finer when
+    /// fine) a body stands on, eight ways; empty if it settles Most first or can't end (Ends), but
+    /// with short_by, to the settled square nearest the end. In Godot's 32-bit floats (Apart).
     pub fn find(
         &mut self,
         from: Vec3,
@@ -744,7 +736,8 @@ impl BotFloorWay {
         way
     }
 
-    /// Whether a search from a first square could ever end (Find): the first square is within a square and a half of the goal, or another there that a body could stand on. A search settles the first square and only squares a body stands on, and ends at the first it settles within that reach: with none, it ends only once it has settled every square it can reach. Those within it are a square or two either side of the goal's, asked as the search asks them (Square).
+    /// Whether a search from a first square could ever end (Find): it or another square a body
+    /// stands on lies within a square and a half of the goal; with none, it settles all it reaches.
     fn ends(
         &mut self,
         deck: &Surfaces,

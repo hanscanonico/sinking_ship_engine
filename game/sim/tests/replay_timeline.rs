@@ -1,7 +1,6 @@
-//! The C# `ReplayTimelineTests` (ported from the Godot tests/unit/core/test_replay_timeline.gd):
-//! a replay timeline sought to a tick stands exactly where stepping straight to it stands (D5),
-//! steps on from there with the match's own events, and clamps to the replay (R2, #210). The
-//! keyframe interval is the replay data's, not a constant. The matches are the bots'.
+//! ReplayTimelineTests (Godot tests/unit/core/test_replay_timeline.gd): sought to a tick, a
+//! replay stands exactly where stepping to it stands, steps on with the match's events and
+//! clamps to the replay; its keyframe interval is the data's. Played by bots.
 
 mod common;
 

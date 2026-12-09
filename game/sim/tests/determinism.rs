@@ -1,7 +1,5 @@
-//! DeterminismTests, from the Godot tests/unit/core/test_determinism.gd: same seed + same input
-//! log ⇒ same digest (D4), and FromSnapshot(Snapshot()) continues exactly (D5). The golden
-//! transcript itself is `whole_matches.rs`' golden_for_every_platform. Beside them InputFrameTests'
-//! ButtonsAreHeldState, the one of that class that plays a match.
+//! Same seed and same input log give the same digest, and a sim rebuilt from a snapshot continues
+//! exactly. The golden transcript is `whole_matches.rs`' golden_for_every_platform.
 
 mod common;
 
@@ -231,10 +229,9 @@ fn snapshot_continuation_is_exact() {
     all_covered(&covered, "the match resumes from a");
 }
 
-/// The golden match may hold no brace or charge on a platform, so a scripted duel carries them:
-/// seat 1 braces, seat 0 charges and breaks the brace, and both spend and wait for stamina, while
-/// seat 2, low to start with, braces until it is exhausted — a sim rebuilt from any of it must
-/// continue.
+/// The golden match may hold no brace or charge, so a scripted duel carries them: braces, a charge
+/// breaking one, stamina spent and waited for, a seat braced until exhausted. A sim rebuilt from
+/// any of it must continue.
 #[test]
 fn continuation_through_brace_charge_and_stamina() {
     let rules = deck::rules();
@@ -305,11 +302,9 @@ fn continuation_through_brace_charge_and_stamina() {
     all_covered(&covered, "the duel resumes from a");
 }
 
-/// The golden match may climb nowhere on a platform, so a scripted scene carries the sea: beside a
-/// deck 0.4 m out of it, seat 0 swims, climbs, is shoved back in by seat 1 — both frozen in the
-/// hit-stop — and climbs out again to dry off, while seat 2 drops in from 2 m, dunks and floats
-/// up, the ship lurches, and a roof over the deck collapses under seat 3 — a sim rebuilt from any
-/// of it must continue.
+/// A scripted scene carries the sea, which the golden match may never reach: swimming, climbing
+/// out, a shove back in during hit-stop, a drop and dunk, a lurch and a roof collapsing under a
+/// seat. A sim rebuilt from any of it must continue.
 #[test]
 fn continuation_through_swimming_and_climbing() {
     let mut layout = sims::low_deck(0.4);
@@ -404,11 +399,9 @@ fn lost_within(kept: &[Arc<Snapshot>], start: usize) -> bool {
     })
 }
 
-/// The golden match may take no bonus, or spend no Double life, on a platform, so a scripted scene
-/// carries them (#310, #311): bonuses come to two holds under the flat deck on a jittered plan,
-/// seat 0 beside the first hold's spot takes each that comes there, the sea floods both 3 s in and
-/// takes any lying in the second, and seat 1, swimming on the last of its cold with a Double life,
-/// spends it — a sim rebuilt from any of it must continue.
+/// A scripted scene carries bonuses: taken from a jittered plan, lost to the flooding sea, and a
+/// Double life spent by a swimmer on the last of its cold. A sim rebuilt from any of it must
+/// continue.
 #[test]
 fn continuation_with_bonuses_in_play() {
     let mut made = sims::config(
@@ -469,10 +462,8 @@ fn continuation_with_bonuses_in_play() {
     all_covered(&covered, "the scene resumes from a bonus");
 }
 
-/// What a seat's bonus gives it is worked out from the snapshot, never kept beside it (SeatRules,
-/// #316): on a deck out of the sea a hair under Strong arms' reach, seat 0 with High jump jumps
-/// twice, seat 2 shoves seat 1, which has Steady, and seat 3, swimming with Strong arms, climbs out
-/// onto the deck — a sim rebuilt from any tick of it continues exactly.
+/// What a seat's bonus gives it is worked out from the snapshot, never kept beside it (SeatRules):
+/// High jump, Steady and Strong arms each used, and a sim rebuilt from any tick continues exactly.
 #[test]
 fn continuation_with_each_kinds_edge_in_play() {
     let low = sims::low_deck(matches::strong_arms().climb_reach - 0.05);
@@ -548,12 +539,9 @@ fn continuation_with_each_kinds_edge_in_play() {
     }
 }
 
-/// Sure footing's slopes are worked out from the snapshot too (SeatRules, #317), and need a tilted
-/// deck to show, so a scene of their own carries them: the flat deck lifted clear of the sea lists,
-/// over two seconds, from just under the kind's grip angle to a little under its stand limit — 20°
-/// to 40° as shipped — while seat 0, with Sure footing, and seat 1, without, stand idle, then walk
-/// up the slope: seat 0 holding where seat 1 slides at first, and walking on past the brawl rules'
-/// stand limit where seat 1 slides back. A sim rebuilt from any tick of it continues exactly.
+/// Sure footing's slopes come from the snapshot too: the flat deck lists from under its grip angle
+/// to under its stand limit while a seat with it and one without stand, then walk up the slope. A
+/// sim rebuilt from any tick of it continues exactly.
 #[test]
 fn continuation_with_sure_footing_in_play() {
     let sure_footing = matches::sure_footing();
@@ -606,10 +594,8 @@ fn continuation_with_sure_footing_in_play() {
     }
 }
 
-/// A client resets one sim to snapshot after snapshot (MatchSim.Restore). Restored to a snapshot
-/// after running well past it — the bridge down, railings broken that the snapshot has whole — a
-/// sim goes on exactly as the match went on from there: the steamer, eight bots, the bridge going
-/// early and two railings broken by hand.
+/// A sim restored to a snapshot after running well past it (MatchSim.Restore), the bridge down
+/// and railings broken that the snapshot has whole, goes on exactly as the match did from there.
 #[test]
 fn restore_on_a_used_sim_continues_exactly() {
     let sinking = sinking::with_events(

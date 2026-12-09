@@ -48,6 +48,16 @@ pub(crate) fn vec3(record: &Snapshot, key: &str) -> Vec3 {
     }
 }
 
+/// The surface a seat's record stands on, where it stands on the piece of her a bot's floors are
+/// of; `Surfaces::NONE` on another piece, whose surfaces are numbered in that piece's frame.
+pub(crate) fn surface_on(record: &Snapshot, piece: i32) -> i32 {
+    if int(record, "piece") == piece {
+        int(record, "surface")
+    } else {
+        crate::surfaces::Surfaces::NONE
+    }
+}
+
 /// `(List<int>)record[key]`.
 pub(crate) fn ints<'a>(record: &'a Snapshot, key: &str) -> &'a Arc<Vec<i32>> {
     match value(record, key) {

@@ -40,7 +40,7 @@ pub struct MatchView {
     pub replay_at: Option<(i32, i32, bool)>,
     /// Times the sim's own pace the match is stepped at (`--speed`).
     pub speed: f64,
-    /// The eyes' share of a hit or of her sinking (D14), and the tick it last followed.
+    /// The eyes' share of a hit or of her sinking, and the tick it last followed.
     kick: ViewKick,
     kicked: i32,
 }

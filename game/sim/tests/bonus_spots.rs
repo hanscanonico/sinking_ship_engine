@@ -1,10 +1,5 @@
-//! BonusSpotsTests, from the Godot tests/unit/core/test_bonus_spots.gd: every test of it. Bonus
-//! spots (#307): where a bonus can come aboard — a point on a floor in a room below her main deck,
-//! naming its room, put there by her layout; the bonus plan brings bonuses to them
-//! (test_bonus_plan.gd).
-//!
-//! The C# test also listed a null spot, "ship: a bonus spot is missing": a `Vec<ShipBonusSpot>`
-//! cannot hold one, so that line has no case here.
+//! Bonus spots: where a bonus can come aboard, a point on a floor in a room below her main deck,
+//! named by her layout (Godot's test_bonus_spots.gd).
 
 mod common;
 

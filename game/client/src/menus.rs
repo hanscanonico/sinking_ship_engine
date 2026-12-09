@@ -1,16 +1,6 @@
-//! The menus drawn from the shell's models (the Unity game's `MainMenu.uxml`,
-//! `SettingsMenu.uxml`, `PauseMenu.uxml`, `CreditsMenu.uxml` and `Menu.uss`): the main
-//! menu's plate and wordmark, the settings' pages, the pause, the credits, the replays'
-//! list and a replay's plate (`ReplaysMenu`, `ReplayPlate`). Each returns the presses and
-//! changes made this frame as the shell's inputs ([`MenuInput`], [`SettingsInput`],
-//! [`PauseChoice`], [`ReplaysChoice`], [`ReplayPress`]); the caller hands them to the model,
-//! which says what the game does. Nothing here keeps state but the credits' and the
-//! replays' scrolls the caller holds.
-//!
-//! The dropdowns are drawn as selectors: the value between a back and a forward chevron. A
-//! click on the left chevron steps back, anywhere else forward; with the focus on it, left
-//! and right step it, Enter steps forward. The main menu's ship and bots are shown whole
-//! instead, a tile an entry ([`tiles`]): a click picks one outright.
+//! The menus drawn from the shell's models. Each returns the presses and changes made this frame
+//! as the shell's inputs ([`MenuInput`], [`SettingsInput`], ...); the model says what the game
+//! does. Dropdowns are selectors: a click on the left chevron steps back, anywhere else forward.
 
 use shell::credits::Kind;
 use shell::main_menu::{MainMenu, MenuInput, Pick};
@@ -787,10 +777,9 @@ fn control_row(
     }
 }
 
-/// The settings over a scrim (`SettingsMenu.uxml`): the tabs, the page up's controls, the
-/// language under every page, "Reset to defaults" and Back. `controls` is
-/// [`SettingsMenu::controls`] for this frame. Returns the change made, for
-/// [`SettingsMenu::input`]; Back (Escape, a pad's B) is [`SettingsInput::Back`].
+/// The settings over a scrim: the tabs, the page's controls ([`SettingsMenu::controls`] for this
+/// frame), the language, "Reset to defaults" and Back. Returns the change made, for
+/// [`SettingsMenu::input`].
 pub fn draw_settings(
     ui: &mut Ui,
     look: &UiLook,
@@ -1057,11 +1046,9 @@ pub fn replays_focus(rows: usize) -> Id {
     }
 }
 
-/// The replays kept, in the menu plate's place (the Unity game's ReplaysMenu): newest first,
-/// each its ship, seats, length and who won over when it was played and its seed (and why it
-/// cannot be played), with Watch (greyed where it cannot) and Delete; and Back. The rows
-/// scroll by `scroll` (logical pixels, kept by the caller) with the wheel, and follow the
-/// focus as the arrows move it. Returns the choice made (Escape, a pad's B, is Back).
+/// The replays kept, newest first, each with Watch (greyed where it cannot be played) and
+/// Delete; and Back. The rows scroll by `scroll` (logical pixels, kept by the caller) and follow
+/// the focus. Returns the choice made (Escape, a pad's B, is Back).
 pub fn draw_replays(
     ui: &mut Ui,
     look: &UiLook,

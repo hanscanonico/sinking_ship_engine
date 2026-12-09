@@ -1,7 +1,6 @@
-//! TitanicOlympicTests and TitanicBritannicTests, with C#'s TitanicSisters: the Titanic's
-//! sisters baked (SH34) — the test-only hulls tools/gen_titanic.py writes, struck by fixture
-//! hits, as the fleet has them among its test-only ships. Where the physics is known to part
-//! from the history, C# prints "pending" and passes; so do these.
+//! The Titanic's sisters baked (TitanicOlympicTests, TitanicBritannicTests): the test-only hulls
+//! tools/gen_titanic.py writes, struck by fixture hits. Where the physics parts from the history
+//! they print "pending" and pass, as C#'s do.
 
 use std::sync::Arc;
 

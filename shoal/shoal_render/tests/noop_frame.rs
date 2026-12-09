@@ -185,6 +185,34 @@ fn a_scene_drawn_smaller_is_shown_at_the_windows_size() {
     r.capture(&items, &cam, &light);
 }
 
+/// A scene drawn at a share of an odd window's size makes nothing again frame to frame: its
+/// targets and the frame's group are made once for a size and a scale, whatever the rounding.
+#[test]
+fn a_scaled_scene_is_not_made_again_every_frame() {
+    let mut r = Renderer::new(noop_context(), 1601, 899, frame_pool());
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let paint = r.add_material(&MaterialDesc::default());
+    let items = [DrawItem::new(
+        ball,
+        paint,
+        Mat4::from_translation(Vec3::new(0.0, 1.0, -6.0)),
+    )];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    for (size, scale) in [((1601, 899), 0.75), ((1601, 899), 0.6), ((1366, 767), 0.9)] {
+        r.resize(size.0, size.1);
+        r.set_render_scale(scale);
+        r.bench_frame(&items, &cam, &light);
+        let made = r.remade();
+        for _ in 0..8 {
+            r.set_render_scale(scale);
+            r.resize(size.0, size.1);
+            r.bench_frame(&items, &cam, &light);
+        }
+        assert_eq!(r.remade(), made, "{size:?} at {scale}");
+    }
+}
+
 /// The Low preset's switches (ADR 0063): the fog without its volume, water without the screen's
 /// reflections, bloom at 0 without its passes; a frame of each is recorded against its layouts,
 /// and turned on again the next frame is as before.

@@ -1,8 +1,6 @@
-//! What the water does to a swimmer's eyes, as pictures (the Unity game's SwimVeil): frost
-//! grown in from the screen's edges as the cold meter empties, thickest where two edges
-//! meet and broken into crystals at its front; and the dark closing in as the breath runs
-//! out. Each is made once for each of [`match_hud::VEIL_LEVELS`] steps, at [`WIDE`]×[`HIGH`],
-//! and laid over the whole screen under the HUD.
+//! What the water does to a swimmer's eyes (the Unity game's SwimVeil): frost from the screen's
+//! edges as the cold meter empties, and the dark closing in as the breath runs out. Each made
+//! once for each of [`match_hud::VEIL_LEVELS`] steps and laid over the screen under the HUD.
 
 use shell::match_hud;
 use shoal_ui::ImageId;

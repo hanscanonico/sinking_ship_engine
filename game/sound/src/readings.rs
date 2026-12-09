@@ -1,13 +1,6 @@
-//! What the Unity game's MatchAudio reads off the match each frame, as pure functions of a
-//! snapshot, her layout and her poses (D5: nothing here reaches the sim): which piece of her
-//! the ears are on, whether they stand in a room or under the water, how fast she settles and
-//! how the water stands in the listener's own cell (`ReadSinking`, `AmbienceMix.CellRise`),
-//! the bonuses aboard that hum, and the one the finder seeks (`BonusSeeker.Sought`). And
-//! CuePlanner's cues (`drawing::sound_cue`) as this crate's [`Cue`]s.
-//!
-//! Points are `sim` vectors in her space or the world's (the client's world is the sim's:
-//! y up, the sea at 0), but for [`cue_of`], which takes the cue's world point as the client
-//! has placed it by its piece's pose.
+//! What the sound reads off the match each frame, as pure functions of a snapshot, her layout
+//! and her poses (nothing here reaches the sim). Points are `sim` vectors in her space or the
+//! world's (y up, the sea at 0); [`cue_of`] takes the cue's world point as the client placed it.
 
 use std::sync::Arc;
 

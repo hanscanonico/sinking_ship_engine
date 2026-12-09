@@ -1,7 +1,6 @@
-//! BotProfileTests' cases that need the profile's own helpers (its loads are in
-//! `data_loaders.rs`): every tier validates, every knob that makes a bot better moves the same
-//! way, a knob out of range is named, the spar margin fades, a big ship thinks less often.
-//! The bonus range on a real hull's length waits for P1's `ShipStructure::length`.
+//! BotProfile's own checks (its loads are in `data_loaders.rs`): every tier validates, the knobs
+//! that make a bot better move the same way, one out of range is named, the spar margin fades,
+//! and a big ship thinks less often.
 
 mod common;
 

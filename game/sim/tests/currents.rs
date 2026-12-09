@@ -1,9 +1,6 @@
-//! C#'s CurrentsTests, test for test (from the Godot tests/unit/core/test_currents.gd). Moving
-//! water moves things (#616, Currents): the flow through an opening draws the water on its
-//! upstream side in toward it and throws a jet out of it downstream; the sea draws toward a hull
-//! opening taking water. A swimmer swims relative to the water, a wader is pushed by it and
-//! swept off its feet once depth times speed reaches topple_hv, and a prop afloat drifts with
-//! it.
+//! Moving water moves things (Currents): the flow through an opening draws water in upstream and
+//! throws a jet downstream; a swimmer swims relative to the water, a wader is pushed and swept off
+//! its feet once depth times speed reaches topple_hv, and a prop afloat drifts.
 
 mod common;
 
@@ -119,10 +116,9 @@ fn opening(
     }
 }
 
-/// The flat deck's structure: its after and fore halves over the deck, joined by a doorway at
-/// x = 0, and a hold under its after half with a gash to the sea in its port side and, in its
-/// starboard side, a door its data names to the sky, as a deckhouse's is — under the sea here,
-/// as her decks' are in the plunge.
+/// The flat deck's structure: two halves joined by a doorway at x = 0, a hold under the after half
+/// with a gash to the sea to port and, to starboard, a door its data names to the sky, under the
+/// sea here as her decks' are in the plunge.
 fn structure() -> ShipStructure {
     let mut made = ShipStructure::default();
     made.cells = vec![

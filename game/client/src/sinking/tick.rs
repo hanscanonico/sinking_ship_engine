@@ -1,8 +1,6 @@
-//! The match thread's half of her sinking (ADR 0007, as `audio::Hearing`): her plan read off her
-//! schedule at the first step, and each step's cues (`SinkingFx`, her machinery's among them)
-//! each put on the piece of her it plays on (`fx_pieces::of`), with how her furnaces burn —
-//! everything that asks her `SinkSchedule`, which answers one thread at a time. Published under
-//! a mutex held only to append and swap.
+//! The match thread's half of her sinking (ADR 0007): her plan read off her schedule at the
+//! first step, and each step's cues put on the piece they play on, all that asks her
+//! `SinkSchedule` (one thread at a time). Published under a mutex held only to append and swap.
 
 use super::plan::{Bergs, SinkingPlan};
 use super::{Played, Shared, Step};

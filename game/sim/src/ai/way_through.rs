@@ -1,32 +1,6 @@
-//! Where the walk graph's portals stand, so that a route goes where a body could get through
-//! (§7, #501). Along a flight, no other flight over it takes a body off it, no solid stands in
-//! its run, and it has the headroom to crawl at least. Through a doorway one way, somewhere
-//! across its width a body BotFloorWay.Snug of its radius round stands on its floor a body's
-//! depth inside, clear of everything the sim holds a body back by, and walks straight out as
-//! deep past its line with nothing pushing it back the way it came. It stands on the side it
-//! comes from, not first past the line: a stair run on under a doorway, down in its well under
-//! the floor, is no way out of the room whose floor its railings fence off (#551). WalkDoors
-//! asks too that it stands in the zone the way leads out of, and comes to stand in the one it
-//! leads into: on a stair a body is in the zone of the end it is nearer, so a stair run on
-//! through a doorway is no way into the room past it either (#575). Standing on the line it
-//! stands a hair on the room's side: a stair's head or another room's floor that begins there
-//! is not the room's (#561). The sim holds a body on a stair by the railings along its sides by
-//! its head (#552), and so is it held here. Where neither is true, a route through walks a bot
-//! into it for good: there is no way round to find, so the graph leaves it out. Two flights
-//! stacked in one well, the lower one under the upper's wedge: a body walking down the upper
-//! one walks on along the lower one's head. A flight under a deck too low to crawl under, or
-//! with a solid standing in its run (the layout lint holds every ship to none of either,
-//! EveryFlightIsWalkedEndToEnd, #541). A railing holds a body on the side it came from,
-//! whatever floor it stepped from (#592), so a doorway across a railed hole's edge lets no body
-//! across it either way. A stair's high end in a doorway, machinery or furniture against it, a
-//! railing in a doorway between two rooms. The layout lint holds every ship's rooms to a way
-//! out and back in that a body takes (#514), so none is sealed off the graph by what it leaves
-//! out (NoSealedRoom). Asked of Surfaces once, as the graph is built, before any crate or
-//! broken railing is honoured.
-//!
-//! Ported from the C# `Ai/WayThrough.cs`. `Begins` is a borrowed closure, and the doorway
-//! questions take the graph's `Shared<Surfaces>` and borrow it a question at a time, since a
-//! `Begins` asks the walk graph, which asks the same Surfaces.
+//! Where the walk graph's portals stand, so a route goes only where a body could get through: a
+//! route through anywhere else walks a bot into it for good, so the graph leaves it out. Asked of
+//! Surfaces once, as the graph is built, before any crate or broken railing is honoured.
 
 use crate::ai::bot_floor_way::BotFloorWay;
 use crate::brawl_rules::BrawlRules;
@@ -41,7 +15,9 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where the walk graph's portals stand, so that a route goes where a body could get through (§7, #501). Along a flight, no other flight over it takes a body off it, no solid stands in its run, and it has the headroom to crawl at least. Through a doorway one way, somewhere across its width a body BotFloorWay.Snug of its radius round stands on its floor a body's depth inside, clear of everything the sim holds a body back by, and walks straight out as deep past its line with nothing pushing it back the way it came. It stands on the side it comes from, not first past the line: a stair run on under a doorway, down in its well under the floor, is no way out of the room whose floor its railings fence off (#551). WalkDoors asks too that it stands in the zone the way leads out of, and comes to stand in the one it leads into: on a stair a body is in the zone of the end it is nearer, so a stair run on through a doorway is no way into the room past it either (#575). Standing on the line it stands a hair on the room's side: a stair's head or another room's floor that begins there is not the room's (#561). The sim holds a body on a stair by the railings along its sides by its head (#552), and so is it held here. Where neither is true, a route through walks a bot into it for good: there is no way round to find, so the graph leaves it out. Two flights stacked in one well, the lower one under the upper's wedge: a body walking down the upper one walks on along the lower one's head. A flight under a deck too low to crawl under, or with a solid standing in its run (the layout lint holds every ship to none of either, EveryFlightIsWalkedEndToEnd, #541). A railing holds a body on the side it came from, whatever floor it stepped from (#592), so a doorway across a railed hole's edge lets no body across it either way. A stair's high end in a doorway, machinery or furniture against it, a railing in a doorway between two rooms. The layout lint holds every ship's rooms to a way out and back in that a body takes (#514), so none is sealed off the graph by what it leaves out (NoSealedRoom). Asked of Surfaces once, as the graph is built, before any crate or broken railing is honoured.
+/// A doorway is crossed where a snug body stands on its floor a body's depth inside, on the side
+/// it comes from, and walks straight out as deep past the line; a flight where nothing takes a
+/// body off it, no solid stands in its run, and it has the headroom to crawl.
 pub struct WayThrough;
 
 impl WayThrough {
@@ -74,7 +50,8 @@ impl WayThrough {
             && Self::solid_in(surfaces, rules, layout, index) == Vec3::INF
     }
 
-    /// The first point along a layout's ramp's middle, every Stride, where a body's feet would stand inside something that holds it back (Surfaces.ObstacleContacts, as BotFooting.Walled asks it): a solid standing in the flight's run, its top more than a step over the flight there — a body walking down it walks into its face, and up it into its other one; Vec3.Inf where nothing does.
+    /// The first point along a ramp's middle, every Stride, where a body's feet would stand inside
+    /// something that holds it back (Surfaces.ObstacleContacts); Vec3.Inf where nothing does.
     pub fn solid_in(
         surfaces: &Surfaces,
         rules: &Arc<BrawlRules>,
@@ -164,10 +141,9 @@ impl WayThrough {
         points
     }
 
-    /// Where the walk graph's portals through a door, out of its room's floor at a height and back in, stand: as offsets from its middle toward its To end (Doorway), tried every Stride across it, then, where no body got through, every Fine; only offsets from low to high — the lane of a wide doorway that gives onto the floor past it, not onto a stair beside it (WalkDoors); NaN for a way no body goes, which the graph leaves out. Only the way out where ways is 1. Each way begins only where begins lets it (Crosses).
-    /// C# defaults: low = double.NegativeInfinity, high = double.PositiveInfinity, ways = 2, begins = null.
-    ///
-    /// Surfaces is borrowed for each question alone: begins may ask it too (WalkDoors asks the graph).
+    /// Offsets from a door's middle toward its To end where the portals out of its room's floor
+    /// and back in stand, low to high, tried every Stride then Fine; NaN for a way no body goes,
+    /// only the way out where ways is 1. Surfaces is borrowed per question: begins asks it too.
     pub fn crossings(
         surfaces: &Shared<Surfaces>,
         rules: &Arc<BrawlRules>,
@@ -215,8 +191,9 @@ impl WayThrough {
         offs
     }
 
-    /// Where along a door a body could go out through it from its room's floor at a height the way outward (its outward, or back in): how far from its middle toward its To end, tried at the middle, then every stride out from it either way, as far as a body's radius in from each jamb (Crosses), and only from low to high, held back by railings too unless rails is false, and beginning only where begins lets it (Crosses); NaN where nowhere. A stride finer than Stride skips the points Stride apart, which Crossings has tried already.
-    /// C# defaults: rails = true, stride = Stride, low = double.NegativeInfinity, high = double.PositiveInfinity, begins = null.
+    /// The offset from a door's middle toward its To end where a body could go out the way outward
+    /// from its room's floor: at the middle, then every stride either way within the jambs, low to
+    /// high (Crosses); NaN where nowhere. A stride finer than Stride skips what Stride has tried.
     pub fn doorway(
         surfaces: &Shared<Surfaces>,
         rules: &Arc<BrawlRules>,
@@ -266,7 +243,9 @@ impl WayThrough {
         Vec3::new(at.x, floor_height, at.y)
     }
 
-    /// Whether a body BotFloorWay.Snug of its radius round, standing on the floor at a point of a doorway's line a body's depth back from it, clear of everything that holds it back, walks straight out the way outward as deep past the line with nothing pushing it back: every Stride, its feet on what is under them a step up or down, the railings holding it as they hold a body walking there from the point before (#592); standing first where begins lets it, ending where it would begin the way back.
+    /// Whether a snug body on the floor a body's depth back from a doorway's line walks straight
+    /// out as deep past it, every Stride, feet a step up or down, held by railings as from the
+    /// point before; it starts where begins lets it and ends where the way back would begin.
     fn crosses(
         surfaces: &Shared<Surfaces>,
         rules: &Arc<BrawlRules>,

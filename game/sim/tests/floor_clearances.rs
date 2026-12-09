@@ -1,8 +1,5 @@
-//! The C# `FloorClearancesTests`, ported from the Godot tests/unit/core/test_floor_clearances.gd,
-//! test for test. FloorClearances finds each platform's clearance from the rest of its cell —
-//! the nearest height of the other surfaces there, a ramp anywhere between its ends — as trying
-//! every other surface of the cell finds it, to the last bit: on cells crowded with platforms
-//! and blockers at shared heights, ramps between them, as a ship on her side has.
+//! FloorClearances finds each platform's clearance from the rest of its cell to the last bit, as
+//! trying every other surface would, on cells crowded with platforms, blockers and ramps.
 
 use sim::sim_rng::SimRng;
 use sim::{FloorClearances, Rect2, SimMath, SpatialIndex, Vec2};

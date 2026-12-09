@@ -1,9 +1,6 @@
-//! Every number written in `data/`, read as the sim's JSON reader reads one (Rust's
-//! correctly rounded `parse::<f64>`, as .NET's `double.Parse` since Core 3.0), is the same
-//! double the C# sim reads (DataNumbersTests.cs): a file a line — its path, how many numbers
-//! it writes and a SHA-256 of their bits in the order written — held to
-//! `tests/golden/data_numbers.txt`. And every file of the data is JSON the reader takes,
-//! each number of it the double that table hashed.
+//! Every number in `data/`, read as the sim's JSON reader reads it, is the double the C# sim
+//! reads: per file its path, count and a SHA-256 of their bits, held to
+//! `tests/golden/data_numbers.txt`.
 
 mod common;
 

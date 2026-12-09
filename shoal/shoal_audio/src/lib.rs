@@ -1,6 +1,5 @@
 //! Shoal's audio: sounds decoded once at load, a mixer on the audio callback that never
-//! allocates or locks, buses, 3D voices, and output through cpal (WASAPI on Windows) or a
-//! silent backend.
+//! allocates or locks, buses, 3D voices, a master limiter, and output through cpal or silence.
 //!
 //! ```
 //! use shoal_audio::{AudioEngine, Bus, Clip, EngineConfig, Listener, Spatial, VoiceParams};
@@ -15,14 +14,6 @@
 //! audio.set_position(voice, Vec3::new(-3.0, 0.0, 0.0));
 //! audio.update(); // once a frame: takes back the clips of voices that ended
 //! ```
-//!
-//! - [`Clip`]: WAV (`hound`) or Ogg Vorbis (`lewton`) decoded to f32 and resampled (cubic)
-//!   to the mixer's rate when loaded.
-//! - [`mixer()`] makes a [`Controller`] / [`Mixer`] pair; [`Mixer::render`] pulls samples
-//!   directly, which is how the mixer is tested.
-//! - The mix leaves through a master [`Limiter`]: no sum of voices clips.
-//! - [`AudioEngine`] runs the mixer on a device or the silent backend and derefs to its
-//!   [`Controller`].
 
 #![warn(missing_docs)]
 

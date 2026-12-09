@@ -1,7 +1,6 @@
-//! C#'s LifebuoysTests, test for test (from the Godot tests/unit/core/test_lifebuoys.gd).
-//! Lifebuoys (#273): hung on her side railings at the start, taken by a Grab press, carried at a
-//! cost, knocked loose only by a charged shove, and in the sea a slower cold drain — never none.
-//! Nothing brings one back once it is lost.
+//! LifebuoysTests (Godot tests/unit/core/test_lifebuoys.gd): hung on her side railings, taken by
+//! Grab, carried at a cost, knocked loose only by a charged shove; in the sea a slower cold drain,
+//! never none. One lost never comes back.
 
 mod common;
 

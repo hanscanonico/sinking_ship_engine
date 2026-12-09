@@ -1,14 +1,6 @@
-//! A bot and her props (#273) as its delayed view shows them (D10) — every prop seen, walls or
-//! not, as the cargo is: what it holds; the lifebuoy it goes for, once buoy_from of her decks
-//! are under water and its hands are empty — the nearest it can walk to within buoy_range_m,
-//! hung on its span, lying loose or afloat at hand — and the Grab press that takes it once a
-//! press would (GrabReach), never a second before its view shows the first; whether, of a
-//! profile that steals, it would charge a seat for the ring in its hands, once it would go for
-//! one itself; and the rules as they stand for it with what it holds and its bonus (SeatRules)
-//! — whether it may brace, how fast its cold drains in the sea, how high it climbs out of it,
-//! the slope it holds on. Nothing here rolls the bot's stream.
-//!
-//! Ported from the C# `Ai/BotProps.cs`.
+//! A bot and her props as its delayed view shows them: what it holds, the lifebuoy it goes for and
+//! the Grab press that takes it, whether it would steal one, and its rules with what it holds
+//! (SeatRules). Nothing here rolls the bot's stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -31,7 +23,8 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bot and her props (#273) as its delayed view shows them (D10) — every prop seen, walls or not, as the cargo is: what it holds; the lifebuoy it goes for, once buoy_from of her decks are under water and its hands are empty — the nearest it can walk to within buoy_range_m, hung on its span, lying loose or afloat at hand — and the Grab press that takes it once a press would (GrabReach), never a second before its view shows the first; whether, of a profile that steals, it would charge a seat for the ring in its hands, once it would go for one itself; and the rules as they stand for it with what it holds and its bonus (SeatRules) — whether it may brace, how fast its cold drains in the sea, how high it climbs out of it, the slope it holds on. Nothing here rolls the bot's stream.
+/// A bot and her props. It presses Grab only once a press would take the ring, and never again
+/// before its view shows the first.
 #[derive(Clone, Debug)]
 pub struct BotProps {
     seat: i32,
@@ -98,7 +91,9 @@ impl BotProps {
         prop != -1 && self.kind_of(prop).loose_on_charge
     }
 
-    /// Picks the lifebuoy to go for at a think, from a seat in a snapshot with under of her decks under water under a pose, among those found — a search of the graph from where it stands — reaches, but for any a body's height or more nearer the sea than its own feet: it never goes down a deck toward the water for one. Returns its score, buoy_weight by under, or 0 with none to go for.
+    /// Picks the lifebuoy to go for at a think among those `found` reaches, but none a body's
+    /// height or more nearer the sea than its feet: it never goes down toward the water for one.
+    /// Returns its score, buoy_weight by `under`, or 0 with none.
     pub fn choose(
         &mut self,
         seen: &Snapshot,

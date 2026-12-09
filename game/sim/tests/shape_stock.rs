@@ -1,10 +1,6 @@
-//! The C# `ShapeStockTests`, ported from the Godot tests/unit/core/test_shape_stock.gd.
-//! ShapeStock (#563): what every reader of a match builds of her alike — a piece's cut layout,
-//! its decks' Surfaces, a frame she turns onto — built once and shared, each reader still
-//! standing on a Surfaces of its own; and what a ShapeWarmer foresees her by
-//! (SinkSchedule.PlacedAt) is where PoseAt has her. The weak hull's schedule, faces and stock
-//! are built as MatchSim builds them: her schedule (her config's, Sims.Breaking), a stock, her
-//! decks' Surfaces out of it and her Faces over them.
+//! ShapeStockTests (Godot tests/unit/core/test_shape_stock.gd): what every reader of a match
+//! builds of her alike is built once and shared, each still on its own Surfaces; a ShapeWarmer
+//! foresees her where PoseAt has her. On the weak hull, built as MatchSim builds it.
 
 mod common;
 
@@ -220,6 +216,9 @@ fn a_warmed_match_plays_as_a_cold_one() {
                 config.shapes().has(&walk_key(1)),
                 "the bots' floors of her second piece, waiting"
             );
+            // The graph every other bot copies, built too: none waits on it as she parts.
+            let like = ShapeStock::key_up("walk-like", 1, DECK_UP, &[]);
+            assert!(config.shapes().has(&like), "{like}");
         }
 
         runner(sim)
@@ -241,14 +240,9 @@ fn a_warmed_match_plays_as_a_cold_one() {
     assert!(cold.tick() >= until, "played past her parting");
 }
 
-/// The sim's own (#312): a match warmed in two parts (ShapeWarmer::ahead, then its Rest) plays
-/// as a cold one and as one warmed whole, digest for digest past her parting — made ahead with
-/// its first part on another thread, as a Play from the menu makes it (NextMatch), its rest
-/// warmed on another thread while she is played, as the game warms it, and taken in between
-/// her steps before Rest::by; or taken in only once she has parted, her readers having built
-/// what they asked for meanwhile.
-// Threads are what this test is about (the C#'s Task.Run): a warm on another thread leaves
-// every digest as it is. The sim itself never spawns one.
+/// A match warmed in two parts (ShapeWarmer::ahead, then its Rest) on other threads, taken in
+/// mid-match or once she has parted, plays as a cold one, digest for digest past her parting.
+// Threads are this test's point; the sim itself never spawns one.
 #[allow(clippy::disallowed_methods)]
 #[test]
 fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {

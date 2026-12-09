@@ -105,11 +105,12 @@ impl StillPoints {
         }
     }
 
-    /// The finds of the map read, shared by every copy of these points; none without a map.
+    /// The finds of the map read, shared by every copy of these points; none without a map. Each
+    /// bot's Faces frames a map of its own (Faces::framed): one like it (CellMap::same) shares.
     fn found_for_map(&self) -> Option<Arc<Finds>> {
         let map = self.map.as_ref()?;
         let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
-        if let Some(kept) = found.iter().find(|kept| Arc::ptr_eq(&kept.map, map)) {
+        if let Some(kept) = found.iter().find(|kept| CellMap::same(&kept.map, map)) {
             return Some(Arc::clone(&kept.finds));
         }
 

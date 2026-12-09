@@ -1,9 +1,6 @@
-//! The settings as the window applies them (the Unity game's GameSettings.Apply and its
-//! readers): the look's turn and invert-Y, the sun of the time of day, vsync and the frame
-//! cap, the anti-aliasing, the screen-space indirect light, the preset's cuts of the light,
-//! the fog's volume and the render scale.
-//! Pure: the window (`play.rs`) asks these each frame or as the settings change, and the tests
-//! hold the mappings. The volumes are `audio::bus_volumes`, the keys `bindings`.
+//! The settings as the window applies them: the look, the time of day's sun, vsync and the frame
+//! cap, anti-aliasing, indirect light, the preset's light cuts and fog, the render scale. Pure,
+//! so the tests hold the mappings; the volumes are `audio::bus_volumes`, the keys `bindings`.
 
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;

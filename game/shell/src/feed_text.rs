@@ -8,10 +8,8 @@ use sim::player_state::Cause;
 use crate::f;
 use crate::language::Language;
 
-/// The line for a seat going out by a cause: into the sea, with the seat whose shove sent
-/// it as credit, or -1 — or down with her, whoever shoved it last; one whose breath ran out
-/// under the water drowned, unless a shove has the credit; one no shove sent, out aboard,
-/// went into no sea: the cold got it. The own seat is said as "You"; -1 for a watcher.
+/// The line for a seat going out by a cause, `credit` the seat whose shove sent it (or -1);
+/// out aboard with no shove, the cold got it. The own seat is said as "You"; -1 for a watcher.
 pub fn out(
     lang: &Language,
     names: &[String],

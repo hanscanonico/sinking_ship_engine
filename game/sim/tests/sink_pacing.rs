@@ -1,7 +1,6 @@
-//! SinkPacingTests: the paced clock (Q20) — physics seconds to match seconds by how far she
-//! has flooded, its phases' shares of the match's length, its limits and the plunge's least.
-//! Every expected number is worked by hand from the default data: 900 s, phases at 0.3 and
-//! 0.8, shares 25 / 50 / 25, the plunge the last 0.05 for 20 s at least, 0.15×…6×.
+//! SinkPacingTests: the paced clock, physics seconds to match seconds by how far she has
+//! flooded. Expected numbers worked by hand from the default data: 900 s, phases at 0.3 and 0.8,
+//! shares 25 / 50 / 25, the plunge the last 0.05 for 20 s at least, 0.15×…6×.
 
 mod common;
 

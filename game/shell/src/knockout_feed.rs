@@ -1,8 +1,5 @@
-//! Who went into the sea, top right under the dials (the Unity game's KnockoutFeed; the
-//! Godot game's): a line for each seat going out, and beside them the bonuses — one coming
-//! aboard, one taken —, each in its kind's colour. The newest at the bottom, at most
-//! [`MAX_LINES`], each fading out once it has stood [`LINE_SECONDS`]. Fed every stepped
-//! tick's events, so a hitch never eats one and none is posted twice; a new match clears it.
+//! Who went into the sea and which bonuses came aboard or were taken, top right under the dials.
+//! Fed every stepped tick's events, so a hitch never eats one and none is posted twice.
 
 use sim::bonus_kind::BonusKind;
 use sim::match_sim::MatchSim;

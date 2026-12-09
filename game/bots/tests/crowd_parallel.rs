@@ -1,7 +1,5 @@
-//! A crowd plays the same on one worker or many (ADR 0015): the bots' shared finds, the order
-//! the heaviest seats are handed out in and the sight lines asked cell by cell leave every
-//! answer as it was, so a Titanic of 8 or 128 seats comes to one digest on a pool of 1 thread
-//! and on one of 18.
+//! A crowd plays the same on one worker or many (ADR 0015): a Titanic of 8 or 128 seats comes to
+//! one digest on a pool of 1 thread and on one of 18.
 
 use shoal_jobs::JobPool;
 use std::sync::Arc;

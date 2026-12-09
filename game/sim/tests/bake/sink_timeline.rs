@@ -1,7 +1,6 @@
-//! SinkTimelineTests: the baked timeline (§5b.4, SH28) — a pure function of (ship, scenario,
-//! seed); its compaction within keep_level, keep_turn_deg and keep_air of the bake; its events
-//! at their own seconds, each warned before it happens; its bytes read back exactly; and its
-//! digest moved by any byte. Bakes alone, no match played.
+//! SinkTimelineTests: the baked timeline, pure in (ship, scenario, seed); its compaction, its
+//! events each warned before it happens, its bytes read back exactly and its digest moved by any
+//! byte. Bakes alone, no match played.
 
 use indexmap::IndexSet;
 use std::sync::Arc;

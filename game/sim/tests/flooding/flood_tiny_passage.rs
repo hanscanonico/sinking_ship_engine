@@ -1,10 +1,6 @@
-//! FloodTinyPassageTests (from the Godot tests/unit/core/test_flood_tiny_passage.gd). A tiny
-//! cell held between two big rooms, its whole ends open to both, as the Titanic's tunnels stand
-//! between their boiler rooms: water runs through it from the room filling from the sea to the
-//! dry one beyond. Its solve passes the step's water in and on out, and the sweep, turning
-//! round every step, reaches the way out first one step in two: there the tiny cell must not
-//! give only what it held, then take all the step's water in and stand metres past its box (the
-//! Titanic's tunnel 5, 20 m³ in its 11.5 on seed 3, #627).
+//! A tiny cell open at both ends between two big rooms, one filling from the sea: water runs on
+//! through it, and on the steps the sweep reaches the way out first it must not stand metres past
+//! its box (the Titanic's tunnel 5 on seed 3).
 
 use std::sync::Arc;
 

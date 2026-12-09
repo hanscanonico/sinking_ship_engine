@@ -410,9 +410,9 @@ fn doors_are_at_least_a_metre_wide() {
     }
 }
 
-/// Every floor of a layout's rooms that takes no body, described: under crawl_height, or
-/// between that and standing and not marked a crawl space — and a crawl space with nowhere too
-/// low to stand. Looked every HEADROOM_STEP over each room's floor, a body's radius in from its walls.
+/// Every floor of a layout's rooms that takes no body: under crawl_height, or under standing and
+/// not a crawl space; and a crawl space with nowhere too low to stand. Looked at every
+/// HEADROOM_STEP, a body's radius in from the walls.
 fn headroom_problems(layout: &ShipLayout) -> Vec<String> {
     let rules = deck::rules();
     let step = rules.step_height;

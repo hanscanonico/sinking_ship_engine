@@ -1,14 +1,6 @@
-//! The match as the client plays it (C#'s MatchLoop and LocalInputSource): the one thing that
-//! steps the match, at the sim's 30 Hz, the local seat's frames made from what the window's
-//! keys and mouse say and every other seat a bot thinking on the job pool. It keeps what the
-//! last two ticks showed — her pose and each seat's piece, frame, feet and facing — for the
-//! view to draw between them, and how the match stands towards its end (its stats, the out
-//! plate, the results). It decides nothing of the match: a frame is a request.
-//!
-//! Every match played or watched is recorded as it ends, or as it is left ([`Recording`]):
-//! the frames every seat fed the runner, saved through the shell's `ReplayStore`. A replay
-//! ([`MatchLoop::begin_replay`]) is a match made from a replay's config and stepped from its
-//! input log, every seat fed from it, to the log's last frame (ADR 0019).
+//! The match as the client plays it: the one thing that steps it, at the sim's 30 Hz, the local
+//! seat's frames from the window's keys and every other seat a bot on the job pool. It decides
+//! nothing of the match (a frame is a request); every match is recorded as it ends (ADR 0019).
 
 use crate::crash::Caught;
 use drawing::seat_marks::{self, Prompt};
@@ -115,7 +107,7 @@ pub struct Seen {
     pub end_tick: i32,
     pub pose: Arc<ShipPose>,
     pub seats: Vec<SeatSeen>,
-    /// The tick's snapshot, what the figures are posed from (D5).
+    /// The tick's snapshot, what the figures are posed from.
     pub snapshot: Arc<sim::snapshot_field::Snapshot>,
     /// The HUD as this tick shows it (the shell's MatchHud), while it is up.
     pub hud: Option<Arc<HudModel>>,
@@ -160,8 +152,8 @@ pub struct Ending {
     pub out: Option<Arc<OutModel>>,
     /// The results, made once as the match ended (its session counted first).
     pub results: Option<Arc<ResultsModel>>,
-    /// The match's replay, recorded and saved as it ended; none where it could not be (a
-    /// crowd's, or one never recorded), and none for a replay watched.
+    /// The match's replay, recorded and saved as it ended; none where it could not be (one
+    /// never recorded, or its choices no longer make it), and none for a replay watched.
     pub replay: Option<Arc<ReplayFile>>,
 }
 
@@ -175,7 +167,7 @@ pub struct Shell {
     hud: MatchHud,
     feed: KnockoutFeed,
     stats: Shared<MatchStats>,
-    /// Whose eyes the view is in (the single picker, D13).
+    /// Whose eyes the view is in (the single picker).
     spectate: SpectateOrder,
     /// A replay: its eyes are the seat chosen, any seat out or not (`SpectateOrder::every`),
     /// and it has no out plate, no results and no session.
@@ -423,10 +415,9 @@ pub struct MatchLoop {
     pub warming: Option<Warming>,
 }
 
-/// The rest of her shapes (`ShapeWarmer::Rest`, ADR 0020): what `ShapeWarmer::ahead` left of
-/// her break's and her later turns', built into a stock of its own on a thread of its own once
-/// she is first stepped, and taken into hers between two steps, by `Rest::by` at the latest.
-/// What it builds is what her first reader would have built (D4): the match plays the same.
+/// The rest of her shapes (`ShapeWarmer::Rest`, ADR 0020), built on a thread of its own once she
+/// is first stepped and taken into hers between two steps, by `Rest::by` at the latest. It builds
+/// what her first reader would have built: the match plays the same.
 pub struct Warming {
     rest: Arc<Rest>,
     thread: Option<std::thread::JoinHandle<i32>>,
@@ -555,10 +546,8 @@ impl MatchLoop {
         })
     }
 
-    /// A replay watched (the Unity game's MatchLoop.Watch): a match of its config, made on a
-    /// task, every seat fed its frames from the replay's input log (D4: the same seed and the
-    /// same frames make the same match), stepped to the log's last frame. Nobody plays; the
-    /// view starts in seat 0's eyes.
+    /// A replay watched: a match of its config, made on a task, every seat fed its frames from the
+    /// replay's input log to its last frame. Nobody plays; the view starts in seat 0's eyes.
     pub fn begin_replay(config: Arc<MatchConfig>, replay: Arc<ReplayFile>) -> Task<Self> {
         Task::spawn("match", move || MatchLoop::replaying(&config, &replay))
     }
@@ -617,10 +606,9 @@ impl MatchLoop {
         self.runner.is_over() || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
     }
 
-    /// Records the match as its replay and saves it, once: as it ends, or as it is left
-    /// early, its log ending where play ended (the Unity game's RecordReplay). Not a
-    /// replay's, nor one with no recording or no tick stepped; one the replay could not
-    /// rebuild (a crowd's) is recorded and not saved, and is no replay to watch.
+    /// Records the match as its replay and saves it, once: as it ends or is left early. Not a
+    /// replay's, nor one with no tick stepped; a crowd's is kept as one (ADR 0062), one its
+    /// choices could not rebuild is recorded and not saved.
     pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
         if let Some(done) = &self.recorded {
             return done.clone();
@@ -632,13 +620,10 @@ impl MatchLoop {
         }
         let at = shell::replays::unix_now();
         let started = std::time::Instant::now();
-        let mut file = ReplayStore::record(
-            &recording.choices,
-            &self.runner,
-            &recording.rules,
-            at,
-            &build_id(),
-        );
+        let mut choices = recording.choices.clone();
+        choices.crowd = choices.seats >= sim::crowd::FEWEST;
+        let mut file =
+            ReplayStore::record(&choices, &self.runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
@@ -940,11 +925,9 @@ struct Published {
     at: std::time::Instant,
 }
 
-/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a tick that
-/// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
-/// clock; one that falls more than a quarter second behind starts its clock again from now
-/// rather than racing to catch up. Paused, it stands still (an offline match waits for its
-/// pause, as the Unity game's does). A panic in a tick is kept: [`Ticking::failed`].
+/// The match stepped on a thread of its own at the sim's 30 Hz (ADR 0007), so a long tick holds
+/// up the match and never a frame. More than a quarter second behind, it restarts its clock from
+/// now rather than race; paused, it stands still. A panic in a tick is kept: [`Ticking::failed`].
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,

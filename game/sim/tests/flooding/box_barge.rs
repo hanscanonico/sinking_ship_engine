@@ -1,9 +1,6 @@
-//! BoxBarge (C#'s `BoxBarge.cs`, from the Godot tests/fixtures/box_barge.gd): box barges for the
-//! physics' textbook checks (§5b.4 layer 1) — a rectangle cut in sections, her weight at a
-//! stated height over her keel, cells as boxes and holes to the sea. Ship-local metres: x toward
-//! the bow, z to starboard, y up, her keel at -draught so the sea stands at 0 at rest. Every
-//! vector she makes or is given is kept as the 32-bit floats Godot's Vector2 and Vector3 hold
-//! (held), so a barge is the same numbers here as there.
+//! Box barges for the physics' textbook checks: sections, weight at a stated height, cells as
+//! boxes, holes to the sea. Ship-local metres, x to the bow, z to starboard, y up, the sea at 0;
+//! every vector held as 32-bit floats, so a barge is Godot's numbers.
 
 #![allow(dead_code)]
 

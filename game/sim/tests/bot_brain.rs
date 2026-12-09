@@ -295,10 +295,9 @@ fn lone_bot_stays_dry_while_it_can() {
 
 #[test]
 fn a_lone_bot_stays_out_of_the_sea_from_every_spawn() {
-    // Alone on the steamer as it starts to sink, the shipped normal bot — lapses and all — from
-    // each spawn: nobody to go at, so it makes for the high ground, round the boat deck's stairs
-    // and past the gaps in the railings. Within the first minute no floor it can reach floods but
-    // the hold's, which it climbs out of in time.
+    // Alone on the steamer as she starts to sink, the shipped normal bot from each spawn makes for
+    // the high ground; within the first minute no floor it can reach floods but the hold's, which
+    // it climbs out of in time.
     let layout = deck::layout("steamer");
     let sinking = sinking::fixture_scenario("steamer");
     for spawn in layout.spawns.clone() {
@@ -344,10 +343,9 @@ fn flat(a: Vec3, b: Vec3) -> f64 {
 
 #[test]
 fn two_bots_in_the_pocket_by_the_boat_ramp_find_the_way_out() {
-    // The bow going down, the sea a few metres forward: two bots in the pocket between the
-    // deckhouse's forward wall, the side of the starboard stair up to the boat deck and the hatch.
-    // The way up to the poop lies straight across the stair's side; the way out is round — through
-    // the deckhouse, or the long way about the hatch.
+    // The bow going down: two bots in the pocket between the deckhouse's forward wall, the
+    // starboard stair's side and the hatch. The way up to the poop lies straight across the
+    // stair's side; the way out is round.
     let layout = deck::layout("steamer");
     let sinking = sinking::scenario_of(&[[0.0, 2.6, 7.0, -3.0], [30.0, 3.35, 10.0, -5.0]], 0.0);
     let mut sim = MatchSim::create(&config_of(2, Some(sinking), SEED, Some(layout)));
@@ -938,11 +936,9 @@ impl InputSource for Bracing {
 
 #[test]
 fn bot_never_presses_a_shove_into_its_own_recovery() {
-    // A braced seat in reach takes a tap without flying off, so the bot could shove it again at
-    // once — but its view of itself is reaction_ticks old. Tapping, or charging, no press it makes
-    // comes while it is still busy with its last: each one is heeded. A full charge breaks the
-    // brace and sends the seat flying, over a railing it may be, which ends the bout: a charging
-    // bot is held to a second press, a tapping one to more.
+    // A braced seat takes a tap without flying off, but the bot's view of itself is
+    // reaction_ticks old: no press comes while it is still busy with its last. A full charge ends
+    // the bout, so a charging bot is held to a second press, a tapping one to more.
     let rules = deck::rules();
     for charge_read in [0.0, 1.0] {
         let mut sim = sims::sim(2, None, None);
@@ -1055,11 +1051,9 @@ fn bot_is_not_pinned_in_the_bay_between_the_boat_deck_ramps() {
 
 #[test]
 fn bot_leaving_the_bridge_does_not_dither_at_the_ramp_foot() {
-    // Off the bridge on its collapse warning, down its ramp to the boat deck: from the ramp's foot
-    // the bot keeps going one way, never back and forth. Her level and lifted clear of the sea, so
-    // nothing of her is under water: at rest on her waterline the stokehold's floor (#74) stands in
-    // the sea, and the bot, seeing a share of her flooded, would walk a narrower margin than this
-    // test is about.
+    // Off the bridge on its collapse warning, down its ramp: from the ramp's foot the bot keeps
+    // going one way. Her level and lifted clear of the sea, so no flooded share narrows its
+    // margin.
     let layout = deck::layout("steamer");
     let boat_deck = bots::platform_named(&layout, "boat deck");
     let scenario = sinking::with_events(

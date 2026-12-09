@@ -1,8 +1,5 @@
-//! The settings screen as a model (the Unity game's SettingsMenu): four pages — sound,
-//! controls, keys, graphics — of sliders, toggles and lists over [`GameSettings`], the
-//! language under them all, and the keys' rows while one waits for a key. What each control
-//! shows and what a change does; the client draws the controls, applies the settings
-//! (volume, window, vsync) and binds the keys (KeyBindings is the client's).
+//! The settings screen as a model: four pages of controls over [`GameSettings`], what each shows
+//! and what a change does. The client draws them, applies the settings and binds the keys.
 
 use drawing::dusk;
 use drawing::graphics_quality;
