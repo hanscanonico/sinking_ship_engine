@@ -2,20 +2,25 @@
 """The game's look held to a baseline: a fixed set of shots taken by the game itself
 (`last_one_dry --shot`), each compared with the same shot taken before, pixel by pixel.
 
-    python tools/looks.py                  # take every shot into looks-out/now, compare with looks-out/baseline
+    python tools/looks.py                  # take every shot into looks-out/now, compare with the baseline
     python tools/looks.py --only titanic   # the shots whose names hold a word
     python tools/looks.py --accept         # the shots just taken become the baseline
     python tools/looks.py --list           # the shots, and what each is
 
 Uses the GPU: run it alone (one GPU process at a time). Needs a release build
-(`cargo build --release -p last_one_dry`) and Pillow.
+(`cargo build --release -p last_one_dry`) and Pillow (tools/requirements.txt).
+
+The baseline is looks/baseline, tracked in git (its PNGs in LFS), so every checkout compares
+with the same accepted shots. While it holds none, looks-out/baseline (untracked, from before)
+is used instead, with a warning; --accept always writes looks/baseline.
 
 For every shot it writes the picture, a difference picture where it moved (looks-out/diff),
 and in looks-out/report.md a line: how much of the frame changed (pixels off by more than
-`--tolerance` in any channel) and how far on average. A shot over `--fail` percent changed is
-marked CHANGED; the run ends on "looks: SAME" or "looks: CHANGED n of m". A contact sheet of
-every shot taken goes to looks-out/sheet.png. A changed look is not wrong in itself: look at
-the pictures, then --accept the ones meant.
+`--tolerance` in any channel) and how far on average. The shots are deterministic, so by
+default a single pixel changed marks a shot CHANGED (`--fail P` allows P percent); the run
+ends on "looks: SAME" or "looks: CHANGED n of m". A contact sheet of every shot taken goes to
+looks-out/sheet.png. A changed look is not wrong in itself: look at the pictures, then
+--accept the ones meant.
 """
 
 import argparse
@@ -24,9 +29,10 @@ import subprocess
 import sys
 import time
 
-from PIL import Image, ImageChops, ImageDraw
+from PIL import Image, ImageChops, ImageDraw, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BASELINE = os.path.join(ROOT, "looks", "baseline")
 EXE = os.path.join(ROOT, "target", "release", "last_one_dry.exe" if os.name == "nt" else "last_one_dry")
 
 # Name, the arguments after `--shot PATH`, and what it shows. The match is stepped `--ticks`
@@ -64,31 +70,35 @@ def take(name, args, out):
 
 
 def compare(now, before, tolerance):
+    """Every pixel: the share of the frame off by more than `tolerance` in any channel, the
+    mean difference, and the shot dimmed with what moved in red."""
     a = Image.open(now).convert("RGB")
     b = Image.open(before).convert("RGB")
     if a.size != b.size:
-        return None, None, None
+        return None, None, None, None
     diff = ImageChops.difference(a, b)
-    off = 0
-    total = 0
-    mask = Image.new("L", a.size, 0)
-    mask_px = mask.load()
-    px = diff.load()
-    w, h = a.size
-    for y in range(0, h, 2):
-        for x in range(0, w, 2):
-            r, g, bl = px[x, y]
-            m = max(r, g, bl)
-            total += (r + g + bl) / 3
-            if m > tolerance:
-                off += 1
-                mask_px[x, y] = 255
-    n = (w // 2 + w % 2) * (h // 2 + h % 2)
-    # The difference shown: the shot dimmed, what moved in red.
+    r, g, bl = diff.split()
+    mask = ImageChops.lighter(r, ImageChops.lighter(g, bl)).point(lambda v: 255 if v > tolerance else 0)
+    off = mask.histogram()[255]
+    mean = sum(ImageStat.Stat(diff).mean) / 3
     shown = Image.blend(a, Image.new("RGB", a.size, (0, 0, 0)), 0.6)
-    red = Image.new("RGB", a.size, (255, 40, 40))
-    shown.paste(red, (0, 0), mask.resize(a.size))
-    return 100.0 * off / n, total / n, shown
+    shown.paste(Image.new("RGB", a.size, (255, 40, 40)), (0, 0), mask)
+    return 100.0 * off / (a.size[0] * a.size[1]), off, mean, shown
+
+
+def is_lfs_pointer(path):
+    with open(path, "rb") as f:
+        return f.read(40).startswith(b"version https://git-lfs")
+
+
+def baseline_dir(out):
+    """looks/baseline once it holds a shot, else the untracked looks-out/baseline of before."""
+    if os.path.isdir(BASELINE) and any(n.endswith(".png") for n in os.listdir(BASELINE)):
+        return BASELINE
+    old = os.path.join(out, "baseline")
+    print(f"warning: {os.path.relpath(BASELINE, ROOT)} is empty; comparing with {old} "
+          "(untracked: --accept to fill the tracked one)")
+    return old
 
 
 def sheet(paths, out):
@@ -114,7 +124,8 @@ def main():
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--out", default=os.path.join(ROOT, "looks-out"))
     parser.add_argument("--tolerance", type=int, default=24, help="a channel off by more than this counts (0-255)")
-    parser.add_argument("--fail", type=float, default=2.0, help="percent of the frame changed that marks a shot")
+    parser.add_argument("--fail", type=float, default=0.0,
+                        help="percent of the frame that may change before a shot is marked (default: none)")
     args = parser.parse_args()
 
     shots = [s for s in SHOTS if not args.only or args.only in s[0]]
@@ -122,20 +133,22 @@ def main():
         for name, a, what in shots:
             print(f"{name:26} {what}   ({' '.join(a)})")
         return 0
-    now_dir, base_dir, diff_dir = (os.path.join(args.out, d) for d in ("now", "baseline", "diff"))
+    now_dir, diff_dir = (os.path.join(args.out, d) for d in ("now", "diff"))
     if args.accept:
-        os.makedirs(base_dir, exist_ok=True)
+        os.makedirs(BASELINE, exist_ok=True)
         for name, _, _ in shots:
             src = os.path.join(now_dir, name + ".png")
             if os.path.exists(src):
-                os.replace(src, os.path.join(base_dir, name + ".png"))
+                os.replace(src, os.path.join(BASELINE, name + ".png"))
                 print(f"accepted {name}")
+        print(f"into {os.path.relpath(BASELINE, ROOT)}: commit it with the change it shows")
         return 0
     if not os.path.exists(EXE):
         print(f"no game at {EXE}: cargo build --release -p last_one_dry")
         return 2
     for d in (now_dir, diff_dir):
         os.makedirs(d, exist_ok=True)
+    base_dir = baseline_dir(args.out)
     lines = ["# Looks", "", f"{time.strftime('%Y-%m-%d %H:%M')}", "",
              "| shot | took | changed | mean off | |", "|---|---:|---:|---:|---|"]
     taken, changed, failed = [], 0, 0
@@ -152,16 +165,19 @@ def main():
             print(f"{name}: {took}, no baseline")
             lines.append(f"| {name} | {took} | | | no baseline |")
             continue
-        share, mean, shown = compare(path, before, args.tolerance)
+        if is_lfs_pointer(before):
+            print(f"{name}: the baseline is an LFS pointer: git lfs pull")
+            return 2
+        share, off, mean, shown = compare(path, before, args.tolerance)
         if share is None:
             lines.append(f"| {name} | {took} | | | another size |")
             changed += 1
             continue
         shown.save(os.path.join(diff_dir, name + ".png"))
-        mark = "CHANGED" if share > args.fail else ""
+        mark = "CHANGED" if off and share >= args.fail else ""
         changed += bool(mark)
-        print(f"{name}: {took}, {share:.2f}% changed, mean {mean:.1f} {mark}")
-        lines.append(f"| {name} | {took} | {share:.2f}% | {mean:.1f} | {mark} |")
+        print(f"{name}: {took}, {share:.2f}% changed ({off} px), mean {mean:.2f} {mark}")
+        lines.append(f"| {name} | {took} | {share:.2f}% ({off} px) | {mean:.2f} | {mark} |")
     sheet(taken, os.path.join(args.out, "sheet.png"))
     with open(os.path.join(args.out, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")

@@ -1,6 +1,6 @@
 # 0009 — Her paints as Unity's materials, baked from their pictures
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0026, 0038
 
 ## Context
 

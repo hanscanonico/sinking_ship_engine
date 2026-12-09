@@ -1,6 +1,6 @@
 # ADR 0003 — Baked asset cache
 
-Date: 2026-12-05 · Status: accepted (verified on the RTX 5070: BC7/BC5 frames match the source at 60 dB PSNR)
+Status: accepted (2026-12-05; verified on the RTX 5070: BC7/BC5 frames match the source at 60 dB PSNR); revised by 0014
 
 ## Context
 

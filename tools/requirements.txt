@@ -1,0 +1,4 @@
+# The Python tools' packages: pip install -r tools/requirements.txt (Python 3.10 or later).
+# looks.py and convert_textures.py need Pillow; check_gltf.py and cs_goldens.py need nothing.
+# export_gltf.py runs inside Blender 4.5 (its own Python, bpy); export_assets.py calls it.
+Pillow>=10

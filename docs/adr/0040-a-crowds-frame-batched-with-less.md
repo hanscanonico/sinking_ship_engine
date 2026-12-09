@@ -1,6 +1,6 @@
 # 0040 — A crowd's frame batched with less
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06); revised by 0047
 
 ## Context
 

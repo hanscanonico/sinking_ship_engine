@@ -1,6 +1,6 @@
 # 0032 — A hand's braces made on his shirt as his figure is loaded
 
-**Status:** accepted, 2026-12-06
+Status: accepted (2026-12-06)
 
 ## Context
 

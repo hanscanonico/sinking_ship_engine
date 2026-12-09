@@ -1,6 +1,9 @@
 # CLAUDE.md
 
-**Last One Dry on Shoal** — third version of the sinking-ship brawl, on an engine written here in Rust + wgpu, specialised in parallel agents. Read `docs/adr/` before changing direction; record new decisions there as a numbered ADR.
+**Last One Dry on Shoal** — third version of the sinking-ship brawl, on an engine written here in Rust + wgpu, specialised in parallel agents. Before changing direction, read the ADR index
+(`docs/adr/README.md`: one line per decision, with what superseded what) and the ADRs it
+points to for the part you change; record a new decision as the next numbered ADR and add its
+line to the index.
 
 ## References (read, never edit from here)
 
@@ -21,7 +24,16 @@ cargo test --workspace            # everything; sim goldens included
 cargo test -p sim                 # the sim only
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
+./play check                      # what CI runs, in its order (below)
 ```
+
+CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check`, clippy as
+above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
+on), the quick soak (`cargo run --profile ci -p bots --example soak -- --quick`) and
+`python tools/check_gltf.py`; beside it, Miri on `shoal_jobs`'s unit and pool tests and
+`cargo deny check` (licences, advisories: `deny.toml`). Rust is pinned in
+`rust-toolchain.toml` (CI takes it from there): a newer one goes in there and in Cargo.toml's
+`rust-version` together, in a change of its own that CI has passed.
 
 Playtesting (GPU, one at a time): the game played by a script or by a bot in your seat, with
 screenshots and a JSON-lines log of state and events (body changes, feed, banners, slow
@@ -47,13 +59,15 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   into that folder's `replays/`.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 
-The look held to a baseline (GPU): 16 fixed shots across the fleet compared pixel by pixel
-with the last accepted ones (they are deterministic: an unchanged build gives 0.00%). Run it
-before and after any change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`.
+The look held to a baseline (GPU): 17 fixed shots across the fleet (`--list`) compared pixel
+by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
+so a single pixel off by more than the tolerance marks a shot. Run it before and after any
+change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the
+accepted shots with the change they show.
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
-python tools/looks.py --accept     # the shots just taken become the baseline (looks-out/baseline)
+python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
 ```
 
 A bug the owner saw in a match: their replays are in `%APPDATA%/LastOneDry/replays` (newest
@@ -79,8 +93,10 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 ```
 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
-Once per clone, `sh tools/hooks/install.sh`: a pre-commit hook holds staged Rust files to
-rustfmt, as CI's `cargo fmt --check` does.
+Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
+the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt, as CI's
+`cargo fmt --check` does), the pinned toolchain, Pillow (`tools/requirements.txt`) and the
+asset cache's bake.
 
 ## Working with sub-agents
 

@@ -1,6 +1,6 @@
 # 0031 — The berg carved at load, and its ice drawn in the fragment stage
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); superseded in part by 0049
 
 ## Context
 
