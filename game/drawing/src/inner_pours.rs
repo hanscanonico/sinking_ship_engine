@@ -7,9 +7,9 @@
 //! burst where one goes free, and the sea's light cast up into the pocket the eye is in.
 //!
 //! Here what is drawn is data, a frame's `Pours`: each sheet a placed unit mesh (`fall`,
-//! `patch`) with what its material is told — Unity's per-sheet `Pour.shadergraph` material.
+//! `froth`) with what its material is told — Unity's per-sheet `Pour.shadergraph` material.
 //!
-//! **Client glue.** At load, upload `fall()` and `patch()` once. Each frame call `show` with the
+//! **Client glue.** At load, upload `fall()` and `froth()` once. Each frame call `show` with the
 //! levels the frame draws, both poses, the ship as drawn (`up`, `rise`) and the frame's seconds,
 //! then for each `Placed` in `pours().placed` draw its mesh at `at` turned to (`right`, `up`,
 //! `forward`) and scaled by `size`, with the pour shader given `kind` (0 a fall, 1 froth),
@@ -42,7 +42,7 @@ pub const POCKET_LUMENS: f32 = 160.0;
 pub enum Shape {
     /// `fall()`: upright in its x and y, its top edge v 0, facing -z.
     Fall,
-    /// `patch()`: flat in its x and z, facing up.
+    /// `froth()`: flat in its x and z, facing up.
     Patch,
 }
 
@@ -422,24 +422,10 @@ pub fn froth() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
         for column in 0..FROTH_PIECES {
             let a = (row * side + column) as u32;
             let (b, c) = (a + 1, a + side as u32);
-            // As `patch`'s: (a, c, b) and (b, c, d) face up.
+            // (a, c, b) and (b, c, d) face up.
             triangles.extend_from_slice(&[a, c, b, b, c, c + 1]);
         }
     }
 
     (corners, uv, triangles)
-}
-
-/// A patch of froth: a unit square flat in its x and z, facing up.
-pub fn patch() -> (Vec<[f32; 3]>, Vec<[f32; 2]>, Vec<u32>) {
-    (
-        vec![
-            [-0.5, 0.0, -0.5],
-            [0.5, 0.0, -0.5],
-            [-0.5, 0.0, 0.5],
-            [0.5, 0.0, 0.5],
-        ],
-        vec![[0.0, 0.0], [1.0, 0.0], [0.0, 1.0], [1.0, 1.0]],
-        vec![0, 2, 1, 1, 2, 3],
-    )
 }
