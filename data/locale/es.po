@@ -32,12 +32,6 @@ msgstr "Jugadores"
 msgid "Bots"
 msgstr "Bots"
 
-msgid "Goal"
-msgstr "Objetivo"
-
-msgid "Survival"
-msgstr "Supervivencia"
-
 msgid "Custom match"
 msgstr "Partida personalizada"
 
@@ -475,14 +469,8 @@ msgstr "¡Ya!"
 msgid "Stay aboard as long as she floats."
 msgstr "Sigue a bordo mientras flote."
 
-msgid "Be the last one dry. Shove rivals into the sea."
-msgstr "Sé el último seco. Empuja a tus rivales al mar."
-
 msgid "They stay aboard as long as she floats."
 msgstr "Siguen a bordo mientras flote."
-
-msgid "The last one dry wins."
-msgstr "Gana el último seco."
 
 msgid "watching you"
 msgstr "viéndote a ti"
@@ -736,9 +724,6 @@ msgstr "Puesto"
 msgid "Seat"
 msgstr "Jugador"
 
-msgid "Time dry"
-msgstr "Tiempo seco"
-
 msgid "Survived"
 msgstr "Sobrevivió"
 
@@ -756,24 +741,6 @@ msgstr "Puntos"
 
 msgid "Seed %d"
 msgstr "Semilla %d"
-
-msgid "Last one dry!"
-msgstr "¡El último seco!"
-
-msgid "%s — you stayed dry %s"
-msgstr "%s — has seguido seco %s"
-
-msgid "The sea wins — nobody stays dry"
-msgstr "El mar gana — nadie queda seco"
-
-msgid "%s — %s of %d"
-msgstr "%s — %s de %d"
-
-msgid " — shoved by %s"
-msgstr " — empujado por %s"
-
-msgid "Last one dry: %s"
-msgstr "El último seco: %s"
 
 msgid "Lasted longest: %s · %s"
 msgstr "Quien más aguantó: %s · %s"

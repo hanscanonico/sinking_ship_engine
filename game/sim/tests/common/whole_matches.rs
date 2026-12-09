@@ -1,6 +1,8 @@
 //! The harness of the three whole-match goldens, the port's acceptance test (C#'s
 //! DeterminismTests' golden transcript, BattleRoyaleDigestsTests and SurvivalTranscriptTests):
-//! each works out the text its golden holds (`tests/golden/NAME.txt`). They play every seat a
+//! each works out the text its golden holds (`tests/golden/NAME.txt`). Every match is played for
+//! survival since the battle royale went (ADR 0056): golden_1701_8 and fast_hit_digests were
+//! taken again then, and are the sim's own, no longer the C#'s. They play every seat a
 //! bot, so the tests that hold them — `common::check_golden(NAME, &text())` — are written once
 //! P5's bots are ported: `tests/whole_matches.rs`.
 
@@ -54,9 +56,9 @@ pub fn golden_1701_8() -> (MatchRunner, String) {
     (runner, text)
 }
 
-/// battle_royale: three eight-seat matches on the fast fixture hit, each stopped at its time,
+/// fast_hit_digests: three eight-seat matches on the fast fixture hit, each stopped at its time,
 /// as "seed stop digest" lines (C#'s BattleRoyaleDigestsTests).
-pub fn battle_royale() -> String {
+pub fn fast_hit_digests() -> String {
     const SEATS: i32 = 8;
     let matches_played: [(i64, f64); 3] = [(1, 120.0), (2, 30.0), (3, 30.0)];
     let mut played = Vec::new();
@@ -74,10 +76,9 @@ pub fn battle_royale() -> String {
     played.join("\n") + "\n"
 }
 
-/// survival_1_8: seed 1, the fast fixture hit, on the fast clock, played for survival
-/// (C#'s SurvivalTranscriptTests).
+/// survival_1_8: seed 1, the fast fixture hit, on the fast clock (C#'s SurvivalTranscriptTests).
 pub fn survival_1_8() -> String {
-    let mut args = MatchArgs::parse(&["--seed=1", "--hit=fast", "--fast", "--goal=survival"]);
+    let mut args = MatchArgs::parse(&["--seed=1", "--hit=fast", "--fast"]);
     args.choices.fixtures = fixture_root();
     let mut chosen = RunMatch::choices(&args);
     let config = chosen

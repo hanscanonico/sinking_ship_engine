@@ -305,7 +305,7 @@ impl MatchHud {
         let goal = if countdown.is_empty() {
             String::new()
         } else {
-            words.goal(config.goal, local >= 0)
+            words.goal(local >= 0)
         };
         let controls = if local >= 0 && hud_text::hinting(tick, config.countdown_ticks) {
             words.controls()

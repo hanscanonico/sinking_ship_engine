@@ -62,17 +62,12 @@ pub struct BotProfile {
     /// Late in the sinking a bot presses. Times the share of her deck area under water: how much more the hunt and the line-up score, and the share of its edge margin it gives up — the last perches are fought for at their edges, not shared.
     pub late_hunt_gain: f64,
     pub late_margin_share: f64,
-    /// While the ship is level a bot spars: it charges nobody, holds a shove that would send a seat at the water, an open drop or a railing it could go over within SparMargin(), and lines up none at a drop nearer than that — a shove costs position, not a life. The margin shrinks as her deck area goes under and is gone once SparUntil of it is: the sinking makes the fight a fight to the death. It shrinks as the match goes on too, gone SparForS seconds after it went live, so a ship that stays level does not hold the last seats sparring for ever.
+    /// While the ship is level a bot spars: it charges nobody, holds a shove that would send a seat at the water, an open drop or a railing it could go over within SparMargin(), and lines up none at a drop nearer than that — a shove costs position, not a life. The margin shrinks as her deck area goes under and is gone once SparUntil of it is: the sinking makes the fight a fight to the death.
     pub spar_margin_m: f64,
     pub spar_until: f64,
-    pub spar_for_s: f64,
     /// Sparring, a bot that has held its shove at one seat this many seconds running — a shove that would send it at a railing, say, backed into a corner — lets that seat be for SparReleaseS and goes at another (#776): it neither stands over it nor lets it go.
     pub spar_patience_s: f64,
     pub spar_release_s: f64,
-    /// Down to this many seats left in the match — as the HUD counts them for every player — a bot spars no more and presses as hard as late in the sinking.
-    pub hunt_at_seats: i32,
-    /// Hunting them with none in sight, a bot looks again in a zone it stood in this many seconds ago (BotSearch, #737).
-    pub search_forget_s: f64,
     /// How much a bot would rather go at whoever stands highest than at whoever stands nearest, 0…1.
     pub king_of_hill_bias: f64,
     /// How much less KingOfHillBias counts once CrowdSeats or more stand on the highest ground the bot can reach, 0…1: up there is a crowd, not a prize.
@@ -103,7 +98,7 @@ pub struct BotProfile {
     pub refuge_from: f64,
     /// Once it and its target stand on its perch — its refuge or the highest ground — how far ahead of the target a bot aims, 0…1: this share of where the target's seen velocity carries it over the bot's reaction time. The last perch is fought for, not circled round.
     pub perch_lead: f64,
-    /// Under survival (MatchRules.MatchGoal) a bot fights over the spot it stands on, once it sees RefugeFrom of the ship under water: going at a target neither in its refuge nor on its highest ground — or at anyone before then — scores this share of what it would, 0…1 — 0 leaves it be. Read only under survival.
+    /// A bot fights over the spot it stands on, once it sees RefugeFrom of the ship under water: going at a target neither in its refuge nor on its highest ground — or at anyone before then — scores this share of what it would, 0…1 — 0 leaves it be.
     pub survival_hunt_scale: f64,
     /// How near, in metres, a seat in the sea must be for the bot to make it its target and guard the edge against its climbing out.
     pub guard_range_m: f64,
@@ -154,11 +149,8 @@ impl Default for BotProfile {
             late_margin_share: 0.0,
             spar_margin_m: 0.0,
             spar_until: 0.0,
-            spar_for_s: 0.0,
             spar_patience_s: 0.0,
             spar_release_s: 0.0,
-            hunt_at_seats: 0,
-            search_forget_s: 0.0,
             king_of_hill_bias: 0.0,
             crowd_taper: 0.0,
             crowd_seats: 0,
@@ -231,10 +223,8 @@ impl BotProfile {
         "edge_margin_m",
         "late_hunt_gain",
         "spar_margin_m",
-        "spar_for_s",
         "spar_patience_s",
         "spar_release_s",
-        "search_forget_s",
         "mistake_rate",
         "mistake_seconds",
         "climb_margin_m",
@@ -256,17 +246,13 @@ impl BotProfile {
         "bonus_weight",
     ];
 
-    /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water, liveS seconds after the match went live: SparMarginM with every deck dry as it goes live, down to none once SparUntil are under or SparForS has gone by, whichever is nearer.
-    pub fn spar_margin(&self, under: f64, live_s: f64) -> f64 {
-        if under >= self.spar_until || live_s >= self.spar_for_s {
+    /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
+    pub fn spar_margin(&self, under: f64) -> f64 {
+        if under >= self.spar_until {
             return 0.0;
         }
 
-        self.spar_margin_m
-            * SimMath::min(
-                1.0 - (under / self.spar_until),
-                1.0 - (live_s / self.spar_for_s),
-            )
+        self.spar_margin_m * (1.0 - (under / self.spar_until))
     }
 
     /// A tier's profile, `bots/TIER.json` under the Data folder; `None` where there is no
@@ -379,10 +365,6 @@ impl BotProfile {
             found.push("bot: crowd_seats must be at least 1".to_string());
         }
 
-        if self.hunt_at_seats < 0 {
-            found.push("bot: hunt_at_seats must not be negative".to_string());
-        }
-
         if self.bonus_range_m <= 0.0 {
             found.push("bot: bonus_range_m must be positive".to_string());
         }
@@ -441,10 +423,8 @@ impl BotProfile {
         "edge_margin_m" => edge_margin_m,
         "late_hunt_gain" => late_hunt_gain,
         "spar_margin_m" => spar_margin_m,
-        "spar_for_s" => spar_for_s,
         "spar_patience_s" => spar_patience_s,
         "spar_release_s" => spar_release_s,
-        "search_forget_s" => search_forget_s,
         "mistake_rate" => mistake_rate,
         "mistake_seconds" => mistake_seconds,
         "climb_margin_m" => climb_margin_m,

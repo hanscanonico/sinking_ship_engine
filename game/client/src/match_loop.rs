@@ -24,7 +24,7 @@ use sim::input_frame::InputFrame;
 use sim::input_source::InputSource;
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
-use sim::match_rules::{MatchGoal, MatchRules};
+use sim::match_rules::MatchRules;
 use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
 use sim::match_stats::MatchStats;
@@ -178,7 +178,6 @@ pub struct Shell {
     replay: bool,
     /// The seat a replay is seen through.
     chosen: i32,
-    survival: bool,
     /// The session the match is counted in at its end, shared with the window's flow.
     session: Option<Arc<Mutex<SessionTally>>>,
     ending: Ending,
@@ -237,7 +236,6 @@ impl Shell {
             seats,
             hud: MatchHud::new(),
             feed,
-            survival: config.goal == MatchGoal::Survival,
             session,
             ending: Ending::default(),
             reach: None,
@@ -282,7 +280,7 @@ impl Shell {
         } else {
             ending.out_due = match_results::out_due(Some(&stats), local_seat);
             if ending.out_due && ending.out.is_none() {
-                let plate = words.out_plate(&stats, self.survival, false);
+                let plate = words.out_plate(&stats, false);
                 ending.out = Some(Arc::new(plate));
             }
             if runner.is_over() && !ending.over {

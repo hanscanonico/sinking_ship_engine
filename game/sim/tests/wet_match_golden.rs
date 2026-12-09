@@ -391,10 +391,11 @@ fn scene(
         .iter()
         .flat_map(|tally| tally.strayed.iter().cloned())
         .collect();
-    let same = same_until(&events, &printed.events);
+    let (events, godots) = until_godots_verdict(&events, &printed.events);
+    let same = same_until(&events, &godots);
     println!(
         "{named}: {same} of {} events the same before one differs ({} told here); {off} of {asked} seats and props off Godot's over its ticks, the others within {farthest:.3e}: {}",
-        printed.events.len(),
+        godots.len(),
         events.len(),
         strayed.join("; ")
     );
@@ -404,8 +405,35 @@ fn scene(
         "{named}: after one tick {}",
         tallies[0].strayed.join("; ")
     );
-    assert_eq!(events, printed.events, "{named}: its events");
+    assert_eq!(events, godots, "{named}: its events");
     assert!(off <= strays, "{named}: {}", strayed.join("; "));
+}
+
+/// A scene's events and Godot's, as far as Godot's went: Godot played the battle royale, which
+/// ends a match once one seat is left, where every match here is played for survival (ADR 0056)
+/// and plays on. Where Godot gave a verdict, the events up to its tick, the verdict none of them.
+fn until_godots_verdict(ours: &[String], godots: &[String]) -> (Vec<String>, Vec<String>) {
+    let tick = |line: &String| int(golden_text::words(line)[2]);
+    let verdict = godots
+        .iter()
+        .find(|line| kinds(&[(*line).clone()])[0] == EventKind::MatchEnded as i32);
+    match verdict {
+        None => (ours.to_vec(), godots.to_vec()),
+        Some(verdict) => {
+            let at = tick(verdict);
+            let before = |lines: &[String]| -> Vec<String> {
+                lines
+                    .iter()
+                    .filter(|line| {
+                        tick(line) <= at
+                            && kinds(&[(*line).clone()])[0] != EventKind::MatchEnded as i32
+                    })
+                    .cloned()
+                    .collect()
+            };
+            (before(ours), before(godots))
+        }
+    }
 }
 
 /// Steps a sim so many ticks from a start, its seats handed the frames the stream draws as

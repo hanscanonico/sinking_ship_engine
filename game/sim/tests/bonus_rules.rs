@@ -60,19 +60,13 @@ fn described<T: sim::match_config::Describe>(value: &T) -> String {
 #[test]
 fn the_match_data_plays_five_kinds_on_the_default_bonus_rules() {
     let rules = loaded();
-    for name in ["default", "survival"] {
-        let config = MatchConfig::from_rules(&matches::match_rules(name), 1701, 0, "", None);
-        assert_eq!(
-            described(&**config.bonus_rules.as_ref().unwrap()),
-            described(&rules),
-            "{name} points at the bonus rules"
-        );
-        assert!(
-            config.problems().is_empty(),
-            "{name}: {:?}",
-            config.problems()
-        );
-    }
+    let config = MatchConfig::from_rules(&matches::match_rules("default"), 1701, 0, "", None);
+    assert_eq!(
+        described(&**config.bonus_rules.as_ref().unwrap()),
+        described(&rules),
+        "the match data points at the bonus rules"
+    );
+    assert!(config.problems().is_empty(), "{:?}", config.problems());
 
     let mut chosen = MatchArgs::parse::<&str>(&[]).choices.with_seed("7");
     let config = chosen

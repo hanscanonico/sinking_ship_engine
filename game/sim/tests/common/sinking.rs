@@ -146,9 +146,13 @@ pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     }
 }
 
-/// SimFixtures.calm: a ship that never moves.
+/// SimFixtures.calm: a ship that never moves — held so for sims::HELD seconds, so a match on her
+/// plays on with one seat left (every match is played for survival, ADR 0056).
 pub fn calm() -> SinkScenario {
-    scenario_of(&[[0.0, 0.0, 0.0, 0.0]], 0.0)
+    scenario_of(
+        &[[0.0, 0.0, 0.0, 0.0], [super::sims::HELD, 0.0, 0.0, 0.0]],
+        0.0,
+    )
 }
 
 /// SimFixtures.lurch: a lurch at some seconds swinging the heel by so many degrees and back
@@ -196,9 +200,29 @@ pub fn config(
         seats,
         Arc::new(rules()),
         Arc::new(layout.unwrap_or_else(|| self::layout("flat_deck"))),
-        Arc::new(sinking.unwrap_or_else(calm)),
+        Arc::new(held(sinking.unwrap_or_else(calm))),
         0,
     )
+}
+
+/// A scenario of keyframes held at its last for sims::HELD seconds: every match is played for
+/// survival (ADR 0056), over once one seat is left and her sinking is, so a match of one on a
+/// fixture over in seconds would end in seconds — before what the test plays has happened. One
+/// the physics sinks is left as it is: her timeline says when she is over.
+pub fn held(mut scenario: SinkScenario) -> SinkScenario {
+    if scenario.is_physical() {
+        return scenario;
+    }
+
+    if let Some(last) = scenario.keyframes.last() {
+        if last.at < super::sims::HELD {
+            let mut kept = last.clone();
+            kept.at = super::sims::HELD;
+            scenario.keyframes.push(kept);
+        }
+    }
+
+    scenario
 }
 
 /// The spatial indexes' cells as the Data folder has them.

@@ -1,5 +1,5 @@
 //! The main menu as a model (the Unity game's MainMenu; the Godot game's): the choices it
-//! offers — ship, seats, bot tier, survival, and folded under "Custom match" the seed, the
+//! offers — ship, seats, bot tier, and folded under "Custom match" the seed, the
 //! pace, the bonuses and the time of day —, what each button does, and where the eye stands
 //! over her while it is up. The client draws the fields and hands the presses in.
 
@@ -71,8 +71,6 @@ pub enum MenuInput {
     Seats(usize),
     /// A tier picked from the list.
     Tier(usize),
-    /// Survival ticked or not.
-    Survival(bool),
     /// The seed field's text, as typed or pasted.
     Seed(String),
     /// The fast pace ticked or not.
@@ -128,8 +126,6 @@ pub struct MainMenu {
     pub seats: usize,
     /// The bot tier picked.
     pub tier: usize,
-    /// Survival: last as long as she does.
-    pub survival: bool,
     /// The seed field: digits, blank for one drawn.
     pub seed: String,
     /// The fast pace.
@@ -177,7 +173,6 @@ impl MainMenu {
             layouts,
             seat_counts: Vec::new(),
             seats: 0,
-            survival: full.goal == MatchChoices::SURVIVAL,
             seed: menu_text::seed_typed(&full.seed_text),
             fast: full.fast,
             bonuses: full.bonuses,
@@ -269,12 +264,6 @@ impl MainMenu {
         choices.seed_text = self.seed.clone();
         choices.fast = self.fast;
         choices.bonuses = self.bonuses;
-        choices.goal = if self.survival {
-            MatchChoices::SURVIVAL
-        } else {
-            MatchChoices::LAST_STANDING
-        }
-        .to_string();
         choices.watch = watched;
         choices
     }
@@ -312,7 +301,6 @@ impl MainMenu {
                     self.tier = at;
                 }
             }
-            MenuInput::Survival(on) => self.survival = on,
             MenuInput::Seed(typed) => self.seed = menu_text::seed_typed(&typed),
             MenuInput::Fast(on) => self.fast = on,
             MenuInput::Bonuses(on) => self.bonuses = on,

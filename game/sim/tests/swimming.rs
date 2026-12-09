@@ -213,7 +213,10 @@ fn cold_meter_puts_you_out_at_zero() {
     assert_eq!(outs[0].seat, 0);
     assert_eq!(outs[0].cause, Cause::Cold);
     assert_eq!(outs[0].place, 2);
-    assert_eq!(sim.state.winner(), 1);
+    assert!(
+        !sim.is_over(),
+        "the last one dry plays on to her end (ADR 0056)"
+    );
 }
 
 #[test]

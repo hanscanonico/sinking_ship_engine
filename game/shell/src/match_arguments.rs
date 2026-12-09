@@ -33,7 +33,7 @@ impl ObserverSide {
 /// The command line, read.
 #[derive(Clone, Debug)]
 pub struct MatchArguments {
-    /// The match's choices: `--seed`, `--ship`, `--seats`, `--fast`, `--goal`, `--bonuses`, `--scenario`, `--watch`.
+    /// The match's choices: `--seed`, `--ship`, `--seats`, `--fast`, `--bonuses`, `--scenario`, `--watch`.
     pub choices: MatchChoices,
     /// Every flag given, by name ("--seed").
     pub given: BTreeSet<String>,
@@ -126,7 +126,6 @@ impl MatchArguments {
                 "--ship" => choices.ship = value.to_string(),
                 "--seats" => choices.seats = whole(value),
                 "--fast" => choices.fast = on,
-                "--goal" => choices.goal = value.to_string(),
                 "--bonuses" => choices.bonuses = on,
                 "--scenario" => choices.scenario = value.to_string(),
                 "--watch" => choices.watch = on,

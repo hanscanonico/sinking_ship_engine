@@ -2,19 +2,14 @@ hit 00:16.2 · starboard · x 4.7…15.9 m · 1.936 m²
 must 2 thrown · 1 bakes · drawn
 00:16.3 hold_wing_s flooding
 00:17.1 forepeak flooding
-00:17.3 seat 6 out · cold · place 8
 00:20.0 High jump aboard · spot 19
 00:20.9 hold_bilge flooding
-00:42.0 seat 0 out · cold · place 7
-01:06.1 seat 5 takes High jump · spot 19
-01:10.7 seat 7 out · cold · place 6
-01:12.7 seat 1 out · cold · place 5
 01:16.5 Steady aboard · spot 10
-01:22.2 seat 4 takes Steady · spot 10
+01:21.8 seat 7 takes Steady · spot 10
 01:31.2 hold flooding
 01:46.3 hold_bilge lamps drowned
-01:57.7 Strong arms aboard · spot 12
-02:04.5 seat 5 takes Strong arms · spot 12
+01:57.7 Strong arms aboard · spot 11
+02:02.1 seat 5 takes Strong arms · spot 11
 02:10.4 hold_bilge full
 02:11.2 hold_wing_p flooding
 02:45.6 panel_bulkhead_hold_engine_bilge_s_hold_wing_s gave way
@@ -26,11 +21,82 @@ must 2 thrown · 1 bakes · drawn
 02:51.3 prop 1 lost
 02:54.4 Strong arms aboard · spot 23
 03:02.9 prop 0 lost
-03:09.4 railing 18 broke
-03:18.4 seat 5 out · cold · place 4
-03:18.8 seat 4 out · cold · place 3
-03:19.1 seat 2 out · cold · place 2
-winner seat 3 at 03:19.1 · digest 3936e82bf40a80f6
-sinking at the end of the match: physics 0:08:57 (on the paced clock, Q20) · seen 61% · sea 1.17 m up her · trim +6.7° · list +10.2° · engine_bilge_s full · engine_room 1.31 m · hold_bilge full · hold 1.85 m · hold_wing_p 0.63 m · hold_wing_s 5.64 m · forepeak 4.10 m
+03:12.0 High jump lost · spot 19
+03:25.0 hold_wing_s lamps drowned
+03:43.9 engine_bilge_p flooding
+03:49.6 Double life aboard · spot 8
+03:52.1 Strong arms lost · spot 23
+03:53.7 seat 1 grabs prop 4
+04:01.3 water through over_bulkhead_hold_to_hold_wing_s
+04:24.2 Sure footing aboard · spot 21
+04:24.6 water through stair_hold_sky
+05:11.4 hold_fwd_top flooding
+05:18.9 prop 2 afloat
+05:21.6 hold lamps drowned
+05:22.1 water through over_bulkhead_hold_to_hold
+05:27.5 hold_wing_s full
+05:34.3 prop 3 afloat
+05:49.6 saloon flooding
+05:49.6 port boats useless
+05:54.7 prop 4 lost
+05:54.7 seat 1 out · cold · place 8
+05:57.5 prop 2 lost
+05:58.7 generator stopped
+05:58.8 prop 3 lost
+06:01.7 air trapped in hold_fwd_top
+06:01.7 funnel creaking
+06:05.2 hatch_hold leaking
+06:10.9 deckhouse_hall flooding
+06:36.9 seat 6 out · cold · place 7
+06:39.5 funnel falling
+06:44.5 seat 5 out · cold · place 6
+06:46.4 railing 10 broke
+06:46.4 railing 75 broke
+06:46.4 railing 77 broke
+06:52.0 deckhouse_cabins flooding
+06:52.2 seat 2 out · cold · place 5
+06:58.9 panel_collision_hold_forepeak gave way
+06:59.2 hatch_hold gave way
+06:59.2 door_hold_fwd_top_p leaking
+06:59.2 door_hold_fwd_top_s leaking
+06:59.8 lurch coming · heel +4°
+07:01.7 air let out of hold_fwd_top
+07:01.7 door_hold_fwd_top_p gave way
+07:01.7 door_hold_fwd_top_s gave way
+07:02.2 the plunge
+07:04.0 forepeak lamps drowned
+07:06.5 air trapped in forepeak
+07:06.5 lurched · heel +4°
+07:06.5 port_hold_wing_p_p6 leaking
+07:06.7 panel_hold_side_p_hold_wing_p_hold_bilge leaking
+07:09.9 port_hold_wing_p_p5 leaking
+07:11.0 hold_fwd_top full
+07:11.3 panel_hold_side_p_hold_wing_p_hold leaking
+07:11.7 panel_collision_hold_wing_p_forepeak gave way
+07:12.0 hold full
+07:14.3 air let out of forepeak
+07:14.5 forepeak full
+07:14.8 port_hold_wing_p_p4 leaking
+07:18.6 port_hold_wing_p_p3 leaking
+07:19.7 water through stair_engine_room_deckhouse_hall
+07:20.4 engine_room lamps drowned
+07:21.0 water through over_bulkhead_hold_to_hold_wing_p
+07:22.7 port_hold_wing_p_p2 leaking
+07:22.8 panel_bulkhead_hold_engine_bilge_p_hold_bilge gave way
+07:23.1 seat 4 out · cold · place 4
+07:24.0 lurch coming · heel -26°
+07:26.0 seat 0 out · cold · place 3
+07:27.0 port_hold_wing_p_p1 leaking
+07:27.5 saloon lamps drowned
+07:28.7 engine_bilge_p lamps drowned
+07:29.9 hold_wing_p lamps drowned
+07:30.5 seat 3 out · cold · place 2
+07:30.7 lurched · heel -26°
+07:35.2 hold_wing_p full
+07:37.0 panel_bulkhead_hold_engine_bilge_p_hold_wing_p gave way
+07:37.3 seat 7 out · cold · place 1
+all out at 07:37.3 · digest d9c81439fa3741e8
+4 of 8 seats in at the plunge 07:02.2
+sinking at the end of the match: physics 0:14:05 (on the paced clock, Q20) · seen 96% · sea 5.64 m up her · trim +35.0° · list +26.6° · engine_bilge_p 4.27 m · engine_bilge_s full · engine_room 8.06 m · hold_bilge full · hold full · hold_wing_p full · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.64 m · deckhouse_hall 2.57 m · saloon 4.86 m
 not played: gone at 0:14:38 · trim +87.6° · list -17.7° · founders by the head · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.05 of strength, x -5.5 m, hogging

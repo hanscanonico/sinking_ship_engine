@@ -15,7 +15,7 @@
 //! it perceives and can reach (BotTargeting). Whatever the intent, every tick, a tier that
 //! dodges_cargo steps out of a sliding crate's path (SH10); then it keeps edge_margin_m from
 //! water and open edges, and shoves whoever a shove from where it looks would land on, charging
-//! a bracing one on its read. While the ship is level and the match young it spars (BotPacing).
+//! a bracing one on its read. While the ship is level it spars (BotPacing).
 //! It presses only once its view shows its last press. A bot that has stood still for two
 //! thinks while walking, with nobody at hand moving to be holding it back, steps aside — or
 //! goes round (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a
@@ -33,7 +33,6 @@ use crate::ai::bot_profile::BotProfile;
 use crate::ai::bot_props::BotProps;
 use crate::ai::bot_reckoning::BotReckoning;
 use crate::ai::bot_refuge::BotRefuge;
-use crate::ai::bot_search::BotSearch;
 use crate::ai::bot_stair::BotStair;
 use crate::ai::bot_swim::BotSwim;
 use crate::ai::bot_targeting::BotTargeting;
@@ -47,7 +46,6 @@ use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::Up;
 use crate::input_frame::InputFrame;
-use crate::match_rules;
 use crate::match_state::MatchPhase;
 use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
@@ -117,7 +115,7 @@ pub struct Steer {
     pub hold_fire: bool,
 }
 
-/// A bot is a player (D10): it reads a BotView and answers an InputFrame, nothing more, rolling only its own stream. It plays §7's intents. Every think_period ticks one arbiter picks what it does: the first of the urgent intents whose reason holds, else the best scored of the rest, the one it has kept unless another beats it by its profile's hysteresis. Every tick in between it steers toward that intent's goal and turns its look toward what matters, no faster than its turn rate. Urgent first: SwimOut, in the sea, for the nearest way out it can reach; Flee, its open deck giving way, for its refuge; ClimbOut, its floor within climb_margin_m of the sea or its way to its refuge dipping under, for its refuge (BotRefuge) — wading out when every dry way leads only to floors going under; Ride, a lurch telegraphed or under way; Recover, water or an open edge within its margin on a deck tilted past the grip angle toward it; Brace, a seat facing it that could be winding up a shove that would land, on the read brace_read gives; Guard, a seat in the sea within guard_range_m. Then scored — the hunt and the line-up for more, the more of the ship's decks are under water: SeekHigh, LineUp, Hunt, TakeBuoy (BotProps) and TakeBonus (BotBonuses). Its target is a seat it perceives and can reach (BotTargeting). Whatever the intent, every tick, a tier that dodges_cargo steps out of a sliding crate's path (SH10); then it keeps edge_margin_m from water and open edges, and shoves whoever a shove from where it looks would land on, charging a bracing one on its read. While the ship is level and the match young it spars (BotPacing). It presses only once its view shows its last press. A bot that has stood still for two thinks while walking, with nobody at hand moving to be holding it back, steps aside — or goes round (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a lapse: mistake_seconds walking a heading of its choosing.
+/// A bot is a player (D10): it reads a BotView and answers an InputFrame, nothing more, rolling only its own stream. It plays §7's intents. Every think_period ticks one arbiter picks what it does: the first of the urgent intents whose reason holds, else the best scored of the rest, the one it has kept unless another beats it by its profile's hysteresis. Every tick in between it steers toward that intent's goal and turns its look toward what matters, no faster than its turn rate. Urgent first: SwimOut, in the sea, for the nearest way out it can reach; Flee, its open deck giving way, for its refuge; ClimbOut, its floor within climb_margin_m of the sea or its way to its refuge dipping under, for its refuge (BotRefuge) — wading out when every dry way leads only to floors going under; Ride, a lurch telegraphed or under way; Recover, water or an open edge within its margin on a deck tilted past the grip angle toward it; Brace, a seat facing it that could be winding up a shove that would land, on the read brace_read gives; Guard, a seat in the sea within guard_range_m. Then scored — the hunt and the line-up for more, the more of the ship's decks are under water: SeekHigh, LineUp, Hunt, TakeBuoy (BotProps) and TakeBonus (BotBonuses). Its target is a seat it perceives and can reach (BotTargeting). Whatever the intent, every tick, a tier that dodges_cargo steps out of a sliding crate's path (SH10); then it keeps edge_margin_m from water and open edges, and shoves whoever a shove from where it looks would land on, charging a bracing one on its read. While the ship is level it spars (BotPacing). It presses only once its view shows its last press. A bot that has stood still for two thinks while walking, with nobody at hand moving to be holding it back, steps aside — or goes round (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a lapse: mistake_seconds walking a heading of its choosing.
 pub struct BotBrain {
     pub seat: i32,
     /// What the bot does, as its last think chose it.
@@ -145,8 +143,6 @@ pub struct BotBrain {
     /// Whom it goes at, and the drop behind its target.
     targeting: BotTargeting,
     rng: SimRng,
-    /// What the match is played for (MatchRules.MatchGoal): its targeting fights by it.
-    plays_for: match_rules::MatchGoal,
     /// The zone its intent makes for, or WalkGraph.None.
     goal: i32,
     /// The portals to it, as the last think found them; steered along until the next.
@@ -158,8 +154,6 @@ pub struct BotBrain {
     /// The refuge it chose at the last think, or WalkGraph.None, and what chooses it.
     refuge: i32,
     refuges: BotRefuge,
-    /// Where it looks for the last seats when it sees none of them (#737).
-    search: BotSearch,
     aim_offset: f64,
     think_in: i32,
     last_buttons: i32,
@@ -217,7 +211,6 @@ struct FloorParts {
     targeting: BotTargeting,
     swim: BotSwim,
     refuges: BotRefuge,
-    search: BotSearch,
 }
 
 impl FloorParts {
@@ -225,7 +218,6 @@ impl FloorParts {
         seat: i32,
         profile: &Arc<BotProfile>,
         rules: &Arc<BrawlRules>,
-        plays_for: match_rules::MatchGoal,
         graph: &Shared<WalkGraph>,
     ) -> Self {
         let surfaces = graph.borrow().surfaces();
@@ -246,11 +238,9 @@ impl FloorParts {
                 Arc::clone(rules),
                 footing.clone(),
                 graph.clone(),
-                plays_for,
             ),
             swim: BotSwim::new(graph.clone(), Arc::clone(rules), Arc::clone(profile)),
             refuges: BotRefuge::new(graph.clone(), Arc::clone(profile)),
-            search: BotSearch::new(graph.clone(), Arc::clone(profile)),
             surfaces,
             footing,
         }
@@ -323,7 +313,7 @@ impl BotBrain {
     const NO_KEEP: [i32; 0] = [];
 
     /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules the match's (MatchConfig.BonusRules), null for a match without bonuses.
-    /// C# defaults: playsFor = MatchRules.MatchGoal.LastStanding, bonusRules = null.
+    /// C# defaults: bonusRules = null.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         bot_seat: i32,
@@ -332,7 +322,6 @@ impl BotBrain {
         layout: Arc<ShipLayout>,
         floors: Shared<BotFloors>,
         rng: SimRng,
-        plays_for: match_rules::MatchGoal,
         bonus_rules: Option<Arc<BonusRules>>,
     ) -> Self {
         let dodge = CargoDodge::new(
@@ -360,9 +349,9 @@ impl BotBrain {
         // StandOn(Faces.Up.Deck): the brain's first floors.
         let up = Up::Deck as i32;
         let walk_graph = floors.borrow_mut().graph(up, None);
-        let parts = FloorParts::new(bot_seat, &profile, &rules, plays_for, &walk_graph);
+        let parts = FloorParts::new(bot_seat, &profile, &rules, &walk_graph);
         reckoning.stand_on(parts.footing.clone(), parts.surfaces.clone());
-        let pacing = BotPacing::new(Arc::clone(&profile), plays_for, parts.targeting.carry);
+        let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
         BotBrain {
             seat: bot_seat,
@@ -384,14 +373,12 @@ impl BotBrain {
             floor_way: parts.floor_way,
             targeting: parts.targeting,
             rng,
-            plays_for,
             goal: WalkGraph::NONE,
             legs: Vec::new(),
             climbing: false,
             wading: false,
             refuge: WalkGraph::NONE,
             refuges: parts.refuges,
-            search: parts.search,
             aim_offset: 0.0,
             think_in: 0,
             last_buttons: 0,
@@ -601,13 +588,7 @@ impl BotBrain {
         }
 
         self.up = up;
-        let parts = FloorParts::new(
-            self.seat,
-            &self.profile,
-            &self.rules,
-            self.plays_for,
-            &graph,
-        );
+        let parts = FloorParts::new(self.seat, &self.profile, &self.rules, &graph);
         self.walk_graph = graph;
         self.surfaces = parts.surfaces;
         self.footing = parts.footing;
@@ -618,7 +599,6 @@ impl BotBrain {
         self.targeting = parts.targeting;
         self.swim = parts.swim;
         self.refuges = parts.refuges;
-        self.search = parts.search;
         self.legs.clear();
         self.goal = WalkGraph::NONE;
         self.refuge = WalkGraph::NONE;
@@ -670,7 +650,6 @@ impl BotBrain {
     fn think(&mut self, view: &mut BotView, me: &Snapshot, now_pos: Vec3, pose: &Arc<ShipPose>) {
         let seen = view.snapshot();
         let seen_tick = snap::int(&seen, "tick");
-        let seats_left = view.seats_left();
         let my_pos = snap::vec3(me, "pos");
         let my_surface = snap::int(me, "surface");
         let error = self.profile.aim_error_deg;
@@ -733,7 +712,6 @@ impl BotBrain {
         }
 
         let my_zone = self.zone_of(Some(me));
-        self.search.stood_in(my_zone, seen_tick);
         let feet = pose.above_water(my_pos);
         let floor_height = self
             .walk_graph
@@ -820,7 +798,7 @@ impl BotBrain {
         // keener to go at someone than to keep its ground.
         self.footing.borrow_mut().margin =
             self.profile.edge_margin_m * (1.0 - (self.profile.late_margin_share * under));
-        self.pacing.pace(&seen, under, seats_left);
+        self.pacing.pace(under);
         if self.pacing.spar == 0.0 {
             self.targeting.let_none_be();
         }
@@ -852,15 +830,7 @@ impl BotBrain {
 
         let kept_goal = self.goal;
         match self.does {
-            Intent::SeekHigh => {
-                let mut looks = self.pacing.hunts && mark.is_none();
-                looks = looks && !self.footing.borrow().water_near(now_pos, pose);
-                self.goal = if looks {
-                    self.search.goal(&mut found, pose, seen_tick, highest)
-                } else {
-                    highest
-                };
-            }
+            Intent::SeekHigh => self.goal = highest,
             Intent::ClimbOut | Intent::Flee => self.goal = refuge,
             Intent::Guard => self.goal = WalkGraph::NONE,
             Intent::TakeBuoy | Intent::TakeBonus => {

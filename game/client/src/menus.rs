@@ -379,7 +379,7 @@ pub fn draw_main_menu(
     let inner_h = title_h
         + 12.0
         + fleet_h
-        + 3.0 * CHOICE
+        + 2.0 * CHOICE
         + 14.0
         + fold_h
         + custom_h
@@ -424,21 +424,6 @@ pub fn draw_main_menu(
     if let Some(at) = tiles(ui, look, "menu.tier", r, &tiers, n) {
         out.push(MenuInput::Tier(at));
     }
-    let r = choice(ui, look, col.next(CHOICE), &lang.t("Goal"), FIELD_W);
-    let mut survival = menu.survival;
-    if ui
-        .toggle(
-            "menu.survival",
-            r,
-            &mut survival,
-            &lang.t("Survival"),
-            &look.toggle(),
-        )
-        .changed
-    {
-        out.push(MenuInput::Survival(survival));
-    }
-
     // .fold: a bare button, sand, lit on hover.
     col.next(10.0);
     let fold_rect = col.next(fold_h);
@@ -1598,7 +1583,7 @@ mod tests {
     }
 
     #[test]
-    fn the_fold_and_survival_are_inputs() {
+    fn the_fold_is_an_input() {
         let (mut ctx, look) = UiLook::context().expect("fonts");
         let mut menu = main_menu();
         ctx.set_focus(Some(Id::new("menu.fold")));
@@ -1609,12 +1594,6 @@ mod tests {
         );
         menu.input(&rules(), MenuInput::Fold);
         assert!(menu.custom_open);
-        ctx.set_focus(Some(Id::new("menu.survival")));
-        menu_frame(&mut ctx, &look, &menu, Input::default());
-        assert_eq!(
-            menu_frame(&mut ctx, &look, &menu, enter()),
-            [MenuInput::Survival(!menu.survival)]
-        );
     }
 
     #[test]

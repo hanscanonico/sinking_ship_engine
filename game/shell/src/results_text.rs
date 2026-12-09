@@ -17,22 +17,16 @@ use crate::keys::KeyWords;
 
 pub use crate::language::titled_english as titled;
 
-/// The table's headings, in English.
-pub const HEADINGS: [&str; 5] = ["Place", "Seat", "Time dry", "Shoves landed", "Knock-outs"];
-
-/// The same under survival, where a seat's time in is the score.
-pub const SURVIVAL_HEADINGS: [&str; 5] =
-    ["Place", "Seat", "Survived", "Shoves landed", "Knock-outs"];
+/// The table's headings, in English: a seat's time in is the score.
+pub const HEADINGS: [&str; 5] = ["Place", "Seat", "Survived", "Shoves landed", "Knock-outs"];
 
 impl Words<'_> {
-    /// The table's headings in the language: [`HEADINGS`], or [`SURVIVAL_HEADINGS`] under survival.
-    pub fn headed(&self, survival: bool) -> Vec<String> {
-        let english = if survival {
-            &SURVIVAL_HEADINGS
-        } else {
-            &HEADINGS
-        };
-        english.iter().map(|heading| self.lang.t(heading)).collect()
+    /// The table's headings in the language: [`HEADINGS`].
+    pub fn headed(&self) -> Vec<String> {
+        HEADINGS
+            .iter()
+            .map(|heading| self.lang.t(heading))
+            .collect()
     }
 
     /// The results' hint line: the keyboard's R or a pad's Start plays again and Q quits; on a pad only what plays again.
@@ -57,69 +51,18 @@ impl Words<'_> {
         )
     }
 
-    /// The results' title: how the match ended for the local seat — under survival how long
-    /// it lasted —, or for a watcher (-1) who won it.
-    pub fn title(
-        &self,
-        stats: &MatchStats,
-        local_seat: i32,
-        survival: bool,
-        aboard: bool,
-    ) -> String {
+    /// The results' title: how long the local seat lasted and its place, or for a watcher (-1)
+    /// who lasted longest — every match is played for survival (ADR 0056).
+    pub fn title(&self, stats: &MatchStats, local_seat: i32) -> String {
         if local_seat < 0 {
-            return self.watched(stats, survival);
+            return self.watched(stats);
         }
         let mine = &stats.seats[local_seat as usize];
-        let gone = self.out_word(mine.out_cause, aboard);
-        if survival {
-            return self.survived(mine.dry_ticks, mine.place, mine.out_cause);
-        }
-        if stats.winner == local_seat {
-            return self.lang.t("Last one dry!");
-        }
-        if stats.seats.len() == 1 {
-            return f!(
-                self.lang,
-                "%s — you stayed dry %s",
-                gone,
-                MatchTranscript::clock(mine.dry_ticks)
-            );
-        }
-        if stats.winner == -1 && mine.place == 1 {
-            return self.lang.t("The sea wins — nobody stays dry");
-        }
-        let mut title = f!(
-            self.lang,
-            "%s — %s of %d",
-            gone,
-            self.ordinal(mine.place),
-            stats.seats.len()
-        );
-        // A shove long before she went is no shove over the side.
-        if mine.out_by >= 0 && mine.out_cause != Cause::WithHer {
-            title += &f!(
-                self.lang,
-                " — shoved by %s",
-                self.results_name(mine.out_by, false)
-            );
-        }
-        title
+        self.survived(mine.dry_ticks, mine.place, mine.out_cause)
     }
 
-    /// The title for a watcher: the last one dry, or that nobody stayed dry; under survival
-    /// who lasted longest and how long.
-    pub fn watched(&self, stats: &MatchStats, survival: bool) -> String {
-        if !survival {
-            return if stats.winner == -1 {
-                self.lang.t("The sea wins — nobody stays dry")
-            } else {
-                f!(
-                    self.lang,
-                    "Last one dry: %s",
-                    self.results_name(stats.winner, true)
-                )
-            };
-        }
+    /// The title for a watcher: who lasted longest and how long.
+    pub fn watched(&self, stats: &MatchStats) -> String {
         let mut first = Vec::new();
         let mut lasted = 0;
         for line in stats.standings() {

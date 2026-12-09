@@ -8,11 +8,9 @@ use std::sync::Arc;
 
 use common::bots::{self, BotMatch};
 use common::{deck, sims};
-use indexmap::IndexMap;
 use sim::ai::bot_brain::Intent;
 use sim::ai::{BotBrain, BotFloors, BotInputSource, BotProfile};
 use sim::faces::Up;
-use sim::match_rules::MatchGoal;
 use sim::prop_state::PropBody;
 use sim::sim_math::SimMath;
 use sim::surfaces::Surfaces;
@@ -222,7 +220,7 @@ fn a_bot_keeps_off_a_railing_span_the_match_has_broken() {
     );
 }
 
-// ---- BotSurvivalTests: bots under survival (#61): they climb and fight only over the spot they
+// ---- BotSurvivalTests: bots under survival (#61), every match's goal (ADR 0056): they climb and fight only over the spot they
 // stand on — Hunt and LineUp score against a target in their refuge or on their highest ground,
 // and elsewhere only at the profile's survival_hunt_scale.
 
@@ -232,21 +230,19 @@ fn at_it(brain: &BotBrain) -> bool {
     brain.does == Intent::Hunt || brain.does == Intent::LineUp
 }
 
-fn survival_config(seats: i32, goal: MatchGoal, layout: Option<ShipLayout>) -> Arc<MatchConfig> {
-    let mut config = sims::config(seats, None, SEED, layout);
-    config.goal = goal;
-    Arc::new(config)
+fn survival_config(seats: i32, layout: Option<ShipLayout>) -> Arc<MatchConfig> {
+    Arc::new(sims::config(seats, None, SEED, layout))
 }
 
-fn survival_sim(goal: MatchGoal, layout: Option<ShipLayout>) -> MatchSim {
-    MatchSim::create(&survival_config(2, goal, layout))
+fn survival_sim(layout: Option<ShipLayout>) -> MatchSim {
+    MatchSim::create(&survival_config(2, layout))
 }
 
-/// On a dry, level ship a bot on the main deck hears its target in the cabin under it. The battle
-/// royale sends it down after it (test_intents); survival leaves it be and sends it up.
+/// On a dry, level ship a bot on the main deck hears its target in the cabin under it: it leaves
+/// it be and goes up.
 #[test]
 fn under_survival_a_bot_leaves_a_target_below_decks_alone() {
-    let mut sim = survival_sim(MatchGoal::Survival, Some(deck::layout("steamer")));
+    let mut sim = survival_sim(Some(deck::layout("steamer")));
     sims::place(&mut sim, 0, Vec3::new(-7.0, 0.0, 3.5), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-7.0, -2.6, 2.8), 0.0);
     let mut profile = bots::tier("normal");
@@ -274,7 +270,7 @@ fn under_survival_a_bot_leaves_a_target_below_decks_alone() {
 fn under_survival_a_bot_fights_for_the_spot_it_is_on_once_she_founders() {
     for refuge_from in [0.0, 0.5] {
         let foundering = refuge_from == 0.0;
-        let mut sim = survival_sim(MatchGoal::Survival, None);
+        let mut sim = survival_sim(None);
         sims::place(&mut sim, 0, Vec3::new(-3.0, 0.0, 0.0), 0.0);
         sims::place(&mut sim, 1, Vec3::new(1.0, 0.0, 0.0), 0.0);
         let mut profile = bots::tier("normal");
@@ -317,7 +313,7 @@ fn every_tier_states_its_survival_hunt_scale() {
 /// that keeps a chosen intent does not keep a hunt survival has scaled down.
 #[test]
 fn under_survival_a_hunt_off_the_perch_is_let_go() {
-    let mut sim = survival_sim(MatchGoal::Survival, Some(deck::layout("steamer")));
+    let mut sim = survival_sim(Some(deck::layout("steamer")));
     sims::place(&mut sim, 0, Vec3::new(-7.0, 0.0, 3.5), 0.0);
     sims::place(&mut sim, 1, Vec3::new(-7.0, -2.6, 2.8), 0.0);
     let mut source = BotInputSource::new(0, bots::bot(), Arc::clone(&sim.config), None);
@@ -331,78 +327,57 @@ fn under_survival_a_hunt_off_the_perch_is_let_go() {
 }
 
 /// On the boat deck, one seat beside it and one up on the bridge, her highest deck: the easy bot
-/// goes at whoever is nearest in the battle royale, and at the one on its perch under survival —
-/// foundering from the start, refuge_from nothing.
+/// goes at the one on its perch, not the nearest — foundering from the start, refuge_from nothing.
 #[test]
 fn under_survival_a_bot_picks_its_target_on_its_perch() {
-    let mut targets: IndexMap<MatchGoal, i32> = IndexMap::new();
-    for goal in [MatchGoal::LastStanding, MatchGoal::Survival] {
-        let config = survival_config(3, goal, Some(deck::layout("steamer")));
-        let mut sim = MatchSim::create(&config);
-        sims::place(&mut sim, 0, Vec3::new(1.0, 2.5, 2.5), 0.0);
-        sims::place(&mut sim, 1, Vec3::new(3.0, 2.5, 2.5), 0.0);
-        sims::place(&mut sim, 2, Vec3::new(-2.5, 4.7, 0.0), 0.0);
-        let mut profile = bots::tier("easy");
-        profile.refuge_from = 0.0;
-        let mut source = BotInputSource::new(0, Arc::new(profile), Arc::clone(&sim.config), None);
-        let snapshot = sim.snapshot();
-        source.observe(&snapshot, &sim.pose());
-        source.next_frame(sim.state.tick);
-        targets.insert(goal, source.brain.target);
-    }
-
-    assert_eq!(
-        targets[&MatchGoal::LastStanding],
-        1,
-        "the nearest in the battle royale"
-    );
-    assert_eq!(
-        targets[&MatchGoal::Survival],
-        2,
-        "the one on its perch under survival"
-    );
+    let config = survival_config(3, Some(deck::layout("steamer")));
+    let mut sim = MatchSim::create(&config);
+    sims::place(&mut sim, 0, Vec3::new(1.0, 2.5, 2.5), 0.0);
+    sims::place(&mut sim, 1, Vec3::new(3.0, 2.5, 2.5), 0.0);
+    sims::place(&mut sim, 2, Vec3::new(-2.5, 4.7, 0.0), 0.0);
+    let mut profile = bots::tier("easy");
+    profile.refuge_from = 0.0;
+    let mut source = BotInputSource::new(0, Arc::new(profile), Arc::clone(&sim.config), None);
+    let snapshot = sim.snapshot();
+    source.observe(&snapshot, &sim.pose());
+    source.next_frame(sim.state.tick);
+    assert_eq!(source.brain.target, 2, "the one on its perch");
 }
 
-/// Two seats left on a dry, level ship long after it went live: the battle royale's bot throws the
-/// shove that sends its target over the railing a metre off; under survival only the sinking ends
-/// the sparring, so it holds it.
+/// Without a spar margin, the bot throws the shove that sends its target over the railing a
+/// metre off: what the two below hold it from.
+#[test]
+fn without_a_spar_margin_a_bot_shoves_at_the_rail() {
+    assert!(shoves_at_the_rail(2, 0.0, 0.0));
+}
+
+/// Two seats left on a dry, level ship long after it went live: only the sinking ends the
+/// sparring, so it holds the shove.
 #[test]
 fn under_survival_only_the_sinking_ends_the_sparring() {
-    let spar_for = bots::bot().spar_for_s;
-    assert!(shoves_at_the_rail(
-        MatchGoal::LastStanding,
-        2,
-        spar_for,
-        2.5
-    ));
-    assert!(!shoves_at_the_rail(
-        MatchGoal::Survival,
-        2,
-        spar_for * 10.0,
-        2.5
-    ));
+    assert!(!shoves_at_the_rail(2, 1800.0, 2.5));
 }
 
-/// Sparring as the match goes live, with a spar margin short of the railing a metre off: the
-/// battle royale's bot throws the shove toward it; a survival bot spars by a shove's whole carry
-/// more, which the railing is within, so it holds it.
+/// Sparring as the match goes live, with a spar margin short of the railing a metre off: a
+/// survival bot spars by a shove's whole carry more, which the railing is within, so it holds it.
 #[test]
 fn a_survival_bot_spars_by_a_shoves_carry() {
-    assert!(shoves_at_the_rail(MatchGoal::LastStanding, 3, 0.0, 0.5));
-    assert!(!shoves_at_the_rail(MatchGoal::Survival, 3, 0.0, 0.5));
+    assert!(!shoves_at_the_rail(3, 0.0, 0.5));
 }
 
 /// Whether the normal bot, a gap inboard of its target a metre from the railing, throws a shove
 /// within a second, so many seats in the match — any third well off down the deck — so many
-/// seconds after it went live, with a spar margin.
-fn shoves_at_the_rail(goal: MatchGoal, seats: i32, live_s: f64, spar: f64) -> bool {
+/// seconds after it went live, with a spar margin: foundering from the start, refuge_from
+/// nothing, so it fights over the flat deck, its perch.
+fn shoves_at_the_rail(seats: i32, live_s: f64, spar: f64) -> bool {
     let gap = (deck::rules().body_radius * 2.0) + 0.3;
     let target_at = Vec3::new(-6.0, 0.0, 3.0);
     let mut profile = bots::tier("normal");
     profile.brace_read = 0.0;
     profile.mistake_rate = 0.0;
     profile.spar_margin_m = spar;
-    let config = survival_config(seats, goal, None);
+    profile.refuge_from = 0.0;
+    let config = survival_config(seats, None);
     let mut sim = MatchSim::create(&config);
     sims::place(&mut sim, 0, target_at - Vec3::new(0.0, 0.0, gap), 90.0);
     sims::place(&mut sim, 1, target_at, 0.0);
@@ -493,7 +468,7 @@ impl Gear {
         sims::place(&mut sim, 0, from, 0.0);
         sims::place(&mut sim, 1, at, 0.0);
         bots::hold(&mut sim, &self.dry());
-        let mut profile = bots::tier("normal");
+        let mut profile = bots::goes_at_anyone(bots::tier("normal"));
         profile.mistake_rate = 0.0;
         let source = BotInputSource::new(
             0,

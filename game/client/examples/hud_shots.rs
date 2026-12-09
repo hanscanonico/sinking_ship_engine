@@ -135,7 +135,7 @@ fn play(ship: &str, lang: &Language, keys: &KeyWords, seats: &[Seats; 2]) -> Pla
                     out = Some((model.clone(), e.feed.lines().to_vec(), 0));
                 }
                 if out_plate.is_none() && match_results::out_due(Some(&stats), 0) {
-                    out_plate = Some(e.words.out_plate(&stats, false, false));
+                    out_plate = Some(e.words.out_plate(&stats, false));
                 }
                 continue;
             }

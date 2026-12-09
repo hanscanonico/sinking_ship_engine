@@ -57,10 +57,15 @@ pub fn scenario_of(rows: &[[f64; 4]], starts_at: f64) -> SinkScenario {
     }
 }
 
-/// SimFixtures.calm: a ship that never moves.
+/// SimFixtures.calm: a ship that never moves — held so for HELD seconds, so a match on her plays
+/// on with one seat left (every match is played for survival, ADR 0056).
 pub fn calm() -> SinkScenario {
-    scenario_of(&[[0.0, 0.0, 0.0, 0.0]], 0.0)
+    scenario_of(&[[0.0, 0.0, 0.0, 0.0], [HELD, 0.0, 0.0, 0.0]], 0.0)
 }
+
+/// How long the fixtures that hold her still hold her: a sinking over sooner would end a match
+/// of one seat then.
+pub const HELD: f64 = 3600.0;
 
 /// SimFixtures.config: a match on the flat deck, or on a layout when one is given, on a calm
 /// sea unless a sinking is (C#'s `TestData.Config`).
@@ -76,7 +81,7 @@ pub fn config(
         seats,
         Arc::new(matches::rules()),
         Arc::new(layout.unwrap_or_else(|| deck::layout("flat_deck"))),
-        Arc::new(sinking.unwrap_or_else(calm)),
+        Arc::new(super::sinking::held(sinking.unwrap_or_else(calm))),
         0,
     )
 }
@@ -129,6 +134,24 @@ pub fn sim(seats: i32, sinking: Option<SinkScenario>, layout: Option<ShipLayout>
     MatchSim::create(&Arc::new(config(seats, sinking, 1, layout)))
 }
 
+/// A match on a sinking as it is given, not held (sinking::held): over at its last keyframe — a
+/// scene after her plunge, where a lone seat left has outlasted her at once.
+pub fn config_over(
+    seats: i32,
+    sinking: SinkScenario,
+    seed: i64,
+    layout: Option<ShipLayout>,
+) -> MatchConfig {
+    let mut made = config(seats, None, seed, layout);
+    made.scenario = Arc::new(sinking);
+    made
+}
+
+/// config_over's match, seeded 1.
+pub fn sim_over(seats: i32, sinking: SinkScenario, layout: Option<ShipLayout>) -> MatchSim {
+    MatchSim::create(&Arc::new(config_over(seats, sinking, 1, layout)))
+}
+
 /// A sea that stays calm until so many seconds in.
 pub fn calm_until(seconds: f64) -> SinkScenario {
     scenario_of(&[[0.0, 0.0, 0.0, 0.0], [seconds, 0.0, 0.0, 0.0]], 0.0)
@@ -148,9 +171,15 @@ pub fn flooding(floods: f64) -> SinkScenario {
     )
 }
 
-/// A ship held at a trim and a heel.
+/// A ship held at a trim and a heel, for HELD seconds.
 pub fn tilted(trim_deg: f64, heel_deg: f64) -> SinkScenario {
-    scenario_of(&[[0.0, -10.0, trim_deg, heel_deg]], 0.0)
+    scenario_of(
+        &[
+            [0.0, -10.0, trim_deg, heel_deg],
+            [HELD, -10.0, trim_deg, heel_deg],
+        ],
+        0.0,
+    )
 }
 
 /// The middle of the flat deck's gap in its railing along an edge.

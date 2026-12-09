@@ -94,8 +94,10 @@ fn standing_as_the_deck_floods_ends_in_the_cold() {
     );
 }
 
+/// Every match is played for survival (ADR 0056): the last one dry plays on, and wins once her
+/// sinking is over.
 #[test]
-fn last_one_dry_wins() {
+fn last_one_dry_wins_once_her_sinking_is_over() {
     let mut sim = sims::sim(3, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(&mut sim, 2, Vec3::new(-8.0, 0.0, 0.0), 0.0);
@@ -106,6 +108,10 @@ fn last_one_dry_wins() {
     overboard(&mut sim, 2, -8.0);
     events.extend(until_out(&mut sim, 2));
     assert_eq!(sim.state.seats[2].place, 2);
+    assert_eq!(sim.state.phase, MatchPhase::Live, "the lone seat plays on");
+    assert_eq!(sim.state.seats[0].place, 0, "unplaced while in");
+    sim.state.tick = sim.schedule.end_tick() - 1;
+    events.extend(exits(sims::step_ticks(&mut sim, 2)));
     assert_eq!(sim.state.phase, MatchPhase::Ended);
     assert_eq!(sim.state.winner(), 0);
     assert_eq!(sim.state.seats[0].place, 1);
@@ -197,7 +203,7 @@ fn everyone_out_together_is_a_draw() {
 /// meters.
 fn after_the_plunge(colds: &[f64]) -> MatchSim {
     let sunk = sinking::scenario_of(&[[0.0, 5.0, 0.0, 0.0]], 0.0);
-    let mut sim = sims::sim(colds.len() as i32, Some(sunk), None);
+    let mut sim = sims::sim_over(colds.len() as i32, sunk, None);
     for (seat, cold) in colds.iter().enumerate() {
         sims::swim(
             &mut sim,

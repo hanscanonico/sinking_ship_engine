@@ -288,12 +288,8 @@ fn the_plan_moves_no_other_draw() {
 /// The plan runs until her sinking is over: none comes after it.
 #[test]
 fn no_bonus_is_planned_past_her_sinkings_end() {
-    let mut config = sims::config(
-        1,
-        Some(sims::calm_until(10.0)),
-        1,
-        Some(sims::below_decks(9)),
-    );
+    // Her sinking as given, over at 10 s, not held (sinking::held): its end is what this is about.
+    let mut config = sims::config_over(1, sims::calm_until(10.0), 1, Some(sims::below_decks(9)));
     config.bonus_rules = Some(Arc::new(rules_of(1.0, 2.0, 0.0, 9)));
     let mut sim = MatchSim::create(&Arc::new(config));
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(30.0));

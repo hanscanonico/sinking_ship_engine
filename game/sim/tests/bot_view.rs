@@ -17,7 +17,6 @@ use common::{deck, sims, sinking};
 use indexmap::IndexMap;
 use sim::ai::{BotFloors, BotInputSource, BotProfile, BotView};
 use sim::faces::Up;
-use sim::player_state::PlayerBody;
 use sim::seed_streams::SeedStreams;
 use sim::sim_event::EventKind;
 use sim::sinking::cell_map::CellMap;
@@ -284,24 +283,6 @@ fn view_hides_bodies_behind_walls() {
     }
 
     assert_eq!(seats_in(&mut view_of(&mut open)), vec![0, 1, 2, 3]);
-}
-
-/// The seats left are the HUD's count, every player's: a seat hidden behind the wall still counts,
-/// one out does not.
-#[test]
-fn view_counts_the_seats_left_as_the_hud_does() {
-    let mut sim = walled_sim(4);
-    sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, -3.0), 0.0);
-    sims::place(&mut sim, 1, Vec3::new(8.0, 0.0, -3.0), 0.0);
-    sims::place(&mut sim, 2, Vec3::new(-8.0, 0.0, 5.0), 0.0);
-    sims::place(&mut sim, 3, Vec3::new(-6.0, 0.0, -3.0), 0.0);
-    sim.state.seats[3].body = PlayerBody::Out;
-    let mut view = view_of(&mut sim);
-    assert!(
-        !seats_in(&mut view).contains(&1),
-        "seat 1 is behind the wall"
-    );
-    assert_eq!(view.seats_left(), 3, "and still in: three left");
 }
 
 #[test]

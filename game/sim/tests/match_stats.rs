@@ -66,7 +66,10 @@ fn knockout_credit_uses_the_event_field() {
     assert_eq!(played.seats[0].knockouts, 1);
     assert_eq!(played.seats[0].shoves_landed, 1);
     assert_eq!(played.seats[1].place, 2);
-    assert_eq!(played.seats[0].place, 1);
+    assert_eq!(
+        played.seats[0].place, 0,
+        "unplaced: it plays on to her end (ADR 0056)"
+    );
 }
 
 fn line(

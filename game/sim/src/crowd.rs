@@ -78,7 +78,6 @@ pub fn crowd_config(config: &MatchConfig, seats: i32) -> Option<MatchConfig> {
     );
     made.humans = config.humans;
     made.bot_tier = config.bot_tier.clone();
-    made.goal = config.goal;
     made.bonus_rules = config.bonus_rules.clone();
     Some(made)
 }

@@ -337,7 +337,7 @@ fn the_cold_settles_swimmers_once_every_surface_is_under() {
     // Three swimmers over a deck sunk far under: the lone warmest wins, and the others place by
     // the cold they have left, all on the one tick the cold settles it.
     let under = || sims::scenario_of(&[[0.0, 20.0, 0.0, 0.0]], 0.0);
-    let mut sim = sims::sim(3, Some(under()), None);
+    let mut sim = sims::sim_over(3, under(), None);
     for seat in 0..3 {
         let at = Vec3::new(-6.0 + (6.0 * f64::from(seat)), 0.0, 0.0);
         sims::swim(&mut sim, seat, at, 0.0);

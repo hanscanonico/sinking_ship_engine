@@ -30,8 +30,11 @@ use std::sync::Arc;
 
 const SEED: i64 = 1701;
 
+/// A tier's profile, going at any seat it can reach (bots::goes_at_anyone): these are the
+/// intents themselves, written when every bot did, before every match was played for survival
+/// (ADR 0056).
 fn tier(name: &str) -> BotProfile {
-    bots::tier(name)
+    bots::goes_at_anyone(bots::tier(name))
 }
 
 /// The flat deck with its railings taken away: every side is an open drop to the sea.
@@ -277,7 +280,8 @@ fn intent_hysteresis_holds_between_close_scores() {
     // and two at the next: lining the shove up scores just above going straight at it, then
     // just below — by less than the hysteresis either way. The bot keeps the intent it chose;
     // without hysteresis it swaps at every think. It spars no more, so a drop that near is one
-    // to line up.
+    // to line up; and it fights from the first think (refuge_from nothing), over the open deck,
+    // its perch, where a hunt is kept as any intent is.
     let edge = open_deck().platforms[0].area.end().y;
     let stride = deck::rules().body_radius * 2.0;
     let mut with = -1;
@@ -289,6 +293,7 @@ fn intent_hysteresis_holds_between_close_scores() {
         profile.brace_read = 0.0;
         profile.lineup_weight = 0.3;
         profile.spar_margin_m = 0.0;
+        profile.refuge_from = 0.0;
         let think_period = profile.think_period;
         let mut sim = seeded(2, None, open_deck());
         sims::place(&mut sim, 0, Vec3::new(-3.0, 0.0, edge - 1.0), 0.0);
@@ -481,7 +486,6 @@ fn a_bot_leaves_an_island_to_be_for_the_last_refuge() {
         "the bridge stands highest now"
     );
     let mut profile = tier("normal");
-    profile.hunt_at_seats = 0;
     profile.lineup_weight = 0.0;
     let mut runner = BotMatch::new(sim, Arc::new(profile));
     let mut reached = false;
@@ -854,31 +858,6 @@ fn on_a_level_ship_a_bot_spars() {
     }
 }
 
-/// A level ship that stays level does not hold the bots sparring: spar_for_s after the match
-/// went live, with nothing flooded, the shove at the railing is thrown.
-#[test]
-fn a_bot_spars_no_more_once_the_match_has_gone_on() {
-    let spar_for = tier("normal").spar_for_s;
-    assert!(
-        !spar_shoves(2.5, 90.0, 3, spar_for * 0.5),
-        "halfway: still sparring"
-    );
-    assert!(
-        spar_shoves(2.5, 90.0, 3, spar_for),
-        "from spar_for_s: the shove at the rail"
-    );
-}
-
-/// Down to the last two seats on a dry, level ship, the opening's spar margin counts for
-/// nothing: the shove toward the water is thrown.
-#[test]
-fn the_last_two_seats_fight_to_the_death() {
-    assert!(
-        spar_shoves(2.5, 90.0, 2, 0.0),
-        "two left: the shove at the railing"
-    );
-}
-
 /// Whether the normal bot, a gap behind its target a metre from the railing — coming from a
 /// bearing, 90 from inboard — throws a shove within a second, with a spar margin, so many seats
 /// in the match — any third well off down the deck — and so many seconds of it gone.
@@ -924,13 +903,11 @@ fn go_live_for(bot: &mut BotInputSource, sim: &mut MatchSim, live_s: f64) -> boo
 }
 
 /// Sparring, a bot answers a brace with a tap, never a charge — a charge sends a body over a
-/// railing from metres off; with no spar margin it charges it on its read, and so it does down
-/// to the last two seats.
+/// railing from metres off; with no spar margin it charges it on its read.
 #[test]
 fn a_sparring_bot_does_not_charge_a_brace() {
     assert_eq!(longest_press(2.5, 3), 1, "sparring: a tap");
     assert!(longest_press(0.0, 3) > 1, "no spar margin: a charge, held");
-    assert!(longest_press(2.5, 2) > 1, "two left: a charge, held");
 }
 
 /// The most ticks running the hard bot holds its shove against a bracing seat facing it, over a
@@ -975,7 +952,6 @@ fn a_sparring_bot_lets_a_cornered_seat_be() {
     profile.mistake_rate = 0.0;
     profile.spar_margin_m = 2.5;
     profile.spar_until = 0.5;
-    profile.spar_for_s = 600.0;
     let patience = profile.spar_patience_s;
     let mut layout = deck::layout("flat_deck");
     layout.railings.push(ShipRailing {

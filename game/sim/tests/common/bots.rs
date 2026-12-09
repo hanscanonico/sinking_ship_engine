@@ -232,6 +232,16 @@ pub fn tier(name: &str) -> BotProfile {
         .unwrap_or_else(|| panic!("the {name} bot"))
 }
 
+/// A profile made to go at any seat it can reach, wherever it stands, as the battle royale's
+/// bots went before every match was played for survival (ADR 0056): off its perch at full score
+/// (survival_hunt_scale 1) and with no wander to pull it to the high ground instead
+/// (wander_weight 0) — for the tests of how a bot gets to a seat, not whether it would.
+pub fn goes_at_anyone(mut profile: BotProfile) -> BotProfile {
+    profile.survival_hunt_scale = 1.0;
+    profile.wander_weight = 0.0;
+    profile
+}
+
 /// TestData.Bot: the normal bot's profile, loaded anew.
 pub fn bot() -> Arc<BotProfile> {
     Arc::new(

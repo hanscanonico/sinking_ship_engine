@@ -13,7 +13,6 @@ use crate::ai::snap;
 use crate::ai::walk_graph::WalkGraph;
 use crate::ai::walk_search::WalkSearch;
 use crate::brawl_rules::BrawlRules;
-use crate::match_rules;
 use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
@@ -39,10 +38,9 @@ pub struct BotTargeting {
     rules: Arc<BrawlRules>,
     footing: Shared<BotFooting>,
     walk_graph: Shared<WalkGraph>,
-    plays_for: match_rules::MatchGoal,
-    /// The zones a survival bot fights over, as the last think found them: its refuge and its highest ground. Empty under the battle royale, where it fights anywhere.
+    /// The zones it fights over, as the last think found them: its refuge and its highest ground — every match is played for survival (ADR 0056). Empty while it holds.
     fights: Vec<i32>,
-    /// Whether a survival bot fights nobody yet: until it sees refuge_from of the ship under water, nothing is worth a fight while she still holds them all.
+    /// Whether it fights nobody yet: until it sees refuge_from of the ship under water, nothing is worth a fight while she still holds them all.
     holds: bool,
     /// Sparring, the seat it has held its shove at, the snapshot tick it began to and the last it did: -1 for none (Spares). And by seat, the snapshot tick until which it lets that seat be (#776).
     sparing: Vec<i32>,
@@ -53,15 +51,12 @@ pub struct BotTargeting {
 }
 
 impl BotTargeting {
-    /// playsFor is what the match is played for (MatchRules.MatchGoal).
-    /// C# defaults: playsFor = MatchRules.MatchGoal.LastStanding.
     pub fn new(
         seat: i32,
         profile: Arc<BotProfile>,
         rules: Arc<BrawlRules>,
         footing: Shared<BotFooting>,
         walk_graph: Shared<WalkGraph>,
-        plays_for: match_rules::MatchGoal,
     ) -> Self {
         let knock = rules.knockback;
         let slowed = rules.stagger_friction * rules.stagger;
@@ -81,7 +76,6 @@ impl BotTargeting {
             rules,
             footing,
             walk_graph,
-            plays_for,
             fights: Vec::new(),
             holds: false,
             sparing: vec![-1, 0, 0],
@@ -91,7 +85,7 @@ impl BotTargeting {
         }
     }
 
-    /// The seat to go at, kept the one it goes at now: of those it perceives on their feet, in a zone it can reach — but a room whose floor stands within climb_margin_m of the sea — scored by how near — against the nearest — and by king_of_hill_bias how high they stand, against the lowest and the highest; that bias tapered by crowd_taper while crowd_seats or more stand in perch, the highest zone it can reach. By exposure_weight, one within two shoves' carry scores by how far over a shove would put it; by crowd_aversion, one nearer another seat than the bot scores less. kept stays unless another beats it by the hysteresis; ties go to the lower seat. -1 for none. Under survival, once it sees the share under of her deck area reach refuge_from, it fights over refuge and perch: while anyone stands in them, only those are weighed — before that, nobody is fought (OffPerch). A seat it lets be (Spares) is none of them.
+    /// The seat to go at, kept the one it goes at now: of those it perceives on their feet, in a zone it can reach — but a room whose floor stands within climb_margin_m of the sea — scored by how near — against the nearest — and by king_of_hill_bias how high they stand, against the lowest and the highest; that bias tapered by crowd_taper while crowd_seats or more stand in perch, the highest zone it can reach. By exposure_weight, one within two shoves' carry scores by how far over a shove would put it; by crowd_aversion, one nearer another seat than the bot scores less. kept stays unless another beats it by the hysteresis; ties go to the lower seat. -1 for none. Once it sees the share under of her deck area reach refuge_from, it fights over refuge and perch: while anyone stands in them, only those are weighed — before that, nobody is fought (OffPerch). A seat it lets be (Spares) is none of them.
     /// C# defaults: refuge = WalkGraph.None, under = 0.0.
     #[allow(clippy::too_many_arguments)]
     pub fn choose(
@@ -106,9 +100,8 @@ impl BotTargeting {
         under: f64,
     ) -> i32 {
         self.fights.clear();
-        self.holds =
-            self.plays_for == match_rules::MatchGoal::Survival && under < self.profile.refuge_from;
-        if self.plays_for == match_rules::MatchGoal::Survival && !self.holds {
+        self.holds = under < self.profile.refuge_from;
+        if !self.holds {
             self.fights.push(refuge);
             self.fights.push(perch);
         }
@@ -436,7 +429,7 @@ impl BotTargeting {
         })
     }
 
-    /// Whether a survival bot would be going at an entry — a seat of the snapshot, or none — off the zones it fights over, or before it fights at all (Choose); never under the battle royale.
+    /// Whether it would be going at an entry — a seat of the snapshot, or none — off the zones it fights over, or before it fights at all (Choose).
     pub fn off_perch(&self, entry: Option<&Snapshot>) -> bool {
         if self.holds {
             return true;
