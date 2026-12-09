@@ -105,7 +105,8 @@ history colour below, which holds last frame's image, not a running sum.
 
 Tuning constants, named in the Rust modules and the shaders (the lead tunes on the GPU):
 `AO_RADIUS` 0.6 m, `AO_FALLOFF` 0.6, `AO_POWER` 2.2, `AO_STRENGTH` 1; `SSR_STRENGTH` 1,
-`SSR_THICKNESS` 0.15 m (+0.015/m), `SSR_MAX_ROUGHNESS` 0.6, `SSR_FADE_FROM` 0.4; `GI_STRENGTH` 1,
+`SSR_THICKNESS` 0.15 m (+0.015/m), `SSR_MAX_ROUGHNESS` 0.6, `SSR_FADE_FROM` 0.4 (0.35 and 0.2 since
+ADR 0052; and the contact lamp is never one at the eye); `GI_STRENGTH` 1,
 `GI_REACH` 4 m, `GI_THICKNESS` 0.5 m, `GI_FIRST_MIP` 2, `PROBE_IRRADIANCE` 1;
 `CONTACT_STRENGTH` 1, `CONTACT_SUN_REACH` 0.35 m, `CONTACT_LAMP_REACH` 0.25 m,
 `CONTACT_THICKNESS` 0.08 m, `CONTACT_LIFT` 0.01 m; in WGSL `BENT_NORMAL_SHARE` 0.6,

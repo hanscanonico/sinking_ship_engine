@@ -992,8 +992,7 @@ pub fn railings(
     railing_height: f64,
     gone: &HashSet<usize>,
 ) {
-    let paint = paint(ShipPaint::Rail);
-    for (index, railing) in layout.railings.iter().enumerate() {
+    for index in 0..layout.railings.len() {
         if gone.contains(&index) {
             railing_remains::draw(
                 mesh,
@@ -1002,33 +1001,40 @@ pub fn railings(
                 railing_remains::held(layout, index, gone),
                 railing_height,
             );
-            continue;
+        } else {
+            railing(mesh, layout, index, railing_height);
         }
+    }
+}
 
-        let deck = layout.platforms[railing.platform as usize].height;
-        let from = axes::point_of(railing.from.x, deck, railing.from.y);
-        let to = axes::point_of(railing.to.x, deck, railing.to.y);
-        let top = Vec3::Y * (railing_height as f32 - (RAIL_THICKNESS * 0.5));
-        mesh.rod(paint, from + top, to + top, RAIL_THICKNESS, 8);
-        mesh.rod(
-            paint,
-            from + (top * 0.66),
-            to + (top * 0.66),
-            RAIL_THICKNESS * 0.5,
-            8,
-        );
-        mesh.rod(
-            paint,
-            from + (top * 0.33),
-            to + (top * 0.33),
-            RAIL_THICKNESS * 0.5,
-            8,
-        );
-        let posts = (((to - from).length() / POST_SPACING).ceil() as i32).max(1);
-        for post in 0..=posts {
-            let at = from.lerp(to, post as f32 / posts as f32);
-            mesh.rod(paint, at, at + top, RAIL_THICKNESS * 0.8, 8);
-        }
+/// One span of her railings standing (`railings`): a top rail and two under it on stanchions,
+/// as high as the rules have a railing stand.
+pub fn railing(mesh: &mut MeshBuilder, layout: &ShipLayout, index: usize, railing_height: f64) {
+    let paint = paint(ShipPaint::Rail);
+    let railing = &layout.railings[index];
+    let deck = layout.platforms[railing.platform as usize].height;
+    let from = axes::point_of(railing.from.x, deck, railing.from.y);
+    let to = axes::point_of(railing.to.x, deck, railing.to.y);
+    let top = Vec3::Y * (railing_height as f32 - (RAIL_THICKNESS * 0.5));
+    mesh.rod(paint, from + top, to + top, RAIL_THICKNESS, 8);
+    mesh.rod(
+        paint,
+        from + (top * 0.66),
+        to + (top * 0.66),
+        RAIL_THICKNESS * 0.5,
+        8,
+    );
+    mesh.rod(
+        paint,
+        from + (top * 0.33),
+        to + (top * 0.33),
+        RAIL_THICKNESS * 0.5,
+        8,
+    );
+    let posts = (((to - from).length() / POST_SPACING).ceil() as i32).max(1);
+    for post in 0..=posts {
+        let at = from.lerp(to, post as f32 / posts as f32);
+        mesh.rod(paint, at, at + top, RAIL_THICKNESS * 0.8, 8);
     }
 }
 
