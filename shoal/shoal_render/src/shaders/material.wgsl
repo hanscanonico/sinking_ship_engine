@@ -22,8 +22,8 @@ struct Material {
     // How it is lit (shading_models.wgsl, ADR 0039): the kind and its own. Standard is zeros.
     shading: vec4<f32>,
     shading_more: vec4<f32>,
-    // A livery over the plating (livery.wgsl, ADR 0038): `Livery::packed`, its flag [1].w.
-    livery: array<vec4<f32>, 56>,
+    // x 1 where it carries a block for the material extension (material_extension.wgsl).
+    extension: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;

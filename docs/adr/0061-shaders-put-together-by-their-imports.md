@@ -1,6 +1,6 @@
 # 0061 — Her shaders put together by their imports
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0066
 
 ## Context
 

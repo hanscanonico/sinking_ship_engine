@@ -17,12 +17,17 @@ pub fn gpu_options() -> GpuOptions {
 }
 
 /// What the renderer is made with: as the `SHOAL_*` variables say in a dev build (ADR 0063;
-/// `RendererConfig::from_env` lists them), else the renderer as tuned.
+/// `RendererConfig::from_env` lists them), else the renderer as tuned; her livery its material
+/// extension either way (ADR 0066).
 pub fn renderer_config() -> RendererConfig {
-    if cfg!(feature = "dev") {
+    let config = if cfg!(feature = "dev") {
         RendererConfig::from_env()
     } else {
         RendererConfig::default()
+    };
+    RendererConfig {
+        material_extension: Some(crate::livery::extension()),
+        ..config
     }
 }
 

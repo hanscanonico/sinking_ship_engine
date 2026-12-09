@@ -26,6 +26,8 @@ impl Layouts {
                 texture_entry(2, wgpu::TextureViewDimension::D2),
                 texture_entry(3, wgpu::TextureViewDimension::D2),
                 sampler_entry(4, wgpu::SamplerBindingType::Filtering),
+                // Its block for the material extension (ADR 0066), or the renderer's zeros.
+                uniform_entry(5, wgpu::ShaderStages::FRAGMENT),
             ],
         });
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -75,10 +77,11 @@ pub(crate) struct Pipelines {
 }
 
 impl Pipelines {
-    pub fn new(device: &wgpu::Device, layouts: &Layouts) -> Pipelines {
+    /// `extension`: the material extension's file (`wgsl::extension_file`).
+    pub fn new(device: &wgpu::Device, layouts: &Layouts, extension: &str) -> Pipelines {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let (shadow_layout, clear_layout) = (&layouts.shadow, &layouts.clear);
-        let pbr_module = shader(device, "pbr", "pbr");
+        let pbr_module = shader_with(device, "pbr", "pbr", extension);
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr"),
             bind_group_layouts: &[Some(frame_layout), Some(material_layout)],
@@ -152,7 +155,7 @@ impl Pipelines {
         // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
         // premultiplied alpha over the HDR target, depth tested and never written, both faces
         // (water leaves out its back faces itself).
-        let clear_module = shader(device, "clear", "clear");
+        let clear_module = shader_with(device, "clear", "clear", extension);
         let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("clear"),
             bind_group_layouts: &[
@@ -384,6 +387,20 @@ pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::Sh
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
         source: wgpu::ShaderSource::Wgsl(crate::wgsl::source(name).into()),
+    })
+}
+
+/// As `shader`, the material extension's file `extension` put in (ADR 0066): the modules that
+/// lay plating (pbr, clear, skin_pbr).
+pub(crate) fn shader_with(
+    device: &wgpu::Device,
+    label: &str,
+    name: &str,
+    extension: &str,
+) -> wgpu::ShaderModule {
+    device.create_shader_module(wgpu::ShaderModuleDescriptor {
+        label: Some(label),
+        source: wgpu::ShaderSource::Wgsl(crate::wgsl::source_with(name, extension).into()),
     })
 }
 

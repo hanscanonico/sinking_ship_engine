@@ -34,7 +34,7 @@ pub struct Row {
 }
 
 impl Row {
-    /// The middles of its ports along her, as Shoal counts them (`PortRow`).
+    /// The middles of its ports along her, as her livery's block counts them.
     pub fn middles(&self) -> Vec<f32> {
         let first = self.from + 0.5 * self.pitch;
         let count = ((self.to - first) / self.pitch + 1e-3).floor() as i32 + 1;
@@ -123,7 +123,7 @@ pub(crate) const SIDE_REACH: f64 = 1.2;
 pub const PORT_CLEAR: f64 = 0.6;
 /// Two rows of ports worked out from her rooms this near in height are one.
 pub(crate) const ROW_MERGE: f64 = 0.3;
-/// How many runs of ports her livery holds (Shoal's PORT_ROWS).
+/// How many runs of ports her livery holds (the client's livery block).
 pub const ROWS: usize = 40;
 /// A port of her data this near where its run's pitch puts the next is the next of that run.
 pub(crate) const RUN_SNAP: f64 = 0.002;
@@ -237,7 +237,7 @@ impl ShipLivery {
     }
 }
 
-/// How wide a line of the block font is lettered (Shoal's `Letters::width`).
+/// How wide a line of the block font is lettered (as livery.wgsl letters it).
 pub fn lettered_width(words: &str, height: f64) -> f64 {
     (words.chars().count() as f64 * 6.0 - 1.0).max(0.0) * height / 7.0
 }
@@ -367,7 +367,7 @@ fn stern_names(
     (None, None)
 }
 
-/// Shoal's PORT_LINE and PORT_LINE_UNDER (livery.wgsl's): her port's capitals as a share of her
+/// livery.wgsl's PORT_LINE and PORT_LINE_UNDER: her port's capitals as a share of her
 /// stern name's height, their foot under the name's in its height.
 pub(crate) const PORT_LINE: f32 = 0.6;
 pub(crate) const PORT_LINE_UNDER: f32 = 1.1;

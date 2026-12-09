@@ -233,7 +233,7 @@ impl Renderer {
             .write_buffer(&self.post_gpu.uniform, 0, bytemuck::bytes_of(&p));
         if let Some(o) = &self.ocean {
             self.ocean_gpu
-                .write(&self.ctx.queue, o, &self.foam_patches, &self.dry_holds);
+                .write(&self.ctx.queue, o, &self.foam_patches, &self.dry_boxes);
         }
         self.sea_contact_gpu.write(
             &self.ctx.queue,

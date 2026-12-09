@@ -2,7 +2,7 @@
 //! Shoal reads no environment of its own; `from_env` reads the `SHOAL_*` variables for a caller
 //! that asks (a developer's build, the tools), as the renderer read them before.
 
-use crate::{GpuOptions, LodSettings, Profile};
+use crate::{GpuOptions, LodSettings, MaterialExtension, Profile};
 
 /// A renderer's developer's switches. The defaults are the renderer as tuned.
 #[derive(Clone, Debug, PartialEq)]
@@ -26,6 +26,9 @@ pub struct RendererConfig {
     /// The share of the window's size across and down the scene is drawn at (1: the window's own;
     /// [`Renderer::set_render_scale`](crate::Renderer::set_render_scale)).
     pub render_scale: f32,
+    /// The caller's extension of plated materials (ADR 0066): its WGSL in the lit passes, and
+    /// the size of the block a material carries for it. None by default.
+    pub material_extension: Option<MaterialExtension>,
 }
 
 impl Default for RendererConfig {
@@ -39,6 +42,7 @@ impl Default for RendererConfig {
             lod: LodSettings::default(),
             profile: Profile::default(),
             render_scale: 1.0,
+            material_extension: None,
         }
     }
 }
@@ -74,6 +78,7 @@ impl RendererConfig {
             },
             profile: Profile::parse(var("SHOAL_PROFILE").as_deref()),
             render_scale: d.render_scale,
+            material_extension: d.material_extension,
         }
     }
 }

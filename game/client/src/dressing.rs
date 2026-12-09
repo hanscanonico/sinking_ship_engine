@@ -205,7 +205,7 @@ impl Dressing {
     }
 
     /// Her hull's boxes the sea is held off in this frame, each on the piece of her it is in.
-    pub fn dry_holds(&self, at: &Placed) -> Vec<shoal_render::DryHold> {
+    pub fn dry_boxes(&self, at: &Placed) -> Vec<shoal_render::DryBox> {
         self.dry.holds(|x| at.piece(x))
     }
 
@@ -243,8 +243,8 @@ impl Dressing {
         for paint in [drawing::ShipPaint::Hull, drawing::ShipPaint::HullBottom] {
             let material = paints[paint.index()];
             let mut desc = r.material_desc(material).clone();
-            if let Some(livery) = desc.livery.as_mut() {
-                livery.lit = lit;
+            if let Some(block) = desc.extension.as_mut() {
+                crate::livery::light(block, lit);
                 r.update_material(material, &desc);
             }
         }
