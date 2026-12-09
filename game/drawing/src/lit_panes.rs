@@ -1,19 +1,6 @@
-//! Her portholes and windows seen from the open air with a room of hers behind them (Unity's
-//! `LitPanes`, #195): each pane glows warm as the cell behind it is lit, so at dusk a liner
-//! reads by her lit ports. `port_fittings` sets each such pane down apart again, a hair proud of
-//! its dark glass (LIT_PROUD), gathered by the cell behind it (`lit_key`); this shows a cell's
-//! while the pose has that cell lit — dimmed on her emergency power — and its water and the sea
-//! under its lowest pane, and hides it otherwise. By day a room's lamps are lost in the daylight
-//! that fills it (#217): the lamps' glow comes up as the day goes (`glow`), and by day the pane
-//! shows the room as the day lights it, dim behind the sky the glass mirrors (`day_glow`, #275).
-//! Presentation only (D5).
-//!
-//! **Client glue.** At load, for each of `Fittings::aparts` whose name `is_lit` (its cell by
-//! `cell_of`), find the lowest point of its meshes' bounds in her ship space and hand
-//! `LitPanes::new` the (cell, lowest point) pairs. Each frame `show(pose, day_nits, filament)`
-//! (`filament` = Shoal's `kelvin(ship_lamps::KELVIN)`; `day_nits` = `window_daylight::nits` of
-//! the sun's height); for each group it hands back, draw it while `shown` and set its lit-pane
-//! material's glow (`_Glow`, the light of the walls of the room behind it, in nits) to `light`.
+//! Her portholes and windows seen from outside, glowing warm as the cell behind them is lit,
+//! dimmed on emergency power, dark once water or the sea is over the lowest pane; the glow comes
+//! up as the day goes (`glow`), and by day shows the room dim behind the sky (`day_glow`).
 
 use crate::ship_lamps::{EMERGENCY_LUMENS, LUMENS};
 use crate::window_daylight::{DAY_NITS, THROUGH};

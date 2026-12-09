@@ -1,40 +1,6 @@
-//! Her working spaces stowed (ADR 0046): what a hold, a store, a bunker, a sail locker, a car deck
-//! or a crew's 'tween deck held on the night, set down along its walls from her data alone, so
-//! the room reads as worked in and not as an empty box. HoldFittings (frames, stringers, racks
-//! over a head's height) and VehicleFittings (lanes, lashing points) dress the same rooms' walls
-//! and deck; this is their cargo.
-//!
-//! What a room holds (`Stowage`) is read off its kind and its name:
-//!
-//! - **A fish hold** (a hold named so: the trawler's): pounds along its sides — a steel
-//!   stanchion every BAY, pound boards stacked POUND_HIGH between them POUND_DEEP off the side
-//!   and a board across at each stanchion —, most of them filled with crushed ice to a height of
-//!   their own, some stacked with fish boxes; at its ends stacks of wooden fish boxes, coiled
-//!   warps and a heap of net.
-//! - **A cargo hold or a store**: stows of crates on dunnage, canvas bales, rows of sacks, a
-//!   stack under a tarred tarpaulin, coils of rope (a bosun's store more of them, a mail room or
-//!   a baggage room sacks and trunks).
-//! - **A coal bunker, a stokehold**: heaps of coal against its sides.
-//! - **A sail locker**: sails furled in their bundles, two by two with one on top, and coils.
-//! - **A car deck**: lashing chains and stacks of wheel chocks at the foot of its sides, inside
-//!   the lashing points (VehicleFittings' LASHING_OFF): no car, none being in the kit.
-//! - **A crew's or cadets' quarters or mess under her main deck** (not a liner's): sea chests
-//!   along its walls, clear of its washstands and lockers (CabinFittings').
-//!
-//! Every stow stands against a side of the room, its back WALL_OFF (more off her shell, clear
-//! of her frames) off the side's face, no deeper than its stowage allows, on her deck at the
-//! room's floor all under it, inside her cells, under her deckhead: never in a doorway or
-//! DOORWAY_CLEAR before one, never within STAIR_CLEAR of a stair or a hatch in the floor, never
-//! across a rail, a ladder, a door's leaf or one of the match's props, nor where any box of hers
-//! stands. The middle of every room is left as her data has it: the sim's bodies, which nothing
-//! here holds off, walk it. Drawn only.
-//!
-//! The pieces are the kit's, mostly at their own size so the client draws each as an instance
-//! of its piece's mesh: `stores_crate` (crates, bales in canvas, fish boxes, chests, chocks),
-//! `mail_sack`, `rope_coil`, `chain_cable`, `furled_sail`, `hold_frame` (a pound's stanchion),
-//! `stair_riser` (a board: dunnage, pound boards) and `growler_a` cut at the floor (a heap: ice,
-//! coal, net). Which of a room's stows is which, how high and how turned is a hash of the room,
-//! the side and the slot: the same every time, no wall clock.
+//! Her working spaces stowed (ADR 0046): cargo set along the walls of holds, stores, bunkers,
+//! lockers, car decks and crew quarters by their kind and name, clear of doorways, stairs and
+//! props, the middle left to the sim's bodies. Kit pieces; choices hashed, no wall clock.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};

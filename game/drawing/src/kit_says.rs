@@ -1,14 +1,6 @@
-//! What her body leaves to the kit's models (Unity's `DrawingWork.Says` and `Furnished`), read
-//! off the kit: whether her stairs are drawn by her body (no tread in the kit) or by their
-//! models, and her boats, vents, furniture, gear, open decks' fittings and machinery the same.
-//! Her body is then drawn with `Bodywork::of(layout, apart, says.stairs, says.boats, says.vents,
-//! says.furnished(layout).as_ref(), ..)`.
-//!
-//! Drawn with the kit and as her body's boxes too, each of them stood twice: her stairs' block-out
-//! treads and sheet stringers through the models' treads, and her flights' side rails — the
-//! stepped boxes the sim holds a body on a stair with — as white slabs taller than a man down
-//! the side of every open stair, a ziggurat of them over her decks seen from outboard; her
-//! boats, vents, winches and machinery inside boxes of her house's white or her dark steel.
+//! What her body leaves to the kit's models: whether her stairs, boats, vents, furniture, gear,
+//! open decks' fittings and machinery are drawn by her body or by their models. Drawn by both,
+//! each would stand twice (block-out treads through the models', boxes round her boats).
 
 use crate::fittings::Kit;
 use crate::{
@@ -52,10 +44,9 @@ impl KitSays {
         }
     }
 
-    /// The boxes of a layout its models draw, which her body leaves out, by index among her
-    /// blockers: her rooms' furniture (with the cabins' upper berths and the baths' pools), her
-    /// gear, what stands on her open decks, her machinery and her lower spaces' boxes. None
-    /// where the kit draws none of them.
+    /// The boxes of a layout its models draw, which her body leaves out, by blocker index: her
+    /// furniture, gear, open decks' fittings, machinery and lower spaces' boxes. None where the
+    /// kit draws none of them.
     pub fn furnished(&self, layout: &Arc<ShipLayout>) -> Option<HashSet<usize>> {
         if !self.furniture && !self.gear && !self.decks && !self.machinery {
             return None;

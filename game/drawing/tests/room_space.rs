@@ -1,9 +1,6 @@
-//! RoomSpace answers whether a point stands in one of her rooms without working out a deckhead
-//! it need not (#298) (Unity's `RoomSpaceTests`): its answer is held here to the rule it stands
-//! for, asked the long way — every room of hers, its floor, its area and RoomWalls.Ceiling over
-//! the point, each grown by Inside — at the points where the two could part: every room's edges
-//! and middle, at its floor, at the heights of every deck and slab that can roof it and a hair
-//! either side of each, and at random points over the whole ship.
+//! RoomSpace's quick answer held to the long way (every room, its floor, area and
+//! RoomWalls.Ceiling over the point, grown by Inside) at every room's edges, middle and roofing
+//! heights, a hair either side of each, and at random points over the whole ship.
 
 mod common;
 

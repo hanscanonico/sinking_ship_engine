@@ -1,40 +1,6 @@
-//! A lamp under the deckhead of every room of hers a body can stand in, lit as the pose has the
-//! room's cell lit (`ShipPose::lit_at`): warm on her generator, a dim red on her emergency power,
-//! dark on nothing (Unity's `ShipLamps`). A bulb of 1912 in physical units: a filament's lumens
-//! and colour, a globe's width, and a shadow for the lamps near the eye; one further off than
-//! SHADOW_REACH casts none, and one further than REACH is not lit at all. A lamp lights what is
-//! inside her and nothing in the open air. Each hangs in its fitting where her layout has
-//! something to hang it from (`lamp_places`). A great room's lamp is an electrolier of so many
-//! bulbs: a third of them its globes, lighting every way (`upward`), the rest shaded and thrown
-//! down onto the floor of its square, SPREAD wide. Each room's floor gives back a share of what
-//! its lamps (and the day through its panes) send out: a box of light thrown up from its floor,
-//! and four thrown across it onto its walls.
-//!
-//! Here it is the decisions alone, as plain data: `plan` (her layout alone, on any thread)
-//! says where every lamp hangs; `ShipLamps` keeps, lamp by lamp, what Unity kept on its `Light`s
-//! — on or off, how bright, whether it casts its shadow and when that shadow is drawn again,
-//! whether its room's boxes of light are made and lit — and the swing of her hanging globes.
-//!
-//! **Client glue** (what was `MonoBehaviour` and HDRP):
-//! - At load: `plan` (on a worker), then `ShipLamps::new`; `glaze` with `Fittings::daylit`.
-//!   Make one Shoal `LocalLight` per lamp (`lamp(i)`: `place`, `range`, `radius`), a point on
-//!   `LAYER_INSIDE`; and for a lamp with `has_down`, a second, a spot pointing down
-//!   (outer half-angle SPREAD/2, inner SPREAD/4). With no fittings, draw a sphere GLOBE wide at
-//!   the lamp, off the shadows, `LAYER_INSIDE` + `LAYER_NO_SEA`; with fittings `lamp_fittings`
-//!   hangs the fitting, and its glowing part takes `glow_nits` × `glow_colour`.
-//! - Each frame: `shade(eye, facing, turn)` (eye and facing in her ship space, `turn` her
-//!   node's world rotation), `show(pose, Some(seconds))` on each tick, `day(pose, nits)`, and
-//!   `swing(down, seconds, eye)`. Then for each lamp: on = `lamp_on(i)`, intensity
-//!   `lumens_to_candela(lamp_lumens(i))`, colour `kelvin(KELVIN) × tint(i)`; its shadow
-//!   `Some(LightShadow { frame: drawn_at(i), version: shadow_version(i) })` while
-//!   `casts_shadow(i)`, else None; the downlight on as `down_on(i)` at `down_lumens(i)`, sharing
-//!   the lamp's shadow. A swinging globe's node turns by `swung(i)`.
-//! - Rooms' boxes of light (`given(i)` on a room's first lamp, `boxes(i)` for where): Unity's
-//!   were HDRP box lights in lux, diffuse only. Shoal has no box light; until it has, the client
-//!   stands a shadowless spot (no specular) at each box's back facing along it, 90° wide, of
-//!   `lux × width × height / π` candela, or leaves them out. Make them as `made(i)` turns true.
-//! - LightSwitch's "held while on or shadowed" is Shoal's own: a `LocalLight` not handed to the
-//!   renderer costs nothing.
+//! A lamp under the deckhead of every room a body can stand in, lit as the pose has its cell
+//! lit: warm on her generator, dim red on emergency power, dark on nothing; 1912 bulbs in
+//! physical units. Plain data: `plan` places them, `ShipLamps` keeps their state.
 
 use crate::axes;
 use crate::lamp_places::{self, Hung, Overhead};
@@ -90,7 +56,7 @@ pub const JUMP_METRES: f64 = 2.0;
 /// How wide an electrolier's shaded bulbs throw their light down, in degrees across.
 pub const SPREAD: f32 = 150.0;
 
-/// The share of what a lamp sends out that its room's floor gives back up (#181).
+/// The share of what a lamp sends out that its room's floor gives back up.
 pub const BOUNCE: f32 = 0.6;
 
 /// How far over the floor the box of bounced light starts, and how far past the lamp it reaches up.
@@ -104,7 +70,7 @@ pub(crate) const BOUNCE_PAST: f64 = 0.15;
 pub(crate) const WALL_REACH: f32 = SHADOW_REACH;
 
 /// How many times over the height between the eye and a room counts in how far it is (`seen`),
-/// and how many of the lights nearest the eye are lit at once (#220, #273).
+/// and how many of the lights nearest the eye are lit at once.
 pub const STOREY: f64 = 4.0;
 pub const MOST_LAMPS: usize = 48;
 pub const MOST_ROOMS: usize = 24;
@@ -170,7 +136,7 @@ pub fn away(room: &RoomBox, point: Vec3) -> f64 {
     ((x * x) + (y * y) + (z * z)).sqrt()
 }
 
-/// How far a room is from the eye as the eye sees her (#273): `away`, the height between them
+/// How far a room is from the eye as the eye sees her: `away`, the height between them
 /// counted STOREY times over.
 pub fn seen(room: &RoomBox, point: Vec3) -> f64 {
     let low = room.area.position;
@@ -215,10 +181,9 @@ fn brightness(power: Power) -> i32 {
     }
 }
 
-/// The power a lamp burns on, now on one, so many seconds after it dropped from another, at a
-/// moment of the match: for FAILING seconds it flickers between the two, holding the old less of
-/// the time as they pass — FLICKER_RATE times a second it may change its mind, the same at the
-/// same moment every time —; a lamp coming up comes up at once.
+/// The power a lamp burns on, now on `now`, `since` seconds after it dropped from `was`: for
+/// FAILING seconds it flickers between the two (FLICKER_RATE a second, the same at the same
+/// `clock` every time), holding the old less as they pass; a lamp coming up comes up at once.
 pub fn glow(now: Power, was: Power, since: f64, clock: f64) -> Power {
     if since < 0.0 || since >= FAILING || brightness(was) <= brightness(now) {
         return now;
@@ -847,13 +812,9 @@ impl ShipLamps {
         }
     }
 
-    /// Shades the lit lamps nearest the eye (a point of her ship space), the eye looking along
-    /// `facing` (any length; zero for every way), her node turned so in the world: a lamp or room
-    /// behind the eye counts BEHIND times as far; the nearest MOST_LAMPS lamps are on, the
-    /// nearest MOST_ROOMS rooms give back their light and the MOST_WALLED their walls'; the
-    /// nearest `shadowed_now` lit lamps within SHADOW_REACH cast their shadows, PLACED_A_FRAME
-    /// newly a frame unless the eye jumped; and TURNED_A_FRAME of them a frame draw theirs again
-    /// once she has turned SHADOW_TURN past where they were drawn.
+    /// Shades the lit lamps nearest the eye (ship space, looking along `facing`, zero for every
+    /// way; one behind it counts BEHIND times as far): MOST_LAMPS on, MOST_ROOMS lit, the
+    /// nearest `shadowed_now` within SHADOW_REACH shadowed, redrawn as she turns SHADOW_TURN.
     pub fn shade(&mut self, eye: Vec3, facing: Vec3, turn: Quat) {
         let way = if facing.length() > 0.0 {
             facing / facing.length()

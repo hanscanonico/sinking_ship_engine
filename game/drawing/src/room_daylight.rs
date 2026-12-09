@@ -1,26 +1,6 @@
 //! The day let into her rooms through their openings, and their own light bounced round them
-//! (ADR 0045; HDRP's probe volumes in the Unity version). Her rooms see none of the sky's light
-//! but through what opens them: a doorway onto her deck, a stairwell or a hatch open to the
-//! sky, a pane, a doorway into the next room. This lays out, once for her layout, each room as
-//! a box and each such opening as a rectangle in her ship space, what it looks out on (the open
-//! air or another room) and what lets it shut (a watertight door the match slides, a pane under
-//! water); `show` hands back, for a pose and the eye, the rooms nearest the eye and their
-//! openings open at that pose. Presentation only (D5): it reads the layout and the pose.
-//!
-//! What it finds, from what is drawn:
-//! - **doorways** (`door_fittings::doorways`, the gaps her walls are drawn with): each face's
-//!   room on either side, or the open air where no room is and the cell there is none or an
-//!   open well; the opening is the gap in the wall's far face from the room, so its reveal is in
-//!   the room. A watertight door's shuts as the pose slides its leaf (`doors_shut`).
-//! - **panes** that show the day (`Fittings::daylit`, as `window_daylight` lights): the glass,
-//!   through `window_daylight::THROUGH`, shut under the sea or its room's water (`dry`).
-//! - **openings in a deck** her structure has (a hatch, a stairwell, a skylight's vent, an
-//!   opening between two cells of one space) where no hatch cover or deck is drawn over them: the
-//!   room under it and over it, or the open air. One that started shut lets light in once the
-//!   pose has it given way (`opened`).
-//!
-//! **Client glue.** Each frame, `show(pose, eye)` with the eye in her ship space; set each room
-//! and opening on the renderer (`Renderer::set_rooms`) on the piece of her its room is on.
+//! (ADR 0045): doorways, daylit panes, and open hatches and stairwells. Each frame `show(pose,
+//! eye)` (ship space) gives the nearest rooms and their open openings for `Renderer::set_rooms`.
 
 use crate::axes;
 use crate::door_fittings::{self, Kind};

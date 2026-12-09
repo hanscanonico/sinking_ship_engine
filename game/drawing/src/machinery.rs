@@ -1,16 +1,6 @@
-//! What her machinery spaces hold, by the Godot game's EngineRoom and LinerBoiler (Unity's
-//! `Machinery`): in each engine room or stokehold (RoomKinds), each machinery box on its floor —
-//! a box thicker than a wall and taller than furniture, its middle in the room — is an engine
-//! where it is the room's largest or its like, or two metres long or more and broad enough for
-//! its cylinders; else a condenser where it is long and narrow, a pump or a dynamo where not;
-//! its boilers are set in its forward bulkhead (EngineRoom.boilers), as many as the bulkhead
-//! holds side by side, each the largest front its deckhead has room for, none in a doorway or
-//! before a machine. In a liner's boiler room each machinery box is a double-ended Scotch
-//! boiler, fired from each end with an aisle more than AISLE_LEAST wide before it
-//! (LinerBoiler._fronts); a boiler room with no machinery is an engine room's, and a ship with
-//! boiler rooms of her own has no boilers set in an engine room's bulkhead. In a room her data
-//! names a turbine room, its largest box is the turbine. Read from her data alone; drawn only.
-//! Her sides are sorted indoors or out by the sorting given (ShipDrawing.Indoors, C1's).
+//! What her machinery spaces hold: each machinery box on an engine room's floor is an engine,
+//! condenser, pump or dynamo by its size and shape, with boilers set in its forward bulkhead; a
+//! liner's boiler room's boxes are double-ended Scotch boilers, a turbine room's largest a turbine.
 
 use crate::room_furniture;
 use crate::room_kind::RoomKind;

@@ -1,10 +1,6 @@
-//! Her main steam pipes (SteamLines), held to her data (the steam pipes' half of Unity's
-//! SteamLinesTests; the gratings' and the turbine's are in engine_gratings.rs and fittings.rs):
-//! the Titanic's mains run from every boiler to her two reciprocating engines, every pipe stands
-//! a head's height over every deck and stair under it or no deeper on its bulkhead than a wall
-//! fitting, under the deck over it. Unity measured the parts' drawn corners from the kit's
-//! models; here each part is taken as its line's axis drawn out to its length, as thick as the
-//! pipe (MADE_RADIUS) under it and as its flanges (FLARE) over it.
+//! Her main steam pipes held to her data: the Titanic's mains run from every boiler to her two
+//! engines, every pipe a head over the decks and stairs under it or flat on its bulkhead. Each
+//! part is taken as its line's axis at its length, MADE_RADIUS thick (FLARE at the flanges).
 
 mod common;
 

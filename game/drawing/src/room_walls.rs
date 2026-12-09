@@ -1,8 +1,5 @@
-//! The full walls round her rooms (Unity's `RoomWalls`).
-//!
-//! Rooms are named by their index in her layout, blockers and platforms likewise: Unity kept
-//! them by reference. What it remembers (each room's runs, its kinds, the blockers seen in a
-//! search) makes most of its questions `&mut self`.
+//! The full walls round her rooms. Rooms, blockers and platforms are named by their index in her
+//! layout; what it remembers (runs, kinds, blockers seen) makes most of its questions `&mut self`.
 
 use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
@@ -135,14 +132,9 @@ impl Wall {
     }
 }
 
-/// The full walls round her rooms, as what dresses a room's walls reads them (the Godot game's
-/// ShipSpace.wall_runs and RoomDressing.Wall): along each side of a room, each run of walls
-/// that stand on its floor from it up to its deckhead, unbroken but by a sliver; the gaps
-/// between them a doorway wide, and the room through each; how high a room's deckhead is
-/// over a point, and whether a stair or anything else stands in a stretch of it. Read from
-/// her data alone, her blockers filed by where they stand so a liner's two thousand rooms
-/// are read in moments. A copy shares what any copy works out, with a search of its own, so
-/// each family dressing her on its own worker reads one filing (`Survey`). Drawn only (D6).
+/// The full walls round her rooms: along each side, each run of walls from her floor to her
+/// deckhead, the doorway-wide gaps between them and the room through each. Her blockers are filed
+/// by place; a copy shares what any copy works out, with a search of its own (`Survey`).
 #[derive(Clone)]
 pub struct RoomWalls {
     filing: Arc<Filing>,
@@ -387,7 +379,7 @@ impl RoomWalls {
     /// The lowest deck or slab over a room's floor at a point, and which it is.
     fn roof(&mut self, room: &ShipRoom, x: f64, z: f64) -> (f64, Roof) {
         // Allocating nothing: RoomSpace asks it at every step of every look a point of her
-        // drawing takes across a room, millions of times for a Titanic (#298). The lowest of
+        // drawing takes across a room, millions of times for a Titanic. The lowest of
         // what roofs the point either way, so the order they are met in is no matter.
         let mut height = room.floor_height + OPEN_ROOM;
         let mut roofed = false;
@@ -431,9 +423,8 @@ impl RoomWalls {
     }
 
     /// What can roof a room anywhere over an area of its plan, for CeilingAmong: every deck
-    /// over its floor (as Ceiling takes one) that reaches into the area, edges and all, and
-    /// every slab under one that comes within SlabReach of it — all Ceiling would find for
-    /// a point of the area, and more. By index, added to decks and slabs.
+    /// over its floor reaching into the area, and every slab within SlabReach under one; by
+    /// index, added to decks and slabs.
     pub fn roofing(
         &mut self,
         room: &ShipRoom,
@@ -556,7 +547,7 @@ pub fn is_wall(blocker: &ShipBlocker) -> bool {
 
 /// A room's deckhead over a point of an area, as Ceiling works it out, from what Roofing
 /// found for that area (by index into her layout): the same lowest of the same decks and
-/// slabs, without looking them up (RoomSpace asks it millions of times for a Titanic, #298).
+/// slabs, without looking them up (RoomSpace asks it millions of times for a Titanic).
 pub(crate) fn ceiling_among(
     layout: &ShipLayout,
     room: &ShipRoom,

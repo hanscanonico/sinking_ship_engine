@@ -1,7 +1,6 @@
-//! What dresses her rooms' walls (CabinFittings, CorridorFittings, PublicFittings,
-//! ServiceFittings, over the WallDresser they share), held to her data on every ship: nothing
-//! under a head's height set down off a wall but what fills a box of hers, nothing hung from a
-//! deckhead lower than a head. With no models here, a part's place is held to its wall or its box.
+//! What dresses her rooms' walls, held to her data on every ship: nothing under a head's height
+//! set down off a wall but what fills a box of hers, nothing hung from a deckhead lower than a
+//! head. With no models here, a part's place is held to its wall or its box.
 
 mod common;
 
