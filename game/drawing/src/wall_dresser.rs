@@ -7,6 +7,7 @@
 use crate::axes;
 use crate::fittings::{stand_scaled, way};
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD};
+use crate::survey::Survey;
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -151,6 +152,7 @@ pub(crate) struct WallDresser<'s> {
     pub leaves: Option<&'s [Rect2]>,
     pub leaves_at: Option<&'s [f64]>,
     pub walls: RoomWalls,
+    pub survey: &'s Survey,
     /// Her panes by the room they look into (`find_glass`).
     pub glass: BTreeMap<usize, Vec<Pane>>,
 }
@@ -158,26 +160,26 @@ pub(crate) struct WallDresser<'s> {
 impl<'s> WallDresser<'s> {
     /// A door's leaves lie open over the rectangles given, at their sills.
     pub fn new(
-        layout: &Arc<ShipLayout>,
+        survey: &'s Survey,
         indoors: Option<&'s dyn Fn(GVec3) -> bool>,
         leaves: Option<&'s [Rect2]>,
         leaves_at: Option<&'s [f64]>,
     ) -> Self {
         WallDresser {
             placed: Vec::new(),
-            layout: Arc::clone(layout),
+            layout: Arc::clone(survey.layout()),
             indoors,
             leaves,
             leaves_at,
-            walls: RoomWalls::new(Arc::clone(layout)),
+            walls: survey.walls(),
+            survey,
             glass: BTreeMap::new(),
         }
     }
 
     /// Her panes found, each kept by the room it looks into.
     pub fn find_glass(&mut self) {
-        let layout = Arc::clone(&self.layout);
-        for pane in glass(&layout, &mut self.walls) {
+        for &pane in self.survey.panes() {
             self.glass.entry(pane.room).or_default().push(pane);
         }
     }

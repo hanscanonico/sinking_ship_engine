@@ -429,6 +429,8 @@ pub struct Fittings<'a> {
     /// The match's rules her rigging keeps a body clear by (RigFittings): None, and she is not
     /// rigged.
     rules: Option<&'a BrawlRules>,
+    /// What every family reads of her layout, shared by fittings beside these and apart.
+    survey: Arc<crate::survey::Survey>,
     /// The family what is set down now is told to (ShipFittings).
     pub family: &'static str,
     pub placements: Vec<Placement>,
@@ -466,6 +468,7 @@ impl<'a> Fittings<'a> {
             layout,
             indoors,
             rules: None,
+            survey: Arc::new(crate::survey::Survey::new(layout)),
             family: "",
             placements: Vec::new(),
             quads: Vec::new(),
@@ -490,6 +493,11 @@ impl<'a> Fittings<'a> {
     /// Her layout, shared: what her rooms' walls hold (RoomWalls).
     pub fn shared(&self) -> &'a Arc<ShipLayout> {
         self.layout
+    }
+
+    /// What every family reads of her layout, worked out once (Survey).
+    pub fn survey(&self) -> &Arc<crate::survey::Survey> {
+        &self.survey
     }
 
     pub fn kit(&self) -> &'a dyn Kit {
@@ -519,6 +527,7 @@ impl<'a> Fittings<'a> {
     pub fn beside(&self, indoors: Option<Indoors<'a>>) -> Fittings<'a> {
         let mut beside = Fittings::new(self.kit, self.layout, indoors);
         beside.rules = self.rules;
+        beside.survey = Arc::clone(&self.survey);
         beside.leaves.extend_from_slice(&self.leaves);
         beside.leaves_at.extend_from_slice(&self.leaves_at);
         beside.leaves_given = self.leaves.len();
@@ -540,6 +549,7 @@ impl<'a> Fittings<'a> {
         if !self.apart.contains_key(name) {
             let mut apart = Fittings::new(self.kit, self.layout, self.indoors.clone());
             apart.rules = self.rules;
+            apart.survey = Arc::clone(&self.survey);
             apart.family = self.family;
             self.apart.insert(name.to_owned(), apart);
         }

@@ -104,6 +104,29 @@ fn a_narrow_room_is_a_passage_only_where_it_opens_onto_two() {
     );
 }
 
+/// Her kinds read with her layout alone are those her doorways refine, but that a cuddy among
+/// them reads as a passage: a reader that tells the two apart counts her doorways (Survey).
+#[test]
+fn her_kinds_read_alone_differ_only_by_her_cuddies() {
+    for name in common::FLEET {
+        let layout = common::ship(name);
+        let alone = room_kinds::of(&layout, None);
+        let survey = drawing::survey::Survey::new(&layout);
+        for (index, (&read, &counted)) in alone.iter().zip(survey.kinds()).enumerate() {
+            if counted == RoomKind::Cuddy {
+                assert_eq!(
+                    read,
+                    RoomKind::Passage,
+                    "{name}'s {}",
+                    layout.rooms[index].name
+                );
+            } else {
+                assert_eq!(read, counted, "{name}'s {}", layout.rooms[index].name);
+            }
+        }
+    }
+}
+
 #[test]
 fn the_titanics_rooms_are_lined_by_their_kind_and_name() {
     let layout = common::load_ship("titanic");

@@ -121,7 +121,8 @@ const WORDS: &[(&str, RoomKind)] = &[
 
 /// Every room of a layout's kind, in her rooms' order. A narrow room is a passage when
 /// doorways, given, counts two or more for it (by its index), else a cuddy; with none given,
-/// a passage.
+/// a passage. Her fittings read the kinds with her doorways counted (`Survey::kinds`); none
+/// given is for a reader with her layout alone that tells no cuddy from a passage.
 pub fn of(
     layout: &ShipLayout,
     mut doorways: Option<&mut dyn FnMut(usize) -> i32>,

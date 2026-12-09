@@ -117,7 +117,7 @@ pub fn dress(fittings: &mut Fittings) {
         return;
     }
     let layout = fittings.shared();
-    let mut walls = RoomWalls::new(Arc::clone(layout));
+    let mut walls = fittings.survey().walls();
     for placed in placements(
         &mut walls,
         Some(fittings.leaves()),

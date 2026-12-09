@@ -258,11 +258,12 @@ pub fn dress(fittings: &mut Fittings) {
     if structure.sections.len() <= 1 {
         return;
     }
-    let shell = HullShape::of(layout);
-    if let Some(gear) = stern_gear::SternGear::of(layout, Some(&shell)) {
+    let survey = std::sync::Arc::clone(fittings.survey());
+    let shell = survey.shell();
+    if let Some(gear) = stern_gear::SternGear::of(layout, shell) {
         gear.dress(fittings);
     }
-    if let Some(gear) = HullGear::of(layout, Some(&shell)) {
+    if let Some(gear) = HullGear::of(layout, shell) {
         gear.dress(fittings);
     }
 }

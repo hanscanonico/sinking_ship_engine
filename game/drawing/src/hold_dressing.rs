@@ -218,7 +218,7 @@ pub fn dress(fittings: &mut Fittings) {
         .zip(fittings.leaves_at().iter().copied())
         .collect();
     let layout = fittings.shared();
-    let pieces = placements(layout, &*indoors, &leaves);
+    let pieces = placements(fittings.survey(), &*indoors, &leaves);
     let mut inside = (usize::MAX, false);
     for piece in pieces {
         if inside.0 != piece.room {
@@ -238,11 +238,12 @@ pub fn dress(fittings: &mut Fittings) {
 /// Every piece her working spaces are stowed with, room by room in her rooms' order; her doors'
 /// leaves lie open over the rectangles given, at their sills.
 pub fn placements(
-    layout: &std::sync::Arc<ShipLayout>,
+    survey: &crate::survey::Survey,
     indoors: &dyn Fn(GVec3) -> bool,
     leaves: &[(Rect2, f64)],
 ) -> Vec<Piece> {
-    let kinds = crate::room_kinds::of(layout, None);
+    let layout = survey.layout();
+    let kinds = survey.kinds();
     let stowed: Vec<(usize, Stowage)> = layout
         .rooms
         .iter()
@@ -257,7 +258,7 @@ pub fn placements(
     // kept clear of.
     let cabin: Vec<(usize, Vec2)> = if stowed.iter().any(|&(_, s)| s == Stowage::Chests) {
         crate::cabin_fittings::placements(
-            layout,
+            survey,
             Some(indoors),
             Some(&leaves.iter().map(|l| l.0).collect::<Vec<_>>()),
             Some(&leaves.iter().map(|l| l.1).collect::<Vec<_>>()),

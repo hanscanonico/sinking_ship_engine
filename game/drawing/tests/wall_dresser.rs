@@ -8,9 +8,10 @@ mod common;
 use drawing::cabin_fittings as cabins;
 use drawing::corridor_fittings as corridors;
 use drawing::public_fittings as public;
-use drawing::room_walls::{RoomWalls, HEADROOM};
+use drawing::room_walls::HEADROOM;
 use drawing::service_fittings as service;
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use drawing::wall_dresser::Placed;
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
@@ -29,17 +30,20 @@ fn families(layout: &Arc<ShipLayout>) -> Vec<(&'static str, Vec<Placed>)> {
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     let lamps = public::hung(layout);
-    let mut walls = RoomWalls::new(Arc::clone(layout));
+    let survey = Survey::new(layout);
     vec![
-        ("cabins", cabins::placements(layout, sorting, None, None)),
-        ("corridors", corridors::placements(&mut walls, None, None)),
+        ("cabins", cabins::placements(&survey, sorting, None, None)),
+        (
+            "corridors",
+            corridors::placements(&mut survey.walls(), None, None),
+        ),
         (
             "public rooms",
-            public::placements(layout, sorting, Some(&lamps), None, None),
+            public::placements(&survey, sorting, Some(&lamps), None, None),
         ),
         (
             "rooms of service",
-            service::placements(layout, sorting, Some(&lamps), None, None),
+            service::placements(&survey, sorting, Some(&lamps), None, None),
         ),
     ]
 }

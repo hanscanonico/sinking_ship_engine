@@ -31,10 +31,10 @@ use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::public_fittings::{self as public, Lamps};
 use crate::room_kind::RoomKind;
 use crate::room_walls::{RoomWalls, Wall, HEADROOM, OUTWARD};
+use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, BESIDE, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
-use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -170,7 +170,7 @@ pub fn dress(fittings: &mut Fittings) {
         // Her lamps, for the Turkish bath's lanterns.
         let lamps = public::hung(layout);
         placements(
-            layout,
+            fittings.survey(),
             sorting,
             Some(&lamps),
             Some(fittings.leaves()),
@@ -186,9 +186,10 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// The boxes drawn as a bath's pool, by index: those ShipDrawing leaves to these models.
-pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<usize> {
-    let mut walls = RoomWalls::new(Arc::clone(layout));
-    let kinds = walls.kinds().to_vec();
+pub fn drawn(survey: &Survey) -> Vec<usize> {
+    let layout = survey.layout();
+    let mut walls = survey.walls();
+    let kinds = survey.kinds();
     let mut found = Vec::new();
     for (index, kind) in kinds.iter().enumerate() {
         if *kind == RoomKind::Bath {
@@ -221,14 +222,14 @@ pub fn is_office(room: &ShipRoom) -> bool {
 /// the rectangles given, at their sills; her lamps are those given, by room (none: no lantern
 /// is hung).
 pub fn placements(
-    layout: &Arc<ShipLayout>,
+    survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     lamps: Option<Lamps>,
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
     let mut work = Work {
-        work: WallDresser::new(layout, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves, leaves_at),
         lamps,
     };
     work.dress();
@@ -278,7 +279,7 @@ impl std::ops::DerefMut for Work<'_> {
 
 impl Work<'_> {
     fn dress(&mut self) {
-        let kinds = self.walls.kinds().to_vec();
+        let kinds = self.survey.kinds();
         if !kinds.iter().any(|kind| {
             matches!(
                 kind,

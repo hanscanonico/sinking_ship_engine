@@ -7,6 +7,7 @@ mod common;
 
 use drawing::service_fittings::{self as service, Placed};
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -18,7 +19,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
     let lamps = drawing::public_fittings::hung(layout);
-    service::placements(layout, sorting, Some(&lamps), None, None)
+    service::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
 }
 
 /// How many of each part the rooms whose names hold a word have.
@@ -69,7 +70,7 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
         "the gymnasium's wall bars"
     );
     assert_eq!(
-        service::drawn(&layout).len(),
+        service::drawn(&Survey::new(&layout)).len(),
         1,
         "her one pool is drawn as its models"
     );

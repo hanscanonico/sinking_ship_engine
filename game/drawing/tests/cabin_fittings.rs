@@ -11,6 +11,7 @@ use drawing::furniture_fittings::{BERTH, BERTH_BOX};
 use drawing::room_kind::RoomKind;
 use drawing::room_walls::RoomWalls;
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use std::collections::BTreeMap;
@@ -21,7 +22,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let sorting = indoors
         .as_ref()
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
-    cabins::placements(layout, sorting, None, None)
+    cabins::placements(&Survey::new(layout), sorting, None, None)
 }
 
 fn count(layout: &ShipLayout, placed: &[Placed], room: &str) -> BTreeMap<&'static str, usize> {
@@ -76,7 +77,7 @@ fn the_steamers_cabins_are_dressed_as_the_godot_game_dresses_them() {
 fn her_upper_berths_stand_in_their_boxes() {
     let layout = common::ship("titanic");
     let mut uppers = vec![false; layout.blockers.len()];
-    for upper in cabins::drawn(&layout) {
+    for upper in cabins::drawn(&Survey::new(&layout)) {
         uppers[upper] = true;
     }
     let drawn = uppers.iter().filter(|&&u| u).count();

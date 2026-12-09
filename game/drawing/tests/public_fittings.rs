@@ -8,6 +8,7 @@ mod common;
 use drawing::cabin_fittings::PICTURE;
 use drawing::public_fittings::{self as public, Placed, Style};
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use std::collections::BTreeMap;
@@ -20,7 +21,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
     let lamps = public::hung(layout);
-    public::placements(layout, sorting, Some(&lamps), None, None)
+    public::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
 }
 
 /// How many of each part the rooms whose names hold a word have.

@@ -27,11 +27,11 @@ use crate::furniture_fittings::{BERTH, BERTH_BOX};
 use crate::room_kind::RoomKind;
 use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
+use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, FITTING_OUT};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
-use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -136,7 +136,7 @@ pub fn dress(fittings: &mut Fittings) {
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
         placements(
-            layout,
+            fittings.survey(),
             sorting,
             Some(fittings.leaves()),
             Some(fittings.leaves_at()),
@@ -151,9 +151,10 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// The boxes drawn as upper berths, by index: those ShipDrawing leaves to these models.
-pub fn drawn(layout: &Arc<ShipLayout>) -> Vec<usize> {
-    let mut walls = RoomWalls::new(Arc::clone(layout));
-    let kinds = walls.kinds().to_vec();
+pub fn drawn(survey: &Survey) -> Vec<usize> {
+    let layout = survey.layout();
+    let mut walls = survey.walls();
+    let kinds = survey.kinds();
     let mut found = Vec::new();
     for index in 0..layout.rooms.len() {
         if kinds[index] == RoomKind::Cabin && is_stateroom(&layout.rooms[index]) {
@@ -207,13 +208,13 @@ pub fn berths(walls: &mut RoomWalls, room: &ShipRoom, over: f64) -> Vec<usize> {
 /// Every part the rooms people sleep in are dressed in, each with its place; a door's leaves
 /// lie open over the rectangles given, at their sills.
 pub fn placements(
-    layout: &Arc<ShipLayout>,
+    survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
     let mut cabins = Cabins {
-        work: WallDresser::new(layout, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves, leaves_at),
     };
     cabins.dress();
     cabins.work.placed
@@ -279,7 +280,7 @@ impl std::ops::DerefMut for Cabins<'_> {
 
 impl Cabins<'_> {
     fn dress(&mut self) {
-        let kinds = self.walls.kinds().to_vec();
+        let kinds = self.survey.kinds();
         let any = kinds.iter().any(|kind| {
             matches!(
                 kind,

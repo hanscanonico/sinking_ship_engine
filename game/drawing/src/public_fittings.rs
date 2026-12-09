@@ -31,6 +31,7 @@ use crate::lamp_fittings::Hung;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
 use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
+use crate::survey::Survey;
 use crate::wall_dresser::{Pane, WallDresser, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
@@ -189,7 +190,7 @@ pub fn dress(fittings: &mut Fittings) {
         // Her lamps, for her chandeliers and her café's baskets.
         let lamps = hung(layout);
         placements(
-            layout,
+            fittings.survey(),
             sorting,
             Some(&lamps),
             Some(fittings.leaves()),
@@ -232,14 +233,14 @@ pub fn style_of(room: &ShipRoom) -> Style {
 /// a door's leaves lie open over the rectangles given, at their sills; her lamps are those
 /// given, by room (none: no chandelier is hung).
 pub fn placements(
-    layout: &Arc<ShipLayout>,
+    survey: &Survey,
     indoors: Option<&dyn Fn(GVec3) -> bool>,
     lamps: Option<Lamps>,
     leaves: Option<&[Rect2]>,
     leaves_at: Option<&[f64]>,
 ) -> Vec<Placed> {
     let mut publics = Publics {
-        work: WallDresser::new(layout, indoors, leaves, leaves_at),
+        work: WallDresser::new(survey, indoors, leaves, leaves_at),
         lamps,
         galley: None,
     };
@@ -332,7 +333,7 @@ impl std::ops::DerefMut for Publics<'_> {
 
 impl Publics<'_> {
     fn dress(&mut self) {
-        let kinds = self.walls.kinds().to_vec();
+        let kinds = self.survey.kinds();
         if !kinds.iter().any(|kind| {
             matches!(
                 kind,
