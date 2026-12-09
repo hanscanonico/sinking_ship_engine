@@ -9,14 +9,25 @@ use sim::match_rules::MatchRules;
 use sim::replay_clock::ReplayClock;
 use sim::replay_file::ReplayFile;
 use sim::replay_listing::ReplayListing;
-use sim::replay_names::ReplayNames;
+use sim::replay_names::{ReplayNames, Stamp};
 use sim::ticks::Ticks;
 use std::sync::Arc;
 
 #[test]
 fn a_replay_is_named_for_its_moment_ship_and_seed() {
     assert_eq!(
-        ReplayNames::file_name(2026, 10, 20, 9, 5, 7, "steamer", 1701),
+        ReplayNames::file_name(
+            &Stamp {
+                year: 2026,
+                month: 10,
+                day: 20,
+                hour: 9,
+                minute: 5,
+                second: 7,
+            },
+            "steamer",
+            1701
+        ),
         "2026-10-20_09-05-07_steamer_1701"
     );
 }

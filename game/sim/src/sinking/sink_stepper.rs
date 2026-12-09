@@ -1352,7 +1352,6 @@ impl SinkStepper {
         solved
     }
 
-    #[allow(clippy::too_many_arguments)]
     fn newton_with(
         &mut self,
         held: &[i32],
@@ -1541,7 +1540,7 @@ impl SinkStepper {
         found
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)] // the flood solver's inner loop, its scalars as SinkStepper.cs
     fn surpluses_into(
         &mut self,
         found: &mut [f64],
@@ -1699,7 +1698,7 @@ impl SinkStepper {
         low + ((high - low) * at_low / (at_low - at_high))
     }
 
-    #[allow(clippy::too_many_arguments)]
+    #[allow(clippy::too_many_arguments)] // the flood solver's inner loop, its scalars as SinkStepper.cs
     fn surplus_of(
         &mut self,
         cell: usize,

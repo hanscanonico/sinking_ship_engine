@@ -6,7 +6,7 @@ use crate::rect2::Rect2;
 use crate::ship_blocker::BlockerShape;
 use crate::sim_math::SimMath;
 use crate::surfaces;
-use crate::surfaces::{Contact, Surfaces};
+use crate::surfaces::{Contact, ObstacleBody, Surfaces};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 
@@ -17,74 +17,37 @@ impl ObstacleContacts {
     /// Surfaces.ObstacleContacts of a Surfaces, always in a list of its own; `into` is not written to.
     pub fn contacts(
         surfaces: &Surfaces,
-        ship_point: Vec3,
-        radius: f64,
-        body_height: f64,
-        step: f64,
-        except_prop: i32,
-        crawl_height: f64,
-        crawl_reach: f64,
-        there: bool,
+        body: &ObstacleBody,
         _into: Option<&[surfaces::Contact]>,
     ) -> Vec<surfaces::Contact> {
         let mut found = Vec::new();
-        gather(
-            surfaces,
-            ship_point,
-            radius,
-            body_height,
-            step,
-            except_prop,
-            crawl_height,
-            crawl_reach,
-            there,
-            Some(&mut found),
-        );
+        gather(surfaces, body, Some(&mut found));
         PlaneShapes::deepest_per_direction(found)
     }
 
     /// Whether anything holds the body back at all: Contacts(...).Count != 0, to the last case, with nothing made and asked no further than the first that must.
-    pub fn any(
-        surfaces: &Surfaces,
-        ship_point: Vec3,
-        radius: f64,
-        body_height: f64,
-        step: f64,
-        except_prop: i32,
-        crawl_height: f64,
-        crawl_reach: f64,
-        there: bool,
-    ) -> bool {
-        gather(
-            surfaces,
-            ship_point,
-            radius,
-            body_height,
-            step,
-            except_prop,
-            crawl_height,
-            crawl_reach,
-            there,
-            None,
-        )
+    pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
+        gather(surfaces, body, None)
     }
 }
 
 /// What holds the body back, before it is taken one per direction. With none to fill (`any`),
 /// whether anything does: true at the first contact no seam can take out (Unseam).
-#[allow(clippy::too_many_arguments)]
 fn gather(
     s: &Surfaces,
-    ship_point: Vec3,
-    radius: f64,
-    body_height: f64,
-    step: f64,
-    except_prop: i32,
-    crawl_height: f64,
-    crawl_reach: f64,
-    there: bool,
+    body: &ObstacleBody,
     mut contacts_found: Option<&mut Vec<Contact>>,
 ) -> bool {
+    let ObstacleBody {
+        ship_point,
+        radius,
+        body_height,
+        step,
+        except_prop,
+        crawl_height: _,
+        crawl_reach,
+        there,
+    } = *body;
     let any = contacts_found.is_none();
     let tops = &s.tops;
     let bottoms = &s.bottoms;
@@ -130,7 +93,7 @@ fn gather(
             stair = stair_under(s, point, feet, step);
         }
 
-        if crawls_under(s, surface, point, reach_in, feet, step, crawl_height, stair) {
+        if crawls_under(s, surface, body, reach_in, stair) {
             continue;
         }
 
@@ -204,7 +167,7 @@ fn gather(
             continue;
         }
 
-        if crawls_under(s, surface, point, reach_in, feet, step, crawl_height, stair) {
+        if crawls_under(s, surface, body, reach_in, stair) {
             continue;
         }
 
@@ -340,17 +303,11 @@ fn unseam(
 
 /// Whether a body with its feet at a height ducks under a surface to crawl: a floor within a
 /// step of its feet a reach in from the surface's edge, with `crawl_height` of headroom under it.
-#[allow(clippy::too_many_arguments)]
-fn crawls_under(
-    s: &Surfaces,
-    surface: i32,
-    point: Vec2,
-    reach: f64,
-    feet: f64,
-    step: f64,
-    crawl_height: f64,
-    stair: i32,
-) -> bool {
+fn crawls_under(s: &Surfaces, surface: i32, body: &ObstacleBody, reach: f64, stair: i32) -> bool {
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let feet = body.ship_point.y;
+    let step = body.step;
+    let crawl_height = body.crawl_height;
     let underside = s.bottoms[surface as usize];
     if underside < feet + crawl_height && stair == Surfaces::NONE {
         return false;

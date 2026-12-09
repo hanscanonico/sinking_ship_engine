@@ -62,6 +62,7 @@ impl WaterFronts {
     /// The fronts of a timeline's cells through its openings, spreading at a Froude number under
     /// a gravity; cells wet at the hit (1 per cell) have none. `rises`, per kept state, is the
     /// world height a cell's head stands over; none is 0 throughout.
+    #[allow(clippy::too_many_arguments)] // the C# constructor's parameters one to one
     pub fn new(
         timeline: Arc<SinkTimeline>,
         structure: Arc<ShipStructure>,
@@ -95,6 +96,13 @@ impl WaterFronts {
         let joined = Currents::new(None, Arc::clone(&structure), Some(more), 9.81)
             .joined(&timeline.passages);
 
+        let flooding = Flooding {
+            timeline: &timeline,
+            structure: &structure,
+            at,
+            rises,
+        };
+
         // Per cell, the fronts found for it: rect and samples each, in passage order.
         let mut found: Vec<Vec<(Vec4, Ran)>> = vec![Vec::new(); cell_count];
         for each in &joined {
@@ -105,16 +113,7 @@ impl WaterFronts {
                     continue;
                 }
 
-                let spread = spread(
-                    &timeline,
-                    &each.opening,
-                    each.passage,
-                    cell,
-                    other,
-                    at,
-                    &structure,
-                    rises,
-                );
+                let spread = spread(&flooding, &each.opening, each.passage, cell, other);
                 if let Some(mut spread) = spread {
                     spread.pull = pull;
                     let made = run(&timeline, &spread);
@@ -267,20 +266,32 @@ impl WaterFronts {
     }
 }
 
+/// What every front of a timeline spreads through: the timeline, her structure, each cell's
+/// place in the timeline's rows (`at`), and the rises per kept state (WaterFronts::new).
+#[derive(Clone, Copy)]
+struct Flooding<'a> {
+    timeline: &'a SinkTimeline,
+    structure: &'a ShipStructure,
+    at: &'a [i32],
+    rises: &'a [f64],
+}
+
 /// How a front would spread into a cell through an opening from the cell on its other side
 /// (-1, the sea): per stretch between kept states the flow into it, and the rect it starts
 /// from, its least and most width and the farthest the cell lets it run; none if nothing enters.
-#[allow(clippy::too_many_arguments)]
 fn spread(
-    timeline: &SinkTimeline,
+    flooding: &Flooding<'_>,
     opening: &ShipOpening,
     passage: i32,
     cell: i32,
     other: i32,
-    at: &[i32],
-    structure: &ShipStructure,
-    rises: &[f64],
 ) -> Option<Spreading> {
+    let Flooding {
+        timeline,
+        structure,
+        at,
+        rises,
+    } = *flooding;
     let stride = timeline.passages.len();
     let mut inflow = vec![0.0; timeline.count() as usize - 1];
     let mut any = false;

@@ -12,7 +12,7 @@ use crate::brawl_rules::BrawlRules;
 use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
-use crate::shove_resolver::{Candidate, ShoveResolver};
+use crate::shove_resolver::{Attempt, Candidate, ShoveResolver};
 use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use crate::ticks::Ticks;
@@ -20,6 +20,15 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use indexmap::IndexMap;
 use std::sync::Arc;
+
+/// What a think found the bot fights over: its highest ground (perch) and its refuge, zones of
+/// the walk graph, and how much of her is under (refuge_from reads it).
+#[derive(Clone, Copy, Debug)]
+pub struct Stakes {
+    pub perch: i32,
+    pub refuge: i32,
+    pub under: f64,
+}
 
 /// Whom a bot goes at, and the drops round the seats it perceives.
 pub struct BotTargeting {
@@ -87,19 +96,21 @@ impl BotTargeting {
 
     /// The seat to go at, -1 for none: of those on their feet it can reach, scored by nearness,
     /// height, exposure and crowd aversion; `kept` stays unless beaten by the hysteresis, ties to
-    /// the lower seat. Past refuge_from it fights only over refuge and perch; spared seats never.
-    #[allow(clippy::too_many_arguments)]
+    /// the lower seat. Past refuge_from it fights only over the stakes; spared seats never.
     pub fn choose(
         &mut self,
         seen: &Snapshot,
         me: &Snapshot,
         found: &mut WalkSearch,
         pose: &Arc<ShipPose>,
-        perch: i32,
+        stakes: Stakes,
         kept: i32,
-        refuge: i32,
-        under: f64,
     ) -> i32 {
+        let Stakes {
+            perch,
+            refuge,
+            under,
+        } = stakes;
         self.fights.clear();
         self.holds = under < self.profile.refuge_from;
         if !self.holds {
@@ -509,10 +520,14 @@ impl BotTargeting {
             }
 
             let pos = snap::vec3(entry, "pos");
-            if !ShoveResolver::lands(
+            let theirs = Attempt::new(
+                snap::int(entry, "seat"),
                 pos,
                 self.rules.body_radius,
                 Vec2::from_angle(snap::double(entry, "facing")),
+            );
+            if !ShoveResolver::lands(
+                &theirs,
                 &mine,
                 self.rules.shove_reach,
                 self.rules.shove_cone_deg,

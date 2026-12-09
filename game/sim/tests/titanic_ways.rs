@@ -4,11 +4,13 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::bots::{self, dry, graph_over, platform_named};
 use common::{deck, sims};
 use sim::ai::walk_graph::Portal;
+use sim::ai::way_through::Doorway;
 use sim::ai::{BotFloorWay, WalkGraph, WayThrough};
 use sim::ship_ramp::RampAxis;
 use sim::sim_math::SimMath;
@@ -318,14 +320,16 @@ fn a_bot_finds_its_way_round_past_a_doorway_a_body_just_fits() {
         assert_ne!(surface, Surfaces::NONE, "on a floor at {at:?}");
         let feet = Vec3::new(at.x, deck.height_at(surface, at), at.z).held();
         let held = deck.obstacle_contacts(
-            feet,
-            FEET,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: feet,
+                radius: FEET,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: rules.crawl_height,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         assert!(held.is_empty(), "never into a wall at {at:?}");
@@ -564,17 +568,20 @@ fn every_passage_through_her_coal_opens_both_ways_at_its_ends() {
         for door in found {
             doors += 1;
             for way in [door.outward, -door.outward] {
+                let doorway = Doorway {
+                    surfaces: &her.surfaces,
+                    rules: &rules,
+                    door: &door,
+                    floor_height: room.floor_height,
+                    begins: None,
+                };
                 let off = WayThrough::doorway(
-                    &her.surfaces,
-                    &rules,
-                    &door,
-                    room.floor_height,
+                    &doorway,
                     way,
                     true,
                     WayThrough::STRIDE,
                     f64::NEG_INFINITY,
                     f64::INFINITY,
-                    None,
                 );
                 assert!(
                     !off.is_nan(),

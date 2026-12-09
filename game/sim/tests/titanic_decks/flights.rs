@@ -2,6 +2,7 @@
 //! narrower than a body (#566). A body pressing along every one, down or up, from off its end,
 //! square or to one side, comes off the far end; by ramp 52's seam it goes on down.
 
+use sim::surfaces::ObstacleBody;
 use std::sync::OnceLock;
 
 use crate::common::{sims, sinking};
@@ -166,14 +167,16 @@ fn a_body_pressed_against_ramp_52_s_side_by_its_seam_goes_on_down() {
     // E deck's two pieces beside the flight hold it square off their one edge.
     let rules = sinking::rules();
     let held = sim.surfaces.borrow().obstacle_contacts(
-        seam_probe(),
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: seam_probe(),
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     );
     assert_eq!(held.len(), 1, "held once");

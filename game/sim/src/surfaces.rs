@@ -52,6 +52,32 @@ impl Contact {
     }
 }
 
+/// A body asked what holds it back (ObstacleContacts): a circle with its feet at a point, so
+/// tall, stepping so high, met by no crate `except_prop`; it ducks under `crawl_height` a
+/// `crawl_reach` in (-1: its radius), and is `there` already (a slab under it is no edge).
+#[derive(Clone, Copy, Debug)]
+pub struct ObstacleBody {
+    pub ship_point: Vec3,
+    pub radius: f64,
+    pub body_height: f64,
+    pub step: f64,
+    pub except_prop: i32,
+    pub crawl_height: f64,
+    pub crawl_reach: f64,
+    pub there: bool,
+}
+
+/// A body asked which railings hold it back (RailContacts): a circle of a radius with its feet
+/// at a point on a surface, stepping so high, the railings so high.
+#[derive(Clone, Copy, Debug)]
+pub struct RailBody {
+    pub ship_point: Vec3,
+    pub radius: f64,
+    pub surface: i32,
+    pub step: f64,
+    pub railing_height: f64,
+}
+
 /// A way out of the sea: where the climb puts a swimmer's feet, standing, on which surface, and where a swimmer swims for to take it — past its hold on a ladder in under a deck that flares out over it, else where it stands (ClimbOut()).
 #[derive(Clone, Debug)]
 pub struct Climb {
@@ -634,58 +660,14 @@ impl Surfaces {
     /// What holds back a circle with its feet at a point: blockers and crates its height overlaps,
     /// and edges too high to step onto but not clear overhead; a crawler ducks under high enough
     /// ones. Seams between flat pieces hold nothing. One contact per direction, the deepest.
-    #[allow(clippy::too_many_arguments)]
-    pub fn obstacle_contacts(
-        &self,
-        ship_point: Vec3,
-        radius: f64,
-        body_height: f64,
-        step: f64,
-        except_prop: i32,
-        crawl_height: f64,
-        crawl_reach: f64,
-        there: bool,
-        into: Option<&[Contact]>,
-    ) -> Vec<Contact> {
-        ObstacleContacts::contacts(
-            self,
-            ship_point,
-            radius,
-            body_height,
-            step,
-            except_prop,
-            crawl_height,
-            crawl_reach,
-            there,
-            into,
-        )
+    pub fn obstacle_contacts(&self, body: &ObstacleBody, into: Option<&[Contact]>) -> Vec<Contact> {
+        ObstacleContacts::contacts(self, body, into)
     }
 
     /// Whether anything holds that body back at all, with nothing made: what a bot probing the
     /// floor asks.
-    #[allow(clippy::too_many_arguments)]
-    pub fn any_obstacle(
-        &self,
-        ship_point: Vec3,
-        radius: f64,
-        body_height: f64,
-        step: f64,
-        except_prop: i32,
-        crawl_height: f64,
-        crawl_reach: f64,
-        there: bool,
-    ) -> bool {
-        ObstacleContacts::any(
-            self,
-            ship_point,
-            radius,
-            body_height,
-            step,
-            except_prop,
-            crawl_height,
-            crawl_reach,
-            there,
-        )
+    pub fn any_obstacle(&self, body: &ObstacleBody) -> bool {
+        ObstacleContacts::any(self, body)
     }
 
     /// Whether any railing holds back a circle of a radius standing on a surface at a point: RailContacts(...).Count != 0 with no cameFrom, asked with nothing made.
@@ -703,29 +685,22 @@ impl Surfaces {
     /// Every railing holding back a circle on its feet on a surface, one per direction: on a
     /// platform its own; on a stair those whose deck it could step onto; plus any it crossed from
     /// `came_from` (RailContacts.Walked). A rail holds only along its span. Made in `into` if any.
-    #[allow(clippy::too_many_arguments)]
     pub fn rail_contacts(
         &self,
-        ship_point: Vec3,
-        radius: f64,
-        surface: i32,
-        step: f64,
-        railing_height: f64,
+        body: &RailBody,
         came_from: Option<Vec2>,
         into: Option<&[Contact]>,
     ) -> Vec<Contact> {
+        let RailBody {
+            ship_point,
+            radius,
+            surface,
+            step,
+            railing_height,
+        } = *body;
         if let Some(came_from) = came_from {
             if came_from != Vec2::INF {
-                return RailContacts::walked(
-                    self,
-                    ship_point,
-                    came_from,
-                    radius,
-                    surface,
-                    step,
-                    railing_height,
-                    into,
-                );
+                return RailContacts::walked(self, body, came_from, into);
             }
         }
 
@@ -874,9 +849,7 @@ impl Surfaces {
     ) -> bool {
         let start = Vec2::new(from_point.x, from_point.z);
         let end = Vec2::new(to_point.x, to_point.z);
-        if *hint != Self::NONE
-            && self.across(*hint, start, end, from_point, to_point, body_height, step)
-        {
+        if *hint != Self::NONE && self.across(*hint, from_point, to_point, body_height, step) {
             return true;
         }
 
@@ -890,7 +863,7 @@ impl Surfaces {
 
         let along = self.grid.along_shared(start, end, feet, head);
         for &surface in along.iter() {
-            if self.across(surface, start, end, from_point, to_point, body_height, step) {
+            if self.across(surface, from_point, to_point, body_height, step) {
                 *hint = surface;
                 return true;
             }
@@ -900,12 +873,9 @@ impl Surfaces {
     }
 
     /// Whether a surface is a blocker standing across a line (Blocked) at a body's height from both its ends.
-    #[allow(clippy::too_many_arguments)]
     fn across(
         &self,
         surface: i32,
-        start: Vec2,
-        end: Vec2,
         from_point: Vec3,
         to_point: Vec3,
         body_height: f64,
@@ -924,6 +894,8 @@ impl Surfaces {
             return false;
         }
 
+        let start = Vec2::new(from_point.x, from_point.z);
+        let end = Vec2::new(to_point.x, to_point.z);
         if blocker.shape == BlockerShape::Cylinder {
             let nearest = Geometry2D::get_closest_point_to_segment(blocker.centre, start, end);
             return nearest.distance_to(blocker.centre) < blocker.radius;
@@ -1464,16 +1436,16 @@ impl Surfaces {
             return None;
         }
 
-        if self.any_obstacle(
-            at,
-            rules.body_radius,
-            rules.body_height,
+        if self.any_obstacle(&ObstacleBody {
+            ship_point: at,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
             step,
-            Self::NONE,
-            f64::INFINITY,
-            -1.0,
-            false,
-        ) {
+            except_prop: Self::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        }) {
             return None;
         }
 
@@ -1499,11 +1471,13 @@ impl Surfaces {
                 at.z,
             );
             let contacts = self.rail_contacts(
-                feet,
-                rules.body_radius,
-                surface,
-                step,
-                rules.railing_height,
+                &RailBody {
+                    ship_point: feet,
+                    radius: rules.body_radius,
+                    surface,
+                    step,
+                    railing_height: rules.railing_height,
+                },
                 None,
                 None,
             );

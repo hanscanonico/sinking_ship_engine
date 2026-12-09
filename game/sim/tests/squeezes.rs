@@ -4,6 +4,8 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
+use sim::surfaces::RailBody;
 use std::sync::Arc;
 
 use common::{deck, sims};
@@ -121,22 +123,26 @@ fn assert_clear(sim: &MatchSim, rules: &BrawlRules, at: &str) {
     let player = &sim.state.seats[0];
     let surfaces = sim.surfaces.borrow();
     let mut held = surfaces.obstacle_contacts(
-        player.pos,
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        rules.crawl_height,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: player.pos,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     );
     held.extend(surfaces.rail_contacts(
-        player.pos,
-        rules.body_radius,
-        player.surface,
-        rules.step_height,
-        rules.railing_height,
+        &RailBody {
+            ship_point: player.pos,
+            radius: rules.body_radius,
+            surface: player.surface,
+            step: rules.step_height,
+            railing_height: rules.railing_height,
+        },
         None,
         None,
     ));

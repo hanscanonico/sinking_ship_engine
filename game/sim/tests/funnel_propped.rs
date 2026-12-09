@@ -4,6 +4,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::deck;
@@ -107,14 +108,16 @@ fn felled(layout: ShipLayout) -> Surfaces {
 /// What holds back a body of the rules with its feet at a point.
 fn contacts(surfaces: &Surfaces, feet: Vec3, rules: &BrawlRules) -> Vec<Contact> {
     surfaces.obstacle_contacts(
-        feet,
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: feet,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     )
 }

@@ -4,6 +4,7 @@
 
 mod common;
 
+use sim::surfaces::ObstacleBody;
 use std::sync::Arc;
 
 use common::bots::{self, dry, flooded, graph_of, platform_named, room};
@@ -492,14 +493,16 @@ fn walks_through(
         }
 
         let pressed = sim.surfaces.borrow().obstacle_contacts(
-            seat.pos,
-            rules.body_radius - PRESSED,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
+            &ObstacleBody {
+                ship_point: seat.pos,
+                radius: rules.body_radius - PRESSED,
+                body_height: rules.body_height,
+                step: rules.step_height,
+                except_prop: Surfaces::NONE,
+                crawl_height: rules.crawl_height,
+                crawl_reach: -1.0,
+                there: false,
+            },
             None,
         );
         if seat.body == PlayerBody::Grounded && !pressed.is_empty() {

@@ -8,10 +8,24 @@ use crate::brawl_rules::BrawlRules;
 use crate::rect2::Rect2;
 use crate::shared::Shared;
 use crate::sim_math::SimMath;
+use crate::surfaces::ObstacleBody;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
+
+/// One look for a way (LookFor): the bot's feet at a point on a surface of her deck, the leg it
+/// is on, the point it walks at and where its head leads, and the stairs it keeps to.
+#[derive(Clone, Copy)]
+struct Look<'a> {
+    deck: &'a Surfaces,
+    from: Vec3,
+    surface: i32,
+    leg: Option<&'a walk_graph::Portal>,
+    to: Vec3,
+    heads: Vec3,
+    keep: &'a [i32],
+}
 
 /// Finds and keeps a bot's way round by the floor, looking once a think. Beyond Narrow a search
 /// settles at most Most squares and walks to the one nearest the end, kept to the bot's zone,
@@ -266,7 +280,16 @@ impl BotFloorWay {
 
         if near == -1 {
             self.way.clear();
-            if !self.seek(deck, from, surface, leg, to, heads, &keep) {
+            let look = Look {
+                deck,
+                from,
+                surface,
+                leg,
+                to,
+                heads,
+                keep: &keep,
+            };
+            if !self.seek(&look) {
                 return Vec3::INF;
             }
 
@@ -289,17 +312,16 @@ impl BotFloorWay {
     }
 
     /// Looks for a way round for LookFor, which holds none the bot is on, and keeps it (_way): whether it found one.
-    #[allow(clippy::too_many_arguments)]
-    fn seek(
-        &mut self,
-        deck: &Surfaces,
-        from: Vec3,
-        surface: i32,
-        leg: Option<&walk_graph::Portal>,
-        to: Vec3,
-        heads: Vec3,
-        keep: &[i32],
-    ) -> bool {
+    fn seek(&mut self, look: &Look<'_>) -> bool {
+        let Look {
+            deck,
+            from,
+            surface,
+            leg,
+            to,
+            heads,
+            keep,
+        } = *look;
         if self.finds == 0 {
             return false;
         }
@@ -320,11 +342,11 @@ impl BotFloorWay {
         }
 
         self.asked = false;
-        self.way = self.toward_end(deck, from, surface, end, keep, false, narrow);
+        self.way = self.toward_end(look, end, false, narrow);
         if self.way.is_empty() {
             // Over Finer's squares: a doorway's lane on the way to a far end too, as the
             // 0.94 m doorways in the after wall of the Titanic's C deck promenade.
-            self.way = self.toward_end(deck, from, surface, end, keep, true, narrow);
+            self.way = self.toward_end(look, end, true, narrow);
         }
 
         self.way_to = end;
@@ -357,18 +379,15 @@ impl BotFloorWay {
         heads == to || !self.strays(deck, from, heads, keep, Self::LOOK)
     }
 
-    /// The way round from a point on a surface to an end (Find, fine): the whole of it to an end within Narrow (narrow); to one further off, as much of it as the search found and the bot's zone holds (InItsZone).
-    #[allow(clippy::too_many_arguments)]
-    fn toward_end(
-        &mut self,
-        deck: &Surfaces,
-        from: Vec3,
-        surface: i32,
-        end: Vec3,
-        keep: &[i32],
-        fine: bool,
-        narrow: bool,
-    ) -> Vec<Vec3> {
+    /// The way round from a look's point to an end (Find, fine): the whole of it to an end within Narrow (narrow); to one further off, as much of it as the search found and the bot's zone holds (InItsZone).
+    fn toward_end(&mut self, look: &Look<'_>, end: Vec3, fine: bool, narrow: bool) -> Vec<Vec3> {
+        let Look {
+            deck,
+            from,
+            surface,
+            keep,
+            ..
+        } = *look;
         let short_by = if narrow { 0.0 } else { Self::LOOK };
         let mut way = self.find_on(deck, from, end, keep, fine, short_by);
         if !way.is_empty() && way[way.len() - 1] != end {
@@ -554,16 +573,16 @@ impl BotFloorWay {
 
         let feet = Vec3::new(point.x, deck.height_at(surface, point), point.z);
         let rules = &self.rules;
-        if deck.any_obstacle(
-            feet,
+        if deck.any_obstacle(&ObstacleBody {
+            ship_point: feet,
             radius,
-            rules.body_height,
-            rules.step_height,
-            Surfaces::NONE,
-            rules.crawl_height,
-            -1.0,
-            false,
-        ) {
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: rules.crawl_height,
+            crawl_reach: -1.0,
+            there: false,
+        }) {
             return false;
         }
 

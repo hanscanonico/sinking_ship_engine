@@ -10,6 +10,7 @@ use sim::match_sim::MatchSim;
 use sim::player_state::{PlayerBody, PlayerState};
 use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
+use sim::surfaces::RailBody;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -38,11 +39,13 @@ fn contacts_in(sim: &MatchSim, at: Vec3) -> usize {
     sim.surfaces
         .borrow()
         .rail_contacts(
-            at,
-            rules.body_radius,
-            0,
-            rules.step_height,
-            rules.railing_height,
+            &RailBody {
+                ship_point: at,
+                radius: rules.body_radius,
+                surface: 0,
+                step: rules.step_height,
+                railing_height: rules.railing_height,
+            },
             None,
             None,
         )
@@ -64,11 +67,13 @@ fn a_failed_span_and_a_broken_one_are_both_gone() {
     let contacts = |surfaces: &sim::Surfaces, at: Vec3| {
         surfaces
             .rail_contacts(
-                at,
-                radius,
-                0,
-                rules.step_height,
-                rules.railing_height,
+                &RailBody {
+                    ship_point: at,
+                    radius,
+                    surface: 0,
+                    step: rules.step_height,
+                    railing_height: rules.railing_height,
+                },
                 None,
                 None,
             )

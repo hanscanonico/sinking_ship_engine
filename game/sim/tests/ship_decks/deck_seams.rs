@@ -7,6 +7,7 @@ use crate::told;
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
 use sim::ship_platform::ShipPlatform;
+use sim::surfaces::ObstacleBody;
 use sim::surfaces::{Contact, Surfaces};
 use sim::{ShipLayout, SimMath, Vec2, Vec3};
 use std::sync::Arc;
@@ -52,14 +53,16 @@ fn held(layout: &ShipLayout, x: f64, z: f64) -> Vec<Contact> {
     let at = (FEET + Vec3::new(x, 0.0, z).held()).held();
     let reference = deck::surfaces(&Arc::new(layout.clone()));
     reference.obstacle_contacts(
-        at,
-        rules.body_radius,
-        rules.body_height,
-        rules.step_height,
-        Surfaces::NONE,
-        f64::INFINITY,
-        -1.0,
-        false,
+        &ObstacleBody {
+            ship_point: at,
+            radius: rules.body_radius,
+            body_height: rules.body_height,
+            step: rules.step_height,
+            except_prop: Surfaces::NONE,
+            crawl_height: f64::INFINITY,
+            crawl_reach: -1.0,
+            there: false,
+        },
         None,
     )
 }
