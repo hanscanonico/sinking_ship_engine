@@ -685,21 +685,26 @@ impl<T: Describe + ?Sized> Describe for Arc<T> {
 }
 
 /// A data class's walk: its saved fields, each with the text before it (`Name=`, a comma
-/// before every one but the first), in the ordinal order of their C# names.
+/// before every one but the first), in the ordinal order of their C# names. The struct is
+/// taken apart whole, so a field neither walked nor listed `unhashed` does not compile.
+/// Used where a struct keeps a private cache, in its own module.
 macro_rules! describe_fields {
-    ($type:ty { $($label:literal => $field:ident),* $(,)? }) => {
-        impl Describe for $type {
+    ($($type:ident)::+ { $($label:literal => $field:ident),* $(,)? } $(unhashed: $($skip:ident),+)?) => {
+        impl $crate::match_config::Describe for $($type)::+ {
             fn describe_into(&self, text: &mut String) {
+                let $($type)::+ { $($field,)* $($($skip: _,)+)? } = self;
                 text.push('{');
                 $(
                     text.push_str($label);
-                    self.$field.describe_into(text);
+                    $crate::match_config::Describe::describe_into($field, text);
                 )*
                 text.push('}');
             }
         }
     };
 }
+
+pub(crate) use describe_fields;
 
 /// An enum's walk: its number (C#'s `Convert.ToInt64`).
 macro_rules! describe_enums {
@@ -837,7 +842,7 @@ describe_fields!(crate::ship_layout::ShipLayout {
     ",Spawns=" => spawns,
     ",Structure=" => structure,
     ",WhiteAbove=" => white_above,
-});
+} unhashed: resource_name);
 
 describe_fields!(crate::sink_scenario::SinkScenario {
     "BakeCap=" => bake_cap,
@@ -941,7 +946,7 @@ describe_fields!(crate::ship_prop::ShipProp {
     ",Pos=" => pos,
     ",Radius=" => radius,
     ",Railing=" => railing,
-});
+} unhashed: kinds);
 
 describe_fields!(crate::ship_room::ShipRoom {
     "Area=" => area,
@@ -953,28 +958,6 @@ describe_fields!(crate::ship_room::ShipRoom {
 describe_fields!(crate::ship_bonus_spot::ShipBonusSpot {
     "Point=" => point,
     ",Room=" => room,
-});
-
-describe_fields!(crate::sinking::ship_structure::ShipStructure {
-    "AddedMass=" => added_mass,
-    ",Cells=" => cells,
-    ",Fittings=" => fittings,
-    ",HeaveDamping=" => heave_damping,
-    ",HitZoneX=" => hit_zone_x,
-    ",HitZoneY=" => hit_zone_y,
-    ",KeelY=" => keel_y,
-    ",Mass=" => mass,
-    ",Openings=" => openings,
-    ",PitchDamping=" => pitch_damping,
-    ",PitchRadius=" => pitch_radius,
-    ",RollDamping=" => roll_damping,
-    ",RollRadius=" => roll_radius,
-    ",SectionTolerance=" => section_tolerance,
-    ",Sections=" => sections,
-    ",Strength=" => strength,
-    ",SureHit=" => sure_hit,
-    ",Walls=" => walls,
-    ",WaterlineY=" => waterline_y,
 });
 
 describe_fields!(crate::sink_keyframe::SinkKeyframe {
@@ -1053,12 +1036,7 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",StackShare=" => stack_share,
     ",StandLimitDeg=" => stand_limit_deg,
     ",Title=" => title,
-});
-
-describe_fields!(crate::rect2::Rect2 {
-    "Position=" => position,
-    ",Size=" => size,
-});
+} unhashed: resource_path);
 
 describe_fields!(crate::sinking::hull_section::HullSection {
     "Length=" => length,
