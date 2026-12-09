@@ -2021,6 +2021,7 @@ dependencies = [
  "naga",
  "pollster",
  "shoal_jobs",
+ "shoal_paths",
  "wgpu",
 ]
 
