@@ -69,3 +69,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
 | [0058](0058-crash-reports-logs-and-the-dev-build.md) | Crash reports, logs and the dev build | 2026-12-09 | accepted | — |
+| [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |

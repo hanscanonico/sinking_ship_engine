@@ -1,7 +1,10 @@
-// The indirect light as the lit pass takes it (ADR 0036), appended to pbr.wgsl after
-// screen.wgsl: GTAO's visibility and bent normal, the screen's reflections and bounced light
-// (all at half size, brought up to the pixel by depth), the contact shadows; the room probe's
-// irradiance; and the prepass's normal target.
+// The indirect light as the lit pass takes it (ADR 0036): GTAO's visibility and bent normal, the
+// screen's reflections and bounced light (half size, brought up to the pixel by depth), the
+// contact shadows, and the room probe's irradiance.
+
+#import common
+#import probe
+#import screen
 
 @group(0) @binding(4) var gtao_tex: texture_2d<f32>;
 @group(0) @binding(17) var ssr_tex: texture_2d<f32>;
@@ -175,23 +178,4 @@ fn indirect_light(
     let so = mix(1.0, bent_specular_occlusion(v, s.bent, n, ao, rough), SPECULAR_OCCLUSION) * occlusion;
     let mirrored = s.ssr.rgb / pe * ss.on.y + env * (1.0 - s.ssr.a * ss.on.y) * so;
     return diffuse + mirrored * spec;
-}
-
-// The prepass's normal target for a fragment: its shading normal folded (rg; the normal map
-// over the vertex normal, without the plating's relief), its roughness wet or dry (b) and 1
-// inside her (a).
-fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
-    var n = normalize(i.normal);
-    if (!front) { n = -n; }
-    let t = normalize(i.tangent.xyz - n * dot(n, i.tangent.xyz));
-    let b = cross(n, t) * i.tangent.w;
-    let nxy = textureSample(t_normal, s_mat, i.uv).xy * 2.0 - 1.0;
-    let tz = sqrt(max(1.0 - dot(nxy, nxy), 0.0));
-    let tn = vec3<f32>(nxy * mat.params.z, tz);
-    let sn = normalize(t * tn.x + b * tn.y + n * tn.z);
-    let orm = textureSample(t_orm, s_mat, i.uv);
-    // The sea's cascades are summed after the prepass: its mean level stands for them here.
-    let soaked = wetness(i.wet, i.world, i.view_z, false);
-    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
-    return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
 }

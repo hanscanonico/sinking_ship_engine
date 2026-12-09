@@ -1,8 +1,8 @@
-// The day in her rooms through their openings, and each room's own bounce (ADR 0045,
-// rooms.rs): appended to pbr.wgsl. For a face inside her within a room's box, the light its
-// openings send it (each a rectangle of even radiance, Lambert's polygon formula) and the
-// room's lining's radiosity, in place of the sky's dimmed irradiance; and the same as a rough
-// mirror's light.
+// The day in her rooms through their openings, and each room's own bounce (ADR 0045, rooms.rs):
+// for a face inside a room's box, the light its openings send (Lambert's polygon formula) and the
+// lining's radiosity, in place of the sky's dimmed irradiance; and the same as a rough mirror's.
+
+#import common
 
 struct RoomU {
     // The world to the box's own space (centred), by rows.

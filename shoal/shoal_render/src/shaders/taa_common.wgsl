@@ -25,16 +25,7 @@ struct Taa {
 // What a velocity texel holds where the prepass drew nothing (taa.rs's NO_VELOCITY).
 const NO_VELOCITY: f32 = 30000.0;
 
-struct Out { @builtin(position) clip: vec4<f32>, @location(0) uv: vec2<f32> };
-
-@vertex
-fn vs(@builtin(vertex_index) vi: u32) -> Out {
-    let p = vec2<f32>(f32((vi << 1u) & 2u), f32(vi & 2u));
-    var o: Out;
-    o.clip = vec4<f32>(p * 2.0 - 1.0, 0.0, 1.0);
-    o.uv = vec2<f32>(p.x, 1.0 - p.y);
-    return o;
-}
+#import fullscreen
 
 fn max3(c: vec3<f32>) -> f32 {
     return max(c.r, max(c.g, c.b));

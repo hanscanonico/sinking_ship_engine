@@ -6,6 +6,10 @@
 // surfaces, on surfaces met from behind, toward the roughest faces it reflects on, and where the
 // history held something else. The lit pass lays it over the room probe and the sky.
 
+#import common
+#import screen
+#import screen_pass
+
 // The tangent of the half angle of the cone a face of GGX alpha a spreads a mirror over, a share
 // of a.
 const SSR_CONE: f32 = 0.9;

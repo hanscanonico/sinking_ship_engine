@@ -239,11 +239,8 @@ impl OceanSim {
             })
             .collect();
 
-        let pipelines = |label: &str, source: &str, layout: &wgpu::BindGroupLayout| {
-            let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-                label: Some(label),
-                source: wgpu::ShaderSource::Wgsl(source.into()),
-            });
+        let pipelines = |label: &str, name: &str, layout: &wgpu::BindGroupLayout| {
+            let module = crate::shader(device, label, name);
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some(label),
                 bind_group_layouts: &[Some(layout)],
@@ -260,16 +257,8 @@ impl OceanSim {
                 })
             }
         };
-        let sim = pipelines(
-            "ocean sim",
-            include_str!("shaders/ocean_sim.wgsl"),
-            &sim_layout,
-        );
-        let mip = pipelines(
-            "ocean mips",
-            include_str!("shaders/ocean_mips.wgsl"),
-            &mip_layout,
-        );
+        let sim = pipelines("ocean sim", "ocean_sim", &sim_layout);
+        let mip = pipelines("ocean mips", "ocean_mips", &mip_layout);
         Self {
             uniform,
             spectrum,

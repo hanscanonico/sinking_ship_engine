@@ -1,8 +1,8 @@
 // The atmosphere's tables, the sky's irradiance and the aerial perspective (ADR 0035), after
-// Hillaire (2020): the frame's air step, joined after common.wgsl, whose `Air` and table lookups
-// they share. Lengths in kilometres, in the planet's frame: its centre straight under the eye,
-// the world's up its zenith there. The sky tables hold light over `air.sun.w` (atmosphere.rs's
-// sky_scale), so their half floats hold the noon sky and the deep twilight's alike.
+// Hillaire (2020). Kilometres, in the planet's frame (its centre under the eye); the sky tables
+// hold light over `air.sun.w` (sky_scale), so half floats hold noon and deep twilight alike.
+
+#import common
 
 @group(0) @binding(29) var air_multi: texture_2d<f32>;
 @group(1) @binding(0) var air_out: texture_storage_2d<rgba16float, write>;

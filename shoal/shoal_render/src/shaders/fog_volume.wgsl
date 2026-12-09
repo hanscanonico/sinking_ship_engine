@@ -1,12 +1,11 @@
-// The fog over the eye's frustum (ADR 0035): the height fog over the sea lit by the sun past the
-// shadow cascades and the clouds (shafts through her rigging and her smoke), by the sky's light
-// from every side, by the lamps of the open air and by a lit ship's long glow (ADR 0042), put
-// into froxels (`inject`); then each column blurred a little across and added up from the eye
-// (`integrate`) into what fog_lit and sky_fogged read. Joined after common.wgsl and lights.wgsl. Lit values are pre-exposed (the
-// lamps' glow and the sun's forward glare would overflow a half float in nits).
+// The fog over the eye's frustum (ADR 0035): the height fog lit by the sun past the cascades and
+// clouds, the sky, the open air's lamps and a lit ship's glow (ADR 0042), put into froxels
+// (`inject`), then summed from the eye (`integrate`). Pre-exposed: nits overflow a half float.
 
-@group(0) @binding(2) var shadow_map: texture_depth_2d_array;
-@group(0) @binding(3) var shadow_sampler: sampler_comparison;
+#import common
+#import lights
+
+#import shadow_map
 @group(1) @binding(0) var fog_scatter_out: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(1) var fog_scatter: texture_3d<f32>;
 @group(1) @binding(2) var fog_out: texture_storage_3d<rgba16float, write>;

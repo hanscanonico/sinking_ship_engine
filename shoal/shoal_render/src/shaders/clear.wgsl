@@ -1,12 +1,22 @@
-// See-through surfaces (ADR 0028), appended to pbr.wgsl: its vertex stage, its material, its
-// sun, sky, probe and lamps. Drawn after the opaque scene, the sea and the sky, back to front,
-// the depth tested and never written, premultiplied alpha over the HDR target.
+// See-through surfaces (ADR 0028), with pbr.wgsl's vertex stage, material, sun, sky, probe and
+// lamps. Drawn after the opaque scene, the sea and the sky, back to front, the depth tested and
+// never written, premultiplied alpha over the HDR target.
 //
 // Water reads the scene behind it from copies of the lit pass's colour and the prepass's depth:
 // it bends the view through its rippled face, takes away what the water the view crosses
 // absorbs (Beer-Lambert), adds the light its body scatters, and mirrors the room and the sky by
 // Fresnel; it writes its whole pixel. Glass is thin: its body covers base_color.a of what is
 // behind it, and what it mirrors is added over that, not scaled by the cover.
+
+#import pbr
+#import common
+#import lights
+#import lit
+#import material
+#import probe
+#import rooms
+#import screen
+#import shadows
 
 @group(2) @binding(0) var scene_color: texture_2d<f32>;
 @group(2) @binding(1) var scene_depth: texture_depth_2d;

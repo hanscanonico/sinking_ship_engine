@@ -384,18 +384,9 @@ impl Kit {
         }
     }
 
-    /// A screen pass's module: common.wgsl, screen.wgsl, screen_pass.wgsl and its own.
-    pub fn module(&self, device: &wgpu::Device, label: &str, own: &str) -> wgpu::ShaderModule {
-        crate::shader(
-            device,
-            label,
-            &format!(
-                "{}\n{}\n{}",
-                include_str!("shaders/screen.wgsl"),
-                include_str!("shaders/screen_pass.wgsl"),
-                own
-            ),
-        )
+    /// A screen pass's module, whose root is the shader file `name` (it imports screen_pass.wgsl).
+    pub fn module(&self, device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
+        crate::shader(device, label, name)
     }
 
     /// A fullscreen pipeline of `module`'s fragment stage `entry` writing `format`.
@@ -605,10 +596,7 @@ impl ScreenGpu {
                 count: None,
             }],
         });
-        let hiz_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("hiz"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/hiz.wgsl").into()),
-        });
+        let hiz_module = crate::shader(device, "hiz", "hiz");
         let hiz_pipe = |layout: &wgpu::BindGroupLayout, entry: &str| {
             let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
                 label: Some("hiz"),
@@ -619,7 +607,7 @@ impl ScreenGpu {
         };
         let hiz_first = hiz_pipe(&hiz_first_layout, "fs_first");
         let hiz_down = hiz_pipe(&hiz_down_layout, "fs_down");
-        let history_module = kit.module(device, "history", include_str!("shaders/history.wgsl"));
+        let history_module = kit.module(device, "history", "history");
         let pipes = Pipes {
             hiz_first,
             hiz_down,
@@ -1020,13 +1008,8 @@ mod tests {
     #[test]
     fn the_uniform_matches_the_wgsl_layout() {
         use std::mem::offset_of;
-        let src = include_str!("shaders/screen.wgsl");
-        let module = naga::front::wgsl::parse_str(&format!(
-            "{}\n{}",
-            include_str!("shaders/common.wgsl"),
-            src
-        ))
-        .expect("screen.wgsl parses");
+        let module = naga::front::wgsl::parse_str(&crate::wgsl::source("screen"))
+            .expect("screen.wgsl parses");
         let (_, ty) = module
             .types
             .iter()

@@ -114,7 +114,7 @@ const CLOTH: f32 = 3.0;
 const EYE: f32 = 4.0;
 
 impl Shading {
-    /// As the material's uniform carries it (pbr.wgsl's `Material.shading` and
+    /// As the material's uniform carries it (material.wgsl's `Material.shading` and
     /// `shading_more`): the kind first, then the model's own. Standard is zeros. Strengths are
     /// kept to 0..1, roughness to 0.02..1.
     pub(crate) fn packed(&self) -> [[f32; 4]; 2] {

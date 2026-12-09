@@ -76,7 +76,7 @@ impl Pipelines {
     pub fn new(device: &wgpu::Device, layouts: &Layouts) -> Pipelines {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
         let (shadow_layout, clear_layout) = (&layouts.shadow, &layouts.clear);
-        let pbr_module = shader(device, "pbr", &pbr_source());
+        let pbr_module = shader(device, "pbr", "pbr");
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr"),
             bind_group_layouts: &[Some(frame_layout), Some(material_layout)],
@@ -150,7 +150,7 @@ impl Pipelines {
         // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
         // premultiplied alpha over the HDR target, depth tested and never written, both faces
         // (water leaves out its back faces itself).
-        let clear_module = shader(device, "clear", &clear_source());
+        let clear_module = shader(device, "clear", "clear");
         let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("clear"),
             bind_group_layouts: &[
@@ -214,7 +214,7 @@ impl Pipelines {
             cache: None,
         });
 
-        let sky_module = shader(device, "sky", include_str!("shaders/sky.wgsl"));
+        let sky_module = shader(device, "sky", "sky");
         let sky_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sky"),
             bind_group_layouts: &[Some(frame_layout)],
@@ -248,10 +248,7 @@ impl Pipelines {
             cache: None,
         });
 
-        let shadow_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("shadow"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/shadow.wgsl").into()),
-        });
+        let shadow_module = shader(device, "shadow", "shadow");
         let shadow_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("shadow"),
             bind_group_layouts: &[Some(shadow_layout)],
@@ -340,16 +337,7 @@ impl Pipelines {
                 multiview_mask: None,
                 cache: None,
             });
-        let clear_module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("tile clear"),
-            source: wgpu::ShaderSource::Wgsl(
-                "@vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
-                    let uv = vec2<f32>(f32((i << 1u) & 2u), f32(i & 2u));
-                    return vec4<f32>(uv * 2.0 - 1.0, 1.0, 1.0);
-                }"
-                .into(),
-            ),
-        });
+        let clear_module = shader(device, "tile clear", "tile_clear");
         let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("tile clear"),
             bind_group_layouts: &[],
@@ -389,38 +377,11 @@ impl Pipelines {
     }
 }
 
-/// The forward PBR shader with all it reads: the lights, the people's shading, plating, livery,
-/// ice, windows, the screen's indirect light, motion, soft shadows, her rooms and the sea's
-/// contact with her.
-pub(crate) fn pbr_source() -> String {
-    format!(
-        "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",
-        include_str!("shaders/pbr.wgsl"),
-        include_str!("shaders/lights.wgsl"),
-        include_str!("shaders/shading_models.wgsl"),
-        include_str!("shaders/plating.wgsl"),
-        include_str!("shaders/livery.wgsl"),
-        include_str!("shaders/ice.wgsl"),
-        include_str!("shaders/window.wgsl"),
-        include_str!("shaders/screen.wgsl"),
-        include_str!("shaders/indirect.wgsl"),
-        include_str!("shaders/motion.wgsl"),
-        include_str!("shaders/shadows.wgsl"),
-        include_str!("shaders/rooms.wgsl"),
-        include_str!("shaders/sea_contact.wgsl")
-    )
-}
-
-/// The transparent pass's shader: the PBR one with its see-through fragment stage after it.
-pub(crate) fn clear_source() -> String {
-    format!("{}\n{}", pbr_source(), include_str!("shaders/clear.wgsl"))
-}
-
-pub(crate) fn shader(device: &wgpu::Device, label: &str, body: &str) -> wgpu::ShaderModule {
-    let src = format!("{}\n{}", include_str!("shaders/common.wgsl"), body);
+/// The module whose root is the shader file `name` (`wgsl`: its imports put in).
+pub(crate) fn shader(device: &wgpu::Device, label: &str, name: &str) -> wgpu::ShaderModule {
     device.create_shader_module(wgpu::ShaderModuleDescriptor {
         label: Some(label),
-        source: wgpu::ShaderSource::Wgsl(src.into()),
+        source: wgpu::ShaderSource::Wgsl(crate::wgsl::source(name).into()),
     })
 }
 
@@ -492,7 +453,7 @@ pub(crate) fn fullscreen_pipeline(
         layout: Some(layout),
         vertex: wgpu::VertexState {
             module,
-            entry_point: Some("vs"),
+            entry_point: Some("vs_full_uv"),
             compilation_options: Default::default(),
             buffers: &[],
         },

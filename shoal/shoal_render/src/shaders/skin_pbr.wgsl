@@ -3,6 +3,12 @@
 // palette offset (x) instead. Last frame's palette (`prev_palette`, at the same offset) and
 // model (motion.wgsl's `prev_models`) place the point where it was, for its motion.
 
+#import pbr
+#import common
+#import instances
+#import material
+#import motion
+
 @group(2) @binding(0) var<storage, read> palette: array<mat4x4<f32>>;
 @group(2) @binding(1) var<storage, read> prev_palette: array<mat4x4<f32>>;
 

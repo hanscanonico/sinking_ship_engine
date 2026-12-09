@@ -1,7 +1,8 @@
-// The screen-space indirect light (ADR 0036): what its passes and the lit pass that reads them
-// share. The frame's nearest-depth pyramid (`hiz`), its uniform (`ss`), the sums that go between
-// a pixel, its depth, the eye's space and the world, and the march of a ray through the pyramid.
-// Appended after common.wgsl.
+// The screen-space indirect light (ADR 0036): what its passes and the lit pass share. The
+// nearest-depth pyramid (`hiz`), its uniform (`ss`), the sums between a pixel, its depth, the
+// eye's space and the world, and the march of a ray through the pyramid.
+
+#import common
 
 struct ScreenU {
     // The last frame's view-projection: where a point of the world stood on its screen.

@@ -243,11 +243,7 @@ impl ProbeGpu {
             .map(|m| group(&cube_view(&raw, m, 1)))
             .collect();
         let raw_all_group = group(&cube_view(&raw, 0, PROBE_MIPS));
-        // Self-contained: not prefixed with common.wgsl, whose bindings it does not use.
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
-            label: Some("probe filter"),
-            source: wgpu::ShaderSource::Wgsl(include_str!("shaders/probe_filter.wgsl").into()),
-        });
+        let module = crate::shader(device, "probe filter", "probe_filter");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("probe filter"),
             bind_group_layouts: &[Some(&layout)],

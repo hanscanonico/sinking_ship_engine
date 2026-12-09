@@ -6,6 +6,10 @@
 // with it. Writes the bent normal (rgb, world, 0..1) and the visibility (a); two edge-aware
 // blurs after it take out the 4x4 noise.
 
+#import common
+#import screen
+#import screen_pass
+
 const HALF_PI: f32 = 1.5707963;
 // Closer than this many pixels a sample is its own pixel.
 const GTAO_TOO_CLOSE: f32 = 1.3;
