@@ -108,7 +108,7 @@ fn a_body_in_her_rooms_on_a_stays_aft_of_it() {
             let mut furthest = f64::NEG_INFINITY;
             for _ in 0..Ticks::from_seconds(SECONDS) {
                 sims::step_frame(&mut sim, frame, 1);
-                furthest = furthest.max(sim.state.seats[0].pos.x);
+                furthest = SimMath::max(furthest, sim.state.seats[0].pos.x);
             }
 
             assert!(

@@ -9,6 +9,7 @@ use crate::box_barge::BoxBarge;
 use crate::common::flooding::{self, root, structure_as_godot_steps};
 use crate::common::golden_text::{self, near, near_all, number, numbers, same, same_all, words};
 use crate::common::sha256;
+use sim::sim_math::SimMath;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_fitting::FittingKind;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
@@ -825,7 +826,7 @@ impl Flood {
 
         near(actual, expected, share, scale, what);
         if !expected.is_infinite() && !expected.is_nan() {
-            let off = (actual - expected).abs() / expected.abs().max(scale);
+            let off = (actual - expected).abs() / SimMath::max(expected.abs(), scale);
             if off > self.worst {
                 self.worst = off;
             }

@@ -9,7 +9,7 @@ use crate::input_log::InputLog;
 use crate::input_source::InputSource;
 use crate::match_sim::MatchSim;
 use crate::sim_event::SimEvent;
-use crate::snapshot_digest::SnapshotDigest;
+use crate::snapshot_digest::{Checkpoint, SnapshotDigest};
 use crate::snapshot_field::Snapshot;
 use crate::spread::{InOrder, SeatSlot, Spread};
 use std::sync::Arc;
@@ -19,6 +19,8 @@ pub struct MatchRunner {
     pub sim: MatchSim,
     pub input_log: InputLog,
     pub digest: SnapshotDigest,
+    /// The digest every CHECKPOINT_TICKS since the log's first tick, for a replay (ADR 0057).
+    checkpoints: Vec<Checkpoint>,
     /// The latest snapshot — what presentation and bots read.
     pub snapshot: Arc<Snapshot>,
     seats: Vec<SeatSlot>,
@@ -42,6 +44,7 @@ impl MatchRunner {
             sim,
             input_log,
             digest,
+            checkpoints: Vec::new(),
             snapshot,
             seats: sources.into_iter().map(SeatSlot::new).collect(),
             spread: Arc::new(InOrder),
@@ -58,6 +61,7 @@ impl MatchRunner {
         self.snapshot = self.sim.snapshot();
         self.digest = SnapshotDigest::new();
         self.digest.add(&self.snapshot, self.sim.is_over());
+        self.checkpoints.clear();
         self.show();
     }
 
@@ -94,8 +98,29 @@ impl MatchRunner {
         let events = self.sim.step(&frames);
         self.snapshot = self.sim.snapshot();
         self.digest.add(&self.snapshot, self.sim.is_over());
+        if self.sim.state.tick % SnapshotDigest::CHECKPOINT_TICKS == 0 {
+            self.checkpoints.push(Checkpoint {
+                tick: self.sim.state.tick,
+                digest: self.digest.hex().to_string(),
+            });
+        }
+
         self.show();
         events
+    }
+
+    /// The digest's checkpoints so far, and where it stands now as the last: what a replay of
+    /// the match keeps (ReplayFile::with_checkpoints).
+    pub fn checkpoints(&self) -> Vec<Checkpoint> {
+        let mut kept = self.checkpoints.clone();
+        if kept.last().is_none_or(|last| last.tick != self.tick()) {
+            kept.push(Checkpoint {
+                tick: self.tick(),
+                digest: self.digest.hex().to_string(),
+            });
+        }
+
+        kept
     }
 
     /// Steps until the match ends or so many more ticks have run; returns every event, in order.

@@ -14,9 +14,14 @@ use sim::input_log::InputLog;
 use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
-/// The default match's data hash, as the sim describes her data: survival's, as it was before
-/// the battle royale went, so a replay recorded for survival then plays still.
+/// The default match's data hash of input logs of format 1, as the sim describes her data:
+/// survival's, as it was before the battle royale went, so a replay recorded for survival then
+/// plays still.
 const DEFAULT_HASH: &str = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
+
+/// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
+const DEFAULT_HASH_WITH_SEA: &str =
+    "eb5f893757a62e672c553556503c046da3c03edecf0846f08898aaa67dd361b0";
 
 /// The battle royale's hash of the same data, before it went.
 const BATTLE_ROYALE_HASH: &str = "384faf457647cb0e63750f20e1392ee224fd50109101c90f5124a499a5c5a26d";
@@ -43,7 +48,9 @@ fn duel() -> MatchSim {
 
 #[test]
 fn the_default_hash_is_survivals() {
-    assert_eq!(from_rules("default").data_hash(), DEFAULT_HASH);
+    let config = from_rules("default");
+    assert_eq!(config.data_hash_before_sea(), DEFAULT_HASH);
+    assert_eq!(config.data_hash(), DEFAULT_HASH_WITH_SEA);
 }
 
 #[test]

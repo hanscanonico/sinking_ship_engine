@@ -897,7 +897,7 @@ fn a_body_walks_up_and_down_her_port_ladder_to_d_deck_aft_of_c() {
     assert_ne!(index, WalkGraph::NONE, "the ladder to port");
     let ladder = &her.layout.ramps[index as usize];
     let middle = ladder.area.get_center().y;
-    let deck_d = ladder.start_height.max(ladder.end_height);
+    let deck_d = SimMath::max(ladder.start_height, ladder.end_height);
     let mut sim = her.sim();
     sims::place(
         &mut sim,

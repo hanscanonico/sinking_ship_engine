@@ -32,7 +32,7 @@ use crate::sinking::sea_physics::SeaPhysics;
 use crate::sinking::sink_bake::SinkBake;
 use crate::sinking::sink_stepper::SinkStepper;
 use crate::vec2::Vec2;
-use std::collections::HashSet;
+use indexmap::IndexSet;
 use std::sync::{Arc, OnceLock};
 
 /// How a bake ends (§5b.1): she is gone — wholly under the sea and still going down, or wholly under on the bottom; the water has stopped coming in and she floats still, upright; the cap came first; or she rests on the bottom with part of her still dry (SH32), the water stopped or the cap come.
@@ -1382,7 +1382,7 @@ fn kept(
     let mut pinned = vec![0u8; count_of];
     pinned[0] = 1;
     pinned[count_of - 1] = 1;
-    let at_event: HashSet<i64> = kept_events
+    let at_event: IndexSet<i64> = kept_events
         .iter()
         .map(|happened| microseconds(happened.seconds))
         .collect();

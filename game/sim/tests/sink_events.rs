@@ -13,6 +13,7 @@ use sim::player_state::{Cause, PlayerBody};
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sink_event::{EventKind as SinkKind, SinkEvent};
 use sim::surfaces::Surfaces;
 use sim::ticks::Ticks;
@@ -74,7 +75,7 @@ fn land(sim: &mut MatchSim, seat: usize) -> f64 {
     let mut ticks = 0;
     while sim.state.seats[seat].body == PlayerBody::Airborne && ticks < 2 * Ticks::RATE {
         idle(sim, 1);
-        apex = apex.max(sim.state.seats[seat].pos.y);
+        apex = SimMath::max(apex, sim.state.seats[seat].pos.y);
         ticks += 1;
     }
 

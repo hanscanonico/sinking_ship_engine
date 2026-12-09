@@ -21,7 +21,7 @@
 
 mod common;
 
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::sync::Arc;
 
 use common::golden_text::{self, number, numbers, same, words};
@@ -233,7 +233,7 @@ struct Golden {
     gone_at: f64,
     gash_off: f64,
     area_off: f64,
-    lines: HashMap<String, Vec<Vec<String>>>,
+    lines: IndexMap<String, Vec<Vec<String>>>,
 }
 
 impl Golden {
@@ -243,7 +243,7 @@ impl Golden {
             .strip_suffix("_coast")
             .or_else(|| scenario.strip_suffix("_open_sea"))
             .expect("a ship's scenario");
-        let mut lines: HashMap<String, Vec<Vec<String>>> = HashMap::new();
+        let mut lines: IndexMap<String, Vec<Vec<String>>> = IndexMap::new();
         for line in golden_text::lines("sink_bake") {
             let mut said: Vec<String> = words(&line).iter().map(|word| word.to_string()).collect();
             if said[1] != run {
@@ -413,7 +413,7 @@ impl Golden {
     fn holds_marks(&self, bake: &SinkBake) {
         let run = &self.run;
         let times = bake.times();
-        let marks: HashMap<i32, String> = self
+        let marks: IndexMap<i32, String> = self
             .many("mark")
             .iter()
             .map(|mark| (whole(&mark[2]), mark[3].clone()))
@@ -703,11 +703,11 @@ impl Golden {
             }
 
             for leaf in 0..theirs.leaves {
-                worst = worst.max((read.poses[leaf * 5] - theirs.poses[leaf * 5]).abs());
+                worst = SimMath::max(worst, (read.poses[leaf * 5] - theirs.poses[leaf * 5]).abs());
             }
 
             for cell in 0..theirs.heads.len() {
-                worst = worst.max((read.heads[cell] - theirs.heads[cell]).abs());
+                worst = SimMath::max(worst, (read.heads[cell] - theirs.heads[cell]).abs());
             }
         }
 

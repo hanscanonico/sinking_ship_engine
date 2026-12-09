@@ -7,7 +7,7 @@
 
 mod common;
 
-use std::collections::HashMap;
+use indexmap::IndexMap;
 use std::fmt::Write;
 use std::sync::Arc;
 
@@ -66,7 +66,7 @@ fn a_pose_holds_what_its_tick_alone_makes_whatever_was_asked_before() {
     let layout = weak();
     let forward = data::breaking_schedule(&layout);
     let ticks = walk(&forward);
-    let mut told: HashMap<i32, String> = HashMap::new();
+    let mut told: IndexMap<i32, String> = IndexMap::new();
     let hit = forward.hit_tick();
     let early = forward.pose_at(hit + Ticks::RATE);
     let early_held = held(&early);

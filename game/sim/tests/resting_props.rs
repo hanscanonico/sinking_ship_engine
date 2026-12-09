@@ -13,6 +13,7 @@
 mod common;
 
 use common::{deck, sims, sinking, snapshots};
+use indexmap::IndexSet;
 use sim::faces::Up;
 use sim::match_config::MatchConfig;
 use sim::match_jump::MatchJump;
@@ -32,7 +33,6 @@ use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
 use sim::InputFrame;
-use std::collections::HashSet;
 use std::sync::Arc;
 
 const SHOVE: i32 = InputFrame::SHOVE;
@@ -177,7 +177,7 @@ fn passing_over_crates_at_rest_changes_nothing() {
         );
     }
 
-    let mut lifted = HashSet::new();
+    let mut lifted = IndexSet::new();
     for snapshot in &passed_over {
         for entry in props(snapshot).iter() {
             if entry["state"].as_i32() == PropBody::Floating as i32 {

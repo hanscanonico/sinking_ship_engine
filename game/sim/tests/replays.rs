@@ -286,7 +286,7 @@ fn a_file_naming_the_goal_still_reads() {
     };
     let mut written = ByteCursor::new();
     written.put_bytes(ReplayFile::MAGIC.as_bytes());
-    written.put_s32(ReplayFile::FORMAT);
+    written.put_s32(1);
     written.put_s64(file.recorded_at);
     written.put_string(&file.ship);
     written.put_s64(file.match_seed);

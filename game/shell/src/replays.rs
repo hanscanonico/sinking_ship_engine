@@ -87,14 +87,16 @@ impl ReplayStore {
         }
     }
 
-    /// A replay of the match a runner played on the choices made, recorded at a unix time: its winner, and whether it had ended.
+    /// A replay of the match a runner played on the choices made, recorded at a unix time by a build (as the game names itself): its winner, whether it had ended, and its digest's checkpoints.
     pub fn record(
         chosen: &MatchChoices,
         runner: &MatchRunner,
         rules: &Arc<MatchRules>,
         unix_seconds: i64,
+        build: &str,
     ) -> ReplayFile {
-        let mut file = ReplayFile::record(chosen, &runner.input_log, unix_seconds, rules);
+        let mut file = ReplayFile::record(chosen, &runner.input_log, unix_seconds, rules)
+            .with_checkpoints(runner, build);
         file.winner = runner.sim.state.winner();
         file.ended = runner.sim.is_over();
         file

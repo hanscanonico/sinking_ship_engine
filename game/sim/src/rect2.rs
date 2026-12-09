@@ -211,6 +211,12 @@ fn held(value: Vec2) -> Vec2 {
     )
 }
 
+// Its data hash's walk (MatchConfig.Describe), here where its cache can be named.
+crate::match_config::describe_fields!(crate::rect2::Rect2 {
+    "Position=" => position,
+    ",Size=" => size,
+} unhashed: end);
+
 #[cfg(test)]
 mod tests {
     use super::Rect2;

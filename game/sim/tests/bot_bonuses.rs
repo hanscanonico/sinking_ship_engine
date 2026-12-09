@@ -453,7 +453,7 @@ fn a_bot_walks_round_a_manhole_in_its_floor_to_a_bonus() {
     let mut lowest = f64::INFINITY;
     for _ in 0..Ticks::from_seconds(20.0) {
         duel.step();
-        lowest = lowest.min(duel.seat().pos.y);
+        lowest = SimMath::min(lowest, duel.seat().pos.y);
         if has_bonus(&duel.sim) {
             break;
         }
@@ -996,9 +996,9 @@ fn a_sure_footed_bot_holds_its_ground_on_a_deck_it_can_stand_on() {
             duel.step();
             recovered = recovered || duel.bot.brain.does == Intent::Recover;
             let z = duel.seat().pos.z;
-            highest = highest.min(z);
+            highest = SimMath::min(highest, z);
             if highest < edge - margin {
-                slid_to = slid_to.max(z);
+                slid_to = SimMath::max(slid_to, z);
             }
         }
 

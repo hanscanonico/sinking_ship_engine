@@ -2,7 +2,9 @@
 //! (`bots::checks`: outside her decks, off its floor, the eye in her solids), and one seat
 //! followed: a line each second, and each time its body, piece, surface or room changes.
 //! The eye in her solids (ADR 0054) is a line each time a seat's eye goes into one, with what
-//! it stands on, what its eye is in and how deep, and a summary by place at the end.
+//! it stands on, what its eye is in and how deep, and a summary by place at the end. Each of
+//! the file's digest checkpoints is held to the match played again (ADR 0057): the first that
+//! differs is told as "diverged at", and the verdict closes the run.
 //!
 //! ```sh
 //! cargo run --release -p bots --example replay_check -- FILE.replay [--seat 0] [--every 1]
@@ -14,10 +16,13 @@ use sim::match_runner::MatchRunner;
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
-use sim::replay_file::ReplayFile;
+use sim::replay_file::{ReplayCheck, ReplayFile, Verdict};
 use sim::ticks::Ticks;
 use std::collections::BTreeMap;
 use std::sync::Arc;
+
+/// The build playing the replay again: the version alone (the game adds its commit).
+const BUILD: &str = env!("CARGO_PKG_VERSION");
 
 /// Lines of findings at the most.
 const MOST_LINES: i32 = 200;
@@ -50,6 +55,18 @@ fn main() {
         replay.ended,
         playable
     );
+    println!(
+        "format {}: recorded by {}, played by {}; {} checkpoints",
+        replay.format,
+        if replay.build.is_empty() {
+            "an unknown build"
+        } else {
+            &replay.build
+        },
+        BUILD,
+        replay.checkpoints.len()
+    );
+    let mut verify = ReplayCheck::of(&replay, BUILD);
     let config = replay.config(&rules).expect("its config");
     let mut runner = MatchRunner::new(MatchSim::create(&config), replay.replay_sources());
 
@@ -67,6 +84,12 @@ fn main() {
     let mut eye_places: BTreeMap<String, (u64, i32, i32)> = BTreeMap::new();
     while !runner.is_over() && runner.tick() < replay.ticks {
         runner.step();
+        if let Some(tick) = verify.check_runner(&runner) {
+            println!(
+                "!! {} diverged: the digest is not the one recorded (it went wrong within the 10 s before)",
+                clock(tick)
+            );
+        }
         let sim = &runner.sim;
         let tick = sim.state.tick - 1;
         let live = sim.state.phase != MatchPhase::Countdown;
@@ -182,4 +205,10 @@ fn main() {
         runner.is_over(),
         runner.sim.state.winner()
     );
+    match verify.verdict() {
+        Verdict::Verified => println!("verified: every checkpoint's digest as recorded"),
+        Verdict::Diverged(tick) => println!("diverged at {}{}", clock(tick), verify.builds()),
+        Verdict::Unverified => println!("unverified: a file with no checkpoints (format 1)"),
+        Verdict::Holding => println!("unfinished: checkpoints past where the replay stopped"),
+    }
 }

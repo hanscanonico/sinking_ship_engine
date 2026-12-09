@@ -324,9 +324,14 @@ fn hold(
         let same = player.body as i32 == int(&words[10])
             && player.surface == int(&words[11])
             && player.stagger_ticks == int(&words[12]);
-        let mut far = farthest(player.pos, &numbers(words, 4, 3))
-            .max(farthest(player.vel, &numbers(words, 7, 3)));
-        far = far.max((player.fall_from - golden_text::number(&words[13])).abs());
+        let mut far = SimMath::max(
+            farthest(player.pos, &numbers(words, 4, 3)),
+            farthest(player.vel, &numbers(words, 7, 3)),
+        );
+        far = SimMath::max(
+            far,
+            (player.fall_from - golden_text::number(&words[13])).abs(),
+        );
         count(
             &format!("seat {when} {}", player.seat),
             same,
@@ -340,8 +345,10 @@ fn hold(
     for prop in &state.props {
         let words = &printed[&format!("prop {when} {}", prop.prop)];
         let same = prop.body as i32 == int(&words[10]) && prop.surface == int(&words[11]);
-        let far = farthest(prop.pos, &numbers(words, 4, 3))
-            .max(farthest(prop.vel, &numbers(words, 7, 3)));
+        let far = SimMath::max(
+            farthest(prop.pos, &numbers(words, 4, 3)),
+            farthest(prop.vel, &numbers(words, 7, 3)),
+        );
         count(
             &format!("prop {when} {}", prop.prop),
             same,
@@ -364,12 +371,15 @@ fn count(what: &str, same: bool, far: f64, near: f64, index: usize, tally: &mut 
         return;
     }
 
-    tally.farthest[index] = tally.farthest[index].max(far);
+    tally.farthest[index] = SimMath::max(tally.farthest[index], far);
 }
 
 fn farthest(actual: Vec3, expected: &[f64]) -> f64 {
-    (actual.x - expected[0])
-        .abs()
-        .max((actual.y - expected[1]).abs())
-        .max((actual.z - expected[2]).abs())
+    SimMath::max(
+        SimMath::max(
+            (actual.x - expected[0]).abs(),
+            (actual.y - expected[1]).abs(),
+        ),
+        (actual.z - expected[2]).abs(),
+    )
 }

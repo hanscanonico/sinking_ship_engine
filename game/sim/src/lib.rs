@@ -6,15 +6,8 @@
 //! shared references are held, is docs/sim-architecture.md; what is left to port and who
 //! ports it is docs/port-plan.md.
 
-// TODO: remove once the port is complete (docs/port-plan.md): the skeleton's `todo!()`
-// bodies leave parameters, fields and private items unused.
-#![allow(
-    clippy::too_many_arguments,
-    clippy::ptr_arg,
-    clippy::new_without_default,
-    clippy::should_implement_trait,
-    clippy::approx_constant
-)]
+// Fifteen functions take the C# signatures' parameters one to one (docs/porting.md).
+#![allow(clippy::too_many_arguments)]
 
 pub mod ai;
 pub mod data;

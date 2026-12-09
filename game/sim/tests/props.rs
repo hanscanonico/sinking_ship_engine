@@ -19,6 +19,7 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_platform::ShipPlatform;
 use sim::ship_prop::ShipProp;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::sink_scenario::SinkScenario;
 use sim::snapshot_field::Snapshot;
 use sim::surfaces::Surfaces;
@@ -838,7 +839,7 @@ fn the_water_floats_a_standing_crate_off_its_floor_and_it_rises_with_it() {
     );
     assert_eq!(
         crate0(&sim).pos.y,
-        (depth - rules.crate_draft).max(0.0),
+        SimMath::max(depth - rules.crate_draft, 0.0),
         "crate_draft deep, on its floor"
     );
     let risen_from = crate0(&sim).pos.y;

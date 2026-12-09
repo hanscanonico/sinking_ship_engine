@@ -3,8 +3,8 @@
 //! own, `{"external": "rules/brawl.json"}` (the export writes one wherever a resource
 //! refers to another with a file of its own).
 
+use indexmap::IndexMap;
 use std::cell::RefCell;
-use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -20,7 +20,7 @@ const EXTERNAL_FIELD: &str = "external";
 pub struct DataFiles {
     root: PathBuf,
     /// Only looked up, never walked.
-    parsed: RefCell<HashMap<String, Arc<JsonValue>>>,
+    parsed: RefCell<IndexMap<String, Arc<JsonValue>>>,
 }
 
 impl DataFiles {
@@ -28,7 +28,7 @@ impl DataFiles {
     pub fn new(root: impl Into<PathBuf>) -> Self {
         DataFiles {
             root: root.into(),
-            parsed: RefCell::new(HashMap::new()),
+            parsed: RefCell::new(IndexMap::new()),
         }
     }
 

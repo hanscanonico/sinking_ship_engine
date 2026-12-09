@@ -5,6 +5,7 @@
 use std::path::Path;
 
 use super::manifest_dir;
+use sim::sim_math::SimMath;
 
 /// The lines of `tests/golden/NAME.txt` (a C# `*Goldens.cs` table moved by
 /// `tools/cs_goldens.py`).
@@ -83,7 +84,7 @@ pub fn near(actual: f64, expected: f64, share: f64, scale: f64, what: &str) {
         return;
     }
 
-    let within = share * expected.abs().max(scale);
+    let within = share * SimMath::max(expected.abs(), scale);
     assert!(
         (actual - expected).abs() <= within,
         "{what}: {actual:?}, not {expected:?} within {within:?}"
