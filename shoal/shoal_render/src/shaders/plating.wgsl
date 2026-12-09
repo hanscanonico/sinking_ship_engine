@@ -5,6 +5,7 @@
 #import common
 #import material
 #import livery
+#import material_extension
 
 #import plated
 
@@ -127,6 +128,10 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     // Her livery over it (ADR 0038), on a uniform branch.
     if (mat.livery[1].w > 0.0) {
         livery_over(p, fw, hand, upright, r1, &o);
+    }
+    // The caller's extension over it (ADR 0066), on a uniform branch.
+    if (mat.extension.x > 0.0) {
+        material_extension(p, fw, hand, upright, r1, &o);
     }
     o.grime = clamp(o.grime, 0.0, 1.0);
     return o;

@@ -66,7 +66,7 @@ pub use livery::{
     PORT_LINE, PORT_LINE_UNDER, PORT_ROWS, UP_TO_THE_SKY,
 };
 pub use lod::LodSettings;
-pub use material::{Flow, Ice, MaterialDesc, Plating, Surface, Water, Window};
+pub use material::{Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Window};
 pub use mesh::{
     AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,
 };
@@ -474,6 +474,8 @@ pub struct Renderer {
     /// The sun's cascaded shadow map and what its passes bind.
     shadow: shadow::ShadowGpu,
     material_sampler: wgpu::Sampler,
+    /// The material extension's block size and the zeros bound for no block (ADR 0066).
+    blocks: material::Blocks,
     linear_clamp: wgpu::Sampler,
     /// What the transparent pass reads: the copies of the scene (ADR 0028).
     clear_group: wgpu::BindGroup,
@@ -566,7 +568,9 @@ impl Renderer {
         let (surface_config, output_format) = configure_surface(&ctx, width, height);
         let failure = gpu::watch(device);
         let layouts = pipelines::Layouts::new(device);
-        let pipelines = pipelines::Pipelines::new(device, &layouts);
+        let extension = wgsl::extension_file(config.material_extension.as_ref());
+        let pipelines = pipelines::Pipelines::new(device, &layouts, &extension);
+        let blocks = material::Blocks::new(device, config.material_extension.as_ref());
 
         // Buffers, samplers and the shadow map.
         let globals = device.create_buffer(&wgpu::BufferDescriptor {
@@ -675,8 +679,13 @@ impl Renderer {
         let clear_group =
             frame_group::make_clear_group(device, &layouts.clear, &targets, &linear_clamp);
         let sprites_gpu = sprites::SpritesGpu::new(device, &layouts.frame);
-        let skin =
-            skinned::SkinGpu::new(device, &layouts.frame, &layouts.material, &layouts.shadow);
+        let skin = skinned::SkinGpu::new(
+            device,
+            &layouts.frame,
+            &layouts.material,
+            &layouts.shadow,
+            &extension,
+        );
         let multi_draw_supported = multi_draw_supported(&ctx);
         let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
@@ -713,6 +722,7 @@ impl Renderer {
             frame_bind_group,
             shadow,
             material_sampler,
+            blocks,
             linear_clamp,
             clear_group,
             view: frame::ViewState::default(),

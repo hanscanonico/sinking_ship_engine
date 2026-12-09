@@ -874,3 +874,66 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
         );
     }
 }
+
+/// A renderer made with a material extension (ADR 0066): a plated material carrying a block is
+/// drawn with it, its block written again, taken away and given back; one with none binds the
+/// renderer's zeros, and a block longer than the extension's is cut.
+#[test]
+fn a_material_extension_is_drawn_with_its_blocks() {
+    let config = RendererConfig {
+        material_extension: Some(MaterialExtension {
+            wgsl: "#import plated\n\
+                   fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, \
+                   own: f32, o: ptr<function, Plated>) {\n\
+                   (*o).paint = vec4<f32>(mat_ext[0].rgb, mat_ext[1].x);\n}\n"
+                .into(),
+            vec4s: 2,
+        }),
+        ..Default::default()
+    };
+    let mut r = Renderer::with_config(noop_context(), 320, 180, frame_pool(), &config);
+    let plating = Plating {
+        strake: 1.8,
+        seam: 0.3,
+        rows: 0.03,
+        rivet: 0.02,
+        length: 7.5,
+        frame: 0.9,
+        relief: 1.0,
+        weather: 0.7,
+        grime: Vec3::splat(0.1),
+        tide: 0.6,
+    };
+    let mut desc = MaterialDesc {
+        plating: Some(plating),
+        extension: Some(vec![[0.5, 0.2, 0.1, 0.0], [1.0; 4], [9.0; 4]]),
+        ..Default::default()
+    };
+    let painted = r.add_material(&desc);
+    let plain = r.add_material(&MaterialDesc {
+        plating: Some(plating),
+        ..Default::default()
+    });
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let items = [
+        DrawItem::new(
+            ball,
+            painted,
+            Mat4::from_translation(Vec3::new(-1.5, 1.0, -6.0)),
+        ),
+        DrawItem::new(
+            ball,
+            plain,
+            Mat4::from_translation(Vec3::new(1.5, 1.0, -6.0)),
+        ),
+    ];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    r.bench_frame(&items, &cam, &light);
+    for block in [Some(vec![[0.1; 4]]), None, Some(vec![[0.3; 4]; 2])] {
+        desc.extension = block.clone();
+        r.update_material(painted, &desc);
+        assert_eq!(r.material_desc(painted).extension, block);
+        r.bench_frame(&items, &cam, &light);
+    }
+}

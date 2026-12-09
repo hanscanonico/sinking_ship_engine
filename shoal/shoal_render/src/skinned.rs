@@ -72,6 +72,7 @@ impl SkinGpu {
         frame_layout: &wgpu::BindGroupLayout,
         material_layout: &wgpu::BindGroupLayout,
         shadow_layout: &wgpu::BindGroupLayout,
+        extension: &str,
     ) -> Self {
         let palette_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("palette"),
@@ -80,7 +81,7 @@ impl SkinGpu {
                 crate::storage_entry(1, wgpu::ShaderStages::VERTEX),
             ],
         });
-        let module = crate::shader(device, "pbr skinned", "skin_pbr");
+        let module = crate::pipelines::shader_with(device, "pbr skinned", "skin_pbr", extension);
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr skinned"),
             bind_group_layouts: &[
