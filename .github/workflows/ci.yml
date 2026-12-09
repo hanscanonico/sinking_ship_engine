@@ -31,4 +31,10 @@ jobs:
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace --release
+      - if: runner.os != 'Linux'
+        run: cargo test --workspace --release
+      # On Linux, rustc (1.99 and 1.100.1 alike) segfaults in LLVM's register allocator
+      # building the game crate at opt-level 3; at 2 it builds. CI only: the shipped Windows
+      # build keeps the release profile as it is.
+      - if: runner.os == 'Linux'
+        run: cargo test --workspace --release --config profile.release.package.last_one_dry.opt-level=2
