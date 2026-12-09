@@ -1,9 +1,6 @@
-//! A sinking's paced clock (Q20, SinkPacing.ClockOf; `Sinking/PacedClock.cs`): physics
-//! seconds after the hit to match seconds after it and back, a straight run between knots —
-//! each knot the second she first holds a share of her water, and the match second it is
-//! played at — and on past the last at the last pace. Before the first knot it runs one to
-//! one. Only +, −, × and ÷ (D4): built the same from the same timeline, on the host and on
-//! a client.
+//! A sinking's paced clock (SinkPacing.ClockOf): physics seconds after the hit to match seconds
+//! and back, straight between knots, one to one before the first. Only +, −, × and ÷, so it is
+//! built the same from the same timeline on the host and on a client.
 
 /// Physics seconds to match seconds and back (C# `PacedClock`).
 #[derive(Clone, Debug, PartialEq)]

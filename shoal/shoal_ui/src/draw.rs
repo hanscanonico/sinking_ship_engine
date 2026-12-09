@@ -1,9 +1,6 @@
-//! The draw list: every shape, image and glyph of a frame as quads in one vertex buffer,
-//! sorted by layer and cut into as few draws as images allow.
-//!
-//! Vertices are in physical pixels. Shapes are signed-distance rounded boxes evaluated in the
-//! fragment shader (fills, borders, circles, rings, capsules for lines), so one pipeline and
-//! one atlas binding serve everything; only a change of image starts a new draw.
+//! The draw list: a frame's shapes, images and glyphs as quads in one vertex buffer, in
+//! physical pixels, sorted by layer. Shapes are signed-distance rounded boxes in the fragment
+//! shader, so only a change of image starts a new draw.
 
 use bytemuck::{Pod, Zeroable};
 use glam::Vec2;

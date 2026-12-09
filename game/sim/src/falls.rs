@@ -1,21 +1,6 @@
-//! Water falling and air going free hit the bodies under and beside them (#631, D12): one per
-//! piece of her, beside its currents (Currents), read under that piece's pose, its points that
-//! piece's ship space. Movement asks it of every body. A pour: water through a hole in a floor
-//! (Currents.Pours) lands on the deck below under the hole — its footprint carried along the
-//! world's down to the body's height. It lands at v = √(u0² + 2 g drop), the drop from the hole
-//! to the body's surface or the water over it, and pushes a body under it with F = ρ Q v ×
-//! share, the share of the footprint the body's circle covers (taken as the square of its
-//! area). A grounded body pushed pour_topple or harder is knocked down; a swimmer under it is
-//! dunked as if it had dived from the hole and thrown outward from the footprint's middle
-//! (Movement). A blast: as a pocket's air goes free (SinkTimeline.EventKind.Vented) it bursts
-//! out of the opening it leaves by (AirVents, InnerWater's burst's too). For blast_time from
-//! then a swimmer within blast_reach of that opening, on its outer side, is pushed away from it
-//! and up at blast_speed × (1 − r / blast_reach), scaled by the pocket's air at its last state
-//! as a share of blast_full_air, at most 1. All of it is the timeline's and the point's:
-//! nothing here is match state, so a snapshot and the digest hold none of it (D5), and it
-//! replays and runs online alike (D4, D11).
-//!
-//! Ported from the C# `Falls.cs`.
+//! Water falling and air going free hit the bodies under and beside them: a pour through a hole
+//! in a floor pushes the bodies under it (F = ρ Q v × share), and a pocket's air bursting out of
+//! its vent (AirVents) blows swimmers away. One per piece of her; nothing here is match state.
 
 use crate::air_vents::AirVents;
 use crate::brawl_rules::BrawlRules;
@@ -46,7 +31,9 @@ pub struct Hit {
     pub out: Vec2,
 }
 
-/// Water falling and air going free hit the bodies under and beside them (#631, D12): one per piece of her, beside its currents (Currents), read under that piece's pose, its points that piece's ship space. Movement asks it of every body. A pour: water through a hole in a floor (Currents.Pours) lands on the deck below under the hole — its footprint carried along the world's down to the body's height. It lands at v = √(u0² + 2 g drop), the drop from the hole to the body's surface or the water over it, and pushes a body under it with F = ρ Q v × share, the share of the footprint the body's circle covers (taken as the square of its area). A grounded body pushed pour_topple or harder is knocked down; a swimmer under it is dunked as if it had dived from the hole and thrown outward from the footprint's middle (Movement). A blast: as a pocket's air goes free (SinkTimeline.EventKind.Vented) it bursts out of the opening it leaves by (AirVents, InnerWater's burst's too). For blast_time from then a swimmer within blast_reach of that opening, on its outer side, is pushed away from it and up at blast_speed × (1 − r / blast_reach), scaled by the pocket's air at its last state as a share of blast_full_air, at most 1. All of it is the timeline's and the point's: nothing here is match state, so a snapshot and the digest hold none of it (D5), and it replays and runs online alike (D4, D11).
+/// Pours and blasts for one piece of her, read under that piece's pose. A pour lands at
+/// v = √(u0² + 2 g drop) and pushes with F = ρ Q v × share; a blast pushes swimmers within
+/// blast_reach at blast_speed × (1 − r / blast_reach), scaled by the pocket's air.
 pub struct Falls {
     rules: Arc<BrawlRules>,
     currents: Shared<Currents>,

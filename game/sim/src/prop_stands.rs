@@ -1,12 +1,6 @@
-//! Where her solid props stand as Surfaces was last told (SH10, #273): each an upright circle —
-//! its underside's point, its radius, its height and whether its top is a lid — on a grid of
-//! Cell squares over her bounds, so a question about a point looks only at the props in the
-//! cells within its reach. A saloon laid with tables and chairs costs a body's step, a bot's
-//! probe or a crate's contact no more than a hold of cargo. It holds nothing it is not told:
-//! every prop gone until told where it stands. (In the Godot game the grid is the extension's
-//! where that is loaded, to the same answers; here there is the one.)
-//!
-//! Ported from the C# `PropStands.cs`.
+//! Where her solid props stand as Surfaces was last told, on a grid over her bounds, so a
+//! question about a point looks only at the props within its reach: a saloon of furniture
+//! costs a step no more than a hold of cargo. Every prop is gone until told where it stands.
 
 use crate::prop_state::{PropBody, PropState};
 use crate::rect2::Rect2;
@@ -16,7 +10,9 @@ use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 
-/// Where her solid props stand as Surfaces was last told (SH10, #273): each an upright circle — its underside's point, its radius, its height and whether its top is a lid — on a grid of Cell squares over her bounds, so a question about a point looks only at the props in the cells within its reach. A saloon laid with tables and chairs costs a body's step, a bot's probe or a crate's contact no more than a hold of cargo. It holds nothing it is not told: every prop gone until told where it stands. (In the Godot game the grid is the extension's where that is loaded, to the same answers; here there is the one.)
+/// Where her solid props stand as Surfaces was last told, on a grid over her bounds, so a
+/// question about a point looks only at the props within its reach: a saloon of furniture
+/// costs a step no more than a hold of cargo. Every prop is gone until told where it stands.
 #[derive(Clone, Debug)]
 pub struct PropStands {
     /// Per prop of the layout: its radius and height; 1 for a solid one, and 1 for a solid one whose top is a lid (PropKind.Lid); where its underside stands as last told; and 1 while it stands nowhere — lost, held, hung, never solid or never told.
@@ -30,7 +26,9 @@ pub struct PropStands {
     widest: f64,
     standing_count: i32,
     marked: Vec<u8>,
-    /// The grid: where its first cell's corner stands and how many cells it is across x and z; per cell, the props whose middles stand in it, in index order, and how many stand in it or the cells round it — none, and a question within a cell of it is answered at once; per prop, its cell, or -1 while it is gone.
+    /// The grid: its first cell's corner and its size in cells; per cell, the props standing in it
+    /// in index order and a count over it and its neighbours (none answers at once); per prop, its
+    /// cell, or -1 while gone.
     origin: Vec2,
     columns: i32,
     rows: i32,
@@ -192,8 +190,8 @@ impl PropStands {
         }
     }
 
-    /// Every prop standing whose circle may come within a reach of the ship-plane point x, z — a box about it Slack wider, so some may not, and none a question's own rounding would find is left out — in index order; never the one excepted.
-    /// C# defaults: exceptProp = -1.
+    /// Every prop standing whose circle may come within `reach` of x, z (a box `SLACK` wider, so
+    /// none a question's rounding would find is left out), in index order, never `except_prop`.
     pub fn near(&self, x: f64, z: f64, reach: f64, except_prop: i32) -> Vec<i32> {
         let mut found = Vec::new();
         self.near_into(&mut found, x, z, reach, except_prop);

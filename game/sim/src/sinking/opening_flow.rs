@@ -1,14 +1,12 @@
-//! The laws water passes an opening by (§5b.1), as SinkStepper's step asks them: the orifice
-//! law where both sides stand over it, the weir law over a sill, a wall's opening part under
-//! and part over, each solved over the step where it has a closed form. Only +, −, ×, ÷ and
-//! square roots on 64-bit floats run here (D4, R21). Metres, seconds.
-//!
-//! Ported from the C# `Sinking/OpeningFlow.cs`.
+//! The laws water passes an opening by, as SinkStepper's step asks them: orifice where both
+//! sides stand over it, weir over a sill, a wall's opening part each, solved over the step in
+//! closed form where it has one. Only +, −, ×, ÷ and √ on f64 run here. Metres, seconds.
 
 use crate::sim_math::SimMath;
 use crate::sinking::sea_physics::SeaPhysics;
 
-/// The laws water passes an opening by (§5b.1), as SinkStepper's step asks them: the orifice law where both sides stand over it, the weir law over a sill, a wall's opening part under and part over, each solved over the step where it has a closed form. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Metres, seconds.
+/// The laws water passes an opening by: orifice, weir, or a wall's opening part each, solved
+/// over the step in closed form where there is one. Metres, seconds.
 #[derive(Clone, Debug)]
 pub struct OpeningFlow {
     discharge: f64,
@@ -31,7 +29,8 @@ impl OpeningFlow {
         }
     }
 
-    /// The water an opening of area passes in seconds with a difference of head across it, the two sides' heads moving give together per m³ it passes: the orifice law, discharge × area × √(2g × difference), solved over the step — the root of the difference falls evenly — so it lands on the level and never past it.
+    /// The water an opening of `area` passes in `seconds` across `difference` of head, by the
+    /// orifice law, solved over the step so it lands on the level and never past it.
     pub fn orifice(&self, area: f64, difference: f64, give: f64, seconds: f64) -> f64 {
         let rate = self.discharge * area * self.root_two_g;
         if give <= 0.0 {

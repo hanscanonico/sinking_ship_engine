@@ -1,24 +1,6 @@
-//! A match told as text: first its iceberg hit — when, which side, along where and the area it
-//! opens — and how the must-sink rule came to it; then one line per exit, per sinking event —
-//! the physics' flooding, filling and spilling cells and her going — per railing broken, per
-//! prop afloat and per prop lost, per prop grabbed, let go of or knocked loose (#273), per seat
-//! a falling funnel knocks down, and per bonus come aboard, taken, spent (#307) or lost to the
-//! sea (#311), by its kind's title once the transcript knows the match's (Bonuses); one for the
-//! end; and where her sinking stood then, in physics time, how its bake ends and the worst her
-//! bending came to: hit 00:21.4 · starboard · x 5.2…9.0 m · 0.034 m² must 8 thrown · 2 bakes ·
-//! rung 3 00:20.0 Double life aboard · spot 9 00:41.3 seat 2 takes Double life · spot 9 00:52.3
-//! seat 4 out · cold · place 6 00:58.1 seat 2's Double life spent 01:00.0 Double life aboard ·
-//! spot 3 01:02.1 hold_bilge flooding 01:20.4 Double life lost · spot 3 01:31.0 seat 1 out ·
-//! cold · place 5 · credit crate 2 02:21.0 seat 3 out · with her · place 2 winner seat 2 at
-//! 02:21.0 · digest 9f3c… sinking at the end of the match: physics 0:02:18 (on the paced clock,
-//! Q20) · seen 25% · sea 1.21 m up her · trim +2.1° · list -0.4° · hold_bilge full · hold 0.3 m
-//! not played: gone at 0:09:12 · trim +31.0° · list +3.2° · founders by the head · fast bending
-//! peak 0.05 of strength, x +1.5 m, sagging After its verdict — "all out" when nobody is left:
-//! every match is played for survival (ADR 0056), where that is no draw — it says how many seats
-//! were still in at the plunge: 3 of 8 seats in at the plunge 04:12.0 What `make match` prints.
-//! Seats are sim seat ids.
-//!
-//! Ported from the C# `MatchTranscript.cs`.
+//! A match told as text: the iceberg hit and the must-sink rule, one line per event worth
+//! reading, the end and where her sinking stood then. What `make match` prints; seats are sim
+//! seat ids.
 
 use crate::match_config::MatchConfig;
 use crate::match_runner::MatchRunner;
@@ -121,7 +103,7 @@ impl MatchTranscript {
         );
     }
 
-    /// The bonus kinds a config plays with (#307), so its bonuses' lines name each by its kind's title; without, by "bonus kind" and its index.
+    /// The bonus kinds a config plays with, so its bonuses' lines name each by its kind's title; without, by "bonus kind" and its index.
     pub fn bonuses(&mut self, config: &Arc<MatchConfig>) {
         self.titles.clear();
         let Some(bonus_rules) = &config.bonus_rules else {
@@ -237,7 +219,7 @@ impl MatchTranscript {
         }
     }
 
-    /// Whose a physics event of the whole ship is once she has broken (SH33): " of piece n", or nothing for the whole ship.
+    /// Whose a physics event of the whole ship is once she has broken: " of piece n", or nothing for the whole ship.
     fn of_piece(sim_event: &SimEvent) -> String {
         if sim_event.cell.is_empty() {
             String::new()
@@ -333,7 +315,8 @@ impl MatchTranscript {
         )
     }
 
-    /// Where a sim's sinking stood when the match ended or stopped — how long the physics had run, and through her paced clock what share of the whole sinking the match saw (R33), how far the sea had risen up her and the water over each wet cell's lowest corner, level with the world, as the piece holding it has them — and how its bake ends, past what the match played, with the labels read off it (OutcomeClassifier).
+    /// Where a sim's sinking stood when the match ended or stopped: physics time, the share seen,
+    /// the sea up her and each wet cell's water, and how its bake ends (OutcomeClassifier).
     fn sinking(&mut self, sim: &MatchSim) {
         let Some(timeline) = sim.schedule.timeline() else {
             return;
@@ -441,7 +424,9 @@ impl MatchTranscript {
         self.lines.push(Self::bending(&timeline));
     }
 
-    /// The share of a schedule's whole sinking — from the hit to her going, or to its bake's end when she does not go — the match had played by a tick, 0…1, in match time: what a player sat through of it. Not the transcript's "seen", the physics' share, which her paced clock (Q20) runs far ahead, drawing her end out. Read off the baked schedule alone (D7); 0 for a match without a sinking.
+    /// The share of a schedule's whole sinking (hit to her going, or the bake's end) played by a
+    /// tick, 0..1, in match time: what a player sat through. Not "seen", the physics' share, which
+    /// her paced clock runs far ahead. 0 for a match without a sinking.
     pub fn share_played(schedule: &Arc<SinkSchedule>, tick: i32) -> f64 {
         let Some(timeline) = schedule.timeline() else {
             return 0.0;
@@ -460,7 +445,8 @@ impl MatchTranscript {
         )
     }
 
-    /// How the results tell her fate in a line: the ship's name, how her sinking ends (Founders) and the share of it played by a tick, the match's end (SharePlayed) — "Steamer · down by the head · 27% of her sinking played". Empty for a match without a sinking. All of it is baked in the schedule (D7): nothing on a clock.
+    /// Her fate in a line: "Steamer · down by the head · 27% of her sinking played". Empty for a
+    /// match without a sinking; all of it baked in the schedule, nothing on a clock.
     pub fn fate_line(ship_name: &str, schedule: &Arc<SinkSchedule>, tick: i32) -> String {
         let Some(timeline) = schedule.timeline() else {
             return String::new();

@@ -1,7 +1,6 @@
-//! Menu widgets: button, slider, toggle and a selectable list, driven by a plain [`Input`]
-//! the application fills each frame. Keyboard/gamepad focus moves through every focusable
-//! widget in the order they were drawn last frame (up/down), `activate` presses the focused
-//! one, left/right step a focused slider.
+//! Menu widgets: button, slider, toggle and a selectable list, driven by a plain [`Input`] the
+//! application fills each frame. Focus moves up/down in last frame's draw order; `activate`
+//! presses the focused widget, left/right step a focused slider.
 
 use std::collections::HashMap;
 

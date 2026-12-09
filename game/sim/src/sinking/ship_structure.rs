@@ -1,12 +1,6 @@
-//! The physics' view of a ship (§5b.2, D6): the same hull as its ShipLayout, in the same
-//! ship-local metres — the outline of everything enclosed, cut across in sections; the cells
-//! water and air fill; the watertight walls; every opening between two cells or a cell and the
-//! outside; her mass and where it sits; and her fittings. Generated with the layout (the Godot
-//! game's tools/gen_NAME.py). The sinking physics reads it (SinkStepper, D13); the Godot game's
-//! `make ship-check` proves she floats on it, level, where she is said to, and founders on her
-//! sure hit.
-//!
-//! Ported from the C# `Sinking/ShipStructure.cs`.
+//! The physics' view of a ship: the same hull as its ShipLayout, in its ship-local metres, as
+//! sections, cells, watertight walls, openings, mass and fittings. Generated with the layout;
+//! the sinking physics reads it (SinkStepper).
 
 use crate::sim_math::SimMath;
 use crate::sinking::flood_cell::FloodCell;
@@ -83,7 +77,8 @@ impl Ends {
     }
 }
 
-/// The physics' view of a ship (§5b.2, D6): the same hull as its ShipLayout, in the same ship-local metres — the outline of everything enclosed, cut across in sections; the cells water and air fill; the watertight walls; every opening between two cells or a cell and the outside; her mass and where it sits; and her fittings. Generated with the layout (the Godot game's tools/gen_NAME.py). The sinking physics reads it (SinkStepper, D13); the Godot game's `make ship-check` proves she floats on it, level, where she is said to, and founders on her sure hit.
+/// The physics' view of a ship: the same hull as its ShipLayout, in its ship-local metres, as
+/// sections, cells, watertight walls, openings, mass and fittings.
 #[derive(Debug)]
 pub struct ShipStructure {
     /// Where the intact ship floats, level, and the bottom of her hull.
@@ -91,7 +86,7 @@ pub struct ShipStructure {
     pub keel_y: f64,
     /// Aft to fore, each standing for its own stretch of the hull.
     pub sections: Vec<HullSection>,
-    /// How far a section's shell, taken at its middle and held all along it, may stand off her lines anywhere along it: her generator cuts them finer where she tapers until each keeps to it (#318). 0 for a hull not cut to one.
+    /// How far a section's shell, taken at its middle and held all along it, may stand off her lines anywhere along it: her generator cuts them finer where she tapers until each keeps to it. 0 for a hull not cut to one.
     pub section_tolerance: f64,
     pub cells: Vec<FloodCell>,
     pub walls: Vec<ShipWall>,
@@ -106,14 +101,14 @@ pub struct ShipStructure {
     pub heave_damping: f64,
     pub roll_damping: f64,
     pub pitch_damping: f64,
-    /// What she carries that the sinking acts on: her lifeboats (SH27), her funnels, her generator and her pumps (SH31).
+    /// What she carries that the sinking acts on: her lifeboats, her funnels, her generator and her pumps.
     pub fittings: Vec<ShipFitting>,
-    /// How much bending her hull carries (SH31); null for a hull nobody measures.
+    /// How much bending her hull carries; null for a hull nobody measures.
     pub strength: Option<Arc<GirderStrength>>,
     /// Where along her (x) and up her shell (y) an iceberg's gash can be at all.
     pub hit_zone_x: Vec2,
     pub hit_zone_y: Vec2,
-    /// The must-sink rule's last rung (§5b.1): a hit, with every watertight door and porthole shut, that the Godot game's `make ship-check` proves sinks her within the bake's cap.
+    /// The must-sink rule's last rung: a hit, with every watertight door and porthole shut, that the Godot game's `make ship-check` proves sinks her within the bake's cap.
     pub sure_hit: Option<Arc<IcebergHit>>,
     /// SectionAt()'s index over her sections (SectionEnds()); null until first asked.
     ends: Mutex<Option<Arc<Ends>>>,
@@ -195,7 +190,8 @@ impl ShipStructure {
         }
     }
 
-    /// SectionAt()'s answers for as long as nothing changes her sections: its index taken once, and not held to her sections again at each call as SectionAt() holds it — a walk over every one of them, most of what finding the cell a point of a Titanic is in cost her drawing, which asks it of millions of points of a structure nothing changes while it reads (CellMap, #312).
+    /// SectionAt()'s answers for as long as nothing changes her sections, its index taken once
+    /// rather than per call: CellMap asks it of millions of points.
     pub fn sections_as_they_stand(&self) -> Arc<dyn Fn(f64) -> Option<HullSection> + Send + Sync> {
         match self.section_ends() {
             None => {
@@ -206,10 +202,8 @@ impl ShipStructure {
         }
     }
 
-    /// Her sections as they stand now, to be read by reference: SectionAt()'s answers for as
-    /// long as nothing changes them, with no lock taken and no section copied at each call. A
-    /// CellMap, holding her behind an `Arc` nobody can change her through, reads her cells'
-    /// points with it — millions of them, from as many threads as bots think on (#312).
+    /// Her sections as they stand now, by reference: SectionAt()'s answers with no lock taken
+    /// and no copy per call, for a CellMap read from as many threads as bots think on.
     pub fn standing_sections(&self) -> StandingSections {
         StandingSections {
             ends: self.section_ends(),
@@ -233,7 +227,8 @@ impl ShipStructure {
         last.x + (last.length * 0.5) - (self.sections[0].x - (self.sections[0].length * 0.5))
     }
 
-    /// Her shell's half breadth at (x, y) on the side a way points to — 1 for starboard, -1 for port: the shell between the two sections whose middles stand either side of x, closing onto her stem past her last section's middle; 0 past her ends or where her shell does not reach y. The dressed art lofts the same shell (SectionHull).
+    /// Her shell's half breadth at (x, y) on the side `way` points to (1 starboard, -1 port),
+    /// between the sections either side of x; 0 past her ends or above her shell.
     pub fn half_breadth(&self, x: f64, y: f64, way: i32) -> f64 {
         let count = self.sections.len();
         if count == 0 {
@@ -279,7 +274,8 @@ impl ShipStructure {
         0.0
     }
 
-    /// Where a climber up her side has moved its feet to from where they were, kept a body's radius outboard of her shell at its height (HalfBreadth()), so it hangs outside her flare as it climbs, never inside her plating. One whose feet stood inside her shell before — in a pocket, climbing onto a dry face in her — keeps where it moved to as it is; so does one set against her side by a sum that rounds, HullSlack in.
+    /// Where a climber up her side has moved its feet to, kept a body's radius outboard of her
+    /// shell so it hangs outside her flare; one already inside her shell keeps where it moved.
     pub fn off_hull(&self, before: Vec3, after: Vec3, radius: f64) -> Vec3 {
         let way = if after.z >= 0.0 { 1 } else { -1 };
         if SimMath::abs(before.z) < self.half_breadth(before.x, before.y, way) {

@@ -1,9 +1,6 @@
-//! Assets: glTF models (meshes, PBR materials, textures) loaded into CPU form, then uploaded
-//! to the renderer once and drawn as many times as wanted.
-//!
-//! Two ways in: [`load_gltf`] parses a glTF file directly (slow: decodes PNG/JPG and leaves
-//! mips to the renderer), and [`bake`] turns glTF files into a cache of ready-to-upload
-//! buffers and block-compressed textures that [`bake::load_all`] reads back in parallel.
+//! Assets: glTF models loaded into CPU form, uploaded to the renderer once. [`load_gltf`]
+//! parses a glTF directly (slow: decodes images, leaves mips to the renderer); [`bake`] makes a
+//! cache of ready-to-upload buffers that [`bake::load_all`] reads back in parallel.
 
 pub mod bake;
 pub mod bc;

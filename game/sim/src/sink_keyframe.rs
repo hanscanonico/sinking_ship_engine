@@ -1,9 +1,7 @@
-//! One point on a sinking's timeline. Signed, so no end or side is assumed (D7): positive trim
-//! is bow down, positive heel is starboard down.
-//!
-//! Ported from the C# `SinkKeyframe.cs`, whole.
+//! One point on a sinking's timeline. Signed, so no end or side is assumed: positive trim is
+//! bow down, positive heel is starboard down.
 
-/// One point on a sinking's timeline. Signed, so no end or side is assumed (D7): positive trim is bow down, positive heel is starboard down.
+/// One point on a sinking's timeline. Signed, so no end or side is assumed: positive trim is bow down, positive heel is starboard down.
 #[derive(Clone, Debug)]
 pub struct SinkKeyframe {
     /// Seconds after the scenario's start.

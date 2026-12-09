@@ -1,23 +1,6 @@
-//! What every reader of one match's ship builds of her the same way, built once and handed to
-//! every later asker (#563): each piece's layout cut from hers (Pieces), the solids its Faces
-//! frame (Faces), and per piece and frame the Surfaces built over its layout — a prototype no
-//! one honours, which each asker's own Surfaces shares (Surfaces' like). The match's sim, its
-//! HUD and its bots each stand on a Surfaces of their own; without the stock each builds the
-//! same piece's, or the same frame's, in the one frame she breaks or turns onto her side —
-//! seconds of tens of thousands of plates, three times over. Whoever asks first builds it, so a
-//! stocked shape is the very one a reader would have built itself (D4). What warms it while
-//! the match is played warms a stock set aside (Aside), which the match's takes in between
-//! its steps (TakeIn). A key there is an array — a name, a piece, a frame, how far each door
-//! is shut — and here the text Key() makes of the same parts.
-//!
-//! The C# stock is asked from one thread at a time. Here bots think on worker threads and
-//! reach the stock through their `Arc<MatchConfig>`, so it is behind a `Mutex`, and what it
-//! keeps is immutable and shared whole: `Arc<dyn Any + Send + Sync>`, C#'s `object`
-//! (docs/sim-architecture.md, "Caches"). A shape is made with the lock released — making one
-//! may ask the stock for another — and the first one kept under a key is the one every asker
-//! gets, as C#'s `Take` keeps the first.
-//!
-//! Ported from the C# `ShapeStock.cs`.
+//! What every reader of a match's ship builds of her the same way (cut layouts, Faces' solids,
+//! Surfaces), built once by whoever asks first and shared, behind a `Mutex` as bots think on
+//! worker threads. A shape is made with the lock released; the first kept under a key wins.
 
 use std::any::Any;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -31,7 +14,7 @@ use crate::surfaces::Surfaces;
 /// A shape kept in a stock, of whatever type its key's maker made (C#'s `object`).
 pub type Stocked = Arc<dyn Any + Send + Sync>;
 
-/// What every reader of one match's ship builds of her the same way, built once and handed to every later asker (#563).
+/// What every reader of one match's ship builds of her the same way, built once and handed to every later asker.
 #[derive(Debug, Default)]
 pub struct ShapeStock {
     inner: Mutex<Stock>,
@@ -177,7 +160,8 @@ impl ShapeStock {
         })
     }
 
-    /// Keeps each shape a stock set aside (Aside) built that this one lacks: the very one a reader would have built (D4) — a shape a reader built here first stays, and a shape it held when set aside is never kept again, as a reader may have claimed it since. From then on that stock asks this one whatever it is asked. Returns how many it kept.
+    /// Keeps each shape a stock set aside built that this one lacks, never one it held when set
+    /// aside (a reader may have claimed it); then that stock asks this one. Returns how many it kept.
     pub fn take_in(self: &Arc<Self>, aside: &Arc<ShapeStock>) -> i32 {
         if let Some(into) = self.taken_in_by() {
             return into.take_in(aside);

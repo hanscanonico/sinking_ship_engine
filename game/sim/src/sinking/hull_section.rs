@@ -1,14 +1,12 @@
-//! One cut across the hull (§5b.2): the outline of everything enclosed at X — the hull from its
-//! keel to its sheer and the deckhouses on it — standing for the stretch of hull Length long
-//! about it. Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/HullSection.cs`.
+//! One cut across the hull: the outline of everything enclosed at X (the hull from keel to
+//! sheer, and the deckhouses on it), standing for the stretch of hull Length long about it.
+//! Ship-local metres.
 
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;
 use crate::vec2::Vec2;
 
-/// One cut across the hull (§5b.2): the outline of everything enclosed at X — the hull from its keel to its sheer and the deckhouses on it — standing for the stretch of hull Length long about it. Ship-local metres (D6).
+/// One cut across the hull: the outline of everything enclosed at X — the hull from its keel to its sheer and the deckhouses on it — standing for the stretch of hull Length long about it. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct HullSection {
     /// Where along the ship it is cut, and the length of hull it stands for, centred on it.

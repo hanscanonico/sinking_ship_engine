@@ -1,12 +1,6 @@
-//! Her funnels' stays (§5b.1, "Things that give way"; step 10 of the physics): a funnel stands
-//! while she lists and trims within what its stays hold and the sea is under its foot, and
-//! falls once she passes either limit or the sea reaches its foot as she goes down, for good,
-//! toward her low side: along the world's down, as it stands in her deck's plane then (Toward).
-//! It creaks once she stands creak_share of the way to a limit (Strained), est. Her list and
-//! trim are read off her rotation as sines, a limit in degrees through the series sine (R21).
-//! Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4).
-//!
-//! Ported from the C# `Sinking/FunnelStays.cs`.
+//! Her funnels' stays: a funnel stands while her list and trim are within what its stays hold
+//! and the sea is under its foot, then falls for good toward her low side, creaking first.
+//! Only +, −, ×, ÷ and √ on f64 run here: the same bits on every platform.
 
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
@@ -19,7 +13,8 @@ use crate::sinking::sink_failures::SinkFailures;
 use crate::vec2::Vec2;
 use std::sync::Arc;
 
-/// Her funnels' stays (§5b.1, "Things that give way"; step 10 of the physics): a funnel stands while she lists and trims within what its stays hold and the sea is under its foot, and falls once she passes either limit or the sea reaches its foot as she goes down, for good, toward her low side: along the world's down, as it stands in her deck's plane then (Toward). It creaks once she stands creak_share of the way to a limit (Strained), est. Her list and trim are read off her rotation as sines, a limit in degrees through the series sine (R21). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4).
+/// Her funnels' stays: a funnel stands while her list and trim are within what its stays hold
+/// and the sea is under its foot, then falls for good toward her low side, creaking first.
 #[derive(Clone, Debug)]
 pub struct FunnelStays {
     funnels: Vec<ShipFitting>,

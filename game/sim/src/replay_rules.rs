@@ -1,14 +1,12 @@
-//! How a replay is played back (Data/match/replay.json): the numbers the timeline and the
-//! viewer tune by. No match reads them, so a match's data hash leaves them out: a replay stays
-//! playable whatever they become.
-//!
-//! Ported from the C# `ReplayRules.cs`, whole.
+//! How a replay is played back (data/match/replay.json). No match reads these, so a match's
+//! data hash leaves them out: a replay stays playable whatever they become.
 
 use crate::data::data_exception::DataError;
 use crate::data::data_files::DataFiles;
 use crate::data::rules_loaders::RulesLoaders;
 
-/// How a replay is played back (Data/match/replay.json): the numbers the timeline and the viewer tune by. No match reads them, so a match's data hash leaves them out: a replay stays playable whatever they become.
+/// How a replay is played back (data/match/replay.json). No match reads these, so a match's
+/// data hash leaves them out: a replay stays playable whatever they become.
 #[derive(Clone, Debug)]
 pub struct ReplayRules {
     /// Ticks between the snapshots a timeline keeps to seek from (ReplayTimeline). Fewer ticks seek faster and keep more: a snapshot every 60 ticks of an 8-seat match is about a kilobyte a second of match.

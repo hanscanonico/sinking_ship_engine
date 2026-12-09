@@ -1,22 +1,6 @@
-//! Every face of the ship's boxes as a surface (§5b.3, D6, D8, SH32): the tops and undersides
-//! of her decks, both sides of every wall and blocker, and the outside of her hull. Every face
-//! in the data is square to one of her axes, so "up in the ship" is the axis nearest the
-//! world's up, and the match moves along it: in that axis's frame — its up the frame's y, its
-//! plane the frame's x/z — the faces turned up are floors, the faces turned down ceilings, the
-//! rest walls, and a doorway in a face now a floor is a hole. Each frame's ship is a layout of
-//! her solids as boxes, its floors slabs over them, asked through a Surfaces of its own — the
-//! same door, its searches run along that axis. Her own layout is the frame of her decks,
-//! unchanged. Stairs are floors only there, and railings, ladders and crates stand only there.
-//! The watertight doors she shuts at the hit stand in every other frame as they do on her decks
-//! (DoorLeaves): each leaf a box as far across its doorway as the pose has it, none once it has
-//! given way. The frame changes only once the floor it has tilts past brace_holds_to — the top
-//! of the band where nobody walks (BrawlRules) — and then to the axis nearest up: a ship
-//! lolling at 45° does not flip a match between two frames, and a brace holds where it is
-//! through the band.
-//!
-//! Ported from the C# `Faces.cs`. A Faces given a stock shares its solids and doors with the
-//! one kept there (C#'s `built._solids`): here they are `Arc`s, the stock keeping them alone
-//! rather than a whole Faces.
+//! Every face of the ship's boxes as a surface, in the frame of her axis nearest the world's up:
+//! faces turned up are floors, turned down ceilings, the rest walls. The frame changes only once
+//! its floor tilts past brace_holds_to, so a ship lolling at 45° does not flip between frames.
 
 use crate::aabb::Aabb;
 use crate::basis::Basis;
@@ -91,7 +75,7 @@ struct Solids {
     doors: Arc<Vec<ShipOpening>>,
 }
 
-/// Every face of the ship's boxes as a surface (§5b.3, D6, D8, SH32): the tops and undersides of her decks, both sides of every wall and blocker, and the outside of her hull. Every face in the data is square to one of her axes, so "up in the ship" is the axis nearest the world's up, and the match moves along it: in that axis's frame — its up the frame's y, its plane the frame's x/z — the faces turned up are floors, the faces turned down ceilings, the rest walls, and a doorway in a face now a floor is a hole. Each frame's ship is a layout of her solids as boxes, its floors slabs over them, asked through a Surfaces of its own — the same door, its searches run along that axis. Her own layout is the frame of her decks, unchanged. Stairs are floors only there, and railings, ladders and crates stand only there. The watertight doors she shuts at the hit stand in every other frame as they do on her decks (DoorLeaves): each leaf a box as far across its doorway as the pose has it, none once it has given way. The frame changes only once the floor it has tilts past brace_holds_to — the top of the band where nobody walks (BrawlRules) — and then to the axis nearest up: a ship lolling at 45° does not flip a match between two frames, and a brace holds where it is through the band.
+/// Every face of the ship's boxes as a surface, one frame per axis of hers that may be up.
 pub struct Faces {
     layout: Arc<ShipLayout>,
     deck: Shared<Surfaces>,
@@ -131,8 +115,9 @@ impl Faces {
     /// A seat's entry's points and speeds, by key: what FramedSnapshot turns into a frame, in this order. Never changed.
     const SEAT_VECTORS: [&'static str; 4] = ["pos", "vel", "held_vel", "climb_to"];
 
-    /// The faces of a layout, whose own frame the deck answers for, with the watertight doors the ship shuts at the hit. A frame keeps to keepDeg of tilt; without turns a match stands on her decks. Given a stock, its solids and frames are a piece's there, built by whoever asks first.
-    /// C# defaults: stock = null, piece = 0.
+    /// The faces of a layout, with the watertight doors the ship shuts at the hit. A frame keeps
+    /// to `keep_deg` of tilt. Given a stock, its solids and frames are a piece's there, built by
+    /// whoever asks first.
     pub fn new(
         layout: Arc<ShipLayout>,
         deck: Shared<Surfaces>,
@@ -300,8 +285,9 @@ impl Faces {
         Arc::new(made)
     }
 
-    /// The Surfaces of a frame: her own for her decks', else her solids' and the watertight doors' leaves as far across as a pose has them (DoorLeaves.ShutIn) — built again only once a leaf has moved; without a pose, as last built. A jammed door, or one before the hit, the pose has open.
-    /// C# defaults: pose = null.
+    /// The Surfaces of a frame: her own for her decks', else her solids' and the door leaves as
+    /// far across as a pose has them, built again only once a leaf has moved; without a pose, as
+    /// last built.
     pub fn surfaces(&mut self, up: i32, pose: Option<&Arc<ShipPose>>) -> Shared<Surfaces> {
         if up == Up::Deck as i32 {
             return self.deck.clone();

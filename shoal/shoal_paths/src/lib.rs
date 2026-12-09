@@ -1,10 +1,6 @@
-//! Where a game's files are: beside its executable when it was shipped with them, else in the
-//! source tree it was built from.
-//!
-//! A checkout reads its files through `env!("CARGO_MANIFEST_DIR")`-relative paths, which point
-//! nowhere on another machine. A shipped game keeps them beside its executable instead, in the
-//! same layout under that folder (`data/`, `assets/`, `asset-cache/`):
-//!
+//! Where a game's files are: beside its executable when shipped with them (same layout:
+//! `data/`, `assets/`, `asset-cache/`), else in the source tree it was built from, since
+//! `CARGO_MANIFEST_DIR`-relative paths point nowhere on another machine.
 //! ```no_run
 //! let models = shoal_paths::find(
 //!     "assets/models",

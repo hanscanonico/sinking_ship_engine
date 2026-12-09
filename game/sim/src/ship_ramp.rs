@@ -1,7 +1,5 @@
-//! A standable rectangle in ship space whose height runs linearly along one axis (D6): the
-//! stairs between two platforms. Seen from the side it is a solid wedge.
-//!
-//! Ported from the C# `ShipRamp.cs`.
+//! A standable rectangle whose height runs linearly along one axis: the stairs between two
+//! platforms. Seen from the side it is a solid wedge.
 
 use crate::rect2::Rect2;
 use crate::sim_math::SimMath;
@@ -30,7 +28,8 @@ impl RampAxis {
     }
 }
 
-/// A standable rectangle in ship space whose height runs linearly along one axis (D6): the stairs between two platforms. Seen from the side it is a solid wedge.
+/// A standable rectangle whose height runs linearly along one axis: the stairs between two
+/// platforms. Seen from the side it is a solid wedge.
 #[derive(Clone, Debug)]
 pub struct ShipRamp {
     /// The rectangle in the ship's x/z plane: position is its (x, z) minimum corner.
@@ -41,7 +40,7 @@ pub struct ShipRamp {
     pub start_height: f64,
     /// The height at the area's maximum along the axis.
     pub end_height: f64,
-    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it (#148). No rule reads it.
+    /// Fitted inside her lines: her hull (ShipHull) is lofted round her decks and what stood in her before, never round this, which stands where her hull already lets it. No rule reads it.
     pub fitted: bool,
 }
 

@@ -1,14 +1,6 @@
-//! Something the ship carries that the sinking acts on (§5b.2): from SH27 her lifeboats — which
-//! side they hang on, where along her, and the list past which those on the high side cannot be
-//! swung out and lowered (15° on old davits, 20° under modern rules). That is a label and a
-//! sight, never a rule (§5b.1). From SH31 the fittings the physics can fail (§5b.1, "Things
-//! that give way"): a funnel, whose stays hold it until she lists or trims past what they take
-//! or the sea reaches its foot; her generator, which lights her while its foot is dry enough
-//! and she stands within what machinery tolerates, then her emergency power for its minutes;
-//! and her pumps, which lift water out of their cell while the generator runs. Ship-local
-//! metres (D6).
-//!
-//! Ported from the C# `Sinking/ShipFitting.cs`.
+//! Something the ship carries that the sinking acts on: her lifeboats (a label and a sight,
+//! never a rule), her funnels, her generator and emergency power, and her pumps.
+//! Ship-local metres.
 
 use crate::sim_math::SimMath;
 use crate::vec3::Vec3;
@@ -39,7 +31,8 @@ impl FittingKind {
     }
 }
 
-/// Something the ship carries that the sinking acts on (§5b.2): from SH27 her lifeboats — which side they hang on, where along her, and the list past which those on the high side cannot be swung out and lowered (15° on old davits, 20° under modern rules). That is a label and a sight, never a rule (§5b.1). From SH31 the fittings the physics can fail (§5b.1, "Things that give way"): a funnel, whose stays hold it until she lists or trims past what they take or the sea reaches its foot; her generator, which lights her while its foot is dry enough and she stands within what machinery tolerates, then her emergency power for its minutes; and her pumps, which lift water out of their cell while the generator runs. Ship-local metres (D6).
+/// Something the ship carries that the sinking acts on: a lifeboat (a label and a sight,
+/// never a rule), a funnel, her generator and emergency power, or a pump. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct ShipFitting {
     pub kind: FittingKind,

@@ -1,32 +1,6 @@
-//! How bodies move (D8), one tick's steps of it as MatchSim calls them in §4's order: walking,
-//! friction and gravity as velocity; the move itself, met by blockers, railings and the other
-//! bodies; what each body stands on after it; and in the sea, how a swimmer floats, rests on a
-//! bottom, ducks under a ceiling and climbs out. What stands where it asks Surfaces (D6, D13);
-//! a railing a vault damages, Hazards. The stamina, the shoves and the cold stay MatchSim's.
-//! Bodies push bodies (§6): their circles separate, and two meeting part along the line between
-//! them as bodies of one mass do, with body_restitution of the speed they met at — a fast body
-//! hands over part of its speed to the one it hits. A staggered body running into one still on
-//! its feet at body_impact_speed or more bowls it over: shoving into a crowd is a bowling ball.
-//! A tick moves its bodies on whichever of her faces are floors then (SH32, §5b.3): the match
-//! stands in the frame of the axis Faces finds up — every body's points turned into it for the
-//! tick, its heights along that up, its plane that of the floors — and a body is upright to the
-//! world on any face. A floor tilted past a body's stand limit (SeatRules) is in the band where
-//! it does not walk: braced, it holds where it is, up to brace_holds_to; else it slides down it
-//! into the corner and rests there, free to move along the corner, never away from it. Once she
-//! has broken (SH33) a Movement moves the bodies on one piece of her (Pieces): in the frame of
-//! that piece's own faces, its points in that piece's space. Moving water moves bodies in it
-//! (Currents, #616): a swimmer swims relative to the water, and a wader is pushed by it, the
-//! more the deeper, and swept off its feet into the water once its depth times the current's
-//! speed reaches topple_hv (Swept). Water falling through a hole in a floor knocks a body under
-//! it off its feet, and dunks a swimmer and throws it outward; air going free out of a pocket
-//! blows a swimmer by its way out clear (Falls, #631). A ghost's Movement (GhostWalk, #655)
-//! moves one body that is in no match by the same steps: water neither slows nor grips it less,
-//! no slope pulls it downhill, and it holds to a crate or a railing as to a wall — it shoves,
-//! slams, vaults and damages nothing — so it needs no Hazards. The Godot game reads the grid's
-//! cell from its data wherever it makes a grid; here the match's index rules are handed in as
-//! it is made (MatchConfig.Grid).
-//!
-//! Ported from the C# `Movement.cs`.
+//! How bodies move, one tick's steps as MatchSim calls them: walking, friction and gravity,
+//! the move met by blockers, railings and other bodies, what each stands on, and swimming.
+//! A tick moves bodies in the frame of whichever of her faces are floors (Faces), per piece.
 
 use crate::body_headroom::BodyHeadroom;
 use crate::body_hold::BodyHold;
@@ -59,7 +33,9 @@ use crate::vec2i::Vec2i;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// How bodies move (D8), one tick's steps of it as MatchSim calls them in §4's order: walking, friction and gravity as velocity; the move itself, met by blockers, railings and the other bodies; what each body stands on after it; and in the sea, how a swimmer floats, rests on a bottom, ducks under a ceiling and climbs out. What stands where it asks Surfaces (D6, D13); a railing a vault damages, Hazards. The stamina, the shoves and the cold stay MatchSim's. Bodies push bodies (§6): their circles separate, and two meeting part along the line between them as bodies of one mass do, with body_restitution of the speed they met at — a fast body hands over part of its speed to the one it hits. A staggered body running into one still on its feet at body_impact_speed or more bowls it over: shoving into a crowd is a bowling ball. A tick moves its bodies on whichever of her faces are floors then (SH32, §5b.3): the match stands in the frame of the axis Faces finds up — every body's points turned into it for the tick, its heights along that up, its plane that of the floors — and a body is upright to the world on any face. A floor tilted past a body's stand limit (SeatRules) is in the band where it does not walk: braced, it holds where it is, up to brace_holds_to; else it slides down it into the corner and rests there, free to move along the corner, never away from it. Once she has broken (SH33) a Movement moves the bodies on one piece of her (Pieces): in the frame of that piece's own faces, its points in that piece's space. Moving water moves bodies in it (Currents, #616): a swimmer swims relative to the water, and a wader is pushed by it, the more the deeper, and swept off its feet into the water once its depth times the current's speed reaches topple_hv (Swept). Water falling through a hole in a floor knocks a body under it off its feet, and dunks a swimmer and throws it outward; air going free out of a pocket blows a swimmer by its way out clear (Falls, #631). A ghost's Movement (GhostWalk, #655) moves one body that is in no match by the same steps: water neither slows nor grips it less, no slope pulls it downhill, and it holds to a crate or a railing as to a wall — it shoves, slams, vaults and damages nothing — so it needs no Hazards. The Godot game reads the grid's cell from its data wherever it makes a grid; here the match's index rules are handed in as it is made (MatchConfig.Grid).
+/// How bodies move, one tick's steps as MatchSim calls them: walking, friction and gravity,
+/// the move met by blockers, railings and other bodies, what each stands on, and swimming.
+/// A tick moves bodies in the frame of whichever of her faces are floors (Faces), per piece.
 pub struct Movement {
     rules: Arc<BrawlRules>,
     hazards: Option<Shared<Hazards>>,
@@ -90,10 +66,13 @@ pub struct Movement {
 }
 
 impl Movement {
-    /// How many times a tick's contacts are resolved, at most. In one pass each contact is met where the body stood before it, so a body pushed two ways — into a corner, between a doorway's jambs, against a wall by a crowd — can end inside one wall or slip through a gap narrower than itself. Four passes settle a body wedged between two walls and another body; they stop as soon as nothing moves. A body they leave pressed into walls or railings by more than it gives had no room where it went (Unsqueeze).
+    /// How many times a tick's contacts are resolved, at most: one pass can leave a body pushed two
+    /// ways inside a wall or through a gap narrower than itself; four settle a body wedged between
+    /// two walls and another body. They stop as soon as nothing moves.
     pub const CONTACT_PASSES: i32 = 4;
 
-    /// How far one pass of Bodies may push a body before the pairs it took from the grid at its start may miss one (Pairs): a pair it skipped was more than four of these farther apart than touching then, and once it has pushed any body this far it scans every pair left instead, so such a pair ends it at least two of these out of touch.
+    /// How far one pass of Bodies may push a body before the pairs taken from the grid at its start
+    /// may miss one; past it the pass scans every pair left instead.
     pub const CROWD_DRIFT: f64 = 0.1;
 
     /// How far over its feet a body in the air steps (Blockers): nothing but a hair, so a deck it stood on — its height a 64-bit float, its feet a 32-bit one in the Godot game — is under it.
@@ -140,7 +119,9 @@ impl Movement {
         }
     }
 
-    /// Stands a state's match on the faces of its piece that are floors under a pose — the piece's — for a tick: in the frame Faces finds up, the points of every seat on the piece turned into it — a body standing as it turns to another loses its footing, its fall measured from there, and a climb lets go. Returns the pose as that frame reads it.
+    /// Stands a state's match on the faces of its piece that are floors under a pose for a tick,
+    /// every seat's points turned into the frame Faces finds up (a body standing as it turns loses
+    /// its footing). Returns the pose as that frame reads it.
     pub fn face(
         &mut self,
         state: &mut MatchState,
@@ -196,7 +177,7 @@ impl Movement {
         framed
     }
 
-    /// The points of every seat on its piece back from the tick's frame into the piece's space, as a snapshot keeps them (D5).
+    /// The points of every seat on its piece back from the tick's frame into the piece's space, as a snapshot keeps them.
     pub fn unface(&self, state: &mut MatchState) {
         let up = state.up[self.piece as usize];
         if up == Up::Deck as i32 {
@@ -233,9 +214,8 @@ impl Movement {
         )
     }
 
-    /// The seats of live whose circles a body's at any of the points (x/z) could reach across reach, in seat order: every one that comes that near, and some a little farther, off the grid — who a shove from there could land on.
-    ///
-    /// `live` and the answer are seats: indices into `state.seats`.
+    /// The seats of `live` (indices into `state.seats`) whose circles a body at any of the points
+    /// could reach across `reach`, in seat order, some a little farther: who a shove could land on.
     pub fn around(
         &mut self,
         state: &MatchState,
@@ -312,9 +292,9 @@ impl Movement {
         }
     }
 
-    /// Walking, friction and gravity, as velocity, each body by its own rules: its seat's of rulesBySeat, indexed by seat (SeatRules). Gravity is the world's, turned into ship space by the pose; a grounded body feels its downhill part only once it has lost its grip — staggered, or idle on a deck steeper than its grip angle. On a floor tilted past its stand limit it does not walk — both angles lower for a body standing in water (BrawlRules.WetAngle): a brace holds where it is up to brace_holds_to, the same for everyone, and a body that does not brace slides into the corner and walks only along it (Slid). Wading slows a walk, the more the deeper (WadeSpeed), crawling to crawl_speed, and what a body holds to its walk cap (#273); the current there pushes a wader's walk by current_wade_share of it in water wade_depth deep, less in shallower (Currents). A pour landing on a grounded body pour_topple or harder staggers it fall_stagger_per_m for every metre it fell, and knocks it into water deep enough to swim (Swept). Swimming is Swim's. A body frozen in a hit-stop feels none of it, and its stagger waits.
-    ///
-    /// `live` are seats: indices into `state.seats`.
+    /// Walking, friction and gravity as velocity, each body by its seat's rules: slopes past a
+    /// stand limit, wading, currents and pours. A body in a hit-stop feels none of it. `live` are
+    /// seats: indices into `state.seats`.
     pub fn forces(
         &mut self,
         state: &mut MatchState,
@@ -508,9 +488,9 @@ impl Movement {
         moving
     }
 
-    /// Integration, then contacts: blockers, then railings, then bodies pushing each other apart and parting pair by pair in seat order (Bodies), pass after pass until nothing moves. Walls and rails have the last word — the last pass stops before bodies push — so a crowd may end a tick pressed together, never inside a wall: a body they cannot both hold out, squeezed between them, goes back to where its step began (Unsqueeze). A climber is where its climb has it, and takes no part. Returns each seat's feet height before it moved, by seat of the state.
-    ///
-    /// `live_seats` are the live seats on the piece, in seat order: indices into `state.seats`.
+    /// Integration, then contacts (blockers, railings, bodies), pass after pass until nothing moves.
+    /// Walls and rails have the last word: a crowd may end pressed together, never inside a wall.
+    /// Returns each seat's feet height before it moved; `live_seats` index `state.seats`.
     pub fn move_(
         &mut self,
         state: &mut MatchState,
@@ -523,12 +503,9 @@ impl Movement {
         let count = state.seats.len();
         let mut feet_before = vec![0.0; count];
         let mut came_from = vec![Vec2::ZERO; count];
-        // A body that would cross more than its own radius in one move could land past a
-        // thin wall's middle and be pushed out of its far side — two shovers on one
-        // staggered body reach twice the restagger knockback, two-thirds of a metre a tick.
-        // So the tick's move is cut into as many equal steps as the fastest body needs to
-        // cross at most its radius in each, every step met by the contacts; at walking and
-        // single-shove speeds it is one step, the move exactly as it always was.
+        // A body crossing more than its radius in one move could pass a thin wall's middle and be
+        // pushed out of its far side, so the move is cut into equal steps of at most the fastest
+        // body's radius; at walking and single-shove speeds it is one step.
         let mut steps = 1;
         for &index in &live {
             let player = &state.seats[index];
@@ -550,12 +527,8 @@ impl Movement {
                 let player = &mut state.seats[seat];
                 stepped_from[index] = player.pos;
                 if player.body == PlayerBody::Airborne || player.body == PlayerBody::Swimming {
-                    // A body in the air is moved as Godot's 32-bit vectors move it (Held, and
-                    // in Forces): a fall that ends level with a deck to the last digit — eight
-                    // ticks from under the steamer's deck head — lands on the tick the floats
-                    // say (MatchSimGoldens). A swimmer too (Swim, ComeToRest): one lifted off
-                    // its rest stands, a tick on, at the very height ComeToRest still puts it
-                    // back from, and the float says which side of it (test_swimming).
+                    // A body in the air, or swimming, moves in Godot's 32-bit vectors (`held`): a fall ending
+                    // level with a deck lands on the tick the floats say (MatchSimGoldens, the swimming tests).
                     player.pos =
                         (player.pos + (player.vel * SimMath::round_to_single(dt)).held()).held();
                 } else {
@@ -615,7 +588,8 @@ impl Movement {
         clear[player.seat as usize] == Some(player.pos)
     }
 
-    /// A player where its step's contacts have left it, its step begun at from: squeezed there — pressed between walls and railings into less room than its width by more than it gives (body_give), held out of one into the other in a gap narrower than itself (#591) — it had no room there, so it goes back in the deck plane to from and stops, its speed spent against them. Where it began its step squeezed as well, it stays where it was left.
+    /// A player squeezed where its step's contacts left it (into less room than its width by more
+    /// than `body_give`) goes back to where its step began and stops; unless it began squeezed too.
     fn unsqueeze(
         &self,
         player: &mut PlayerState,
@@ -636,7 +610,8 @@ impl Movement {
         player.vel = Vec3::new(0.0, player.vel.y, 0.0);
     }
 
-    /// Whether a player with its centre at a point is squeezed (Unsqueeze): the blockers and railings Blockers and Railings meet it by there — never a railing it goes over at vault_speed or more — leave it less room than its width by more than body_give: one of them pressing that far into it, or two from opposite sides together.
+    /// Whether a player with its centre at a point is squeezed: blockers and railings (but one it
+    /// vaults) leave it less room than its width by more than `body_give`.
     fn squeezed(
         &self,
         player: &PlayerState,
@@ -672,7 +647,9 @@ impl Movement {
         false
     }
 
-    /// A rising body stops with its head — at its height there (HeightOf) — against the lowest underside over it — a deck, a stair, a lintel — and loses its upward speed. It is looked for from where the feet stood before this tick's move, so a fast rise cannot pass through a deck. In the Godot game the feet are a float32 that may round up past highest, leaving the head a hair inside the underside: the next tick would hold the body as in that deck or slab and throw it out past its nearest edge, through every wall between. So they go down a float32 step until the head is clear. The feet are held here as Godot holds them (Held): the height a body hangs at under a deck says which tick it lands on — from 0.8 m under the steamer's it falls to her deck in eight ticks to the last digit, and MatchSimGoldens has it down in the eighth.
+    /// A rising body stops with its head against the lowest underside over it, looked for from
+    /// where its feet stood before the move. Feet that round up into the underside, as Godot's
+    /// float32 can, go down a float32 step until the head is clear (MatchSimGoldens).
     fn ceilings(&self, seats: &mut [PlayerState], live: &[usize], feet_before: &[f64]) {
         for &seat in live {
             let player = &mut seats[seat];
@@ -704,7 +681,9 @@ impl Movement {
         }
     }
 
-    /// Whatever stops a body — a blocker, a wall, a deck edge too high to step onto — pushes it back out in the deck plane and takes the velocity into it. It is met at the height the feet stood at before this tick's move, so a fall lands on a deck in Ground rather than being pushed off its edge. A body in the air steps onto nothing (AirStep): an edge over its feet holds it off from outside, rather than letting its middle in over the edge and pushing it back out a tick later (#472). A swimmer steps as a swimmer does (SwimStep). A body on its feet ducks under whatever it has a floor to crawl under (Surfaces.ObstacleContacts), and crawls there (HeightOf); a body off them is held by what its height there meets. A crate is held to as a wall is, unless the body slams into it (Hazards.Slams): out of it then, it goes on at the speed the two part at — or it gives way, pushed before the body (Hazards.Gives). A body still where clear last found it held by nothing is not asked again. True when it moved anyone.
+    /// Whatever stops a body (blocker, wall, deck edge too high to step onto) pushes it back out in
+    /// the deck plane, met at the feet's height before this tick's move. Crates hold like walls
+    /// unless slammed into or giving way. True when it moved anyone.
     fn blockers(
         &self,
         state: &mut MatchState,
@@ -780,7 +759,9 @@ impl Movement {
         BodyHold::contacts(&surfaces, &self.rules, player, feet, swim_step)
     }
 
-    /// A railing stops a grounded body crossing it slower than vault_speed — it loses the velocity into the rail — and tips one at or above it over, into the air, damaging the span by vault_damage (Hazards.Damage). On its feet a body meets the railings of the surface it stood on, of the one it stands over now, and any it crossed on its way, held on the side it came from (Surfaces.RailContacts, #592). In the air, a body that came from a rail's side with its feet below the rail's top is held the same way, unless it crosses at vault_speed or more: a vaulter is never pulled back. A body still where clear last found it held by none is not asked again. True when it moved anyone.
+    /// A railing stops a grounded body crossing it slower than `vault_speed` and tips one at or over
+    /// it into the air, damaging the span; it holds a body on the side it came from. A vaulter is
+    /// never pulled back. True when it moved anyone.
     #[allow(clippy::too_many_arguments)]
     fn railings(
         &self,
@@ -1007,7 +988,9 @@ impl Movement {
         }
     }
 
-    /// Two bodies touching along a normal, from a to b: meeting, they part along it as bodies of one mass do, with body_restitution of the speed they met at — what one hands the other, the other gains, and the speed across the line between them is theirs. A staggered one running into one still on its feet, the two meeting at body_impact_speed or more and it as fast of itself, bowls it over (Bowl): a walker running into a body still staggered is only stopped by it, and two bodies already off their feet only part. A body frozen in a hit-stop holds the speed it will go on with (D12), and parts with nobody until the stop ends.
+    /// Two bodies touching along a normal part as bodies of one mass do, with `body_restitution`.
+    /// A staggered one meeting a standing one at `body_impact_speed` or more bowls it over; a body
+    /// in a hit-stop parts with nobody until the stop ends.
     fn part(
         &self,
         a: &mut PlayerState,
@@ -1085,9 +1068,8 @@ impl Movement {
         }
     }
 
-    /// What each body stands on. A grounded body follows its surface up and down within step_height; past an edge deeper than that it falls. A falling body lands on the highest surface it comes down onto, staggered by the drop — a jump's by the drop below where it left, so its own height costs nothing. A swimmer's height is the water's (ComeToRest).
-    ///
-    /// `live` are seats: indices into `state.seats`.
+    /// What each body stands on: a grounded body follows its surface within `step_height`, a
+    /// falling one lands staggered by the drop. A swimmer's height is the water's. `live` are seats.
     pub fn ground(
         &self,
         state: &mut MatchState,
@@ -1160,7 +1142,9 @@ impl Movement {
         }
     }
 
-    /// A swimmer moves across the sea at swim_speed relative to the water — carried by the current where it is (Currents), thrown outward from under a pour at current_wade_share of its landing speed and blown clear by air going free (Falls) — and drifts with it without control while staggered. A body above the sea falls into it; in it, the water takes a dive's speed — a pour's on it as if it dived from the hole — no more than dunk_drag stops within dunk_depth, and floats it back to where it rests (RestAt), faster where a blast lifts it. A climber hangs where its climb has it (ComeToRest).
+    /// A swimmer moves at `swim_speed` relative to the water, carried by currents, pours and air
+    /// going free, and drifts while staggered. A body falling in is slowed within `dunk_depth` and
+    /// floats back to rest; a climber hangs where its climb has it.
     fn swim(&mut self, player: &mut PlayerState, pose_now: &Arc<ShipPose>) {
         if player.is_climbing() {
             return;
@@ -1231,7 +1215,7 @@ impl Movement {
         player.vel = Vec3::new(planar.x, rise, planar.y).held();
     }
 
-    /// Where a swimmer's feet rest at a point's x/z, coming from feetBefore's height and swimming a heading: swim_depth under the water it is in — its cell's, so it surfaces in a pocket (SH29) — or a crawler's, in a crawl space (BrawlRules.SwimDepthOf); or on the bottom there when that is higher.
+    /// Where a swimmer's feet rest at a point's x/z, coming from feetBefore's height and swimming a heading: swim_depth under the water it is in — its cell's, so it surfaces in a pocket — or a crawler's, in a crawl space (BrawlRules.SwimDepthOf); or on the bottom there when that is higher.
     fn rest_at(
         &self,
         surfaces: &mut Surfaces,
@@ -1260,7 +1244,8 @@ impl Movement {
         player.last_move.to_vec2().normalized()
     }
 
-    /// The height of the sea's bottom under a swimmer at a point that came from feetBefore's height: the surface it would come down on — within a swimmer's step over its feet (SwimStep), so a ramp it swims up carries it and a flooded deck it swims over lifts it — when that is under the sea; minus infinity otherwise. A surface above the sea is never its bottom: a climber shoved back falls past the edge it was climbing.
+    /// The height of the sea's bottom under a swimmer: the surface it would come down on, within a
+    /// swimmer's step, when that is under the sea; minus infinity otherwise.
     fn bottom(&self, surfaces: &mut Surfaces, feet: Vec3, feet_before: f64, sea: f64) -> f64 {
         let mut from = Vec3::new(feet.x, SimMath::max(feet.y, feet_before), feet.z);
         from = from.with_y(from.y + self.swim_step(surfaces, from, sea));
@@ -1277,7 +1262,8 @@ impl Movement {
         }
     }
 
-    /// How far up a swimmer with its feet at a point steps: over any edge it can float across, as high as stand_depth under the sea — water it does not stand in — but never so high that its head — a crawler's, in a crawl space — would meet a deck over it; a step_height at the least. A deck's edge it swims onto stands below its head and a deck it swims under above it, within a step: the first is no wall to someone swimming in from deeper water, the second no floor.
+    /// How far up a swimmer steps: as high as `stand_depth` under the sea, never so high its head
+    /// meets a deck over it, and `step_height` at the least.
     fn swim_step(&self, surfaces: &mut Surfaces, feet: Vec3, sea: f64) -> f64 {
         let height = self.rules.height_at(surfaces, feet);
         let clearance = height - self.rules.step_height;
@@ -1327,7 +1313,8 @@ impl Movement {
         Vec2::new(turned.x, turned.z)
     }
 
-    /// Whether a player, in water so deep over the floor under it, is swept off its feet: that depth times the speed of the current Forces found it in this tick reaches topple_hv, or a pour knocked it down there (Forces) in water stand_depth deep or more. A swimmer there finds no footing; a wader goes into the water.
+    /// Whether a player in water so deep is swept off its feet: depth times the current's speed
+    /// reaches `topple_hv`, or a pour knocked it down in `stand_depth` or more.
     pub fn swept(&self, player: &PlayerState, depth: f64) -> bool {
         let seat = player.seat as usize;
         if depth <= 0.0 || seat >= self.flowing.len() {
@@ -1374,7 +1361,9 @@ impl Movement {
         Faces::to_frame(self.up) * push
     }
 
-    /// After this tick's move: on the bottom, if it went under it; at rest, if it rose to it, or sank onto it no faster than the water floats a body. The water it is in is its own (BodyWater): the one over the floor it went under, never the cell's under that floor, and the sea's outside her walls. Over water standing far under it — past an edge, another cell's — it has not risen to where it floats: it falls there, never put down. Rising past where it floats — air going free lifts it faster than the water does (Swim) — it stops with its head under the deck over it, as a body in the air does (Ceilings), and loses its upward speed.
+    /// After the move: on the bottom if it went under it, at rest if it rose or sank gently to it,
+    /// in its own water (BodyWater). Over water far under it, it falls; rising past where it floats,
+    /// it stops with its head under the deck over it.
     pub fn come_to_rest(
         &self,
         player: &mut PlayerState,
@@ -1394,11 +1383,8 @@ impl Movement {
         let rest = SimMath::min(afloat, headroom);
         let mut rise = player.vel.y;
         if player.pos.y < bottom {
-            // Held as a Godot Vector3 holds it: a room's floor is the floor of its cell as
-            // the ship's 32-bit data has it, and feet put on it at the double's height, a
-            // hair lower, lay in the cell under it and read that cell's water — none, so a
-            // swimmer in a room 0.4 m deep stood up dry (test_swimming, the ferry's crew
-            // quarters over their bilge).
+            // Held as a Godot Vector3: feet at the double's height of a room's floor lay a hair lower,
+            // in the cell under it, and read that cell's water (the swimming tests).
             player.pos = player.pos.with_y(bottom).held();
             rise = SimMath::max(rise, 0.0);
         }
@@ -1497,7 +1483,8 @@ impl Movement {
         player.jumped = false;
     }
 
-    /// A climb rises an equal share of the rest of the way each tick, hanging at the edge — up her side, outside her shell (ShipStructure.OffHull) — and steps over it at walk_speed at the end, to stand where it was going. Where that is gone — the deck collapsed under it — the climber lets go, back into the sea.
+    /// A climb rises an equal share of the rest of the way each tick, outside her shell, and steps
+    /// over at `walk_speed`; where the deck is gone the climber lets go, back into the sea.
     pub fn climb(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
         let ground =
             self.surfaces

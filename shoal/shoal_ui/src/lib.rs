@@ -1,6 +1,6 @@
 //! Shoal's 2D UI: text, panels, images and menu widgets, built immediate-mode each frame and
-//! drawn over the tonemapped frame.
-//!
+//! drawn over the tonemapped frame. Logical pixels, y down; colours sRGB with straight alpha,
+//! blended in linear light. Text is rasterised at its physical size into a glyph [`atlas`].
 //! ```ignore
 //! let mut fonts = Fonts::new();
 //! let serif = fonts.load("assets/fonts/playfair_display.ttf", Some(700.0))?;
@@ -13,15 +13,6 @@
 //! let list = ui.finish();
 //! renderer.render_with(&items, &cam, &light, |o| gpu.render(o.device, o.queue, o.encoder, o.view, &mut ctx, &list));
 //! ```
-//!
-//! - Coordinates are logical pixels, y down; `scale` is physical pixels per logical one.
-//! - Colours are sRGB with straight alpha ([`Color`]); the shader blends premultiplied in
-//!   linear light onto an sRGB target, so blending is gamma-correct.
-//! - Text is rasterized (ab_glyph) at its exact physical size into an on-demand glyph atlas
-//!   (see [`atlas`]), with ¼-pixel horizontal positioning, GPOS kerning, and CPU-made blurred
-//!   and dilated variants for shadows and outlines.
-//! - Everything is quads in one vertex buffer; a new draw starts only when the bound image
-//!   changes. Clipping is per vertex, so it never splits a draw.
 
 pub mod atlas;
 pub mod draw;

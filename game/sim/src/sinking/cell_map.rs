@@ -1,11 +1,6 @@
-//! Which of a ship's cells a ship point lies in (§5b.1, D6): inside the cell's box — from its
-//! low corner up to, not including, its high one, so a deck's top belongs to the space over it
-//! — and inside her hull there, where the box pokes outside its curve. The helper behind
-//! ShipPose's water and so behind Surfaces.wet (D13): a point in no cell is outside her, in the
-//! sea's water. Ship-local metres — or, framed along another of her axes as up (Faces), that
-//! face's: each box turned with the frame, so its floor and ceiling are along that up.
-//!
-//! Ported from the C# `Sinking/CellMap.cs`.
+//! Which of a ship's cells a ship point lies in: inside the cell's box (low corner included,
+//! high one not, so a deck's top belongs to the space over it) and inside her hull there.
+//! A point in no cell is in the sea. Ship-local metres, or a face's frame (Faces).
 
 use crate::aabb::Aabb;
 use crate::basis::Basis;
@@ -18,7 +13,8 @@ use crate::vec3::Vec3;
 use std::cmp::Ordering;
 use std::sync::Arc;
 
-/// Which of a ship's cells a ship point lies in (§5b.1, D6): inside the cell's box — from its low corner up to, not including, its high one, so a deck's top belongs to the space over it — and inside her hull there, where the box pokes outside its curve. The helper behind ShipPose's water and so behind Surfaces.wet (D13): a point in no cell is outside her, in the sea's water. Ship-local metres — or, framed along another of her axes as up (Faces), that face's: each box turned with the frame, so its floor and ceiling are along that up.
+/// Which of a ship's cells a ship point lies in: inside the cell's box (high corner excluded)
+/// and inside her hull there. A point in no cell is in the sea. Ship-local metres.
 pub struct CellMap {
     low: Vec<Vec3>,
     high: Vec<Vec3>,
@@ -35,10 +31,8 @@ pub struct CellMap {
     to_ship: Basis,
     framed: bool,
     /// Her sections as they stood when these were made (ShipStructure.SectionsAsTheyStand).
-    /// The C# map held to her sections at every call unless told they stand; here the map
-    /// holds her behind an `Arc` nothing can change her through, so they always stand, and
-    /// every map reads them so: the same answers, without the lock and the walk over her
-    /// sections each call took, which every bot's thread queued on (#312).
+    /// They always stand: the map holds her behind an `Arc` nothing can change her through,
+    /// so no lock is taken per call, which every bot's thread would queue on.
     sections: StandingSections,
 }
 
@@ -64,8 +58,8 @@ impl CellMap {
         Self::new_to_ship(structure, Basis::IDENTITY)
     }
 
-    /// A structure's cells, read in her own frame, her sections found as they stand now when standing (ShipStructure.SectionsAsTheyStand): the same answers for as long as nothing changes her sections, without walking every one of them each time a point is in a cell that pokes out of her hull — most of what finding a point's cell cost her drawing, which asks it of millions of points (#312).
-    /// Every map's sections stand now (the field's note), so `standing` changes nothing.
+    /// A structure's cells, read in her own frame. Every map's sections stand now (the field's
+    /// note), so `standing` changes nothing.
     pub fn new_standing(structure: Arc<ShipStructure>, _standing: bool) -> Self {
         Self::new_to_ship(structure, Basis::IDENTITY)
     }
@@ -203,7 +197,9 @@ impl CellMap {
         Self::NONE
     }
 
-    /// The cells ShipPose.above_water looks down through from a ship point, in order: the one it lies in, the one under that one's floor, and so on down to the sea outside her. Geometry alone, whatever water they hold: a point that never moves in her has them found once (ShipPose.above_water_through). Each is the one CellAt finds there: only the height changes on the way down, so the cells whose boxes the point's column runs through are picked out once, in CellAt's order, and — in her own frame, where the column's x is the ship's — its hull section looked up once.
+    /// The cells ShipPose.above_water looks down through from a ship point, in order: the one it
+    /// lies in, the one under its floor, and so on down to the sea. Geometry alone, so a point
+    /// that never moves in her has them found once; each is the one CellAt finds there.
     pub fn cells_under(&self, ship_point: Vec3) -> Vec<i32> {
         let mut chain = Vec::new();
         let from = self.bounds.position;

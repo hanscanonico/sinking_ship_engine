@@ -1,13 +1,6 @@
-//! The bonuses a match plans to bring aboard (#307): for each, the tick it comes, its kind by
-//! the bonus rules' odds, and how far along the open spots its pick lands — drawn once at the
+//! The bonuses a match plans to bring aboard: for each its tick, kind and spot, drawn once at the
 //! start from a stream of its own (SeedStreams' "bonus"), so turning bonuses on or off moves no
-//! other draw: a pure function of the match's bonus rules, seed and sinking, as her sinking is
-//! (D4, D7). The first comes the rules' first seconds in, each next an interval on, give or
-//! take its jitter, until her sinking's end, every time on her sinking's clock: quickened with
-//! her on the fast clock. Nothing is drawn once it is made, so none of it is in the snapshot: a
-//! match continued from one draws it again.
-//!
-//! Ported from the C# `BonusPlan.cs`.
+//! other draw. Never in the snapshot: a match continued from one draws it again.
 
 use crate::bonus_rules::BonusRules;
 use crate::seed_streams::SeedStreams;
@@ -15,7 +8,7 @@ use crate::sim_math::SimMath;
 use crate::ticks::Ticks;
 use std::sync::Arc;
 
-/// The bonuses a match plans to bring aboard (#307): for each, the tick it comes, its kind by the bonus rules' odds, and how far along the open spots its pick lands — drawn once at the start from a stream of its own (SeedStreams' "bonus"), so turning bonuses on or off moves no other draw: a pure function of the match's bonus rules, seed and sinking, as her sinking is (D4, D7). The first comes the rules' first seconds in, each next an interval on, give or take its jitter, until her sinking's end, every time on her sinking's clock: quickened with her on the fast clock. Nothing is drawn once it is made, so none of it is in the snapshot: a match continued from one draws it again.
+/// The bonuses a match plans to bring aboard, a pure function of its bonus rules, seed and sinking.
 #[derive(Clone, Debug, Default)]
 pub struct BonusPlan {
     /// Per planned bonus, in the order they come: its tick, its kind — by its index among the bonus rules' kinds — and its pick, 0…1.

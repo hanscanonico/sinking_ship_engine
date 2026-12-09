@@ -1,17 +1,9 @@
 //! CPU-side load times of every model and figure from the baked cache (no GPU is opened).
-//!
 //! ```sh
 //! cargo run --release -p shoal_asset --bin bake -- assets
 //! cargo run --release -p shoal_asset --example cache_bench          # add --gltf to compare
 //! ```
-//!
-//! The first load in the process is "cold" (fresh process; the OS file cache may still hold the
-//! files from the bake), the rest "warm". `--gltf` also times the old path, `load_gltf` on
-//! each file in turn (its mip chains, made later at upload, are not counted).
-//!
-//! Figures are timed apart as the animated [`Figure`](shoal_asset::figure::Figure) a game
-//! uses: `load_figures` (skeleton, clips, skinned parts, morphs, BC textures) against
-//! `load_figure` on the glTF with `--gltf`.
+//! The first load is "cold", the rest "warm"; `--gltf` also times `load_gltf` and `load_figure`.
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;

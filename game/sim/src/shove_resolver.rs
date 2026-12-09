@@ -1,8 +1,5 @@
-//! Who a shove hits (D13). It reads bodies as data — never the live seats — so a caller may
-//! hand it positions from any moment (SH13 rewinds them for lag compensation) without the rule
-//! changing. Whether a blocker stands between two bodies it asks the ship's Surfaces.
-//!
-//! Ported from the C# `ShoveResolver.cs`.
+//! Who a shove hits. It reads bodies as data, never the live seats, so a caller may hand it
+//! positions from any moment (rewound for lag compensation) without the rule changing.
 
 use crate::brawl_rules::BrawlRules;
 use crate::sim_math::SimMath;
@@ -77,7 +74,8 @@ impl Hit {
     }
 }
 
-/// Who a shove hits (D13). It reads bodies as data — never the live seats — so a caller may hand it positions from any moment (SH13 rewinds them for lag compensation) without the rule changing. Whether a blocker stands between two bodies it asks the ship's Surfaces.
+/// Who a shove hits. It reads bodies as data, never the live seats, so a caller may hand it
+/// positions from any moment (rewound for lag compensation) without the rule changing.
 pub struct ShoveResolver;
 
 impl ShoveResolver {
@@ -197,7 +195,7 @@ impl ShoveResolver {
         best_facing
     }
 
-    /// Whether a shove a seat threw now, in a snapshot, would land on anyone: bent and resolved as the sim does both, against the bodies the snapshot holds. The one answer the first-person crosshair asks (D13).
+    /// Whether a shove a seat threw now, in a snapshot, would land on anyone: bent and resolved as the sim does both, against the bodies the snapshot holds. The one answer the first-person crosshair asks.
     pub fn would_hit(
         snapshot: &Snapshot,
         seat: i32,

@@ -1,15 +1,6 @@
-//! What a Grab press does (#273, #307), in a match on one layout under its rules: one question,
-//! which the sim's grabs and the HUD's prompt both ask (D13), so the prompt names what a press
-//! would do. A press takes the nearest bonus aboard it reaches, whatever its hands hold; else,
-//! holding a prop, it lets go of it; else it takes the nearest prop that can be held — loose on
-//! a deck, afloat at hand or hung on a railing. It reaches a thing within grab_reach beyond the
-//! body's edge and the thing's, inside grab_cone_deg of where the body faces, at a height it
-//! reaches — from step_height under its feet up to its own height, a ring on a railing among
-//! them — with no blocker between them; of two as near, the first: the lower prop, the bonus
-//! aboard first — whatever bonuses the body has: it takes any number, of any kind. Only a body
-//! on its feet on her decks, idle, neither staggered nor frozen, takes anything.
-//!
-//! Ported from the C# `GrabReach.cs`.
+//! What a Grab press does: one question the sim's grabs and the HUD's prompt both ask, so the
+//! prompt names what a press would do. The nearest bonus first, else letting go of a held prop,
+//! else the nearest prop it can hold; only an idle body on its feet on her decks takes anything.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
@@ -67,7 +58,7 @@ impl Default for Pressed {
     }
 }
 
-/// What a Grab press does (#273, #307), in a match on one layout under its rules: one question, which the sim's grabs and the HUD's prompt both ask (D13), so the prompt names what a press would do. A press takes the nearest bonus aboard it reaches, whatever its hands hold; else, holding a prop, it lets go of it; else it takes the nearest prop that can be held — loose on a deck, afloat at hand or hung on a railing. It reaches a thing within grab_reach beyond the body's edge and the thing's, inside grab_cone_deg of where the body faces, at a height it reaches — from step_height under its feet up to its own height, a ring on a railing among them — with no blocker between them; of two as near, the first: the lower prop, the bonus aboard first — whatever bonuses the body has: it takes any number, of any kind. Only a body on its feet on her decks, idle, neither staggered nor frozen, takes anything.
+/// What a Grab press does, in a match on one layout under its rules.
 #[derive(Clone, Debug)]
 pub struct GrabReach {
     /// The ship it reaches over, and the kinds of the match's bonuses (BonusRules.Kinds) — none in a match without bonuses: read them, never write them.
@@ -182,8 +173,8 @@ impl GrabReach {
         found
     }
 
-    /// The prop a player — so tall where it stands, in the frame up — would take with a Grab press now, by its index in the layout's props, as props has them — only holdable's (HoldableOf) asked of, or of none given every one; -1 for none, as with its hands full. What a press does with no bonus in reach and nothing held (Press), and what a bot asks of the ring it goes for.
-    /// C# defaults: holdable = null.
+    /// The prop a player would take with a Grab press now, by its index in the layout's props,
+    /// only `holdable`'s asked of when given; -1 for none, as with its hands full.
     pub fn take(
         player: &PlayerState,
         up: i32,

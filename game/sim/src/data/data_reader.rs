@@ -1,16 +1,6 @@
-//! One exported resource being read into its class (`Data/DataReader.cs`).
-//!
-//! A JSON object whose "class" is the class's name in the Godot game and whose other fields
-//! are that class's, by their Godot names. A loader reads every field it has and then calls
-//! `end()`: a field the object lacks, one of the wrong kind, and one the loader never read
-//! are each a `DataError`, so a renamed field fails a test and not a match.
-//!
-//! A number is read as Godot holds it. A float of a script (`read_double`) is 64-bit there
-//! and is the double nearest its text. A component of a vector or of a rectangle, and a
-//! number of a packed array of 32-bit floats (`read_vec2`, `read_vec3`, `read_rect2`,
-//! `read_vec2_array`, `read_vec3_array`, `read_float32_array`), is a 32-bit float there,
-//! written as its shortest text: it is read as that float (`SimMath::round_to_single`), 0.1
-//! as 0.100000001490116…, so the sim plays the numbers the Godot game plays.
+//! One exported resource read into its class: a field the object lacks, one of the wrong kind and
+//! one the loader never read (`end()`) are each a `DataError`. A number Godot holds as a 32-bit
+//! float is read as that float (`SimMath::round_to_single`), so the sim plays Godot's numbers.
 
 use indexmap::IndexSet;
 
@@ -270,10 +260,8 @@ impl<'a> DataReader<'a> {
         Ok(found)
     }
 
-    /// A field holding an array of resources, each read by its class's loader, none of them
-    /// null: the sim's lists of parts hold no `None` (docs/sim-architecture.md, nullable),
-    /// so a null is refused here, where C#'s `ReadObjects` keeps it for the class's
-    /// `Problems()` to tell. No exported file holds one.
+    /// A field holding an array of resources, each read by its class's loader. A null is refused:
+    /// the sim's lists of parts hold no `None` (docs/sim-architecture.md).
     pub fn read_list<T>(
         &mut self,
         name: &str,

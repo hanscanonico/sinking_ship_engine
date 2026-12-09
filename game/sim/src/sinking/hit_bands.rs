@@ -1,12 +1,9 @@
-//! The bands a match's iceberg hit is drawn from (§5b.2): a scenario's, not a ship's — where on
-//! her shell a gash can be at all is her hit zone (ShipStructure). Each band is from x to y.
-//! Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/HitBands.cs`.
+//! The bands a match's iceberg hit is drawn from: a scenario's, not a ship's (where a gash can
+//! be at all is her hit zone, ShipStructure). Each band is from x to y. Ship-local metres.
 
 use crate::vec2::Vec2;
 
-/// The bands a match's iceberg hit is drawn from (§5b.2): a scenario's, not a ship's — where on her shell a gash can be at all is her hit zone (ShipStructure). Each band is from x to y. Ship-local metres (D6).
+/// The bands a match's iceberg hit is drawn from: a scenario's, not a ship's — where on her shell a gash can be at all is her hit zone (ShipStructure). Each band is from x to y. Ship-local metres.
 #[derive(Clone, Debug)]
 pub struct HitBands {
     /// Seconds after the scenario's start.

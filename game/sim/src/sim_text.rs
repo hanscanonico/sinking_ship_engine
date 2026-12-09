@@ -22,10 +22,8 @@ impl SimText {
         }
     }
 
-    /// A float as GDScript's %.Nf writes it, to so many decimals: the number's own digits,
-    /// exactly, a tie rounded to the even digit as C's printf rounds it, and its sign the
-    /// float's own, a zero's too. Worked in whole numbers, so every machine writes the same
-    /// text.
+    /// A float as GDScript's %.Nf writes it, to so many decimals: exact digits, a tie to the even
+    /// digit as C's printf, the float's own sign (a zero's too); worked in whole numbers.
     pub fn fixed(value: f64, decimals: u32) -> String {
         Self::fixed_signed(value, decimals, false)
     }
@@ -95,11 +93,9 @@ impl SimText {
         format!("{sign}{}.{}", &digits[..point], &digits[point..])
     }
 
-    /// A double as .NET's `ToString("R", CultureInfo.InvariantCulture)` writes it (since
-    /// .NET Core 3.0): the shortest digits that read back to it, fixed-point while its point
-    /// falls within seventeen digits (or within its own count, if more) and no further than
-    /// three zeros after it, otherwise `d.dddE+XX`. What `SimText.Num` and the vectors'
-    /// `ToString` write.
+    /// A double as .NET's `ToString("R", CultureInfo.InvariantCulture)` writes it: the shortest
+    /// digits that read back to it, fixed-point within seventeen digits and three leading zeros,
+    /// otherwise `d.dddE+XX`.
     pub fn round_trip(value: f64) -> String {
         if value.is_nan() {
             return "NaN".to_string();

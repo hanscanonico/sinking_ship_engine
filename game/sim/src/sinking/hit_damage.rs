@@ -1,14 +1,12 @@
-//! What a match's iceberg hit does to her before any water moves (HitMapper, §5b.1): the gash's
-//! openings to the sea, the line it runs along her shell, the watertight walls it weakens, and
-//! which watertight doors will jam open and which openings that start shut were left open.
-//! Match data, like the hit: never in a snapshot (D5). Ship-local metres (D6).
-//!
-//! Ported from the C# `Sinking/HitDamage.cs`.
+//! What a match's iceberg hit does to her before any water moves (HitMapper): the gash's
+//! openings, its line along her shell, the walls it weakens, the doors that jam and the
+//! openings left open. Match data like the hit, never in a snapshot. Ship-local metres.
 
 use crate::sinking::ship_opening::ShipOpening;
 use crate::vec3::Vec3;
 
-/// What a match's iceberg hit does to her before any water moves (HitMapper, §5b.1): the gash's openings to the sea, the line it runs along her shell, the watertight walls it weakens, and which watertight doors will jam open and which openings that start shut were left open. Match data, like the hit: never in a snapshot (D5). Ship-local metres (D6).
+/// What a match's iceberg hit does to her before any water moves (HitMapper): openings, the
+/// gash's line, weakened walls, jammed doors and openings left open. Never in a snapshot.
 #[derive(Clone, Debug)]
 pub struct HitDamage {
     /// The gash's span along her within her hit zone; ToX at or under FromX when it misses the zone.
@@ -26,7 +24,7 @@ pub struct HitDamage {
     pub left_open: Vec<String>,
     /// The sea she is struck in: its waves' height, in metres, drawn once a match from the scenario's band (SinkScenario.wave_height) — 0 for a still sea. What her open wells ship (ShippedWater).
     pub wave_height: f64,
-    /// How deep the sea is under her, in metres (SinkScenario.sea_depth): where the bottom she can come to rest on lies (Seabed, SH32).
+    /// How deep the sea is under her, in metres (SinkScenario.sea_depth): where the bottom she can come to rest on lies (Seabed).
     pub sea_depth: f64,
 }
 

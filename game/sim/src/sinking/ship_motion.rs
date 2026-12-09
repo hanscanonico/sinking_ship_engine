@@ -1,21 +1,6 @@
-//! How the ship moves as a whole (§5b.1): her sinkage, trim and list together — heave, pitch
-//! and roll; she never yaws or drifts. Her lift is the sea's weight her sections push aside,
-//! cut by the sea at whatever attitude she has, acting at their centre; her weight is her own
-//! at her centre of mass, and her water's at the centre of each cell's water, level with the
-//! world — so water running to the low side of a wide cell takes its weight with it, the
-//! free-surface effect. One implicit step moves her: the push on her and how it changes as she
-//! moves — her stiffness: her lift's from her waterplane, her water's found by turning her a
-//! little each way — with her inertia, the water moving with her and her damping
-//! (ShipStructure), solved for where she is heading, so a long step settles her rather than
-//! overshooting, and a capsize carries on from where she was. In shallow water the bottom
-//! pushes back on her lowest points and drags on them as they slide (Seabed, SH32). Only +, −,
-//! ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds;
-//! forces as volumes of sea, moments as volumes times metres. The Godot game's NativeMotion,
-//! the boxes handed to it and native_off are not here: this is the path they stood in for.
-//!
-//! Ported from the C# `Sinking/ShipMotion.cs`. Its private helpers that read only some of her
-//! arrays (`Across`, `Strips`, `SortCrossings`) are free functions handed those arrays, so
-//! `lifted` can hold them all at once; the arithmetic is the C#'s, line for line.
+//! How the ship moves as a whole: heave, pitch and roll (never yaw or drift) under her lift, her
+//! weight and her water's, in one implicit step so a long step settles rather than overshoots.
+//! Forces as volumes of sea, moments as volumes times metres; only f64 +, −, ×, ÷ and √ here.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -69,7 +54,8 @@ impl Lift {
     }
 }
 
-/// How the ship moves as a whole (§5b.1): her sinkage, trim and list together — heave, pitch and roll; she never yaws or drifts. Her lift is the sea's weight her sections push aside, cut by the sea at whatever attitude she has, acting at their centre; her weight is her own at her centre of mass, and her water's at the centre of each cell's water, level with the world — so water running to the low side of a wide cell takes its weight with it, the free-surface effect. One implicit step moves her: the push on her and how it changes as she moves — her stiffness: her lift's from her waterplane, her water's found by turning her a little each way — with her inertia, the water moving with her and her damping (ShipStructure), solved for where she is heading, so a long step settles her rather than overshooting, and a capsize carries on from where she was. In shallow water the bottom pushes back on her lowest points and drags on them as they slide (Seabed, SH32). Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; forces as volumes of sea, moments as volumes times metres. The Godot game's NativeMotion, the boxes handed to it and native_off are not here: this is the path they stood in for.
+/// How the ship moves as a whole: heave, pitch and roll under her lift, her weight and her
+/// water's (the free-surface effect), in one implicit step so a long step settles.
 #[derive(Clone, Debug)]
 pub struct ShipMotion {
     g: f64,
@@ -94,7 +80,8 @@ pub struct ShipMotion {
     /// Per section, its convex corners in runs of CornerRun from its first, the last shorter: the box about each run's corners, its least and most z then y, four to a run from the first's place in the run of all of them. Lifted tells a section the sea's line cuts by them (Across).
     corner_run_first: Vec<i32>,
     corner_runs: Vec<f64>,
-    /// Her centre of mass, x, y, z; her own weight as a volume of sea; her inertia for pitch and roll as that volume times the radius of gyration squared, and the share of it the water moving with her adds; her damping, heave, pitch, roll: its share of critical as she rests intact, times her stiffness there; how hard a hull going down is dragged, and the waterplane it is dragged by.
+    /// Her centre of mass; her weight as a volume of sea; her pitch and roll inertia, with the
+    /// share the water moving with her adds; her damping as a share of critical; her sink drag.
     centre: Vec<f64>,
     own: f64,
     pitch_inertia: f64,
@@ -107,7 +94,8 @@ pub struct ShipMotion {
     /// Where a section's outline crosses the sea's line, along the line then z and y, while it is cut — more than two only where the line crosses a deckhouse too — and how many numbers of it are in: never more than three for each of its points.
     crossings: Vec<f64>,
     crossed: i32,
-    /// The last LiftUnder() worked out — the bake asks it again of each state it keeps, to move her on from it and to measure her bending: the bits of the rotation and the sea it was asked of, and its answer with each section's share; and the one worked out before it, asked again where a step is taken over from the state it left, once the state it came to is measured (SinkStepper.Advance's halvings, SinkBake's landings). The one let go has the next worked into its arrays, the bits asked are read into _asking, and the waterplane is summed in _plane: nothing is made as she is stepped.
+    /// The last two LiftUnder() answers, kept with the bits they were asked at: the bake asks
+    /// again of each state it keeps. Worked into in place, so nothing is made as she steps.
     lift_asked: Vec<i64>,
     lift_made: Vec<f64>,
     lift_shares: Vec<f64>,
@@ -586,7 +574,8 @@ impl ShipMotion {
         ]
     }
 
-    /// How her lift's push changes as she rises, pitches and rolls, three by three, times g, negated — her hull's stiffness — under a rotation with lift (LiftUnder): from the volume she pushes aside, its centre and her waterplane's area and its first and second moments about her centre of mass. As she turns, her waterplane gains or loses a wedge and the volume under it swings about her centre.
+    /// Her hull's stiffness: how her lift's push changes as she rises, pitches and rolls, three
+    /// by three, times g, negated, from the volume she displaces and her waterplane's moments.
     fn stiffness(&self, rotation: &[f64], lift: &[f64]) -> [f64; 9] {
         let volume = lift[Self::LIFT_VOLUME as usize];
         let bx = lift[Self::LIFT_X as usize] - self.centre[0];
@@ -623,8 +612,9 @@ impl ShipMotion {
         changes
     }
 
-    /// Her sections under the sea standing sea up her, under a rotation (Lift's places): the volume they push aside and its centre, x, y, z; how far the highest point of her outline stands over the sea — under it when negative; and her waterplane — each section's chord along the sea swept along her as a strip — its area and, about her centre of mass along the world's forward and athwartships axes, its first moments and its second. Each section's own share of the volume goes into bySection when it has a place for each (HullGirder).
-    /// C# defaults: bySection = null.
+    /// Her sections under a sea standing `sea` up her, under a rotation (Lift's places): volume
+    /// and centre, her highest point over the sea, and her waterplane's area and moments. Each
+    /// section's share of the volume goes into `by_section` when given (HullGirder).
     pub fn lift_under(
         &mut self,
         rotation: &[f64],
@@ -634,11 +624,8 @@ impl ShipMotion {
         self.lift_kept(rotation, sea, by_section)
     }
 
-    /// LiftUnder() as its memo keeps it, not copied: read at once and never written — it is worked into again once two others have been asked (Move, HullGirder.Measure).
-    /// C# defaults: bySection = null.
-    ///
-    /// Here the answer is handed back as a copy of the memo's: the memo itself is kept, swapped
-    /// and worked into as in C#.
+    /// LiftUnder() as its memo keeps it, read at once and never written: the answer is a copy,
+    /// the memo is reworked once two others have been asked (Move, HullGirder.Measure).
     pub fn lift_kept(
         &mut self,
         rotation: &[f64],
@@ -752,10 +739,8 @@ impl ShipMotion {
             let x = xs[section];
             let level = sea - (ux * x);
 
-            // The box about its outline stands it wholly over the sea's line, or wholly under
-            // it, and no higher over the line than a section before it stood: its corners,
-            // each standing between the box's to the last bit as rounding keeps order, would
-            // say the same and leave the highest as it is.
+            // The box about its outline stands it wholly over or under the sea's line, no
+            // higher than an earlier section: its corners, ordered as rounding keeps them, agree.
             let bx = section * 4;
             let box_under = (uz * (if uz >= 0.0 { boxes[bx] } else { boxes[bx + 1] }))
                 + (uy
@@ -850,10 +835,8 @@ impl ShipMotion {
             let mut index: usize = 0;
             while index < count {
                 if index == ends {
-                    // A stretch of the outline begins: wholly over the sea's line (1), wholly
-                    // under it (-1) or across it (0), by the corners of the box about its
-                    // points — each point's height over the line, worked out as below, lies
-                    // between theirs to the last bit, rounding keeping their order.
+                    // A stretch of the outline begins: wholly over the sea's line (1), under
+                    // it (-1) or across it (0), by the corners of the box about its points.
                     ends = (index + stretch_size).min(count);
                     let z_low = stretches[stretch];
                     let z_high = stretches[stretch + 1];
@@ -1011,7 +994,8 @@ impl ShipMotion {
     }
 }
 
-/// Whether a run of a section's corners (_cornerRuns) stands wholly over the sea's line, level up her where the section stands, and another wholly under it, the world's up's z and y uz and uy: each corner standing between its run's box's corners to the last bit, as rounding keeps order, her highest corner then stands over the line and her lowest under it — the line cuts her, as Lifted would find asking every corner. (C#'s `Across`, handed the run's arrays it reads.)
+/// Whether a run of a section's corners stands wholly over the sea's line and another wholly
+/// under it: then the line cuts her, as asking every corner would find.
 fn across_line(
     runs: &[f64],
     run_first: i32,
@@ -1052,7 +1036,8 @@ fn across_line(
     false
 }
 
-/// Into plane, a section's strips of waterplane under a rotation — its chords along the sea, paired off where the sea's line crosses its outline (crossings, crossed numbers of it), each swept along her by the section's length — their area, and their first and second moments along the world's forward and athwartships axes about her centre of mass. across is the world's up's square reach in the section's plane. (C#'s `Strips`, handed the section's place and length and the arrays it reads.)
+/// Into `plane`, a section's strips of waterplane under a rotation: their area and first and
+/// second moments about her centre of mass. `across` is the up's square reach in its plane.
 #[allow(clippy::too_many_arguments)]
 fn strips(
     rotation: &[f64],

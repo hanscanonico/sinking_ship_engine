@@ -1,17 +1,6 @@
-//! The bottom under her (§5b.1, SH32): a plane the scenario's depth under the still sea, level
-//! with the world. Where the lowest points of her hull — the corners of her sections' outlines:
-//! her keel, her bilges, her deck edges, the tops of her deckhouses — reach into it, it pushes
-//! each back like a stiff spring, seabed_contacts of them holding her whole weight sunk
-//! seabed_sink into it, critically damped so she settles on it rather than bouncing; and it
-//! drags on each as it slides across it, up to seabed_friction of that push — Coulomb's
-//! friction, eased to nothing at a standstill below Eased so a step of any length settles it.
-//! The push takes weight off her lift at her lowest points, which is why a hull aground is the
-//! less stable and rolls onto her side until a side or a deck edge rests on the bottom.
-//! ShipMotion adds it to the push on her, her stiffness and her damping in its one implicit
-//! step. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local
-//! metres, seconds; forces as volumes of sea, moments as volumes times metres, as ShipMotion's.
-//!
-//! Ported from the C# `Sinking/Seabed.cs`.
+//! The bottom under her: a plane the scenario's depth under the still sea, pushing her lowest
+//! hull points back like stiff, critically damped springs and dragging on them by friction.
+//! ShipMotion adds it in its implicit step; its units. Only +, −, ×, ÷ and √ on f64 run here.
 
 #![allow(clippy::needless_range_loop)]
 
@@ -45,7 +34,8 @@ impl Pressed {
     }
 }
 
-/// The bottom under her (§5b.1, SH32): a plane the scenario's depth under the still sea, level with the world. Where the lowest points of her hull — the corners of her sections' outlines: her keel, her bilges, her deck edges, the tops of her deckhouses — reach into it, it pushes each back like a stiff spring, seabed_contacts of them holding her whole weight sunk seabed_sink into it, critically damped so she settles on it rather than bouncing; and it drags on each as it slides across it, up to seabed_friction of that push — Coulomb's friction, eased to nothing at a standstill below Eased so a step of any length settles it. The push takes weight off her lift at her lowest points, which is why a hull aground is the less stable and rolls onto her side until a side or a deck edge rests on the bottom. ShipMotion adds it to the push on her, her stiffness and her damping in its one implicit step. Only +, −, ×, ÷ and square roots on 64-bit floats run here (D4, R21). Ship-local metres, seconds; forces as volumes of sea, moments as volumes times metres, as ShipMotion's.
+/// The bottom under her: a plane the scenario's depth under the still sea, pushing her lowest
+/// hull points back like stiff, critically damped springs and dragging on them by friction.
 #[derive(Clone, Debug)]
 pub struct Seabed {
     /// How far under the still sea the bottom lies, in metres; each contact's push for a metre sunk into it, and the share of it friction can take.
@@ -101,7 +91,8 @@ impl Seabed {
         false
     }
 
-    /// The bottom's part of the step (Pressed's places) under a rotation, her centre of mass rise over the still sea and moving at rates — heave, pitch, roll — with gravity g: its push, as ShipMotion pushes; its stiffness, times g and negated as ShipMotion's is; and its friction's damping, times g, at the speed each point slides at now.
+    /// The bottom's part of the step (Pressed's places) under a rotation, rise and rates, times
+    /// g: its push, its stiffness (negated, as ShipMotion's) and its friction's damping.
     pub fn press(&self, rotation: &[f64], rise: f64, rates: &[f64], g: f64) -> Vec<f64> {
         const PUSH: usize = Pressed::Push as usize;
         const STIFFNESS: usize = Pressed::Stiffness as usize;
