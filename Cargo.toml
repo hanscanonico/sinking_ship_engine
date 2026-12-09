@@ -22,6 +22,7 @@ edition = "2021"
 license = "MIT"
 
 [workspace.dependencies]
+log = "0.4"
 glam = { version = "0.34", features = ["bytemuck"] }
 bytemuck = { version = "1", features = ["derive"] }
 wgpu = "31"

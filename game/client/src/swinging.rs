@@ -175,6 +175,7 @@ impl Swinging {
     }
 
     /// How many lamps hang to swing, and how many are swung now.
+    #[cfg(any(test, feature = "dev"))]
     pub fn lamp_counts(&self) -> (usize, usize) {
         (
             self.lamps.len(),
@@ -190,6 +191,7 @@ impl Swinging {
     }
 
     /// How many things swing on their hinges, and how many are swung now.
+    #[cfg(any(test, feature = "dev"))]
     pub fn counts(&self) -> (usize, usize) {
         (self.hung.len(), self.hung.iter().filter(|h| h.near).count())
     }

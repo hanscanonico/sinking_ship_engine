@@ -9,7 +9,7 @@
 //! as in the game.
 
 use super::*;
-use shoal_render::{FrameStats, LodSettings, PassGeometry};
+use shoal_render::{FrameStats, GpuContext, LodSettings, PassGeometry};
 
 /// A renderer on the noop backend, `width` by `height`, with the device the game asks for.
 fn noop_renderer(width: u32, height: u32) -> Renderer {

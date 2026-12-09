@@ -14,6 +14,10 @@ use crate::language;
 /// The file the settings are kept in, in the settings folder.
 pub const FILE_NAME: &str = "settings.json";
 
+/// The settings file's version, written as `"version"`. A file without one is of version 0,
+/// read as this one: nothing has been renamed or changed in meaning since.
+pub const VERSION: i64 = 1;
+
 /// The field of view's range, degrees.
 pub const FOV_MIN: f32 = 75.0;
 /// See [`FOV_MIN`].
@@ -175,6 +179,7 @@ impl GameSettings {
     /// The settings as JSON, under the Unity game's names.
     pub fn to_json(&self) -> String {
         let value = json!({
+            "version": VERSION,
             "master": self.master,
             "music": self.music,
             "effects": self.effects,
@@ -194,13 +199,11 @@ impl GameSettings {
         serde_json::to_string_pretty(&value).unwrap_or_default()
     }
 
-    /// Keeps the settings to their ranges and writes them to a file, making its folder.
+    /// Keeps the settings to their ranges and writes them to a file, making its folder; whole
+    /// or not at all.
     pub fn save(&mut self, path: &Path) -> std::io::Result<()> {
         self.clamp();
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(path, self.to_json())
+        crate::files::write_whole(path, self.to_json().as_bytes())
     }
 
     /// Every setting kept to its range; a language not on offer is none, a time of day unknown the afternoon.
@@ -265,12 +268,4 @@ impl GameSettings {
     pub fn time_of_day(&self) -> TimeOfDay {
         dusk::parse(Some(&self.time_of_day)).unwrap_or(TimeOfDay::Afternoon)
     }
-}
-
-/// Whether the command line sets the window itself (Unity's `-screen-*`, `-popupwindow`, `-window-mode`): the saved one is then not applied.
-pub fn window_from_command_line<S: AsRef<str>>(arguments: &[S]) -> bool {
-    arguments.iter().any(|argument| {
-        let argument = argument.as_ref();
-        argument.starts_with("-screen-") || argument == "-popupwindow" || argument == "-window-mode"
-    })
 }

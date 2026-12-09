@@ -11,8 +11,7 @@
 //! `key_bindings.json` in the settings folder, as the Unity game's file:
 //! `{"jump": {"key": "KeyJ"}, "shove": {"mouse": "Middle"}}` (winit's names for the keys).
 //!
-//! Not here: the Unity game's refusal of a view switch on a replay's key (Space, ADR 0019),
-//! and a pad's buttons.
+//! Not here: the Unity game's refusal of a view switch on a replay's key (Space, ADR 0019).
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -376,12 +375,9 @@ impl KeyBindings {
         }
     }
 
-    /// Writes the bindings to a file, making its folder.
+    /// Writes the bindings to a file, making its folder; whole or not at all.
     pub fn save(&self, path: &Path) -> std::io::Result<()> {
-        if let Some(folder) = path.parent() {
-            std::fs::create_dir_all(folder)?;
-        }
-        std::fs::write(path, self.to_json())
+        shell::files::write_whole(path, self.to_json().as_bytes())
     }
 }
 

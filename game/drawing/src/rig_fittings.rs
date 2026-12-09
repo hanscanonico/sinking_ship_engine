@@ -811,16 +811,7 @@ fn tops_under(
         // Only what stands under the line is asked any more of: a Titanic's eleven
         // thousand blockers each went through her stairs and her decks for every line,
         // fifteen seconds of her load (#298).
-        let area = if blocker.shape == BlockerShape::Cylinder {
-            Rect2::from_xywh(
-                blocker.centre.x - blocker.radius,
-                blocker.centre.y - blocker.radius,
-                blocker.radius * 2.0,
-                blocker.radius * 2.0,
-            )
-        } else {
-            blocker.area
-        };
+        let area = crate::room_walls::plan_of(blocker);
         if !area.grow(reach).intersects(under, true) {
             continue;
         }

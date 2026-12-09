@@ -35,7 +35,7 @@ use crate::port_fittings;
 use crate::vent_fittings;
 use glam::{Vec2 as GVec2, Vec3 as GVec3};
 use sim::rect2::Rect2;
-use sim::ship_blocker::{BlockerShape, ShipBlocker};
+use sim::ship_blocker::ShipBlocker;
 use sim::ship_layout::ShipLayout;
 use sim::vec2::Vec2;
 
@@ -430,7 +430,7 @@ impl<'a> Before<'a> {
                     && b.bottom == face.wall.bottom
                     && b.top == face.wall.top)
             })
-            .map(|b| (plan(b), b.bottom, b.top))
+            .map(|b| (crate::room_walls::plan_of(b), b.bottom, b.top))
             .filter(|(area, _, top)| *top > floor + 0.02 && area.intersects(near, false))
             .collect();
         let ramps = layout
@@ -571,16 +571,6 @@ impl<'a> Before<'a> {
     }
 }
 
-/// A box's or a cylinder's plan.
-fn plan(blocker: &ShipBlocker) -> Rect2 {
-    if blocker.shape == BlockerShape::Cylinder {
-        let r = blocker.radius;
-        Rect2::from_xywh(blocker.centre.x - r, blocker.centre.y - r, 2.0 * r, 2.0 * r)
-    } else {
-        blocker.area
-    }
-}
-
 /// The plan of a stretch of a face and so far before it.
 fn strip(face: &Face, from: f64, to: f64, deep: f64) -> Rect2 {
     let near = face.plane;
@@ -630,7 +620,7 @@ pub fn roof(
         .blockers
         .iter()
         .filter(|b| !std::ptr::eq(*b, wall) && b.top > top && b.bottom < top + 2.0)
-        .map(plan)
+        .map(crate::room_walls::plan_of)
         .filter(|p| p.intersects(area, false))
         .map(|p| p.grow(ROOF_CLEAR))
         .collect();

@@ -1,12 +1,12 @@
 //! Her rooms as the Godot game's ShipSpace.outdoors has them (Unity's `RoomSpace`).
 
+use crate::plan_grid::PlanGrid;
 use crate::room_walls::{self, RoomWalls};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::HashMap;
 use std::sync::Arc;
 
 /// The margin round a room's box a point is judged in it by (ShipSpace.INSIDE).
@@ -51,14 +51,14 @@ pub struct RoomSpace {
     layout: Arc<ShipLayout>,
     rooms: Vec<Room>,
     /// Per square of her plan, the rooms whose grown area reaches into it, in her rooms' order.
-    squares: HashMap<(i32, i32), Vec<usize>>,
+    squares: PlanGrid<usize>,
 }
 
 impl RoomSpace {
     pub fn new(layout: Arc<ShipLayout>) -> RoomSpace {
         let mut walls = RoomWalls::new(Arc::clone(&layout));
         let mut rooms = Vec::with_capacity(layout.rooms.len());
-        let mut squares: HashMap<(i32, i32), Vec<usize>> = HashMap::new();
+        let mut squares = PlanGrid::new(SQUARE);
         for (index, of) in layout.rooms.iter().enumerate() {
             let area = of.area.grow(INSIDE);
             let mut decks = Vec::new();
@@ -68,11 +68,7 @@ impl RoomSpace {
             // A deck higher than the deckhead stands anywhere is never the lowest over a
             // point: where it roofs one, a lower deck roofs it too.
             decks.retain(|&deck| layout.platforms[deck].height <= highest);
-            for x in key(area.position.x)..=key(area.end().x) {
-                for z in key(area.position.y)..=key(area.end().y) {
-                    squares.entry((x, z)).or_default().push(rooms.len());
-                }
-            }
+            squares.file(area, rooms.len());
             rooms.push(Room {
                 of: index,
                 grown: area,
@@ -93,9 +89,7 @@ impl RoomSpace {
     /// Whether a ship point stands in one of her rooms, under its deckhead
     /// (ShipSpace.outdoors, negated).
     pub fn holds(&self, at: Vec3) -> bool {
-        let Some(near) = self.squares.get(&(key(at.x), key(at.z))) else {
-            return false;
-        };
+        let near = self.squares.at(at.x, at.z);
         let plan = Vec2::new(at.x, at.z);
         for &index in near {
             let room = &self.rooms[index];
@@ -194,8 +188,4 @@ fn cuts(layout: &ShipLayout, from: f64, to: f64, decks: &[usize], along_x: bool)
     cuts.sort_by(f64::total_cmp);
     cuts.dedup();
     cuts
-}
-
-fn key(along: f64) -> i32 {
-    (along / SQUARE).floor() as i32
 }

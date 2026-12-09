@@ -927,6 +927,7 @@ dependencies = [
  "drawing",
  "glam",
  "image",
+ "log",
  "pollster",
  "serde_json",
  "shell",

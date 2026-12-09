@@ -52,7 +52,8 @@ pub fn dress(fittings: &mut Fittings) {
     if !has(fittings.kit()) {
         return;
     }
-    for placed in placements(fittings.layout()) {
+    let survey = std::sync::Arc::clone(fittings.survey());
+    for placed in placements(fittings.layout(), survey.kinds()) {
         let middle = placed.room.area.get_center();
         let probe = crate::axes::point_of(middle.x, placed.room.floor_height + 1.0, middle.y);
         let inside = fittings.inside(probe);
@@ -61,15 +62,17 @@ pub fn dress(fittings: &mut Fittings) {
 }
 
 /// The boxes drawn as what her lower spaces hold, by index: what ShipDrawing leaves to these models.
-pub fn drawn(layout: &ShipLayout) -> Vec<usize> {
-    boxes(layout).iter().map(|b| b.3).collect()
+pub fn drawn(layout: &ShipLayout, kinds: &[RoomKind]) -> Vec<usize> {
+    boxes(layout, kinds).iter().map(|b| b.3).collect()
 }
 
 /// Every box her lower spaces hold that these models draw, with its room, the room's kind, and
 /// its index among her blockers.
-pub fn boxes(layout: &ShipLayout) -> Vec<(&ShipRoom, RoomKind, &ShipBlocker, usize)> {
+pub fn boxes<'a>(
+    layout: &'a ShipLayout,
+    kinds: &[RoomKind],
+) -> Vec<(&'a ShipRoom, RoomKind, &'a ShipBlocker, usize)> {
     let mut found = Vec::new();
-    let kinds = crate::room_kinds::of(layout, None);
     let mut taken = vec![false; layout.blockers.len()];
     for (index, room) in layout.rooms.iter().enumerate() {
         let kind = kinds[index];
@@ -102,9 +105,9 @@ pub fn boxes(layout: &ShipLayout) -> Vec<(&ShipRoom, RoomKind, &ShipBlocker, usi
 }
 
 /// Every part her lower spaces' boxes are drawn in, each with its place.
-pub fn placements(layout: &ShipLayout) -> Vec<Placed<'_>> {
+pub fn placements<'a>(layout: &'a ShipLayout, kinds: &[RoomKind]) -> Vec<Placed<'a>> {
     let mut placed = Vec::new();
-    for (room, kind, held, _) in boxes(layout) {
+    for (room, kind, held, _) in boxes(layout, kinds) {
         let area = held.area;
         let middle = area.get_center();
         let height = (held.top - held.bottom) as f32;

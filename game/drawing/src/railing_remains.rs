@@ -15,13 +15,14 @@
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
 use crate::paint::ShipPaint;
+use crate::plan_grid::PlanGrid;
 use crate::ship_drawing;
 use sim::basis::Basis;
 use sim::ship_layout::ShipLayout;
 use sim::ship_railing::ShipRailing;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 /// How far into the span a stub reaches, at most, and at most this share of it.
 pub const STUB: f64 = 0.35;
@@ -50,7 +51,7 @@ pub const SHRED_FAN: f64 = 0.45;
 pub const SLIVER: f64 = 1e-4;
 
 /// Her railings by the metre square each end lies in.
-pub type Filed = HashMap<(i64, i64), Vec<usize>>;
+pub type Filed = PlanGrid<usize>;
 
 /// Which ends of a railing span — bit 0 its from, bit 1 its to — hang on a post still
 /// standing: another span at the same height, none of those gone, ends there too.
@@ -68,10 +69,7 @@ pub fn held_in(layout: &ShipLayout, filed: &Filed, index: usize, gone: &HashSet<
         let (x, y) = square(at);
         for dx in -1..=1 {
             for dy in -1..=1 {
-                let Some(near) = filed.get(&(x + dx, y + dy)) else {
-                    continue;
-                };
-                for &other in near {
+                for &other in filed.square(x + dx, y + dy) {
                     let beside = &layout.railings[other];
                     if other != index
                         && !gone.contains(&other)
@@ -91,10 +89,11 @@ pub fn held_in(layout: &ShipLayout, filed: &Filed, index: usize, gone: &HashSet<
 
 /// Her railings by the metre square each end lies in.
 pub fn filed(layout: &ShipLayout) -> Filed {
-    let mut filed: Filed = HashMap::new();
+    let mut filed: Filed = PlanGrid::new(1.0);
     for (index, railing) in layout.railings.iter().enumerate() {
         for end in [railing.from, railing.to] {
-            let list = filed.entry(square(end)).or_default();
+            let (x, z) = square(end);
+            let list = filed.square_mut(x, z);
             if list.last() != Some(&index) {
                 list.push(index);
             }
@@ -103,8 +102,8 @@ pub fn filed(layout: &ShipLayout) -> Filed {
     filed
 }
 
-fn square(point: Vec2) -> (i64, i64) {
-    (point.x.floor() as i64, point.y.floor() as i64)
+fn square(point: Vec2) -> (i32, i32) {
+    (point.x.floor() as i32, point.y.floor() as i32)
 }
 
 /// The way out over the side from a railing span, in her ship plane: away from the middle of

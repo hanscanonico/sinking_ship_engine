@@ -1,23 +1,18 @@
 //! A liner's dining saloons, public rooms and landings (PublicFittings), held to her data
 //! (Unity's PublicFittingsTests): the Titanic's rooms each dressed in the manner the Godot game
-//! dresses them, and nothing under a head's height set down off a wall, nothing hung from a
-//! deckhead lower than a head. Unity measured the parts' drawn corners from the kit's models;
-//! here a part's place is held to its wall. Her lamps are C3's (LampPlaces), as `dress` hangs
-//! them.
+//! dresses them (what stands off a wall is held over the fleet in `wall_dresser`). Her lamps are
+//! C3's (LampPlaces), as `dress` hangs them.
 
 mod common;
 
 use drawing::cabin_fittings::PICTURE;
 use drawing::public_fittings::{self as public, Placed, Style};
-use drawing::room_walls::HEADROOM;
 use drawing::ship_drawing;
+use drawing::survey::Survey;
 use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-
-const TOLERANCE: f64 = 0.02;
-const WALL_FITTING: f64 = 0.21;
 
 fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
     let indoors = ship_drawing::indoors(layout);
@@ -26,7 +21,7 @@ fn placements(layout: &Arc<ShipLayout>) -> Vec<Placed> {
         .map(|i| i.as_ref() as &dyn Fn(glam::Vec3) -> bool);
     // Her lamps as C3's LampPlaces.All hangs them, as `dress` gives them.
     let lamps = public::hung(layout);
-    public::placements(layout, sorting, Some(&lamps), None, None)
+    public::placements(&Survey::new(layout), sorting, Some(&lamps), None, None)
 }
 
 /// How many of each part the rooms whose names hold a word have.
@@ -111,51 +106,6 @@ fn the_titanics_rooms_are_dressed_in_their_manners() {
         ) > 0,
         "third class's notice board"
     );
-}
-
-#[test]
-fn nothing_under_a_heads_height_stands_out_of_a_wall() {
-    for ship in ["steamer", "small_titanic", "titanic"] {
-        let layout = common::ship(ship);
-        let mut parts = 0;
-        for placed in placements(&layout) {
-            let room = &layout.rooms[placed.room];
-            let at = placed.place.w_axis.truncate();
-            let (x, y, z) = (at.x as f64, at.y as f64, at.z as f64);
-            parts += 1;
-            if placed.overhead {
-                // What hangs from a deckhead is set down at it; the buckets' shelf at a head.
-                if placed.part != public::BUCKETS {
-                    assert!(
-                        y >= room.floor_height + HEADROOM - TOLERANCE,
-                        "{ship}: {} hangs under a head's height in {}",
-                        placed.part,
-                        room.name
-                    );
-                }
-                continue;
-            }
-            let area = room.area;
-            let off = (x - area.position.x)
-                .min(area.end().x - x)
-                .min(z - area.position.y)
-                .min(area.end().y - z);
-            assert!(
-                off <= WALL_FITTING,
-                "{ship}: {} stands {off} out in {}",
-                placed.part,
-                room.name
-            );
-            assert!(
-                y >= room.floor_height - TOLERANCE,
-                "{ship}: {} under its floor",
-                placed.part
-            );
-        }
-        if ship != "steamer" {
-            assert!(parts > 0, "{ship} has nothing in its public rooms");
-        }
-    }
 }
 
 #[test]

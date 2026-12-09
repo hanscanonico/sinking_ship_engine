@@ -10,6 +10,7 @@
 //! ([`MatchLoop::begin_replay`]) is a match made from a replay's config and stepped from its
 //! input log, every seat fed from it, to the log's last frame (ADR 0019).
 
+use crate::crash::Caught;
 use drawing::seat_marks::{self, Prompt};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
@@ -132,7 +133,6 @@ pub struct Seen {
     /// scuffs of a brace, `brawl_marks`); none in a scene staged without one.
     pub config: Option<Arc<sim::match_config::MatchConfig>>,
     /// How the match stands towards its end: the out plate, the results.
-    #[allow(dead_code)] // Read by the flow (Flow::update) once main.rs hands it in.
     pub ending: Ending,
     /// The seat whose eyes the view is in (`SpectateOrder`): the local seat's while it is
     /// dry, then the best-placed dry seat's or the one cycled to; -1 for none.
@@ -416,9 +416,6 @@ pub struct MatchLoop {
 }
 
 impl MatchLoop {
-    /// A match of a config with the local player at a seat and bots at the rest, made on a
-    /// task of its own (her sinking baked, her bots' floors made on the pool) while the
-    /// window draws her.
     /// Its HUD and feed worded in a language, with these keys' names (English and the
     /// default keys until told).
     pub fn speak(&mut self, lang: Language, keys: KeyWords) {
@@ -426,6 +423,10 @@ impl MatchLoop {
         self.shell.speak(lang, keys, seats);
     }
 
+    /// A match of a config with the local player at a seat and bots at the rest, made on a
+    /// task of its own (her sinking baked, her bots' floors made on the pool) while the
+    /// window draws her.
+    #[cfg(feature = "dev")]
     pub fn begin(config: Arc<MatchConfig>, pool: Arc<JobPool>, local_seat: i32) -> Task<Self> {
         Self::begin_in(config, pool, local_seat, None)
     }
@@ -433,6 +434,7 @@ impl MatchLoop {
     /// [`MatchLoop::begin`], counted at its end in a session's tally (which the window keeps
     /// across matches and begins before each). A local seat of -1 plays nobody here: every
     /// seat a bot (the menu's Watch).
+    #[cfg(any(test, feature = "dev"))]
     pub fn begin_in(
         config: Arc<MatchConfig>,
         pool: Arc<JobPool>,
@@ -543,12 +545,12 @@ impl MatchLoop {
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {
-                Some(path) => println!(
+                Some(path) => log::info!(
                     "replay: saved {} in {:.0} ms",
                     path.display(),
                     started.elapsed().as_secs_f64() * 1e3
                 ),
-                None => eprintln!(
+                None => log::warn!(
                     "replay: could not be saved in {}",
                     recording.store.folder.display()
                 ),
@@ -622,7 +624,7 @@ impl MatchLoop {
         }
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f64() * 1e3;
         if ms(t0, std::time::Instant::now()) > 250.0 {
-            eprintln!(
+            log::warn!(
                 "match: tick {} parts: runner {:.0} ms, shell {:.0}, seen {:.0}, hearing {:.0}, sinking {:.0}",
                 self.now.tick,
                 ms(t0, t1),
@@ -781,6 +783,7 @@ impl Shown {
     }
 
     /// A match stepped on this thread, drawn at its last tick (a shot).
+    #[cfg(any(test, feature = "dev"))]
     pub fn of(game: &MatchLoop) -> Self {
         Shown {
             then: game.then.clone(),
@@ -807,7 +810,7 @@ struct Published {
 /// takes long (128 bots thinking) holds up the match and never a frame. It keeps to its
 /// clock; one that falls more than a quarter second behind starts its clock again from now
 /// rather than racing to catch up. Paused, it stands still (an offline match waits for its
-/// pause, as the Unity game's does).
+/// pause, as the Unity game's does). A panic in a tick is kept: [`Ticking::failed`].
 pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
@@ -816,73 +819,63 @@ pub struct Ticking {
     speed: f64,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
+}
+
+/// The match threads told to stop and not yet joined.
+static LEAVING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// Waits for the matches left to be recorded (as the game ends).
+pub fn finish_leaving() {
+    let leaving = std::mem::take(&mut *LEAVING.lock().unwrap_or_else(|e| e.into_inner()));
+    for thread in leaving {
+        let _ = thread.join();
+    }
 }
 
 impl Ticking {
     /// At so many times the sim's own pace (1 but in a playtest's `--speed`).
-    pub fn start_at(mut game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>, speed: f64) -> Self {
-        use std::time::{Duration, Instant};
+    pub fn start_at(game: MatchLoop, steps: Arc<Mutex<Vec<f32>>>, speed: f64) -> Self {
         let speed = speed.clamp(0.05, 50.0);
         let published = Arc::new(Mutex::new(Published {
             then: game.then.clone(),
             now: game.now.clone(),
-            at: Instant::now(),
+            at: std::time::Instant::now(),
         }));
+        let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
         let stop = Arc::new(AtomicBool::new(false));
         let paused = Arc::new(AtomicBool::new(false));
-        let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
+        let failed = Arc::new(Mutex::new(None));
         let thread = {
-            let (published, stop, paused, steps) = (
+            let (published, stop, paused, failed) = (
                 Arc::clone(&published),
                 Arc::clone(&stop),
                 Arc::clone(&paused),
-                Arc::clone(&steps),
+                Arc::clone(&failed),
             );
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
-                    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
-                    let mut due = Instant::now() + tick;
-                    while !stop.load(Ordering::Relaxed) {
-                        if paused.load(Ordering::Relaxed) || game.done() {
-                            if game.look_again() {
-                                published.lock().unwrap().now = game.now.clone();
-                            }
-                            std::thread::sleep(Duration::from_millis(10));
-                            due = Instant::now() + tick;
-                            continue;
-                        }
-                        let now = Instant::now();
-                        if now < due {
-                            std::thread::sleep((due - now).min(Duration::from_millis(5)));
-                            continue;
-                        }
-                        let started = Instant::now();
-                        game.step();
-                        let ms = started.elapsed().as_secs_f32() * 1000.0;
-                        if ms > 250.0 {
-                            // A tick this long stands the match still for the eye: said.
-                            eprintln!(
-                                "match: tick {} took {ms:.0} ms{}",
-                                game.now.tick,
-                                if game.is_replay() { " (a replay)" } else { "" }
-                            );
-                        }
-                        steps.lock().unwrap().push(ms);
-                        *published.lock().unwrap() = Published {
-                            then: game.then.clone(),
-                            now: game.now.clone(),
-                            at: Instant::now(),
-                        };
-                        due += tick;
-                        if Instant::now() > due + Duration::from_millis(250) {
-                            due = Instant::now() + tick;
-                        }
+                    let mut game = game;
+                    let ran = crate::crash::catching(|| {
+                        run(&mut game, &published, &stop, &paused, &steps, speed);
+                    });
+                    if let Err(caught) = ran {
+                        // A match broken mid-tick is no replay: dropped unrecorded.
+                        game.recording = None;
+                        *failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(caught);
                     }
                 })
-                .expect("the match thread")
         };
+        let thread = thread
+            .map_err(|why| {
+                *failed.lock().unwrap_or_else(|e| e.into_inner()) = Some(Caught {
+                    text: format!("the match thread could not start: {why}"),
+                    report: None,
+                });
+            })
+            .ok();
         Ticking {
             published,
             wish,
@@ -890,13 +883,14 @@ impl Ticking {
             speed,
             stop,
             paused,
-            thread: Some(thread),
+            failed,
+            thread,
         }
     }
 
     /// What to draw this frame.
     pub fn shown(&self) -> Shown {
-        let published = self.published.lock().unwrap();
+        let published = self.published.lock().unwrap_or_else(|e| e.into_inner());
         let since = published.at.elapsed().as_secs_f64();
         Shown {
             then: published.then.clone(),
@@ -907,24 +901,212 @@ impl Ticking {
         }
     }
 
+    /// Why the match thread died, once it has: the panic it caught, and its report.
+    pub fn failed(&self) -> Option<Caught> {
+        self.failed
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
+    }
+
     /// Stands the match still (paused) or lets it go on.
-    #[allow(dead_code)] // The flow's PauseMatch, once main.rs performs it.
     pub fn pause(&self, paused: bool) {
         self.paused.store(paused, Ordering::Relaxed);
     }
 
     /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
-    #[allow(dead_code)] // The flow's HoldInput, once main.rs performs it.
     pub fn hold(&self, held: bool) {
         self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
     }
 }
 
+/// The match thread's loop: a tick when due, published, until told to stop.
+fn run(
+    game: &mut MatchLoop,
+    published: &Mutex<Published>,
+    stop: &AtomicBool,
+    paused: &AtomicBool,
+    steps: &Mutex<Vec<f32>>,
+    speed: f64,
+) {
+    use std::time::{Duration, Instant};
+    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
+    let publish = |game: &MatchLoop| {
+        *published.lock().unwrap_or_else(|e| e.into_inner()) = Published {
+            then: game.then.clone(),
+            now: game.now.clone(),
+            at: Instant::now(),
+        };
+    };
+    let mut due = Instant::now() + tick;
+    while !stop.load(Ordering::Relaxed) {
+        if paused.load(Ordering::Relaxed) || game.done() {
+            if game.look_again() {
+                published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
+            }
+            std::thread::sleep(Duration::from_millis(10));
+            due = Instant::now() + tick;
+            continue;
+        }
+        let now = Instant::now();
+        if now < due {
+            std::thread::sleep((due - now).min(Duration::from_millis(5)));
+            continue;
+        }
+        let started = Instant::now();
+        game.step();
+        let ms = started.elapsed().as_secs_f32() * 1000.0;
+        if ms > 250.0 {
+            // A tick this long stands the match still for the eye: said.
+            log::warn!(
+                "match: tick {} took {ms:.0} ms{}",
+                game.now.tick,
+                if game.is_replay() { " (a replay)" } else { "" }
+            );
+        }
+        steps.lock().unwrap_or_else(|e| e.into_inner()).push(ms);
+        publish(game);
+        due += tick;
+        if Instant::now() > due + Duration::from_millis(250) {
+            due = Instant::now() + tick;
+        }
+    }
+}
+
 impl Drop for Ticking {
+    /// Told to stop, not joined: its last tick and its recording never hold up the window
+    /// ([`finish_leaving`] joins it as the game ends).
     fn drop(&mut self) {
         self.stop.store(true, Ordering::Relaxed);
         if let Some(thread) = self.thread.take() {
-            let _ = thread.join();
+            let mut leaving = LEAVING.lock().unwrap_or_else(|e| e.into_inner());
+            leaving.retain(|left| !left.is_finished());
+            leaving.push(thread);
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::{Duration, Instant};
+
+    /// A seat that stands still, and panics at a tick.
+    struct Breaks {
+        seat: i32,
+        at: i32,
+    }
+
+    impl InputSource for Breaks {
+        fn next_frame(&mut self, tick: i32) -> Option<InputFrame> {
+            assert!(tick < self.at, "a seat broken on purpose at tick {tick}");
+            let look = InputFrame::quantize_yaw(0.0);
+            Some(InputFrame::new(
+                self.seat,
+                tick,
+                Default::default(),
+                0,
+                look,
+            ))
+        }
+    }
+
+    /// The tug's match watched (seed 1701), its seats given, every other a bot's; and the
+    /// recording that would keep it in `store`.
+    fn tug(seated: Vec<(i32, Box<dyn InputSource>)>, store: &std::path::Path) -> MatchLoop {
+        let rules = Arc::new(
+            MatchRules::load(&bots::data_root(), MatchRules::DEFAULT_PATH).expect("the rules"),
+        );
+        let mut choices = MatchChoices::new();
+        choices.ship = "tug".into();
+        choices.seed_text = "1701".into();
+        choices.watch = true;
+        let config = crate::flow::config_of(&rules, &choices).expect("the tug's match");
+        let pool = Arc::new(JobPool::new(2));
+        let runner = bots::with_seats(&config, &pool, seated);
+        let mut game = MatchLoop::of(runner, -1, Arc::default(), None);
+        game.recording = Some(Recording {
+            choices,
+            rules,
+            store: ReplayStore::new(store.to_path_buf()),
+            keep_newest: 5,
+        });
+        game
+    }
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let folder =
+            std::env::temp_dir().join(format!("last_one_dry-match-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&folder);
+        folder
+    }
+
+    /// Waits up to ten seconds for `done`.
+    fn until(done: impl Fn() -> bool) -> bool {
+        let started = Instant::now();
+        while started.elapsed() < Duration::from_secs(10) {
+            if done() {
+                return true;
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        done()
+    }
+
+    #[test]
+    fn a_match_ticks_on_its_thread_stands_still_paused_and_holds_its_seat() {
+        let store = folder("ticks");
+        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
+        assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
+        ticking.pause(true);
+        std::thread::sleep(Duration::from_millis(50));
+        let paused_at = ticking.shown().now.tick;
+        std::thread::sleep(Duration::from_millis(200));
+        assert_eq!(
+            ticking.shown().now.tick,
+            paused_at,
+            "paused, it stands still"
+        );
+        ticking.pause(false);
+        assert!(
+            until(|| ticking.shown().now.tick > paused_at + 2),
+            "and goes on"
+        );
+        ticking.hold(true);
+        assert!(ticking.shown().wish().held);
+        ticking.hold(false);
+        assert!(!ticking.shown().wish().held);
+        assert!(ticking.failed().is_none());
+        drop(ticking);
+        finish_leaving();
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    #[test]
+    fn a_match_left_is_recorded_on_its_own_thread() {
+        let store = folder("left");
+        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
+        assert!(until(|| ticking.shown().now.tick > 10));
+        drop(ticking);
+        finish_leaving();
+        let kept = ReplayStore::new(store.clone()).list();
+        assert_eq!(kept.len(), 1, "the match left is kept: {kept:?}");
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    #[test]
+    fn a_panic_in_a_tick_is_kept_and_the_match_is_not_recorded() {
+        let store = folder("broken");
+        let breaks: Box<dyn InputSource> = Box::new(Breaks { seat: 0, at: 5 });
+        let ticking = Ticking::start_at(tug(vec![(0, breaks)], &store), Arc::default(), 20.0);
+        assert!(until(|| ticking.failed().is_some()), "the panic is kept");
+        let caught = ticking.failed().unwrap();
+        assert!(caught.text.contains("broken on purpose"), "{}", caught.text);
+        let stood = ticking.shown().now.tick;
+        assert!(stood <= 5, "the last tick published stands: {stood}");
+        drop(ticking);
+        finish_leaving();
+        assert!(ReplayStore::new(store.clone()).list().is_empty());
+        let _ = std::fs::remove_dir_all(&store);
     }
 }

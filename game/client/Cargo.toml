@@ -4,6 +4,13 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 description = "Last One Dry: the game, drawn by Shoal."
+build = "build.rs"
+
+[features]
+default = ["dev"]
+# The developer's tools (ADR 0058): playtests, shots, the sun's keys, a console and a debug
+# title. scripts/package.ps1 builds without them.
+dev = []
 
 [dependencies]
 shoal_app = { path = "../../shoal/shoal_app" }
@@ -26,6 +33,8 @@ sound = { path = "../sound" }
 shoal_audio = { path = "../../shoal/shoal_audio" }
 # The key bindings' file (src/bindings.rs); the kit's tests read assets/manifest.json.
 serde_json = "1"
+# What the game says as it runs, to its log file (src/logs.rs).
+log = { workspace = true, features = ["std"] }
 
 [dev-dependencies]
 # The noop backend: src/lod_counts.rs counts what her passes draw without a GPU (ADR 0051).

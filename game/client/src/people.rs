@@ -866,7 +866,7 @@ impl People {
             &default_cache_dir(),
             BakeOptions::default(),
         )
-        .unwrap_or_else(|e| panic!("the figures: {e:?}"));
+        .unwrap_or_else(|e| crate::crash::fatal(&format!("the people's figures: {e:?}")));
         for baked in &mut library.figures {
             crate::straps::lay_braces(&mut baked.figure);
             figure_shading::ready(&mut baked.figure);
@@ -886,7 +886,7 @@ impl People {
         let faces = (0..seats)
             .map(|seat| faces(r, &crowd, seat, &mut baked))
             .collect();
-        println!(
+        log::info!(
             "{} figures, {} parts, {} materials dressed, {} faces, in {:?}",
             crowd.figures().len(),
             gpu.iter().map(|g| g.parts.len()).sum::<usize>(),
@@ -978,7 +978,7 @@ impl People {
         self.stir(then, now, alpha, hidden, camera, seconds);
         self.scuff(then, now, alpha, hidden);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
-            eprintln!(
+            log::info!(
                 "people: {} drawn, {} posed, {:.2}M triangles",
                 self.crowd.placed().len(),
                 self.crowd.posed(),
@@ -1076,7 +1076,7 @@ impl People {
             if let Some(made) = task.take() {
                 match made {
                     Ok(surfaces) => self.surfaces = Some(surfaces),
-                    Err(why) => eprintln!("the scuffs' surfaces: {why}"),
+                    Err(why) => log::warn!("the scuffs' surfaces: {why}"),
                 }
             }
         }
@@ -1433,7 +1433,7 @@ impl Skins {
                     .zip(baked.iter().map(|t| bake::upload_texture(t, r)))
                     .collect(),
                 Err(e) => {
-                    eprintln!("the figures' skins: {e}; each drawn in its file's own");
+                    log::warn!("the figures' skins: {e}; each drawn in its file's own");
                     HashMap::new()
                 }
             };

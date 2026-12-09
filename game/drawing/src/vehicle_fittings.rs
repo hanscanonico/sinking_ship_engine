@@ -21,7 +21,6 @@ use crate::lettering;
 use crate::machinery;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
-use crate::room_kinds;
 use crate::room_sides::{self, Side};
 use crate::sign_font::SignFont;
 use glam::{Mat4, Vec2 as GVec2, Vec3 as GVec3};
@@ -117,7 +116,7 @@ pub fn dress(fittings: &mut Fittings) {
         let sorting = indoors
             .as_ref()
             .map(|i| i.as_ref() as &dyn Fn(GVec3) -> bool);
-        placements(layout, sorting)
+        placements(layout, fittings.survey().kinds(), sorting)
     };
     let kit = fittings.kit();
     let font = kit.letters().filter(|font| !font.is_empty());
@@ -204,9 +203,12 @@ fn notice(fittings: &mut Fittings, kit: &dyn Kit, font: &SignFont, placed: &Plac
 
 /// Every part a layout's vehicle decks are dressed in, each with its place, sorting indoors or
 /// out by the sorting given (C1's `ShipDrawing::indoors`).
-pub fn placements(layout: &ShipLayout, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec<Placed> {
+pub fn placements(
+    layout: &ShipLayout,
+    kinds: &[RoomKind],
+    indoors: Option<&dyn Fn(GVec3) -> bool>,
+) -> Vec<Placed> {
     let mut placed = Vec::new();
-    let kinds = room_kinds::of(layout, None);
     for (index, room) in layout.rooms.iter().enumerate() {
         if kinds[index] != RoomKind::Vehicle {
             continue;

@@ -41,6 +41,7 @@ use crate::fittings::{stand_scaled, way, Coats, Fittings, Kit};
 use crate::machinery;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
+use crate::room_kinds::{self, Says};
 use crate::room_sides::{self, Side};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
@@ -160,28 +161,28 @@ pub fn stowage(layout: &ShipLayout, room: &ShipRoom, kind: RoomKind) -> Option<S
     if room.crawl_space {
         return None;
     }
-    let name = room.name.to_lowercase();
+    let says = |what| room_kinds::says(&room.name, what);
     let liner = layout.resource_name.contains("titanic");
     let below = room.floor_height < 0.0;
     match kind {
-        RoomKind::Hold => Some(if name.contains("fish") {
+        RoomKind::Hold => Some(if says(Says::Fish) {
             Stowage::Fish
-        } else if name.contains("coal") || name.contains("bunker") {
+        } else if says(Says::Coal) {
             Stowage::Coal
-        } else if name.contains("sail") {
+        } else if says(Says::Sails) {
             Stowage::Sails
-        } else if name.contains("mail") || name.contains("baggage") {
+        } else if says(Says::Mail) {
             Stowage::Mail
-        } else if name.contains("bosun") {
+        } else if says(Says::Bosun) {
             Stowage::Bosun
         } else {
             Stowage::Cargo
         }),
         RoomKind::Vehicle => Some(Stowage::Cars),
-        RoomKind::Engine if name.contains("stokehold") => Some(Stowage::Coal),
-        RoomKind::Steerage if name.contains("sail") => Some(Stowage::Sails),
+        RoomKind::Engine if says(Says::Stokehold) => Some(Stowage::Coal),
+        RoomKind::Steerage if says(Says::Sails) => Some(Stowage::Sails),
         RoomKind::Berths if below && !liner => Some(Stowage::Chests),
-        RoomKind::Saloon | RoomKind::Steerage if below && !liner && name.contains("mess") => {
+        RoomKind::Saloon | RoomKind::Steerage if below && !liner && says(Says::Mess) => {
             Some(Stowage::Chests)
         }
         _ => None,
@@ -218,7 +219,7 @@ pub fn dress(fittings: &mut Fittings) {
         .zip(fittings.leaves_at().iter().copied())
         .collect();
     let layout = fittings.shared();
-    let pieces = placements(layout, &*indoors, &leaves);
+    let pieces = placements(fittings.survey(), &*indoors, &leaves);
     let mut inside = (usize::MAX, false);
     for piece in pieces {
         if inside.0 != piece.room {
@@ -238,11 +239,12 @@ pub fn dress(fittings: &mut Fittings) {
 /// Every piece her working spaces are stowed with, room by room in her rooms' order; her doors'
 /// leaves lie open over the rectangles given, at their sills.
 pub fn placements(
-    layout: &std::sync::Arc<ShipLayout>,
+    survey: &crate::survey::Survey,
     indoors: &dyn Fn(GVec3) -> bool,
     leaves: &[(Rect2, f64)],
 ) -> Vec<Piece> {
-    let kinds = crate::room_kinds::of(layout, None);
+    let layout = survey.layout();
+    let kinds = survey.kinds();
     let stowed: Vec<(usize, Stowage)> = layout
         .rooms
         .iter()
@@ -257,7 +259,7 @@ pub fn placements(
     // kept clear of.
     let cabin: Vec<(usize, Vec2)> = if stowed.iter().any(|&(_, s)| s == Stowage::Chests) {
         crate::cabin_fittings::placements(
-            layout,
+            survey,
             Some(indoors),
             Some(&leaves.iter().map(|l| l.0).collect::<Vec<_>>()),
             Some(&leaves.iter().map(|l| l.1).collect::<Vec<_>>()),
@@ -326,7 +328,7 @@ impl<'a> Stow<'a> {
         let solids = layout
             .blockers
             .iter()
-            .map(|b| (footprint(b), b.bottom, b.top))
+            .map(|b| (crate::room_walls::plan_of(b), b.bottom, b.top))
             .filter(|(area, bottom, top)| {
                 *top > floor + 0.02 && *bottom < floor + 3.0 && area.intersects(near, false)
             })
@@ -1318,16 +1320,6 @@ fn rotate(way: GVec3, turn: f32) -> GVec3 {
 /// A number between -most and most from a seed's bits.
 fn jitter(seed: u32, most: f32) -> f32 {
     ((seed % 2001) as f32 / 1000.0 - 1.0) * most
-}
-
-/// A box's or a cylinder's plan.
-fn footprint(blocker: &sim::ship_blocker::ShipBlocker) -> Rect2 {
-    if blocker.shape == sim::ship_blocker::BlockerShape::Cylinder {
-        let r = blocker.radius;
-        Rect2::from_xywh(blocker.centre.x - r, blocker.centre.y - r, 2.0 * r, 2.0 * r)
-    } else {
-        blocker.area
-    }
 }
 
 /// Whether a line of her plan from a to b crosses a rectangle.

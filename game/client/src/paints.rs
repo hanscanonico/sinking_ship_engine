@@ -292,7 +292,7 @@ impl PaintTextures {
     }
 
     /// How many distinct textures the paints use.
-    #[cfg_attr(not(test), allow(dead_code))]
+    #[cfg(test)]
     pub fn count(&self) -> usize {
         self.textures.len()
     }
@@ -314,14 +314,6 @@ pub fn upload(r: &mut Renderer, textures: &PaintTextures) -> Uploaded {
             .collect(),
         of: textures.of.clone(),
     }
-}
-
-/// The paints' textures uploaded, each once, and a material made to each paint, in
-/// `ShipPaint`'s order, no livery over them. On the render thread.
-#[cfg_attr(not(test), allow(dead_code))]
-pub fn materials(r: &mut Renderer, textures: &PaintTextures) -> Vec<MaterialHandle> {
-    let uploaded = upload(r, textures);
-    ship_materials(r, &uploaded, None)
 }
 
 /// A material made to each paint for a ship, in `ShipPaint`'s order: her livery over them
