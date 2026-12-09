@@ -212,11 +212,9 @@ pub(crate) fn add_to_batches(
     }
 }
 
-/// A pass's items gathered into batches, in batch order, each at the level the pass chose for
-/// it (ADR 0051). The items of one mesh and material follow one another in the batch order;
-/// those at LOD0 are batched as they come, as without levels, and those at coarser levels held
-/// until the mesh or material changes, then batched level by level after them. So a pass whose
-/// items are all at LOD0 has the batches it had without levels, in the same order.
+/// A pass's items gathered into batches at the levels the pass chose (ADR 0051): LOD0 batched as
+/// it comes, coarser levels held until the mesh or material changes, then batched level by
+/// level. A pass all at LOD0 has the batches it had without levels, in the same order.
 pub(crate) struct Gather {
     held: [Vec<u32>; lod::MAX_LEVELS],
     run: Option<(MeshHandle, MaterialHandle)>,
@@ -322,11 +320,9 @@ pub(crate) struct SortScratch {
     pub(crate) spare: Vec<u64>,
 }
 
-/// The batch order (by material then mesh, the item index breaking ties) into `order`, from
-/// the list's keys. While every handle is under 2^16 (as in the game) each item is one 64-bit
-/// key, its index in the low word and its (material, mesh) packed into as few bits as the
-/// list needs in the high, radix-sorted (ADR 0044); else 128-bit keys, compared. The order is
-/// the same either way.
+/// The batch order (material, mesh, then index) into `order`: radix-sorted 64-bit keys while
+/// every handle is under 2^16 (ADR 0044), else 128-bit keys compared; the same order either
+/// way.
 pub(crate) fn order_into(
     items: &[DrawItem],
     keys: &ListKeys,
@@ -362,11 +358,9 @@ pub(crate) fn order_into(
 /// the cache beside a crowd's 64,000 keys.
 pub(crate) const RADIX_BITS: u32 = 12;
 
-/// `keys` sorted, when their low words already rise along the list (an item's index): a
-/// stable least-significant-digit radix sort on the high word, in as few passes of at most
-/// [`RADIX_BITS`] as its highest key needs (two for a crowd's), a pass where every key has
-/// the same digit skipped. Equal high words keep their order, so the low words break the ties
-/// as a full comparison would: the result is `sort_unstable`'s.
+/// `keys`, whose low words already rise along the list, sorted by a stable LSD radix sort on
+/// the high word in passes of at most [`RADIX_BITS`] (one where all share a digit skipped): the
+/// result is `sort_unstable`'s.
 pub(crate) fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
     debug_assert!(keys.windows(2).all(|w| (w[0] as u32) < (w[1] as u32)));
     let n = keys.len();
@@ -407,11 +401,9 @@ pub(crate) fn radix_sort_high(keys: &mut Vec<u64>, spare: &mut Vec<u64>) {
     }
 }
 
-/// The places of see-through items (their bounding spheres in the world, by place `k` in the
-/// batch order, and whether each lies over other water: froth, ADR 0055) as they are drawn:
-/// what lies over other water after all the rest, and among each the one whose sphere's middle
-/// lies furthest from `eye` first, a tie to the one first in the batch order, so the order is
-/// the same on every run.
+/// See-through items (sphere, place `k` in the batch order, whether over other water: froth,
+/// ADR 0055) in drawing order: froth after the rest, each furthest from `eye` first, a tie to
+/// the first in the batch order, so every run draws them alike.
 pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, bool)>) -> Vec<u32> {
     let mut far: Vec<(bool, f32, u32)> = items
         .map(|(sphere, k, over)| (over, sphere.truncate().distance_squared(eye), k))
@@ -420,10 +412,9 @@ pub(crate) fn back_to_front(eye: Vec3, items: impl Iterator<Item = (Vec4, u32, b
     far.into_iter().map(|(_, _, k)| k).collect()
 }
 
-/// An item's normal matrix as its instance carries it: column 3 of an affine normal matrix is
-/// (0, 0, 0, 1), free for its wetness's amount (x), its layers (y), its wetness's height (z)
-/// and whether it is a wire (w: 1 for one, else 0). Its row 3 is never read (normals are
-/// turned as directions): column 0's w carries whether it is wet against the sea (`Wet::sea`).
+/// An item's normal matrix as its instance carries it: its free column 3 holds the wetness's
+/// amount, the layers, the wetness's height and whether it is a wire; column 0's w (row 3 is
+/// never read) whether it is wet against the sea.
 pub(crate) fn instance_normal(
     transform: &Mat4,
     layers: u32,

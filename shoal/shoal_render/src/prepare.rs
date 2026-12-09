@@ -414,9 +414,8 @@ impl Renderer {
     }
 
     /// Every pass's instances written where the queue stages them, in slices side by side, then
-    /// the skinned. The camera's passes read an instance's normal matrix and the shadow passes
-    /// its model alone (`shaders/shadow.wgsl`): a shadow pass's instance is written its model
-    /// only, and the normal matrix is worked out only for what the camera draws (ADR 0040).
+    /// the skinned. A shadow pass reads an instance's model alone (`shaders/shadow.wgsl`), so
+    /// the normal matrix is worked out only for what the camera draws (ADR 0040).
     fn upload_instances(
         &mut self,
         items: &[DrawItem],
@@ -502,10 +501,8 @@ impl Renderer {
         std::mem::swap(&mut scratch.models, &mut scratch.last_models);
     }
 
-    /// Each batch's draw arguments into `draw_args` at its `draw`: `lists` holds `count` batches
-    /// in all, their `draw` numbering them in order; `ranges` each mesh's index count, first
-    /// index, base vertex and where `levels` holds its levels' index counts and first indices
-    /// (ADR 0051).
+    /// Each of the `count` batches' draw arguments into `draw_args` at its `draw`, from each
+    /// mesh's `ranges` and, at a coarser level, its `levels` (ADR 0051).
     fn write_draw_args(
         &mut self,
         lists: &[Vec<Batch>],
@@ -620,11 +617,9 @@ fn see_through_batches(eye: glam::Vec3, seen: &[Seen], overs: &[bool]) -> (PassL
     (clear_pass, refracts)
 }
 
-/// Each pass's batches in a scan of its own, the passes side by side: the camera's (bit 0 of
-/// an item's mask), then each shadow cascade's (bit 1 + c), into `scratch.passes`. A pass keeps
-/// the place behind each of its instances; the instances themselves are written once, straight
-/// into the upload, at the end. Each item is drawn at the level the pass chooses for it, or
-/// left out (ADR 0051): returns what each pass left out.
+/// The camera's (bit 0 of an item's mask) and each cascade's (bit 1 + c) batches, each pass a
+/// scan of its own side by side, into `scratch.passes` as places and batches. Returns how many
+/// items each pass left out for being too small (ADR 0051).
 fn pass_batches(
     jobs: &shoal_jobs::JobPool,
     scratch: &mut Scratch,

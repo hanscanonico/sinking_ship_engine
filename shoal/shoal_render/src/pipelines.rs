@@ -394,10 +394,9 @@ impl Pipelines {
     }
 }
 
-/// The forward PBR shader with its local-light functions, the people's material models (ADR
-/// 0039), its plating and livery (ADR 0038), its windows, the screen-space indirect light it reads (ADR 0036), its
-/// motion for TAA, its soft sun shadows (ADR 0037) and her rooms lit through their openings
-/// (ADR 0045).
+/// The forward PBR shader with all it reads: the lights, the people's shading, plating, livery,
+/// ice, windows, the screen's indirect light, motion, soft shadows, her rooms and the sea's
+/// contact with her.
 pub(crate) fn pbr_source() -> String {
     format!(
         "{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}\n{}",

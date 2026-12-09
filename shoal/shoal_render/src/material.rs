@@ -40,13 +40,9 @@ pub struct MaterialDesc {
     pub shading: Shading,
 }
 
-/// Whether a material hides what is behind it (ADR 0028).
-///
-/// A see-through material is drawn in the transparent pass: after the opaque scene, the sea and
-/// the sky, its items back to front by their bounding spheres' middles, the depth tested and
-/// never written, lit by the sun, the sky and the lamps as the opaque pass lights. It casts no
-/// shadow, does not hold the sea off (`LAYER_NO_SEA`) and is left out of a room probe's
-/// capture. On a skinned mesh it is drawn opaque.
+/// Whether a material hides what is behind it (ADR 0028). A see-through one is drawn after the
+/// opaque scene, the sea and the sky, back to front, depth tested and not written; it casts no
+/// shadow, does not hold the sea off and stays out of room probes (opaque on a skinned mesh).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Surface {
     #[default]
@@ -58,23 +54,15 @@ pub enum Surface {
     /// A body of water seen from above, its face the mesh: [`Water`]. `roughness` is its still
     /// face's, `emissive` is added (light from under it). Its back faces are not drawn.
     Water(Water),
-    /// A window's glass on a wall with no hole cut behind it (ADR 0034): drawn opaque, in the
-    /// lit pass, its body `base_color` as any glossy dark face. In the open air it mirrors the
-    /// open air as it is (the sky, its clouds, the sea under the horizon); inside a ship it
-    /// mirrors the room (its probe) and, where `through` is not zero, shows the open air
-    /// beyond it: [`Window`].
+    /// A window's glass on a wall with no hole behind it (ADR 0034), drawn opaque: it mirrors
+    /// the open air or, inside a ship, the room's probe, and shows the day beyond it where its
+    /// [`Window::through`] is not zero.
     Window(Window),
 }
 
-/// A window's glass (ADR 0034). Seen from inside a ship (`LAYER_INSIDE`) with `through` above
-/// zero, it shows what lies beyond it along the view, as far as the eye sees: the sky with its
-/// sun and clouds over the horizon, the sea under it (its Fresnel mirror of the sky, its deep
-/// body, the haze over the far sea) or, below the sea's face, the dim green under it; a
-/// function of the frame's light and the match's clock, as the sky is. The eye that has set
-/// its exposure for a dim room sees the day through the glass many stops over white: the view
-/// is kept `knee` (pre-exposed, 1 white) and over it to `keep` of its stops, as an eye looking
-/// at the window adapts to it, so the sky's gradient, the horizon, the sea and the clouds still
-/// read. What the glass mirrors is added over the view, unkept.
+/// A window's glass (ADR 0034). From inside a ship it shows what lies beyond it along the view
+/// (the sky, the sea, or the green under it), its brightness kept as an eye adapted to a dim
+/// room sees a window by day (`knee`, `keep`); what the glass mirrors is added over that.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Window {
     /// How much of the light beyond each channel the glass lets through (linear rgb): zero
@@ -115,12 +103,9 @@ impl Default for Window {
     }
 }
 
-/// Water seen from above (ADR 0028): it shows the opaque scene behind its face bent by its
-/// ripples, less what the water the view crosses absorbs (Beer–Lambert, metres from its face to
-/// the scene behind it along the view), plus the light its body scatters, and mirrors the room
-/// and the sky by Fresnel. Where the scene behind lies within `contact` of its face (a wall, a
-/// leg, a floor coming out of it) a broken line of scum marks the water's edge. Its ripples run
-/// on the renderer's `clock`, so a moment of a match always shows the same ones.
+/// Water seen from above (ADR 0028): the scene behind bent by its ripples and dimmed by what
+/// the view crosses (Beer–Lambert), the light its body scatters, the room and sky mirrored, scum
+/// where the scene meets its face. Its ripples run on the renderer's `clock`.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Water {
     /// What a metre of it takes away of each channel (extinction, per metre; linear rgb).
@@ -142,11 +127,9 @@ pub struct Water {
     pub flow: Flow,
 }
 
-/// How a water's face moves (ADR 0055). Water that flows reads its flow at each corner of its
-/// mesh: the tangent's direction (its own mesh's axes) and, in the tangent's `w`, its speed in
-/// metres a second. Its ripples are carried downstream at that speed (a flow map: two copies of
-/// them, each carried from where it started for a period, blended so neither is carried far),
-/// shorter and steeper the faster it goes, and whitewater broken up over it where it is fast.
+/// How a water's face moves (ADR 0055). Flowing water reads its flow at each corner: the
+/// tangent's direction and, in its `w`, metres a second; its ripples are carried downstream by
+/// a flow map, steeper and broken white where it is fast.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub enum Flow {
     /// Its ripples run every way on the world's level, as on a tank's water: its corners'
@@ -207,10 +190,9 @@ impl Surface {
         matches!(self, Surface::Glass | Surface::Water(_))
     }
 
-    /// As the material's uniform carries it (pbr.wgsl's `Material.see_*`): absorb and the kind
-    /// (0 opaque, 1 glass, 2 water, 3 window); scatter and murk; refraction, ripple, its
-    /// length, contact; its flow (`Flow::packed`). A window's: through and its kind; knee,
-    /// keep, wave, haze; zeros.
+    /// As pbr.wgsl's `Material.see_*` reads it: water's absorb and kind (0 opaque, 1 glass,
+    /// 2 water, 3 window), scatter and murk, refraction, ripple, length, contact, then its flow;
+    /// a window's through and kind, then knee, keep, wave and haze.
     fn packed(&self) -> [[f32; 4]; 4] {
         match self {
             Surface::Opaque => [[0.0; 4]; 4],
@@ -241,36 +223,27 @@ impl Surface {
     }
 }
 
-/// Riveted steel plate laid over a material by its fragment stage (ADR 0026): no texture, so
-/// it is crisp up close, fades to its average far off and costs no memory. Laid out on the
-/// material's own places, in metres (its `uv` before `uv_scale` and `uv_offset`): `u` along
-/// the plates, `v` up across them.
-///
-/// - **Strakes**: a seam every `strake` up `v` (one at `seam`), a row of rivets `rows` either
-///   side of it. The seam itself (its strap or lap) is the material's own textures'.
-/// - **Butts**: each strake's plates `length` long, their butts staggered from strake to strake,
-///   each a fine groove and two columns of rivets either side.
-/// - **Frames**: a column of rivets every `frame` along `u`, and each plate dished in a few
-///   millimetres between its frames and seams (a hull's "hungry horse" look in grazing light).
-/// - **Weathering**: slow blotches of tone and gloss, each plate a little its own, and grime
-///   (`grime`'s colour) in streaks run down from each seam on upright faces and in the seams'
-///   crevices; `tide` metres either side of `v = 0` a scum band (her boot line).
-///
-/// `relief` scales the shape (rivets, dishing, plates' lean), `weather` the weathering; both 0
-/// to about 1.
+/// Riveted steel plate laid over a material by its fragment stage (ADR 0026), with no texture.
+/// Laid out in metres on the material's `uv` before its scale and offset: `u` along the plates,
+/// `v` up across them.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Plating {
+    /// A seam every `strake` up `v`, one at `seam`, a row of rivets `rows` either side of it.
     pub strake: f32,
     pub seam: f32,
     pub rows: f32,
     /// A rivet head's radius; rivets are pitched 4.5 radii apart.
     pub rivet: f32,
+    /// Each strake's plates `length` long, their butts staggered; a column of rivets every
+    /// `frame` along `u`, each plate dished between its frames and seams.
     pub length: f32,
     pub frame: f32,
+    /// How much shape (rivets, dishing, the plates' lean) and weathering: 0 to about 1.
     pub relief: f32,
     pub weather: f32,
-    /// Linear colour.
+    /// The colour of the grime streaked down from the seams (linear).
     pub grime: Vec3,
+    /// A scum band so many metres either side of `v = 0` (her boot line).
     pub tide: f32,
 }
 
@@ -288,33 +261,27 @@ impl Plating {
     }
 }
 
-/// An iceberg's ice laid over a material by its fragment stage (ADR 0031, 0049, ice.wgsl), over
-/// its base colour (the white of its fresh snow): snow on what faces up, granular (bumps `grain`
-/// metres across and finer, leaning its normal by `relief`) and rough; bare glacial ice on steep
-/// and overhanging faces, glossy, pale blue-cyan by `glaze`; creases and crevasses toward `deep`
-/// by `blue`, shaded; wet up to `band` metres over the sea (world y = 0), darker and bluer by
-/// `wet`, nearly a mirror; light coming through it by `through`, cyan through thin ice and blue
-/// through thick (its path through the ice read off the sun's shadow map); and flakes that
-/// sparkle in the sun by `sparkle`. `snow` (0…1) is how much what faces up is snow. Strengths 0
-/// to about 1.
-///
-/// Its mesh lays it out in metres on its `uv`, and carries each corner's curve in its tangent's
-/// w: 2 plus a number from −1 (deep in a crease) to 1 (a thin, sharp edge), its bitangent
-/// (n × t) along `v`. A material with ice has no normal map (`normal_scale` 0). Under the sea
-/// the ocean shows it through the water as a pale turquoise body (ocean.wgsl, the sea mask's
-/// `SEA_MASK_ICE`).
+/// An iceberg's ice laid over a material's base colour (ADR 0031, 0049, ice.wgsl). Its mesh lays
+/// it out in metres on `uv` and carries each corner's curve in its tangent's w (2 plus −1 deep
+/// in a crease to 1 a sharp edge); it has no normal map. Strengths 0 to about 1.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Ice {
+    /// The snow's bumps, metres across, and how far they lean its normal.
     pub grain: f32,
     pub relief: f32,
+    /// Creases shaded toward `deep`; bare ice on steep faces glossy and blue-cyan.
     pub blue: f32,
     pub glaze: f32,
+    /// Wet up to `band` metres over the sea, darker and bluer by `wet`.
     pub band: f32,
     pub wet: f32,
+    /// Light come through it (its path read off the sun's shadow map), and how much of what
+    /// faces up is snow.
     pub through: f32,
     pub snow: f32,
     /// Linear colour.
     pub deep: Vec3,
+    /// Flakes that sparkle in the sun.
     pub sparkle: f32,
 }
 
@@ -471,10 +438,8 @@ impl Renderer {
         &self.material_gpu(material).desc
     }
 
-    /// A material's values made again from a description: its colours, factors, plating, ice,
-    /// livery and surface, written into its uniform for the frames after (a livery's lit ports
-    /// as the night comes on). Its textures and whether it casts a shadow stay as it was made.
-    /// Panics for a material removed.
+    /// A material's values made again from a description (a livery's ports lit as night comes
+    /// on): its textures and whether it casts a shadow stay as made. Panics for one removed.
     pub fn update_material(&mut self, material: MaterialHandle, m: &MaterialDesc) {
         let u = MaterialU::of(m);
         let gpu = self

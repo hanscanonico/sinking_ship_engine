@@ -354,10 +354,9 @@ pub struct Renderer {
     /// The last batching's phases (`prepare_instances`), each the ms from its start to the
     /// phase's end, as `SHOAL_PROFILE=1` prints them: for benches.
     pub prepare_marks: Vec<(&'static str, f64)>,
-    /// How many runs a frame's passes are cut into and recorded in parallel (ADR 0018): 1
-    /// records them all on the calling thread, as before; n > 1 cuts n runs however small;
-    /// 0 (the default) cuts as many as the pool has threads (at most 8), none too small to be
-    /// worth a thread. `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
+    /// How many runs a frame's passes are recorded in, in parallel (ADR 0018): 1 on the calling
+    /// thread, n > 1 exactly n, 0 (the default) one per pool thread (at most 8) worth one.
+    /// `SHOAL_SERIAL_RECORD=1` sets 1 and `SHOAL_RECORD_JOBS=n` sets n.
     pub record_jobs: usize,
     surface_config: Option<wgpu::SurfaceConfiguration>,
     output_format: wgpu::TextureFormat,
