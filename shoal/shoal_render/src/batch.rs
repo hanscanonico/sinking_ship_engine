@@ -207,6 +207,21 @@ pub(crate) struct Scratch {
     pub(crate) lookups: crate::prepare::Lookups,
     /// The phases of a frame's recording, as `Profile::encode` prints them.
     pub(crate) encode_marks: Vec<(&'static str, f64)>,
+    /// The see-through pass's places and batches, and each cube face's; each light's casters
+    /// within its reach, the faces each light has, and the light of each face.
+    pub(crate) clear: (Vec<u32>, Vec<Batch>),
+    pub(crate) faces: Vec<(Vec<u32>, Vec<Batch>)>,
+    pub(crate) near: Vec<Vec<u32>>,
+    pub(crate) lights_of: Vec<std::ops::Range<usize>>,
+    pub(crate) light_of_face: Vec<u32>,
+    /// Every pass's batches in the buffer's order; the lists of `Prepared`, given back by
+    /// `Renderer::recycle`; the skinned items' instances and models.
+    pub(crate) lists: Vec<Vec<Batch>>,
+    pub(crate) shadow_lists: Vec<Vec<Batch>>,
+    pub(crate) face_lists: Vec<Vec<Batch>>,
+    pub(crate) skin_batches: Vec<SkinBatch>,
+    pub(crate) skin_instances: Vec<InstanceU>,
+    pub(crate) skin_models: Vec<[[f32; 4]; 4]>,
 }
 
 /// The item at place `k` of the batch order appended to a pass, drawn at level `lod`: `k` kept
