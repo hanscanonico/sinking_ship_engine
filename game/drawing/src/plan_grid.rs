@@ -1,9 +1,6 @@
-//! Things of her plan filed by the squares they reach into, so a question about a spot of her
-//! asks only what stands near it (#298, #312): her blockers, decks, rooms, railings' ends.
-//!
-//! Drawn only. The sim's `SpatialIndex` answers in ascending order behind a lock and is sized
-//! by the match's data; this answers square by square, x then z, in the order things were
-//! filed, and allocates nothing to be asked (RoomWalls asks millions of times for a Titanic).
+//! Things of her plan (blockers, decks, rooms, railings' ends) filed by the squares they reach
+//! into, so a question about a spot asks only what stands near it. Unlike the sim's
+//! `SpatialIndex`, it answers square by square in filing order and allocates nothing to ask.
 
 use sim::rect2::Rect2;
 use sim::vec2::Vec2;

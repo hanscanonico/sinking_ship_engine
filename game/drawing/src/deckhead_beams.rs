@@ -1,7 +1,4 @@
-//! The beams under each room's deckhead (Unity's `DeckheadBeams`).
-//!
-//! Unity's beams kept clear of the lamps hung under a deckhead (`LampPlaces.All`, package
-//! C3). Until that lands, `of` takes those lamps as a function given (`HungLamps`), or none.
+//! The beams under each room's deckhead, kept clear of the lamps hung under it (`HungLamps`).
 
 use crate::axes;
 use crate::drawn_apart::DrawnApart;
@@ -32,11 +29,11 @@ pub enum Make {
     Cased,
 }
 
-/// How deep a machinery's beams stand under the deck's top (Unity's `Machinery.Beams`, C2).
+/// How deep a machinery's beams stand under the deck's top (Unity's `Machinery.Beams`).
 pub(crate) const MACHINERY_BEAMS: f64 = 0.2;
 
 /// How far apart a hold's frames are, and those of the spaces under her lower decks (Unity's
-/// `HoldFittings.FrameSpacing` and `LowerSpacing`, C2).
+/// `HoldFittings.FrameSpacing` and `LowerSpacing`).
 pub const FRAME_SPACING: f64 = 1.1;
 pub(crate) const LOWER_SPACING: f64 = 0.6;
 
@@ -189,11 +186,9 @@ pub(crate) fn overlap(one: Rect2, other: Rect2) -> Rect2 {
     Rect2::from_xywh(x, z, (to_x - x).max(0.0), (to_z - z).max(0.0))
 }
 
-/// Her rooms' beams (Unity's `Of`), under their deckheads, room by room in her layout's order;
-/// only those of the rooms from the one number and short of the other — a run of her body on
-/// a worker of its own (BodyRun) —, what stands near each room found in a neighbourhood given
-/// — one thread's, as a worker drawing her body keeps one (ShipDrawing.Sorting) — or made for
-/// it. The lamps hung under each room's deckhead given, or none.
+/// Her rooms' beams under their deckheads, room by room in her layout's order; only those of
+/// the rooms from `from_room` and short of `to_room` (BodyRun), what stands near each found in
+/// the neighbourhood given (one per worker) or made for it. The hung lamps given, or none.
 #[allow(clippy::too_many_arguments)]
 pub fn of(
     layout: &Arc<ShipLayout>,

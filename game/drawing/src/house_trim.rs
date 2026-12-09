@@ -1,20 +1,6 @@
-//! What a 1912 steel deckhouse shows on its outside, from her data's walls alone (#26)
-//! (Unity's `HouseTrim`): on each face of a house's wall that looks out onto the open air from
-//! a room inside, a teak skirting (a coaming) along its foot, where the wall meets the deck; a
-//! teak capping along its top under the roof's edge; and between them the butt straps the
-//! plating is joined by, midway between its port lights or STRAP_PITCH apart, none across a
-//! port light or window her data sets in that face. A casing standing on an open deck (a
-//! solid box as high as a room, a Titanic's funnel casings and skylights between her boat
-//! deck's houses) has the same on each face the open air sees; a house's face that has no
-//! light of her data's in it has a row of windows (`windows`, dressed by `port_fittings`) and
-//! its straps between them; a casing's face has its straps clear of the windows, ports and doors
-//! `house_dressing` sets in it (ADR 0043); and a roof the open air sees has a covering of the
-//! deck's planks over it, a little proud of its walls all round (ADR 0038). Drawn by
-//! ShipDrawing in her body's mesh, sorted out of doors by the face it stands on; nothing of it
-//! is read for the match, and a wall her data does not have gets none.
-//!
-//! `PortFittings.Ports` and `PortFittings.Reach` (the port fittings' package) are ported here
-//! as `ports` and `PORT_REACH`, all this needs of them.
+//! What a 1912 steel deckhouse shows on its outside, from her data's walls alone: a teak
+//! skirting and capping and the butt straps between its port lights on each face the open air
+//! sees, windows on a face with none (ADR 0043), and a planked roof covering (ADR 0038).
 
 use crate::axes;
 use crate::mesh_builder::MeshBuilder;
@@ -42,10 +28,9 @@ pub(crate) const STRAP_WIDE: f32 = 0.08;
 pub(crate) const STRAP_PROUD: f32 = 0.01;
 pub(crate) const STRAP_CLEAR: f32 = 0.45;
 
-/// The windows of a house's face with no light of her data's: their middles over the deck
-/// it stands on (her data's own windows'), how far apart, how near the face's ends the
-/// outermost stand at most, and how high a wall must be to have them. The window is the
-/// kit's frame at its own size (`port_fittings::WIDE`, `HIGH`).
+/// The windows of a house's face with no light of her data's: their middles' height over the
+/// deck, pitch, how near the face's ends the outermost stand at most, the lowest wall that has
+/// them. The window is the kit's frame at its own size (`port_fittings::WIDE`, `HIGH`).
 pub(crate) const WINDOW_UP: f64 = 1.44;
 pub(crate) const WINDOW_PITCH: f64 = 1.6;
 pub const WINDOW_END: f64 = 0.75;
@@ -169,10 +154,9 @@ pub fn faces(wall: &ShipBlocker, indoors: Option<&dyn Fn(GVec3) -> bool>) -> Vec
     faces
 }
 
-/// Where along a face each butt strap stands: on a face with no port light, STRAP_PITCH
-/// apart from half a pitch in; on one with, midway between each two ports and between its
-/// ends and its outermost ports, as a house's plating is laid between its lights. None within
-/// STRAP_CLEAR of a port's middle, nor within a strap's width of an end.
+/// Where along a face each butt strap stands: STRAP_PITCH apart from half a pitch in on a face
+/// with no port light, else midway between ports and between the ends and the outermost ports.
+/// None within STRAP_CLEAR of a port's middle, nor within a strap's width of an end.
 pub fn straps(face: &Face, ports: &[f64]) -> Vec<f64> {
     let pitch = STRAP_PITCH as f64;
     let wide = STRAP_WIDE as f64;
@@ -306,10 +290,9 @@ pub fn ports(opening: &ShipOpening) -> Vec<ShipOpening> {
         .collect()
 }
 
-/// The middles of her port lights and windows (PortsIn), in her structure's order: each of
-/// her portholes' ports apart (PortFittings.Ports), each window whole, filed by the axis
-/// across the faces they are set in (ShipOpening.Facing). Worked out once for a piece of her
-/// (ShipDrawing.BodyFrame), never changed after, so read by her body's workers at once.
+/// The middles of her port lights and windows, in her structure's order, filed by the axis
+/// across the faces they are set in. Worked out once for a piece of her and never changed, so
+/// her body's workers read it at once.
 #[derive(Clone, Debug, Default)]
 pub struct PortLights {
     across_x: Vec<Vec3>,

@@ -1,8 +1,5 @@
-//! A large ship's body is shared out between workers in runs (BodyRun), each drawn into
-//! builders of its own and appended in turn (Bodywork): the faces one builder draws, in the
-//! same order, to the bit — most of a Titanic's load was her body on one worker (#312).
-//! (Unity's `BodyworkTests`; it compared the sea's excluder builder too, which is gone, ADR
-//! 0004.)
+//! A large ship's body drawn in runs on several workers (BodyRun, Bodywork) gives the faces one
+//! builder draws, in the same order, to the bit.
 
 mod common;
 
@@ -71,7 +68,7 @@ fn its_runs_on_workers_draw_what_one_builder_draws() {
 }
 
 /// The boxes her models draw, which her body leaves out: Unity had them of its fittings'
-/// families (package C2's); here a set of every fifth box of hers stands for them.
+/// families; here a set of every fifth box of hers stands for them.
 fn furnished(layout: &ShipLayout) -> HashSet<usize> {
     layout
         .blockers
@@ -82,7 +79,7 @@ fn furnished(layout: &ShipLayout) -> HashSet<usize> {
         .collect()
 }
 
-/// What is drawn apart of her: Unity's `DrawnApart.Of` (package C4's); here a deck in nine and
+/// What is drawn apart of her: Unity's `DrawnApart.Of`; here a deck in nine and
 /// a blocker in thirteen stand for it.
 fn apart(layout: &ShipLayout) -> DrawnApart {
     DrawnApart {
@@ -259,9 +256,7 @@ fn a_small_ship_is_drawn_whole() {
 }
 
 /// The seams her frame finds cut every face of her decks and boxes where one sorting's seams
-/// cut it (ShipDrawing::seams). Unity found the frame's on workers at once, each sorting with
-/// its own eaves; here the frame finds them in order, so this holds the frame to the plain
-/// sorting's.
+/// cut it (ShipDrawing::seams).
 #[test]
 fn her_frames_seams_are_those_one_sorting_finds() {
     for name in ["titanic", "small_titanic", "steamer"] {
