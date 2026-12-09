@@ -1,4 +1,4 @@
-# 0066 — What her bots wait on as she parts, warmed and shared
+# 0067 — What her bots wait on as she parts, warmed and shared
 
 Status: accepted (2026-12-09)
 
