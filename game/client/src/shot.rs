@@ -161,7 +161,7 @@ fn log_counts(play: &Play) {
 }
 
 /// Her sinking's sprites by look (`SPRAY_DEBUG`): how many, their size and their alpha.
-fn log_grains(grains: &[drawing::gash_fx::Sprite]) {
+fn log_grains(grains: &[drawing::sprites::Sprite]) {
     let (mut lo, mut hi) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
     let mut looks = std::collections::BTreeMap::new();
     for g in grains {
