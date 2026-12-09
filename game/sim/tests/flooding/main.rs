@@ -20,6 +20,8 @@ mod girder;
 mod hydrostatics;
 mod linear_system;
 mod sections;
+mod ship_check;
+mod ship_structure_lint;
 mod shipped_water;
 mod sink_stepper_golden;
 mod sinking_physics;
