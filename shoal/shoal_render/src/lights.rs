@@ -221,6 +221,17 @@ pub(crate) struct LightsGpu {
 pub(crate) const FACE_UNIFORM_STRIDE: u64 = 256;
 pub(crate) const MAX_FACES_PER_FRAME: usize = 72;
 
+/// The eye a frame's lights are chosen for: its place, view and projection (`fov_y`, `aspect`),
+/// and the size of the target it draws.
+pub struct LightEye<'a> {
+    pub position: Vec3,
+    pub view: &'a Mat4,
+    pub view_proj: &'a Mat4,
+    pub fov_y: f32,
+    pub aspect: f32,
+    pub size: (u32, u32),
+}
+
 impl LightsGpu {
     pub fn new(device: &wgpu::Device, instances: &wgpu::Buffer) -> Self {
         let storage = |label, size: u64, extra: wgpu::BufferUsages| {
@@ -407,20 +418,17 @@ impl LightsGpu {
         })
     }
 
-    /// Choose this frame's lights and shadow slots, upload them, and say which atlas faces
-    /// to draw. `view`/`view_proj` are the camera's; `fov_y`/`aspect` its projection.
-    #[allow(clippy::too_many_arguments)]
-    pub fn prepare(
-        &mut self,
-        queue: &wgpu::Queue,
-        cam_pos: Vec3,
-        view: &Mat4,
-        view_proj: &Mat4,
-        fov_y: f32,
-        aspect: f32,
-        width: u32,
-        height: u32,
-    ) -> LightFrame {
+    /// Choose this frame's lights and shadow slots for `eye`, upload them, and say which atlas
+    /// faces to draw.
+    pub fn prepare(&mut self, queue: &wgpu::Queue, eye: LightEye) -> LightFrame {
+        let LightEye {
+            position: cam_pos,
+            view,
+            view_proj,
+            fov_y,
+            aspect,
+            size: (width, height),
+        } = eye;
         self.frame_no += 1;
         let frustum = Frustum::new(view_proj, true);
         let mut visible: Vec<(f32, usize)> = self

@@ -485,6 +485,7 @@ pub(crate) const FRAME_BINDINGS: [u32; 7] = [
 impl AirGpu {
     /// The air's tables and passes. The fog's passes read the frame's `globals`, the sun's
     /// shadow cascades, the exposure and the lamps' clusters.
+    // Each a resource the air's passes bind: a struct would only rename them.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         device: &wgpu::Device,
