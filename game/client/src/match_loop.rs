@@ -953,6 +953,8 @@ pub struct Ticking {
     speed: f64,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
+    /// Raised by the match thread once it stands still paused, its last tick published.
+    still: Arc<AtomicBool>,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
@@ -980,20 +982,21 @@ impl Ticking {
         let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
         let stop = Arc::new(AtomicBool::new(false));
         let paused = Arc::new(AtomicBool::new(false));
+        let still = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(Mutex::new(None));
         let thread = {
-            let (published, stop, paused, failed) = (
+            let (published, stop, failed) = (
                 Arc::clone(&published),
                 Arc::clone(&stop),
-                Arc::clone(&paused),
                 Arc::clone(&failed),
             );
+            let pause = (Arc::clone(&paused), Arc::clone(&still));
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
                     let mut game = game;
                     let ran = crate::crash::catching(|| {
-                        run(&mut game, &published, &stop, &paused, &steps, speed);
+                        run(&mut game, &published, &stop, &pause, &steps, speed);
                     });
                     if let Err(caught) = ran {
                         // A match broken mid-tick is no replay: dropped unrecorded.
@@ -1017,6 +1020,7 @@ impl Ticking {
             speed,
             stop,
             paused,
+            still,
             failed,
             thread,
         }
@@ -1045,7 +1049,14 @@ impl Ticking {
 
     /// Stands the match still (paused) or lets it go on.
     pub fn pause(&self, paused: bool) {
-        self.paused.store(paused, Ordering::Relaxed);
+        self.still.store(false, Ordering::SeqCst);
+        self.paused.store(paused, Ordering::SeqCst);
+    }
+
+    /// Whether the match stands still as paused: its thread has seen the pause, and the tick
+    /// shown is its last until it goes on.
+    pub fn is_still(&self) -> bool {
+        self.still.load(Ordering::SeqCst)
     }
 
     /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
@@ -1059,7 +1070,7 @@ fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
     stop: &AtomicBool,
-    paused: &AtomicBool,
+    (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
     steps: &Mutex<Vec<f32>>,
     speed: f64,
 ) {
@@ -1074,10 +1085,11 @@ fn run(
     };
     let mut due = Instant::now() + tick;
     while !stop.load(Ordering::Relaxed) {
-        if paused.load(Ordering::Relaxed) || game.done() {
+        if paused.load(Ordering::SeqCst) || game.done() {
             if game.look_again() {
                 published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
             }
+            still.store(paused.load(Ordering::SeqCst), Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(10));
             due = Instant::now() + tick;
             continue;
@@ -1193,9 +1205,10 @@ mod tests {
         let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
         assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
         ticking.pause(true);
-        std::thread::sleep(Duration::from_millis(50));
+        // Its tick under way when paused is published first: counted from once it stands.
+        assert!(until(|| ticking.is_still()), "it stands still");
         let paused_at = ticking.shown().now.tick;
-        std::thread::sleep(Duration::from_millis(200));
+        std::thread::sleep(Duration::from_millis(100));
         assert_eq!(
             ticking.shown().now.tick,
             paused_at,
