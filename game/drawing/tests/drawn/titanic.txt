@@ -1,0 +1,402 @@
+livery scheme hull - bottom - house - funnel - funnel_top - age 250
+livery lines sheer 860,660,240 120 220 boot - upper -
+livery names "TITANIC" "TITANIC" "LIVERPOOL" in 860,660,240
+livery bow "TITANIC" at 118692 foot 13215 high 457
+livery stern "TITANIC" at -143712 foot 11590 high 457
+livery port_of "LIVERPOOL" at -143712 foot 11087 high 274
+livery laid 1 bands 36 port rows a6adbd48e73dbd6f
+rooms 2304 Bath 160 Berths 87 Boiler 6 Cabin 944 Dining 21 Engine 4 FirstCorridor 20 Helm 1 Hold 151 Passage 493 Public 82 Saloon 28 Service 248 Shaft 6 Squash 1 Staircase 16 Steerage 5 Steering 5 Tank 26
+rooms linings 76c2c7863d26fcd0
+lamps 2838 14c1b8cb745e7503
+deck lights 32 b8bb3fbf1cf29c2a
+furniture Apparatus 2 Armchair 245 Berth 1121 CardTable 15 Counter 1 MessTable 56 Range 7 Settee 101 Table 78 WritingDesk 16 1a2f5048cf604223
+fittings BoatFittings placements 60 quads 0 signs 0 panes 0 418562e2c06a6043
+fittings CabinFittings placements 4235 quads 0 signs 0 panes 0 3cd5261b45a201e1
+fittings CorridorFittings placements 6478 quads 0 signs 0 panes 0 dd8a1f21d951e845
+fittings DeckFittings placements 202 quads 0 signs 0 panes 0 3b6f27b6e53a8341
+fittings DoorFittings placements 33919 quads 0 signs 0 panes 0 8be5d1539aedc217
+fittings FurnitureFittings placements 1975 quads 0 signs 0 panes 0 513e7621b4f28057
+fittings GearFittings placements 77 quads 0 signs 0 panes 0 f7cb141badde3ac8
+fittings HoldDressing placements 613 quads 0 signs 0 panes 0 114e71a0ef31d376
+fittings HoldFittings placements 2068 quads 0 signs 0 panes 0 8514c26df7f91ad7
+fittings HouseDressing placements 376 quads 24 signs 0 panes 0 b8d03d2d13873e55
+fittings HullGear placements 3 quads 0 signs 0 panes 0 f66e482bf5af7b91
+fittings LowerFittings placements 5 quads 0 signs 0 panes 0 11004583487692be
+fittings MachineryFittings placements 691 quads 0 signs 0 panes 0 36eb584872a076bd
+fittings MastFittings placements 8 quads 0 signs 0 panes 0 a35f1871dac13a55
+fittings MooringFittings placements 28 quads 0 signs 0 panes 0 f2cce57690dfc399
+fittings PortFittings placements 2100 quads 0 signs 0 panes 0 22cdc631226ff52f
+fittings PublicFittings placements 799 quads 0 signs 0 panes 0 70a4380cda854ad2
+fittings RigFittings placements 100 quads 0 signs 0 panes 0 8c342fbdbb66b7e9
+fittings ServiceFittings placements 534 quads 0 signs 0 panes 0 1e5964d5ab465ed2
+fittings StairFittings placements 5460 quads 0 signs 0 panes 0 723ec487ce724250
+fittings SteamLines placements 463 quads 0 signs 0 panes 0 6d7f2d510876dea2
+fittings VentFittings placements 11 quads 0 signs 0 panes 0 7fd8d31856057934
+fittings lit panes of cell 0015/PortFittings placements 10 quads 0 signs 0 panes 0 754aa51fd9338a86
+fittings lit panes of cell 0016/PortFittings placements 10 quads 0 signs 0 panes 0 4b42f3273ee5333e
+fittings lit panes of cell 0018/PortFittings placements 2 quads 0 signs 0 panes 0 7b05df1f41cc8ad0
+fittings lit panes of cell 0019/PortFittings placements 1 quads 0 signs 0 panes 0 13de37a492d354fc
+fittings lit panes of cell 0020/PortFittings placements 1 quads 0 signs 0 panes 0 945448adb5b82749
+fittings lit panes of cell 0021/PortFittings placements 6 quads 0 signs 0 panes 0 91e4af12bd0563d2
+fittings lit panes of cell 0022/PortFittings placements 8 quads 0 signs 0 panes 0 d9d2bbd864c43acd
+fittings lit panes of cell 0028/PortFittings placements 8 quads 0 signs 0 panes 0 1e66111288dd0c41
+fittings lit panes of cell 0032/PortFittings placements 10 quads 0 signs 0 panes 0 964602340cdecbe0
+fittings lit panes of cell 0043/PortFittings placements 10 quads 0 signs 0 panes 0 464da76efb6b9648
+fittings lit panes of cell 0049/PortFittings placements 12 quads 0 signs 0 panes 0 e8517c11fd00d74c
+fittings lit panes of cell 0050/PortFittings placements 12 quads 0 signs 0 panes 0 cc6aba86f00e0db3
+fittings lit panes of cell 0056/PortFittings placements 10 quads 0 signs 0 panes 0 f6785b235e09e7ff
+fittings lit panes of cell 0057/PortFittings placements 10 quads 0 signs 0 panes 0 818fcb60565737c6
+fittings lit panes of cell 0063/PortFittings placements 10 quads 0 signs 0 panes 0 79d805eb3996e23d
+fittings lit panes of cell 0064/PortFittings placements 10 quads 0 signs 0 panes 0 57ed173be1c09d11
+fittings lit panes of cell 0070/PortFittings placements 12 quads 0 signs 0 panes 0 9d7501f4be688e59
+fittings lit panes of cell 0071/PortFittings placements 12 quads 0 signs 0 panes 0 c3c1484b99b63bd9
+fittings lit panes of cell 0077/PortFittings placements 6 quads 0 signs 0 panes 0 ff1c65218232afe1
+fittings lit panes of cell 0078/PortFittings placements 6 quads 0 signs 0 panes 0 87c339f05a034ef5
+fittings lit panes of cell 0080/PortFittings placements 14 quads 0 signs 0 panes 0 92a13ca99a171971
+fittings lit panes of cell 0082/PortFittings placements 10 quads 0 signs 0 panes 0 77748dd3177395bc
+fittings lit panes of cell 0085/PortFittings placements 12 quads 0 signs 0 panes 0 23b2f32b9aca0ff3
+fittings lit panes of cell 0086/PortFittings placements 12 quads 0 signs 0 panes 0 c2f98b85a181ca52
+fittings lit panes of cell 0089/PortFittings placements 10 quads 0 signs 0 panes 0 85e0b8520e3a333a
+fittings lit panes of cell 0090/PortFittings placements 10 quads 0 signs 0 panes 0 0f8201ac8debb5a4
+fittings lit panes of cell 0093/PortFittings placements 10 quads 0 signs 0 panes 0 669afe0e0239f8d5
+fittings lit panes of cell 0096/PortFittings placements 8 quads 0 signs 0 panes 0 6ee6f3b5b26093d1
+fittings lit panes of cell 0098/PortFittings placements 8 quads 0 signs 0 panes 0 01e245cd959887b5
+fittings lit panes of cell 0099/PortFittings placements 12 quads 0 signs 0 panes 0 8be6940c88c3cdf8
+fittings lit panes of cell 0100/PortFittings placements 90 quads 0 signs 0 panes 0 c394a3fb29007b13
+fittings lit panes of cell 0101/PortFittings placements 18 quads 0 signs 0 panes 0 f302d9e71b04a2e2
+fittings lit panes of cell 0102/PortFittings placements 5 quads 0 signs 0 panes 0 83653ed6d627861f
+fittings lit panes of cell 0104/PortFittings placements 146 quads 0 signs 0 panes 0 071c1f51b22100c3
+fittings lit panes of cell 0105/PortFittings placements 7 quads 0 signs 0 panes 0 527b713e3f69bfa7
+fittings lit panes of cell 0106/PortFittings placements 155 quads 0 signs 0 panes 0 e60cef00446293b9
+fittings lit panes of cell 0107/PortFittings placements 144 quads 0 signs 0 panes 0 af3bf22826bb4b6d
+fittings lit panes of cell 0108/PortFittings placements 8 quads 0 signs 0 panes 0 4ed26555f0611d1d
+fittings lit panes of cell 0109/PortFittings placements 11 quads 0 signs 0 panes 0 52065a817d0d8120
+fittings lit panes of cell 0110/PortFittings placements 8 quads 0 signs 0 panes 0 59a71b81468bdf49
+fittings lit panes of cell 0111/PortFittings placements 6 quads 0 signs 0 panes 0 c917057645e28557
+fittings lit panes of cell 0112/PortFittings placements 4 quads 0 signs 0 panes 0 0ab8298c61d61a2a
+fittings lit panes of cell 0113/PortFittings placements 22 quads 0 signs 0 panes 0 a6a065277351595a
+fittings lit panes of cell 0114/PortFittings placements 23 quads 0 signs 0 panes 0 0c04a03f58818309
+fittings lit panes of cell 0115/PortFittings placements 31 quads 0 signs 0 panes 0 cb488b616609873e
+fittings lit panes of cell 0116/PortFittings placements 8 quads 0 signs 0 panes 0 6f6cd7ca047cd513
+fittings lit panes of cell 0117/PortFittings placements 10 quads 0 signs 0 panes 0 726e307f36209813
+fittings lit panes of cell 0118/PortFittings placements 19 quads 0 signs 0 panes 0 8c03365535f9b32b
+fittings lit panes of cell 0119/PortFittings placements 4 quads 0 signs 0 panes 0 a54c639d9ae76c8d
+fittings lit panes of cell 0120/PortFittings placements 4 quads 0 signs 0 panes 0 ef490526ab5b535b
+fittings panes placements 0 quads 0 signs 0 panes 1017 359e7a09a7f64e09
+fittings port_after_hold_aft_d_p/PortFittings placements 8 quads 0 signs 0 panes 0 c2603d6f002122e9
+fittings port_after_hold_aft_d_s/PortFittings placements 8 quads 0 signs 0 panes 0 aee751b3510216bc
+fittings port_after_hold_aft_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 eb60583e5346b709
+fittings port_after_hold_aft_tween_s/PortFittings placements 10 quads 0 signs 0 panes 0 490e6ef5f4fa0ed1
+fittings port_after_hold_fwd_d_p/PortFittings placements 10 quads 0 signs 0 panes 0 8bd026594439a7aa
+fittings port_after_hold_fwd_d_s/PortFittings placements 10 quads 0 signs 0 panes 0 3505be1fa3c95c8e
+fittings port_after_hold_fwd_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 424ff1fc5034c1eb
+fittings port_after_hold_fwd_tween_s/PortFittings placements 10 quads 0 signs 0 panes 0 474316b5d72763ca
+fittings port_after_peak_d_p/PortFittings placements 12 quads 0 signs 0 panes 0 393fec3ea5a5ec74
+fittings port_after_peak_d_s/PortFittings placements 12 quads 0 signs 0 panes 0 d0fe8b62f0ceb748
+fittings port_after_peak_tween_p/PortFittings placements 8 quads 0 signs 0 panes 0 e89ab7f346f0941a
+fittings port_after_peak_tween_s/PortFittings placements 8 quads 0 signs 0 panes 0 50a3837cb1303253
+fittings port_boiler_room_1_e_p/PortFittings placements 6 quads 0 signs 0 panes 0 408a09d6bd1fafd3
+fittings port_boiler_room_1_e_s/PortFittings placements 6 quads 0 signs 0 panes 0 92ed909f124f73db
+fittings port_boiler_room_1_f_p/PortFittings placements 6 quads 0 signs 0 panes 0 dba01060ff489957
+fittings port_boiler_room_1_f_s/PortFittings placements 6 quads 0 signs 0 panes 0 79d291a9225fed97
+fittings port_boiler_room_2_e_p/PortFittings placements 12 quads 0 signs 0 panes 0 8d590dc02625c1fd
+fittings port_boiler_room_2_e_s/PortFittings placements 12 quads 0 signs 0 panes 0 7f3081d1024a23fd
+fittings port_boiler_room_2_f_p/PortFittings placements 12 quads 0 signs 0 panes 0 41e64d2ec3669d85
+fittings port_boiler_room_2_f_s/PortFittings placements 12 quads 0 signs 0 panes 0 f3c7baa48717e649
+fittings port_boiler_room_3_e_p/PortFittings placements 10 quads 0 signs 0 panes 0 ba6df5888e7ca227
+fittings port_boiler_room_3_e_s/PortFittings placements 10 quads 0 signs 0 panes 0 f98aded8dfb8dc0b
+fittings port_boiler_room_3_f_p/PortFittings placements 10 quads 0 signs 0 panes 0 03520f77a4bf1b6b
+fittings port_boiler_room_3_f_s/PortFittings placements 10 quads 0 signs 0 panes 0 1c57529487f84b6b
+fittings port_boiler_room_4_e_p/PortFittings placements 10 quads 0 signs 0 panes 0 a9fd6ea6f737e292
+fittings port_boiler_room_4_e_s/PortFittings placements 10 quads 0 signs 0 panes 0 287bdecc5972f7ed
+fittings port_boiler_room_4_f_p/PortFittings placements 10 quads 0 signs 0 panes 0 0bd9459f18483ab8
+fittings port_boiler_room_4_f_s/PortFittings placements 10 quads 0 signs 0 panes 0 65c0e145742ead5f
+fittings port_boiler_room_5_e_p/PortFittings placements 12 quads 0 signs 0 panes 0 95d9471244829489
+fittings port_boiler_room_5_e_s/PortFittings placements 12 quads 0 signs 0 panes 0 911d4ba69feba6cf
+fittings port_boiler_room_5_f_p/PortFittings placements 12 quads 0 signs 0 panes 0 1edf10bc4fb28d8c
+fittings port_boiler_room_5_f_s/PortFittings placements 12 quads 0 signs 0 panes 0 8df9030960ce4818
+fittings port_boiler_room_6_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 8aa6c6019fa36b88
+fittings port_boiler_room_6_tween_s/PortFittings placements 10 quads 0 signs 0 panes 0 a72ebb7772bb4cdb
+fittings port_d_deck_forward_p/PortFittings placements 18 quads 0 signs 0 panes 0 8cde76f833b238fe
+fittings port_d_deck_forward_s/PortFittings placements 18 quads 0 signs 0 panes 0 8e32878a15654e85
+fittings port_d_deck_p1/PortFittings placements 18 quads 0 signs 0 panes 0 286670779d880965
+fittings port_d_deck_p2/PortFittings placements 18 quads 0 signs 0 panes 0 693bca0dcf7713f3
+fittings port_d_deck_p3/PortFittings placements 18 quads 0 signs 0 panes 0 87faf43f03178237
+fittings port_d_deck_p4/PortFittings placements 18 quads 0 signs 0 panes 0 086ceae558509238
+fittings port_d_deck_p5/PortFittings placements 18 quads 0 signs 0 panes 0 e9a6817fce250b2e
+fittings port_d_deck_s1/PortFittings placements 18 quads 0 signs 0 panes 0 0b3781fce11dfb17
+fittings port_d_deck_s2/PortFittings placements 18 quads 0 signs 0 panes 0 35c3fd0dffa368ff
+fittings port_d_deck_s3/PortFittings placements 18 quads 0 signs 0 panes 0 396ee5e42139c6d7
+fittings port_d_deck_s4/PortFittings placements 18 quads 0 signs 0 panes 0 0eaf473fc957c131
+fittings port_d_deck_s5/PortFittings placements 18 quads 0 signs 0 panes 0 4c25475100966b50
+fittings port_electric_room_d_p/PortFittings placements 12 quads 0 signs 0 panes 0 4610ee43dcaf4855
+fittings port_electric_room_d_s/PortFittings placements 12 quads 0 signs 0 panes 0 3e2153226cada52d
+fittings port_electric_room_f_p/PortFittings placements 12 quads 0 signs 0 panes 0 76a8224fe37cbd30
+fittings port_electric_room_f_s/PortFittings placements 12 quads 0 signs 0 panes 0 858503936a4e9487
+fittings port_engine_room_tween_p/PortFittings placements 14 quads 0 signs 0 panes 0 3da646f570216ec3
+fittings port_engine_room_tween_s/PortFittings placements 14 quads 0 signs 0 panes 0 cc4758d60ee622b3
+fittings port_forepeak_d_p/PortFittings placements 10 quads 0 signs 0 panes 0 65a835f999c41bde
+fittings port_forepeak_d_s/PortFittings placements 10 quads 0 signs 0 panes 0 c39e9b16b08ef8be
+fittings port_forepeak_p/PortFittings placements 10 quads 0 signs 0 panes 0 a4b3281c8c9b1bda
+fittings port_forepeak_s/PortFittings placements 10 quads 0 signs 0 panes 0 b260c02b0a15e88e
+fittings port_hold_1_aft_tween_p/PortFittings placements 2 quads 0 signs 0 panes 0 afb81d5654972de2
+fittings port_hold_1_aft_tween_s/PortFittings placements 2 quads 0 signs 0 panes 0 b4999951371b6ef2
+fittings port_hold_1_d_p/PortFittings placements 8 quads 0 signs 0 panes 0 fabc1522449a71dd
+fittings port_hold_1_d_s/PortFittings placements 8 quads 0 signs 0 panes 0 3172d601e6773481
+fittings port_hold_1_port_tween_p/PortFittings placements 2 quads 0 signs 0 panes 0 8e48bce8ecad3196
+fittings port_hold_1_starboard_tween_s/PortFittings placements 2 quads 0 signs 0 panes 0 69846bd75316a01e
+fittings port_hold_1_tween_p/PortFittings placements 6 quads 0 signs 0 panes 0 c5697f3b8c53befe
+fittings port_hold_1_tween_s/PortFittings placements 6 quads 0 signs 0 panes 0 7881451d6e8cf15e
+fittings port_hold_2_tween_p/PortFittings placements 8 quads 0 signs 0 panes 0 b29091863a893413
+fittings port_hold_2_tween_s/PortFittings placements 8 quads 0 signs 0 panes 0 e598d7acf95da31b
+fittings port_hold_3_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 bc9077c403e8c60e
+fittings port_hold_3_tween_s/PortFittings placements 10 quads 0 signs 0 panes 0 2d377821aea672ae
+fittings port_turbine_room_tween_p/PortFittings placements 10 quads 0 signs 0 panes 0 a6f316f1afcca72e
+fittings port_turbine_room_tween_s/PortFittings placements 10 quads 0 signs 0 panes 0 4729212f67d7ba2e
+fittings window_a_deck_a1/PortFittings placements 1 quads 0 signs 0 panes 0 9053b40ac16c3eba
+fittings window_a_deck_a2/PortFittings placements 2 quads 0 signs 0 panes 0 4b4c423537955f84
+fittings window_a_deck_a3/PortFittings placements 2 quads 0 signs 0 panes 0 b52fdce6ee444e6c
+fittings window_a_deck_a4/PortFittings placements 2 quads 0 signs 0 panes 0 a6f6404fa8bb9038
+fittings window_a_deck_a5/PortFittings placements 1 quads 0 signs 0 panes 0 c82f72813b2fa21a
+fittings window_a_deck_a6/PortFittings placements 2 quads 0 signs 0 panes 0 af33db33cdbb461c
+fittings window_a_deck_f1/PortFittings placements 2 quads 0 signs 0 panes 0 9fb94a50d3eefc3c
+fittings window_a_deck_f10/PortFittings placements 2 quads 0 signs 0 panes 0 9aa8daf5d10284a8
+fittings window_a_deck_f11/PortFittings placements 2 quads 0 signs 0 panes 0 c1759f85d150b07c
+fittings window_a_deck_f12/PortFittings placements 1 quads 0 signs 0 panes 0 939ceb9039b1d96a
+fittings window_a_deck_f2/PortFittings placements 2 quads 0 signs 0 panes 0 600983772d883ac8
+fittings window_a_deck_f3/PortFittings placements 2 quads 0 signs 0 panes 0 04236e0f40b73f88
+fittings window_a_deck_f4/PortFittings placements 1 quads 0 signs 0 panes 0 5472dca2539bd712
+fittings window_a_deck_f5/PortFittings placements 2 quads 0 signs 0 panes 0 af474586302667a8
+fittings window_a_deck_f6/PortFittings placements 2 quads 0 signs 0 panes 0 f66809358d8bc938
+fittings window_a_deck_f7/PortFittings placements 2 quads 0 signs 0 panes 0 62d897f55ae4e6bc
+fittings window_a_deck_f8/PortFittings placements 2 quads 0 signs 0 panes 0 de828256f82502dc
+fittings window_a_deck_f9/PortFittings placements 2 quads 0 signs 0 panes 0 a26350c8edefd85c
+fittings window_a_deck_p1/PortFittings placements 2 quads 0 signs 0 panes 0 dca2e64fa73e9f28
+fittings window_a_deck_p10/PortFittings placements 2 quads 0 signs 0 panes 0 42062992aa2d18d4
+fittings window_a_deck_p11/PortFittings placements 2 quads 0 signs 0 panes 0 f85899d22435e290
+fittings window_a_deck_p12/PortFittings placements 2 quads 0 signs 0 panes 0 778f3a716d4b2fd0
+fittings window_a_deck_p13/PortFittings placements 2 quads 0 signs 0 panes 0 495c5d978a709324
+fittings window_a_deck_p14/PortFittings placements 2 quads 0 signs 0 panes 0 66c3f3c9f7d06364
+fittings window_a_deck_p15/PortFittings placements 2 quads 0 signs 0 panes 0 4b72509d8eb56218
+fittings window_a_deck_p16/PortFittings placements 2 quads 0 signs 0 panes 0 5750f7789ffd6f04
+fittings window_a_deck_p17/PortFittings placements 2 quads 0 signs 0 panes 0 013c3c4401cc2ab4
+fittings window_a_deck_p18/PortFittings placements 2 quads 0 signs 0 panes 0 a8613b610194b4c8
+fittings window_a_deck_p19/PortFittings placements 2 quads 0 signs 0 panes 0 51054a88f1a51f5c
+fittings window_a_deck_p2/PortFittings placements 2 quads 0 signs 0 panes 0 bdf611df98a01058
+fittings window_a_deck_p20/PortFittings placements 2 quads 0 signs 0 panes 0 b3bdc3a377c03644
+fittings window_a_deck_p21/PortFittings placements 2 quads 0 signs 0 panes 0 b17b2d7548804e90
+fittings window_a_deck_p22/PortFittings placements 2 quads 0 signs 0 panes 0 cfc7bd4a39936768
+fittings window_a_deck_p23/PortFittings placements 1 quads 0 signs 0 panes 0 d66d9cad163a981d
+fittings window_a_deck_p24/PortFittings placements 2 quads 0 signs 0 panes 0 7df48ae67f6cab9c
+fittings window_a_deck_p25/PortFittings placements 2 quads 0 signs 0 panes 0 664d8d2bc7dbe2c4
+fittings window_a_deck_p26/PortFittings placements 2 quads 0 signs 0 panes 0 2b1c01d6997a1d70
+fittings window_a_deck_p27/PortFittings placements 1 quads 0 signs 0 panes 0 bee189055642b3dd
+fittings window_a_deck_p3/PortFittings placements 2 quads 0 signs 0 panes 0 11f0b06ab74d9a44
+fittings window_a_deck_p4/PortFittings placements 2 quads 0 signs 0 panes 0 608476376f248a5c
+fittings window_a_deck_p5/PortFittings placements 2 quads 0 signs 0 panes 0 9911c594b4788c20
+fittings window_a_deck_p6/PortFittings placements 2 quads 0 signs 0 panes 0 6027a4054fa73920
+fittings window_a_deck_p7/PortFittings placements 2 quads 0 signs 0 panes 0 61c54c95d51d50fc
+fittings window_a_deck_p8/PortFittings placements 2 quads 0 signs 0 panes 0 08a93ac03676e348
+fittings window_a_deck_p9/PortFittings placements 2 quads 0 signs 0 panes 0 a6e3f29819c74fc4
+fittings window_after_entrance_house_a1/PortFittings placements 2 quads 0 signs 0 panes 0 48a7cf056cff1798
+fittings window_after_entrance_house_a2/PortFittings placements 2 quads 0 signs 0 panes 0 28a86e951c2be4d4
+fittings window_after_entrance_house_a3/PortFittings placements 2 quads 0 signs 0 panes 0 ecedbe719913f298
+fittings window_after_entrance_house_a4/PortFittings placements 2 quads 0 signs 0 panes 0 7d6ffbad9d7f9844
+fittings window_after_entrance_house_p1/PortFittings placements 2 quads 0 signs 0 panes 0 22ee996ac824056c
+fittings window_after_entrance_house_p2/PortFittings placements 1 quads 0 signs 0 panes 0 1fcbe7d2736eb5e9
+fittings window_after_entrance_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 af2ee2836d94d58c
+fittings window_after_entrance_house_p4/PortFittings placements 2 quads 0 signs 0 panes 0 3c9e9a072e997a14
+fittings window_after_entrance_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 2de1df442bd99170
+fittings window_after_entrance_house_s2/PortFittings placements 1 quads 0 signs 0 panes 0 7be2a83521cc7601
+fittings window_after_entrance_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 df932ad074865b88
+fittings window_after_entrance_house_s4/PortFittings placements 2 quads 0 signs 0 panes 0 292afa78f96c8b78
+fittings window_b_deck_a1/PortFittings placements 2 quads 0 signs 0 panes 0 f96124479ccd3b20
+fittings window_b_deck_a2/PortFittings placements 2 quads 0 signs 0 panes 0 405f19aeb1643ba4
+fittings window_b_deck_a3/PortFittings placements 2 quads 0 signs 0 panes 0 fb894fd4a7b052bc
+fittings window_b_deck_a4/PortFittings placements 2 quads 0 signs 0 panes 0 b240f6caa9ba97c0
+fittings window_b_deck_a5/PortFittings placements 2 quads 0 signs 0 panes 0 4b47a6bb252ec6f4
+fittings window_b_deck_a6/PortFittings placements 2 quads 0 signs 0 panes 0 c35ce791dcb9c25c
+fittings window_b_deck_a7/PortFittings placements 2 quads 0 signs 0 panes 0 5d68f37187f83ee8
+fittings window_b_deck_f1/PortFittings placements 2 quads 0 signs 0 panes 0 9a455f87815d34ec
+fittings window_b_deck_f10/PortFittings placements 2 quads 0 signs 0 panes 0 5837c2f1980e1664
+fittings window_b_deck_f11/PortFittings placements 2 quads 0 signs 0 panes 0 0aa91af62cbc782c
+fittings window_b_deck_f12/PortFittings placements 2 quads 0 signs 0 panes 0 38dd65b305d4f8c4
+fittings window_b_deck_f2/PortFittings placements 2 quads 0 signs 0 panes 0 08f671d363dc14ac
+fittings window_b_deck_f3/PortFittings placements 2 quads 0 signs 0 panes 0 17b9bc14a9e8e934
+fittings window_b_deck_f4/PortFittings placements 1 quads 0 signs 0 panes 0 53d3d886dc98440a
+fittings window_b_deck_f5/PortFittings placements 2 quads 0 signs 0 panes 0 b0ee4a9ce30964c4
+fittings window_b_deck_f6/PortFittings placements 2 quads 0 signs 0 panes 0 4e6d8de9e4e10b04
+fittings window_b_deck_f7/PortFittings placements 2 quads 0 signs 0 panes 0 d95f4d813ed188d4
+fittings window_b_deck_f8/PortFittings placements 1 quads 0 signs 0 panes 0 e526a245fc771d62
+fittings window_b_deck_f9/PortFittings placements 2 quads 0 signs 0 panes 0 bfc6cbeac3913bbc
+fittings window_c_deck_a1/PortFittings placements 2 quads 0 signs 0 panes 0 d3da406a9fd17c70
+fittings window_c_deck_a2/PortFittings placements 2 quads 0 signs 0 panes 0 f1c06f76f27fe5e4
+fittings window_c_deck_a3/PortFittings placements 2 quads 0 signs 0 panes 0 5ceb915788b0e16c
+fittings window_c_deck_a4/PortFittings placements 2 quads 0 signs 0 panes 0 b5f77f3fe81f3b28
+fittings window_c_deck_aft_a1/PortFittings placements 2 quads 0 signs 0 panes 0 36bece3afb16e7c8
+fittings window_c_deck_aft_a2/PortFittings placements 2 quads 0 signs 0 panes 0 bba0da931087e238
+fittings window_c_deck_aft_p1/PortFittings placements 2 quads 0 signs 0 panes 0 c5a1ff2a5c048508
+fittings window_c_deck_aft_s1/PortFittings placements 2 quads 0 signs 0 panes 0 0af7478ae1420ff0
+fittings window_deck_chair_store_f1/PortFittings placements 2 quads 0 signs 0 panes 0 ab44b104bf035a78
+fittings window_deck_chair_store_p1/PortFittings placements 2 quads 0 signs 0 panes 0 42d08fc2bf14f5f8
+fittings window_deck_chair_store_p2/PortFittings placements 2 quads 0 signs 0 panes 0 76ce5fafe8b9be10
+fittings window_deck_chair_store_p3/PortFittings placements 2 quads 0 signs 0 panes 0 598fbf4110e9dbf4
+fittings window_forecastle_a1/PortFittings placements 1 quads 0 signs 0 panes 0 a2c47bb1df5cdd6a
+fittings window_forecastle_a2/PortFittings placements 2 quads 0 signs 0 panes 0 c33003ffec60c6f0
+fittings window_forecastle_a3/PortFittings placements 2 quads 0 signs 0 panes 0 b0500fd7c4420f04
+fittings window_forecastle_a5/PortFittings placements 2 quads 0 signs 0 panes 0 eaa10bbdffe14130
+fittings window_forecastle_a6/PortFittings placements 2 quads 0 signs 0 panes 0 8346515fd9090c10
+fittings window_forecastle_a7/PortFittings placements 2 quads 0 signs 0 panes 0 ffe6e1cba8f53834
+fittings window_gymnasium_house_a1/PortFittings placements 2 quads 0 signs 0 panes 0 98718f8bb42714e4
+fittings window_gymnasium_house_a2/PortFittings placements 2 quads 0 signs 0 panes 0 6b291145053bf8f8
+fittings window_gymnasium_house_a3/PortFittings placements 2 quads 0 signs 0 panes 0 f5b42fcd08ad1bf8
+fittings window_gymnasium_house_p1/PortFittings placements 2 quads 0 signs 0 panes 0 9db05d49096f5658
+fittings window_gymnasium_house_p10/PortFittings placements 2 quads 0 signs 0 panes 0 99e1cbd1d68b1e54
+fittings window_gymnasium_house_p2/PortFittings placements 2 quads 0 signs 0 panes 0 ae8e9ee12d0610a4
+fittings window_gymnasium_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 01aa9a6f73d5c0a4
+fittings window_gymnasium_house_p4/PortFittings placements 2 quads 0 signs 0 panes 0 f40ceb40d31532b8
+fittings window_gymnasium_house_p5/PortFittings placements 2 quads 0 signs 0 panes 0 4a77be1b98f4b300
+fittings window_gymnasium_house_p6/PortFittings placements 2 quads 0 signs 0 panes 0 7d55f745ebf636e4
+fittings window_gymnasium_house_p7/PortFittings placements 2 quads 0 signs 0 panes 0 e744bfcf4e550824
+fittings window_gymnasium_house_p8/PortFittings placements 2 quads 0 signs 0 panes 0 077c628c63c65840
+fittings window_gymnasium_house_p9/PortFittings placements 2 quads 0 signs 0 panes 0 10f8dd73477bdb08
+fittings window_gymnasium_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 effa6700e1e6b690
+fittings window_gymnasium_house_s10/PortFittings placements 2 quads 0 signs 0 panes 0 1e2f8d251766a4d0
+fittings window_gymnasium_house_s2/PortFittings placements 1 quads 0 signs 0 panes 0 06b766708fccadb9
+fittings window_gymnasium_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 f8aa30b339761608
+fittings window_gymnasium_house_s4/PortFittings placements 2 quads 0 signs 0 panes 0 0572ae0d51b9ffe0
+fittings window_gymnasium_house_s5/PortFittings placements 2 quads 0 signs 0 panes 0 8024d515932eebf4
+fittings window_gymnasium_house_s6/PortFittings placements 2 quads 0 signs 0 panes 0 49adca451d19dac4
+fittings window_gymnasium_house_s7/PortFittings placements 2 quads 0 signs 0 panes 0 abcf23611824f800
+fittings window_gymnasium_house_s8/PortFittings placements 2 quads 0 signs 0 panes 0 9693e6238ddffa64
+fittings window_gymnasium_house_s9/PortFittings placements 2 quads 0 signs 0 panes 0 ae38a51cc8d42aac
+fittings window_mess_house_a1/PortFittings placements 2 quads 0 signs 0 panes 0 8ae8de7e96cd59b8
+fittings window_mess_house_f1/PortFittings placements 2 quads 0 signs 0 panes 0 f94cbcb54b4614f8
+fittings window_mess_house_f2/PortFittings placements 2 quads 0 signs 0 panes 0 97c41ea1df424004
+fittings window_mess_house_f3/PortFittings placements 2 quads 0 signs 0 panes 0 07fbbeab4fadeb2c
+fittings window_mess_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 9afd5d7d216304ec
+fittings window_mess_house_s2/PortFittings placements 1 quads 0 signs 0 panes 0 6f373c8a602ab019
+fittings window_mess_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 c60af7f58b0f2950
+fittings window_officers_house_f1/PortFittings placements 2 quads 0 signs 0 panes 0 33ed957ed2a56f54
+fittings window_officers_house_f2/PortFittings placements 2 quads 0 signs 0 panes 0 b3b9b7e5ca46e658
+fittings window_officers_house_f3/PortFittings placements 2 quads 0 signs 0 panes 0 13ea36417e4917c8
+fittings window_officers_house_f4/PortFittings placements 2 quads 0 signs 0 panes 0 1beaf7f6190a6648
+fittings window_officers_house_p1/PortFittings placements 2 quads 0 signs 0 panes 0 451558e807059360
+fittings window_officers_house_p10/PortFittings placements 2 quads 0 signs 0 panes 0 d8c465f1523889cc
+fittings window_officers_house_p11/PortFittings placements 2 quads 0 signs 0 panes 0 0a38ae5d674eef64
+fittings window_officers_house_p12/PortFittings placements 2 quads 0 signs 0 panes 0 6b128a871888edb8
+fittings window_officers_house_p13/PortFittings placements 2 quads 0 signs 0 panes 0 c51904efcaf0c30c
+fittings window_officers_house_p2/PortFittings placements 2 quads 0 signs 0 panes 0 1a8dcd2e4fc937c8
+fittings window_officers_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 ee9c58077a8304b8
+fittings window_officers_house_p4/PortFittings placements 2 quads 0 signs 0 panes 0 78df5ae855ae3120
+fittings window_officers_house_p5/PortFittings placements 2 quads 0 signs 0 panes 0 6b9244c3c46b2d70
+fittings window_officers_house_p6/PortFittings placements 2 quads 0 signs 0 panes 0 f95cd82e9b527534
+fittings window_officers_house_p7/PortFittings placements 1 quads 0 signs 0 panes 0 aee606398a373ec9
+fittings window_officers_house_p8/PortFittings placements 2 quads 0 signs 0 panes 0 b8ceabbebb6c6078
+fittings window_officers_house_p9/PortFittings placements 2 quads 0 signs 0 panes 0 dc3070945ae4ce78
+fittings window_officers_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 ddf2ccc0d7920fc4
+fittings window_officers_house_s10/PortFittings placements 1 quads 0 signs 0 panes 0 a81278fb3b093e9d
+fittings window_officers_house_s11/PortFittings placements 2 quads 0 signs 0 panes 0 1e7f910a3c76e308
+fittings window_officers_house_s12/PortFittings placements 2 quads 0 signs 0 panes 0 d5f8c160a0b8e578
+fittings window_officers_house_s13/PortFittings placements 2 quads 0 signs 0 panes 0 b5f04cf3a5761318
+fittings window_officers_house_s14/PortFittings placements 2 quads 0 signs 0 panes 0 7daf24afa75a3ec4
+fittings window_officers_house_s15/PortFittings placements 2 quads 0 signs 0 panes 0 ebfad534dc8ce3dc
+fittings window_officers_house_s16/PortFittings placements 2 quads 0 signs 0 panes 0 fd08ade6dea56228
+fittings window_officers_house_s17/PortFittings placements 2 quads 0 signs 0 panes 0 17805cd37235a560
+fittings window_officers_house_s2/PortFittings placements 2 quads 0 signs 0 panes 0 5db983b5c0837010
+fittings window_officers_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 2d17ef8a6c85f484
+fittings window_officers_house_s4/PortFittings placements 2 quads 0 signs 0 panes 0 09ce063ee495e2ac
+fittings window_officers_house_s5/PortFittings placements 1 quads 0 signs 0 panes 0 5fae2e3ab09e451d
+fittings window_officers_house_s6/PortFittings placements 2 quads 0 signs 0 panes 0 8f722831fd298edc
+fittings window_officers_house_s7/PortFittings placements 2 quads 0 signs 0 panes 0 6d201721d1445210
+fittings window_officers_house_s8/PortFittings placements 2 quads 0 signs 0 panes 0 872d1cd90c25c044
+fittings window_officers_house_s9/PortFittings placements 2 quads 0 signs 0 panes 0 b26fc9d9b6c2d51c
+fittings window_poop_f1/PortFittings placements 1 quads 0 signs 0 panes 0 5d50764f07fb5a63
+fittings window_poop_f2/PortFittings placements 2 quads 0 signs 0 panes 0 d4713686446b88f0
+fittings window_poop_f3/PortFittings placements 2 quads 0 signs 0 panes 0 65b65818e0c48cb0
+fittings window_poop_f4/PortFittings placements 2 quads 0 signs 0 panes 0 98276a94d6bb5250
+fittings window_poop_f5/PortFittings placements 1 quads 0 signs 0 panes 0 7dd854c31effc99f
+fittings window_second_class_entrance_house_p1/PortFittings placements 1 quads 0 signs 0 panes 0 78efee5ed9310411
+fittings window_second_class_entrance_house_p2/PortFittings placements 2 quads 0 signs 0 panes 0 7f362da9b95d2660
+fittings window_second_class_entrance_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 dffd522409acd518
+fittings window_second_class_entrance_house_s1/PortFittings placements 1 quads 0 signs 0 panes 0 e9ae5b4b1aa47cf5
+fittings window_second_class_entrance_house_s2/PortFittings placements 2 quads 0 signs 0 panes 0 42110b325c19094c
+fittings window_second_class_entrance_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 5fe29d4211119d74
+fittings window_second_class_house_f1/PortFittings placements 2 quads 0 signs 0 panes 0 5926d5ecc035f554
+fittings window_second_class_house_f2/PortFittings placements 2 quads 0 signs 0 panes 0 510fb060895e260c
+fittings window_second_class_house_f3/PortFittings placements 2 quads 0 signs 0 panes 0 da3cd559a309a2dc
+fittings window_second_class_house_f4/PortFittings placements 2 quads 0 signs 0 panes 0 b1ed290e982d0064
+fittings window_smoking_room_house_a1/PortFittings placements 2 quads 0 signs 0 panes 0 578620dfa3db5678
+fittings window_smoking_room_house_a2/PortFittings placements 2 quads 0 signs 0 panes 0 5761e2f6950e6928
+fittings window_smoking_room_house_a3/PortFittings placements 2 quads 0 signs 0 panes 0 5a4927adf875d49c
+fittings window_smoking_room_house_a4/PortFittings placements 2 quads 0 signs 0 panes 0 edb1ed70e2047e1c
+fittings window_smoking_room_house_f1/PortFittings placements 2 quads 0 signs 0 panes 0 456f0c02f08256e8
+fittings window_smoking_room_house_p1/PortFittings placements 2 quads 0 signs 0 panes 0 d8ba2c20b5c5ae20
+fittings window_smoking_room_house_p2/PortFittings placements 2 quads 0 signs 0 panes 0 d80751ceed0707a8
+fittings window_smoking_room_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 a6b7d12328cca09c
+fittings window_smoking_room_house_p4/PortFittings placements 2 quads 0 signs 0 panes 0 64510c29e553b2b4
+fittings window_smoking_room_house_p5/PortFittings placements 2 quads 0 signs 0 panes 0 aeec0ad56f954398
+fittings window_smoking_room_house_p6/PortFittings placements 2 quads 0 signs 0 panes 0 138fd41fec439e54
+fittings window_smoking_room_house_p7/PortFittings placements 2 quads 0 signs 0 panes 0 f712ed245f133f44
+fittings window_smoking_room_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 7d452be55bc1ead4
+fittings window_smoking_room_house_s2/PortFittings placements 2 quads 0 signs 0 panes 0 f0e3f582df15917c
+fittings window_smoking_room_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 45129f3b48574a80
+fittings window_smoking_room_house_s4/PortFittings placements 2 quads 0 signs 0 panes 0 ff7ec4c730d9cec0
+fittings window_smoking_room_house_s5/PortFittings placements 2 quads 0 signs 0 panes 0 cc17cae23ede1d0c
+fittings window_smoking_room_house_s6/PortFittings placements 2 quads 0 signs 0 panes 0 ffb485428ca45c08
+fittings window_smoking_room_house_s7/PortFittings placements 2 quads 0 signs 0 panes 0 aa979f870c0caf18
+fittings window_staircase_house_a1/PortFittings placements 1 quads 0 signs 0 panes 0 4fb8d6dbe81dc34a
+fittings window_staircase_house_a2/PortFittings placements 2 quads 0 signs 0 panes 0 b93b304a111ba68c
+fittings window_staircase_house_a3/PortFittings placements 2 quads 0 signs 0 panes 0 0fc85e7c94ff7c20
+fittings window_staircase_house_a4/PortFittings placements 2 quads 0 signs 0 panes 0 a605e43a1ac5fae4
+fittings window_staircase_house_a5/PortFittings placements 2 quads 0 signs 0 panes 0 3e4c7b1cc18f5f08
+fittings window_staircase_house_a6/PortFittings placements 2 quads 0 signs 0 panes 0 91881759714e5ba4
+fittings window_staircase_house_a7/PortFittings placements 2 quads 0 signs 0 panes 0 4293a6eb16b654c8
+fittings window_staircase_house_a8/PortFittings placements 2 quads 0 signs 0 panes 0 951b62f67a6916fc
+fittings window_staircase_house_f1/PortFittings placements 2 quads 0 signs 0 panes 0 c28def1620fde8d4
+fittings window_staircase_house_f2/PortFittings placements 2 quads 0 signs 0 panes 0 6881d069a16da018
+fittings window_staircase_house_p1/PortFittings placements 2 quads 0 signs 0 panes 0 f6178a871a758dec
+fittings window_staircase_house_p2/PortFittings placements 2 quads 0 signs 0 panes 0 9b571a2a258cbb04
+fittings window_staircase_house_p3/PortFittings placements 2 quads 0 signs 0 panes 0 e363863e93a459a0
+fittings window_staircase_house_p4/PortFittings placements 2 quads 0 signs 0 panes 0 b89967477c6d8648
+fittings window_staircase_house_p5/PortFittings placements 2 quads 0 signs 0 panes 0 24b7f232f83e607c
+fittings window_staircase_house_p6/PortFittings placements 2 quads 0 signs 0 panes 0 aa492b391985853c
+fittings window_staircase_house_p7/PortFittings placements 2 quads 0 signs 0 panes 0 9d50d418055d9248
+fittings window_staircase_house_s1/PortFittings placements 2 quads 0 signs 0 panes 0 ff3723b2bebf2c3c
+fittings window_staircase_house_s2/PortFittings placements 2 quads 0 signs 0 panes 0 94bc7e7c294337f4
+fittings window_staircase_house_s3/PortFittings placements 2 quads 0 signs 0 panes 0 f6581f79dcb06268
+fittings window_staircase_house_s4/PortFittings placements 2 quads 0 signs 0 panes 0 0b6932ae778a3db8
+fittings window_staircase_house_s5/PortFittings placements 2 quads 0 signs 0 panes 0 5291e4a39a4e6654
+fittings window_staircase_house_s6/PortFittings placements 2 quads 0 signs 0 panes 0 dca213bb9a3a010c
+fittings window_staircase_house_s7/PortFittings placements 2 quads 0 signs 0 panes 0 e2779cf4c6ec4068
+fittings window_tank_room_port_a1/PortFittings placements 2 quads 0 signs 0 panes 0 89eadcf1c19b7290
+fittings window_tank_room_port_a2/PortFittings placements 2 quads 0 signs 0 panes 0 24fa492eec2035c8
+fittings window_tank_room_port_a3/PortFittings placements 2 quads 0 signs 0 panes 0 143f5f8ac465ee44
+fittings window_tank_room_port_f1/PortFittings placements 2 quads 0 signs 0 panes 0 68968baad689d0ac
+fittings window_tank_room_port_f2/PortFittings placements 2 quads 0 signs 0 panes 0 ee33464d62871d64
+fittings window_tank_room_port_f3/PortFittings placements 2 quads 0 signs 0 panes 0 43e75377529ab090
+fittings window_tank_room_port_p1/PortFittings placements 2 quads 0 signs 0 panes 0 6029932294a86318
+fittings window_tank_room_port_p2/PortFittings placements 1 quads 0 signs 0 panes 0 84c9564ce6cfd529
+fittings window_tank_room_port_p3/PortFittings placements 2 quads 0 signs 0 panes 0 f3d665bd18680624
+fittings window_tank_room_port_p4/PortFittings placements 2 quads 0 signs 0 panes 0 e889f8114ccf5194
+fittings window_tank_room_port_p5/PortFittings placements 2 quads 0 signs 0 panes 0 126c97497357c63c
+fittings window_tank_room_port_p6/PortFittings placements 2 quads 0 signs 0 panes 0 cddb66f80f5cc294
+fittings window_tank_room_starboard_a1/PortFittings placements 2 quads 0 signs 0 panes 0 d29288aa8effdc1c
+fittings window_tank_room_starboard_a2/PortFittings placements 2 quads 0 signs 0 panes 0 16f8ed91384820fc
+fittings window_tank_room_starboard_f1/PortFittings placements 2 quads 0 signs 0 panes 0 f929272f2d1950c4
+fittings window_tank_room_starboard_f2/PortFittings placements 2 quads 0 signs 0 panes 0 ea4dc4f97a65968c
+fittings window_tank_room_starboard_s1/PortFittings placements 1 quads 0 signs 0 panes 0 d7816bd7cb63e189
+fittings window_tank_room_starboard_s2/PortFittings placements 2 quads 0 signs 0 panes 0 8e41587852232b40
+fittings window_tank_room_starboard_s3/PortFittings placements 2 quads 0 signs 0 panes 0 55be50a29f72d720
+fittings window_tank_room_starboard_s4/PortFittings placements 2 quads 0 signs 0 panes 0 4ec3ecb5082f01c4
+fittings window_tank_room_starboard_s5/PortFittings placements 2 quads 0 signs 0 panes 0 c2f252d99ff7e7ec
+fittings window_wheelhouse_f1/PortFittings placements 2 quads 0 signs 0 panes 0 90295cfacae4202c
+fittings window_wheelhouse_f2/PortFittings placements 2 quads 0 signs 0 panes 0 7dd1e3ddc4b322ec
+fittings window_wheelhouse_f3/PortFittings placements 2 quads 0 signs 0 panes 0 ff8a4fbfe14f0074
+fittings window_wheelhouse_f4/PortFittings placements 2 quads 0 signs 0 panes 0 52843f27b6a32a30
+fittings window_wheelhouse_f5/PortFittings placements 2 quads 0 signs 0 panes 0 443be708afbe5520
+fittings window_wheelhouse_f6/PortFittings placements 2 quads 0 signs 0 panes 0 0b26ff4ed8d8de20
+fittings window_wheelhouse_p1/PortFittings placements 1 quads 0 signs 0 panes 0 464eaf5d339dbf19
+fittings window_wheelhouse_p2/PortFittings placements 2 quads 0 signs 0 panes 0 0a348523475a552c
+fittings window_wheelhouse_s1/PortFittings placements 1 quads 0 signs 0 panes 0 7e34a64c9ffb19d1
+fittings window_wheelhouse_s2/PortFittings placements 2 quads 0 signs 0 panes 0 51b296b6e16dba7c

@@ -1,6 +1,6 @@
 # 0043 — Her houses dressed on her open decks
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0065
 
 ## Context
 

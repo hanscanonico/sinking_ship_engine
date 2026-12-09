@@ -47,12 +47,12 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0035](0035-the-air-and-its-fog.md) | The air and its fog | 2026-12-06 | accepted | — |
 | [0036](0036-indirect-light-from-the-screen.md) | Indirect light from the screen | 2026-12-06 | revised by 0039, 0052 | replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4 |
 | [0037](0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md) | Temporal anti-aliasing, soft shadows and the post stack | 2026-12-06 | accepted | supersedes 0022's FXAA as the default; revises 0002's exposure meter |
-| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
+| [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06; revised by 0065 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
 | [0039](0039-people-lit-as-skin-hair-and-cloth.md) | People lit as skin, hair and cloth | 2026-12-06 | amended 2026-12-06 | its amendment revises 0036 item 7 (contact shadows' Bayer offset) |
 | [0040](0040-a-crowds-frame-batched-with-less.md) | A crowd's frame batched with less | 2026-12-06 | revised by 0047 | — |
 | [0041](0041-her-stern-rounded-and-her-rudder-a-blade.md) | Her stern rounded in plan, her rudder a blade | 2026-12-06 | accepted | — |
 | [0042](0042-the-night-she-sank-on.md) | The night she sank on | 2026-12-06 | amended 2026-12-07 | — |
-| [0043](0043-her-houses-dressed-on-her-open-decks.md) | Her houses dressed on her open decks | 2026-12-06 | accepted | — |
+| [0043](0043-her-houses-dressed-on-her-open-decks.md) | Her houses dressed on her open decks | 2026-12-06 | revised by 0065 | — |
 | [0044](0044-a-crowds-frame-made-ahead-of-the-match.md) | A crowd's frame made ahead of the match | 2026-12-07 | amended 2026-12-07 | its amendment cuts 0007's bots' pool to half the threads |
 | [0045](0045-the-day-in-her-rooms-through-their-openings.md) | The day in her rooms through their openings | 2026-12-07 | amended 2026-12-07 | drops the pane spots 0034 kept; revises 0004 items 1 and 4 (room radiosity) |
 | [0046](0046-her-working-spaces-stowed.md) | Her working spaces stowed | 2026-12-07 | accepted | — |
@@ -74,3 +74,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0061](0061-shaders-put-together-by-their-imports.md) | Her shaders put together by their imports | 2026-12-09 | accepted | — |
 | [0062](0062-a-crowds-replay-kept-its-log-in-runs.md) | A crowd's replay kept; its log in runs | 2026-12-09 | accepted | revises 0019 (a crowd's match saved; replay format 3) |
 | [0064](0064-the-asset-cache-apart-from-the-renderer.md) | The asset cache apart from the renderer: `shoal_mesh`, upload behind a feature, the layouts in the header | 2026-12-09 | accepted | revises 0003 (vertex types from `shoal_mesh`, threads from `shoal_jobs`) |
+| [0065](0065-each-ships-own-looks-in-a-data-file.md) | Each ship's own looks in a data file (`game/drawing/data/ships.json`), every ship of `data/ships` with an entry | 2026-12-09 | accepted | revises 0038 (its schemes read from the file, not matched by name in code) and 0043 (BENCHED, the file's `benches`) |

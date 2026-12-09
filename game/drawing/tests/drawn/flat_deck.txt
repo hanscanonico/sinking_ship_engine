@@ -1,0 +1,13 @@
+livery scheme hull - bottom - house - funnel - funnel_top - age 800
+livery lines sheer - boot - upper -
+livery names "" "" "" in 920,910,860
+livery bow -
+livery stern -
+livery port_of -
+livery laid 0 bands 0 port rows 8b3de9b4193cd7a0
+rooms 0
+rooms linings cbf29ce484222325
+lamps 0 cbf29ce484222325
+deck lights 0 cbf29ce484222325
+furniture  cbf29ce484222325
+fittings MooringFittings placements 20 quads 0 signs 0 panes 0 578285528ceb08b9
