@@ -1,0 +1,33 @@
+name: probe
+on:
+  pull_request:
+jobs:
+  probe:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant:
+          - name: baseline
+            toolchain: stable
+            config: ''
+          - name: game-opt2
+            toolchain: stable
+            config: "--config profile.release.package.last_one_dry.opt-level=2"
+          - name: game-cgu16
+            toolchain: stable
+            config: "--config profile.release.package.last_one_dry.codegen-units=16"
+          - name: no-lto
+            toolchain: stable
+            config: "--config profile.release.lto=false"
+          - name: rust-1.99
+            toolchain: '1.99.0'
+            config: ''
+    name: probe (${{ matrix.variant.name }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+      - uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: ${{ matrix.variant.toolchain }}
+      - run: cargo +${{ matrix.variant.toolchain }} test --release -p last_one_dry --no-run ${{ matrix.variant.config }}
