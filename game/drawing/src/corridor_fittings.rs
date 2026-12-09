@@ -1,16 +1,6 @@
-//! Her passages and first-class corridors dressed (the Godot game's RoomDressing._passage,
-//! Handrail and _signs), in the models of tools/models/corridors.py, from her data alone
-//! (Unity's `CorridorFittings`): a teak handrail on brass brackets along each long wall, a
-//! hand's height over the floor or over a stair beside it — straight between where a stair
-//! begins and ends — and stopping short of the wall's top; a lifebelt on the longest stretch
-//! with no stair beside it, and fire buckets over a head's height across from it. And over each
-//! doorway out of a passage, a corridor, a machinery space or a hold into another room, on the
-//! doorway's head, an enamel plate in a brass rim naming the room beyond as the HUD names it, in
-//! the language played (`Kit::titled`), its letters laid out from the SignFont (`Kit::letters`)
-//! and gathered with her fittings. Under a head's height everything stands flat on a wall;
-//! nothing is set where a door's leaf lies open. Drawn only (D6).
-//!
-//! Ported against Unity's: rooms are held by their index in her layout.
+//! Her passages and corridors dressed (tools/models/corridors.py): handrails, a lifebelt, fire
+//! buckets, and over each doorway out a plate naming the room beyond in the language played.
+//! Under a head's height everything stands flat on a wall, clear of open leaves. Drawn only.
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
@@ -70,10 +60,8 @@ pub(crate) const EM: f64 = 0.112;
 pub const LEAST_EM: f64 = 0.06;
 pub const INK: f64 = 0.0155;
 
-/// How far a doorway's frame reaches past its opening, at each side and over its head
-/// (DoorFittings: a wooden casing 0.075 wide, its corner blocks 0.082): a plate stands over the
-/// frame, and no wider than it, or the frame's casing and blocks stand in front of it and cut
-/// its letters ("tateroom", #233).
+/// How far a doorway's frame reaches past its opening, at each side and over its head: a plate
+/// wider than the frame has its letters cut by the frame's casing and blocks.
 pub const FRAME_SIDE: f64 = 0.075;
 pub const FRAME_HEAD: f64 = 0.09;
 
@@ -238,7 +226,7 @@ fn passage(
         {
             // Their shelf at a head's height, as a public room's (PublicFittings.BucketsFoot):
             // set down at it, the rack stood 0.8 m higher, up through the deck over a low
-            // passage (#282).
+            // passage.
             put(
                 placed,
                 BUCKETS,
@@ -373,12 +361,9 @@ pub fn height(walls: &RoomWalls, wall: &Wall, along: f64) -> Vec3 {
     Vec3::new(at.x, surface + RAIL_HEIGHT, at.z)
 }
 
-/// Every sign of a layout (RoomDressing._signs): one over each doorway out of a signed room into
-/// another, on the head over it, its words the room's beyond as words names them; none where a
-/// stair comes through under it, nor where no head stands over the doorway or no deckhead leaves
-/// it room. A name too long for its doorway is lettered smaller, down to LEAST_EM, then
-/// shortened to what comes before its first comma (the Godot game letters every one at one
-/// size, however far past its doorway it runs).
+/// Every sign of a layout: one over each doorway out of a signed room, naming the room beyond;
+/// none where a stair comes through under it or no head or deckhead leaves it room. A name too
+/// long for its doorway is lettered smaller down to LEAST_EM, then cut at its first comma.
 pub fn signs(walls: &mut RoomWalls, font: &SignFont, words: &dyn Fn(&str) -> String) -> Vec<Sign> {
     let mut signs = Vec::new();
     let layout = Arc::clone(walls.layout());

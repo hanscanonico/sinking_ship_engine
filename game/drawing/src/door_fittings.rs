@@ -1,25 +1,6 @@
-//! Her doors, from her layout alone (Unity's `DoorFittings`). A doorway is what her data has as
-//! one — a gap a body walks through between two walls of one line, from the floor to the wall
-//! over it (`doorways`); a gap with no wall over it is a passage, not a door —, and it is
-//! dressed as what it leads to: a watertight door's in a heavy riveted frame, its leaf
-//! StructureView's to slide; a steel weathertight door's where it opens on the weather or on
-//! her working spaces; a panelled wooden door's between rooms people live in. A frame is laid
-//! on both faces of the wall from short pieces to the doorway's own width and height; a leaf
-//! is its model scaled a little to them and stands open, back against the wall, where the
-//! layout leaves it wall to lie on and nothing in its way — over a window only where there is
-//! no wall clear of one, and that window's frame is then left off the face (PortFittings) —:
-//! her doors are doorways in the sim, open and never shut, but the watertight ones. Nothing
-//! here closes or widens a way: the frame stands on the wall round the gap, and the leaf where
-//! no body's centre can come. The sizes are the models' (tools/models/doors.py).
-//!
-//! A leaf lying open is hung on its pins (`hinge`, `Placement::hinge`): as she lists toward the
-//! room it lies in, or lurches, it swings off the wall it lies on — no further than SWING_OFF,
-//! clear of where a body's centre comes — and knocks back against it as she comes back. Only
-//! those: a watertight door's leaf, which the match shuts, slides as the pose says.
-//!
-//! **Client glue.** `slide` gives a watertight leaf's place as a matrix in her ship space; the
-//! client sets its node's transform from it. A leaf's placement carries its hinge; the client
-//! draws it turned about it (`hinge_swing`).
+//! Her doors, from her layout alone: a frame round each doorway and a leaf lying open against
+//! the wall, swinging on its pins as she lists (`hinge`); a watertight leaf slides (`slide`).
+//! Nothing here closes or widens a way: no leaf stands where a body's centre can come.
 
 use crate::axes;
 use crate::fittings::{stand, stand_scaled, Coats, Fittings};
@@ -206,11 +187,9 @@ pub fn doorways(layout: &ShipLayout) -> Vec<Doorway> {
     found
 }
 
-/// Her doorways and their leaves laid out before any is set down (`lay`): every doorway of her
-/// layout (`doorways`), the face and the jamb each leaf lies open against where its doorway has
-/// one, and where every leaf lies, in that order — what `dress_run` sets down, a run of doorways
-/// at a time on workers side by side (ShipFittings), and what PortFittings and her rooms'
-/// fittings keep clear of (Fittings::leaves), given them before they are dressed.
+/// Her doorways and their leaves laid out before any is set down (`lay`): what `dress_run` sets
+/// down a run at a time on workers side by side, and what PortFittings and her rooms' fittings
+/// keep clear of (Fittings::leaves).
 #[derive(Clone, Debug, Default)]
 pub struct Laid {
     pub doorways: Vec<Doorway>,
@@ -501,10 +480,9 @@ pub(crate) fn wooden(
     );
 }
 
-/// Where a doorway's leaf lies, open and back against the wall, laid out (`Laid`): on the first
-/// face and the first jamb that have the wall to carry it, a floor under it and nothing where it
-/// lies — no other wall, no stair, no window, no leaf laid before it. A steel door opens onto
-/// the weather where it has any; none of them, and the doorway has no leaf.
+/// Where a doorway's leaf lies open against the wall: on the first face and jamb with wall to
+/// carry it, a floor under it and nothing where it lies. A steel door opens onto the weather
+/// where it can; where none fits, the doorway has no leaf.
 fn lay_leaf(fittings: &Fittings, laid: &mut Laid, at: usize, standing: &Standing) {
     let doorway = laid.doorways[at].clone();
     let layout = fittings.layout();
@@ -621,9 +599,8 @@ fn set_leaf(fittings: &mut Fittings, doorway: &Doorway, door: f32, side: i32, at
     }
 }
 
-/// The hinge a leaf lying open swings on as she moves (`hinge_swing`): upright in her frame
-/// through its pin, from against the wall it lies on (where it was set down) off it till its
-/// far edge stands SWING_OFF off the wall. `along` is the way from its jamb into the doorway,
+/// The hinge a leaf lying open swings on (`hinge_swing`): upright through its pin, its far edge
+/// swinging at most SWING_OFF off the wall. `along` runs from its jamb into the doorway,
 /// `outward` off the wall's face into the room it lies in.
 pub fn hinge(pin: GVec3, along: GVec3, outward: GVec3, width: f64, wood: bool) -> Hinge {
     let swung = OPEN_DEG.to_radians();
@@ -698,7 +675,7 @@ fn clear(
 
 /// Her blockers filed under every square of her plan their plans reach into, edges and all:
 /// whether any stands where a leaf would lie (`clear`) is asked of those filed where it lies
-/// alone (#312).
+/// alone.
 struct Standing<'a> {
     filed: PlanGrid<(&'a ShipBlocker, Rect2)>,
 }
@@ -791,10 +768,8 @@ fn end(wall: &ShipBlocker, along_x: bool) -> f64 {
     }
 }
 
-/// Walls sorted by the line they would stand on, along either axis: where across it their near
-/// side is, in steps of NEAR. Two walls of one line (`same_line`) are within NEAR of each other
-/// there, so a step of it or the next — and only those — holds every wall of a wall's line, in
-/// the order the walls came.
+/// Walls sorted by the line they would stand on, in steps of NEAR across it: a step and the
+/// next hold every wall of a wall's line (`same_line`), in the order the walls came.
 struct Lines {
     by_step: [HashMap<i64, Vec<usize>>; 2],
 }

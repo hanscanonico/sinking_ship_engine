@@ -1,13 +1,6 @@
-//! What each low box on her open decks is, by the Godot game's rule (DeckFurniture.piece_of)
-//! (Unity's `DeckFurniture`): a box her data names a hatch, or one over a hatch opening of her
-//! structure in the deck it stands on, is the hatch's coaming under its tarpaulin; then, by its
-//! shape, a box no wider either way than POST_SIDE is a post — a towing hook's —, one no taller
-//! than LOCKER_TOP and no deeper than LOCKER_DEPTH a bench, or past BENCH_LONGEST a seat locker,
-//! and any other a skylight. A box is on an open deck when its middle is in none of her cells
-//! (ShipDrawing.Indoors, C1's: given here), no deck rests on it (a casing, which her body
-//! draws), it is no wall (a side WALL_MAX thin or thinner), no taller than
-//! ShipDrawing.GearHeight, no room's furniture (RoomFurniture), no boat (BoatFittings), and no
-//! piece of her gear (GearFittings).
+//! What each low box on her open decks is: a hatch's coaming where her data names one or it
+//! stands over a hatch opening; else by its shape a post (POST_SIDE), a bench (LOCKER_TOP,
+//! LOCKER_DEPTH), a seat locker (past BENCH_LONGEST) or a skylight.
 
 use crate::axes;
 use glam::Vec3 as GVec3;
@@ -131,10 +124,8 @@ pub fn piece_of(layout: &ShipLayout, blocker: &ShipBlocker) -> Piece {
     Piece::Skylight
 }
 
-/// Whether a deck rests on a box's top, over more of it than a sliver: its top level with the
-/// box's (the Godot game's ShipSpace.deck_on), or its underside — her deck's thickness under
-/// its height —, as the Titanic's raised roofs over her lounge and her smoking room stand on
-/// their casings.
+/// Whether a deck rests on a box's top, over more than a sliver: its top level with the box's,
+/// or its underside, as the Titanic's raised roofs stand on their casings.
 pub fn deck_on(layout: &ShipLayout, blocker: &ShipBlocker) -> bool {
     layout.platforms.iter().any(|platform| {
         let rests = (platform.height - blocker.top).abs() < 1e-4

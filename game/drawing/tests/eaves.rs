@@ -1,8 +1,6 @@
-//! What looks out of her is drawn in the open air (ShipDrawing::indoors, Eaves; Unity's
-//! `EavesTests`): a cell's box reaches out to its roof's edge, past its walls, and a wall's
-//! outside face once asked about a point in that strip and went indoors, where the sky does
-//! not light it — black with the sun behind it (#153). Her body's faces and her models' parts
-//! are sorted by the same question.
+//! What looks out of her is drawn in the open air (ShipDrawing::indoors, Eaves): a cell's box
+//! reaches past its walls to its roof's edge, and a wall's outside face looking into that strip
+//! must not go indoors, black with the sun behind it. Her body and models sort the same way.
 
 mod common;
 
@@ -48,10 +46,9 @@ fn the_aft_wall_of_her_second_class_house_looks_at_the_open_air() {
     assert!(indoors(axes::point_of(-70.0, 9.5, 0.0)), "in the house");
 }
 
-/// Her A deck's house stands most of a metre in from the side of its cell, and past that side
-/// lies her promenade, roofed by her boat deck and open at its side to the sea: the house's
-/// outside walls look out at it and are drawn in the open air, not black on the indoor layer
-/// (#187); inside the house is still indoors.
+/// Her A deck's house stands most of a metre in from its cell's side, past which lies her
+/// promenade under her boat deck, open to the sea: the house's outside walls look at it and are
+/// drawn in the open air; inside the house is still indoors.
 #[test]
 fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -69,10 +66,8 @@ fn her_promenade_under_her_boat_deck_looks_at_the_open_air() {
 }
 
 /// Forward of her lounge her A deck's house steps in to her corridor's wall, five metres inside
-/// her A deck's cell, and before it, as far forward as its screen, lies her promenade, which no
-/// room holds: its face is drawn in the open air, as the Godot game draws it (her rooms, not
-/// her cells, say what is indoors over her weather deck; #204); her corridor behind it is
-/// indoors.
+/// her A deck's cell; the promenade before it, which no room holds, is drawn in the open air as
+/// the Godot game draws it; her corridor behind it is indoors.
 #[test]
 fn what_no_room_holds_on_her_promenade_is_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -100,11 +95,9 @@ fn what_no_room_holds_on_her_promenade_is_the_open_air() {
     }
 }
 
-/// Forward of that her A deck's promenade is screened, a wall along her side windowed to the
-/// sea, and no room holds it either: the Godot game draws it in the open air as it draws the
-/// rest of her promenade, and so is it drawn here, not black on the indoor layer (#228) — her
-/// corridor's wall and the house's beyond the grand staircase look out at it, and her corridor
-/// and the house are still indoors.
+/// Forward of that her promenade is screened by a windowed wall along her side, and no room
+/// holds it: drawn in the open air, not black on the indoor layer. Her corridor's wall and the
+/// house's beyond the grand staircase look at it; her corridor and the house stay indoors.
 #[test]
 fn her_screened_promenade_is_the_open_air() {
     let indoors = ship_drawing::indoors(&common::ship("titanic")).unwrap();
@@ -309,10 +302,9 @@ fn try_wall(wall: &ShipBlocker, outside: &Outside, indoors: &dyn Fn(glam::Vec3) 
     tried
 }
 
-/// Where the open air is, worked out on its own: a point in none of her cells and over her
-/// sheer (eaves::open_air) for a hand's breadth on, with no deck and no blocker of hers over
-/// it; and what a wall sees before it, a step at a time, as far as it stands clear of her
-/// blockers.
+/// Where the open air is, worked out on its own: a point in no cell and over her sheer for a
+/// hand's breadth on, with no deck or blocker over it; and what a wall sees before it, a step at
+/// a time, as far as it stands clear of her blockers.
 struct Outside {
     layout: Arc<ShipLayout>,
     cells: CellMap,
@@ -375,7 +367,7 @@ impl Outside {
         Outside {
             layout: Arc::clone(layout),
             // Her sections as they stand, as her drawing reads them: walking every one of them
-            // for each point was most of a Titanic's asking (#312).
+            // for each point was most of a Titanic's asking.
             cells: CellMap::new_standing(Arc::clone(layout.structure.as_ref().unwrap()), true),
             shell: HullShape::of(layout),
             rooms: RoomSpace::new(Arc::clone(layout)),
@@ -445,7 +437,7 @@ impl Outside {
             }
 
             // Over her sheer what no room of hers holds is the open air, as the Godot game
-            // sorts it by her rooms: a promenade inside a cell's box (#204).
+            // sorts it by her rooms: a promenade inside a cell's box.
             if self.over_sheer(at) && !self.rooms.holds(at) {
                 return false;
             }

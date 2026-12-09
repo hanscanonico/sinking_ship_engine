@@ -5,9 +5,9 @@
 //! [`Flow`] is pure and CPU-only: it keeps the shell's models (the main menu, the settings
 //! and their screen, the results screen, the session's tally) and takes the frame's
 //! [`Press`]es, the match being made ([`Flow::made`]) and how the match shown stands towards
-//! its end ([`Flow::update`]); it answers with [`Effect`]s for `main.rs` to perform (start
-//! or stop a match on its thread, pause it, hold the seat, take or free the pointer, apply
-//! the settings, show the ship the menu offers, quit). It writes the settings file and the
+//! its end ([`Flow::update`]); it answers with [`Effect`]s for the window (`play.rs`) to
+//! perform (start or stop a match on its thread, pause it, hold the seat, take or free the
+//! pointer, apply the settings, show the ship the menu offers, quit). It writes the settings file and the
 //! key bindings itself, in the settings folder it was given ([`settings_folder`]), and keeps
 //! the keys the local seat plays with ([`Flow::bindings`]).
 //!

@@ -22,7 +22,7 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 - Her ships in `data/ships`, from the tug and the trawler to the Titanic.
 
 **The engine (`shoal/`)**
-- `shoal_jobs`: a work-stealing pool whose results never depend on the thread count. `shoal_ecs`: an archetype ECS with deterministic parallel queries.
+- `shoal_jobs`: a work-stealing pool whose results never depend on the thread count.
 - `shoal_render`: PBR, physical light units and automatic exposure ([ADR 0002](docs/adr/0002-physical-light-and-exposure.md)), cascaded shadows, GTAO, screen-space reflections, bounced light and contact shadows ([ADR 0036](docs/adr/0036-indirect-light-from-the-screen.md)), bloom, fog, AgX, and temporal anti-aliasing with soft shadows ([ADR 0037](docs/adr/0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md); FXAA and specular anti-aliasing from [ADR 0022](docs/adr/0022-anti-aliasing.md) remain, FXAA as a setting). It also draws the open sea, interiors lit by clustered lamps with cached shadows ([ADR 0004](docs/adr/0004-interiors-layers-and-room-probe.md)), skinned figures, lit sprites ([ADR 0011](docs/adr/0011-sprites.md)), meshes rewritten and freed at run time, and a wet band on what the sea touches ([ADR 0016](docs/adr/0016-dynamic-and-freed-meshes.md)). The sea is held out of her hull, not out of her deckhouses gone under ([ADR 0017](docs/adr/0017-sea-held-off-in-her-hull.md)). See-through glass and water are drawn back to front after the sea, water bending, tinting and blurring the scene behind it ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
 - `shoal_asset`: glTF, baked offline into a cache of GPU-ready meshes and BC7/BC5 textures, loaded with one read per file ([ADR 0003](docs/adr/0003-baked-asset-cache.md)).
 - `shoal_audio`: a lock-free mixer with buses and 3D voices. `shoal_ui`: text, panels and menu widgets. `shoal_app`: the window, input and frame loop.
@@ -147,7 +147,7 @@ GPU: NVIDIA GeForce RTX 5070 Laptop GPU (Dx12), at 1600×900, on the same machin
 
 ## Layout
 
-- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_ecs`, `shoal_asset` (glTF and the baked cache), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
+- `shoal/`: the engine. `shoal_jobs` (work-stealing pool), `shoal_mesh` (vertex layouts, meshes and material factors as plain data), `shoal_asset` (glTF and the baked cache; its upload behind the feature `gpu`), `shoal_render`, `shoal_audio`, `shoal_ui`, `shoal_app` (window and loop), `shoal_paths` (where a shipped game's files are).
 - `game/`: the game. `sim` (the deterministic match), `bots` (the bots, side by side), `drawing` (her drawing, the people, effects, as data), `sound`, `shell` (menus, HUD, settings, words), `client` (the executable).
 - `data/`: ships, rules, bots and words, as JSON. `assets/`: the art and sounds (Git LFS).
 - `docs/adr/`: architecture decisions, indexed in [docs/adr/README.md](docs/adr/README.md). `scripts/`: setup, benchmarks and packaging. `tools/`: the looks, the art pipeline, the git hook. `looks/baseline`: the accepted shots.

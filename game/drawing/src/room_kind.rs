@@ -1,9 +1,8 @@
 //! What a room of hers is (Unity's `RoomKind`).
 
-/// What a room of hers is (RoomKinds): the Godot game's RoomDressing.Kind, in its order. A
-/// liner's own kinds — a dining saloon, a public room, a grand staircase's landing, a
-/// first-class corridor, a room of the ship's service, a block of berths, a boiler room, a
-/// bath, a squash court — come by name; the rest by name or by shape.
+/// What a room of hers is, in the Godot game's RoomDressing.Kind order. A liner's own kinds
+/// (saloon, public room, landing, service, berths, boiler room, bath, court) come by name only;
+/// the rest by name or by shape.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub enum RoomKind {
     /// A narrow room that opens onto two rooms or more, or one named a passage, a corridor, a stair.

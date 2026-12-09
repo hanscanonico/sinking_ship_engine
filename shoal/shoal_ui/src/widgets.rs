@@ -85,6 +85,8 @@ pub(crate) struct WidgetMemory {
     prev_down: bool,
     pub(crate) active: Option<Id>,
     pub(crate) focused: Option<Id>,
+    /// The focusable widget under the pointer this frame.
+    pub(crate) hovered: Option<Id>,
     /// Focus visuals are shown after keyboard navigation, hidden after a click.
     pub(crate) show_focus: bool,
     order: Vec<Id>,
@@ -110,6 +112,7 @@ impl WidgetMemory {
         self.prev_order = std::mem::take(&mut self.order);
         self.prev_texts = std::mem::take(&mut self.texts);
         self.prev_hits = std::mem::take(&mut self.hits);
+        self.hovered = None;
         self.nav_captured_by = None;
         let capture = self.capture.take();
         let nav = input.nav;
@@ -308,6 +311,9 @@ impl<'a> Ui<'a> {
             .mouse
             .is_some_and(|p| rect.contains(p) && clip.contains(p));
         let hovered = over && (m.active.is_none() || m.active == Some(id));
+        if hovered && focusable {
+            m.hovered = Some(id);
+        }
         if hovered && self.pressed {
             m.active = Some(id);
             if focusable {

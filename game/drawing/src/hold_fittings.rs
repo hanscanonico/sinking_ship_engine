@@ -1,13 +1,6 @@
-//! Her holds and the spaces in her old voids dressed on their hull sides (the Godot game's
-//! CargoHold and LowerSpaces._frames), in the models of tools/models/holds.py (Unity's
-//! `HoldFittings`): in a hold, frames FRAME_SPACING apart up each side her shell is beyond,
-//! floor to deckhead, and stringers STRINGER_SPACING apart up them; along a side that runs along
-//! her, racks of stowed cargo under a net over a head's height where the deckhead leaves room
-//! for them; in a tank, her shaft tunnel, her steering gear and her chain locker, frames
-//! LOWER_SPACING apart. None where a body climbing a stair beside a side would reach it, and a
-//! frame starts where her shell is clear of its foot. Flat on the wall or over a head's height:
-//! nothing here stands where a body does (D6). Her sides are sorted by the sorting given
-//! (ShipDrawing.Indoors, C1's); with none, nothing is dressed.
+//! Her holds and lower spaces dressed on their hull sides (tools/models/holds.py): frames,
+//! stringers and stowed cargo, flat on the wall or over a head's height, clear of her stairs.
+//! With no sorting indoors given, nothing is dressed.
 
 use crate::fittings::{stand_scaled, way, Fittings, Kit};
 use crate::machinery;

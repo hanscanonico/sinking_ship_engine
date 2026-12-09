@@ -1,12 +1,6 @@
-//! Which of her boxes are a room's furniture, and what each is, from her ShipLayout alone: the
-//! Godot game's rule (ShipSpace.furniture, FurnitureDressing.piece_of) (Unity's
-//! `RoomFurniture`). A room's furniture is every box thicker than a wall (WALL_MAX), no named
-//! piece of her gear, standing on its floor with its middle inside it, no taller than
-//! FURNITURE_HEIGHT — but in a room whose boxes are its own (an engine room, a hold, the shaft
-//! tunnel, a chain locker: RoomDressing.kind_of), a hatch's cover (DeckFurniture.is_hatch_cover)
-//! and a bath's pool (LinerBath.is_pool). What it is drawn as is read off its height and its
-//! footprint, and a table off the room it stands in too. Drawn only: the match reads none of
-//! it (D6).
+//! Which of her boxes are a room's furniture, and what each is, from her layout alone: a box
+//! thicker than a wall, no gear, hatch cover or pool, on the floor of a room not made of its own
+//! boxes (an engine room, a hold), no taller than FURNITURE_HEIGHT; drawn as its shape says.
 
 use crate::furniture_kind::FurnitureKind;
 use crate::room_kinds;
@@ -371,10 +365,9 @@ fn is_table(kind: FurnitureKind) -> bool {
     )
 }
 
-/// The way a piece faces (FurnitureDressing.facing_of, front_of): a settee with its back to its
-/// room's side within BACK_REACH, across its length; else a seat toward the nearest table within
-/// SEAT_REACH; else away from its room's nearest side. A writing desk faces out of the long side
-/// that has more of the room before it; anything else across its length.
+/// The way a piece faces: a settee its back to a side within BACK_REACH, a seat toward a table
+/// within SEAT_REACH, else away from the nearest side; a writing desk out of its roomier long
+/// side, anything else across its length.
 fn facing_of(piece: &Piece, pieces: &[Piece]) -> Vec2 {
     let area = piece.blocker.area;
     let sides = piece.room.area;

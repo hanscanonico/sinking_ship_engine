@@ -35,18 +35,9 @@ struct Room {
     slabs: Vec<usize>,
 }
 
-/// Her rooms as the Godot game's ShipSpace.outdoors has them: a point is in a room where
-/// it stands in the room's area, over its floor and under its deckhead (RoomWalls.Ceiling),
-/// each grown by Inside. What no room holds the Godot game draws in the open air; Eaves
-/// asks it where a wall looks across a cell's box to the open sea (#204). Read off her
-/// data alone.
-///
-/// Asked at every step of every look a point of her drawing takes across a room, millions
-/// of times for a Titanic, it works out a deckhead only where it must (#298): a room's
-/// deckhead stands between two heights over all its area (Bounds), so a point over the
-/// higher is in it nowhere and a point under the lower is in it wherever its area holds
-/// it; and between them the deckhead is RoomWalls.Ceiling's from the few decks and slabs
-/// that can be it (RoomWalls.CeilingAmong), gathered once.
+/// Her rooms: a point is in one where it stands in its area, over its floor and under its
+/// deckhead, each grown by Inside. Asked millions of times for a Titanic, it works a deckhead out
+/// only between its two Bounds heights, from the few decks and slabs that can be it.
 pub struct RoomSpace {
     layout: Arc<ShipLayout>,
     rooms: Vec<Room>,
@@ -111,14 +102,9 @@ impl RoomSpace {
     }
 }
 
-/// The lowest and the highest a room's deckhead stands (RoomWalls.Ceiling) over any point
-/// of an area of it, or past them, from what can roof it there (RoomWalls.Roofing). The
-/// area is cut into boxes by the decks' edges, so each deck roofs all of a box's inside
-/// or none of it: where some deck roofs a box's inside, the deckhead over all of it, edges
-/// and all, is at the most the lowest of those; where none does, the open room's height
-/// over its inside and at the most the highest deck its edges touch. Under a deck, the
-/// slabs only bring a deckhead lower; and every deckhead is the open room's height (where
-/// some box no deck roofs), a deck's or a slab's.
+/// The lowest and the highest a room's deckhead stands over any point of an area of it, from
+/// what can roof it there. The area is cut into boxes by the decks' edges, so each deck roofs
+/// all of a box's inside or none of it.
 pub fn bounds(
     layout: &ShipLayout,
     room: &ShipRoom,

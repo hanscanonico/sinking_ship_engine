@@ -14,6 +14,23 @@ serde_json.workspace = true
 image.workspace = true
 # Pure-Rust CPU port of Intel's ISPC texture compressor: BC7 and BC5 encoding, no C toolchain.
 block_compression = { version = "0.11", default-features = false, features = ["bc15", "bc7"] }
-shoal_render = { path = "../shoal_render" }
+# The vertex layouts, meshes and material factors, as plain data: no GPU.
+shoal_mesh = { path = "../shoal_mesh" }
+# The parallel loads and bakes.
+shoal_jobs = { path = "../shoal_jobs" }
+# Upload to the renderer, with feature `gpu` only.
+shoal_render = { path = "../shoal_render", optional = true }
 # The cache beside a shipped executable, else in this checkout's target/.
 shoal_paths = { path = "../shoal_paths" }
+
+[features]
+# The GPU half (src/gpu.rs): GpuModel, GpuFigure and the uploads, through shoal_render.
+gpu = ["dep:shoal_render"]
+
+[[example]]
+name = "gallery"
+required-features = ["gpu"]
+
+[[example]]
+name = "figures"
+required-features = ["gpu"]

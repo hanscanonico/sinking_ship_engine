@@ -1,6 +1,6 @@
 # 0020 — The soak: bots-only matches played to their end and checked
 
-Status: accepted (2026-12-06); revised by 0059
+Status: accepted (2026-12-06); revised by 0059 and 0060
 
 ## Context
 
@@ -85,4 +85,4 @@ All 8 ships of the fleet (the test-only `flat_deck` is not one), seeds 1–10, 8
   the full sweep (`--seats 8,64`) takes over an hour. Use `--memory-gb` to fit the machine.
 - The remaining spike when she parts is the first bot's build of her pieces' graphs (0.2–0.6 s).
   A `ShapeWarmer` run ahead of the match (C#'s MatchLoop did) would take it off the tick; the
-  game does not run one yet.
+  game runs one since ADR 0060 (the soak does not).

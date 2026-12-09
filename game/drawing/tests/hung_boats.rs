@@ -1,7 +1,5 @@
-//! Lifeboats hung from their davits (HungBoats, BoatSwing), held to her data (Unity's
-//! HungBoatsTests, but ABoatsCoverIsSeenFromAbove, which reads the kit's model): the steamer's
-//! boats each side of her boat deck, none over a deck, the Titanic's stowed on her open deck,
-//! and a hung boat's swing.
+//! Lifeboats hung from their davits, held to her data: the steamer's each side of her boat
+//! deck, none over a deck, the Titanic's stowed on her open deck, and a hung boat's swing.
 
 mod common;
 

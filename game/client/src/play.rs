@@ -1,0 +1,793 @@
+//! The game in its window (`shoal_app::Game`): the flow's screens over her drawing (`Her`)
+//! and the match seen (`MatchView`), heard, lit by the time of day, a frame at a time.
+
+use crate::bindings::KeyBindings;
+use crate::dev::{Dev, Driven};
+use crate::dressing::{outside_camera, Dressed, Her};
+use crate::match_loop::{MatchLoop, Ticking};
+use crate::match_view::{self, MatchView};
+use crate::{applied, audio, crash, flow, menu_view, night, overlay, paints, sinking, spray};
+use glam::Vec3;
+use shoal_app::{Ctx, Game, Input, KeyCode};
+use shoal_jobs::JobPool;
+use shoal_render::{Camera, DrawItem, Lighting, OceanSettings, Renderer};
+use sim::match_config::MatchConfig;
+use std::sync::Arc;
+
+/// The eye fill's light's id: apart from her lamps' (`2 * lamp`), her deck lamps' (from
+/// `1 << 36`) and a pocket's (`1 << 42`).
+const EYE_FILL_LIGHT_ID: u64 = 1 << 44;
+
+/// How the run was asked to start, and what it keeps to whatever the settings say.
+pub struct Start {
+    /// Straight into a match of the config given, past the menu (`--play`).
+    pub play_now: bool,
+    /// Straight into a replay, past the menu: the file's bytes (`--replay FILE`).
+    pub replay_file: Option<Vec<u8>>,
+    /// A run timed, grabbed or driven (`--frames`, `--grab`, a playtest): kept in a window, its
+    /// frames neither waiting on the screen nor capped, whatever the settings say.
+    pub scripted: bool,
+    /// Where the settings and the key bindings are kept: the player's own folder, but
+    /// `--settings DIR`, and a playtest's own (`playtest-out/settings`) so a script never
+    /// changes the player's.
+    pub settings_folder: std::path::PathBuf,
+}
+
+/// The frames shown, counted.
+#[derive(Default)]
+pub struct Counted {
+    pub hud_timer: f64,
+    /// Frames shown in the current second.
+    pub frames: u32,
+    /// Frames shown in the last second.
+    pub fps: f32,
+    /// Frames shown since the start.
+    pub shown: u64,
+}
+
+pub struct Play {
+    pub config: Arc<MatchConfig>,
+    pub pool: Arc<JobPool>,
+    pub camera: Camera,
+    pub light: Lighting,
+    /// Her drawing, her sinking's and the seats'.
+    pub her: Her,
+    /// The match made, ticking and shown.
+    pub view: MatchView,
+    /// Last frame's items, cleared: kept for their memory, so a frame's list of some 40,000
+    /// items is not allocated afresh (ADR 0040).
+    pub drawn: Vec<DrawItem>,
+    /// Whether her lit panes, her deck lights and the night's glow and exposure are shown: every
+    /// frame of the window; a shot's only with `--time` argued, so the looks' others stand.
+    pub lit_shown: bool,
+    /// The share of their light her mains give this frame (`drawing::dusk::mains`).
+    pub mains: f32,
+    /// The time of day argued (`--time=`), over the settings'.
+    pub time_argued: Option<drawing::dusk::TimeOfDay>,
+    pub overlay: Option<overlay::Overlay>,
+    /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
+    pub audio: Option<audio::Audio>,
+    /// The sun's height this frame, degrees.
+    pub sun: f32,
+    /// The sun of the settings' time of day (or `--sun`), nudged with `[` and `]`.
+    pub sky: applied::Sun,
+    pub counted: Counted,
+    /// The game's flow: menu, match, pause, results (`flow.rs`).
+    pub flow: Option<flow::Flow>,
+    pub start: Start,
+    /// The faint light the eye lends a room whose lamps have failed.
+    pub eye_fill: drawing::eye_fill::EyeFill,
+    /// The developer's tools: a playtest, a frame grabbed (ADR 0058).
+    pub dev: Dev,
+    /// The pointer was last asked to be taken: lost without being asked, the window lost it.
+    pub grab_asked: bool,
+}
+
+impl Play {
+    /// Her body's matrix this frame.
+    pub fn ship_matrix(&self) -> glam::Mat4 {
+        self.view.ship_matrix(&self.config.ship)
+    }
+
+    /// The settings' look (the mouse's turn, invert-Y).
+    fn look(&self) -> applied::Look {
+        self.flow
+            .as_ref()
+            .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
+    }
+
+    /// The eye, behind the eyes of the seat looked through unless it flies free.
+    pub fn follow(&mut self) {
+        if let Some(camera) = self.view.follow() {
+            self.camera = camera;
+        }
+    }
+
+    /// The eye kicked by a hit or her sinking (D14) as the settings' view kick has it, `dt`
+    /// seconds on. Its pitch and yaw only: Shoal's camera has no roll.
+    fn kick(&mut self, dt: f32) {
+        let strength = self.flow.as_ref().map_or(1.0, |f| f.settings().view_kick);
+        let offset = self.view.kick(strength, dt);
+        if offset == Vec3::ZERO {
+            return;
+        }
+        let forward = self.camera.forward();
+        let right = forward.cross(Vec3::Y).normalize_or(Vec3::X);
+        let eye = drawing::eye::Eye {
+            position: self.camera.position,
+            forward,
+            up: right.cross(forward),
+            fov_y: self.camera.fov_y,
+        };
+        (self.camera.yaw, self.camera.pitch) = eye.kicked(offset).yaw_pitch();
+    }
+
+    /// What is drawn this frame, from the camera as it stands; her fittings placed on `pool`'s
+    /// threads (the renderer's, idle while the frame is made: ADR 0044).
+    pub fn scene(&mut self, pool: Option<&JobPool>) -> Vec<DrawItem> {
+        let mut items = std::mem::take(&mut self.drawn);
+        items.clear();
+        let eye = self.camera.position;
+        let her = &mut self.her;
+        let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
+        let whole = !her.sinking.as_ref().is_some_and(|s| s.draws_body());
+        her.worn.drawn(&at, whole, eye, &mut items, pool);
+        if self.lit_shown {
+            her.worn
+                .lit_and_lamps(&at, &self.config.ship, self.mains, &mut items);
+        }
+        her.worn.swing(&at, eye, &mut items);
+        if let (Some(game), Some(figures)) = (&self.view.game, &her.figures) {
+            let hidden = self.view.eyes();
+            if her.people.is_none() {
+                items.extend(figures.items(&game.then, &game.now, self.view.alpha, hidden));
+            }
+        }
+        items
+    }
+
+    /// Her lamps as lights this frame, from where the camera now is.
+    pub fn lights(&mut self) -> Vec<shoal_render::LocalLight> {
+        let her = &mut self.her;
+        let at = self.view.placed(&self.config.ship, her.sinking.as_ref());
+        let deck = self.lit_shown.then_some(self.mains);
+        her.worn.lights(&at, &self.camera, deck)
+    }
+
+    /// The faint light the eye lends a room whose lamps have failed (`drawing::eye_fill`, the
+    /// Godot game's EyeFill), stepped `seconds` toward what the power of the eye's cell asks: a
+    /// point at the eye lighting her inside, no shadow; none with no match shown or while out.
+    /// Without it a room under her waterline goes black once her generator drowns.
+    pub fn eye_fill(&mut self, seconds: f32) -> Option<shoal_render::LocalLight> {
+        use sim::sinking::ship_power::Power;
+        let Some(game) = &self.view.game else {
+            self.eye_fill = drawing::eye_fill::EyeFill::default();
+            return None;
+        };
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        let eye = self.camera.position;
+        let along = at.ship.inverse().transform_point3(eye).x;
+        let local = at.piece(along).inverse().transform_point3(eye);
+        let at = sim::Vec3::new(local.x as f64, local.y as f64, local.z as f64);
+        let pose = &game.now.pose;
+        let lit = Power::from_i32(pose.lit_at(at)).unwrap_or(Power::Main);
+        let under = pose.water_height(at) > at.y;
+        self.eye_fill.show(lit, seconds, under);
+        self.eye_fill.on().then(|| shoal_render::LocalLight {
+            id: EYE_FILL_LIGHT_ID,
+            kind: shoal_render::LightKind::Point,
+            position: eye,
+            direction: Vec3::NEG_Y,
+            color: drawing::eye_fill::COLOUR,
+            intensity: shoal_render::lumens_to_candela(self.eye_fill.lumens()),
+            range: drawing::eye_fill::RANGE,
+            radius: 0.5,
+            shadow: None,
+            layers: shoal_render::LAYER_INSIDE,
+        })
+    }
+
+    /// Her rooms lit through their openings this frame (ADR 0045).
+    pub fn light_rooms(&self, r: &mut Renderer) {
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        self.her.worn.light_rooms(r, &at, &self.camera);
+    }
+
+    /// Her hull's boxes the sea is held off in, and her hull afloat (ADR 0048), this frame.
+    pub fn hold_the_sea(&self, r: &mut Renderer) {
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        r.set_dry_holds(&self.her.worn.dry_holds(&at));
+        r.set_hull_afloat(self.her.worn.hull_afloat(&at));
+    }
+
+    /// The people this frame, posed into the renderer's skinned items.
+    pub fn pose_people(&mut self, r: &mut Renderer, seconds: f32) {
+        let hidden = self.view.eyes();
+        if let (Some(game), Some(people)) = (&self.view.game, &mut self.her.people) {
+            people.draw_seen(
+                r,
+                &game.then,
+                &game.now,
+                self.view.alpha,
+                hidden,
+                seconds,
+                Some(&self.camera),
+            );
+        }
+    }
+
+    /// The sun of the time of day at the tick shown (nudged so many degrees): the light, and
+    /// the sun's height her panes are lit by.
+    pub fn light_sky(&mut self, nudge: f32) {
+        let (tick, end) = self
+            .view
+            .game
+            .as_ref()
+            .map_or((0, -1), |g| (g.now.tick, g.now.end_tick));
+        let length = drawing::dusk::length_of(&self.config.ship);
+        if nudge != 0.0 {
+            self.sky.nudge_by(nudge, tick, end, length);
+        }
+        (self.light, self.sun) = self.sky.lighting(tick, end, length);
+        if let Some(flow) = &self.flow {
+            applied::cut(&mut self.light, flow.settings());
+        }
+        self.mains = drawing::dusk::mains(self.sky.time, tick, end);
+        if let Some(lamps) = &mut self.her.worn.lamps {
+            lamps.set_mains(self.mains);
+        }
+    }
+
+    /// How much of their light her ports show: as her lamps are lit and the day has gone.
+    fn ports_lit(&self) -> f32 {
+        paints::ports_lit(
+            self.sun,
+            self.view
+                .game
+                .as_ref()
+                .map_or(&[][..], |game| &game.now.pose.lit[..]),
+        ) * self.mains
+    }
+
+    /// Her shell's ports, her houses' panes, blinds and deck lamps lit (ADR 0043).
+    pub fn light_ports(&mut self, r: &mut Renderer) {
+        let lit = self.ports_lit();
+        if self.her.worn.light_ports(r, self.sun, self.mains, lit) {
+            self.lit_shown = true;
+        }
+    }
+
+    /// Her lamps on a tick of her match.
+    pub fn light_lamps(&mut self) {
+        if let Some(game) = &self.view.game {
+            let seconds = game.now.tick as f64 * sim::ticks::Ticks::SECONDS_PER_TICK;
+            self.her.worn.light_lamps(&game.now.pose, seconds);
+        }
+    }
+
+    /// The night's exposure and her glow over the sea (ADR 0042): the time of day's exposure
+    /// range, and at night her glow's line lit by the share of her rooms her lamps light and
+    /// her mains; none by day.
+    pub fn light_night(&mut self, r: &mut Renderer) {
+        r.exposure = applied::exposure(self.sky.time);
+        if self.sky.time != drawing::dusk::TimeOfDay::Night {
+            return;
+        }
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        let line = self
+            .her
+            .worn
+            .glow_line
+            .and_then(|line| line.placed(|x| at.piece(x)));
+        let lit = self.ports_lit();
+        night::glow(&mut self.light, line, lit);
+    }
+
+    /// Her drawing for the config (`Her::dress`): the eye put back outside her when she is
+    /// dressed anew.
+    pub fn dress(&mut self, r: &mut Renderer, config: Arc<MatchConfig>) {
+        match self.her.dress(r, &config, &self.pool) {
+            Dressed::Kept => self.config = config,
+            Dressed::Changed => self.wear(config),
+            Dressed::Pending => {}
+        }
+    }
+
+    /// Her drawing for `config` worn: what is drawn and the eye outside her are hers.
+    fn wear(&mut self, config: Arc<MatchConfig>) {
+        self.camera = outside_camera(&config.ship);
+        self.config = config;
+    }
+
+    /// Her drawing prepared off the window, worn as soon as it is ready.
+    fn sew(&mut self, r: &mut Renderer) {
+        if let Some(config) = self.her.sew(r) {
+            self.wear(config);
+        }
+    }
+
+    /// The match made, if it is: handed her sinking's ticker, its hearing, its words and its
+    /// recording, and set ticking.
+    fn take_made(&mut self, ctx: &mut Ctx) {
+        // A match made waits for her drawing: it is drawn from its first tick.
+        if self.her.is_pending() {
+            return;
+        }
+        let Some(made) = self.view.making.as_ref().and_then(|task| task.take()) else {
+            return;
+        };
+        self.view.making = None;
+        self.her.free_spare(ctx.renderer);
+        let result = made.map(|mut game| {
+            if let Some(sinking) = &self.her.sinking {
+                game.sinking = Some(sinking.ticker());
+            }
+            // `--replay --at`: stepped there before it is heard, so no sound is owed.
+            if let Some((tick, seat, _)) = self.view.replay_at.take() {
+                let skipping = std::time::Instant::now();
+                game.skip_to(tick, seat);
+                log::info!(
+                    "replay: at tick {} in seat {seat}'s eyes, stepped in {:.1} s",
+                    game.now.tick,
+                    skipping.elapsed().as_secs_f64()
+                );
+            }
+            if let Some(audio) = &self.audio {
+                game.hearing = audio.hearing();
+            }
+            // The HUD and the feed in the menu's language, with the player's keys.
+            if let Some(flow) = &self.flow {
+                game.speak(flow.lang().clone(), flow.keys().clone());
+            }
+            game.recording = self.view.recording.take().map(|r| *r);
+            log::info!(
+                "{} made: {} seats, you at seat {}, {:.2} s since start",
+                if game.is_replay() { "replay" } else { "match" },
+                game.now.seats.len(),
+                game.local_seat,
+                crate::STARTED
+                    .get()
+                    .map_or(0.0, |t| t.elapsed().as_secs_f64())
+            );
+            // A watcher's eye flies free; a replay's is in a seat's eyes.
+            self.view.free = game.local_seat < 0 && !game.is_replay();
+            let _ = self.view.made_on.compare_exchange(
+                0,
+                self.counted.shown.max(1),
+                std::sync::atomic::Ordering::Relaxed,
+                std::sync::atomic::Ordering::Relaxed,
+            );
+            let steps = Arc::clone(&self.view.steps);
+            self.view.ticking = Some(Ticking::start_at(game, steps, self.view.speed));
+            self.view.lit = -1;
+        });
+        let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.made(result));
+        self.perform(ctx, effects);
+    }
+
+    /// The match ticking: dropped if its thread died, else what this frame draws of it.
+    fn take_shown(&mut self, ctx: &mut Ctx) {
+        if let Some(failed) = self.view.ticking.as_ref().and_then(Ticking::failed) {
+            // The match thread died: back to the menu, which says so (the report is written).
+            self.view.ticking = None;
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.failed(&failed));
+            self.perform(ctx, effects);
+        }
+        if let Some(ticking) = &self.view.ticking {
+            let shown = ticking.shown();
+            self.view.alpha = shown.alpha;
+            let tick = shown.now.tick;
+            self.view.game = Some(shown);
+            if tick != self.view.lit {
+                self.view.lit = tick;
+                self.light_lamps();
+            }
+        }
+    }
+
+    /// The keys and the mouse this frame: the eye freed or brought back, the local seat's
+    /// wish, the spectating keys, the free eye flown, the sun nudged.
+    fn steer(&mut self, ctx: &mut Ctx, input: &Input, dt: f64, was_free: bool, placed: bool) {
+        let nudge = self.dev_keys(ctx, input);
+        let game = self.view.game.is_some();
+        if (input.pressed(KeyCode::Tab) && self.view.may_fly_free()) || !game {
+            self.view.free = !self.view.free || !game;
+        }
+        let look = self.look();
+        let games = KeyBindings::new();
+        let keys = self.flow.as_ref().map_or(&games, |f| f.bindings());
+        if self.keys_drive() {
+            self.view.wish(input, look, keys);
+        }
+        self.view.spectate(input, keys);
+        if let Some(game) = &self.view.game {
+            game.wish().free = self.view.free;
+        }
+        if self.view.free && !was_free && game && !placed {
+            // Out of a seat's eyes: stepped back from its head, now drawn, over its shoulder.
+            let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
+            self.camera.position -= back;
+        }
+        if self.view.free {
+            match_view::fly(&mut self.camera, look, input, dt);
+        }
+        self.light_sky(nudge * 10.0 * dt as f32);
+    }
+
+    /// The window let the pointer go unasked (its focus lost: Alt-Tab, a click elsewhere): a
+    /// match played is paused, so no bot shoves a seat nobody holds. Not a replay, nor a
+    /// playtest's run.
+    fn notice_focus_lost(&mut self, ctx: &mut Ctx) {
+        if !self.grab_asked || ctx.input.grabbed {
+            return;
+        }
+        self.grab_asked = false;
+        let playing = self
+            .flow
+            .as_ref()
+            .is_some_and(|f| f.state() == flow::State::Playing && !f.results_screen().out_up());
+        if playing && !self.driven() {
+            log::info!("the window lost its focus: the match paused");
+            let effects = self
+                .flow
+                .as_mut()
+                .map_or(Vec::new(), |f| f.press(flow::Press::PauseKey));
+            self.perform(ctx, effects);
+        }
+    }
+
+    /// Does what the flow asks of the window.
+    fn perform(&mut self, ctx: &mut Ctx, effects: Vec<flow::Effect>) {
+        use flow::Effect;
+        for effect in effects {
+            match effect {
+                Effect::StartMatch {
+                    config,
+                    local_seat,
+                    session,
+                    recording,
+                } => {
+                    self.dress(ctx.renderer, Arc::clone(&config));
+                    if let Some(audio) = &mut self.audio {
+                        audio.begin_match(&config, local_seat.max(0));
+                    }
+                    self.view.recording = recording;
+                    self.view.making = Some(MatchLoop::begin_played(
+                        config,
+                        Arc::clone(&self.pool),
+                        local_seat,
+                        session,
+                        self.autopilot(),
+                    ));
+                }
+                Effect::WatchReplay { config, replay } => {
+                    self.dress(ctx.renderer, Arc::clone(&config));
+                    if let Some(audio) = &mut self.audio {
+                        audio.begin_match(&config, 0);
+                    }
+                    self.view.recording = None;
+                    self.view.making = Some(MatchLoop::begin_replay(config, replay));
+                }
+                Effect::StopMatch => {
+                    self.view.stop();
+                    if let Some(audio) = &mut self.audio {
+                        audio.end_match();
+                    }
+                    self.her.fresh_sinking(ctx.renderer, &self.config);
+                }
+                Effect::PauseMatch(paused) => {
+                    if let Some(ticking) = &self.view.ticking {
+                        ticking.pause(paused);
+                    }
+                }
+                Effect::HoldInput(held) => {
+                    if let Some(ticking) = &self.view.ticking {
+                        ticking.hold(held);
+                    }
+                }
+                Effect::GrabCursor(grab) => {
+                    self.grab_asked = grab;
+                    ctx.grab_cursor(grab);
+                }
+                Effect::ApplySettings { window } => {
+                    let Some(settings) = self.flow.as_ref().map(|f| f.settings().clone()) else {
+                        continue;
+                    };
+                    self.camera.fov_y = settings.fov_deg.to_radians();
+                    self.sky.time = self.time_argued.unwrap_or(settings.time_of_day());
+                    self.light_sky(0.0);
+                    if let Some(audio) = &mut self.audio {
+                        audio.set_volumes(&settings);
+                    }
+                    let scripted = self.start.scripted;
+                    let (vsync, max_fps) = applied::pacing(&settings);
+                    ctx.set_vsync(vsync && !scripted);
+                    ctx.set_max_fps(max_fps.filter(|_| !scripted));
+                    ctx.renderer.antialias = applied::antialias(&settings);
+                    ctx.renderer.indirect = applied::indirect(&settings);
+                    if window {
+                        use shell::game_settings::Window;
+                        ctx.window.set_fullscreen(match settings.window {
+                            Window::Windowed => None,
+                            Window::Borderless => Some(shoal_app::Fullscreen::Borderless(None)),
+                            Window::Exclusive => Some(shoal_app::fullscreen::exclusive(ctx.window)),
+                        });
+                    }
+                }
+                Effect::ShowShip(config) => {
+                    // Behind the menu only: a match made or being made keeps its own.
+                    if self.view.game.is_none() && self.view.making.is_none() {
+                        self.dress(ctx.renderer, config);
+                    }
+                }
+                Effect::Quit => ctx.exit(),
+            }
+        }
+    }
+
+    /// The frame's time line, with `PROFILE=1`: each part's share of the frame, and the GPU's.
+    fn profile(&self, r: &Renderer, parts: &[std::time::Duration; 7]) {
+        let [drawn_at, heard_at, lit_at, sunk_at, scened, posed, all] = *parts;
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1e3;
+        // The render split (ADR 0050): waiting for the window's target is the GPU (or the
+        // swap chain) behind; recording and submitting are the CPU's.
+        let render = all - posed;
+        let t = r.timings();
+        let rest = render.saturating_sub(t.acquired_in + t.encoded_in + t.submitted_in);
+        let gpu = r.gpu_summary().map_or(String::new(), |g| {
+            format!(
+                "; gpu busy {:.2} ms, frame to frame {:.2} ms",
+                g.busy_ms, g.period_ms
+            )
+        });
+        log::info!(
+            "scene {:.2} ms (items {:.2}, audio {:.2}, lights {:.2}, sinking {:.2}, rest {:.2}), people {:.2} ms, render {:.2} ms (target {:.2} ms, recording {:.2} ms, its batching {:.2} ms, submitted {:.2} ms: submit {:.2}, present {:.2}; overlay and rest {:.2} ms){gpu}",
+            ms(scened),
+            ms(drawn_at),
+            ms(heard_at - drawn_at),
+            ms(lit_at - heard_at),
+            ms(sunk_at - lit_at),
+            ms(scened - sunk_at),
+            ms(posed - scened),
+            ms(render),
+            ms(t.acquired_in),
+            ms(t.encoded_in),
+            ms(t.prepared_in),
+            ms(t.submitted_in),
+            ms(t.queued_in),
+            ms(t.presented_in),
+            ms(rest),
+        );
+    }
+}
+
+impl Game for Play {
+    fn init(&mut self, ctx: &mut Ctx) {
+        ctx.renderer.ocean = Some(OceanSettings::default());
+        let seed = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(1, |d| d.as_nanos() as u64);
+        let mut flow = flow::Flow::new(flow::Setup {
+            data_root: bots::data_root().into(),
+            settings_folder: self.start.settings_folder.clone(),
+            credits: flow::credits_register(),
+            seed,
+            system_language: flow::system_language(),
+        })
+        .unwrap_or_else(|why| crash::fatal(&format!("the game's data: {why}")));
+        // Straight into a replay or the match, or the menu over the ship it offers.
+        let start = if let Some(bytes) = self.start.replay_file.take() {
+            let paused = self.view.replay_at.is_some_and(|(_, _, paused)| paused);
+            flow.watch_file(&bytes, paused)
+                .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
+        } else if self.start.play_now {
+            flow.play_config(Arc::clone(&self.config))
+        } else {
+            flow.menu_ship()
+        };
+        self.flow = Some(flow);
+        // One output for the game, its kit decoding while the menu shows.
+        self.audio = Some(audio::Audio::new());
+        // The settings first: her panes are lit for the time of day's sun as she is dressed.
+        // The window as the settings have it (borderless full screen unless told), but a scripted
+        // run's.
+        let window = !self.start.scripted;
+        self.perform(ctx, vec![flow::Effect::ApplySettings { window }]);
+        self.perform(ctx, start);
+        if !self.her.is_pending() {
+            self.dress(ctx.renderer, Arc::clone(&self.config));
+        }
+    }
+
+    /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
+    fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
+
+    fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
+        self.sew(ctx.renderer);
+        self.take_made(ctx);
+        self.take_shown(ctx);
+        let ending = self.view.game.as_ref().map(|g| g.now.ending.clone());
+        let effects = self
+            .flow
+            .as_mut()
+            .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
+        self.perform(ctx, effects);
+        self.notice_focus_lost(ctx);
+        let was_free = self.view.free;
+        let Driven {
+            mut shots,
+            injected,
+            placed,
+        } = self.drive(ctx, dt);
+        let input = injected.as_ref().unwrap_or(ctx.input);
+        self.steer(ctx, input, dt, was_free, placed);
+
+        let clock = std::time::Instant::now();
+        self.follow();
+        self.kick(dt as f32);
+        if self.view.game.is_none() {
+            // No match shown: the menu's camera drifting about the ship it offers.
+            let (w, h) = ctx.renderer.size();
+            self.camera = menu_view::camera(
+                &self.config.ship,
+                self.ship_matrix(),
+                ctx.time as f32,
+                self.camera.fov_y,
+                w as f32 / h.max(1) as f32,
+            );
+        }
+        if let (Some(railings), Some(paints)) = (&mut self.her.worn.railings, &self.her.worn.paints)
+        {
+            // Her spans as the tick shown has them: those the match has broken by its hits,
+            // those her sinking has failed, those on decks collapsed.
+            let seen = self.view.game.as_ref().map(|game| {
+                let hp = match game.now.snapshot.get("railing_hp") {
+                    Some(sim::snapshot_field::SnapValue::Amounts(hp)) => hp.as_slice(),
+                    _ => &[],
+                };
+                (&*game.now.pose, hp)
+            });
+            railings.show(ctx.renderer, seen, paints);
+        }
+        let pool = Arc::clone(ctx.renderer.job_pool());
+        let mut items = self.scene(Some(&pool));
+        let drawn_at = clock.elapsed();
+        let eyes = self.view.eyes();
+        if let Some(audio) = &mut self.audio {
+            let alpha = self.view.alpha;
+            let piece = self.view.game.as_ref().map(|game| {
+                move |piece| {
+                    let (at, turn) = crate::view::place(&game.then, &game.now, piece, alpha);
+                    crate::view::matrix(at, turn)
+                }
+            });
+            if let Some(heard) = &audio.game {
+                heard.set_listener_seat(eyes);
+            }
+            let piece = piece.as_ref().map(|p| p as &dyn Fn(i32) -> glam::Mat4);
+            audio.on_frame(
+                dt as f32,
+                self.camera.position,
+                self.camera.forward(),
+                piece,
+            );
+        }
+        let heard_at = clock.elapsed();
+        let mut lights = self.lights();
+        lights.extend(self.eye_fill(dt as f32));
+        let lit_at = clock.elapsed();
+        let r = &mut *ctx.renderer;
+        // A cut (into or out of a match, to another seat's eyes, into or out of the free eye, or
+        // a playtest's placing): TAA's history and the motion start afresh rather than smear.
+        let from = (self.view.game.is_some(), eyes);
+        if placed || self.view.seen_from != Some(from) {
+            r.reset_history();
+        }
+        self.view.seen_from = Some(from);
+        self.light_ports(r);
+        self.light_night(r);
+        // The sea's time set before her sinking is shown: the wreckage afloat rides it.
+        r.time = ctx.time as f32;
+        let mut grains = Vec::new();
+        if let (Some(view), Some(game)) = (&mut self.her.sinking, &self.view.game) {
+            let eye = sinking::eye(self.camera.position, self.camera.forward(), eyes);
+            view.frame(
+                r,
+                &game.then,
+                &game.now,
+                self.view.alpha,
+                eye,
+                &mut items,
+                &mut lights,
+                &mut grains,
+            );
+            let foam: Vec<_> = view.foam().iter().map(spray::foam).collect();
+            r.set_foam_patches(&foam);
+        }
+        let sunk_at = clock.elapsed();
+        self.hold_the_sea(r);
+        let scened = clock.elapsed();
+        r.set_lights(&lights);
+        self.light_rooms(r);
+        self.pose_people(r, ctx.time as f32);
+        // The people's spray and breath drawn with her grains; their wakes lie from the next frame.
+        if let Some(people) = &self.her.people {
+            people.grains(&mut grains);
+            if let Some(view) = &mut self.her.sinking {
+                view.lay_wakes(people.wakes());
+            }
+        }
+        if let Some(spray) = &mut self.her.spray {
+            spray.show(r, &grains);
+        }
+        let posed = clock.elapsed();
+        let overlay = self.overlay.get_or_insert_with(overlay::Overlay::new);
+        let heard = overlay::Heard::of(input);
+        let view = overlay::View {
+            flow: self.flow.as_ref(),
+            shown: self.view.game.as_ref(),
+            heard: &heard,
+            fps: Some(self.counted.fps),
+        };
+        let mut presses = Vec::new();
+        self.counted.shown += 1;
+        self.dev.grabs(self.counted.shown, &mut shots);
+        let stats = match shots.split_first() {
+            Some((path, more)) => {
+                let (w, h, px, stats) =
+                    r.capture_with(&items, &self.camera, &self.light, |target| {
+                        presses = overlay.screens(target, &view)
+                    });
+                for path in std::iter::once(path).chain(more) {
+                    if let Some(dir) = std::path::Path::new(path).parent() {
+                        let _ = std::fs::create_dir_all(dir);
+                    }
+                    match image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8) {
+                        Ok(()) => log::info!("{path}: frame {}, {stats:?}", self.counted.shown),
+                        Err(e) => log::error!("{path}: {e}"),
+                    }
+                }
+                Some(stats)
+            }
+            _ => r.render_with(&items, &self.camera, &self.light, |target| {
+                presses = overlay.screens(target, &view)
+            }),
+        };
+        if std::env::var_os("PROFILE").is_some()
+            && (self.counted.frames.is_multiple_of(60) || clock.elapsed().as_secs_f64() > 0.04)
+        {
+            let all = clock.elapsed();
+            self.profile(
+                r,
+                &[drawn_at, heard_at, lit_at, sunk_at, scened, posed, all],
+            );
+        }
+        self.counted.frames += 1;
+        self.counted.hud_timer += dt;
+        if self.counted.hud_timer >= 1.0 {
+            self.title(ctx, stats);
+            self.counted.hud_timer = 0.0;
+            self.counted.fps = self.counted.frames as f32;
+            self.counted.frames = 0;
+        }
+        items.clear();
+        self.drawn = items;
+        if let (Some(audio), Some(overlay)) = (&mut self.audio, &self.overlay) {
+            for &sound in &overlay.sounds {
+                audio.ui(sound);
+            }
+        }
+        for press in presses {
+            let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.press(press));
+            self.perform(ctx, effects);
+        }
+    }
+}

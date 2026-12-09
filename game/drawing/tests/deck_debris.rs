@@ -1,7 +1,6 @@
-//! Bits of wreckage on her decks (Unity's DeckDebrisTests; the Godot game's test_sinking_fx): a
-//! collapse's planks land on open decks with footing, some before the eye, lie, shrink and are
-//! gone; loose gear slides down a deck clear of what stands on it; never more than CAP, the one
-//! out longest going again; and nothing left once cleared, as a replay is sought.
+//! Bits of wreckage on her decks: a collapse's planks land on open decks, some before the eye,
+//! lie, shrink and go; loose gear slides clear of what stands; never more than CAP, the oldest
+//! going again; nothing left once cleared.
 
 mod sinking_common;
 

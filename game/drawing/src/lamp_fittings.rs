@@ -1,13 +1,6 @@
-//! A lamp's fitting where LampPlaces hangs it: the opal globe in its brass gallery under a
-//! deckhead, or the caged well-glass fitting — standing out of a wall, or turned down from a
-//! deckhead (Unity's `LampFittings`). Its base, its glass and its guard are set down for good
-//! (Fittings); what glows of it — the globe, or the bulb — is a thing of its own under the
-//! lamp, so ShipLamps can light each as its room is lit. A globe hangs whole, gallery and
-//! glass, from a node of its own at its mounting face, so ShipLamps can swing it (`swinging`).
-//!
-//! **Client glue.** Unity cloned the glowing meshes (`Fittings.Loose`) under the lamp's
-//! node, off the shadows, their excluder copies on where inside; here `hang` and `swinging`
-//! give what the client hangs so (`Glow`). Where each lamp hangs is `lamp_places::Hung`.
+//! A lamp's fitting where LampPlaces hangs it: a globe under a deckhead or a caged well-glass.
+//! What glows of it is a thing of its own (`Glow`), so ShipLamps can light each as its room is
+//! lit, and a globe hangs from a node of its own so it can swing (`swinging`).
 
 use crate::axes;
 use crate::fittings::{facing, Coats, Fittings};

@@ -1,16 +1,6 @@
-//! The furniture of her rooms, on every box RoomFurniture says is a piece of it (Unity's
-//! `FurnitureFittings`): the model of its kind (tools/models/furniture.py) set down on the box's
-//! foot and scaled along each of its axes to the box, so its sides stand where the box's do and
-//! its top is the box's (D6) — but an upholstered seat's arms and back, which stand over its
-//! seat under a step, as the Godot game's (FurnitureDressing). A long piece is so many of its
-//! bays (a counter's, a range's), or a part drawn out along it with its standards or its legs
-//! set at their spacing, unscaled along it (a bench, a laid table), so nothing is stretched past
-//! its look; a working space's stores are crates across the box and one on another to its top.
-//! A seat faces its table or its room, a writing desk into its room (RoomFurniture's facing),
-//! and a smoking room's seats are in leather. A table is a top on turned legs: laid, its cloth
-//! falls DROP from its top and its legs show under it, in a room passengers dine or sit in
-//! (`laid`); anywhere else — a mess, a crew's room — it is a bare board of scrubbed deal, BOARD
-//! thick. The box is what a body is held off; the model only dresses it.
+//! The furniture of her rooms, on every box RoomFurniture says is a piece of it: its model
+//! (tools/models/furniture.py) scaled to the box, or drawn out in bays so nothing is stretched.
+//! The box is what a body is held off; the model only dresses it.
 
 use crate::fittings::{stand_scaled, Coats, Fittings, Kit};
 use crate::furniture_kind::FurnitureKind;

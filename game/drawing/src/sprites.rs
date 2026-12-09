@@ -18,7 +18,7 @@ pub(crate) const MIST_GLOW: f32 = 0.3;
 pub(crate) const BREATH_GLOW: f32 = 0.02;
 
 /// Soot's own colour (sRGB), and how much of it soot gives off whatever the light, as spray
-/// glows white (#276).
+/// glows white.
 pub const SOOT_COLOUR: Vec3 = Vec3::new(0.3, 0.27, 0.23);
 pub const SOOT_GLOW: f32 = 0.5;
 

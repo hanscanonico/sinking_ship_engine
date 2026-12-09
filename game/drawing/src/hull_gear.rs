@@ -1,12 +1,6 @@
-//! Her bower anchors and her keel bar, fitted to her drawn shell (HullShape) as the Godot game's
-//! SectionHull fits them, and never read for the match (Unity's `HullGear`): an anchor housed in
-//! a hawse either side of her bow, HAWSE_DOWN under her sheer there at her scale, lying against
-//! her plating (tools/models/anchors.py's, set down by `dress`) where her bow is broad enough
-//! for the hawse and it stands over her waterline; a keel bar under her keel from where her run
-//! comes down to it to where her forefoot rises from it, in her bottom's paint (`draw`); and a
-//! bilge keel either side along the middle of her, a fin standing out square from the turn of
-//! her bilge (ADR 0038). A piece torn at her fore end has no anchors, and one torn at either end
-//! no keel bar and no bilge keels.
+//! Her bower anchors (`dress`), keel bar and bilge keels (`draw`, ADR 0038), fitted to her
+//! drawn shell; never read for the match. A piece torn at her fore end has no anchors, one
+//! torn at either end no keel bar or bilge keels.
 
 use crate::axes;
 use crate::fittings::{cross, stand_scaled, Fittings};
@@ -145,10 +139,8 @@ impl<'s> HullGear<'s> {
     }
 
     /// Where the hawse stands on a side (`way` 1 starboard, -1 port): along her, how high, and
-    /// her breadth there. At the aft end of her foremost section, HAWSE_DOWN under her sheer
-    /// but never nearer her waterline than its own breadth; where her bow is too fine there
-    /// for it (a stem cut in thin slices, a Titanic's), at the aft end of the first section
-    /// aft of that which has room, of her HAWSE_SECTIONS foremost. None where none has.
+    /// her breadth there; HAWSE_DOWN under her sheer, on the foremost of her HAWSE_SECTIONS
+    /// foremost sections with room for it. None where none has.
     fn hawse_at(&self, way: i32) -> Option<(f64, f64, f64)> {
         let radius = HAWSE_RADIUS * self.scale;
         let low = self.structure.waterline_y + 2.0 * radius;
@@ -213,10 +205,9 @@ impl<'s> HullGear<'s> {
     }
 }
 
-/// The turn of her bilge on a side's line (in (z, y), keel up; `side` 0 starboard, 1 port):
-/// the first corner past which it leans more than BILGE_TURN from flat, and the way out from
-/// her plating there (in (z, y)); None for a line with no such turn under its sheer — a
-/// section standing up from her keel, or her stem's.
+/// The turn of her bilge on a side's line (in (z, y); `side` 0 starboard, 1 port): the first
+/// corner leaning more than BILGE_TURN from flat, and the way out from her plating there;
+/// None for a line with no such turn under its sheer.
 fn bilge(line: &[Vec2], side: usize) -> Option<(Vec2, Vec2)> {
     let way = if side == 0 { 1.0 } else { -1.0 };
     let leans = |a: Vec2, b: Vec2| (b.y - a.y).atan2((b.x - a.x) * way);

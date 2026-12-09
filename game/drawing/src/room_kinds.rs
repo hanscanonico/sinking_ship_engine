@@ -1,7 +1,5 @@
-//! What each room of a layout is (Unity's `RoomKinds`), by the Godot game's rule
-//! (RoomDressing.kind_of): by its name when that says, else by the machinery standing in it,
-//! else by its shape and where it stands. The one answer: whatever dresses a room by its kind
-//! asks here.
+//! What each room of a layout is: by its name when that says, else by the machinery standing in
+//! it, else by its shape and where it stands. Whatever dresses a room by its kind asks here.
 
 use crate::room_kind::RoomKind;
 use crate::room_walls;
@@ -24,10 +22,9 @@ pub const FURNITURE_HEIGHT: f64 = 1.2;
 /// How near its floor a box stands to stand on it.
 pub(crate) const ON_FLOOR: f64 = 0.05;
 
-/// RoomDressing.NAMED in its order: the first word a room's name holds, any case, says what
-/// it is — "officer" and "engineer" read as nothing, so officers' quarters are no office
-/// and an engineers' mess no engine room. Her own kinds come first, the engine and boiler
-/// rooms, her baths and her court last.
+/// What the first of these words a room's name holds (any case) says it is: "officer" and
+/// "engineer" read as nothing, so officers' quarters are no office and an engineers' mess no
+/// engine room.
 const WORDS: &[(&str, RoomKind)] = &[
     ("dining", RoomKind::Dining),
     ("staircase", RoomKind::Staircase),
@@ -119,10 +116,8 @@ const WORDS: &[(&str, RoomKind)] = &[
     ("court", RoomKind::Squash),
 ];
 
-/// Every room of a layout's kind, in her rooms' order. A narrow room is a passage when
-/// doorways, given, counts two or more for it (by its index), else a cuddy; with none given,
-/// a passage. Her fittings read the kinds with her doorways counted (`Survey::kinds`); none
-/// given is for a reader with her layout alone that tells no cuddy from a passage.
+/// Every room of a layout's kind, in her rooms' order. A narrow room is a passage where
+/// `doorways` (by room index) counts two or more for it, else a cuddy; with none given, a passage.
 pub fn of(
     layout: &ShipLayout,
     mut doorways: Option<&mut dyn FnMut(usize) -> i32>,

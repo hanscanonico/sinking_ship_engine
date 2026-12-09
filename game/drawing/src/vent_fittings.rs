@@ -1,10 +1,6 @@
-//! Her ventilators, one on each her data has: a cylinder of her blockers narrower than a
-//! funnel (ShipDrawing.FunnelRadius), no taller than MastFrom and no named piece of her gear —
-//! the Godot game's DeckFurniture.is_vent (Unity's `VentFittings`). A trunk narrower than
-//! COWL_FROM is a mushroom vent, a wider one a cowl vent with its mouth to her bow; each is
-//! the model made for one trunk (tools/models/vents.py), set down scaled across to the
-//! trunk's radius and up to the blocker's height, so it fills the cylinder a body is held off
-//! and no more (D6). `is_vent` is `sail_rig::is_vent`.
+//! Her ventilators, on each blocker `is_vent` picks: a mushroom vent under COWL_FROM, a cowl
+//! vent with its mouth to her bow over it (tools/models/vents.py), scaled to fill the cylinder
+//! a body is held off and no more.
 
 use crate::fittings::{stand_scaled, Fittings, Kit};
 use crate::sail_rig::is_vent;

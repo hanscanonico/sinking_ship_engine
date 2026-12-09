@@ -1,13 +1,6 @@
-//! Her cells' water swinging as she turns (Unity's `CellSlosh`; the Godot game's CellSlosh,
-//! InnerWater): per cell, the first sloshing mode of the water in its box along her (her trim)
-//! and across her (her heel), driven by her angles as drawn — φ'' + 2ζω φ' + ω² φ = θ'' + 2ζω θ',
-//! φ the surface's tilt from the world's level and θ hers — so a slow turn leaves it level, and
-//! a sudden one carries it with her and it swings back past level and settles. Its surface is
-//! tilted by it about the water's middle, never more than `MOST` at a box's end, and never so
-//! far it lays a dry floor bare or reaches the ceiling. Presentation only (D5): ship space, the
-//! sim's axes.
-//!
-//! **Client glue.** None: `InnerWater::show` runs it.
+//! Her cells' water swinging as she turns: per cell, the first sloshing mode along and across
+//! her, φ'' + 2ζω φ' + ω² φ = θ'' + 2ζω θ' (φ the surface's tilt, θ hers), tilting the surface
+//! at most `MOST` at a box's end. Presentation only, in ship space; `InnerWater::show` runs it.
 
 use crate::maths::GRAVITY_F64 as GRAVITY;
 use sim::aabb::Aabb;
@@ -80,10 +73,9 @@ impl CellSlosh {
         self.on
     }
 
-    /// Starts a frame of her drawn with the world's up in her space (unit) and her ways — her
-    /// bow's and her starboard side's — risen so much along the world's up (the sines of her
-    /// trim and heel), at so many seconds into the match; NaN for none, and nothing sloshes. A
-    /// frame before the last, or more than `GAP` after it, starts every cell's water from level.
+    /// Starts a frame: the world's up in her space, the sines of her trim and heel, the match's
+    /// seconds (NaN: nothing sloshes). A frame before the last, or more than `GAP` after it,
+    /// starts every cell's water from level.
     pub fn begin(&mut self, up: Vec3, bow_rise: f64, starboard_rise: f64, seconds: f64) {
         self.on = !seconds.is_nan();
         if !self.on {

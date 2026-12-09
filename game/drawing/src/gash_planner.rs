@@ -1,14 +1,6 @@
-//! The iceberg's strike as seen from outside her (Unity's `GashPlanner`): the gash the
-//! schedule has her struck with — its line on her shell and the sea it lets in — read against
-//! her waterline and turned into cues. As Holed strikes, white water bursts up and out of all
-//! of the gash at once, spray mist billows up her side over it, foam spreads on the sea along
-//! it and the sea boils over it where it runs deep; then, for `GASH_SECONDS` and dying down,
-//! white water bursts up somewhere new along it every `GASH_TICKS`. The bigger the gash, the
-//! harder, higher and thicker all of it. Inside her, the sea jets in through it across the
-//! rooms it opens, dying into a boil on their water (`breach`), and the rent it tore is told
-//! once (Rent cues, laid by `GashRents`). Presentation state only.
-//!
-//! **Client glue.** None of its own: `SinkingFx::step` runs it.
+//! The iceberg's strike as seen from outside her: the scheduled gash read against her waterline
+//! and turned into cues, harder the bigger it is; inside her, the sea jetting in (`breach`) and
+//! the rent it tore (Rent cues, laid by `GashRents`). Presentation state only.
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;
@@ -67,24 +59,23 @@ pub(crate) const MOST_SPIT: f64 = 1.4;
 pub(crate) const GASH_BOILS: f64 = 0.3;
 pub(crate) const BOILS_ALONG: i32 = 3;
 /// Inside her, every `BREACH_TICKS` from the strike, the sea comes in through each stretch of
-/// the gash that opens a place people can be so long as the sea outside stands `LEAST_HEAD` or
-/// more over the room's water there. It jets in while that head stays over `JET_SHARE` of the
-/// head it came in with, as hard as the root of the head over `FULL_HEAD`, in a sheet from
-/// `LEAST_JET` to `MOST_JET` thick, thrown at least `JET_LEAST` across; under that it boils up
-/// on the room's water `BOIL_IN` in from her shell, `OFF_SHELL` inboard of it.
+/// the gash opening a room while the sea outside stands `LEAST_HEAD` over the room's water; it
+/// jets while that head stays over `JET_SHARE` of its first, and under that boils up.
 pub const BREACH_TICKS: i32 = 6;
 pub(crate) const LEAST_HEAD: f64 = 0.05;
 pub(crate) const JET_SHARE: f64 = 0.5;
+/// A jet is as hard as the root of its head over this, from `LEAST_JET` to `MOST_JET` thick and
+/// thrown at least `JET_LEAST` across.
 pub(crate) const FULL_HEAD: f64 = 1.5;
 pub const LEAST_JET: f64 = 0.06;
 pub const MOST_JET: f64 = 0.7;
 pub const JET_LEAST: f64 = 1.5;
+/// A boil rises on the room's water `BOIL_IN` in from her shell, `OFF_SHELL` inboard of it.
 pub(crate) const BOIL_IN: f64 = 0.3;
 pub const OFF_SHELL: f64 = 0.4;
-/// The rent in her plating along each stretch of the gash: on the room's lining `RENT_PROUD`
-/// in front of the wall between the room and her shell, or `RENT_IN` in from her shell where
-/// none stands, and on her hull `RENT_OUT` out from it, never less than `RENT_LEAST` tall. A
-/// wall is a box no thicker than `WALL_MOST`.
+/// The rent along each stretch of the gash: on the room's lining `RENT_PROUD` before the wall
+/// between room and shell (a box no thicker than `WALL_MOST`), or `RENT_IN` in from her shell
+/// where none stands; on her hull `RENT_OUT` out. Never under `RENT_LEAST` tall.
 pub(crate) const RENT_IN: f64 = 0.3;
 pub(crate) const RENT_PROUD: f64 = 0.02;
 pub(crate) const RENT_OUT: f64 = 0.03;
@@ -168,10 +159,9 @@ impl GashPlanner {
         self.size
     }
 
-    /// Inside her, over the step from one tick to another, with her standing as a pose has her
-    /// at the second: on every `BREACH_TICKS` from the strike until she has gone, the sea coming
-    /// in through each stretch of the gash that opens a room people walk in. Once her hull has
-    /// parted, each stretch as the piece it lies along stands and played on that piece.
+    /// Inside her, over a step between two ticks, with her posed at the second: on every
+    /// `BREACH_TICKS` from the strike until she has gone, the sea coming in through each stretch
+    /// of the gash that opens a room; once she has parted, on the piece the stretch lies along.
     pub fn breach(
         &mut self,
         from_tick: i32,

@@ -1,14 +1,6 @@
-//! A piece of her body worked out and not yet made a mesh (Unity's `Bodywork`,
-//! ShipDrawing::body): its faces out of doors, and indoors in the builder's indoor builder.
-//! Pure arithmetic over its layout, so the client works each piece's out on a worker of its
-//! own; only the meshes are uploaded on the main thread. A large ship's body is shared out
-//! further, in runs (BodyRun) that workers take one after another, the dearest first, each
-//! drawn into builders of its own and appended in turn, as one builder would have drawn them.
-//!
-//! Ported against Unity's: no excluder builder (`Unsea`, ADR 0004); the workers are the
-//! caller's, given as a spreader (`Fn(count, work)`, which runs `work(0..count)` however it
-//! likes, `serial` or `threads` here, `shoal_jobs` in the client); and the load clock's parts
-//! (`Took`) are left to the client, which times the call.
+//! A piece of her body worked out and not yet made a mesh: its faces out of doors, and indoors
+//! in the builder's indoor builder (ADR 0004). Pure arithmetic shared out in runs (BodyRun) on
+//! the caller's workers (`Spread`); only the meshes are uploaded on the main thread.
 
 use crate::body_run::{self, BodyRun};
 use crate::drawn_apart::DrawnApart;
@@ -65,11 +57,9 @@ pub struct Bodywork {
 }
 
 impl Bodywork {
-    /// A piece's body worked out, in the runs given or those BodyRun shares it out in: each
-    /// worker takes the dearest run left (BodyRun.weight) as it is free, so the last to finish
-    /// is short whatever else the machine is doing, and draws it sorted as a sorting set up
-    /// once for a worker (Sorting) — here kept in a pool, one taken by each run as it starts
-    /// and handed back as it ends.
+    /// A piece's body worked out, in the runs given or BodyRun's: each worker takes the dearest
+    /// run left as it is free, so the last to finish is short, and draws it with a sorting taken
+    /// from a pool (Sorting) and handed back as it ends.
     #[allow(clippy::too_many_arguments)]
     pub fn of(
         layout: &Arc<ShipLayout>,

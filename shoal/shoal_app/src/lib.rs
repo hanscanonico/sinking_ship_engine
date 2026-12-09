@@ -7,6 +7,7 @@
 //! [`AppConfig`] and changed at run time through [`Ctx`].
 
 mod fixed_step;
+pub mod fullscreen;
 pub mod input;
 pub mod pacing;
 

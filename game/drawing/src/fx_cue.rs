@@ -1,13 +1,6 @@
-//! One thing the sinking shows (Unity's `FxCue`), as an audio cue is one thing the match
-//! sounds: what, where in her ship space (the sim's axes), which way and how hard. Its
-//! planners (`GashPlanner`, `SeaPlanner`, `CollapsePlanner`, `FailurePlanner`, C2's
-//! `MachineryPlanner`) make it from the snapshots and the schedule; nothing here reaches the
-//! sim. The Godot game's FxCue, every kind of it.
-//!
-//! **Client glue.** Unity's `GashFx` played a cue as VFX Graph bursts and HDRP decals; the
-//! client plays each `FxCue` as its own particles at `position` (to `end` for a line or a
-//! sheet), on the piece of her `fx_pieces::of` names, `on_sea` ones on the sea plane under
-//! their point, `inside` ones lit by her lamps alone (no glow of the open sky).
+//! One thing the sinking shows, as a sound cue is one the match sounds: what, where in her ship
+//! space (the sim's axes), which way and how hard. Its planners make it from the snapshots and
+//! the schedule; the client plays it as particles on the piece `fx_pieces::of` names.
 
 use sim::vec3::Vec3;
 

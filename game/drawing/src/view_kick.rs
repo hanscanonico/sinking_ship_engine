@@ -1,12 +1,6 @@
-//! The eyes' share of a hit (D14; Unity's `ViewKick`, the Godot game's ViewKick): a short kick
-//! when the seat they are in lands a shove or takes one — or a body flying into it bowls it over
-//! — and a brief shake as the sinking is felt: the iceberg striking, a lurch, a deck giving way,
-//! her hull parting. Both are a turn on top of the camera's that decays to nothing — never
-//! written into the look, so the yaw a frame sends is untouched — and both are small and short
-//! against motion sickness, scaled by the settings' view kick, 0 for none. Presentation only.
-//!
-//! Its offset is pitch, yaw and roll in radians as the Godot game turns its camera — right-handed,
-//! looking down its -z, as Shoal's does —: `eye::Eye::kicked` turns an eye by it.
+//! The eyes' share of a hit: a short kick when the seat lands or takes a shove, a brief shake
+//! as the sinking is felt; a decaying turn on top of the camera's, never written into the look,
+//! small against motion sickness. Pitch, yaw, roll in radians (`eye::Eye::kicked` applies it).
 
 use glam::Vec3;
 use sim::sim_event::{EventKind, SimEvent};

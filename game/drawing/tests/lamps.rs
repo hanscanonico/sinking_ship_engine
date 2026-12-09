@@ -365,7 +365,7 @@ fn a_lamps_room_gives_back_its_light_and_goes_dark_with_it() {
         "no room's boxes of light made before the eye is known"
     );
 
-    // The eye under her first lamp: the rooms nearest it have their boxes of light made (#312).
+    // The eye under her first lamp: the rooms nearest it have their boxes of light made.
     lamps.shade(lamps.lamp(0).place, Vec3::ZERO, Quat::IDENTITY);
     let mut bounces = 0;
     for index in 0..lamps.count() {

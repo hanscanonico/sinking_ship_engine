@@ -3,13 +3,13 @@
 //! `--sky` draws over the sky and sea; `--cpu` draws with a software copy of the shader, no GPU.
 
 mod layout;
-mod soft;
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use glam::Vec3;
 use shoal_render::{Camera, GpuContext, Lighting, OceanSettings, Renderer};
+use shoal_ui::soft;
 use shoal_ui::*;
 
 /// The demo image's id: the first (and only) image the UI renderer is given.

@@ -1,28 +1,6 @@
-//! A liner's dining saloons, public rooms and the landings of her grand staircase dressed (the
-//! Godot game's LinerDining and LinerPublic), in the models of tools/models/public.py, from her
-//! data alone (Unity's `PublicFittings`). Their panelling is their lining (RoomLining); on it:
-//!
-//! the first-class dining saloon pilasters on a FIRST_PITCH from end to end of each wall, gilt
-//! capitals under the deckhead, a sconce in each bay between and a sideboard on each inside wall
-//! long enough, and a chandelier round each lamp; the other dining saloons plain pilasters on a
-//! PLAIN_PITCH, a serving hatch on the wall nearest the galley, a clock on the forward wall and
-//! fire buckets over a side wall. A public room by the first word of STYLES its name holds: the
-//! smoking room mahogany pilasters with a picture between each two and sconces along it; the
-//! lounge and the restaurant gilt mirrors with sconces between, the lounge a chandelier round
-//! each lamp; the reading room bookcases on its inside walls about a clock; the café baskets of
-//! green from its deckhead; the reception room white pilasters and a mirror; third class's rooms
-//! a notice board, a clock and fire buckets; a landing the carved clock panel on its forward
-//! wall and a chandelier round each lamp, the boat deck's under its glass dome.
-//!
-//! Under a head's height everything stands flat on a wall, on a stretch of it with nothing
-//! standing before it — no box, no stair, no pane, no door's leaf —, so nothing stands in a
-//! body's way where her data says it can walk; what hangs from a deckhead hangs over a head's
-//! height, and a basket over a head on a table. The coffered deckheads the Godot game draws are
-//! left to her deckhead's own beams. Drawn only (D6).
-//!
-//! Ported against Unity's: rooms are held by their index in her layout. Her lamps are C3's
-//! (`LampPlaces.All`): `placements` takes them as a callback ([`Lamps`]), which `dress` gives it
-//! from `lamp_places` ([`hung`]).
+//! A liner's dining saloons, public rooms and staircase landings dressed (tools/models/public.py)
+//! on their lining. Under a head's height everything stands flat on a clear stretch of wall;
+//! what hangs from a deckhead hangs over a head's height. Drawn only.
 
 use crate::axes;
 use crate::cabin_fittings::PICTURE;

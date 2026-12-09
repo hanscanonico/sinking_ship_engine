@@ -1,16 +1,6 @@
-//! Faces gathered into one mesh, a list of triangles per paint (Unity's `MeshBuilder`). Every
-//! face is given the way it looks, so its winding is worked out here and never by the caller.
-//! Every corner carries where it is on its paint, in metres — a flat face laid out along the
-//! two of her axes it lies nearest, so a plank or a plate is its real size wherever it is
-//! drawn and a deck's planks run fore and aft — and the tangent that goes with it.
-//!
-//! Ported in the sim's axes (`axes`): Unity's `Vector3.forward` (her bow) is `BOW` (+x),
-//! `Vector3.right` (starboard) is `STARBOARD` (+z). A winding comes from a cross product,
-//! and its formula's normal is the front face both in Unity (left-handed, clockwise) and in
-//! Shoal (right-handed, counter-clockwise), so the emitters are Unity's unchanged.
-//!
-//! Unity's `Excluder` builder (copies of the indoor faces, the sea's excluder) is gone: the
-//! client draws the indoor builder's faces with `LAYER_NO_SEA` (ADR 0004).
+//! Faces gathered into one mesh, a list of triangles per paint; each face is given the way it
+//! looks, so its winding is worked out here. Every corner carries its place on its paint in
+//! metres, laid along her two nearest axes so a deck's planks run fore and aft, and a tangent.
 
 use crate::axes::{BOW, STARBOARD};
 use glam::{Vec2, Vec3, Vec4};
@@ -299,7 +289,7 @@ impl MeshBuilder {
             }
         }
         // A block of pieces none of whose corners the fit moved, side by side and sorted
-        // alike, is one quad through the block's outer corners, drawn once (#298).
+        // alike, is one quad through the block's outer corners, drawn once.
         self.runs.clear();
         for r in 0..high - 1 {
             self.cells.clear();
@@ -495,10 +485,9 @@ impl MeshBuilder {
         }
     }
 
-    /// A moulding run along a wall from one point to another: its profile — points across it
-    /// as (how far out of the wall, how far up it) — swept between them, each facet facing
-    /// away from the anchor; its ends closed, when capped, by a fan from the anchor. Never
-    /// cut at a dado itself.
+    /// A moulding run along a wall between two points: its profile (out of the wall, up it)
+    /// swept between them, each facet facing away from the anchor, its ends fanned shut from the
+    /// anchor when capped. Never cut at a dado itself.
     #[allow(clippy::too_many_arguments)]
     pub(crate) fn moulding(
         &mut self,
@@ -621,7 +610,7 @@ impl MeshBuilder {
     }
 
     /// Where a triangle of a curved skin is sorted from: its middle, or, where that looks into
-    /// none of her cells, toward its highest corner if that looks into one (#171).
+    /// none of her cells, toward its highest corner if that looks into one.
     fn looking(&self, a: Vec3, b: Vec3, c: Vec3, normal: Vec3) -> Vec3 {
         let middle = (a + b + c) / 3.0;
         let Some(indoors) = &self.indoors else {
@@ -999,11 +988,9 @@ impl MeshBuilder {
         }
     }
 
-    /// What was gathered, cut into meshes of a stretch of her each — `along` of her length by
-    /// `deck` of her height —, every triangle in the stretch its middle lies in, each with only
-    /// the paints it has: so the camera and the lights draw only the stretches they see. The
-    /// stretches in order along her then up her; a stretch's corners in the order its
-    /// triangles first use them, each paint's triangles in the order they were gathered.
+    /// What was gathered, cut into meshes of a stretch each (`along` of her length by `deck` of
+    /// her height), so the camera and lights draw only what they see. Stretches along her then up;
+    /// corners in first-use order, each paint's triangles in the order gathered.
     pub fn to_chunks(&self, along: f32, deck: f32) -> Vec<Chunk> {
         let paints = self.triangles.len();
         let mut numbered: std::collections::HashMap<(i32, i32), usize> = Default::default();
@@ -1135,7 +1122,7 @@ impl MeshBuilder {
     }
 
     /// A flat quad, already wound, as `add_flat` lays out a triangle: its two triangles share
-    /// the corners on their diagonal (#298).
+    /// the corners on their diagonal.
     fn square(&mut self, paint: usize, normal: Vec3, a: Vec3, b: Vec3, c: Vec3, d: Vec3) {
         let first = self.points.len() as u32;
         self.add_flat(paint, normal, a, b, c);

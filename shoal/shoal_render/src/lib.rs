@@ -64,7 +64,9 @@ pub use livery::{
 };
 pub use lod::LodSettings;
 pub use material::{Flow, Ice, MaterialDesc, Plating, Surface, Water, Window};
-pub use mesh::{MeshData, Vertex};
+pub use mesh::{
+    AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,
+};
 pub use ocean::{
     DryHold, FoamPatch, OceanSettings, Wave, MAX_DRY_HOLDS, MAX_FOAM_PATCHES, MAX_WAVES,
 };
@@ -75,7 +77,7 @@ pub use rooms::{Aperture, Beyond, RoomLight, MAX_APERTURES, MAX_ROOMS};
 pub use screen::{IndirectQuality, IndirectSettings};
 pub use sea_contact::{HullAfloat, HULL_PAST, HULL_STATIONS};
 pub use shading::{Cloth, Eye, Shading};
-pub use skinned::{SkinnedItem, SkinnedMeshHandle, SkinnedVertex};
+pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary};

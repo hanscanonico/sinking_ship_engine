@@ -3,10 +3,11 @@
 //! chunks are each 16-byte aligned and start with their own version, [`FIGURE_CHUNK_VERSION`].
 //! ```text
 //! <stem>-<path hash>.model
-//! 0   "SHOALMDL"  u32 version  u32 0  u64 recipe  u64 key  u64 meta_len  u64 0
+//! 0   "SHOALMDL"  u32 version  u32 0  u64 recipe  u64 key  u64 meta_len  u64 layouts
 //! 48  meta: sources, bounds, textures, materials, parts, extensions (see write_model)
 //!     zero padding to 16
 //!     bulk: each part's vertices then indices, every array 16-byte aligned
+//!     layouts: vertex_layouts(), so a file made with other vertex layouts is stale
 //!
 //! tex/<key>.tex
 //! 0   "SHOALTEX"  u32 version  u32 format  u32 width  u32 height  u32 mips  u32 0
@@ -31,7 +32,7 @@ use std::ops::Range;
 
 use bytemuck::Pod;
 use glam::{Mat4, Quat, Vec3, Vec4};
-use shoal_render::{MaterialDesc, SkinnedVertex, Vertex};
+use shoal_mesh::{MaterialFactors, SkinnedVertex, Vertex, VertexAttr};
 
 use crate::bake::{
     BakedMaterial, BakedModel, BakedPart, BakedTexture, TexRole, TextureRef, EXT_ANIMATIONS,
@@ -39,6 +40,7 @@ use crate::bake::{
 };
 use crate::bc::TexFormat;
 use crate::figure::{Channel, Clip, FigurePart, MorphTarget, Skeleton, Track, Trs};
+use crate::hash::combine;
 use crate::{AssetError, MaterialLook};
 
 /// Model file layout. 2: materials carry their [`MaterialLook`]; figures their chunks.
@@ -50,6 +52,25 @@ pub const FIGURE_CHUNK_VERSION: u32 = 1;
 const MODEL_MAGIC: &[u8; 8] = b"SHOALMDL";
 const TEX_MAGIC: &[u8; 8] = b"SHOALTEX";
 pub const HEADER: usize = 48;
+
+/// A hash of the vertex layouts a model file holds ([`Vertex`] in its parts, [`SkinnedVertex`]
+/// in its SKIN chunk): their sizes and attributes, so a changed layout rebakes on its own.
+pub fn vertex_layouts() -> u64 {
+    let layouts: [(usize, &[VertexAttr]); 2] = [
+        (Vertex::SIZE, &Vertex::ATTRIBUTES),
+        (SkinnedVertex::SIZE, &SkinnedVertex::ATTRIBUTES),
+    ];
+    let mut h = 0;
+    for (size, attributes) in layouts {
+        h = combine(h, size as u64);
+        for a in attributes {
+            h = combine(h, a.location as u64);
+            h = combine(h, a.format as u64);
+            h = combine(h, a.offset as u64);
+        }
+    }
+    h
+}
 
 /// A whole cache file, 16-byte aligned so arrays inside can be cast in place.
 pub struct Blob(BlobInner);
@@ -217,7 +238,12 @@ pub fn read_model_header(bytes: &[u8]) -> Result<ModelHeader, AssetError> {
     }
     r.u32()?;
     let _recipe = r.u64()?;
-    Ok(ModelHeader { key: r.u64()? })
+    let key = r.u64()?;
+    let _meta_len = r.u64()?;
+    if r.u64()? != vertex_layouts() {
+        return Err(AssetError::Stale("made with other vertex layouts".into()));
+    }
+    Ok(ModelHeader { key })
 }
 
 /// Everything a model file holds, borrowed for writing.
@@ -303,7 +329,7 @@ pub fn write_model(m: &ModelOut) -> Vec<u8> {
     out.u64(m.recipe);
     out.u64(m.key);
     out.u64(meta.buf.len() as u64);
-    out.u64(0);
+    out.u64(vertex_layouts());
     out.buf.extend_from_slice(&meta.buf);
     out.align16();
     out.buf.extend_from_slice(&bulk.buf);
@@ -378,7 +404,7 @@ pub fn read_model(blob: Blob) -> Result<(BakedModel, Vec<SourceStamp>), AssetErr
             .collect::<Result<Vec<_>, _>>()?;
         materials.push(BakedMaterial {
             name,
-            desc: MaterialDesc {
+            desc: MaterialFactors {
                 base_color,
                 metallic,
                 roughness,
@@ -389,7 +415,6 @@ pub fn read_model(blob: Blob) -> Result<(BakedModel, Vec<SourceStamp>), AssetErr
                 uv_scale,
                 uv_offset,
                 casts_shadow,
-                ..Default::default()
             },
             base_color: tex_index(base_color_i)?,
             normal: tex_index(normal_i)?,
@@ -851,7 +876,7 @@ mod tests {
             }],
             materials: &[BakedMaterial {
                 name: "Mat".into(),
-                desc: MaterialDesc {
+                desc: MaterialFactors {
                     alpha_cutoff: 0.5,
                     uv_scale: [2.0, 3.0],
                     ..Default::default()
@@ -905,6 +930,12 @@ mod tests {
         old[8] = 99; // another version
         assert!(matches!(
             read_model(Blob::new(old)),
+            Err(AssetError::Stale(_))
+        ));
+        let mut other = good.clone();
+        other[40] ^= 1; // other vertex layouts
+        assert!(matches!(
+            read_model(Blob::new(other)),
             Err(AssetError::Stale(_))
         ));
     }

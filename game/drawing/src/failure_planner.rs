@@ -1,13 +1,6 @@
-//! What things giving way show (Unity's `FailurePlanner`; the Godot game's FailureFx, SH31): a
-//! door, a hatch, a window, a porthole or a wall's panel bursting — white water thrown through
-//! it into the side it gives way into, splinters off it; a funnel straining at its stays and
-//! falling — soot coughed from its top — and landing: dust and soot billowing up along it,
-//! wreckage raining round, and where its top goes over the side, the sea thrown up there. The
-//! pour that follows is `InnerPours`', the funnel's fall `StructureView`'s. Presentation only.
-//! Once her hull has parted, each as the piece of her it is on stands (`fx_pieces`), an
-//! opening's two sides read from that piece's own cells.
-//!
-//! **Client glue.** None of its own: `SinkingFx::step` runs it.
+//! What things giving way show: an opening or panel bursting (white water through it,
+//! splinters), a funnel straining, falling and landing (soot, dust, wreckage, the sea thrown
+//! up). Presentation only; once parted, each as its piece stands, openings read from its cells.
 
 use crate::fx_cue::{FxCue, What};
 use crate::fx_pieces;

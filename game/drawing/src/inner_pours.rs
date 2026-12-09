@@ -1,22 +1,6 @@
-//! The water pouring through her openings as drawn (Unity's `InnerPours`; the Godot game's
-//! InnerWater pours, WaterSheet and InnerWaterSheets.keep): where `PourPlan` has an opening
-//! pouring, a sheet hung across it falling along the world's down and arcing out, a second
-//! across a hole in a deck or edge-on to a porthole's jet, and froth where it lands; the air a
-//! cell blows out through an opening as its water reaches the top, a burst of bubbles on its
-//! water; and her pockets' air (`PocketPlan`): bubbles over each pocket that leaks, a wider
-//! burst where one goes free, and the sea's light cast up into the pocket the eye is in.
-//!
-//! Here what is drawn is data, a frame's `Pours`: each sheet a placed unit mesh (`fall`,
-//! `froth`) with what its material is told — Unity's per-sheet `Pour.shadergraph` material.
-//!
-//! **Client glue.** At load, upload `fall()` and `froth()` once. Each frame call `show` with the
-//! levels the frame draws, both poses, the ship as drawn (`up`, `rise`) and the frame's seconds,
-//! then for each `Placed` in `pours().placed` draw its mesh at `at` turned to (`right`, `up`,
-//! `forward`) and scaled by `size`, with the pour shader given `kind` (0 a fall, 1 froth),
-//! `extent`, `strength`, `thrown` (a fall's arc out along its local z, a round jet's crossing
-//! along x), `burst` (a burst's age 0…1, -1 for none) and `room` (fragments outside it are
-//! discarded). Transparent, depth-write off, on `LAYER_INSIDE` unless `outdoor`. For
-//! `light_pocket`, hang a `POCKET_COLOUR` light of `POCKET_LUMENS` at its point with its reach.
+//! The water pouring through her openings as drawn, from `PourPlan` and `PocketPlan`: falling
+//! sheets, froth where they land, bursts of air, bubbles over leaking pockets, the sea's light
+//! in the eye's pocket. Each frame's `Pours` is placed unit meshes, transparent, no depth write.
 
 use crate::maths::GRAVITY_F64 as GRAVITY;
 use crate::pocket_plan::{self, Bubbles, PocketPlan};
@@ -63,10 +47,13 @@ pub struct Placed {
     pub kind: f32,
     pub extent: [f32; 2],
     pub strength: f32,
+    /// A fall's arc out along its local z; a round jet's crossing along x.
     pub thrown: Vec3,
     /// A burst's age, 0…1; -1 for none.
     pub burst: f32,
+    /// Fragments outside it are discarded.
     pub room: Aabb,
+    /// Drawn in the open air, not on `LAYER_INSIDE`.
     pub outdoor: bool,
 }
 

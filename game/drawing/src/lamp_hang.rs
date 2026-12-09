@@ -1,25 +1,6 @@
-//! Her hanging lamps as they hang and swing with her: a globe on its cord under her deckhead,
-//! and a chandelier on its stem. Each hangs from a pivot fixed under her deckhead (its mount)
-//! and swings about it as a pendulum as long as it hangs (`LampSwing::on_cord`), pulled by what
-//! is felt there (`her_motion`). Its light swings with it: the lamp is drawn and lit where the
-//! swing has its bulb, so its light, and the shadows it throws, sway on her walls. A caged
-//! fitting on a wall or flat to a deckhead, and a lamp with no fitting, do not hang and do not
-//! swing.
-//!
-//! A globe hangs where ShipLamps lights it (`ship_lamps::plan` with no fittings: HEIGHT over
-//! her floor, plumb under its mount), its gallery on a cord from the mount down to it; where her
-//! deckhead stands too low for that, it hangs GLOBE_DROP under the mount with no cord, its
-//! gallery screwed to the deckhead. A chandelier (`public_fittings::CHANDELIER`) hangs round
-//! a lamp's mount and is that lamp's fitting: its lamp is lit among its bulbs, CHANDELIER_LIGHT
-//! under its mount. Each is drawn swung off plumb to her deckhead by no more than MOST_SWING
-//! however far she lists. Presentation only.
-//!
-//! **Client glue.** `pendants` once her lamps are planned and her fittings dressed, her
-//! chandeliers taken out of what is drawn still. The client (`swinging`) swings those near the
-//! eye, each its own `swing()` stepped one `lamp_swing::STEP` of the match's clock at a time by
-//! `HerMotion::felt` at its pivot, and hangs the rest plumb (`hang_still`); it draws each one's
-//! fitting (`fitting`) and cord (`cord`, of CORD_PART) turned by `turned`, and lights its lamp
-//! at `light_at`.
+//! Her hanging lamps as they hang and swing with her: a globe on its cord, a chandelier on its
+//! stem, each a pendulum about its mount pulled by what is felt there (`her_motion`), lit where
+//! the swing has its bulb. Wall and flush fittings don't swing; none tilts past MOST_SWING.
 
 use crate::axes;
 use crate::lamp_places::GLOBE_DROP;

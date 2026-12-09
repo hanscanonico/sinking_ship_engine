@@ -14,6 +14,7 @@ Both struggle on the Titanic: 95–170 s cold load, ~36 fps in Unity (47k draw c
 ## Decisions
 
 1. **Our own engine, "Shoal".** No Unity, Godot, Bevy or Fyrox. Low-level crates are allowed for plumbing only: `winit` (windows/input), `wgpu` (GPU, DX12 on Windows), `glam` (maths), `gltf` (file parsing), an audio backend. Renderer, ECS, job scheduler, scene, asset pipeline, game loop and agent AI are written here.
+   *Note (2026-12-09): the ECS (`shoal_ecs`) was deleted unused: no crate ever depended on it.*
 2. **Rust + wgpu**, native Windows desktop first. Rust because data races are compile errors, which matters most for the engine's specialty.
 3. **Specialty: parallel agents.**
    - *Runtime:* bots think in parallel every tick on a work-stealing job system, while the sim stays deterministic — the same inputs give the same digest whatever the thread count.

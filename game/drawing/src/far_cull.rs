@@ -1,15 +1,6 @@
-//! What stands in her rooms in front of their walls — her rooms' gathered fittings, their copies
-//! in the sea's excluder, her lamps' fittings but what glows of them — left undrawn while it
-//! lies further than METRES from the eye (Unity's `FarCull`). Her walls, deckheads and plating
-//! are always drawn, so nothing opens up behind what goes: from off her side or along her deck
-//! every room of hers is behind her plating, and inside her a room further off than this is
-//! behind the walls of the rooms between.
-//!
-//! Engine-free: the client hands it each group's box in the space of the piece of hers it stands
-//! on (`hold`: each stretch of her rooms' fittings with its copy indoors, each lamp but what
-//! glows of it), and each frame the eye in that piece's space (`show`); it says which groups
-//! are drawn and which were drawn anew — a lamp whose light reaches into one kept its shadow
-//! while it was undrawn, and lacks it there.
+//! What stands in her rooms before their walls (fittings, lamps but what glows) is left undrawn
+//! past METRES from the eye; her walls, deckheads and plating always draw, so nothing opens up.
+//! It names groups drawn anew: a lamp's shadow cast while they were undrawn lacks them.
 
 use glam::Vec3;
 
@@ -73,10 +64,9 @@ impl FarCull {
         self.held[group]
     }
 
-    /// Each group drawn or not by how far the eye (in the piece's space) is from it. Given, the
-    /// groups drawn anew are added to `shown`; one left undrawn anew is not: it is further than
-    /// METRES from the eye, out of reach of every lamp casting its shadow. Whether any group was
-    /// drawn or left undrawn anew.
+    /// Each group drawn or not by how far the eye (in the piece's space) is from it; groups drawn
+    /// anew go into `shown` (not those undrawn: past METRES no shadowing lamp reaches them).
+    /// Whether any group was drawn or left undrawn anew.
     pub fn show(&mut self, here: Vec3, mut shown: Option<&mut Vec<usize>>) -> bool {
         let mut culled = 0;
         let mut changed = false;

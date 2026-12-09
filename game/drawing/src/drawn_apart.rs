@@ -1,14 +1,6 @@
-//! The parts of her that move as she sinks, and so are drawn apart from her one body mesh
-//! (Unity's `DrawnApart`, for `StructureView`): every deck the schedule collapses, and every
-//! blocker a funnel of hers stands on (`FallenFunnels::stands_on`), the funnels that never
-//! fall among them. A function of her layout and her schedule, the same at every tick.
-//!
-//! Unity held her objects by reference; here they are held by index in her layout (her
-//! platforms, her blockers), as her body's drawing reads them.
-//!
-//! **Client glue.** Draw each platform in `platforms` as a node of its own, hidden as its
-//! collapse (`collapses`) comes (`DeckWreck` breaks it up), and each blocker in `blockers`
-//! under its funnel's node, which follows `ShipPose::falls`.
+//! What moves as she sinks, so is drawn apart from her body mesh, by index in her layout: decks
+//! the schedule collapses (hidden as each collapses) and blockers a funnel stands on
+//! (`FallenFunnels::stands_on`, drawn under its funnel's node). The same at every tick.
 
 use sim::fallen_funnels::FallenFunnels;
 use sim::ship_blocker::BlockerShape;

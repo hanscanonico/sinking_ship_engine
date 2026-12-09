@@ -1,9 +1,6 @@
-//! How far inside an opening in her side the room behind it begins (Unity's `ShellLining`):
-//! the face toward the room of the innermost wall of her data that stands behind the whole of
-//! the opening, across her within Most of it — the steamer's engine room is lined 1.1 m in
-//! from her plating, with a bunker's space between. A porthole's jet hangs off that face
-//! (PourPlan), so it is seen from the room and not poured into the space behind its lining.
-//! Engine-free: her layout's boxes, ship space.
+//! How far inside an opening in her side the room behind it begins: the innermost wall behind
+//! the whole opening (the steamer's engine room is lined 1.1 m in). A porthole's jet hangs off
+//! that face (PourPlan), so it is seen from the room, not poured behind its lining.
 
 use sim::ship_blocker::BlockerShape;
 use sim::ship_layout::ShipLayout;

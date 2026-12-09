@@ -1,15 +1,6 @@
-//! What the water does to a swimmer's eyes (Unity's `SwimVeil`; the Godot game's SwimVeil):
-//! frost grown in from the screen's edges as its cold meter empties, thickest where two edges
-//! meet and broken into crystals at its front; and the dark closing in from the edges as its
-//! breath runs out. Each is a picture made once for each of `LEVELS` steps of how far it has
-//! come, and laid over the whole screen under the HUD; the two never read as one — the cold is
-//! white, the breath dark with a bar of its own.
-//!
-//! **Client glue.** Each frame, for the seat shown, take `step(cold_gone(..))` and
-//! `step(1 - breath_left(..))`; for a step over 0, lay `frost(step)` / `dark(step)` (RGBA, `WIDE`
-//! by `HIGH`, row 0 the top, straight alpha; upload each step once and keep it) over the whole
-//! screen under the HUD, clamped. The breath bar's colour runs from `AIR` to `GASPING` under
-//! `BREATH_LOW`.
+//! What the water does to a swimmer's eyes: frost grown in from the edges as its cold meter
+//! empties, and dark closing in as its breath runs out; each a full-screen picture per step of
+//! `LEVELS`, laid under the HUD. The two never read as one: the cold is white, the breath dark.
 
 /// How many steps each veil is drawn at, and the size its pictures are made at.
 pub const LEVELS: i32 = 24;

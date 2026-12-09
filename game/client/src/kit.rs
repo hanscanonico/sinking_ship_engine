@@ -163,7 +163,7 @@ impl ModelKit {
                 kit.look(
                     &material.name,
                     FinishLook {
-                        desc: material.desc.clone(),
+                        desc: material.desc.into(),
                         base_color: key(material.base_color),
                         normal: key(material.normal),
                         orm: key(material.orm),
@@ -215,7 +215,7 @@ impl ModelKit {
                 kit.look(
                     &material.name,
                     FinishLook {
-                        desc: material.desc.clone(),
+                        desc: material.desc.into(),
                         base_color: None,
                         normal: None,
                         orm: None,

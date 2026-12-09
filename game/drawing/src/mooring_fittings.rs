@@ -1,17 +1,6 @@
-//! What she is anchored and moored by, on the open deck at her ends (EndDeck), placed by rules
-//! on her data as the Godot game places it (ShipFittings' ground tackle, MooringGear) (Unity's
-//! `MooringFittings`): at her bow her anchor cable, led along the deck from each cable holder's
-//! forward face to its hawse pipe — or, where she has none, from a hawse pipe each side of her
-//! stem aft to a spurling pipe —, every link of it laid (tools/models/mooring.py's chain_cable,
-//! a fathom at a time); at each end, either side, a pair of mooring bitts as near the end as
-//! fits, and a coil of line flaked down beside it, its end led toward them. None of it is in her
-//! data's blockers, so all of it lies under a step over its deck, where bodies walk: wholly on
-//! the deck, outdoors, clear of every blocker and stair (EndDeck::bare), of the cable, of each
-//! other, and CLEAR_OF where a seat starts or a boarding ladder comes over her side. Drawn only
-//! (D6).
-//!
-//! Ported against Unity's: `placements` takes the sorting indoors or out it reads (Unity's made
-//! its own, `ShipDrawing.Indoors`); `dress` gives it the fittings'.
+//! What she is anchored and moored by, on the open deck at her ends: her anchor cable link by
+//! link, bitts and coiled lines. None of it is in her blockers, so it lies under a step on bare
+//! deck, clear of every blocker, stair, the cable, and CLEAR_OF seat starts. Drawn only.
 
 use crate::axes;
 use crate::end_deck::{self, EndDeck};

@@ -1,11 +1,6 @@
-//! A line of words lettered on a plate from the SignFont (Unity's `Lettering`): a quad to each
-//! glyph, gathered with her fittings in an ink's finish, the line centred on a point, its
-//! capitals' middle at the point's height, read left to right by an eye the plate faces
-//! (CorridorFittings' door signs, VehicleFittings' notices).
-//!
-//! Unity added each quad to its `Fittings` (package C2's); here each is handed to a callback,
-//! its corners and their UVs, which C2's fittings gather. The UVs are flipped for wgpu, whose v
-//! runs down the picture where Unity's ran up it (docs/client-plan.md, UVs).
+//! A line of words lettered on a plate from the SignFont: a quad to each glyph, handed to a
+//! callback, the line centred on a point at its capitals' middle, read left to right by an eye
+//! the plate faces. UVs are flipped for wgpu, whose v runs down (docs/client-plan.md, UVs).
 
 use crate::sign_font::{self, SignFont};
 use glam::{Vec2, Vec3};

@@ -1,13 +1,6 @@
-//! The views detached from a seat's eyes (D14; Unity's `ViewCameras`), as the Godot game's match
-//! scene switches them: the observer camera, a tool for QA that --observer puts in place of the
-//! eyes for the whole match, and the free camera, flown once the local seat is out — or all match
-//! long by a watcher, and in a replay — while the match goes on; and the ghost (`GhostWalk`),
-//! walked on her decks whenever the free camera may be flown. The client reads its keys and
-//! hands them in (`Presses`, `Flight`): C (a pad's North) goes into the free camera and back to
-//! the eyes, V has it follow the seat watched or let go, B goes into the ghost — where the local
-//! seat went out while that spot is still on her, else at the seat watched — and back to the
-//! eyes, the free camera instead with nowhere of her to stand it on; Q / E to another seat
-//! leaves both unless the free camera follows, and the wheel brings the observer in.
+//! The views detached from a seat's eyes: the observer camera (QA only, --observer), the free
+//! camera (once the local seat is out, for a watcher, in a replay) and the ghost (`GhostWalk`)
+//! wherever the free camera may fly. The client hands in its keys (`Presses`, `Flight`).
 
 use crate::free_camera::FreeCamera;
 use crate::ghost_walk::GhostWalk;
@@ -139,11 +132,9 @@ impl ViewCameras {
                 && field(&seats[local_seat as usize], "out").as_bool())
     }
 
-    /// This frame's presses, before the eyes are stood: into the free camera or out of it — an
-    /// out seat's behind and over the head of the seat watched, looking the way the eyes did; a
-    /// watcher's where it was left —, into the ghost or out of it (`toggle_ghost`), following or
-    /// letting go, back to the eyes on a switch of seat (cycled), and the observer's wheel. The
-    /// seat watched is viewed; its head and the eyes' look are in the world.
+    /// This frame's presses, before the eyes are stood: into or out of the free camera (an out
+    /// seat's behind and over the head watched; a watcher's where it was left), the ghost,
+    /// following, back to the eyes on a switch of seat, the observer's wheel; points in the world.
     #[allow(clippy::too_many_arguments)]
     pub fn press(
         &mut self,
@@ -180,10 +171,9 @@ impl ViewCameras {
         }
     }
 
-    /// Into the ghost — where the local seat (-1 for none) went out while that spot is still on
-    /// her, else at the seat watched, looking where the eyes did (ahead, in the world) —; or back
-    /// to a seat's eyes from it. With nowhere of her to stand it on, the free camera, as its own
-    /// key opens it.
+    /// Into the ghost (where the local seat, -1 for none, went out if that spot is still on her,
+    /// else at the seat watched, looking `ahead`), or back to a seat's eyes from it. With nowhere
+    /// of her to stand it on, into the free camera.
     pub fn toggle_ghost(
         &mut self,
         snapshot: &Snapshot,
@@ -240,10 +230,9 @@ impl ViewCameras {
         }
     }
 
-    /// Walks the ghost so many seconds on as a snapshot has her while the view is the player's
-    /// to turn (turning), its frames the client's look makes for each tick; else it stands where
-    /// it is. Walked off her, the view goes to the free camera, standing behind and over where
-    /// the eye was (eye, looking along ahead, in the world): false then.
+    /// Walks the ghost `delta` seconds on while the view is the player's to turn (`turning`),
+    /// else it stands. Walked off her, the view goes to the free camera behind and over `eye`,
+    /// looking along `ahead` (in the world), and this is false.
     pub fn walk(
         &mut self,
         snapshot: &Snapshot,

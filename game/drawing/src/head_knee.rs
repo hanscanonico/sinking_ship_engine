@@ -1,8 +1,6 @@
-//! A ship under sail's head (Unity's `HeadKnee`): the knee standing forward of her swept stem
-//! under her bowsprit, from under her waterline up to her stemhead, reaching out more the
-//! higher it stands and curled up at its head in a fiddle scroll — a clipper's beak. A slab of
-//! her plating's paint on her centreline, fitted to her drawn stem (HullShape::stem_x). Drawn
-//! only: nothing of it is her data's, and nothing stands on it (D6).
+//! A ship under sail's head: the knee forward of her swept stem under her bowsprit, from under
+//! her waterline to her stemhead, reaching out more the higher it stands, curled in a fiddle
+//! scroll at its head. A slab in her plating's paint, fitted to `HullShape::stem_x`.
 
 use crate::axes;
 use crate::hull_shape::HullShape;

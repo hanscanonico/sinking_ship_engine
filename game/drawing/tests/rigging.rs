@@ -1,11 +1,6 @@
-//! Her rigging (RigFittings) and a barque's (SailRig), held to her data and her rules (Unity's
-//! RiggingTests and SailRigTests): every line keeps a body's height and jump clear over what a
-//! body stands on under it, a mast carries a halyard either side, a stay runs from each mast to
-//! the next spar, a derrick works the steamer's and the trawler's hatch — not the barque's,
-//! under sail —; only the barque goes under sail, her fore and main carry five yards each with
-//! their sails furled, her mizzen a spanker's boom and gaff, each mast four shrouds a side on
-//! its deadeyes and ratlines across them, a bowsprit and jib-boom over her stem, no screw at her
-//! stern; and each line's part is drawn from its one end to the other.
+//! Her rigging and a barque's, held to her data and rules: every line clears a body's height
+//! and jump, halyards, stays and derricks where they belong; only the barque goes under sail,
+//! with her yards, spanker, shrouds and bowsprit; each line's part drawn end to end.
 
 mod common;
 
@@ -181,7 +176,7 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
     let lines = rig::lines(&layout, rules);
 
     // The boom swings a body's height and jump over the highest deck under it, a deckhouse's
-    // roof under it no reason to cock it up the mast (#222), and the gaff peaks up from over it.
+    // roof under it no reason to cock it up the mast, and the gaff peaks up from over it.
     let boom = lines
         .iter()
         .find(|line| line.kind == "spanker boom")
@@ -212,7 +207,7 @@ fn her_spanker_boom_is_low_and_her_bowsprit_clears_her_rail() {
         .to_degrees();
     assert!((15.0..=45.0).contains(&peak), "the gaff's peak {peak}");
 
-    // The bowsprit's heel stands over her forecastle's rail, never through it (#222).
+    // The bowsprit's heel stands over her forecastle's rail, never through it.
     let bowsprit = lines
         .iter()
         .find(|line| line.kind == "bowsprit")
@@ -282,9 +277,8 @@ fn she_is_rigged_by_the_rules_her_fittings_are_told() {
     }
 }
 
-/// A slack line is set down as a few straight pieces along the curve it hangs in, end to end
-/// from its one end to its other, none further off that curve than SAG_KEPT and hanging its sag
-/// under the straight run at its middle; a line hanging less, and a spar however slack, in one
+/// A slack line is set down as a few straight pieces end to end along its curve, none further
+/// off it than SAG_KEPT, its sag at its middle; a line hanging less, and any spar, in one
 /// piece.
 #[test]
 fn a_slack_line_hangs_in_pieces_along_its_curve() {

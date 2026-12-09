@@ -1,22 +1,6 @@
-//! The brawl's marks on the deck, drawn from two snapshots (Unity's `BrawlMarks`; the Godot
-//! game's BrawlMarks): where a body braces, its boots scuff the planks over the arc its brace
-//! covers — a soft smudge of dark wood dust, skid marks dragged in toward the feet and a pale
-//! crescent of torn grain at its far edge. A decal laid down onto her decks in her plane, in her
-//! ship space so it follows her pose; on a flat floor alone, never on a stair, never under the
-//! sea, never once she has broken. It reaches past the body where the floor runs on, and shrinks
-//! back toward the body's own edge rather than run through a wall, over a railing or off the
-//! floor's edge (`Surfaces`), fitted again only as the planted body is moved or turns. One to a
-//! seat, shown while it braces; never on the seat whose eyes the view is in. Presentation only.
-//!
-//! **Client glue.** At load, make the scuffs' texture once from `picture(PICTURE_SIZE,
-//! brace_arc_deg in radians)` (RGBA8, row 0 along the facing's back, straight alpha; clamped,
-//! bilinear) and a decal material over it: albedo at full strength, smoothness
-//! `SCUFF_SMOOTHNESS` weighted by its alpha, fading out between 60° and 88° off the decal's
-//! axis, projected only onto the trodden-deck layer. Each frame, for each seat, call `show`
-//! with its snapshot entry (`Braced::of`), the piece and frame its body is drawn in, its feet
-//! in ship space and its facing as drawn; while `decal(seat)` is some, project it down onto
-//! the deck at `at` (ship space, under her node), its picture's up along `ahead`, `size`
-//! across and `2 * DEPTH` deep.
+//! The brawl's scuff marks on her decks: a decal under each bracing seat but the viewer's, in
+//! ship space over its brace arc, on flat dry floor of a whole ship only, shrunk back from walls
+//! and edges. The client makes `picture` once and projects each `decal(seat)` onto the deck.
 
 use crate::maths::smoothstep_f64;
 use sim::brawl_rules::BrawlRules;

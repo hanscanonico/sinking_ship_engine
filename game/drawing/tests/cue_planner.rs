@@ -1,9 +1,6 @@
-//! What CuePlanner hears (Unity's PieceSoundTests and SoundTests' APlayedMatchIsHeard): once
-//! her hull parts and as the sea crosses her decks — the freighter on a seed that parts her,
-//! and the trawler, whose decks go under — the sinking alone stepped tick by tick, no seat
-//! aboard, so every cue is hers. Each cue is on the piece of her it happens on; her water is
-//! heard on her pieces; her breaking is heard from where she breaks; and an open deck floods
-//! out loud as the sea comes over it. And a match played by bots is heard.
+//! What CuePlanner hears: the sinking alone stepped tick by tick on a freighter that parts and a
+//! trawler whose decks go under, each cue on the piece it happens on, her breaking heard where
+//! she breaks, open decks flooding out loud; and a match played by bots is heard.
 
 mod sinking_common;
 

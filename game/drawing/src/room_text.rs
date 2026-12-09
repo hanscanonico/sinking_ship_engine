@@ -1,11 +1,6 @@
-//! What a room on a server says while its players wait (the Godot game's RoomScreen's words,
-//! Unity's `RoomText`): what it waits for under its code, and a quick game's count down, from
-//! its roster and nothing else.
-//!
-//! Online play waits (ADR 0001), so the sim has no `RoomRoster` yet: `RoomRoster` here holds
-//! just what these words read of it, as the Unity sim's did. Unity's `Language` (package C6's)
-//! translated each line; here the caller's translation is given (`tr`, the English as it is
-//! where there is none) and a pattern's `%d`s are filled in here (`fill`).
+//! What a room on a server says while its players wait: what it waits for under its code, and a
+//! quick game's count down, from its roster alone. Online play waits (ADR 0001): `RoomRoster`
+//! holds just what these words read; the caller translates (`tr`) and `fill` fills in `%d`s.
 
 use sim::ticks::Ticks;
 

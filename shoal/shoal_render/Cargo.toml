@@ -12,6 +12,8 @@ bytemuck.workspace = true
 pollster.workspace = true
 log.workspace = true
 shoal_jobs = { path = "../shoal_jobs" }
+# The vertex layouts, CPU meshes and material factors, as plain data shared with shoal_asset.
+shoal_mesh = { path = "../shoal_mesh" }
 # Where vendor/dxc/dxcompiler.dll is: beside a shipped game, else in the checkout (ADR 0053).
 shoal_paths = { path = "../shoal_paths" }
 # Levels of detail made at load (ADR 0051): meshoptimizer's simplifier and vertex cache
