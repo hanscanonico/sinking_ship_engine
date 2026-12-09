@@ -1,6 +1,6 @@
 # 0051 — Levels of detail, and a depth chain for the shadows
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07); revised by 0063
 
 ## Context
 

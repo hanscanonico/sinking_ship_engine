@@ -1,6 +1,6 @@
 # 0050 — The GPU's time, pass by pass
 
-Status: accepted (2026-12-07)
+Status: accepted (2026-12-07); revised by 0063
 
 ## Context
 
