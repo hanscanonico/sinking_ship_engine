@@ -13,18 +13,31 @@ use std::sync::Arc;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Outcome {
     #[default]
+    /// The water stopped, or the cap came, with her afloat: she survives.
     Afloat = 0,
+    /// Gone, trimmed by the head more than she listed.
     ByTheHead = 1,
+    /// Gone, trimmed by the stern more than she listed.
     ByTheStern = 2,
+    /// Gone, listed more than she trimmed.
     OntoHerSide = 3,
+    /// Rolled past her beam ends on the way down; never while stood past `ON_END_DEG` of trim.
     Capsized = 4,
+    /// Listed `HEAVY_LIST_DEG` or more for `HEAVY_LIST_SECONDS` together while afloat.
     HeavyList = 5,
+    /// Gone within `FAST_SECONDS` of physics.
     Fast = 6,
+    /// The port lifeboats past their list limit.
     PortBoatsUseless = 7,
+    /// The starboard lifeboats past their list limit.
     StarboardBoatsUseless = 8,
+    /// Past her beam ends, held up by trapped air still leaking; a match draws such a hit again.
     AfloatUpsideDown = 9,
+    /// Her generator stopped for good (flooded, or tilted past its limits) before she was gone.
     LightsOut = 10,
+    /// A funnel came down before she was gone.
     FunnelFell = 11,
+    /// At rest on the bottom with part of her dry: a coast's wreck, which a match plays.
     Aground = 12,
     BrokeInTwo = 13,
     BrokeInThree = 14,

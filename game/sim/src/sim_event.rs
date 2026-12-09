@@ -58,7 +58,7 @@ const PHYSICS_KINDS: [EventKind; 22] = [
     EventKind::HullParted,
 ];
 
-/// C# `SimEvent.EventKind`.
+/// What happened on a tick: a hint for presentation, never state (the snapshot is the truth).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
@@ -68,46 +68,79 @@ pub enum EventKind {
     Fell = 3,
     Landed = 4,
     ShoveLanded = 5,
+    /// A lurch is coming: its warning.
     ShipLurching = 6,
     ShipLurched = 7,
+    /// A platform is about to stop being a surface: its warning.
     PlatformCollapsing = 8,
     PlatformCollapsed = 9,
     RailingBroke = 10,
+    /// Her main deck goes under: the plunge begins, her last minutes.
     PlungeBegan = 11,
+    /// A seat started swimming.
     EnteredWater = 12,
+    /// A seat stood up out of the sea.
     ClimbedOut = 13,
+    /// A shove sent a climber back into the sea.
     KnockedBackIn = 14,
+    /// A prop ran into a seat.
     PropHit = 15,
+    /// A prop went into the sea, or with what it hung on.
     PropLost = 16,
+    /// The iceberg strikes; where, the match's SinkSchedule says.
     Holed = 17,
+    /// A cell takes its first water.
     CellFlooding = 18,
     CellFull = 19,
+    /// Water first passes an opening over a low wall, or down a stair or hatch.
     WaterSpilling = 20,
+    /// She is wholly under the sea.
     ShipGone = 21,
+    /// One side's lifeboats stand too high to lower: a label, never a rule.
     BoatsUseless = 22,
+    /// A cell's air is trapped under its ceiling.
     AirTrapped = 23,
+    /// A pocket's air is let out.
     AirVented = 24,
+    /// An opening or a wall's panel starts to leak.
     OpeningLeaking = 25,
+    /// An opening or a wall's panel gives way.
     OpeningGaveWay = 26,
+    /// A funnel creaks: the warning of its fall.
     FunnelStraining = 27,
     FunnelFalling = 28,
+    /// Her generator stops.
     PowerLost = 29,
+    /// Her generator runs again.
     PowerBack = 30,
+    /// She is dark: nothing lights her.
     LightsOut = 31,
+    /// A cell's water reaches its lamps.
     LampsDrowned = 32,
+    /// Her hull creaks, its bending past `stressed_share` of its strength.
     HullStressed = 33,
+    /// A falling funnel landed on a body.
     KnockedDown = 34,
+    /// Her hull first touches the bottom.
     Grounded = 35,
+    /// A hinge starts at a weak spot.
     HullHinging = 36,
+    /// Her hull parts at a hinge.
     HullParted = 37,
+    /// Its cell's water lifted a prop off its floor.
     PropAfloat = 38,
+    /// A staggered body ran into another and knocked it off its feet.
     Bowled = 39,
     PropGrabbed = 40,
     PropLetGo = 41,
+    /// A landed shove knocked a held prop loose.
     KnockedLoose = 42,
+    /// A bonus came aboard on the plan (BonusPlan).
     BonusCame = 43,
     BonusTaken = 44,
+    /// A seat's Double life spent as its cold meter ran out.
     DoubleLifeSpent = 45,
+    /// A bonus lost to the sea.
     BonusLost = 46,
 }
 

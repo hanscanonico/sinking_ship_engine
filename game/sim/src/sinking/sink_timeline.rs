@@ -45,27 +45,46 @@ impl TimelineEnd {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum EventKind {
     #[default]
+    /// A cell takes its first water.
     Flooding = 0,
     Full = 1,
+    /// Water first passes an opening over a low wall, or down a stair or hatch.
     Spilling = 2,
+    /// She is wholly under the sea.
     Gone = 3,
+    /// Her main deck goes under: the plunge begins, her last minutes.
     Plunging = 4,
+    /// A lurch is coming: its warning.
     Lurching = 5,
     Lurched = 6,
+    /// One side's lifeboats stand too high to lower: a label, never a rule.
     BoatsUseless = 7,
+    /// A cell's air is trapped under its ceiling.
     Trapped = 8,
+    /// A pocket's air is let out.
     Vented = 9,
+    /// An opening or a wall's panel starts to leak.
     Leaking = 10,
+    /// An opening or a wall's panel gives way.
     GaveWay = 11,
+    /// A funnel creaks: the warning of its fall.
     FunnelStraining = 12,
     FunnelFalling = 13,
+    /// Her generator stops.
     PowerLost = 14,
+    /// Her generator runs again.
     PowerBack = 15,
+    /// She is dark: nothing lights her.
     LightsOut = 16,
+    /// A cell's water reaches its lamps.
     Shorted = 17,
+    /// Her hull creaks, its bending past `stressed_share` of its strength.
     HullStressed = 18,
+    /// Her hull first touches the bottom.
     Grounded = 19,
+    /// A hinge starts at a weak spot.
     Hinging = 20,
+    /// Her hull parts at a hinge.
     Parted = 21,
 }
 
