@@ -166,6 +166,10 @@ fn selector(
 /// A pick's tiles' height, and the gap between them.
 const TILE_H: f32 = 34.0;
 const TILE_GAP: f32 = 6.0;
+/// A tile's name: its size, the least it is shrunk to to fit, its margin either side.
+const TILE_TEXT: f32 = 17.0;
+const TILE_TEXT_MIN: f32 = 11.0;
+const TILE_PAD: f32 = 8.0;
 /// The fleet's tiles a row, and the height of the "Ship" over them.
 const FLEET_COLUMNS: usize = 3;
 const FLEET_NAME_H: f32 = 30.0;
@@ -174,6 +178,25 @@ const FLEET_NAME_H: f32 = 30.0;
 fn tiles_h(n: usize, columns: usize) -> f32 {
     let rows = n.div_ceil(columns.max(1)).max(1) as f32;
     rows * TILE_H + (rows - 1.0) * TILE_GAP
+}
+
+/// The width of a tile, `columns` of them across `w`.
+fn tile_w(w: f32, columns: usize) -> f32 {
+    let columns = columns.max(1);
+    (w - (columns - 1) as f32 * TILE_GAP) / columns as f32
+}
+
+/// A tile's name on one line always: one wider than a tile `w` wide ("Trois-mâts barque") is
+/// set smaller.
+fn tile_words(ui: &mut Ui, look: &UiLook, name: &str, w: f32) -> TextStyle {
+    let words = look.menu(TILE_TEXT).align(Align::Center);
+    let room = w - 2.0 * TILE_PAD;
+    let wide = ui.measure(name, &words, None).x;
+    if wide > room {
+        words.size((TILE_TEXT * room / wide).floor().max(TILE_TEXT_MIN))
+    } else {
+        words
+    }
 }
 
 /// A list shown whole, a tile an entry, `columns` a row, the one picked in boot red: a click
@@ -190,7 +213,7 @@ fn tiles(
     let n = pick.shown.len();
     let picked = pick.index.max(0) as usize;
     let columns = columns.max(1);
-    let w = (rect.w - (columns - 1) as f32 * TILE_GAP) / columns as f32;
+    let w = tile_w(rect.w, columns);
     let mut out = None;
     for (at, name) in pick.shown.iter().enumerate() {
         let (row, column) = (at / columns, at % columns);
@@ -217,10 +240,8 @@ fn tiles(
         };
         ui.panel(r, fill, border, if focus { 2.0 } else { 1.0 }, 3.0);
         let lit = resp.hovered || focus;
-        let words = look
-            .menu(17.0)
-            .color(if lit { LIT } else { PAPER })
-            .align(Align::Center);
+        let words = tile_words(ui, look, name, w).color(if lit { LIT } else { PAPER });
+        // Laid out over the whole tile, so the margin's slack keeps a fitted name from wrapping.
         ui.clip(r.inset_xy(4.0, 0.0), |ui| {
             ui.text_in(r, name, &words, VAlign::Middle);
         });
@@ -1413,6 +1434,30 @@ mod tests {
             Vec2::new(inner_x + 20.0, play_y),
             Vec2::new(inner_x + 3.0 * (quiet_w + 6.0) + quiet_w * 0.5, quiet_y),
         )
+    }
+
+    /// Every ship's and bots' tier's name, in every language, is one line on its tile, as
+    /// laid out in `tiles` (over the whole tile) at the size `tile_words` gives it.
+    #[test]
+    fn every_tiles_name_is_one_line() {
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let menu = main_menu();
+        let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+        let fleet_w = tile_w(460.0 - 2.0 * (PAD_X + BORDER), FLEET_COLUMNS);
+        for code in shell::language::codes() {
+            let lang = Language::load(code, &PathBuf::from(bots::data_root()));
+            let tiers = menu.tiers(&lang);
+            let tier_w = tile_w(FIELD_W, tiers.shown.len());
+            let ships = menu.ships(&lang);
+            let names = ships.shown.iter().map(|n| (n, fleet_w));
+            for (name, w) in names.chain(tiers.shown.iter().map(|n| (n, tier_w))) {
+                let words = tile_words(&mut ui, &look, name, w);
+                let lines = ui.layout(name, &words, Some(w)).lines.len();
+                assert_eq!(lines, 1, "{code}: {name:?} on a tile {w} wide");
+                assert!(words.size >= TILE_TEXT_MIN, "{code}: {name:?}");
+            }
+        }
+        ui.finish();
     }
 
     #[test]
