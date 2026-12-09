@@ -533,7 +533,7 @@ impl MatchLoop {
     /// early, its log ending where play ended (the Unity game's RecordReplay). Not a
     /// replay's, nor one with no recording or no tick stepped; one its choices could not
     /// rebuild is recorded and not saved, and is no replay to watch. A crowd's is kept as one
-    /// (ADR 0060).
+    /// (ADR 0062).
     pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
         if let Some(done) = &self.recorded {
             return done.clone();

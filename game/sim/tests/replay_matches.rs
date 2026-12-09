@@ -435,7 +435,7 @@ fn rows_of(log: &InputLog) -> Vec<u8> {
     rows
 }
 
-/// A crowd's match (ADR 0006) is kept as a replay (ADR 0060): its choices say it is a crowd,
+/// A crowd's match (ADR 0006) is kept as a replay (ADR 0062): its choices say it is a crowd,
 /// and make it again, digest for digest. Its log is far smaller as runs than as rows.
 #[test]
 fn a_crowds_replay_plays_its_match_again() {

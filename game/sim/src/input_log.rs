@@ -183,7 +183,7 @@ impl InputLog {
     /// The bytes' first four, and the layout they announce (ToBytes).
     pub const MAGIC: &str = "SSIL";
 
-    /// 3 from when the frames were written as runs (ADR 0060); 2 from when the data hash took in
+    /// 3 from when the frames were written as runs (ADR 0062); 2 from when the data hash took in
     /// the sea and the grid (ADR 0057). 1 and 2, a row a seat a tick, still read.
     pub const FORMAT: i32 = 3;
 

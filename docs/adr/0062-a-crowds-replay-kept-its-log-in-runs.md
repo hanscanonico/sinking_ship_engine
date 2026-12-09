@@ -1,4 +1,4 @@
-# 0060 — A crowd's replay kept; its log in runs
+# 0062 — A crowd's replay kept; its log in runs
 
 Status: accepted (2026-12-09)
 
@@ -33,8 +33,9 @@ match and again on disk.
 
 - A bot turns its look nearly every tick, so most ticks start a run; a run is still 3–5 bytes
   where a row was 28. Measured: a 64-seat barque crowd's 20 s log, 1,075,200 bytes as rows,
-  is under 154,000 in the file (`tests/replay_matches.rs`); whole-match sizes are in ADR 0059's
-  soak notes.
+  is under 154,000 in the file (`tests/replay_matches.rs`); the soak's quick set, whole matches
+  of 6 and 8 seats, keeps 90–570 KB a log, 8 to 21 times less than rows (its report's "Replay
+  log" column); a 64-seat Titanic to her end (seed 1, 20 min), 64.6 MB as rows, keeps 7.4 MB.
 - Reading a frame walks up to 32 runs from its mark: a replay of 128 seats reads 128 frames a
   tick, a few thousand varints, well under the tick's other work.
 - A crowd's replay is saved on the match thread like any other (ADR 0019); it is now a few MB.

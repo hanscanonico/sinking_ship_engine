@@ -71,7 +71,7 @@ impl Default for ReplayFile {
 impl ReplayFile {
     pub const MAGIC: &str = "SSRP";
 
-    /// 3 from when its log kept its frames as runs and a crowd's match could be kept (ADR 0060);
+    /// 3 from when its log kept its frames as runs and a crowd's match could be kept (ADR 0062);
     /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057). 1 and 2 still read.
     pub const FORMAT: i32 = 3;
 

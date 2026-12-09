@@ -480,7 +480,7 @@ struct Outcome {
     memory: Memory,
     /// The eye in her solids, by place (`EyeHit::place`).
     eyes: BTreeMap<String, EyePlace>,
-    /// The input log's bytes as a replay keeps them (ADR 0060), and the seconds its replay took.
+    /// The input log's bytes as a replay keeps them (ADR 0062), and the seconds its replay took.
     log_bytes: usize,
     replay_s: f64,
 }
