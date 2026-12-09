@@ -1,0 +1,38 @@
+livery scheme hull - bottom - house - funnel 620,150,80 funnel_top 120,120,120 age 1300
+livery lines sheer 920,910,860 80 150 boot - upper -
+livery names "VIGILANT" "VIGILANT" "LIVERPOOL" in 920,910,860
+livery bow "VIGILANT" at 10060 foot 1910 high 280
+livery stern "VIGILANT" at 1000000 foot 330 high 240
+livery port_of -
+livery laid 1 bands 1 port rows a5b6c2b55c2c8f1b
+rooms 5 Engine 2 Helm 1 Service 1 Steerage 1
+rooms linings 83f38b32485de59b
+lamps 6 e9934fce58afb7f5
+deck lights 6 0e1e83c3746454e5
+furniture  cbf29ce484222325
+fittings DeckFittings placements 4 quads 0 signs 0 panes 0 59f0d1528936b764
+fittings DoorFittings placements 285 quads 0 signs 0 panes 0 8489a666929c7234
+fittings EngineGratings placements 17 quads 0 signs 0 panes 0 c425425504302131
+fittings HoldDressing placements 4 quads 0 signs 0 panes 0 1e10eeeac955d7eb
+fittings HouseDressing placements 6 quads 0 signs 0 panes 0 78e12b84cb7bc4d1
+fittings HullGear placements 3 quads 0 signs 0 panes 0 9cd058f91f38affd
+fittings MachineryFittings placements 50 quads 0 signs 0 panes 0 4445981ab27bd9fa
+fittings MooringFittings placements 16 quads 0 signs 0 panes 0 028e0c09c9ab593b
+fittings PortFittings placements 19 quads 0 signs 0 panes 0 cc6cf13b1562fbce
+fittings ServiceFittings placements 31 quads 0 signs 0 panes 0 345123df72c88888
+fittings StairFittings placements 144 quads 0 signs 0 panes 0 4fd0732b95d612b8
+fittings VentFittings placements 1 quads 0 signs 0 panes 0 3f5409d3fd668315
+fittings lit panes of cell 0005/PortFittings placements 1 quads 0 signs 0 panes 0 4e82f1c6f12fa963
+fittings lit panes of cell 0007/PortFittings placements 7 quads 0 signs 0 panes 0 8dc9fcc460c0d2f7
+fittings panes placements 0 quads 0 signs 0 panes 11 66c3f83721558e63
+fittings window_casing_a1/PortFittings placements 1 quads 0 signs 0 panes 0 67a8452e40969a62
+fittings window_casing_a2/PortFittings placements 2 quads 0 signs 0 panes 0 bfe3064bcc26ae90
+fittings window_wheelhouse_a1/PortFittings placements 2 quads 0 signs 0 panes 0 2ff099dfdbc09fe8
+fittings window_wheelhouse_a2/PortFittings placements 2 quads 0 signs 0 panes 0 083672618a9c7610
+fittings window_wheelhouse_f1/PortFittings placements 2 quads 0 signs 0 panes 0 f4610d67aa3786a4
+fittings window_wheelhouse_f2/PortFittings placements 2 quads 0 signs 0 panes 0 159197706fd615c0
+fittings window_wheelhouse_f3/PortFittings placements 2 quads 0 signs 0 panes 0 956d27aca33720b8
+fittings window_wheelhouse_p1/PortFittings placements 2 quads 0 signs 0 panes 0 53aff2d3953b65e8
+fittings window_wheelhouse_p2/PortFittings placements 1 quads 0 signs 0 panes 0 7c6062f97df07549
+fittings window_wheelhouse_s1/PortFittings placements 2 quads 0 signs 0 panes 0 715faf119fde2b90
+fittings window_wheelhouse_s2/PortFittings placements 1 quads 0 signs 0 panes 0 31e3327b28c6b9cd

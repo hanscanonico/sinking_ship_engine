@@ -1,0 +1,56 @@
+livery scheme hull - bottom 560,370,230 house - funnel - funnel_top - age 900
+livery lines sheer 1000,990,950 500 450 boot - upper -
+livery names "LOCH LINNHE" "LOCH LINNHE" "GLASGOW" in 860,660,240
+livery bow "LOCH LINNHE" at 23700 foot 2510 high 280
+livery stern "LOCH LINNHE" at 1000000 foot 2510 high 280
+livery port_of "GLASGOW" at 1000000 foot 2202 high 168
+livery laid 1 bands 0 port rows 336aac329ccee365
+rooms 9 Berths 1 Engine 1 Helm 1 Hold 1 Saloon 3 Service 1 Steerage 1
+rooms linings 733130482b27abe9
+lamps 14 87df3b80a5a03751
+deck lights 3 e681c290129a4c6f
+furniture Bench 2 Table 2 5e3a22d7821cddc9
+fittings CabinFittings placements 63 quads 0 signs 0 panes 0 e509e72356892799
+fittings DeckFittings placements 20 quads 0 signs 0 panes 0 2d996441a5fb1b6d
+fittings DoorFittings placements 422 quads 0 signs 0 panes 0 779fc87e1f769a61
+fittings FurnitureFittings placements 22 quads 0 signs 0 panes 0 a3ab5bc6e86022c3
+fittings HoldDressing placements 128 quads 0 signs 0 panes 0 0c14e3fbe0348bcb
+fittings HoldFittings placements 32 quads 0 signs 0 panes 0 ced548d810dbd885
+fittings HouseDressing placements 2 quads 0 signs 0 panes 0 3f55da2e54e26449
+fittings HullGear placements 2 quads 0 signs 0 panes 0 f136a90c6855c400
+fittings MachineryFittings placements 24 quads 0 signs 0 panes 0 d08f3a49b27aa46e
+fittings MastFittings placements 9 quads 0 signs 0 panes 0 99966ca2b3a2ccca
+fittings MooringFittings placements 18 quads 0 signs 0 panes 0 2ed01919eb03dbab
+fittings PortFittings placements 42 quads 0 signs 0 panes 0 cce665fe0f885df1
+fittings RigFittings placements 568 quads 0 signs 0 panes 0 09496daea0ee7a2f
+fittings ServiceFittings placements 2 quads 0 signs 0 panes 0 d9ed208d0be89a41
+fittings StairFittings placements 364 quads 0 signs 0 panes 0 d8ad66364a2af8cd
+fittings lit panes of cell 0008/PortFittings placements 1 quads 0 signs 0 panes 0 0feb8550dd0eed63
+fittings lit panes of cell 0009/PortFittings placements 1 quads 0 signs 0 panes 0 35238c0e43ad0b03
+fittings lit panes of cell 0010/PortFittings placements 10 quads 0 signs 0 panes 0 d613113711123e4d
+fittings lit panes of cell 0011/PortFittings placements 6 quads 0 signs 0 panes 0 de287b12e198b5ab
+fittings panes placements 0 quads 0 signs 0 panes 24 0bc9c4bdb7343081
+fittings window_charthouse_a1/PortFittings placements 2 quads 0 signs 0 panes 0 ac99c5751ce8b274
+fittings window_charthouse_a2/PortFittings placements 2 quads 0 signs 0 panes 0 d9625e698dd3b900
+fittings window_charthouse_f1/PortFittings placements 2 quads 0 signs 0 panes 0 04529b30b09e1fb4
+fittings window_charthouse_f2/PortFittings placements 2 quads 0 signs 0 panes 0 88e61b0567c9b40c
+fittings window_charthouse_p1/PortFittings placements 1 quads 0 signs 0 panes 0 52009b1a87e8676d
+fittings window_charthouse_p2/PortFittings placements 2 quads 0 signs 0 panes 0 9bfaf01d46508d6c
+fittings window_charthouse_s1/PortFittings placements 1 quads 0 signs 0 panes 0 b2c176f2e32e3b2d
+fittings window_charthouse_s2/PortFittings placements 2 quads 0 signs 0 panes 0 fa8448782cef7820
+fittings window_deckhouse_a1/PortFittings placements 1 quads 0 signs 0 panes 0 3f01e11c2e417a6a
+fittings window_deckhouse_a2/PortFittings placements 2 quads 0 signs 0 panes 0 5e123ac5014dd248
+fittings window_deckhouse_f1/PortFittings placements 1 quads 0 signs 0 panes 0 653bdfef9117973e
+fittings window_deckhouse_f2/PortFittings placements 2 quads 0 signs 0 panes 0 a7a9b68fff9d54f4
+fittings window_deckhouse_p1/PortFittings placements 2 quads 0 signs 0 panes 0 8ee375b49fb9f078
+fittings window_deckhouse_p2/PortFittings placements 2 quads 0 signs 0 panes 0 8a3e66f282b957e0
+fittings window_deckhouse_p3/PortFittings placements 2 quads 0 signs 0 panes 0 af31c26aeadff7cc
+fittings window_deckhouse_p4/PortFittings placements 2 quads 0 signs 0 panes 0 7b89eabd8b39570c
+fittings window_deckhouse_s1/PortFittings placements 2 quads 0 signs 0 panes 0 5503b412192004fc
+fittings window_deckhouse_s2/PortFittings placements 2 quads 0 signs 0 panes 0 337d7916e0400db4
+fittings window_deckhouse_s3/PortFittings placements 2 quads 0 signs 0 panes 0 9c685bb2682dca70
+fittings window_deckhouse_s4/PortFittings placements 2 quads 0 signs 0 panes 0 b3e2a28ebb5eb258
+fittings window_forecastle_a1/PortFittings placements 1 quads 0 signs 0 panes 0 2a7d3d07d1ec089e
+fittings window_forecastle_a2/PortFittings placements 2 quads 0 signs 0 panes 0 6596a1ca4ef9a380
+fittings window_poop_f1/PortFittings placements 1 quads 0 signs 0 panes 0 43721b602ab25962
+fittings window_poop_f2/PortFittings placements 2 quads 0 signs 0 panes 0 cd12b8561b56cf38
