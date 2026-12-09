@@ -424,6 +424,9 @@ pub struct Renderer {
     failure: gpu::Failure,
     /// The last acquire found the surface lost: it wants making again ([`Renderer::set_surface`]).
     surface_lost: bool,
+    /// The surface's set-up last reconfigured for being suboptimal: once per set-up, not
+    /// every frame a surface stays so.
+    suboptimal_for: Option<frame::SurfaceSetUp>,
     output_format: wgpu::TextureFormat,
     /// What is printed of the frame's times (`RendererConfig::profile`).
     profile: timing::Profile,
@@ -686,6 +689,7 @@ impl Renderer {
             surface_config,
             failure,
             surface_lost: false,
+            suboptimal_for: None,
             output_format,
             profile,
             timer,

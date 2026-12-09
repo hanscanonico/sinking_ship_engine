@@ -584,7 +584,8 @@ impl Renderer {
         self.ctx.queue.present(frame);
         self.timings.presented_in = presenting.elapsed();
         self.timings.submitted_in = self.timings.queued_in + self.timings.presented_in;
-        if suboptimal {
+        let set_up = self.surface_config.as_ref().map(set_up_of);
+        if suboptimal && once_per_set_up(&mut self.suboptimal_for, set_up) {
             self.reconfigure_surface();
         }
         Some(stats)
@@ -598,9 +599,39 @@ impl Renderer {
     }
 }
 
+/// What a surface is configured to: its size, format and present mode.
+pub(crate) type SurfaceSetUp = (u32, u32, wgpu::TextureFormat, wgpu::PresentMode);
+
+fn set_up_of(c: &wgpu::SurfaceConfiguration) -> SurfaceSetUp {
+    (c.width, c.height, c.format, c.present_mode)
+}
+
+/// Whether a suboptimal surface configured to `now` is reconfigured: the first time for a
+/// set-up, `last` remembering it.
+fn once_per_set_up(last: &mut Option<SurfaceSetUp>, now: Option<SurfaceSetUp>) -> bool {
+    if now.is_none() || *last == now {
+        return false;
+    }
+    *last = now;
+    true
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_suboptimal_surface_is_reconfigured_once_per_set_up() {
+        let fifo = wgpu::PresentMode::Fifo;
+        let at = |w| Some((w, 600, wgpu::TextureFormat::Bgra8UnormSrgb, fifo));
+        let mut last = None;
+        let asked: Vec<bool> = [at(800), at(800), at(800), at(1024), at(1024), at(800)]
+            .into_iter()
+            .map(|now| once_per_set_up(&mut last, now))
+            .collect();
+        assert_eq!(asked, [true, false, false, true, false, true]);
+        assert!(!once_per_set_up(&mut last, None));
+    }
 
     /// The frame's globals as common.wgsl lays them out (naga's layout of its `Globals`) and as
     /// the renderer writes them: the same size, every member at the same offset.
