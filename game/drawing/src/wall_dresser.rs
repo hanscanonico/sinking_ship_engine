@@ -6,8 +6,7 @@
 
 use crate::axes;
 use crate::fittings::{stand_scaled, way};
-use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, OUTWARD};
-use crate::ship_drawing::DECK_THICKNESS;
+use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OUTWARD};
 use glam::{Mat4, Vec3 as GVec3};
 use sim::rect2::Rect2;
 use sim::ship_layout::ShipLayout;
@@ -319,23 +318,39 @@ impl<'s> WallDresser<'s> {
         true
     }
 
-    /// The underside of what roofs a room over a point of its plan: a deck's its thickness
-    /// under it, a slab's its bottom; NaN where nothing roofs it.
+    /// Fire buckets on their shelf over a head's height on a wall at a point along it, where the
+    /// deckhead leaves room and nothing a body may stand on is under them.
+    pub fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
+        if self.head_over(wall, along) < HEADROOM + BUCKETS_HIGH {
+            return false;
+        }
+        let under = wall
+            .rect(along - BUCKETS_HALF, along + BUCKETS_HALF, 0.0, 0.3)
+            .grow(BODY_REACH);
+        let layout = Arc::clone(&self.layout);
+        for index in self.walls.near(under) {
+            let blocker = &layout.blockers[index];
+            let above = blocker.top - wall.floor;
+            if above > 0.1 && above < 1.0 && blocker.area.intersects(under, false) {
+                return false;
+            }
+        }
+        self.wall_part(
+            BUCKETS,
+            wall,
+            along,
+            HEADROOM - BUCKETS_FOOT,
+            BUCKETS_HALF,
+            HEADROOM,
+            HEADROOM + BUCKETS_HIGH,
+            glass,
+            GVec3::ONE,
+        )
+    }
+
+    /// The underside of what roofs a room over a point of its plan (RoomWalls::deckhead).
     pub fn deckhead(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
-        let ceiling = self.walls.ceiling(room, at.x, at.y);
-        if (ceiling - (room.floor_height + OPEN_ROOM)).abs() < 1e-6 {
-            return f64::NAN;
-        }
-        let decked = self
-            .layout
-            .platforms
-            .iter()
-            .any(|deck| (deck.height - ceiling).abs() < 1e-6 && deck.contains(at.x, at.y));
-        if decked {
-            ceiling - DECK_THICKNESS as f64
-        } else {
-            ceiling
-        }
+        self.walls.deckhead(room, at.x, at.y)
     }
 
     /// How high over its floor a room is roofed a step in from a wall at a point along it, to

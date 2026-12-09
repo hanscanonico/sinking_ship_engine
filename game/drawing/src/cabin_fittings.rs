@@ -25,7 +25,7 @@ use crate::axes;
 use crate::fittings::{Fittings, Kit};
 use crate::furniture_fittings::{BERTH, BERTH_BOX};
 use crate::room_kind::RoomKind;
-use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, SLIVER};
+use crate::room_walls::{self, RoomWalls, Wall, HEADROOM, OPEN_ROOM, SLIVER};
 use crate::ship_drawing::DECK_THICKNESS;
 use crate::wall_dresser::{Pane, WallDresser, FITTING_OUT};
 use glam::Vec3 as GVec3;
@@ -629,11 +629,20 @@ impl Cabins<'_> {
     /// Whether a berth slung on a wall with its middle so far along it has its deckhead high
     /// enough over it.
     fn hangs(&mut self, wall: &Wall, middle: f64) -> bool {
-        let hook = wall.at(middle, 0.0, BERTH_WIDTH * 0.5);
+        let hook = wall.on_plan(middle, wall.half + BERTH_WIDTH * 0.5);
         let layout = Arc::clone(&self.layout);
-        let ceiling =
-            self.walls.ceiling(&layout.rooms[wall.room], hook.x, hook.z) - DECK_THICKNESS as f64;
-        ceiling >= wall.floor + HEADROOM + SLUNG
+        self.berth_head(&layout.rooms[wall.room], hook) >= wall.floor + HEADROOM + SLUNG
+    }
+
+    /// The underside of a cabin's deckhead over a point (WallDresser::deckhead); a deckhouse
+    /// whose roof is no deck of her data's keeps the headroom of a room no deck covers.
+    fn berth_head(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
+        let head = self.deckhead(room, at);
+        if head.is_nan() {
+            room.floor_height + OPEN_ROOM - DECK_THICKNESS as f64
+        } else {
+            head
+        }
     }
 
     /// Whether something lower than a head stands on a floor under an area: a berth slung there
@@ -671,8 +680,7 @@ impl Cabins<'_> {
         let layout = Arc::clone(&self.layout);
         for end in [-1.0, 1.0] {
             let eye = wall.at(middle + end * EYE_ALONG, HEADROOM + EYE_UP, EYE_OUT);
-            let ceiling =
-                self.walls.ceiling(&layout.rooms[wall.room], eye.x, eye.z) - DECK_THICKNESS as f64;
+            let ceiling = self.berth_head(&layout.rooms[wall.room], Vec2::new(eye.x, eye.z));
             if ceiling > eye.y + 0.05 {
                 self.put(
                     CHAIN,
@@ -758,11 +766,9 @@ impl Cabins<'_> {
     /// A luggage rack on a wall about a distance along it, over a head's height, where its
     /// deckhead leaves it room.
     fn hang_rack(&mut self, wall: &Wall, along: f64) -> bool {
-        let at = wall.at(along, 0.0, 0.15);
+        let at = wall.on_plan(along, wall.half + 0.15);
         let layout = Arc::clone(&self.layout);
-        if self.walls.ceiling(&layout.rooms[wall.room], at.x, at.z) - (DECK_THICKNESS as f64)
-            < wall.floor + RACK_TOP
-        {
+        if self.berth_head(&layout.rooms[wall.room], at) < wall.floor + RACK_TOP {
             return false;
         }
         if along - RACK_HALF < wall.from || along + RACK_HALF > wall.to {

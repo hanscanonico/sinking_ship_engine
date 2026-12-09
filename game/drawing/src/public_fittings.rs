@@ -30,8 +30,7 @@ use crate::fittings::{Fittings, Kit};
 use crate::lamp_fittings::Hung;
 use crate::paint::Finish;
 use crate::room_kind::RoomKind;
-use crate::room_walls::{self, Wall, HEADROOM, OPEN_ROOM, SLIVER};
-use crate::ship_drawing::DECK_THICKNESS;
+use crate::room_walls::{self, Wall, HEADROOM, SLIVER};
 use crate::wall_dresser::{Pane, WallDresser, BESIDE, BODY_REACH, GLASS_CLEAR};
 use glam::Vec3 as GVec3;
 use sim::rect2::Rect2;
@@ -853,36 +852,6 @@ impl Publics<'_> {
         }
     }
 
-    /// Fire buckets on their shelf over a head's height on a wall at a point along it, where the
-    /// deckhead leaves room and nothing a body may stand on is under them.
-    fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) {
-        if self.head_over(wall, along) < HEADROOM + BUCKETS_HIGH {
-            return;
-        }
-        let under = wall
-            .rect(along - BUCKETS_HALF, along + BUCKETS_HALF, 0.0, 0.3)
-            .grow(BODY_REACH);
-        let layout = Arc::clone(&self.layout);
-        for index in self.walls.near(under) {
-            let blocker = &layout.blockers[index];
-            let above = blocker.top - wall.floor;
-            if above > 0.1 && above < 1.0 && blocker.area.intersects(under, false) {
-                return;
-            }
-        }
-        self.wall_part(
-            BUCKETS,
-            wall,
-            along,
-            HEADROOM - BUCKETS_FOOT,
-            BUCKETS_HALF,
-            HEADROOM,
-            HEADROOM + BUCKETS_HIGH,
-            glass,
-            GVec3::ONE,
-        );
-    }
-
     /// A pilaster on a wall at a point along it, from its floor to its deckhead: its base, its
     /// shaft and its capital where told — none where nothing roofs it.
     fn pilaster(&mut self, wall: &Wall, along: f64, glass: &[Pane], capital: bool) -> bool {
@@ -940,22 +909,5 @@ impl Publics<'_> {
     fn galley_off(&self, wall: &Wall) -> f64 {
         let galley = &self.layout.rooms[self.galley.expect("a galley")];
         (wall.on_plan(wall.middle(), 0.0) - galley.area.get_center()).length()
-    }
-
-    /// The underside of the deck over a point of a room, or NaN where none roofs it.
-    fn deckhead(&mut self, room: &ShipRoom, at: Vec2) -> f64 {
-        let ceiling = self.walls.ceiling(room, at.x, at.y);
-        if (ceiling - (room.floor_height + OPEN_ROOM)).abs() < 1e-6 {
-            return f64::NAN;
-        }
-        ceiling - DECK_THICKNESS as f64
-    }
-
-    /// How high over its floor a room is roofed a step in from a wall at a point along it; NaN
-    /// where nothing roofs it.
-    fn head_over(&mut self, wall: &Wall, along: f64) -> f64 {
-        let inside = wall.on_plan(along, wall.half + 0.3);
-        let layout = Arc::clone(&self.layout);
-        self.deckhead(&layout.rooms[wall.room], inside) - wall.floor
     }
 }

@@ -49,6 +49,14 @@ pub const OUTWARD: [Vec2; 4] = [
     Vec2::new(-1.0, 0.0),
 ];
 
+/// What roofs a room over a point of it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Roof {
+    Open,
+    Deck,
+    Slab,
+}
+
 /// One run of full walls along a side of a room, seen from inside it.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Wall {
@@ -355,11 +363,27 @@ impl RoomWalls {
     /// The height of a room's deckhead over a point (ShipSpace.ceiling): the lowest deck or
     /// slab over its floor there, or OpenRoom over it.
     pub fn ceiling(&mut self, room: &ShipRoom, x: f64, z: f64) -> f64 {
+        self.roof(room, x, z).0
+    }
+
+    /// The underside of what roofs a room over a point: a deck's its thickness under it, a
+    /// slab's its bottom; NaN where nothing roofs it.
+    pub fn deckhead(&mut self, room: &ShipRoom, x: f64, z: f64) -> f64 {
+        match self.roof(room, x, z) {
+            (_, Roof::Open) => f64::NAN,
+            (height, Roof::Deck) => height - crate::ship_drawing::DECK_THICKNESS as f64,
+            (height, Roof::Slab) => height,
+        }
+    }
+
+    /// The lowest deck or slab over a room's floor at a point, and which it is.
+    fn roof(&mut self, room: &ShipRoom, x: f64, z: f64) -> (f64, Roof) {
         // Allocating nothing: RoomSpace asks it at every step of every look a point of her
         // drawing takes across a room, millions of times for a Titanic (#298). The lowest of
         // what roofs the point either way, so the order they are met in is no matter.
         let mut height = room.floor_height + OPEN_ROOM;
         let mut roofed = false;
+        let mut roof = Roof::Open;
         let point = Vec2::new(x, z);
         if let Some(decks) = self.decks.get(&key((x / CELL).floor(), (z / CELL).floor())) {
             for &deck in decks {
@@ -370,6 +394,7 @@ impl RoomWalls {
                 {
                     height = platform.height;
                     roofed = true;
+                    roof = Roof::Deck;
                 }
             }
         }
@@ -399,11 +424,12 @@ impl RoomWalls {
                         && slab.area.grow(INSIDE_BY).has_point(point)
                     {
                         height = slab.bottom;
+                        roof = Roof::Slab;
                     }
                 }
             }
         }
-        height
+        (height, roof)
     }
 
     /// What can roof a room anywhere over an area of its plan, for CeilingAmong: every deck

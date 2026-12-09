@@ -1027,25 +1027,6 @@ impl Work<'_> {
         }
     }
 
-    /// Fire buckets on their shelf over a head's height on a wall at a point along it
-    /// (PublicFittings' own).
-    fn hang_buckets(&mut self, wall: &Wall, along: f64, glass: &[Pane]) -> bool {
-        if self.head_over(wall, along) < HEADROOM + public::BUCKETS_HIGH {
-            return false;
-        }
-        self.wall_part(
-            public::BUCKETS,
-            wall,
-            along,
-            HEADROOM - public::BUCKETS_FOOT,
-            public::BUCKETS_HALF,
-            HEADROOM,
-            HEADROOM + public::BUCKETS_HIGH,
-            glass,
-            GVec3::ONE,
-        )
-    }
-
     /// The widest stretch of a wall with nothing before it from one height to another, or
     /// (0, 0).
     fn widest(&mut self, wall: &Wall, glass: &[Pane], low: f64, high: f64) -> (f64, f64) {
