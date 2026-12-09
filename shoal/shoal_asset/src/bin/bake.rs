@@ -1,15 +1,10 @@
-//! Bake glTF models and skinned figures into the asset cache. A glTF with a skin (everything
-//! under `assets/figures`) is baked as a figure too: skeleton, clips, skinned parts and morph
-//! targets, read back by `shoal_asset::bake::load_figures`.
-//!
+//! Bake glTF models and skinned figures (any glTF with a skin) into the asset cache.
 //! ```sh
 //! cargo run --release -p shoal_asset --bin bake -- assets
 //! cargo run --release -p shoal_asset --bin bake -- assets/models/deck.glb --cache out --quality fast
 //! ```
-//!
-//! Arguments are folders (searched for .glb/.gltf) or files. Options: `--cache DIR` (default
-//! `target/asset-cache`), `--quality fast|normal|high` (BC7 effort), `--rgba8` (no block
-//! compression; precomputed mips only).
+//! Arguments are folders or files; `--cache DIR` (default `target/asset-cache`), `--quality
+//! fast|normal|high` (BC7 effort), `--rgba8` (no block compression).
 
 use std::path::PathBuf;
 use std::process::ExitCode;

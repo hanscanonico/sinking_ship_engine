@@ -81,16 +81,9 @@ impl JobPool {
         });
     }
 
-    /// Calls `f(i)` for every `i` in `range`, in parallel.
-    ///
-    /// The range is cut into chunks of `grain` consecutive indices (0 is
-    /// treated as 1); a chunk is the unit a thread claims, so pick a grain
-    /// whose work is well above a microsecond.
-    ///
-    /// # Panics
-    ///
-    /// Resumes the first panic of `f` after the other threads have stopped.
-    ///
+    /// Calls `f(i)` for every `i` in `range`, in parallel, in chunks of `grain` indices (0 is
+    /// treated as 1): pick a grain whose work is well above a microsecond. Panics with `f`'s
+    /// first panic once the other threads have stopped.
     /// ```
     /// use std::sync::atomic::{AtomicU64, Ordering};
     /// let pool = shoal_jobs::JobPool::new(4);
@@ -112,16 +105,9 @@ impl JobPool {
         });
     }
 
-    /// Maps `items` through `f` in parallel. `out[i] == f(&items[i])`: the
-    /// output order is the input order whatever the thread count or timing.
-    ///
-    /// `grain` is the number of items per claimed chunk (0 is treated as 1).
-    ///
-    /// # Panics
-    ///
-    /// Resumes the first panic of `f`; results already computed are leaked
-    /// (not dropped).
-    ///
+    /// Maps `items` through `f` in parallel, `grain` items a chunk (0 is treated as 1):
+    /// `out[i] == f(&items[i])` whatever the thread count. Panics with `f`'s first panic,
+    /// leaking (not dropping) the results already computed.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(3);
     /// let names = pool.par_map(&[3, 1, 2], 1, |n| "x".repeat(*n));
@@ -151,18 +137,9 @@ impl JobPool {
         out
     }
 
-    /// Appends `n` items to `out` in parallel: the items at places `range` of
-    /// the `n` (counted from the first appended) are what `f(range)` yields, in
-    /// order. The ranges are consecutive chunks of `grain` places (0 is treated
-    /// as 1), whatever the thread count, so `out` is the same as `out.extend(f(0..n))`
-    /// whenever `f`'s items depend only on their places. Nothing is copied
-    /// twice: each item is written straight into `out`'s spare room.
-    ///
-    /// # Panics
-    ///
-    /// If `f(range)` yields fewer than `range.len()` items, or `f` panics; then
-    /// `out` keeps only what it had (the items already written are leaked).
-    ///
+    /// Appends `n` items to `out` in parallel, places `r` written by `f(r)` in chunks of `grain`
+    /// (0 is treated as 1): as `out.extend(f(0..n))` when items depend only on their places.
+    /// Panics if `f(r)` yields under `r.len()` items or panics; `out` then keeps what it had.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(4);
     /// let mut v = vec![7u32];
@@ -197,11 +174,8 @@ impl JobPool {
         unsafe { out.set_len(len + n) };
     }
 
-    /// Splits `items` into consecutive chunks of `chunk_size` elements (the
-    /// last may be shorter; 0 is treated as 1) and calls `f(chunk_index,
-    /// chunk)` on each, in parallel. Chunk boundaries depend only on
-    /// `chunk_size`, never on the thread count.
-    ///
+    /// Calls `f(chunk_index, chunk)` in parallel on consecutive chunks of `chunk_size` items
+    /// (the last may be shorter; 0 is treated as 1), never cut by the thread count.
     /// ```
     /// let pool = shoal_jobs::JobPool::new(4);
     /// let mut v = vec![1u32; 10];

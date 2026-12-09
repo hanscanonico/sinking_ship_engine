@@ -1,13 +1,6 @@
-//! Tick benchmark: 128 bots each doing ~0.2 ms of A* pathfinding per tick.
-//!
-//! ```sh
-//! cargo run -p shoal_jobs --release --example bots
-//! ```
-//!
-//! Reports, per thread count, the median and p99 tick time and the speedup
-//! over a plain sequential loop; then the cost of an empty scope and of a
-//! fork-join round trip (one empty job per thread), with workers warm
-//! (spinning) and cold (parked).
+//! Tick benchmark: 128 bots each doing ~0.2 ms of A* pathfinding per tick (`--release`):
+//! the median and p99 tick per thread count against a sequential loop, then the cost of an
+//! empty scope and a fork-join round trip, workers warm (spinning) and cold (parked).
 
 use std::cmp::Reverse;
 use std::collections::BinaryHeap;

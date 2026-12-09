@@ -1,7 +1,6 @@
-//! Detached work that runs across frames: a [`Task`] is begun on a thread of its own and
-//! read when done, the frame loop never waiting on it unless it asks to. For what takes
-//! longer than a frame — a ship's meshes worked out while the menu shows, a match's sinking
-//! baked — where the pool's fork-join is for work done within a frame.
+//! Detached work that runs across frames: a [`Task`] is begun on a thread of its own and read
+//! when done, for what takes longer than a frame (a ship's meshes, a match's sinking baked);
+//! the pool's fork-join is for work within a frame.
 
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread;

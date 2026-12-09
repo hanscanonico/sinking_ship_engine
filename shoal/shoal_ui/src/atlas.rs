@@ -1,8 +1,6 @@
-//! A single-channel texture atlas packed in shelves, filled on demand.
-//!
-//! Glyphs land on shelves (rows of one height bucket). When the page is full it doubles, up
-//! to `max_size`; past that the least recently used shelf that nothing drew this frame is
-//! emptied and reused. Pixels live on the CPU; the GPU side copies the rows that changed.
+//! A single-channel texture atlas packed in shelves, filled on demand. A full page doubles up
+//! to `max_size`; past that the least recently used shelf nothing drew this frame is reused.
+//! Pixels live on the CPU; the GPU copies the rows that changed.
 
 /// Space left between entries so linear filtering never reads a neighbour.
 pub const PADDING: u32 = 1;

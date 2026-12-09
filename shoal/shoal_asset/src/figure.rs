@@ -1,9 +1,6 @@
-//! Skinned figures: a skeleton, its animation clips, and the meshes it moves.
-//!
-//! Two ways in, giving the same [`Figure`]: [`load_figure`] parses the glTF (about a second a
-//! figure: it decodes every image), and [`load_figure_cached`] /
-//! [`crate::bake::load_or_bake_figures`] read the baked cache, whose textures are mip-mapped
-//! and block-compressed already ([`GpuFigure::upload_baked`]).
+//! Skinned figures: a skeleton, its animation clips, and the meshes it moves. [`load_figure`]
+//! parses the glTF (about a second a figure); [`load_figure_cached`] reads the baked cache,
+//! its textures already mip-mapped and block-compressed.
 
 use std::path::Path;
 

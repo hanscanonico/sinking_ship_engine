@@ -1,8 +1,6 @@
 //! Capture figures playing different clips:
 //! `cargo run --release -p shoal_asset --example figures -- assets/figures/person.glb out.png [t]`
-//!
-//! `--cache` loads the figure from the baked cache (`target/asset-cache`, baked first when
-//! stale) and uploads its BC textures, instead of parsing the glTF.
+//! `--cache` loads the figure from the baked cache, baked first when stale.
 
 use std::time::Instant;
 

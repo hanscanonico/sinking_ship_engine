@@ -1,11 +1,6 @@
-//! Work-stealing job system: fork-join over all cores with deterministic result ordering.
-//!
-//! Built for game ticks: a persistent [`JobPool`] whose workers park when idle,
-//! scoped fork-join ([`JobPool::scope`]) that may borrow stack data, and data
-//! parallel helpers ([`JobPool::par_for`], [`JobPool::par_map`],
-//! [`JobPool::par_chunks_mut`]) whose results are laid out by index, so they are
-//! identical for 1 or 20 threads.
-//!
+//! Work-stealing job system for game ticks, std only: a [`JobPool`] whose workers park when
+//! idle, scoped fork-join ([`JobPool::scope`]) and `par_*` helpers whose results are laid out by
+//! index, identical for 1 or 20 threads. [`Task`] runs work across frames.
 //! ```
 //! use shoal_jobs::JobPool;
 //!
@@ -15,10 +10,6 @@
 //! let plans = pool.par_map(&bots, 1, |id| id * 2 + 1);
 //! assert_eq!(plans[5], 11);
 //! ```
-//!
-//! [`Task`] is the other half: work begun on a thread of its own that runs across frames.
-//!
-//! Std only: no scheduler crates.
 
 #![warn(missing_docs)]
 

@@ -1,7 +1,6 @@
-//! Texture formats of the baked cache: GPU block compression (BC7 for colour and ORM, BC5 for
-//! normals) with an RGBA8 fallback, the encoders (the `block_compression` crate, a pure-Rust
-//! port of Intel's ISPC compressor) and our own decoders, used for tests and for GPUs without
-//! BC support.
+//! Texture formats of the baked cache: BC7 for colour and ORM, BC5 for normals, RGBA8 as a
+//! fallback. Encoders from the `block_compression` crate; our own decoders, for tests and for
+//! GPUs without BC support.
 
 use std::borrow::Cow;
 
