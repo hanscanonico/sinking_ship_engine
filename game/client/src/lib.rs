@@ -26,7 +26,7 @@ mod lit_panes;
 #[cfg(test)]
 mod lod_counts;
 mod logs;
-mod match_loop;
+pub mod match_loop;
 mod match_view;
 mod menu_view;
 pub mod menus;
