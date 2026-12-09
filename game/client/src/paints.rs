@@ -1,7 +1,6 @@
-//! Her paints as Unity drew them: each `ShipPaint` its `Assets/Art/Materials/<Paint>.mat`, a
-//! scanned set of `assets/textures` under a tint, tiled in metres; HDRP's mask remaps are baked
-//! into the ORM. Plated paints get riveted plate (ADR 0026), each ship her livery (ADR 0038) as
-//! the shell paints' material extension (ADR 0066).
+//! Her paints as Unity drew them: each `ShipPaint` its `.mat`, a scanned texture set under a tint,
+//! tiled in metres, HDRP's mask remaps baked into the ORM. Plated paints get riveted plate (ADR
+//! 0026); each ship's livery (ADR 0038) is the shell paints' material extension (ADR 0066).
 
 use drawing::livery::{ShipLivery, Srgb};
 use drawing::ShipPaint;
