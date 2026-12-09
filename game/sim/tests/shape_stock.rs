@@ -220,6 +220,9 @@ fn a_warmed_match_plays_as_a_cold_one() {
                 config.shapes().has(&walk_key(1)),
                 "the bots' floors of her second piece, waiting"
             );
+            // The graph every other bot copies, built too: none waits on it as she parts.
+            let like = ShapeStock::key_up("walk-like", 1, DECK_UP, &[]);
+            assert!(config.shapes().has(&like), "{like}");
         }
 
         runner(sim)
