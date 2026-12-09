@@ -1,14 +1,9 @@
-//! Her water flowing (ADR 0055), drawn on its own in a room open to the sky: a floor of planks
-//! under water 0.6 m deep, the sea thrown in through a door in its end wall as a jet, and a
-//! pour falling 2 m through a hatch in its deckhead onto the water, froth where each lands. The
-//! water's flow is the one the game draws: the jet as the sim's currents throw it (`Currents`'
-//! jet, u0 · min(1, √(5 b / d)) along its axis), a pour's spread as `WaterFlow` has it, the falls'
-//! and the froth's as `pour_meshes` gives their corners, all in the game's looks
-//! (`sinking::water_look`). `old` draws it as it was before ADR 0055 instead: its face still,
-//! the falls a pale opaque sheet and the froth a white one. Each shot twice, `GAP` seconds of
-//! the match apart (`_a`, `_b`), to see it move.
+//! Her water flowing (ADR 0055) in a room open to the sky, a jet and a pour with froth; `old` as
+//! before it. Each shot twice, `GAP` seconds apart (`_a`, `_b`), to see it move.
 //!
-//! `cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]`
+//! ```sh
+//! cargo run --release -p last_one_dry --example water_shots -- [out_dir [width height]] [old] [fast]
+//! ```
 
 use drawing::inner_pours;
 use glam::{Mat4, Vec2, Vec3, Vec4};
