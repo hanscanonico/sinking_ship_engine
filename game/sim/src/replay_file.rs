@@ -5,11 +5,11 @@
 //! whose data changed, or whose match started mid-way (a jump, which the choices cannot
 //! rebuild): never replayed wrong. The bytes: Magic and Format, the recorded-at time, the
 //! summary, from format 2 the build and the digest's checkpoints (ADR 0057), every choice by
-//! name (MatchChoices.Fields), then the log's own bytes (InputLog.ToBytes). The Godot game
-//! reads the default match's data where it is given no rules; the sim has no Data folder of its
-//! own, so the match rules are always given.
+//! name (MatchChoices.Fields), then the log's own bytes (InputLog.ToBytes: from format 3, its
+//! runs). The Godot game reads the default match's data where it is given no rules; the sim has
+//! no Data folder of its own, so the match rules are always given.
 //!
-//! Ported from the C# `ReplayFile.cs`; the build and the checkpoints are the port's own.
+//! Ported from the C# `ReplayFile.cs`; the build, the checkpoints and the runs are the port's own.
 
 use crate::byte_cursor::ByteCursor;
 use crate::input_log::InputLog;
@@ -71,8 +71,9 @@ impl Default for ReplayFile {
 impl ReplayFile {
     pub const MAGIC: &str = "SSRP";
 
-    /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057); 1 still reads.
-    pub const FORMAT: i32 = 2;
+    /// 3 from when its log kept its frames as runs and a crowd's match could be kept (ADR 0060);
+    /// 2 from when a file kept its build and its digest's checkpoints (ADR 0057). 1 and 2 still read.
+    pub const FORMAT: i32 = 3;
 
     /// The choices a file of this format may name that there are no longer any of, read and let
     /// be: the goal, gone once every match was played for survival (ADR 0056). A file of the
@@ -181,7 +182,7 @@ impl ReplayFile {
         }
 
         let format = read.s32();
-        if format != 1 && format != Self::FORMAT {
+        if !(1..=Self::FORMAT).contains(&format) {
             return None;
         }
 

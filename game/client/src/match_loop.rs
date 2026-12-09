@@ -156,8 +156,8 @@ pub struct Ending {
     pub out: Option<Arc<OutModel>>,
     /// The results, made once as the match ended (its session counted first).
     pub results: Option<Arc<ResultsModel>>,
-    /// The match's replay, recorded and saved as it ended; none where it could not be (a
-    /// crowd's, or one never recorded), and none for a replay watched.
+    /// The match's replay, recorded and saved as it ended; none where it could not be (one
+    /// never recorded, or its choices no longer make it), and none for a replay watched.
     pub replay: Option<Arc<ReplayFile>>,
 }
 
@@ -531,8 +531,9 @@ impl MatchLoop {
 
     /// Records the match as its replay and saves it, once: as it ends, or as it is left
     /// early, its log ending where play ended (the Unity game's RecordReplay). Not a
-    /// replay's, nor one with no recording or no tick stepped; one the replay could not
-    /// rebuild (a crowd's) is recorded and not saved, and is no replay to watch.
+    /// replay's, nor one with no recording or no tick stepped; one its choices could not
+    /// rebuild is recorded and not saved, and is no replay to watch. A crowd's is kept as one
+    /// (ADR 0060).
     pub fn record(&mut self) -> Option<Arc<ReplayFile>> {
         if let Some(done) = &self.recorded {
             return done.clone();
@@ -544,13 +545,10 @@ impl MatchLoop {
         }
         let at = shell::replays::unix_now();
         let started = std::time::Instant::now();
-        let mut file = ReplayStore::record(
-            &recording.choices,
-            &self.runner,
-            &recording.rules,
-            at,
-            &build_id(),
-        );
+        let mut choices = recording.choices.clone();
+        choices.crowd = choices.seats >= sim::crowd::FEWEST;
+        let mut file =
+            ReplayStore::record(&choices, &self.runner, &recording.rules, at, &build_id());
         let kept = file.playable(&recording.rules).then(|| {
             let stamp = Stamp::of_unix(at, crate::flow::utc_offset_seconds());
             match recording.store.save(&file, recording.keep_newest, stamp) {

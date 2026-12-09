@@ -24,7 +24,7 @@ As the reference:
 - It is saved only where it is playable (its choices make the match its log was played
   under), into `replays/` beside the settings, under its local date, ship and seed; the
   newest `ReplayRules::keep_newest` (20) are kept. A crowd's match (ADR 0006) is not one its
-  choices rebuild, so it is recorded and not saved.
+  choices rebuild, so it is recorded and not saved (until ADR 0060 made `crowd` a choice).
 - The Replays screen stands in the menu plate's place: the rows newest first in the shell's
   words (ship, seats, length, who won; when, seed, why it cannot be played), Watch (greyed
   where it cannot be played) and Delete on each, Back; Escape is Back.
