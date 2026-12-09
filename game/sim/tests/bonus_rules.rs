@@ -1,14 +1,6 @@
-//! C#'s BonusRulesTests (ported from the Godot tests/unit/core/test_bonus_rules.gd, test for
-//! test). Bonus kinds and bonus rules (#307, #310, #316, #317) are data — data/bonuses/NAME.json,
-//! and data/rules/bonuses.json, which the match data points at — checked with the match
-//! (MatchConfig::problems) as the kinds of her props are: a kind's title and size, and what it
-//! gives beside the brawl rules; the rules' kinds and their odds, their times and the most
-//! aboard at once.
-//!
-//! Where the Godot game asks whether a match's bonus rules are the one resource a file, a file
-//! read twice is two objects here, so they are asked whether they hold the same numbers
-//! (`MatchConfig::describe`). The C#'s "a kind missing" break is left out: a Rust list never
-//! holds none (the loader refuses a null item, docs/sim-architecture.md).
+//! Bonus kinds and bonus rules are data (data/bonuses/, data/rules/bonuses.json), checked with the
+//! match (MatchConfig::problems). A file read twice is two objects here, so rules are compared by
+//! their numbers (`MatchConfig::describe`).
 
 mod common;
 

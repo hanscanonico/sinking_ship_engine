@@ -1,9 +1,6 @@
-//! C#'s RailingDamageTests, test for test (from the Godot
-//! tests/unit/core/test_railing_damage.gd). Railings take damage (SH10): a vault over a span
-//! costs it vault_damage, and a span with no hits left is broken — gone from Surfaces as a
-//! failed one is, holding nothing. Crates breaking spans are props.rs'. Where the Godot suite
-//! takes a match only for its pose, the pose is a schedule's built as a match builds it
-//! (deck::match_pose).
+//! RailingDamageTests (Godot tests/unit/core/test_railing_damage.gd): a vault costs a span
+//! vault_damage, and a span with no hits left is broken, gone from Surfaces. Crates breaking
+//! spans are props.rs'. A match's pose is a schedule's, built as a match builds it.
 
 mod common;
 
@@ -228,11 +225,9 @@ fn unbroken_span_still_holds() {
     );
 }
 
-/// broken_railings() is worked out once per change of the hits, not per call: a span broken
-/// inside a tick, after the tick has asked once, is in the next answer; one written in place
-/// outside any tick too; and a match restored from a snapshot answers as the snapshot has its
-/// railings. An answer already handed out stays as it was. (C# holds the answer asked again to
-/// be the very same list; here each answer is the caller's own copy, held equal.)
+/// broken_railings() is worked out once per change of the hits: a span broken inside a tick or
+/// written in place is in the next answer, a restored match answers as its snapshot, and an
+/// answer already handed out (a copy here, the same list in C#) stays as it was.
 #[test]
 fn the_broken_railings_follow_every_hit() {
     let rules = matches::rules();

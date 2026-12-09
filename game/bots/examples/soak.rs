@@ -1,65 +1,29 @@
-//! The soak: many bots-only matches played to their end, every tick checked against what must
-//! always hold, so a change that breaks a match somewhere shows up without anyone playing it.
-//!
+//! The soak (ADR 0020): bots-only matches played to their end, every tick checked. A match plays
+//! the same on any thread count (ADR 0005), so a finding's repro is its ship, seed and seats; each
+//! match's digest is held to `soak_baseline.txt` (ADR 0059). This header is `--help`.
 //! ```sh
 //! cargo run --release -p bots --example soak -- --quick
 //! cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64
 //! cargo run --release -p bots --example soak -- --ships steamer --seeds 3 --seats 8   # one repro
 //! cargo run --release -p bots --example soak -- --ships steamer --seeds 4 --seats 8 --trace 8600..8700 --trace-seats 6
 //! ```
-//!
-//! Options (ADR 0020): `--ships a,b,..|all` (the fleet: default all), `--seeds 1..10|1,4,9` (a
-//! range is inclusive; default 1..3), `--seats 8,64` (default 8; under 64 a ship that takes
-//! fewer plays her most, a tug 6; 64 and up is Crowd mode, ADR 0006, skipped where her decks have
-//! no room), `--max-seconds N` of match before a match is called unended (default her sinking's
-//! end + 300 s), `--threads N` matches at once (hardware threads), `--memory-gb N` the memory
-//! the matches playing at once may hold between them, by a rough measure per ship and seats
-//! (8; a Titanic crowd holds 2 to 3 GB by her end), `--out dir` (`soak-out/`),
-//! `--stuck-seconds S` and `--stuck-metres M` (the stuck detector: 20 s, 0.5 m), `--quick` (5
-//! small ships, seeds 1..4, 8 seats: about 10 s), `--trace FROM..TO` with `--trace-seats a,b`
-//! (every tick between, each seat's body, place, intent and input, to stderr), `--no-replay`
-//! (skip playing each match again from its log), `--accept` (this run's digests become the
-//! baseline's).
-//!
-//! Each match is the game's own (`bots::config`, every seat a bot of her tier), stepped on the
-//! thread that plays it, its seats asked in turn: a match plays to the same digest on any
-//! thread count (ADR 0005), so a finding reproduces from its ship, seed and seats alone, and the
-//! report is the same whatever `--threads` is but for the times.
-//!
-//! Checked every tick, once the countdown is over:
-//! - **non_finite** (hard): a seat's position or velocity is NaN or infinite.
-//! - **left_world** (hard): a seat still in is over a kilometre from her hull, or 500 m up or down.
-//! - **off_floor** (hard): a seat Grounded, not climbing, for half a second on end either on no
-//!   surface, half a metre off the height of the one it says, or over nothing a step under its feet.
-//! - **outside_hull** (hard): a seat Grounded beyond her decks' outline by more than a metre.
-//! - **knockouts** (hard): seats left went up, a seat out came back, an out seat's tick or place is
-//!   wrong, the match went on with one seat or none left, or ended with a winner who was out.
-//! - **stuck** (soft): a seat Grounded, not out, whose bot asked to walk most of the time, yet that
-//!   moved under `--stuck-metres` over `--stuck-seconds` of match: it is held against something.
-//!   A bot standing still of its own will (bracing, guarding a high spot) is not stuck, nor one
-//!   on a floor steeper than it grips most of the time, which the slope may pin (Movement).
-//! - **eye_in_solid** (soft): a seat on its feet, not climbing, whose eye — `EYE_HEIGHT` over
-//!   its feet along the world's up — is in or within the camera's near plane of a deck's slab,
-//!   a stair or a blocker as they are drawn (`sim::eye_clearance`, ADR 0054): the camera sees
-//!   through her there. Counted once a match a place (what it stands on, what its eye is in,
-//!   crawling or not), and listed in the report by place across matches, each with a repro.
-//! - **unended** (hard): the match was not over at the cap.
-//! - **panic** (hard): the match panicked; the message, where, and the tick it was stepping.
-//! - **leak** (hard): over 4 MB still held on the match's thread once all of it was dropped (an
-//!   allocator of the soak's own counts each thread's bytes; a match's memory once loaded, at
-//!   its most and at its end is in the report).
-//!
-//! - **replay** (hard): the match played again from its input log, its seats fed the frames they
-//!   sent, ends on another tick or digest (D4).
-//!
-//! **The digest baseline** (`soak_baseline.txt` beside this crate, ADR 0059): each match's digest
-//! by ship, seed and seats as last accepted, the `--quick` set's committed. A match in it ends
-//! SAME or CHANGED, as `tools/looks.py` tells its shots: "soak digests: SAME" or "CHANGED n of
-//! m". A change to the bots or the sim changes them; `--accept` writes this run's into it (the
-//! commit says why). Exits 1 on CHANGED unless accepted.
-//!
-//! Writes `report.md` (a summary per ship and seats, and the first few repro lines of each kind)
-//! and `report.json` (every match). Exits 1 on any panic or hard violation.
+//! ```text
+//! --ships a,b|all       the fleet's ships (all)
+//! --seeds 1..10|1,4,9   a range is inclusive (1..3)
+//! --seats 8,64          (8) under 64 a ship plays at most her own; 64 up is Crowd mode (ADR 0006)
+//! --max-seconds N       match time before it is called unended (her sinking's end + 300 s)
+//! --threads N           matches at once (hardware threads)
+//! --memory-gb N         what the matches playing at once may hold, roughly measured (8)
+//! --out DIR             report.md and report.json (soak-out/)
+//! --stuck-seconds S     the stuck detector's window (20)
+//! --stuck-metres M      the least a seat asking to walk moves in it (0.5)
+//! --quick               5 small ships, seeds 1..4, 8 seats: about 10 s
+//! --trace FROM..TO      with --trace-seats a,b: each tick's body, place, intent, input to stderr
+//! --no-replay           skip playing each match again from its input log
+//! --accept              this run's digests become the baseline's
+//! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
+//! soft: stuck eye_in_solid (ADR 0054). Exits 1 on a hard finding, or CHANGED unless --accept.
+//! ```
 
 use bots::checks::{self, EyeCheck, OFF_FLOOR_TICKS};
 use sim::ai::bot_brain::Intent;
@@ -496,10 +460,9 @@ struct EyePlace {
     detail: String,
 }
 
-/// A match's memory, in bytes its thread held: once loaded, at its most, at its end; what its
-/// ticks added, by the sim's step, the bots' frames and their reading of the snapshots (the bots free
-/// the snapshots the step made, so their share is below nought: the sum is what counts); and
-/// what was still held once it was dropped (a leak, but for the outcome's own strings).
+/// A match's memory, in bytes its thread held: loaded, at most, at its end; what its ticks added
+/// by part (the bots free the step's snapshots, so their share goes below nought); and what was
+/// still held once it was dropped (a leak, but for the outcome's own strings).
 #[derive(Clone, Copy, Default)]
 struct Memory {
     loaded: i64,

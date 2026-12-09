@@ -1,8 +1,5 @@
-//! One prop of hers as the match has it (SH10, #273): a crate of cargo, a lifebuoy, … Every
-//! field is in the snapshot (D5): what the prop is — its kind, size, mass and grip — is the
-//! layout's ShipProp at the same index.
-//!
-//! Ported from the C# `PropState.cs`.
+//! One prop of hers as the match has it: a crate of cargo, a lifebuoy, and so on. Every field is in
+//! the snapshot; what the prop is (kind, size, mass, grip) is the layout's ShipProp at its index.
 
 use crate::ship_layout::ShipLayout;
 use crate::snapshot_field;
@@ -15,15 +12,20 @@ use crate::surfaces::Surfaces;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Lost: gone into the sea, for the rest of the match. Floating: lifted off its floor by its cell's water, riding on it (Hazards). Hung: on the railing span its layout entry names, until a Grab press takes it or the span goes. Held: in its holder's hands. Appended, so the others keep their numbers in the snapshot. Hung or held, it is not in the world: no surface, no blocker, nothing a shove lands on, and it meets nothing.
+/// Where a prop's body is. Appended only, so the values keep their numbers in snapshots. Hung or
+/// held, it is not in the world: no surface, no blocker, nothing a shove lands on.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PropBody {
     #[default]
     Grounded = 0,
     Airborne = 1,
+    /// Gone into the sea, for the rest of the match.
     Lost = 2,
+    /// Lifted off its floor by its cell's water, riding on it (Hazards).
     Floating = 3,
+    /// On the railing span its layout entry names, until a Grab press takes it or the span goes.
     Hung = 4,
+    /// In its holder's hands.
     Held = 5,
 }
 
@@ -45,7 +47,7 @@ impl PropBody {
     }
 }
 
-/// One prop of hers as the match has it (SH10, #273): a crate of cargo, a lifebuoy, … Every field is in the snapshot (D5): what the prop is — its kind, size, mass and grip — is the layout's ShipProp at the same index.
+/// One prop of hers as the match has it: a crate of cargo, a lifebuoy, … Every field is in the snapshot: what the prop is — its kind, size, mass and grip — is the layout's ShipProp at the same index.
 #[derive(Clone, Debug)]
 pub struct PropState {
     /// Its index in ShipLayout.Props.
@@ -62,7 +64,9 @@ pub struct PropState {
     pub shoved_at: i32,
     /// The seat holding it, or -1: the one truth of who holds what — what a seat holds is asked of the props, never kept on the seat. Held, its pos rides at its holder's feet.
     pub holder: i32,
-    /// The entry ToDict() last made, or FromDict() made it of, and the fields it holds: handed out again while every field is as it was, so a crate at rest is one entry from snapshot to snapshot — and from a host's to a client's (WireCodec) — what a reader passes over by its being the very same object. A snapshot's entries are never edited once made.
+    /// The entry ToDict() last made (or FromDict() made it of), handed out again while every field
+    /// is as it was: a crate at rest is the very same object from snapshot to snapshot, which
+    /// readers and the WireCodec pass over. A snapshot's entries are never edited once made.
     entry: Arc<Snapshot>,
     made_body: i32,
     made_pos: Vec3,
@@ -180,12 +184,8 @@ impl PropState {
         props
     }
 
-    /// The crates a snapshot holds: each of kept — the crates a match had till now — whose entry is the snapshot's own as it stands, every other made anew and put in made too.
-    /// C# defaults: kept = null, made = null.
-    ///
-    /// C# asks `kept[index].ToDict()`, which makes a new entry where the crate has changed
-    /// since its last; a new entry is never the snapshot's, so here the crate's kept entry is
-    /// asked only while it is current (`current_entry`), and `kept` stays unchanged.
+    /// The crates a snapshot holds: each of `kept` whose entry is current (`current_entry`) is the
+    /// snapshot's own; every other is made anew and put in `made` too. `kept` stays unchanged.
     pub fn from_snapshot(
         snapshot: &Snapshot,
         kept: Option<&[PropState]>,

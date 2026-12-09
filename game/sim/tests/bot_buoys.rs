@@ -1,7 +1,6 @@
-//! BotBuoysTests, from the Godot tests/unit/ai/test_bot_buoys.gd: bots and lifebuoys (#273): a bot
-//! goes for a ring it can reach once enough of her is under water, a hard one charges a seat for
-//! the ring in its hands and takes it as it falls, and a swimmer holding one plans for its slower
-//! cold — all through its delayed view (D10), as it sees everything else.
+//! Bots and lifebuoys, through their delayed view: a bot goes for a ring once enough of her is
+//! under water, a hard one charges a seat holding one and takes it as it falls, and a swimmer
+//! holding one plans for its slower cold.
 
 mod common;
 

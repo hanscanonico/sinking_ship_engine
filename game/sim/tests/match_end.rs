@@ -1,10 +1,6 @@
-//! MatchEndTests, from the Godot tests/unit/core/test_match_end.gd: every match ends (§5b.1).
-//! There is no cap on a match: it ends by the brawl or, once she is gone, by the cold, and every
-//! match's hit sinks her. So every match ending comes to three things, and none of them plays a
-//! match that lasts hours (§5b.4): every match hit founders within the bake's cap — bakes alone,
-//! MustSinkTests'; a match on an explicit fast hit ends by the brawl or the cold; a body inside
-//! her as she goes is out with her; and a match follows her past any attitude (SH32), standing on
-//! whichever of her faces turn up.
+//! MatchEndTests (Godot tests/unit/core/test_match_end.gd): every match ends, by the brawl or
+//! the cold, uncapped: a fast hit's match ends; a body inside her as she goes is out with her; and
+//! a match follows her past any attitude, standing on whichever of her faces turn up.
 
 mod common;
 

@@ -1,18 +1,6 @@
-//! MatchSim held to what the Godot game's does (the C# `MatchSimGoldenTests`, its
-//! `MatchSimGoldens` printed by tools/godot_goldens/match_sim.gd, the game's extension off)
-//! with scripted seats, no bots: every seat handed a frame a tick drawn from a seeded stream.
-//!
-//! Twenty-four brawls of ninety ticks on the steamer as an authored sinking settles and heels
-//! her, eight seats in two rows a shove's reach apart on the points Godot printed; and the
-//! default match on seed 1701 as MatchSim::create makes it, 750 ticks: its hit as the
-//! transcript tells it, its spawns and the look each starts with, and its events.
-//!
-//! Godot keeps a body's point and speed in 32-bit vectors and the sim keeps 64 bits: after one
-//! tick every seat and prop is held within a 32-bit float's rounding of Godot's; later ticks
-//! count the seats and props still with Godot's and hold how many are not to what the C#
-//! allows.
-//!
-//! `tests/golden/match_sim.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! MatchSim held to the Godot game's (`tests/golden/match_sim.txt`, from the C#
+//! `MatchSimGoldenTests` by `tools/cs_goldens.py`): scripted seats, steamer brawls, the default
+//! match. After a tick within a 32-bit float's rounding; later, strays to the C#'s count.
 
 mod common;
 

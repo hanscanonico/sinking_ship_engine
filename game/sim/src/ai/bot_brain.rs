@@ -1,27 +1,6 @@
-//! A bot is a player (D10): it reads a BotView and answers an InputFrame, nothing more, rolling
-//! only its own stream. It plays §7's intents. Every think_period ticks one arbiter picks what
-//! it does: the first of the urgent intents whose reason holds, else the best scored of the
-//! rest, the one it has kept unless another beats it by its profile's hysteresis. Every tick in
-//! between it steers toward that intent's goal and turns its look toward what matters, no
-//! faster than its turn rate. Urgent first: SwimOut, in the sea, for the nearest way out it can
-//! reach; Flee, its open deck giving way, for its refuge; ClimbOut, its floor within
-//! climb_margin_m of the sea or its way to its refuge dipping under, for its refuge (BotRefuge)
-//! — wading out when every dry way leads only to floors going under; Ride, a lurch telegraphed
-//! or under way; Recover, water or an open edge within its margin on a deck tilted past the
-//! grip angle toward it; Brace, a seat facing it that could be winding up a shove that would
-//! land, on the read brace_read gives; Guard, a seat in the sea within guard_range_m. Then
-//! scored — the hunt and the line-up for more, the more of the ship's decks are under water:
-//! SeekHigh, LineUp, Hunt, TakeBuoy (BotProps) and TakeBonus (BotBonuses). Its target is a seat
-//! it perceives and can reach (BotTargeting). Whatever the intent, every tick, a tier that
-//! dodges_cargo steps out of a sliding crate's path (SH10); then it keeps edge_margin_m from
-//! water and open edges, and shoves whoever a shove from where it looks would land on, charging
-//! a bracing one on its read. While the ship is level it spars (BotPacing).
-//! It presses only once its view shows its last press. A bot that has stood still for two
-//! thinks while walking, with nobody at hand moving to be holding it back, steps aside — or
-//! goes round (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a
-//! lapse: mistake_seconds walking a heading of its choosing.
-//!
-//! Ported from the C# `Ai/BotBrain.cs`.
+//! A bot is a player: it reads a BotView and answers an InputFrame, rolling only its own stream.
+//! Every think_period ticks one arbiter picks an intent (the first urgent one whose reason holds,
+//! else the best scored, kept unless beaten by the hysteresis); between thinks it steers to it.
 
 use crate::ai::bot_bonuses::BotBonuses;
 use crate::ai::bot_floor_way::BotFloorWay;
@@ -115,7 +94,9 @@ pub struct Steer {
     pub hold_fire: bool,
 }
 
-/// A bot is a player (D10): it reads a BotView and answers an InputFrame, nothing more, rolling only its own stream. It plays §7's intents. Every think_period ticks one arbiter picks what it does: the first of the urgent intents whose reason holds, else the best scored of the rest, the one it has kept unless another beats it by its profile's hysteresis. Every tick in between it steers toward that intent's goal and turns its look toward what matters, no faster than its turn rate. Urgent first: SwimOut, in the sea, for the nearest way out it can reach; Flee, its open deck giving way, for its refuge; ClimbOut, its floor within climb_margin_m of the sea or its way to its refuge dipping under, for its refuge (BotRefuge) — wading out when every dry way leads only to floors going under; Ride, a lurch telegraphed or under way; Recover, water or an open edge within its margin on a deck tilted past the grip angle toward it; Brace, a seat facing it that could be winding up a shove that would land, on the read brace_read gives; Guard, a seat in the sea within guard_range_m. Then scored — the hunt and the line-up for more, the more of the ship's decks are under water: SeekHigh, LineUp, Hunt, TakeBuoy (BotProps) and TakeBonus (BotBonuses). Its target is a seat it perceives and can reach (BotTargeting). Whatever the intent, every tick, a tier that dodges_cargo steps out of a sliding crate's path (SH10); then it keeps edge_margin_m from water and open edges, and shoves whoever a shove from where it looks would land on, charging a bracing one on its read. While the ship is level it spars (BotPacing). It presses only once its view shows its last press. A bot that has stood still for two thinks while walking, with nobody at hand moving to be holding it back, steps aside — or goes round (BotHeadway, BotFloorWay). Its stream also rolls, mistake_rate times a second, a lapse: mistake_seconds walking a heading of its choosing.
+/// One bot's brain. Urgent intents: SwimOut, Flee, ClimbOut, Ride, Recover, Brace, Guard; scored:
+/// SeekHigh, LineUp, Hunt, TakeBuoy, TakeBonus. Every tick it dodges cargo, keeps edge_margin_m off
+/// water and open edges, and shoves; it presses only once its view shows its last press.
 pub struct BotBrain {
     pub seat: i32,
     /// What the bot does, as its last think chose it.
@@ -124,15 +105,15 @@ pub struct BotBrain {
     pub target: i32,
     profile: Arc<BotProfile>,
     rules: Arc<BrawlRules>,
-    /// Its way out of a sliding crate's path (SH10).
+    /// Its way out of a sliding crate's path.
     dodge: CargoDodge,
-    /// Its props, and the lifebuoy it goes for as the last think scored it (#273).
+    /// Its props, and the lifebuoy it goes for as the last think scored it.
     props: BotProps,
     buoy_score: f64,
-    /// The bonuses aboard and its own, and its score as the last think chose it (#307).
+    /// The bonuses aboard and its own, and its score as the last think chose it.
     bonuses: BotBonuses,
     bonus_score: f64,
-    /// The floors of the frame it stands in (BotFloors, SH32), and that frame's.
+    /// The floors of the frame it stands in (BotFloors), and that frame's.
     floors: Shared<BotFloors>,
     up: i32,
     surfaces: Shared<Surfaces>,
@@ -157,7 +138,7 @@ pub struct BotBrain {
     aim_offset: f64,
     think_in: i32,
     last_buttons: i32,
-    /// The look this brain last sent, or -1 before its first: it turns from there no faster than its profile's turn rate (D10).
+    /// The look this brain last sent, or -1 before its first: it turns from there no faster than its profile's turn rate.
     look: i32,
     /// Whether this think's reads came up: brace against a windup, charge a brace.
     reads_brace: bool,
@@ -202,8 +183,8 @@ pub struct BotBrain {
     found: WalkSearch,
 }
 
-/// What StandOn builds anew for the floors of a footing: its walk graph and all that reads it.
-/// What a think reads of the ground from where the bot stands (BotBrain::read_ground): the walk graph searched from there, the share of her under, her highest zone, its refuge — the end of its way out wading, if it wades — its zone, its feet's height over the sea, its floor's over the water, and that way out.
+/// What a think reads of the ground where the bot stands (BotBrain::read_ground): the walk graph
+/// searched from there, the share of her under, her highest zone, its refuge, zone and heights.
 struct Ground {
     found: WalkSearch,
     under: f64,
@@ -527,10 +508,9 @@ impl BotBrain {
         // As a player sees them, for the footing's probes too: broken railings, crates.
         self.floors.borrow_mut().honour(self.up, pose, seen);
 
-        // The route is followed from where its seen velocity carries it — nearing a stair, from
-        // where its walks have stepped it; the edges are kept from where its own walks have,
-        // which a turn toward one since cannot hide — and, past the grip angle, where it
-        // slides wherever it walks, from both.
+        // The route is followed from where its seen velocity carries it (near a stair, its own
+        // walks); edges are kept from where its walks have carried it, which a turn since cannot
+        // hide, and past the grip angle, where it slides whatever it walks, from both.
         let seen_tick = snap::int(seen, "tick");
         let now_pos = self.reckoning.reckon(me);
         self.footing
@@ -1027,7 +1007,9 @@ impl BotBrain {
         self.floor_way.round_about();
     }
 
-    /// The arbiter: the first urgent intent whose reason holds, else the best of the scored ones by score — the one the bot has, unless another beats it by its profile's hysteresis — and with none scoring at all, SeekHigh: a lifebuoy or a bonus it went for gone, its intent goes too. Standing in highest already, there is no higher ground to seek: it goes at whoever it can — off its perch, survival_hunt_scale of it.
+    /// The arbiter: the first urgent intent whose reason holds, else the best scored, the current
+    /// one kept unless beaten by the hysteresis; with none scoring, SeekHigh. Standing on the
+    /// highest already, it hunts instead, at survival_hunt_scale.
     #[allow(clippy::too_many_arguments)]
     fn arbitrate(
         &mut self,
@@ -1195,7 +1177,9 @@ impl BotBrain {
         }
     }
 
-    /// Along the route to what it goes to take, aim (Aim); there — down its last leg's stair within a step of its foot, too (BotStair.Through) — to where it stands to take it, by the floor (BotFloorWay: a manhole's ladder opens in the floor it crosses), at a pace that would bring it there in two of its view's lags — reckoned on by its seen velocity it stands a lag's walk off however it turns, so at a walk it would carry on round where it stands for good (#537) — looking at it; or, that gone from its view, hunting.
+    /// Along the route to what it goes to take, aim; there, to where it stands to take it, at a
+    /// pace reaching it in two view lags (so reckoning does not carry it round it for good),
+    /// looking at it; that gone from its view, hunting.
     fn take(
         &mut self,
         steer: &mut Steer,
@@ -1415,11 +1399,9 @@ impl BotBrain {
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
     ) -> bool {
-        // The route is followed from where the bot's seen velocity has carried it: a
-        // doorway is narrower than what the reaction lag would overshoot. Nearing a stair, from
-        // where its walks have stepped it (BotStair.Nears): turning at the head, it is where it
-        // turned to, not where the walk it turned from would have taken it (#543). Off the
-        // foot of a stair there, it is off the stair, whatever the view still says.
+        // From where its seen velocity carried it: a doorway is narrower than the reaction lag
+        // would overshoot. Near a stair, from where its walks stepped it (BotStair.Nears), so a
+        // turn at the head counts; off a stair's foot it is off the stair, whatever the view says.
         let mut now_pos = now_pos;
         let stairs =
             self.seen_tick >= 0 && !self.legs.is_empty() && self.legs[0].ramp != WalkGraph::NONE;
@@ -1539,7 +1521,9 @@ impl BotBrain {
             Vec2::new(mark_pos.x - my_pos.x, mark_pos.z - my_pos.z).rotated(self.aim_offset);
     }
 
-    /// Turns a steer's walk away from water and open edges within edge_margin_m, slow enough that a reaction late, then stopping, stays inside the margin, and lets go of a brace there: rooted, the bot could not step back from it. A walk whose own way is clear keeps it and is only edged sideways, away from them — between the open sides of a stair's head, say; a walk headed for one keeps nothing of itself toward any of them, so two either side of a stair do not cancel out. A heedless walk keeps off the water alone.
+    /// Turns a steer's walk away from water and open edges within edge_margin_m, slow enough that a
+    /// late reaction stops inside it, and drops a brace there. A clear walk is only edged sideways;
+    /// one headed at an edge keeps nothing toward any. A heedless walk minds water only.
     fn keep_off_edges(
         &mut self,
         steer: &mut Steer,
@@ -1646,7 +1630,7 @@ impl BotBrain {
         move_ = (away + move_).normalized();
         let mut cleared = footing.clear_heading(now_pos, move_, &Self::NO_KEEP, &Self::NO_KEEP);
 
-        // Round a wall, if not toward more; edged into one, its own clear walk (by a side rail, #587).
+        // Round a wall, if not toward more; edged into one, its own clear walk (by a side rail).
         if !headed && !cleared.is_equal_approx(move_) {
             cleared = steer.move_.normalized();
         }
@@ -1670,7 +1654,9 @@ impl BotBrain {
         steer.move_ = move_.limit_length(escape_speed / self.rules.walk_speed);
     }
 
-    /// A shove at whoever one would land on, its target first — weighed as things stood in its view, from where it looks now: a charge at a bracing one on the read, else a tap. Nothing while its view predates its last press, nor while it sees itself busy, nor, sparring, while it would send anyone at an edge (BotTargeting.Spares), nor, when it minds its back, while another seat could land one on it.
+    /// A shove at whoever one would land on, target first: a charge at a bracing one on the read,
+    /// else a tap. None while its view predates its last press, while busy, while a spar would send
+    /// anyone at an edge, or, minding its back, while another seat could land one.
     fn shove(
         &mut self,
         seen: &Snapshot,
@@ -1825,7 +1811,8 @@ impl BotBrain {
             )
     }
 
-    /// The next point on the way to the goal: past the portals already gone through, or by a fresh route when the bot has strayed off the one it had — not on the way round by the floor it follows to the next portal, through whatever zones that way crosses; none when there is no portal left to go through.
+    /// The next point toward the goal: past the portals already gone through, or by a fresh route
+    /// when the bot has strayed, except while it goes round by the floor; None with no portal left.
     fn waypoint(
         &mut self,
         my_pos: Vec3,

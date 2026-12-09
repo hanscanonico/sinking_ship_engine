@@ -49,10 +49,9 @@ pub fn hold(match_sim: &mut MatchSim, pose: &Arc<ShipPose>) {
         .honour(pose, None, None, false);
 }
 
-/// A layout level, sunk until the sea stands so many metres over her main deck: each cell named
-/// in the waters holds water up to the ship-local height its entry gives first, and with a
-/// second, a pocket over it whose air stands that many metres of sea over the atmosphere's;
-/// every other cell is dry (C#'s `HeldPose.Flooded`).
+/// A layout level, sunk until the sea stands `sea` metres over her main deck: each cell named in
+/// `waters` holds water to the ship-local height first given and, with a second, a pocket whose
+/// air stands that many metres of sea over the atmosphere's; every other cell is dry.
 pub fn flooded(layout: &ShipLayout, sea: f64, waters: &IndexMap<&str, Vec<f64>>) -> Arc<ShipPose> {
     let origin = -sea;
     let mut pose = ShipPose::new(
@@ -232,10 +231,8 @@ pub fn tier(name: &str) -> BotProfile {
         .unwrap_or_else(|| panic!("the {name} bot"))
 }
 
-/// A profile made to go at any seat it can reach, wherever it stands, as the battle royale's
-/// bots went before every match was played for survival (ADR 0056): off its perch at full score
-/// (survival_hunt_scale 1) and with no wander to pull it to the high ground instead
-/// (wander_weight 0) — for the tests of how a bot gets to a seat, not whether it would.
+/// A profile that goes at any seat it can reach, wherever it stands (survival_hunt_scale 1,
+/// wander_weight 0): for tests of how a bot gets to a seat, not whether it would (ADR 0056).
 pub fn goes_at_anyone(mut profile: BotProfile) -> BotProfile {
     profile.survival_hunt_scale = 1.0;
     profile.wander_weight = 0.0;

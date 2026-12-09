@@ -472,10 +472,9 @@ mod strong_arms {
     }
 }
 
-/// High jump (#307, #316): a seat that took it jumps as high as its kind says, at the stamina
-/// any jump costs. A railing holds back a body in the air only while its feet are under the
-/// rail's top, so a high jumper running at one clears it, and a shove landing on one in
-/// mid-air carries it over; a jumper without it is caught by the same rail.
+/// High jump: a seat with it jumps as high as its kind says, at a jump's stamina. A railing holds
+/// a body in the air only while its feet are under the rail's top, so a high jumper clears it and
+/// a mid-air shove carries it over; a jumper without it is caught.
 mod high_jump {
     use super::*;
     use sim::sim_event::EventKind;

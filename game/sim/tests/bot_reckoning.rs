@@ -206,9 +206,8 @@ fn a_walk_held_by_a_railing_is_reckoned_on_the_side_it_came_from() {
 }
 
 /// The walks a bot has sent since its view's tick are stepped as the sim steps its body, the
-/// railing holding it (#557): seen running at the railing a hand short of its end and pressing
-/// round it; held by it at rest, pressing round its end; and seen in front of its end, pressing
-/// on along it.
+/// railing holding it: running at the railing near its end, held at rest by it, and in front of
+/// its end.
 #[test]
 fn a_body_held_by_a_railing_is_reckoned_where_the_sim_holds_it() {
     let rules = deck::rules();

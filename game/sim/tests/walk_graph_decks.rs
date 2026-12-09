@@ -1,8 +1,6 @@
-//! WalkGraphDecksTests, the sim's own: a walk graph's open decks (WalkGraph.LinkDecks) are the
-//! ones its sweep along x made trying every platform against each that starts no further along
-//! x past its end — whatever heights they stand at — though it tries only those at a height
-//! equal to the platform's own (#312). Seeded layouts of platforms on a grid, at heights a hair
-//! apart either side of IsEqualApprox's tolerance, which counts by the first of the two.
+//! WalkGraphDecksTests: a walk graph's open decks (WalkGraph.LinkDecks), linked by a sweep along
+//! x trying only platforms at equal height, are those trying every pair would link. Seeded grids
+//! of platforms at heights a hair either side of IsEqualApprox's tolerance.
 
 mod common;
 

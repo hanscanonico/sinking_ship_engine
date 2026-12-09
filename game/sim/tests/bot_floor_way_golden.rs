@@ -1,13 +1,6 @@
-//! The bots' ways round over the floor held to the Godot game's (the C# `BotFloorWayGoldenTests`,
-//! its `BotFloorWayGoldens` printed by tools/godot_goldens/floor_way.gd, the game's extension
-//! off): on three ships, two hundred and fifty seeded walks each, from a point on a platform to
-//! a point within five metres of it — the floor under the first, the way the search finds over
-//! its squares, over the finer ones and as far as it gets, square for square, and the point a
-//! bot with no leg is walked to from there. Of two ways as long the search takes the one its
-//! costs put first, and Godot sums those from 32-bit distances (BotFloorWay.Find).
-//!
-//! `tests/ours/bot_floor_way.txt` began as the C# file's lines, moved by `tools/cs_goldens.py`; the bots'
-//! answers are ours now (ADR 0059), and `REWRITE_OURS=1` writes it anew.
+//! The bots' ways round over the floor on three ships, 250 seeded walks each, square for square,
+//! held to `tests/ours/bot_floor_way.txt`: the bots' answers are ours (ADR 0059), and
+//! `REWRITE_OURS=1` writes it anew.
 
 mod common;
 

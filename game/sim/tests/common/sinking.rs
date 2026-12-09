@@ -205,10 +205,9 @@ pub fn config(
     )
 }
 
-/// A scenario of keyframes held at its last for sims::HELD seconds: every match is played for
-/// survival (ADR 0056), over once one seat is left and her sinking is, so a match of one on a
-/// fixture over in seconds would end in seconds — before what the test plays has happened. One
-/// the physics sinks is left as it is: her timeline says when she is over.
+/// A scenario held at its last keyframe for sims::HELD seconds, so a match of one on a fixture is
+/// not over before what the test plays has happened (ADR 0056). One the physics sinks is left as
+/// it is.
 pub fn held(mut scenario: SinkScenario) -> SinkScenario {
     if scenario.is_physical() {
         return scenario;

@@ -1,9 +1,6 @@
-//! The C# `BonusPlanTests` (ported from the Godot tests/unit/core/test_bonus_plan.gd, test for
-//! test). The bonus plan (#307, #310): bonuses come aboard on a plan drawn once at the start
-//! from a stream of their own — the first at its time, each next an interval on, give or take
-//! its jitter, until her sinking's end — each at the open bonus spot its pick lands on, never
-//! more than the bonus rules' most aboard at once, and on the fast clock quickened with her
-//! sinking. Here every hold is dry, so a spot is open whenever no bonus lies there.
+//! The bonus plan: bonuses come aboard on a plan drawn once at the start from a stream of their
+//! own, each at the open spot its pick lands on, never more than the rules' most aboard at once.
+//! Here every hold is dry, so a spot is open whenever no bonus lies there.
 
 mod common;
 

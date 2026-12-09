@@ -1,15 +1,6 @@
-//! MatchConfigTests: a match from the rules alone (FromRules), its problems, its data hash
-//! and its pace.
-//!
-//! As in C#, a file loaded twice is two ships, so the tests that ask whether two configs
-//! share a ship make both from one MatchRules, loaded once; whether a config's ship is a
-//! file's is asked by her name and her numbers (MatchConfig::describe).
-//!
-//! The `problems()` lines of AShipIsNamed… and TheWeakHull… are a test of their own here
-//! (a_named_ship_and_the_weak_hull_have_no_problems). C#'s APropKindsNumbersAreInTheDataHash
-//! changes a kind in place, which an `Arc`'s shared data cannot be: here two ships carry kinds
-//! of other numbers; and ARunnersLogTakesTheDataHashKeptAhead's bonus rules changed in place
-//! after the hash is kept is left out of it, for the same reason.
+//! MatchConfigTests: a match from the rules alone, its problems, data hash and pace. A file loaded
+//! twice is two ships, so configs that share a ship are made from one MatchRules; whether a
+//! config's ship is a file's is asked by her name and numbers (MatchConfig::describe).
 
 mod common;
 
@@ -589,10 +580,8 @@ fn a_runners_log_takes_the_data_hash_kept_ahead() {
         "as worked out"
     );
 
-    // C# then changes a number of those rules in place, told only by walking her data again
-    // and not by the log, made without. The kept hash holds its own handle to the rules
-    // (data_fields), so no number of theirs can be changed in place here: that step is left
-    // out, and the kept hash still answers while the config holds the same rules.
+    // C# then changes those rules in place; the kept hash holds its own handle to the rules
+    // (data_fields), so here it still answers while the config holds the same rules.
     assert_eq!(config.kept_data_hash(), kept, "kept");
     assert_eq!(InputLog::new(Some(&config), 0).data_hash, kept, "the log's");
 

@@ -1,9 +1,6 @@
-//! C#'s SnapshotFieldsTests: every snapshot record declares its persisted fields once, in
-//! Fields (SnapshotField): its ToDict() carries exactly those keys in that order, FromDict()
-//! takes every one back, and the digest folds in every field but those its table leaves out.
-//! The wire's case (WireCodec, `Net/`) is not ported; ToDictCarriesTheTable is in
-//! `match_records.rs` once the sim steps. C# rolls an enum's field over every int; a Rust
-//! enum holds only its own values, so those fields roll among them here.
+//! SnapshotFieldsTests: every snapshot record declares its fields once (SnapshotField): ToDict()
+//! carries exactly those keys in order, FromDict() takes each back, and the digest folds in all
+//! but those its table leaves out. An enum's field rolls among its own values.
 
 mod common;
 

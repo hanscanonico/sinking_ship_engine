@@ -1,7 +1,5 @@
-//! One seat's body and timers. Every field here is in the snapshot (D5): a field that affects
-//! the future and is missing from ToDict() is a continuation bug.
-//!
-//! Ported from the C# `PlayerState.cs`.
+//! One seat's body and timers. Every field is in the snapshot: one that affects the future and is
+//! missing from ToDict() is a continuation bug.
 
 use crate::sim_math::SimMath;
 use crate::snapshot_field;
@@ -58,7 +56,7 @@ pub(crate) static PLAYER_FIELDS: [Row; 38] = [
     Row::new("last_input", Kind::Ints),
 ];
 
-/// Swimming: in the sea (SH5), climbing out of it while ClimbLeft counts down.
+/// Swimming: in the sea, climbing out of it while ClimbLeft counts down.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum PlayerBody {
     #[default]
@@ -112,13 +110,16 @@ impl PlayerAction {
     }
 }
 
-/// How a seat went out. Cold: its meter ran out in the water, or the sea settled it by the cold once she was gone and every surface was under (MatchVerdict.by_the_cold). WithHer: it was inside a piece of her on the tick that piece was gone (MatchVerdict.gone_with) — dry, maybe, in a hold that kept its air all the way down. Drowned: its breath ran out with its head under the water (#861).
+/// How a seat went out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord, Default)]
 pub enum Cause {
     #[default]
     None = 0,
+    /// Its meter ran out in the water, or the sea settled it once she was gone and all was under.
     Cold = 1,
+    /// Inside a piece of her the tick that piece was gone, maybe dry in a hold that kept its air.
     WithHer = 2,
+    /// Its breath ran out with its head under the water.
     Drowned = 3,
 }
 
@@ -138,16 +139,16 @@ impl Cause {
     }
 }
 
-/// One seat's body and timers. Every field here is in the snapshot (D5): a field that affects the future and is missing from ToDict() is a continuation bug.
+/// One seat's body and timers. Every field here is in the snapshot: a field that affects the future and is missing from ToDict() is a continuation bug.
 #[derive(Clone, Debug)]
 pub struct PlayerState {
     pub seat: i32,
-    /// The piece of her hull it is on (Pieces, SH33): 0, the whole ship, until she breaks. Its points are in that piece's space — her ship space, where that piece stands.
+    /// The piece of her hull it is on (Pieces): 0, the whole ship, until she breaks. Its points are in that piece's space — her ship space, where that piece stands.
     pub piece: i32,
     /// Ship-local; y is the feet's height above the main deck.
     pub pos: Vec3,
     pub vel: Vec3,
-    /// Radians in the ship plane, measured from +x (the bow) toward +z (starboard): the look yaw of the last frame applied (D14).
+    /// Radians in the ship plane, measured from +x (the bow) toward +z (starboard): the look yaw of the last frame applied.
     pub facing: f64,
     pub body: PlayerBody,
     pub surface: i32,
@@ -172,13 +173,13 @@ pub struct PlayerState {
     /// Run dry: no brace and no charge until stamina is full again.
     pub exhausted: bool,
     pub stagger_ticks: i32,
-    /// Ticks left frozen in a hit-stop: the body holds still and nothing it does or spends moves on, though its look still turns it (D12).
+    /// Ticks left frozen in a hit-stop: the body holds still and nothing it does or spends moves on, though its look still turns it.
     pub hitstop: i32,
     /// The velocity a hit-stop holds back, handed back as the stop ends.
     pub held_vel: Vec3,
     /// Seconds of swimming left before the cold puts the seat out.
     pub cold: f64,
-    /// Seconds its breath holds with its head under the water before the seat drowns (#861).
+    /// Seconds its breath holds with its head under the water before the seat drowns.
     pub breath: f64,
     /// Ticks it has swum, all match: of seats out on one tick with as much cold left, the drier places higher (MatchVerdict.place).
     pub wet_ticks: i32,
@@ -192,11 +193,13 @@ pub struct PlayerState {
     pub last_hit_by: i32,
     /// The tick that shove landed on, or -1.
     pub last_hit_at: i32,
-    /// The tick a shove last staggered this one, or -1: the guard after it runs from there (BrawlRules.stagger_guard, #776).
+    /// The tick a shove last staggered this one, or -1: the guard after it runs from there (BrawlRules.stagger_guard).
     pub staggered_at: i32,
-    /// The crate, by its index in the layout, that last ran into this one — under the same terms as last_hit_by, which is then the seat that shoved the crate, if any did within credit_window; -1 otherwise (SH10).
+    /// The crate, by its index in the layout, that last ran into this one — under the same terms as last_hit_by, which is then the seat that shoved the crate, if any did within credit_window; -1 otherwise.
     pub last_hit_crate: i32,
-    /// The bonuses it took (#307), each by its kind's index among the bonus rules' kinds, in their kinds' order — two of one kind listed twice — kept until it is out, and one that gives a spare cold meter until that is spent; empty for none. A bonus taken adds to those it has, replacing none — any number, of any kind — and each further one of a kind gives more again, by less each time (SeatRules, BonusKind.stack_share).
+    /// The bonuses it took, each by its kind's index among the bonus rules' kinds, in kind order
+    /// (two of a kind listed twice), kept until it is out; a spare meter's until spent. Each adds
+    /// to the rest, and each more of a kind gives less again (SeatRules, BonusKind.stack_share).
     pub bonuses: Vec<i32>,
     /// 0 while still in; the shared finishing place once out.
     pub place: i32,

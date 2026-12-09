@@ -1,11 +1,6 @@
-//! Where a bot stands now (D10): its view shows it as it was reaction_ticks ago, so it reckons
-//! on from there — by the velocity it was seen at, or, on its feet and free to walk, by the
-//! walks it has sent since, which it knows: what it pressed and has yet to see itself do,
-//! stepped at full pace or as its feet take them. Asked of the footing and the Surfaces of the
-//! floors it stands on (StandOn); nothing here rolls the bot's stream.
-//!
-//! Ported from the C# `Ai/BotReckoning.cs`. It stands on its footing and Surfaces by
-//! sharing them (StandOn), as the C# keeps references to them.
+//! Where a bot stands now: its view shows it reaction_ticks ago, so it reckons on by its seen
+//! velocity or, on its feet, by the walks it has sent since, which it knows. Nothing here rolls the
+//! bot's stream.
 
 use crate::ai::bot_footing::BotFooting;
 use crate::ai::bot_profile::BotProfile;
@@ -22,7 +17,7 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// Where a bot stands now (D10): its view shows it as it was reaction_ticks ago, so it reckons on from there — by the velocity it was seen at, or, on its feet and free to walk, by the walks it has sent since, which it knows: what it pressed and has yet to see itself do, stepped at full pace or as its feet take them. Asked of the footing and the Surfaces of the floors it stands on (StandOn); nothing here rolls the bot's stream.
+/// Where a bot stands now, asked of the footing and Surfaces of the floors it stands on (StandOn).
 pub struct BotReckoning {
     rules: Arc<BrawlRules>,
     reaction_ticks: i32,
@@ -76,12 +71,16 @@ impl BotReckoning {
         now_pos
     }
 
-    /// Where the bot stands now — on its feet and free to walk — by the walks it has sent since its view's tick, each taken at full pace on the tick it was sent: it knows what it pressed, so a turn since is no surprise to it. Its body is held by every railing it meets on the way, as BySteps holds it (#589); position only. Otherwise, or where a wall stands across the walk, where it reckoned by its seen velocity.
+    /// Where the bot stands now, on its feet, by the walks sent since its view's tick, each at full
+    /// pace on its tick, held by every railing it meets (as by_steps is); position only. Otherwise,
+    /// or with a wall across the walk, `reckoned`, by its seen velocity.
     pub fn by_walks(&self, me: &Snapshot, seen_tick: i32, reckoned: Vec3) -> Vec3 {
         self.stepped(me, seen_tick, reckoned, false)
     }
 
-    /// As ByWalks, but stepped as its feet take the walks, tick by tick: from the velocity it was seen at, toward each walk by ground_accel, or slowing by ground_friction with none pressed — a turn or a stop since is no surprise to it, nor the ticks its feet take to make it — its body held by every railing it meets on the way as the sim holds one on its feet (Surfaces.RailContacts), walking there from where the tick before left it — on the side it came from, whatever floor it stepped from (#592): pushed back out, losing the speed into it, it slides along the railing, round its end only once its body is past it (#557). Otherwise, or where a wall stands across the walk, where it reckoned by its seen velocity.
+    /// As by_walks, but stepped as its feet take the walks (ground_accel, ground_friction), held by
+    /// railings as the sim holds a body (Surfaces.RailContacts), on the side it came from, round a
+    /// railing's end only once past it. Otherwise, or with a wall across the walk, `reckoned`.
     pub fn by_steps(&self, me: &Snapshot, seen_tick: i32, reckoned: Vec3) -> Vec3 {
         self.stepped(me, seen_tick, reckoned, true)
     }

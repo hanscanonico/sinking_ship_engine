@@ -1,9 +1,6 @@
-//! FloodStepperTests (from the Godot tests/unit/core/test_flood_stepper.gd), §5b.4 layer 1:
-//! SinkStepper against closed forms — two tanks level through an orifice in the closed-form
-//! time without a slosh, a tank fills from the sea and through a chain of full tanks in the
-//! series-orifice time, a sill spills by the weir law, water is never made or lost, the bake is
-//! pure, and a box barge with her middle flooded settles to 6.25 m or rests on a shallow
-//! bottom.
+//! SinkStepper against closed forms: two tanks levelling, tanks filling through an orifice and a
+//! chain, a sill's weir law, water conserved, a pure bake, and a box barge settling to 6.25 m or
+//! resting on a shallow bottom.
 
 use std::sync::Arc;
 
@@ -340,11 +337,9 @@ fn box_barge_with_its_middle_flooded_settles_to_625_m() {
 
 #[test]
 fn box_barge_flooded_over_a_shallow_bottom_rests_on_it() {
-    // The barge above over a bottom 5.8 m under the still sea, shallower than the 6.25 m her
-    // lost buoyancy would put her (Seabed, SH32): she comes down onto it level, the bottom
-    // takes the 115 m³ of weight her lift no longer holds — on her twenty keel corners, each
-    // pushed back 800 m³ for a metre sunk into it, so by 7 mm — and she rests there with her
-    // deck dry: aground, the match's to play (Q21).
+    // The barge over a bottom 5.8 m down, shallower than the 6.25 m she would settle to: she
+    // comes down level, the bottom taking the 115 m³ her lift lost on her twenty keel corners
+    // (800 m³ a metre each, so 7 mm), and she rests aground with her deck dry.
     let damage = HitDamage {
         sea_depth: 5.8,
         ..HitDamage::default()

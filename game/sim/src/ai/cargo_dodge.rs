@@ -1,16 +1,6 @@
-//! The way out of the path of a crate a bot sees sliding at it (SH10) — a solid prop: any other
-//! cannot run into it (#273), and a harmless one only nudges it — for one bot's profile: square
-//! to the path of the nearest one coming at it — ahead of it, no farther than it slides in the
-//! bot's reaction and stopping time plus the edge margin, and passing within a body's radius
-//! and the edge margin of the bot — toward the side of the path the bot stands on. Crates are
-//! seen as old as the rest of the view and carried on by their speed as the bot carries itself
-//! and, on a deck the pose tilts past a crate's grip, by the pull downhill: one seen still as
-//! the deck swings is coming too. A crate behind a wall from the bot is not coming at it: a bot
-//! stepping aside from one, into the wall, stood there for minutes. It knows nothing of edges:
-//! the brain keeps them after it. Nothing here remembers a tick, and nothing here rolls the bot's
-//! stream.
-//!
-//! Ported from the C# `Ai/CargoDodge.cs`; the wall between is ours (ADR 0059).
+//! The way out of the path of a solid crate a bot sees sliding at it, square to the path toward the
+//! bot's side. Crates are seen as old as the view, carried on by speed and slope; one behind a wall
+//! is not coming (ADR 0059). Nothing here remembers a tick or rolls the bot's stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -26,7 +16,9 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// The way out of the path of a crate a bot sees sliding at it (SH10) — a solid prop: any other cannot run into it (#273), and a harmless one only nudges it — for one bot's profile: square to the path of the nearest one coming at it — ahead of it, no farther than it slides in the bot's reaction and stopping time plus the edge margin, and passing within a body's radius and the edge margin of the bot — toward the side of the path the bot stands on. Crates are seen as old as the rest of the view and carried on by their speed as the bot carries itself and, on a deck the pose tilts past a crate's grip, by the pull downhill: one seen still as the deck swings is coming too. It knows nothing of edges: the brain keeps them after it. Nothing here remembers a tick, and nothing here rolls the bot's stream.
+/// The dodge for one bot's profile: from the nearest crate ahead, within what it slides in the
+/// bot's reaction and stopping time plus the edge margin, passing within a body's radius plus that
+/// margin. It knows nothing of edges: the brain keeps them after it.
 #[derive(Clone, Debug)]
 pub struct CargoDodge {
     profile: Arc<BotProfile>,

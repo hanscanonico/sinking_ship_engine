@@ -1,18 +1,6 @@
-//! The eye's headroom over every place a seat stands on her stairs and decks (ADR 0054): the
-//! eye stands `EYE_HEIGHT` over the feet and sees nothing nearer than `NEAR`, so wherever a
-//! deck's slab, a stair or a blocker is drawn lower than that over a floor a body walks, the
-//! camera goes through it. Every ship in `data/ships/` is walked: each stair densely along and
-//! across, and each deck under whatever is over it, wherever a body stands there: the sim's own
-//! headroom leaves it room to stand, not crawl, and nothing it is held out of stands there.
-//! A crawler's eye is a matter of the view's (it stands `EYE_HEIGHT` over the feet whatever
-//! the body's height), not of her data: crawl spaces are left out of the list, and the soak's
-//! and the replay checker's eye check report them as they happen.
-//!
-//! A ratchet: the data still has such places, from the Unity reference, and changing the data
-//! is a decision of its own. `eye_headroom_known.txt` lists them, each with its worst
-//! headroom; the test fails on a place not listed, on one worse than listed, and on a listed
-//! one that no longer offends, so the list only shrinks. On a failure the list as it is now is
-//! written beside the target folder (`target/eye_headroom_found.txt`).
+//! The eye's headroom wherever a seat stands upright on every ship's stairs and decks (ADR 0054).
+//! A ratchet: offending places are listed in `eye_headroom_known.txt`, which may only shrink; a
+//! failure writes the list as it is now to `target/eye_headroom_found.txt`.
 
 mod common;
 
@@ -192,10 +180,8 @@ fn a_body_stands(room: &EyeRoom, surfaces: &Surfaces, rules: &BrawlRules, feet: 
     true
 }
 
-/// Where a body stands upright with its feet at a point and its eye has too little room: the
-/// lowest headroom over the feet, or the eye `EYE_HEIGHT` over them within `NEAR` of a solid
-/// beside it; how much room it has and under what. `None` where the eye is clear, or no body
-/// stands there.
+/// Where a body standing upright at a point has too little room for its eye: how much and under
+/// what. `None` where the eye is clear or no body stands there.
 fn eye_short(
     room: &EyeRoom,
     surfaces: &Surfaces,

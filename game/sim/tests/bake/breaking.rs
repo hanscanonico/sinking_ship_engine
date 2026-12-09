@@ -1,15 +1,6 @@
-//! BreakingTests (from the Godot tests/unit/core/test_breaking.gd, test for test). Breaking
-//! (§5b.1, §5b.3; SH33): a weak spot whose bending reaches its strength hinges and the hull parts
-//! there into pieces (HullBreak), each its own stepper over its own cut of her structure
-//! (PieceStructure), and a body belongs to the piece under it (Pieces). The barge is a box 40 m
-//! long whose bow compartment floods through a hole and holds her by the head: her hull hogs,
-//! most a third of her length from the bow — her weak spots stand along her where the test needs
-//! them. The weak hull's match is its schedule here, built as a match builds it
-//! (data::breaking_schedule) on the must-sink rule's choice, worked out once.
-//! a_piece_numbers_its_gone_railings_again_only_when_the_broken_change reads a jumped match's
-//! Pieces and props in the Godot suite; here her Pieces are built as a match builds them and
-//! honoured with her props where she carries them. Pieces.gone hands back a copy here where C#
-//! hands back the list it keeps, so "the same list, kept" is held as the same railings.
+//! BreakingTests (Godot tests/unit/core/test_breaking.gd): a weak spot bent to its strength
+//! hinges, and the hull parts there into pieces (HullBreak), each body on the piece under it. The
+//! barge is a box 40 m long held by the head by her flooded bow compartment, so her hull hogs.
 
 use std::sync::Arc;
 
@@ -563,11 +554,9 @@ fn three_pieces_at_most() {
 
 #[test]
 fn a_hinge_that_would_make_one_piece_too_many_holds() {
-    // Three weak spots, the barge hinged at the middle one long enough ago and overloaded past
-    // what it keeps: while one more piece is allowed it parts there; with her already in
-    // most_pieces — two pieces hinging at once, the first parted — it holds, and no threshold of
-    // its hinge is left for the bake to land on; nor does it part where a piece would come out
-    // shorter than shortest_piece.
+    // Three weak spots, the barge hinged at the middle one and overloaded: with another piece
+    // allowed it parts there; already at most_pieces it holds, no threshold left for the bake to
+    // land on; nor does it part where a piece would come out shorter than shortest_piece.
     let spots = [
         spot("a", -10.0, 1.0),
         spot("b", 0.0, 1.0),
@@ -790,11 +779,8 @@ fn first_parted(schedule: &SinkSchedule) -> Event {
 
 #[test]
 fn a_tick_s_pose_is_built_once_and_shared() {
-    // A tick's pose is asked for again and again — by the sim, the display, the planners — and
-    // handed out as built the first time: the same pose, its values a fresh schedule's for that
-    // tick, before the hit, whole and sinking, and once she has broken. Asked for in a scene's
-    // order — the tick before and the tick now, frame after frame — and once many ticks later,
-    // the answer is the same.
+    // A tick's pose is built once and handed out as built: the same pose, its values a fresh
+    // schedule's, before the hit, whole, sinking and broken, asked in a scene's order or later.
     let layout = Arc::new(data::weak());
     let schedule = weak_schedule(&layout);
     let fresh = weak_schedule(&layout);
@@ -830,11 +816,8 @@ fn a_tick_s_pose_is_built_once_and_shared() {
 
 #[test]
 fn a_piece_numbers_its_gone_railings_again_only_when_the_broken_change() {
-    // Once she has broken, every tick honours each piece with the railings of hers the match has
-    // broken (Pieces.honour), numbered among the piece's own (Pieces.gone). The numbering is kept
-    // and made again only when those railings change: the same ones in a fresh list are the
-    // list kept, one more a new list with it, none an empty one. Each time the piece's Surfaces
-    // stand as the list says.
+    // Once she has broken each piece is honoured with her broken railings, numbered among its own
+    // (Pieces.gone); the numbering is made again only when they change, and Surfaces follow it.
     let layout = Arc::new(data::weak());
     let schedule = Arc::new(weak_schedule(&layout));
     let parted = first_parted(&schedule);

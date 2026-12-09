@@ -1,10 +1,6 @@
-//! Every frame a match was stepped with, as received, tick by tick — with the seed and the data
-//! hash it was played under, so a replay refuses changed numbers. Held as each seat's runs of
-//! ticks whose frames came alike, each run only what changed from the one before, in bytes
-//! (`SeatRuns`): a match has no cap, and a crowd's frames a row a seat a tick ran to hundreds of
-//! MB. Frame() makes the frame again, field for field as it came.
-//!
-//! Ported from the C# `InputLog.cs`; the runs (format 3) are the port's own.
+//! Every frame a match was stepped with, tick by tick, with the seed and data hash it was played
+//! under, so a replay refuses changed numbers. Held as each seat's runs of alike frames, each only
+//! what changed (`SeatRuns`, format 3): a crowd's raw frames ran to hundreds of MB.
 
 use crate::byte_cursor::ByteCursor;
 use crate::input_frame::InputFrame;
@@ -167,7 +163,7 @@ pub struct InputLog {
     pub data_hash: String,
     pub first_tick: i32,
     seat_runs: Vec<SeatRuns>,
-    /// The config's data its hash was made from (MatchConfig.DataFields), and that hash: Matches() takes a config holding the same data at it rather than walking her whole ship again, a second on a liner (#645). `None` for a log read from bytes.
+    /// The config's data its hash was made from (MatchConfig.DataFields), and that hash: Matches() takes a config holding the same data at it rather than walking her whole ship again, a second on a liner. `None` for a log read from bytes.
     hashed_fields: Option<DataFields>,
     hashed: String,
     count: i32,
@@ -212,10 +208,9 @@ impl InputLog {
         log
     }
 
-    /// The log as bytes: Magic, Format, the seed, the seats, the data hash, the first tick and the
-    /// tick count, then the frames: from format 3 each seat's run count and its runs' bytes
-    /// (`SeatRuns`), before it a row a seat a tick. A log read from an older format is written in
-    /// its own.
+    /// The log as bytes: Magic, Format, seed, seats, data hash, first tick and tick count, then
+    /// each seat's run count and runs (`SeatRuns`; before format 3, a row a seat a tick). A log
+    /// read from an older format is written in its own.
     pub fn to_bytes(&self) -> Vec<u8> {
         let mut written = ByteCursor::new();
         written.put_bytes(Self::MAGIC.as_bytes());

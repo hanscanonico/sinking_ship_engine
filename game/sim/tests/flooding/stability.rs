@@ -1,8 +1,6 @@
-//! StabilityTests (from the Godot tests/unit/core/test_stability.gd), §5b.4 layer 1: the ship's
-//! motion against closed forms on box barges (BoxBarge) — a slack tank costs her the GM its
-//! free surface's formula says, her righting arm on the wall-sided formula, negative stability
-//! falls to the loll angle on the side it was seeded toward — and the rotation's two promises:
-//! it stays square through a full roll, and a capsize keeps its history, never snapping back.
+//! The ship's motion against closed forms on box barges: a slack tank's GM, the wall-sided
+//! righting arm, negative stability falling to the loll angle, a rotation square through a full
+//! roll, and a capsize never snapping back.
 
 use std::sync::Arc;
 
@@ -123,11 +121,8 @@ fn rotation_stays_square_through_a_full_roll() {
 
 #[test]
 fn bow_room_flooded_trims_the_barge_to_741_and_370_m() {
-    // 20 m long, 12 m wide, 10 m deep, floating 5 m deep with her weight 4 m over her keel;
-    // the 1.5 m room at her bow holed at the keel, a hatch on deck letting its air out. The
-    // wall-sided equilibrium — the lift of what stays dry under a trimmed waterline straight
-    // over her weight — puts her bow 7.39 m and her stern 3.70 m deep (est. dimensions: the
-    // plan names the answer, not the barge).
+    // 20 by 12 by 10 m, 5 m deep, her weight 4 m over her keel, the 1.5 m bow room holed at the
+    // keel and vented: wall-sided equilibrium puts her bow 7.39 m and stern 3.70 m deep.
     let mut barge = BoxBarge::new(20.0, 12.0, 10.0, 5.0, 4.0);
     barge.section_length = 0.5;
     barge.cell(
@@ -158,10 +153,8 @@ fn bow_room_flooded_trims_the_barge_to_741_and_370_m() {
 
 #[test]
 fn free_surface_loss_matches_its_formula() {
-    // Two barges carrying the same 160 m³ of water 2 m deep in a tank 10 by 8 m: in one the
-    // tank is 4 m tall and the water's surface is free, in the other it is 2 m tall and full.
-    // Her GM differs by the surface's moment over her displacement: l b³ / 12 / V (Rawson &
-    // Tupper).
+    // The same 160 m³ of water 2 m deep in a 10 by 8 m tank, free in one barge and full in the
+    // other: her GM differs by l b³ / 12 / V (Rawson & Tupper).
     let mut gms = Vec::new();
     for tall in [4.0, 2.0] {
         let mut barge = BoxBarge::new(40.0, 12.0, 10.0, 4.0, 3.0);
@@ -229,11 +222,9 @@ fn negative_stability_falls_to_the_loll_angle_on_the_seeded_side() {
 
 #[test]
 fn a_capsize_keeps_its_history() {
-    // 40 by 10 by 6 m, 3 m deep, her weight 6 m over her keel: past her deck edge she has
-    // nothing left to right her and turns over. At a long step as at a short one the roll
-    // carries on from where it was — a few degrees a step at most, never a jump to where a
-    // balance solved afresh would put her — and once past her beam ends she never comes back
-    // toward upright: she comes to rest far over, alike at both steps.
+    // 40 by 10 by 6 m, 3 m deep, weight 6 m over her keel: past her deck edge she turns over. At
+    // a long step as at a short one the roll goes on a few degrees a step, never jumping, and past
+    // her beam ends never comes back: she rests far over, alike at both.
     let mut rests = Vec::new();
     for seconds in [0.05, 10.0] {
         let mut sea = sea();

@@ -1,14 +1,6 @@
-//! C#'s RestingPropsTests, test for test (from the Godot tests/unit/core/test_resting_props.gd).
-//! Crates at rest are passed over (Hazards): stepping one would leave it as it is, so a match
-//! plays the same whether they are or not — a laid deck's tables and chairs walked into,
-//! shoved, lifted as the water comes, carried downhill as she heels and set down as it falls,
-//! among laden crates sliding past their grip — and one continued from a snapshot of it, or
-//! reset to one as a predicting client resets, plays on the same (D5). The Godot game's one
-//! switch, Hazards.never_rest, is each match's own here (MatchSim::never_rest), and a snapshot
-//! held "to the byte" there is held field for field (snapshots::same).
-//!
-//! C# tells a crate kept by a Restore from one made again by reference (ReferenceEquals);
-//! the crates here are values, so MatchSim's hidden `remade` says which the last Restore made.
+//! RestingPropsTests (Godot tests/unit/core/test_resting_props.gd): crates at rest are passed
+//! over, and a match plays the same whether they are or not (MatchSim::never_rest), continued or
+//! reset from a snapshot too. MatchSim's hidden `remade` says which the last Restore made.
 
 mod common;
 
@@ -78,10 +70,8 @@ fn layout() -> ShipLayout {
     layout
 }
 
-/// Calm for eight seconds; sunk until the deck is 0.65 m under by fourteen, every piece afloat;
-/// heeled a little to starboard by twenty, carrying them downhill — short of the sea sweeping
-/// any off at her side (crate_adrift_depth); and risen until 0.2 m of water is left, every piece
-/// set down again.
+/// Calm 8 s; sunk till the deck is 0.65 m under at 14 s, every piece afloat; heeled to starboard
+/// by 20 s, carrying them downhill short of the sea taking any; risen to 0.2 m, all set down.
 fn sinking() -> SinkScenario {
     let edge = deck::layout("flat_deck").freeboard;
     sims::scenario_of(
@@ -96,10 +86,8 @@ fn sinking() -> SinkScenario {
     )
 }
 
-/// What each seat sends at a tick: seat 0 walks to and fro through the aft table's chairs and
-/// shoves now and then; seat 1 walks into the fore table and back; seat 2 stands by the crates
-/// and shoves them; seats 3 and 4 wait on the bridge, so the match goes on as the water takes
-/// the others.
+/// Each seat's input at a tick: 0 walks through the aft table's chairs, shoving now and then; 1
+/// walks into the fore table and back; 2 shoves the crates; 3 and 4 wait on the bridge.
 fn frames(tick: i32) -> Vec<Option<InputFrame>> {
     let shove = if tick % 45 < 2 { SHOVE } else { 0 };
     let to_and_fro = if (tick / 60) % 2 == 0 { 1.0 } else { -1.0 };
@@ -194,10 +182,9 @@ fn passing_over_crates_at_rest_changes_nothing() {
     );
 }
 
-/// The steamer struck by the fast hit, a chair at rest in the doorway of her engine room's
-/// after bulkhead, in its leaf's path: every snapshot from a second before the hit to a second
-/// after the door is shut, crates at rest passed over or — stepping — every crate stepped
-/// every tick.
+/// The steamer struck by the fast hit, a chair at rest in her engine room's after door's path:
+/// every snapshot from a second before the hit to a second after the door shuts; with
+/// `stepping`, every crate stepped every tick rather than those at rest passed over.
 fn door_shut_on_a_chair(stepping: bool) -> Vec<Arc<Snapshot>> {
     let mut scenario = sinking::scenario("steamer_open_sea");
     scenario.explicit_hit = Some(Arc::new(sinking::hit("fast")));
@@ -322,10 +309,8 @@ fn stands(sim: &MatchSim) -> PropStands {
     stands
 }
 
-/// Reset again and again, out of order, a used match stands its crates on her decks as one made
-/// fresh from the same snapshot does — those it kept where they stood, those it made again
-/// stood anew (MatchSim::restore) — holds that snapshot to the byte and plays on from it as the
-/// fresh one does.
+/// Reset again and again, out of order, a used match stands its crates as one made fresh from
+/// the same snapshot does (MatchSim::restore), holds that snapshot to the byte and plays on alike.
 #[test]
 fn a_match_reset_out_of_order_stands_and_plays_as_one_made_fresh() {
     let played = played(false);
@@ -371,10 +356,9 @@ fn a_match_reset_out_of_order_stands_and_plays_as_one_made_fresh() {
     assert!(made > 0, "and crates moved since made again");
 }
 
-/// The weak hull's match a second after she parts, seat 0 on her fore piece's deck between two
-/// crates at rest gripping it — crate 3 a hair past its reach — and crate 2 sent sliding into
-/// it: every snapshot from then on for a second, crates at rest passed over or — stepping —
-/// every crate stepped every tick.
+/// The weak hull's match a second after she parts: seat 0 between two crates at rest on her fore
+/// piece, crate 2 sent sliding into it. Every snapshot for a second; with `stepping`, every crate
+/// stepped every tick.
 fn pushed_into_a_crate_on_a_piece(stepping: bool) -> Vec<Arc<Snapshot>> {
     let match_rules = Arc::new(sinking::match_rules("default"));
     let mut config = MatchConfig::from_rules(
