@@ -1,6 +1,7 @@
 //! Uploads of data prepared offline (by `shoal_asset::bake`): meshes from borrowed slices and
 //! textures whose mip chains, block-compressed or not, are already made.
 
+use glam::Vec4;
 use wgpu::util::DeviceExt;
 
 use crate::slots::Room;
@@ -125,7 +126,7 @@ impl Renderer {
                     lod::Chain::single(l.first_index, l.index_count, l.vertices)
                 }
             };
-            let slot = self.meshes.insert(MeshSlot {
+            let slot = self.tables.meshes.insert(MeshSlot {
                 gpu: GpuMesh {
                     vertices: gpu.vertices.clone(),
                     indices: gpu.indices.clone(),
@@ -189,9 +190,10 @@ impl Renderer {
     ) -> (GpuMesh, Option<(u32, u32)>) {
         let device = &self.ctx.device;
         if self.pool_meshes {
-            if let Some(p) = self
-                .mesh_pool
-                .add(device, &self.ctx.queue, vertices, indices, users)
+            if let Some(p) =
+                self.tables
+                    .mesh_pool
+                    .add(device, &self.ctx.queue, vertices, indices, users)
             {
                 return (
                     GpuMesh {
@@ -240,6 +242,7 @@ impl Renderer {
         let device = &self.ctx.device;
         let queue = &self.ctx.queue;
         let slot = self
+            .tables
             .meshes
             .get_mut(mesh.0)
             .unwrap_or_else(|| panic!("update_mesh: mesh {} was removed", mesh.0));
@@ -257,7 +260,7 @@ impl Renderer {
         // A pooled mesh rewritten leaves its place in the pool (its room is shared, so it gets
         // buffers of its own just below).
         if let Some((taken, _)) = slot.pooled.take() {
-            self.mesh_pool.release(taken);
+            self.tables.mesh_pool.release(taken);
         }
         if let Some(room) = rewrite.vertices {
             slot.gpu.vertices = buffer(
@@ -295,17 +298,17 @@ impl Renderer {
         if let Some(MeshSlot {
             pooled: Some((taken, _)),
             ..
-        }) = self.meshes.remove(mesh.0)
+        }) = self.tables.meshes.remove(mesh.0)
         {
             // Its place in the pool is taken again once its last part goes; the frames already
             // submitted that drew it are done before anything written there next.
-            self.mesh_pool.release(taken);
+            self.tables.mesh_pool.release(taken);
         }
     }
 
     /// Free a material, as [`Renderer::remove_mesh`] frees a mesh. Its textures stay.
     pub fn remove_material(&mut self, material: MaterialHandle) {
-        self.materials.remove(material.0);
+        self.tables.materials.remove(material.0);
     }
 
     /// Free a texture, as [`Renderer::remove_mesh`] frees a mesh: the materials made with it
@@ -313,10 +316,10 @@ impl Renderer {
     /// own defaults cannot be removed.
     pub fn remove_texture(&mut self, texture: TextureHandle) {
         assert!(
-            texture != self.default_white && texture != self.default_normal,
+            texture != self.tables.default_white && texture != self.tables.default_normal,
             "remove_texture: the renderer's own default texture"
         );
-        if self.textures.remove(texture.0).is_some() {
+        if self.tables.textures.remove(texture.0).is_some() {
             self.sprites_gpu.forget_texture(texture.0);
         }
     }
@@ -324,27 +327,30 @@ impl Renderer {
     /// Starts noting every mesh, material and texture added (a recording already going starts
     /// again; recordings do not nest).
     pub fn record_added(&mut self) {
-        self.meshes.record();
-        self.materials.record();
-        self.textures.record();
+        self.tables.meshes.record();
+        self.tables.materials.record();
+        self.tables.textures.record();
     }
 
     /// What was added since [`Renderer::record_added`] and is still held; the recording stops.
     pub fn take_added(&mut self) -> Added {
         Added {
             meshes: self
+                .tables
                 .meshes
                 .take_recorded()
                 .into_iter()
                 .map(MeshHandle)
                 .collect(),
             materials: self
+                .tables
                 .materials
                 .take_recorded()
                 .into_iter()
                 .map(MaterialHandle)
                 .collect(),
             textures: self
+                .tables
                 .textures
                 .take_recorded()
                 .into_iter()
@@ -371,14 +377,15 @@ impl Renderer {
     /// among them): for a game to see what it leaks.
     pub fn held(&self) -> (usize, usize, usize) {
         (
-            self.meshes.count(),
-            self.materials.count(),
-            self.textures.count(),
+            self.tables.meshes.count(),
+            self.tables.materials.count(),
+            self.tables.textures.count(),
         )
     }
 
     pub(crate) fn mesh_slot(&self, mesh: MeshHandle) -> &MeshSlot {
-        self.meshes
+        self.tables
+            .meshes
             .get(mesh.0)
             .unwrap_or_else(|| panic!("mesh {} was removed", mesh.0))
     }
@@ -388,7 +395,8 @@ impl Renderer {
     }
 
     pub(crate) fn material_gpu(&self, material: MaterialHandle) -> &GpuMaterial {
-        self.materials
+        self.tables
+            .materials
             .get(material.0)
             .unwrap_or_else(|| panic!("material {} was removed", material.0))
     }
@@ -482,6 +490,162 @@ impl Renderer {
             );
         }
         let view = texture.create_view(&Default::default());
-        TextureHandle(self.textures.insert(GpuTexture { view }))
+        TextureHandle(self.tables.textures.insert(GpuTexture { view }))
+    }
+
+    pub fn add_mesh(&mut self, mesh: &MeshData) -> MeshHandle {
+        self.add_mesh_slices(&mesh.vertices, &mesh.indices)
+    }
+
+    /// Upload an RGBA8 image with a full mip chain made on the CPU (gamma-correct when `srgb`).
+    pub fn add_texture_rgba8(
+        &mut self,
+        width: u32,
+        height: u32,
+        rgba: &[u8],
+        srgb: bool,
+    ) -> TextureHandle {
+        assert_eq!(rgba.len(), (width * height * 4) as usize);
+        let mips = mip_chain(width, height, rgba, srgb);
+        let format = if srgb {
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        } else {
+            wgpu::TextureFormat::Rgba8Unorm
+        };
+        let device = &self.ctx.device;
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("material texture"),
+            size: wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: mips.len() as u32,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+            view_formats: &[],
+            texture_binding_view_dimension: None,
+        });
+        for (level, (w, h, data)) in mips.iter().enumerate() {
+            self.ctx.queue.write_texture(
+                wgpu::TexelCopyTextureInfo {
+                    texture: &texture,
+                    mip_level: level as u32,
+                    origin: wgpu::Origin3d::ZERO,
+                    aspect: wgpu::TextureAspect::All,
+                },
+                data,
+                wgpu::TexelCopyBufferLayout {
+                    offset: 0,
+                    bytes_per_row: Some(w * 4),
+                    rows_per_image: Some(*h),
+                },
+                wgpu::Extent3d {
+                    width: *w,
+                    height: *h,
+                    depth_or_array_layers: 1,
+                },
+            );
+        }
+        let view = texture.create_view(&Default::default());
+        TextureHandle(self.tables.textures.insert(GpuTexture { view }))
+    }
+
+    /// A mesh's bounding sphere in its own space: centre (xyz) and radius (w).
+    /// Panics for a mesh removed.
+    pub fn mesh_sphere(&self, mesh: MeshHandle) -> Vec4 {
+        self.mesh_slot(mesh).bounds
+    }
+
+    /// A mesh's levels of detail (ADR 0051), LOD0 first, of the camera's chain or (`depth`) the
+    /// depth-only passes': each one's triangles, the corners they use, and how far it strays
+    /// from LOD0 (metres, in the mesh's own space). Panics for a mesh removed.
+    pub fn mesh_levels(&self, mesh: MeshHandle, depth: bool) -> Vec<(u32, u32, f32)> {
+        let slot = self.mesh_slot(mesh);
+        let chain = if depth { &slot.depth } else { &slot.chain };
+        chain.levels[..chain.count as usize]
+            .iter()
+            .map(|l| (l.index_count / 3, l.vertices, l.error))
+            .collect()
+    }
+}
+
+fn srgb_to_linear(c: u8) -> f32 {
+    let c = c as f32 / 255.0;
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+fn linear_to_srgb(c: f32) -> u8 {
+    let c = c.clamp(0.0, 1.0);
+    let s = if c <= 0.0031308 {
+        c * 12.92
+    } else {
+        1.055 * c.powf(1.0 / 2.4) - 0.055
+    };
+    (s * 255.0 + 0.5) as u8
+}
+
+/// Box-filtered mip chain; colour channels averaged in linear light when `srgb`.
+fn mip_chain(width: u32, height: u32, rgba: &[u8], srgb: bool) -> Vec<(u32, u32, Vec<u8>)> {
+    let lut: Vec<f32> = (0..=255u8).map(srgb_to_linear).collect();
+    let mut out = vec![(width, height, rgba.to_vec())];
+    let (mut w, mut h) = (width, height);
+    while w > 1 || h > 1 {
+        let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+        let prev = &out.last().unwrap().2;
+        let mut next = vec![0u8; (nw * nh * 4) as usize];
+        for y in 0..nh {
+            for x in 0..nw {
+                for c in 0..4 {
+                    let mut sum = 0.0f32;
+                    let mut n = 0.0f32;
+                    for dy in 0..2 {
+                        for dx in 0..2 {
+                            let sx = (x * 2 + dx).min(w - 1);
+                            let sy = (y * 2 + dy).min(h - 1);
+                            let v = prev[((sy * w + sx) * 4 + c) as usize];
+                            sum += if srgb && c < 3 {
+                                lut[v as usize]
+                            } else {
+                                v as f32 / 255.0
+                            };
+                            n += 1.0;
+                        }
+                    }
+                    let avg = sum / n;
+                    next[((y * nw + x) * 4 + c) as usize] = if srgb && c < 3 {
+                        linear_to_srgb(avg)
+                    } else {
+                        (avg * 255.0 + 0.5) as u8
+                    };
+                }
+            }
+        }
+        out.push((nw, nh, next));
+        w = nw;
+        h = nh;
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn mips_reach_one_pixel() {
+        let m = mip_chain(8, 4, &[200; 8 * 4 * 4], true);
+        assert_eq!(m.len(), 4);
+        assert_eq!((m[3].0, m[3].1), (1, 1));
+        // A flat image stays the same colour at every level.
+        assert!(m
+            .iter()
+            .all(|(_, _, d)| d.iter().all(|&v| (v as i32 - 200).abs() <= 1)));
     }
 }
