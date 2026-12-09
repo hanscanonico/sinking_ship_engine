@@ -1,9 +1,9 @@
-//! A deckhouse on a sunlit deck, its door open (ADR 0045): seen from the deck and from inside,
-//! without its room lit through its opening and with it. A lamp hangs inside.
-//! Writes `captures/rooms_{outside,inside}_{off,on}.png`.
-//!
-//! `cargo run --release -p shoal_render --example rooms -- [width] [height]`
-//! (`SHOAL_FALLBACK_ADAPTER=1` on WARP.)
+//! A deckhouse on a sunlit deck, its door open, a lamp inside (ADR 0045): seen from the deck
+//! and from inside, its room lit and not. Writes `captures/rooms_{outside,inside}_{off,on}.png`;
+//! `SHOAL_FALLBACK_ADAPTER=1` runs it on WARP.
+//! ```text
+//! cargo run --release -p shoal_render --example rooms -- [width] [height]
+//! ```
 
 use glam::{Mat4, Vec3, Vec4};
 use shoal_render::*;

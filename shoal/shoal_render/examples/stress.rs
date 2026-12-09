@@ -1,6 +1,8 @@
 //! Frame cost at Titanic scale: N static items over a 270 m deck, L lamps (the nearest with
 //! cube shadows), timed on the CPU (recording) and until the GPU is done.
-//! `cargo run --release -p shoal_render --example stress -- [items] [lamps] [frames] [sun elevation]`
+//! ```text
+//! cargo run --release -p shoal_render --example stress -- [items] [lamps] [frames] [sun elevation]
+//! ```
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 use shoal_render::*;
