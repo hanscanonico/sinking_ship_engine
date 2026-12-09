@@ -1,4 +1,4 @@
-//! The build's commit, for the menu's corner, the logs and the crash reports (ADR 0057):
+//! The build's commit, for the menu's corner, the logs and the crash reports (ADR 0058):
 //! `git rev-parse --short HEAD`, else `LAST_ONE_DRY_COMMIT`, else "unknown".
 
 use std::process::Command;

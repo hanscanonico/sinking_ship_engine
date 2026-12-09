@@ -1,4 +1,4 @@
-//! The game's command line, read strictly (ADR 0057): every flag known, its value after it or
+//! The game's command line, read strictly (ADR 0058): every flag known, its value after it or
 //! after `=`, typed; anything else an error naming it, with the [`usage`]. The developer's
 //! flags exist only in a build with `dev`.
 

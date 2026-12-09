@@ -1,6 +1,6 @@
 //! A panic written down (`crash-<date-time>.txt`, logged; on the window's thread, told in a
 //! box), one caught by [`catching`] left to its catcher, and [`fatal`] for what is no bug: a
-//! file missing, a flag misspelt (ADR 0057).
+//! file missing, a flag misspelt (ADR 0058).
 
 use std::cell::{Cell, RefCell};
 use std::path::{Path, PathBuf};

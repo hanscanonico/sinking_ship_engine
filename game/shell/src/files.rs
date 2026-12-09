@@ -1,4 +1,4 @@
-//! The player's files written whole or not at all (ADR 0057): a crash or a full disk midway
+//! The player's files written whole or not at all (ADR 0058): a crash or a full disk midway
 //! leaves the file as it was, never half of the new one.
 
 use std::io::Write as _;

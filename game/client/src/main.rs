@@ -1,5 +1,5 @@
 //! Last One Dry: the game, drawn by Shoal. The flags are `args.rs`'s (`--help`); `PROFILE=1`
-//! logs the frame's parts once a second. A build without `dev` (the one shipped, ADR 0057) has
+//! logs the frame's parts once a second. A build without `dev` (the one shipped, ADR 0058) has
 //! no console, no playtests, no shots and no sun keys.
 
 #![cfg_attr(not(feature = "dev"), windows_subsystem = "windows")]

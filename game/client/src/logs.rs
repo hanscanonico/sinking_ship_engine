@@ -1,4 +1,4 @@
-//! What the game says as it runs (ADR 0057): the `log` macros, into this run's file in the
+//! What the game says as it runs (ADR 0058): the `log` macros, into this run's file in the
 //! settings folder's `logs/` (the newest [`KEPT`] runs' kept), and on stderr in a dev build.
 //! The engine's dependencies (wgpu, naga, winit) speak only from `warn`.
 

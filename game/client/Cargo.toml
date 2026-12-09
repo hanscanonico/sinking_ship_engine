@@ -8,7 +8,7 @@ build = "build.rs"
 
 [features]
 default = ["dev"]
-# The developer's tools (ADR 0057): playtests, shots, the sun's keys, a console and a debug
+# The developer's tools (ADR 0058): playtests, shots, the sun's keys, a console and a debug
 # title. scripts/package.ps1 builds without them.
 dev = []
 

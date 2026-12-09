@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
   Builds the game (the `dist` profile: release without line tables; without the `dev`
-  feature: no console, no playtests or shots, ADR 0057) and packs a Windows zip:
+  feature: no console, no playtests or shots, ADR 0058) and packs a Windows zip:
   the executable, the files it reads at run time, its baked asset cache, the licence, the
   README and a note on running it.
 

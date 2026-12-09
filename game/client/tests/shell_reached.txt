@@ -1,12 +1,12 @@
 # The pub functions of game/shell that the game does not reach, each with why it stays so.
 # Held to the code by drawing_reached.rs (beside this file), as drawing_reached.txt is.
-# Listed on 2026-12-09 as the test was first turned on shell (ADR 0057): untriaged beyond this.
+# Listed on 2026-12-09 as the test was first turned on shell (ADR 0058): untriaged beyond this.
 
 code_slots::CodeSlots::erase — missing feature: online play, deferred (ADR 0001): the online menu's room code, not ported
 code_slots::CodeSlots::new — missing feature: online play, deferred (ADR 0001): the online menu's room code, not ported
 code_slots::CodeSlots::type_letter — missing feature: online play, deferred (ADR 0001): the online menu's room code, not ported
 hud_text::Words::spectating — dead: the HUD's spectating line is made by `spectating_from` (the Godot game's spectating_text); this older form is held by the tests only
-match_arguments::MatchArguments::choice_fields — dead: the Unity game's command line; the client reads its own strictly (game/client/src/args.rs, ADR 0057)
-match_arguments::MatchArguments::parse — dead: the Unity game's command line, lenient by design (unknown flags passed over); the client reads its own strictly (args.rs, ADR 0057)
+match_arguments::MatchArguments::choice_fields — dead: the Unity game's command line; the client reads its own strictly (game/client/src/args.rs, ADR 0058)
+match_arguments::MatchArguments::parse — dead: the Unity game's command line, lenient by design (unknown flags passed over); the client reads its own strictly (args.rs, ADR 0058)
 pause_menu::shown — tooling: the flow knows the pause is up by its state; only its tests ask this
 settings_menu::SettingsMenu::argued — missing feature: Unity's `--settings=PAGE` opened the settings at a page; the client's `--settings` names the settings folder instead
