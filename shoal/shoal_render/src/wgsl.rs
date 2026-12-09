@@ -25,8 +25,8 @@ const FILES: &[(&str, &str)] = &[
     ("instances", include_str!("shaders/instances.wgsl")),
     ("lights", include_str!("shaders/lights.wgsl")),
     ("lit", include_str!("shaders/lit.wgsl")),
-    ("livery", include_str!("shaders/livery.wgsl")),
     ("material", include_str!("shaders/material.wgsl")),
+    (EXTENSION, include_str!("shaders/material_extension.wgsl")),
     ("motion", include_str!("shaders/motion.wgsl")),
     ("ocean", include_str!("shaders/ocean.wgsl")),
     ("ocean_mips", include_str!("shaders/ocean_mips.wgsl")),
@@ -62,6 +62,10 @@ const FILES: &[(&str, &str)] = &[
     ("upscale", include_str!("shaders/upscale.wgsl")),
     ("window", include_str!("shaders/window.wgsl")),
 ];
+
+/// The file a renderer made with a material extension puts the extension's in place of
+/// (`extension_file`, ADR 0066).
+pub(crate) const EXTENSION: &str = "material_extension";
 
 /// Why a module could not be put together.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -164,6 +168,33 @@ impl<'a, F: Fn(&str) -> Option<&'a str>> Put<'_, F> {
     }
 }
 
+/// The material extension's file: its blocks' binding, sized as it says, then its WGSL (ADR 0066).
+/// None: the default file, which binds one vec4 and lays nothing.
+pub(crate) fn extension_file(extension: Option<&crate::MaterialExtension>) -> String {
+    match extension {
+        None => file(EXTENSION).expect("the default extension").to_string(),
+        Some(e) => format!(
+            "#import plated
+@group(1) @binding(5) var<uniform> mat_ext: array<vec4<f32>, {}>;
+{}
+",
+            e.vec4s, e.wgsl
+        ),
+    }
+}
+
+/// As `source`, `extension` (an `extension_file`) read in place of the default extension's file.
+pub(crate) fn source_with(name: &str, extension: &str) -> String {
+    compose_from(name, |n| {
+        if n == EXTENSION {
+            Some(extension)
+        } else {
+            file(n)
+        }
+    })
+    .unwrap_or_else(|e| panic!("shader `{name}`: {e}"))
+}
+
 /// The module whose root is the file `name`; a file missing or imported in a circle is a bug
 /// in the shaders, which the tests below catch.
 pub(crate) fn source(name: &str) -> String {
@@ -246,6 +277,36 @@ mod tests {
             .collect();
         let listed: BTreeSet<String> = names().map(str::to_string).collect();
         assert_eq!(on_disk, listed);
+    }
+
+    /// A caller's material extension is put in the modules that lay plating, which then
+    /// validate, its block bound at its size and its hook called; the default lays nothing.
+    #[test]
+    fn a_material_extension_is_put_in_where_plating_is_laid() {
+        let extension = crate::MaterialExtension {
+            wgsl: "#import plated
+fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32,                    upright: f32, own: f32, o: ptr<function, Plated>) {
+                       (*o).tone *= mat_ext[2].x * own;
+}
+"
+                .into(),
+            vec4s: 3,
+        };
+        let ext = extension_file(Some(&extension));
+        assert!(ext.contains("var<uniform> mat_ext: array<vec4<f32>, 3>;"));
+        for name in ["pbr", "clear", "skin_pbr"] {
+            let src = source_with(name, &ext);
+            assert!(src.contains("mat_ext[2].x * own"), "{name}");
+            let m = module(name, &src);
+            naga::valid::Validator::new(
+                naga::valid::ValidationFlags::all(),
+                naga::valid::Capabilities::all(),
+            )
+            .validate(&m)
+            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&src)));
+        }
+        assert_eq!(extension_file(None), file(EXTENSION).unwrap());
+        assert!(source("plating").contains("if (mat.extension.x > 0.0) {"));
     }
 
     /// The names a module declares at its top level.

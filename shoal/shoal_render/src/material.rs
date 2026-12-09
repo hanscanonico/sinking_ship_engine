@@ -1,11 +1,11 @@
-//! Materials: what a surface is made of (PBR, plating, ice, a livery, see-through or not) and
-//! how its uniform carries it to the shaders.
+//! Materials: what a surface is made of (PBR, plating, ice, see-through or not, the caller's
+//! extension) and how its uniform and its block carry it to the shaders.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
-use crate::{livery, Livery, MaterialHandle, Renderer, Shading, TextureHandle};
+use crate::{MaterialHandle, Renderer, Shading, TextureHandle};
 
 /// A PBR metallic-roughness material, as glTF defines it.
 #[derive(Clone, Debug)]
@@ -29,15 +29,64 @@ pub struct MaterialDesc {
     pub plating: Option<Plating>,
     /// Ice laid over the material (ADR 0031); none by default. Over plating where both are.
     pub ice: Option<Ice>,
-    /// A livery laid over its plating (ADR 0038): paint by height, ports, lettering, rust. Drawn
-    /// only over plating; none by default.
-    pub livery: Option<Livery>,
     /// Opaque, or seen through (ADR 0028): drawn after the opaque scene, the sea and the sky,
     /// back to front. Opaque by default.
     pub surface: Surface,
     /// How its light is worked out (ADR 0039): standard GGX by default; skin, hair, cloth and
     /// eyes their own.
     pub shading: Shading,
+    /// Its block for the renderer's material extension (ADR 0066), laid over its plating; cut or
+    /// padded with zeros to the extension's size. None by default: no block, the hook skipped.
+    pub extension: Option<Vec<[f32; 4]>>,
+}
+
+/// A caller's extension of plated materials (ADR 0066, `RendererConfig::material_extension`).
+/// The lit passes run its WGSL where plating is laid, for each material carrying a block
+/// (`MaterialDesc::extension`); the renderer binds the block as `mat_ext` and reads none of it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct MaterialExtension {
+    /// Defines `fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32,
+    /// own: f32, o: ptr<function, Plated>)` (material_extension.wgsl says what each is). It may
+    /// `#import` the renderer's files (`common`, `material`, `plated`) and must not reuse a name.
+    pub wgsl: String,
+    /// How many vec4s a block holds, 1 to 4096.
+    pub vec4s: usize,
+}
+
+/// The material extension's side of the renderer: a block's size (0 with no extension: blocks
+/// are dropped) and the zeros bound for a material with none.
+pub(crate) struct Blocks {
+    vec4s: usize,
+    none: wgpu::Buffer,
+}
+
+impl Blocks {
+    pub(crate) fn new(device: &wgpu::Device, extension: Option<&MaterialExtension>) -> Blocks {
+        let vec4s = extension.map_or(0, |e| e.vec4s);
+        assert!(vec4s <= 4096, "a material extension's block over 64 KiB");
+        assert!(
+            extension.is_none() || vec4s > 0,
+            "a material extension of no vec4s"
+        );
+        Blocks {
+            vec4s,
+            none: device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("no material block"),
+                contents: bytemuck::cast_slice(&vec![[0.0f32; 4]; vec4s.max(1)]),
+                usage: wgpu::BufferUsages::UNIFORM,
+            }),
+        }
+    }
+
+    /// A material's block as bound: cut or padded to the extension's size; none without one.
+    fn of(&self, m: &MaterialDesc) -> Option<Vec<[f32; 4]>> {
+        let block = m.extension.as_ref().filter(|_| self.vec4s > 0)?;
+        let mut out = vec![[0.0; 4]; self.vec4s];
+        for (slot, v) in out.iter_mut().zip(block) {
+            *slot = *v;
+        }
+        Some(out)
+    }
 }
 
 /// Whether a material hides what is behind it (ADR 0028). A see-through one is drawn after the
@@ -317,7 +366,7 @@ impl Default for MaterialDesc {
             surface: Surface::Opaque,
             ice: None,
             shading: Shading::Standard,
-            livery: None,
+            extension: None,
         }
     }
 }
@@ -335,13 +384,14 @@ pub(crate) struct MaterialU {
     see: [[f32; 4]; 4],
     /// `Shading::packed`.
     shading: [[f32; 4]; 2],
-    /// `Livery::packed`.
-    livery: [[f32; 4]; livery::LIVERY_VEC4S],
+    /// x 1 where it carries a block for the material extension (ADR 0066).
+    extension: [f32; 4],
 }
 
 impl MaterialU {
-    /// A material's uniform as material.wgsl's `Material` reads it.
-    fn of(m: &MaterialDesc) -> MaterialU {
+    /// A material's uniform as material.wgsl's `Material` reads it, `block` whether it carries
+    /// one for the material extension.
+    fn of(m: &MaterialDesc, block: bool) -> MaterialU {
         MaterialU {
             base_color: m.base_color.into(),
             emissive: m.emissive.extend(m.alpha_cutoff).into(),
@@ -358,7 +408,7 @@ impl MaterialU {
                 .map_or_else(|| Plating::packed(m.plating.as_ref()), Ice::packed),
             see: m.surface.packed(),
             shading: m.shading.packed(),
-            livery: Livery::packed(m.livery.as_ref()),
+            extension: [if block { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -367,6 +417,8 @@ pub(crate) struct GpuMaterial {
     pub(crate) bind_group: wgpu::BindGroup,
     /// Its uniform (`MaterialU`), written again by `update_material`.
     uniform: wgpu::Buffer,
+    /// Its block for the material extension, if it carries one (ADR 0066).
+    block: Option<wgpu::Buffer>,
     pub(crate) casts_shadow: bool,
     /// What it was made from, for a copy made with a change (`material_desc`).
     pub(crate) desc: MaterialDesc,
@@ -374,13 +426,46 @@ pub(crate) struct GpuMaterial {
 
 impl Renderer {
     pub fn add_material(&mut self, m: &MaterialDesc) -> MaterialHandle {
-        let u = MaterialU::of(m);
-        let device = &self.ctx.device;
-        let buf = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("material"),
-            contents: bytemuck::bytes_of(&u),
-            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-        });
+        let block = self.blocks.of(m);
+        let u = MaterialU::of(m, block.is_some());
+        let buf = self
+            .ctx
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("material"),
+                contents: bytemuck::bytes_of(&u),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            });
+        let block = block.map(|b| self.block_buffer(&b));
+        let bind_group = self.material_group(&buf, block.as_ref(), m);
+        MaterialHandle::of(self.tables.materials.insert(GpuMaterial {
+            bind_group,
+            uniform: buf,
+            block,
+            casts_shadow: m.casts_shadow,
+            desc: m.clone(),
+        }))
+    }
+
+    /// A material extension's block's buffer.
+    fn block_buffer(&self, block: &[[f32; 4]]) -> wgpu::Buffer {
+        self.ctx
+            .device
+            .create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                label: Some("material block"),
+                contents: bytemuck::cast_slice(block),
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            })
+    }
+
+    /// A material's bind group: its uniform, `m`'s textures (or the defaults), its block (or
+    /// the renderer's zeros).
+    fn material_group(
+        &self,
+        uniform: &wgpu::Buffer,
+        block: Option<&wgpu::Buffer>,
+        m: &MaterialDesc,
+    ) -> wgpu::BindGroup {
         let tex = |h: Option<TextureHandle>, d: TextureHandle| {
             &self
                 .tables
@@ -389,47 +474,47 @@ impl Renderer {
                 .expect("a material's texture removed")
                 .view
         };
-        let bind_group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("material"),
-            layout: &self.layouts.material,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: buf.as_entire_binding(),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::TextureView(tex(
-                        m.base_color_tex,
-                        self.tables.default_white,
-                    )),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 2,
-                    resource: wgpu::BindingResource::TextureView(tex(
-                        m.normal_tex,
-                        self.tables.default_normal,
-                    )),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 3,
-                    resource: wgpu::BindingResource::TextureView(tex(
-                        m.orm_tex,
-                        self.tables.default_white,
-                    )),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 4,
-                    resource: wgpu::BindingResource::Sampler(&self.material_sampler),
-                },
-            ],
-        });
-        MaterialHandle::of(self.tables.materials.insert(GpuMaterial {
-            bind_group,
-            uniform: buf,
-            casts_shadow: m.casts_shadow,
-            desc: m.clone(),
-        }))
+        self.ctx
+            .device
+            .create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("material"),
+                layout: &self.layouts.material,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: uniform.as_entire_binding(),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::TextureView(tex(
+                            m.base_color_tex,
+                            self.tables.default_white,
+                        )),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::TextureView(tex(
+                            m.normal_tex,
+                            self.tables.default_normal,
+                        )),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 3,
+                        resource: wgpu::BindingResource::TextureView(tex(
+                            m.orm_tex,
+                            self.tables.default_white,
+                        )),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 4,
+                        resource: wgpu::BindingResource::Sampler(&self.material_sampler),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 5,
+                        resource: block.unwrap_or(&self.blocks.none).as_entire_binding(),
+                    },
+                ],
+            })
     }
 
     /// What a material was made from, its textures included: a game makes a copy with a
@@ -438,25 +523,44 @@ impl Renderer {
         &self.material_gpu(material).desc
     }
 
-    /// A material's values made again from a description (a livery's ports lit as night comes
-    /// on): its textures and whether it casts a shadow stay as made. Panics for one removed.
+    /// A material's values made again from a description (a block's lights lit as night comes
+    /// on), its extension's block with them: its textures and whether it casts a shadow stay
+    /// as made. Panics for one removed.
     pub fn update_material(&mut self, material: MaterialHandle, m: &MaterialDesc) {
-        let u = MaterialU::of(m);
-        let gpu = self
-            .tables
-            .materials
-            .get_mut(material.key())
-            .expect("update_material: a material removed");
-        self.ctx
-            .queue
-            .write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&u));
-        gpu.desc = MaterialDesc {
+        let block = self.blocks.of(m);
+        let u = MaterialU::of(m, block.is_some());
+        let gpu = self.material_gpu(material);
+        let desc = MaterialDesc {
             base_color_tex: gpu.desc.base_color_tex,
             normal_tex: gpu.desc.normal_tex,
             orm_tex: gpu.desc.orm_tex,
             casts_shadow: gpu.desc.casts_shadow,
             ..m.clone()
         };
+        let queue = &self.ctx.queue;
+        queue.write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&u));
+        // A block given or taken away: a buffer made or dropped, and the group made again.
+        let regroup = match (&block, &gpu.block) {
+            (Some(b), Some(buf)) => {
+                queue.write_buffer(buf, 0, bytemuck::cast_slice(b));
+                None
+            }
+            (None, None) => None,
+            (b, _) => {
+                let buf = b.as_ref().map(|b| self.block_buffer(b));
+                Some((self.material_group(&gpu.uniform, buf.as_ref(), &desc), buf))
+            }
+        };
+        let gpu = self
+            .tables
+            .materials
+            .get_mut(material.key())
+            .expect("update_material: a material removed");
+        if let Some((group, buf)) = regroup {
+            gpu.bind_group = group;
+            gpu.block = buf;
+        }
+        gpu.desc = desc;
     }
 }
 
@@ -501,7 +605,7 @@ mod tests {
             ("see_flow", see + 48),
             ("shading", offset_of!(MaterialU, shading)),
             ("shading_more", offset_of!(MaterialU, shading) + 16),
-            ("livery", offset_of!(MaterialU, livery)),
+            ("extension", offset_of!(MaterialU, extension)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -583,11 +687,8 @@ mod tests {
     #[test]
     fn a_material_matches_the_wgsl_layout() {
         // 4 vec4 + the plating's 3 vec4 + the see-through's 4 vec4 + the shading's 2 vec4 +
-        // the livery's (material.wgsl's Material).
-        assert_eq!(
-            std::mem::size_of::<MaterialU>(),
-            (13 + livery::LIVERY_VEC4S) * 16
-        );
+        // the extension's flag (material.wgsl's Material): its block bound apart (ADR 0066).
+        assert_eq!(std::mem::size_of::<MaterialU>(), 14 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,

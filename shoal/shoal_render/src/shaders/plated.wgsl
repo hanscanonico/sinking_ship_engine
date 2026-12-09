@@ -1,4 +1,4 @@
-// What plating, a livery and ice lay over a material (`Plated`), and the noise they draw with.
+// What plating, ice and the caller's extension lay over a material (`Plated`), and the noise.
 
 struct Plated {
     // The height's gradient along u and v (the tangent and bitangent), to lean the normal by.
@@ -10,10 +10,10 @@ struct Plated {
     rough: f32,
     // The ambient occlusion times this.
     ao: f32,
-    // Light added as it leaves (ice.wgsl's light through it, a livery's lit ports).
+    // Light added as it leaves (ice.wgsl's light through it, an extension's lights).
     glow: vec3<f32>,
-    // A colour its picture is painted in instead of the material's (rgb), and how much (a): a
-    // livery's (livery.wgsl).
+    // A colour its picture is painted in instead of the material's (rgb), and how much (a): an
+    // extension's paint.
     paint: vec4<f32>,
     // A roughness and a metalness taken instead of the paint's (x, y), and how much (z).
     finish: vec3<f32>,

@@ -4,11 +4,11 @@
 
 #import common
 #import material
-#import livery
+#import material_extension
 
 #import plated
 
-// The material's plating at a fragment, and its livery over it where it has one: `uv` as the
+// The material's plating at a fragment, the extension over it where it has a block: `uv` as the
 // vertex stage passes it (scaled and offset), `normal` the face's own in the world, `hand` its
 // tangent's handedness (the way `u` runs seen from outside). Nothing for a material with none.
 fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
@@ -124,9 +124,9 @@ fn plating_at(uv: vec2<f32>, normal: vec3<f32>, hand: f32) -> Plated {
     o.grime = grime;
     o.rough = rough;
     o.ao = clamp(ao, 0.0, 1.0);
-    // Her livery over it (ADR 0038), on a uniform branch.
-    if (mat.livery[1].w > 0.0) {
-        livery_over(p, fw, hand, upright, r1, &o);
+    // The caller's extension over it (ADR 0066), on a uniform branch.
+    if (mat.extension.x > 0.0) {
+        material_extension(p, fw, hand, upright, r1, &o);
     }
     o.grime = clamp(o.grime, 0.0, 1.0);
     return o;

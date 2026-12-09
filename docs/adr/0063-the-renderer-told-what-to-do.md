@@ -1,6 +1,6 @@
 # 0063 — The renderer told what to do: its config, its pool, its scale and its dear parts
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0066
 
 ## Context
 

@@ -23,6 +23,7 @@ pub mod hud;
 mod kit;
 mod lamps;
 mod lit_panes;
+mod livery;
 #[cfg(test)]
 mod lod_counts;
 mod logs;

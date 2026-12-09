@@ -69,26 +69,7 @@ fn a_frame_is_recorded_against_every_layout() {
         surface: Surface::Window(Window::default()),
         ..Default::default()
     });
-    // Plate with a livery over it, its ports lit again after it was made (ADR 0038).
-    let mut livery = Livery {
-        age: 1.0,
-        port_radius: 0.2,
-        ..Default::default()
-    };
-    livery.bands[0] = Band {
-        from: 0.5,
-        to: 0.7,
-        colour: Vec3::new(0.6, 0.45, 0.1),
-    };
-    livery.ports[0] = PortRow {
-        v: 1.0,
-        from: -3.0,
-        to: 3.0,
-        pitch: 1.5,
-        near: true,
-        hand: 0.0,
-    };
-    livery.bow = Letters::new("SHOAL", 0.0, 1.5, 0.4);
+    // Plate, written again after it was made; a block given with no extension is dropped.
     let mut hull_desc = MaterialDesc {
         plating: Some(Plating {
             strake: 1.8,
@@ -102,13 +83,13 @@ fn a_frame_is_recorded_against_every_layout() {
             grime: Vec3::splat(0.1),
             tide: 0.6,
         }),
-        livery: Some(livery),
+        extension: Some(vec![[1.0; 4]]),
         ..Default::default()
     };
     let hull = r.add_material(&hull_desc);
-    hull_desc.livery.as_mut().unwrap().lit = 1.0;
+    hull_desc.roughness = 0.3;
     r.update_material(hull, &hull_desc);
-    assert_eq!(r.material_desc(hull).livery.unwrap().lit, 1.0);
+    assert_eq!(r.material_desc(hull).roughness, 0.3);
     let items = vec![
         DrawItem::new(
             cube,
@@ -821,24 +802,24 @@ fn what_the_tables_cannot_hold_is_counted() {
         surface: 1.0,
         deep: 0.0,
     };
-    let hold = DryHold {
+    let hold = DryBox {
         to_local: Mat4::IDENTITY,
         half: Vec3::ONE,
     };
     r.set_foam_patches(&vec![patch; MAX_FOAM_PATCHES + 3]);
-    r.set_dry_holds(&vec![hold; MAX_DRY_HOLDS + 1]);
+    r.set_dry_boxes(&vec![hold; MAX_DRY_BOXES + 1]);
     let light = Lighting::from_sun_elevation(30.0, 200.0);
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(
         stats.dropped,
         Dropped {
             foam_patches: 3,
-            dry_holds: 1,
+            dry_boxes: 1,
             ..Default::default()
         }
     );
     r.set_foam_patches(&[patch]);
-    r.set_dry_holds(&[]);
+    r.set_dry_boxes(&[]);
     let (_, _, _, stats) = r.capture(&[], &Camera::default(), &light);
     assert_eq!(stats.dropped, Dropped::default());
 }
@@ -893,5 +874,68 @@ fn a_stale_handle_names_nothing_once_its_slot_is_taken_again() {
             (stats.stale, stats.camera.instances, stats.sprites),
             (3, 1, 0)
         );
+    }
+}
+
+/// A renderer made with a material extension (ADR 0066): a plated material carrying a block is
+/// drawn with it, its block written again, taken away and given back; one with none binds the
+/// renderer's zeros, and a block longer than the extension's is cut.
+#[test]
+fn a_material_extension_is_drawn_with_its_blocks() {
+    let config = RendererConfig {
+        material_extension: Some(MaterialExtension {
+            wgsl: "#import plated\n\
+                   fn material_extension(p: vec2<f32>, fw: vec2<f32>, hand: f32, upright: f32, \
+                   own: f32, o: ptr<function, Plated>) {\n\
+                   (*o).paint = vec4<f32>(mat_ext[0].rgb, mat_ext[1].x);\n}\n"
+                .into(),
+            vec4s: 2,
+        }),
+        ..Default::default()
+    };
+    let mut r = Renderer::with_config(noop_context(), 320, 180, frame_pool(), &config);
+    let plating = Plating {
+        strake: 1.8,
+        seam: 0.3,
+        rows: 0.03,
+        rivet: 0.02,
+        length: 7.5,
+        frame: 0.9,
+        relief: 1.0,
+        weather: 0.7,
+        grime: Vec3::splat(0.1),
+        tide: 0.6,
+    };
+    let mut desc = MaterialDesc {
+        plating: Some(plating),
+        extension: Some(vec![[0.5, 0.2, 0.1, 0.0], [1.0; 4], [9.0; 4]]),
+        ..Default::default()
+    };
+    let painted = r.add_material(&desc);
+    let plain = r.add_material(&MaterialDesc {
+        plating: Some(plating),
+        ..Default::default()
+    });
+    let ball = r.add_mesh(&MeshData::sphere(1.0, 8, 12));
+    let items = [
+        DrawItem::new(
+            ball,
+            painted,
+            Mat4::from_translation(Vec3::new(-1.5, 1.0, -6.0)),
+        ),
+        DrawItem::new(
+            ball,
+            plain,
+            Mat4::from_translation(Vec3::new(1.5, 1.0, -6.0)),
+        ),
+    ];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    r.bench_frame(&items, &cam, &light);
+    for block in [Some(vec![[0.1; 4]]), None, Some(vec![[0.3; 4]; 2])] {
+        desc.extension = block.clone();
+        r.update_material(painted, &desc);
+        assert_eq!(r.material_desc(painted).extension, block);
+        r.bench_frame(&items, &cam, &light);
     }
 }

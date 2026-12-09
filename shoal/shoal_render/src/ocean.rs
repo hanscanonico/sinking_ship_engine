@@ -56,21 +56,22 @@ pub struct FoamPatch {
     pub deep: f32,
 }
 
-/// The most boxes the sea is held off in at once; more are left out.
-pub const MAX_DRY_HOLDS: usize = 16;
+/// The most dry boxes at once; more are left out. With none given, `LAYER_NO_SEA` alone holds
+/// the sea off wherever it is the nearest surface.
+pub const MAX_DRY_BOXES: usize = 16;
 
-/// A box of a hull kept dry: where the nearest surface is on `LAYER_NO_SEA` (her inside), the
-/// sea is held off only within one of these (outside, a deckhouse gone under shows the sea).
-/// `to_local`: world to box, middle at origin; `half`: half-extents. None: held off everywhere.
+/// A box the sea may be held off in (ADR 0017, 0066): where the nearest surface is on
+/// `LAYER_NO_SEA`, the sea is left out only within one of the boxes given. `to_local`: world to
+/// box, middle at origin; `half`: half-extents.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DryHold {
+pub struct DryBox {
     pub to_local: Mat4,
     pub half: Vec3,
 }
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable, Default)]
-pub(crate) struct HoldU {
+pub(crate) struct DryBoxU {
     to_local: [[f32; 4]; 4],
     half: [f32; 4],
 }
@@ -151,9 +152,9 @@ pub(crate) struct OceanU {
     patches: [PatchU; MAX_FOAM_PATCHES],
     /// x: how many patches.
     patch_count: [f32; 4],
-    holds: [HoldU; MAX_DRY_HOLDS],
-    /// x: how many dry holds.
-    hold_count: [f32; 4],
+    dry_boxes: [DryBoxU; MAX_DRY_BOXES],
+    /// x: how many dry boxes.
+    dry_box_count: [f32; 4],
 }
 
 /// One wave of the first cascade, as the CPU sums it: height `amplitude · sin(k dir·x − omega
@@ -226,10 +227,10 @@ impl OceanSettings {
         }
     }
 
-    pub(crate) fn uniform_with(&self, foam: &[FoamPatch], dry: &[DryHold]) -> OceanU {
-        let mut holds = [HoldU::default(); MAX_DRY_HOLDS];
-        let held = dry.len().min(MAX_DRY_HOLDS);
-        for (u, d) in holds.iter_mut().zip(dry) {
+    pub(crate) fn uniform_with(&self, foam: &[FoamPatch], dry: &[DryBox]) -> OceanU {
+        let mut dry_boxes = [DryBoxU::default(); MAX_DRY_BOXES];
+        let held = dry.len().min(MAX_DRY_BOXES);
+        for (u, d) in dry_boxes.iter_mut().zip(dry) {
             u.to_local = d.to_local.to_cols_array_2d();
             u.half = d.half.max(Vec3::ZERO).extend(0.0).into();
         }
@@ -265,8 +266,8 @@ impl OceanSettings {
             ],
             patches,
             patch_count: [shown as f32, 0.0, 0.0, 0.0],
-            holds,
-            hold_count: [held as f32, 0.0, 0.0, 0.0],
+            dry_boxes,
+            dry_box_count: [held as f32, 0.0, 0.0, 0.0],
         }
     }
 }
@@ -469,7 +470,7 @@ impl OceanGpu {
         queue: &wgpu::Queue,
         settings: &OceanSettings,
         foam: &[FoamPatch],
-        dry: &[DryHold],
+        dry: &[DryBox],
     ) {
         queue.write_buffer(
             &self.uniform,
@@ -646,8 +647,8 @@ mod tests {
             ("params", offset_of!(OceanU, params)),
             ("patches", offset_of!(OceanU, patches)),
             ("patch_count", offset_of!(OceanU, patch_count)),
-            ("holds", offset_of!(OceanU, holds)),
-            ("hold_count", offset_of!(OceanU, hold_count)),
+            ("dry_boxes", offset_of!(OceanU, dry_boxes)),
+            ("dry_box_count", offset_of!(OceanU, dry_box_count)),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -703,17 +704,19 @@ mod tests {
     }
 
     #[test]
-    fn dry_holds_are_packed_and_capped() {
-        let hold = DryHold {
+    fn dry_boxes_are_packed_and_capped() {
+        let hold = DryBox {
             to_local: Mat4::from_translation(Vec3::new(-5.0, 0.0, 0.0)),
             half: Vec3::new(10.0, 4.0, -1.0),
         };
-        let u = OceanSettings::default().uniform_with(&[], &[hold; MAX_DRY_HOLDS + 3]);
-        assert_eq!(u.hold_count[0], MAX_DRY_HOLDS as f32);
-        assert_eq!(u.holds[0].to_local[3][0], -5.0);
-        assert_eq!(u.holds[0].half, [10.0, 4.0, 0.0, 0.0]);
+        let u = OceanSettings::default().uniform_with(&[], &[hold; MAX_DRY_BOXES + 3]);
+        assert_eq!(u.dry_box_count[0], MAX_DRY_BOXES as f32);
+        assert_eq!(u.dry_boxes[0].to_local[3][0], -5.0);
+        assert_eq!(u.dry_boxes[0].half, [10.0, 4.0, 0.0, 0.0]);
         assert_eq!(
-            OceanSettings::default().uniform_with(&[], &[]).hold_count[0],
+            OceanSettings::default()
+                .uniform_with(&[], &[])
+                .dry_box_count[0],
             0.0
         );
     }

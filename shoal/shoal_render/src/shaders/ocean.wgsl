@@ -11,8 +11,8 @@ struct FoamPatchU {
     middle_along: vec4<f32>,
     size_strength: vec4<f32>,
 };
-// A box of her hull the sea is held off in: world to its frame, and its half-extents (xyz).
-struct DryHoldU {
+// A box the sea may be held off in (`DryBox`): world to its frame, and its half-extents (xyz).
+struct DryBoxU {
     to_local: mat4x4<f32>,
     half: vec4<f32>,
 };
@@ -25,17 +25,17 @@ struct Ocean {
     params: vec4<f32>,      // x sea level, y fade start (m), z fade end (m), w roughness
     patches: array<FoamPatchU, 32>,
     patch_count: vec4<f32>, // x how many
-    holds: array<DryHoldU, 16>,
-    hold_count: vec4<f32>,  // x how many; none: her inside holds the sea off wherever nearest
+    dry_boxes: array<DryBoxU, 16>,
+    dry_box_count: vec4<f32>,  // x how many; none: LAYER_NO_SEA holds it off wherever nearest
 };
 
-// Whether the sea's surface at `p` lies in her dry hull, where her inside may hold it off.
-fn held_dry(p: vec3<f32>) -> bool {
-    let n = u32(ocean.hold_count.x);
+// Whether the sea's surface at `p` lies in a dry box, where LAYER_NO_SEA may hold it off.
+fn in_dry_box(p: vec3<f32>) -> bool {
+    let n = u32(ocean.dry_box_count.x);
     if (n == 0u) { return true; }
     for (var k = 0u; k < n; k = k + 1u) {
-        let q = (ocean.holds[k].to_local * vec4<f32>(p, 1.0)).xyz;
-        if (all(abs(q) <= ocean.holds[k].half.xyz)) { return true; }
+        let q = (ocean.dry_boxes[k].to_local * vec4<f32>(p, 1.0)).xyz;
+        if (all(abs(q) <= ocean.dry_boxes[k].half.xyz)) { return true; }
     }
     return false;
 }
@@ -130,14 +130,14 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     // How far a pixel reaches on the water, its longest way, taken while the whole quad runs: at
     // grazing views a wave across the view is filtered as much as along it, or glitter streaks.
     let foot = max(length(dpdx(i.rest)), length(dpdy(i.rest)));
-    // Not over her inside, nor where the sea before it lies outside her (`held_dry`: a deckhouse
-    // gone under). A probe's capture is unmasked: below her waterline it mirrors the sea's surface.
+    // Not over a dry inside, nor where the sea before it lies in no dry box (`in_dry_box`: a
+    // deckhouse gone under). A probe's capture is unmasked: below the waterline it mirrors the sea.
     // Ice behind (SEA_ICE_FROM up to the half) is seen through the water.
     var mask = 0.0;
     if (!capturing()) {
         mask = textureLoad(sea_mask, vec2<i32>(i.clip.xy), 0).r;
     }
-    if (mask > 0.5 && held_dry(i.world)) {
+    if (mask > 0.5 && in_dry_box(i.world)) {
         discard;
     }
     let ice_behind = mask > SEA_ICE_FROM && mask < 0.5;
