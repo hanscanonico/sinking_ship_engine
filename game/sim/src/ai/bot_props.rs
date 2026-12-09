@@ -9,7 +9,7 @@ use crate::ai::walk_search::WalkSearch;
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::Up;
-use crate::grab_reach::GrabReach;
+use crate::grab_reach::{GrabReach, Grabber};
 use crate::input_frame::InputFrame;
 use crate::player_state::{PlayerBody, PlayerState};
 use crate::prop_kind::PropKind;
@@ -214,10 +214,13 @@ impl BotProps {
         player.facing = InputFrame::yaw_angle(look);
         let height = self.rules.height_at(surfaces, now_pos);
         let props = PropState::some_of(seen, &self.holdable);
-        let takes = GrabReach::take(
-            &player,
-            Up::Deck as i32,
+        let by = Grabber {
+            player: &player,
+            up: Up::Deck as i32,
             height,
+        };
+        let takes = GrabReach::take(
+            by,
             &props,
             &self.layout,
             &self.rules,

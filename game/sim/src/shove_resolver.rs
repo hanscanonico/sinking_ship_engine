@@ -95,16 +95,7 @@ impl ShoveResolver {
                     continue;
                 }
 
-                if Self::lands(
-                    attempt.origin,
-                    attempt.radius,
-                    attempt.direction,
-                    candidate,
-                    reach,
-                    cone_deg,
-                    surfaces,
-                    step,
-                ) {
+                if Self::lands(attempt, candidate, reach, cone_deg, surfaces, step) {
                     hits.push(Hit::new(attempt.seat, candidate.seat, attempt.direction));
                 }
             }
@@ -113,18 +104,21 @@ impl ShoveResolver {
         hits
     }
 
-    /// True when a target is within reach beyond both bodies' edges, inside the half-angle coneDeg of a direction, level enough with the shover to touch, and no blocker stands between them.
-    #[allow(clippy::too_many_arguments)]
+    /// True when a target is within reach beyond both bodies' edges, inside the half-angle coneDeg of the attempt's direction, level enough with the shover to touch, and no blocker stands between them.
     pub fn lands(
-        origin: Vec3,
-        radius: f64,
-        direction: Vec2,
+        attempt: &Attempt,
         target: &Candidate,
         reach: f64,
         cone_deg: f64,
         surfaces: &Surfaces,
         step: f64,
     ) -> bool {
+        let Attempt {
+            origin,
+            radius,
+            direction,
+            ..
+        } = *attempt;
         if SimMath::abs(target.pos.y - origin.y) >= target.height {
             return false;
         }
@@ -157,6 +151,7 @@ impl ShoveResolver {
         step: f64,
     ) -> f64 {
         let direction = Vec2::from_angle(facing);
+        let attempt = Attempt::new(shover.seat, shover.pos, shover.radius, direction);
         let mut best_gap = f64::INFINITY;
         let mut best_facing = facing;
         for candidate in candidates {
@@ -164,16 +159,7 @@ impl ShoveResolver {
                 continue;
             }
 
-            if !Self::lands(
-                shover.pos,
-                shover.radius,
-                direction,
-                candidate,
-                reach,
-                cone_deg,
-                surfaces,
-                step,
-            ) {
+            if !Self::lands(&attempt, candidate, reach, cone_deg, surfaces, step) {
                 continue;
             }
 

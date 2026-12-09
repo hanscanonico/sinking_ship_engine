@@ -12,7 +12,7 @@ use crate::brawl_rules::BrawlRules;
 use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
-use crate::shove_resolver::{Candidate, ShoveResolver};
+use crate::shove_resolver::{Attempt, Candidate, ShoveResolver};
 use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use crate::ticks::Ticks;
@@ -509,10 +509,14 @@ impl BotTargeting {
             }
 
             let pos = snap::vec3(entry, "pos");
-            if !ShoveResolver::lands(
+            let theirs = Attempt::new(
+                snap::int(entry, "seat"),
                 pos,
                 self.rules.body_radius,
                 Vec2::from_angle(snap::double(entry, "facing")),
+            );
+            if !ShoveResolver::lands(
+                &theirs,
                 &mine,
                 self.rules.shove_reach,
                 self.rules.shove_cone_deg,

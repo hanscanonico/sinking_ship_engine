@@ -30,7 +30,7 @@ use crate::player_state::{PlayerAction, PlayerBody};
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
 use crate::ship_pose::ShipPose;
-use crate::shove_resolver::{Candidate, ShoveResolver};
+use crate::shove_resolver::{Attempt, Candidate, ShoveResolver};
 use crate::sim_math::SimMath;
 use crate::sim_rng::SimRng;
 use crate::snapshot_field::Snapshot;
@@ -265,10 +265,15 @@ fn lands_from(
         rules.body_radius,
         rules.height_at(&surfaces, pos),
     );
-    ShoveResolver::lands(
+    // Whose shove it is Lands never asks: none's.
+    let attempt = Attempt::new(
+        -1,
         from,
         rules.body_radius,
         Vec2::from_angle(InputFrame::yaw_angle(look)),
+    );
+    ShoveResolver::lands(
+        &attempt,
         &candidate,
         rules.shove_reach,
         rules.shove_cone_deg,

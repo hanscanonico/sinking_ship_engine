@@ -10,7 +10,7 @@ use crate::currents::Currents;
 use crate::faces::Faces;
 use crate::faces::Up;
 use crate::falls::Falls;
-use crate::grab_reach::GrabReach;
+use crate::grab_reach::{GrabReach, Grabber};
 use crate::hazards::Hazards;
 use crate::input_frame::InputFrame;
 use crate::match_config::MatchConfig;
@@ -902,10 +902,13 @@ impl MatchSim {
                 let press = {
                     let surfaces = here.borrow();
                     let player = &self.state.seats[seat as usize];
-                    self.reach.press(
+                    let by = Grabber {
                         player,
-                        self.state.up[player.piece as usize],
+                        up: self.state.up[player.piece as usize],
                         height,
+                    };
+                    self.reach.press(
+                        by,
                         self.hands[seat as usize],
                         &self.state.bonuses,
                         &self.state.props,
