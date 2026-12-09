@@ -122,15 +122,6 @@ pub const CASE_HALF: f64 = 0.52;
 pub const CASE_TOP: f64 = 1.76;
 pub(crate) const PIPE_MOUTH: f64 = 1.5;
 
-/// What a room of service's name holds when it is an office (LinerService.OFFICES).
-const OFFICES: [&str; 5] = [
-    "office",
-    "marconi room",
-    "silent room",
-    "chart room",
-    "navigating room",
-];
-
 pub fn has(kit: &dyn Kit) -> bool {
     PARTS.iter().all(|part| kit.has(part))
 }
@@ -192,8 +183,10 @@ pub(crate) fn pools(walls: &mut RoomWalls, room: &ShipRoom) -> Vec<usize> {
 
 /// Whether a room of service is an office, by its name.
 pub(crate) fn is_office(room: &ShipRoom) -> bool {
-    let named = room.name.to_lowercase().replace("officer", "");
-    OFFICES.iter().any(|word| named.contains(word))
+    room_kinds::says(
+        &room.name.to_lowercase().replace("officer", ""),
+        Says::Office,
+    )
 }
 
 /// Every part these rooms are dressed in, each with its place; a door's leaves lie open over

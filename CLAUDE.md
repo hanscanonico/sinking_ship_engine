@@ -8,7 +8,7 @@ line to the index.
 ## References (read, never edit from here)
 
 - `../sinking_ship` — Godot game, the reference for behaviour (`core/`, `ai/`, `data/`).
-- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim` is held to; `Assets/Art` is the art source.
+- `../sinking_ship_unity` — Unity port: `Data/` (the Godot data as JSON) and `sim/Core.Tests/Golden/` (golden answers) are what `game/sim`'s rules are held to (`game/sim/tests/golden/`); the bots have goldens of our own (`game/sim/tests/ours/`, ADR 0059); `Assets/Art` is the art source.
 
 ## Rules
 
@@ -22,6 +22,7 @@ line to the index.
 ```sh
 cargo test --workspace            # everything; sim goldens included
 cargo test -p sim                 # the sim only
+REWRITE_OURS=1 cargo test --release -p sim --test whole_matches --test walk_graph_golden --test bot_floor_way_golden   # rewrite the bots' own goldens (ADR 0059); say why in the commit
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 ./play check                      # what CI runs, in its order (below)
@@ -54,9 +55,9 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
 - `fight` chases and shoves the nearest dry seat; `chaos` mashes random inputs; `outside` and
   `camera X Y Z TX TY TZ` put the free eye somewhere for shots.
 - Once a script holds a key (`hold_key`), the keys drive the seat through the player's bindings.
-- A playtest keeps fresh settings of its own (`playtest-out/settings`, wiped at each start; or
-  `--settings DIR`): it never touches the player's. Matches started from its menu are recorded
-  into that folder's `replays/`.
+- A playtest keeps fresh settings of its own, in English (`playtest-out/settings`, wiped at each
+  start; or `--settings DIR`): it never touches the player's. Matches started from its menu are
+  recorded into that folder's `replays/`.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
 
 The look held to a baseline (GPU): 17 fixed shots across the fleet (`--list`) compared pixel
@@ -85,10 +86,13 @@ The soak (CPU, no window): bots-only matches played to their end, every tick che
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
 stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
-it tick by tick. ADR 0020.
+it tick by tick. ADR 0020. Each match is replayed from its log to the same digest (`--no-replay`
+skips it), and the quick set's digests are held to `game/bots/soak_baseline.txt`: it ends on
+"soak digests: SAME" or "CHANGED n of m" (exit 1); `--accept` takes the new ones, for a change
+to the bots or the sim that should move them, said so in its commit (ADR 0059).
 
 ```sh
-cargo run --release -p bots --example soak -- --quick      # ~10 s; writes soak-out/report.md, exits 1 on a hard finding
+cargo run --release -p bots --example soak -- --quick      # ~15 s; writes soak-out/report.md, exits 1 on a hard finding or a changed digest
 cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 8,64   # the full sweep (over an hour; --memory-gb N, default 8)
 ```
 

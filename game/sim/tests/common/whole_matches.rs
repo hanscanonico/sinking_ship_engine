@@ -1,10 +1,7 @@
 //! The harness of the three whole-match goldens, the port's acceptance test (C#'s
 //! DeterminismTests' golden transcript, BattleRoyaleDigestsTests and SurvivalTranscriptTests):
-//! each works out the text its golden holds (`tests/golden/NAME.txt`). Every match is played for
-//! survival since the battle royale went (ADR 0056): golden_1701_8 and fast_hit_digests were
-//! taken again then, and are the sim's own, no longer the C#'s. They play every seat a
-//! bot, so the tests that hold them — `common::check_golden(NAME, &text())` — are written once
-//! P5's bots are ported: `tests/whole_matches.rs`.
+//! each works out the text its golden holds (`tests/ours/NAME.txt`). They play every seat a bot,
+//! so they are the bots' own goldens (ADR 0059), held by `tests/whole_matches.rs`.
 
 use super::matches;
 use sim::data::data_files::DataFiles;

@@ -246,6 +246,10 @@ fn view_shows_no_hit_before_it_happens() {
         BotInputSource::fill(&config, &bot(), 0),
     );
     runner.run(struck_at);
+    assert!(
+        !runner.sim.is_over() && runner.tick() == struck_at,
+        "the unstruck match still running when the other is struck"
+    );
     logs.push(runner.input_log);
 
     if let Some((seat, tick)) = parted(&logs, struck_at, 6) {

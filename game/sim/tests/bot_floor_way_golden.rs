@@ -6,7 +6,8 @@
 //! bot with no leg is walked to from there. Of two ways as long the search takes the one its
 //! costs put first, and Godot sums those from 32-bit distances (BotFloorWay.Find).
 //!
-//! `tests/golden/bot_floor_way.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! `tests/ours/bot_floor_way.txt` began as the C# file's lines, moved by `tools/cs_goldens.py`; the bots'
+//! answers are ours now (ADR 0059), and `REWRITE_OURS=1` writes it anew.
 
 mod common;
 
@@ -25,12 +26,7 @@ const TRIES: i32 = 8;
 const NEAR: f64 = 5e-6;
 
 fn lines() -> Vec<String> {
-    let path = common::manifest_dir().join("tests/golden/bot_floor_way.txt");
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-        .lines()
-        .map(str::to_string)
-        .collect()
+    common::ours_lines("bot_floor_way")
 }
 
 fn ships() -> Vec<String> {
@@ -53,6 +49,12 @@ fn every_ship_of_the_golden_is_held() {
 /// One test per ship would be the C#'s; one walks them all, naming the ship that parts.
 #[test]
 fn floor_ways_are_godots() {
+    if common::rewriting_ours() {
+        let told: Vec<String> = ships().iter().flat_map(|ship| told(ship)).collect();
+        common::write_ours("bot_floor_way", &(told.join("\n") + "\n"));
+        return;
+    }
+
     for ship in ships() {
         floor_ways_are_godots_on(&ship);
     }

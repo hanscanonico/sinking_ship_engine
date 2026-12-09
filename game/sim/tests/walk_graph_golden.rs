@@ -9,7 +9,8 @@
 //! and the point a walk is steered to, which Godot keeps in 32-bit vectors, and a way's cost,
 //! which Godot sums from 32-bit distances, are held to Near.
 //!
-//! `tests/golden/walk_graph.txt` is the C# file's lines, moved by `tools/cs_goldens.py`.
+//! `tests/ours/walk_graph.txt` began as the C# file's lines, moved by `tools/cs_goldens.py`; the bots'
+//! answers are ours now (ADR 0059), and `REWRITE_OURS=1` writes it anew.
 
 mod common;
 
@@ -28,12 +29,7 @@ const ROUTES: i32 = 300;
 const PORTALS_WHOLE: i32 = 500;
 
 fn lines() -> Vec<String> {
-    let path = common::manifest_dir().join("tests/golden/walk_graph.txt");
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|error| panic!("{}: {error}", path.display()))
-        .lines()
-        .map(str::to_string)
-        .collect()
+    common::ours_lines("walk_graph")
 }
 
 fn ships() -> Vec<String> {
@@ -54,6 +50,12 @@ fn every_ship_of_the_golden_is_held() {
 /// One test per ship would be the C#'s; one walks them all, naming the ship that parts.
 #[test]
 fn walk_graph_is_godots() {
+    if common::rewriting_ours() {
+        let told: Vec<String> = ships().iter().flat_map(|ship| told(ship)).collect();
+        common::write_ours("walk_graph", &(told.join("\n") + "\n"));
+        return;
+    }
+
     for ship in ships() {
         walk_graph_is_godots_on(&ship);
     }

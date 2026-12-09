@@ -15,6 +15,7 @@
 //! Ported from the C# `MatchChoices.cs`.
 
 use crate::byte_cursor::Variant;
+use crate::crowd;
 use crate::data::data_files::DataFiles;
 use crate::data::data_reader::DataReader;
 use crate::data::json::Json;
@@ -51,6 +52,9 @@ pub struct MatchChoices {
     pub hit: String,
     /// Whether the match is only watched (GLOSSARY: Watch): nobody plays it, bots take every seat, the local seat's with them — the menu's Watch rather than its Play. Never her sinking's: two matches that differ only in it sink alike.
     pub watch: bool,
+    /// Whether the seats are a crowd (ADR 0006): 64 to 128, more than her data takes, on her
+    /// layout crowded round her spawns (`crowd::crowd_config`). Kept so a crowd's replay plays.
+    pub crowd: bool,
     /// The folder the test fixtures lie in — its ships the fleet's test-only ones, its sinking/hits the hits a tool names; empty for none. No choice of the match's.
     pub fixtures: String,
     /// The ships and scenarios these choices have asked the fleet for, by name, kept by them and by every copy of them: the Godot game's loader hands out one ship a file, so two configs of the same choices play the very same ship (MatchConfig.ShareSinking).
@@ -71,6 +75,7 @@ impl Default for MatchChoices {
             scenario: String::new(),
             hit: String::new(),
             watch: false,
+            crowd: false,
             fixtures: String::new(),
             layouts: Arc::new(Mutex::new(IndexMap::new())),
             scenarios: Arc::new(Mutex::new(IndexMap::new())),
@@ -102,6 +107,7 @@ impl MatchChoices {
             ("scenario".into(), Variant::from(self.scenario.as_str())),
             ("hit".into(), Variant::from(self.hit.as_str())),
             ("watch".into(), Variant::from(self.watch)),
+            ("crowd".into(), Variant::from(self.crowd)),
         ]
     }
 
@@ -122,6 +128,7 @@ impl MatchChoices {
             ("scenario", Variant::String(text)) => self.scenario = text,
             ("hit", Variant::String(text)) => self.hit = text,
             ("watch", Variant::Bool(flag)) => self.watch = flag,
+            ("crowd", Variant::Bool(flag)) => self.crowd = flag,
             _ => return false,
         }
 
@@ -193,7 +200,9 @@ impl MatchChoices {
                 self.fleet_names(match_rules)
             )),
             Ok(Some(layout)) => {
-                if self.seats != 0
+                if self.crowd {
+                    found.extend(self.crowd_problems(match_rules, &named, &layout));
+                } else if self.seats != 0
                     && (self.seats < layout.min_seats || self.seats > layout.max_seats)
                 {
                     found.push(format!(
@@ -249,6 +258,33 @@ impl MatchChoices {
 
         found.extend(self.seed_problems());
         found
+    }
+
+    /// Why a crowd of these seats does not stand on her decks; empty when it does.
+    fn crowd_problems(
+        &self,
+        match_rules: &MatchRules,
+        named: &str,
+        layout: &ShipLayout,
+    ) -> Vec<String> {
+        if !(crowd::FEWEST..=crowd::MOST).contains(&self.seats) {
+            return vec![format!(
+                "seats: a crowd is {} to {} seats, not {}",
+                crowd::FEWEST,
+                crowd::MOST,
+                self.seats
+            )];
+        }
+
+        let rules = match_rules.rules.as_ref().expect("the rules' brawl rules");
+        if crowd::crowded(layout, self.seats, rules).is_none() {
+            return vec![format!(
+                "seats: {named}'s decks have no room for a crowd of {}",
+                self.seats
+            )];
+        }
+
+        Vec::new()
     }
 
     /// Why the seed as typed is no seed — not a whole number of 0 or more —; empty when it is one or is blank. What the command line's paths that play the seed alone (the server, the benches) refuse it on.
@@ -316,10 +352,15 @@ impl MatchChoices {
             sinking = Arc::clone(baked);
         }
 
+        let seats = if self.crowd {
+            layout.max_seats
+        } else {
+            full.seats
+        };
         let mut made = MatchConfig::new(
             &match_rules.data_root,
             self.seed_number(),
-            full.seats,
+            seats,
             Arc::clone(match_rules.rules.as_ref().expect("the rules' brawl rules")),
             layout,
             sinking,
@@ -332,6 +373,11 @@ impl MatchChoices {
         } else {
             None
         };
+        if self.crowd {
+            // Her match at her own most seats, then crowded, as the menu makes a crowd's.
+            made = crowd::crowd_config(&made, full.seats)?;
+        }
+
         Some(Arc::new(made))
     }
 
