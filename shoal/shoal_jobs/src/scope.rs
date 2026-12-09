@@ -34,6 +34,23 @@ impl ScopeState {
     }
 }
 
+/// A job's closure and its scope, boxed behind a raw pointer: the queued job holds no
+/// reference, which would stay live (protected) until the job returns, past the `job_done`
+/// after which the scope's owner may free what it points to. Taken once, when the job runs.
+struct Payload<T>(*mut T);
+
+// SAFETY: it owns a boxed `T: Send`, moved out by the one thread that runs the job.
+unsafe impl<T: Send> Send for Payload<T> {}
+
+impl<T> Payload<T> {
+    /// A method (not field access) so closures capture the whole wrapper.
+    fn take(self) -> T {
+        // SAFETY: `self.0` came from `Box::into_raw` in `Scope::wrap`, and `self` is
+        // consumed here, so the box is rebuilt exactly once.
+        *unsafe { Box::from_raw(self.0) }
+    }
+}
+
 /// A fork-join scope, created by [`JobPool::scope`].
 ///
 /// Jobs spawned on it may borrow anything that outlives the scope (`'env`),
@@ -86,13 +103,15 @@ impl<'scope, 'env> Scope<'scope, 'env> {
     {
         let state = Arc::clone(&self.state);
         state.pending.fetch_add(1, Ordering::Relaxed);
+        let payload = Payload(Box::into_raw(Box::new((f, self))));
         let job = move || {
-            if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| f(self))) {
+            let (f, scope) = payload.take();
+            if let Err(payload) = panic::catch_unwind(AssertUnwindSafe(|| f(scope))) {
                 let mut slot = state.panic.lock().unwrap_or_else(PoisonError::into_inner);
                 slot.get_or_insert(payload);
             }
             // Nothing borrowed from 'scope is used past this point: `f` was
-            // consumed above and `state` is reference counted.
+            // consumed above, the job holds no reference, and `state` is reference counted.
             state.job_done();
         };
         let job: Box<dyn FnOnce() + Send + 'scope> = Box::new(job);
