@@ -889,14 +889,7 @@ impl Cabins<'_> {
             if !given && (blocker.top <= floor + SLIVER || blocker.bottom >= floor + HEADROOM) {
                 continue;
             }
-            let area = if blocker.shape == BlockerShape::Box {
-                blocker.area
-            } else {
-                Rect2::new(
-                    blocker.centre - Vec2::new(blocker.radius, blocker.radius),
-                    Vec2::new(blocker.radius * 2.0, blocker.radius * 2.0),
-                )
-            };
+            let area = room_walls::plan_of(blocker);
             if !strip.grow(-SLIVER).intersects(area, false) {
                 continue;
             }

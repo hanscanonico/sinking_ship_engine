@@ -327,7 +327,7 @@ impl<'a> Stow<'a> {
         let solids = layout
             .blockers
             .iter()
-            .map(|b| (footprint(b), b.bottom, b.top))
+            .map(|b| (crate::room_walls::plan_of(b), b.bottom, b.top))
             .filter(|(area, bottom, top)| {
                 *top > floor + 0.02 && *bottom < floor + 3.0 && area.intersects(near, false)
             })
@@ -1319,16 +1319,6 @@ fn rotate(way: GVec3, turn: f32) -> GVec3 {
 /// A number between -most and most from a seed's bits.
 fn jitter(seed: u32, most: f32) -> f32 {
     ((seed % 2001) as f32 / 1000.0 - 1.0) * most
-}
-
-/// A box's or a cylinder's plan.
-fn footprint(blocker: &sim::ship_blocker::ShipBlocker) -> Rect2 {
-    if blocker.shape == sim::ship_blocker::BlockerShape::Cylinder {
-        let r = blocker.radius;
-        Rect2::from_xywh(blocker.centre.x - r, blocker.centre.y - r, 2.0 * r, 2.0 * r)
-    } else {
-        blocker.area
-    }
 }
 
 /// Whether a line of her plan from a to b crosses a rectangle.

@@ -114,6 +114,7 @@ pub mod observer_camera;
 pub mod paint;
 pub mod particles;
 pub mod people_fx;
+pub mod plan_grid;
 pub mod pocket_plan;
 pub mod port_fittings;
 pub mod pose_parts;

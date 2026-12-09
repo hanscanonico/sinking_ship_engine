@@ -4,6 +4,7 @@
 //! them by reference. What it remembers (each room's runs, its kinds, the blockers seen in a
 //! search) makes most of its questions `&mut self`.
 
+use crate::plan_grid::PlanGrid;
 use crate::room_kind::RoomKind;
 use crate::room_kinds;
 use sim::rect2::Rect2;
@@ -13,7 +14,6 @@ use sim::ship_layout::ShipLayout;
 use sim::ship_room::ShipRoom;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
-use std::collections::HashMap;
 use std::sync::{Arc, OnceLock};
 
 /// A wall is no thicker than this (ShipSpace.WALL_MAX); one this tall is a full wall
@@ -154,9 +154,9 @@ pub struct RoomWalls {
 /// room's runs and every room's kind as first worked out, by whichever copy asks first.
 struct Filing {
     layout: Arc<ShipLayout>,
-    filed: HashMap<i64, Vec<usize>>,
+    filed: PlanGrid<usize>,
     /// Her platforms, by index, filed as her blockers are.
-    decks: HashMap<i64, Vec<usize>>,
+    decks: PlanGrid<usize>,
     rooms: RoomIndex,
     runs: Vec<OnceLock<Vec<Wall>>>,
     kinds: OnceLock<Vec<RoomKind>>,
@@ -164,17 +164,13 @@ struct Filing {
 
 impl RoomWalls {
     pub fn new(layout: Arc<ShipLayout>) -> RoomWalls {
-        let mut filed: HashMap<i64, Vec<usize>> = HashMap::new();
+        let mut filed = PlanGrid::new(CELL);
         for (index, blocker) in layout.blockers.iter().enumerate() {
-            for key in keys(plan_of(blocker)) {
-                filed.entry(key).or_default().push(index);
-            }
+            filed.file(plan_of(blocker), index);
         }
-        let mut decks: HashMap<i64, Vec<usize>> = HashMap::new();
+        let mut decks = PlanGrid::new(CELL);
         for (index, platform) in layout.platforms.iter().enumerate() {
-            for key in keys(platform.area) {
-                decks.entry(key).or_default().push(index);
-            }
+            decks.file(platform.area, index);
         }
         RoomWalls {
             seen: vec![0; layout.blockers.len()],
@@ -214,10 +210,7 @@ impl RoomWalls {
     pub fn near(&mut self, area: Rect2) -> Vec<usize> {
         self.asked += 1;
         let mut found = Vec::new();
-        for key in keys(area) {
-            let Some(held) = self.filing.filed.get(&key) else {
-                continue;
-            };
+        for held in self.filing.filed.over(area) {
             for &index in held {
                 if self.seen[index] == self.asked {
                     continue;
@@ -400,51 +393,37 @@ impl RoomWalls {
         let mut roofed = false;
         let mut roof = Roof::Open;
         let point = Vec2::new(x, z);
-        if let Some(decks) = self
-            .filing
-            .decks
-            .get(&key((x / CELL).floor(), (z / CELL).floor()))
-        {
-            for &deck in decks {
-                let platform = &self.filing.layout.platforms[deck];
-                if platform.height > room.floor_height + 0.5
-                    && platform.contains(x, z)
-                    && (!roofed || platform.height < height)
-                {
-                    height = platform.height;
-                    roofed = true;
-                    roof = Roof::Deck;
-                }
+        for &deck in self.filing.decks.at(x, z) {
+            let platform = &self.filing.layout.platforms[deck];
+            if platform.height > room.floor_height + 0.5
+                && platform.contains(x, z)
+                && (!roofed || platform.height < height)
+            {
+                height = platform.height;
+                roofed = true;
+                roof = Roof::Deck;
             }
         }
 
         let near = Rect2::new(point, Vec2::ZERO).grow(0.05);
         self.asked += 1;
-        let x1 = (near.end().x / CELL).floor() as i32;
-        let z0 = (near.position.y / CELL).floor() as i32;
-        let z1 = (near.end().y / CELL).floor() as i32;
-        for column in (near.position.x / CELL).floor() as i32..=x1 {
-            for row in z0..=z1 {
-                let Some(held) = self.filing.filed.get(&key(column as f64, row as f64)) else {
+        for held in self.filing.filed.over(near) {
+            for &index in held {
+                if self.seen[index] == self.asked {
                     continue;
-                };
-                for &index in held {
-                    if self.seen[index] == self.asked {
-                        continue;
-                    }
-                    self.seen[index] = self.asked;
-                    let slab = &self.filing.layout.blockers[index];
-                    if plan_of(slab).intersects(near, true)
-                        && slab.shape == BlockerShape::Box
-                        && slab.top - slab.bottom <= WALL_MAX
-                        && !is_wall(slab)
-                        && slab.bottom > room.floor_height + SLIVER
-                        && slab.bottom < height
-                        && slab.area.grow(INSIDE_BY).has_point(point)
-                    {
-                        height = slab.bottom;
-                        roof = Roof::Slab;
-                    }
+                }
+                self.seen[index] = self.asked;
+                let slab = &self.filing.layout.blockers[index];
+                if plan_of(slab).intersects(near, true)
+                    && slab.shape == BlockerShape::Box
+                    && slab.top - slab.bottom <= WALL_MAX
+                    && !is_wall(slab)
+                    && slab.bottom > room.floor_height + SLIVER
+                    && slab.bottom < height
+                    && slab.area.grow(INSIDE_BY).has_point(point)
+                {
+                    height = slab.bottom;
+                    roof = Roof::Slab;
                 }
             }
         }
@@ -636,7 +615,7 @@ pub fn line_of(room: &ShipRoom, side: usize) -> f64 {
 }
 
 /// A blocker's plan: a box's area, a cylinder's square round it.
-fn plan_of(blocker: &ShipBlocker) -> Rect2 {
+pub fn plan_of(blocker: &ShipBlocker) -> Rect2 {
     if blocker.shape == BlockerShape::Box {
         return blocker.area;
     }
@@ -644,23 +623,4 @@ fn plan_of(blocker: &ShipBlocker) -> Rect2 {
         blocker.centre - Vec2::new(blocker.radius, blocker.radius),
         Vec2::new(blocker.radius * 2.0, blocker.radius * 2.0),
     )
-}
-
-/// The key a square of her plan is filed under, as Keys gives it.
-fn key(column: f64, row: f64) -> i64 {
-    ((column as i32 as i64) << 32) ^ (row as i32 as u32 as i64)
-}
-
-fn keys(area: Rect2) -> Vec<i64> {
-    let x0 = (area.position.x / CELL).floor() as i32;
-    let x1 = (area.end().x / CELL).floor() as i32;
-    let z0 = (area.position.y / CELL).floor() as i32;
-    let z1 = (area.end().y / CELL).floor() as i32;
-    let mut keys = Vec::new();
-    for x in x0..=x1 {
-        for z in z0..=z1 {
-            keys.push(((x as i64) << 32) ^ (z as u32 as i64));
-        }
-    }
-    keys
 }
