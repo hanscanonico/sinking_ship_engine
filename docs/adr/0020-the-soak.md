@@ -1,6 +1,6 @@
 # 0020 — The soak: bots-only matches played to their end and checked
 
-Status: accepted (2026-12-06); revised by 0059, 0060 and 0080
+Status: accepted (2026-12-06); revised by 0059, 0060, 0080 and 0084
 
 ## Context
 

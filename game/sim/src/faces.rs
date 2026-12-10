@@ -265,11 +265,12 @@ impl Faces {
         made.levels = pose.levels.clone();
         made.pockets = pose.pockets.clone();
         if let Some(cells) = &pose.cells {
-            let framed = self
-                .cells
-                .entry(up)
-                .or_insert_with(|| cells.framed(Self::to_ship(up)));
-            made.cells = Some(Arc::clone(framed));
+            if !self.cells.contains_key(&up) {
+                let framed = self.framed_cells(&cells.structure(), up);
+                self.cells.insert(up, framed);
+            }
+
+            made.cells = Some(Arc::clone(&self.cells[&up]));
         }
 
         pose.share_fronts(&mut made);
@@ -283,6 +284,23 @@ impl Faces {
         made.lurch_warning = pose.lurch_warning;
         made.lurch = pose.lurch;
         Arc::new(made)
+    }
+
+    /// A structure's cells read in a frame (CellMap.Framed): one map in the stock for every
+    /// Faces of this piece (each bot has its own), framed by the first to ask, a ShapeWarmer
+    /// ahead of them all. Cells of another structure than the stock's are framed apart.
+    pub(crate) fn framed_cells(&self, structure: &Arc<ShipStructure>, up: i32) -> Arc<CellMap> {
+        let frame = || CellMap::new_to_ship(Arc::clone(structure), Self::to_ship(up));
+        let Some(stock) = &self.stock else {
+            return Arc::new(frame());
+        };
+
+        let kept = stock.take(&ShapeStock::key_up("cells", self.piece, up, &[]), frame);
+        if Arc::ptr_eq(&kept.structure(), structure) {
+            kept
+        } else {
+            Arc::new(frame())
+        }
     }
 
     /// The Surfaces of a frame: her own for her decks', else her solids' and the door leaves as

@@ -5,7 +5,7 @@
 use crate::common;
 
 use std::any::Any;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use common::{deck, matches, sinking};
 use sim::ai::bot_floors::{FrameKit, WalkKit};
@@ -16,6 +16,7 @@ use sim::faces::Up;
 use sim::match_jump::MatchJump;
 use sim::shape_stock::Stocked;
 use sim::shape_warmer::Rest;
+use sim::sinking::cell_map::CellMap;
 use sim::{
     BrawlRules, Faces, MatchConfig, MatchRunner, MatchSim, Pieces, ShapeStock, ShapeWarmer, Shared,
     ShipLayout, SinkSchedule, SpatialIndex, Surfaces, Vec2, Vec3,
@@ -325,6 +326,143 @@ fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {
     assert!(cold.tick() >= until, "played past her parting");
     assert!(early.is_none(), "the early rest taken in");
     assert!(late.is_none(), "the late rest taken in");
+}
+
+/// Every Faces of a piece from one stock (each bot has its own) reads her cells in a frame
+/// through one map, framed once (ADR 0084).
+#[test]
+fn every_faces_of_a_piece_reads_her_cells_in_a_frame_through_one_map() {
+    let found = Match::new();
+    let pose = found
+        .schedule
+        .pose_at(sinking::after_parting(&found.schedule, 1.0));
+    let own = pose.of_piece(1);
+    assert!(own.cells.is_some(), "the fixture floods cell by cell");
+    let up = Up::Starboard as i32;
+    let first = found.pieces().faces(1).borrow_mut().framed(&own, up);
+    let second = found.pieces().faces(1).borrow_mut().framed(&own, up);
+    assert!(
+        Arc::ptr_eq(
+            first.cells.as_ref().expect("her cells framed"),
+            second.cells.as_ref().expect("her cells framed")
+        ),
+        "one map of her cells in the frame"
+    );
+}
+
+/// The piece and frame a stock's key names (ShapeStock::key_up), under a name.
+fn frame_of(key: &str, name: &str) -> Option<(i32, i32)> {
+    let mut parts = key.strip_prefix(name)?.split('/');
+    let piece = parts.next()?.parse().ok()?;
+    let up = parts.next()?.parse().ok()?;
+    Some((piece, up))
+}
+
+/// A frame built ahead has her cells under its floors' corners found (WalkGraph::read_ahead):
+/// no bot finds them on the tick it first reads the water there (ADR 0084).
+#[test]
+fn a_warmed_frame_has_her_cells_under_its_floors_found() {
+    let config = Arc::new(sinking::breaking(4, None));
+    ShapeWarmer::warm(&MatchSim::create(&config), None);
+    let shapes = config.shapes();
+    let mut frames = 0;
+    for key in shapes.keys() {
+        let Some((piece, up)) = frame_of(&key, "walk-like/") else {
+            continue;
+        };
+        if up == DECK_UP {
+            continue;
+        }
+
+        let cells = shapes.take(
+            &ShapeStock::key_up("cells", piece, up, &[]),
+            || -> CellMap { panic!("no cells framed for {key}") },
+        );
+        let like = shapes.take(&key, || -> OnceLock<Arc<WalkGraph>> {
+            panic!("no graph under {key}")
+        });
+        assert!(like.get().expect("built ahead").read_in(&cells), "{key}");
+        frames += 1;
+    }
+
+    assert!(frames > 0, "a frame she turns onto");
+}
+
+/// The frames a match's pieces stand turned onto with their doors at rest, tick by tick of her
+/// sinking, that a ShapeWarmer left unbuilt, and how many ticks she stood turned on one.
+fn frames_left_unbuilt(config: MatchConfig) -> (Vec<String>, i32) {
+    let config = Arc::new(config);
+    let sim = MatchSim::create(&config);
+    ShapeWarmer::warm(&sim, None);
+    let shapes = config.shapes();
+    let schedule = config.schedule();
+    let keep = config.rules.brace_holds_to;
+    let mut ups = vec![DECK_UP; schedule.piece_count() as usize];
+    let mut stood = vec![false; schedule.piece_count() as usize];
+    stood[0] = true;
+    let mut left: Vec<String> = Vec::new();
+    let mut turned = 0;
+    for tick in 0..schedule.end_tick() {
+        let pose = schedule.placed_at(tick).expect("a pose placed");
+        for &piece in &pose.standing {
+            let at = piece as usize;
+            if !stood[at] {
+                stood[at] = true;
+                let mut parent = schedule.parent_of(piece);
+                while !stood[parent as usize] {
+                    parent = schedule.parent_of(parent);
+                }
+
+                ups[at] = ups[parent as usize];
+            }
+
+            let own = pose.of_piece(piece);
+            ups[at] = Faces::up_after(&own, ups[at], keep);
+            if ups[at] == DECK_UP {
+                continue;
+            }
+
+            let faces = sim.pieces.borrow_mut().faces(piece);
+            let shut = faces.borrow().shut_of(Some(&own));
+            if Faces::at_rest(&shut) {
+                turned += 1;
+                let key = ShapeStock::key_up("frame", piece, ups[at], &shut);
+                if !shapes.has(&key) && !left.contains(&key) {
+                    left.push(key);
+                }
+            }
+        }
+    }
+
+    (left, turned)
+}
+
+/// Every frame a piece of hers stands turned onto with its doors at rest, on any tick of her
+/// sinking, is built ahead: one held for less than the warmer's stride too (ADR 0084). The small
+/// liner at seed 1 holds two for a few ticks (doors failing as she stands on end).
+#[test]
+fn a_warm_builds_every_frame_she_turns_onto_however_briefly() {
+    let rules = Arc::new(sinking::match_rules("default"));
+    let liner = MatchConfig::from_rules(&rules, 1, 4, "small_titanic", Some(&sinking::fleet()));
+    for (name, config) in [("weak hull", sinking::breaking(4, None)), ("liner", liner)] {
+        let (left, turned) = frames_left_unbuilt(config);
+        assert!(turned > 0, "{name}: a frame she turns onto");
+        assert!(left.is_empty(), "{name}: {left:?}");
+    }
+}
+
+/// A match let go of lets go of her shapes: a kit built ahead that no bot claimed holds faces
+/// that hold her stock, and would keep it and all it holds for good (ShapeStock::let_go).
+#[test]
+fn a_match_let_go_of_lets_go_of_her_shapes() {
+    let config = Arc::new(sinking::breaking(4, None));
+    let sim = MatchSim::create(&config);
+    ShapeWarmer::warm(&sim, None);
+    assert!(config.shapes().has(&walk_key(1)), "a kit no bot claimed");
+    let shapes = Arc::downgrade(&config.shapes());
+    drop(sim);
+    drop(config);
+    assert!(shapes.upgrade().is_none(), "her stock, kept");
 }
 
 /// The kinds of shape kept under a key: its own, or each of an offered kit's.

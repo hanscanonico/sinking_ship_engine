@@ -16,10 +16,10 @@ use std::sync::Arc;
 #[derive(Clone, Debug)]
 pub struct WalkDoorLeaves {
     /// Per portal, the line WalkGraph.Shut asks Surfaces.Blocked about — from a body's width before its entry to a body's width past its exit —, laid out flat: its start at index * 2, its end at index * 2 + 1.
-    pub lines: Vec<Vec3>,
+    pub lines: Arc<Vec<Vec3>>,
     leaves: Shared<DoorLeaves>,
     /// Per door, the portals its leaf may stand across.
-    portals: Vec<Vec<i32>>,
+    portals: Arc<Vec<Vec<i32>>>,
     /// Per door, how far shut it stood (DoorLeaves.ShutIn) when the answers kept were asked.
     shut: Vec<f64>,
 }
@@ -62,9 +62,9 @@ impl WalkDoorLeaves {
         };
 
         WalkDoorLeaves {
-            lines,
+            lines: Arc::new(lines),
             leaves,
-            portals: crossed,
+            portals: Arc::new(crossed),
             shut: vec![0.0; doors as usize],
         }
     }
@@ -72,9 +72,9 @@ impl WalkDoorLeaves {
     /// The same lists over another Surfaces' leaves, of the same layout and never honoured, with no answer yet asked: what `new` makes of them (WalkGraph::built_like).
     pub fn over(&self, leaves: Shared<DoorLeaves>) -> Self {
         WalkDoorLeaves {
-            lines: self.lines.clone(),
+            lines: Arc::clone(&self.lines),
             leaves,
-            portals: self.portals.clone(),
+            portals: Arc::clone(&self.portals),
             shut: vec![0.0; self.shut.len()],
         }
     }

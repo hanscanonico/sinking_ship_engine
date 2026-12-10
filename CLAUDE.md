@@ -103,8 +103,9 @@ The soak (CPU, no window): bots-only matches played to their end, every tick che
 (positions finite, seats on their floors, knockouts consistent, matches ending, no panic;
 stuck bots and eyes in her solids reported softly). Run it after changing the sim or the bots; a finding's repro line
 replays with `--ships S --seeds N --seats K`, and `--trace FROM..TO --trace-seats a,b` follows
-it tick by tick. ADR 0020. Each match is replayed from its log to the same digest (`--no-replay`
-skips it), and the quick set's digests are held to `game/bots/soak_baseline.txt`: it ends on
+it tick by tick. ADR 0020. Her shapes are built ahead of each match, as the game builds them
+(`--cold`: by their first readers, on their ticks; ADR 0084). Each match is replayed from its
+log, cold, to the same digest (`--no-replay` skips it), and the quick set's digests are held to `game/bots/soak_baseline.txt`: it ends on
 "soak digests: SAME" or "CHANGED n of m" (exit 1); `--accept` takes the new ones, for a change
 to the bots or the sim that should move them, said so in its commit (ADR 0059).
 

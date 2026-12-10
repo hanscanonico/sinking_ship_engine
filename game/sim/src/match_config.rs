@@ -88,6 +88,16 @@ impl Hashed {
     }
 }
 
+/// A match's stock as its config keeps it: let go of as the config is dropped
+/// (ShapeStock::let_go), so no shape left in it keeps it.
+struct Shapes(Arc<ShapeStock>);
+
+impl Drop for Shapes {
+    fn drop(&mut self) {
+        self.0.let_go();
+    }
+}
+
 /// The typed statement of one match. Changed while a match is set up, then shared as
 /// `Arc<MatchConfig>`: what it works out on first asking sits behind a `OnceLock` (the kept hash
 /// a `Mutex`), so every getter takes `&self` and it stays `Send + Sync`.
@@ -109,7 +119,7 @@ pub struct MatchConfig {
     /// Its sinking, baked once from the ship, the scenario and the seed (Schedule()): match data every MatchSim of this match shares, so a sim resumed from a snapshot never bakes it again.
     schedule: OnceLock<Arc<SinkSchedule>>,
     /// Her shapes as every reader of the match builds them (Shapes()).
-    shapes: OnceLock<Arc<ShapeStock>>,
+    shapes: OnceLock<Shapes>,
     /// The must-sink rule's bakes under way (Choosing), the very one another config took when it shares this one's sinking (ShareSinking, SameSinking: `Shared::ptr_eq`).
     choosing: OnceLock<Shared<must_sink::Choosing>>,
     /// Its sinking received from the host (ReceiveSinking).
@@ -329,7 +339,10 @@ impl MatchConfig {
 
     /// The shapes of her every reader of the match builds alike (ShapeStock), kept once.
     pub fn shapes(&self) -> Arc<ShapeStock> {
-        Arc::clone(self.shapes.get_or_init(|| Arc::new(ShapeStock::new())))
+        let kept = self
+            .shapes
+            .get_or_init(|| Shapes(Arc::new(ShapeStock::new())));
+        Arc::clone(&kept.0)
     }
 
     /// The match's sinking built as a kind, a SinkSchedule of a tool's own (SinkSchedule.ForMatch), before anything has asked for it; `None`, and the one built left as it is, once something has.

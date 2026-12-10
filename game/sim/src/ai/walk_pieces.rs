@@ -52,9 +52,9 @@ pub struct WalkPieces {
     /// The first zone after the rooms: the pieces' zones are numbered from it.
     first: i32,
     /// Per piece zone, from _first on, the room it is a piece of.
-    rooms: Vec<i32>,
+    rooms: Arc<Vec<i32>>,
     /// Per room split, its grid, in the rooms' order.
-    grid_of: BTreeMap<i32, Grid>,
+    grid_of: Arc<BTreeMap<i32, Grid>>,
 }
 
 impl WalkPieces {
@@ -83,8 +83,8 @@ impl WalkPieces {
             radius: rules.body_radius * BotFloorWay::SNUG,
             lead: rules.body_radius * 2.0,
             first,
-            rooms: Vec::new(),
-            grid_of: BTreeMap::new(),
+            rooms: Arc::default(),
+            grid_of: Arc::default(),
             layout,
             surfaces,
             rules,
@@ -115,7 +115,7 @@ impl WalkPieces {
                     zone_of.insert(piece, room);
                 } else {
                     zone_of.insert(piece, first + pieces.rooms.len() as i32);
-                    pieces.rooms.push(room);
+                    Arc::make_mut(&mut pieces.rooms).push(room);
                 }
             }
 
@@ -127,7 +127,7 @@ impl WalkPieces {
                 }
             }
 
-            pieces.grid_of.insert(room, fine);
+            Arc::make_mut(&mut pieces.grid_of).insert(room, fine);
         }
 
         pieces
@@ -142,8 +142,8 @@ impl WalkPieces {
             radius: self.radius,
             lead: self.lead,
             first: self.first,
-            rooms: self.rooms.clone(),
-            grid_of: self.grid_of.clone(),
+            rooms: Arc::clone(&self.rooms),
+            grid_of: Arc::clone(&self.grid_of),
         }
     }
 
@@ -211,7 +211,7 @@ impl WalkPieces {
             // Per room still split, the pieces of it still apart from its own zone.
             let mut whole_rooms = Vec::new();
             let mut whole_pieces = Vec::new();
-            for (&room, grid) in &self.grid_of {
+            for (&room, grid) in self.grid_of.iter() {
                 let mut apart: Vec<i32> = Vec::new();
                 for &zone in &grid.pieces {
                     if zone >= self.first && !apart.contains(&zone) {
@@ -252,8 +252,9 @@ impl WalkPieces {
                 }
             }
 
+            let grid_of = Arc::make_mut(&mut self.grid_of);
             for room in whole_rooms {
-                let grid = self.grid_of.get_mut(&room).expect("a split room's grid");
+                let grid = grid_of.get_mut(&room).expect("a split room's grid");
                 let mut split = false;
                 for square in grid.pieces.iter_mut() {
                     *square = moved(*square);
@@ -261,7 +262,7 @@ impl WalkPieces {
                 }
 
                 if !split {
-                    self.grid_of.remove(&room);
+                    grid_of.remove(&room);
                 }
             }
         }

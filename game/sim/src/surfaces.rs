@@ -122,6 +122,8 @@ pub struct Surfaces {
     pub(crate) first_lid: i32,
     /// Per ladder, the unit normal pointing onto its platform.
     pub(crate) ladder_normals: Arc<Vec<Vec2>>,
+    /// The rectangle everything of the layout stands in (SpatialIndex.BoundsOf), found once.
+    pub(crate) bounds: Rect2,
     /// The grid of the surfaces, by number, over the layout's bounds; and of the rails, by index.
     pub(crate) grid: SpatialIndex,
     pub(crate) rail_grid: SpatialIndex,
@@ -272,6 +274,7 @@ impl Surfaces {
             first_top,
             first_lid,
             ladder_normals: Arc::new(ladder_normals),
+            bounds,
             grid: surface_grid,
             rail_grid,
             gone: vec![0; count],
@@ -291,7 +294,7 @@ impl Surfaces {
 
     /// A Surfaces built as another, built over a layout and never honoured since, builds itself (ShapeStock.Share): sharing what nothing changes once it is built, with its own of what a pose or a crate does.
     pub(crate) fn shared_like(like: &Surfaces, layout: Arc<ShipLayout>) -> Surfaces {
-        let bounds = SpatialIndex::bounds_of(&layout);
+        let bounds = like.bounds;
         Surfaces {
             platforms: Arc::clone(&like.platforms),
             ramps: Arc::clone(&like.ramps),
@@ -307,6 +310,7 @@ impl Surfaces {
             first_top: like.first_top,
             first_lid: like.first_lid,
             ladder_normals: Arc::clone(&like.ladder_normals),
+            bounds,
             grid: like.grid.sharing(),
             rail_grid: like.rail_grid.sharing(),
             gone: like.gone.clone(),

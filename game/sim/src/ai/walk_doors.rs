@@ -27,12 +27,12 @@ pub struct WalkDoors {
     radius: f64,
     step: f64,
     /// Per room, the gaps in its walls wide enough for a body — crawling, crawl height tall, if it must.
-    doors: Vec<Vec<ship_room::Door>>,
+    doors: Arc<Vec<Vec<ship_room::Door>>>,
     /// Per room, per door of it, whether a stair stands in front of it, within a body's width out past its line: through these, the zone a doorway gives onto is read where a walk out takes the feet (Feet); through the rest, at the room's floor height, as a walk out on the level does.
-    by_stairs: Vec<Vec<bool>>,
+    by_stairs: Arc<Vec<Vec<bool>>>,
     /// Per door between two rooms whose depth is in neither — a door through a bulkhead, each room stopping at its own wall — the half of that depth nearer the room it leads out of, held as that room's: its floor's area, and the room.
-    depth_areas: Vec<Rect2>,
-    depth_rooms: Vec<i32>,
+    depth_areas: Arc<Vec<Rect2>>,
+    depth_rooms: Arc<Vec<i32>>,
     /// The pieces the graph reads its rooms' floors in: a doorway leads into the one a body's width inside it stands in.
     pub pieces: Option<Shared<WalkPieces>>,
 }
@@ -88,10 +88,10 @@ impl WalkDoors {
             lead,
             radius: rules.body_radius,
             step: rules.step_height,
-            doors,
-            by_stairs,
-            depth_areas: Vec::new(),
-            depth_rooms: Vec::new(),
+            doors: Arc::new(doors),
+            by_stairs: Arc::new(by_stairs),
+            depth_areas: Arc::default(),
+            depth_rooms: Arc::default(),
             pieces: None,
         }
     }
@@ -104,10 +104,10 @@ impl WalkDoors {
             lead: self.lead,
             radius: self.radius,
             step: self.step,
-            doors: self.doors.clone(),
-            by_stairs: self.by_stairs.clone(),
-            depth_areas: self.depth_areas.clone(),
-            depth_rooms: self.depth_rooms.clone(),
+            doors: Arc::clone(&self.doors),
+            by_stairs: Arc::clone(&self.by_stairs),
+            depth_areas: Arc::clone(&self.depth_areas),
+            depth_rooms: Arc::clone(&self.depth_rooms),
             pieces: None,
         }
     }
@@ -177,8 +177,8 @@ impl WalkDoors {
 
                 if let Some(area) = found {
                     let doors = graph.doors_mut();
-                    doors.depth_areas.push(area);
-                    doors.depth_rooms.push(room as i32);
+                    Arc::make_mut(&mut doors.depth_areas).push(area);
+                    Arc::make_mut(&mut doors.depth_rooms).push(room as i32);
                 }
             }
         }

@@ -11,7 +11,7 @@ use crate::sinking::ship_structure::{ShipStructure, StandingSections};
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::cmp::Ordering;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// Which of a ship's cells a ship point lies in: inside the cell's box (high corner excluded)
 /// and inside her hull there. A point in no cell is in the sea. Ship-local metres.
@@ -22,6 +22,8 @@ pub struct CellMap {
     slots: Vec<Vec<i32>>,
     /// Each slot's cells again by the band of Slot up her the point stands in: those of the slot whose boxes reach into the band, a hair over, in the same order — what CellAt tries, so a point is tried against the cells of its deck, not of every deck.
     bands: Vec<Vec<Vec<i32>>>,
+    /// Each slot's cells again by the slot across her (z) a point stands in, slot after slot: those whose boxes reach into it, a hair over, in the same order — what CellsUnder tries. Made the first time a chain is asked (`squares`).
+    squares: OnceLock<Squares>,
     /// Per cell, 1 where its box pokes outside her hull, so a point in it is checked against her shell — but for one no further out to port or starboard than her shell stands anywhere along the box, which is inside it for sure.
     poking: Vec<u8>,
     inside_port: Vec<f64>,
@@ -34,6 +36,13 @@ pub struct CellMap {
     /// They always stand: the map holds her behind an `Arc` nothing can change her through,
     /// so no lock is taken per call, which every bot's thread would queue on.
     sections: StandingSections,
+}
+
+/// A map's slots cut again across her (CellMap's `squares`): how many across, and per slot along
+/// and across, slot after slot, its cells.
+struct Squares {
+    across: i32,
+    cells: Vec<Vec<i32>>,
 }
 
 impl CellMap {
@@ -78,6 +87,7 @@ impl CellMap {
             bounds: Aabb::default(),
             slots: Vec::new(),
             bands: Vec::new(),
+            squares: OnceLock::new(),
             poking: Vec::new(),
             inside_port: Vec::new(),
             inside_starboard: Vec::new(),
@@ -208,22 +218,34 @@ impl CellMap {
     /// that never moves in her has them found once; each is the one CellAt finds there.
     pub fn cells_under(&self, ship_point: Vec3) -> Vec<i32> {
         let mut chain = Vec::new();
+        self.cells_under_into(ship_point, &mut Vec::new(), &mut chain);
+        chain
+    }
+
+    /// CellsUnder(), its cells added to a chain: for a caller that asks of points by the hundred
+    /// thousand (StillPoints), which keeps one list of them all and lends `column` to each.
+    pub fn cells_under_into(&self, ship_point: Vec3, column: &mut Vec<i32>, chain: &mut Vec<i32>) {
         let from = self.bounds.position;
         let to = self.bounds.end();
         if ship_point.x < from.x || ship_point.x >= to.x {
-            return chain;
+            return;
         }
 
         if ship_point.z < from.z || ship_point.z >= to.z {
-            return chain;
+            return;
         }
 
-        let mut column = Vec::new();
+        column.clear();
         let slot = SimMath::min_i32(
             SimMath::floor_to_int((ship_point.x - from.x) / Self::SLOT),
             self.slots.len() as i32 - 1,
         );
-        for &index in &self.slots[slot as usize] {
+        let squares = self.squares();
+        let across = SimMath::min_i32(
+            SimMath::floor_to_int((ship_point.z - from.z) / Self::SLOT),
+            squares.across - 1,
+        );
+        for &index in &squares.cells[((slot * squares.across) + across) as usize] {
             let low = self.low[index as usize];
             let high = self.high[index as usize];
             if ship_point.x < low.x || ship_point.x >= high.x {
@@ -243,7 +265,7 @@ impl CellMap {
         let mut cell = 0;
         while cell != Self::NONE {
             cell = Self::NONE;
-            for &index in &column {
+            for &index in column.iter() {
                 let at = index as usize;
                 if under.y < self.low[at].y || under.y >= self.high[at].y {
                     continue;
@@ -288,8 +310,35 @@ impl CellMap {
                 under = under.with_y(under.y - Self::DRY);
             }
         }
+    }
 
-        chain
+    /// Each slot's cells by the slot across her (the field's note), made once. A slot along her
+    /// holds every cell of her breadth and depth there: a chain tried against them all, point
+    /// after point, was most of a frame's first reading (ADR 0084).
+    fn squares(&self) -> &Squares {
+        self.squares.get_or_init(|| {
+            let from = self.bounds.position.z;
+            let across = SimMath::max_i32(SimMath::ceil_to_int(self.bounds.size.z / Self::SLOT), 1);
+            let mut cells = Vec::with_capacity(self.slots.len() * across as usize);
+            for reaching in &self.slots {
+                for square in 0..across {
+                    let near = from + (f64::from(square) * Self::SLOT);
+                    let mut into = Vec::new();
+                    for &index in reaching {
+                        let at = index as usize;
+                        if self.low[at].z < near + Self::SLOT + Self::BAND_SLACK
+                            && self.high[at].z > near - Self::BAND_SLACK
+                        {
+                            into.push(index);
+                        }
+                    }
+
+                    cells.push(into);
+                }
+            }
+
+            Squares { across, cells }
+        })
     }
 
     /// The height of a cell's floor, and of its ceiling.

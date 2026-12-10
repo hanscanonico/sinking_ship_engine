@@ -16,6 +16,7 @@ use crate::ship_platform::ShipPlatform;
 use crate::ship_pose::ShipPose;
 use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::sim_math::SimMath;
+use crate::sinking::cell_map::CellMap;
 use crate::still_points::StillPoints;
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
@@ -146,27 +147,29 @@ impl OpenSet {
 pub struct WalkGraph {
     surfaces: Shared<Surfaces>,
     layout: Arc<ShipLayout>,
-    ramps: Vec<ShipRamp>,
+    /// What building it finds and nothing changes after, each list one for the graph and every
+    /// copy of it (`built_like`): a liner's frame has its platforms by the ten thousand.
+    ramps: Arc<Vec<ShipRamp>>,
     /// Per platform, the zone of the open deck it belongs to.
-    decks: Vec<i32>,
+    decks: Arc<Vec<i32>>,
     zone_count: i32,
-    portals: Vec<Portal>,
+    portals: Arc<Vec<Portal>>,
     /// What a search reads: per zone the portals out of it in found order and the cost of a metre
     /// walked in it (walk over crawl speed in a crawl space, else 1: costs are metres walked); per
     /// portal where it leads, its entry and exit, and its length.
     ways: Arc<WalkWays>,
     /// Per ramp, the zones at its start and end ends, None where it joins nothing.
-    ramp_zones: Vec<Vec<i32>>,
+    ramp_zones: Arc<Vec<Vec<i32>>>,
     /// Per ramp, its portals toward its start end and toward its end end, or None.
-    ramp_portals: Vec<Vec<i32>>,
+    ramp_portals: Arc<Vec<Vec<i32>>>,
     /// A body's width: how far before a portal a bot lines up, and past it it aims.
     lead: f64,
     body_radius: f64,
     step: f64,
     /// Per open deck, its platforms; empty for a room.
-    zone_platforms: Vec<Vec<i32>>,
+    zone_platforms: Arc<Vec<Vec<i32>>>,
     /// Per platform, the rooms standing on it, in layout order: the only ones a body on it can be in.
-    platform_rooms: Vec<Vec<i32>>,
+    platform_rooms: Arc<Vec<Vec<i32>>>,
     /// Its doorways, and the halves of doors' depths held as rooms' (ZoneOn).
     doors: WalkDoors,
     /// The pieces its rooms' floors fall into for a body, and how many zones the rooms and their pieces take, the open decks numbered after them.
@@ -201,7 +204,7 @@ pub struct WalkGraph {
     middles: StillPoints,
     centres: StillPoints,
     corners: StillPoints,
-    zone_corners: Vec<i32>,
+    zone_corners: Arc<Vec<i32>>,
     /// Whether every zone's _heights and _lowest are known under the pose known.
     heights_known: bool,
     lowest_known: bool,
@@ -243,7 +246,7 @@ impl WalkGraph {
         rules: Arc<BrawlRules>,
     ) -> Self {
         let step = rules.step_height;
-        let platform_rooms = Self::platform_rooms(&layout, step);
+        let platform_rooms = Arc::new(Self::platform_rooms(&layout, step));
         let pieces = Shared::new(WalkPieces::new(
             Arc::clone(&layout),
             surfaces.clone(),
@@ -254,17 +257,17 @@ impl WalkGraph {
         let door_leaves = WalkDoorLeaves::new(leaves, &[], rules.body_radius, step);
         let doors = WalkDoors::new(Arc::clone(&layout), surfaces.clone(), Arc::clone(&rules));
         let mut graph = WalkGraph {
-            ramps: layout.ramps.clone(),
-            decks: Vec::new(),
+            ramps: Arc::new(layout.ramps.clone()),
+            decks: Arc::default(),
             zone_count: 0,
-            portals: Vec::new(),
+            portals: Arc::default(),
             ways: Arc::new(WalkWays::default()),
-            ramp_zones: Vec::new(),
-            ramp_portals: Vec::new(),
+            ramp_zones: Arc::default(),
+            ramp_portals: Arc::default(),
             lead: rules.body_radius * 2.0,
             body_radius: rules.body_radius,
             step,
-            zone_platforms: Vec::new(),
+            zone_platforms: Arc::default(),
             platform_rooms,
             doors,
             pieces,
@@ -287,7 +290,7 @@ impl WalkGraph {
             middles: StillPoints::new(&[]),
             centres: StillPoints::new(&[]),
             corners: StillPoints::new(&[]),
-            zone_corners: Vec::new(),
+            zone_corners: Arc::default(),
             heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
@@ -331,7 +334,7 @@ impl WalkGraph {
             zone_platforms[deck as usize].push(platform as i32);
         }
 
-        self.zone_platforms = zone_platforms;
+        self.zone_platforms = Arc::new(zone_platforms);
         {
             let ways = Arc::make_mut(&mut self.ways);
             ways.out = vec![Vec::new(); zones];
@@ -357,8 +360,8 @@ impl WalkGraph {
 
         let main_deck = self.main_deck();
         let glued = self.pieces.borrow_mut().glue(
-            &mut self.portals,
-            &mut self.ramp_zones,
+            Arc::make_mut(&mut self.portals).as_mut_slice(),
+            Arc::make_mut(&mut self.ramp_zones).as_mut_slice(),
             main_deck,
             self.zone_count,
         );
@@ -388,7 +391,7 @@ impl WalkGraph {
             ways.portal_entry = Vec::with_capacity(count);
             ways.portal_exit = Vec::with_capacity(count);
             ways.portal_length = Vec::with_capacity(count);
-            for portal in &self.portals {
+            for portal in self.portals.iter() {
                 ways.portal_to.push(portal.to_zone);
                 ways.portal_entry.push(portal.entry.held());
                 ways.portal_exit.push(portal.exit.held());
@@ -437,7 +440,7 @@ impl WalkGraph {
         }
 
         zone_corners[zones] = corners.len() as i32;
-        self.zone_corners = zone_corners;
+        self.zone_corners = Arc::new(zone_corners);
         self.corners = StillPoints::new(&corners);
     }
 
@@ -453,19 +456,18 @@ impl WalkGraph {
         let count = like.portals.len();
         WalkGraph {
             layout: Arc::clone(&like.layout),
-            ramps: like.ramps.clone(),
-            decks: like.decks.clone(),
+            ramps: Arc::clone(&like.ramps),
+            decks: Arc::clone(&like.decks),
             zone_count: like.zone_count,
-            portals: like.portals.clone(),
-            // A copy of its own, as a graph built here has: a search clones it as it starts.
-            ways: Arc::new((*like.ways).clone()),
-            ramp_zones: like.ramp_zones.clone(),
-            ramp_portals: like.ramp_portals.clone(),
+            portals: Arc::clone(&like.portals),
+            ways: Arc::clone(&like.ways),
+            ramp_zones: Arc::clone(&like.ramp_zones),
+            ramp_portals: Arc::clone(&like.ramp_portals),
             lead: like.lead,
             body_radius: like.body_radius,
             step: like.step,
-            zone_platforms: like.zone_platforms.clone(),
-            platform_rooms: like.platform_rooms.clone(),
+            zone_platforms: Arc::clone(&like.zone_platforms),
+            platform_rooms: Arc::clone(&like.platform_rooms),
             doors,
             pieces,
             room_zones: like.room_zones,
@@ -487,12 +489,28 @@ impl WalkGraph {
             middles: like.middles.unread(),
             centres: like.centres.unread(),
             corners: like.corners.unread(),
-            zone_corners: like.zone_corners.clone(),
+            zone_corners: Arc::clone(&like.zone_corners),
             heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
             surfaces,
         }
+    }
+
+    /// Finds what its still points read of a cell map (their cells, the cells under its zones'
+    /// corners) before any pose with it is read, for this graph and every copy (`built_like`):
+    /// the first bot to read a frame would find them on its tick (ADR 0084). A ShapeWarmer's.
+    pub fn read_ahead(&self, map: &Arc<CellMap>) {
+        self.ends.locate_ahead(map);
+        self.middles.locate_ahead(map);
+        self.centres.locate_ahead(map);
+        self.corners.chain_ahead(map);
+    }
+
+    /// Whether the cells under its zones' corners are found for a cell map (`read_ahead`, or
+    /// a copy's first reading under it): what a test asks.
+    pub fn read_in(&self, map: &Arc<CellMap>) -> bool {
+        self.corners.chained_in(map)
     }
 
     /// The doors it reads as it puts a point in a zone (WalkDoors.FindDepths adds to them as it reads it).
@@ -1174,7 +1192,7 @@ impl WalkGraph {
             decks.push(zone_of_root[root]);
         }
 
-        self.decks = decks;
+        self.decks = Arc::new(decks);
     }
 
     /// A portal each way along every ramp whose two ends join platforms and that a body could walk (WayThrough.Flight).
@@ -1200,7 +1218,7 @@ impl WalkGraph {
                     self.end_zone(joined[end], Vec2::new(ends[end].x, ends[end].z), outward);
             }
 
-            self.ramp_zones.push(zones.clone());
+            Arc::make_mut(&mut self.ramp_zones).push(zones.clone());
             let mut toward = vec![Self::NONE, Self::NONE];
             if zones[0] != Self::NONE && zones[1] != Self::NONE && walked {
                 let area = self.ramps[ramp].area;
@@ -1223,7 +1241,7 @@ impl WalkGraph {
                 }
             }
 
-            self.ramp_portals.push(toward);
+            Arc::make_mut(&mut self.ramp_portals).push(toward);
         }
     }
 
@@ -1246,7 +1264,7 @@ impl WalkGraph {
 
     fn add(&mut self, portal: Portal) -> i32 {
         let from = portal.from_zone as usize;
-        self.portals.push(portal);
+        Arc::make_mut(&mut self.portals).push(portal);
         let index = self.portals.len() as i32 - 1;
         Arc::make_mut(&mut self.ways).out[from].push(index);
         index

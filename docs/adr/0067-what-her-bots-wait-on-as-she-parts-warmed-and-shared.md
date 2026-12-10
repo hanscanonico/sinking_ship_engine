@@ -1,6 +1,6 @@
 # 0067 — What her bots wait on as she parts, warmed and shared
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0084
 
 ## Context
 
