@@ -469,12 +469,16 @@ impl SinkingScene {
     /// The eye in the space of the piece it looks from, and whether it is out on an open deck
     /// there (Unity's `EyeOutOnDeck`: a seat's eyes, under no cover, over a deck).
     fn eye_on(&self, eye: &Eye, now: &Seen, standing: &[i32], matrices: &[Mat4]) -> Seen_ {
+        // A pose can show her parted before her plan has come (a replay's first frames), and
+        // then only her whole ship is placed: a piece past those is looked from as piece 0.
+        let placed = |piece: &i32| *piece >= 0 && (*piece as usize) < matrices.len();
         let piece = eye
             .seat
             .and_then(|seat| now.seats.get(seat))
             .map(|seat| seat.piece)
-            .filter(|&piece| piece >= 0 && (piece as usize) < matrices.len())
-            .unwrap_or_else(|| standing.first().copied().unwrap_or(0));
+            .filter(placed)
+            .or_else(|| standing.first().copied().filter(placed))
+            .unwrap_or(0);
         let to_ship = matrices[piece as usize].inverse();
         let in_ship = to_ship.transform_point3(eye.at);
         let ahead = to_ship.transform_vector3(eye.looking);
