@@ -165,10 +165,13 @@ fn depth_in(to_box: &Mat4, half: Vec3, p: Vec3) -> (f32, f32) {
 /// How much higher one room's floor under a point is than another's for the point to be in it
 /// (a deck): a box may reach up through the deck over it (its cell's top), into the room above.
 const FLOOR_OVER: f32 = 1.0;
+/// How much deeper in a later room a point must lie to be in it, not in the room before (metres):
+/// a lamp on the wall between two lies as deep in each, and float noise must not choose.
+const DEPTH_TIE: f32 = 1e-3;
 
 /// Whether a box a point lies `depth` deep in and `over` over its floor is its room before one
 /// it lies `best.0` deep in and `best.1` over: a floor it stands on before one it is under, a
-/// deck higher before a deck lower, else the deeper. As `rooms.wgsl`'s `room_before`.
+/// deck higher before a deck lower, else the deeper by DEPTH_TIE. As `rooms.wgsl`'s `room_before`.
 fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
     let on = over >= 0.0;
     if on != (best.1 >= 0.0) {
@@ -177,7 +180,7 @@ fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
     if on && (over - best.1).abs() > FLOOR_OVER {
         return over < best.1;
     }
-    depth > best.0
+    depth > best.0 + DEPTH_TIE
 }
 
 /// The room of those given (`to_box` their world to centred space) a point is in, taking each
@@ -651,6 +654,25 @@ mod tests {
         let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
         assert_eq!(at(Vec3::new(-0.1, 0.1, 0.0)), Some(0));
         assert_eq!(at(Vec3::new(0.1, 0.1, 0.0)), Some(1));
+    }
+
+    /// A lamp on the wall between two rooms of one deck lies as deep in either: float noise in a
+    /// frame's matrices must not hand its light to one room, then the other (a wall blinking).
+    #[test]
+    fn a_tie_between_rooms_of_one_deck_goes_the_same_way_every_frame() {
+        let rooms = [
+            room(Vec3::new(-1.0, 1.2, 0.0), Vec3::new(1.0, 1.2, 1.0)),
+            room(Vec3::new(1.0, 1.2, 0.0), Vec3::new(1.0, 1.2, 1.0)),
+        ];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        for noise in [-2e-5, -1e-6, 0.0, 1e-6, 2e-5] {
+            let lamp = Vec3::new(noise, 2.2, 0.0);
+            assert_eq!(
+                room_of(&to_box, &rooms, lamp, LAMP_MARGIN),
+                Some(0),
+                "{noise}"
+            );
+        }
     }
 
     #[test]

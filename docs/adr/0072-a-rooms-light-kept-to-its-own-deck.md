@@ -24,6 +24,9 @@ doorways of rooms over a tall box, 280 of them, let the day into the room under 
    holding it, one whose floor is under it before one whose floor is over it, then one whose
    floor is more than `FLOOR_OVER` (1 m) higher before the lower, else the deepest as before.
    A doorway's side takes its room the same way (`room_daylight`, `FLOOR_OVER` repeated).
+   A tie goes to the room given first unless another is deeper by a millimetre (`DEPTH_TIE`,
+   `ROOM_TIE`): a lamp as deep in two boxes went to one or the other by a frame's float noise,
+   and a room's walls blinked between two brightnesses frame to frame.
 2. **A box stops at the deck over it** where nothing is open over any of it
    (`room_daylight::deck_over`): the room's plan looked at every 0.4 m, at each point the
    lowest platform over it at least half a metre over the floor, and the box topped at the

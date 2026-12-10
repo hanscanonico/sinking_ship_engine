@@ -37,6 +37,8 @@ const ROOM_PUSH: f32 = 0.1;
 // A room whose floor is this much higher under a point than another's is the one it is in
 // (rooms.rs's FLOOR_OVER): a box may reach up through the deck over it.
 const ROOM_OVER: f32 = 1.0;
+// How much deeper a later room must hold a point to take it (rooms.rs's DEPTH_TIE).
+const ROOM_TIE: f32 = 0.001;
 // How much more of the bounce a deckhead gets than a floor (the floor takes the light that
 // comes in, the deckhead sees the floor): radiosity times 1 - BOUNCE_LEAN n.up.
 const BOUNCE_LEAN: f32 = 0.3;
@@ -103,7 +105,7 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
 
 // Whether a box a point lies `e` deep in and `h` over its floor is its room before one it lies
 // `best` deep in and `best_h` over: a floor it stands on over one it is under, a deck higher
-// over a deck lower, else the deeper (rooms.rs's `before`).
+// over a deck lower, else the deeper by ROOM_TIE (rooms.rs's `before`).
 fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     let on = h >= 0.0;
     if (on != (best_h >= 0.0)) {
@@ -112,7 +114,7 @@ fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
     if (on && abs(h - best_h) > ROOM_OVER) {
         return h < best_h;
     }
-    return e > best;
+    return e > best + ROOM_TIE;
 }
 
 // A face inside her at `world` (`geo` its own normal, `n` the normal its ambient light is
