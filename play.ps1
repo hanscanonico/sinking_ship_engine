@@ -145,6 +145,7 @@ switch ($What) {
             "soak"          = { cargo run --profile ci -p bots --example soak -- --quick }
             "gltf"          = { python tools/check_gltf.py }
             "comment-tests" = { python tools/test_comment_blocks.py }
+            "log-tests"     = { python tools/test_log.py }
             "comments"      = { python tools/comment_blocks.py }
         }
         Invoke-Check $steps ($Rest -contains "--all")
