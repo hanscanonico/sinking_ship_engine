@@ -19,6 +19,8 @@ mod far;
 mod figure_shading;
 mod fitted;
 mod flow;
+#[cfg(feature = "dev")]
+mod gpu_lock;
 pub mod hud;
 mod kit;
 mod lamps;
@@ -171,6 +173,8 @@ pub fn run() {
     if args.bake {
         return bake();
     }
+    #[cfg(feature = "dev")]
+    gpu_lock::take();
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
     let sun = args.sun.unwrap_or(20.0);
     let made = std::time::Instant::now();
