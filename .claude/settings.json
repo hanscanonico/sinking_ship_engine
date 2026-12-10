@@ -1,4 +1,24 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(cargo fmt --all --check)",
+      "Bash(cargo fmt --all)",
+      "Bash(cargo clippy --workspace --all-targets -- -D warnings)",
+      "Bash(cargo clippy -p last_one_dry --all-targets -- -D warnings)",
+      "Bash(cargo test --workspace)",
+      "Bash(cargo test -p sim)",
+      "Bash(cargo test -p last_one_dry)",
+      "Bash(cargo build --release -p last_one_dry)",
+      "Bash(cargo run --release -p bots --example soak -- --quick)",
+      "Bash(./play check)",
+      "Bash(python tools/looks.py)",
+      "Bash(python tools/comment_blocks.py)",
+      "Bash(python tools/check_gltf.py)",
+      "mcp__blender__look",
+      "mcp__blender__get_addon_status",
+      "mcp__blender__get_scene_info"
+    ]
+  },
   "hooks": {
     "PostToolUse": [
       {
