@@ -11,6 +11,10 @@ const GI_CONE: f32 = 0.5;
 // How far off its face a ray sets out, metres, and that much more a metre away.
 const GI_LIFT: f32 = 0.02;
 const GI_LIFT_PER_M: f32 = 0.004;
+// The brightest a ray may bring back, pre-exposed (1 is about white): a lamp's glass, a speck
+// hundreds of times that which few rays meet, blotched what stood round it; its light on them
+// is the lamp's own (`local_light_radiance`).
+const GI_BRIGHTEST: f32 = 4.0;
 
 // A direction about `n`, cosine-distributed, from two numbers in 0..1.
 fn cosine_dir(n: vec3<f32>, xi: vec2<f32>) -> vec3<f32> {
@@ -75,7 +79,8 @@ fn fs_ssgi(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
         let mip = clamp(log2(max(wide, 1.0)), ss.gi.z, ss.counts.y - 1.0);
         let seen = ss_history(h.xyz, mip);
         let w = h.w * seen.a;
-        sum += seen.rgb * w;
+        let bright = max(seen.r, max(seen.g, seen.b));
+        sum += seen.rgb * (w * min(1.0, GI_BRIGHTEST / max(bright, 1e-6)));
         met += w;
     }
     return vec4<f32>(sum / f32(rays), met / f32(rays));
