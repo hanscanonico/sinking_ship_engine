@@ -1,6 +1,6 @@
 //! Her indoor fittings left undrawn far from the eye (`drawing::far_cull`): binned into cells of
-//! CELL metres in her space, which the eye says are drawn each frame. Her body and the open air's
-//! items are always drawn, so her plating stands between the eye and every room far off.
+//! CELL metres in her space, which the eye says are drawn each frame; her body and the open air's
+//! always drawn. Her rigging's lines are kept apart: one parted with her (`runs`) is gone.
 
 use drawing::far_cull::FarCull;
 use glam::{Mat4, Vec3};
@@ -24,6 +24,9 @@ pub struct FarFittings {
     /// Each cell's middle along her and its items; held by `cull` in the same order.
     cells: Vec<(f32, Vec<DrawItem>)>,
     cull: FarCull,
+    /// Her rigging's lines' pieces (`DrawItem::wire`), always drawn while whole: each with how
+    /// far along her (x) its whole line's two ends stand (`runs`).
+    lines: Vec<(f32, f32, DrawItem)>,
     /// This frame's bins and cells drawn (by their index among the bins, then the cells) and
     /// the matrix each is placed by, and where each starts among the items placed; kept from
     /// frame to frame.
@@ -68,13 +71,27 @@ impl FarFittings {
             kept,
             cells,
             cull,
+            lines: Vec::new(),
             shown: Vec::new(),
             starts: Vec::new(),
         }
     }
 
-    /// Bins her fittings with the renderer's mesh bounds.
+    /// Bins her fittings with the renderer's mesh bounds; her lines, modelled along +X, kept
+    /// with their ends.
     pub fn of(r: &Renderer, items: Vec<DrawItem>) -> Self {
+        let (lines, items): (Vec<DrawItem>, Vec<DrawItem>) =
+            items.into_iter().partition(|item| item.wire);
+        let ends = |item: &DrawItem| {
+            let s = r.mesh_sphere(item.mesh);
+            let end = |x: f32| item.transform.transform_point3(Vec3::new(x, s.y, s.z));
+            (end(s.x - s.w), end(s.x + s.w))
+        };
+        let runs = runs(&lines.iter().map(ends).collect::<Vec<_>>());
+        let lines = runs
+            .into_iter()
+            .zip(lines)
+            .map(|((from, to), item)| (from, to, item));
         Self::new(items, |item| {
             let s = r.mesh_sphere(item.mesh);
             let centre = item.transform.transform_point3(s.truncate());
@@ -87,6 +104,13 @@ impl FarFittings {
                 .max(item.transform.z_axis.truncate().length());
             (centre, s.w * scale)
         })
+        .with_lines(lines.collect())
+    }
+
+    /// With her rigging's lines' pieces: each with how far along her its line's ends stand.
+    pub fn with_lines(mut self, lines: Vec<(f32, f32, DrawItem)>) -> Self {
+        self.lines = lines;
+        self
     }
 
     /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`, each
@@ -147,6 +171,16 @@ impl FarFittings {
             _ if total > 0 => out.extend(placed(0..total)),
             _ => {}
         }
+        // A line goes with the piece both its ends stand on; parted with her, it is gone.
+        for (from, to, item) in &self.lines {
+            let at = piece(*from);
+            if at == piece(*to) {
+                out.push(DrawItem {
+                    transform: at * item.transform,
+                    ..*item
+                });
+            }
+        }
     }
 
     /// Cells held, and how many are undrawn now.
@@ -154,6 +188,41 @@ impl FarFittings {
     pub fn counts(&self) -> (usize, usize) {
         (self.cull.count(), self.cull.culled())
     }
+}
+
+/// How near a piece of a line begins where the one before it ends, metres, and how nearly the
+/// same way it runs (the cosine between them: a hanging line bends little from piece to piece).
+const JOINED: f32 = 0.1;
+const SAME_WAY: f32 = 0.95;
+
+/// How far along her (x, from and to) the whole line of each piece runs, from the pieces' ends
+/// (first, other) in her space: pieces joined end to beginning, running the same way, are one.
+pub fn runs(ends: &[(Vec3, Vec3)]) -> Vec<(f32, f32)> {
+    let mut line: Vec<usize> = (0..ends.len()).collect();
+    let of = |line: &[usize], mut at: usize| {
+        while line[at] != at {
+            at = line[at];
+        }
+        at
+    };
+    for (a, &(a_from, a_to)) in ends.iter().enumerate() {
+        for (b, &(b_from, b_to)) in ends.iter().enumerate() {
+            let joined = a != b && a_to.distance(b_from) <= JOINED;
+            let way = (a_to - a_from)
+                .normalize_or_zero()
+                .dot((b_to - b_from).normalize_or_zero());
+            if joined && way >= SAME_WAY {
+                let (a, b) = (of(&line, a), of(&line, b));
+                line[a.max(b)] = a.min(b);
+            }
+        }
+    }
+    let mut run = vec![(f32::MAX, f32::MIN); ends.len()];
+    for (piece, &(from, to)) in ends.iter().enumerate() {
+        let whole = &mut run[of(&line, piece)];
+        *whole = (whole.0.min(from.x).min(to.x), whole.1.max(from.x).max(to.x));
+    }
+    (0..ends.len()).map(|piece| run[of(&line, piece)]).collect()
 }
 
 #[cfg(test)]
@@ -207,6 +276,53 @@ mod tests {
             "each cell under the piece it stands on"
         );
         assert_eq!(f.counts(), (2, 1));
+    }
+
+    #[test]
+    fn a_line_goes_with_its_piece_and_one_parted_with_her_is_gone() {
+        let line = |from: f32, to: f32| (from, to, item(from, LAYER_OPEN_AIR).with_wire(true));
+        let mut f = far(Vec::new()).with_lines(vec![line(0.0, 40.0), line(60.0, 90.0)]);
+        let mut out = Vec::new();
+        f.drawn(
+            Mat4::IDENTITY,
+            |_| Mat4::IDENTITY,
+            Vec3::ZERO,
+            &mut out,
+            None,
+        );
+        assert_eq!(out.len(), 2, "whole, both drawn");
+        // She parts at x 50, her fore piece 5 m up; then at x 30, through the first line.
+        for (cut, drawn) in [(50.0, vec![0.0, 5.0]), (30.0, vec![5.0])] {
+            out.clear();
+            let piece = |x: f32| Mat4::from_translation(Vec3::Y * if x > cut { 5.0 } else { 0.0 });
+            f.drawn(Mat4::IDENTITY, piece, Vec3::ZERO, &mut out, None);
+            let ys: Vec<f32> = out.iter().map(|i| i.transform.w_axis.y).collect();
+            assert_eq!(ys, drawn, "cut at {cut}");
+        }
+    }
+
+    #[test]
+    fn a_lines_pieces_run_as_one_and_lines_that_only_meet_do_not() {
+        let at = |x: f32, y: f32| Vec3::new(x, y, 0.0);
+        // A stay hanging in three pieces from a masthead, and a shroud down from the same head.
+        let stay = [
+            (at(0.0, 40.0), at(20.0, 30.0)),
+            (at(20.0, 30.0), at(40.0, 21.0)),
+            (at(40.0, 21.0), at(60.0, 13.0)),
+        ];
+        let shroud = (at(0.0, 40.0), at(-3.0, 10.0));
+        let back = (at(60.0, 13.0), at(58.0, 30.0));
+        let ends = [stay[2], shroud, stay[0], back, stay[1]];
+        assert_eq!(
+            runs(&ends),
+            [
+                (0.0, 60.0),
+                (-3.0, 0.0),
+                (0.0, 60.0),
+                (58.0, 60.0),
+                (0.0, 60.0)
+            ]
+        );
     }
 
     #[test]
