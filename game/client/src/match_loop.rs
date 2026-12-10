@@ -669,6 +669,11 @@ impl MatchLoop {
         self.shell.speak(lang, keys, seats);
     }
 
+    /// The language's code and the keys' words its HUD and feed speak.
+    fn spoken(&self) -> (String, KeyWords) {
+        (self.shell.lang.code().to_string(), self.shell.keys.clone())
+    }
+
     /// A match of a config with the local player at a seat and bots at the rest, made on a
     /// task of its own (her sinking baked, her bots' floors made on the pool) while the
     /// window draws her.
@@ -1141,6 +1146,10 @@ pub struct Ticking {
     still: Arc<AtomicBool>,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
+    /// Words asked for its HUD and feed (the settings changed), taken before the next step.
+    words: Arc<Mutex<Option<(Language, KeyWords)>>>,
+    /// The language's code and the keys' words it was last told.
+    told: (String, KeyWords),
 }
 
 /// The match threads told to stop and not yet joined.
@@ -1164,6 +1173,8 @@ impl Ticking {
             at: std::time::Instant::now(),
         }));
         let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
+        let told = game.spoken();
+        let words = Arc::new(Mutex::new(None));
         let stop = Arc::new(AtomicBool::new(false));
         let paused = Arc::new(AtomicBool::new(false));
         let still = Arc::new(AtomicBool::new(false));
@@ -1177,12 +1188,21 @@ impl Ticking {
             );
             let pause = (Arc::clone(&paused), Arc::clone(&still));
             let pace = Arc::clone(&pace);
+            let words = Arc::clone(&words);
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
                     let mut game = game;
                     let ran = crate::crash::catching(|| {
-                        run(&mut game, &published, &stop, &pause, &steps, (speed, &pace));
+                        run(
+                            &mut game,
+                            &published,
+                            &stop,
+                            &pause,
+                            &words,
+                            &steps,
+                            (speed, &pace),
+                        );
                     });
                     if let Err(caught) = ran {
                         // A match broken mid-tick is no replay: dropped unrecorded.
@@ -1210,7 +1230,19 @@ impl Ticking {
             still,
             failed,
             thread,
+            words,
+            told,
         }
+    }
+
+    /// Its HUD and feed worded in this language with these keys from its next step, where
+    /// they are not what it was last told (the settings changed while it plays).
+    pub fn speak(&mut self, lang: &Language, keys: &KeyWords) {
+        if self.told.0 == lang.code() && self.told.1 == *keys {
+            return;
+        }
+        self.told = (lang.code().to_string(), keys.clone());
+        *self.words.lock().unwrap_or_else(|e| e.into_inner()) = Some((lang.clone(), keys.clone()));
     }
 
     /// What to draw this frame.
@@ -1272,6 +1304,7 @@ fn run(
     published: &Mutex<Published>,
     stop: &AtomicBool,
     (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
+    words: &Mutex<Option<(Language, KeyWords)>>,
     steps: &Mutex<Vec<f32>>,
     (speed, pace): (f64, &AtomicU64),
 ) {
@@ -1287,6 +1320,9 @@ fn run(
     };
     let mut due = Instant::now() + tick();
     while !stop.load(Ordering::Relaxed) {
+        if let Some((lang, keys)) = words.lock().unwrap_or_else(|e| e.into_inner()).take() {
+            game.speak(lang, keys);
+        }
         if paused.load(Ordering::SeqCst) || game.done() {
             if game.look_again() {
                 published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
@@ -1426,6 +1462,26 @@ mod tests {
         ticking.hold(false);
         assert!(!ticking.shown().wish().held);
         assert!(ticking.failed().is_none());
+        drop(ticking);
+        finish_leaving();
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    #[test]
+    fn a_match_speaks_the_settings_language_once_it_changes() {
+        let store = folder("speaks");
+        let mut ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 20.0);
+        let seats_left = |t: &Ticking| t.shown().now.hud.map(|h| h.seats_left.clone());
+        assert!(until(|| seats_left(&ticking).is_some()), "a HUD");
+        let english = seats_left(&ticking).expect("a HUD");
+        assert!(english.starts_with("Seats left"), "{english}");
+        let french = Language::load("fr", std::path::Path::new(&bots::data_root()));
+        ticking.speak(&french, &KeyWords::keyboard(&french));
+        assert!(
+            until(|| seats_left(&ticking).is_some_and(|s| s.starts_with("Encore en lice"))),
+            "{:?}",
+            seats_left(&ticking)
+        );
         drop(ticking);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);

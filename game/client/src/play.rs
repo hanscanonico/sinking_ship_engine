@@ -383,7 +383,11 @@ impl Play {
             let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.failed(&failed));
             self.perform(ctx, effects);
         }
-        if let Some(ticking) = &self.view.ticking {
+        if let Some(ticking) = &mut self.view.ticking {
+            // The language or the keys changed in the settings: the match's HUD follows.
+            if let Some(flow) = &self.flow {
+                ticking.speak(flow.lang(), flow.keys());
+            }
             let shown = ticking.shown();
             self.view.alpha = shown.alpha;
             let tick = shown.now.tick;
