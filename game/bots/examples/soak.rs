@@ -321,7 +321,30 @@ fn thread_cycles() -> Option<u64> {
     (counted != 0).then_some(cycles)
 }
 
-#[cfg(not(windows))]
+/// The nanoseconds the calling thread has run, standing for its cycles (Linux).
+#[cfg(target_os = "linux")]
+fn thread_cycles() -> Option<u64> {
+    #[repr(C)]
+    struct Timespec {
+        seconds: i64,
+        nanos: i64,
+    }
+    extern "C" {
+        fn clock_gettime(clock: i32, time: *mut Timespec) -> i32;
+    }
+    /// Linux's `CLOCK_THREAD_CPUTIME_ID`.
+    const THREAD_CPU: i32 = 3;
+    let mut time = Timespec {
+        seconds: 0,
+        nanos: 0,
+    };
+    // SAFETY: `clock_gettime` writes one `timespec` (two 64-bit fields on the 64-bit Linux
+    // this is built for) through a pointer to a live one.
+    let failed = unsafe { clock_gettime(THREAD_CPU, &mut time) };
+    (failed == 0).then(|| time.seconds as u64 * 1_000_000_000 + time.nanos as u64)
+}
+
+#[cfg(not(any(windows, target_os = "linux")))]
 fn thread_cycles() -> Option<u64> {
     None
 }

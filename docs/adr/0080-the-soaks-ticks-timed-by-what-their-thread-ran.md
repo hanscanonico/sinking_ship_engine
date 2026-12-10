@@ -34,15 +34,15 @@ and the cycles its thread ran (`QueryThreadCycleTime`), three runs over:
    question changes anything, so the order they are asked in finds the same edge. The wall's
    hint (the blocker last found across) is still tried first whenever a wall is looked for.
 2. **The soak times a tick by what its thread ran** (`Ran`, in `soak.rs`): the thread's cycle
-   count where the system keeps one (Windows), turned into milliseconds by a rate found once
+   count where the system keeps one (Windows; on Linux its CPU time), turned into milliseconds by a rate found once
    at the start (the most of eight 2 ms spins); elsewhere the wall, as before. The table's
    p50 / p99 / max, a tick's parts and its slowest seat are all on that clock. A slow tick
    also gives its wall time, and the report says which clock it read.
 
 Not done:
 
-- The thread's own time on Linux (`CLOCK_THREAD_CPUTIME_ID`): it could not be built or run
-  here. CI's soak there still reads the wall.
+- (Done since: on Linux the thread's own time is `clock_gettime(CLOCK_THREAD_CPUTIME_ID)`,
+  its nanoseconds standing for cycles; built and run by CI's soak there, not here.)
 - Asking the wall straight from the grid's cells, as a sight line is (ADR 0015's `any_along`).
   Tried before the order was changed, it cut the search's time by 30%. A wall is now rarely
   looked for, and `Surfaces::blocked` is the rules' too.
