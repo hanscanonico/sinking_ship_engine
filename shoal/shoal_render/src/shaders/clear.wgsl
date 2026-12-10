@@ -28,11 +28,27 @@ const WATER_DEEPEST: f32 = 30.0;
 const WATER_BEND_REACH: f32 = 4.0;
 // The most a pixel's murk is blurred over, in pixels.
 const WATER_MURK_PX: f32 = 8.0;
+// How many times the bent view is looked for behind the water, each half as far as the last.
+const BEND_TRIES: u32 = 3u;
 // How many ripples run on it.
 const RIPPLES: u32 = 5u;
 // The scum along its edge, and how much of the pixel it covers at its edge at most.
 const SCUM: vec3<f32> = vec3<f32>(0.42, 0.45, 0.40);
 const SCUM_COVER: f32 = 0.6;
+// How wide across its face the scum lies where a floor comes out of it gently, metres, and the
+// least, in pixels; the most a pixel's change of depth is believed (past it, another surface).
+const SCUM_WIDE: f32 = 0.05;
+const SCUM_PX: f32 = 2.0;
+const EDGE_STEP_MOST: f32 = 0.05;
+// Its edge thins to nothing over this share of the scum's band, never over less than so many
+// pixels: no hard cut where it meets a wall or a floor.
+const EDGE_THIN: f32 = 0.5;
+const EDGE_PX: f32 = 1.5;
+// Its ripples run in groups GROUP times the longest across, each from GROUP_LOW to twice less
+// GROUP_LOW as steep as the mean, their crests bent by GROUP_BEND of a turn at most.
+const GROUP: f32 = 2.7;
+const GROUP_LOW: f32 = 0.45;
+const GROUP_BEND: f32 = 0.35;
 
 // The opaque scene at a point of the screen (uv): its point in the world (xyz) and 1, or 0 in w
 // where nothing was drawn (the sky; reverse Z clears to 0, infinitely far).
@@ -64,26 +80,34 @@ struct Ripples {
     lost: f32,
 };
 
-// Ripples on still water at world `xz`, `t` s into the match: RIPPLES capillary-gravity waves,
-// the first `longest` m, each next 0.62 as long, 0.85 as steep, turned by the golden angle,
-// about `steep` at most; fading into roughness as a pixel (`foot`) nears a quarter of one.
+// Ripples on still water at world `xz`, `t` s in: RIPPLES capillary-gravity waves in drifting
+// groups, the first `longest` m, each next 0.62 as long, 0.85 as steep, turned by the golden
+// angle, about `steep` at most; fading into roughness as a pixel (`foot`) nears a quarter of one.
 fn water_ripples(xz: vec2<f32>, t: f32, longest: f32, steep: f32, foot: f32) -> Ripples {
     var r: Ripples;
     r.slope = vec2<f32>(0.0);
     r.lost = 0.0;
     var len = longest;
     var s = steep * 0.3;
+    let wide = max(longest * GROUP, 1e-3);
+    let ga = cloud_noise(xz / wide + vec2<f32>(t * 0.031, 7.3 - t * 0.017));
+    let gb = cloud_noise(xz / (wide * 0.61) + vec2<f32>(41.7 + t * 0.023, t * 0.029));
     for (var k = 0u; k < RIPPLES; k = k + 1u) {
         let a = f32(k) * 2.39996 + 0.7;
         let dir = vec2<f32>(cos(a), sin(a));
         let wk = 2.0 * PI / len;
         let omega = sqrt(9.81 * wk + 7.4e-5 * wk * wk * wk);
         let keep = 1.0 - smoothstep(0.1, 0.25, foot / len);
+        // Its group: each wave weighs the two noises its own way.
+        let share = fract(f32(k) * 0.618 + 0.2);
+        let group = mix(ga, gb, share);
+        let high = s * (GROUP_LOW + 2.0 * (1.0 - GROUP_LOW) * group);
+        let bend = GROUP_BEND * (mix(gb, ga, share) - 0.5) * 2.0;
         // Counted in turns and kept to the last one, so cos is never asked for an angle of
         // thousands of radians far along her or late in a match.
-        let turns = dot(dir, xz) / len - omega / (2.0 * PI) * t + f32(k) * 0.27;
-        r.slope += dir * (s * keep * cos(2.0 * PI * fract(turns)));
-        r.lost += 0.5 * s * s * (1.0 - keep);
+        let turns = dot(dir, xz) / len - omega / (2.0 * PI) * t + f32(k) * 0.27 + bend;
+        r.slope += dir * (high * keep * cos(2.0 * PI * fract(turns)));
+        r.lost += 0.5 * high * high * (1.0 - keep);
         len *= 0.62;
         s *= 0.85;
     }
@@ -310,7 +334,20 @@ fn froth_out(i: VsOut, face: Face) -> vec4<f32> {
     return vec4<f32>(min(own * pre_exposure(), vec3<f32>(60000.0)) * cover, cover);
 }
 
-fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
+// The lit scene at `uv` for the murk's blur; `mid` where what is drawn there stands in front
+// of the water's face (nearer than `face_z`, reverse Z): a hand out of it is not smeared in.
+fn murk_tap(uv: vec2<f32>, face_z: f32, mid: vec3<f32>) -> vec3<f32> {
+    let size = vec2<i32>(textureDimensions(scene_depth));
+    let px = clamp(vec2<i32>(uv * vec2<f32>(size)), vec2<i32>(0), size - vec2<i32>(1));
+    if (textureLoad(scene_depth, px, 0) > face_z) {
+        return mid;
+    }
+    return textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+}
+
+// `wx`, `wy`: how far the face's point moves in the world from this pixel to the next across
+// and down.
+fn water_out(i: VsOut, front: bool, foot: f32, wx: vec3<f32>, wy: vec3<f32>) -> vec4<f32> {
     // Seen from under its face (an eye under water): not drawn, as before.
     if (!front) { discard; }
     let geo = normalize(i.normal);
@@ -339,18 +376,24 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     let straight = scene_at(uv0);
     let thick0 = select(WATER_DEEPEST, min(distance(i.world, straight.xyz), WATER_DEEPEST), straight.w > 0.5);
     // The view bent at the face and followed as far as the water it crosses straight on, found
-    // again on the screen; kept unless what lies there stands in front of the water (a leg out
-    // of it) or off the screen.
+    // again on the screen; where what lies there stands in front of the water (a leg out of
+    // it) or off the screen, half as far, then a quarter, then straight on.
     let bent = normalize(mix(-v, refract(-v, n, 1.0 / WATER_IOR), shape.x));
-    let reach = screen_of(i.world + bent * min(thick0, select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet)));
+    let far = min(thick0, select(WATER_BEND_REACH, SHEET_BEND_REACH, sheet));
     var uv = uv0;
     var behind = straight;
-    if (reach.z > 0.5 && all(reach.xy >= vec2<f32>(0.0)) && all(reach.xy <= vec2<f32>(1.0))) {
-        let there = scene_at(reach.xy);
-        if (there.w < 0.5 || distance(g.camera_pos.xyz, there.xyz) > dist) {
-            uv = reach.xy;
-            behind = there;
+    var share = 1.0;
+    for (var k = 0u; k < BEND_TRIES; k = k + 1u) {
+        let reach = screen_of(i.world + bent * (far * share));
+        if (reach.z > 0.5 && all(reach.xy >= vec2<f32>(0.0)) && all(reach.xy <= vec2<f32>(1.0))) {
+            let there = scene_at(reach.xy);
+            if (there.w < 0.5 || distance(g.camera_pos.xyz, there.xyz) > dist) {
+                uv = reach.xy;
+                behind = there;
+                break;
+            }
         }
+        share *= 0.5;
     }
     var thick = select(WATER_DEEPEST, min(distance(i.world, behind.xyz), WATER_DEEPEST), behind.w > 0.5);
     if (sheet) {
@@ -363,20 +406,35 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     let focal = length(vec3<f32>(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y));
     let px = min(mat.see_scatter.w * thick * focal * 0.5 * g.screen.y / max(dist + thick, 0.1), WATER_MURK_PX);
     let o = px * g.screen.zw;
-    var bg = textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb * 0.4;
-    bg += textureSampleLevel(scene_color, scene_sampler, uv + vec2<f32>(o.x, 0.5 * o.y), 0.0).rgb * 0.15;
-    bg += textureSampleLevel(scene_color, scene_sampler, uv - vec2<f32>(o.x, 0.5 * o.y), 0.0).rgb * 0.15;
-    bg += textureSampleLevel(scene_color, scene_sampler, uv + vec2<f32>(-0.5 * o.x, o.y), 0.0).rgb * 0.15;
-    bg += textureSampleLevel(scene_color, scene_sampler, uv + vec2<f32>(0.5 * o.x, -o.y), 0.0).rgb * 0.15;
+    let mid = textureSampleLevel(scene_color, scene_sampler, uv, 0.0).rgb;
+    var bg = mid * 0.4;
+    bg += murk_tap(uv + vec2<f32>(o.x, 0.5 * o.y), i.clip.z, mid) * 0.15;
+    bg += murk_tap(uv - vec2<f32>(o.x, 0.5 * o.y), i.clip.z, mid) * 0.15;
+    bg += murk_tap(uv + vec2<f32>(-0.5 * o.x, o.y), i.clip.z, mid) * 0.15;
+    bg += murk_tap(uv + vec2<f32>(0.5 * o.x, -o.y), i.clip.z, mid) * 0.15;
 
     // Its edge: where the scene straight behind lies within `contact` under its face (a wall,
     // a leg, a floor coming out of it), a broken line of scum; none on a falling sheet. Over
     // it, its whitewater.
-    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), straight.w > 0.5 && !sheet);
-    let edge = 1.0 - smoothstep(0.0, shape.w, max(under, 0.0));
+    let edged = straight.w > 0.5 && !sheet;
+    let under = select(WATER_DEEPEST, dot(i.world - straight.xyz, geo), edged);
+    // How much deeper it gets a pixel on (the next across, the next down), so the scum is a
+    // line SCUM_WIDE wide on a floor that comes out of it gently, not a plate over all of it.
+    var step_px = 0.0;
+    if (edged && under < shape.w + 2.0 * EDGE_STEP_MOST) {
+        let sx = scene_at(uv0 + vec2<f32>(g.screen.z, 0.0));
+        let sy = scene_at(uv0 + vec2<f32>(0.0, g.screen.w));
+        let ux = select(under, dot(i.world + wx - sx.xyz, geo), sx.w > 0.5);
+        let uy = select(under, dot(i.world + wy - sy.xyz, geo), sy.w > 0.5);
+        step_px = min(max(abs(ux - under), abs(uy - under)), EDGE_STEP_MOST);
+    }
+    let band = clamp(max(step_px / max(foot, 1e-5) * SCUM_WIDE, step_px * SCUM_PX), 1e-4, max(shape.w, 1e-4));
+    let edge = 1.0 - smoothstep(0.0, band, max(under, 0.0));
     let broken = cloud_noise(i.world.xz * 14.0 + vec2<f32>(0.0, g.clock.x * 0.05));
     let scum = SCUM_COVER * edge * (0.4 + 0.6 * broken) * (1.0 - face.white);
     let cover = scum + face.white;
+    // Its edge thinned to nothing where it meets what comes out of it.
+    let thin = select(1.0, smoothstep(0.0, max(band * EDGE_THIN, step_px * EDGE_PX), max(under, 0.0)), edged);
 
     // Its light: the room and sky it mirrors, the sun's and the lamps' glints, and its body
     // (and the scum and whitewater) lit by the sky's irradiance, the sun and the lamps.
@@ -403,7 +461,7 @@ fn water_out(i: VsOut, front: bool, foot: f32) -> vec4<f32> {
     let fog = fog_lit(i.world, sky);
     let hidden = 1.0 - dot(passed, vec3<f32>(0.2126, 0.7152, 0.0722));
     let own = lit * (1.0 - fog.a) + fog.rgb * fog.a * hidden;
-    let keep = face.keep;
+    let keep = face.keep * thin;
     if (sheet && behind.w < 0.5) {
         // The sky behind a sheet is not in the copy of the scene: what is drawn behind it shows
         // through instead, unbent, as through glass.
@@ -451,12 +509,14 @@ struct ClearOut {
 fn fs_clear(i: VsOut, @builtin(front_facing) front: bool) -> ClearOut {
     // What needs the pixel's neighbours, worked out before any branch: the face's footprint
     // (metres a pixel, for the ripples), glass's picture and its anti-aliased roughness.
-    let foot = max(length(dpdx(i.world)), length(dpdy(i.world)));
+    let wx = dpdx(i.world);
+    let wy = dpdy(i.world);
+    let foot = max(length(wx), length(wy));
     let base = textureSample(t_base, s_mat, i.uv) * mat.base_color;
     let aa_rough = spec_aa_roughness(normalize(i.normal), mat.params.y);
     var c: vec4<f32>;
     if (mat.see_absorb.w > SEE_WATER - 0.5) {
-        c = water_out(i, front, foot);
+        c = water_out(i, front, foot, wx, wy);
     } else {
         c = glass_out(i, front, base, aa_rough);
     }

@@ -425,38 +425,120 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
         } else {
             &[1.0]
         };
+        // Kept in its room (a pocket's bubbles lie on the water of the cell over it, and no
+        // further): what reaches past the room's box is cut off.
+        let room = (sheet.room.size.x < ROOMLESS).then(|| {
+            let low = glam_of(sheet.room.position) - Vec3::splat(ROOM_SLACK);
+            let high = glam_of(sheet.room.end()) + Vec3::splat(ROOM_SLACK);
+            (low, high)
+        });
         for &side in sides {
-            let first = mesh.vertices.len() as u32;
-            for (corner, uv) in corners.iter().zip(uvs.iter()) {
-                let mut local = Vec3::from(*corner);
-                if sheet.shape == Shape::Fall {
-                    local += thrown * uv[1].clamp(0.0, 1.0).sqrt();
-                }
-                let point = at
-                    + right * (local.x * size.x)
-                    + up * (local.y * size.y)
-                    + forward * (local.z * size.z);
-                let flow = match sheet.shape {
-                    Shape::Fall => fall_flow(uv[1], right, up, forward, size, thrown),
-                    Shape::Patch => froth_flow(local, right, forward, size, sheet.strength),
-                };
-                mesh.vertices.push(Vertex {
-                    pos: point.into(),
-                    normal: (facing * side).into(),
-                    tangent: flow.into(),
-                    uv: *uv,
-                    uv1: [0, 0],
-                });
-            }
-            for triangle in triangles.as_chunks::<3>().0 {
-                let [a, b, c] = [triangle[0], triangle[1], triangle[2]].map(|i| first + i);
+            let made: Vec<Vertex> = corners
+                .iter()
+                .zip(uvs.iter())
+                .map(|(corner, uv)| {
+                    let mut local = Vec3::from(*corner);
+                    if sheet.shape == Shape::Fall {
+                        local += thrown * uv[1].clamp(0.0, 1.0).sqrt();
+                    }
+                    let point = at
+                        + right * (local.x * size.x)
+                        + up * (local.y * size.y)
+                        + forward * (local.z * size.z);
+                    let flow = match sheet.shape {
+                        Shape::Fall => fall_flow(uv[1], right, up, forward, size, thrown),
+                        Shape::Patch => froth_flow(local, right, forward, size, sheet.strength),
+                    };
+                    Vertex {
+                        pos: point.into(),
+                        normal: (facing * side).into(),
+                        tangent: flow.into(),
+                        uv: *uv,
+                        uv1: [0, 0],
+                    }
+                })
+                .collect();
+            let turned = triangles.as_chunks::<3>().0.iter().map(|triangle| {
                 if side > 0.0 {
-                    mesh.indices.extend_from_slice(&[a, b, c]);
+                    [triangle[0], triangle[1], triangle[2]]
                 } else {
-                    mesh.indices.extend_from_slice(&[a, c, b]);
+                    [triangle[0], triangle[2], triangle[1]]
+                }
+            });
+            match room {
+                Some((low, high)) if !made.iter().all(|v| within(v, low, high)) => {
+                    for triangle in turned {
+                        let corners = triangle.map(|i| made[i as usize]);
+                        let kept = clipped(&corners, low, high);
+                        let first = mesh.vertices.len() as u32;
+                        for fan in 1..kept.len().saturating_sub(1) as u32 {
+                            mesh.indices
+                                .extend_from_slice(&[first, first + fan, first + fan + 1]);
+                        }
+                        mesh.vertices.extend(kept);
+                    }
+                }
+                _ => {
+                    let first = mesh.vertices.len() as u32;
+                    mesh.vertices.extend(made);
+                    for triangle in turned {
+                        mesh.indices.extend(triangle.map(|i| first + i));
+                    }
                 }
             }
         }
+    }
+}
+
+/// A pour's room wider than this is everywhere (`pour_plan::ANYWHERE`): nothing to cut.
+const ROOMLESS: f64 = 1e8;
+/// How far past its room's box a pour may reach, in metres: froth lies a hair over its water.
+const ROOM_SLACK: f32 = 0.02;
+
+fn within(v: &Vertex, low: Vec3, high: Vec3) -> bool {
+    let p = Vec3::from(v.pos);
+    p.cmpge(low).all() && p.cmple(high).all()
+}
+
+/// A triangle cut to a box: the corners of what is left of it, in order round it (none: all
+/// of it lay outside), each new corner's flow and uv read between the two it lies between.
+fn clipped(triangle: &[Vertex; 3], low: Vec3, high: Vec3) -> Vec<Vertex> {
+    let mut kept = triangle.to_vec();
+    for axis in 0..3 {
+        for (bound, sign) in [(low[axis], 1.0f32), (high[axis], -1.0)] {
+            let inside = |v: &Vertex| (v.pos[axis] - bound) * sign;
+            let mut next = Vec::with_capacity(kept.len() + 1);
+            for (at, corner) in kept.iter().enumerate() {
+                let after = &kept[(at + 1) % kept.len()];
+                let (here, there) = (inside(corner), inside(after));
+                if here >= 0.0 {
+                    next.push(*corner);
+                }
+                if (here >= 0.0) != (there >= 0.0) {
+                    next.push(between(corner, after, here / (here - there)));
+                }
+            }
+            kept = next;
+            if kept.is_empty() {
+                return kept;
+            }
+        }
+    }
+    kept
+}
+
+/// The corner a share of the way from one to another.
+fn between(from: &Vertex, to: &Vertex, share: f32) -> Vertex {
+    Vertex {
+        pos: Vec3::from(from.pos).lerp(Vec3::from(to.pos), share).into(),
+        normal: from.normal,
+        tangent: glam::Vec4::from(from.tangent)
+            .lerp(glam::Vec4::from(to.tangent), share)
+            .into(),
+        uv: glam::Vec2::from(from.uv)
+            .lerp(glam::Vec2::from(to.uv), share)
+            .into(),
+        uv1: from.uv1,
     }
 }
 

@@ -21,6 +21,8 @@ use std::sync::Arc;
 pub const STEP: f64 = 0.5;
 /// How long a strip of a spreading cell's sheet is, along her.
 pub const FINE: f64 = 0.125;
+/// How near along her a sheet's end is found to where its water meets the floor or ceiling.
+pub(crate) const WATERLINE: f64 = 0.005;
 /// How far inside her shell a sheet stops.
 pub(crate) const INSET: f64 = 0.03;
 /// A cell with no more water than this over the lowest of its floor is in the shallow paint.
@@ -278,32 +280,79 @@ impl InnerWater {
         };
         let facing = point_of(up.x, up.y, up.z);
         let (mut before_port, mut before_starboard) = (glam::Vec3::ZERO, glam::Vec3::ZERO);
+        let mut before_bow = aabb.position.x;
+        let ends = |bow: f64, (port, starboard, rest, slope): (f64, f64, f64, f64)| {
+            (
+                point_of(bow, rest + slope * port, port),
+                point_of(bow, rest + slope * starboard, starboard),
+            )
+        };
+        let mut join = |from: (glam::Vec3, glam::Vec3), to: (glam::Vec3, glam::Vec3)| {
+            let wide = (from.1 - from.0).length().max((to.1 - to.0).length());
+            cut(
+                builder,
+                paint,
+                [from.0, from.1, to.1, to.0],
+                facing,
+                self.pieces(wide as f64),
+            );
+        };
         for strip in 0..=strips {
             let bow = aabb.position.x + aabb.size.x * strip as f64 / strips as f64;
-            let Some((port, starboard, rest, slope)) = self.across(aabb, level, up, bow) else {
+            let Some(span) = self.across(aabb, level, up, bow) else {
+                // Its water ends between the last station and this: drawn to where it does.
+                if joined {
+                    if let Some((end, span)) = self.waterline(aabb, level, up, before_bow, bow) {
+                        join((before_port, before_starboard), ends(end, span));
+                    }
+                }
+
                 joined = false;
+                before_bow = bow;
                 continue;
             };
 
-            let now_port = point_of(bow, rest + slope * port, port);
-            let now_starboard = point_of(bow, rest + slope * starboard, starboard);
+            let now = ends(bow, span);
             if joined {
-                let wide = (before_starboard - before_port)
-                    .length()
-                    .max((now_starboard - now_port).length());
-                cut(
-                    builder,
-                    paint,
-                    [before_port, before_starboard, now_starboard, now_port],
-                    facing,
-                    self.pieces(wide as f64),
-                );
+                join((before_port, before_starboard), now);
+            } else if strip > 0 {
+                // And begins between them: drawn from where it does.
+                if let Some((end, span)) = self.waterline(aabb, level, up, bow, before_bow) {
+                    join(ends(end, span), now);
+                }
             }
 
             joined = true;
-            before_port = now_port;
-            before_starboard = now_starboard;
+            before_bow = bow;
+            (before_port, before_starboard) = now;
         }
+    }
+
+    /// The station nearest `dry` (where the cell's water spans nothing) at which it still spans
+    /// something, looked for from `wet` (where it does), and its span there; none within
+    /// `WATERLINE` of `wet`.
+    fn waterline(
+        &self,
+        aabb: Aabb,
+        level: f64,
+        up: Vec3,
+        wet: f64,
+        dry: f64,
+    ) -> Option<(f64, (f64, f64, f64, f64))> {
+        let (mut wet, mut dry, start) = (wet, dry, wet);
+        let mut found = None;
+        while (dry - wet).abs() > WATERLINE {
+            let middle = (wet + dry) * 0.5;
+            match self.across(aabb, level, up, middle) {
+                Some(span) => {
+                    wet = middle;
+                    found = Some((middle, span));
+                }
+                None => dry = middle,
+            }
+        }
+
+        found.filter(|_| (wet - start).abs() > WATERLINE)
     }
 
     /// A spreading cell's sheet, only where its fronts have run, never closer than `CLEAR` over

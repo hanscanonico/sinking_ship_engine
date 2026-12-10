@@ -185,6 +185,51 @@ fn her_sheet_tilts_and_stays_in_its_box() {
 }
 
 #[test]
+fn a_sheet_runs_to_where_its_water_meets_the_floor() {
+    let (config, _) = sim("", "1701");
+    let structure = config.ship.structure.clone().unwrap();
+    let cells = CellMap::new(Arc::clone(&structure));
+    let mut cell = 0;
+    for each in 1..cells.count() {
+        if cells.box_of(each).size.x > cells.box_of(cell).size.x {
+            cell = each;
+        }
+    }
+
+    // Trimmed bow up, her water in the cell meets its floor between two of its sheet's stations.
+    let aabb = cells.box_of(cell);
+    let strips = (aabb.size.x / inner_water::STEP).ceil().max(1.0);
+    let spacing = aabb.size.x / strips;
+    let meets = aabb.position.x + spacing * ((strips * 0.5).floor() + 0.4);
+    let turned = up(0.03);
+    let mut levels = vec![-1e9; cells.count() as usize];
+    levels[cell as usize] = turned.x * meets + turned.y * (aabb.position.y + CellMap::DRY);
+    let mut water = InnerWater::new(structure, None);
+    water.show(
+        &levels,
+        turned,
+        0.0,
+        Fronts {
+            now: None,
+            then: None,
+            alpha: 1.0,
+        },
+        f64::NAN,
+        None,
+    );
+    let (corners, _) = water.mesh().to_mesh();
+    assert!(!corners.is_empty(), "the cell's water is drawn");
+    let furthest = corners
+        .iter()
+        .map(|corner| corner.pos[0] as f64)
+        .fold(f64::NEG_INFINITY, f64::max);
+    assert!(
+        furthest <= meets + 1e-3 && furthest > meets - 0.02,
+        "drawn to {furthest}, its water meets the floor at {meets}"
+    );
+}
+
+#[test]
 fn spans_merge_where_fronts_overlap() {
     let rects = vec![
         Vec4::new(0.0, 0.0, 1.0, 1.0),
