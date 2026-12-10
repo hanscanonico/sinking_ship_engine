@@ -5,11 +5,8 @@ must 2 thrown · 1 bakes · drawn
 00:20.0 High jump aboard · spot 19
 00:20.9 hold_bilge flooding
 01:16.5 Steady aboard · spot 10
-01:21.8 seat 7 takes Steady · spot 10
 01:31.2 hold flooding
 01:46.3 hold_bilge lamps drowned
-01:57.7 Strong arms aboard · spot 11
-02:02.1 seat 5 takes Strong arms · spot 11
 02:10.4 hold_bilge full
 02:11.2 hold_wing_p flooding
 02:45.6 panel_bulkhead_hold_engine_bilge_s_hold_wing_s gave way
@@ -19,22 +16,21 @@ must 2 thrown · 1 bakes · drawn
 02:47.5 engine_bilge_s full
 02:50.9 railing 13 broke
 02:51.3 prop 1 lost
-02:54.4 Strong arms aboard · spot 23
 03:02.9 prop 0 lost
-03:07.5 seat 3 takes Strong arms · spot 23
 03:12.0 High jump lost · spot 19
 03:25.0 hold_wing_s lamps drowned
-03:30.3 seat 4 grabs prop 4
+03:32.0 seat 7 grabs prop 6
+03:37.5 seat 1 grabs prop 4
 03:43.9 engine_bilge_p flooding
 03:49.6 Double life aboard · spot 8
 04:01.3 water through over_bulkhead_hold_to_hold_wing_s
-04:24.2 Sure footing aboard · spot 21
 04:24.6 water through stair_hold_sky
+04:43.9 Steady lost · spot 10
+04:54.6 Double life aboard · spot 5
 05:11.4 hold_fwd_top flooding
 05:18.9 prop 2 afloat
 05:21.6 hold lamps drowned
 05:22.1 water through over_bulkhead_hold_to_hold
-05:22.2 seat 3 grabs prop 6
 05:27.5 hold_wing_s full
 05:34.3 prop 3 afloat
 05:49.6 saloon flooding
@@ -42,21 +38,20 @@ must 2 thrown · 1 bakes · drawn
 05:57.5 prop 2 lost
 05:58.7 generator stopped
 05:58.8 prop 3 lost
-06:01.4 seat 1 takes Sure footing · spot 21
 06:01.7 air trapped in hold_fwd_top
 06:01.7 funnel creaking
 06:05.2 hatch_hold leaking
 06:10.9 deckhouse_hall flooding
-06:36.3 Sure footing aboard · spot 7
+06:32.1 seat 3 out · cold · place 8
+06:32.8 seat 2 out · cold · place 7
+06:35.1 seat 4 out · cold · place 6
 06:39.5 funnel falling
-06:40.2 seat 5 out · cold · place 8
-06:43.5 seat 6 out · cold · place 7
 06:46.4 railing 10 broke
 06:46.4 railing 75 broke
 06:46.4 railing 77 broke
-06:48.2 seat 1 out · cold · place 6
+06:48.0 prop 4 lost
+06:48.0 seat 1 out · cold · place 5
 06:52.0 deckhouse_cabins flooding
-06:54.1 seat 2 out · cold · place 5
 06:58.9 panel_collision_hold_forepeak gave way
 06:59.2 hatch_hold gave way
 06:59.2 door_hold_fwd_top_p leaking
@@ -88,23 +83,18 @@ must 2 thrown · 1 bakes · drawn
 07:24.0 lurch coming · heel -26°
 07:27.0 port_hold_wing_p_p1 leaking
 07:27.5 saloon lamps drowned
-07:27.8 seat 7 out · cold · place 4
+07:28.1 seat 5 out · cold · place 4
 07:28.7 engine_bilge_p lamps drowned
 07:29.9 hold_wing_p lamps drowned
 07:30.7 lurched · heel -26°
 07:35.2 hold_wing_p full
-07:36.9 prop 6 lost
-07:36.9 seat 3 out · cold · place 3
+07:36.6 seat 6 out · cold · place 3
 07:37.0 panel_bulkhead_hold_engine_bilge_p_hold_wing_p gave way
-07:37.7 seat 0 out · cold · place 2
-07:41.4 wheelhouse flooding
-07:43.1 aft_cabins flooding
-07:43.7 engine_bilge_p full
-07:43.7 saloon full
-07:45.0 prop 4 lost
-07:45.0 seat 4 out · cold · place 1
-all out at 07:45.0 · digest 1b6f9cb110130c77
+07:39.1 seat 0 out · cold · place 2
+07:41.2 prop 6 lost
+07:41.2 seat 7 out · cold · place 1
+all out at 07:41.2 · digest cab5411f4e82a6b5
 4 of 8 seats in at the plunge 07:02.2
-sinking at the end of the match: physics 0:14:06 (on the paced clock, Q20) · seen 96% · sea 6.29 m up her · trim +39.2° · list +18.7° · aft_cabins 0.19 m · engine_bilge_p full · engine_bilge_s full · engine_room 8.75 m · hold_bilge full · hold full · hold_wing_p full · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.64 m · deckhouse_hall 2.80 m · saloon full · wheelhouse 0.29 m
+sinking at the end of the match: physics 0:14:05 (on the paced clock, Q20) · seen 96% · sea 5.96 m up her · trim +37.1° · list +23.1° · engine_bilge_p 5.12 m · engine_bilge_s full · engine_room 8.32 m · hold_bilge full · hold full · hold_wing_p full · hold_wing_s full · hold_fwd_top full · forepeak full · deckhouse_cabins 0.65 m · deckhouse_hall 2.69 m · saloon 5.27 m · wheelhouse 0.01 m
 not played: gone at 0:14:38 · trim +87.6° · list -17.7° · founders by the head · fast · port boats useless · starboard boats useless · lights out · funnel fell
 bending peak 0.05 of strength, x -5.5 m, hogging

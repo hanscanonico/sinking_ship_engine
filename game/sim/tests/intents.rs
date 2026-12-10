@@ -828,9 +828,9 @@ fn a_bot_knocked_off_its_feet_climbing_out_climbs_on() {
     assert_eq!(let_go, 0, "ticks it was not climbing out on the way");
 }
 
-/// On a level ship, early on, a bot spars: its target a metre from the railing, it holds the
-/// shove that would send it at the rail and over, and throws the one that sends it along the
-/// deck — and with no spar margin it throws both.
+/// On a level ship, early on, a bot spars: its target three metres from the railing, it holds the
+/// shove that would send it at the rail, and throws the one that sends it along the deck, the
+/// railing clear of every way the sim may turn it — and with no spar margin it throws both.
 #[test]
 fn on_a_level_ship_a_bot_spars() {
     for from_deg in [90.0, 0.0] {
@@ -851,13 +851,13 @@ fn on_a_level_ship_a_bot_spars() {
     }
 }
 
-/// Whether the normal bot, a gap behind its target a metre from the railing — coming from a
+/// Whether the normal bot, a gap behind its target three metres from the railing — coming from a
 /// bearing, 90 from inboard — throws a shove within a second, with a spar margin, so many seats
 /// in the match — any third well off down the deck — and so many seconds of it gone.
 fn spar_shoves(spar: f64, from_deg: f64, seats: i32, live_s: f64) -> bool {
     let rules = deck::rules();
     let gap = (rules.body_radius * 2.0) + 0.3;
-    let target_at = Vec3::new(-6.0, 0.0, 3.0);
+    let target_at = Vec3::new(-6.0, 0.0, 1.0);
     let mut profile = tier("normal");
     profile.brace_read = 0.0;
     profile.mistake_rate = 0.0;

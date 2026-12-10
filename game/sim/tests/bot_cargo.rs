@@ -12,6 +12,7 @@ use sim::ai::bot_brain::Intent;
 use sim::ai::{BotBrain, BotFloors, BotInputSource, BotProfile};
 use sim::faces::Up;
 use sim::prop_state::PropBody;
+use sim::sim_event::EventKind;
 use sim::sim_math::SimMath;
 use sim::surfaces::Surfaces;
 use sim::{InputFrame, MatchConfig, MatchSim, Shared, ShipLayout, ShipPose, Ticks, Vec2, Vec3};
@@ -361,6 +362,90 @@ fn under_survival_only_the_sinking_ends_the_sparring() {
 #[test]
 fn a_survival_bot_spars_by_a_shoves_carry() {
     assert!(!shoves_at_the_rail(3, 0.0, 0.5));
+}
+
+/// Sparring, a bot going at a seat under a metre from the railing presses at another before it,
+/// the deck clear behind that one: its shove goes where it pressed, and nobody goes over the side.
+#[test]
+fn a_sparring_bots_shove_goes_where_it_pressed() {
+    let gap = (deck::rules().body_radius * 2.0) + 0.3;
+    let at = Vec3::new(-6.0, 0.0, 3.1 - gap);
+    let mut profile = bots::goes_at_anyone(bots::tier("normal"));
+    profile.brace_read = 0.0;
+    profile.mistake_rate = 0.0;
+    profile.spar_margin_m = 0.5;
+    profile.refuge_from = 0.0;
+    let mut sim = MatchSim::create(&survival_config(3, None));
+    sims::place(&mut sim, 0, at, 0.0);
+    sims::place(&mut sim, 1, at + Vec3::new(gap, 0.0, 0.0), 0.0);
+    sims::place(&mut sim, 2, at + Vec3::new(0.0, 0.0, gap), 0.0);
+    let mut source = BotInputSource::new(0, Arc::new(profile), Arc::clone(&sim.config), None);
+    source.brain.target = 2;
+    source.brain.does = Intent::Hunt;
+    let mut spar = BotMatch::of(sim, source);
+    let mut landed = Vec::new();
+    for _ in 0..Ticks::RATE {
+        for event in spar.step_events() {
+            assert_ne!(event.kind, EventKind::Vaulted, "over the railing");
+            if event.kind == EventKind::ShoveLanded {
+                landed.push(event.target);
+            }
+        }
+    }
+
+    assert_eq!(landed, [1], "on the one it pressed at, and no other");
+}
+
+/// The sim turns a shove on whoever is nearest within its autoaim's cone: sparring, a bot keeps a
+/// seat from the railing that far either side of its look, not only straight on.
+#[test]
+fn a_sparring_bot_keeps_a_seat_from_the_railing_either_side_of_its_look() {
+    let forward = 0.0;
+    assert!(spars_at(0.0, Vec3::new(-6.0, 0.0, 1.4), forward));
+    assert!(
+        !spars_at(0.0, Vec3::new(-6.0, 0.0, 2.0), forward),
+        "the railing 4 m off, 30 degrees to starboard of its look"
+    );
+}
+
+/// Her deck heeled past the grip angle carries a shoved body further down it: sparring, a bot
+/// keeps a seat from the railing below by that much more.
+#[test]
+fn a_sparring_bot_keeps_a_seat_further_from_the_railing_down_a_heeled_deck() {
+    let to_starboard = 90.0;
+    let railing_5m_on = Vec3::new(-6.0, 0.0, -2.3);
+    assert!(spars_at(0.0, railing_5m_on, to_starboard), "level");
+    assert!(!spars_at(20.0, railing_5m_on, to_starboard), "heeled");
+}
+
+/// Past the stand limit nobody shoved stops short of whatever lies below: sparring, a bot throws
+/// no shove there, even along the deck.
+#[test]
+fn a_sparring_bot_throws_no_shove_past_the_stand_limit() {
+    let forward = 0.0;
+    let amidships = Vec3::new(-6.0, 0.0, 0.0);
+    assert!(spars_at(30.0, amidships, forward), "under it");
+    assert!(!spars_at(40.0, amidships, forward), "past it");
+}
+
+/// Whether the normal bot, sparring by its tier's margin on the flat deck held at a heel (starboard
+/// down), shoves at once: it stands at a point and a seat a gap before it, the way it faces.
+fn spars_at(heel_deg: f64, at: Vec3, facing_deg: f64) -> bool {
+    let gap = (deck::rules().body_radius * 2.0) + 0.3;
+    let way = Vec2::from_angle(SimMath::deg_to_rad(facing_deg)) * gap;
+    let mut profile = bots::tier("normal");
+    profile.brace_read = 0.0;
+    profile.mistake_rate = 0.0;
+    profile.refuge_from = 0.0;
+    let heeled = Some(sims::tilted(0.0, heel_deg));
+    let mut sim = MatchSim::create(&Arc::new(sims::config(2, heeled, SEED, None)));
+    sims::place(&mut sim, 0, at, facing_deg);
+    sims::place(&mut sim, 1, at + Vec3::new(way.x, 0.0, way.y), 0.0);
+    let mut source = BotInputSource::new(0, Arc::new(profile), Arc::clone(&sim.config), None);
+    let snapshot = sim.snapshot();
+    source.observe(&snapshot, &sim.pose());
+    let frame = source.next_frame(sim.state.tick).expect("a frame");
+    frame.is_held(InputFrame::SHOVE)
 }
 
 /// Whether the normal bot, a gap inboard of its target a metre from the railing, shoves within a
