@@ -8,12 +8,21 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 jobs:
+  # Each system's tests in two halves side by side, about even in build and run: the game's
+  # crates, and the rest (the engine and the client, which builds the game's libraries but not
+  # their tests). The rest is `--exclude`d from the workspace, so a new crate's tests run there.
   test:
     timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
+        part: [game, engine]
+        include:
+          - part: game
+            packages: -p sim -p bots -p drawing -p shell -p sound
+          - part: engine
+            packages: --workspace --exclude sim --exclude bots --exclude drawing --exclude shell --exclude sound
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -33,31 +42,38 @@ jobs:
       # The toolchain and its components as rust-toolchain.toml pins them.
       - run: rustup toolchain install && rustc --version
       - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.part }}
       # The baked art (target/asset-cache, ~280 MB), which rust-cache's cleanup leaves out: the
       # client's tests bake it cold otherwise (a minute and more). The bake checks what it
       # finds against its sources, so an older copy only means less baked. After rust-cache:
       # post steps run in reverse, so this one saves before rust-cache empties the folder.
-      - uses: actions/cache@v4
+      # Only the engine's half reads it (shoal_asset's and the client's tests).
+      - if: matrix.part == 'engine'
+        uses: actions/cache@v4
         with:
           path: target/asset-cache
           key: asset-cache-${{ runner.os }}-${{ hashFiles('.lfs-assets-id', 'shoal/shoal_asset/src/**', 'game/client/src/**') }}
           restore-keys: asset-cache-${{ runner.os }}-
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: cargo fmt --all --check
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/check_gltf.py
       # No comment block over three lines (the checker's own tests first). Text read alike on
       # both systems: once, on Linux, as the fmt check.
-      - if: runner.os == 'Linux'
+      - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_comment_blocks.py && python3 tools/comment_blocks.py
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
+      - if: matrix.part == 'engine'
+        run: cargo clippy --workspace --all-targets -- -D warnings
+      - if: matrix.part == 'engine'
+        run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       # Built in a step of its own, so the build's time and the tests' are told apart.
-      - run: cargo test --workspace --profile ci --no-run
-      - run: cargo test --workspace --profile ci
+      - run: cargo test ${{ matrix.packages }} --profile ci --no-run
+      - run: cargo test ${{ matrix.packages }} --profile ci
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.
-      - run: cargo run --profile ci -p bots --example soak -- --quick
+      - if: matrix.part == 'game'
+        run: cargo run --profile ci -p bots --example soak -- --quick
 
   # Four seeds side by side: four of Miri's thread schedules instead of one, and the longest
   # test (rapid_fork_join_does_not_lose_wakeups, ~10 min alone) a quarter of its rounds in each.
