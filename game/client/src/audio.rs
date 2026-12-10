@@ -634,7 +634,15 @@ mod tests {
         while !game.runner.is_over() && game.runner.tick() < 120 * Ticks::RATE {
             game.step();
             let (then, now) = (&game.then, &game.now);
-            let camera = view::eye(then, now, 0, now.seats[0].facing, 0.0, 1.0);
+            let camera = view::eye(
+                then,
+                now,
+                0,
+                now.seats[0].facing,
+                0.0,
+                view::EYE_HEIGHT,
+                1.0,
+            );
             let piece = |p: i32| {
                 let (at, turn) = view::place(then, now, p, 1.0);
                 view::matrix(at, turn)
@@ -719,7 +727,15 @@ mod tests {
         let mut frame = |audio: &mut Audio, game: &mut MatchLoop, mixer: &mut Mixer| {
             game.step();
             let (then, now) = (&game.then, &game.now);
-            let camera = view::eye(then, now, 0, now.seats[0].facing, 0.0, 1.0);
+            let camera = view::eye(
+                then,
+                now,
+                0,
+                now.seats[0].facing,
+                0.0,
+                view::EYE_HEIGHT,
+                1.0,
+            );
             let piece = |p: i32| {
                 let (at, turn) = view::place(then, now, p, 1.0);
                 view::matrix(at, turn)

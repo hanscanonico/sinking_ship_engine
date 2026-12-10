@@ -11,6 +11,7 @@ use shell::replays::{ReplayStore, Stamp};
 use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
 use shoal_jobs::{JobPool, Task};
+use sim::eye_clearance::{self, EyeRooms};
 use sim::faces::Faces;
 use sim::grab_reach::GrabReach;
 use sim::input_frame::InputFrame;
@@ -142,8 +143,95 @@ pub struct Seen {
     /// How much of its lean off its body's upright the eye of `eyes` may take (`eye_hold`):
     /// 1 where nothing is near, less where a wall would stand in its way.
     pub eye_hold: f64,
+    /// How high over its feet the eye of `eyes` may stand as of this tick (ADR 0079):
+    /// `EYE_HEIGHT`, or less under what is low over it (`EyeRoom::eye_height`).
+    pub eye_room: f64,
+    /// How high it wants to stand: lower yet for what it is going under, or where it crawls.
+    pub eye_wanted: f64,
     /// What happened on the tick: the shoves and her sinking's events the view kick feels.
     pub events: Arc<[SimEvent]>,
+}
+
+/// What the height of the eye is reckoned from, tick after tick (ADR 0079): her solids as the
+/// eye meets them, kept, and where the seat looked through stood the tick before.
+#[derive(Default)]
+pub(crate) struct EyeHeights {
+    rooms: EyeRooms,
+    was: Option<Stood>,
+}
+
+/// Where a seat stood on a tick: its piece, its frame and its feet in that frame.
+#[derive(Clone, Copy)]
+struct Stood {
+    seat: i32,
+    piece: i32,
+    up: i32,
+    tick: i32,
+    feet: Vec3,
+}
+
+impl EyeHeights {
+    /// How high the eye of a seat may stand over its feet as the runner's match stands, and
+    /// how high it wants to (`Seen::eye_room`, `Seen::eye_wanted`). A seat off its feet or
+    /// climbing stands its whole height, as the eye check has it (`bots::checks`).
+    fn of(&mut self, runner: &MatchRunner, seat: i32) -> (f64, f64) {
+        let state = &runner.sim.state;
+        let on_its_feet = usize::try_from(seat)
+            .ok()
+            .and_then(|s| state.seats.get(s))
+            .filter(|p| !p.is_out() && p.body == PlayerBody::Grounded && !p.is_climbing());
+        let Some(p) = on_its_feet else {
+            self.was = None;
+            return (eye_clearance::EYE_HEIGHT, eye_clearance::EYE_HEIGHT);
+        };
+        let up = state
+            .up
+            .get(p.piece.max(0) as usize)
+            .copied()
+            .unwrap_or(0)
+            .max(0);
+        let faces = if p.piece <= 0 {
+            runner.sim.faces.clone()
+        } else {
+            runner.sim.pieces.borrow_mut().faces(p.piece)
+        };
+        let layout = faces.borrow_mut().layout(up);
+        let surfaces = faces.borrow_mut().surfaces(up, None);
+        let held = surfaces.borrow();
+        // Her blockers as the sim stands them now: a fallen funnel's only to where it broke off.
+        let same = Arc::ptr_eq(held.layout(), &layout);
+        let top_of = |blocker: usize, top: f64| {
+            if same {
+                held.blocker_top(blocker)
+            } else {
+                top
+            }
+        };
+        let rules = &runner.sim.config.rules;
+        let feet = Faces::to_frame(up) * p.pos;
+        let stood = Stood {
+            seat,
+            piece: p.piece,
+            up,
+            tick: state.tick,
+            feet,
+        };
+        // Its going, from where it stood the tick before: none after a cut or a carry.
+        let going = match self.was.replace(stood) {
+            Some(was)
+                if (was.seat, was.piece, was.up, was.tick + 1)
+                    == (seat, p.piece, up, state.tick) =>
+            {
+                (feet - was.feet) * f64::from(sim::ticks::Ticks::RATE)
+            }
+            _ => Vec3::ZERO,
+        };
+        let room = self.rooms.of(p.piece, up, &layout);
+        let may = room.eye_height_with(feet, rules.step_height, &top_of);
+        let ahead = room.eye_height_ahead(feet, going, rules.step_height, &top_of);
+        let crawling = rules.height_at(&held, feet) < rules.body_height;
+        (may, eye_clearance::settled(ahead, crawling))
+    }
 }
 
 /// How the match stands towards its end as of a tick, made on the match thread from its
@@ -401,6 +489,8 @@ pub struct Recording {
 pub struct MatchLoop {
     pub runner: MatchRunner,
     shell: Shell,
+    /// What the height of the eye looked through is reckoned from (ADR 0079).
+    eye: EyeHeights,
     /// The seat played here; -1 where every seat is a bot's (watched).
     pub local_seat: i32,
     pub wish: Arc<Mutex<Wish>>,
@@ -569,10 +659,19 @@ impl MatchLoop {
         let watched = replay.choices.as_ref().is_some_and(|c| c.watch);
         let mut shell = Shell::replay(config, watched);
         let (hud, eyes) = shell.view(&runner, 0, false);
-        let now = seen(&runner, hud, Arc::default(), Ending::default(), eyes);
+        let mut eye = EyeHeights::default();
+        let now = seen(
+            &runner,
+            hud,
+            Arc::default(),
+            Ending::default(),
+            eyes,
+            &mut eye,
+        );
         MatchLoop {
             shell,
             runner,
+            eye,
             local_seat: -1,
             wish: Arc::new(Mutex::new(Wish::default())),
             then: now.clone(),
@@ -605,7 +704,8 @@ impl MatchLoop {
         }
         let (hud, eyes) = self.shell.view(&self.runner, 0, false);
         let feed = Arc::clone(&self.now.feed);
-        self.now = seen(&self.runner, hud, feed, self.now.ending.clone(), eyes);
+        let ending = self.now.ending.clone();
+        self.now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
         self.then = self.now.clone();
     }
 
@@ -666,13 +766,22 @@ impl MatchLoop {
         wish: Arc<Mutex<Wish>>,
         session: Option<Arc<Mutex<SessionTally>>>,
     ) -> Self {
-        let now = seen(&runner, None, Arc::default(), Ending::default(), local_seat);
+        let mut eye = EyeHeights::default();
+        let now = seen(
+            &runner,
+            None,
+            Arc::default(),
+            Ending::default(),
+            local_seat,
+            &mut eye,
+        );
         if let Some(me) = now.seats.get(local_seat.max(0) as usize) {
             wish.lock().unwrap_or_else(|e| e.into_inner()).yaw = me.facing;
         }
         MatchLoop {
             shell: Shell::new(&Arc::clone(&runner.sim.config), local_seat, session),
             runner,
+            eye,
             local_seat,
             wish,
             then: now.clone(),
@@ -707,7 +816,7 @@ impl MatchLoop {
         let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
         let prompt = self.shell.prompt(&self.runner, eyes, free, yaw);
         let t2 = std::time::Instant::now();
-        let mut now = seen(&self.runner, hud, feed, ending, eyes);
+        let mut now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
         now.prompt = prompt;
         if let Some(notice) = self.replay_notice() {
             now.prompt = Arc::from(notice);
@@ -764,7 +873,8 @@ impl MatchLoop {
         }
         let (hud, eyes) = self.shell.view(&self.runner, cycle, free);
         let feed = Arc::clone(&self.now.feed);
-        self.now = seen(&self.runner, hud, feed, self.now.ending.clone(), eyes);
+        let ending = self.now.ending.clone();
+        self.now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
         true
     }
 }
@@ -793,7 +903,9 @@ pub(crate) fn seen(
     feed: Arc<Vec<FeedLine>>,
     ending: Ending,
     eyes: i32,
+    eye: &mut EyeHeights,
 ) -> Seen {
+    let (eye_room, eye_wanted) = eye.of(runner, eyes);
     let state = &runner.sim.state;
     let seats = state
         .seats
@@ -825,15 +937,17 @@ pub(crate) fn seen(
         config: Some(Arc::clone(&runner.sim.config)),
         ending,
         eyes,
-        eye_hold: eye_hold(runner, eyes),
+        eye_hold: eye_hold(runner, eyes, eye_room),
+        eye_room,
+        eye_wanted,
         events: Arc::from([]),
     }
 }
 
 /// How much of its lean the eye of a seat may take (Unity's `MatchView.Look` with
 /// `EyeHold.Held`): its eye stands over its feet along the world's up, which on a listing ship
-/// leans off its body's upright, and is held this side of a wall.
-fn eye_hold(runner: &MatchRunner, seat: i32) -> f64 {
+/// leans off its body's upright, and is held this side of a wall. As high as `room` lets it.
+fn eye_hold(runner: &MatchRunner, seat: i32, room: f64) -> f64 {
     let Some(seat) = usize::try_from(seat)
         .ok()
         .and_then(|s| runner.sim.state.seats.get(s))
@@ -850,8 +964,9 @@ fn eye_hold(runner: &MatchRunner, seat: i32) -> f64 {
         .max(0);
     let pose = runner.sim.pose().of_piece(seat.piece);
     // The world's up, so high, in her piece's ship space; then all in the seat's frame.
-    let rise = pose.transform.basis.transposed() * Vec3::new(0.0, crate::view::EYE_HEIGHT, 0.0);
+    let world_up = pose.transform.basis.transposed() * Vec3::UP;
     let to_frame = Faces::to_frame(up);
+    let rise = world_up * eye_clearance::reach((to_frame * world_up).y, room);
     let feet = to_frame * seat.pos;
     let wanted = to_frame * (seat.pos + rise);
     let upright = Vec3::new(feet.x, wanted.y, feet.z);

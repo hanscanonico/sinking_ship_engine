@@ -31,7 +31,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
         play.light_ports(&mut r);
         play.light_night(&mut r);
     }
-    play.follow();
+    play.follow(0.0);
     place_eye(&mut play, args);
     let (mut drawn, mut lit) = (Vec::new(), Vec::new());
     if let (Some(view), Some(game)) = (&mut play.her.sinking, &play.view.game) {

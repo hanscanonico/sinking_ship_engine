@@ -1542,7 +1542,7 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     if !eyes.is_empty() {
         let _ = writeln!(
             r,
-            "## The eye in her solids (soft), by place\n\nWhat a seat stands on -> what its eye is in: seat-ticks, matches, how far at most the eye went through the solid's underside (below nought: under it, within the near plane), and the first time (ADR 0054).\n"
+            "## The eye in her solids (soft), by place\n\nWhat a seat stands on -> what its eye is in: seat-ticks, matches, how far at most the eye went through the solid's underside (below nought: under it, within the near plane), and the first time (ADR 0054). The eye is as high as the view may put it, ducked under what is low over it (ADR 0079).\n"
         );
         for ((ship, place), (ticks, matches, deepest, first)) in &eyes {
             let _ = writeln!(

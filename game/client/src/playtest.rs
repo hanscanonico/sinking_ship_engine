@@ -910,11 +910,14 @@ fn state_line(game: &Shown, seconds: f64, note: &FrameNote) -> String {
         .iter()
         .filter(|s| s.body == PlayerBody::Swimming)
         .count();
+    // `eye`: how high over its feet the eye looked through may stand, and wants to (ADR 0079).
     let _ = write!(
         line,
-        ",\"seats\":{},\"out\":{out},\"swimming\":{swimming},\"eyes\":{}",
+        ",\"seats\":{},\"out\":{out},\"swimming\":{swimming},\"eyes\":{},\"eye\":[{:.2},{:.2}]",
         game.now.seats.len(),
-        game.now.eyes
+        game.now.eyes,
+        game.now.eye_room,
+        game.now.eye_wanted
     );
     if let Some(hud) = game.now.hud.as_deref() {
         let _ = write!(

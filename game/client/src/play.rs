@@ -96,9 +96,10 @@ impl Play {
             .map_or_else(applied::Look::default, |f| applied::Look::of(f.settings()))
     }
 
-    /// The eye, behind the eyes of the seat looked through unless it flies free.
-    pub fn follow(&mut self) {
-        if let Some(camera) = self.view.follow() {
+    /// The eye, behind the eyes of the seat looked through unless it flies free, `dt` seconds
+    /// after the last frame.
+    pub fn follow(&mut self, dt: f64) {
+        if let Some(camera) = self.view.follow(dt) {
             self.camera = camera;
         }
     }
@@ -633,7 +634,7 @@ impl Game for Play {
         self.steer(ctx, input, dt, was_free, placed);
 
         let clock = std::time::Instant::now();
-        self.follow();
+        self.follow(dt);
         self.kick(dt as f32);
         if self.view.game.is_none() {
             // No match shown: the menu's camera drifting about the ship it offers.

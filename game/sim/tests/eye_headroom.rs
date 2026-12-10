@@ -1,12 +1,13 @@
-//! The eye's headroom wherever a seat stands upright on every ship's stairs and decks (ADR 0054).
-//! A ratchet: offending places are listed in `eye_headroom_known.txt`, which may only shrink; a
-//! failure writes the list as it is now to `target/eye_headroom_found.txt`.
+//! The eye clear of her solids wherever a seat stands or crawls on every ship's stairs and
+//! decks, ducked as the view ducks it (ADR 0054, 0079). A ratchet: `eye_headroom_known.txt`
+//! may only shrink; a failure writes the list as it is now to `target/eye_headroom_found.txt`.
 
 use crate::common;
 
 use common::deck;
 use sim::eye_clearance::{
-    footprint, solids, EyeRoom, Overhead, Solid, EYE_HEIGHT, NEEDED, STAIR_DEPTH,
+    footprint, settled, solids, EyeRoom, Solid, CRAWL_EYE, DUCK_CLEAR, DUCK_FULL, DUCK_REACH,
+    EYE_HEIGHT, NEAR, NEEDED, STAIR_DEPTH, STOOP,
 };
 use sim::ship_blocker::BlockerShape;
 use sim::ship_ramp::RampAxis;
@@ -25,7 +26,7 @@ const INSET: f64 = 0.01;
 /// How far apart a deck is sampled under what is over it.
 const DECK_STEP: f64 = 0.1;
 
-/// A place where the eye has too little room: its worst point.
+/// A place where the eye is in her solids even ducked: its worst point.
 #[derive(Clone, Debug)]
 struct Offender {
     headroom: f64,
@@ -159,13 +160,19 @@ fn distance_to(layout: &ShipLayout, solid: Solid, x: f64, z: f64) -> f64 {
     (dx * dx + dz * dz).sqrt()
 }
 
-/// Whether a body stands upright with its feet at a point: the sim leaves it room over them to
-/// stand (not crawl), and nothing that holds it back — a deck's edge, a stair or a blocker
-/// higher there than it steps onto and lower than its head — stands within its radius.
-fn a_body_stands(room: &EyeRoom, surfaces: &Surfaces, rules: &BrawlRules, feet: Vec3) -> bool {
-    if rules.headroom(surfaces, feet) < rules.body_height {
+/// Whether a body is on its feet at a point, upright or crawling: the sim leaves it room over
+/// them, and nothing that holds it back — a deck's edge, a stair or a blocker higher there than
+/// it steps onto and lower than its head — stands within its radius.
+fn a_body_is(room: &EyeRoom, surfaces: &Surfaces, rules: &BrawlRules, feet: Vec3) -> bool {
+    let headroom = rules.headroom(surfaces, feet);
+    if headroom < rules.crawl_height {
         return false;
     }
+    let tall = if headroom < rules.body_height {
+        rules.crawl_height
+    } else {
+        rules.body_height
+    };
     let layout = room.layout();
     for &solid in room.near(feet.x, feet.z) {
         if distance_to(layout, solid, feet.x, feet.z) >= rules.body_radius {
@@ -173,15 +180,16 @@ fn a_body_stands(room: &EyeRoom, surfaces: &Surfaces, rules: &BrawlRules, feet: 
         }
         let (_, sim_under, _) = reaches(layout, solid);
         let top = top_at(layout, solid, feet.x, feet.z);
-        if top > feet.y + rules.step_height && sim_under < feet.y + rules.body_height {
+        if top > feet.y + rules.step_height && sim_under < feet.y + tall {
             return false;
         }
     }
     true
 }
 
-/// Where a body standing upright at a point has too little room for its eye: how much and under
-/// what. `None` where the eye is clear or no body stands there.
+/// Where a body on its feet at a point has its eye in her solids, as high as the view may put
+/// it (`EyeRoom::eye_height`): the room under what clips it, and what that is. `None` where
+/// the eye is clear or no body is.
 fn eye_short(
     room: &EyeRoom,
     surfaces: &Surfaces,
@@ -189,23 +197,19 @@ fn eye_short(
     feet: Vec3,
 ) -> Option<(f64, String)> {
     let layout = room.layout();
-    let mut short: Option<(f64, String)> = None;
-    if let Some(Overhead { solid, headroom }) = room.headroom(feet, rules.step_height) {
-        if headroom < NEEDED {
-            short = Some((headroom, solid.name(layout)));
-        }
-    }
-    let eye = Vec3::new(feet.x, feet.y + EYE_HEIGHT, feet.z);
-    if let Some(clip) = room.clipped(eye) {
-        let headroom = EYE_HEIGHT - clip.over_underside;
-        if short.as_ref().is_none_or(|(h, _)| headroom < *h) {
-            short = Some((
-                headroom,
-                format!("{} (beside the eye)", clip.solid.name(layout)),
-            ));
-        }
-    }
-    short.filter(|_| a_body_stands(room, surfaces, rules, feet))
+    let height = room.eye_height(feet, rules.step_height);
+    let eye = Vec3::new(feet.x, feet.y + height, feet.z);
+    let clip = room.clipped(eye)?;
+    let how = if height < EYE_HEIGHT {
+        format!("the eye ducked to {height:.2}")
+    } else {
+        "beside the eye".to_owned()
+    };
+    let short = (
+        height - clip.over_underside,
+        format!("{} ({how})", clip.solid.name(layout)),
+    );
+    a_body_is(room, surfaces, rules, feet).then_some(short)
 }
 
 fn scan_decks(ship: &str, room: &EyeRoom, rules: &BrawlRules, found: &mut Found) {
@@ -219,14 +223,16 @@ fn scan_decks(ship: &str, room: &EyeRoom, rules: &BrawlRules, found: &mut Found)
             }
             let (drawn_low, sim_under, _) = reaches(layout, solid);
             let gap = drawn_low - deck.height;
-            // Over it, nearer than the eye needs, and with room for a body by the sim's rules.
-            if sim_under - deck.height < rules.body_height
-                || gap >= NEEDED
+            // Over it, nearer than the eye stands under, and with room for a body to stand or
+            // crawl by the sim's rules.
+            if sim_under - deck.height < rules.crawl_height
+                || gap >= NEEDED + DUCK_CLEAR
                 || gap <= rules.step_height && !matches!(solid, Solid::Ramp(_))
             {
                 continue;
             }
-            let over = footprint(layout, solid);
+            // As far round it as an eye ducks for it.
+            let over = footprint(layout, solid).grow(DUCK_REACH);
             if !over.intersects(deck.area, false) {
                 continue;
             }
@@ -275,9 +281,9 @@ fn scan() -> Found {
 /// The list as the scan finds it, in the known list's own words.
 fn listed(found: &Found) -> String {
     let mut text = String::from(
-        "# Places where the eye has too little headroom (tests/eye_headroom.rs, ADR 0054):\n\
-         # ship, place, worst headroom in metres (needed: eye height + near plane), and a note.\n\
-         # Only ever shrinks: fix the data, then take the line out.\n",
+        "# Places where the eye is in her solids even ducked (tests/eye_headroom.rs, ADR 0054, 0079):\n\
+         # ship, place, the least room over the feet under what clips it, in metres, and a note.\n\
+         # Only ever shrinks: fix the data or the view, then take the line out.\n",
     );
     for ((ship, place), o) in found {
         let _ = writeln!(
@@ -320,7 +326,7 @@ fn the_eye_has_its_headroom_everywhere_but_where_listed() {
     let mut wrong = Vec::new();
     for ((ship, place), o) in &found {
         let say = format!(
-            "{ship} {place}: the eye has {:.3} m under {} at {} (it needs {NEEDED:.2})",
+            "{ship} {place}: the eye has {:.3} m under {} at {}",
             o.headroom, o.over, o.at
         );
         match known.get(&(ship.clone(), place.clone())) {
@@ -350,11 +356,56 @@ fn the_eye_has_its_headroom_everywhere_but_where_listed() {
     }
 }
 
-/// The owner's replay went through the steamer's cabin floor on this stair: the list holds it.
+/// The owner's replay went through the steamer's cabin floor on this stair (ADR 0054): standing
+/// upright the eye is in the floor's slab, ducked it is under it.
 #[test]
-fn the_steamer_cabin_stair_is_known() {
-    let found = scan();
-    let o = &found[&("steamer".to_owned(), "ramp 20".to_owned())];
-    assert!(o.headroom < NEEDED, "{o:?}");
-    assert!(o.over.starts_with("platform 46"), "{o:?}");
+fn on_the_steamer_cabin_stair_the_eye_ducks_under_the_cabin_floor() {
+    let rules = deck::rules();
+    let room = EyeRoom::new(Arc::new(deck::layout("steamer")));
+    let ramp = &room.layout().ramps[20];
+    let (x, z) = (-5.10, -1.88);
+    let feet = Vec3::new(x, ramp.height_at(x, z), z);
+    let upright = room
+        .clipped(Vec3::new(x, feet.y + EYE_HEIGHT, z))
+        .expect("upright, in the cabin floor");
+    assert_eq!(upright.solid, Solid::Platform(46));
+    let height = room.eye_height(feet, rules.step_height);
+    assert!(height < EYE_HEIGHT && height > EYE_HEIGHT - 0.2, "{height}");
+    assert!(room.clipped(Vec3::new(x, feet.y + height, z)).is_none());
+}
+
+/// In the steamer's double bottom, where the sim makes a body crawl under the stokehold's
+/// floor, the eye follows it down: under the floor as it may stand, and a crawler's.
+#[test]
+fn in_the_steamer_double_bottom_the_eye_follows_the_crawler_down() {
+    let rules = deck::rules();
+    let room = EyeRoom::new(Arc::new(deck::layout("steamer")));
+    let surfaces = deck::surfaces(room.layout());
+    let feet = Vec3::new(1.37, -5.31, -2.63);
+    assert_eq!(rules.height_at(&surfaces, feet), rules.crawl_height);
+    assert!(a_body_is(&room, &surfaces, &rules, feet));
+    let may = room.eye_height(feet, rules.step_height);
+    assert!((CRAWL_EYE..0.7).contains(&may), "{may}");
+    for height in [may, settled(may, true)] {
+        let eye = Vec3::new(feet.x, feet.y + height, feet.z);
+        assert!(room.clipped(eye).is_none(), "{height}");
+    }
+    assert_eq!(settled(may, true), CRAWL_EYE);
+}
+
+/// What the duck's distances take of her rules and her ships: a body a solid holds back
+/// stands farther from it than an eye ducks for it, a standing body's eye never ducks under
+/// `STOOP`, and the lowest space a body crawls into leaves a crawler's eye clear.
+#[test]
+fn the_ducks_distances_fit_her_rules() {
+    let rules = deck::rules();
+    assert!(DUCK_REACH < rules.body_radius);
+    let walk = rules.walk_speed * sim::ticks::Ticks::SECONDS_PER_TICK;
+    assert!(DUCK_FULL >= NEAR + walk, "{walk}");
+    for ship in ships() {
+        let thick = deck::layout(&ship).deck_thickness;
+        let under = SimMath::max(thick, STAIR_DEPTH) + NEAR + DUCK_CLEAR;
+        assert!(STOOP <= rules.body_height - under, "{ship}");
+        assert!(CRAWL_EYE <= rules.crawl_height - thick - NEAR, "{ship}");
+    }
 }

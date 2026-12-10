@@ -55,6 +55,8 @@ fn seen(schedule: &SinkSchedule, tick: i32) -> Seen {
         end_tick: schedule.end_tick(),
         eyes: -1,
         eye_hold: 1.0,
+        eye_room: crate::view::EYE_HEIGHT,
+        eye_wanted: crate::view::EYE_HEIGHT,
         events: Arc::from([]),
     }
 }
@@ -381,7 +383,15 @@ fn a_bot_match_shows_her_sinking() {
     while !game.runner.is_over() && game.runner.tick() < hit + 10 * Ticks::RATE {
         game.step();
         let (then, now) = (&game.then, &game.now);
-        let camera = crate::view::eye(then, now, 0, now.seats[0].facing, 0.0, 1.0);
+        let camera = crate::view::eye(
+            then,
+            now,
+            0,
+            now.seats[0].facing,
+            0.0,
+            crate::view::EYE_HEIGHT,
+            1.0,
+        );
         let eye = Eye {
             at: camera.position,
             looking: camera.forward(),
