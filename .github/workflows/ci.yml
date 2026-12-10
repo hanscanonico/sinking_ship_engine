@@ -59,9 +59,17 @@ jobs:
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.
       - run: cargo run --profile ci -p bots --example soak -- --quick
 
+  # Four seeds side by side: four of Miri's thread schedules instead of one, and the longest
+  # test (rapid_fork_join_does_not_lose_wakeups, ~10 min alone) a quarter of its rounds in each.
   miri:
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        seed: [0, 1, 2, 3]
     runs-on: ubuntu-latest
+    env:
+      MIRIFLAGS: -Zmiri-seed=${{ matrix.seed }}
     steps:
       - uses: actions/checkout@v4
       - run: rustup toolchain install nightly --profile minimal --component miri,rust-src

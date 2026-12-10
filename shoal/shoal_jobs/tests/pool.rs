@@ -356,9 +356,11 @@ fn many_external_threads_share_one_pool() {
 fn rapid_fork_join_does_not_lose_wakeups() {
     // Many tiny scopes, some separated by pauses long enough for workers to
     // park, to shake out lost-wakeup races between parking and pushing.
+    // Under Miri a quarter of the rounds: CI runs it under four seeds side by side (ci.yml).
+    const ROUNDS: usize = if cfg!(miri) { 750 } else { 3000 };
     let pool = JobPool::new(8);
     let count = AtomicUsize::new(0);
-    for round in 0..3000 {
+    for round in 0..ROUNDS {
         pool.scope(|s| {
             for _ in 0..7 {
                 s.spawn(|_| {
@@ -370,7 +372,7 @@ fn rapid_fork_join_does_not_lose_wakeups() {
             thread::sleep(Duration::from_millis(2));
         }
     }
-    assert_eq!(count.into_inner(), 3000 * 7);
+    assert_eq!(count.into_inner(), ROUNDS * 7);
 }
 
 #[test]
