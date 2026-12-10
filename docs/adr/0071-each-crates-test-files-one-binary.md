@@ -31,9 +31,13 @@ time, so most of a binary's short tests left 3 of the 4 cores idle.
    runs what `--test whole_matches` did. ADR 0059's rewrite of the bots' goldens is now
    `REWRITE_OURS=1 cargo test --release -p sim --test all -- whole_matches:: walk_graph_golden:: bot_floor_way_golden::`.
 
-The other crates keep their test files apart (`shell` 7, `shoal_asset` 6, `bots` 5, fewer
-elsewhere): too few to be worth it, and some need a process of their own (`shoal_audio`'s
-`no_alloc` sets the global allocator).
+The other crates keep their test files apart (`shell` 7, `shoal_asset` 6, fewer elsewhere):
+too few to be worth it, and some need a process of their own (`shoal_audio`'s `no_alloc` sets
+the global allocator).
+
+Later the same day, `bots` too (`tests/all.rs`): its four files hold seven tests, three of them
+15 to 26 s alone on CI's Windows runner. One after another they left three of its four cores
+idle; side by side they take about as long as the longest.
 
 ## Consequences
 
