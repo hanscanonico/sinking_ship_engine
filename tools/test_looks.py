@@ -1,0 +1,205 @@
+#!/usr/bin/env python3
+"""The looks tool's comparison, on made-up shots (no game, no GPU): `python tools/test_looks.py`."""
+
+import contextlib
+import io
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+from unittest import mock
+
+from PIL import Image, ImageDraw
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import looks  # noqa: E402
+
+W, H = 1600, 900
+
+
+def scene():
+    """A shot-sized picture with something in it: bands of colour and a few shapes."""
+    im = Image.new("RGB", (W, H), (40, 60, 90))
+    draw = ImageDraw.Draw(im)
+    for i in range(0, W, 100):
+        draw.rectangle([i, 600, i + 60, H], fill=(30 + i % 200, 80, 120))
+    draw.ellipse([300, 100, 700, 400], fill=(200, 180, 90))
+    return im
+
+
+def changed(im, box, colour=(250, 20, 20)):
+    out = im.copy()
+    ImageDraw.Draw(out).rectangle([box[0], box[1], box[2] - 1, box[3] - 1], fill=colour)
+    return out
+
+
+class Diff(unittest.TestCase):
+    def test_identical_is_no_change(self):
+        a = scene()
+        d = looks.diff_images(a, a.copy(), 24)
+        self.assertEqual((d.off, d.box, d.regions, d.max_delta), (0, None, 0, 0))
+        self.assertFalse(d.scattered)
+
+    def test_one_rectangle(self):
+        a = scene()
+        d = looks.diff_images(changed(a, (812, 402, 830, 413)), a, 24)
+        self.assertEqual(d.box, (812, 402, 830, 413))
+        self.assertEqual(d.off, 18 * 11)
+        self.assertEqual(d.regions, 1)
+        self.assertFalse(d.scattered)
+        self.assertEqual(d.focus, d.box)
+        self.assertEqual(d.max_delta, 250 - 40)
+        self.assertEqual(looks.shown_box(d.box), "812,402-829,412 (18x11)")
+
+    def test_under_tolerance_is_no_change(self):
+        a = scene()
+        d = looks.diff_images(changed(a, (10, 10, 50, 50), (60, 60, 90)), a, 24)
+        self.assertEqual((d.off, d.box), (0, None))
+        self.assertEqual(d.max_delta, 20)
+
+    def test_two_rectangles_two_regions(self):
+        a = scene()
+        b = changed(changed(a, (100, 100, 110, 110)), (300, 120, 305, 125))
+        d = looks.diff_images(b, a, 24)
+        self.assertEqual(d.regions, 2)
+        self.assertEqual(d.box, (100, 100, 305, 125))
+        self.assertFalse(d.scattered)
+
+    def test_scattered_crops_the_densest_part(self):
+        a = scene()
+        b = a.copy()
+        for x, y in [(20, 20), (1500, 40), (60, 820), (1540, 860), (800, 450)]:
+            b = changed(b, (x, y, x + 2, y + 2))
+        b = changed(b, (1200, 500, 1240, 530))  # the densest part
+        d = looks.diff_images(b, a, 24)
+        self.assertTrue(d.scattered)
+        self.assertEqual(d.regions, 6)
+        self.assertEqual(d.box, (20, 20, 1542, 862))
+        self.assertEqual(d.focus, (1200, 500, 1240, 530))
+
+    def test_other_size_is_none(self):
+        self.assertIsNone(looks.diff_images(scene(), scene().resize((800, 450)), 24))
+
+
+class CloseUp(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+
+    def write(self, now, before):
+        d = looks.diff_images(now, before, 24)
+        path = os.path.join(self.dir.name, "close.png")
+        size = looks.close_up(now, before, d, path, 24)
+        self.assertTrue(os.path.exists(path))
+        with Image.open(path) as im:
+            self.assertEqual(im.size, size)
+        return size
+
+    def test_tiny_change_is_scaled_up(self):
+        a = scene()
+        w, h = self.write(changed(a, (812, 402, 815, 405)), a)
+        # 3 px padded by 12 on each side is 27 px; scaled up whole times, at most 8.
+        self.assertEqual((w, h), (3 * 27 * 8 + 2 * looks.GAP, looks.LABEL + 27 * 8))
+
+    def test_whole_frame_change_is_capped(self):
+        a = scene()
+        w, h = self.write(changed(a, (0, 0, W, H)), a)
+        self.assertLessEqual(w, looks.CLOSE_WIDTH)
+        self.assertLessEqual(h, looks.CLOSE_HEIGHT)
+        self.assertGreater(w, looks.CLOSE_WIDTH - 10)
+
+    def test_tall_change_is_capped_by_height(self):
+        a = scene()
+        w, h = self.write(changed(a, (700, 0, 720, H)), a)
+        self.assertLessEqual(w, looks.CLOSE_WIDTH)
+        self.assertLessEqual(h, looks.CLOSE_HEIGHT)
+
+
+class CheckShot(unittest.TestCase):
+    """A shot and its baseline on disk, as looks-out/now and looks/baseline hold them."""
+
+    def setUp(self):
+        self.dir = tempfile.TemporaryDirectory()
+        self.addCleanup(self.dir.cleanup)
+        self.out = os.path.join(self.dir.name, "looks-out")
+        self.before = os.path.join(self.dir.name, "before.png")
+        self.now = os.path.join(self.dir.name, "now.png")
+        scene().save(self.before)
+
+    def check(self, now):
+        now.save(self.now)
+        return looks.check_shot("deck", self.now, self.before, self.out, 24, 0.0, "kept")
+
+    def test_same(self):
+        c = self.check(scene())
+        self.assertFalse(c.changed)
+        self.assertIsNone(c.detail)
+        self.assertEqual(c.say, "deck: kept, 0.00% changed (0 px), mean 0.00 ")
+        self.assertTrue(os.path.exists(os.path.join(self.out, "diff", "deck.png")))
+        self.assertFalse(os.path.exists(os.path.join(self.out, "close", "deck.png")))
+
+    def test_changed(self):
+        c = self.check(changed(scene(), (812, 402, 830, 413)))
+        self.assertTrue(c.changed)
+        self.assertEqual(c.say, "deck: kept, 0.01% changed (198 px), mean 0.01 CHANGED")
+        close = os.path.join(self.out, "close", "deck.png")
+        self.assertTrue(os.path.exists(close))
+        with Image.open(close) as im:
+            self.assertLessEqual(im.size[0], looks.CLOSE_WIDTH)
+        self.assertEqual(c.detail, "  deck: 198 px over 24 in 1 region, box 812,402-829,412 (18x11), "
+                                   f"max delta 210 -> {looks.where(close)}")
+
+    def test_changed_then_same_drops_the_close_up(self):
+        self.check(changed(scene(), (10, 10, 20, 20)))
+        close = os.path.join(self.out, "close", "deck.png")
+        self.assertTrue(os.path.exists(close))
+        self.check(scene())
+        self.assertFalse(os.path.exists(close))
+
+    def test_where(self):
+        self.assertEqual(looks.where(os.path.join(looks.ROOT, "looks-out", "close", "a.png")),
+                         "looks-out/close/a.png")
+        self.assertNotIn("\\", looks.where(self.now))
+
+    def test_other_size(self):
+        c = self.check(scene().resize((800, 450)))
+        self.assertTrue(c.changed)
+        self.assertIsNone(c.say)
+        self.assertEqual(c.detail, "  deck: another size, 800x450 against the baseline's 1600x900")
+
+
+class CompareOnly(unittest.TestCase):
+    """`--compare-only`: the shots kept in OUT/now against the baseline, no game started."""
+
+    def test_report_redone_from_kept_shots(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        out, base = os.path.join(tmp.name, "looks-out"), os.path.join(tmp.name, "baseline")
+        os.makedirs(os.path.join(out, "now"))
+        os.makedirs(base)
+        for name in ("one", "two"):
+            scene().save(os.path.join(base, name + ".png"))
+        scene().save(os.path.join(out, "now", "one.png"))
+        changed(scene(), (100, 100, 140, 120)).save(os.path.join(out, "now", "two.png"))
+        said = io.StringIO()
+        with mock.patch.object(looks, "BASELINE", base), \
+                mock.patch.object(looks, "EXE", os.path.join(tmp.name, "no-game")), \
+                mock.patch.object(looks, "SHOTS", [("one", [], ""), ("two", [], "")]), \
+                mock.patch.object(sys, "argv", ["looks.py", "--compare-only", "--out", out]), \
+                contextlib.redirect_stdout(said):
+            code = looks.main()
+        said = said.getvalue().splitlines()
+        self.assertEqual(code, 1)
+        self.assertEqual(said[-1], "looks: CHANGED 1 of 2")
+        self.assertIn("  two: 800 px over 24 in 1 region, box 100,100-139,119 (40x20), max delta 210 -> "
+                      + looks.where(os.path.join(out, "close", "two.png")), said)
+        for f in ("sheet.png", "report.md", "diff/one.png", "diff/two.png", "close/two.png"):
+            self.assertTrue(os.path.exists(os.path.join(out, f)), f)
+        self.assertFalse(os.path.exists(os.path.join(out, "close", "one.png")))
+        with open(os.path.join(out, "report.md"), encoding="utf-8") as f:
+            self.assertIn("## Changed", f.read())
+
+
+if __name__ == "__main__":
+    unittest.main()

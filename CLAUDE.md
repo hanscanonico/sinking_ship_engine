@@ -33,12 +33,12 @@ CI (`.github/workflows/ci.yml`, Windows and Linux) runs `cargo fmt --all --check
 above, `cargo test --workspace --profile ci` (optimised, debug assertions and overflow checks
 on; in two jobs per system side by side, the game's crates and the rest), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
-`python tools/check_gltf.py` and `python tools/comment_blocks.py` (no comment block over 3
-lines; tables, fences and `SAFETY` exempt); beside it, Miri on `shoal_jobs`'s unit and pool
-tests (four seeds side by side) and `cargo deny check` (licences, advisories: `deny.toml`).
-Rust is pinned in
-`rust-toolchain.toml` (CI takes it from there): a newer one goes in there and in Cargo.toml's
-`rust-version` together, in a change of its own that CI has passed.
+`python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment block over 3
+lines; tables, fences and `SAFETY` exempt) and `python tools/test_looks.py` (Pillow); beside
+it, Miri on `shoal_jobs`'s unit and pool tests (four seeds side by side) and `cargo deny
+check` (licences, advisories: `deny.toml`). Rust is pinned in `rust-toolchain.toml` (CI
+takes it from there): a newer one goes in there and in Cargo.toml's `rust-version` together,
+in a change of its own that CI has passed.
 
 Playtesting (GPU, one at a time): the game played by a script or by a bot in your seat, with
 screenshots and a JSON-lines log of state and events (body changes, feed, banners, slow
@@ -68,10 +68,13 @@ The look held to a baseline (GPU): 17 fixed shots across the fleet (`--list`) co
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
 so a single pixel off by more than the tolerance marks a shot. Run it before and after any
 change to what is drawn; look at `looks-out/sheet.png` and `looks-out/diff/`, and commit the
-accepted shots with the change they show.
+accepted shots with the change they show. A changed shot gets a line (pixels off, their box,
+max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new | diff, at most
+1200 px wide; look at that first, not the full frames.
 
 ```sh
 python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
+python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
 python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
 ```
 

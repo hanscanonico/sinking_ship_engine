@@ -131,7 +131,8 @@ switch ($What) {
         exit $code
     }
     "looks" {
-        Build-Game
+        # --compare-only redoes the report from the shots kept: no game, no build.
+        if ($Rest -notcontains "--compare-only") { Build-Game }
         python tools/looks.py @Rest
         exit $LASTEXITCODE
     }
@@ -146,6 +147,7 @@ switch ($What) {
             "gltf"          = { python tools/check_gltf.py }
             "comment-tests" = { python tools/test_comment_blocks.py }
             "comments"      = { python tools/comment_blocks.py }
+            "looks-tests"   = { python tools/test_looks.py }
         }
         Invoke-Check $steps ($Rest -contains "--all")
     }
