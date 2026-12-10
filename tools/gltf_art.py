@@ -6,6 +6,8 @@
   `FigureAuthoring.cs` figure materials), over the texture sets `tools/convert_textures.py`
   writes to `assets/textures/SET/`. The `.blend` files' own materials are stand-ins "to judge
   form by" (`tools/models/kit.py` in the Unity repo); the game's look was these.
+- The fittings' baked wear (ADR 0068): where each model's cell lies in the one atlas its second
+  UV set addresses (`WEAR_CELLS`, `wear_cell`).
 - `stats`: node names, triangles, bounding boxes, materials and texture sets of a GLB, for
   `assets/manifest.json` and `tools/check_gltf.py`.
 
@@ -27,6 +29,42 @@ BASE = "base_color"
 NORMAL = "normal"
 ORM = "orm"
 EMISSIVE = "emissive"
+
+# ---------------------------------------------------------------------------- baked wear
+# The fittings' baked wear (ADR 0068): one picture for every model, assets/textures/WEAR_SET/
+# WEAR_MAP.png, WEAR_SIZE pixels square, linear: R occlusion (1 open), G edge wear (1 a sharp
+# convex edge), B grime (1 the bottom of a hollow). Each model bakes its own square cell
+# (tools/export_gltf.py) and its meshes' second UV set (TEXCOORD_1) addresses the atlas whole.
+WEAR_SET = "fittings_wear"
+WEAR_MAP = "wear"
+WEAR_SIZE = 4096
+# What a texel reads where nothing is baked: open, unworn, clean. The cell at the top left is
+# kept so, since a vertex with no second UV reads (0, 0).
+WEAR_NEUTRAL = (255, 0, 0)
+# model: (left, top, edge) of its cell in pixels from the atlas's top left. A cell is sized to
+# the model's area and how near it is seen; the icebergs have none (ice is lit its own way).
+WEAR_CELLS = {
+    "cabins": (512, 0, 512), "props": (1024, 0, 512), "sails": (1536, 0, 512),
+    "vents": (0, 512, 512), "masts": (512, 512, 512), "stairs": (1024, 512, 512), "mooring": (1536, 512, 512),
+    "ports": (0, 1024, 512), "propeller": (512, 1024, 512), "anchors": (1024, 1024, 512), "corridors": (1536, 1024, 512),
+    "rigging": (0, 1536, 512), "lamps": (512, 1536, 512),
+    "machinery": (2048, 0, 2048),
+    "gear": (0, 2048, 1024), "furniture": (1024, 2048, 1024), "holds": (0, 3072, 1024), "public": (1024, 3072, 1024),
+    "boats": (2048, 2048, 1024), "deck": (3072, 2048, 1024), "service": (2048, 3072, 1024), "doors": (3072, 3072, 1024),
+}
+WEAR_NEUTRAL_CELL = (0, 0, 512)
+
+
+def wear_cell(model):
+    """A model's cell in the wear atlas, (left, top, edge) in pixels, or None where it has none."""
+    return WEAR_CELLS.get(model)
+
+
+def wear_uv(cell, u, v):
+    """A point of a cell's own unit square (v up, as Blender lays it) as the atlas's glTF UV (v down)."""
+    left, top, edge = cell
+    return (left + u * edge) / WEAR_SIZE, (top + (1.0 - v) * edge) / WEAR_SIZE
+
 
 # ---------------------------------------------------------------------------- GLB I/O
 

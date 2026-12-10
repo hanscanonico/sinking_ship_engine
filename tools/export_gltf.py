@@ -13,7 +13,8 @@ What it writes (glTF 2.0, +Y up, metres, right-handed; Blender's point (x, y, z)
 A model (a file of parts, the Unity repo's tools/models/kit.py) - every mesh under a part's
 Empty, as the Unity repo's tools/export_model.py writes its FBX: in its part's space (the Empty
 is the pivot, wherever it stands in the file), its modifiers applied, with normals, tangents and
-UVs (metres: a model's UVs are laid a metre to a unit). The scene holds a node PART per part, at
+UVs (metres: a model's UVs are laid a metre to a unit), and a second UV set laid over the whole
+model once, into which its wear is baked (--wear, below). The scene holds a node PART per part, at
 the origin with no turn or scale, and under it a node PART.FINISH holding the mesh PART.FINISH:
 the names the Unity side placed models by (ModelKit, Fittings). A part shown again in an
 assembly (an Empty named "preview …") is left out, as Unity's export left it.
@@ -25,6 +26,15 @@ T-pose, looking along glTF's +Z; and the 14 moves the game plays (FigureMove,
 FigureAuthoring.Clips), each an animation named for its move: the person's own keyed takes, and
 for the rest the Quaternius Universal Animation Library's, retargeted onto this figure's rig
 here (Unity did it at run time through its humanoid rig).
+
+Baked wear (ADR 0068, a model given --wear TILE.png and a cell in gltf_art.WEAR_CELLS): every
+mesh is unwrapped a second time (Smart UV Project, a part's share of the cell falling off with
+its area so a lamp is not starved by a turbine), and Cycles bakes into the cell's tile what the
+part's own shape does to it: R how open each point is to the sky about it (ambient occlusion,
+WEAR_REACH metres), G how near a sharp convex edge it is (the Bevel node's turn of the normal,
+where no hollow is), B how deep in a hollow (occlusion a few centimetres out). Each part is baked
+alone, as it is drawn alone. The second UVs are then written as the whole atlas's
+(tools/export_assets.py puts the tiles together), TEXCOORD_1 in the GLB.
 
 Materials: every material is replaced by the game's (tools/gltf_art.py: the Unity materials of
 each finish or figure slot), metallic-roughness over the converted sets, referenced as files
@@ -63,6 +73,8 @@ def arguments():
     parser.add_argument("--textures", default=os.path.join(os.path.dirname(HERE), "assets", "textures"))
     parser.add_argument("--person", help="the person's .blend, whose own takes every figure plays")
     parser.add_argument("--library", help="the animation library's FBX (UAL1_Standard.fbx)")
+    parser.add_argument("--wear", help="a model's tile of the wear atlas, written as a PNG; none, no second UVs")
+    parser.add_argument("--wear-samples", type=int, default=WEAR_SAMPLES, help="Cycles samples a texel of the bake")
     return parser.parse_args(argv)
 
 
@@ -140,6 +152,250 @@ def prepare_model():
         if copy.name != name or data.name != name or parts[part].name != part:
             raise RuntimeError("a name was taken: %s / %s" % (copy.name, data.name))
     return made
+
+
+# ---------------------------------------------------------------------------- baked wear
+
+WEAR_UV = "wear"
+# Faces turned from each other by more than this are unwrapped apart.
+WEAR_SPLIT = math.radians(66.0)
+# A part's texels go as its area to this power less than one: a part a hundred times the area
+# of another gets a quarter of its texels a square metre.
+WEAR_SHARE = -0.3
+# Texels between islands, and what the bake spreads an island's edge by (fewer, so no island
+# is written over by its neighbour's spread). A model is some thousand islands: a wider gap
+# takes most of its cell (at 8 texels the cabins filled a hundredth of theirs).
+WEAR_GAP = 3
+WEAR_SPREAD = 1
+# How far occlusion looks, metres; how wide an edge's wear and how far a hollow's grime reach, in
+# texels of the part and held between these metres.
+WEAR_REACH = 1.0
+WEAR_EDGE_TEXELS = 1.8
+WEAR_EDGE_METRES = (0.006, 0.05)
+WEAR_HOLLOW = 2.5
+# The turn of the normal at the very edge of a right angle is 1 - cos 45: scaled to 1 there.
+WEAR_EDGE_GAIN = 3.4
+WEAR_SAMPLES = 64
+
+
+def wear_edit(meshes, operate):
+    """Run an operator on every face of the meshes' wear UVs, in edit mode."""
+    select_only(meshes, meshes[0])
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.select_all(action="SELECT")
+    operate()
+    bpy.ops.object.mode_set(mode="OBJECT")
+
+
+def wear_uvs(mesh):
+    layer = mesh.uv_layers[WEAR_UV]
+    flat = [0.0] * (2 * len(layer.data))
+    layer.data.foreach_get("uv", flat)
+    return flat
+
+
+def wear_area(mesh):
+    """A mesh's area on its wear UVs, in the unit square's units."""
+    flat = wear_uvs(mesh)
+    total = 0.0
+    for polygon in mesh.polygons:
+        loops = list(polygon.loop_indices)
+        ax, ay = flat[2 * loops[0]], flat[2 * loops[0] + 1]
+        for first, second in zip(loops[1:], loops[2:]):
+            total += abs((flat[2 * first] - ax) * (flat[2 * second + 1] - ay)
+                         - (flat[2 * second] - ax) * (flat[2 * first + 1] - ay)) * 0.5
+    return total
+
+
+def lay_wear(meshes, edge):
+    """A second UV set on every mesh: the model unwrapped once into the unit square, no face over
+    another, each part's share by its area (WEAR_SHARE). Gives {part: texels a metre}."""
+    parts = {}
+    for obj in meshes:
+        data = obj.data
+        if not data.uv_layers:
+            raise RuntimeError("%s has no UVs for its paint" % obj.name)
+        if WEAR_UV in data.uv_layers:
+            raise RuntimeError("%s has a UV set named %s already" % (obj.name, WEAR_UV))
+        data.uv_layers.new(name=WEAR_UV)
+        data.uv_layers[0].active_render = True
+        data.uv_layers.active = data.uv_layers[WEAR_UV]
+        parts.setdefault(obj.parent.name, []).append(obj)
+
+    def unwrap():
+        bpy.ops.uv.smart_project(angle_limit=WEAR_SPLIT, island_margin=0.0, area_weight=0.0,
+                                 correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.uv.average_islands_scale()
+
+    wear_edit(meshes, unwrap)
+    areas = {part: sum(polygon.area for obj in objs for polygon in obj.data.polygons) for part, objs in parts.items()}
+    for part, objs in parts.items():
+        share = max(areas[part], 1e-6) ** WEAR_SHARE
+        for obj in objs:
+            flat = [value * share for value in wear_uvs(obj.data)]
+            obj.data.uv_layers[WEAR_UV].data.foreach_set("uv", flat)
+
+    def pack():
+        bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=WEAR_GAP / edge)
+
+    wear_edit(meshes, pack)
+    # Held in from the cell's own edge, so no island touches the next model's cell.
+    inset = 2.0 / edge
+    density = {}
+    for part, objs in parts.items():
+        covered = 0.0
+        for obj in objs:
+            flat = [inset + value * (1.0 - 2.0 * inset) for value in wear_uvs(obj.data)]
+            if min(flat) < 0.0 or max(flat) > 1.0:
+                raise RuntimeError("%s was packed outside its cell" % obj.name)
+            obj.data.uv_layers[WEAR_UV].data.foreach_set("uv", flat)
+            covered += wear_area(obj.data)
+        density[part] = edge * math.sqrt(covered / max(areas[part], 1e-9))
+    return parts, density
+
+
+def wear_material(image):
+    """What the bake reads off each point: occlusion, edge and hollow as R, G and B of its glow."""
+    material = bpy.data.materials.new("wear bake")
+    material.use_nodes = True
+    tree = material.node_tree
+    tree.nodes.clear()
+    new, link = tree.nodes.new, tree.links.new
+
+    def attribute(name):
+        node = new("ShaderNodeAttribute")
+        node.attribute_type = "OBJECT"
+        node.attribute_name = name
+        return node.outputs["Fac"]
+
+    def occlusion(distance, samples):
+        node = new("ShaderNodeAmbientOcclusion")
+        node.samples = samples
+        node.inside = False
+        node.only_local = False
+        if isinstance(distance, float):
+            node.inputs["Distance"].default_value = distance
+        else:
+            link(distance, node.inputs["Distance"])
+        return node.outputs["AO"]
+
+    def maths(operation, first, second, clamp=False):
+        node = new("ShaderNodeMath")
+        node.operation = operation
+        node.use_clamp = clamp
+        for socket, value in zip(node.inputs, (first, second)):
+            if isinstance(value, float):
+                socket.default_value = value
+            else:
+                link(value, socket)
+        return node.outputs[0]
+
+    bevel = new("ShaderNodeBevel")
+    bevel.samples = 6
+    link(attribute("wear_edge"), bevel.inputs["Radius"])
+    geometry = new("ShaderNodeNewGeometry")
+    turn = new("ShaderNodeVectorMath")
+    turn.operation = "DOT_PRODUCT"
+    link(bevel.outputs["Normal"], turn.inputs[0])
+    link(geometry.outputs["True Normal"], turn.inputs[1])
+    hollow = maths("SUBTRACT", 1.0, occlusion(attribute("wear_hollow"), 4))
+    edge = maths("MULTIPLY", maths("SUBTRACT", 1.0, turn.outputs["Value"]), WEAR_EDGE_GAIN, clamp=True)
+    # An edge in a hollow is no worn edge: a concave corner turns the normal as a convex one does.
+    convex = maths("MULTIPLY", edge, maths("SUBTRACT", 1.0, maths("MULTIPLY", hollow, 4.0, clamp=True)))
+    # Nor one shut in, which nothing rubs: a face lying under another turns its normal all over.
+    open_to = occlusion(WEAR_REACH, 4)
+    convex = maths("MULTIPLY", convex, maths("MULTIPLY", open_to, 2.0, clamp=True))
+    colour = new("ShaderNodeCombineColor")
+    link(open_to, colour.inputs[0])
+    link(convex, colour.inputs[1])
+    link(hollow, colour.inputs[2])
+    glow = new("ShaderNodeEmission")
+    link(colour.outputs[0], glow.inputs["Color"])
+    out = new("ShaderNodeOutputMaterial")
+    link(glow.outputs[0], out.inputs["Surface"])
+    target = new("ShaderNodeTexImage")
+    target.image = image
+    tree.nodes.active = target
+    return material
+
+
+def bake_wear(made, cell, path, samples):
+    """Lay the model's second UVs, bake its wear into its cell's tile at PATH, and leave the
+    UVs as the whole atlas's."""
+    edge = cell[2]
+    meshes = [obj for obj in made if obj.type == "MESH"]
+    parts, density = lay_wear(meshes, edge)
+
+    scene = bpy.context.scene
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = samples
+    scene.cycles.use_denoising = False
+    scene.cycles.seed = 0
+    image = bpy.data.images.new("wear tile", edge, edge, alpha=False, is_data=True)
+    image.generated_color = tuple(value / 255.0 for value in gltf_art.WEAR_NEUTRAL) + (1.0,)
+    image.pixels.foreach_set([value / 255.0 for value in gltf_art.WEAR_NEUTRAL + (255,)] * (edge * edge))
+    material = wear_material(image)
+
+    # Each part stood well apart and flat-faced: baked alone, its edges where its faces meet.
+    seen = {obj for obj in bpy.data.objects if not obj.hide_render}
+    for obj in bpy.data.objects:
+        obj.hide_render = True
+    stand, copies = 0.0, []
+    for part in sorted(parts):
+        objs = parts[part]
+        reach = max(abs(value) for obj in objs for corner in obj.bound_box for value in corner) + 2.0 * WEAR_REACH
+        metres = min(max(WEAR_EDGE_TEXELS / density[part], WEAR_EDGE_METRES[0]), WEAR_EDGE_METRES[1])
+        for obj in objs:
+            data = obj.data.copy()
+            data.shade_flat()
+            if "custom_normal" in data.attributes:
+                data.attributes.remove(data.attributes["custom_normal"])
+            data.materials.clear()
+            data.materials.append(material)
+            data.uv_layers.active = data.uv_layers[WEAR_UV]
+            copy = bpy.data.objects.new("wear of " + obj.name, data)
+            bpy.context.scene.collection.objects.link(copy)
+            copy.location = (stand + reach, 0.0, 0.0)
+            copy["wear_edge"] = metres
+            copy["wear_hollow"] = metres * WEAR_HOLLOW
+            copies.append(copy)
+        stand += 2.0 * reach
+    bake = scene.render.bake
+    bake.use_clear = False
+    bake.margin = WEAR_SPREAD
+    bake.margin_type = "EXTEND"
+    bake.use_selected_to_active = False
+    bake.target = "IMAGE_TEXTURES"
+    select_only(copies, copies[0])
+    bpy.context.view_layer.update()
+    bpy.ops.object.bake(type="EMIT")
+
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    image.filepath_raw = path
+    image.file_format = "PNG"
+    image.save()
+    for copy in copies:
+        data = copy.data
+        bpy.data.objects.remove(copy)
+        bpy.data.meshes.remove(data)
+    bpy.data.materials.remove(material)
+    bpy.data.images.remove(image)
+    for obj in bpy.data.objects:
+        obj.hide_render = obj not in seen
+
+    # The exporter turns v over (glTF's runs down): written here so it comes out the atlas's.
+    for obj in meshes:
+        flat = wear_uvs(obj.data)
+        for index in range(0, len(flat), 2):
+            u, v = gltf_art.wear_uv(cell, flat[index], flat[index + 1])
+            flat[index], flat[index + 1] = u, 1.0 - v
+        obj.data.uv_layers[WEAR_UV].data.foreach_set("uv", flat)
+        obj.data.uv_layers.active = obj.data.uv_layers[0]
+    texels = sorted(density.values())
+    print("export: wear - %d parts in a %d px cell, %.0f to %.0f texels a metre, %d samples - %s" % (
+        len(parts), edge, texels[0], texels[-1], samples, path))
 
 
 # ---------------------------------------------------------------------------- figures
@@ -438,6 +694,9 @@ def main():
             return gltf_art.figure_recipe(material, skin_set)
     else:
         made = prepare_model()
+        cell = gltf_art.wear_cell(name)
+        if args.wear and cell:
+            bake_wear(made, cell, args.wear, args.wear_samples)
         export(args.out, made, made[0], False)
 
         def recipe_of(material):

@@ -1,15 +1,17 @@
 # Art sources
 
 Everything under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
-`Assets/Art`), re-exported for this engine (ADR 0001, decision 7) and nothing new: no texture,
-model or move was painted, modelled, keyed or generated for this repo. Its register,
-`Assets/Art/SOURCES.md` there, is the record of where each piece came from; this file carries
-it over with what was done here.
+`Assets/Art`), re-exported for this engine (ADR 0001, decision 7), with one map made here from
+it: the fittings' baked wear (ADR 0068, below). No texture, model or move was painted,
+modelled, keyed or generated for this repo. The Unity repo's register, `Assets/Art/SOURCES.md`
+there, is the record of where each piece came from; this file carries it over with what was
+done here.
 
 | Here | From the Unity repo | Made by |
 | --- | --- | --- |
 | `textures/SET/` | `Assets/Art/Textures/SET/`, `Assets/Art/Figures/{person,woman}/Textures/` (as `figure_SET`), `Assets/Art/Figures/HandsGlow.png` (`figure_hands_glow`), `Assets/Art/Signs/letters.png` (`letters`) | `tools/convert_textures.py`: base colour and normal copied byte for byte (both already sRGB and OpenGL +Y, glTF's convention); HDRP's mask map (R metallic, G occlusion, B detail mask, A smoothness) repacked as glTF's ORM (R occlusion, G roughness = 1 − smoothness, B metallic) |
-| `models/NAME.glb` | `Assets/Art/Models/NAME/Source~/NAME.blend` | `tools/export_gltf.py` in Blender 4.5, headless: the same meshes Unity's `NAME.fbx` held, each `PART.FINISH` in its part's space |
+| `models/NAME.glb` | `Assets/Art/Models/NAME/Source~/NAME.blend` | `tools/export_gltf.py` in Blender 4.5, headless: the same meshes Unity's `NAME.fbx` held, each `PART.FINISH` in its part's space, and a second UV set for its wear |
+| `textures/fittings_wear/wear.png` | the same `.blend` files' meshes, nothing else | `tools/export_gltf.py` (Cycles, on the CPU) and `tools/export_assets.py`: see "Baked here" |
 | `figures/NAME.glb` | `Assets/Art/Figures/NAME/Source~/NAME.blend`, the person's takes and `Assets/Art/Figures/moves/UAL1_Standard.fbx` | `tools/export_gltf.py`: the rig, its meshes and blend shapes, and the game's 14 moves retargeted onto each figure |
 | `manifest.json` | — | `tools/export_assets.py` |
 
@@ -62,6 +64,17 @@ picture of anything — the project's own, released with it:
 - `figure_hands_glow/emissive.png` — where a person's hands lie on its skin's map, from its own
   weights (Unity's `FigureAuthoring.HandsGlow`).
 
+### Baked here
+
+`fittings_wear/wear.png` is no scan and no painting: what each model's own shape does to it,
+worked out by Blender 4.5's Cycles from the meshes above and from nothing else (ADR 0068), the
+project's own. One atlas, 4096 pixels square, a cell to each model (`tools/gltf_art.py`,
+`WEAR_CELLS`; the icebergs have none), which the models' second UV set (`TEXCOORD_1`)
+addresses: R how open each point is to the air about it (ambient occlusion over a metre), G how
+near a sharp convex edge it lies, B how deep in a hollow. Each part is baked alone, as it is
+drawn alone. `python tools/export_assets.py models` bakes it again (about four minutes); one
+model named bakes its own cell and keeps the rest.
+
 ### Fonts
 
 `letters/base_color.png` is no scan: the glyphs of
@@ -89,7 +102,7 @@ Made for the game in Blender 4.5 by the Unity repo's `tools/models/` scripts, wi
 library, generator or store asset behind them; nothing here has a licence but the project's
 own. A model carries no texture of its own: each mesh `PART.FINISH` is drawn in the finish its
 name ends on (`tools/gltf_art.py`, `MODEL_FINISHES`, the Unity port's materials), the sets above
-among them.
+among them. Over its finish each carries the wear baked from its shape ("Baked here", above).
 
 | Model | Parts | Made | Placed in the Unity port by |
 | --- | --- | --- | --- |

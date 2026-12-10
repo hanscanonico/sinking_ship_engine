@@ -14,12 +14,16 @@ Each file must be a GLB of glTF 2.0 whose
   under 150 m; a figure stands between 1.4 m and 2.2 m tall;
 - model is laid out as the Unity side knew it: nodes PART (no translation, turn or scale) over
   nodes PART.FINISH holding meshes PART.FINISH;
+- model with a cell in the wear atlas (gltf_art.WEAR_CELLS, ADR 0068) has a second UV set on
+  every mesh, every corner of it inside that cell, and the atlas is there at its size; a model
+  with no cell has no second UV set;
 - figure is skinned: one skin with joints, every skinned primitive with JOINTS_0 and WEIGHTS_0,
   and an animation for every FigureMove, each channel driving a joint.
 Ends on "check: PASS" or "check: FAIL" with every problem found.
 """
 
 import os
+import struct
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,6 +34,60 @@ import gltf_art  # noqa: E402
 MOVES = ["Idle", "Walk", "Run", "Jump", "Fall", "Land", "Stagger", "Windup", "Shove", "Brace", "Crawl", "Climb", "Tread", "Swim"]
 KNOWN_EXTENSIONS = {"KHR_texture_transform", "KHR_materials_emissive_strength"}
 COMPONENT_BYTES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
+
+
+def floats(doc, binary, index, width):
+    """An accessor of float vectors WIDTH wide, as a list of tuples."""
+    accessor = doc["accessors"][index]
+    if accessor["componentType"] != 5126 or gltf_art.COMPONENTS[accessor["type"]] != width:
+        raise ValueError("accessor %d is not float x%d" % (index, width))
+    view = doc["bufferViews"][accessor["bufferView"]]
+    start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
+    stride = view.get("byteStride") or 4 * width
+    return [struct.unpack_from("<%df" % width, binary, start + stride * at) for at in range(accessor["count"])]
+
+
+def png_size(path):
+    """A PNG's width and height from its header, or None where it is no PNG."""
+    with open(path, "rb") as handle:
+        head = handle.read(24)
+    if len(head) < 24 or head[:8] != b"\x89PNG\r\n\x1a\n" or head[12:16] != b"IHDR":
+        return None
+    return struct.unpack(">II", head[16:24])
+
+
+def check_wear(doc, binary, model, say):
+    """A model's second UV set against its cell of the wear atlas."""
+    cell = gltf_art.wear_cell(model)
+    low = high = None
+    for mesh in doc.get("meshes", []):
+        for primitive in mesh.get("primitives", []):
+            index = primitive.get("attributes", {}).get("TEXCOORD_1")
+            if cell is None:
+                if index is not None:
+                    say("mesh %s has a second UV set, and its model no cell in the wear atlas" % mesh.get("name"))
+                continue
+            if index is None:
+                say("mesh %s has no second UV set for its wear" % mesh.get("name"))
+                continue
+            try:
+                corners = floats(doc, binary, index, 2)
+            except (ValueError, struct.error, KeyError) as error:
+                say("mesh %s: its second UV set is unreadable: %s" % (mesh.get("name"), error))
+                continue
+            for u, v in corners:
+                low = (u, v) if low is None else (min(low[0], u), min(low[1], v))
+                high = (u, v) if high is None else (max(high[0], u), max(high[1], v))
+    if cell is None or low is None:
+        return
+    left, top, edge = (value / gltf_art.WEAR_SIZE for value in cell)
+    if low[0] < left or low[1] < top or high[0] > left + edge or high[1] > top + edge:
+        say("its second UVs run (%.4f, %.4f) to (%.4f, %.4f), outside its cell (%.4f, %.4f) + %.4f" % (low + high + (left, top, edge)))
+    atlas = os.path.join(REPO, "assets", "textures", gltf_art.WEAR_SET, gltf_art.WEAR_MAP + ".png")
+    if not os.path.isfile(atlas):
+        say("no wear atlas at %s" % os.path.relpath(atlas, REPO).replace(os.sep, "/"))
+    elif png_size(atlas) != (gltf_art.WEAR_SIZE, gltf_art.WEAR_SIZE):
+        say("the wear atlas is %s, not %d square" % (png_size(atlas), gltf_art.WEAR_SIZE))
 
 
 def check(path):
@@ -155,6 +213,7 @@ def check(path):
                     say("part %s over 150 m" % part["node"])
     nodes = doc.get("nodes", [])
     if not figure:
+        check_wear(doc, binary, os.path.splitext(os.path.basename(path))[0], say)
         parents = {}
         for index, node in enumerate(nodes):
             for child in node.get("children", []):
