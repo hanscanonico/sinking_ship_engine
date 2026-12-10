@@ -237,13 +237,15 @@ impl Lamps {
                 version: self.lamps.shadow_version(index),
             });
             let color = warm * self.lamps.tint(index);
+            // Faded in as the eye nears it (ADR 0073).
+            let share = self.lamps.share(index);
             lights.push(LocalLight {
                 id: (index as u64) * 2,
                 kind: LightKind::Point,
                 position,
                 direction: down,
                 color,
-                intensity: lumens_to_candela(self.lamps.lamp_lumens(index) * mains),
+                intensity: lumens_to_candela(self.lamps.lamp_lumens(index) * mains * share),
                 range: lamp.range,
                 radius: lamp.radius,
                 shadow,
@@ -259,7 +261,7 @@ impl Lamps {
                     position,
                     direction: down,
                     color,
-                    intensity: lumens_to_candela(self.lamps.down_lumens(index) * mains),
+                    intensity: lumens_to_candela(self.lamps.down_lumens(index) * mains * share),
                     range: lamp.range,
                     radius: lamp.radius,
                     shadow,
