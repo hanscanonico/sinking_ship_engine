@@ -948,6 +948,7 @@ impl Welded {
                         CARRIER + curve[i as usize] as f32,
                     ],
                     uv: [p.dot(along) as f32, p.dot(up) as f32],
+                    uv1: [0, 0],
                 });
             }
         }

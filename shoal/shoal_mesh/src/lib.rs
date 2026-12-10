@@ -13,6 +13,8 @@ pub enum AttrFormat {
     Float32x3 = 2,
     Float32x4 = 3,
     Uint32x4 = 4,
+    /// Two `u16`s read as 0 to 1 (65535 is 1).
+    Unorm16x2 = 5,
 }
 
 /// One attribute of a vertex layout: its shader location, what it holds and its byte offset.
@@ -39,17 +41,32 @@ pub struct Vertex {
     /// xyz tangent, w handedness (glTF convention).
     pub tangent: [f32; 4],
     pub uv: [f32; 2],
+    /// Its place on a picture baked for the mesh (glTF's `TEXCOORD_1`), 65535 to 1: v down,
+    /// (0, 0) the picture's top-left corner, which is where a mesh with none reads it.
+    pub uv1: [u16; 2],
 }
 
 impl Vertex {
-    /// The layout as the shaders read it (`shoal_render::VertexLayout` is held to it).
-    pub const ATTRIBUTES: [VertexAttr; 4] = [
+    /// The layout as the shaders read it (`shoal_render::VertexLayout` is held to it). `uv1` is
+    /// location 6: a skinned vertex's joints and weights keep 4 and 5.
+    pub const ATTRIBUTES: [VertexAttr; 5] = [
         attr(0, AttrFormat::Float32x3, offset_of!(Vertex, pos)),
         attr(1, AttrFormat::Float32x3, offset_of!(Vertex, normal)),
         attr(2, AttrFormat::Float32x4, offset_of!(Vertex, tangent)),
         attr(3, AttrFormat::Float32x2, offset_of!(Vertex, uv)),
+        attr(6, AttrFormat::Unorm16x2, offset_of!(Vertex, uv1)),
     ];
     pub const SIZE: usize = size_of::<Vertex>();
+
+    /// A second UV as `uv1` holds it: each of 0 to 1 onto 0 to 65535, kept within them (NaN 0).
+    pub fn uv1_from(uv: [f32; 2]) -> [u16; 2] {
+        uv.map(|c| (c.clamp(0.0, 1.0) * 65535.0).round() as u16)
+    }
+
+    /// `uv1` as the shaders read it, each of 0 to 1.
+    pub fn uv1_f32(&self) -> [f32; 2] {
+        self.uv1.map(|c| f32::from(c) / 65535.0)
+    }
 }
 
 /// A vertex with four joint weights, for skinned meshes.
@@ -63,13 +80,14 @@ pub struct SkinnedVertex {
 
 impl SkinnedVertex {
     /// [`Vertex::ATTRIBUTES`], then the joints and their weights.
-    pub const ATTRIBUTES: [VertexAttr; 6] = {
-        let [a, b, c, d] = Vertex::ATTRIBUTES;
+    pub const ATTRIBUTES: [VertexAttr; 7] = {
+        let [a, b, c, d, e] = Vertex::ATTRIBUTES;
         [
             a,
             b,
             c,
             d,
+            e,
             attr(4, AttrFormat::Uint32x4, offset_of!(SkinnedVertex, joints)),
             attr(5, AttrFormat::Float32x4, offset_of!(SkinnedVertex, weights)),
         ]
@@ -171,6 +189,7 @@ impl MeshData {
             normal: n.into(),
             tangent: [1.0, 0.0, 0.0, 1.0],
             uv: uv.into(),
+            uv1: [0, 0],
         });
         (self.vertices.len() - 1) as u32
     }
@@ -284,8 +303,39 @@ mod tests {
 
     #[test]
     fn a_skinned_vertex_starts_as_a_vertex() {
-        assert_eq!(SkinnedVertex::ATTRIBUTES[..4], Vertex::ATTRIBUTES);
-        assert_eq!((Vertex::SIZE, SkinnedVertex::SIZE), (48, 80));
-        assert_eq!(SkinnedVertex::ATTRIBUTES[4].offset, Vertex::SIZE);
+        assert_eq!(SkinnedVertex::ATTRIBUTES[..5], Vertex::ATTRIBUTES);
+        assert_eq!((Vertex::SIZE, SkinnedVertex::SIZE), (52, 84));
+        assert_eq!(SkinnedVertex::ATTRIBUTES[5].offset, Vertex::SIZE);
+    }
+
+    /// The second UV sits after the first, at location 6; no two attributes share a location
+    /// or overlap, and the skin's keep 4 and 5.
+    #[test]
+    fn the_second_uv_is_location_six_after_the_first() {
+        let uv1 = Vertex::ATTRIBUTES[4];
+        assert_eq!((uv1.location, uv1.format), (6, AttrFormat::Unorm16x2));
+        assert_eq!(uv1.offset, 48);
+        let skinned = SkinnedVertex::ATTRIBUTES;
+        assert_eq!([skinned[5].location, skinned[6].location], [4, 5]);
+        let mut locations: Vec<u32> = skinned.iter().map(|a| a.location).collect();
+        locations.sort_unstable();
+        assert_eq!(locations, (0..7).collect::<Vec<u32>>());
+        assert!(skinned.windows(2).all(|w| w[0].offset < w[1].offset));
+    }
+
+    #[test]
+    fn a_second_uv_is_kept_within_the_picture() {
+        assert_eq!(Vertex::uv1_from([0.0, 1.0]), [0, 65535]);
+        assert_eq!(Vertex::uv1_from([-0.5, 1.5]), [0, 65535]);
+        assert_eq!(Vertex::uv1_from([f32::NAN, 0.5]), [0, 32768]);
+        // What it holds comes back as it was read, to the last bit of a u16.
+        for c in [0u16, 1, 511, 32768, 65534, 65535] {
+            let v = Vertex {
+                uv1: [c, 65535 - c],
+                ..Vertex::default()
+            };
+            assert_eq!(Vertex::uv1_from(v.uv1_f32()), v.uv1);
+        }
+        assert_eq!(MeshData::cuboid(Vec3::ONE).vertices[0].uv1, [0, 0]);
     }
 }

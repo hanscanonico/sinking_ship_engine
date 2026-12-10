@@ -232,6 +232,7 @@ fn vertex(corner: &Corner) -> Vertex {
         normal: corner.normal.into(),
         tangent: corner.tangent.into(),
         uv: corner.place.into(),
+        uv1: Vertex::uv1_from(corner.baked.into()),
     }
 }
 
@@ -403,6 +404,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                         fittings::stretched(
                             &piece.points,
                             &piece.normals,
+                            &piece.baked,
                             &piece.indices,
                             Stretch::at(key.place()),
                             &mut corners,
@@ -428,6 +430,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                 fittings::stretched(
                     &piece.points,
                     &piece.normals,
+                    &piece.baked,
                     &piece.indices,
                     Stretch {
                         place: p.place,
@@ -456,6 +459,7 @@ pub fn gather(kit: &ModelKit, fittings: &Fittings, fit: Option<Fit>) -> Gathered
                         .into(),
                     tangent: along.extend(v.tangent[3] * hand).into(),
                     uv: [v.uv[0] * largest, v.uv[1] * largest],
+                    uv1: v.uv1,
                 }
             });
             triangles.clear();
@@ -492,6 +496,7 @@ fn gather_quad(out: &mut Gathered, quad: &Quad) {
             normal: quad.normal.into(),
             tangent: along.into(),
             uv: (*place).into(),
+            uv1: [0, 0],
         });
     let turned = (b - a).cross(c - a).dot(quad.normal) < 0.0;
     let triangles: [u32; 6] = if turned {
@@ -801,6 +806,7 @@ mod tests {
         fittings::stretched(
             &source.points,
             &source.normals,
+            &source.baked,
             &source.indices,
             Stretch::at(at(4.0, Vec3::new(1.0, 3.0, 1.0))),
             &mut corners,
@@ -811,6 +817,7 @@ mod tests {
             let p = shaped.place.transform_point3(Vec3::from(v.pos));
             assert!(p.distance(c.point) < 1e-4, "{p} against {}", c.point);
             assert!((Vec2::from(v.uv) - c.place).length() < 1e-5);
+            assert_eq!(v.uv1, Vertex::uv1_from(c.baked.into()));
         }
         // Gathered again, the same.
         assert_eq!(gather(&kit, &fittings, None), g);
@@ -860,6 +867,7 @@ mod tests {
             fittings::stretched(
                 &source.points,
                 &source.normals,
+                &source.baked,
                 &source.indices,
                 Stretch::at(place),
                 &mut c,

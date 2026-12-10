@@ -15,7 +15,9 @@ impl VertexLayout for Vertex {
     const LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
         array_stride: std::mem::size_of::<Vertex>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2],
+        attributes: &wgpu::vertex_attr_array![
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2, 6 => Unorm16x2
+        ],
     };
 }
 
@@ -24,7 +26,7 @@ impl VertexLayout for SkinnedVertex {
         array_stride: std::mem::size_of::<SkinnedVertex>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
         attributes: &wgpu::vertex_attr_array![
-            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2,
+            0 => Float32x3, 1 => Float32x3, 2 => Float32x4, 3 => Float32x2, 6 => Unorm16x2,
             4 => Uint32x4, 5 => Float32x4
         ],
     };
@@ -63,6 +65,7 @@ mod tests {
                 AttrFormat::Float32x3 => wgpu::VertexFormat::Float32x3,
                 AttrFormat::Float32x4 => wgpu::VertexFormat::Float32x4,
                 AttrFormat::Uint32x4 => wgpu::VertexFormat::Uint32x4,
+                AttrFormat::Unorm16x2 => wgpu::VertexFormat::Unorm16x2,
             };
             assert_eq!(wgpu.shader_location, ours.location);
             assert_eq!(wgpu.format, format);

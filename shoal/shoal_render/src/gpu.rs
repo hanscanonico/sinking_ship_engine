@@ -2,7 +2,7 @@
 
 use std::sync::{Arc, Mutex};
 
-/// Sampled textures a shader stage may bind: a lit fragment holds 16, the transparent pass 18
+/// Sampled textures a shader stage may bind: a lit fragment holds 17, the transparent pass 19
 /// (with the scene's colour and depth), over wgpu's default of 16; every desktop GPU takes many
 /// more (D3D12 at least 64).
 pub const SAMPLED_TEXTURES_PER_STAGE: u32 = 32;

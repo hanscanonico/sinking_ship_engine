@@ -4,11 +4,12 @@
 
 use drawing::fittings::Kit;
 use drawing::paint::Finish;
-use glam::{Mat4, Vec3, Vec4};
-use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture};
+use glam::{Mat4, Vec2, Vec3, Vec4};
+use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
 use shoal_render::{
-    MaterialDesc, MaterialHandle, MeshHandle, Renderer, Surface, TextureHandle, Vertex, Window,
+    MaterialDesc, MaterialHandle, MeshHandle, Renderer, Surface, TextureHandle, Vertex, Wear,
+    Window,
 };
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
@@ -20,9 +21,11 @@ pub struct Piece {
     pub finish: Finish,
     pub vertices: Vec<Vertex>,
     pub indices: Vec<u32>,
-    /// The corners' points and normals apart, as `fittings::stretched` reads them.
+    /// The corners' points and normals apart, as `fittings::stretched` reads them, and their
+    /// places on the wear picture (`Vertex::uv1`, 0 to 1 across it).
     pub points: Vec<Vec3>,
     pub normals: Vec<Vec3>,
+    pub baked: Vec<Vec2>,
 }
 
 impl Piece {
@@ -31,6 +34,7 @@ impl Piece {
             finish,
             points: vertices.iter().map(|v| Vec3::from(v.pos)).collect(),
             normals: vertices.iter().map(|v| Vec3::from(v.normal)).collect(),
+            baked: vertices.iter().map(|v| Vec2::from(v.uv1_f32())).collect(),
             vertices,
             indices,
         }
@@ -49,6 +53,7 @@ impl Piece {
             .iter()
             .map(|v| Vertex {
                 tangent: [v.tangent[0], v.tangent[1], v.tangent[2], -v.tangent[3]],
+                // The rest as modelled, its place on the wear picture too.
                 ..*v
             })
             .collect();
@@ -90,6 +95,9 @@ pub struct ModelKit {
     looks: Vec<Option<FinishLook>>,
     /// The baked textures the looks use, by key: uploaded by [`KitGpu::new`].
     textures: HashMap<u64, BakedTexture>,
+    /// The models' wear picture ([`WEAR_PICTURE`]) baked, where the file is there; uploaded
+    /// by [`KitGpu::new`]. None when read from the glTF alone.
+    wear: Option<BakedTexture>,
     /// The meshes not named PART.FINISH (a figure's, an iceberg's own names): not parts.
     pub unnamed: Vec<String>,
 }
@@ -123,17 +131,21 @@ impl ModelKit {
             index: HashMap::new(),
             looks: vec![None; Finish::COUNT],
             textures: HashMap::new(),
+            wear: None,
             unnamed: Vec::new(),
         }
     }
 
     /// Every model of `dir` from the baked cache (`target/asset-cache`), baking first whatever is
-    /// missing or stale (ADR 0003), with the textures its finishes' looks use. On any thread.
+    /// missing or stale (ADR 0003), with the textures its finishes' looks use and the models'
+    /// wear picture where there is one. On any thread.
     pub fn load(dir: &Path) -> Result<ModelKit, AssetError> {
         let glbs = bake::find_models(dir);
-        let (library, _) =
-            bake::load_or_bake(&glbs, &bake::default_cache_dir(), BakeOptions::default())?;
-        Ok(Self::from_library(library))
+        let cache = bake::default_cache_dir();
+        let (library, _) = bake::load_or_bake(&glbs, &cache, BakeOptions::default())?;
+        let mut kit = Self::from_library(library);
+        kit.wear = baked_wear(&wear_picture(), &cache, BakeOptions::default())?;
+        Ok(kit)
     }
 
     /// The kit of a baked library: its models' meshes, and the textures its looks use.
@@ -242,6 +254,7 @@ impl ModelKit {
                             .into(),
                         tangent: t.normalize_or(Vec3::X).extend(v.tangent[3]).into(),
                         uv: v.uv,
+                        uv1: v.uv1,
                     }
                 })
                 .collect()
@@ -319,6 +332,11 @@ impl ModelKit {
     #[cfg(test)]
     pub fn texture_count(&self) -> usize {
         self.textures.len()
+    }
+
+    /// Whether the models' wear picture was there to read ([`WEAR_PICTURE`]).
+    pub fn has_wear(&self) -> bool {
+        self.wear.is_some()
     }
 }
 
@@ -503,6 +521,153 @@ pub fn textures_of(kit: &ModelKit, finish: Finish) -> [Option<u64>; 3] {
 }
 
 // ---------------------------------------------------------------------------------------------
+// The finishes' wear
+
+/// The models' wear picture, under `assets` ([`crate::asset_path`]): one atlas baked for all of
+/// them, which their second UVs lie on (`TEXCOORD_1`). Linear data, as `shoal_render::Wear`
+/// reads it: occlusion in R, edge wear in G, grime in B; its top-left corner holds none.
+pub const WEAR_PICTURE: &str = "textures/fittings_wear/wear.png";
+
+/// Where [`WEAR_PICTURE`] is looked for.
+pub fn wear_picture() -> PathBuf {
+    crate::asset_path(WEAR_PICTURE)
+}
+
+/// The wear picture `picture` from the cache, baked first where missing or stale (linear data:
+/// BC7, linear mips); None where there is no such file, and her fittings are drawn unworn.
+fn baked_wear(
+    picture: &Path,
+    cache: &Path,
+    options: BakeOptions,
+) -> Result<Option<BakedTexture>, AssetError> {
+    if !picture.is_file() {
+        return Ok(None);
+    }
+    let source = ImageSource::new(picture, TexRole::Orm);
+    Ok(bake::load_or_bake_images(&[source], cache, options)?.pop())
+}
+
+/// How a finish wears (`shoal_render::Wear`, its picture apart). Colours are linear RGB.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FinishWear {
+    /// How much of the picture's occlusion is taken, 0 to 1.
+    pub occlusion: f32,
+    /// How readily its edges wear: 0 never, 1 a sharp edge wholly, more wider.
+    pub wears: f32,
+    /// What a worn edge shows, and how metallic and how rough it is.
+    pub edge: [f32; 3],
+    pub edge_metallic: f32,
+    pub edge_roughness: f32,
+    /// What its hollows are stained by (the base colour times it), and how rough they get.
+    pub grime: [f32; 3],
+    pub grime_roughness: f32,
+}
+
+impl FinishWear {
+    /// Read from the picture `map`.
+    pub fn on(&self, map: TextureHandle) -> Wear {
+        Wear {
+            map,
+            occlusion: self.occlusion,
+            wears: self.wears,
+            edge: Vec3::from(self.edge),
+            edge_metallic: self.edge_metallic,
+            edge_roughness: self.edge_roughness,
+            grime: Vec3::from(self.grime),
+            grime_roughness: self.grime_roughness,
+        }
+    }
+}
+
+/// A finish whose edges wear: occlusion taken; how readily it wears, what a worn edge shows, its
+/// metallic and roughness; what its hollows are stained by, and their roughness.
+const fn worn(
+    occlusion: f32,
+    wears: f32,
+    edge: [f32; 3],
+    edge_metallic: f32,
+    edge_roughness: f32,
+    grime: [f32; 3],
+    grime_roughness: f32,
+) -> Option<FinishWear> {
+    Some(FinishWear {
+        occlusion,
+        wears,
+        edge,
+        edge_metallic,
+        edge_roughness,
+        grime,
+        grime_roughness,
+    })
+}
+
+/// A finish with no edge to wear (cloth, glaze, coal): occlusion taken, and a light grime.
+const fn soft(occlusion: f32, grime: [f32; 3], grime_roughness: f32) -> Option<FinishWear> {
+    worn(occlusion, 0.0, [0.0; 3], 0.0, 0.0, grime, grime_roughness)
+}
+
+/// How each finish wears, or None for one drawn as it is: a line a finish, to tune by eye.
+/// `worn(occlusion, wears, edge RGB, edge metallic, edge roughness, grime RGB, grime
+/// roughness)`, or `soft(occlusion, grime RGB, grime roughness)` for one with no edge to wear.
+#[rustfmt::skip]
+pub fn finish_wear(finish: Finish) -> Option<FinishWear> {
+    match finish {
+        // Dark painted iron: wears readily to bare metal.
+        Finish::Iron       => worn(1.0, 1.2, [0.30, 0.29, 0.28], 0.9, 0.35, [0.55, 0.48, 0.40], 0.9),
+        // Paint over primer and steel.
+        Finish::White      => worn(1.0, 0.8, [0.22, 0.19, 0.17], 0.5, 0.50, [0.62, 0.54, 0.44], 0.9),
+        Finish::Signal     => worn(1.0, 0.8, [0.22, 0.19, 0.17], 0.5, 0.50, [0.62, 0.54, 0.44], 0.9),
+        Finish::Lane       => worn(1.0, 0.8, [0.22, 0.19, 0.17], 0.5, 0.50, [0.62, 0.54, 0.44], 0.9),
+        // Brass polished where hands and ropes go, tarnished in its hollows.
+        Finish::Brass      => worn(1.0, 0.8, [1.00, 0.78, 0.34], 1.0, 0.15, [0.35, 0.33, 0.25], 0.7),
+        // Bare steel.
+        Finish::Bright     => worn(1.0, 0.8, [0.75, 0.75, 0.76], 1.0, 0.25, [0.40, 0.37, 0.33], 0.8),
+        Finish::Plate      => worn(1.0, 0.8, [0.75, 0.75, 0.76], 1.0, 0.25, [0.40, 0.37, 0.33], 0.8),
+        // Varnished wood: wears little, to the pale wood under it.
+        Finish::Wood       => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
+        Finish::Tread      => worn(1.0, 0.4, [0.45, 0.33, 0.22], 0.0, 0.75, [0.50, 0.45, 0.40], 0.9),
+        // Cloth, hide, glaze and coal: no edge to wear.
+        Finish::Canvas     => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Linen      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Baize      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Upholstery => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Leather    => soft(1.0, [0.80, 0.76, 0.70], 0.7),
+        Finish::Serge      => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Tarpaulin  => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Damask     => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Coal       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        Finish::Opal       => soft(1.0, [0.80, 0.76, 0.70], 0.5),
+        Finish::Faience    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
+        Finish::Celadon    => soft(1.0, [0.80, 0.76, 0.70], 0.5),
+        Finish::Bore       => soft(1.0, [0.80, 0.76, 0.70], 0.9),
+        // Glass and panes, what glows, letters and ice: as they are.
+        Finish::Glass | Finish::Shard | Finish::Dark | Finish::Daylight => None,
+        Finish::Lamplit | Finish::Curtained | Finish::Blind | Finish::DeckLamp => None,
+        Finish::Glow | Finish::Fire | Finish::Mirror => None,
+        Finish::Letters | Finish::RedLetters | Finish::Ice => None,
+    }
+}
+
+/// A finish's material as the GPU draws it: [`finish_desc`] with its textures from `textures`
+/// and, where the wear picture is there (`wear`) and the finish wears, its wear read from it.
+fn textured(
+    kit: &ModelKit,
+    textures: &BTreeMap<u64, TextureHandle>,
+    wear: Option<TextureHandle>,
+    finish: Finish,
+    casts: bool,
+) -> MaterialDesc {
+    let [base, normal, orm] = textures_of(kit, finish);
+    let tex = |k: Option<u64>| k.and_then(|k| textures.get(&k).copied());
+    let mut desc = finish_desc(kit, finish, casts);
+    desc.base_color_tex = tex(base);
+    desc.normal_tex = tex(normal);
+    desc.orm_tex = tex(orm);
+    desc.wear = wear.zip(finish_wear(finish)).map(|(map, w)| w.on(map));
+    desc
+}
+
+// ---------------------------------------------------------------------------------------------
 // On the GPU
 
 /// A piece of a part as uploaded: as modelled, or mirrored (Unity's `MeshShare` for the pieces
@@ -543,13 +708,16 @@ pub enum MeshKey {
 pub struct KitGpu {
     materials: Vec<[MaterialHandle; 2]>,
     textures: BTreeMap<u64, TextureHandle>,
+    /// The models' wear picture, where the kit has it.
+    wear: Option<TextureHandle>,
     meshes: HashMap<PieceKey, MeshHandle>,
     shapes: HashMap<ShapeKey, MeshHandle>,
     pub chunks: drawing::mesh_share::MeshShare<Vec<(Finish, MeshHandle)>>,
 }
 
 impl KitGpu {
-    /// The finishes' materials made, and the textures they use uploaded. On the render thread.
+    /// The finishes' materials made, and the textures they use uploaded, the wear picture among
+    /// them where the kit has it. On the render thread.
     pub fn new(r: &mut Renderer, kit: &ModelKit) -> KitGpu {
         let mut keys: Vec<u64> = kit.textures.keys().copied().collect();
         keys.sort_unstable();
@@ -557,23 +725,18 @@ impl KitGpu {
             .into_iter()
             .map(|k| (k, bake::upload_texture(&kit.textures[&k], r)))
             .collect();
+        let wear = kit.wear.as_ref().map(|t| bake::upload_texture(t, r));
         let materials = Finish::ALL
             .iter()
             .map(|&finish| {
-                let [base, normal, orm] = textures_of(kit, finish);
-                let tex = |k: Option<u64>| k.and_then(|k| textures.get(&k).copied());
-                [false, true].map(|casts| {
-                    let mut desc = finish_desc(kit, finish, casts);
-                    desc.base_color_tex = tex(base);
-                    desc.normal_tex = tex(normal);
-                    desc.orm_tex = tex(orm);
-                    r.add_material(&desc)
-                })
+                [false, true]
+                    .map(|casts| r.add_material(&textured(kit, &textures, wear, finish, casts)))
             })
             .collect();
         KitGpu {
             materials,
             textures,
+            wear,
             meshes: HashMap::new(),
             shapes: HashMap::new(),
             chunks: Default::default(),
@@ -619,13 +782,8 @@ impl KitGpu {
         finish: Finish,
         emissive: Vec3,
     ) -> MaterialHandle {
-        let [base, normal, orm] = textures_of(kit, finish);
-        let tex = |k: Option<u64>| k.and_then(|k| self.textures.get(&k).copied());
-        let mut desc = finish_desc(kit, finish, false);
+        let mut desc = textured(kit, &self.textures, self.wear, finish, false);
         desc.emissive = emissive;
-        desc.base_color_tex = tex(base);
-        desc.normal_tex = tex(normal);
-        desc.orm_tex = tex(orm);
         r.add_material(&desc)
     }
 
@@ -753,6 +911,7 @@ mod tests {
                     normal: [0.0, 0.0, 1.0],
                     tangent: [1.0, 0.0, 0.0, 1.0],
                     uv: [0.0, 0.0],
+                    uv1: [1000 * i as u16, 65535],
                 })
                 .collect(),
             vec![0, 1, 2],
@@ -760,6 +919,13 @@ mod tests {
         let (vertices, indices) = piece.mirrored();
         assert_eq!(indices, vec![0, 2, 1]);
         assert!(vertices.iter().all(|v| v.tangent[3] == -1.0));
+        // Each corner is where it was on the wear picture, which the piece keeps as floats too.
+        assert!(vertices
+            .iter()
+            .zip(&piece.vertices)
+            .all(|(m, v)| m.uv1 == v.uv1));
+        assert_eq!(vertices[2].uv1, [2000, 65535]);
+        assert_eq!(piece.baked[2], Vec2::new(2000.0 / 65535.0, 1.0));
         // Mirrored by a placement, the mirrored copy's face looks the way its normal does.
         let mirror = Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0));
         let p: Vec<Vec3> = indices
@@ -769,6 +935,108 @@ mod tests {
         let face = (p[1] - p[0]).cross(p[2] - p[0]);
         let normal = mirror.inverse().transpose().transform_vector3(Vec3::Z);
         assert!(face.dot(normal) > 0.0, "front stays front");
+    }
+
+    /// Every finish wears as told or is left as it is: what glows, what is glass and her
+    /// letters have none; what has no edge to wear is only shaded and stained.
+    #[test]
+    fn every_finish_wears_or_is_left_as_it_is() {
+        use Finish::*;
+        let none = [
+            Glass, Shard, Dark, Daylight, Lamplit, Curtained, Blind, DeckLamp, Glow, Fire, Mirror,
+            Letters, RedLetters, Ice,
+        ];
+        let soft = [
+            Canvas, Linen, Baize, Upholstery, Leather, Serge, Tarpaulin, Damask, Coal, Opal,
+            Faience, Celadon, Bore,
+        ];
+        let edged = [Iron, White, Signal, Lane, Brass, Bright, Plate, Wood, Tread];
+        assert_eq!(none.len() + soft.len() + edged.len(), Finish::COUNT);
+        let unit = |v: f32| (0.0..=1.0).contains(&v);
+        for finish in Finish::ALL {
+            let Some(w) = finish_wear(finish) else {
+                assert!(none.contains(&finish), "{finish:?} has no wear");
+                continue;
+            };
+            assert!(!none.contains(&finish), "{finish:?} wears");
+            assert_eq!(w.wears > 0.0, edged.contains(&finish), "{finish:?}");
+            assert_eq!(w.wears == 0.0, soft.contains(&finish), "{finish:?}");
+            assert!(unit(w.occlusion) && w.occlusion > 0.0, "{finish:?}");
+            assert!(
+                unit(w.edge_metallic) && unit(w.edge_roughness),
+                "{finish:?}"
+            );
+            assert!(unit(w.grime_roughness) && w.wears <= 2.0, "{finish:?}");
+            assert!(
+                w.edge.iter().chain(&w.grime).all(|&c| unit(c)),
+                "{finish:?}"
+            );
+            // A stain darkens; it never whitens or blackens what it lies on.
+            assert!(w.grime.iter().all(|&c| c > 0.2 && c < 1.0), "{finish:?}");
+            // As the renderer takes it, read from a picture.
+            let map = TextureHandle::placeholder(7);
+            let wear = w.on(map);
+            assert_eq!((wear.map, wear.wears), (map, w.wears));
+            assert_eq!(wear.edge, Vec3::from(w.edge));
+            assert_eq!(wear.grime, Vec3::from(w.grime));
+        }
+        // Iron wears most readily, wood least of what wears.
+        let wears = |f| finish_wear(f).expect("wears").wears;
+        assert!(wears(Iron) > wears(White) && wears(White) > wears(Wood));
+        assert_eq!(finish_wear(Brass).expect("brass").edge_metallic, 1.0);
+    }
+
+    /// With no wear picture (read from the glTF, or the file not there) no finish's material
+    /// has any, and with one only the finishes that wear have it, read from that picture.
+    #[test]
+    fn a_finish_is_worn_only_where_the_picture_is_there() {
+        let kit = kit();
+        assert!(!kit.has_wear(), "read without pictures");
+        let textures = BTreeMap::new();
+        let map = TextureHandle::placeholder(5);
+        for finish in Finish::ALL {
+            for casts in [false, true] {
+                let bare = textured(&kit, &textures, None, finish, casts);
+                assert_eq!(bare.wear, None, "{finish:?}");
+                let plain = finish_desc(&kit, finish, casts);
+                assert_eq!(format!("{bare:?}"), format!("{plain:?}"), "{finish:?}");
+                let worn = textured(&kit, &textures, Some(map), finish, casts);
+                assert_eq!(worn.wear, finish_wear(finish).map(|w| w.on(map)));
+                assert_eq!(worn.casts_shadow, plain.casts_shadow);
+            }
+        }
+    }
+
+    /// The wear picture bakes as linear data, its three channels as painted, with its mips; no
+    /// file, no wear (and no error).
+    #[test]
+    fn the_wear_picture_is_baked_as_painted_or_left_out() {
+        let dir = std::env::temp_dir().join(format!("kit-wear-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("a scratch folder");
+        let (file, cache) = (dir.join("wear.png"), dir.join("cache"));
+        let raw = BakeOptions {
+            compress: false,
+            ..BakeOptions::default()
+        };
+        assert!(baked_wear(&file, &cache, raw).expect("no file").is_none());
+        // Its top-left corner none of each, one texel shut, on an edge and in a hollow.
+        let mut picture = image::RgbImage::from_pixel(8, 8, image::Rgb([255, 0, 0]));
+        picture.put_pixel(6, 5, image::Rgb([64, 200, 128]));
+        picture.save(&file).expect("the picture written");
+        let wear = baked_wear(&file, &cache, raw)
+            .expect("baked")
+            .expect("a picture");
+        let again = baked_wear(&file, &cache, raw).expect("read").expect("it");
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!((wear.width, wear.height, wear.mip_count()), (8, 8, 4));
+        assert_eq!(wear.format, shoal_asset::bc::TexFormat::Rgba8Unorm);
+        let texels = wear.decode_rgba8(0);
+        assert_eq!(texels[..3], [255, 0, 0], "none at the corner");
+        assert_eq!(texels[(5 * 8 + 6) * 4..][..3], [64, 200, 128]);
+        assert_eq!(again.key, wear.key);
+        assert_eq!(again.decode_rgba8(0), texels);
+        assert!(wear_picture().ends_with("assets/textures/fittings_wear/wear.png"));
     }
 
     #[test]

@@ -438,6 +438,11 @@ pub(crate) fn read_parts(
                 .read_tex_coords(0)
                 .map(|t| t.into_f32().collect())
                 .unwrap_or_default();
+            // Its places on a picture baked for it (`Vertex::uv1`), where it has them.
+            let uv1s: Vec<[f32; 2]> = reader
+                .read_tex_coords(1)
+                .map(|t| t.into_f32().collect())
+                .unwrap_or_default();
             let tangents: Vec<[f32; 4]> = reader
                 .read_tangents()
                 .map(|t| t.collect())
@@ -453,6 +458,7 @@ pub(crate) fn read_parts(
                         normal: normals.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
                         tangent: tangents.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 1.0]),
                         uv: uvs.get(i).copied().unwrap_or([0.0, 0.0]),
+                        uv1: uv1s.get(i).copied().map_or([0, 0], Vertex::uv1_from),
                     })
                     .collect(),
                 indices,

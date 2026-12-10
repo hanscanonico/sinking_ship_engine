@@ -308,8 +308,13 @@ impl Renderer {
     /// keep it until they are removed too; sprites of it are no longer drawn. The renderer's
     /// own defaults cannot be removed.
     pub fn remove_texture(&mut self, texture: TextureHandle) {
+        let own = [
+            self.tables.default_white,
+            self.tables.default_normal,
+            self.tables.default_wear,
+        ];
         assert!(
-            texture != self.tables.default_white && texture != self.tables.default_normal,
+            !own.contains(&texture),
             "remove_texture: the renderer's own default texture"
         );
         if self.tables.textures.remove(texture.key()).is_some() {
@@ -365,7 +370,7 @@ impl Renderer {
         }
     }
 
-    /// How many meshes, materials and textures are held (the renderer's two default textures
+    /// How many meshes, materials and textures are held (the renderer's three default textures
     /// among them): for a game to see what it leaks.
     pub fn held(&self) -> (usize, usize, usize) {
         (
