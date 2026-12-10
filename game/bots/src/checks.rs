@@ -1,8 +1,8 @@
 //! What must hold of a seat every tick, asked alike by the soak (ADR 0020) and the replay
 //! checker: how far it stands outside her decks, whether a seat on its feet is on its floor, and
-//! whether its eye is in her solids (ADR 0054). Reads the match; changes nothing of it.
+//! whether its eye, ducked as the view ducks it, is in her solids (ADR 0054, 0079). Reads only.
 
-use sim::eye_clearance::{self, Clip, EyeRoom};
+use sim::eye_clearance::{self, Clip, EyeRooms};
 use sim::faces::{Faces, Up};
 use sim::match_config::MatchConfig;
 use sim::match_sim::MatchSim;
@@ -131,14 +131,15 @@ impl EyeHit {
     }
 }
 
-/// The eye check: each seat on its feet has its eye, `EYE_HEIGHT` up its body's upright, tested
-/// against her solids as drawn, at the tick and along the way from the tick before. Holds each
-/// piece's and frame's solids (`EyeRoom`) until its layout changes.
+/// The eye check: each seat on its feet has its eye, as high up its body's upright as the view
+/// may put it (`EyeRoom::eye_height`: ducked under what is low over it, ADR 0079), tested
+/// against her solids as drawn, at the tick and along the way from the tick before.
 #[derive(Default)]
 pub struct EyeCheck {
-    rooms: BTreeMap<(i32, i32), EyeRoom>,
-    /// Per seat, its eye the tick before: its piece, its frame and where it was.
-    last: BTreeMap<i32, (i32, i32, Vec3)>,
+    rooms: EyeRooms,
+    /// Per seat, its eye the tick before: its piece, its frame, its feet and how far up its
+    /// upright the eye stood over them.
+    last: BTreeMap<i32, (i32, i32, Vec3, f64)>,
 }
 
 /// The farthest an eye is followed from one tick to the next: more is a jump (a seat carried
@@ -161,33 +162,13 @@ impl EyeCheck {
         let up = sim.state.up.get(p.piece.max(0) as usize).copied()?.max(0);
         let faces = sim.pieces.borrow_mut().faces(p.piece);
         let layout = faces.borrow_mut().layout(up);
-        let room = match self.rooms.get(&(p.piece, up)) {
-            Some(room) if Arc::ptr_eq(room.layout(), &layout) => room,
-            _ => {
-                self.rooms
-                    .insert((p.piece, up), EyeRoom::new(Arc::clone(&layout)));
-                &self.rooms[&(p.piece, up)]
-            }
-        };
+        let room = self.rooms.of(p.piece, up, &layout);
         let to_frame = Faces::to_frame(up);
         let pose = sim.pose().of_piece(p.piece);
         // The world's up in her piece's ship space, then in the seat's frame.
         let world_up = to_frame * (pose.transform.basis.transposed() * Vec3::UP);
         let feet = to_frame * p.pos;
-        let now = eye_clearance::eye_over(feet, world_up);
-        let was = self.last.insert(p.seat, (p.piece, up, now));
-        // Between the ticks, NEAR apart at the most, from the tick before's to this one's.
-        let mut ways = vec![now];
-        if let Some((piece, frame, then)) = was {
-            let way = now.distance_to(then);
-            if piece == p.piece && frame == up && way <= FOLLOWED {
-                let steps = (way / eye_clearance::NEAR).ceil() as usize;
-                ways = (1..=steps)
-                    .map(|i| then.lerp(now, i as f64 / steps as f64))
-                    .collect();
-                ways.push(now);
-            }
-        }
+        let rules = &sim.config.rules;
         // Her blockers as the sim stands them now: a fallen funnel's only to where it broke off.
         let surfaces = faces.borrow_mut().surfaces(up, None);
         let (eye, clip) = {
@@ -200,10 +181,29 @@ impl EyeCheck {
                     top
                 }
             };
+            // The highest the view puts it: its ease, and a crawler's eye, only ever lower.
+            let height = room.eye_height_with(feet, rules.step_height, &top_of);
+            let rise = eye_clearance::rise(world_up.y, height);
+            let over = |feet: Vec3, rise: f64| Vec3::new(feet.x, feet.y + rise, feet.z);
+            let now = over(feet, rise);
+            let was = self.last.insert(p.seat, (p.piece, up, feet, rise));
+            // Between the ticks, NEAR apart at the most, from the tick before's to this one's,
+            // at the lower of their two heights as the view takes it between them.
+            let mut ways = vec![now];
+            if let Some((piece, frame, stood, rose)) = was {
+                let way = now.distance_to(over(stood, rose));
+                if piece == p.piece && frame == up && way <= FOLLOWED {
+                    let steps = (way / eye_clearance::NEAR).ceil() as usize;
+                    let low = rise.min(rose);
+                    ways = (1..=steps)
+                        .map(|i| over(stood.lerp(feet, i as f64 / steps as f64), low))
+                        .collect();
+                    ways.push(now);
+                }
+            }
             ways.iter()
                 .find_map(|&eye| room.clipped_with(eye, &top_of).map(|clip| (eye, clip)))?
         };
-        let rules = &sim.config.rules;
         let crawling = rules.height_at(&surfaces.borrow(), feet) < rules.body_height;
         let frame = if up == Up::Deck as i32 {
             String::new()

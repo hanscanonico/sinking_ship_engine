@@ -43,6 +43,8 @@ pub struct MatchView {
     /// The eyes' share of a hit or of her sinking, and the tick it last followed.
     kick: ViewKick,
     kicked: i32,
+    /// How high over its feet the eye looked through is drawn, eased (ADR 0079).
+    duck: view::EyeDuck,
 }
 
 impl MatchView {
@@ -62,6 +64,7 @@ impl MatchView {
             speed,
             kick: ViewKick::default(),
             kicked: -1,
+            duck: view::EyeDuck::default(),
         }
     }
 
@@ -130,13 +133,19 @@ impl MatchView {
     }
 
     /// The eye, behind the eyes of the seat looked through unless it flies free: the local
-    /// seat's look as the mouse has it, another seat's the way it faces.
-    pub fn follow(&self) -> Option<Camera> {
-        let seat = self.eyes()?;
+    /// seat's look as the mouse has it, another seat's the way it faces. `dt` seconds after
+    /// the last frame, for its height's ease (`view::EyeDuck`).
+    pub fn follow(&mut self, dt: f64) -> Option<Camera> {
+        let Some(seat) = self.eyes() else {
+            self.duck = view::EyeDuck::default();
+            return None;
+        };
         let game = self.game.as_ref()?;
         let (yaw, pitch) = self.look_of(game, seat);
+        let (room, wanted) = view::eye_heights(&game.then, &game.now, seat);
+        let height = self.duck.step(seat, room, wanted, dt);
         Some(view::eye(
-            &game.then, &game.now, seat, yaw, pitch, self.alpha,
+            &game.then, &game.now, seat, yaw, pitch, height, self.alpha,
         ))
     }
 
