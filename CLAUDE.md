@@ -82,7 +82,7 @@ max delta, regions) and a close-up, `looks-out/close/NAME.png`: baseline | new |
 1200 px wide; look at that first, not the full frames.
 
 ```sh
-python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m"
+python tools/looks.py              # take, compare: ends on "looks: SAME" or "looks: CHANGED n of m" (a shot waits while another session holds the GPU)
 python tools/looks.py --compare-only   # the shots kept in looks-out/now compared again (CPU, no game)
 python tools/looks.py --accept     # the shots just taken become the baseline (looks/baseline)
 ```
