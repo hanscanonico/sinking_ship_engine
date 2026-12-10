@@ -8,12 +8,125 @@
   "models": "node PART (the part's pivot, identity transform) > node PART.FINISH > mesh PART.FINISH, in part space",
   "figures": "armature Rig with its meshes (PART and PART_LOD1), rest T-pose facing +Z, animations named for each FigureMove",
   "textures": "external files, URIs relative to the GLB: ../textures/SET/{base_color,normal,orm}.*; ORM = R occlusion, G roughness, B metallic",
-  "uv": "model UVs are metres; a material's KHR_texture_transform tiles its set extras.tile_metres wide"
+  "uv": "model UVs are metres; a material's KHR_texture_transform tiles its set extras.tile_metres wide",
+  "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none",
+  "wear_cells": {
+   "anchors": [
+    1024,
+    1024,
+    512
+   ],
+   "boats": [
+    2048,
+    2048,
+    1024
+   ],
+   "cabins": [
+    512,
+    0,
+    512
+   ],
+   "corridors": [
+    1536,
+    1024,
+    512
+   ],
+   "deck": [
+    3072,
+    2048,
+    1024
+   ],
+   "doors": [
+    3072,
+    3072,
+    1024
+   ],
+   "furniture": [
+    1024,
+    2048,
+    1024
+   ],
+   "gear": [
+    0,
+    2048,
+    1024
+   ],
+   "holds": [
+    0,
+    3072,
+    1024
+   ],
+   "lamps": [
+    512,
+    1536,
+    512
+   ],
+   "machinery": [
+    2048,
+    0,
+    2048
+   ],
+   "masts": [
+    512,
+    512,
+    512
+   ],
+   "mooring": [
+    1536,
+    512,
+    512
+   ],
+   "ports": [
+    0,
+    1024,
+    512
+   ],
+   "propeller": [
+    512,
+    1024,
+    512
+   ],
+   "props": [
+    1024,
+    0,
+    512
+   ],
+   "public": [
+    1024,
+    3072,
+    1024
+   ],
+   "rigging": [
+    0,
+    1536,
+    512
+   ],
+   "sails": [
+    1536,
+    0,
+    512
+   ],
+   "service": [
+    2048,
+    3072,
+    1024
+   ],
+   "stairs": [
+    1024,
+    512,
+    512
+   ],
+   "vents": [
+    0,
+    512,
+    512
+   ]
+  }
  },
  "models": {
   "anchors": {
    "file": "models/anchors.glb",
-   "bytes": 68456,
+   "bytes": 80956,
    "source": "sinking_ship_unity Assets/Art/Models/anchors/Source~/anchors.blend",
    "nodes": [
     "stowed_anchor.Dark",
@@ -88,7 +201,7 @@
   },
   "boats": {
    "file": "models/boats.glb",
-   "bytes": 526112,
+   "bytes": 626764,
    "source": "sinking_ship_unity Assets/Art/Models/boats/Source~/boats.blend",
    "nodes": [
     "boat_davit.Canvas",
@@ -263,7 +376,7 @@
   },
   "cabins": {
    "file": "models/cabins.glb",
-   "bytes": 497136,
+   "bytes": 590576,
    "source": "sinking_ship_unity Assets/Art/Models/cabins/Source~/cabins.blend",
    "nodes": [
     "berth_chain.Iron",
@@ -946,7 +1059,7 @@
   },
   "corridors": {
    "file": "models/corridors.glb",
-   "bytes": 113236,
+   "bytes": 140316,
    "source": "sinking_ship_unity Assets/Art/Models/corridors/Source~/corridors.blend",
    "nodes": [
     "handrail.Wood",
@@ -1149,7 +1262,7 @@
   },
   "deck": {
    "file": "models/deck.glb",
-   "bytes": 515792,
+   "bytes": 603608,
    "source": "sinking_ship_unity Assets/Art/Models/deck/Source~/deck.blend",
    "nodes": [
     "deck_bench.Iron",
@@ -1537,7 +1650,7 @@
   },
   "doors": {
    "file": "models/doors.glb",
-   "bytes": 893664,
+   "bytes": 1053256,
    "source": "sinking_ship_unity Assets/Art/Models/doors/Source~/doors.blend",
    "nodes": [
     "steel_frame_bar.White",
@@ -1942,7 +2055,7 @@
   },
   "furniture": {
    "file": "models/furniture.glb",
-   "bytes": 514692,
+   "bytes": 647428,
    "source": "sinking_ship_unity Assets/Art/Models/furniture/Source~/furniture.blend",
    "nodes": [
     "apparatus.Brass",
@@ -2632,7 +2745,7 @@
   },
   "gear": {
    "file": "models/gear.glb",
-   "bytes": 1423828,
+   "bytes": 1681952,
    "source": "sinking_ship_unity Assets/Art/Models/gear/Source~/gear.blend",
    "nodes": [
     "capstan_barrel.Bore",
@@ -3292,7 +3405,7 @@
   },
   "holds": {
    "file": "models/holds.glb",
-   "bytes": 635024,
+   "bytes": 746440,
    "source": "sinking_ship_unity Assets/Art/Models/holds/Source~/holds.blend",
    "nodes": [
     "cargo_rack.Canvas",
@@ -4053,7 +4166,7 @@
   },
   "lamps": {
    "file": "models/lamps.glb",
-   "bytes": 334572,
+   "bytes": 423256,
    "source": "sinking_ship_unity Assets/Art/Models/lamps/Source~/lamps.blend",
    "nodes": [
     "bulkhead_light.Brass",
@@ -4227,7 +4340,7 @@
   },
   "machinery": {
    "file": "models/machinery.glb",
-   "bytes": 2621036,
+   "bytes": 3104516,
    "source": "sinking_ship_unity Assets/Art/Models/machinery/Source~/machinery.blend",
    "nodes": [
     "aux_machine.Brass",
@@ -5359,7 +5472,7 @@
   },
   "masts": {
    "file": "models/masts.glb",
-   "bytes": 142296,
+   "bytes": 165316,
    "source": "sinking_ship_unity Assets/Art/Models/masts/Source~/masts.blend",
    "nodes": [
     "mast_cleat.Iron",
@@ -5534,7 +5647,7 @@
   },
   "mooring": {
    "file": "models/mooring.glb",
-   "bytes": 423964,
+   "bytes": 527444,
    "source": "sinking_ship_unity Assets/Art/Models/mooring/Source~/mooring.blend",
    "nodes": [
     "chain_cable.Iron",
@@ -5684,7 +5797,7 @@
   },
   "ports": {
    "file": "models/ports.glb",
-   "bytes": 283076,
+   "bytes": 337092,
    "source": "sinking_ship_unity Assets/Art/Models/ports/Source~/ports.blend",
    "nodes": [
     "porthole_inner.Brass",
@@ -6016,7 +6129,7 @@
   },
   "propeller": {
    "file": "models/propeller.glb",
-   "bytes": 70776,
+   "bytes": 93284,
    "source": "sinking_ship_unity Assets/Art/Models/propeller/Source~/propeller.blend",
    "nodes": [
     "propeller.Brass",
@@ -6070,7 +6183,7 @@
   },
   "props": {
    "file": "models/props.glb",
-   "bytes": 351016,
+   "bytes": 413756,
    "source": "sinking_ship_unity Assets/Art/Models/props/Source~/props.blend",
    "nodes": [
     "cargo_crate.Canvas",
@@ -6300,7 +6413,7 @@
   },
   "public": {
    "file": "models/public.glb",
-   "bytes": 1765972,
+   "bytes": 2109464,
    "source": "sinking_ship_unity Assets/Art/Models/public/Source~/public.blend",
    "nodes": [
     "bookcase.Baize",
@@ -7283,7 +7396,7 @@
   },
   "rigging": {
    "file": "models/rigging.glb",
-   "bytes": 144360,
+   "bytes": 172628,
    "source": "sinking_ship_unity Assets/Art/Models/rigging/Source~/rigging.blend",
    "nodes": [
     "aerial_spreader.White",
@@ -7506,7 +7619,7 @@
   },
   "sails": {
    "file": "models/sails.glb",
-   "bytes": 214136,
+   "bytes": 269024,
    "source": "sinking_ship_unity Assets/Art/Models/sails/Source~/sails.blend",
    "nodes": [
     "channel.Iron",
@@ -7705,7 +7818,7 @@
   },
   "service": {
    "file": "models/service.glb",
-   "bytes": 934408,
+   "bytes": 1114160,
    "source": "sinking_ship_unity Assets/Art/Models/service/Source~/service.blend",
    "nodes": [
     "bath_lantern.Brass",
@@ -8691,7 +8804,7 @@
   },
   "stairs": {
    "file": "models/stairs.glb",
-   "bytes": 41944,
+   "bytes": 48472,
    "source": "sinking_ship_unity Assets/Art/Models/stairs/Source~/stairs.blend",
    "nodes": [
     "stair_plate_tread.Iron",
@@ -8915,7 +9028,7 @@
   },
   "vents": {
    "file": "models/vents.glb",
-   "bytes": 132188,
+   "bytes": 180800,
    "source": "sinking_ship_unity Assets/Art/Models/vents/Source~/vents.blend",
    "nodes": [
     "cowl_vent.Iron",
@@ -15345,6 +15458,12 @@
     "textures/figure_suit/orm.png"
    ],
    "bytes": 2847759
+  },
+  "fittings_wear": {
+   "files": [
+    "textures/fittings_wear/wear.png"
+   ],
+   "bytes": 8616417
   },
   "floor_tile": {
    "files": [

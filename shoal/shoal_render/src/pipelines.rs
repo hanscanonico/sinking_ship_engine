@@ -28,6 +28,9 @@ impl Layouts {
                 sampler_entry(4, wgpu::SamplerBindingType::Filtering),
                 // Its block for the material extension (ADR 0066), or the renderer's zeros.
                 uniform_entry(5, wgpu::ShaderStages::FRAGMENT),
+                // Its wear's picture (`Wear::map`), or one texel of none, and its sampler.
+                texture_entry(6, wgpu::TextureViewDimension::D2),
+                sampler_entry(7, wgpu::SamplerBindingType::Filtering),
             ],
         });
         let shadow_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {

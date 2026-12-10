@@ -24,9 +24,19 @@ struct Material {
     shading_more: vec4<f32>,
     // x 1 where it carries a block for the material extension (material_extension.wgsl).
     extension: vec4<f32>,
+    // Its baked wear (wear.wgsl, `Wear`): 1 where it has a picture, the occlusion taken, how
+    // readily its edges wear, a worn edge's metalness; the edge's rgb and roughness; the
+    // grime's rgb and roughness. None: zeros, and the picture is not read.
+    wear: vec4<f32>,
+    wear_edge: vec4<f32>,
+    wear_grime: vec4<f32>,
 };
 @group(1) @binding(0) var<uniform> mat: Material;
 @group(1) @binding(1) var t_base: texture_2d<f32>;
 @group(1) @binding(2) var t_normal: texture_2d<f32>;
 @group(1) @binding(3) var t_orm: texture_2d<f32>;
 @group(1) @binding(4) var s_mat: sampler;
+// Binding 5 is the material extension's block (material_extension.wgsl). The wear's picture
+// (one texel of none for a material without) and its sampler, clamped to the picture's edges.
+@group(1) @binding(6) var t_wear: texture_2d<f32>;
+@group(1) @binding(7) var s_wear: sampler;

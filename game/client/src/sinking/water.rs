@@ -445,6 +445,7 @@ pub fn pour_meshes(placed: &[Placed], out: &mut Vec<MeshData>) {
                     normal: (facing * side).into(),
                     tangent: flow.into(),
                     uv: *uv,
+                    uv1: [0, 0],
                 });
             }
             for triangle in triangles.as_chunks::<3>().0 {

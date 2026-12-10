@@ -8,7 +8,7 @@ use crate::Vertex;
 /// [`PAGE_MOST_VERTICES`] and [`PAGE_MOST_INDICES`] (a mesh larger than that gets a page its size).
 pub(crate) const PAGE_FIRST_VERTICES: u64 = 1 << 16;
 pub(crate) const PAGE_FIRST_INDICES: u64 = 1 << 18;
-/// 2^21 corners of 48 bytes: 96 MiB; 2^23 indices: 32 MiB.
+/// 2^21 corners of 52 bytes: 104 MiB; 2^23 indices: 32 MiB.
 pub(crate) const PAGE_MOST_VERTICES: u64 = 1 << 21;
 pub(crate) const PAGE_MOST_INDICES: u64 = 1 << 23;
 

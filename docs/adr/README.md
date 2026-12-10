@@ -10,7 +10,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 
 | ADR | Decision | Date | Status | What it changes in earlier ADRs |
 |---|---|---|---|---|
-| [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056 | — |
+| [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056, 0068 | — |
 | [0002](0002-physical-light-and-exposure.md) | Physical light units, pre-exposure and automatic exposure | 2026-12-05 | revised by 0037 | — |
 | [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014, 0064 | — |
 | [0004](0004-interiors-layers-and-room-probe.md) | Interiors: rendering layers and one room probe | 2026-12-05 | revised by 0017, 0036, 0045 | — |
@@ -78,3 +78,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0065](0065-each-ships-own-looks-in-a-data-file.md) | Each ship's own looks in a data file (`game/drawing/data/ships.json`), every ship of `data/ships` with an entry | 2026-12-09 | accepted | revises 0038 (its schemes read from the file, not matched by name in code) and 0043 (BENCHED, the file's `benches`) |
 | [0066](0066-the-games-looks-behind-a-material-extension.md) | The game's looks behind a material extension (her livery moved to the client); the sea's dry boxes and the hull afloat named as Shoal's | 2026-12-09 | accepted | revises 0038 (the livery the game's, its block apart from the material's uniform), 0061 (a file the caller's extension replaces), 0063 (`RendererConfig::material_extension`), 0017 (`DryHold` named `DryBox`) |
 | [0067](0067-what-her-bots-wait-on-as-she-parts-warmed-and-shared.md) | What her bots wait on as she parts, warmed and shared: her pieces' walk-graph prototypes warmed, a cell map's finds shared by maps alike | 2026-12-09 | accepted | revises 0060 (the tick after she parts no longer stalls) |
+| [0068](0068-her-fittings-wear-baked-from-their-shapes.md) | Her fittings' wear baked from their shapes: one atlas of occlusion, edge wear and grime, a second UV set, a baked map a material may carry | 2026-12-10 | accepted | revises 0001 item 7 (a map made here, not the port's) |

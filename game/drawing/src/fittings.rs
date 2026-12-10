@@ -849,13 +849,15 @@ impl<'a> Fittings<'a> {
 }
 
 /// A corner of a part's piece as gathered: where it lies in her ship space, its normal, its
-/// tangent (w the bitangent's hand), and its place on its paint.
+/// tangent (w the bitangent's hand), its place on its paint, and its place on the picture
+/// baked for its model (0 to 1 across it, its wear's; the top-left corner for none).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Corner {
     pub point: Vec3,
     pub normal: Vec3,
     pub tangent: Vec4,
     pub place: Vec2,
+    pub baked: Vec2,
 }
 
 /// How a piece of a stretched part is set down: placed, cut under `under` and over `over` (NaN
@@ -881,11 +883,12 @@ impl Stretch<'_> {
 }
 
 /// A piece of a `Placement::stretched` part scaled along its own axes, each face laid out again
-/// along the two axes it lies nearest, a metre to a unit (kit.py's box_uv); set down as `stretch`
-/// says. Gives how many triangles were appended, wound as the model's own.
+/// along its two nearest axes, a metre to a unit (kit.py's box_uv), each corner where it was on
+/// its baked picture (`baked`; none: at (0, 0)). Gives the triangles appended, wound as modelled.
 pub fn stretched(
     points: &[Vec3],
     normals: &[Vec3],
+    baked: &[Vec2],
     corners: &[u32],
     stretch: Stretch,
     into: &mut Vec<Corner>,
@@ -958,6 +961,7 @@ pub fn stretched(
                 normal,
                 tangent: across.extend(hand),
                 place: Vec2::new(point[u], point[v]),
+                baked: baked.get(corner).copied().unwrap_or(Vec2::ZERO),
             });
         }
 
@@ -1003,6 +1007,7 @@ pub fn cut(face: &mut Vec<Corner>, spare: &mut Vec<Corner>, height: f32, way: f3
                 normal: from.normal.lerp(to.normal, share).normalize(),
                 tangent: from.tangent,
                 place: from.place.lerp(to.place, share),
+                baked: from.baked.lerp(to.baked, share),
             });
         }
     }
@@ -1064,6 +1069,8 @@ mod tests {
             Vec3::new(0.0, 1.0, 0.0),
         ];
         let normals = [Vec3::Z; 4];
+        // Its place on a baked picture: a quarter of it, the model's up running down it.
+        let baked = points.map(|p| Vec2::new(0.5 + 0.25 * p.x, 0.75 - 0.25 * p.y));
         let corners = [0, 1, 2, 0, 2, 3];
         let place = Mat4::from_scale(Vec3::new(3.0, 2.0, 1.0));
         let mut into = Vec::new();
@@ -1071,6 +1078,7 @@ mod tests {
         let drawn = stretched(
             &points,
             &normals,
+            &baked,
             &corners,
             Stretch {
                 place,
@@ -1090,6 +1098,10 @@ mod tests {
             );
             assert!((corner.place.y - corner.point.y).abs() < 1e-5);
             assert_eq!(corner.normal, Vec3::Z);
+            // Stretched and cut, each corner is still where it was on the baked picture.
+            let on_model = Vec2::new(corner.point.x / 3.0, corner.point.y / 2.0);
+            let there = Vec2::new(0.5 + 0.25 * on_model.x, 0.75 - 0.25 * on_model.y);
+            assert!((corner.baked - there).length() < 1e-5, "{corner:?}");
         }
         assert!(into.iter().any(|c| (c.point.y - 1.5).abs() < 1e-5));
 
@@ -1099,11 +1111,13 @@ mod tests {
         stretched(
             &points,
             &normals,
+            &[],
             &corners[..3],
             Stretch::at(Mat4::from_scale(Vec3::new(-1.0, 1.0, 1.0))),
             &mut mirrored,
             &mut wound,
         );
         assert_eq!(mirrored[1].point, Vec3::new(-1.0, 1.0, 0.0), "c before b");
+        assert!(mirrored.iter().all(|c| c.baked == Vec2::ZERO), "none given");
     }
 }

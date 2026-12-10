@@ -633,7 +633,12 @@ fn model_kit() -> Result<Arc<kit::ModelKit>, String> {
     let t = std::time::Instant::now();
     let kit = kit::ModelKit::load(&kit::models_dir())
         .map_err(|e| format!("her fittings' models: {e:?}"))?;
-    log::info!("the model kit read in {:?}", t.elapsed());
+    let wear = if kit.has_wear() { "with" } else { "without" };
+    log::info!(
+        "the model kit read in {:?}, {wear} its wear picture ({})",
+        t.elapsed(),
+        kit::WEAR_PICTURE
+    );
     Ok(Arc::clone(KIT.get_or_init(|| Arc::new(kit))))
 }
 

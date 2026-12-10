@@ -1,5 +1,5 @@
-//! Materials: what a surface is made of (PBR, plating, ice, see-through or not, the caller's
-//! extension) and how its uniform and its block carry it to the shaders.
+//! Materials: what a surface is made of (PBR, plating, ice, baked wear, see-through or not, the
+//! caller's extension) and how its uniform and its block carry it to the shaders.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Vec3, Vec4};
@@ -38,6 +38,65 @@ pub struct MaterialDesc {
     /// Its block for the renderer's material extension (ADR 0066), laid over its plating; cut or
     /// padded with zeros to the extension's size. None by default: no block, the hook skipped.
     pub extension: Option<Vec<[f32; 4]>>,
+    /// Its wear, baked into a picture on its meshes' second UVs ([`Wear`]). None by default:
+    /// no picture read, and it is drawn as it was before there was any.
+    pub wear: Option<Wear>,
+}
+
+/// A material's wear, read from a picture baked for its meshes and laid on their second UVs
+/// (`Vertex::uv1`, glTF's `TEXCOORD_1`; wear.wgsl). The picture holds linear data:
+///
+/// | channel | what it says of a point | none |
+/// |---|---|---|
+/// | R | how open it lies to the light round it (occlusion: 1 open, 0 shut) | 1 |
+/// | G | how sharp a convex edge it is on (1 sharp), where paint chips and metal polishes | 0 |
+/// | B | how deep in a hollow or a crevice it lies (1 the bottom), where grime gathers | 0 |
+///
+/// A mesh with no second UVs reads its top-left texel, which is to hold none of each. Read in
+/// the lit pass and the prepass's roughness, on static and skinned meshes; not by glass or water.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wear {
+    /// The picture, sampled with its mips and clamped to its edges (it is an atlas).
+    pub map: TextureHandle,
+    /// How much of its occlusion is taken: 0 none, 1 all of it.
+    pub occlusion: f32,
+    /// How readily its edges wear: its G times this is broken up by a fine noise and worn
+    /// through over a half. 0 never; 1 a sharp edge wholly, a soft one in chips; more, wider.
+    pub wears: f32,
+    /// What a worn edge shows in place of the material (linear RGB), and how metallic and
+    /// how rough it is there.
+    pub edge: Vec3,
+    pub edge_metallic: f32,
+    pub edge_roughness: f32,
+    /// What its hollows are stained by: the base colour is multiplied toward it (linear RGB,
+    /// white leaves it), and the roughness raised toward this where it is lower.
+    pub grime: Vec3,
+    pub grime_roughness: f32,
+}
+
+impl Wear {
+    /// As the material's uniform carries it (material.wgsl's `Material.wear`): 1 for a map, the
+    /// occlusion taken, how readily it wears, the edge's metallic; the edge's colour and
+    /// roughness; the grime's. None is zeros: the flag that skips the picture.
+    fn packed(wear: Option<&Wear>) -> [[f32; 4]; 3] {
+        let unit = |v: f32| v.clamp(0.0, 1.0);
+        match wear {
+            None => [[0.0; 4]; 3],
+            Some(w) => [
+                [
+                    1.0,
+                    unit(w.occlusion),
+                    w.wears.max(0.0),
+                    unit(w.edge_metallic),
+                ],
+                w.edge.max(Vec3::ZERO).extend(unit(w.edge_roughness)).into(),
+                w.grime
+                    .clamp(Vec3::ZERO, Vec3::ONE)
+                    .extend(unit(w.grime_roughness))
+                    .into(),
+            ],
+        }
+    }
 }
 
 /// A caller's extension of plated materials (ADR 0066, `RendererConfig::material_extension`).
@@ -367,6 +426,7 @@ impl Default for MaterialDesc {
             ice: None,
             shading: Shading::Standard,
             extension: None,
+            wear: None,
         }
     }
 }
@@ -386,6 +446,8 @@ pub(crate) struct MaterialU {
     shading: [[f32; 4]; 2],
     /// x 1 where it carries a block for the material extension (ADR 0066).
     extension: [f32; 4],
+    /// `Wear::packed`.
+    wear: [[f32; 4]; 3],
 }
 
 impl MaterialU {
@@ -409,6 +471,7 @@ impl MaterialU {
             see: m.surface.packed(),
             shading: m.shading.packed(),
             extension: [if block { 1.0 } else { 0.0 }, 0.0, 0.0, 0.0],
+            wear: Wear::packed(m.wear.as_ref()),
         }
     }
 }
@@ -459,7 +522,7 @@ impl Renderer {
     }
 
     /// A material's bind group: its uniform, `m`'s textures (or the defaults), its block (or
-    /// the renderer's zeros).
+    /// the renderer's zeros), its wear's picture (or the renderer's texel of none).
     fn material_group(
         &self,
         uniform: &wgpu::Buffer,
@@ -513,6 +576,17 @@ impl Renderer {
                         binding: 5,
                         resource: block.unwrap_or(&self.blocks.none).as_entire_binding(),
                     },
+                    wgpu::BindGroupEntry {
+                        binding: 6,
+                        resource: wgpu::BindingResource::TextureView(tex(
+                            m.wear.map(|w| w.map),
+                            self.tables.default_wear,
+                        )),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 7,
+                        resource: wgpu::BindingResource::Sampler(&self.wear_sampler),
+                    },
                 ],
             })
     }
@@ -524,8 +598,8 @@ impl Renderer {
     }
 
     /// A material's values made again from a description (a block's lights lit as night comes
-    /// on), its extension's block with them: its textures and whether it casts a shadow stay
-    /// as made. Panics for one removed.
+    /// on), its extension's block and its wear with them: its three textures and whether it
+    /// casts a shadow stay as made. Panics for one removed.
     pub fn update_material(&mut self, material: MaterialHandle, m: &MaterialDesc) {
         let block = self.blocks.of(m);
         let u = MaterialU::of(m, block.is_some());
@@ -539,26 +613,31 @@ impl Renderer {
         };
         let queue = &self.ctx.queue;
         queue.write_buffer(&gpu.uniform, 0, bytemuck::bytes_of(&u));
-        // A block given or taken away: a buffer made or dropped, and the group made again.
-        let regroup = match (&block, &gpu.block) {
+        // A block given or taken away: a buffer made or dropped.
+        let reblock = match (&block, &gpu.block) {
             (Some(b), Some(buf)) => {
                 queue.write_buffer(buf, 0, bytemuck::cast_slice(b));
                 None
             }
             (None, None) => None,
-            (b, _) => {
-                let buf = b.as_ref().map(|b| self.block_buffer(b));
-                Some((self.material_group(&gpu.uniform, buf.as_ref(), &desc), buf))
-            }
+            (b, _) => Some(b.as_ref().map(|b| self.block_buffer(b))),
         };
+        // The group made again for that, or for another wear picture (given, taken, changed).
+        let picture = |d: &MaterialDesc| d.wear.map(|w| w.map);
+        let regroup = (reblock.is_some() || picture(&desc) != picture(&gpu.desc)).then(|| {
+            let block = reblock.as_ref().map_or(gpu.block.as_ref(), Option::as_ref);
+            self.material_group(&gpu.uniform, block, &desc)
+        });
         let gpu = self
             .tables
             .materials
             .get_mut(material.key())
             .expect("update_material: a material removed");
-        if let Some((group, buf)) = regroup {
+        if let Some(group) = regroup {
             gpu.bind_group = group;
-            gpu.block = buf;
+        }
+        if let Some(block) = reblock {
+            gpu.block = block;
         }
         gpu.desc = desc;
     }
@@ -606,6 +685,9 @@ mod tests {
             ("shading", offset_of!(MaterialU, shading)),
             ("shading_more", offset_of!(MaterialU, shading) + 16),
             ("extension", offset_of!(MaterialU, extension)),
+            ("wear", offset_of!(MaterialU, wear)),
+            ("wear_edge", offset_of!(MaterialU, wear) + 16),
+            ("wear_grime", offset_of!(MaterialU, wear) + 32),
         ];
         assert_eq!(members.len(), rust.len(), "a member on one side only");
         for (m, (name, offset)) in members.iter().zip(rust) {
@@ -687,8 +769,8 @@ mod tests {
     #[test]
     fn a_material_matches_the_wgsl_layout() {
         // 4 vec4 + the plating's 3 vec4 + the see-through's 4 vec4 + the shading's 2 vec4 +
-        // the extension's flag (material.wgsl's Material): its block bound apart (ADR 0066).
-        assert_eq!(std::mem::size_of::<MaterialU>(), 14 * 16);
+        // the extension's flag + the wear's 3 vec4 (material.wgsl's Material); its block apart.
+        assert_eq!(std::mem::size_of::<MaterialU>(), 17 * 16);
         assert_eq!(Plating::packed(None), [[0.0; 4]; 3]);
         let p = Plating {
             strake: 1.8,
@@ -710,6 +792,54 @@ mod tests {
                 [0.1, 0.2, 0.3, 0.6]
             ]
         );
+    }
+
+    /// A material with no wear carries zeros for it, its flag among them, and the rest of its
+    /// uniform is what it is with one: the picture is skipped and nothing else is told of it.
+    #[test]
+    fn a_material_without_wear_is_flagged_as_none() {
+        let bytes = |u: &MaterialU| bytemuck::bytes_of(u).to_vec();
+        let wear = std::mem::offset_of!(MaterialU, wear);
+        let plain = MaterialDesc {
+            base_color: Vec4::new(0.5, 0.4, 0.3, 1.0),
+            roughness: 0.35,
+            extension: Some(vec![[1.0; 4]]),
+            ..Default::default()
+        };
+        for block in [false, true] {
+            let none = MaterialU::of(&plain, block);
+            assert_eq!(none.wear, [[0.0; 4]; 3]);
+            assert_eq!(none.extension, [f32::from(u8::from(block)), 0.0, 0.0, 0.0]);
+            let worn = MaterialU::of(
+                &MaterialDesc {
+                    wear: Some(Wear {
+                        map: TextureHandle::placeholder(3),
+                        occlusion: 0.8,
+                        wears: 1.5,
+                        edge: Vec3::new(0.3, 0.29, 0.28),
+                        edge_metallic: 0.9,
+                        edge_roughness: 0.35,
+                        grime: Vec3::new(0.55, 0.48, 1.4),
+                        grime_roughness: 0.9,
+                    }),
+                    ..plain.clone()
+                },
+                block,
+            );
+            assert_eq!(
+                worn.wear,
+                [
+                    [1.0, 0.8, 1.5, 0.9],
+                    [0.3, 0.29, 0.28, 0.35],
+                    [0.55, 0.48, 1.0, 0.9]
+                ],
+                "the flag, then its values, a stain kept to white at the most"
+            );
+            assert_eq!(bytes(&none)[..wear], bytes(&worn)[..wear]);
+        }
+        // The flag the shaders skip the picture by is the wear's first number.
+        let wgsl = include_str!("shaders/pbr.wgsl");
+        assert_eq!(wgsl.matches("if (mat.wear.x > 0.0) {").count(), 2);
     }
 
     #[test]

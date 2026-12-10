@@ -15,6 +15,8 @@ struct VsIn {
     @location(1) normal: vec3<f32>,
     @location(2) tangent: vec4<f32>,
     @location(3) uv: vec2<f32>,
+    // Its place on a picture baked for the mesh (`Vertex::uv1`); (0, 0) where it has none.
+    @location(6) uv1: vec2<f32>,
 };
 struct VsOut {
     @builtin(position) @invariant clip: vec4<f32>,
@@ -30,6 +32,8 @@ struct VsOut {
     // Its place this frame and last, unjittered (motion.wgsl): the prepass's velocity.
     @location(7) now: vec4<f32>,
     @location(8) was: vec4<f32>,
+    // Its place on the material's wear picture (wear.wgsl).
+    @location(9) uv1: vec2<f32>,
 };
 
 // A wet band fades over WET_EDGE metres; a soaked face is this rough (lib.rs's).
@@ -87,6 +91,7 @@ fn vs(v: VsIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.normal = normalize((inst.normal * vec4<f32>(v.normal, 0.0)).xyz);
     o.tangent = vec4<f32>(normalize((inst.model * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = uv * mat.uv_xform.xy + mat.uv_xform.zw;
+    o.uv1 = v.uv1;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
     o.wet = vec3<f32>(inst.normal[3].x, inst.normal[3].z, inst.normal[0].w);
@@ -154,8 +159,8 @@ fn fs_depth(i: VsOut, @builtin(front_facing) front: bool) -> PrepassOut {
 }
 
 // The prepass's normal target for a fragment: its shading normal folded (rg; the normal map
-// over the vertex normal, without the plating's relief), its roughness wet or dry (b) and 1
-// inside her (a).
+// over the vertex normal, without the plating's relief), its roughness worn, wet or dry (b)
+// and 1 inside her (a).
 fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     var n = normalize(i.normal);
     if (!front) { n = -n; }
@@ -168,7 +173,12 @@ fn prepass_normal(i: VsOut, front: bool) -> vec4<f32> {
     let orm = textureSample(t_orm, s_mat, i.uv);
     // The sea's cascades are summed after the prepass: its mean level stands for them here.
     let soaked = wetness(i.wet, i.world, i.view_z, false);
-    let rough = clamp(mix(orm.g * mat.params.y, WET_ROUGHNESS, soaked), 0.045, 1.0);
+    var rough_own = orm.g * mat.params.y;
+    // Its baked wear, as the lit pass has it: the reflections are traced by this roughness.
+    if (mat.wear.x > 0.0) {
+        rough_own = wear_roughness(rough_own, wear_at(i.uv1, i.uv));
+    }
+    let rough = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
     return vec4<f32>(oct_encode(sn), rough, select(0.0, 1.0, (i.layers & 2u) != 0u));
 }
 
@@ -180,11 +190,23 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     if (mat.emissive.w > 0.0 && base.a < shade_cutoff(mat.emissive.w, mat.shading.x, i.clip.xy)) { discard; }
     let orm = textureSample(t_orm, s_mat, i.uv);
     let plated = detail_at(i.uv, i.world, normalize(i.normal), i.tangent.w);
-    let ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
+    var ao = mix(1.0, orm.r, mat.params.w) * plated.ao;
     let soaked = wetness(i.wet, i.world, i.view_z, true);
-    let rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
+    var rough_own = mix(orm.g * mat.params.y + plated.rough, plated.finish.x, plated.finish.z);
+    var metal_own = mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z);
+    let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
+    var painted = mix(tinted * plated.tone, mat.grime.rgb, plated.grime);
+    // Its baked wear (wear.wgsl) over all that, on a uniform branch: a material with none
+    // reads no picture and is drawn as it was.
+    if (mat.wear.x > 0.0) {
+        let worn = wear_at(i.uv1, i.uv);
+        ao *= worn.open;
+        rough_own = wear_roughness(rough_own, worn);
+        metal_own = wear_metal(metal_own, worn);
+        painted = wear_paint(painted, worn);
+    }
     let rough_surface = clamp(mix(rough_own, WET_ROUGHNESS, soaked), 0.045, 1.0);
-    let metal = clamp(mix(orm.b * mat.params.x, plated.finish.y, plated.finish.z), 0.0, 1.0);
+    let metal = clamp(metal_own, 0.0, 1.0);
 
     var n = normalize(i.normal);
     if (!front) { n = -n; }
@@ -212,8 +234,6 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let a = rough * rough;
 
     // Wet: darker, as water fills the surface's pores (its albedo toward its square).
-    let tinted = mix(base.rgb, base_s.rgb * plated.paint.rgb, plated.paint.a);
-    let painted = mix(tinted * plated.tone, mat.grime.rgb, plated.grime);
     let albedo = shade_albedo(mix(painted, painted * painted, soaked));
     let f0 = shade_f0(mix(vec3<f32>(0.04), albedo, metal));
     let diffuse_col = albedo * (1.0 - metal);
@@ -282,6 +302,7 @@ fn fs(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
 #import lit
 #import shading_models
 #import ice
+#import wear
 #import window
 #import screen
 #import indirect

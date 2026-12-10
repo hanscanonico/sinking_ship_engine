@@ -9,7 +9,9 @@
 1. Texture sets (tools/convert_textures.py, plain Python + Pillow) -> assets/textures/SET/, all of
    them when nothing is named or when assets/textures is empty, else only the sets named.
 2. Each model's and figure's .blend (tools/export_gltf.py inside headless Blender 4.5) ->
-   assets/models/NAME.glb and assets/figures/NAME.glb.
+   assets/models/NAME.glb and assets/figures/NAME.glb. A model with a cell in the wear atlas
+   (gltf_art.WEAR_CELLS, ADR 0068) bakes its wear there too, into target/wear/NAME.png, and the
+   tiles baked are set into assets/textures/fittings_wear/wear.png, the rest of it kept.
 3. tools/check_gltf.py over every GLB there, and assets/manifest.json written again from them.
 
 Up to --jobs (6) processes at a time, each step's in parallel. Each job's output is kept in
@@ -31,10 +33,13 @@ REPO = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import gltf_art  # noqa: E402
 from convert_textures import default_unity, sources as texture_sources  # noqa: E402
+from PIL import Image  # noqa: E402
 
 BLENDER_45 = r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
 ASSETS = os.path.join(REPO, "assets")
 LOGS = os.path.join(REPO, "target", "export-logs")
+WEAR_TILES = os.path.join(REPO, "target", "wear")
+WEAR_ATLAS = os.path.join(ASSETS, "textures", gltf_art.WEAR_SET, gltf_art.WEAR_MAP + ".png")
 
 
 def find_blender(given):
@@ -102,6 +107,40 @@ def pool(jobs, width):
     return failed
 
 
+def wear_tile(name):
+    return os.path.join(WEAR_TILES, name + ".png")
+
+
+def set_wear(models):
+    """The models' tiles just baked set into the wear atlas, each in its cell; the atlas as it
+    was elsewhere, or neutral where there was none. Gives the models set in."""
+    size = gltf_art.WEAR_SIZE
+    if os.path.exists(WEAR_ATLAS):
+        with Image.open(WEAR_ATLAS) as old:
+            atlas = old.convert("RGB")
+        if atlas.size != (size, size):
+            raise RuntimeError("%s is %s, not %d square: bake every model again" % (WEAR_ATLAS, atlas.size, size))
+    else:
+        atlas = Image.new("RGB", (size, size), gltf_art.WEAR_NEUTRAL)
+    done = []
+    for name in models:
+        cell = gltf_art.wear_cell(name)
+        if cell is None or not os.path.exists(wear_tile(name)):
+            continue
+        left, top, edge = cell
+        with Image.open(wear_tile(name)) as tile:
+            if tile.size != (edge, edge):
+                raise RuntimeError("%s is %s, its cell %d square" % (wear_tile(name), tile.size, edge))
+            atlas.paste(tile.convert("RGB"), (left, top))
+        done.append(name)
+    left, top, edge = gltf_art.WEAR_NEUTRAL_CELL
+    atlas.paste(gltf_art.WEAR_NEUTRAL, (left, top, left + edge, top + edge))
+    if done or not os.path.exists(WEAR_ATLAS):
+        os.makedirs(os.path.dirname(WEAR_ATLAS), exist_ok=True)
+        atlas.save(WEAR_ATLAS, optimize=True)
+    return done
+
+
 def manifest(unity):
     """assets/manifest.json from every GLB and texture set on disk."""
     out = {
@@ -113,6 +152,8 @@ def manifest(unity):
             "figures": "armature Rig with its meshes (PART and PART_LOD1), rest T-pose facing +Z, animations named for each FigureMove",
             "textures": "external files, URIs relative to the GLB: ../textures/SET/{base_color,normal,orm}.*; ORM = R occlusion, G roughness, B metallic",
             "uv": "model UVs are metres; a material's KHR_texture_transform tiles its set extras.tile_metres wide",
+            "wear": "a model's TEXCOORD_1 lies in its cell of textures/fittings_wear/wear.png (wear_cells, pixels from the top left): R occlusion, G edge wear, B grime; (0, 0) reads none",
+            "wear_cells": {name: list(cell) for name, cell in sorted(gltf_art.WEAR_CELLS.items())},
         },
         "models": {},
         "figures": {},
@@ -194,10 +235,21 @@ def main():
                            "--", "--textures", textures_dir]
                 if kind == "figures":
                     command += ["--library", library, "--person", person]
+                elif gltf_art.wear_cell(name):
+                    if os.path.exists(wear_tile(name)):
+                        os.remove(wear_tile(name))
+                    command += ["--wear", wear_tile(name)]
                 command += ["--out", os.path.join(ASSETS, kind, name + ".glb")]
                 jobs.append((name, command))
         print("export: %d models and %d figures with %s, %d at a time" % (len(want_models), len(want_figures), blender, width), flush=True)
         failed += pool(jobs, width)
+        try:
+            baked = set_wear(want_models)
+            if baked:
+                print("export: wear of %d models set into %s" % (len(baked), os.path.relpath(WEAR_ATLAS, REPO)), flush=True)
+        except RuntimeError as error:
+            print("export: FAIL - %s" % error)
+            failed.append("wear")
 
     checker = subprocess.run([sys.executable, os.path.join(HERE, "check_gltf.py")], cwd=REPO,
                              env=dict(os.environ, PYTHONIOENCODING="utf-8"))

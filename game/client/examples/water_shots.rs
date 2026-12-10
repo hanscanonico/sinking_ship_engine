@@ -239,6 +239,7 @@ fn quad(mesh: &mut MeshData, corners: [Vec3; 4], normal: Vec3, tangent: Vec4) {
             normal: normal.into(),
             tangent: tangent.into(),
             uv: [(k == 1 || k == 2) as u8 as f32, (k >= 2) as u8 as f32],
+            uv1: [0, 0],
         });
     }
     mesh.indices
@@ -321,6 +322,7 @@ fn sheet(old: bool) -> MeshData {
                     normal: [0.0, 1.0, 0.0],
                     tangent: tangent.into(),
                     uv: [p.x, p.z],
+                    uv1: [0, 0],
                 });
             }
             mesh.indices.extend_from_slice(&[
@@ -390,6 +392,7 @@ fn pours(old: bool) -> (MeshData, MeshData) {
                     normal: (-forward * side).into(),
                     tangent: flow.into(),
                     uv: *uv,
+                    uv1: [0, 0],
                 });
             }
             for t in fall_triangles.chunks(3) {
@@ -430,6 +433,7 @@ fn pours(old: bool) -> (MeshData, MeshData) {
                 normal: [0.0, 1.0, 0.0],
                 tangent: flow.into(),
                 uv: *uv,
+                uv1: [0, 0],
             });
         }
         froths

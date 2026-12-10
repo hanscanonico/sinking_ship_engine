@@ -56,12 +56,16 @@ pub const HEADER: usize = 48;
 /// A hash of the vertex layouts a model file holds ([`Vertex`] in its parts, [`SkinnedVertex`]
 /// in its SKIN chunk): their sizes and attributes, so a changed layout rebakes on its own.
 pub fn vertex_layouts() -> u64 {
-    let layouts: [(usize, &[VertexAttr]); 2] = [
+    layouts_hash(&[
         (Vertex::SIZE, &Vertex::ATTRIBUTES),
         (SkinnedVertex::SIZE, &SkinnedVertex::ATTRIBUTES),
-    ];
+    ])
+}
+
+/// A hash of vertex layouts, each its size and its attributes.
+fn layouts_hash(layouts: &[(usize, &[VertexAttr])]) -> u64 {
     let mut h = 0;
-    for (size, attributes) in layouts {
+    for &(size, attributes) in layouts {
         h = combine(h, size as u64);
         for a in attributes {
             h = combine(h, a.location as u64);
@@ -850,6 +854,7 @@ mod tests {
                 normal: [0.0, 1.0, 0.0],
                 tangent: [1.0, 0.0, 0.0, 1.0],
                 uv: [0.5, i as f32],
+                uv1: [9000 * i as u16, 65535],
             })
             .collect();
         let idx = [0u32, 1, 2, 2, 3, 4];
@@ -911,6 +916,7 @@ mod tests {
         assert_eq!((p.root_name.as_str(), p.material), ("Root", Some(0)));
         assert_eq!(p.transform, Mat4::from_translation(Vec3::X));
         assert_eq!(m.vertices(p)[4].uv, [0.5, 4.0]);
+        assert_eq!(m.vertices(p)[4].uv1, [36000, 65535]);
         assert_eq!(m.indices(p), &[0, 1, 2, 2, 3, 4]);
         assert_eq!(m.extension(EXT_TEST), Some(&b"joints"[..]));
         assert!(read_figure_chunks(&m).unwrap().is_none());
@@ -940,6 +946,33 @@ mod tests {
         ));
     }
 
+    /// A file made before vertices had a second UV (48 bytes, four attributes; a skinned one
+    /// 80, six) is stale by its header's hash alone: `MODEL_VERSION` did not need a bump.
+    #[test]
+    fn the_layouts_before_the_second_uv_hash_otherwise() {
+        use shoal_mesh::AttrFormat::{Float32x2, Float32x3, Float32x4, Uint32x4};
+        let attr = |location, format, offset| VertexAttr {
+            location,
+            format,
+            offset,
+        };
+        let vertex = [
+            attr(0, Float32x3, 0),
+            attr(1, Float32x3, 12),
+            attr(2, Float32x4, 24),
+            attr(3, Float32x2, 40),
+        ];
+        let mut skinned = vertex.to_vec();
+        skinned.extend([attr(4, Uint32x4, 48), attr(5, Float32x4, 64)]);
+        let before = layouts_hash(&[(48, &vertex), (80, &skinned)]);
+        // What the files baked before it carry at byte 40.
+        assert_eq!(before, 0x3fda_e683_8fe8_5439);
+        assert_ne!(before, vertex_layouts());
+        // Now: the first four as they were, then the second UV.
+        assert_eq!(Vertex::ATTRIBUTES[..4], vertex);
+        assert_eq!((Vertex::SIZE, SkinnedVertex::SIZE), (52, 84));
+    }
+
     fn figure() -> FigureChunks {
         let skeleton = Skeleton {
             names: vec!["Rig".into(), "Hips".into(), "Spine".into()],
@@ -963,6 +996,7 @@ mod tests {
                     normal: [0.0, 0.0, 1.0],
                     tangent: [1.0, 0.0, 0.0, -1.0],
                     uv: [0.25, i as f32],
+                    uv1: [7, i as u16],
                 },
                 joints: [i % 2, 1, 0, 0],
                 weights: [0.75, 0.25, 0.0, 0.0],

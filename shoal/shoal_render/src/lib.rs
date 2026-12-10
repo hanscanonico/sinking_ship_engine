@@ -60,7 +60,9 @@ pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, G
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
 pub use lod::LodSettings;
-pub use material::{Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Window};
+pub use material::{
+    Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Wear, Window,
+};
 pub use mesh::{
     AttrFormat, MaterialFactors, MeshData, SkinnedVertex, Vertex, VertexAttr, VertexLayout,
 };
@@ -369,6 +371,8 @@ pub(crate) struct SceneTables {
     pub(crate) textures: slots::Slots<GpuTexture>,
     pub(crate) default_white: TextureHandle,
     pub(crate) default_normal: TextureHandle,
+    /// One texel of no wear (open, no edge, no hollow), bound for a material with none.
+    pub(crate) default_wear: TextureHandle,
     /// Static meshes sub-allocated in a few large buffers (ADR 0047).
     pub(crate) mesh_pool: pool::MeshPool,
 }
@@ -460,6 +464,8 @@ pub struct Renderer {
     /// The sun's cascaded shadow map and what its passes bind.
     shadow: shadow::ShadowGpu,
     material_sampler: wgpu::Sampler,
+    /// A wear picture's (`Wear::map`): as the materials', but clamped to the picture's edges.
+    wear_sampler: wgpu::Sampler,
     /// The material extension's block size and the zeros bound for no block (ADR 0066).
     blocks: material::Blocks,
     linear_clamp: wgpu::Sampler,
@@ -570,6 +576,15 @@ impl Renderer {
             label: Some("material"),
             address_mode_u: wgpu::AddressMode::Repeat,
             address_mode_v: wgpu::AddressMode::Repeat,
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            mipmap_filter: wgpu::MipmapFilterMode::Linear,
+            anisotropy_clamp: 16,
+            ..Default::default()
+        });
+        // An atlas does not tile: a mesh with no second UVs reads its corner texel alone.
+        let wear_sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("wear"),
             mag_filter: wgpu::FilterMode::Linear,
             min_filter: wgpu::FilterMode::Linear,
             mipmap_filter: wgpu::MipmapFilterMode::Linear,
@@ -709,6 +724,7 @@ impl Renderer {
             frame_bind_group,
             shadow,
             material_sampler,
+            wear_sampler,
             blocks,
             linear_clamp,
             clear_group,
@@ -740,6 +756,7 @@ impl Renderer {
                 textures: slots::Slots::default(),
                 default_white: TextureHandle::placeholder(0),
                 default_normal: TextureHandle::placeholder(0),
+                default_wear: TextureHandle::placeholder(0),
                 mesh_pool: pool::MeshPool::default(),
             },
             lod: config.lod,
@@ -760,6 +777,7 @@ impl Renderer {
         };
         r.tables.default_white = r.add_texture_rgba8(1, 1, &[255, 255, 255, 255], false);
         r.tables.default_normal = r.add_texture_rgba8(1, 1, &[128, 128, 255, 255], false);
+        r.tables.default_wear = r.add_texture_rgba8(1, 1, &[255, 0, 0, 255], false);
         r
     }
 

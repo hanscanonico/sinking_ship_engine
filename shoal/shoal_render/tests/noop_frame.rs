@@ -939,3 +939,67 @@ fn a_material_extension_is_drawn_with_its_blocks() {
         r.bench_frame(&items, &cam, &light);
     }
 }
+
+/// A material with baked wear (`Wear`) is drawn with its picture, on a mesh with second UVs and
+/// one without; its values are written again, its picture taken away, given back and changed
+/// for another. The pictures removed, the renderer's own three textures are what is left.
+#[test]
+fn a_worn_material_is_drawn_with_its_picture() {
+    let mut r = Renderer::new(noop_context(), 320, 180, frame_pool());
+    let held = r.held();
+    assert_eq!(held.2, 3, "white, a flat normal, and no wear");
+    // 4 by 4: none of each in its top-left corner, worn elsewhere.
+    let mut texels = [[255u8, 0, 0, 255]; 16];
+    texels[15] = [64, 200, 128, 255];
+    let picture = r.add_texture_rgba8(4, 4, texels.as_flattened(), false);
+    let other = r.add_texture_rgba8(1, 1, &[128, 255, 255, 255], false);
+    let wear = Wear {
+        map: picture,
+        occlusion: 1.0,
+        wears: 1.2,
+        edge: Vec3::new(0.3, 0.29, 0.28),
+        edge_metallic: 0.9,
+        edge_roughness: 0.35,
+        grime: Vec3::new(0.55, 0.48, 0.4),
+        grime_roughness: 0.9,
+    };
+    let mut desc = MaterialDesc {
+        base_color: Vec4::new(0.04, 0.04, 0.045, 1.0),
+        wear: Some(wear),
+        ..Default::default()
+    };
+    let worn = r.add_material(&desc);
+    let plain = r.add_material(&MaterialDesc::default());
+    assert_eq!(r.material_desc(worn).wear, Some(wear));
+    assert_eq!(r.material_desc(plain).wear, None);
+    // A ball laid out on the picture's lower right, and one with no second UVs.
+    let mut laid = MeshData::sphere(1.0, 8, 12);
+    for v in &mut laid.vertices {
+        v.uv1 = Vertex::uv1_from([0.5 + v.uv[0] * 0.25, 0.5 + v.uv[1] * 0.5]);
+    }
+    let (laid, bare) = (r.add_mesh(&laid), r.add_mesh(&MeshData::sphere(1.0, 8, 12)));
+    let at = |x: f32| Mat4::from_translation(Vec3::new(x, 1.0, -6.0));
+    let items = [
+        DrawItem::new(laid, worn, at(-2.5)),
+        DrawItem::new(bare, worn, at(0.0)),
+        DrawItem::new(laid, plain, at(2.5)),
+    ];
+    let cam = Camera::default();
+    let light = Lighting::from_sun_elevation(30.0, 200.0);
+    let (stats, ..) = r.bench_frame(&items, &cam, &light);
+    assert!(stats.camera.instances >= 1 && stats.stale == 0, "{stats:?}");
+    let softer = Wear { wears: 0.0, ..wear };
+    let elsewhere = Wear { map: other, ..wear };
+    for change in [Some(softer), None, Some(wear), Some(elsewhere)] {
+        desc.wear = change;
+        r.update_material(worn, &desc);
+        assert_eq!(r.material_desc(worn).wear, change);
+        let (stats, ..) = r.bench_frame(&items, &cam, &light);
+        assert_eq!(stats.stale, 0);
+    }
+    // A picture removed is kept by the material made with it until that goes too.
+    r.remove_texture(picture);
+    r.remove_texture(other);
+    r.bench_frame(&items, &cam, &light);
+    assert_eq!(r.held().2, held.2, "the renderer's own three are left");
+}

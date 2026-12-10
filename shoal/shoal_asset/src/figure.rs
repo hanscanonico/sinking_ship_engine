@@ -388,6 +388,10 @@ pub(crate) fn read_figure(
                 .read_tex_coords(0)
                 .map(|x| x.into_f32().collect())
                 .unwrap_or_default();
+            let uv1: Vec<[f32; 2]> = reader
+                .read_tex_coords(1)
+                .map(|x| x.into_f32().collect())
+                .unwrap_or_default();
             let tan: Vec<[f32; 4]> = reader
                 .read_tangents()
                 .map(|x| x.collect())
@@ -412,6 +416,7 @@ pub(crate) fn read_figure(
                         normal: nrm.get(i).copied().unwrap_or([0.0, 1.0, 0.0]),
                         tangent: tan.get(i).copied().unwrap_or([1.0, 0.0, 0.0, 1.0]),
                         uv: uv.get(i).copied().unwrap_or([0.0, 0.0]),
+                        uv1: uv1.get(i).copied().map_or([0, 0], Vertex::uv1_from),
                     },
                     joints: joints
                         .get(i)

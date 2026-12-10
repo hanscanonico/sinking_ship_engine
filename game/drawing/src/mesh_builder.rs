@@ -22,7 +22,7 @@ pub(crate) type FitFn = Arc<dyn Fn(Vec3) -> Vec3 + Send + Sync>;
 /// it, it adds the shares of the way along each edge where it is cut.
 pub(crate) type SeamsFn = Arc<dyn Fn(Vec3, Vec3, Vec3, &mut Vec<f32>, &mut Vec<f32>) + Send + Sync>;
 
-/// One corner as Shoal's `Vertex` lays it out (position, normal, tangent, uv).
+/// One corner as Shoal's `Vertex` lays it out (position, normal, tangent, uv, second uv).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub struct DrawVertex {
@@ -31,6 +31,9 @@ pub struct DrawVertex {
     /// xyz tangent, w which hand the paint's other axis is on.
     pub tangent: [f32; 4],
     pub uv: [f32; 2],
+    /// Its place on a picture baked for a model (65535 to 1): what is built here has none,
+    /// and reads that picture's top-left corner, (0, 0).
+    pub uv1: [u16; 2],
 }
 
 /// A stretch of her (`MeshBuilder::to_chunks`): where it lies, its corners, and each paint's
@@ -989,6 +992,7 @@ impl MeshBuilder {
             normal: self.normals[i].into(),
             tangent: self.tangents[i].into(),
             uv: self.places[i].into(),
+            uv1: [0, 0],
         }
     }
 

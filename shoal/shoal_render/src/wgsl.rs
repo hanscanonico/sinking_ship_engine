@@ -60,6 +60,7 @@ const FILES: &[(&str, &str)] = &[
     ("tile_clear", include_str!("shaders/tile_clear.wgsl")),
     ("tonemap", include_str!("shaders/tonemap.wgsl")),
     ("upscale", include_str!("shaders/upscale.wgsl")),
+    ("wear", include_str!("shaders/wear.wgsl")),
     ("window", include_str!("shaders/window.wgsl")),
 ];
 

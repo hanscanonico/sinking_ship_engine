@@ -18,6 +18,7 @@ struct SkinIn {
     @location(3) uv: vec2<f32>,
     @location(4) joints: vec4<u32>,
     @location(5) weights: vec4<f32>,
+    @location(6) uv1: vec2<f32>,
 };
 
 @vertex
@@ -42,6 +43,7 @@ fn vs_skinned(v: SkinIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.normal = normalize((m * vec4<f32>(v.normal, 0.0)).xyz);
     o.tangent = vec4<f32>(normalize((m * vec4<f32>(v.tangent.xyz, 0.0)).xyz), v.tangent.w);
     o.uv = v.uv * mat.uv_xform.xy + mat.uv_xform.zw;
+    o.uv1 = v.uv1;
     o.view_z = -(g.view * world).z;
     o.layers = u32(inst.normal[3].y);
     return o;
