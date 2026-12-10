@@ -358,6 +358,8 @@ def bake_wear(made, cell, path, samples):
             copy = bpy.data.objects.new("wear of " + obj.name, data)
             bpy.context.scene.collection.objects.link(copy)
             copy.location = (stand + reach, 0.0, 0.0)
+            # What is seen through shuts nothing in: a lamp's glass leaves its brass in the open.
+            copy.visible_shadow = not gltf_art.MODEL_FINISHES[obj.name.split(".")[1]].get("blend", False)
             copy["wear_edge"] = metres
             copy["wear_hollow"] = metres * WEAR_HOLLOW
             copies.append(copy)

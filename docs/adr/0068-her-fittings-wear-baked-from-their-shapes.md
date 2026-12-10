@@ -36,26 +36,28 @@ tiles under a metre, a 2048 one over 1.4 to 3 m), a millimetre a texel or finer.
    lit its own way, ADR 0049). A model is baked and exported alone and its tile set into the
    atlas, the rest of it kept, so one model changed is one cell changed. Within a cell a
    part's texels fall off with its area (to the power 0.7), so a lamp is not starved by a
-   turbine: 30 to 700 texels a metre as it came out.
+   turbine: 30 to 740 texels a metre as it came out.
 4. **Baked by Blender's Cycles on the CPU, in the exporter** (`tools/export_gltf.py --wear`,
    run by `tools/export_assets.py`): Smart UV Project at 66 degrees, islands 3 texels apart;
    each part stood alone and flat-faced, as it is drawn alone, and one emission bake a model
    of an ambient-occlusion node at a metre (R), the Bevel node's turn of the normal scaled to
    1 at a right angle's edge (G), and occlusion at 2.5 edge-widths (B); an edge's width is
    1.8 texels of its part, held between 6 mm and 5 cm. 64 samples. About four minutes for
-   all of them, six at a time. No picture was painted and no model changed: the atlas is
+   all of them, six at a time. What is seen through (glass, a broken pane's shards) shuts
+   nothing in: a lamp's brass is in the open under its globe. No picture was painted and no model changed: the atlas is
    arithmetic on the meshes the Unity repo's `.blend` files hold (`assets/SOURCES.md`).
 5. **The vertex carries it** (`shoal_mesh::Vertex::uv1`, two unorm 16-bit numbers at shader
    location 6: a sixteenth of a texel of a 4096 atlas, 4 bytes a vertex where two floats would
    be 8). The cache's layout hash (ADR 0064) rebakes every model for it.
-6. **A material may carry a baked map** (`shoal_render::MaterialDesc`, ENGINE-FIELD): the
+6. **A material may carry a baked map** (`shoal_render::MaterialDesc::wear`, a `Wear`): the
    texture, how strongly it occludes, what its worn edges show (colour, metallic, roughness,
-   how readily it wears) and what its hollows are stained by. The lit passes sample it at the
-   second UVs: occlusion multiplies the material's own; the soft edge mask is broken against a
-   fine noise in the paint's metres, so a centimetre-a-texel mask gives a chipped edge and not
-   a blurred stripe, and mixes colour, metallic and roughness towards the edge's; grime
-   multiplies the colour towards its stain and roughens. A material with none binds a neutral
-   texel and skips it on a uniform flag: it draws as before and costs a branch.
+   how readily it wears) and what its hollows are stained by. The lit pass and the prepass's
+   roughness sample it at the second UVs (`wear.wgsl`), through a sampler of its own held to
+   the picture's edges: occlusion multiplies the material's own; the soft edge mask is broken
+   against a fine noise in the paint's metres, so a centimetre-a-texel mask gives a chipped
+   edge and not a blurred stripe, and mixes colour, metallic and roughness towards the
+   edge's; grime multiplies the colour towards its stain and roughens. A material with none
+   binds a neutral texel and skips it on a uniform flag: it draws as before and costs a branch.
 7. **Each finish says how it wears** (`game/client/src/kit.rs`, the table by `Finish`): dark
    painted iron chips to bare steel, white paint to its dark primer, brass polishes bright at
    its edges and dulls in its hollows, wood rubs pale; cloth takes occlusion and a little
@@ -81,8 +83,9 @@ tiles under a metre, a 2048 one over 1.4 to 3 m), a millimetre a texel or finer.
 
 - `assets/` is no longer only the Unity port's art re-exported (ADR 0001 item 7 foresaw
   Blender "for gaps and upgrades"): `SOURCES.md` records the atlas as made here.
-- A vertex is 52 bytes for 48, a skinned one 84 for 80; every model in the cache is baked
-  again once. The atlas is 8.5 MB as a PNG in LFS, 22 MB on the GPU (BC7 with its mips).
+- A vertex is 52 bytes for 48, a skinned one 84 for 80 (the mesh pool's largest page 104 MiB
+  for ADR 0047's 96); every model in the cache is baked again once. The atlas is 8.6 MB as a
+  PNG in LFS, 22 MB on the GPU (BC7 with its mips).
 - `tools/check_gltf.py` holds every model with a cell to a second UV set inside it, and the
   atlas to its size; a model with no cell to none.
 - The looks' baseline moved wherever a fitting shows (`looks/baseline`, accepted with this).
