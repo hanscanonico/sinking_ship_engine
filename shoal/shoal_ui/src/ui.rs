@@ -73,21 +73,25 @@ impl UiContext {
         &mut self.glyphs.atlas
     }
 
-    /// What the last frame said and where it can be pressed, in logical pixels: each text
-    /// drawn, with the smallest widget's rect holding its middle (or its own box where none
-    /// does) and whether a widget does. Lets a script press a button by its words.
+    /// What the last frame said and where to press it, in logical pixels: each text with the
+    /// smallest widget's rect spanning it end to end at mid-height (else its own box) and
+    /// whether one does; a long line merely under a button's middle is not the button's.
     pub fn labels(&self) -> Vec<Label> {
+        // Text a pixel or two wider than its button, from the glyphs' side bearings, is its.
+        const SLACK: f32 = 2.0;
         self.mem
             .prev_texts
             .iter()
             .filter(|(text, _)| !text.trim().is_empty())
             .map(|(text, rect)| {
-                let mid = Vec2::new(rect.x + rect.w * 0.5, rect.y + rect.h * 0.5);
+                let y = rect.y + rect.h * 0.5;
+                let left = Vec2::new(rect.x + SLACK.min(rect.w * 0.5), y);
+                let right = Vec2::new(rect.x + rect.w - SLACK.min(rect.w * 0.5), y);
                 let hit = self
                     .mem
                     .prev_hits
                     .iter()
-                    .filter(|r| r.contains(mid))
+                    .filter(|r| r.contains(left) && r.contains(right))
                     .min_by(|a, b| (a.w * a.h).total_cmp(&(b.w * b.h)));
                 Label {
                     text: text.trim().to_string(),

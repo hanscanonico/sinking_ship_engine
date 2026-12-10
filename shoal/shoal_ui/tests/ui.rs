@@ -462,3 +462,25 @@ fn the_last_frames_words_say_where_to_press() {
         .expect("drawn");
     assert!(!words.pressable);
 }
+
+#[test]
+fn words_under_a_smaller_button_are_not_its_words() {
+    // A pause menu over a match's hint: the hint's middle is under Quit, but it is not Quit.
+    let (mut ctx, font) = context();
+    let words = TextStyle::new(font, 16.0, Color::WHITE);
+    let mut ui = ctx.begin([800, 200], 1.0, Input::default());
+    let hint = "Stay aboard while she floats, and shove the others into the sea";
+    let wide = ui.measure(hint, &words, None);
+    let at = Vec2::new(400.0 - wide.x * 0.5, 100.0);
+    ui.text(at, hint, &words);
+    let style = ButtonStyle::new(words);
+    ui.button("quit", Rect::new(350.0, 90.0, 100.0, 40.0), "Quit", &style);
+    let _ = ui.finish();
+    let ui = ctx.begin([800, 200], 1.0, Input::default());
+    let _ = ui.finish();
+    let labels = ctx.labels();
+    let quit = labels.iter().find(|l| l.text == "Quit").expect("drawn");
+    assert!(quit.pressable);
+    let under = labels.iter().find(|l| l.text == hint).expect("drawn");
+    assert!(!under.pressable, "{under:?}");
+}
