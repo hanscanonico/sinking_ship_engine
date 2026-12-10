@@ -148,6 +148,9 @@ pub struct BotBrain {
     charge_full_ticks: i32,
     /// The tick of its last shove press, -1 for none.
     pressed_at: i32,
+    /// The tick a shove pressed sparring leaves its windup, -1 for none: its look is held till then.
+    aims_until: i32,
+    windup_ticks: i32,
     /// A lapse under way: ticks of it left, the heading it walks, and whether it is heedless of open drops.
     lapse: i32,
     lapse_heading: Vec2,
@@ -363,6 +366,7 @@ impl BotBrain {
         reckoning.stand_on(parts.footing.clone(), parts.surfaces.clone());
         let pacing = BotPacing::new(Arc::clone(&profile), parts.targeting.carry);
         let charge_full_ticks = Ticks::from_seconds(rules.charge_full);
+        let windup_ticks = Ticks::from_seconds(rules.shove_windup);
         BotBrain {
             seat: bot_seat,
             does: Intent::SeekHigh,
@@ -398,6 +402,8 @@ impl BotBrain {
             charge_held: 0,
             charge_full_ticks,
             pressed_at: -1,
+            aims_until: -1,
+            windup_ticks,
             lapse: 0,
             lapse_heading: Vec2::ZERO,
             lapse_heedless: false,
@@ -505,11 +511,15 @@ impl BotBrain {
 
         self.walking = steer.move_ != Vec2::ZERO;
         self.last_buttons = buttons;
-        self.turn_toward(if steer.watch != Vec2::ZERO {
-            steer.watch
-        } else {
-            steer.move_
-        });
+        // A shove goes where its thrower looks as its windup ends: sparring, the look it checked.
+        if tick > self.aims_until {
+            self.turn_toward(if steer.watch != Vec2::ZERO {
+                steer.watch
+            } else {
+                steer.move_
+            });
+        }
+
         let frame = InputFrame::new(
             self.seat,
             tick,
@@ -1678,14 +1688,11 @@ impl BotBrain {
         };
 
         if self.pacing.spar > 0.0 {
-            let rules = Arc::clone(&self.rules);
-            let surfaces = self.surfaces.clone();
-            let look = self.look;
-            let lands =
-                move |entry: &Snapshot| lands_from(&rules, &surfaces, look, my_pos, Some(entry));
+            let look = InputFrame::yaw_angle(self.look);
+            let spar = self.pacing.spar;
             if self
                 .targeting
-                .spares(seen, my_pos, victim, &lands, self.pacing.spar, pose)
+                .spares(seen, my_pos, look, victim, spar, pose)
             {
                 return 0;
             }
@@ -1701,6 +1708,9 @@ impl BotBrain {
         }
 
         self.pressed_at = tick;
+        if self.pacing.spar > 0.0 {
+            self.aims_until = tick + self.windup_ticks;
+        }
 
         // Sparring, it never charges: a charge sends a body over a railing from metres off.
         let charge = (snap::flag(victim, "bracing") && self.reads_charge)

@@ -66,16 +66,8 @@ impl BotTargeting {
         footing: Shared<BotFooting>,
         walk_graph: Shared<WalkGraph>,
     ) -> Self {
-        let knock = rules.knockback;
-        let slowed = rules.stagger_friction * rules.stagger;
-        let carry = if slowed >= knock {
-            knock * knock / (2.0 * rules.stagger_friction)
-        } else {
-            ((knock + knock - slowed) * 0.5 * rules.stagger)
-                + (SimMath::pow(knock - slowed, 2.0) / (2.0 * rules.ground_friction))
-        };
         BotTargeting {
-            carry,
+            carry: Self::carry_down(&rules, 0.0),
             drop_way: Vec2::ZERO,
             drop_distance: f64::INFINITY,
             seat,
@@ -213,22 +205,40 @@ impl BotTargeting {
         best
     }
 
-    /// Sparring, whether a shove would land on a seat with water, an open drop or a railing within
-    /// the spar margin the way it would go. Held for that victim spar_patience_s running (no break
-    /// over two thinks), it lets that seat be for spar_release_s: choose() passes it over.
+    /// Sparring, whether a shove looking so could send a seat at water, an open drop or a railing
+    /// within the spar margin: by the look or the autoaim's cone either side of it, further down a
+    /// deck that pulls (carry_down); and any shove past the stand limit. Held, it tells held_fire.
     pub fn spares(
         &mut self,
         seen: &Snapshot,
         my_pos: Vec3,
+        look: f64,
         victim: &Snapshot,
-        lands: &dyn Fn(&Snapshot) -> bool,
         spar: f64,
         pose: &Arc<ShipPose>,
     ) -> bool {
         let lag =
             (self.profile.reaction_ticks + self.windup_ticks) as f64 * Ticks::SECONDS_PER_TICK;
+        let surfaces = self.walk_graph.borrow().surfaces();
+        let surfaces = surfaces.borrow();
+        let rules = Arc::clone(&self.rules);
+        let gravity = pose.ship_gravity(rules.gravity);
+        let down = Vec2::new(gravity.x, gravity.z);
+        let more = Self::carry_down(&rules, down.length()) - self.carry;
+        let down = down.normalized();
+        let stands = pose.slope_deg() <= rules.stand_limit_deg;
+
+        // The sim turns a shove on the nearest seat within its autoaim's cone of the look, and
+        // sends that way whoever its cone then holds: any way in the cone, on any seat so near.
+        let aim = SimMath::deg_to_rad(rules.autoaim_cone_deg);
+        let cone = rules.shove_cone_deg + rules.autoaim_cone_deg;
+        let attempt = Attempt::new(self.seat, my_pos, rules.body_radius, Vec2::from_angle(look));
         for entry in snap::records(seen, "seats").iter() {
-            if snap::int(entry, "seat") == self.seat || !lands(entry) {
+            let seat = snap::int(entry, "seat");
+            if seat == self.seat
+                || snap::flag(entry, "out")
+                || entry.contains_key(BotView::REMEMBERED)
+            {
                 continue;
             }
 
@@ -236,18 +246,26 @@ impl BotTargeting {
             let vel = snap::vec3(entry, "vel");
             let places = [seen_at, seen_at + (Vec3::new(vel.x, 0.0, vel.z) * lag)];
             for at in places {
-                let way = Vec2::new(at.x - my_pos.x, at.z - my_pos.z).normalized();
-                let edge = self.footing.borrow().edge_toward(
-                    at,
-                    snap::surface_on(entry, self.piece),
-                    way,
-                    spar,
-                    pose,
-                    true,
-                );
-                if edge < f64::INFINITY {
-                    if snap::int(entry, "seat") == snap::int(victim, "seat") {
-                        self.held_fire(snap::int(victim, "seat"), snap::int(seen, "tick"));
+                let height = rules.height_at(&surfaces, at);
+                let body = Candidate::new(seat, at, rules.body_radius, height);
+                let (reach, step) = (rules.shove_reach, rules.step_height);
+                if !ShoveResolver::lands(&attempt, &body, reach, cone, &surfaces, step) {
+                    continue;
+                }
+
+                let surface = snap::surface_on(entry, self.piece);
+                let footing = self.footing.borrow();
+                let edged = [0.0, -aim, aim].into_iter().any(|turn| {
+                    let way = Vec2::from_angle(look + turn);
+                    let reach = spar + (more * SimMath::max(way.dot(down), 0.0));
+                    footing.edge_toward(at, surface, way, reach, pose, true) < f64::INFINITY
+                });
+                drop(footing);
+
+                // Past the stand limit nobody shoved stops short of whatever lies below.
+                if edged || !stands {
+                    if seat == snap::int(victim, "seat") {
+                        self.held_fire(seat, snap::int(seen, "tick"));
                     }
 
                     return true;
@@ -258,12 +276,26 @@ impl BotTargeting {
         false
     }
 
+    /// How far a shove carries an unbraced body straight down a deck that pulls it so hard, in m/s²: through its stagger, then to a stop on its feet. Carry on a level one, more the steeper she lies.
+    fn carry_down(rules: &BrawlRules, pull: f64) -> f64 {
+        let knock = rules.knockback;
+        let slowed = (rules.stagger_friction - pull) * rules.stagger;
+        if slowed >= knock {
+            return knock * knock / (2.0 * (rules.stagger_friction - pull));
+        }
+
+        let stops = SimMath::max(rules.ground_friction - pull, 1.0);
+        ((knock + knock - slowed) * 0.5 * rules.stagger)
+            + (SimMath::pow(knock - slowed, 2.0) / (2.0 * stops))
+    }
+
     /// Sparring no more, it lets no seat be: whoever it let be is fought again.
     pub fn let_none_be(&mut self) {
         self.let_be.clear();
         self.sparing[0] = -1;
     }
 
+    /// A shove held at a victim: held spar_patience_s running (no break over two thinks), it lets that seat be for spar_release_s — choose() passes it over.
     fn held_fire(&mut self, at_seat: i32, tick: i32) {
         if self.sparing[0] != at_seat || tick - self.sparing[2] > self.profile.think_period * 2 {
             self.sparing = vec![at_seat, tick, tick];
