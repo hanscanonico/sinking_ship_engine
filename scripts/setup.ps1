@@ -47,6 +47,12 @@ if (Get-Command claude -ErrorAction SilentlyContinue) {
 Step "the Python tools' packages (tools/requirements.txt)"
 python -m pip install --user --quiet -r tools/requirements.txt; Check 'pip'
 
+Step "the linters (tools/lint.py: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, cargo-machete)"
+python -m pip install --user --quiet -r tools/requirements-lint.txt; Check 'pip'
+if (-not (Get-Module -ListAvailable PSScriptAnalyzer)) { Install-Module PSScriptAnalyzer -Scope CurrentUser -Force }
+cargo install --locked --quiet lychee cargo-machete
+if ($LASTEXITCODE -ne 0) { Write-Warning 'setup: lychee or cargo-machete did not install: tools/lint.py skips them' }
+
 if (-not $NoBake) {
     Step 'the asset cache (cargo run --release -p last_one_dry -- --bake)'
     cargo run --release -p last_one_dry -- --bake; Check 'the bake'

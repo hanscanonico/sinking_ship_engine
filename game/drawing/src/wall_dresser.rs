@@ -201,7 +201,10 @@ impl<'s> WallDresser<'s> {
 
     /// A part set down at a point of her ship space, its across and its front ways of her plan,
     /// scaled along its own axes.
-    #[allow(clippy::too_many_arguments)] // the fields of the `Placed` it pushes
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the fields of the `Placed` it pushes"
+    )]
     pub fn put(
         &mut self,
         part: &'static str,

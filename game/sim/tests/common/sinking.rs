@@ -1,7 +1,7 @@
 //! The sinking package's part of C#'s `TestData` (and the Godot tests' SimFixtures): the
 //! data, fixtures, scenarios, hits and configs its tests load anew.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test takes its own part of what they share")]
 
 use indexmap::IndexMap;
 use std::path::PathBuf;

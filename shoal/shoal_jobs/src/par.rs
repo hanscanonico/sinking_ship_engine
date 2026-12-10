@@ -87,11 +87,14 @@ impl<U> Slots<U> {
         };
         for i in range {
             let item = make(i);
-            // SAFETY: `i < len`, and slot `i` belongs to chunk `c` alone.
-            unsafe { self.base.get().add(i).write(item) };
+            // SAFETY: `i < len`, inside the room the caller vouched for.
+            let slot = unsafe { self.base.get().add(i) };
+            // SAFETY: slot `i` belongs to chunk `c` alone, and is filled this once.
+            unsafe { slot.write(item) };
             filling.written += 1;
         }
-        mem::forget(filling);
+        // Every slot written: the guard that would drop them is let go, not run.
+        let _ = mem::ManuallyDrop::new(filling);
         self.done[c / 64].fetch_or(1 << (c % 64), Ordering::Relaxed);
     }
 
@@ -109,12 +112,11 @@ impl<U> Drop for Slots<U> {
                 let c = w * 64 + bits.trailing_zeros() as usize;
                 bits &= bits - 1;
                 let range = chunk_range(c, self.len, self.grain);
+                // SAFETY: `range.start <= len`, inside the room `base` points to.
+                let start = unsafe { self.base.get().add(range.start) };
                 // SAFETY: chunk `c` finished, so its slots hold items nobody
                 // else owns, and every thread that wrote them has stopped.
-                unsafe {
-                    let start = self.base.get().add(range.start);
-                    ptr::drop_in_place(ptr::slice_from_raw_parts_mut(start, range.len()));
-                }
+                unsafe { ptr::drop_in_place(ptr::slice_from_raw_parts_mut(start, range.len())) };
             }
         }
     }
@@ -276,11 +278,12 @@ impl JobPool {
         let base = SendPtr(items.as_mut_ptr());
         self.run_chunks(chunk_count(len, grain), |c| {
             let range = chunk_range(c, len, grain);
+            // SAFETY: the range lies inside `items`.
+            let start = unsafe { base.get().add(range.start) };
             // SAFETY: the range lies inside `items` (exclusively borrowed for
             // this call) and chunks are disjoint and each claimed once, so no
             // two live `&mut` slices overlap.
-            let chunk =
-                unsafe { std::slice::from_raw_parts_mut(base.get().add(range.start), range.len()) };
+            let chunk = unsafe { std::slice::from_raw_parts_mut(start, range.len()) };
             f(c, chunk);
         });
     }

@@ -374,7 +374,7 @@ fn a_cut_cell_splits_its_water_by_volume() {
         state.water[0] = water;
         state.heads[0] = stepper.borrow().head(0, water);
         state.air[0] = trapped;
-        let mut piece = BakePiece::new(stepper.clone(), Arc::clone(&sea), &state, 0, None);
+        let mut piece = BakePiece::new(stepper, Arc::clone(&sea), &state, 0, None);
         piece.hinge = 0;
         let breaking = HullBreak::of(&structure, &Arc::new(HitDamage::default()), &sea)
             .expect("she can break");

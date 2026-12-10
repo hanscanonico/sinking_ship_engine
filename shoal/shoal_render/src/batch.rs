@@ -486,7 +486,7 @@ mod tests {
         };
         let narrow = vec![item(3, 1), item(2, 1), item(9, 0), item(2, 1), item(0, 2)];
         assert_eq!(batch_order(&narrow), vec![2, 1, 3, 0, 4]);
-        let mut wide = narrow.clone();
+        let mut wide = narrow;
         wide.push(item(1 << 20, 0));
         assert_eq!(batch_order(&wide), vec![2, 5, 1, 3, 0, 4]);
     }

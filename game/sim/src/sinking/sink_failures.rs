@@ -82,7 +82,7 @@ impl SinkFailures {
             first: Vec::new(),
             second: Vec::new(),
             funnels: Shared::new(FunnelStays::new(structure.clone(), sea.clone())),
-            power: Shared::new(ShipPower::new(structure.clone(), sea.clone())),
+            power: Shared::new(ShipPower::new(structure.clone(), sea)),
             structure,
             damage,
             air,

@@ -96,7 +96,7 @@ fn pose(layout: &ShipLayout, sea: f64, heel_deg: f64, trim_deg: f64) -> ShipPose
     );
     pose.cells = held.cells.clone();
     pose.levels = held.levels.clone();
-    pose.pockets = held.pockets.clone();
+    pose.pockets = held.pockets;
     pose
 }
 

@@ -154,6 +154,7 @@ fn her_body_leaves_to_a_kit_what_its_models_draw() {
         .furnished(&layout)
         .expect("the boxes her models stand in");
     assert!(!furnished.is_empty());
+    #[expect(clippy::iter_over_hash_type, reason = "each is checked alone")]
     for &index in &furnished {
         assert!(
             !stair_fittings::is_side_rail(&layout, &layout.blockers[index]),

@@ -438,7 +438,7 @@ impl GpuTimer {
                 let mapped = Arc::clone(&slot.mapped);
                 slot.read
                     .map_async(wgpu::MapMode::Read, ..u64::from(slot.used) * 8, move |r| {
-                        mapped.store(if r.is_ok() { 1 } else { 2 }, Ordering::Release)
+                        mapped.store(if r.is_ok() { 1 } else { 2 }, Ordering::Release);
                     });
             }
         }

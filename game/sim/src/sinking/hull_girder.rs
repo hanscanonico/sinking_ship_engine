@@ -2,7 +2,10 @@
 //! give the shear, then the bending moment (positive hogging) that decides a break against her
 //! strength (GirderStrength). Loads in m³ of sea, moments in m³·m; only f64 +, −, ×, ÷ here.
 
-#![allow(clippy::needless_range_loop)]
+#![expect(
+    clippy::needless_range_loop,
+    reason = "C#'s loops over parallel arrays, kept as written"
+)]
 
 use crate::shared::Shared;
 use crate::sim_math::SimMath;

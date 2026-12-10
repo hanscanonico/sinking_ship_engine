@@ -210,7 +210,7 @@ fn layers_draw_over_earlier_calls() {
     let (mut ctx, _) = context();
     let mut ui = ctx.begin([100, 100], 1.0, Input::default());
     ui.layer(10, |ui| {
-        ui.rect(Rect::new(0.0, 0.0, 5.0, 5.0), Color::rgb(2, 0, 0), 0.0)
+        ui.rect(Rect::new(0.0, 0.0, 5.0, 5.0), Color::rgb(2, 0, 0), 0.0);
     });
     ui.rect(Rect::new(0.0, 0.0, 5.0, 5.0), Color::rgb(1, 0, 0), 0.0);
     let list = ui.finish();

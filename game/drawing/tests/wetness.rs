@@ -162,7 +162,7 @@ fn a_patch_of_deck_dries_over_dry_seconds() {
 fn only_her_open_decks_are_tracked() {
     let sim = sim();
     let layout = sim.config.ship.clone();
-    let wetness = DeckWetness::new(layout.clone(), sim.schedule.clone());
+    let wetness = DeckWetness::new(layout.clone(), sim.schedule);
     assert!(!wetness.decks().is_empty(), "she has open decks");
     assert!(
         wetness.decks().len() < layout.platforms.len(),

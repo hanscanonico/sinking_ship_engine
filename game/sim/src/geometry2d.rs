@@ -31,7 +31,6 @@ impl Geometry2D {
 
     /// Whether two segments cross (Godot's segment_intersects_segment, asked only whether
     /// it gives a point): never two that are parallel or lie along one line.
-    #[allow(clippy::nonminimal_bool)]
     pub fn segment_intersects_segment(from_a: Vec2, to_a: Vec2, from_b: Vec2, to_b: Vec2) -> bool {
         let b = to_a - from_a;
         let mut c = from_b - from_a;

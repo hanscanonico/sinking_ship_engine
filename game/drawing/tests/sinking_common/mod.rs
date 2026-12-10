@@ -1,7 +1,7 @@
 //! What C4's tests share (water and sinking FX): a match made as the Unity tests'
 //! `MatchSim.Create(new MatchChoices { Ship = ship }.WithSeed(seed).Config(rules))`.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test takes its own part of what they share")]
 
 use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;

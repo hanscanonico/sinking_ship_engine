@@ -12,12 +12,13 @@
 
 // fdlibm's constants as written, and its loops and late assignments as C# keeps them, so
 // the two read line for line.
-#![allow(
+#![expect(
     clippy::excessive_precision,
     clippy::approx_constant,
     clippy::unreadable_literal,
     clippy::needless_late_init,
-    clippy::explicit_counter_loop
+    clippy::explicit_counter_loop,
+    reason = "fdlibm as written, line for line with the C#"
 )]
 
 use crate::sim_math::SimMath;

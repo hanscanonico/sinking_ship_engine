@@ -142,7 +142,7 @@ impl FarFittings {
         };
         match pool {
             Some(pool) if total >= PLACED_PER_JOB * 2 => {
-                pool.par_extend(out, total, PLACED_PER_JOB, placed)
+                pool.par_extend(out, total, PLACED_PER_JOB, placed);
             }
             _ if total > 0 => out.extend(placed(0..total)),
             _ => {}

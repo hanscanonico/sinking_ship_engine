@@ -343,6 +343,7 @@ impl SoundKit {
     /// Every name any cue, bed, tune or menu sound draws from, once each.
     pub fn all_names(&self) -> BTreeSet<String> {
         let mut all = BTreeSet::new();
+        #[expect(clippy::iter_over_hash_type, reason = "gathered into a sorted set")]
         for spec in self.cues.values() {
             all.extend(spec.files.iter().cloned());
             if let Some(by) = &spec.by_ground {

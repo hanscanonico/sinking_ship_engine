@@ -28,9 +28,10 @@ pub struct MatchRunner {
 impl MatchRunner {
     /// sources holds one source per seat, indexed by seat id.
     pub fn new(match_sim: MatchSim, sources: Vec<Box<dyn InputSource>>) -> Self {
-        if sources.len() as i32 != match_sim.config.seats {
-            panic!("one input source per seat");
-        }
+        assert!(
+            sources.len() as i32 == match_sim.config.seats,
+            "one input source per seat"
+        );
 
         let mut sim = match_sim;
         let input_log = InputLog::new(Some(&sim.config), sim.state.tick);

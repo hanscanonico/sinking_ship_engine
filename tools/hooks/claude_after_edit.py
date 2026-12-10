@@ -14,7 +14,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from comment_blocks import blocks  # noqa: E402
+from comment_blocks import blocks
 
 MAX_LINES = 3
 
@@ -43,6 +43,7 @@ def rustfmt(path, root, text):
             ["rustfmt", "--edition", edition(root), "--emit", "stdout"],
             input=text.encode("utf-8"),
             capture_output=True,
+            check=False,
             cwd=root,
             env=env,
             timeout=60,
@@ -78,8 +79,10 @@ def main():
     over = [(line, size) for line, size in blocks(text, 100) if size > MAX_LINES]
     if over:
         for line, size in over:
-            print(f"{name}:{line}: comment block of {size} lines (CI allows {MAX_LINES})",
-                  file=sys.stderr)
+            print(
+                f"{name}:{line}: comment block of {size} lines (CI allows {MAX_LINES})",
+                file=sys.stderr,
+            )
         if told:
             print(" ".join(told), file=sys.stderr)
         return 2

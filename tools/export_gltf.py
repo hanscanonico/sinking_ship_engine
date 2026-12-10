@@ -50,7 +50,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Quaternion, Vector
+from mathutils import Matrix, Vector
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
@@ -59,22 +59,38 @@ import gltf_art  # noqa: E402
 # Each FigureMove (Assets/Game/FigureMove.cs, in order) and where its clip comes from: the
 # person's own take of that name, else the library's (FigureAuthoring.Clips).
 MOVES = [
-    ("Idle", "Idle_Loop"), ("Walk", "Walk_Loop"), ("Run", "Jog_Fwd_Loop"), ("Jump", "Jump_Start"),
-    ("Fall", "Jump_Loop"), ("Land", "Jump_Land"), ("Stagger", "Hit_Chest"), ("Windup", None),
-    ("Shove", "Push_Loop"), ("Brace", "Push_Loop"), ("Crawl", "Crouch_Fwd_Loop"), ("Climb", None),
-    ("Tread", "Swim_Idle_Loop"), ("Swim", "Swim_Fwd_Loop"),
+    ("Idle", "Idle_Loop"),
+    ("Walk", "Walk_Loop"),
+    ("Run", "Jog_Fwd_Loop"),
+    ("Jump", "Jump_Start"),
+    ("Fall", "Jump_Loop"),
+    ("Land", "Jump_Land"),
+    ("Stagger", "Hit_Chest"),
+    ("Windup", None),
+    ("Shove", "Push_Loop"),
+    ("Brace", "Push_Loop"),
+    ("Crawl", "Crouch_Fwd_Loop"),
+    ("Climb", None),
+    ("Tread", "Swim_Idle_Loop"),
+    ("Swim", "Swim_Fwd_Loop"),
 ]
 
 
 def arguments():
-    argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     parser = argparse.ArgumentParser(prog="export_gltf.py")
     parser.add_argument("--out", required=True)
-    parser.add_argument("--textures", default=os.path.join(os.path.dirname(HERE), "assets", "textures"))
+    parser.add_argument(
+        "--textures", default=os.path.join(os.path.dirname(HERE), "assets", "textures")
+    )
     parser.add_argument("--person", help="the person's .blend, whose own takes every figure plays")
     parser.add_argument("--library", help="the animation library's FBX (UAL1_Standard.fbx)")
-    parser.add_argument("--wear", help="a model's tile of the wear atlas, written as a PNG; none, no second UVs")
-    parser.add_argument("--wear-samples", type=int, default=WEAR_SAMPLES, help="Cycles samples a texel of the bake")
+    parser.add_argument(
+        "--wear", help="a model's tile of the wear atlas, written as a PNG; none, no second UVs"
+    )
+    parser.add_argument(
+        "--wear-samples", type=int, default=WEAR_SAMPLES, help="Cycles samples a texel of the bake"
+    )
     return parser.parse_args(argv)
 
 
@@ -133,12 +149,12 @@ def prepare_model():
         data.transform(obj.parent.matrix_world.inverted() @ obj.matrix_world)
         triangulate(data)
         meshes.append((obj, part, name, data))
-    for obj, part, name, data in meshes:
+    for obj, _part, name, _data in meshes:
         obj.name = "source of " + name
         obj.data.name = "source of " + name
     for empty in {obj.parent for obj in sources}:
         empty.name = "source of " + empty.name
-    for obj, part, name, data in meshes:
+    for _obj, part, name, data in meshes:
         if part not in parts:
             pivot = bpy.data.objects.new(part, None)
             bpy.context.scene.collection.objects.link(pivot)
@@ -203,8 +219,13 @@ def wear_area(mesh):
         loops = list(polygon.loop_indices)
         ax, ay = flat[2 * loops[0]], flat[2 * loops[0] + 1]
         for first, second in zip(loops[1:], loops[2:]):
-            total += abs((flat[2 * first] - ax) * (flat[2 * second + 1] - ay)
-                         - (flat[2 * second] - ax) * (flat[2 * first + 1] - ay)) * 0.5
+            total += (
+                abs(
+                    (flat[2 * first] - ax) * (flat[2 * second + 1] - ay)
+                    - (flat[2 * second] - ax) * (flat[2 * first + 1] - ay)
+                )
+                * 0.5
+            )
     return total
 
 
@@ -224,12 +245,20 @@ def lay_wear(meshes, edge):
         parts.setdefault(obj.parent.name, []).append(obj)
 
     def unwrap():
-        bpy.ops.uv.smart_project(angle_limit=WEAR_SPLIT, island_margin=0.0, area_weight=0.0,
-                                 correct_aspect=False, scale_to_bounds=False)
+        bpy.ops.uv.smart_project(
+            angle_limit=WEAR_SPLIT,
+            island_margin=0.0,
+            area_weight=0.0,
+            correct_aspect=False,
+            scale_to_bounds=False,
+        )
         bpy.ops.uv.average_islands_scale()
 
     wear_edit(meshes, unwrap)
-    areas = {part: sum(polygon.area for obj in objs for polygon in obj.data.polygons) for part, objs in parts.items()}
+    areas = {
+        part: sum(polygon.area for obj in objs for polygon in obj.data.polygons)
+        for part, objs in parts.items()
+    }
     for part, objs in parts.items():
         share = max(areas[part], 1e-6) ** WEAR_SHARE
         for obj in objs:
@@ -237,7 +266,9 @@ def lay_wear(meshes, edge):
             obj.data.uv_layers[WEAR_UV].data.foreach_set("uv", flat)
 
     def pack():
-        bpy.ops.uv.pack_islands(rotate=True, scale=True, margin_method="FRACTION", margin=WEAR_GAP / edge)
+        bpy.ops.uv.pack_islands(
+            rotate=True, scale=True, margin_method="FRACTION", margin=WEAR_GAP / edge
+        )
 
     wear_edit(meshes, pack)
     # Held in from the cell's own edge, so no island touches the next model's cell.
@@ -300,9 +331,13 @@ def wear_material(image):
     link(bevel.outputs["Normal"], turn.inputs[0])
     link(geometry.outputs["True Normal"], turn.inputs[1])
     hollow = maths("SUBTRACT", 1.0, occlusion(attribute("wear_hollow"), 4))
-    edge = maths("MULTIPLY", maths("SUBTRACT", 1.0, turn.outputs["Value"]), WEAR_EDGE_GAIN, clamp=True)
+    edge = maths(
+        "MULTIPLY", maths("SUBTRACT", 1.0, turn.outputs["Value"]), WEAR_EDGE_GAIN, clamp=True
+    )
     # An edge in a hollow is no worn edge: a concave corner turns the normal as a convex one does.
-    convex = maths("MULTIPLY", edge, maths("SUBTRACT", 1.0, maths("MULTIPLY", hollow, 4.0, clamp=True)))
+    convex = maths(
+        "MULTIPLY", edge, maths("SUBTRACT", 1.0, maths("MULTIPLY", hollow, 4.0, clamp=True))
+    )
     # Nor one shut in, which nothing rubs: a face lying under another turns its normal all over.
     open_to = occlusion(WEAR_REACH, 4)
     convex = maths("MULTIPLY", convex, maths("MULTIPLY", open_to, 2.0, clamp=True))
@@ -335,7 +370,9 @@ def bake_wear(made, cell, path, samples):
     scene.cycles.seed = 0
     image = bpy.data.images.new("wear tile", edge, edge, alpha=False, is_data=True)
     image.generated_color = tuple(value / 255.0 for value in gltf_art.WEAR_NEUTRAL) + (1.0,)
-    image.pixels.foreach_set([value / 255.0 for value in gltf_art.WEAR_NEUTRAL + (255,)] * (edge * edge))
+    image.pixels.foreach_set(
+        [value / 255.0 for value in gltf_art.WEAR_NEUTRAL + (255,)] * (edge * edge)
+    )
     material = wear_material(image)
 
     # Each part stood well apart and flat-faced: baked alone, its edges where its faces meet.
@@ -345,8 +382,13 @@ def bake_wear(made, cell, path, samples):
     stand, copies = 0.0, []
     for part in sorted(parts):
         objs = parts[part]
-        reach = max(abs(value) for obj in objs for corner in obj.bound_box for value in corner) + 2.0 * WEAR_REACH
-        metres = min(max(WEAR_EDGE_TEXELS / density[part], WEAR_EDGE_METRES[0]), WEAR_EDGE_METRES[1])
+        reach = (
+            max(abs(value) for obj in objs for corner in obj.bound_box for value in corner)
+            + 2.0 * WEAR_REACH
+        )
+        metres = min(
+            max(WEAR_EDGE_TEXELS / density[part], WEAR_EDGE_METRES[0]), WEAR_EDGE_METRES[1]
+        )
         for obj in objs:
             data = obj.data.copy()
             data.shade_flat()
@@ -359,7 +401,9 @@ def bake_wear(made, cell, path, samples):
             bpy.context.scene.collection.objects.link(copy)
             copy.location = (stand + reach, 0.0, 0.0)
             # What is seen through shuts nothing in: a lamp's glass leaves its brass in the open.
-            copy.visible_shadow = not gltf_art.MODEL_FINISHES[obj.name.split(".")[1]].get("blend", False)
+            copy.visible_shadow = not gltf_art.MODEL_FINISHES[obj.name.split(".")[1]].get(
+                "blend", False
+            )
             copy["wear_edge"] = metres
             copy["wear_hollow"] = metres * WEAR_HOLLOW
             copies.append(copy)
@@ -396,8 +440,10 @@ def bake_wear(made, cell, path, samples):
         obj.data.uv_layers[WEAR_UV].data.foreach_set("uv", flat)
         obj.data.uv_layers.active = obj.data.uv_layers[0]
     texels = sorted(density.values())
-    print("export: wear - %d parts in a %d px cell, %.0f to %.0f texels a metre, %d samples - %s" % (
-        len(parts), edge, texels[0], texels[-1], samples, path))
+    print(
+        "export: wear - %d parts in a %d px cell, %.0f to %.0f texels a metre, %d samples - %s"
+        % (len(parts), edge, texels[0], texels[-1], samples, path)
+    )
 
 
 # ---------------------------------------------------------------------------- figures
@@ -424,10 +470,12 @@ def bone_named(armature, name):
 
 def yaw_between(source, target):
     """The turn about Z that faces the source's rig the way the target's faces: by its shoulders."""
+
     def across(armature):
         left, right = bone_named(armature, "upperarm_l"), bone_named(armature, "upperarm_r")
         line = armature.matrix_world @ left.head_local - armature.matrix_world @ right.head_local
         return math.atan2(line.y, line.x)
+
     return across(target) - across(source)
 
 
@@ -449,9 +497,13 @@ def retarget(source, action, target, name):
     scene = bpy.context.scene
     source.animation_data_create()
     source.animation_data.action = action
-    if hasattr(source.animation_data, "action_slot") and source.animation_data.action_slot is None and len(action.slots):
+    if (
+        hasattr(source.animation_data, "action_slot")
+        and source.animation_data.action_slot is None
+        and len(action.slots)
+    ):
         source.animation_data.action_slot = action.slots[0]
-    start, end = int(round(action.frame_range[0])), int(round(action.frame_range[1]))
+    start, end = round(action.frame_range[0]), round(action.frame_range[1])
     turn = Matrix.Rotation(yaw_between(source, target), 4, "Z")
     turn_q = turn.to_quaternion()
     scale = hips_height(target) / hips_height(source)
@@ -467,7 +519,10 @@ def retarget(source, action, target, name):
         rest_theirs = rotation_of(source.matrix_world @ theirs.matrix_local)
         rest_ours = rotation_of(target.matrix_world @ bone.matrix_local)
         pairs.append((bone, theirs, rest_theirs, rest_ours))
-    mapped = {bone.name: (theirs, rest_theirs, rest_ours) for bone, theirs, rest_theirs, rest_ours in pairs}
+    mapped = {
+        bone.name: (theirs, rest_theirs, rest_ours)
+        for bone, theirs, rest_theirs, rest_ours in pairs
+    }
     pelvis = bone_named(target, "pelvis")
     pelvis_theirs = bone_named(source, "pelvis")
     pelvis_rest_theirs = source.matrix_world @ pelvis_theirs.head_local
@@ -479,6 +534,7 @@ def retarget(source, action, target, name):
         order.append(bone)
         for child in bone.children:
             walk(child)
+
     for bone in target.data.bones:
         if bone.parent is None:
             walk(bone)
@@ -491,7 +547,11 @@ def retarget(source, action, target, name):
         pose = {}
         keys = {}
         for bone in order:
-            rest_rel = bone.parent.matrix_local.inverted() @ bone.matrix_local if bone.parent else bone.matrix_local.copy()
+            rest_rel = (
+                bone.parent.matrix_local.inverted() @ bone.matrix_local
+                if bone.parent
+                else bone.matrix_local.copy()
+            )
             above = pose[bone.parent.name] if bone.parent else Matrix.Identity(4)
             fk = above @ rest_rel
             if bone.name in mapped:
@@ -501,7 +561,9 @@ def retarget(source, action, target, name):
                 in_armature = target_rot.inverted() @ wanted
                 head = fk.translation
                 if bone == pelvis:
-                    moved = world @ evaluated.pose.bones[pelvis_theirs.name].head - pelvis_rest_theirs
+                    moved = (
+                        world @ evaluated.pose.bones[pelvis_theirs.name].head - pelvis_rest_theirs
+                    )
                     head_world = pelvis_rest_ours + (turn @ (moved * scale).to_4d()).to_3d()
                     head = target.matrix_world.inverted() @ head_world
                 desired = Matrix.LocRotScale(head, in_armature, None)
@@ -554,7 +616,11 @@ def load_library(path):
     bpy.ops.import_scene.fbx(filepath=path)
     objects = [obj for obj in bpy.data.objects if obj not in before_objects]
     rig = next(obj for obj in objects if obj.type == "ARMATURE")
-    actions = {action.name.rsplit("|", 1)[-1]: action for action in bpy.data.actions if action not in before_actions}
+    actions = {
+        action.name.rsplit("|", 1)[-1]: action
+        for action in bpy.data.actions
+        if action not in before_actions
+    }
     return rig, objects, actions
 
 
@@ -588,7 +654,9 @@ def prepare_figure(args):
     needed = [(move, theirs) for move, theirs in MOVES if move not in takes]
     if needed:
         if not args.library:
-            raise RuntimeError("the library is needed for %s: give --library" % ", ".join(m for m, _ in needed))
+            raise RuntimeError(
+                "the library is needed for %s: give --library" % ", ".join(m for m, _ in needed)
+            )
         library, library_objects, library_actions = load_library(args.library)
         extra += library_objects
         extra_actions += list(library_actions.values())
@@ -688,7 +756,9 @@ def main():
         if skin is not None and skin.node_tree is not None:
             for node in skin.node_tree.nodes:
                 if node.type == "TEX_IMAGE" and node.image is not None:
-                    stem = os.path.splitext(os.path.basename(node.image.filepath.replace("\\", "/")))[0]
+                    stem = os.path.splitext(
+                        os.path.basename(node.image.filepath.replace("\\", "/"))
+                    )[0]
                     if stem.endswith("_base"):
                         skin_set = "figure_" + stem[: -len("_base")]
 
@@ -709,15 +779,25 @@ def main():
     doc, binary = gltf_art.read_glb(args.out)
     sets, lost = gltf_art.dress(doc, args.out, args.textures, recipe_of)
     doc.setdefault("asset", {})["extras"] = {
-        "source": "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend" % ("Figures" if figure else "Models", name, name),
+        "source": "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend"
+        % ("Figures" if figure else "Models", name, name),
         "exporter": "tools/export_gltf.py (Blender %s)" % bpy.app.version_string,
         "units": "metres, +Y up",
     }
     gltf_art.write_glb(args.out, doc, binary)
     summary = gltf_art.stats(doc)
-    print("export: %s - %d mesh nodes, %d triangles, %d materials, %d animations, sets %s - %s" % (
-        name, len(summary["meshes"]), summary["triangles"], len(summary["materials"]),
-        len(summary.get("animations", [])), ",".join(sets), args.out))
+    print(
+        "export: %s - %d mesh nodes, %d triangles, %d materials, %d animations, sets %s - %s"
+        % (
+            name,
+            len(summary["meshes"]),
+            summary["triangles"],
+            len(summary["materials"]),
+            len(summary.get("animations", [])),
+            ",".join(sets),
+            args.out,
+        )
+    )
     for material, notes in sorted(lost.items()):
         print("export: lost in glTF - %s: %s" % (material, "; ".join(notes)))
 
@@ -726,6 +806,7 @@ try:
     main()
 except Exception as error:  # a failed export must fail the process, which Blender alone does not do
     import traceback
+
     traceback.print_exc()
     print("export: FAIL - %s" % error)
     sys.stdout.flush()

@@ -1,0 +1,6 @@
+# tools/lint.py's programs that pip has, at the versions CI runs: pip install -r tools/requirements-lint.txt
+# The rest: PSScriptAnalyzer (pwsh: Install-Module PSScriptAnalyzer), lychee and cargo-machete (cargo install).
+ruff==0.17.7
+typos==1.53.0
+actionlint-py==1.7.12.25
+shellcheck-py==0.11.0.1

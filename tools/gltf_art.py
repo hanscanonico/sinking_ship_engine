@@ -16,7 +16,6 @@ project is. glTF factors are linear, so `linear()` converts them.
 """
 
 import json
-import math
 import os
 import struct
 
@@ -44,13 +43,28 @@ WEAR_NEUTRAL = (255, 0, 0)
 # model: (left, top, edge) of its cell in pixels from the atlas's top left. A cell is sized to
 # the model's area and how near it is seen; the icebergs have none (ice is lit its own way).
 WEAR_CELLS = {
-    "cabins": (512, 0, 512), "props": (1024, 0, 512), "sails": (1536, 0, 512),
-    "vents": (0, 512, 512), "masts": (512, 512, 512), "stairs": (1024, 512, 512), "mooring": (1536, 512, 512),
-    "ports": (0, 1024, 512), "propeller": (512, 1024, 512), "anchors": (1024, 1024, 512), "corridors": (1536, 1024, 512),
-    "rigging": (0, 1536, 512), "lamps": (512, 1536, 512),
+    "cabins": (512, 0, 512),
+    "props": (1024, 0, 512),
+    "sails": (1536, 0, 512),
+    "vents": (0, 512, 512),
+    "masts": (512, 512, 512),
+    "stairs": (1024, 512, 512),
+    "mooring": (1536, 512, 512),
+    "ports": (0, 1024, 512),
+    "propeller": (512, 1024, 512),
+    "anchors": (1024, 1024, 512),
+    "corridors": (1536, 1024, 512),
+    "rigging": (0, 1536, 512),
+    "lamps": (512, 1536, 512),
     "machinery": (2048, 0, 2048),
-    "gear": (0, 2048, 1024), "furniture": (1024, 2048, 1024), "holds": (0, 3072, 1024), "public": (1024, 3072, 1024),
-    "boats": (2048, 2048, 1024), "deck": (3072, 2048, 1024), "service": (2048, 3072, 1024), "doors": (3072, 3072, 1024),
+    "gear": (0, 2048, 1024),
+    "furniture": (1024, 2048, 1024),
+    "holds": (0, 3072, 1024),
+    "public": (1024, 3072, 1024),
+    "boats": (2048, 2048, 1024),
+    "deck": (3072, 2048, 1024),
+    "service": (2048, 3072, 1024),
+    "doors": (3072, 3072, 1024),
 }
 WEAR_NEUTRAL_CELL = (0, 0, 512)
 
@@ -85,7 +99,7 @@ def read_glb(path):
     binary = None
     while offset < length:
         chunk_length, chunk_type = struct.unpack_from("<II", data, offset)
-        body = data[offset + 8:offset + 8 + chunk_length]
+        body = data[offset + 8 : offset + 8 + chunk_length]
         if chunk_type == CHUNK_JSON:
             doc = json.loads(body.decode("utf-8"))
         elif chunk_type == CHUNK_BIN and binary is None:
@@ -157,12 +171,21 @@ FIRE_NITS = 8.0  # FurnaceFires.Nits
 
 def surface(texture_set, metres, colour, normal, blotches, unity, **more):
     """SceneAuthoring.Surface: a scanned set under a tint, tiled so many metres, its slow blotches."""
-    recipe = dict(set=texture_set, metres=metres, colour=colour, normal=normal, unity=unity, lost=[])
+    recipe = dict(
+        set=texture_set, metres=metres, colour=colour, normal=normal, unity=unity, lost=[]
+    )
     if blotches > 0.0:
-        recipe["detail"] = dict(set="macro", map="detail_hdrp.png", metres=MACRO_METRES,
-                                albedo=blotches, smoothness=round(blotches * 0.6, 4))
-        recipe["lost"].append("HDRP detail map (slow blotches against tiling, macro set at %.1f m, albedo %.2f)"
-                              % (MACRO_METRES, blotches))
+        recipe["detail"] = dict(
+            set="macro",
+            map="detail_hdrp.png",
+            metres=MACRO_METRES,
+            albedo=blotches,
+            smoothness=round(blotches * 0.6, 4),
+        )
+        recipe["lost"].append(
+            "HDRP detail map (slow blotches against tiling, macro set at %.1f m, albedo %.2f)"
+            % (MACRO_METRES, blotches)
+        )
     recipe.update(more)
     return recipe
 
@@ -174,16 +197,35 @@ def paint(colour, smooth, unity):
 
 def metal(colour, smooth, unity, lost=()):
     """SceneAuthoring.Metal: bare polished metal under a fine tarnish."""
-    return dict(colour=colour, smooth=smooth, metal=1.0, unity=unity,
-                detail=dict(set="macro", map="detail_hdrp.png", metres=TARNISH_METRES,
-                            albedo=TARNISH_COLOUR, smoothness=TARNISH_POLISH),
-                lost=["HDRP detail map (tarnish, macro set at %.2f m)" % TARNISH_METRES] + list(lost))
+    return dict(
+        colour=colour,
+        smooth=smooth,
+        metal=1.0,
+        unity=unity,
+        detail=dict(
+            set="macro",
+            map="detail_hdrp.png",
+            metres=TARNISH_METRES,
+            albedo=TARNISH_COLOUR,
+            smoothness=TARNISH_POLISH,
+        ),
+        lost=["HDRP detail map (tarnish, macro set at %.2f m)" % TARNISH_METRES] + list(lost),
+    )
 
 
 def glass(colour, alpha, unity):
     """SceneAuthoring.Glass: see-through, smooth, unbent."""
-    return dict(colour=colour, alpha=alpha, smooth=0.97, metal=0.0, blend=True, unity=unity,
-                lost=["HDRP preserve-specular transparency (reflections kept at full strength however clear)"])
+    return dict(
+        colour=colour,
+        alpha=alpha,
+        smooth=0.97,
+        metal=0.0,
+        blend=True,
+        unity=unity,
+        lost=[
+            "HDRP preserve-specular transparency (reflections kept at full strength however clear)"
+        ],
+    )
 
 
 MODEL_FINISHES = {
@@ -201,8 +243,7 @@ MODEL_FINISHES = {
     "Canvas": surface("canvas", 1.0, (0.86, 0.82, 0.70), 1.0, 0.3, "Canvas"),
     # Ice is laid triplanar in object space, ICE_METRES to a tile (SceneAuthoring.Ice); here on
     # the berg's box UVs (metres) at the same size.
-    "Ice": surface("ice", ICE_METRES, (0.86, 0.93, 1.0), 0.25, 0.0, "Ice",
-                   triplanar=True),
+    "Ice": surface("ice", ICE_METRES, (0.86, 0.93, 1.0), 0.25, 0.0, "Ice", triplanar=True),
     "Linen": surface("canvas", 0.6, WHITE, 0.6, 0.0, "Linen"),
     "Baize": surface("canvas", 0.4, (0.13, 0.36, 0.17), 0.5, 0.0, "Baize"),
     "Upholstery": surface("tweed", 0.25, (0.42, 0.07, 0.08), 0.7, 0.0, "Upholstery"),
@@ -211,31 +252,73 @@ MODEL_FINISHES = {
     "Shard": glass((0.66, 0.84, 0.78), 0.62, "Shard"),
     "Bright": metal((0.52, 0.52, 0.53), 0.5, "Bright"),
     "Coal": paint((0.018, 0.018, 0.02), 0.45, "Coal"),
-    "Fire": dict(colour=tuple(value * 0.3 for value in (1.0, 0.3, 0.04)), smooth=0.1, metal=0.0,
-                 emissive=(1.0, 0.3, 0.04), nits=FIRE_NITS, unity="Fire",
-                 lost=["emission in physical nits (FurnaceFires wavers it at run time)"]),
+    "Fire": dict(
+        colour=tuple(value * 0.3 for value in (1.0, 0.3, 0.04)),
+        smooth=0.1,
+        metal=0.0,
+        emissive=(1.0, 0.3, 0.04),
+        nits=FIRE_NITS,
+        unity="Fire",
+        lost=["emission in physical nits (FurnaceFires wavers it at run time)"],
+    ),
     "Signal": paint((0.42, 0.035, 0.03), 0.55, "Signal"),
     "Lane": paint((0.78, 0.64, 0.06), 0.35, "Lane"),
-    "Mirror": metal((0.9, 0.9, 0.88), 0.96, "Mirror",
-                    lost=["no screen-space reflection on it (Silvered): mirrors the room's probe"]),
+    "Mirror": metal(
+        (0.9, 0.9, 0.88),
+        0.96,
+        "Mirror",
+        lost=["no screen-space reflection on it (Silvered): mirrors the room's probe"],
+    ),
     "Serge": surface("tweed", 0.25, (0.16, 0.19, 0.3), 0.7, 0.0, "Serge"),
-    "Letters": dict(set="letters", colour=INK, smooth=0.55, metal=0.0, cutoff=0.5, clamp=True,
-                    unity="Letters", lost=[]),
+    "Letters": dict(
+        set="letters",
+        colour=INK,
+        smooth=0.55,
+        metal=0.0,
+        cutoff=0.5,
+        clamp=True,
+        unity="Letters",
+        lost=[],
+    ),
     "Faience": surface("wall_tile", 1.27, (0.2, 0.36, 0.6), 1.0, 0.1, "Faience"),
     "Celadon": surface("wall_tile", 1.27, (0.24, 0.5, 0.4), 1.0, 0.1, "Celadon"),
-    "Daylight": dict(colour=(0.012, 0.016, 0.02), smooth=0.96, metal=0.0, unity="Daylight",
-                     lost=["Pane.shadergraph: the sky's light the way the pane looks out (a dark smooth pane stands in)"]),
-    "RedLetters": dict(set="letters", colour=RED_INK, smooth=0.55, metal=0.0, cutoff=0.5, clamp=True,
-                       unity="RedLetters", lost=[]),
+    "Daylight": dict(
+        colour=(0.012, 0.016, 0.02),
+        smooth=0.96,
+        metal=0.0,
+        unity="Daylight",
+        lost=[
+            "Pane.shadergraph: the sky's light the way the pane looks out (a dark smooth pane stands in)"
+        ],
+    ),
+    "RedLetters": dict(
+        set="letters",
+        colour=RED_INK,
+        smooth=0.55,
+        metal=0.0,
+        cutoff=0.5,
+        clamp=True,
+        unity="RedLetters",
+        lost=[],
+    ),
     "Tarpaulin": surface("canvas", 0.5, (0.3, 0.3, 0.25), 1.5, 0.6, "Tarpaulin"),
     "Damask": surface("damask", 0.28, (1.0, 0.99, 0.96), 1.6, 0.0, "Damask"),
-    "Lamplit": dict(colour=(0.012, 0.016, 0.02), smooth=0.96, metal=0.0, unity="Lamplit",
-                    lost=["LitPane.shadergraph: a lit room seen through the pane (a dark smooth pane stands in)"]),
+    "Lamplit": dict(
+        colour=(0.012, 0.016, 0.02),
+        smooth=0.96,
+        metal=0.0,
+        unity="Lamplit",
+        lost=[
+            "LitPane.shadergraph: a lit room seen through the pane (a dark smooth pane stands in)"
+        ],
+    ),
 }
 for _name, _recipe in MODEL_FINISHES.items():
     if _recipe.get("triplanar"):
-        _recipe["lost"].append("HDRP triplanar object-space mapping (%.0f m to a tile): mapped on the mesh's metre UVs instead"
-                               % ICE_METRES)
+        _recipe["lost"].append(
+            "HDRP triplanar object-space mapping (%.0f m to a tile): mapped on the mesh's metre UVs instead"
+            % ICE_METRES
+        )
 
 # Figure material slots, by the slot's first word (FigureLook.SetOf), as FigureAuthoring makes them.
 # Texture sets of the figures are assets/textures/figure_NAME; their UVs are unwrapped (not metres)
@@ -244,11 +327,21 @@ TINT_NOTE = "multiplied at run time by the seat's FigureLook.Tint(slot)"
 
 
 def cloth(texture_set, unity):
-    return dict(set=texture_set, colour=(1.0, 1.0, 1.0), normal=1.0, unity=unity, lost=[], tint=True)
+    return dict(
+        set=texture_set, colour=(1.0, 1.0, 1.0), normal=1.0, unity=unity, lost=[], tint=True
+    )
 
 
 def flat(texture_set, smooth, cut, unity):
-    recipe = dict(set=texture_set, colour=(1.0, 1.0, 1.0), smooth=smooth, metal=0.0, unity=unity, lost=[], tint=True)
+    recipe = dict(
+        set=texture_set,
+        colour=(1.0, 1.0, 1.0),
+        smooth=smooth,
+        metal=0.0,
+        unity=unity,
+        lost=[],
+        tint=True,
+    )
     if cut:
         recipe.update(cutoff=0.4, two_sided=True)
         recipe["lost"].append("HDRP double-sided normal mode Mirror (glTF flips back faces)")
@@ -256,12 +349,28 @@ def flat(texture_set, smooth, cut, unity):
 
 
 def tweed(metres, unity, two_sided=False):
-    return dict(set="tweed", metres=metres, colour=(1.0, 1.0, 1.0), normal=1.0, two_sided=two_sided,
-                unity=unity, lost=[], tint=True)
+    return dict(
+        set="tweed",
+        metres=metres,
+        colour=(1.0, 1.0, 1.0),
+        normal=1.0,
+        two_sided=two_sided,
+        unity=unity,
+        lost=[],
+        tint=True,
+    )
 
 
 def plain(smooth, unity, two_sided=False):
-    return dict(colour=(0.5, 0.5, 0.5), smooth=smooth, metal=0.0, two_sided=two_sided, unity=unity, lost=[], tint=True)
+    return dict(
+        colour=(0.5, 0.5, 0.5),
+        smooth=smooth,
+        metal=0.0,
+        two_sided=two_sided,
+        unity=unity,
+        lost=[],
+        tint=True,
+    )
 
 
 FIGURE_SLOTS = {
@@ -293,18 +402,30 @@ FIGURE_SLOTS = {
 }
 # The six skins a body may wear (FigureLook.Skin's order) and the Unity material of each.
 SKINS = [
-    ("figure_skin_young", "FigureSkinYoung"), ("figure_skin_middle", "FigureSkin"), ("figure_skin_old", "FigureSkinOld"),
-    ("figure_skin_woman_young", "FigureSkinWomanYoung"), ("figure_skin_woman_middle", "FigureSkinWoman"),
+    ("figure_skin_young", "FigureSkinYoung"),
+    ("figure_skin_middle", "FigureSkin"),
+    ("figure_skin_old", "FigureSkinOld"),
+    ("figure_skin_woman_young", "FigureSkinWomanYoung"),
+    ("figure_skin_woman_middle", "FigureSkinWoman"),
     ("figure_skin_woman_old", "FigureSkinWomanOld"),
 ]
 
 
 def skin(texture_set):
     unity = dict(SKINS).get(texture_set, "FigureSkin")
-    return dict(set=texture_set, colour=(1.0, 1.0, 1.0), smooth=0.36, metal=0.0, unity=unity,
-                emissive_set="figure_hands_glow", skins=[name for name, _ in SKINS],
-                lost=["HDRP subsurface scattering (skin diffusion profile, mask 0.6)",
-                      "hands' glow: emissive map HandsGlow at black, lit at run time by SeatCharge"])
+    return dict(
+        set=texture_set,
+        colour=(1.0, 1.0, 1.0),
+        smooth=0.36,
+        metal=0.0,
+        unity=unity,
+        emissive_set="figure_hands_glow",
+        skins=[name for name, _ in SKINS],
+        lost=[
+            "HDRP subsurface scattering (skin diffusion profile, mask 0.6)",
+            "hands' glow: emissive map HandsGlow at black, lit at run time by SeatCharge",
+        ],
+    )
 
 
 def figure_recipe(slot, skin_set=None):
@@ -340,7 +461,9 @@ class TextureTable:
             path = os.path.join(folder, stem + extension)
             if os.path.exists(path):
                 return path
-        raise FileNotFoundError("no %s map in %s: run tools/convert_textures.py first" % (stem, folder))
+        raise FileNotFoundError(
+            "no %s map in %s: run tools/convert_textures.py first" % (stem, folder)
+        )
 
     def texture(self, texture_set, stem, clamp=False):
         path = self.file(texture_set, stem)
@@ -349,11 +472,15 @@ class TextureTable:
         if uri not in self.images:
             mime = "image/png" if uri.endswith(".png") else "image/jpeg"
             self.images[uri] = len(self.doc["images"])
-            self.doc["images"].append({"uri": uri, "mimeType": mime, "name": texture_set + "/" + stem})
+            self.doc["images"].append(
+                {"uri": uri, "mimeType": mime, "name": texture_set + "/" + stem}
+            )
         wrap = 33071 if clamp else 10497  # CLAMP_TO_EDGE or REPEAT
         if wrap not in self.samplers:
             self.samplers[wrap] = len(self.doc["samplers"])
-            self.doc["samplers"].append({"magFilter": 9729, "minFilter": 9987, "wrapS": wrap, "wrapT": wrap})
+            self.doc["samplers"].append(
+                {"magFilter": 9729, "minFilter": 9987, "wrapS": wrap, "wrapT": wrap}
+            )
         key = (self.images[uri], self.samplers[wrap])
         if key not in self.textures:
             self.textures[key] = len(self.doc["textures"])
@@ -367,7 +494,12 @@ def tiling(metres):
     Blender's exporter writes v' = 1 - v; Unity sampled (u, v)/metres from the bottom left. The
     offset keeps the very same texel at every point, not only the same tile size."""
     scale = 1.0 / metres
-    return {"KHR_texture_transform": {"offset": [0.0, round(1.0 - scale, 6)], "scale": [round(scale, 6), round(scale, 6)]}}
+    return {
+        "KHR_texture_transform": {
+            "offset": [0.0, round(1.0 - scale, 6)],
+            "scale": [round(scale, 6), round(scale, 6)],
+        }
+    }
 
 
 def build_material(name, recipe, table):
@@ -417,7 +549,9 @@ def build_material(name, recipe, table):
             del pbr["metallicRoughnessTexture"]
     if recipe.get("emissive"):
         material["emissiveFactor"] = [round(linear(value), 6) for value in recipe["emissive"]]
-        material["extensions"] = {"KHR_materials_emissive_strength": {"emissiveStrength": recipe["nits"]}}
+        material["extensions"] = {
+            "KHR_materials_emissive_strength": {"emissiveStrength": recipe["nits"]}
+        }
         used.add("KHR_materials_emissive_strength")
     if recipe.get("emissive_set"):
         material["emissiveTexture"] = {"index": table.texture(recipe["emissive_set"], EMISSIVE)}
@@ -455,8 +589,11 @@ def dress(doc, glb_path, textures_dir, recipe_of):
     nothing loses its look in silence. Gives back (texture sets used, lost-in-translation notes)."""
     table = TextureTable(doc, os.path.dirname(os.path.abspath(glb_path)), textures_dir)
     # The stand-in materials' extensions go with them; only what the game's materials use is declared.
-    used_extensions = {name for name in doc.get("extensionsUsed", [])
-                       if not name.startswith("KHR_materials_") and name != "KHR_texture_transform"}
+    used_extensions = {
+        name
+        for name in doc.get("extensionsUsed", [])
+        if not name.startswith("KHR_materials_") and name != "KHR_texture_transform"
+    }
     doc.pop("extensionsRequired", None)
     lost = {}
     materials = []
@@ -484,7 +621,9 @@ COMPONENTS = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
 
 
 def _multiply(a, b):
-    return [[sum(a[row][k] * b[k][column] for k in range(4)) for column in range(4)] for row in range(4)]
+    return [
+        [sum(a[row][k] * b[k][column] for k in range(4)) for column in range(4)] for row in range(4)
+    ]
 
 
 def node_matrix(node):
@@ -535,16 +674,22 @@ def _box_corners(low, high):
 
 
 def _transform_box(matrix, low, high):
-    points = [[sum(matrix[row][k] * (point[k] if k < 3 else 1.0) for k in range(4)) for row in range(3)]
-              for point in _box_corners(low, high)]
-    return [min(p[axis] for p in points) for axis in range(3)], [max(p[axis] for p in points) for axis in range(3)]
+    points = [
+        [sum(matrix[row][k] * (point[k] if k < 3 else 1.0) for k in range(4)) for row in range(3)]
+        for point in _box_corners(low, high)
+    ]
+    return [min(p[axis] for p in points) for axis in range(3)], [
+        max(p[axis] for p in points) for axis in range(3)
+    ]
 
 
 def _union(box, other):
     if box is None:
         return [list(other[0]), list(other[1])]
-    return [[min(box[0][axis], other[0][axis]) for axis in range(3)],
-            [max(box[1][axis], other[1][axis]) for axis in range(3)]]
+    return [
+        [min(box[0][axis], other[0][axis]) for axis in range(3)],
+        [max(box[1][axis], other[1][axis]) for axis in range(3)],
+    ]
 
 
 def _round(box):
@@ -570,28 +715,52 @@ def stats(doc):
         used = []
         for primitive in mesh.get("primitives", []):
             mode = primitive.get("mode", 4)
-            count = accessors[primitive["indices"]]["count"] if "indices" in primitive else \
-                accessors[primitive["attributes"]["POSITION"]]["count"]
+            count = (
+                accessors[primitive["indices"]]["count"]
+                if "indices" in primitive
+                else accessors[primitive["attributes"]["POSITION"]]["count"]
+            )
             if mode == 4:
                 triangles += count // 3
             position = accessors[primitive["attributes"]["POSITION"]]
             low, high = position.get("min"), position.get("max")
             if low and high:
                 # A skinned mesh is drawn by its joints, not its node: its box is its bind pose's.
-                matrix = world[index] if "skin" not in node else [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+                matrix = (
+                    world[index]
+                    if "skin" not in node
+                    else [[1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+                )
                 box = _union(box, _transform_box(matrix, low, high))
             if "material" in primitive:
                 used.append(materials[primitive["material"]].get("name"))
         total_triangles += triangles
         if box is not None:
             whole = _union(whole, box)
-        parts.append({"node": node.get("name"), "mesh": mesh.get("name"),
-                      "parent": nodes[parent[index]].get("name") if index in parent else None,
-                      "triangles": triangles, "materials": used, "bbox": _round(box)})
-    sets = sorted({m.get("extras", {}).get("texture_set") for m in materials if m.get("extras", {}).get("texture_set")}
-                  | {img.get("name", "").split("/")[0] for img in doc.get("images", []) if img.get("name")})
+        parts.append(
+            {
+                "node": node.get("name"),
+                "mesh": mesh.get("name"),
+                "parent": nodes[parent[index]].get("name") if index in parent else None,
+                "triangles": triangles,
+                "materials": used,
+                "bbox": _round(box),
+            }
+        )
+    sets = sorted(
+        {
+            m.get("extras", {}).get("texture_set")
+            for m in materials
+            if m.get("extras", {}).get("texture_set")
+        }
+        | {img.get("name", "").split("/")[0] for img in doc.get("images", []) if img.get("name")}
+    )
     result = {
-        "nodes": [node.get("name") for node in nodes if "mesh" in node or "children" in node or "skin" in node],
+        "nodes": [
+            node.get("name")
+            for node in nodes
+            if "mesh" in node or "children" in node or "skin" in node
+        ],
         "triangles": total_triangles,
         "bbox": _round(whole),
         "materials": [m.get("name") for m in materials],
@@ -602,7 +771,19 @@ def stats(doc):
         result["joints"] = len(doc["skins"][0].get("joints", []))
     if doc.get("animations"):
         result["animations"] = [
-            {"name": animation.get("name"),
-             "seconds": round(max((accessors[s["input"]].get("max", [0.0])[0] for s in animation.get("samplers", [])), default=0.0), 4)}
-            for animation in doc["animations"]]
+            {
+                "name": animation.get("name"),
+                "seconds": round(
+                    max(
+                        (
+                            accessors[s["input"]].get("max", [0.0])[0]
+                            for s in animation.get("samplers", [])
+                        ),
+                        default=0.0,
+                    ),
+                    4,
+                ),
+            }
+            for animation in doc["animations"]
+        ]
     return result

@@ -6,6 +6,10 @@ license.workspace = true
 rust-version.workspace = true
 description = "wgpu renderer: PBR, HDR, cascaded shadows, IBL, GTAO, SSR, SSGI, contact shadows, bloom, fog, GPU instancing."
 
+# meshopt-pure's crate is named `meshoptimizer`: used, whatever cargo-machete reads.
+[package.metadata.cargo-machete]
+ignored = ["meshopt-pure"]
+
 [dependencies]
 wgpu.workspace = true
 glam.workspace = true

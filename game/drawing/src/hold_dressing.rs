@@ -536,7 +536,7 @@ impl<'a> Stow<'a> {
                         },
                         pieces,
                         fill,
-                    )
+                    );
                 }
                 Stowage::Coal => self.row(
                     side,

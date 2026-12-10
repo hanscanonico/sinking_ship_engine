@@ -215,7 +215,6 @@ impl SinkingScene {
         self.plan.as_ref()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     /// The decks' wrecks, in the plan's order.
     pub fn wrecks(&self) -> &[DeckWreck] {
         &self.wrecks
@@ -245,7 +244,6 @@ impl SinkingScene {
         std::mem::take(&mut self.laid)
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     /// How many grains are up, splinters out, wreckage afloat.
     pub fn counts(&self) -> (usize, usize, usize) {
         (
@@ -822,7 +820,7 @@ impl SinkingScene {
 
 /// The eye as a frame sees it from the piece it looks from.
 struct Seen_ {
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "read when debugging the eye")]
     piece: i32,
     in_ship: sim::Vec3,
     looking: sim::vec2::Vec2,

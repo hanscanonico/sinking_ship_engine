@@ -2,7 +2,10 @@
 //! checked at every step a WatchedStepper takes. It only reads, so a bake watched is the bake
 //! unwatched, step for step; each breach is counted per invariant, with the worst and where.
 
-#![allow(clippy::needless_range_loop)] // C#'s loops over parallel arrays, kept as written
+#![expect(
+    clippy::needless_range_loop,
+    reason = "C#'s loops over parallel arrays, kept as written"
+)]
 
 use crate::sim_math::SimMath;
 use crate::sim_text::SimText;

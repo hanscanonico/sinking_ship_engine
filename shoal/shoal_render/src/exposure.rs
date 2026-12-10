@@ -56,7 +56,10 @@ pub const EXPOSURE_CENTRE_WEIGHT: f32 = 3.0;
 
 /// The histogram bin of a pre-exposure-free luminance, as `exposure.wgsl`'s `build` bins it:
 /// 0 for black, 1 to 255 over log2 luminance `MIN_LOG_LUM` .. `MIN_LOG_LUM + LOG_RANGE`.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shader's arithmetic, here for the tests")
+)]
 pub fn bin_of(lum: f32) -> u32 {
     if lum <= 1e-6 {
         return 0;
@@ -67,7 +70,10 @@ pub fn bin_of(lum: f32) -> u32 {
 
 /// How many times a pixel at `uv` (0 to 1 across the frame) counts in the meter, as
 /// `exposure.wgsl`'s `centre_weight`.
-#[cfg_attr(not(test), allow(dead_code))]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shader's arithmetic, here for the tests")
+)]
 pub fn centre_weight(uv: [f32; 2], weight: f32) -> u32 {
     let d = [(uv[0] - 0.5) * 2.0, (uv[1] - 0.5) * 2.0];
     let fall = (1.0 - (d[0] * d[0] + d[1] * d[1]) * 0.5).clamp(0.0, 1.0);

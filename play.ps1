@@ -8,7 +8,7 @@
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
     ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
-    ./play check [--all]      what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments;
+    ./play check [--all]      what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments, docs, lint;
                               a line per step, the errors of a failed one, logs in check-out/
 
   Anything after goes to the game: ./play now --ship NAME --seats 8 --seed 7
@@ -149,6 +149,8 @@ switch ($What) {
             "log-tests"     = { python tools/test_log.py }
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py }
+            "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
+            "lint"          = { python tools/lint.py }
         }
         Invoke-Check $steps ($Rest -contains "--all")
     }

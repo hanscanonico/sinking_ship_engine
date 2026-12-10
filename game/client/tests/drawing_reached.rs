@@ -994,6 +994,7 @@ fn unreached(krate: &str, drawing: &[Source], consumers: &[Source]) -> BTreeMap<
     // A re-exported name reaches what it re-exports.
     let reexported = reexports(krate, drawing, &modules);
     let mut more = BTreeSet::new();
+    #[expect(clippy::iter_over_hash_type, reason = "gathered into a sorted set")]
     for (alias, target) in &reexported {
         if named.free.contains(alias) {
             more.insert(target.clone());
@@ -1010,7 +1011,7 @@ fn unreached(krate: &str, drawing: &[Source], consumers: &[Source]) -> BTreeMap<
             }
         };
         if !reached {
-            out.insert(d.path(), d.place.clone());
+            out.insert(d.path(), d.place);
         }
     }
     out

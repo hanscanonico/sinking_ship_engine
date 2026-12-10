@@ -3,7 +3,10 @@
 //! `game/client` turns what it makes into draw items.
 
 // Ports keep the C# loops over indices that walk several arrays at once.
-#![allow(clippy::needless_range_loop)]
+#![expect(
+    clippy::needless_range_loop,
+    reason = "ports keep the C# loops over indices that walk several arrays at once"
+)]
 
 pub(crate) mod arm_life;
 pub mod arm_move;

@@ -479,7 +479,10 @@ fn bytes_round_trip_exactly() {
 }
 
 #[test]
-#[allow(clippy::disallowed_methods)] // the test's own threads, hashing: no match is played
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test's own threads, hashing: no match is played"
+)]
 fn hash_changes_with_any_byte() {
     let steamer = Steamer::new();
     let bytes = steamer.bake(data::hit("fast"), None).timeline().to_bytes();
@@ -518,7 +521,7 @@ fn hash_changes_with_any_byte() {
         bytes.len()
     );
     let opened = SinkTimeline::from_bytes(&bytes).expect("read back");
-    let mut tampered = bytes.clone();
+    let mut tampered = bytes;
     let at = tampered.len() - 3;
     tampered[at] ^= 0x10;
     assert!(

@@ -326,7 +326,7 @@ fn the_eye_has_its_headroom_everywhere_but_where_listed() {
         match known.get(&(ship.clone(), place.clone())) {
             None => wrong.push(format!("new: {say}")),
             Some(&listed) if o.headroom < listed - LISTED_TO => {
-                wrong.push(format!("worse than the {listed:.3} listed: {say}"))
+                wrong.push(format!("worse than the {listed:.3} listed: {say}"));
             }
             Some(_) => {}
         }

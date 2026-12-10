@@ -78,6 +78,11 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - if: matrix.part == 'engine'
         run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
+      # The docs build with no warning: no link to a name that is gone, no block that is not Rust.
+      - if: runner.os == 'Linux' && matrix.part == 'engine'
+        run: cargo doc --workspace --no-deps
+        env:
+          RUSTDOCFLAGS: -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       # Built in a step of its own, so the build's time and the tests' are told apart.
       - run: cargo test ${{ matrix.packages }} --profile ci --no-run
@@ -103,6 +108,27 @@ jobs:
       - run: cargo +nightly miri setup
       # The pool's unsafe under Miri. Not tests/determinism.rs (hours under Miri).
       - run: cargo +nightly miri test -p shoal_jobs --lib --test pool
+
+  # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
+  # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's
+  # links (lychee), the engine free of the game, no unused dependency (cargo-machete).
+  lint:
+    timeout-minutes: 15
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python -m pip install -r tools/requirements-lint.txt
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: lychee,cargo-machete
+      - run: Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
+        shell: pwsh
+      # cargo metadata, for the layers: the pinned toolchain, nothing built.
+      - run: rustup toolchain install --profile minimal
+      - run: python tools/lint.py --strict
 
   deny:
     timeout-minutes: 15

@@ -775,7 +775,7 @@ fn swimmer_crosses_a_flooded_doorway_to_the_next_pocket() {
     put(&mut sim, 0, 0.5);
     sims::step_ticks(&mut sim, Ticks::RATE);
     let cells = sim.pose().cells.clone().expect("cells");
-    let structure = layout.structure.clone().expect("a structure");
+    let structure = layout.structure.expect("a structure");
     assert_eq!(
         cells.cell_at(seat(&sim, 0).pos),
         structure.cell_named("deckhouse_hall")

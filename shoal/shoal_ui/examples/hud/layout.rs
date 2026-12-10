@@ -2,7 +2,7 @@
 //! (`MatchHud.uxml`, `MatchHud.uss`, `MatchHud.cs`) rebuilt on `shoal_ui`, at the Unity
 //! panel's reference resolution of 1920 × 1080 logical pixels. Numbers are the stylesheets'.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each example draws its own part of the HUD")]
 
 use shoal_ui::*;
 
