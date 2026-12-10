@@ -834,3 +834,36 @@ fn her_watertight_doors_slide_shut_after_the_hit() {
         "a leaf no wider than its doorway: {widest} of {doorway}"
     );
 }
+
+/// A seat on a trawler's working deck stands in one of her cells (it holds her water) under
+/// the open sky: its figure and the arms are lit by the day, not as her inside is, where they
+/// went black. In her other cells they are lit as her inside.
+#[test]
+fn a_seat_in_an_open_well_is_lit_by_the_open_sky() {
+    use sim::sinking::flood_cell::CellKind;
+    for ship in ["trawler"] {
+        let config = config(ship, 1701, true);
+        let pose = config.schedule().pose_at(0);
+        let cells = pose.cells.as_ref().expect("her cells").structure();
+        let (mut wells, mut rooms) = (0, 0);
+        for cell in &cells.cells {
+            let middle = (cell.low + cell.high) * 0.5;
+            if pose.cell_at(middle) < 0 {
+                continue;
+            }
+            let well = cells.cells[pose.cell_at(middle) as usize].kind == CellKind::OpenWell;
+            assert_eq!(
+                crate::people::covered(&pose, middle),
+                !well,
+                "{ship} {}",
+                cell.name
+            );
+            wells += usize::from(well);
+            rooms += usize::from(!well);
+        }
+        assert!(
+            wells > 0 && rooms > 0,
+            "{ship}: {wells} wells, {rooms} rooms"
+        );
+    }
+}

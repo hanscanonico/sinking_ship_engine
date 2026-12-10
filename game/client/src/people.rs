@@ -1088,7 +1088,7 @@ impl People {
                 stretch: None,
                 lying: Some(up),
                 frame: None,
-                inside: now.pose.cell_at(feet) >= 0,
+                inside: covered(&now.pose, feet),
             });
         }
     }
@@ -1176,7 +1176,14 @@ impl People {
 fn inside_at(then: &Seen, now: &Seen, seat: usize, alpha: f64) -> bool {
     let (feet, _) = view::seat_between(then, now, seat, alpha);
     let pose = now.pose.of_piece(now.seats[seat].piece);
-    pose.cell_at(sim::Vec3::new(feet.x, feet.y, feet.z)) >= 0
+    covered(&pose, sim::Vec3::new(feet.x, feet.y, feet.z))
+}
+
+/// Whether a point of a piece of her is under cover, and so lit as her inside is (by her lamps,
+/// the sky barely): in one of her cells, but not an open well's (a trawler's working deck, a
+/// tug's towing deck), whose cell holds her water under the open sky (`drawing::cover`).
+pub(crate) fn covered(pose: &sim::ship_pose::ShipPose, at: sim::Vec3) -> bool {
+    !pose.levels.is_empty() && drawing::cover::covered(pose.cells.as_deref(), at)
 }
 
 /// Every seat still in the match but `hidden`, as it stands between two ticks, and every head,
@@ -1234,7 +1241,7 @@ fn stands(
         }
         let piece_pose = now.pose.of_piece(shown.piece);
         let sim_feet = sim::Vec3::new(feet.x, feet.y, feet.z);
-        let inside = piece_pose.cell_at(sim_feet) >= 0;
+        let inside = covered(&piece_pose, sim_feet);
         let mut sea = seat_place::sea_over(
             &piece_pose,
             shown.up,
