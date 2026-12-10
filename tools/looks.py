@@ -6,9 +6,11 @@
     python tools/looks.py --only titanic   # the shots whose names hold a word
     python tools/looks.py --accept         # the shots just taken become the baseline
     python tools/looks.py --list           # the shots, and what each is
+    python tools/looks.py --compare-only   # compare the shots already in looks-out/now (CPU, no game)
 
 Uses the GPU: run it alone (one GPU process at a time). Needs a release build
-(`cargo build --release -p last_one_dry`) and Pillow (tools/requirements.txt).
+(`cargo build --release -p last_one_dry`) and Pillow (tools/requirements.txt). --compare-only
+needs neither the GPU nor the game: it redoes the report from the shots last taken.
 
 The baseline is looks/baseline, tracked in git (its PNGs in LFS), so every checkout compares
 with the same accepted shots. While it holds none, looks-out/baseline (untracked, from before)
@@ -21,6 +23,11 @@ default a single pixel changed marks a shot CHANGED (`--fail P` allows P percent
 ends on "looks: SAME" or "looks: CHANGED n of m". A contact sheet of every shot taken goes to
 looks-out/sheet.png. A changed look is not wrong in itself: look at the pictures, then
 --accept the ones meant.
+
+Each changed shot gets a line more: the pixels over the tolerance, their box, the largest
+channel difference and in how many separate regions; and a close-up, looks-out/close/NAME.png:
+the box (padded) as baseline | new | difference amplified, at most 1200 px wide, cheap to
+look at. Changes scattered over the frame are said so, and the densest part is shown.
 """
 
 import argparse
@@ -28,8 +35,9 @@ import os
 import subprocess
 import sys
 import time
+from dataclasses import dataclass
 
-from PIL import Image, ImageChops, ImageDraw, ImageStat
+from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(ROOT, "looks", "baseline")
@@ -69,21 +77,182 @@ def take(name, args, out):
     return path, f"{time.time() - started:.1f} s"
 
 
-def compare(now, before, tolerance):
-    """Every pixel: the share of the frame off by more than `tolerance` in any channel, the
-    mean difference, and the shot dimmed with what moved in red."""
-    a = Image.open(now).convert("RGB")
-    b = Image.open(before).convert("RGB")
-    if a.size != b.size:
-        return None, None, None, None
-    diff = ImageChops.difference(a, b)
-    r, g, bl = diff.split()
-    mask = ImageChops.lighter(r, ImageChops.lighter(g, bl)).point(lambda v: 255 if v > tolerance else 0)
+CELL = 16  # px: changes closer than a cell are one region
+CLOSE_WIDTH, CLOSE_HEIGHT, GAP, LABEL, GAIN = 1200, 640, 8, 16, 8
+
+
+@dataclass
+class Diff:
+    """Two shots of one size compared. Boxes are (x0, y0, x1, y1), x1 and y1 past the end."""
+
+    off: int  # pixels off by more than the tolerance in any channel
+    share: float  # their percent of the frame
+    mean: float  # the mean difference, all channels
+    max_delta: int  # the largest difference in any channel of any pixel
+    box: tuple | None  # around every pixel off; None when none is
+    regions: int  # separate groups of them, cells of CELL px touching
+    scattered: bool  # over a quarter of the frame, in several regions
+    focus: tuple | None  # what the close-up shows: the box, or its densest part if scattered
+    delta: Image.Image  # L: the largest channel difference, per pixel
+    mask: Image.Image  # L: 255 where off, else 0
+
+
+def diff_images(now, before, tolerance):
+    """`now` and `before` (RGB) compared pixel by pixel; None when their sizes differ."""
+    if now.size != before.size:
+        return None
+    diff = ImageChops.difference(now, before)
+    r, g, b = diff.split()
+    delta = ImageChops.lighter(r, ImageChops.lighter(g, b))
+    mask = delta.point(lambda v: 255 if v > tolerance else 0)
     off = mask.histogram()[255]
-    mean = sum(ImageStat.Stat(diff).mean) / 3
-    shown = Image.blend(a, Image.new("RGB", a.size, (0, 0, 0)), 0.6)
-    shown.paste(Image.new("RGB", a.size, (255, 40, 40)), (0, 0), mask)
-    return 100.0 * off / (a.size[0] * a.size[1]), off, mean, shown
+    w, h = now.size
+    box = mask.getbbox()
+    cells = mask.reduce(CELL)  # a cell with any pixel off is above 0
+    regions = count_regions(cells)
+    scattered = bool(box) and regions > 1 and (box[2] - box[0]) * (box[3] - box[1]) * 4 > w * h
+    focus = densest(mask, cells) if scattered else box
+    return Diff(off, 100.0 * off / (w * h), sum(ImageStat.Stat(diff).mean) / 3,
+                delta.getextrema()[1], box, regions, scattered, focus, delta, mask)
+
+
+def count_regions(cells):
+    """Groups of non-zero cells touching (sides or corners)."""
+    gw, gh = cells.size
+    on = cells.tobytes()
+    seen = bytearray(gw * gh)
+    regions = 0
+    for start in range(gw * gh):
+        if not on[start] or seen[start]:
+            continue
+        regions += 1
+        seen[start] = 1
+        stack = [start]
+        while stack:
+            i = stack.pop()
+            x, y = i % gw, i // gw
+            for ny in range(max(y - 1, 0), min(y + 2, gh)):
+                for nx in range(max(x - 1, 0), min(x + 2, gw)):
+                    j = ny * gw + nx
+                    if on[j] and not seen[j]:
+                        seen[j] = 1
+                        stack.append(j)
+    return regions
+
+
+def densest(mask, cells):
+    """The box around the pixels off in the window of a quarter of the frame's width and height
+    holding the most of them (cells' sums, by prefix sums)."""
+    gw, gh = cells.size
+    ww, wh = max(1, gw // 4), max(1, gh // 4)
+    v = cells.tobytes()
+    sums = [[0] * (gw + 1) for _ in range(gh + 1)]
+    for y in range(gh):
+        row = 0
+        for x in range(gw):
+            row += v[y * gw + x]
+            sums[y + 1][x + 1] = sums[y][x + 1] + row
+    best, at = -1, (0, 0)
+    for y in range(gh - wh + 1):
+        for x in range(gw - ww + 1):
+            s = sums[y + wh][x + ww] - sums[y][x + ww] - sums[y + wh][x] + sums[y][x]
+            if s > best:
+                best, at = s, (x, y)
+    x0, y0 = at[0] * CELL, at[1] * CELL
+    window = (x0, y0, min(x0 + ww * CELL, mask.size[0]), min(y0 + wh * CELL, mask.size[1]))
+    inner = mask.crop(window).getbbox()
+    return (x0 + inner[0], y0 + inner[1], x0 + inner[2], y0 + inner[3]) if inner else window
+
+
+def shown_box(box):
+    x0, y0, x1, y1 = box
+    return f"{x0},{y0}-{x1 - 1},{y1 - 1} ({x1 - x0}x{y1 - y0})"
+
+
+def close_up(now, before, d, path, tolerance):
+    """d.focus, padded and clamped, as baseline | new | difference (x GAIN, red where over the
+    tolerance) side by side, scaled to fit CLOSE_WIDTH x CLOSE_HEIGHT (whole times up, at
+    most 8, when small). Writes `path`; returns the picture's size."""
+    x0, y0, x1, y1 = d.focus
+    pad = max(12, (x1 - x0 + y1 - y0) // 8)
+    w, h = now.size
+    crop = (max(0, x0 - pad), max(0, y0 - pad), min(w, x1 + pad), min(h, y1 + pad))
+    cw, ch = crop[2] - crop[0], crop[3] - crop[1]
+    panel_w = (CLOSE_WIDTH - 2 * GAP) // 3
+    scale = min(panel_w / cw, (CLOSE_HEIGHT - LABEL) / ch)
+    if scale >= 1:
+        scale = min(8, int(scale))
+    sw, sh = max(1, int(cw * scale)), max(1, int(ch * scale))
+    smooth = Image.Resampling.NEAREST if scale >= 1 else Image.Resampling.LANCZOS
+    mask = d.mask.crop(crop)
+    if scale < 1:  # every pixel off still shows once shrunk
+        mask = mask.filter(ImageFilter.MaxFilter(2 * int(0.5 / scale) + 1))
+    amp = d.delta.crop(crop).point(lambda v: min(255, v * GAIN)).convert("RGB")
+    amp.paste((255, 40, 40), (0, 0), mask)
+    panels = [(before, "baseline"), (now, "new"), (None, f"diff x{GAIN}, red over {tolerance}")]
+    canvas = Image.new("RGB", (3 * sw + 2 * GAP, LABEL + sh), (20, 20, 20))
+    draw = ImageDraw.Draw(canvas)
+    for i, (im, label) in enumerate(panels):
+        part = im.crop(crop).resize((sw, sh), smooth) if im else amp.resize((sw, sh), smooth)
+        canvas.paste(part, (i * (sw + GAP), LABEL))
+        draw.text((i * (sw + GAP) + 2, 2), label, fill=(255, 255, 255))
+    canvas.save(path)
+    return canvas.size
+
+
+def where(path):
+    """`path` from the repository's root when inside it, with forward slashes."""
+    path = os.path.abspath(path)
+    try:
+        rel = os.path.relpath(path, ROOT)
+    except ValueError:  # another drive
+        rel = ".."
+    return (path if rel.startswith("..") else rel).replace(os.sep, "/")
+
+
+@dataclass
+class Checked:
+    changed: bool
+    say: str | None  # the line printed (None: nothing)
+    row: str  # report.md's table row
+    detail: str | None = None  # a changed shot's line: box, regions, close-up
+
+
+def check_shot(name, now_path, before_path, out, tolerance, fail, took):
+    """One shot taken (`now_path`) against its baseline: the diff picture into out/diff, a
+    close-up into out/close when changed. No game needed."""
+    close = os.path.join(out, "close", name + ".png")
+    if os.path.exists(close):
+        os.remove(close)
+    now, before = load(now_path), load(before_path)
+    d = diff_images(now, before, tolerance)
+    if d is None:
+        size = "x".join(map(str, now.size)), "x".join(map(str, before.size))
+        return Checked(True, None, f"| {name} | {took} | | | another size |",
+                       f"  {name}: another size, {size[0]} against the baseline's {size[1]}")
+    shown = Image.blend(now, Image.new("RGB", now.size, (0, 0, 0)), 0.6)
+    shown.paste(Image.new("RGB", now.size, (255, 40, 40)), (0, 0), d.mask)
+    os.makedirs(os.path.join(out, "diff"), exist_ok=True)
+    shown.save(os.path.join(out, "diff", name + ".png"))
+    mark = "CHANGED" if d.off and d.share >= fail else ""
+    say = f"{name}: {took}, {d.share:.2f}% changed ({d.off} px), mean {d.mean:.2f} {mark}"
+    row = f"| {name} | {took} | {d.share:.2f}% ({d.off} px) | {d.mean:.2f} | {mark} |"
+    if not mark:
+        return Checked(False, say, row)
+    os.makedirs(os.path.dirname(close), exist_ok=True)
+    close_up(now, before, d, close, tolerance)
+    regions = f"{d.regions} region" + ("s" if d.regions != 1 else "")
+    if d.scattered:
+        at = f"{regions} scattered over {shown_box(d.box)}, close-up of the densest part {shown_box(d.focus)}"
+    else:
+        at = f"{regions}, box {shown_box(d.box)}"
+    detail = f"  {name}: {d.off} px over {tolerance} in {at}, max delta {d.max_delta} -> {where(close)}"
+    return Checked(True, say, row, detail)
+
+
+def load(path):
+    with Image.open(path) as im:
+        return im.convert("RGB")
 
 
 def is_lfs_pointer(path):
@@ -122,6 +291,8 @@ def main():
     parser.add_argument("--only", help="the shots whose names hold this word")
     parser.add_argument("--accept", action="store_true", help="the shots just taken become the baseline")
     parser.add_argument("--list", action="store_true")
+    parser.add_argument("--compare-only", action="store_true",
+                        help="compare the shots already in OUT/now; take none (no game, no GPU)")
     parser.add_argument("--out", default=os.path.join(ROOT, "looks-out"))
     parser.add_argument("--tolerance", type=int, default=24, help="a channel off by more than this counts (0-255)")
     parser.add_argument("--fail", type=float, default=0.0,
@@ -143,7 +314,7 @@ def main():
                 print(f"accepted {name}")
         print(f"into {os.path.relpath(BASELINE, ROOT)}: commit it with the change it shows")
         return 0
-    if not os.path.exists(EXE):
+    if not args.compare_only and not os.path.exists(EXE):
         print(f"no game at {EXE}: cargo build --release -p last_one_dry")
         return 2
     for d in (now_dir, diff_dir):
@@ -151,9 +322,13 @@ def main():
     base_dir = baseline_dir(args.out)
     lines = ["# Looks", "", f"{time.strftime('%Y-%m-%d %H:%M')}", "",
              "| shot | took | changed | mean off | |", "|---|---:|---:|---:|---|"]
-    taken, changed, failed = [], 0, 0
+    taken, changed, failed, details = [], 0, 0, []
     for name, a, what in shots:
-        path, took = take(name, a, now_dir)
+        if args.compare_only:
+            path = os.path.join(now_dir, name + ".png")
+            path, took = (path, "kept") if os.path.exists(path) else (None, f"not in {where(now_dir)}")
+        else:
+            path, took = take(name, a, now_dir)
         if path is None:
             failed += 1
             print(f"{name}: {took}")
@@ -168,17 +343,18 @@ def main():
         if is_lfs_pointer(before):
             print(f"{name}: the baseline is an LFS pointer: git lfs pull")
             return 2
-        share, off, mean, shown = compare(path, before, args.tolerance)
-        if share is None:
-            lines.append(f"| {name} | {took} | | | another size |")
-            changed += 1
-            continue
-        shown.save(os.path.join(diff_dir, name + ".png"))
-        mark = "CHANGED" if off and share >= args.fail else ""
-        changed += bool(mark)
-        print(f"{name}: {took}, {share:.2f}% changed ({off} px), mean {mean:.2f} {mark}")
-        lines.append(f"| {name} | {took} | {share:.2f}% ({off} px) | {mean:.2f} | {mark} |")
+        checked = check_shot(name, path, before, args.out, args.tolerance, args.fail, took)
+        changed += checked.changed
+        if checked.say:
+            print(checked.say)
+        lines.append(checked.row)
+        if checked.detail:
+            details.append(checked.detail)
     sheet(taken, os.path.join(args.out, "sheet.png"))
+    if details:
+        print("changed:")
+        print("\n".join(details))
+        lines += ["", "## Changed", "", *(f"- {d.strip()}" for d in details)]
     with open(os.path.join(args.out, "report.md"), "w", encoding="utf-8") as f:
         f.write("\n".join(lines) + "\n")
     if failed:
