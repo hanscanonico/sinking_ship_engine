@@ -34,6 +34,9 @@ struct RoomsU {
 const ROOM_MARGIN: f32 = 0.3;
 const ROOM_FADE: f32 = 0.2;
 const ROOM_PUSH: f32 = 0.1;
+// A room whose floor is this much higher under a point than another's is the one it is in
+// (rooms.rs's FLOOR_OVER): a box may reach up through the deck over it.
+const ROOM_OVER: f32 = 1.0;
 // How much more of the bounce a deckhead gets than a floor (the floor takes the light that
 // comes in, the deckhead sees the floor): radiosity times 1 - BOUNCE_LEAN n.up.
 const BOUNCE_LEAN: f32 = 0.3;
@@ -98,6 +101,20 @@ fn room_rect(p: vec3<f32>, corner: vec3<f32>, along: vec3<f32>, up: vec3<f32>, c
     return f;
 }
 
+// Whether a box a point lies `e` deep in and `h` over its floor is its room before one it lies
+// `best` deep in and `best_h` over: a floor it stands on over one it is under, a deck higher
+// over a deck lower, else the deeper (rooms.rs's `before`).
+fn room_before(e: f32, h: f32, best: f32, best_h: f32) -> bool {
+    let on = h >= 0.0;
+    if (on != (best_h >= 0.0)) {
+        return on;
+    }
+    if (on && abs(h - best_h) > ROOM_OVER) {
+        return h < best_h;
+    }
+    return e > best;
+}
+
 // A face inside her at `world` (`geo` its own normal, `n` the normal its ambient light is
 // looked up along, `r` its reflection) in the room it faces: what its openings and its lining
 // send it.
@@ -110,21 +127,25 @@ fn room_lit(world: vec3<f32>, geo: vec3<f32>, n: vec3<f32>, r: vec3<f32>) -> Roo
     if (count == 0u) {
         return o;
     }
-    // The room it lies deepest in, looked for a little off its face.
+    // The room it is in, looked for a little off its face: of the boxes holding it, the one
+    // whose floor it stands over a deck higher than the others' (rooms.rs's `room_of`), else
+    // the one it lies deepest in.
     let p = vec4<f32>(world + geo * ROOM_PUSH, 1.0);
     var best = -1.0;
+    var best_h = 0.0;
     var at = 0u;
     for (var k = 0u; k < count; k = k + 1u) {
         let q = vec3<f32>(dot(rooms.room[k].rows[0], p), dot(rooms.room[k].rows[1], p), dot(rooms.room[k].rows[2], p));
         let d = rooms.room[k].half.xyz + vec3<f32>(ROOM_MARGIN) - abs(q);
         let e = min(min(d.x, d.y), d.z);
-        if (e > best) {
-            best = e;
-            at = k;
+        if (e <= 0.0) {
+            continue;
         }
-        // Inside one box by more than the margin, no other (they do not overlap) holds it deeper.
-        if (best > 2.0 * ROOM_MARGIN) {
-            break;
+        let h = q.y + rooms.room[k].half.y;
+        if (best <= 0.0 || room_before(e, h, best, best_h)) {
+            best = e;
+            best_h = h;
+            at = k;
         }
     }
     if (best <= 0.0) {

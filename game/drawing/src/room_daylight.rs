@@ -5,13 +5,16 @@
 use crate::axes;
 use crate::door_fittings::{self, Kind};
 pub use crate::fittings::Pane;
+use crate::lamp_places::Overhead;
 use crate::maths::first_of;
 use crate::paint::{Lining, ShipPaint};
 use crate::room_lining::{self, RoomLining};
+use crate::ship_drawing::DECK_THICKNESS;
 use crate::window_daylight;
 use glam::Vec3;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
+use sim::ship_room::ShipRoom;
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
 use sim::sinking::ship_opening::{OpeningKind, OpeningStart};
@@ -24,6 +27,12 @@ pub const MOST: usize = 32;
 pub const REACH: f32 = 30.0;
 pub(crate) const MOST_OPENINGS: usize = 12;
 
+/// How much higher one room's floor under a point is than another's for the point to be in it,
+/// though both boxes hold it (Shoal's `rooms::FLOOR_OVER`): a box reaches up to its cell's top.
+pub(crate) const FLOOR_OVER: f32 = 1.0;
+/// How far over a room's floor a deck must lie to roof it (a double bottom's tank top is 1.6 m
+/// over its floor).
+const DECK_LEAST: f64 = 0.5;
 /// How far either side of a wall or a deck a room is looked for.
 pub(crate) const SIDE: f64 = 0.4;
 /// How high over a doorway's sill its sides are looked at.
@@ -69,6 +78,42 @@ pub(crate) fn lining_albedo(lining: &Lining, min: Vec3, max: Vec3) -> f32 {
     };
     (floor * (albedo(lining.floor) + albedo(lining.overhead)) + walls * dado)
         / (2.0 * floor + walls).max(1e-3)
+}
+
+/// How far apart over a room's plan the deck over it is looked for.
+const DECK_STEP: f64 = 0.4;
+
+/// Where a room's box stops, not at its cell's top decks higher (ADR 0072): the highest of the
+/// decks over its plan, each point's lowest, so a slot open up into a casing stays in it;
+/// infinite where any of it is open to the sky.
+fn deck_over(layout: &ShipLayout, overhead: &Overhead, room: &ShipRoom) -> f32 {
+    let area = room.area;
+    let least = room.floor_height + DECK_LEAST;
+    let steps = |size: f64| (size / DECK_STEP).ceil().max(1.0) as usize;
+    let (across, along) = (steps(area.size.x), steps(area.size.y));
+    let mut highest = f64::NEG_INFINITY;
+    for i in 0..across {
+        for j in 0..along {
+            let at = area.position
+                + Vec2::new(
+                    area.size.x * (i as f64 + 0.5) / across as f64,
+                    area.size.y * (j as f64 + 0.5) / along as f64,
+                );
+            let lowest = overhead
+                .platforms_over(at)
+                .into_iter()
+                .map(|index| &layout.platforms[index as usize])
+                .filter(|platform| platform.contains(at.x, at.y))
+                .map(|platform| platform.height - DECK_THICKNESS as f64)
+                .filter(|&under| under >= least)
+                .fold(f64::INFINITY, f64::min);
+            highest = highest.max(lowest);
+            if highest == f64::INFINITY {
+                return f32::INFINITY;
+            }
+        }
+    }
+    highest as f32
 }
 
 /// One of her rooms as a box of her ship space.
@@ -177,6 +222,7 @@ impl RoomDaylight {
         };
         let cells = CellMap::new(Arc::clone(&structure));
         let linings = RoomLining::new(Arc::clone(layout), None);
+        let overhead = Overhead::new(layout);
         let mut boxes = Vec::new();
         for (index, room) in layout.rooms.iter().enumerate() {
             let middle = room.area.get_center();
@@ -185,7 +231,8 @@ impl RoomDaylight {
             if cell == CellMap::NONE || structure.cells[cell as usize].kind == CellKind::OpenWell {
                 continue;
             }
-            let (min, max) = crate::eye_reflection::box_of(room, Some(&cells));
+            let (min, mut max) = crate::eye_reflection::box_of(room, Some(&cells));
+            max.y = max.y.min(deck_over(layout, &overhead, room));
             boxes.push(RoomBox {
                 room: index,
                 min,
@@ -194,17 +241,23 @@ impl RoomDaylight {
             });
         }
 
-        // Which side of a wall or deck a point is on: a room's box, the open air, or inside her
-        // in no room (None).
+        // Which side of a wall or deck a point is on: a room's box (of those holding it, one a
+        // deck higher under it first, as the lit pass looks a room up, else the nearest), the
+        // open air, or inside her in no room (None).
         let side_of = |p: Vec3| -> Option<Beyond> {
             let held = boxes
                 .iter()
                 .enumerate()
                 .filter(|(_, b)| b.holds(p, 0.02))
                 .min_by(|a, b| {
-                    (a.1.middle() - p)
-                        .length_squared()
-                        .total_cmp(&(b.1.middle() - p).length_squared())
+                    let higher = b.1.min.y - a.1.min.y;
+                    if higher.abs() > FLOOR_OVER {
+                        higher.total_cmp(&0.0)
+                    } else {
+                        (a.1.middle() - p)
+                            .length_squared()
+                            .total_cmp(&(b.1.middle() - p).length_squared())
+                    }
                 })
                 .map(|(k, _)| k);
             if let Some(k) = held {
