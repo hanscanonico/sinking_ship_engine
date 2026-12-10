@@ -109,7 +109,7 @@ jobs:
       # The pool's unsafe under Miri. Not tests/determinism.rs (hours under Miri).
       - run: cargo +nightly miri test -p shoal_jobs --lib --test pool
 
-  # What is not Rust (ADR 0074): the Python tools (ruff), spelling (typos), this file
+  # What is not Rust (ADR 0075): the Python tools (ruff), spelling (typos), this file
   # (actionlint), the sh and PowerShell scripts (shellcheck, PSScriptAnalyzer), the Markdown's
   # links (lychee), the engine free of the game, no unused dependency (cargo-machete).
   lint:

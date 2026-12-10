@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""What is not Rust, linted: `python tools/lint.py [--strict] [NAME...]` (ADR 0074).
+"""What is not Rust, linted: `python tools/lint.py [--strict] [NAME...]` (ADR 0075).
 
 A line a linter, its output under a failed one; exit 1 if any failed. A linter whose program is
 not installed is skipped, or fails with --strict (CI). The programs: tools/requirements-lint.txt

@@ -1,4 +1,4 @@
-# 0074 — What is not Rust is linted, and a silenced lint says why
+# 0075 — What is not Rust is linted, and a silenced lint says why
 
 Status: accepted (2026-12-10)
 

@@ -37,7 +37,7 @@ on; in two jobs per system side by side, the game's crates and the rest), the qu
 `python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment block over 3
 lines; tables, fences and `SAFETY` exempt), `python tools/test_looks.py` (Pillow) and
 `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`; beside it, `python tools/lint.py
---strict` (ADR 0074: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
+--strict` (ADR 0075: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
 Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete), Miri on
 `shoal_jobs`'s unit and pool tests (four seeds side by side) and `cargo deny check` (licences,
 advisories: `deny.toml`). A lint silenced in Rust says why, as `#[expect(lint, reason = "…")]`
