@@ -8,7 +8,8 @@
     ./play list               the playtest scripts there are
     ./play soak               bots-only matches checked tick by tick (CPU, ~10 s)
     ./play looks              the fixed shots compared with looks/baseline, pixel by pixel
-    ./play check              what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments
+    ./play check [--all]      what CI runs: fmt, clippy, tests (ci profile), quick soak, glTF, comments;
+                              a line per step, the errors of a failed one, logs in check-out/
 
   Anything after goes to the game: ./play now --ship NAME --seats 8 --seed 7
 #>
@@ -45,6 +46,56 @@ function Show-Playtest {
     $shots = Get-ChildItem playtest-out -Recurse -Filter *.png -ErrorAction SilentlyContinue |
         Where-Object { $_.LastWriteTime -gt (Get-Date).AddMinutes(-30) }
     if ($shots) { Write-Host "shots: $($shots.Count) under playtest-out/ (newest: $(($shots | Sort-Object LastWriteTime | Select-Object -Last 1).FullName))" }
+}
+
+# The lines of a failed step's log worth reading: each error, warning, failed test or rustfmt diff
+# with the lines under it (to a blank line), or the log's last lines if none is found.
+function Show-Failure([string]$File) {
+    $lines = @(Get-Content $File)
+    $shown = [System.Collections.Generic.List[string]]::new()
+    $open = 0
+    foreach ($line in $lines) {
+        if ($shown.Count -ge 80) { $shown.Add("  ... (more in $File)"); break }
+        if ($line -match '^(error|warning)(\[\w+\])?:|^---- .+ ----$|^Diff in |panicked at|^FAIL|^Traceback') {
+            $open = 20
+        }
+        if ($open -gt 0) {
+            if ($line.Trim() -eq "") { $open = 0; $shown.Add(""); continue }
+            $shown.Add($line)
+            $open--
+        }
+    }
+    if ($shown.Count -eq 0) { $shown.AddRange([string[]]@($lines | Select-Object -Last 25)) }
+    $shown | ForEach-Object { Write-Host "    $_" }
+}
+
+# Runs the named steps quietly, each to check-out/NAME.log, a line each; ends on "check: OK" or
+# "check: FAILED a, b", with the exit code of the first that failed.
+function Invoke-Check($Steps, [bool]$KeepGoing) {
+    New-Item -ItemType Directory -Force check-out | Out-Null
+    $ErrorActionPreference = "Continue"
+    $failed = @()
+    $code = 0
+    $all = [Diagnostics.Stopwatch]::StartNew()
+    foreach ($name in $Steps.Keys) {
+        $file = "check-out/$name.log"
+        Write-Host -NoNewline ("{0,-14}" -f $name)
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $global:LASTEXITCODE = 0
+        & $Steps[$name] *> $file
+        $rc = $LASTEXITCODE
+        $took = [string]::Format([cultureinfo]::InvariantCulture, "{0,6:f1} s", $clock.Elapsed.TotalSeconds)
+        if ($rc -eq 0) { Write-Host "ok     $took"; continue }
+        Write-Host "FAILED $took (exit $rc, $file)"
+        Show-Failure $file
+        $failed += $name
+        if ($code -eq 0) { $code = $rc }
+        if (-not $KeepGoing) { break }
+    }
+    $took = [string]::Format([cultureinfo]::InvariantCulture, "{0:f0} s", $all.Elapsed.TotalSeconds)
+    if ($failed) { Write-Host "check: FAILED $($failed -join ', ') ($took; logs in check-out/)" }
+    else { Write-Host "check: OK ($($Steps.Count) steps, $took)" }
+    exit $code
 }
 
 switch ($What) {
@@ -85,25 +136,19 @@ switch ($What) {
         exit $LASTEXITCODE
     }
     "check" {
-        # The steps of .github/workflows/ci.yml, in its order; the first to fail stops it.
-        $steps = @(
-            @("fmt", "--all", "--check"),
-            @("clippy", "--workspace", "--all-targets", "--", "-D", "warnings"),
-            @("test", "--workspace", "--profile", "ci"),
-            @("run", "--profile", "ci", "-p", "bots", "--example", "soak", "--", "--quick")
-        )
-        foreach ($step in $steps) {
-            Write-Host "== cargo $($step -join ' ')"
-            cargo @step
-            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+        # The steps of .github/workflows/ci.yml, in its order: one line each here, the whole output
+        # in check-out/NAME.log. The first to fail stops it (--all goes on) and shows its errors.
+        $steps = [ordered]@{
+            "fmt"           = { cargo fmt --all --check }
+            "clippy"        = { cargo clippy --workspace --all-targets -- -D warnings }
+            "test"          = { cargo test --workspace --profile ci }
+            "soak"          = { cargo run --profile ci -p bots --example soak -- --quick }
+            "gltf"          = { python tools/check_gltf.py }
+            "comment-tests" = { python tools/test_comment_blocks.py }
+            "comments"      = { python tools/comment_blocks.py }
         }
-        python tools/check_gltf.py
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python tools/test_comment_blocks.py
-        if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-        python tools/comment_blocks.py
-        exit $LASTEXITCODE
+        Invoke-Check $steps ($Rest -contains "--all")
     }
-    { $_ -in "help", "-h", "--help" } { Get-Content $PSCommandPath -TotalCount 13 | Select-Object -Skip 1 }
+    { $_ -in "help", "-h", "--help" } { Get-Content $PSCommandPath -TotalCount 14 | Select-Object -Skip 1 }
     default { Start-Game (@($What) + $Rest) }
 }
