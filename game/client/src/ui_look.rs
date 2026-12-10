@@ -263,7 +263,6 @@ impl UiLook {
 
     /// A list of rows (the dropdowns' popup look).
     // No menu has a dropdown yet.
-    #[allow(dead_code)]
     pub fn list(&self) -> ListStyle {
         ListStyle {
             row_height: 28.0,

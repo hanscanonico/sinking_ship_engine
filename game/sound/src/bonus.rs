@@ -178,6 +178,7 @@ impl BonusSounds {
 
     /// Silences every hum and the ping.
     pub fn stop(&mut self, ctl: &mut Controller) {
+        #[expect(clippy::iter_over_hash_type, reason = "every hum stops, in any order")]
         for (_, voice) in self.hums.drain() {
             ctl.stop(voice, 0.1);
         }

@@ -337,7 +337,7 @@ fn a_quantum_on_any_digested_field_changes_the_digest() {
         let mut changed = snapshots::deep(&snapshot);
         let at = reach(&mut changed, &path);
         let value = nudged(&at[key.as_str()], kind, SnapshotField::quantum(kind));
-        at.insert(key.clone(), value);
+        at.insert(key, value);
         if counted {
             assert_ne!(
                 SnapshotDigest::quantized(&changed),

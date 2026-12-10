@@ -31,7 +31,22 @@ REPO = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import gltf_art  # noqa: E402
 
-MOVES = ["Idle", "Walk", "Run", "Jump", "Fall", "Land", "Stagger", "Windup", "Shove", "Brace", "Crawl", "Climb", "Tread", "Swim"]
+MOVES = [
+    "Idle",
+    "Walk",
+    "Run",
+    "Jump",
+    "Fall",
+    "Land",
+    "Stagger",
+    "Windup",
+    "Shove",
+    "Brace",
+    "Crawl",
+    "Climb",
+    "Tread",
+    "Swim",
+]
 KNOWN_EXTENSIONS = {"KHR_texture_transform", "KHR_materials_emissive_strength"}
 COMPONENT_BYTES = {5120: 1, 5121: 1, 5122: 2, 5123: 2, 5125: 4, 5126: 4}
 
@@ -44,7 +59,10 @@ def floats(doc, binary, index, width):
     view = doc["bufferViews"][accessor["bufferView"]]
     start = view.get("byteOffset", 0) + accessor.get("byteOffset", 0)
     stride = view.get("byteStride") or 4 * width
-    return [struct.unpack_from("<%df" % width, binary, start + stride * at) for at in range(accessor["count"])]
+    return [
+        struct.unpack_from("<%df" % width, binary, start + stride * at)
+        for at in range(accessor["count"])
+    ]
 
 
 def png_size(path):
@@ -65,7 +83,10 @@ def check_wear(doc, binary, model, say):
             index = primitive.get("attributes", {}).get("TEXCOORD_1")
             if cell is None:
                 if index is not None:
-                    say("mesh %s has a second UV set, and its model no cell in the wear atlas" % mesh.get("name"))
+                    say(
+                        "mesh %s has a second UV set, and its model no cell in the wear atlas"
+                        % mesh.get("name")
+                    )
                 continue
             if index is None:
                 say("mesh %s has no second UV set for its wear" % mesh.get("name"))
@@ -82,7 +103,10 @@ def check_wear(doc, binary, model, say):
         return
     left, top, edge = (value / gltf_art.WEAR_SIZE for value in cell)
     if low[0] < left or low[1] < top or high[0] > left + edge or high[1] > top + edge:
-        say("its second UVs run (%.4f, %.4f) to (%.4f, %.4f), outside its cell (%.4f, %.4f) + %.4f" % (low + high + (left, top, edge)))
+        say(
+            "its second UVs run (%.4f, %.4f) to (%.4f, %.4f), outside its cell (%.4f, %.4f) + %.4f"
+            % (low + high + (left, top, edge))
+        )
     atlas = os.path.join(REPO, "assets", "textures", gltf_art.WEAR_SET, gltf_art.WEAR_MAP + ".png")
     if not os.path.isfile(atlas):
         say("no wear atlas at %s" % os.path.relpath(atlas, REPO).replace(os.sep, "/"))
@@ -95,7 +119,7 @@ def check(path):
     say = problems.append
     try:
         doc, binary = gltf_art.read_glb(path)
-    except Exception as error:  # noqa: BLE001 - any unreadable file is one problem
+    except Exception as error:
         return ["unreadable: %s" % error]
     folder = os.path.dirname(os.path.abspath(path))
     figure = os.path.basename(os.path.dirname(os.path.abspath(path))) == "figures"
@@ -116,7 +140,10 @@ def check(path):
         if "uri" in buffer:
             say("buffer %d is an external file; a GLB keeps its data inside" % index)
         elif buffer.get("byteLength", 0) > binary_length:
-            say("buffer %d is %d bytes, the binary chunk %d" % (index, buffer.get("byteLength", 0), binary_length))
+            say(
+                "buffer %d is %d bytes, the binary chunk %d"
+                % (index, buffer.get("byteLength", 0), binary_length)
+            )
     views = doc.get("bufferViews", [])
     for index, view in enumerate(views):
         buffer = buffers[view["buffer"]] if view.get("buffer", -1) < len(buffers) else None
@@ -165,8 +192,13 @@ def check(path):
                 say("material %s: %s out of range" % (name, key))
         if any(not 0.0 <= value <= 1.0 for value in pbr.get("baseColorFactor", [1, 1, 1, 1])):
             say("material %s: baseColorFactor out of range" % name)
-        refs = [pbr.get("baseColorTexture"), pbr.get("metallicRoughnessTexture"), material.get("normalTexture"),
-                material.get("occlusionTexture"), material.get("emissiveTexture")]
+        refs = [
+            pbr.get("baseColorTexture"),
+            pbr.get("metallicRoughnessTexture"),
+            material.get("normalTexture"),
+            material.get("occlusionTexture"),
+            material.get("emissiveTexture"),
+        ]
         for ref in refs:
             if ref is None:
                 continue
@@ -174,8 +206,10 @@ def check(path):
                 say("material %s points at no texture" % name)
             if "KHR_texture_transform" in ref.get("extensions", {}):
                 transform_used = True
-        if "KHR_materials_emissive_strength" in material.get("extensions", {}) and \
-                "KHR_materials_emissive_strength" not in declared:
+        if (
+            "KHR_materials_emissive_strength" in material.get("extensions", {})
+            and "KHR_materials_emissive_strength" not in declared
+        ):
             say("material %s uses an undeclared extension" % name)
     if transform_used and "KHR_texture_transform" not in declared:
         say("KHR_texture_transform used, not declared")
@@ -189,7 +223,11 @@ def check(path):
             for key in ("POSITION", "NORMAL"):
                 if key not in attributes:
                     say("mesh %s has no %s" % (mesh.get("name"), key))
-            material = materials[primitive["material"]] if "material" in primitive and primitive["material"] < len(materials) else None
+            material = (
+                materials[primitive["material"]]
+                if "material" in primitive and primitive["material"] < len(materials)
+                else None
+            )
             if material is None:
                 say("mesh %s: a primitive has no material" % mesh.get("name"))
             elif material.get("normalTexture") and "TEXCOORD_0" not in attributes:
@@ -209,7 +247,10 @@ def check(path):
             if max(extent) > 300.0 or max(extent) < 0.01:
                 say("whole box %s m: no plausible size in metres" % [round(e, 3) for e in extent])
             for part in summary["meshes"]:
-                if part["bbox"] and max(part["bbox"][1][a] - part["bbox"][0][a] for a in range(3)) > 150.0:
+                if (
+                    part["bbox"]
+                    and max(part["bbox"][1][a] - part["bbox"][0][a] for a in range(3)) > 150.0
+                ):
                     say("part %s over 150 m" % part["node"])
     nodes = doc.get("nodes", [])
     if not figure:
@@ -219,28 +260,48 @@ def check(path):
             for child in node.get("children", []):
                 parents[child] = index
         for index, node in enumerate(nodes):
-            moved = any(abs(value) > 1e-6 for value in node.get("translation", [0, 0, 0])) or \
-                any(abs(a - b) > 1e-6 for a, b in zip(node.get("rotation", [0, 0, 0, 1]), [0, 0, 0, 1])) or \
-                any(abs(value - 1.0) > 1e-6 for value in node.get("scale", [1, 1, 1])) or "matrix" in node
+            moved = (
+                any(abs(value) > 1e-6 for value in node.get("translation", [0, 0, 0]))
+                or any(
+                    abs(a - b) > 1e-6
+                    for a, b in zip(node.get("rotation", [0, 0, 0, 1]), [0, 0, 0, 1])
+                )
+                or any(abs(value - 1.0) > 1e-6 for value in node.get("scale", [1, 1, 1]))
+                or "matrix" in node
+            )
             if moved:
-                say("node %s is moved, turned or scaled: parts are written in their own space" % node.get("name"))
+                say(
+                    "node %s is moved, turned or scaled: parts are written in their own space"
+                    % node.get("name")
+                )
             if "mesh" in node:
                 name = node.get("name", "")
                 mesh_name = doc["meshes"][node["mesh"]].get("name")
                 parent = nodes[parents[index]].get("name") if index in parents else None
-                if name.count(".") != 1 or parent is None or not name.startswith(parent + ".") or mesh_name != name:
-                    say("mesh node %s (mesh %s, under %s) is not PART.FINISH under PART" % (name, mesh_name, parent))
+                if (
+                    name.count(".") != 1
+                    or parent is None
+                    or not name.startswith(parent + ".")
+                    or mesh_name != name
+                ):
+                    say(
+                        "mesh node %s (mesh %s, under %s) is not PART.FINISH under PART"
+                        % (name, mesh_name, parent)
+                    )
     else:
         skins = doc.get("skins", [])
         if len(skins) != 1 or not skins[0].get("joints"):
             say("a figure has %d skins; one with joints wanted" % len(skins))
         joints = set(skins[0].get("joints", [])) if skins else set()
-        for index, node in enumerate(nodes):
+        for node in nodes:
             if "mesh" in node:
                 if "skin" not in node:
                     say("mesh node %s is not skinned" % node.get("name"))
                 for primitive in doc["meshes"][node["mesh"]]["primitives"]:
-                    if "JOINTS_0" not in primitive["attributes"] or "WEIGHTS_0" not in primitive["attributes"]:
+                    if (
+                        "JOINTS_0" not in primitive["attributes"]
+                        or "WEIGHTS_0" not in primitive["attributes"]
+                    ):
                         say("mesh %s lacks joints or weights" % node.get("name"))
         animations = {animation.get("name"): animation for animation in doc.get("animations", [])}
         missing = [move for move in MOVES if move not in animations]
@@ -263,7 +324,11 @@ def main():
         for kind in ("models", "figures"):
             folder = os.path.join(REPO, "assets", kind)
             if os.path.isdir(folder):
-                paths += [os.path.join(folder, entry) for entry in sorted(os.listdir(folder)) if entry.endswith(".glb")]
+                paths += [
+                    os.path.join(folder, entry)
+                    for entry in sorted(os.listdir(folder))
+                    if entry.endswith(".glb")
+                ]
     if not paths:
         print("check: FAIL - no GLB to check")
         return 1

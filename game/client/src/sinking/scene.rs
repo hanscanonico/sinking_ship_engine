@@ -116,8 +116,9 @@ pub struct Frame {
     /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
     /// one of her cells (drawn indoors, the sea kept off it).
     pub rings: Vec<(Mat4, bool)>,
-    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its cylinder's
-    /// middle, scaled to its kind's size), its kind, and whether it is inside one of her cells.
+    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its foot, on the
+    /// deck at its spot; its kind's look fits its model on it), its kind, and whether it is
+    /// inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
     /// Her watertight doors' leaves as far across their doorways as they are shut: each a unit
     /// box's world matrix, and whether it is inside one of her cells.
@@ -215,7 +216,6 @@ impl SinkingScene {
         self.plan.as_ref()
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     /// The decks' wrecks, in the plan's order.
     pub fn wrecks(&self) -> &[DeckWreck] {
         &self.wrecks
@@ -245,7 +245,6 @@ impl SinkingScene {
         std::mem::take(&mut self.laid)
     }
 
-    #[cfg_attr(not(test), allow(dead_code))]
     /// How many grains are up, splinters out, wreckage afloat.
     pub fn counts(&self) -> (usize, usize, usize) {
         (
@@ -378,9 +377,9 @@ impl SinkingScene {
         }
     }
 
-    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each an
-    /// upright cylinder of its kind's size on its spot, under the piece of her its spot lies
-    /// along, indoors where one of that piece's cells covers it.
+    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each its
+    /// kind's model on its spot, under the piece of her its spot lies along, indoors where one
+    /// of that piece's cells covers it.
     pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         self.frame.bonuses.clear();
         let Some(rules) = &config.bonus_rules else {
@@ -409,12 +408,7 @@ impl SinkingScene {
                 self.cells.get(on as usize).and_then(Option::as_ref),
                 bonus.middle,
             );
-            let at = ship
-                * Mat4::from_scale_rotation_translation(
-                    Vec3::new(bonus.radius, bonus.height, bonus.radius),
-                    Quat::IDENTITY,
-                    drawing::axes::point(bonus.middle),
-                );
+            let at = ship * Mat4::from_translation(drawing::axes::point(bonus.foot));
             self.frame.bonuses.push((at, bonus.kind, inside));
         }
     }
@@ -471,12 +465,16 @@ impl SinkingScene {
     /// The eye in the space of the piece it looks from, and whether it is out on an open deck
     /// there (Unity's `EyeOutOnDeck`: a seat's eyes, under no cover, over a deck).
     fn eye_on(&self, eye: &Eye, now: &Seen, standing: &[i32], matrices: &[Mat4]) -> Seen_ {
+        // A pose can show her parted before her plan has come (a replay's first frames), and
+        // then only her whole ship is placed: a piece past those is looked from as piece 0.
+        let placed = |piece: &i32| *piece >= 0 && (*piece as usize) < matrices.len();
         let piece = eye
             .seat
             .and_then(|seat| now.seats.get(seat))
             .map(|seat| seat.piece)
-            .filter(|&piece| piece >= 0 && (piece as usize) < matrices.len())
-            .unwrap_or_else(|| standing.first().copied().unwrap_or(0));
+            .filter(placed)
+            .or_else(|| standing.first().copied().filter(placed))
+            .unwrap_or(0);
         let to_ship = matrices[piece as usize].inverse();
         let in_ship = to_ship.transform_point3(eye.at);
         let ahead = to_ship.transform_vector3(eye.looking);
@@ -822,7 +820,7 @@ impl SinkingScene {
 
 /// The eye as a frame sees it from the piece it looks from.
 struct Seen_ {
-    #[allow(dead_code)]
+    #[expect(dead_code, reason = "read when debugging the eye")]
     piece: i32,
     in_ship: sim::Vec3,
     looking: sim::vec2::Vec2,

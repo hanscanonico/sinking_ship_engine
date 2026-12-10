@@ -1144,7 +1144,7 @@ impl BotBrain {
         let mut steer = Steer::new();
         match self.does {
             Intent::SeekHigh | Intent::ClimbOut | Intent::Flee => {
-                self.make_for_goal(&mut steer, me, mark, now_pos, pose)
+                self.make_for_goal(&mut steer, me, mark, now_pos, pose);
             }
             Intent::LineUp => self.line_up(&mut steer, me, mark, now_pos, pose),
             Intent::Guard => self.walk_at(&mut steer, me, mark, now_pos, pose),
@@ -1153,7 +1153,7 @@ impl BotBrain {
             Intent::Ride => self.ride(&mut steer, me, mark, now_pos, pose),
             Intent::TakeBuoy | Intent::TakeBonus => {
                 let aim = self.aim(seen);
-                self.take(&mut steer, &aim, me, mark, now_pos, pose)
+                self.take(&mut steer, &aim, me, mark, now_pos, pose);
             }
             _ => self.hunt(&mut steer, me, mark, now_pos, pose),
         }

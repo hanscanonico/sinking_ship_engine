@@ -1,0 +1,31 @@
+# Spelling in code, comments and docs (CI's `typos`). Not the vendored code, the data taken from
+# the Godot game, the art, the goldens' numbers, or the French words.
+[files]
+extend-exclude = [
+    "vendor/", "assets/", "data/", "looks/", "*.json", "*.svg", "Cargo.lock",
+    "game/sim/tests/golden/", "game/sim/tests/ours/", "game/drawing/tests/drawn/",
+    "game/bots/soak_baseline.txt", "game/sim/src/exact_math.rs",
+    "game/shell/src/language.rs", "game/shell/tests/words.rs",
+]
+
+# Names of ours a dictionary takes for slips, and words it does not know.
+[default.extend-words]
+lod = "lod"
+lits = "lits"
+lins = "lins"
+sortings = "sortings"
+excluder = "excluder"
+fiddley = "fiddley"
+metalness = "metalness"
+colinear = "colinear"
+matchs = "matchs"
+helds = "helds"
+befores = "befores"
+womens = "womens"
+anothers = "anothers"
+datas = "datas"
+ba = "ba"
+fo = "fo"
+
+[default.extend-identifiers]
+PNGs = "PNGs"

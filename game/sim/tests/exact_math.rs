@@ -2,10 +2,11 @@
 //! `tests/golden/exact_math.txt`, within an ulp of this platform's library over seeded numbers,
 //! and at the edges. Only here are the platform's functions called, to measure the sim's against.
 
-#![allow(
+#![expect(
     clippy::disallowed_methods,
     clippy::approx_constant,
-    clippy::manual_is_multiple_of
+    clippy::manual_is_multiple_of,
+    reason = "only here are the platform's functions called, to measure the sim's against"
 )]
 
 use crate::common;

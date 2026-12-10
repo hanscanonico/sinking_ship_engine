@@ -546,7 +546,10 @@ fn held(ends: &Ends, x: f64) -> Option<HullSection> {
 }
 
 /// Held(), the section itself rather than a copy of it.
-#[allow(clippy::neg_cmp_op_on_partial_ord)]
+#[expect(
+    clippy::neg_cmp_op_on_partial_ord,
+    reason = "a NaN goes the way C#'s comparison sends it"
+)]
 fn held_ref(ends: &Ends, x: f64) -> Option<&HullSection> {
     let fore = &ends.fore;
     let mut low = 0;

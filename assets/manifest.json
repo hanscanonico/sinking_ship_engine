@@ -374,6 +374,344 @@
     ]
    }
   },
+  "bonuses": {
+   "file": "models/bonuses.glb",
+   "bytes": 717196,
+   "source": "art/models/bonuses/bonuses.blend (tools/models/bonuses.py)",
+   "nodes": [
+    "bonus_anchor.Glow",
+    "bonus_anchor.Iron",
+    "bonus_anchor",
+    "bonus_arm.Bright",
+    "bonus_arm.Glow",
+    "bonus_arm.Iron",
+    "bonus_arm",
+    "bonus_foot.Coal",
+    "bonus_foot.Glow",
+    "bonus_foot.Leather",
+    "bonus_foot",
+    "bonus_heart.Glow",
+    "bonus_heart.Linen",
+    "bonus_heart",
+    "bonus_jump.Bright",
+    "bonus_jump.Glow",
+    "bonus_jump.Wood",
+    "bonus_jump"
+   ],
+   "triangles": 13304,
+   "bbox": [
+    [
+     -0.158,
+     0.0,
+     -0.129
+    ],
+    [
+     0.158,
+     0.365,
+     0.129
+    ]
+   ],
+   "materials": [
+    "Glow",
+    "Iron",
+    "Bright",
+    "Coal",
+    "Leather",
+    "Linen",
+    "Wood"
+   ],
+   "texture_sets": [
+    "canvas",
+    "joinery",
+    "painted_iron"
+   ],
+   "meshes": [
+    {
+     "node": "bonus_anchor.Glow",
+     "mesh": "bonus_anchor.Glow",
+     "parent": "bonus_anchor",
+     "triangles": 136,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.1174,
+       0.0349,
+       -0.0408
+      ],
+      [
+       0.1174,
+       0.1346,
+       0.0408
+      ]
+     ]
+    },
+    {
+     "node": "bonus_anchor.Iron",
+     "mesh": "bonus_anchor.Iron",
+     "parent": "bonus_anchor",
+     "triangles": 1452,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.1095,
+       0.0,
+       -0.129
+      ],
+      [
+       0.1093,
+       0.3065,
+       0.129
+      ]
+     ]
+    },
+    {
+     "node": "bonus_arm.Bright",
+     "mesh": "bonus_arm.Bright",
+     "parent": "bonus_arm",
+     "triangles": 64,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.06,
+       0.048,
+       -0.013
+      ],
+      [
+       0.06,
+       0.074,
+       0.013
+      ]
+     ]
+    },
+    {
+     "node": "bonus_arm.Glow",
+     "mesh": "bonus_arm.Glow",
+     "parent": "bonus_arm",
+     "triangles": 1088,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.106,
+       0.0002,
+       -0.061
+      ],
+      [
+       0.106,
+       0.122,
+       0.0609
+      ]
+     ]
+    },
+    {
+     "node": "bonus_arm.Iron",
+     "mesh": "bonus_arm.Iron",
+     "parent": "bonus_arm",
+     "triangles": 1216,
+     "materials": [
+      "Iron"
+     ],
+     "bbox": [
+      [
+       -0.158,
+       0.003,
+       -0.058
+      ],
+      [
+       0.158,
+       0.119,
+       0.058
+      ]
+     ]
+    },
+    {
+     "node": "bonus_foot.Coal",
+     "mesh": "bonus_foot.Coal",
+     "parent": "bonus_foot",
+     "triangles": 668,
+     "materials": [
+      "Coal"
+     ],
+     "bbox": [
+      [
+       -0.128,
+       0.0,
+       -0.0579
+      ],
+      [
+       0.149,
+       0.024,
+       0.0579
+      ]
+     ]
+    },
+    {
+     "node": "bonus_foot.Glow",
+     "mesh": "bonus_foot.Glow",
+     "parent": "bonus_foot",
+     "triangles": 536,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.0331,
+       0.0972,
+       -0.0434
+      ],
+      [
+       0.0018,
+       0.2251,
+       0.0434
+      ]
+     ]
+    },
+    {
+     "node": "bonus_foot.Leather",
+     "mesh": "bonus_foot.Leather",
+     "parent": "bonus_foot",
+     "triangles": 712,
+     "materials": [
+      "Leather"
+     ],
+     "bbox": [
+      [
+       -0.128,
+       0.022,
+       -0.052
+      ],
+      [
+       0.149,
+       0.231,
+       0.052
+      ]
+     ]
+    },
+    {
+     "node": "bonus_heart.Glow",
+     "mesh": "bonus_heart.Glow",
+     "parent": "bonus_heart",
+     "triangles": 1496,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.1269,
+       0.139,
+       -0.107
+      ],
+      [
+       0.127,
+       0.365,
+       0.1148
+      ]
+     ]
+    },
+    {
+     "node": "bonus_heart.Linen",
+     "mesh": "bonus_heart.Linen",
+     "parent": "bonus_heart",
+     "triangles": 3008,
+     "materials": [
+      "Linen"
+     ],
+     "bbox": [
+      [
+       -0.11,
+       0.008,
+       -0.09
+      ],
+      [
+       0.11,
+       0.293,
+       0.09
+      ]
+     ]
+    },
+    {
+     "node": "bonus_jump.Bright",
+     "mesh": "bonus_jump.Bright",
+     "parent": "bonus_jump",
+     "triangles": 2416,
+     "materials": [
+      "Bright"
+     ],
+     "bbox": [
+      [
+       -0.0979,
+       0.03,
+       -0.098
+      ],
+      [
+       0.098,
+       0.255,
+       0.098
+      ]
+     ]
+    },
+    {
+     "node": "bonus_jump.Glow",
+     "mesh": "bonus_jump.Glow",
+     "parent": "bonus_jump",
+     "triangles": 256,
+     "materials": [
+      "Glow"
+     ],
+     "bbox": [
+      [
+       -0.105,
+       0.255,
+       -0.105
+      ],
+      [
+       0.105,
+       0.285,
+       0.105
+      ]
+     ]
+    },
+    {
+     "node": "bonus_jump.Wood",
+     "mesh": "bonus_jump.Wood",
+     "parent": "bonus_jump",
+     "triangles": 256,
+     "materials": [
+      "Wood"
+     ],
+     "bbox": [
+      [
+       -0.12,
+       0.0,
+       -0.12
+      ],
+      [
+       0.12,
+       0.03,
+       0.12
+      ]
+     ]
+    }
+   ],
+   "lost_in_gltf": {
+    "Bright": [
+     "HDRP detail map (tarnish, macro set at 0.06 m)"
+    ],
+    "Leather": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.40)"
+    ],
+    "Wood": [
+     "HDRP detail map (slow blotches against tiling, macro set at 13.7 m, albedo 0.20)"
+    ]
+   }
+  },
   "cabins": {
    "file": "models/cabins.glb",
    "bytes": 590576,

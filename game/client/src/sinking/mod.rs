@@ -163,9 +163,15 @@ pub struct SinkingView {
 }
 
 impl SinkingView {
-    /// At load, on the render thread: `paints` her paints' materials in `ShipPaint`'s order
-    /// (`paints::materials`, as her body was uploaded in). The iceberg's models are read here.
-    pub fn new(r: &mut Renderer, config: &Arc<MatchConfig>, paints: Vec<MaterialHandle>) -> Self {
+    /// At load, on the render thread: `paints` her paints' materials in `ShipPaint`'s order (as
+    /// her body was uploaded in), `finishes` the kit's as she was dressed in, the bonuses' models
+    /// drawn in them (none: plain cylinders). The iceberg's models are read here.
+    pub fn new(
+        r: &mut Renderer,
+        config: &Arc<MatchConfig>,
+        paints: Vec<MaterialHandle>,
+        finishes: Option<&crate::kit::Finishes>,
+    ) -> Self {
         let bergs = plan::read_bergs(&crate::kit::models_dir());
         if bergs.is_none() {
             log::warn!("sinking: no icebergs.glb, no iceberg drawn");
@@ -180,6 +186,7 @@ impl SinkingView {
                     .bonus_rules
                     .as_ref()
                     .map_or(&[], |rules| &rules.kinds[..]),
+                finishes,
             ),
             building: None,
             berg: None,

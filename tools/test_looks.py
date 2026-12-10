@@ -13,7 +13,7 @@ from unittest import mock
 from PIL import Image, ImageDraw
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import looks  # noqa: E402
+import looks
 
 W, H = 1600, 900
 
@@ -147,8 +147,11 @@ class CheckShot(unittest.TestCase):
         self.assertTrue(os.path.exists(close))
         with Image.open(close) as im:
             self.assertLessEqual(im.size[0], looks.CLOSE_WIDTH)
-        self.assertEqual(c.detail, "  deck: 198 px over 24 in 1 region, box 812,402-829,412 (18x11), "
-                                   f"max delta 210 -> {looks.where(close)}")
+        self.assertEqual(
+            c.detail,
+            "  deck: 198 px over 24 in 1 region, box 812,402-829,412 (18x11), "
+            f"max delta 210 -> {looks.where(close)}",
+        )
 
     def test_changed_then_same_drops_the_close_up(self):
         self.check(changed(scene(), (10, 10, 20, 20)))
@@ -158,8 +161,10 @@ class CheckShot(unittest.TestCase):
         self.assertFalse(os.path.exists(close))
 
     def test_where(self):
-        self.assertEqual(looks.where(os.path.join(looks.ROOT, "looks-out", "close", "a.png")),
-                         "looks-out/close/a.png")
+        self.assertEqual(
+            looks.where(os.path.join(looks.ROOT, "looks-out", "close", "a.png")),
+            "looks-out/close/a.png",
+        )
         self.assertNotIn("\\", looks.where(self.now))
 
     def test_other_size(self):
@@ -183,17 +188,22 @@ class CompareOnly(unittest.TestCase):
         scene().save(os.path.join(out, "now", "one.png"))
         changed(scene(), (100, 100, 140, 120)).save(os.path.join(out, "now", "two.png"))
         said = io.StringIO()
-        with mock.patch.object(looks, "BASELINE", base), \
-                mock.patch.object(looks, "EXE", os.path.join(tmp.name, "no-game")), \
-                mock.patch.object(looks, "SHOTS", [("one", [], ""), ("two", [], "")]), \
-                mock.patch.object(sys, "argv", ["looks.py", "--compare-only", "--out", out]), \
-                contextlib.redirect_stdout(said):
+        with (
+            mock.patch.object(looks, "BASELINE", base),
+            mock.patch.object(looks, "EXE", os.path.join(tmp.name, "no-game")),
+            mock.patch.object(looks, "SHOTS", [("one", [], ""), ("two", [], "")]),
+            mock.patch.object(sys, "argv", ["looks.py", "--compare-only", "--out", out]),
+            contextlib.redirect_stdout(said),
+        ):
             code = looks.main()
         said = said.getvalue().splitlines()
         self.assertEqual(code, 1)
         self.assertEqual(said[-1], "looks: CHANGED 1 of 2")
-        self.assertIn("  two: 800 px over 24 in 1 region, box 100,100-139,119 (40x20), max delta 210 -> "
-                      + looks.where(os.path.join(out, "close", "two.png")), said)
+        self.assertIn(
+            "  two: 800 px over 24 in 1 region, box 100,100-139,119 (40x20), max delta 210 -> "
+            + looks.where(os.path.join(out, "close", "two.png")),
+            said,
+        )
         for f in ("sheet.png", "report.md", "diff/one.png", "diff/two.png", "close/two.png"):
             self.assertTrue(os.path.exists(os.path.join(out, f)), f)
         self.assertFalse(os.path.exists(os.path.join(out, "close", "one.png")))

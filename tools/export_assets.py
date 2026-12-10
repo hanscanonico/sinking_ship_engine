@@ -10,7 +10,8 @@
    scans, tools/pack_textures.py, fetched once into target/texture-fetch) -> assets/textures/SET/,
    all of them when nothing is named or when assets/textures is empty, else only the sets named.
 2. Each model's and figure's .blend (tools/export_gltf.py inside headless Blender 4.5) ->
-   assets/models/NAME.glb and assets/figures/NAME.glb. A model with a cell in the wear atlas
+   assets/models/NAME.glb and assets/figures/NAME.glb; the few models made in this repo
+   (art/models/NAME/NAME.blend, built by tools/models/NAME.py) with them. A model with a cell in the wear atlas
    (gltf_art.WEAR_CELLS, ADR 0068) bakes its wear there too, into target/wear/NAME.png, and the
    tiles baked are set into assets/textures/fittings_wear/wear.png, the rest of it kept.
 3. tools/check_gltf.py over every GLB there, and assets/manifest.json written again from them.
@@ -33,7 +34,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import gltf_art  # noqa: E402
-from convert_textures import default_unity, sources as texture_sources  # noqa: E402
+from convert_textures import default_unity  # noqa: E402
+from convert_textures import sources as texture_sources  # noqa: E402
 from pack_textures import SETS as PACKED_HERE  # noqa: E402
 from PIL import Image  # noqa: E402
 
@@ -51,7 +53,9 @@ def find_blender(given):
         return BLENDER_45
     if os.environ.get("BLENDER"):
         return os.environ["BLENDER"]
-    raise SystemExit("export: FAIL - no Blender: give --blender (4.5 LTS, which the Unity repo used)")
+    raise SystemExit(
+        "export: FAIL - no Blender: give --blender (4.5 LTS, which the Unity repo used)"
+    )
 
 
 def blends(unity, kind):
@@ -60,6 +64,17 @@ def blends(unity, kind):
     found = {}
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name, "Source~", name + ".blend")
+        if os.path.exists(path):
+            found[name] = path
+    return found
+
+
+def made_here():
+    """{name: .blend path} of every model made in this repo (art/models/NAME/NAME.blend)."""
+    folder = os.path.join(REPO, "art", "models")
+    found = {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        path = os.path.join(folder, name, name + ".blend")
         if os.path.exists(path):
             found[name] = path
     return found
@@ -83,10 +98,14 @@ def run(name, command):
     with open(log, "w", encoding="utf-8", errors="replace") as out:
         out.write(" ".join('"%s"' % part if " " in part else part for part in command) + "\n")
         out.flush()
-        result = subprocess.run(command, stdout=out, stderr=subprocess.STDOUT, cwd=REPO, env=environment)
+        result = subprocess.run(
+            command, check=False, stdout=out, stderr=subprocess.STDOUT, cwd=REPO, env=environment
+        )
     with open(log, encoding="utf-8", errors="replace") as handle:
         lines = handle.read().splitlines()
-    ok = result.returncode == 0 and not any(line.startswith("export: FAIL") or line.startswith("textures: FAIL") for line in lines)
+    ok = result.returncode == 0 and not any(
+        line.startswith("export: FAIL") or line.startswith("textures: FAIL") for line in lines
+    )
     if ok and command[-1].endswith(".glb"):
         ok = os.path.exists(command[-1])
     said = [line for line in lines if line.startswith(("export:", "textures:"))]
@@ -121,7 +140,9 @@ def set_wear(models):
         with Image.open(WEAR_ATLAS) as old:
             atlas = old.convert("RGB")
         if atlas.size != (size, size):
-            raise RuntimeError("%s is %s, not %d square: bake every model again" % (WEAR_ATLAS, atlas.size, size))
+            raise RuntimeError(
+                "%s is %s, not %d square: bake every model again" % (WEAR_ATLAS, atlas.size, size)
+            )
     else:
         atlas = Image.new("RGB", (size, size), gltf_art.WEAR_NEUTRAL)
     done = []
@@ -132,7 +153,9 @@ def set_wear(models):
         left, top, edge = cell
         with Image.open(wear_tile(name)) as tile:
             if tile.size != (edge, edge):
-                raise RuntimeError("%s is %s, its cell %d square" % (wear_tile(name), tile.size, edge))
+                raise RuntimeError(
+                    "%s is %s, its cell %d square" % (wear_tile(name), tile.size, edge)
+                )
             atlas.paste(tile.convert("RGB"), (left, top))
         done.append(name)
     left, top, edge = gltf_art.WEAR_NEUTRAL_CELL
@@ -148,7 +171,9 @@ def manifest(unity):
     out = {
         "about": "Written by tools/export_assets.py from the GLBs in assets/; see assets/SOURCES.md for provenance.",
         "conventions": {
-            "up": "+Y", "units": "metres", "handedness": "right",
+            "up": "+Y",
+            "units": "metres",
+            "handedness": "right",
             "blender_to_gltf": "Blender (x, y, z) is glTF (x, z, -y); a model part standing out of a wall toward Blender -Y stands toward +Z",
             "models": "node PART (the part's pivot, identity transform) > node PART.FINISH > mesh PART.FINISH, in part space",
             "figures": "armature Rig with its meshes (PART and PART_LOD1), rest T-pose facing +Z, animations named for each FigureMove",
@@ -170,11 +195,17 @@ def manifest(unity):
                 continue
             path = os.path.join(folder, entry)
             doc, _ = gltf_art.read_glb(path)
-            info = {"file": kind + "/" + entry, "bytes": os.path.getsize(path),
-                    "source": doc.get("asset", {}).get("extras", {}).get("source")}
+            info = {
+                "file": kind + "/" + entry,
+                "bytes": os.path.getsize(path),
+                "source": doc.get("asset", {}).get("extras", {}).get("source"),
+            }
             info.update(gltf_art.stats(doc))
-            info["lost_in_gltf"] = {m["name"]: m["extras"]["lost_in_gltf"] for m in doc.get("materials", [])
-                                    if m.get("extras", {}).get("lost_in_gltf")}
+            info["lost_in_gltf"] = {
+                m["name"]: m["extras"]["lost_in_gltf"]
+                for m in doc.get("materials", [])
+                if m.get("extras", {}).get("lost_in_gltf")
+            }
             out[kind][entry[:-4]] = info
     folder = os.path.join(ASSETS, "textures")
     if os.path.isdir(folder):
@@ -198,12 +229,20 @@ def main():
     parser.add_argument("--unity", default=default_unity())
     parser.add_argument("--blender")
     parser.add_argument("--jobs", type=int, default=6)
-    parser.add_argument("names", nargs="*", help="models, figures or texture sets; or models, figures, textures")
+    parser.add_argument(
+        "names", nargs="*", help="models, figures or texture sets; or models, figures, textures"
+    )
     args = parser.parse_args()
     started = time.time()
     width = max(1, min(6, args.jobs))
 
     models = blends(args.unity, "Models")
+    ours = made_here()
+    clash = set(ours) & set(models)
+    if clash:
+        print("export: FAIL - made here and in the Unity repo both: %s" % ", ".join(sorted(clash)))
+        return 1
+    models.update(ours)
     figures = blends(args.unity, "Figures")
     sets = sorted(set(texture_sources(args.unity)) | set(PACKED_HERE))
     names = set(args.names)
@@ -224,19 +263,42 @@ def main():
     if want_sets:
         print("export: %d texture sets, %d at a time" % (len(want_sets), width), flush=True)
         python = sys.executable
-        jobs = [("textures-" + name,
-                 [python, os.path.join(HERE, "pack_textures.py"), name] if name in PACKED_HERE else
-                 [python, os.path.join(HERE, "convert_textures.py"), "--unity", args.unity, name])
-                for name in want_sets]
+        jobs = [
+            (
+                "textures-" + name,
+                [python, os.path.join(HERE, "pack_textures.py"), name]
+                if name in PACKED_HERE
+                else [
+                    python,
+                    os.path.join(HERE, "convert_textures.py"),
+                    "--unity",
+                    args.unity,
+                    name,
+                ],
+            )
+            for name in want_sets
+        ]
         failed += pool(jobs, width)
     if want_models or want_figures:
         blender = find_blender(args.blender)
         jobs = []
-        for kind, table, wanted in (("figures", figures, want_figures), ("models", models, want_models)):
+        for kind, table, wanted in (
+            ("figures", figures, want_figures),
+            ("models", models, want_models),
+        ):
             for name in wanted:
                 check_blend(table[name])
-                command = [blender, "-b", "--factory-startup", table[name], "-P", os.path.join(HERE, "export_gltf.py"),
-                           "--", "--textures", textures_dir]
+                command = [
+                    blender,
+                    "-b",
+                    "--factory-startup",
+                    table[name],
+                    "-P",
+                    os.path.join(HERE, "export_gltf.py"),
+                    "--",
+                    "--textures",
+                    textures_dir,
+                ]
                 if kind == "figures":
                     command += ["--library", library, "--person", person]
                 elif gltf_art.wear_cell(name):
@@ -245,29 +307,52 @@ def main():
                     command += ["--wear", wear_tile(name)]
                 command += ["--out", os.path.join(ASSETS, kind, name + ".glb")]
                 jobs.append((name, command))
-        print("export: %d models and %d figures with %s, %d at a time" % (len(want_models), len(want_figures), blender, width), flush=True)
+        print(
+            "export: %d models and %d figures with %s, %d at a time"
+            % (len(want_models), len(want_figures), blender, width),
+            flush=True,
+        )
         failed += pool(jobs, width)
         try:
             baked = set_wear(want_models)
             if baked:
-                print("export: wear of %d models set into %s" % (len(baked), os.path.relpath(WEAR_ATLAS, REPO)), flush=True)
+                print(
+                    "export: wear of %d models set into %s"
+                    % (len(baked), os.path.relpath(WEAR_ATLAS, REPO)),
+                    flush=True,
+                )
         except RuntimeError as error:
             print("export: FAIL - %s" % error)
             failed.append("wear")
 
-    checker = subprocess.run([sys.executable, os.path.join(HERE, "check_gltf.py")], cwd=REPO,
-                             env=dict(os.environ, PYTHONIOENCODING="utf-8"))
+    checker = subprocess.run(
+        [sys.executable, os.path.join(HERE, "check_gltf.py")],
+        check=False,
+        cwd=REPO,
+        env=dict(os.environ, PYTHONIOENCODING="utf-8"),
+    )
     if checker.returncode != 0:
         failed.append("check_gltf")
     made = manifest(args.unity)
-    size = sum(info["bytes"] for kind in ("models", "figures") for info in made[kind].values()) + \
-        sum(info["bytes"] for info in made["texture_sets"].values())
-    print("export: %d models, %d figures, %d animations, %d texture sets, %.1f MB in assets/ (%.0f s)" % (
-        len(made["models"]), len(made["figures"]),
-        sum(len(info.get("animations", [])) for info in made["figures"].values()),
-        len(made["texture_sets"]), size / 1e6, time.time() - started))
+    size = sum(
+        info["bytes"] for kind in ("models", "figures") for info in made[kind].values()
+    ) + sum(info["bytes"] for info in made["texture_sets"].values())
+    print(
+        "export: %d models, %d figures, %d animations, %d texture sets, %.1f MB in assets/ (%.0f s)"
+        % (
+            len(made["models"]),
+            len(made["figures"]),
+            sum(len(info.get("animations", [])) for info in made["figures"].values()),
+            len(made["texture_sets"]),
+            size / 1e6,
+            time.time() - started,
+        )
+    )
     if failed:
-        print("export: FAIL - %d failed: %s (logs in target/export-logs)" % (len(failed), ", ".join(sorted(failed))))
+        print(
+            "export: FAIL - %d failed: %s (logs in target/export-logs)"
+            % (len(failed), ", ".join(sorted(failed)))
+        )
         return 1
     print("export: PASS")
     return 0

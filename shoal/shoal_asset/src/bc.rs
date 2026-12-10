@@ -202,7 +202,10 @@ struct Bc7Mode {
     index2_bits: u32,
 }
 
-#[allow(clippy::too_many_arguments)] // a row of the BC7 spec's mode table, its columns in order
+#[expect(
+    clippy::too_many_arguments,
+    reason = "a row of the BC7 spec's mode table, its columns in order"
+)]
 const fn m(
     s: usize,
     pb: u32,

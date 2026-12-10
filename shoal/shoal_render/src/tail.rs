@@ -166,7 +166,10 @@ impl PostGpu {
 }
 
 // One argument a binding of the tonemap's group: a struct would only rename them.
-#[allow(clippy::too_many_arguments)]
+#[expect(
+    clippy::too_many_arguments,
+    reason = "one argument a binding of the tonemap's group"
+)]
 fn make_tonemap_bind_group(
     device: &wgpu::Device,
     layout: &wgpu::BindGroupLayout,

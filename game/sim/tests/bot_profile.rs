@@ -137,7 +137,7 @@ fn each_knob_out_of_range_is_named() {
     let mut nowhere = normal.clone();
     nowhere.bonus_range_m = 0.0;
     assert_eq!(nowhere.problems(), ["bot: bonus_range_m must be positive"]);
-    let mut hull_less = normal.clone();
+    let mut hull_less = normal;
     hull_less.bonus_range_hull_m = 0.0;
     assert_eq!(
         hull_less.problems(),

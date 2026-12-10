@@ -262,9 +262,10 @@ impl MatchSim {
     /// client does every snapshot. Crates the snapshot has as this match has them are kept.
     pub fn restore(&mut self, snapshot: &Snapshot) {
         let version = field(snapshot, "v").as_i32();
-        if version != Self::SNAPSHOT_VERSION {
-            panic!("snapshot version {version}");
-        }
+        assert!(
+            version == Self::SNAPSHOT_VERSION,
+            "snapshot version {version}"
+        );
 
         let kept = std::mem::take(&mut self.state.props);
         let mut made = Vec::new();

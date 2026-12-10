@@ -351,7 +351,7 @@ pub fn cues_of(event: &SoundEvent, ears: Ears, cues: &mut Vec<Cue>) {
         E::PropHit(b) => cues.push(at_seat(CueKind::Thud, b).heavy()),
         E::Bowled(b) => cues.push(at_seat(CueKind::Impact, b)),
         E::PropGrabbed(b) | E::PropLetGo(b) | E::KnockedLoose(b) => {
-            cues.push(at_seat(CueKind::Grab, b))
+            cues.push(at_seat(CueKind::Grab, b));
         }
         E::BonusTaken(b) => cues.push(at_seat(CueKind::BonusTaken, b)),
         E::DoubleLifeSpent(b) => cues.push(at_seat(CueKind::DoubleLifeSpent, b)),
@@ -379,7 +379,7 @@ pub fn cues_of(event: &SoundEvent, ears: Ears, cues: &mut Vec<Cue>) {
         E::OpeningGaveWay { at } => cues.push(Cue::placed(CueKind::Crack, *at).heavy()),
         E::KnockedDown(b) => cues.push(at_seat(CueKind::Impact, b).heavy()),
         E::PlatformCollapsing { at } => {
-            cues.push(Cue::placed(CueKind::Collapse, *at).gain(COLLAPSING_GAIN))
+            cues.push(Cue::placed(CueKind::Collapse, *at).gain(COLLAPSING_GAIN));
         }
         E::PlatformCollapsed { at } => cues.push(Cue::placed(CueKind::Collapse, *at)),
         E::HullStressed { under } => cues.push(Cue::placed(CueKind::Creak, *under)),
@@ -389,7 +389,7 @@ pub fn cues_of(event: &SoundEvent, ears: Ears, cues: &mut Vec<Cue>) {
             cues.push(Cue::placed(CueKind::Groan, *under).heavy());
         }
         E::Grounded { low_end } | E::PlungeBegan { low_end } => {
-            cues.push(Cue::placed(CueKind::Groan, *low_end).heavy())
+            cues.push(Cue::placed(CueKind::Groan, *low_end).heavy());
         }
         E::ShoveWindup(b) => cues.push(at_seat(CueKind::Grunt, b)),
         E::ShoveThrown { body, heavy } => {
@@ -399,7 +399,7 @@ pub fn cues_of(event: &SoundEvent, ears: Ears, cues: &mut Vec<Cue>) {
         }
         E::Jumped(b) => cues.push(at_seat(CueKind::Grunt, b).gain(JUMP_EFFORT)),
         E::Footfall { body, gain, ground } => {
-            cues.push(at_seat(CueKind::Footstep, body).gain(*gain).on(*ground))
+            cues.push(at_seat(CueKind::Footstep, body).gain(*gain).on(*ground));
         }
         E::Stroke(b) => cues.push(at_seat(CueKind::Stroke, b)),
         E::CrateScraped { at, gain } => cues.push(Cue::placed(CueKind::Scrape, *at).gain(*gain)),

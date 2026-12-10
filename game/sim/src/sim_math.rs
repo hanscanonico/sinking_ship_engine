@@ -24,7 +24,10 @@ impl SimMath {
     pub const EPSILON: f64 = 0.00001;
 
     /// Rounds to the nearest whole number, a half going away from zero.
-    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    #[expect(
+        clippy::neg_cmp_op_on_partial_ord,
+        reason = "a NaN goes the way C#'s comparison sends it"
+    )]
     pub fn round_half_away(value: f64) -> f64 {
         let size = value.abs();
         if !(size < WHOLE) {
@@ -44,7 +47,10 @@ impl SimMath {
     }
 
     /// Rounds to the nearest whole number, a half going to the even one.
-    #[allow(clippy::neg_cmp_op_on_partial_ord)]
+    #[expect(
+        clippy::neg_cmp_op_on_partial_ord,
+        reason = "a NaN goes the way C#'s comparison sends it"
+    )]
     pub fn round_half_even(value: f64) -> f64 {
         let size = value.abs();
         if !(size < WHOLE) {

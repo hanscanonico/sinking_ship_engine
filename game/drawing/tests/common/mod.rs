@@ -1,7 +1,7 @@
 //! What the drawing's tests share: a ship's layout read from `data/`, as the client reads it
 //! (`game/client/src/main.rs::load_ship`).
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test takes its own part of what they share")]
 
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;

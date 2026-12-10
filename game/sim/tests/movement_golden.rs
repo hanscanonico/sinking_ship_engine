@@ -173,7 +173,7 @@ fn run_episode(episode: i32, rng: &mut SimRng, printed: &Printed, tally: &mut Ta
     let falls = Falls::of_piece(&config, &schedule, 0, currents.as_ref()).map(Shared::new);
     let mut movement = Movement::new(
         Arc::clone(&rules),
-        faces.clone(),
+        faces,
         Some(hazards.clone()),
         Arc::clone(&grid),
         0,

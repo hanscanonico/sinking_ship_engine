@@ -1576,7 +1576,7 @@ impl Hazards {
             Some(pieces) => {
                 pieces
                     .borrow_mut()
-                    .honour(self.piece, pose, &self.broken, &state.props, false)
+                    .honour(self.piece, pose, &self.broken, &state.props, false);
             }
         }
     }

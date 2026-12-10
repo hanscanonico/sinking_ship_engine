@@ -13,7 +13,6 @@ use sim::ship_blocker::ShipBlocker;
 pub struct PieceBody {
     pub piece: i32,
     /// Its faces as built (the tests read them; what is drawn is `chunked`).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub built: MeshBuilder,
     /// Its faces cut into the stretches they are uploaded in, here off the window thread.
     pub chunked: crate::body::Chunked,

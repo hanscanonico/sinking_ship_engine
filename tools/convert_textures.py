@@ -79,7 +79,7 @@ def sources(unity):
             stem, extension = os.path.splitext(entry)
             if extension.lower() not in (".jpg", ".png") or not stem.startswith(name + "_"):
                 continue
-            maps[stem[len(name) + 1:]] = os.path.join(path, entry)
+            maps[stem[len(name) + 1 :]] = os.path.join(path, entry)
         if maps:
             found[name] = maps
     for figure in ("person", "woman"):
@@ -105,7 +105,9 @@ def check_not_pointer(path):
     with open(path, "rb") as handle:
         head = handle.read(64)
     if head.startswith(b"version https://git-lfs"):
-        raise RuntimeError("%s is a Git LFS pointer, not the file: git lfs pull in the Unity repo" % path)
+        raise RuntimeError(
+            "%s is a Git LFS pointer, not the file: git lfs pull in the Unity repo" % path
+        )
 
 
 def copy_as(source, folder, stem):
@@ -135,7 +137,9 @@ def orm_map(source, folder):
             image = image.convert("RGBA")
         metal, occlusion, _detail, smoothness = image.split()
         target = os.path.join(folder, "orm.png")
-        Image.merge("RGB", (occlusion, ImageChops.invert(smoothness), metal)).save(target, optimize=True)
+        Image.merge("RGB", (occlusion, ImageChops.invert(smoothness), metal)).save(
+            target, optimize=True
+        )
     return target
 
 
@@ -160,7 +164,10 @@ def convert(name, maps, out):
         else:
             written.append(copy_as(source, folder, kind))
     size = sum(os.path.getsize(path) for path in written)
-    print("textures: %s - %s (%.1f MB)" % (name, ", ".join(os.path.basename(path) for path in written), size / 1e6))
+    print(
+        "textures: %s - %s (%.1f MB)"
+        % (name, ", ".join(os.path.basename(path) for path in written), size / 1e6)
+    )
     return written
 
 
@@ -178,7 +185,11 @@ def main():
     missing = [name for name in args.only if name not in found]
     if missing:
         here = [name for name in missing if name in PACKED_HERE]
-        said = "packed by tools/pack_textures.py: " + ", ".join(here) if here else "no such set: " + ", ".join(missing)
+        said = (
+            "packed by tools/pack_textures.py: " + ", ".join(here)
+            if here
+            else "no such set: " + ", ".join(missing)
+        )
         print("textures: FAIL - " + said, file=sys.stderr)
         return 1
     for name in sorted(found):

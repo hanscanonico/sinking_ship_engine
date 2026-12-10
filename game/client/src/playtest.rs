@@ -205,7 +205,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                         Some(most) if rest.len() > 1 => (&rest[..rest.len() - 1], most),
                         _ => (rest, 600.0),
                     };
-                    push(Command::Until(words.join(" "), most))
+                    push(Command::Until(words.join(" "), most));
                 }
                 "every" => push(Command::Every(num(0)?.max(0.0))),
                 "free" => push(Command::Free(true)),
@@ -218,7 +218,7 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                         "key" => Command::Key(key),
                         "hold_key" => Command::HoldKey(key, true),
                         _ => Command::HoldKey(key, false),
-                    })
+                    });
                 }
                 "click" => push(Command::Click(num(0)?, num(1)?)),
                 "point" => push(Command::Point(num(0)?, num(1)?)),
@@ -514,12 +514,12 @@ impl Playtest {
                         if let Some(p) = pitch {
                             w.pitch = p.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT);
                         }
-                    })
+                    });
                 }
                 Command::Turn(deg) => seat(&mut |w| w.yaw += deg.to_radians()),
                 Command::Spin(rate) => self.spin = rate,
                 Command::Pitch(deg) => {
-                    seat(&mut |w| w.pitch = deg.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT))
+                    seat(&mut |w| w.pitch = deg.to_radians().clamp(-PITCH_LIMIT, PITCH_LIMIT));
                 }
                 Command::Hold(bits) => seat(&mut |w| w.buttons |= bits),
                 Command::Release(bits) => seat(&mut |w| w.buttons &= !bits),

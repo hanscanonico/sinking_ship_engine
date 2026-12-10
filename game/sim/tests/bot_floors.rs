@@ -221,9 +221,7 @@ fn bots_work_out_a_snapshots_broken_railings_and_crates_once() {
         .collect();
 
     floors.borrow_mut().honour(Up::Deck as i32, &pose, &seen);
-    floors
-        .borrow_mut()
-        .honour(Up::Deck as i32, &pose, &seen.clone());
+    floors.borrow_mut().honour(Up::Deck as i32, &pose, &seen);
     assert_eq!(
         floors.borrow().facts_worked_out(),
         1,
@@ -241,7 +239,7 @@ fn bots_work_out_a_snapshots_broken_railings_and_crates_once() {
         );
     }
 
-    let again = floors.borrow_mut().facts_of(&seen.clone());
+    let again = floors.borrow_mut().facts_of(&seen);
     // C#'s ReferenceEquals of the lists: the facts one working out made.
     assert_eq!(again.made(), facts.made(), "the same broken railings");
     assert_eq!(again.broken, facts.broken, "the same broken railings");
@@ -286,7 +284,7 @@ fn another_snapshot_is_worked_out_afresh() {
         "its own arrays, worked out afresh"
     );
     assert!(fresh.broken.is_empty(), "none of its railings broken");
-    let mut rails_only = seen.clone();
+    let mut rails_only = seen;
     rails_only.insert("railing_hp".into(), other["railing_hp"].clone());
     assert!(
         floors.borrow_mut().facts_of(&rails_only).broken.is_empty(),

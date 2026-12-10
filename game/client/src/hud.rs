@@ -1,6 +1,6 @@
 //! The match's HUD drawn from the shell's models on `shoal_ui`, pure: a model in, quads out.
 //!
-//! ```ignore
+//! ```text
 //! // Once: let (mut ctx, look) = ui_look::UiLook::context()?;
 //! //       let mut gpu = shoal_ui::UiRenderer::new(&renderer.ctx.device, renderer.output_format());
 //! let size = [width_px, height_px];

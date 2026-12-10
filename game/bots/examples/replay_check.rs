@@ -95,6 +95,7 @@ fn main() {
     let config = replay.config(&rules).expect("its config");
     let shadows = dumping && !args.iter().any(|a| a == "--no-bots");
     let (sources, thoughts) = if shadows {
+        #[expect(clippy::redundant_clone, reason = "`dumped` is read again below")]
         let seats: Vec<i32> = if dumped.is_empty() {
             (0..config.seats).collect()
         } else {
