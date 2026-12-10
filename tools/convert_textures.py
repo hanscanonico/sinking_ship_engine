@@ -16,6 +16,9 @@ main checkout):
 - Assets/Art/Figures/HandsGlow.png  where a skin's hands are (an emissive mask): figure_hands_glow.
 - Assets/Art/Signs/letters.png  the sign letters' glyph atlas: letters.
 
+A set this repo packs itself from its scan (tools/pack_textures.py's SETS, ADR 0069) is left
+to that tool: not listed here, not converted.
+
 For each set it writes
 
     base_color.jpg|png  the base colour, sRGB, the source's bytes as they are (a JPEG is not
@@ -43,6 +46,8 @@ from PIL import Image, ImageChops
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, ".."))
+sys.path.insert(0, HERE)
+from pack_textures import SETS as PACKED_HERE  # noqa: E402
 
 # Sets whose normals are DirectX (-Y) and must be flipped into glTF's +Y. None: Poly Haven's nor_gl
 # maps (fetch_textures.py) and tools/figures/textures.py are both OpenGL.
@@ -67,7 +72,7 @@ def sources(unity):
     folder = os.path.join(art, "Textures")
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name)
-        if not os.path.isdir(path):
+        if not os.path.isdir(path) or name in PACKED_HERE:
             continue
         maps = {}
         for entry in sorted(os.listdir(path)):
@@ -172,7 +177,9 @@ def main():
         return 0
     missing = [name for name in args.only if name not in found]
     if missing:
-        print("textures: FAIL - no such set: " + ", ".join(missing), file=sys.stderr)
+        here = [name for name in missing if name in PACKED_HERE]
+        said = "packed by tools/pack_textures.py: " + ", ".join(here) if here else "no such set: " + ", ".join(missing)
+        print("textures: FAIL - " + said, file=sys.stderr)
         return 1
     for name in sorted(found):
         if not args.only or name in args.only:
