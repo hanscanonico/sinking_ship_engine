@@ -41,6 +41,13 @@ fn hdr_out(c: vec3<f32>) -> vec4<f32> {
 
 const PI: f32 = 3.14159265359;
 
+// A pixel's place in a 4x4 Bayer matrix, 0..15: the passes' noise, the same every frame so a
+// still view stays still with no history to smooth it; their 4x4 denoise takes it out.
+fn bayer4(p: vec2<u32>) -> u32 {
+    var m = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
+    return m[(p.y & 3u) * 4u + (p.x & 3u)];
+}
+
 // The sky's radiance along `dir_in`, without the sun's disc or the clouds: the atmosphere's light
 // from the sky-view table (ADR 0035), the night's airglow, and under the horizon the light the sea
 // sends back.
@@ -163,9 +170,10 @@ fn cloud_fbm(p_in: vec2<f32>, octaves: u32, foot: f32, boil: vec2<f32>) -> f32 {
     return sum / total;
 }
 
-// How dense the layer is at a point of it (world xz), 0 clear to 1 its thickest; `foot` the
-// footprint (m) the density is averaged over.
-fn cloud_density(xz: vec2<f32>, octaves: u32, foot: f32) -> f32 {
+// How thick the layer is at a point of it (world xz), before it is cut to a density: nought at
+// a cloud's edge and under it clear sky, 1 where the density is whole, more at its thickest;
+// `foot` the footprint (m) it is averaged over.
+fn cloud_mass(xz: vec2<f32>, octaves: u32, foot: f32) -> f32 {
     let t = g.camera_pos.w;
     let p = (xz - CLOUD_WIND * (g.clouds.w * t)) / CLOUD_SCALE;
     let boil = vec2<f32>(-CLOUD_WIND.y, CLOUD_WIND.x) * (t * 0.002);
@@ -176,13 +184,36 @@ fn cloud_density(xz: vec2<f32>, octaves: u32, foot: f32) -> f32 {
     // cloud (a little more under its thin edges, a little less under its thick), soft over
     // about one spread.
     let cut = 0.5 + (0.5 - g.clouds.x) * 0.36;
-    return smoothstep(cut - 0.02, cut + 0.16, n);
+    return (n - cut + 0.02) / 0.18;
+}
+
+// How dense the layer is at a point of it (world xz), 0 clear to 1 its thickest.
+fn cloud_density(xz: vec2<f32>, octaves: u32, foot: f32) -> f32 {
+    return smoothstep(0.0, 1.0, cloud_mass(xz, octaves, foot));
 }
 
 // Henyey-Greenstein phase, per steradian, for an asymmetry `k`.
 fn cloud_hg(cos_t: f32, k: f32) -> f32 {
     let k2 = k * k;
     return (1.0 - k2) / (4.0 * PI * pow(max(1.0 + k2 - 2.0 * k * cos_t, 1e-4), 1.5));
+}
+
+// The share of the sun's light a cloud sends on at `cos_t` from the sun, per steradian, with
+// `tau_sun` of cloud toward the sun. Octaves of scattering: the first single, mostly forward
+// (thin cloud's silver lining); each after it less dimmed, less forward and weaker.
+fn cloud_scattered(tau_sun: f32, cos_t: f32) -> f32 {
+    var scattered = 0.0;
+    var dim = 1.0;
+    var keep = 1.0;
+    var lobe = 1.0;
+    for (var o = 0; o < CLOUD_OCTAVES; o = o + 1) {
+        let phase = 0.75 * cloud_hg(cos_t, 0.65 * lobe) + 0.25 * cloud_hg(cos_t, -0.2 * lobe);
+        scattered += keep * phase * exp(-tau_sun * dim);
+        dim *= CLOUD_MS_EXTINCTION;
+        keep *= CLOUD_MS_CONTRIBUTION;
+        lobe *= CLOUD_MS_ECCENTRICITY;
+    }
+    return scattered;
 }
 
 // The angle one pixel spans, radians (the 70 degree lens the game sees through).
@@ -220,20 +251,7 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
     let alpha = (1.0 - exp(-tau_view)) * fade;
 
     let cos_t = dot(dir, sun);
-    // Octaves of scattering: the first the single scattering, mostly forward (the silver lining
-    // of thin cloud round the sun); each after it less dimmed by the cloud toward the sun, less
-    // forward and weaker, which carries much more of the sun through a thick cloud than Beer says.
-    var scattered = 0.0;
-    var dim = 1.0;
-    var keep = 1.0;
-    var lobe = 1.0;
-    for (var o = 0; o < CLOUD_OCTAVES; o = o + 1) {
-        let phase = 0.75 * cloud_hg(cos_t, 0.65 * lobe) + 0.25 * cloud_hg(cos_t, -0.2 * lobe);
-        scattered += keep * phase * exp(-tau_sun * dim);
-        dim *= CLOUD_MS_EXTINCTION;
-        keep *= CLOUD_MS_CONTRIBUTION;
-        lobe *= CLOUD_MS_ECCENTRICITY;
-    }
+    let scattered = cloud_scattered(tau_sun, cos_t);
     // The powder term darkens its thin edges seen away from the sun.
     let powder = mix(1.0 - exp(-2.0 * tau_view), 1.0, 0.5 + 0.5 * cos_t);
     // The sun as it reaches the layer: through more air than at the sea when it is low, and
@@ -249,6 +267,217 @@ fn cloud_layer(dir_in: vec3<f32>, blur: f32) -> vec4<f32> {
         light += under * (CLOUD_GLOW_GAIN * CLOUD_GLOW_ALBEDO / PI);
     }
     return vec4<f32>(light * alpha, 1.0 - alpha);
+}
+
+// The clouds with their depth (ADR 0078): the layer's cover stood up as cumulus in a slab over
+// `g.clouds.z`, each column flat under and domed over by how thick the layer is there, its
+// faces worn by a finer noise; the eye's ray walked through the slab.
+
+// How deep the slab is, metres; and how far up it a column of mass 1 stands, as a share.
+const CLOUD_TALL: f32 = 900.0;
+const CLOUD_DOME: f32 = 0.75;
+// How fast a cloud thickens inward of its face, and how far the finer noise wears the face.
+const CLOUD_FIRM: f32 = 5.0;
+const CLOUD_WORN: f32 = 0.6;
+// The finer noise's width, metres; how far a column leans downwind per metre it rises.
+const CLOUD_WORN_SCALE: f32 = 260.0;
+const CLOUD_LEAN: f32 = 0.25;
+// The walk: its strides in clear air no longer than this (m), so many at least and at most; a
+// quarter stride a step near cloud; so many steps in all.
+const CLOUD_STRIDE: f32 = 400.0;
+const CLOUD_STRIDES_LEAST: f32 = 10.0;
+const CLOUD_STRIDES_MOST: f32 = 56.0;
+const CLOUD_STEPS_MOST: i32 = 112;
+// The sun's light in them over the flat layer's (their faces turned to it are as white as
+// thick cloud is), and the sky's on their bases as a share of what their tops get.
+const CLOUD_LIT: f32 = 1.6;
+const CLOUD_BASE_SKY: f32 = 0.4;
+// How much nearer a cloud's face the finer octaves and its wear may bring a point than the
+// three largest say; and how far outside a face the walk goes back to strides.
+const CLOUD_FINER_MOST: f32 = 0.35;
+const CLOUD_LEFT: f32 = 0.3;
+
+// How far inside a cloud a point `h` metres over the layer's base at `xz` is, by the layer's
+// `octaves` largest: past nought inside, the further the deeper.
+fn cloud_inside(xz: vec2<f32>, h: f32, octaves: u32, foot: f32) -> f32 {
+    let y = h / (CLOUD_TALL * CLOUD_DOME);
+    return cloud_mass(xz + CLOUD_WIND * (CLOUD_LEAN * h), octaves, foot) - y * y;
+}
+
+// A noise as creases between round swells: 1 along its middle value's lines, falling off
+// either side, so what it wears away leaves a cloud's face in lobes.
+fn cloud_creased(p: vec2<f32>) -> f32 {
+    return 1.0 - abs(2.0 * cloud_noise(p) - 1.0);
+}
+
+// How dense the cloud is there, 0 to 1, from how far inside (`cloud_inside`): its face worn by
+// the finer noise, more the higher (its base stays flat), and thinned out at the slab's ends.
+fn cloud_worn(inside: f32, xz: vec2<f32>, h: f32, foot: f32) -> f32 {
+    let y = clamp(h / CLOUD_TALL, 0.0, 1.0);
+    var s = inside;
+    var base = 0.5;
+    let keep = 1.0 - smoothstep(0.25, 0.5, foot / CLOUD_WORN_SCALE);
+    if (keep > 0.0 && s > -CLOUD_WORN && s < 1.0 / CLOUD_FIRM + CLOUD_WORN) {
+        let across = (xz - CLOUD_WIND * (g.clouds.w * g.camera_pos.w)) / CLOUD_WORN_SCALE;
+        let q = across + vec2<f32>(h, -h) * (0.7 / CLOUD_WORN_SCALE);
+        base = cloud_noise(q * 0.6 + vec2<f32>(9.2, 4.1));
+        var worn = 0.5 * cloud_creased(q) + 0.3 * cloud_creased(q * 2.3 + vec2<f32>(3.1, 7.7));
+        // Its finest, where a pixel is small enough to show it.
+        let finest = 1.0 - smoothstep(0.05, 0.1, foot / CLOUD_WORN_SCALE);
+        worn += 0.2 * mix(0.5, cloud_creased(q * 5.9 + vec2<f32>(h * 0.011, 1.3)), finest);
+        s -= CLOUD_WORN * mix(0.3, 1.0, y) * (worn - 0.35) * keep;
+    }
+    // Its base ragged by a few tens of metres, its top thinned out under the slab's.
+    let ends = smoothstep(0.0, 0.06, y - 0.07 * base) * (1.0 - smoothstep(0.9, 1.0, y));
+    return clamp(s * CLOUD_FIRM, 0.0, 1.0) * ends;
+}
+
+// The cloud between a point of it and the sun, as metres of whole cloud: two looks sunward,
+// by the layer's largest octaves, each for the stretch about it.
+fn cloud_sunward(xz: vec2<f32>, h: f32, foot: f32) -> f32 {
+    let sun = normalize(g.sun_dir.xyz);
+    var metres = 0.0;
+    for (var k = 0; k < 2; k = k + 1) {
+        let far = select(400.0, 120.0, k == 0);
+        let reach = select(380.0, 180.0, k == 0);
+        let up = h + sun.y * far;
+        if (up > 0.0 && up < CLOUD_TALL) {
+            let inside = cloud_inside(xz + sun.xz * far, up, 3u, foot + 0.5 * far);
+            metres += clamp(inside * CLOUD_FIRM, 0.0, 1.0) * reach;
+        }
+    }
+    return metres;
+}
+
+// A pixel's place along its first stride, [0, 1): its Bayer place moved on one each TAA frame
+// (`g.clock.y`), so any 16 frames (a still's) see each of the 16 once and average them.
+fn cloud_dither(px: vec2<f32>) -> f32 {
+    return (f32((bayer4(vec2<u32>(px)) + u32(g.clock.y)) & 15u) + 0.5) / 16.0;
+}
+
+// The cloud `t` metres along the eye's ray `dir` past the layer's base, itself `near` metres
+// along it: x how dense (`cloud_worn`), y how far inside by the layer alone (`cloud_inside`).
+fn cloud_along(dir: vec3<f32>, near: f32, t: f32, blur: f32) -> vec2<f32> {
+    let h = t * dir.y;
+    let at = g.camera_pos.xz + dir.xz * (near + t);
+    let foot = (near + t) * blur;
+    let inside = cloud_inside(at, h, 5u, foot);
+    // The wear brings a face no nearer than this.
+    if (inside < -0.3 * CLOUD_WORN) { return vec2<f32>(0.0, inside); }
+    return vec2<f32>(cloud_worn(inside, at, h, foot), inside);
+}
+
+// The clouds seen from the eye along `dir` at the pixel `px`: rgb the light they send to the
+// eye, a how much of the sky behind shows through. `blur` is the angle a pixel spans, radians.
+fn cloud_volume(dir_in: vec3<f32>, blur: f32, px: vec2<f32>) -> vec4<f32> {
+    let clear = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    let dir = normalize(dir_in);
+    let rise = g.clouds.z - g.camera_pos.y;
+    // Nothing below the horizon, and nothing seen from above the layer's base.
+    if (g.clouds.x <= 0.0 || dir.y < 0.01 || rise <= 0.0) { return clear; }
+    let near = rise / dir.y;
+    // Far off, the clouds fade into the horizon's haze.
+    let fade = exp(-near / CLOUD_HAZE) * smoothstep(0.01, 0.07, dir.y);
+    if (fade < 0.004) { return clear; }
+    let path = CLOUD_TALL / dir.y;
+    let stride = path / clamp(ceil(path / CLOUD_STRIDE), CLOUD_STRIDES_LEAST, CLOUD_STRIDES_MOST);
+    let step = stride * 0.25;
+
+    let sun = normalize(g.sun_dir.xyz);
+    let cos_t = dot(dir, sun);
+    let sun_light = air_sun_at(g.clouds.z + 0.5 * CLOUD_TALL) * (CLOUD_SUN_GAIN * CLOUD_LIT);
+    // The sky lights them from over them, whiter for the cloud: their bases get the least.
+    var sky = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0)) / PI;
+    sky = mix(sky, vec3<f32>(dot(sky, vec3<f32>(0.2126, 0.7152, 0.0722))), 0.4) * CLOUD_SKY_GAIN;
+    // A metre of whole cloud's optical depth: the layer's thickest over the flat layer's depth.
+    let per_m = g.clouds.y / CLOUD_DEPTH;
+
+    var t = stride * cloud_dither(px);
+    var walked = 0.0;
+    var walking = false;
+    // The density a step back, under nought where the walk has not yet looked.
+    var before = -1.0;
+    var through = 1.0;
+    var light = vec3<f32>(0.0);
+    var under = vec3<f32>(0.0);
+    var lit = false;
+    // The cloud sunward of the last step looked from, kept once little shows through.
+    var sunward = 0.0;
+    for (var i = 0; i < CLOUD_STEPS_MOST; i = i + 1) {
+        if (t >= path || through < 0.03) { break; }
+        if (!walking) {
+            // Clear by the largest octaves, whatever the finer add: a stride on.
+            let h = t * dir.y;
+            let at = g.camera_pos.xz + dir.xz * (near + t);
+            if (cloud_inside(at, h, 3u, (near + t) * blur) + CLOUD_FINER_MOST <= 0.0) {
+                t += stride;
+                continue;
+            }
+            // Near cloud: back to the last clear place (never over what is walked), in steps.
+            walking = true;
+            before = -1.0;
+            t = max(t - stride + step, walked);
+            continue;
+        }
+        var here = cloud_along(dir, near, t, blur);
+        if (here.y < -CLOUD_LEFT) {
+            walking = false;
+            walked = t;
+            t += stride;
+            continue;
+        }
+        if (here.x > 0.0 && before == 0.0) {
+            // A face within the last step: found by halving, so no pixel's stride places it.
+            var clear_at = t - step;
+            for (var k = 0; k < 3; k = k + 1) {
+                let middle = 0.5 * (clear_at + t);
+                let there = cloud_along(dir, near, middle, blur);
+                if (there.x > 0.0) {
+                    t = middle;
+                    here = there;
+                } else {
+                    clear_at = middle;
+                }
+            }
+            before = here.x;
+            t += step;
+            continue;
+        }
+        let rho = 0.5 * (max(before, 0.0) + here.x);
+        before = here.x;
+        if (rho > 0.0) {
+            let h = t * dir.y;
+            let at = g.camera_pos.xz + dir.xz * (near + t);
+            let foot = (near + t) * blur;
+            if (!lit) {
+                lit = true;
+                // A lit ship under them lights their undersides (ADR 0042).
+                if (glow_on()) {
+                    let fluence = glow_fluence(vec3<f32>(at.x, g.clouds.z, at.y));
+                    under = fluence * (CLOUD_GLOW_GAIN * CLOUD_GLOW_ALBEDO / PI);
+                }
+            }
+            if (through > 0.2) { sunward = cloud_sunward(at, h, foot); }
+            let tau_sun = per_m * (here.x * 20.0 + sunward);
+            // The sky's light on it: the least on its base, and less the more cloud stands over.
+            let open = mix(CLOUD_BASE_SKY, 1.0, h / CLOUD_TALL) * mix(1.0, 0.6, clamp(here.y, 0.0, 1.0));
+            let l = sun_light * cloud_scattered(tau_sun, cos_t) + sky * open + under;
+            let a = 1.0 - exp(-per_m * rho * step);
+            light += l * (through * a);
+            through *= 1.0 - a;
+        }
+        t += step;
+    }
+    let alpha = (1.0 - through) * fade;
+    return vec4<f32>(light * fade, 1.0 - alpha);
+}
+
+// The clouds at `uv` of the screen as the air step walked them (the clouds' view): rgb the
+// light they send to the eye, a how much of the sky behind shows through.
+fn cloud_seen(uv: vec2<f32>) -> vec4<f32> {
+    if (g.clouds.x <= 0.0) { return vec4<f32>(0.0, 0.0, 0.0, 1.0); }
+    let c = textureSampleLevel(air_clouds, air_sampler, uv, 0.0);
+    return vec4<f32>(c.rgb * air.sun.w, c.a);
 }
 
 // The sky behind everything with its clouds in front, for what sees the sky by reflection (the
@@ -368,6 +597,9 @@ struct Air {
 @group(0) @binding(26) var air_fog: texture_3d<f32>;
 @group(0) @binding(27) var air_sampler: sampler;
 @group(0) @binding(28) var<storage, read> air_sh: array<vec4<f32>, 9>;
+// The clouds as the eye sees them, walked by the air step (`cloud_volume`): the screen at a
+// size of its own, rgb their light over `air.sun.w`, a how much shows through.
+@group(0) @binding(37) var air_clouds: texture_2d<f32>;
 
 // The sun's disc darkens toward its limb as this power of the limb's cosine, per primary.
 const SUN_LIMB: vec3<f32> = vec3<f32>(0.397, 0.503, 0.652);

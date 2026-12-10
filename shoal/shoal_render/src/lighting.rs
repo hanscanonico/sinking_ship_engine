@@ -44,12 +44,13 @@ pub struct Lighting {
     pub fog_height_falloff: f32,
     pub fog_base_height: f32,
     pub fog_max_opacity: f32,
-    /// How much of the sky the cloud layer covers: 0 clear, 1 overcast (`common.wgsl:
-    /// cloud_layer`). The clouds are drawn in the sky and the sea's mirror, and shade the sea.
+    /// How much of the sky the clouds cover: 0 clear, 1 overcast. Stood up and walked through
+    /// in the sky (`common.wgsl: cloud_volume`, ADR 0078), a flat layer in the sea's mirror and
+    /// her panes (`cloud_layer`); they shade the sea.
     pub cloud_cover: f32,
     /// Optical thickness of the layer's thickest clouds: how dark their undersides and shadows.
     pub cloud_thickness: f32,
-    /// The layer's height over the sea, metres.
+    /// The height of their bases over the sea, metres.
     pub cloud_height: f32,
     /// How fast the wind carries the layer, m/s (it moves with the match clock).
     pub cloud_wind: f32,

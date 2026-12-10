@@ -120,13 +120,6 @@ fn oct_decode(e: vec2<f32>) -> vec3<f32> {
     return normalize(n);
 }
 
-// A pixel's place in a 4x4 Bayer matrix, 0..15: the passes' noise, the same every frame so a
-// still view stays still with no history to smooth it; their 4x4 denoise takes it out.
-fn bayer4(p: vec2<u32>) -> u32 {
-    var m = array<u32, 16>(0u, 8u, 2u, 10u, 12u, 4u, 14u, 6u, 3u, 11u, 1u, 9u, 15u, 7u, 13u, 5u);
-    return m[(p.y & 3u) * 4u + (p.x & 3u)];
-}
-
 // A screen ray from `origin` along `dir` (uv and reverse-Z depth, linear along it; t = 1 the
 // whole of `dir`), marched through the nearest-depth pyramid from mip `first` (FidelityFX SSSR's
 // hierarchical march). xyz where it stopped; w 1 on a surface within `steps` and `reach`, else 0.

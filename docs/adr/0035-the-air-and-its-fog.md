@@ -1,6 +1,6 @@
 # 0035 — The air and its fog
 
-Status: accepted (2026-12-06); revised by 0063
+Status: accepted (2026-12-06); revised by 0063, 0078 (the sky's clouds)
 
 ## Context
 

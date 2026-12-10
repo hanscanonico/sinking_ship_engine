@@ -8,6 +8,7 @@
 @group(1) @binding(0) var air_out: texture_storage_2d<rgba16float, write>;
 @group(1) @binding(1) var air_out3: texture_storage_3d<rgba16float, write>;
 @group(1) @binding(2) var<storage, read_write> air_sh_out: array<vec4<f32>, 9>;
+@group(1) @binding(3) var air_depth: texture_depth_2d;
 
 // Steps along a ray: the transmittance table's, a direction of the multiple scattering's, the
 // sky view's, and the aerial perspective's within a slice.
@@ -237,6 +238,38 @@ fn sky_view(@builtin(global_invocation_id) id: vec3<u32>) {
     none.through = vec3<f32>(1.0);
     let seen = gather(vec3<f32>(0.0, r, 0.0), dir, sun, 0.0, ray_end(r, dir.y), SKY_STEPS, true, none);
     textureStore(air_out, vec2<i32>(id.xy), vec4<f32>(seen.light, 1.0));
+}
+
+// The clouds' view (ADR 0078): a texel a look through the screen at its place, the clouds
+// walked along it (`cloud_volume`); their light over `air.sun.w`, as the sky tables hold theirs.
+@compute @workgroup_size(8, 8, 1)
+fn clouds(@builtin(global_invocation_id) id: vec3<u32>) {
+    let size = textureDimensions(air_out);
+    if (id.x >= size.x || id.y >= size.y) { return; }
+    // The screen's pixels that read this texel, filtered: its own and half its neighbours'. No
+    // walk where the prepass drew over them all (reverse-Z: the sky is depth 0); at most six a
+    // side are looked at, so on a screen much larger than the view a lone pixel may be missed.
+    let screen = vec2<f32>(textureDimensions(air_depth));
+    let scale = screen / vec2<f32>(size);
+    let first = vec2<i32>(floor((vec2<f32>(id.xy) - 0.5) * scale));
+    let last = vec2<i32>(ceil((vec2<f32>(id.xy) + 1.5) * scale));
+    let gap = max(vec2<i32>(1), (last - first + 5) / 6);
+    var open = false;
+    for (var y = first.y; y < last.y; y += gap.y) {
+        for (var x = first.x; x < last.x; x += gap.x) {
+            let p = clamp(vec2<i32>(x, y), vec2<i32>(0), vec2<i32>(screen) - 1);
+            open = open || textureLoad(air_depth, p, 0) <= 0.0;
+        }
+    }
+    var seen = vec4<f32>(0.0, 0.0, 0.0, 1.0);
+    if (open) {
+        let uv = (vec2<f32>(id.xy) + 0.5) / vec2<f32>(size);
+        let far = g.inv_view_proj * vec4<f32>(uv.x * 2.0 - 1.0, 1.0 - uv.y * 2.0, 1e-6, 1.0);
+        let dir = normalize(far.xyz / far.w - g.camera_pos.xyz);
+        // The angle a texel spans, as `cloud_pixel` a pixel's.
+        seen = cloud_volume(dir, 1.4 / f32(size.y), vec2<f32>(id.xy));
+    }
+    textureStore(air_out, vec2<i32>(id.xy), vec4<f32>(seen.rgb / air.sun.w, seen.a));
 }
 
 // The real SH basis, bands 0 to 2, in the order sh_irradiance reads it.
