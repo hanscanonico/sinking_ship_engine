@@ -63,6 +63,9 @@ last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   #
   start; or `--settings DIR`): it never touches the player's. Matches started from its menu are
   recorded into that folder's `replays/`.
 - `PROFILE=1` adds the cause of any frame over 40 ms (and the sinking view's parts over 20 ms).
+- Read the log with `python tools/log.py [--log FILE]`: a summary (kinds, banners, body, results,
+  slow frames, problems); `--kind feed,banner --seat N --from 1:30 --to 2:00 --grep TEXT` list
+  records, `--fields a,b`, `--json`, `--limit N` (50; `--last` the latest).
 
 The look held to a baseline (GPU): 17 fixed shots across the fleet (`--list`) compared pixel
 by pixel with the accepted ones in `looks/baseline` (tracked, in LFS). They are deterministic,
