@@ -1,6 +1,6 @@
 # ADR 0001 — Foundations
 
-Status: accepted (2026-12-05; agreed with the owner before work began); revised by 0036, 0056, 0068
+Status: accepted (2026-12-05; agreed with the owner before work began); revised by 0036, 0056, 0068, 0069
 
 ## Context
 

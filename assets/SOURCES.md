@@ -24,7 +24,9 @@ License 1.1 (below).
 
 Scanned, photo-sourced PBR materials from [Poly Haven](https://polyhaven.com), all CC0, fetched
 2026-11-28 (unless said) as the 2K (or 1K) JPG maps `diff`, `nor_gl` and `arm` and packed by the
-Unity repo's `tools/fetch_textures.py`, whose table is the record of what was done to each.
+Unity repo's `tools/fetch_textures.py`, whose table is the record of what was done to each;
+a set said to be packed here is packed the same way by `tools/pack_textures.py`, whose table
+is its record.
 Tile sizes are the Unity paints' (`SceneAuthoring.cs`), kept in each material here
 (`extras.tile_metres`, `KHR_texture_transform`).
 
@@ -44,7 +46,7 @@ Tile sizes are the Unity paints' (`SceneAuthoring.cs`), kept in each material he
 | `canvas` | [rough_linen](https://polyhaven.com/a/rough_linen) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance | Boat covers, falls; under other tints linen, baize, leather, tarpaulin |
 | `damask` | [quatrefoil_jacquard_fabric](https://polyhaven.com/a/quatrefoil_jacquard_fabric) | colormass, Rico Cilliers | CC0 | 1024, base colour as luminance (fetched 2026-12-01) | A laid table's white damask, 0.28 m to a tile |
 | `ice` | [snow_02](https://polyhaven.com/a/snow_02) | Rob Tuytel | CC0 | 2048, its dirt taken out, colour damped (fetched 2026-11-29) | The iceberg and growlers, under a pale blue tint, 3 m to a tile |
-| `panelling` | [wooden_panels](https://polyhaven.com/a/wooden_panels) | Dimitrios Savva | CC0 | 2048, base colour as luminance (fetched 2026-11-30) | Mahogany and oak panelling, 2.1 m to a tile |
+| `panelling` | [wooden_panels](https://polyhaven.com/a/wooden_panels) | Dimitrios Savva | CC0 | 2048, packed here (`tools/pack_textures.py`, ADR 0069): base colour as luminance with the scan's figure kept, 0.55 of its swing (fetched 2026-12-10) | Mahogany and oak panelling, 2.1 m to a tile |
 | `wall_tile` | [long_white_tiles](https://polyhaven.com/a/long_white_tiles) | Jenelle van Heerden, Sergej Majboroda | CC0 | 2048, turned a quarter (fetched 2026-11-30) | Glazed tile, 1.27 m to a tile; the models' `Faience` and `Celadon` |
 | `floor_tile` | [checkered_pavement_tiles](https://polyhaven.com/a/checkered_pavement_tiles) | Amal Kumar | CC0 | 2048 (fetched 2026-11-30) | A bath's chequered floor, 2 m to a tile |
 | `quarry_tile` | [terracotta_floor_tiles](https://polyhaven.com/a/terracotta_floor_tiles) | Dimitrios Savva | CC0 | 2048 (fetched 2026-11-30) | Red quarry tile, 2.08 m to a tile |

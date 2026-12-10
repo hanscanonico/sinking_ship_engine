@@ -6,8 +6,9 @@
     python tools/export_assets.py models             # a whole kind: models, figures, textures
     python tools/export_assets.py --jobs 3 --blender "C:/Program Files/Blender Foundation/Blender 4.5/blender.exe"
 
-1. Texture sets (tools/convert_textures.py, plain Python + Pillow) -> assets/textures/SET/, all of
-   them when nothing is named or when assets/textures is empty, else only the sets named.
+1. Texture sets (tools/convert_textures.py, plain Python + Pillow; the few packed here from their
+   scans, tools/pack_textures.py, fetched once into target/texture-fetch) -> assets/textures/SET/,
+   all of them when nothing is named or when assets/textures is empty, else only the sets named.
 2. Each model's and figure's .blend (tools/export_gltf.py inside headless Blender 4.5) ->
    assets/models/NAME.glb and assets/figures/NAME.glb. A model with a cell in the wear atlas
    (gltf_art.WEAR_CELLS, ADR 0068) bakes its wear there too, into target/wear/NAME.png, and the
@@ -33,6 +34,7 @@ REPO = os.path.normpath(os.path.join(HERE, ".."))
 sys.path.insert(0, HERE)
 import gltf_art  # noqa: E402
 from convert_textures import default_unity, sources as texture_sources  # noqa: E402
+from pack_textures import SETS as PACKED_HERE  # noqa: E402
 from PIL import Image  # noqa: E402
 
 BLENDER_45 = r"C:\Program Files\Blender Foundation\Blender 4.5\blender.exe"
@@ -203,7 +205,7 @@ def main():
 
     models = blends(args.unity, "Models")
     figures = blends(args.unity, "Figures")
-    sets = texture_sources(args.unity)
+    sets = sorted(set(texture_sources(args.unity)) | set(PACKED_HERE))
     names = set(args.names)
     unknown = names - set(models) - set(figures) - set(sets) - {"models", "figures", "textures"}
     if unknown:
@@ -222,7 +224,9 @@ def main():
     if want_sets:
         print("export: %d texture sets, %d at a time" % (len(want_sets), width), flush=True)
         python = sys.executable
-        jobs = [("textures-" + name, [python, os.path.join(HERE, "convert_textures.py"), "--unity", args.unity, name])
+        jobs = [("textures-" + name,
+                 [python, os.path.join(HERE, "pack_textures.py"), name] if name in PACKED_HERE else
+                 [python, os.path.join(HERE, "convert_textures.py"), "--unity", args.unity, name])
                 for name in want_sets]
         failed += pool(jobs, width)
     if want_models or want_figures:
