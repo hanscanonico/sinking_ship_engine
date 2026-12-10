@@ -19,7 +19,8 @@ running game failed in ways that looked like bugs of its own.
 2. **A second game ends at once, with exit code 3**, naming the holder: its pid, start, folder
    and arguments, which the holder writes beside the lock (`last_one_dry.gpu.holder`; a locked
    file cannot be read on Windows). `looks.py`, playtests and replays all start the game, so
-   they all wait their turn this way.
+   they all wait their turn this way. `looks.py` starts a held shot again every 5 s, for up to
+   15 minutes (`GPU_WAIT`), so two sessions' shots take turns instead of failing.
 3. **What it leaves out:** `--bake` and `--help` (no GPU) end before the lock is taken; the
    shipped build (without `dev`, ADR 0058) takes no lock; `SHOAL_GPU_LOCK=0` skips it for a
    deliberate second window. Tests run wgpu's noop backend and take no lock.

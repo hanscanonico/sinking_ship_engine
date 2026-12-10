@@ -174,6 +174,49 @@ class CheckShot(unittest.TestCase):
         self.assertEqual(c.detail, "  deck: another size, 800x450 against the baseline's 1600x900")
 
 
+class Take(unittest.TestCase):
+    """A shot taken: the game started, again while another GPU process holds the lock."""
+
+    def take(self, codes):
+        """`take` with a game ending on each of `codes` in turn, writing its shot when on 0."""
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        runs = []
+
+        def run(command, **_):
+            runs.append(command)
+            code = codes[len(runs) - 1]
+            if code == 0:
+                scene().save(command[command.index("--shot") + 1])
+            return mock.Mock(returncode=code, stdout="", stderr="another holds the GPU")
+
+        with (
+            mock.patch.object(looks.subprocess, "run", run),
+            mock.patch.object(looks.time, "sleep", lambda _: None),
+        ):
+            path, said = looks.take("deck", ["--ship", "tug"], tmp.name)
+        return path, said, len(runs)
+
+    def test_waits_while_another_holds_the_gpu(self):
+        path, said, runs = self.take([looks.GPU_HELD, looks.GPU_HELD, 0])
+        self.assertEqual(runs, 3)
+        self.assertTrue(path.endswith("deck.png"))
+        self.assertTrue(said.endswith(" s"), said)
+
+    def test_a_failure_is_not_tried_again(self):
+        path, said, runs = self.take([1, 0])
+        self.assertEqual(runs, 1)
+        self.assertIsNone(path)
+        self.assertTrue(said.startswith("failed (1)"), said)
+
+    def test_gives_up_once_it_has_waited_long_enough(self):
+        with mock.patch.object(looks, "GPU_WAIT", -1):
+            path, said, runs = self.take([looks.GPU_HELD, 0])
+        self.assertEqual(runs, 1)
+        self.assertIsNone(path)
+        self.assertTrue(said.startswith(f"failed ({looks.GPU_HELD})"), said)
+
+
 class CompareOnly(unittest.TestCase):
     """`--compare-only`: the shots kept in OUT/now against the baseline, no game started."""
 

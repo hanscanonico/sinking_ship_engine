@@ -104,19 +104,28 @@ SHOTS = [
 ]
 
 
+# The game's exit code when another GPU process holds the lock (ADR 0070), and how long a shot
+# waits for it, looking again every GPU_AGAIN seconds: another session's shots, not a failure.
+GPU_HELD, GPU_WAIT, GPU_AGAIN = 3, 900, 5
+
+
 def take(name, args, out):
     path = os.path.join(out, name + ".png")
     started = time.time()
-    run = subprocess.run(
-        [EXE, "--shot", path, *args],
-        cwd=ROOT,
-        check=False,
-        capture_output=True,
-        text=True,
-        encoding="utf-8",
-        errors="replace",
-        timeout=600,
-    )
+    while True:
+        run = subprocess.run(
+            [EXE, "--shot", path, *args],
+            cwd=ROOT,
+            check=False,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=600,
+        )
+        if run.returncode != GPU_HELD or time.time() - started > GPU_WAIT:
+            break
+        time.sleep(GPU_AGAIN)
     if run.returncode != 0 or not os.path.exists(path):
         tail = "\n".join((run.stdout + run.stderr).strip().splitlines()[-6:])
         return None, f"failed ({run.returncode}): {tail}"
