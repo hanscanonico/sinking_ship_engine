@@ -29,7 +29,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | revised by 0066 | revises 0004 item 3 (the sea held off only inside her hull) |
 | [0018](0018-a-frame-recorded-on-several-threads.md) | A frame's passes recorded on several threads | 2026-12-06 | revised by 0036, 0063 | — |
 | [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | revised by 0062 | — |
-| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059, 0060 | — |
+| [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059, 0060, 0080 | — |
 | [0021](0021-the-sea-filtered-and-foaming-round-her.md) | The sea filtered as a rough surface, and foaming where it meets her | 2026-12-06 | superseded in part by 0033; revised by 0048 | — |
 | [0022](0022-anti-aliasing.md) | Anti-aliasing after the tonemap, and specular anti-aliasing | 2026-12-06 | superseded in part by 0037 | — |
 | [0023](0023-figures-carried-over-their-clips.md) | Figures carried over their clips | 2026-12-06 | accepted | — |
@@ -90,3 +90,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0077](0077-her-waters-edges.md) | Her water's edges: thinned to nothing where it meets her (a scum line, not a plate), its sheet run to its waterline, a pour cut to its room, what stands in it kept out of its blur, ripples in groups | 2026-12-10 | accepted | revises 0028 item 4 (its edge, its ripples, its murk) and 0055 (a pour's room) |
 | [0078](0078-the-clouds-stood-up-and-walked-through.md) | The clouds stood up and walked through: the layer's cover as cumulus in a 900 m slab (`cloud_volume`), walked in an 800×450 view of their own by the air step and read by the sky; the mirrors keep the flat layer | 2026-12-10 | accepted | revises 0035 (item 4: the sky's clouds no longer the 2.5D layer) |
 | [0079](0079-the-eye-ducks-under-what-is-low-over-it.md) | The eye ducks under what is low over it: one rule in the sim (`EyeRoom::eye_height`), a crawler's eye at `CRAWL_EYE`, the view easing it in time and never over it | 2026-12-10 | accepted | revises 0054 (item 3: crawl spaces held too; the check and the ratchet test the ducked eye, its list empty) |
+| [0080](0080-the-soaks-ticks-timed-by-what-their-thread-ran.md) | The soak's ticks timed by what their thread ran (`Ran` in `soak.rs`: the thread's cycles on Windows, the wall elsewhere); a swimmer's edge asked whether it is a way out before the wall across the swim to it (`Surfaces::first_way_out`) | 2026-12-10 | accepted | revises 0020 (tick times: what the thread ran, not the wall) |
