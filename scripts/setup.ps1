@@ -37,6 +37,13 @@ Step 'the Rust toolchain (rust-toolchain.toml)'
 if (-not (Get-Command rustup -ErrorAction SilentlyContinue)) { throw 'setup: install rustup first: https://rustup.rs' }
 rustup toolchain install; Check 'rustup'
 
+Step "Claude Code's Rust code intelligence (rust-analyzer and its plugin)"
+rustup component add rust-analyzer; Check 'rust-analyzer'
+if (Get-Command claude -ErrorAction SilentlyContinue) {
+    claude plugin install rust-analyzer-lsp@claude-plugins-official --scope project
+    if ($LASTEXITCODE -ne 0) { Write-Warning 'setup: the rust-analyzer-lsp plugin did not install: /plugin in Claude Code' }
+}
+
 Step "the Python tools' packages (tools/requirements.txt)"
 python -m pip install --user --quiet -r tools/requirements.txt; Check 'pip'
 

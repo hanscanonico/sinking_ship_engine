@@ -16,6 +16,13 @@ echo "== the Rust toolchain (rust-toolchain.toml)"
 command -v rustup >/dev/null || { echo "setup: install rustup first: https://rustup.rs" >&2; exit 1; }
 rustup toolchain install
 
+echo "== Claude Code's Rust code intelligence (rust-analyzer and its plugin)"
+rustup component add rust-analyzer
+if command -v claude >/dev/null; then
+    claude plugin install rust-analyzer-lsp@claude-plugins-official --scope project ||
+        echo "setup: the rust-analyzer-lsp plugin did not install: /plugin in Claude Code" >&2
+fi
+
 # The audio backend (cpal) links ALSA.
 pkg-config --exists alsa 2>/dev/null ||
     echo "setup: ALSA's headers are missing: sudo apt-get install libasound2-dev (or your distribution's)" >&2
