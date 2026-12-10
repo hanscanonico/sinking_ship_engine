@@ -80,6 +80,7 @@ last by name). Check it on the CPU first, then open it at the moment on the GPU,
 
 ```sh
 cargo run --release -p bots --example replay_check -- FILE.replay --seat 0   # every tick checked, the seat traced
+cargo run --release -p bots --example replay_check -- FILE.replay --dump-at 01:01.5 [--seat 0]   # the match then as JSON on stdout: pose, seats, bots' intents (A..B --every K, tick:N)
 last_one_dry --replay FILE.replay --at 01:01.5 --seat 0 --drive "wait 2; key space; wait 0.5; key space; shot a.png; quit"
 ```
 
