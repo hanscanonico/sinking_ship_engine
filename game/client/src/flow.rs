@@ -771,17 +771,12 @@ impl Flow {
                 let Some(action) = self.settings_menu.rebinding.clone() else {
                     return Vec::new();
                 };
+                let clashes = self.bindings.clashes_in_replays(&action, input);
                 let bound = self.bindings.bind(&action, input);
                 if bound {
                     self.keys = self.bindings.words(&self.lang);
                 }
-                self.settings_input(
-                    under,
-                    SettingsInput::Heard {
-                        bound,
-                        clashes: false,
-                    },
-                )
+                self.settings_input(under, SettingsInput::Heard { bound, clashes })
             }
             (State::Playing, Press::PauseKey) => {
                 if self.screen.out_up() {
