@@ -54,8 +54,14 @@ jobs:
       - run: cargo clippy -p last_one_dry --no-default-features --all-targets -- -D warnings
       # Optimised, with debug assertions and overflow checks (the `ci` profile in Cargo.toml).
       # Built in a step of its own, so the build's time and the tests' are told apart.
-      - run: cargo test --workspace --profile ci --no-run
-      - run: cargo test --workspace --profile ci
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: cargo-nextest
+      - run: cargo nextest run --workspace --cargo-profile ci --no-run
+      # Every test a process of its own, as many at once as the runner has cores; the doc
+      # tests apart (nextest does not run them).
+      - run: cargo nextest run --workspace --cargo-profile ci --no-fail-fast
+      - run: cargo test --workspace --profile ci --doc
       # Bots-only matches played to their end, every tick checked (ADR 0020): ~10 s.
       - run: cargo run --profile ci -p bots --example soak -- --quick
 
