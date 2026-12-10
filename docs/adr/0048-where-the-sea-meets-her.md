@@ -90,8 +90,8 @@ Tuning constants: `ocean.wgsl` `SKIRT_WIDTH` 2.2, `SKIRT_MOST` 10,
 ## Consequences
 
 - Cost. The sea: in the band round her (a few thousand pixels at the shot's distance, tens of
-  thousands from her deck) the foam pattern twice (about 30 value-noise taps and nine bubble
-  cells each, the bubbles near only); everywhere else a matrix multiply and two compares to
+  thousands from her deck) the foam pattern twice (about 30 value-noise taps each, and near
+  the eye, where a hole could show, two more and eighteen bubble cells); everywhere else a matrix multiply and two compares to
   reject (`dx`, `dz` > `SKIRT_MOST`). Her plating: only items marked `Wet::sea`, and the six
   cascade samples only within a few metres over the sea (a branch on height); the past is up
   to eight dot products. Under 0.05 ms at 1080p by count; the crowd frame (ADR 0044) gains one

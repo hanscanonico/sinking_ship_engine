@@ -472,6 +472,9 @@ fn value_noise(p: vec2<f32>) -> f32 {
     return mix(mix(a, b, u.x), mix(e, h, u.x), u.y);
 }
 
+// How far a bubble's hole takes the foam's pattern down.
+const BUBBLE_DEPTH: f32 = 0.3;
+
 // The holes burst bubbles leave in foam at `p` (a bubble to each unit cell, somewhere in it):
 // 1 in a hole, 0 between. They grow with `age` (0…1).
 fn bubble_holes(p: vec2<f32>, age: f32) -> f32 {
@@ -484,7 +487,7 @@ fn bubble_holes(p: vec2<f32>, age: f32) -> f32 {
             let at = vec2<f32>(f32(x), f32(y)) + 0.1
                 + 0.8 * vec2<f32>(f32(h & 0xffu), f32((h >> 8u) & 0xffu)) / 255.0;
             let size = (0.12 + 0.3 * age) * (0.4 + 0.6 * f32(h >> 24u) / 255.0);
-            hole = max(hole, 1.0 - smoothstep(size * 0.6, size, length(f - at)));
+            hole = max(hole, 1.0 - smoothstep(size * 0.25, size, length(f - at)));
         }
     }
     return hole;
@@ -502,12 +505,17 @@ fn foam_at(p: vec2<f32>, t: f32, cover: f32, foot: f32) -> f32 {
     let fine = detail_lod(foot * 2.7);
     var pattern = mix(0.5, value_noise(r * 0.8), coarse) * 0.62
         + mix(0.5, value_noise(r * 2.7 + vec2<f32>(17.3, 5.1)), fine) * 0.38;
-    // Bubbles, about 25 cm apart: seen near only.
-    let bubbly = detail_lod(foot * 4.0);
-    if (bubbly > 0.0) {
-        pattern -= bubble_holes(r * 4.0, 1.0 - cover) * 0.3 * bubbly;
-    }
     let edge = 0.03 + 0.25 * (1.0 - fine);
     let threshold = 0.8 - 0.62 * cover;
+    // Bubbles, about 25 cm apart and 9 cm between them: seen near only, and asked only where
+    // one could show (foam there, and not too thick for a hole to go through).
+    let bubbly = detail_lod(foot * 4.0);
+    if (bubbly > 0.0 && pattern > threshold - edge && pattern - BUBBLE_DEPTH < threshold + edge) {
+        // Their rims pushed about, so no two are alike and none is a disc.
+        let push = vec2<f32>(value_noise(r * 9.0), value_noise(r * 9.0 + vec2<f32>(31.7, 11.3))) - 0.5;
+        let big = bubble_holes(r * 4.0 + push * 0.45, 1.0 - cover);
+        let small = bubble_holes(r * 11.0 + push * 0.8 + vec2<f32>(3.1, 8.7), 1.0 - cover);
+        pattern -= max(big, small * 0.8) * BUBBLE_DEPTH * bubbly;
+    }
     return smoothstep(threshold - edge, threshold + edge, pattern) * smoothstep(0.0, 0.1, cover);
 }
