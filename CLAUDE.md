@@ -14,7 +14,8 @@ line to the index.
 
 - `game/sim` is engine-free and deterministic: no floats from hashing order, no wall clock, no thread-count-dependent results.
 - Engine crates (`shoal/*`) never depend on `game/*`.
-- At most one GPU process at a time; sub-agents work CPU-only in git worktrees.
+- At most one GPU process at a time (a dev build takes a lock and ends with exit 3 if another
+  holds it, naming the holder: ADR 0070); sub-agents work CPU-only in git worktrees.
 - `generate_3d` through Blender MCP spends the owner's credits: ask first.
 
 ## Commands
