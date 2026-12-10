@@ -37,7 +37,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0025](0025-her-lines-hang-and-stay-a-pixel-wide.md) | Her lines hang, and are drawn no thinner than a pixel | 2026-12-06 | accepted | — |
 | [0026](0026-riveted-plate-drawn-over-her-paints.md) | Riveted plate drawn over her paints, in the fragment stage | 2026-12-06 | revised by 0038 | revises 0009 (the shell's plate tile) |
 | [0027](0027-her-body-leaves-to-the-kit-what-it-draws.md) | Her body leaves to the kit what the kit draws | 2026-12-06 | accepted | — |
-| [0028](0028-a-pass-for-what-is-seen-through.md) | A pass for what is seen through; her water as a refractive volume | 2026-12-06 | revised by 0055 | replaces 0016's opaque inner water; revises 0011 item 1 (sprites' place) |
+| [0028](0028-a-pass-for-what-is-seen-through.md) | A pass for what is seen through; her water as a refractive volume | 2026-12-06 | revised by 0055, 0077 | replaces 0016's opaque inner water; revises 0011 item 1 (sprites' place) |
 | [0029](0029-what-hangs-aboard-swings-with-her.md) | What hangs aboard swings with her | 2026-12-06 | accepted | — |
 | [0030](0030-swimmers-wakes-and-breath-in-the-cold.md) | Swimmers' wakes, their strokes' spray, and breath in the cold | 2026-12-06 | accepted | — |
 | [0031](0031-the-berg-carved-and-its-ice-drawn.md) | The berg carved at load, and its ice drawn in the fragment stage | 2026-12-06 | superseded in part by 0049 | — |
@@ -64,7 +64,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0052](0052-what-a-replay-showed-wrong-in-her-rooms.md) | What a replay showed wrong in her rooms | 2026-12-07 | accepted | revises 0036 (SSR fade, the contact lamp near the eye) |
 | [0053](0053-shaders-compiled-by-dxc.md) | Her shaders compiled by DXC, shipped beside the game | 2026-12-07 | amended 2026-12-09 | — |
 | [0054](0054-the-eye-held-out-of-her-solids.md) | The eye held out of her solids: one geometry, a ratchet and a check each tick | 2026-12-08 | accepted | — |
-| [0055](0055-her-water-drawn-as-it-flows.md) | Her water drawn as it flows: a flow map, the sim's currents and pours that land | 2026-12-09 | accepted | replaces 0028's (and 0016's) opaque pours; revises 0028 item 2's order |
+| [0055](0055-her-water-drawn-as-it-flows.md) | Her water drawn as it flows: a flow map, the sim's currents and pours that land | 2026-12-09 | revised by 0077 | replaces 0028's (and 0016's) opaque pours; revises 0028 item 2's order |
 | [0055](0055-tab-frees-the-eye-only-from-no-seat-of-ones-own.md) | Tab frees the eye only when there is no dry seat of one's own | 2026-12-09 | accepted | — |
 | [0056](0056-every-match-played-for-survival.md) | Every match played for survival | 2026-12-09 | accepted | drops the battle royale goal (from the port, no ADR) and 0006's goal field; revises 0001 item 4 in part |
 | [0057](0057-a-replay-checks-itself-as-it-plays.md) | A replay checks itself as it plays | 2026-12-09 | accepted | revises 0019 (format 2) |
@@ -87,3 +87,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0074](0074-the-match-plays-on-when-the-window-loses-its-focus.md) | The match plays on when the window loses its focus: the seat lets go of its keys, the pointer taken again as the focus comes back (`Game::focus`) | 2026-12-10 | accepted | revises 0058 (item 7: focus lost no longer pauses) |
 | [0075](0075-what-is-not-rust-linted-and-silenced-lints-say-why.md) | What is not Rust linted by one script (`tools/lint.py`: ruff, typos, actionlint, shellcheck, PSScriptAnalyzer, lychee, the layers, cargo-machete); a silenced lint says why (`#[expect(…, reason)]`); the docs build with no warning | 2026-12-10 | accepted | — |
 | [0076](0076-each-kind-of-bonus-drawn-as-a-model-of-its-own.md) | Each kind of bonus drawn as a model of its own (`bonus_ICON` in `assets/models/bonuses.glb`), its painted pieces in its kind's mark; models made here built by `tools/models/NAME.py` into `art/models` | 2026-12-10 | accepted | — |
+| [0077](0077-her-waters-edges.md) | Her water's edges: thinned to nothing where it meets her (a scum line, not a plate), its sheet run to its waterline, a pour cut to its room, what stands in it kept out of its blur, ripples in groups | 2026-12-10 | accepted | revises 0028 item 4 (its edge, its ripples, its murk) and 0055 (a pour's room) |
