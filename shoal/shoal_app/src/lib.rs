@@ -61,6 +61,9 @@ pub trait Game {
     fn tick(&mut self, ctx: &mut Ctx, dt: f64);
     /// Draw. `alpha` in [0, 1) is how far time has gone from the last tick towards the next.
     fn frame(&mut self, ctx: &mut Ctx, frame_dt: f64, alpha: f64);
+    /// The window gained or lost the focus. Lost, the pointer is already let go and the keys
+    /// cleared; no frame may follow while it is hidden.
+    fn focus(&mut self, _ctx: &mut Ctx, _focused: bool) {}
 }
 
 /// How the app runs.
@@ -356,10 +359,15 @@ impl<G: Game> ApplicationHandler for App<G> {
                     r.resize(s.width, s.height);
                 }
             }
-            WindowEvent::Focused(false) => {
-                if let Some(w) = &self.window {
-                    set_grab(w, false);
-                    self.input.grabbed = false;
+            WindowEvent::Focused(focused) => {
+                if !focused {
+                    if let Some(w) = &self.window {
+                        set_grab(w, false);
+                        self.input.grabbed = false;
+                    }
+                }
+                if self.initialised {
+                    self.ctx_call(|g, ctx| g.focus(ctx, focused));
                 }
             }
             WindowEvent::RedrawRequested => {
