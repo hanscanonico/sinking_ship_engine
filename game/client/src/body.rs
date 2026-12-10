@@ -5,7 +5,8 @@
 use drawing::{MeshBuilder, ShipPaint};
 use glam::Mat4;
 use shoal_render::{
-    DrawItem, MaterialHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    DrawItem, LodMaking, MaterialHandle, MeshHandle, MeshLevels, Renderer, Vertex, LAYER_INSIDE,
+    LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
@@ -53,10 +54,39 @@ pub fn upload_painted(
 }
 
 /// A builder cut into the stretches it is drawn in, its open air's and its indoor's, ready to
-/// upload: the cutting is the slow half of an upload, and may be done off the window thread.
-pub struct Chunked(Vec<(Vec<drawing::mesh_builder::Chunk>, u32)>);
+/// upload: the cutting and the levels of detail ([`chunked_with_levels`], ADR 0085) are the slow
+/// part of an upload, and may be done off the window thread.
+pub struct Chunked(Vec<(Vec<Stretch>, u32)>);
 
-/// See [`Chunked`].
+/// A stretch of her, and its paints' levels of detail where they are made already.
+struct Stretch {
+    chunk: drawing::mesh_builder::Chunk,
+    levels: Option<MeshLevels>,
+}
+
+impl Stretch {
+    fn corners(&self) -> &[Vertex] {
+        bytemuck::cast_slice(&self.chunk.vertices)
+    }
+
+    fn parts(&self) -> Vec<&[u32]> {
+        self.chunk
+            .paints
+            .iter()
+            .map(|(_, t)| t.as_slice())
+            .collect()
+    }
+
+    /// Uploaded, a mesh to each paint: the upload alone where its levels are made.
+    fn upload(&self, r: &mut Renderer) -> Vec<MeshHandle> {
+        match &self.levels {
+            Some(levels) => r.add_mesh_parts_made(self.corners(), &self.parts(), levels),
+            None => r.add_mesh_parts(self.corners(), &self.parts()),
+        }
+    }
+}
+
+/// See [`Chunked`]: the cutting alone, each stretch's levels left to its upload.
 pub fn chunked(built: &MeshBuilder) -> Chunked {
     let parts = std::iter::once((built, LAYER_OPEN_AIR)).chain(
         built
@@ -64,11 +94,50 @@ pub fn chunked(built: &MeshBuilder) -> Chunked {
             .as_deref()
             .map(|b| (b, LAYER_INSIDE | LAYER_NO_SEA)),
     );
+    let stretches = |builder: &MeshBuilder| {
+        builder
+            .to_chunks(STRETCH_ALONG, STRETCH_UP)
+            .into_iter()
+            .map(|chunk| Stretch {
+                chunk,
+                levels: None,
+            })
+            .collect()
+    };
     Chunked(
         parts
-            .map(|(builder, layers)| (builder.to_chunks(STRETCH_ALONG, STRETCH_UP), layers))
+            .map(|(builder, layers)| (stretches(builder), layers))
             .collect(),
     )
+}
+
+/// [`chunked`], and each stretch's levels of detail made as a renderer making `making` makes
+/// them (`Renderer::lod_making`), the stretches shared out by `spread`: its upload is then the
+/// upload alone (ADR 0085).
+pub fn chunked_with_levels(
+    built: &MeshBuilder,
+    making: LodMaking,
+    spread: drawing::bodywork::Spread,
+) -> Chunked {
+    let mut cut = chunked(built);
+    let made: Vec<std::sync::OnceLock<MeshLevels>> = {
+        let stretches: Vec<&Stretch> = cut.0.iter().flat_map(|(s, _)| s).collect();
+        let made: Vec<_> = stretches
+            .iter()
+            .map(|_| std::sync::OnceLock::new())
+            .collect();
+        spread(stretches.len(), &|k| {
+            let stretch = stretches[k];
+            let levels = MeshLevels::of(stretch.corners(), &stretch.parts(), making);
+            made[k].get_or_init(|| levels);
+        });
+        made
+    };
+    let stretches = cut.0.iter_mut().flat_map(|(s, _)| s);
+    for (stretch, levels) in stretches.zip(made) {
+        stretch.levels = levels.into_inner();
+    }
+    cut
 }
 
 /// A [`Chunked`] uploaded a few stretches a frame ([`Uploading::step`]), so no one frame
@@ -101,8 +170,8 @@ impl Uploading {
         budget: usize,
     ) -> bool {
         let mut sent = 0;
-        while let Some((chunks, layers)) = self.chunked.0.get(self.part) {
-            let Some(chunk) = chunks.get(self.chunk) else {
+        while let Some((stretches, layers)) = self.chunked.0.get(self.part) {
+            let Some(stretch) = stretches.get(self.chunk) else {
                 self.part += 1;
                 self.chunk = 0;
                 continue;
@@ -111,15 +180,14 @@ impl Uploading {
                 return false;
             }
             self.chunk += 1;
-            let vertices: &[Vertex] = bytemuck::cast_slice(&chunk.vertices);
-            let parts: Vec<&[u32]> = chunk.paints.iter().map(|(_, t)| t.as_slice()).collect();
-            sent += std::mem::size_of_val(vertices)
-                + parts
+            sent += std::mem::size_of_val(stretch.corners())
+                + stretch
+                    .parts()
                     .iter()
                     .map(|p| std::mem::size_of_val(*p))
                     .sum::<usize>();
-            let handles = r.add_mesh_parts(vertices, &parts);
-            for ((paint, _), mesh) in chunk.paints.iter().zip(handles) {
+            let handles = stretch.upload(r);
+            for ((paint, _), mesh) in stretch.chunk.paints.iter().zip(handles) {
                 self.items
                     .push(DrawItem::new(mesh, materials[*paint], pose).with_layers(*layers));
             }
@@ -137,12 +205,10 @@ pub fn upload_chunked(
 ) -> Vec<DrawItem> {
     debug_assert_eq!(materials.len(), ShipPaint::COUNT);
     let mut items = Vec::new();
-    for (chunks, layers) in &chunked.0 {
-        for chunk in chunks {
-            let vertices: &[Vertex] = bytemuck::cast_slice(&chunk.vertices);
-            let parts: Vec<&[u32]> = chunk.paints.iter().map(|(_, t)| t.as_slice()).collect();
-            let handles = r.add_mesh_parts(vertices, &parts);
-            for ((paint, _), mesh) in chunk.paints.iter().zip(handles) {
+    for (stretches, layers) in &chunked.0 {
+        for stretch in stretches {
+            let handles = stretch.upload(r);
+            for ((paint, _), mesh) in stretch.chunk.paints.iter().zip(handles) {
                 items.push(DrawItem::new(mesh, materials[*paint], pose).with_layers(*layers));
             }
         }

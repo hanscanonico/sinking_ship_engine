@@ -12,9 +12,10 @@ use drawing::fx_cue::Piece;
 use drawing::paint::Finish;
 use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
+use shoal_jobs::Task;
 use shoal_render::{
     lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
-    Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::bonus_kind::BonusKind;
 use std::collections::HashMap;
@@ -30,12 +31,45 @@ pub const FLASH_GLOW: f32 = 40.0;
 /// A small mesh of a builder's paints, each paint a part, and the material each part is drawn in.
 type Parts = Vec<(MeshHandle, MaterialHandle)>;
 
+/// A rent laid, its plating's levels of detail being made on a thread of their own.
+struct RentMaking {
+    slot: usize,
+    layers: u32,
+    task: Task<RentMade>,
+}
+
+/// A rent's corners, each paint's triangles over them (the paints with any), and their levels.
+struct RentMade {
+    vertices: Vec<drawing::DrawVertex>,
+    kept: Vec<(usize, Vec<u32>)>,
+    levels: MeshLevels,
+}
+
 /// A collapsing deck's items, each in her ship space (the frame places them).
 struct DeckItems {
     rim: Vec<DrawItem>,
     shards: Vec<Vec<DrawItem>>,
     loose: Vec<DrawItem>,
     torn: Vec<DrawItem>,
+}
+
+/// Every mesh of funnels uploaded (casing, standing).
+fn funnels_meshes(funnels: &[(Vec<DrawItem>, Vec<DrawItem>)]) -> Vec<shoal_render::MeshHandle> {
+    let items = funnels
+        .iter()
+        .flat_map(|(casing, standing)| casing.iter().chain(standing));
+    items.map(|item| item.mesh).collect()
+}
+
+/// Every mesh of a deck uploaded.
+fn deck_meshes(deck: &DeckItems) -> Vec<shoal_render::MeshHandle> {
+    let items = deck
+        .rim
+        .iter()
+        .chain(deck.shards.iter().flatten())
+        .chain(&deck.loose)
+        .chain(&deck.torn);
+    items.map(|item| item.mesh).collect()
 }
 
 /// About how many bytes of a body's corners and triangles go up in a frame: a hull's
@@ -62,6 +96,9 @@ pub struct SinkingGpu {
     hole: MaterialHandle,
     /// Per rent slot, its parts and the layers it is drawn on.
     rents: Vec<Option<(Parts, u32)>>,
+    /// Rents laid whose levels of detail are being made, oldest first: each is uploaded, in
+    /// that order, once it is done (ADR 0085).
+    rents_making: std::collections::VecDeque<RentMaking>,
     /// Per piece of her, its body's items once uploaded (in her ship space).
     bodies: Vec<Option<Vec<DrawItem>>>,
     decks: Vec<DeckItems>,
@@ -73,6 +110,10 @@ pub struct SinkingGpu {
     waiting: Option<Bodies>,
     /// The piece being uploaded, a few of its stretches a frame.
     piece_up: Option<(usize, body::Uploading)>,
+    /// The waiting bodies' funnels and decks uploaded so far, one a frame: `funnels` and
+    /// `decks` once every one is.
+    funnels_up: Vec<(Vec<DrawItem>, Vec<DrawItem>)>,
+    decks_up: Vec<DeckItems>,
     /// The berg's paint and its growlers' (`ice_look`).
     ice: MaterialHandle,
     growler_ice: MaterialHandle,
@@ -205,11 +246,14 @@ impl SinkingGpu {
             lip,
             hole,
             rents: Vec::new(),
+            rents_making: std::collections::VecDeque::new(),
             bodies: Vec::new(),
             decks: Vec::new(),
             funnels: Vec::new(),
             waiting: None,
             piece_up: None,
+            funnels_up: Vec::new(),
+            decks_up: Vec::new(),
             stale: Vec::new(),
             ice,
             growler_ice,
@@ -240,6 +284,8 @@ impl SinkingGpu {
         for (each, _) in self.rents.drain(..).flatten() {
             parts(&mut meshes, &each);
         }
+        // Rents still on their way are never uploaded: their tasks end on their own.
+        self.rents_making.clear();
         for body in self.bodies.drain(..).flatten() {
             items(&mut meshes, &body);
         }
@@ -247,17 +293,10 @@ impl SinkingGpu {
             items(&mut meshes, &up.items);
         }
         meshes.append(&mut self.stale);
-        for (casing, standing) in self.funnels.drain(..) {
-            items(&mut meshes, &casing);
-            items(&mut meshes, &standing);
-        }
-        for deck in self.decks.drain(..) {
-            items(&mut meshes, &deck.rim);
-            for shard in &deck.shards {
-                items(&mut meshes, shard);
-            }
-            items(&mut meshes, &deck.loose);
-            items(&mut meshes, &deck.torn);
+        let funnels = self.funnels.drain(..).chain(self.funnels_up.drain(..));
+        meshes.extend(funnels_meshes(&funnels.collect::<Vec<_>>()));
+        for deck in self.decks.drain(..).chain(self.decks_up.drain(..)) {
+            meshes.extend(deck_meshes(&deck));
         }
         if let Some((berg, growlers)) = self.berg.take() {
             parts(&mut meshes, &berg);
@@ -290,6 +329,11 @@ impl SinkingGpu {
             // the frame's others (gpu's `free` at the end).
             self.stale.extend(up.items.iter().map(|item| item.mesh));
         }
+        // Funnels and decks of the last bodies half uploaded: freed likewise.
+        self.stale
+            .extend(funnels_meshes(&std::mem::take(&mut self.funnels_up)));
+        let decks = std::mem::take(&mut self.decks_up);
+        self.stale.extend(decks.iter().flat_map(deck_meshes));
         self.bodies = bodies.pieces.iter().map(|_| None).collect();
         self.waiting = Some(bodies);
     }
@@ -323,15 +367,15 @@ impl SinkingGpu {
         self.berg = Some((main, growlers));
     }
 
-    /// A piece of her body or a deck uploaded, while any wait.
-    /// Whether built bodies or decks wait to be uploaded.
+    /// Whether built bodies, decks or rents wait to be uploaded.
     #[cfg(feature = "dev")]
     pub fn uploading(&self) -> bool {
-        self.waiting.is_some() || self.piece_up.is_some()
+        self.waiting.is_some() || self.piece_up.is_some() || !self.rents_making.is_empty()
     }
 
     /// Uploads a share of what waits: some stretches of a piece of her body (about
-    /// [`UPLOAD_BUDGET`] bytes), or, once every piece is up, her collapsing decks and funnels.
+    /// [`UPLOAD_BUDGET`] bytes), or, once every piece is up, one of her funnels, then one of her
+    /// collapsing decks, each in its place.
     pub fn upload_some(&mut self, r: &mut Renderer) {
         for mesh in self.stale.drain(..) {
             r.remove_mesh(mesh);
@@ -345,38 +389,44 @@ impl SinkingGpu {
             }
             return;
         }
-        let Some(waiting) = &mut self.waiting else {
+        let Some(mut waiting) = self.waiting.take() else {
             return;
         };
         if let Some(body) = waiting.pieces.pop() {
             self.piece_up = Some((body.piece as usize, body::Uploading::new(body.chunked)));
+            self.waiting = Some(waiting);
             return self.upload_some(r);
         }
-        let decks = std::mem::take(&mut waiting.decks);
-        let funnels = std::mem::take(&mut waiting.funnels);
-        self.waiting = None;
-        self.funnels = funnels
-            .into_iter()
-            .map(|funnel| {
-                let casing = funnel
-                    .casing
-                    .map(|casing| body::upload_painted(r, &casing, Mat4::IDENTITY, &self.paints))
-                    .unwrap_or_default();
-                let standing = if funnel.standing.is_empty() {
-                    Vec::new()
-                } else {
-                    body::upload_painted(r, &funnel.standing, Mat4::IDENTITY, &self.paints)
-                };
-                (casing, standing)
-            })
-            .collect();
-        self.decks = decks
-            .into_iter()
-            .map(|deck| self.deck_items(r, deck))
-            .collect();
+        if let Some(funnel) = waiting.funnels.get(self.funnels_up.len()) {
+            let casing = funnel
+                .casing
+                .as_ref()
+                .map(|casing| body::upload_painted(r, casing, Mat4::IDENTITY, &self.paints))
+                .unwrap_or_default();
+            let standing = if funnel.standing.is_empty() {
+                Vec::new()
+            } else {
+                body::upload_painted(r, &funnel.standing, Mat4::IDENTITY, &self.paints)
+            };
+            self.funnels_up.push((casing, standing));
+        } else if let Some(deck) = waiting.decks.get(self.decks_up.len()) {
+            let items = self.deck_items(r, deck);
+            self.decks_up.push(items);
+        }
+        if self.funnels_up.len() < waiting.funnels.len()
+            || self.decks_up.len() < waiting.decks.len()
+        {
+            self.waiting = Some(waiting);
+            return;
+        }
+        // Every one up: they take the place of the last bodies', whose meshes go.
+        let funnels = std::mem::replace(&mut self.funnels, std::mem::take(&mut self.funnels_up));
+        let decks = std::mem::replace(&mut self.decks, std::mem::take(&mut self.decks_up));
+        self.stale.extend(funnels_meshes(&funnels));
+        self.stale.extend(decks.iter().flat_map(deck_meshes));
     }
 
-    fn deck_items(&self, r: &mut Renderer, deck: DeckMeshes) -> DeckItems {
+    fn deck_items(&self, r: &mut Renderer, deck: &DeckMeshes) -> DeckItems {
         let mut painted = |built: &MeshBuilder| {
             if built.is_empty() && built.indoor.as_ref().is_none_or(|b| b.is_empty()) {
                 return Vec::new();
@@ -391,10 +441,51 @@ impl SinkingGpu {
         }
     }
 
-    /// The rents torn since the last frame uploaded again.
+    /// The rents torn since the last frame begun on their way up, and those whose levels of
+    /// detail are made uploaded: a rent shows a few frames after it is torn, and no frame waits
+    /// on its plating's levels (some 20 ms a rent of the Titanic's; ADR 0085).
     pub fn lay_rents(&mut self, r: &mut Renderer, rents: &gash_rents::GashRents, laid: &[usize]) {
         for &slot in laid {
             let Some(rent) = rents.torn().get(slot) else {
+                continue;
+            };
+            let layers = if rent.inside {
+                LAYER_INSIDE
+                    | if rent.kept_from_sea() {
+                        LAYER_NO_SEA
+                    } else {
+                        0
+                    }
+            } else {
+                LAYER_OPEN_AIR
+            };
+            let (vertices, triangles) = rent.mesh.to_mesh();
+            let making = r.lod_making();
+            let task = Task::spawn("rent levels", move || {
+                let kept: Vec<(usize, Vec<u32>)> = triangles
+                    .into_iter()
+                    .enumerate()
+                    .filter(|(_, t)| !t.is_empty())
+                    .collect();
+                let levels = {
+                    let parts: Vec<&[u32]> = kept.iter().map(|(_, t)| t.as_slice()).collect();
+                    MeshLevels::of(bytemuck::cast_slice(&vertices), &parts, making)
+                };
+                RentMade {
+                    vertices,
+                    kept,
+                    levels,
+                }
+            });
+            self.rents_making
+                .push_back(RentMaking { slot, layers, task });
+        }
+        // In the order they were laid, so a slot laid twice ends as its last.
+        while self.rents_making.front().is_some_and(|m| m.task.is_done()) {
+            let Some(RentMaking { slot, layers, task }) = self.rents_making.pop_front() else {
+                break;
+            };
+            let Some(Ok(made)) = task.take() else {
                 continue;
             };
             if self.rents.len() <= slot {
@@ -406,20 +497,21 @@ impl SinkingGpu {
                     r.remove_mesh(mesh);
                 }
             }
-            let layers = if rent.inside {
-                LAYER_INSIDE
-                    | if rent.kept_from_sea() {
-                        LAYER_NO_SEA
-                    } else {
-                        0
-                    }
-            } else {
-                LAYER_OPEN_AIR
-            };
             let mut materials = [self.lip; gash_rents::PAINTS];
             materials[gash_rents::HOLE] = self.hole;
             materials[gash_rents::PLATE] = self.lip;
-            self.rents[slot] = Some((upload(r, &rent.mesh, &materials), layers));
+            let parts: Vec<&[u32]> = made.kept.iter().map(|(_, t)| t.as_slice()).collect();
+            let meshes = if made.vertices.is_empty() {
+                Vec::new()
+            } else {
+                r.add_mesh_parts_made(bytemuck::cast_slice(&made.vertices), &parts, &made.levels)
+            };
+            let parts = meshes
+                .into_iter()
+                .zip(&made.kept)
+                .map(|(mesh, (paint, _))| (mesh, materials[(*paint).min(materials.len() - 1)]))
+                .collect();
+            self.rents[slot] = Some((parts, layers));
         }
     }
 

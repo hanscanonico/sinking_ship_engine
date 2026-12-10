@@ -46,8 +46,14 @@ pub struct Bodies {
 }
 
 impl Bodies {
-    /// Her plan's bodies, each piece's runs shared out by the spreader.
-    pub fn of(plan: &SinkingPlan, spread: Spread) -> Bodies {
+    /// Her plan's bodies, each piece's runs shared out by the spreader; with `making` (the
+    /// renderer's), each piece's levels of detail too, so its upload is the upload alone
+    /// (ADR 0085).
+    pub fn of(
+        plan: &SinkingPlan,
+        spread: Spread,
+        making: Option<shoal_render::LodMaking>,
+    ) -> Bodies {
         let mut frame = None;
         // Each piece leaves to the kit what the whole of her does (`body::says`): her fittings
         // go down with the pieces they stand on.
@@ -75,7 +81,10 @@ impl Bodies {
                 let built = work.builder();
                 PieceBody {
                     piece: piece as i32,
-                    chunked: crate::body::chunked(&built),
+                    chunked: match making {
+                        Some(making) => crate::body::chunked_with_levels(&built, making, spread),
+                        None => crate::body::chunked(&built),
+                    },
                     built,
                 }
             })

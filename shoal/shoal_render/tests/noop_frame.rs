@@ -322,6 +322,37 @@ fn the_gpu_is_timed_round_every_pass_or_not_at_all() {
     }
 }
 
+/// Levels made off the renderer (ADR 0085) are the levels it makes itself; levels made otherwise
+/// than it makes them are made again as they are added.
+#[test]
+fn levels_made_beforehand_are_the_renderers_own() {
+    let mut r = Renderer::new(noop_context(), 160, 90, frame_pool());
+    let ball = MeshData::sphere(0.5, 32, 64);
+    let parts: [&[u32]; 2] = [&ball.indices[..], &ball.indices[..96]];
+    let own = r.add_mesh_parts(&ball.vertices, &parts);
+    let made = shoal_render::MeshLevels::of(&ball.vertices, &parts, r.lod_making());
+    let given = r.add_mesh_parts_made(&ball.vertices, &parts, &made);
+    for depth in [false, true] {
+        for (own, given) in own.iter().zip(&given) {
+            assert_eq!(r.mesh_levels(*own, depth), r.mesh_levels(*given, depth));
+            assert_eq!(r.mesh_sphere(*own), r.mesh_sphere(*given));
+        }
+    }
+    assert!(r.mesh_levels(given[0], false).len() > 1, "coarser levels");
+
+    let mut bare = r.lod_making();
+    bare.levels = false;
+    let bare = shoal_render::MeshLevels::of(&ball.vertices, &parts, bare);
+    let again = r.add_mesh_parts_made(&ball.vertices, &parts, &bare);
+    assert_eq!(r.mesh_levels(again[0], false), r.mesh_levels(own[0], false));
+    // Levels of other corners: made again too.
+    let other = MeshData::sphere(0.5, 8, 8);
+    let wrong =
+        shoal_render::MeshLevels::of(&other.vertices, &[&other.indices[..]], r.lod_making());
+    let whole = r.add_mesh_parts_made(&ball.vertices, &parts[..1], &wrong);
+    assert_eq!(r.mesh_levels(whole[0], false), r.mesh_levels(own[0], false));
+}
+
 /// Meshes in the pool (ADR 0047) drawn, rewritten and freed, every frame drawn as multi-draws and
 /// one by one: wgpu checks each draw's buffers, ranges and arguments against what is bound.
 #[test]

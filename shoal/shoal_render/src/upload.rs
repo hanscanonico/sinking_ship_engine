@@ -44,6 +44,79 @@ impl BcFormat {
     }
 }
 
+/// A mesh's parts with their levels of detail made (ADR 0051, 0085): the slow half of
+/// [`Renderer::add_mesh_parts`], which [`MeshLevels::of`] does on any thread, leaving the
+/// window's only the upload ([`Renderer::add_mesh_parts_made`]).
+#[derive(Debug, PartialEq)]
+pub struct MeshLevels {
+    making: lod::Making,
+    locked: bool,
+    corners: usize,
+    bounds: Vec<Vec4>,
+    made: Vec<(lod::Made, Option<lod::Made>)>,
+}
+
+impl MeshLevels {
+    /// The levels of one set of corners and several index lists over it, as a renderer making
+    /// `making` ([`Renderer::lod_making`]) makes them in [`Renderer::add_mesh_parts`]: each
+    /// part's borders kept. On the calling thread, one part after another.
+    pub fn of(vertices: &[Vertex], parts: &[&[u32]], making: lod::Making) -> MeshLevels {
+        levels(vertices, parts, making, true, None)
+    }
+
+    /// Whether these are the levels a renderer making `making` would make of these corners and
+    /// parts, as far as their counts tell.
+    fn fits(&self, vertices: &[Vertex], parts: &[&[u32]], making: lod::Making) -> bool {
+        self.making == making
+            && self.locked
+            && self.corners == vertices.len()
+            && self.made.len() == parts.len()
+            && self
+                .made
+                .iter()
+                .zip(parts)
+                .all(|((camera, _), part)| camera.indices[0].len() == part.len())
+    }
+}
+
+/// Each part's sphere and two chains (ADR 0051): the camera's, and the depth-only passes' over
+/// its corners welded by position (none where that is the camera's LOD0 again, or levels are
+/// off). Made side by side on `jobs` when given and there is anything to make.
+fn levels(
+    vertices: &[Vertex],
+    parts: &[&[u32]],
+    making: lod::Making,
+    locked: bool,
+    jobs: Option<&shoal_jobs::JobPool>,
+) -> MeshLevels {
+    let bounds: Vec<Vec4> = parts
+        .iter()
+        .map(|part| crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)))
+        .collect();
+    let weld = making.levels.then(|| lod::weld(vertices));
+    let make = |&(part, radius): &(&[u32], f32)| {
+        let camera = lod::make(vertices, part, radius, making, lod::For::Camera { locked });
+        let depth = weld.as_ref().map(|weld| {
+            let welded = lod::welded(part, weld);
+            lod::make(vertices, &welded, radius, making, lod::For::Depth)
+        });
+        let depth = depth.filter(|d| d.indices.len() > 1 || d.indices[0] != camera.indices[0]);
+        (camera, depth)
+    };
+    let each: Vec<(&[u32], f32)> = parts.iter().zip(&bounds).map(|(p, b)| (*p, b.w)).collect();
+    let made = match jobs {
+        Some(jobs) if making != lod::Making::NONE => jobs.par_map(&each, 1, make),
+        _ => each.iter().map(make).collect(),
+    };
+    MeshLevels {
+        making,
+        locked,
+        corners: vertices.len(),
+        bounds,
+        made,
+    }
+}
+
 impl Renderer {
     /// Whether the device takes BC textures ([`Renderer::add_texture_bc`]); without it, decode
     /// to RGBA8 and use [`Renderer::add_texture_rgba8_mips`].
@@ -54,8 +127,9 @@ impl Renderer {
             .contains(wgpu::Features::TEXTURE_COMPRESSION_BC)
     }
 
-    /// What is made of a mesh's indices as it is added (ADR 0051).
-    fn lod_making(&self) -> lod::Making {
+    /// What is made of a mesh's indices as it is added (ADR 0051): what [`MeshLevels::of`] is
+    /// asked for, to make them as this renderer would.
+    pub fn lod_making(&self) -> lod::Making {
         lod::Making {
             levels: self.lod_levels,
             reorder: self.lod_reorder,
@@ -76,6 +150,22 @@ impl Renderer {
         self.add_parts(vertices, parts, true)
     }
 
+    /// [`Renderer::add_mesh_parts`] of parts whose levels are made already ([`MeshLevels::of`]
+    /// these very corners and parts): the upload alone. Levels made otherwise than this
+    /// renderer makes them now are made again here.
+    pub fn add_mesh_parts_made(
+        &mut self,
+        vertices: &[Vertex],
+        parts: &[&[u32]],
+        levels: &MeshLevels,
+    ) -> Vec<MeshHandle> {
+        if levels.fits(vertices, parts, self.lod_making()) {
+            self.add_levels(vertices, parts, levels)
+        } else {
+            self.add_mesh_parts(vertices, parts)
+        }
+    }
+
     /// `add_mesh_parts`, the parts' borders locked in their coarser levels or not.
     fn add_parts(
         &mut self,
@@ -83,11 +173,18 @@ impl Renderer {
         parts: &[&[u32]],
         locked: bool,
     ) -> Vec<MeshHandle> {
-        let bounds: Vec<glam::Vec4> = parts
-            .iter()
-            .map(|part| crate::cull::mesh_sphere(part.iter().map(|&i| vertices[i as usize].pos)))
-            .collect();
-        let made = self.make_levels(vertices, parts, &bounds, locked);
+        let made = levels(vertices, parts, self.lod_making(), locked, Some(&self.jobs));
+        self.add_levels(vertices, parts, &made)
+    }
+
+    /// The parts uploaded with their levels as made.
+    fn add_levels(
+        &mut self,
+        vertices: &[Vertex],
+        parts: &[&[u32]],
+        levels: &MeshLevels,
+    ) -> Vec<MeshHandle> {
+        let (bounds, made) = (&levels.bounds, &levels.made);
         // The index list laid out: every part's LOD0, then each part's coarser levels, then
         // each part's depth chain (where it is not its LOD0 alone); where each level starts.
         let mut all: Vec<u32> = Vec::new();
@@ -111,7 +208,7 @@ impl Renderer {
         }
         let (gpu, pooled) = self.mesh_buffers(vertices, &all, parts.len() as u32);
         let mut handles = Vec::with_capacity(parts.len());
-        for (k, (part, (camera, depth))) in parts.iter().zip(&made).enumerate() {
+        for (k, (part, (camera, depth))) in parts.iter().zip(made).enumerate() {
             let chain = camera.chain(|l| gpu.first_index + at[k][0][l]);
             let depth = match depth {
                 Some(d) => d.chain(|l| gpu.first_index + at[k][1][l]),
@@ -144,35 +241,6 @@ impl Renderer {
             handles.push(MeshHandle::of(slot));
         }
         handles
-    }
-
-    /// Each part's two chains (ADR 0051): the camera's, and the depth-only passes' over its
-    /// corners welded by position (none where that is the camera's LOD0 again, or levels are
-    /// off). Made side by side on the renderer's pool when there is anything to make.
-    fn make_levels(
-        &self,
-        vertices: &[Vertex],
-        parts: &[&[u32]],
-        bounds: &[glam::Vec4],
-        locked: bool,
-    ) -> Vec<(lod::Made, Option<lod::Made>)> {
-        let making = self.lod_making();
-        let weld = making.levels.then(|| lod::weld(vertices));
-        let make = |&(part, radius): &(&[u32], f32)| {
-            let camera = lod::make(vertices, part, radius, making, lod::For::Camera { locked });
-            let depth = weld.as_ref().map(|weld| {
-                let welded = lod::welded(part, weld);
-                lod::make(vertices, &welded, radius, making, lod::For::Depth)
-            });
-            let depth = depth.filter(|d| d.indices.len() > 1 || d.indices[0] != camera.indices[0]);
-            (camera, depth)
-        };
-        let each: Vec<(&[u32], f32)> = parts.iter().zip(bounds).map(|(p, b)| (*p, b.w)).collect();
-        if making == lod::Making::NONE {
-            each.iter().map(make).collect()
-        } else {
-            self.jobs.par_map(&each, 1, make)
-        }
     }
 
     /// Buffers for `users` meshes over these corners and indices: a place in the pool when it

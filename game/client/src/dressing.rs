@@ -353,14 +353,24 @@ pub(crate) struct Prepared {
 }
 
 impl Prepared {
-    /// Her drawing's CPU half for a config, her fittings gathered side by side on `pool`.
-    fn of(config: Arc<MatchConfig>, pool: &JobPool) -> Result<Prepared, String> {
+    /// Her drawing's CPU half for a config, her fittings gathered side by side on `pool`; with
+    /// `making` (the renderer's), her body's levels of detail too (ADR 0085).
+    fn of(
+        config: Arc<MatchConfig>,
+        pool: &JobPool,
+        making: Option<shoal_render::LodMaking>,
+    ) -> Result<Prepared, String> {
         let t = std::time::Instant::now();
         let layout = &config.ship;
         let built = crate::body::build(layout);
         let (corners, triangles) = built.counts();
         let (inner_corners, inner_triangles) = built.indoor.as_ref().map_or((0, 0), |b| b.counts());
-        let body = crate::body::chunked(&built);
+        let body = match making {
+            Some(making) => {
+                crate::body::chunked_with_levels(&built, making, &drawing::bodywork::threads)
+            }
+            None => crate::body::chunked(&built),
+        };
         log::info!(
             "{}: {corners} + {inner_corners} indoor corners, {triangles} + {inner_triangles} indoor triangles, built in {:?}",
             layout.resource_name,
@@ -472,8 +482,8 @@ impl Her {
         }
         let (config, pool) = (Arc::clone(config), Arc::clone(pool));
         let made = {
-            let config = Arc::clone(&config);
-            Task::spawn("dressing", move || Prepared::of(config, &pool))
+            let (config, making) = (Arc::clone(&config), Some(r.lod_making()));
+            Task::spawn("dressing", move || Prepared::of(config, &pool, making))
         };
         self.pending = Some((config, made));
         Dressed::Pending
@@ -771,7 +781,7 @@ mod tests {
         let pool = Arc::new(JobPool::new(2));
         let made = {
             let (config, pool) = (Arc::clone(&config), Arc::clone(&pool));
-            Task::spawn("dressing", move || Prepared::of(config, &pool))
+            Task::spawn("dressing", move || Prepared::of(config, &pool, None))
         };
         let prepared = made.wait().expect("no panic").expect("prepared");
         assert_eq!(prepared.config.ship.resource_name, "trawler");

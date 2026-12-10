@@ -242,10 +242,10 @@ impl SinkingView {
         if let Some(plan) = shown {
             self.berg = plan.iceberg.clone();
             if plan.redraws_body() {
-                let plan = Arc::clone(&plan);
+                let (plan, making) = (Arc::clone(&plan), Some(r.lod_making()));
                 self.building = std::thread::Builder::new()
                     .name("sinking bodies".into())
-                    .spawn(move || Bodies::of(&plan, &bodies::half_threads))
+                    .spawn(move || Bodies::of(&plan, &bodies::half_threads, making))
                     .ok();
             }
         }
