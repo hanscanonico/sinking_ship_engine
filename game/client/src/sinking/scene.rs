@@ -542,9 +542,10 @@ impl SinkingScene {
                 self.on_decks(played, piece, ship, collapsed, eye, seen);
             }
             What::Rain => {
-                if seen.out_on_deck {
-                    self.fx
-                        .rain(eye.at, eye.looking, cue.strength as f32, RAIN_HOLD);
+                // The sea is the world's y = 0: the spray thins as the eye stands higher over it.
+                let strength = cue.strength as f32 * sinking_fx::rain_reach(eye.at.y);
+                if seen.out_on_deck && strength > 0.0 {
+                    self.fx.rain(eye.at, eye.looking, strength, RAIN_HOLD);
                 }
             }
             _ => {
