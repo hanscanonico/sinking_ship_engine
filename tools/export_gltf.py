@@ -675,6 +675,14 @@ def export(path, objects, active, figure):
     bpy.ops.export_scene.gltf(**options)
 
 
+def source_of(name, figure):
+    """Where the .blend exported came from: a model made in this repo (art/models), or the Unity repo's."""
+    here = os.path.normpath(os.path.join(HERE, "..", "art", "models", name, name + ".blend"))
+    if not figure and os.path.normcase(os.path.normpath(bpy.data.filepath)) == os.path.normcase(here):
+        return "art/models/%s/%s.blend (tools/models/%s.py)" % (name, name, name)
+    return "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend" % ("Figures" if figure else "Models", name, name)
+
+
 def main():
     args = arguments()
     object_mode()
@@ -709,7 +717,7 @@ def main():
     doc, binary = gltf_art.read_glb(args.out)
     sets, lost = gltf_art.dress(doc, args.out, args.textures, recipe_of)
     doc.setdefault("asset", {})["extras"] = {
-        "source": "sinking_ship_unity Assets/Art/%s/%s/Source~/%s.blend" % ("Figures" if figure else "Models", name, name),
+        "source": source_of(name, figure),
         "exporter": "tools/export_gltf.py (Blender %s)" % bpy.app.version_string,
         "units": "metres, +Y up",
     }

@@ -116,8 +116,9 @@ pub struct Frame {
     /// Her lifebuoys (`loose_view::rings`): each one's world matrix, and whether it is inside
     /// one of her cells (drawn indoors, the sea kept off it).
     pub rings: Vec<(Mat4, bool)>,
-    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its cylinder's
-    /// middle, scaled to its kind's size), its kind, and whether it is inside one of her cells.
+    /// The bonuses aboard (`loose_view::bonuses`): each one's world matrix (its foot, on the
+    /// deck at its spot; its kind's look fits its model on it), its kind, and whether it is
+    /// inside one of her cells.
     pub bonuses: Vec<(Mat4, usize, bool)>,
     /// Her watertight doors' leaves as far across their doorways as they are shut: each a unit
     /// box's world matrix, and whether it is inside one of her cells.
@@ -378,9 +379,9 @@ impl SinkingScene {
         }
     }
 
-    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each an
-    /// upright cylinder of its kind's size on its spot, under the piece of her its spot lies
-    /// along, indoors where one of that piece's cells covers it.
+    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each its
+    /// kind's model on its spot, under the piece of her its spot lies along, indoors where one
+    /// of that piece's cells covers it.
     pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         self.frame.bonuses.clear();
         let Some(rules) = &config.bonus_rules else {
@@ -409,12 +410,7 @@ impl SinkingScene {
                 self.cells.get(on as usize).and_then(Option::as_ref),
                 bonus.middle,
             );
-            let at = ship
-                * Mat4::from_scale_rotation_translation(
-                    Vec3::new(bonus.radius, bonus.height, bonus.radius),
-                    Quat::IDENTITY,
-                    drawing::axes::point(bonus.middle),
-                );
+            let at = ship * Mat4::from_translation(drawing::axes::point(bonus.foot));
             self.frame.bonuses.push((at, bonus.kind, inside));
         }
     }

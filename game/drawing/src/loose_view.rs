@@ -1,9 +1,9 @@
 //! Her lifebuoys and the bonuses aboard, placed from two snapshots in her ship space: a ring
-//! hung, held, lying or hidden once lost; a bonus a glowing cylinder with its badge. Once she
+//! hung, held, lying or hidden once lost; a bonus its kind's model with its badge. Once she
 //! parts each hangs under its piece; inside a cell it is drawn indoors. It decides nothing.
 
 use crate::ship_drawing;
-use glam::{Mat3, Quat, Vec3, Vec4};
+use glam::{Mat3, Mat4, Quat, Vec3, Vec4};
 use sim::bonus_kind::BonusKind;
 use sim::brawl_rules::BrawlRules;
 use sim::match_state::MatchState;
@@ -78,11 +78,13 @@ impl RingPlace {
     }
 }
 
-/// A bonus aboard as drawn: its kind's index, its cylinder's middle and size (radius, height),
-/// its colour and light (`kind.mark`, times BONUS_GLOW in linear), and its badge's middle.
+/// A bonus aboard as drawn: its kind's index, its foot (its spot, the deck under it), its
+/// middle and size (radius, height), its colour and light (`kind.mark`, times BONUS_GLOW in
+/// linear), and its badge's middle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BonusPlace {
     pub kind: usize,
+    pub foot: SimVec3,
     pub middle: SimVec3,
     pub radius: f32,
     pub height: f32,
@@ -221,6 +223,7 @@ pub fn bonuses(
             let point = spots[spot_at as usize].point;
             Some(BonusPlace {
                 kind: kind_at as usize,
+                foot: point,
                 middle: point + SimVec3::new(0.0, kind.height * 0.5, 0.0),
                 radius: kind.radius as f32,
                 height: kind.height as f32,
@@ -234,6 +237,33 @@ pub fn bonuses(
             })
         })
         .collect()
+}
+
+/// The part of the model kit a kind of bonus is drawn as: `bonus_` and its icon
+/// (`tools/models/bonuses.py`). A kind whose icon no part has is drawn as a plain cylinder.
+pub fn bonus_part(kind: &BonusKind) -> String {
+    format!("bonus_{}", kind.icon)
+}
+
+/// Where a bonus's model stands from its foot, in her axes: the part's box (`min`, `max`, in
+/// its own space, +Y up) as large as fits in the kind's size unstretched (its radius either
+/// side, its height up), its bottom's middle on the foot.
+pub fn bonus_fit(min: Vec3, max: Vec3, radius: f32, height: f32) -> Mat4 {
+    let size = (max - min).max(Vec3::splat(1e-4));
+    let across = 2.0 * radius;
+    let scale = (across / size.x).min(across / size.z).min(height / size.y);
+    let foot = Vec3::new((min.x + max.x) * 0.5, min.y, (min.z + max.z) * 0.5);
+    Mat4::from_scale(Vec3::splat(scale)) * Mat4::from_translation(-foot)
+}
+
+/// Where a kind no model draws stands from its foot: a cylinder a unit round and high about
+/// its middle, stretched to the kind's size and stood on the foot.
+pub fn cylinder_fit(radius: f32, height: f32) -> Mat4 {
+    Mat4::from_scale_rotation_translation(
+        Vec3::new(radius, height, radius),
+        Quat::IDENTITY,
+        Vec3::new(0.0, height * 0.5, 0.0),
+    )
 }
 
 /// A ring round its own z, its middle at the origin: a tube of a radius about a circle of
@@ -321,8 +351,47 @@ mod tests {
         }];
         let placed = bonuses(&Snapshot::new(), &[(0, 0), (3, 0)], &[kind], &spots);
         let first = placed[0].as_ref().expect("a bonus of a kind she has");
+        assert_eq!(first.foot, SimVec3::new(1.0, 0.5, 0.0));
         assert!((first.middle.y - 0.8).abs() < 1e-9);
         assert!((first.badge.y - (0.5 + 0.6 + BADGE_LIFT)).abs() < 1e-9);
         assert!(placed[1].is_none(), "a kind she has not");
+    }
+
+    #[test]
+    fn a_bonus_model_fits_its_kind_unstretched_on_its_foot() {
+        // A model twice as wide as deep and off its pivot, in a kind 0.3 round and 0.3 high.
+        let (min, max) = (Vec3::new(0.1, -0.05, -0.05), Vec3::new(0.5, 0.15, 0.15));
+        let fit = bonus_fit(min, max, 0.15, 0.3);
+        let (lo, hi) = (fit.transform_point3(min), fit.transform_point3(max));
+        assert!(
+            (hi.x - lo.x - 0.3).abs() < 1e-6,
+            "as wide as the kind: {lo} {hi}"
+        );
+        assert!(
+            (hi.y - lo.y - 0.15).abs() < 1e-6,
+            "its height kept to its width"
+        );
+        assert!(lo.y.abs() < 1e-6, "on the deck");
+        assert!(
+            (lo.x + hi.x).abs() < 1e-6 && (lo.z + hi.z).abs() < 1e-6,
+            "over its foot"
+        );
+
+        let tall = cylinder_fit(0.15, 0.3);
+        assert!(tall
+            .transform_point3(Vec3::new(1.0, -0.5, 0.0))
+            .abs_diff_eq(Vec3::new(0.15, 0.0, 0.0), 1e-6));
+        assert!(tall
+            .transform_point3(Vec3::new(0.0, 0.5, 0.0))
+            .abs_diff_eq(Vec3::new(0.0, 0.3, 0.0), 1e-6));
+    }
+
+    #[test]
+    fn a_kind_is_drawn_as_the_part_of_its_icon() {
+        let kind = BonusKind {
+            icon: "anchor".into(),
+            ..BonusKind::default()
+        };
+        assert_eq!(bonus_part(&kind), "bonus_anchor");
     }
 }

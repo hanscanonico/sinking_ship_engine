@@ -58,6 +58,9 @@ pub struct Dressing {
     /// Her houses' panes, blinds and deck lamps' materials, with their glow lit
     /// (`KitGpu::lit_with_her_ports`, ADR 0043): written as her ports are.
     pub lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
+    /// The model kit and its finishes' materials as her fittings were made in: the bonuses
+    /// aboard are drawn in them (`kit::Finishes`).
+    pub finishes: Option<kit::Finishes>,
     /// What the GPU was given for her (her body and fittings), freed with her.
     pub ship_added: Option<shoal_render::Added>,
     /// Her hull as the boxes the sea is held off in.
@@ -297,6 +300,7 @@ impl Dressing {
         her.body = crate::body::upload_chunked(r, &body, Mat4::IDENTITY, &paints);
         let dressed = sew_fittings(r, &kit, &gathered, &lamps, daylight);
         her.lit_with_her_ports = dressed.lit_with_her_ports;
+        her.finishes = Some(dressed.gpu.finishes(Arc::clone(&kit)));
         her.fittings = Some(far::FarFittings::of(r, dressed.still));
         log::info!(
             "{} cells' panes glow as they are lit",
@@ -433,7 +437,8 @@ impl Her {
         if let Some(last) = self.sinking.take() {
             last.free(r);
         }
-        self.sinking = Some(sinking::SinkingView::new(r, config, paints));
+        let finishes = self.worn.finishes.as_ref();
+        self.sinking = Some(sinking::SinkingView::new(r, config, paints, finishes));
     }
 
     /// Her drawing for the config, made anew only for another ship or seat count: her ship's
@@ -622,6 +627,8 @@ pub(crate) struct Fittings {
     /// The materials that glow as her ports are lit (`KitGpu::lit_with_her_ports`).
     lit_with_her_ports: Vec<(MaterialHandle, Vec3)>,
     panes: lit_panes::LitPanesView,
+    /// The kit on the GPU, whose finishes' materials draw the bonuses aboard (`KitGpu::finishes`).
+    gpu: kit::KitGpu,
 }
 
 /// The model kit, read once for the process (baked into the asset cache the first time).
@@ -702,6 +709,7 @@ fn sew_fittings(
         daylight,
         lit_with_her_ports: gpu.lit_with_her_ports(),
         panes,
+        gpu,
     }
 }
 

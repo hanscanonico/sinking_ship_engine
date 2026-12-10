@@ -13,6 +13,7 @@ use shoal_render::{
 };
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 /// One mesh of a part: the finish it is modelled in, and its corners in the part's own space
 /// (glTF's axes: across +X, up +Y, out of its wall +Z).
@@ -804,6 +805,30 @@ impl KitGpu {
     pub fn meshes(&self) -> usize {
         self.meshes.len() + self.shapes.len()
     }
+
+    /// Its finishes' materials, with the kit they were made from: what draws a part apart from
+    /// her fittings (a bonus aboard).
+    pub fn finishes(&self, kit: Arc<ModelKit>) -> Finishes {
+        Finishes {
+            kit,
+            materials: self.materials.clone(),
+        }
+    }
+}
+
+/// The kit and its finishes' materials as a ship's dressing made them ([`KitGpu::finishes`]):
+/// freed with her, so held no longer than she is worn.
+#[derive(Clone)]
+pub struct Finishes {
+    pub kit: Arc<ModelKit>,
+    materials: Vec<[MaterialHandle; 2]>,
+}
+
+impl Finishes {
+    /// A finish's material, casting a shadow or not.
+    pub fn material(&self, finish: Finish, casts: bool) -> MaterialHandle {
+        self.materials[finish as usize][casts as usize]
+    }
 }
 
 #[cfg(test)]
@@ -824,6 +849,37 @@ mod tests {
         assert_eq!(part_and_finish("Body"), None);
         assert_eq!(part_and_finish(".Iron"), None);
         assert_eq!(part_and_finish("door.Gold"), None);
+    }
+
+    #[test]
+    fn every_kind_of_bonus_has_a_model_with_its_colour_on_it() {
+        let kit = kit();
+        let folder = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../data/bonuses");
+        let mut kinds = 0;
+        for entry in std::fs::read_dir(&folder).expect("data/bonuses") {
+            let path = entry.expect("a file").path();
+            let file: serde_json::Value =
+                serde_json::from_str(&std::fs::read_to_string(&path).expect("read")).expect("json");
+            let kind = sim::bonus_kind::BonusKind {
+                icon: file["icon"].as_str().expect("an icon").to_owned(),
+                ..Default::default()
+            };
+            let name = drawing::loose_view::bonus_part(&kind);
+            let part = kit.at(kit
+                .part(&name)
+                .unwrap_or_else(|| panic!("{path:?}: no {name}")));
+            assert!(
+                part.pieces.iter().any(|p| p.finish == Finish::Glow),
+                "{name}: no Glow piece to wear its kind's mark"
+            );
+            let size = part.max - part.min;
+            assert!(
+                size.min_element() > 0.05 && size.max_element() < 0.5,
+                "{name}: {size} is no bonus's size"
+            );
+            kinds += 1;
+        }
+        assert_eq!(kinds, 5, "the five kinds of data/bonuses");
     }
 
     #[test]

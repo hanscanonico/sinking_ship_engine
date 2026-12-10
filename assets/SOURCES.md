@@ -2,8 +2,9 @@
 
 Everything under `assets/` is the Unity port's art (`hanscanonico/sinking_ship_unity`,
 `Assets/Art`), re-exported for this engine (ADR 0001, decision 7), with one map made here from
-it: the fittings' baked wear (ADR 0068, below). No texture, model or move was painted,
-modelled, keyed or generated for this repo. The Unity repo's register, `Assets/Art/SOURCES.md`
+it, the fittings' baked wear (ADR 0068, below), and one model made here in Blender, the bonuses
+(ADR 0074, "Made here" under Models). No texture or move was painted, keyed or generated for
+this repo, and no model generated. The Unity repo's register, `Assets/Art/SOURCES.md`
 there, is the record of where each piece came from; this file carries it over with what was
 done here.
 
@@ -131,6 +132,17 @@ among them. Over its finish each carries the wear baked from its shape ("Baked h
 | `service` | `pool_side`, `pool_rim`, `pool_water`, `pool_ladder`, `tile_course`, `moorish_dado`, `niche`, `frieze`, `bath_lantern`, `court_line`, `gallery_fascia`, `pan_rack`, `dresser`, `wall_bars`, `plaque`, `pigeonholes`, `mail_sack`, `wheel_stand`, `chart_case`, `voice_pipe` | 2026-12-01 | `ServiceFittings` |
 | `public` | `pilaster_base`, `pilaster_shaft`, `capital`, `sconce`, `wall_mirror`, `bookcase`, `wall_clock`, `clock_panel`, `sideboard`, `serving_hatch`, `fire_buckets`, `notice_board`, `hanging_basket`, `chandelier`, `dome` | 2026-12-01 | `PublicFittings` |
 | `icebergs` | `berg_tabular`, `berg_drydock`, `berg_wedge`, `growler_a`, `growler_b`, `growler_c` — the Godot game's own models, made in Blender for it | 2026-11-29 | `Iceberg`, `IcebergPlanner` |
+
+### Made here
+
+Built in Blender 4.5 by this repo's `tools/models/` scripts (over `kit.py`, the Unity repo's,
+carried over) into `art/models/NAME/NAME.blend`, then exported as the Unity repo's models are.
+No asset library, generator or store asset is behind them; they are the project's own, under its
+licence.
+
+| Model | Parts | Made | Built by | Drawn by |
+| --- | --- | --- | --- | --- |
+| `bonuses` | `bonus_heart`, `bonus_jump`, `bonus_anchor`, `bonus_arm`, `bonus_foot`: a life jacket, a spring, an anchor, a dumbbell and a boot, one to each kind's icon | 2026-12-10 | `tools/models/bonuses.py` | `sinking::gpu::bonus_looks` (ADR 0074) |
 
 `manifest.json` lists every part of every file (`meshes`), its triangles, box and materials.
 
