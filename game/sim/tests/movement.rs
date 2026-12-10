@@ -1,7 +1,7 @@
 //! The C# `MovementTests` (ported from the Godot tests/unit/core/test_movement.gd, test for
 //! test).
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims};
 use sim::player_state::{Cause, PlayerBody, PlayerState};

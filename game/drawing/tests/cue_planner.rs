@@ -2,7 +2,7 @@
 //! trawler whose decks go under, each cue on the piece it happens on, her breaking heard where
 //! she breaks, open decks flooding out loud; and a match played by bots is heard.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::cue_planner::CuePlanner;
 use drawing::fx_pieces;

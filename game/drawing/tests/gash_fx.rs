@@ -2,7 +2,7 @@
 //! takes only what it has room for, the sea jets in streaks, steam inside puffs small, the
 //! particles round the eye, smoke and steam; and the same cues make the same sprites.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::fx_cue::{FxCue, Kind, What};
 use drawing::gash_fx::{self as fx, GashFx, Holder, System};

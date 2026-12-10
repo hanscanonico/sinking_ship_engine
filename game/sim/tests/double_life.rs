@@ -2,7 +2,7 @@
 //! sea, whatever its drain rate. An unspent spare counts as a full meter more in the last swim;
 //! going down with a piece of her that is gone, it saves nobody.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

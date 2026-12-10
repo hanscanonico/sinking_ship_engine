@@ -2,7 +2,7 @@
 //! `MovementGoldenTests` by `tools/cs_goldens.py`): forty seeded 60-tick episodes on the heeling
 //! steamer. After a tick within a 32-bit float's rounding (FIRST_NEAR); later, strays to TOLD.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

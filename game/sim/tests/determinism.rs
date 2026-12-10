@@ -1,7 +1,7 @@
 //! Same seed and same input log give the same digest, and a sim rebuilt from a snapshot continues
 //! exactly. The golden transcript is `whole_matches.rs`' golden_for_every_platform.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

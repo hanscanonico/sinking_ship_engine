@@ -8,7 +8,7 @@
     clippy::manual_is_multiple_of
 )]
 
-mod common;
+use crate::common;
 
 use common::hex;
 use sim::{ExactMath, SimMath};

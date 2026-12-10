@@ -2,7 +2,7 @@
 //! authority, its heights, steps, falls, landings and wet test. A match's pose, schedule and
 //! surfaces come from deck::match_schedule and deck::match_surfaces.
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;

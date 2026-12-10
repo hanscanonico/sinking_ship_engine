@@ -2,7 +2,7 @@
 //! module a class, each ported from its Godot tests/unit/core/test_*.gd: SureFootingTests
 //! (#307, #317), WetGripTests (#620), StrongArmsTests and HighJumpTests (#307, #316).
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims};
 use sim::input_frame::InputFrame;

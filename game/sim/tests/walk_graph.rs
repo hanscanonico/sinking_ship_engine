@@ -2,7 +2,7 @@
 //! and open decks are zones, doorways and ramps the portals between them; flooded zones are never
 //! on a route, and a route crosses a wall only through a doorway.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

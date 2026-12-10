@@ -2,7 +2,7 @@
 //! here, a part's place is held to where it was meant to stand; what stands off a wall is held
 //! over the fleet in `wall_dresser`.
 
-mod common;
+use crate::common;
 
 use drawing::cabin_fittings::{self as cabins, Placed};
 use drawing::furniture_fittings::{BERTH, BERTH_BOX};

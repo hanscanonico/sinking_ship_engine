@@ -2,7 +2,7 @@
 //! over her black, her gold line under it, her ports in rows where her data has them, her name
 //! on her bow and stern, her draft marks, her bilge keels; and each type its own scheme.
 
-mod common;
+use crate::common;
 
 use drawing::hull_drawing::{self, BOOT_ABOVE, TRANSOM_U};
 use drawing::hull_shape::HullShape;

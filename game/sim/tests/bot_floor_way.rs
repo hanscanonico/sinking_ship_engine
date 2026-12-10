@@ -1,7 +1,7 @@
 //! A bot's way over the floor to its next portal (BotFloorWay), on the Titanic's G deck and
 //! forecastle; and a room's floor in the pieces a body walks between (WalkPieces).
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

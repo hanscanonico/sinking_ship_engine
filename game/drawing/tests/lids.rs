@@ -2,7 +2,7 @@
 //! of it, and her shell closed over at her sheer; held on each lid's corners and whether it
 //! shows where her node stands.
 
-mod common;
+use crate::common;
 
 use drawing::axes;
 use drawing::deck_lids;

@@ -2,7 +2,7 @@
 //! Grab, carried at a cost, knocked loose only by a charged shove; in the sea a slower cold drain,
 //! never none. One lost never comes back.
 
-mod common;
+use crate::common;
 
 use common::{bots, deck, matches, sims, sinking};
 use indexmap::IndexMap;

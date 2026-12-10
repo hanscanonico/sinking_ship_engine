@@ -1,7 +1,7 @@
 //! A liner's dining saloons, public rooms and landings (PublicFittings), held to her data: the
 //! Titanic's rooms each dressed as the Godot game dresses them.
 
-mod common;
+use crate::common;
 
 use drawing::cabin_fittings::PICTURE;
 use drawing::public_fittings::{self as public, Placed, Style};

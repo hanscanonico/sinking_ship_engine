@@ -2,7 +2,7 @@
 //! press from the ground lifts the feet jump_height and gravity brings them down; railings still
 //! hold a jumper, a deck overhead stops one, and a shove still reaches one level enough to touch.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

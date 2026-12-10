@@ -1,6 +1,6 @@
 //! Where her lamps hang and how they are lit (Unity's LampPlacesTests and ShipLampsTests).
 
-mod common;
+use crate::common;
 
 use drawing::lamp_places::{self, Hung, Overhead};
 use drawing::room_kind::RoomKind;

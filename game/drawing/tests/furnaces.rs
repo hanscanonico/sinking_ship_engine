@@ -2,8 +2,8 @@
 //! its cell's water is at its grate, wavering, steaming as it goes out; and her machinery and
 //! funnel as she sinks: steam up her engine room's vents, soot from her funnel.
 
-mod common;
-mod sinking_common;
+use crate::common;
+use crate::sinking_common;
 
 use drawing::furnace_fires::{self, FurnaceFires};
 use drawing::furnaces;

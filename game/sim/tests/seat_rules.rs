@@ -2,7 +2,7 @@
 //! rules', holding a prop its kind's carry costs, with a bonus what it gives; and as a snapshot
 //! shows them.
 
-mod common;
+use crate::common;
 
 use common::matches;
 use sim::bonus_kind::BonusKind;

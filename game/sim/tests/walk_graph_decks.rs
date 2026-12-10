@@ -2,7 +2,7 @@
 //! x trying only platforms at equal height, are those trying every pair would link. Seeded grids
 //! of platforms at heights a hair either side of IsEqualApprox's tolerance.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

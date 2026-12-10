@@ -1,7 +1,7 @@
 //! A ferry's vehicle deck (VehicleFittings), held to her data (Unity's HoldsTests'
 //! TheFerrysCarDeckIsLanedAndPostedClearOfItsStairs).
 
-mod common;
+use crate::common;
 
 use drawing::axes;
 use drawing::ship_drawing;

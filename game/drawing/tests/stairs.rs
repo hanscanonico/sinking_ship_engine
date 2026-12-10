@@ -2,7 +2,7 @@
 //! never the white slabs, taller than a man, that her flights' side rails stood as when her
 //! body drew the stepped boxes the sim holds a body on a stair with.
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::mesh_builder::MeshBuilder;

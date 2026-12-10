@@ -1,7 +1,7 @@
 //! The breath: a swimmer's runs out with its head under water and comes back in the air; the cold
 //! is the water's on its body. A seat whose breath runs out drowns.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

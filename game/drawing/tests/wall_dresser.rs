@@ -2,7 +2,7 @@
 //! set down off a wall but what fills a box of hers, nothing hung from a deckhead lower than a
 //! head. With no models here, a part's place is held to its wall or its box.
 
-mod common;
+use crate::common;
 
 use drawing::cabin_fittings as cabins;
 use drawing::corridor_fittings as corridors;

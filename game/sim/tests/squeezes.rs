@@ -2,7 +2,7 @@
 //! less room than its width by more than it gives (body_give), it goes back to where its step
 //! began (Movement.Unsqueeze); a gap no narrower than its give lets it through, as 0.75 m flights.
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;

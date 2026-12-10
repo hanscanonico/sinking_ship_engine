@@ -2,7 +2,7 @@
 //! the ship's name, how her sinking ends and how much of it the match played, all read off the
 //! baked sinking (D7) — and a side's boats told useless once by the bake.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, OnceLock};
 

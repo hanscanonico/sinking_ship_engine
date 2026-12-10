@@ -1,7 +1,7 @@
 //! The C# `RoomIndexTests`: the index answers as ShipLayout.RoomAt does, and finds the room
 //! round a point afloat in it.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

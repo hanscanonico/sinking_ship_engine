@@ -2,7 +2,7 @@
 //! speed (body_restitution), and a staggered body at body_impact_speed or more bowls over one on
 //! its feet, credited to whatever sent the first (Godot's test_bodies.gd).
 
-mod common;
+use crate::common;
 
 use common::{deck, sims};
 use sim::brawl_rules::BrawlRules;

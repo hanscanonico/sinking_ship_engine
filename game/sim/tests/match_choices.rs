@@ -2,7 +2,7 @@
 //! match, answering for itself against the rules: its problems and the config it makes, its
 //! ship, scenario or hit held to the same file read anew (`MatchConfig::describe`).
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

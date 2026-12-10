@@ -2,7 +2,7 @@
 //! but with the hands full too. It is used up at once: gone from the snapshot and counted among
 //! the seat's bonuses until the seat is out.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, snapshots};
 use sim::grab_reach::GrabReach;

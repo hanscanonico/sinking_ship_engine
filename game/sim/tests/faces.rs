@@ -2,7 +2,7 @@
 //! is upright to the world on whichever it stands on. One test room: floor, deck over it, four
 //! walls, a doorway in the starboard one.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

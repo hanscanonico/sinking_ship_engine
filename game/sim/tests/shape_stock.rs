@@ -2,7 +2,7 @@
 //! builds of her alike is built once and shared, each still on its own Surfaces; a ShapeWarmer
 //! foresees her where PoseAt has her. On the weak hull, built as MatchSim builds it.
 
-mod common;
+use crate::common;
 
 use std::any::Any;
 use std::sync::Arc;

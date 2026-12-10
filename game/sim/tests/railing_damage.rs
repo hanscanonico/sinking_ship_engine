@@ -2,7 +2,7 @@
 //! vault_damage, and a span with no hits left is broken, gone from Surfaces. Crates breaking
 //! spans are props.rs'. A match's pose is a schedule's, built as a match builds it.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims};
 use sim::input_frame::InputFrame;

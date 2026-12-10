@@ -2,7 +2,7 @@
 //! its tier's range and margin over the water hold, drops it once they don't, counts a spare
 //! Double life as time in the sea, and reads Sure footing's grip angle on a listing deck.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

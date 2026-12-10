@@ -1,7 +1,7 @@
 //! A funnel coming down knocks down every body in the strip it lands across, on that tick, as a
 //! crate's impact does: staggered, sent to its own side of the strip, no brace helping.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

@@ -1,7 +1,7 @@
 //! BotFootingTests: what a bot's footing finds round it: water, open edges and the trench
 //! between two decks, looked for at the edge margin and further out.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

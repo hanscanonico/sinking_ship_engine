@@ -2,7 +2,7 @@
 //! at a hand's height, a sign over each doorway out naming the room beyond. The signs are
 //! lettered with a font of even glyphs.
 
-mod common;
+use crate::common;
 
 use drawing::corridor_fittings::{self as corridors, Placed};
 use drawing::machinery_fittings::BUCKETS;

@@ -1,6 +1,6 @@
 //! Her whole body drawn (ShipDrawing::body, Bodywork): what the client uploads.
 
-mod common;
+use crate::common;
 
 use drawing::bodywork;
 use drawing::ship_drawing;

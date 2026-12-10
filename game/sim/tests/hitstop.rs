@@ -1,6 +1,6 @@
 //! HitstopTests, from the Godot tests/unit/core/test_hitstop.gd, test for test.
 
-mod common;
+use crate::common;
 
 use common::{deck, sims, snapshots};
 use indexmap::{IndexMap, IndexSet};

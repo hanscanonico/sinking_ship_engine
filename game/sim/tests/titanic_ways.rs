@@ -2,7 +2,7 @@
 //! TitanicStallLanesTests (lanes on the Titanic a bot stalled in, #501, #505) and
 //! TitanicWaysDownTests (ways down through the Titanic a body walks, #501).
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

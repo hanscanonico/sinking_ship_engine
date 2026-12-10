@@ -1,7 +1,7 @@
 //! SharedPosesTests: a pose holds what its tick alone makes, whatever was asked before, on the
 //! weak hull's breaking match. Rust poses hold their own values, so only what they say is held.
 
-mod common;
+use crate::common;
 
 use indexmap::IndexMap;
 use std::fmt::Write;

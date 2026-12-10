@@ -2,7 +2,7 @@
 //! the cold, uncapped: a fast hit's match ends; a body inside her as she goes is out with her; and
 //! a match follows her past any attitude, standing on whichever of her faces turn up.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

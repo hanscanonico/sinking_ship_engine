@@ -2,7 +2,7 @@
 //! under water, a hard one charges a seat holding one and takes it as it falls, and a swimmer
 //! holding one plans for its slower cold.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

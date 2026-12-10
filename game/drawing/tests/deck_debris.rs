@@ -2,7 +2,7 @@
 //! lie, shrink and go; loose gear slides clear of what stands; never more than CAP, the oldest
 //! going again; nothing left once cleared.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::collapse_planner::DEBRIS_REACH;
 use drawing::deck_debris::{self, DeckDebris};

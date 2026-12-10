@@ -5,9 +5,31 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 description = "Deterministic 30 Hz match simulation ported from the Godot game's core/, engine-free."
+# The integration tests are one binary (tests/all.rs, ADR 0071).
+autotests = false
 
 [dependencies]
 indexmap.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
+
+[[test]]
+name = "bake"
+path = "tests/bake/main.rs"
+
+[[test]]
+name = "flooding"
+path = "tests/flooding/main.rs"
+
+[[test]]
+name = "ship_decks"
+path = "tests/ship_decks/main.rs"
+
+[[test]]
+name = "titanic_decks"
+path = "tests/titanic_decks/main.rs"
 
 [lints]
 workspace = true

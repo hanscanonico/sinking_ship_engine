@@ -2,7 +2,7 @@
 //! reads: per file its path, count and a SHA-256 of their bits, held to
 //! `tests/golden/data_numbers.txt`.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

@@ -2,7 +2,7 @@
 //! throws a jet downstream; a swimmer swims relative to the water, a wader is pushed and swept off
 //! its feet once depth times speed reaches topple_hv, and a prop afloat drifts.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking};
 use sim::brawl_rules::BrawlRules;

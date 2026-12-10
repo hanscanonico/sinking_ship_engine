@@ -2,7 +2,7 @@
 //! that make a bot better move the same way, one out of range is named, the spar margin fades,
 //! and a big ship thinks less often.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 use std::sync::Arc;

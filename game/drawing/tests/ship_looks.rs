@@ -1,7 +1,7 @@
 //! Each ship's own looks (`data/ships.json`, ADR 0065): one entry for every ship of her data, and
 //! none for a ship there is not.
 
-mod common;
+use crate::common;
 
 use drawing::ship_looks;
 

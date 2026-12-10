@@ -2,7 +2,7 @@
 //! meets the ship through Surfaces, staggers or pushes brawlers, takes shoves and goes into the
 //! sea, all of it in the snapshot.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking, snapshots};
 use sim::brawl_rules::BrawlRules;

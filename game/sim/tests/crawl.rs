@@ -2,7 +2,7 @@
 //! body_height and at least crawl_height, at crawl_speed and never jumping; a floor with less
 //! headroom takes no body.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

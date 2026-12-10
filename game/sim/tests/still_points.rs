@@ -2,7 +2,7 @@
 //! (height, wet, height over its water), pose after pose: level, heeled, dry, flooded, with no
 //! cells; and again for a pose read before, or another CellMap.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

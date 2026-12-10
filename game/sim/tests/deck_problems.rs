@@ -2,7 +2,7 @@
 //! the ships' props say of themselves. ShipLayout.Problems() on a ship with a structure asks
 //! ShipStructure.Problems(), P2's: those cases wait for it.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

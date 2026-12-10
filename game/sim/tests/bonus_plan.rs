@@ -2,7 +2,7 @@
 //! own, each at the open spot its pick lands on, never more than the rules' most aboard at once.
 //! Here every hold is dry, so a spot is open whenever no bonus lies there.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeSet;
 use std::sync::Arc;

@@ -2,7 +2,7 @@
 //! beams across it (DeckheadBeams), the cornice at its deckhead (Cornices), and the rail along
 //! its dado — on her shell too, where her shell is the room's wall (MeshBuilder.dado_rail).
 
-mod common;
+use crate::common;
 
 use drawing::axes;
 use drawing::cornices;

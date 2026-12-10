@@ -1,8 +1,8 @@
 //! The water inside her (C4): Unity's CellSloshTests and InnerWaterTests. The test of the
 //! water's materials' alpha is the client's (its paints are baked art).
 
-mod common;
-mod sinking_common;
+use crate::common;
+use crate::sinking_common;
 
 use drawing::cell_slosh::{self, CellSlosh};
 use drawing::front_mask;

@@ -2,7 +2,7 @@
 //! `WalkGraphGoldens`, `REWRITE_OURS=1` writes it anew): zones, portals and 300 seeded walks the
 //! same, a portal's ends, a steered point and a way's cost to Near.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

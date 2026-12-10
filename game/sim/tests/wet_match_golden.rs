@@ -2,7 +2,7 @@
 //! by `tools/cs_goldens.py`): scripted brawls as she goes under, then a buoy, a bonus and a swim.
 //! Starts to the bit; after a tick within 32-bit rounding; later, strays to the C#'s count.
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

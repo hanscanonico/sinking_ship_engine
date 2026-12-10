@@ -1,7 +1,7 @@
 //! Every ship drawn with a ship's lines: a counter where her stern stands square, a sweeping
 //! stem and bulwarked waist under sail, all inside her data's shell but that bulwark.
 
-mod common;
+use crate::common;
 
 use drawing::hull_shape::{self, HullShape};
 use sim::ship_layout::ShipLayout;

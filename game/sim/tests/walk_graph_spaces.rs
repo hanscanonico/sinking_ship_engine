@@ -2,7 +2,7 @@
 //! the trawler's old voids the walk graph finds a way up on deck and a body walks it, down and
 //! back up; a space whose floor is under takes no route in.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 
