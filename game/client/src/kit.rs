@@ -71,7 +71,10 @@ impl Piece {
 /// A part of the kit: its pieces, a finish each, and its box in its own space.
 #[derive(Clone, Debug)]
 pub struct Part {
-    #[cfg_attr(not(test), allow(dead_code))] // Read by the tests, and in a debugger.
+    #[cfg_attr(
+        not(test),
+        expect(dead_code, reason = "read by the tests, and in a debugger")
+    )]
     pub name: String,
     pub pieces: Vec<Piece>,
     pub min: Vec3,

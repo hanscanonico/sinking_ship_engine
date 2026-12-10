@@ -409,11 +409,7 @@ mod tests {
         assert_eq!(made.indices.len(), 1);
         let ball = MeshData::sphere(1.0, 48, 96);
         let off = make(&ball.vertices, &ball.indices, 1.0, Making::NONE, CAMERA);
-        assert_eq!(
-            off.indices,
-            vec![ball.indices.clone()],
-            "untouched when off"
-        );
+        assert_eq!(off.indices, vec![ball.indices], "untouched when off");
     }
 
     #[test]

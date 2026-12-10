@@ -107,7 +107,7 @@ impl MatchChoices {
         match (field, value) {
             ("ship", Variant::String(text)) => self.ship = text,
             ("seats", Variant::Int(wide)) if i32::try_from(wide).is_ok() => {
-                self.seats = wide as i32
+                self.seats = wide as i32;
             }
             ("bot_tier", Variant::String(text)) => self.bot_tier = text,
             ("seed_text", Variant::String(text)) => self.seed_text = text,
@@ -205,7 +205,7 @@ impl MatchChoices {
                         Ok(Some(_)) => {}
                         Ok(None) => found.push(format!("ship: {named} has no open sea")),
                         Err(error) => {
-                            found.push(format!("ship: {named}'s open sea does not read: {error}"))
+                            found.push(format!("ship: {named}'s open sea does not read: {error}"));
                         }
                     }
                 }

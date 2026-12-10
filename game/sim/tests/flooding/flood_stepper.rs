@@ -297,7 +297,7 @@ fn spill_over_a_sill_matches_the_weir_law() {
 fn water_is_never_made_or_lost() {
     let structure = Arc::new(structure("steamer"));
     let scenario = scenario("steamer_open_sea");
-    let bands = scenario.hit.clone().expect("a hit");
+    let bands = scenario.hit.expect("a hit");
     for seed_value in [1701, 5] {
         let mut stream = SeedStreams::derive(seed_value, "sink");
         let hit = Arc::new(IcebergHit::draw(&bands, &mut stream));
@@ -325,7 +325,7 @@ fn water_is_never_made_or_lost() {
 fn bake_is_pure_in_its_inputs() {
     let structure = Arc::new(structure("steamer"));
     let scenario = scenario("steamer_open_sea");
-    let bands = scenario.hit.clone().expect("a hit");
+    let bands = scenario.hit.expect("a hit");
     let mut digests = Vec::new();
     for _ in 0..2 {
         let mut stream = SeedStreams::derive(1701, "sink");

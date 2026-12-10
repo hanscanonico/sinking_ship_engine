@@ -751,7 +751,7 @@ impl Game for Play {
             Some((path, more)) => {
                 let (w, h, px, stats) =
                     r.capture_with(&items, &self.camera, &self.light, |target| {
-                        presses = overlay.screens(target, &view)
+                        presses = overlay.screens(target, &view);
                     });
                 for path in std::iter::once(path).chain(more) {
                     if let Some(dir) = std::path::Path::new(path).parent() {
@@ -765,7 +765,7 @@ impl Game for Play {
                 Some(stats)
             }
             _ => r.render_with(&items, &self.camera, &self.light, |target| {
-                presses = overlay.screens(target, &view)
+                presses = overlay.screens(target, &view);
             }),
         };
         if std::env::var_os("PROFILE").is_some()

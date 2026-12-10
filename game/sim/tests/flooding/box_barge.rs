@@ -2,7 +2,7 @@
 //! boxes, holes to the sea. Ship-local metres, x to the bow, z to starboard, y up, the sea at 0;
 //! every vector held as 32-bit floats, so a barge is Godot's numbers.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test takes its own part of what they share")]
 
 use sim::sinking::ship_opening::OpeningKind;
 use sim::sinking::{FloodCell, HullSection, MassItem, ShipFitting, ShipOpening, ShipStructure};

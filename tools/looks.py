@@ -41,36 +41,82 @@ from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageStat
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 BASELINE = os.path.join(ROOT, "looks", "baseline")
-EXE = os.path.join(ROOT, "target", "release", "last_one_dry.exe" if os.name == "nt" else "last_one_dry")
+EXE = os.path.join(
+    ROOT, "target", "release", "last_one_dry.exe" if os.name == "nt" else "last_one_dry"
+)
 
 # Name, the arguments after `--shot PATH`, and what it shows. The match is stepped `--ticks`
 # ticks on the seed given, so a shot shows the same moment of the same match every time.
 SHOTS = [
     ("titanic-menu", ["--ship", "titanic"], "her from outside, before a match"),
     ("titanic-deck", ["--ship", "titanic", "--ticks", "200"], "the boat deck from seat 0's eyes"),
-    ("titanic-outside-sinking", ["--ship", "titanic", "--ticks", "9000", "--outside"], "her down by the head, from outside"),
-    ("titanic-engine-room", ["--ship", "titanic", "--ticks", "200", "--room", "engine room"], "an engine room: lamps, fittings"),
-    ("titanic-smoking", ["--ship", "titanic", "--ticks", "200", "--room", "smoking"], "the smoking room: panelling, lamps"),
-    ("titanic-near-seat", ["--ship", "titanic", "--ticks", "300", "--near", "3"], "a person close up"),
-    ("titanic-crowd", ["--ship", "titanic", "--seats", "128", "--ticks", "300", "--outside"], "Crowd mode from outside"),
+    (
+        "titanic-outside-sinking",
+        ["--ship", "titanic", "--ticks", "9000", "--outside"],
+        "her down by the head, from outside",
+    ),
+    (
+        "titanic-engine-room",
+        ["--ship", "titanic", "--ticks", "200", "--room", "engine room"],
+        "an engine room: lamps, fittings",
+    ),
+    (
+        "titanic-smoking",
+        ["--ship", "titanic", "--ticks", "200", "--room", "smoking"],
+        "the smoking room: panelling, lamps",
+    ),
+    (
+        "titanic-near-seat",
+        ["--ship", "titanic", "--ticks", "300", "--near", "3"],
+        "a person close up",
+    ),
+    (
+        "titanic-crowd",
+        ["--ship", "titanic", "--seats", "128", "--ticks", "300", "--outside"],
+        "Crowd mode from outside",
+    ),
     ("steamer-deck", ["--ship", "steamer", "--ticks", "200"], "the steamer from seat 0's eyes"),
-    ("steamer-late", ["--ship", "steamer", "--ticks", "4000", "--outside"], "the steamer late in her sinking"),
-    ("trawler-hold", ["--ship", "trawler", "--ticks", "200", "--room", "fish hold"], "the trawler's fish hold"),
+    (
+        "steamer-late",
+        ["--ship", "steamer", "--ticks", "4000", "--outside"],
+        "the steamer late in her sinking",
+    ),
+    (
+        "trawler-hold",
+        ["--ship", "trawler", "--ticks", "200", "--room", "fish hold"],
+        "the trawler's fish hold",
+    ),
     ("tug-deck", ["--ship", "tug", "--seats", "6", "--ticks", "200"], "the tug"),
     ("barque-deck", ["--ship", "barque", "--ticks", "200"], "the barque"),
     ("ferry-car-deck", ["--ship", "ferry", "--ticks", "200"], "the ferry"),
     ("freighter-deck", ["--ship", "freighter", "--ticks", "200"], "the freighter"),
     ("small-titanic-deck", ["--ship", "small_titanic", "--ticks", "200"], "the small Titanic"),
-    ("titanic-dusk", ["--ship", "titanic", "--ticks", "200", "--sun", "4"], "the boat deck at dusk"),
-    ("titanic-night", ["--ship", "titanic", "--ticks", "9000", "--outside", "--time=night"], "her down by the head at night, every lamp lit"),
+    (
+        "titanic-dusk",
+        ["--ship", "titanic", "--ticks", "200", "--sun", "4"],
+        "the boat deck at dusk",
+    ),
+    (
+        "titanic-night",
+        ["--ship", "titanic", "--ticks", "9000", "--outside", "--time=night"],
+        "her down by the head at night, every lamp lit",
+    ),
 ]
 
 
 def take(name, args, out):
     path = os.path.join(out, name + ".png")
     started = time.time()
-    run = subprocess.run([EXE, "--shot", path, *args], cwd=ROOT, capture_output=True, text=True,
-                         encoding="utf-8", errors="replace", timeout=600)
+    run = subprocess.run(
+        [EXE, "--shot", path, *args],
+        cwd=ROOT,
+        check=False,
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        errors="replace",
+        timeout=600,
+    )
     if run.returncode != 0 or not os.path.exists(path):
         tail = "\n".join((run.stdout + run.stderr).strip().splitlines()[-6:])
         return None, f"failed ({run.returncode}): {tail}"
@@ -112,8 +158,18 @@ def diff_images(now, before, tolerance):
     regions = count_regions(cells)
     scattered = bool(box) and regions > 1 and (box[2] - box[0]) * (box[3] - box[1]) * 4 > w * h
     focus = densest(mask, cells) if scattered else box
-    return Diff(off, 100.0 * off / (w * h), sum(ImageStat.Stat(diff).mean) / 3,
-                delta.getextrema()[1], box, regions, scattered, focus, delta, mask)
+    return Diff(
+        off,
+        100.0 * off / (w * h),
+        sum(ImageStat.Stat(diff).mean) / 3,
+        delta.getextrema()[1],
+        box,
+        regions,
+        scattered,
+        focus,
+        delta,
+        mask,
+    )
 
 
 def count_regions(cells):
@@ -228,8 +284,12 @@ def check_shot(name, now_path, before_path, out, tolerance, fail, took):
     d = diff_images(now, before, tolerance)
     if d is None:
         size = "x".join(map(str, now.size)), "x".join(map(str, before.size))
-        return Checked(True, None, f"| {name} | {took} | | | another size |",
-                       f"  {name}: another size, {size[0]} against the baseline's {size[1]}")
+        return Checked(
+            True,
+            None,
+            f"| {name} | {took} | | | another size |",
+            f"  {name}: another size, {size[0]} against the baseline's {size[1]}",
+        )
     shown = Image.blend(now, Image.new("RGB", now.size, (0, 0, 0)), 0.6)
     shown.paste(Image.new("RGB", now.size, (255, 40, 40)), (0, 0), d.mask)
     os.makedirs(os.path.join(out, "diff"), exist_ok=True)
@@ -246,7 +306,9 @@ def check_shot(name, now_path, before_path, out, tolerance, fail, took):
         at = f"{regions} scattered over {shown_box(d.box)}, close-up of the densest part {shown_box(d.focus)}"
     else:
         at = f"{regions}, box {shown_box(d.box)}"
-    detail = f"  {name}: {d.off} px over {tolerance} in {at}, max delta {d.max_delta} -> {where(close)}"
+    detail = (
+        f"  {name}: {d.off} px over {tolerance} in {at}, max delta {d.max_delta} -> {where(close)}"
+    )
     return Checked(True, say, row, detail)
 
 
@@ -265,8 +327,10 @@ def baseline_dir(out):
     if os.path.isdir(BASELINE) and any(n.endswith(".png") for n in os.listdir(BASELINE)):
         return BASELINE
     old = os.path.join(out, "baseline")
-    print(f"warning: {os.path.relpath(BASELINE, ROOT)} is empty; comparing with {old} "
-          "(untracked: --accept to fill the tracked one)")
+    print(
+        f"warning: {os.path.relpath(BASELINE, ROOT)} is empty; comparing with {old} "
+        "(untracked: --accept to fill the tracked one)"
+    )
     return old
 
 
@@ -287,16 +351,29 @@ def sheet(paths, out):
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--only", help="the shots whose names hold this word")
-    parser.add_argument("--accept", action="store_true", help="the shots just taken become the baseline")
+    parser.add_argument(
+        "--accept", action="store_true", help="the shots just taken become the baseline"
+    )
     parser.add_argument("--list", action="store_true")
-    parser.add_argument("--compare-only", action="store_true",
-                        help="compare the shots already in OUT/now; take none (no game, no GPU)")
+    parser.add_argument(
+        "--compare-only",
+        action="store_true",
+        help="compare the shots already in OUT/now; take none (no game, no GPU)",
+    )
     parser.add_argument("--out", default=os.path.join(ROOT, "looks-out"))
-    parser.add_argument("--tolerance", type=int, default=24, help="a channel off by more than this counts (0-255)")
-    parser.add_argument("--fail", type=float, default=0.0,
-                        help="percent of the frame that may change before a shot is marked (default: none)")
+    parser.add_argument(
+        "--tolerance", type=int, default=24, help="a channel off by more than this counts (0-255)"
+    )
+    parser.add_argument(
+        "--fail",
+        type=float,
+        default=0.0,
+        help="percent of the frame that may change before a shot is marked (default: none)",
+    )
     args = parser.parse_args()
 
     shots = [s for s in SHOTS if not args.only or args.only in s[0]]
@@ -320,13 +397,21 @@ def main():
     for d in (now_dir, diff_dir):
         os.makedirs(d, exist_ok=True)
     base_dir = baseline_dir(args.out)
-    lines = ["# Looks", "", f"{time.strftime('%Y-%m-%d %H:%M')}", "",
-             "| shot | took | changed | mean off | |", "|---|---:|---:|---:|---|"]
+    lines = [
+        "# Looks",
+        "",
+        f"{time.strftime('%Y-%m-%d %H:%M')}",
+        "",
+        "| shot | took | changed | mean off | |",
+        "|---|---:|---:|---:|---|",
+    ]
     taken, changed, failed, details = [], 0, 0, []
-    for name, a, what in shots:
+    for name, a, _what in shots:
         if args.compare_only:
             path = os.path.join(now_dir, name + ".png")
-            path, took = (path, "kept") if os.path.exists(path) else (None, f"not in {where(now_dir)}")
+            path, took = (
+                (path, "kept") if os.path.exists(path) else (None, f"not in {where(now_dir)}")
+            )
         else:
             path, took = take(name, a, now_dir)
         if path is None:

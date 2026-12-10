@@ -2,7 +2,10 @@
 //! weight and her water's, in one implicit step so a long step settles rather than overshoots.
 //! Forces as volumes of sea, moments as volumes times metres; only f64 +, −, ×, ÷ and √ here.
 
-#![allow(clippy::needless_range_loop)]
+#![expect(
+    clippy::needless_range_loop,
+    reason = "C#'s loops over parallel arrays, kept as written"
+)]
 
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
@@ -698,7 +701,10 @@ impl ShipMotion {
     }
 
     /// LiftUnder() worked out, past its memo, into made, whatever it held: each section's share of the volume into bySection.
-    #[allow(clippy::needless_late_init)] // `wholly` set in each branch, as the C# sets it
+    #[expect(
+        clippy::needless_late_init,
+        reason = "`wholly` set in each branch, as the C# sets it"
+    )]
     fn lifted(&mut self, rotation: &[f64], sea: f64, by_section: &mut [f64], made: &mut [f64]) {
         // Her arrays read once: this runs for every state the bake keeps, over every point
         // of every section's outline.
@@ -1038,7 +1044,10 @@ fn across_line(
 
 /// Into `plane`, a section's strips of waterplane under a rotation: their area and first and
 /// second moments about her centre of mass. `across` is the up's square reach in its plane.
-#[allow(clippy::too_many_arguments)] // free of ShipMotion so its buffers borrow apart; a hot kernel
+#[expect(
+    clippy::too_many_arguments,
+    reason = "free of ShipMotion so its buffers borrow apart; a hot kernel"
+)]
 fn strips(
     rotation: &[f64],
     section_x: f64,

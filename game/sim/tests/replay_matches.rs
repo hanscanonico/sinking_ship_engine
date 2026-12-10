@@ -542,19 +542,19 @@ fn hostile_or_corrupt_choices_are_problems() {
     };
     named("a scenario's path", &|c| c.scenario = garbage.clone());
     named("a scenario out of the folder", &|c| {
-        c.scenario = "steamer_/../../rules/brawl".into()
+        c.scenario = "steamer_/../../rules/brawl".into();
     });
     named("a hit's path", &|c| c.hit = garbage.clone());
     named("a ship out of the folder", &|c| {
-        c.ship = "../ships/steamer".into()
+        c.ship = "../ships/steamer".into();
     });
     named("a tier out of the folder", &|c| {
-        c.bot_tier = "../rules/brawl".into()
+        c.bot_tier = "../rules/brawl".into();
     });
 
     let mut fixtures = choices();
     fixtures.fixtures = folder.to_string_lossy().into_owned();
-    fixtures.scenario = garbage.clone();
+    fixtures.scenario = garbage;
     let found = fixtures.problems(&rules);
     assert!(
         found

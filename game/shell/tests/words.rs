@@ -2,7 +2,10 @@
 //! LanguageTests, HudTextTests, DialTextTests, ResultsTextTests and MenuTextTests.
 
 // The Unity tests' 3.14 is a heel, not pi.
-#![allow(clippy::approx_constant)]
+#![expect(
+    clippy::approx_constant,
+    reason = "the Unity tests' 3.14 is a heel, not pi"
+)]
 
 use std::path::PathBuf;
 

@@ -98,7 +98,7 @@ pub fn shoot(mut play: Play, args: &Args, path: &str) {
     let mut overlay = crate::overlay::Overlay::new();
     let shown = play.view.game.as_ref();
     let (w, h, px, stats) = r.capture_with(&items, &play.camera, &play.light, |target| {
-        overlay.draw(target, shown)
+        overlay.draw(target, shown);
     });
     image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8)
         .unwrap_or_else(|why| crash::fatal(&format!("--shot {path}: {why}")));

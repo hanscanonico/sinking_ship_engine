@@ -31,6 +31,12 @@ echo "== the Python tools' packages (tools/requirements.txt)"
 python3 -m pip install --user --quiet -r tools/requirements.txt ||
     echo "setup: pip refused: install Pillow with your distribution's packages (python3-pil)" >&2
 
+echo "== the linters (tools/lint.py: ruff, typos, actionlint, shellcheck, lychee, cargo-machete)"
+python3 -m pip install --user --quiet -r tools/requirements-lint.txt ||
+    echo "setup: pip refused: tools/lint.py skips what is not installed" >&2
+cargo install --locked --quiet lychee cargo-machete ||
+    echo "setup: lychee or cargo-machete did not install: tools/lint.py skips them" >&2
+
 if [ "$1" != "--no-bake" ]; then
     echo "== the asset cache (cargo run --release -p last_one_dry -- --bake)"
     cargo run --release -p last_one_dry -- --bake

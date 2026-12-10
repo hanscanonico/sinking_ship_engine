@@ -325,7 +325,7 @@ fn struck(from: f64, moment: f64) -> SinkSchedule {
         Arc::new(scenario),
         layout.freeboard,
         Some(SeedStreams::derive(SEED, "sink")),
-        layout.structure.clone(),
+        layout.structure,
         None,
         None,
         Some(data::root()),
@@ -532,7 +532,7 @@ fn paced(pacing: Option<SinkPacing>, hit: &str) -> SinkSchedule {
         Arc::new(scenario),
         layout.freeboard,
         Some(SeedStreams::derive(SEED, "sink")),
-        layout.structure.clone(),
+        layout.structure,
         Some(Arc::new(data::sea())),
         None,
         Some(data::root()),
@@ -817,7 +817,7 @@ fn mirrored_scenario_also_goes_under() {
     let layout = data::layout("steamer");
     let mirror = mirrored();
     let schedule = SinkSchedule::new(
-        Arc::new(mirror.clone()),
+        Arc::new(mirror),
         layout.freeboard,
         Some(SeedStreams::derive(7, "sink")),
         None,

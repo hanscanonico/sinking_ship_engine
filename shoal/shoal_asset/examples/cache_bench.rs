@@ -65,6 +65,7 @@ fn main() {
             staging.extend_from_slice(bytemuck::cast_slice(m.indices(p)));
         }
     }
+    #[expect(clippy::iter_over_hash_type, reason = "only the bytes' total is timed")]
     for t in lib.textures.values() {
         for m in t.mips() {
             staging.extend_from_slice(m);

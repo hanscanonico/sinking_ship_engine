@@ -374,7 +374,7 @@ fn the_bonus_rules_and_their_kinds_are_in_the_data_hash() {
     changed.interval -= 1.0;
     config.bonus_rules = Some(Arc::new(changed));
     assert_eq!(config.data_hash(), with, "and its own again");
-    let mut bigger = rules.clone();
+    let mut bigger = rules;
     let mut kind = (*bigger.kinds[0]).clone();
     kind.radius += 0.1;
     bigger.kinds[0] = Arc::new(kind);

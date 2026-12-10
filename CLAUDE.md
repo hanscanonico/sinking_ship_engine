@@ -26,6 +26,7 @@ cargo test -p sim                 # the sim only
 REWRITE_OURS=1 cargo test --release -p sim --test all -- whole_matches:: walk_graph_golden:: bot_floor_way_golden::   # rewrite the bots' own goldens (ADR 0059); say why in the commit
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
+python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
 ./play check [--all]              # what CI runs, in its order (below): a line a step, a failed one's errors, logs in check-out/
 ```
 
@@ -34,9 +35,14 @@ above, `cargo test --workspace --profile ci` (optimised, debug assertions and ov
 on; in two jobs per system side by side, the game's crates and the rest), the quick soak
 (`cargo run --profile ci -p bots --example soak -- --quick`),
 `python tools/check_gltf.py`, `python tools/comment_blocks.py` (no comment block over 3
-lines; tables, fences and `SAFETY` exempt) and `python tools/test_looks.py` (Pillow); beside
-it, Miri on `shoal_jobs`'s unit and pool tests (four seeds side by side) and `cargo deny
-check` (licences, advisories: `deny.toml`). Rust is pinned in `rust-toolchain.toml` (CI
+lines; tables, fences and `SAFETY` exempt), `python tools/test_looks.py` (Pillow) and
+`RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps`; beside it, `python tools/lint.py
+--strict` (ADR 0074: ruff on `tools/`, typos, actionlint, shellcheck, PSScriptAnalyzer, the
+Markdown's links, no `shoal/*` crate depending on a `game/*` one, cargo-machete), Miri on
+`shoal_jobs`'s unit and pool tests (four seeds side by side) and `cargo deny check` (licences,
+advisories: `deny.toml`). A lint silenced in Rust says why, as `#[expect(lint, reason = "…")]`
+(`#[allow]` only where some build has nothing to silence); a word typos takes for a slip goes
+in `typos.toml`. Rust is pinned in `rust-toolchain.toml` (CI
 takes it from there): a newer one goes in there and in Cargo.toml's `rust-version` together,
 in a change of its own that CI has passed.
 

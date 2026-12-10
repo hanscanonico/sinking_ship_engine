@@ -349,7 +349,7 @@ fn her_aerial_hangs_slack_and_her_stays_taut() {
             assert!(line.sag >= 0.0 && line.sag <= (slack * span(line)) + 1e-9);
             match line.kind {
                 "runner" | "shroud" | "ratline" | "futtock" | "chain" | "spreader" => {
-                    assert_eq!(line.sag, 0.0, "{ship}: a {} hangs straight", line.kind)
+                    assert_eq!(line.sag, 0.0, "{ship}: a {} hangs straight", line.kind);
                 }
                 "stay" => assert!(line.sag <= (span(line) * rig::TAUT) + 1e-9),
                 _ => {}

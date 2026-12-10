@@ -938,7 +938,7 @@ mod tests {
             read_model(Blob::new(old)),
             Err(AssetError::Stale(_))
         ));
-        let mut other = good.clone();
+        let mut other = good;
         other[40] ^= 1; // other vertex layouts
         assert!(matches!(
             read_model(Blob::new(other)),
@@ -1112,11 +1112,11 @@ mod tests {
             }
         }
         // A bad joint parent or another chunk version.
-        let mut chunks = good.clone();
+        let mut chunks = good;
         chunks[0].1[0] = 9;
         let (m, _) = read_model(Blob::new(with_chunks(&chunks))).unwrap();
         assert!(matches!(read_figure_chunks(&m), Err(AssetError::Stale(_))));
-        let mut bad = skeleton.clone();
+        let mut bad = skeleton;
         bad.parents[1] = Some(2);
         let chunks = write_figure_chunks(&bad, &clips, &parts);
         let (m, _) = read_model(Blob::new(with_chunks(&chunks))).unwrap();

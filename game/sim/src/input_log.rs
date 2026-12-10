@@ -335,9 +335,10 @@ impl InputLog {
     }
 
     pub fn record(&mut self, tick: i32, frames: &[Option<InputFrame>]) {
-        if tick != self.first_tick + self.count {
-            panic!("the log records ticks in order");
-        }
+        assert!(
+            tick == self.first_tick + self.count,
+            "the log records ticks in order"
+        );
 
         if self.seat_runs.len() < self.seats as usize {
             self.seat_runs
@@ -658,7 +659,7 @@ mod tests {
             InputLog::from_bytes(&bytes[..bytes.len() - 1]).is_none(),
             "a log cut short"
         );
-        let mut short = log.clone();
+        let mut short = log;
         short.count -= 1;
         assert!(
             InputLog::from_bytes(&short.to_bytes()).is_none(),

@@ -168,9 +168,7 @@ fn job_panic_propagates_after_all_jobs_finish() {
             for i in 0..32 {
                 let finished = &finished;
                 s.spawn(move |_| {
-                    if i == 7 {
-                        panic!("bot 7 exploded");
-                    }
+                    assert!(i != 7, "bot 7 exploded");
                     thread::sleep(Duration::from_micros(100));
                     finished.fetch_add(1, Ordering::SeqCst);
                 });
@@ -207,7 +205,7 @@ fn par_helpers_propagate_panics() {
     for threads in [1, 3, 8] {
         let pool = JobPool::new(threads);
         let r = panic::catch_unwind(AssertUnwindSafe(|| {
-            pool.par_for(0..1000, 3, |i| assert!(i != 500, "index 500"))
+            pool.par_for(0..1000, 3, |i| assert!(i != 500, "index 500"));
         }));
         assert_eq!(panic_message(r.unwrap_err()), "index 500");
         let items: Vec<String> = (0..200).map(|i| i.to_string()).collect();
@@ -220,7 +218,7 @@ fn par_helpers_propagate_panics() {
         assert_eq!(panic_message(r.unwrap_err()), "item 123");
         let mut v = vec![0u8; 100];
         let r = panic::catch_unwind(AssertUnwindSafe(|| {
-            pool.par_chunks_mut(&mut v, 10, |c, _| assert!(c != 9, "chunk 9"))
+            pool.par_chunks_mut(&mut v, 10, |c, _| assert!(c != 9, "chunk 9"));
         }));
         assert_eq!(panic_message(r.unwrap_err()), "chunk 9");
     }
@@ -265,7 +263,7 @@ fn par_helpers_drop_what_they_made_when_one_panics() {
                         made.fetch_add(1, Ordering::Relaxed);
                         Counted(&dropped)
                     })
-                })
+                });
             }));
             assert!(panic_message(r.unwrap_err()).starts_with("par_extend"));
             assert_eq!(out.len(), 1);

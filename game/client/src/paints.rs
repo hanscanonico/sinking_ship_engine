@@ -26,7 +26,6 @@ pub struct PaintLook {
     /// every paint.
     pub smoothness: [f32; 2],
     /// `_DetailAlbedoScale`: how strong the slow blotches are (not drawn: no detail maps yet).
-    #[cfg_attr(not(test), allow(dead_code))]
     pub blotches: f32,
 }
 

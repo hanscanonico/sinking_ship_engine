@@ -178,7 +178,7 @@ fn the_sea_jetting_in_streaks() {
     for which in [System::Stream, System::StreamInside] {
         match fx.system(which).settings().drawn {
             Drawn::Stretch { velocity_scale, .. } => {
-                assert!(velocity_scale > 0.0, "{} along its flight", which.name())
+                assert!(velocity_scale > 0.0, "{} along its flight", which.name());
             }
             other => panic!("{} streaks, not {other:?}", which.name()),
         }

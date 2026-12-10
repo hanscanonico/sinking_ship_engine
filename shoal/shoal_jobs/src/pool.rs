@@ -199,11 +199,13 @@ fn set_priority(priority: Priority) {
             fn SetThreadPriority(thread: *mut std::ffi::c_void, priority: i32) -> i32;
         }
         const THREAD_PRIORITY_BELOW_NORMAL: i32 = -1;
-        // SAFETY: `GetCurrentThread` returns the calling thread's pseudo-handle, always valid
-        // on that thread and never closed; `SetThreadPriority` only changes its scheduling.
-        // A failure leaves the thread as it was, which is harmless.
+        // SAFETY: `GetCurrentThread` takes nothing and returns the calling thread's
+        // pseudo-handle, always valid on that thread and never closed.
+        let thread = unsafe { GetCurrentThread() };
+        // SAFETY: `SetThreadPriority` only changes that thread's scheduling. A failure leaves
+        // the thread as it was, which is harmless.
         unsafe {
-            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL);
+            SetThreadPriority(thread, THREAD_PRIORITY_BELOW_NORMAL);
         }
     }
     #[cfg(any(not(windows), miri))]

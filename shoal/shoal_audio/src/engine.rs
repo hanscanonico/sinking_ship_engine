@@ -90,7 +90,7 @@ impl AudioEngine {
             match AudioEngine::with_device(config) {
                 Ok(engine) => return engine,
                 Err(error) => {
-                    eprintln!("shoal_audio: no output device ({error}); playing silently")
+                    eprintln!("shoal_audio: no output device ({error}); playing silently");
                 }
             }
         }

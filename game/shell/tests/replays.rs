@@ -118,7 +118,7 @@ fn a_match_is_kept_and_plays_back_to_the_same_snapshot() {
     assert!(row.sub.contains("Seed 1701"), "{}", row.sub);
     assert_eq!(
         menu.choose(&store, ReplaysChoice::Watch(0)),
-        Some(ReplaysAction::Watch(path.clone()))
+        Some(ReplaysAction::Watch(path))
     );
     assert_eq!(
         menu.choose(&store, ReplaysChoice::Delete(0)),

@@ -54,7 +54,7 @@ SETS = {
 
 def fetch(cache, name, which, res):
     """One map of a Poly Haven texture, downloaded once into the cache."""
-    path = os.path.join(cache, "{}_{}_{}.jpg".format(name, which, res))
+    path = os.path.join(cache, f"{name}_{which}_{res}.jpg")
     if not os.path.exists(path):
         url = SOURCE.format(res=res, name=name, map=which)
         request = urllib.request.Request(url, headers={"User-Agent": AGENT})
@@ -123,7 +123,9 @@ def pack(cache, out, name, source, size, options):
     # Stepped as the Unity port's packing stepped its mask (smoothness, then turned to roughness
     # here), so a set packed in either place comes out the same ORM.
     rough = ImageChops.invert(ImageChops.invert(roughness).point(step))
-    Image.merge("RGB", (occlusion.point(step), rough, metal.point(step))).save(os.path.join(folder, "orm.png"), optimize=True)
+    Image.merge("RGB", (occlusion.point(step), rough, metal.point(step))).save(
+        os.path.join(folder, "orm.png"), optimize=True
+    )
     print("textures: %s - packed from %s at %d" % (name, source, size))
 
 

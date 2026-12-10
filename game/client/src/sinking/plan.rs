@@ -29,7 +29,6 @@ use std::sync::Arc;
 /// A deck the schedule collapses (StructureView's `Deck`), in her whole layout.
 #[derive(Clone, Debug)]
 pub struct DeckPlan {
-    #[cfg_attr(not(test), allow(dead_code))]
     /// Its number among her platforms, and the platform.
     pub index: usize,
     pub platform: ShipPlatform,
@@ -48,7 +47,6 @@ pub type Bergs = BTreeMap<String, Model>;
 /// What her sinking draws, as her schedule has it.
 pub struct SinkingPlan {
     /// The match's seed: the particles' stream is seeded from it.
-    #[allow(dead_code)]
     pub seed: u64,
     /// Per piece of her, the whole ship first, its stretch along her (x from, x to).
     pub spans: Vec<Vec2>,

@@ -33,7 +33,18 @@ DEFAULT_LIMIT = 50
 ROOT = Path(__file__).resolve().parent.parent
 
 # The state's fields shown when --fields is not given, in this order.
-STATE_FIELDS = ["tick", "fps", "frame_ms", "seat", "body", "piece", "feet", "out", "swimming", "clock"]
+STATE_FIELDS = [
+    "tick",
+    "fps",
+    "frame_ms",
+    "seat",
+    "body",
+    "piece",
+    "feet",
+    "out",
+    "swimming",
+    "clock",
+]
 
 
 class LogError(Exception):
@@ -55,7 +66,7 @@ def seconds(text):
     try:
         values = [float(p) for p in parts]
     except ValueError:
-        raise argparse.ArgumentTypeError(f"a time is seconds or MM:SS[.s], not {text!r}")
+        raise argparse.ArgumentTypeError(f"a time is seconds or MM:SS[.s], not {text!r}") from None
     if len(values) > 3 or any(v < 0 for v in values):
         raise argparse.ArgumentTypeError(f"a time is seconds or MM:SS[.s], not {text!r}")
     total = 0.0
@@ -89,7 +100,9 @@ def read(path):
     """(records, problems): each record gets `_line`, its line number; problems are strings."""
     path = Path(path)
     if not path.is_file():
-        raise LogError(f"no log at {path} (a playtest writes one with --log FILE; default {DEFAULT_LOG})")
+        raise LogError(
+            f"no log at {path} (a playtest writes one with --log FILE; default {DEFAULT_LOG})"
+        )
     text = path.read_text(encoding="utf-8", errors="replace")
     rows = [(n, line) for n, line in enumerate(text.split("\n"), 1) if line.strip()]
     if not rows:
@@ -185,6 +198,7 @@ def line_of(record, fields=None):
 
 def tidy(what):
     """The results' rows, `Row { cells: ["1st", "Bot 7", …], local: false }`, as `1st Bot 7 …`."""
+
     def row(m):
         cells = re.findall(r'"((?:[^"\\]|\\.)*)"', m.group(1))
         return " ".join(cells) + (" (you)" if m.group(2) == "true" else "")
@@ -214,10 +228,14 @@ def summary(records, problems, path):
     if local is not None:
         last = [r for r in records if kind_of(r) == "state"][-1]
         tail = f", {last['seats']} seats, {last.get('out', '?')} out" if "seats" in last else ""
-        out.append(f"local seat {local}; last state at {last.get('t', 0):.2f} s: {last.get('body', '?')}{tail}")
+        out.append(
+            f"local seat {local}; last state at {last.get('t', 0):.2f} s: {last.get('body', '?')}{tail}"
+        )
 
     def run(kind, cap=8):
-        rows = [f"{tidy(r.get('what', ''))} {r.get('t', 0):.1f}s" for r in records if kind_of(r) == kind]
+        rows = [
+            f"{tidy(r.get('what', ''))} {r.get('t', 0):.1f}s" for r in records if kind_of(r) == kind
+        ]
         if not rows:
             return None
         more = f" … {len(rows) - cap} more" if len(rows) > cap else ""
@@ -230,7 +248,9 @@ def summary(records, problems, path):
     restarts = sum(
         1
         for a, b in zip(records, records[1:])
-        if isinstance(a.get("t"), (int, float)) and isinstance(b.get("t"), (int, float)) and b["t"] < a["t"]
+        if isinstance(a.get("t"), (int, float))
+        and isinstance(b.get("t"), (int, float))
+        and b["t"] < a["t"]
     )
     if restarts:
         out.append(f"t went back {restarts} times: several matches in one run (from the menu)")
@@ -239,7 +259,11 @@ def summary(records, problems, path):
         out.append(f"end: {ends[-1].get('what', '')} at {ends[-1].get('t', 0):.2f} s")
     slow = [r for r in records if kind_of(r) == "slow frame"]
     worst = ""
-    timed = [(float(m.group()), r) for r in slow if (m := re.match(r"\d+(\.\d+)?", str(r.get("what", ""))))]
+    timed = [
+        (float(m.group()), r)
+        for r in slow
+        if (m := re.match(r"\d+(\.\d+)?", str(r.get("what", ""))))
+    ]
     if timed:
         ms, r = max(timed, key=lambda x: x[0])
         worst = f", worst {ms:.1f} ms at {r.get('t', 0):.2f} s"
@@ -256,7 +280,9 @@ def summary(records, problems, path):
         if bad:
             wrong.append(f"line {r['_line']} not finite: {', '.join(bad)}")
     if not ends:
-        wrong.append("no `end` record: the run did not end by itself (killed, crashed, or still on)")
+        wrong.append(
+            "no `end` record: the run did not end by itself (killed, crashed, or still on)"
+        )
     if wrong:
         out.append(f"problems: {len(wrong)}")
         out.extend("  " + w[:200] for w in wrong[:12])
@@ -273,16 +299,28 @@ def parse_args(argv):
     )
     parser.add_argument("file", nargs="?", help="the log (as --log)")
     parser.add_argument("--log", help=f"the log (default {DEFAULT_LOG})")
-    parser.add_argument("--kind", help="kinds kept, comma-separated: state, feed, banner, body, 'slow frame'…")
-    parser.add_argument("--seat", type=int, help="records about seat N (its state, `seat N`, `Bot N`)")
+    parser.add_argument(
+        "--kind", help="kinds kept, comma-separated: state, feed, banner, body, 'slow frame'…"
+    )
+    parser.add_argument(
+        "--seat", type=int, help="records about seat N (its state, `seat N`, `Bot N`)"
+    )
     parser.add_argument("--from", dest="start", type=seconds, help="from T: seconds or MM:SS[.s]")
     parser.add_argument("--to", dest="end", type=seconds, help="to T: seconds or MM:SS[.s]")
     parser.add_argument("--grep", help="records holding TEXT (any case)")
-    parser.add_argument("--fields", help="the fields shown, comma-separated (t and the kind always)")
-    parser.add_argument("--json", action="store_true", help="the records kept as they are in the log")
-    parser.add_argument("--limit", type=int, help=f"at most N records (default {DEFAULT_LIMIT}; 0 for all)")
+    parser.add_argument(
+        "--fields", help="the fields shown, comma-separated (t and the kind always)"
+    )
+    parser.add_argument(
+        "--json", action="store_true", help="the records kept as they are in the log"
+    )
+    parser.add_argument(
+        "--limit", type=int, help=f"at most N records (default {DEFAULT_LIMIT}; 0 for all)"
+    )
     parser.add_argument("--last", action="store_true", help="the last N kept, not the first")
-    parser.add_argument("--list", action="store_true", help="list records though no filter is given")
+    parser.add_argument(
+        "--list", action="store_true", help="list records though no filter is given"
+    )
     return parser.parse_args(argv)
 
 
@@ -303,8 +341,13 @@ def main(argv=None, out=None, err=None):
         print(f"log: {e}", file=err)
         return 2
 
-    listing = args.list or args.json or args.fields or args.limit is not None or args.last or any(
-        v is not None for v in (args.kind, args.seat, args.start, args.end, args.grep)
+    listing = (
+        args.list
+        or args.json
+        or args.fields
+        or args.limit is not None
+        or args.last
+        or any(v is not None for v in (args.kind, args.seat, args.start, args.end, args.grep))
     )
     if not listing:
         for line in summary(records, problems, given):
@@ -316,7 +359,10 @@ def main(argv=None, out=None, err=None):
         known = {norm_kind(kind_of(r)) for r in records}
         unknown = [k for k in kinds if norm_kind(k) not in known]
         if unknown:
-            print(f"log: no records of kind {', '.join(unknown)}; this log has: {', '.join(sorted(known))}", file=err)
+            print(
+                f"log: no records of kind {', '.join(unknown)}; this log has: {', '.join(sorted(known))}",
+                file=err,
+            )
     for p in problems:
         print(f"log: {p}", file=err)
     kept = select(records, kinds, args.seat, args.start, args.end, args.grep)

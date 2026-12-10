@@ -13,7 +13,10 @@ use sim::{
 
 use super::data_root;
 
-#[allow(unused_imports)]
+#[allow(
+    unused_imports,
+    reason = "each test takes its own part of what they share"
+)]
 pub use super::golden_text::{near, near_all, number, numbers, same, same_all, single, words};
 
 /// The data folder, as the loaders take it.

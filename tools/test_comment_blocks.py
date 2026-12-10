@@ -6,7 +6,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from comment_blocks import blocks  # noqa: E402
+from comment_blocks import blocks
 
 
 def sizes(text, width=100):
@@ -34,11 +34,15 @@ class CommentBlocks(unittest.TestCase):
     def test_safety_exempt(self):
         text = lines("// SAFETY: the pointer", "// is", "// held", "// alive", "unsafe {}")
         self.assertEqual(sizes(text), [0])
-        doc = lines("/// One.", "///", "/// # Safety", "///", "/// a", "/// b", "/// c", "fn f() {}")
+        doc = lines(
+            "/// One.", "///", "/// # Safety", "///", "/// a", "/// b", "/// c", "fn f() {}"
+        )
         self.assertEqual(sizes(doc), [2])
 
     def test_fenced_code_exempt(self):
-        text = lines("/// One.", "/// ```", "/// a();", "/// b();", "/// c();", "/// ```", "/// Two.")
+        text = lines(
+            "/// One.", "/// ```", "/// a();", "/// b();", "/// c();", "/// ```", "/// Two."
+        )
         self.assertEqual(sizes(text), [2])
 
     def test_table_rows_exempt_prose_still_counts(self):

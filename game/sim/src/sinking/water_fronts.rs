@@ -62,7 +62,10 @@ impl WaterFronts {
     /// The fronts of a timeline's cells through its openings, spreading at a Froude number under
     /// a gravity; cells wet at the hit (1 per cell) have none. `rises`, per kept state, is the
     /// world height a cell's head stands over; none is 0 throughout.
-    #[allow(clippy::too_many_arguments)] // the C# constructor's parameters one to one
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the C# constructor's parameters one to one"
+    )]
     pub fn new(
         timeline: Arc<SinkTimeline>,
         structure: Arc<ShipStructure>,

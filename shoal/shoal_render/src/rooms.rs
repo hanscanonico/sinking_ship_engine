@@ -501,7 +501,7 @@ mod tests {
         facing.sun_dir = Vec3::new(1.0, 1.0, 0.0).normalize();
         let (lins, _) = work_out(&rooms, &[door(0, Beyond::Open)], &[], &facing);
         assert!(lins.rooms[0].under(&dark).x > 0.0);
-        let mut behind = facing.clone();
+        let mut behind = facing;
         behind.sun_dir = Vec3::new(-1.0, 1.0, 0.0).normalize();
         let (lins, _) = work_out(&rooms, &[door(0, Beyond::Open)], &[], &behind);
         assert_eq!(lins.rooms[0].under(&dark), Vec3::ZERO);

@@ -387,7 +387,7 @@ mod tests {
             assert!(
                 LOW_DEG < 0.0 && LOW_DEG > -6.0,
                 "and goes down in its twilight"
-            )
+            );
         };
     }
 

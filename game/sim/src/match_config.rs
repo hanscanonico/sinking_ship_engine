@@ -273,17 +273,19 @@ impl MatchConfig {
     /// Gives the config a sea of its own before anything asks for it: what C# does by changing
     /// the one `Sea()` hands out (a test turning capsized_movement off). Panics once asked.
     pub fn give_sea(&self, sea: SeaPhysics) {
-        if self.sea.set(Arc::new(sea)).is_err() {
-            panic!("a config's sea is given before it is first asked for");
-        }
+        assert!(
+            self.sea.set(Arc::new(sea)).is_ok(),
+            "a config's sea is given before it is first asked for"
+        );
     }
 
     /// Gives the config a grid of its own before anything asks for it: what C# does by changing
     /// the one `Grid()` hands out (a test scanning every surface). Panics once asked.
     pub fn give_grid(&self, grid: IndexRules) {
-        if self.grid.set(Arc::new(grid)).is_err() {
-            panic!("a config's grid is given before it is first asked for");
-        }
+        assert!(
+            self.grid.set(Arc::new(grid)).is_ok(),
+            "a config's grid is given before it is first asked for"
+        );
     }
 
     /// The spatial index's cells of its Data folder, read as the config was made; a grid that

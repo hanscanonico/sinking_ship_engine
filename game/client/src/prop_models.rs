@@ -3,7 +3,7 @@
 //! of its parts' shared meshes, placed afresh every frame; a kind no model has stays a box.
 
 // Ported and tested, not drawn yet: her props are `ship_drawing::props`' boxes till wired.
-#![allow(dead_code)]
+#![expect(dead_code, reason = "ported and tested, not drawn yet")]
 
 use crate::fitted::layers;
 use crate::kit::{KitGpu, ModelKit, PieceKey};

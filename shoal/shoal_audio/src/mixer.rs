@@ -773,7 +773,7 @@ impl Mixer {
                     // Sized so this cannot happen (every clip held here came through a
                     // command, and play() empties the way back first); if it did, leak
                     // rather than free in the callback.
-                    std::mem::forget(returned);
+                    let _ = std::mem::ManuallyDrop::new(returned);
                 }
             }
         }
@@ -946,7 +946,10 @@ impl Ramp {
 /// How one frame of a clip is read, filtered and added.
 trait Layout {
     /// Reads frame `i` blended toward frame `j` by `t`, filters it and adds it to `frame`.
-    #[allow(clippy::too_many_arguments)] // the mixer's per-sample step, inlined: no struct between
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the mixer's per-sample step, inlined: no struct between"
+    )]
     fn add<const F: bool>(
         data: &[f32],
         i: usize,

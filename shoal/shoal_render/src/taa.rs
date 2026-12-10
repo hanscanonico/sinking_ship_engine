@@ -302,7 +302,6 @@ impl Taa {
         self.valid = false;
     }
 
-    #[allow(clippy::type_complexity)]
     fn targets(
         device: &wgpu::Device,
         resolve_layout: &wgpu::BindGroupLayout,
