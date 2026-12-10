@@ -121,3 +121,33 @@ fn the_sea_shuts_her_openings() {
     assert!(dry.iter().any(|o| o.beyond.is_none()));
     assert!(drowned.iter().all(|o| o.beyond.is_some()));
 }
+
+/// A doorway lets the day into a room whose floor its sill stands on: a room's box reaches up to
+/// its cell's top, decks higher in a tall cell, and 280 doorways of the rooms over such boxes
+/// lit the room under them. Three still do, their side in a wall's gap over a tall room's box.
+#[test]
+fn a_doorway_opens_from_the_floor_of_its_room() {
+    let mut wrong = Vec::new();
+    for name in common::FLEET {
+        let (layout, found) = rooms_of(name);
+        for opening in found.openings() {
+            if opening.up.y <= 0.0 || matches!(opening.gate, Gate::Pane(_)) {
+                continue;
+            }
+            let room = &found.boxes()[opening.room];
+            let sill = opening.corner.y - room.min.y;
+            if sill > 1.0 {
+                wrong.push(format!(
+                    "{name}: a doorway {sill:.2} m over {}'s floor",
+                    layout.rooms[room.room].name
+                ));
+            }
+        }
+    }
+    assert!(
+        wrong.len() <= 3,
+        "{} as {:#?}",
+        wrong.len(),
+        &wrong[..wrong.len().min(6)]
+    );
+}

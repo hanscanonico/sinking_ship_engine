@@ -54,7 +54,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0042](0042-the-night-she-sank-on.md) | The night she sank on | 2026-12-06 | amended 2026-12-07 | — |
 | [0043](0043-her-houses-dressed-on-her-open-decks.md) | Her houses dressed on her open decks | 2026-12-06 | revised by 0065 | — |
 | [0044](0044-a-crowds-frame-made-ahead-of-the-match.md) | A crowd's frame made ahead of the match | 2026-12-07 | amended 2026-12-07 | its amendment cuts 0007's bots' pool to half the threads |
-| [0045](0045-the-day-in-her-rooms-through-their-openings.md) | The day in her rooms through their openings | 2026-12-07 | amended 2026-12-07 | drops the pane spots 0034 kept; revises 0004 items 1 and 4 (room radiosity) |
+| [0045](0045-the-day-in-her-rooms-through-their-openings.md) | The day in her rooms through their openings | 2026-12-07 | amended 2026-12-07; revised by 0072 | drops the pane spots 0034 kept; revises 0004 items 1 and 4 (room radiosity) |
 | [0046](0046-her-working-spaces-stowed.md) | Her working spaces stowed | 2026-12-07 | accepted | — |
 | [0047](0047-a-pass-drawn-in-few-commands.md) | A pass drawn in few commands: the mesh pool and multi-draws | 2026-12-07 | revised by 0063 | reverses 0040's "not done" on multi-draw indirect |
 | [0048](0048-where-the-sea-meets-her.md) | Where the sea meets her | 2026-12-07 | accepted | replaces 0021's hull contact foam and 0016's sea-wet band |
@@ -82,4 +82,5 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0069](0069-the-panellings-figure-kept-a-set-packed-here.md) | The panelling's figure kept: a set packed here from its scan (`tools/pack_textures.py`); no set fetched larger | 2026-12-10 | accepted | revises 0001 item 7 (a set packed here, not the port's packing) |
 | [0070](0070-one-gpu-process-held-by-a-lock.md) | One GPU process at a time, held by a lock a dev build takes before its window (exit 3 if held) | 2026-12-10 | accepted | — |
 | [0071](0071-each-crates-test-files-one-binary.md) | Each crate's test files one binary: `sim`'s and `drawing`'s `tests/all.rs`, the files where they were, a test that no file is left out | 2026-12-10 | accepted | revises 0059 (its rewrite command: `--test all -- whole_matches:: …`) |
+| [0072](0072-a-rooms-light-kept-to-its-own-deck.md) | A room's light kept to its own deck: a point in the room whose floor it stands over, a box stopped at the deck over it | 2026-12-10 | accepted | revises 0045 (a face's room, its box's top) |
 | [0073](0073-her-lamps-fade-in-as-the-eye-nears-them.md) | Her lamps fade in as the eye nears them (`ship_lamps::faded`), and light further: 96 lamps within 40 m, those behind the eye counted further in a line | 2026-12-10 | accepted | — |

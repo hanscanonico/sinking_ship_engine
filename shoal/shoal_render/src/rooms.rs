@@ -156,10 +156,45 @@ fn flux(light: &LocalLight) -> Vec3 {
 }
 
 /// How deep inside a box (world to its centred space `to_box`, half size `half`) a point
-/// lies: the least distance to its faces, negative outside.
-fn depth_in(to_box: &Mat4, half: Vec3, p: Vec3) -> f32 {
-    let q = to_box.transform_point3(p).abs();
-    (half - q).min_element()
+/// lies: the least distance to its faces, negative outside; and how high over its floor.
+fn depth_in(to_box: &Mat4, half: Vec3, p: Vec3) -> (f32, f32) {
+    let q = to_box.transform_point3(p);
+    ((half - q.abs()).min_element(), q.y + half.y)
+}
+
+/// How much higher one room's floor under a point is than another's for the point to be in it
+/// (a deck): a box may reach up through the deck over it (its cell's top), into the room above.
+const FLOOR_OVER: f32 = 1.0;
+/// How much deeper in a later room a point must lie to be in it, not in the room before (metres):
+/// a lamp on the wall between two lies as deep in each, and float noise must not choose.
+const DEPTH_TIE: f32 = 1e-3;
+
+/// Whether a box a point lies `depth` deep in and `over` over its floor is its room before one
+/// it lies `best.0` deep in and `best.1` over: a floor it stands on before one it is under, a
+/// deck higher before a deck lower, else the deeper by DEPTH_TIE. As `rooms.wgsl`'s `room_before`.
+fn before((depth, over): (f32, f32), best: (f32, f32)) -> bool {
+    let on = over >= 0.0;
+    if on != (best.1 >= 0.0) {
+        return on;
+    }
+    if on && (over - best.1).abs() > FLOOR_OVER {
+        return over < best.1;
+    }
+    depth > best.0 + DEPTH_TIE
+}
+
+/// The room of those given (`to_box` their world to centred space) a point is in, taking each
+/// `margin` past its faces: as the lit pass looks a face's room up.
+fn room_of(to_box: &[Mat4], rooms: &[RoomLight], p: Vec3, margin: f32) -> Option<usize> {
+    let mut best: Option<(usize, (f32, f32))> = None;
+    for (index, room) in rooms.iter().enumerate() {
+        let (depth, over) = depth_in(&to_box[index], room.half, p);
+        let held = (depth + margin, over);
+        if held.0 > 0.0 && best.is_none_or(|(_, b)| before(held, b)) {
+            best = Some((index, held));
+        }
+    }
+    best.map(|(index, _)| index)
 }
 
 /// The rooms' light as the lit pass takes it, under `light` (the sun) with these local lights.
@@ -276,14 +311,7 @@ pub(crate) fn work_out(
         room.own += sun * (area * out.dot(sun_to).max(0.0));
     }
     for lamp in lamps.iter().filter(|l| l.layers & LAYER_INSIDE != 0) {
-        let mut best: Option<(usize, f32)> = None;
-        for (index, room) in rooms.iter().enumerate() {
-            let depth = depth_in(&to_box[index], room.half, lamp.position) + LAMP_MARGIN;
-            if depth > 0.0 && best.is_none_or(|(_, d)| depth > d) {
-                best = Some((index, depth));
-            }
-        }
-        if let Some((index, _)) = best {
+        if let Some(index) = room_of(&to_box, rooms, lamp.position, LAMP_MARGIN) {
             own[index].own += flux(lamp);
         }
     }
@@ -592,6 +620,61 @@ mod tests {
         assert_eq!(dropped(&many, &doors), (2, 1));
     }
 
+    /// A room under a saloon whose box reaches up through the deck to its cell's top, and the
+    /// saloon over it: a point on the saloon's floor or a lamp in it is the saloon's, one under
+    /// the deck the room's; two rooms side by side on one deck share as before, the deeper.
+    #[test]
+    fn a_point_is_in_the_room_whose_floor_it_stands_over() {
+        let below = room(Vec3::new(0.0, 2.5, 0.0), Vec3::new(3.0, 2.5, 0.6));
+        let saloon = room(Vec3::new(0.0, 3.8, 0.0), Vec3::new(4.0, 1.2, 3.0));
+        let rooms = [below, saloon];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
+        assert_eq!(
+            at(Vec3::new(0.0, 2.7, 0.0)),
+            Some(1),
+            "on the saloon's floor"
+        );
+        assert_eq!(
+            at(Vec3::new(0.0, 4.7, 0.0)),
+            Some(1),
+            "a lamp under its deckhead"
+        );
+        assert_eq!(
+            at(Vec3::new(0.0, 2.4, 0.0)),
+            Some(0),
+            "under the deck between"
+        );
+        assert_eq!(at(Vec3::new(0.0, 0.1, 0.0)), Some(0), "on the room's floor");
+
+        let left = room(Vec3::new(-1.0, 1.2, 0.0), Vec3::new(1.0, 1.2, 1.0));
+        let right = room(Vec3::new(1.1, 1.2, 0.0), Vec3::new(1.1, 1.2, 1.0));
+        let rooms = [left, right];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        let at = |p: Vec3| room_of(&to_box, &rooms, p, 0.3);
+        assert_eq!(at(Vec3::new(-0.1, 0.1, 0.0)), Some(0));
+        assert_eq!(at(Vec3::new(0.1, 0.1, 0.0)), Some(1));
+    }
+
+    /// A lamp on the wall between two rooms of one deck lies as deep in either: float noise in a
+    /// frame's matrices must not hand its light to one room, then the other (a wall blinking).
+    #[test]
+    fn a_tie_between_rooms_of_one_deck_goes_the_same_way_every_frame() {
+        let rooms = [
+            room(Vec3::new(-1.0, 1.2, 0.0), Vec3::new(1.0, 1.2, 1.0)),
+            room(Vec3::new(1.0, 1.2, 0.0), Vec3::new(1.0, 1.2, 1.0)),
+        ];
+        let to_box: Vec<Mat4> = rooms.iter().map(|r| r.place.inverse()).collect();
+        for noise in [-2e-5, -1e-6, 0.0, 1e-6, 2e-5] {
+            let lamp = Vec3::new(noise, 2.2, 0.0);
+            assert_eq!(
+                room_of(&to_box, &rooms, lamp, LAMP_MARGIN),
+                Some(0),
+                "{noise}"
+            );
+        }
+    }
+
     #[test]
     fn a_turned_room_is_found_in_its_own_frame() {
         let place =
@@ -600,8 +683,9 @@ mod tests {
         let half = Vec3::new(2.0, 1.0, 0.5);
         let inside = place.transform_point3(Vec3::new(1.9, 0.0, 0.0));
         let outside = place.transform_point3(Vec3::new(0.0, 0.0, 0.6));
-        assert!(depth_in(&to_box, half, inside) > 0.0);
-        assert!(depth_in(&to_box, half, outside) < 0.0);
+        assert!(depth_in(&to_box, half, inside).0 > 0.0);
+        assert!(depth_in(&to_box, half, outside).0 < 0.0);
+        assert!((depth_in(&to_box, half, inside).1 - 1.0).abs() < 1e-4);
         let rows = [to_box.row(0), to_box.row(1), to_box.row(2)];
         let p = inside.extend(1.0);
         let q = Vec3::new(rows[0].dot(p), rows[1].dot(p), rows[2].dot(p));
