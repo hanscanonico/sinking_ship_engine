@@ -10,7 +10,8 @@
    scans, tools/pack_textures.py, fetched once into target/texture-fetch) -> assets/textures/SET/,
    all of them when nothing is named or when assets/textures is empty, else only the sets named.
 2. Each model's and figure's .blend (tools/export_gltf.py inside headless Blender 4.5) ->
-   assets/models/NAME.glb and assets/figures/NAME.glb. A model with a cell in the wear atlas
+   assets/models/NAME.glb and assets/figures/NAME.glb; the few models made in this repo
+   (art/models/NAME/NAME.blend, built by tools/models/NAME.py) with them. A model with a cell in the wear atlas
    (gltf_art.WEAR_CELLS, ADR 0068) bakes its wear there too, into target/wear/NAME.png, and the
    tiles baked are set into assets/textures/fittings_wear/wear.png, the rest of it kept.
 3. tools/check_gltf.py over every GLB there, and assets/manifest.json written again from them.
@@ -63,6 +64,17 @@ def blends(unity, kind):
     found = {}
     for name in sorted(os.listdir(folder)):
         path = os.path.join(folder, name, "Source~", name + ".blend")
+        if os.path.exists(path):
+            found[name] = path
+    return found
+
+
+def made_here():
+    """{name: .blend path} of every model made in this repo (art/models/NAME/NAME.blend)."""
+    folder = os.path.join(REPO, "art", "models")
+    found = {}
+    for name in sorted(os.listdir(folder)) if os.path.isdir(folder) else []:
+        path = os.path.join(folder, name, name + ".blend")
         if os.path.exists(path):
             found[name] = path
     return found
@@ -225,6 +237,12 @@ def main():
     width = max(1, min(6, args.jobs))
 
     models = blends(args.unity, "Models")
+    ours = made_here()
+    clash = set(ours) & set(models)
+    if clash:
+        print("export: FAIL - made here and in the Unity repo both: %s" % ", ".join(sorted(clash)))
+        return 1
+    models.update(ours)
     figures = blends(args.unity, "Figures")
     sets = sorted(set(texture_sources(args.unity)) | set(PACKED_HERE))
     names = set(args.names)
