@@ -81,6 +81,8 @@ mod fate_line;
 mod floating_crates;
 #[path = "floor_clearances.rs"]
 mod floor_clearances;
+#[path = "floor_plan.rs"]
+mod floor_plan;
 #[path = "footing.rs"]
 mod footing;
 #[path = "funnel_propped.rs"]
