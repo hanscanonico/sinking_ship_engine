@@ -1,6 +1,6 @@
 # 0055 — Her water drawn as it flows: a flow map, the sim's currents and pours that land
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0077
 
 ## Context
 

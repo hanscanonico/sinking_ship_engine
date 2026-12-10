@@ -644,3 +644,38 @@ fn glam_of(v: sim::Vec3) -> Vec3 {
 fn sim_of(v: Vec3) -> sim::Vec3 {
     sim::Vec3::new(v.x as f64, v.y as f64, v.z as f64)
 }
+
+#[cfg(test)]
+mod room_tests {
+    use super::*;
+
+    fn corner(x: f32, z: f32) -> Vertex {
+        Vertex {
+            pos: [x, 0.0, z],
+            normal: [0.0, 1.0, 0.0],
+            tangent: [1.0, 0.0, 0.0, x],
+            uv: [x, z],
+            uv1: [0, 0],
+        }
+    }
+
+    #[test]
+    fn a_pour_is_cut_to_its_room() {
+        let (low, high) = (Vec3::new(0.0, -1.0, 0.0), Vec3::new(1.0, 1.0, 1.0));
+        let triangle = [corner(0.5, 0.5), corner(2.5, 0.5), corner(0.5, 0.9)];
+        let kept = clipped(&triangle, low, high);
+        assert_eq!(kept.len(), 4, "its far corner cut off square");
+        assert!(kept.iter().all(|v| within(v, low, high)));
+        let cut = kept
+            .iter()
+            .filter(|v| (v.pos[0] - 1.0).abs() < 1e-6)
+            .collect::<Vec<_>>();
+        assert_eq!(cut.len(), 2);
+        for v in cut {
+            assert!((v.tangent[3] - 1.0).abs() < 1e-6, "its flow read between");
+            assert!((v.uv[0] - 1.0).abs() < 1e-6, "its uv read between");
+        }
+        let outside = [corner(2.0, 0.5), corner(3.0, 0.5), corner(2.0, 0.9)];
+        assert!(clipped(&outside, low, high).is_empty());
+    }
+}

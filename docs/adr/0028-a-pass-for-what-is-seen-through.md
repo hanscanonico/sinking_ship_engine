@@ -1,6 +1,6 @@
 # 0028 — A pass for what is seen through; her water as a refractive volume
 
-Status: accepted (2026-12-06); revised by 0055
+Status: accepted (2026-12-06); revised by 0055, 0077
 
 ## Context
 
