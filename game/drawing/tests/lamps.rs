@@ -830,3 +830,66 @@ fn her_globes_swing_as_she_lurches() {
         );
     }
 }
+
+/// Walked along her a tenth of a metre at a time, looking every way or ahead, no lamp's light
+/// comes on or goes out at once: each fades over FADE short of where lamps stop (ADR 0073).
+#[test]
+fn her_lamps_fade_in_and_out_as_the_eye_walks_by() {
+    let (_, mut lamps, pose, start) = titanic_lit();
+    lamps.show(&pose, Some(1.0));
+    let step = 0.1;
+    // The most a share may change in a step: a twentieth looking every way, more looking ahead,
+    // where lamps passing behind the eye count further and further.
+    for (facing, most) in [(Vec3::ZERO, 0.06), (Vec3::new(1.0, 0.0, 0.0), 0.15)] {
+        let mut was: Option<Vec<f32>> = None;
+        let (mut faded, mut worst) = (0, 0f32);
+        for k in 0..300 {
+            let eye = start + Vec3::new(k as f64 * step, 0.0, 0.0);
+            lamps.shade(eye, facing, Quat::IDENTITY);
+            let now: Vec<f32> = (0..lamps.count())
+                .map(|i| {
+                    if lamps.lamp_on(i) {
+                        lamps.share(i)
+                    } else {
+                        0.0
+                    }
+                })
+                .collect();
+            if let Some(was) = &was {
+                for (a, b) in was.iter().zip(&now) {
+                    worst = worst.max((a - b).abs());
+                }
+            }
+            faded += now.iter().filter(|&&s| s > 0.0 && s < 1.0).count();
+            assert!(
+                now.iter().filter(|&&s| s > 0.0).count() <= ship_lamps::MOST_LAMPS,
+                "no more than MOST_LAMPS lit"
+            );
+            was = Some(now);
+        }
+        assert!(
+            worst <= most,
+            "facing {facing:?}: a lamp's share jumped {worst} in one step (at most {most})"
+        );
+        assert!(faded > 0, "some lamps seen part faded");
+    }
+}
+
+#[test]
+fn a_lamp_counts_further_the_further_behind_the_eye_it_lies() {
+    assert_eq!(ship_lamps::behind(10.0), 1.0, "ahead");
+    assert_eq!(ship_lamps::behind(-3.9), 1.0, "within the leeway");
+    assert_eq!(
+        ship_lamps::behind(-100.0),
+        ship_lamps::BEHIND,
+        "well behind"
+    );
+    let mut was = ship_lamps::behind(0.0);
+    for k in 1..2000 {
+        let now = ship_lamps::behind(-(k as f64) * 0.01);
+        assert!(now >= was && now - was < 0.01, "no jump at {k}");
+        was = now;
+    }
+    assert_eq!(ship_lamps::faded(10.0, 10.0), 0.0, "none at the cut");
+    assert_eq!(ship_lamps::faded(10.0 - ship_lamps::FADE, 10.0), 1.0);
+}
