@@ -29,8 +29,9 @@ looked pasted onto it.
   the surface the reflection does not take.
 - **Foam per pixel.** Cover (0…1) from the waves' fold, the lying patches and what stands in the
   sea is a threshold over value noise drifting with the wind and churned by a slow warp, with
-  holes of burst bubbles near the eye: fresh foam is a sheet, older thins into lace. Detail
-  finer than a pixel gives way to its mean. Foam is lit as a matte white surface (albedo 0.85),
+  holes of burst bubbles near the eye (in two sizes, their rims pushed about by noise so none
+  is a disc: as punched circles they showed from a swimmer's eye): fresh foam is a sheet, older
+  thins into lace. Detail finer than a pixel gives way to its mean. Foam is lit as a matte white surface (albedo 0.85),
   as the PBR pass lights paint.
 - **Where the sea meets her.** The depth prepass's depth is copied (`OceanGpu::copy_depth`,
   in the SSAO step) to a texture the sea reads: the lit pass has the depth as the attachment
