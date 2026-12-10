@@ -632,6 +632,7 @@ impl Renderer {
             device,
             &ctx.queue,
             &globals,
+            &targets.depth_view,
             &shadow.array_view,
             &shadow.sampler,
             &exposure_gpu.state,
@@ -999,6 +1000,7 @@ impl Renderer {
             scene,
         );
         self.fxaa.resize(device, width, height);
+        self.air.set_depth(device, &self.targets.depth_view);
         self.exposure_gpu
             .resize(device, &self.targets.hdr_view, scene.0, scene.1);
         self.taa.resize(

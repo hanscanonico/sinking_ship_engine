@@ -92,6 +92,8 @@ pub(crate) fn layout(device: &wgpu::Device) -> wgpu::BindGroupLayout {
             uniform_entry(34, wgpu::ShaderStages::FRAGMENT),
             texture_entry(35, wgpu::TextureViewDimension::D2Array),
             sampler_entry(36, wgpu::SamplerBindingType::Filtering),
+            // The clouds' view (ADR 0078): binding 37.
+            air_entries[7],
         ],
     })
 }
@@ -141,7 +143,7 @@ pub(crate) fn make(
         binding,
         resource: wgpu::BindingResource::TextureView(v),
     };
-    let [a0, a1, a2, a3, a4, a5, a6] = air.group_entries();
+    let [a0, a1, a2, a3, a4, a5, a6, clouds] = air.group_entries();
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("frame"),
         layout,
@@ -248,6 +250,8 @@ pub(crate) fn make(
                 binding: 36,
                 resource: wgpu::BindingResource::Sampler(ocean.sampler()),
             },
+            // The clouds' view (ADR 0078).
+            clouds,
         ],
     })
 }

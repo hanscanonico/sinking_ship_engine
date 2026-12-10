@@ -142,6 +142,9 @@ pub const MULTI_SIZE: u32 = 32;
 pub const SKY_VIEW_SIZE: (u32, u32) = (192, 108);
 pub const AERIAL_SIZE: (u32, u32, u32) = (32, 32, 32);
 pub const FOG_SIZE: (u32, u32, u32) = (160, 90, 64);
+/// The clouds' view (ADR 0078): the screen at this size whatever its own, so their walk costs
+/// the same on every screen; the sky reads it filtered.
+pub const CLOUD_VIEW_SIZE: (u32, u32) = (800, 450);
 
 /// The fog volume's slices run from FOG_NEAR to FOG_FAR (view depth, metres), each a fixed
 /// share deeper than the last (the first from the eye to FOG_NEAR); past FOG_FAR the fog is as
@@ -324,6 +327,12 @@ pub(crate) struct AirGpu {
     sky_view: wgpu::TextureView,
     aerial: wgpu::TextureView,
     fog: wgpu::TextureView,
+    clouds: wgpu::TextureView,
+    /// The layout of what the clouds' pass writes and tests by: its group is made again with
+    /// the screen's depth (`set_depth`).
+    clouds_out: wgpu::BindGroupLayout,
+    /// Whether the frame's air step walks the clouds: there are some.
+    cloudy: bool,
     passes: Passes,
     /// The make-up the transmittance and multiple-scattering tables were last worked out for.
     baked: Option<[f32; 16]>,
@@ -341,6 +350,7 @@ struct Passes {
     multi: Pass,
     sky_view: Pass,
     sky_sh: Pass,
+    clouds: Pass,
     aerial: Pass,
     inject: Pass,
     integrate: Pass,
@@ -462,8 +472,8 @@ fn compute_pass(
 const AIR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 /// The frame group's bindings of the air (`common.wgsl`; 15 to 21 are the screen's, ADR 0036):
-/// its uniform, the transmittance and sky-view tables, the aerial perspective and fog volumes,
-/// their sampler, the sky's SH. The multiple-scattering table is bound in the air step only.
+/// its uniform, its tables and volumes, their sampler, the sky's SH; apart at 37, the clouds'
+/// view. The multiple-scattering table is bound in the air step only.
 const B_AIR: u32 = 22;
 const B_TRANSMITTANCE: u32 = 23;
 const B_SKY_VIEW: u32 = 24;
@@ -472,7 +482,8 @@ const B_FOG: u32 = 26;
 const B_SAMPLER: u32 = 27;
 const B_SH: u32 = 28;
 const B_MULTI: u32 = 29;
-pub(crate) const FRAME_BINDINGS: [u32; 7] = [
+const B_CLOUDS: u32 = 37;
+pub(crate) const FRAME_BINDINGS: [u32; 8] = [
     B_AIR,
     B_TRANSMITTANCE,
     B_SKY_VIEW,
@@ -480,15 +491,21 @@ pub(crate) const FRAME_BINDINGS: [u32; 7] = [
     B_FOG,
     B_SAMPLER,
     B_SH,
+    B_CLOUDS,
 ];
 
 impl AirGpu {
     /// The air's tables and passes. The fog's passes read the frame's `globals`, the sun's
-    /// shadow cascades, the exposure and the lamps' clusters.
+    /// shadow cascades, the exposure and the lamps' clusters; the clouds' the prepass's `depth`.
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "what its passes read, each a view or a buffer of the renderer's"
+    )]
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         globals: &wgpu::Buffer,
+        depth: &wgpu::TextureView,
         shadow_view: &wgpu::TextureView,
         shadow_sampler: &wgpu::Sampler,
         exposure_state: &wgpu::Buffer,
@@ -552,10 +569,30 @@ impl AirGpu {
         let aerial = texture("air aerial perspective", AERIAL_SIZE);
         let scatter = texture("fog scattering", FOG_SIZE);
         let fog = texture("fog", FOG_SIZE);
+        let clouds = texture("clouds", (CLOUD_VIEW_SIZE.0, CLOUD_VIEW_SIZE.1, 1));
 
         let air_module = crate::shader(device, "atmosphere", "atmosphere");
         let fog_module = crate::shader(device, "fog volume", "fog_volume");
         use wgpu::TextureViewDimension::{D2Array, D2, D3};
+        let mut cloud_pass = compute_pass(
+            device,
+            &air_module,
+            "clouds",
+            &[
+                (0, Bind::Uniform(globals)),
+                (B_AIR, Bind::Uniform(&uniform)),
+                (B_TRANSMITTANCE, Bind::Texture(&transmittance, D2)),
+                (B_SAMPLER, Bind::Sampler(&sampler)),
+                (B_SH, Bind::Storage(&sh, false)),
+            ],
+            &Self::clouds_out(&clouds, depth),
+        );
+        let clouds_out = cloud_pass.pipeline.get_bind_group_layout(1);
+        cloud_pass.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("clouds"),
+            layout: &clouds_out,
+            entries: &Self::clouds_out_entries(&clouds, depth),
+        });
         let passes = Passes {
             transmittance: compute_pass(
                 device,
@@ -600,6 +637,7 @@ impl AirGpu {
                 ],
                 &[(2, Bind::Storage(&sh, true))],
             ),
+            clouds: cloud_pass,
             aerial: compute_pass(
                 device,
                 &air_module,
@@ -663,14 +701,46 @@ impl AirGpu {
             sky_view,
             aerial,
             fog,
+            clouds,
+            clouds_out,
+            cloudy: false,
             passes,
             baked: None,
             bake: true,
         }
     }
 
+    /// What the clouds' pass writes (0) and tests by (3, the prepass's depth).
+    fn clouds_out<'a>(
+        clouds: &'a wgpu::TextureView,
+        depth: &'a wgpu::TextureView,
+    ) -> [(u32, Bind<'a>); 2] {
+        use wgpu::TextureViewDimension::D2;
+        [(0, Bind::Store(clouds, D2)), (3, Bind::Depth(depth, D2))]
+    }
+
+    fn clouds_out_entries<'a>(
+        clouds: &'a wgpu::TextureView,
+        depth: &'a wgpu::TextureView,
+    ) -> [wgpu::BindGroupEntry<'a>; 2] {
+        let view = |binding, v| wgpu::BindGroupEntry {
+            binding,
+            resource: wgpu::BindingResource::TextureView(v),
+        };
+        [view(0, clouds), view(3, depth)]
+    }
+
+    /// The prepass's depth made again (the screen's size changed): the clouds' pass tests by it.
+    pub fn set_depth(&mut self, device: &wgpu::Device, depth: &wgpu::TextureView) {
+        self.passes.clouds.groups[1] = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("clouds"),
+            layout: &self.clouds_out,
+            entries: &Self::clouds_out_entries(&self.clouds, depth),
+        });
+    }
+
     /// The frame group's layout entries for the air, at FRAME_BINDINGS.
-    pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 7] {
+    pub fn layout_entries() -> [wgpu::BindGroupLayoutEntry; 8] {
         let stages = wgpu::ShaderStages::VERTEX_FRAGMENT;
         let texture = |binding, dim| wgpu::BindGroupLayoutEntry {
             binding,
@@ -682,7 +752,7 @@ impl AirGpu {
             },
             count: None,
         };
-        let [u, t, s, a, f, smp, sh] = FRAME_BINDINGS;
+        let [u, t, s, a, f, smp, sh, c] = FRAME_BINDINGS;
         [
             wgpu::BindGroupLayoutEntry {
                 binding: u,
@@ -714,12 +784,13 @@ impl AirGpu {
                 },
                 count: None,
             },
+            texture(c, wgpu::TextureViewDimension::D2),
         ]
     }
 
     /// The frame group's entries for the air, at FRAME_BINDINGS.
-    pub fn group_entries(&self) -> [wgpu::BindGroupEntry<'_>; 7] {
-        let [u, t, s, a, f, smp, sh] = FRAME_BINDINGS;
+    pub fn group_entries(&self) -> [wgpu::BindGroupEntry<'_>; 8] {
+        let [u, t, s, a, f, smp, sh, c] = FRAME_BINDINGS;
         let view = |binding, v| wgpu::BindGroupEntry {
             binding,
             resource: wgpu::BindingResource::TextureView(v),
@@ -741,6 +812,7 @@ impl AirGpu {
                 binding: sh,
                 resource: self.sh.as_entire_binding(),
             },
+            view(c, &self.clouds),
         ]
     }
 
@@ -757,11 +829,12 @@ impl AirGpu {
         key[12..16].copy_from_slice(&u.planet);
         self.bake = self.baked != Some(key);
         self.baked = Some(key);
+        self.cloudy = light.cloud_cover > 0.0;
     }
 
-    /// The frame's air step: the tables when due, the sky-view table, the sky's SH, the aerial
-    /// perspective and the fog. After the sun's shadow cascades and the lamps' clusters, before
-    /// the lit pass. Without `volumetrics` the fog is the height fog summed in one pass.
+    /// The frame's air step: the tables when due, the sky view, its SH, the clouds' view when
+    /// there are clouds, the aerial perspective and the fog. After the prepass, the cascades
+    /// and the clusters, before the lit pass. Without `volumetrics` the fog is summed in one pass.
     pub fn record(
         &self,
         enc: &mut wgpu::CommandEncoder,
@@ -805,6 +878,14 @@ impl AirGpu {
             "air: sky view",
         );
         run(&p.sky_sh, (1, 1, 1), "air: sky sh");
+        if self.cloudy {
+            let texels = (
+                CLOUD_VIEW_SIZE.0.div_ceil(8),
+                CLOUD_VIEW_SIZE.1.div_ceil(8),
+                1,
+            );
+            run(&p.clouds, texels, "air: clouds");
+        }
         run(
             &p.aerial,
             (AERIAL_SIZE.0.div_ceil(8), AERIAL_SIZE.1.div_ceil(8), 1),
