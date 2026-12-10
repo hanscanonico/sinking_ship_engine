@@ -103,7 +103,9 @@ cargo run --release -p bots --example soak -- --ships all --seeds 1..10 --seats 
 `cargo` lives in `~/.cargo/bin`: in a fresh Bash, `export PATH="$HOME/.cargo/bin:$PATH"`.
 Once per clone, `pwsh scripts/setup.ps1` (or `sh scripts/setup.sh` on Linux): Git LFS's art,
 the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt and staged
-.rs and .wgsl files to the comment check, as CI holds them), the pinned toolchain, Pillow (`tools/requirements.txt`) and the
+.rs and .wgsl files to the comment check, as CI holds them), the pinned toolchain with rust-analyzer (for Claude Code's
+`rust-analyzer-lsp` plugin, enabled in `.claude/settings.json`: an LSP tool and diagnostics
+after each edit), Pillow (`tools/requirements.txt`) and the
 asset cache's bake. In Claude Code, `.claude/settings.json` runs `tools/hooks/claude_after_edit.py`
 after each Edit or Write: a .rs file put through rustfmt in place, and a comment block over 3
 lines in a .rs or .wgsl file reported back at once.
