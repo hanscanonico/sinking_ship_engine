@@ -1,6 +1,6 @@
 # 0058 — Crash reports, logs and the dev build
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09), revised by 0074 (item 7)
 
 ## Context
 
@@ -57,7 +57,7 @@ A review of the client found it ready for its developers and not for its players
    `flow::config_of`, as the menu's are; `bots::config` made it before, and a test holds the
    two to the same data hash. `shell::MatchArguments` (the Unity game's lenient command line)
    does not fit: it passes unknown flags over by design. It stays, listed as unreached.
-7. **Focus lost pauses**: when the pointer is freed without the flow asking (the window lost
+7. **Focus lost pauses** (superseded by ADR 0074: the match plays on): when the pointer is freed without the flow asking (the window lost
    its focus), a match played is paused as by Esc. Not a replay, not a playtest's run, not
    while the out plate is up.
 8. **Files written whole** (`shell::files::write_whole`): a temporary file beside the target,
