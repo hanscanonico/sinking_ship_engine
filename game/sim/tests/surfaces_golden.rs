@@ -5,7 +5,7 @@
 //! sed -n 's/^ *"\(.*\)",$/\1/p' SurfacesGoldens.cs > surfaces.txt
 //! ```
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use sim::surfaces::RailBody;

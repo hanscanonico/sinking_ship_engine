@@ -2,7 +2,7 @@
 //! a sail locker's sails, a car deck's chains and chocks, a crew's sea chests; along the walls,
 //! clear of her doorways, stairs, hatches and rails, on her floors, the same every time.
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings, Indoors};
 use drawing::hold_dressing::{self, Piece, Stowage};

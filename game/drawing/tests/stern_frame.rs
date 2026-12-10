@@ -1,7 +1,7 @@
 //! Her rudder and screw on a stern frame (SternGear): deadwood and a sole piece hold them to her
 //! keel (Unity's SternFrameTests); her anchors and keel bar (HullGear) beside them.
 
-mod common;
+use crate::common;
 
 use drawing::bodywork;
 use drawing::fittings::{Fittings, Placement};

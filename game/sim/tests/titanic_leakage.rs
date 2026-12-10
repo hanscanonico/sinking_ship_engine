@@ -2,7 +2,7 @@
 //! not watertight leak through their seams into each cell beside them, each leak's area the
 //! seams' gaps (tools/titanic_leakage.py), never the casing opened.
 
-mod common;
+use crate::common;
 
 use common::flooding;
 use sim::sim_math::SimMath;

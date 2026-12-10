@@ -2,7 +2,7 @@
 //! over it at v ≥ 0, her red oxide under it at v ≤ 0, and v = 0 wherever a corner of either
 //! stands on it, her flat stern's too — on every ship, whatever her waterline.
 
-mod common;
+use crate::common;
 
 use drawing::hull_drawing::{self, BOOT_ABOVE};
 use drawing::hull_shape::HullShape;

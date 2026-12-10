@@ -2,7 +2,7 @@
 //! as a countdown (SH5): swimming, the cold meter, wading and climbing out. A height or a speed
 //! the Godot test writes into a body is rounded as its Vector3 holds it (`put`, `lift`).
 
-mod common;
+use crate::common;
 
 use common::{bots, deck, matches, sims};
 use indexmap::IndexMap;

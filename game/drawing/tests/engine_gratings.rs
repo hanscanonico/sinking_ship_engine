@@ -1,7 +1,7 @@
 //! Her machinery's gratings (EngineGratings), held to her data (the gratings' half of Unity's
 //! SteamLinesTests.TheSteamersStokeholdIsPipedAndHerFlatGrated).
 
-mod common;
+use crate::common;
 
 use drawing::engine_gratings::{self as gratings, Placed};
 use drawing::ship_drawing;

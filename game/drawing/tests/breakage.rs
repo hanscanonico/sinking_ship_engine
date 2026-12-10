@@ -2,7 +2,7 @@
 //! test_deck_wreck): a broken railing span's remains (`railing_remains`), and a collapsing deck
 //! in pieces (`DeckWreck`).
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::deck_wreck::{self, DeckWreck};
 use drawing::drawn_apart::DrawnApart;

@@ -1,7 +1,7 @@
 //! The three whole-match goldens: bots' matches on sinking ships, held to `tests/ours/` (ADR
 //! 0059; begun as the C#'s transcripts and digests); `REWRITE_OURS=1` writes them anew.
 
-mod common;
+use crate::common;
 
 use common::check_ours;
 use common::whole_matches;

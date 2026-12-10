@@ -2,7 +2,7 @@
 //! reads the events and nothing else (D5): the results screen's numbers must be the same
 //! whether a sim is still around or not. The played match is the bots'.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

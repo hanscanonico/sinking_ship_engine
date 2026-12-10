@@ -1,7 +1,7 @@
 //! The meshes a ship is drawn with (ShipDrawing), held to her data: nothing of her is drawn
 //! outside the box her layout and sections span, and her axes are the sim's on the way.
 
-mod common;
+use crate::common;
 
 use drawing::axes::{self, STARBOARD};
 use drawing::hull_shape::HullShape;

@@ -2,7 +2,7 @@
 //! sinking (a live snapshot, every seat on footing the sea has not reached) continues exactly
 //! from its own snapshot. Played by bots.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

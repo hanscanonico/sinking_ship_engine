@@ -2,7 +2,7 @@
 //! sinking's lurches, collapses, failing railings and plunge as a match's bodies meet them, none
 //! of them snapshot state. The schedule's half is sink_schedule.rs'.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking, snapshots};
 use sim::input_frame::InputFrame;

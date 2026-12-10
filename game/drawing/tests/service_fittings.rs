@@ -1,7 +1,7 @@
 //! A liner's baths, squash court, service rooms and a wheelhouse (ServiceFittings), held to her
 //! data: the Titanic's rooms each dressed in their manner, a wheelhouse its wheel.
 
-mod common;
+use crate::common;
 
 use drawing::service_fittings::{self as service, Placed};
 use drawing::ship_drawing;

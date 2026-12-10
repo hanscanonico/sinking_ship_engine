@@ -2,7 +2,7 @@
 //! match (MatchConfig::problems). A file read twice is two objects here, so rules are compared by
 //! their numbers (`MatchConfig::describe`).
 
-mod common;
+use crate::common;
 
 use common::{flooding, matches, sims};
 use sim::bonus_kind::BonusKind;

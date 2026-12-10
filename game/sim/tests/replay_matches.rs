@@ -2,7 +2,7 @@
 //! replay file plays the same match again, digest for digest; one whose data changed, or whose
 //! match did not start at tick 0, is refused and its row says why. Played by bots.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

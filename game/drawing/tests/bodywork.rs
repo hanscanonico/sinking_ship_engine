@@ -1,7 +1,7 @@
 //! A large ship's body drawn in runs on several workers (BodyRun, Bodywork) gives the faces one
 //! builder draws, in the same order, to the bit.
 
-mod common;
+use crate::common;
 
 use drawing::body_run::{self, BodyRun};
 use drawing::bodywork::{self, Bodywork};

@@ -2,7 +2,7 @@
 //! carries exactly those keys in order, FromDict() takes each back, and the digest folds in all
 //! but those its table leaves out. An enum's field rolls among its own values.
 
-mod common;
+use crate::common;
 
 use common::snapshots;
 use sim::bonus_state::BonusState;

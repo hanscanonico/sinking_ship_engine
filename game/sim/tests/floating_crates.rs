@@ -2,7 +2,7 @@
 //! or over an open edge; a shove sends one farther, a body may stand on its lid, and all of it is
 //! in the snapshot.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking, snapshots};
 use sim::brawl_rules::BrawlRules;

@@ -2,7 +2,7 @@
 //! off its feet or dunks a swimmer and throws it outward; air venting from a pocket blows
 //! swimmers clear.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking};
 use indexmap::IndexMap;

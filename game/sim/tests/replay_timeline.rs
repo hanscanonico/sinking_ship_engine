@@ -2,7 +2,7 @@
 //! replay stands exactly where stepping to it stands, steps on with the match's events and
 //! clamps to the replay; its keyframe interval is the data's. Played by bots.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, OnceLock};
 

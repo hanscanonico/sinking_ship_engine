@@ -1,7 +1,7 @@
 //! The iceberg (C4): Unity's IcebergTests, the bergs read out of assets/models/icebergs.glb.
 
-mod common;
-mod sinking_common;
+use crate::common;
+use crate::sinking_common;
 
 use drawing::ice_carving;
 use drawing::iceberg::{self, Iceberg};

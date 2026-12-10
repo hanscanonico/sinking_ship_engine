@@ -2,7 +2,7 @@
 //! Surfaces, contacts and shove candidates answers as a scan, in a scan's order: it changes how
 //! fast the sim answers, never what. Each test's match is given its grid (MatchConfig.Grid).
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

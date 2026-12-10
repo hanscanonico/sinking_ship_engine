@@ -2,7 +2,7 @@
 //! a match and copied for each (ADR 0010, ADR 0020), never rebuilt by every bot the tick she
 //! parts: on a Titanic of 64 bots that tick took 7 s.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, OnceLock};
 

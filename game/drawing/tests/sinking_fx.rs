@@ -2,7 +2,7 @@
 //! FxPiecesTests and GashTests' planner half. Those that read `DeckWetness`, `WetDecks` (C3)
 //! or `GashFx`'s particle systems (client glue) are left to their packages.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::collapse_planner::{self, CollapsePlanner};
 use drawing::failure_planner::{self, FailurePlanner};

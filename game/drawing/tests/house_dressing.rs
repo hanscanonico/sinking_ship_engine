@@ -2,7 +2,7 @@
 //! light of her data's given windows (ADR 0038); dressed beyond its trim (ADR 0043) with a
 //! casing's windows, doors, lamps, fire buckets and benches, a roof's skylights and vents.
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings, Indoors};
 use drawing::house_dressing;

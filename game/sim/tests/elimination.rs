@@ -1,6 +1,6 @@
 //! EliminationTests, from the Godot tests/unit/core/test_elimination.gd, test for test.
 
-mod common;
+use crate::common;
 
 use common::{deck, sims, sinking};
 use sim::match_state::MatchPhase;

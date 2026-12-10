@@ -2,7 +2,7 @@
 //! `MatchSimGoldenTests` by `tools/cs_goldens.py`): scripted seats, steamer brawls, the default
 //! match. After a tick within a 32-bit float's rounding; later, strays to the C#'s count.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

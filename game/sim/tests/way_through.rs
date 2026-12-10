@@ -2,7 +2,7 @@
 //! where a body gets through (WayThrough): not under a stacked flight, through a solid, across a
 //! stair's railing or a flight's side; a doorway onto a stair's foot gives onto the stair.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

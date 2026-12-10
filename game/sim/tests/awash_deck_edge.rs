@@ -1,7 +1,7 @@
 //! A deck awash is a floor to a swimmer coming in over its edge from the sea: it floats onto the
 //! deck and never under it, though the water keeps rising (Godot's test_awash_deck_edge.gd).
 
-mod common;
+use crate::common;
 
 use common::{bots, deck, matches, sims};
 use indexmap::IndexMap;

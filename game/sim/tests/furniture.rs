@@ -2,7 +2,7 @@
 //! water at their own draft, afloat aboard, giving way to a walker, a chair harmless and lidless;
 //! and no shove sends a prop faster than itself.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims};
 use sim::brawl_rules::BrawlRules;

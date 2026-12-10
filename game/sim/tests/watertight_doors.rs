@@ -2,7 +2,7 @@
 //! the hit over their shut time on her paced clock, a jammed one stays open, and a shutting door
 //! pushes anyone in its gap to the side their centre is on, then holds them as a wall does.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

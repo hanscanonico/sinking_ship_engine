@@ -2,7 +2,7 @@
 //! flooded. Expected numbers worked by hand from the default data: 900 s, phases at 0.3 and 0.8,
 //! shares 25 / 50 / 25, the plunge the last 0.05 for 20 s at least, 0.15×…6×.
 
-mod common;
+use crate::common;
 
 use sim::sinking::{PacedClock, SinkPacing, SinkTimeline};
 

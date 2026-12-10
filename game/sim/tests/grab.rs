@@ -2,7 +2,7 @@
 //! the nearest prop in reach that can be held, and pressed again lets it go. A prop's holder is
 //! the one truth of who holds what.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

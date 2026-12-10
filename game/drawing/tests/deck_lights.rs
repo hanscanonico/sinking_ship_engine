@@ -1,7 +1,7 @@
 //! The lights on her open decks (Unity's DeckLightsTests): where each goes by the rules, and how
 //! each burns as the pose has it.
 
-mod common;
+use crate::common;
 
 use drawing::deck_light_places::{self, Kind, Light};
 use drawing::deck_lights::{self, DeckLights};

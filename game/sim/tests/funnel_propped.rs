@@ -2,7 +2,7 @@
 //! what is in its way (FunnelRest) — propped on a deckhouse it holds nobody inside the house
 //! under it, and lying flat it holds a body all along it (#790).
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

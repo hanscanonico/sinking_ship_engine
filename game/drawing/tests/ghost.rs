@@ -2,7 +2,7 @@
 //! done off her, and changes no snapshot; the free camera flies only once the local seat is out,
 //! or for a watcher.
 
-mod common;
+use crate::common;
 
 use drawing::ghost_walk::GhostWalk;
 use drawing::observer_camera::Beam;

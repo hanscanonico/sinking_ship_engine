@@ -2,7 +2,7 @@
 //! sections fill but for their outlines' simplifying is whole: a fill at or over SHAPE_WHOLE, at
 //! its four written decimals, is shape 1, so no cell pokes out of her by the fourth decimal.
 
-mod common;
+use crate::common;
 
 use common::flooding;
 

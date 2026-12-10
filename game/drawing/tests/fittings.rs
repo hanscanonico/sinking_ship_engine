@@ -1,7 +1,7 @@
 //! Her fittings placed from her layout. Unity's digests were taken in its mirrored axes with the
 //! models' triangles counted, so they cannot match here; their structural facts are asserted.
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings, Indoors, Placement};
 use drawing::furniture_kind::FurnitureKind;

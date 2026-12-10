@@ -2,7 +2,7 @@
 //! `tests/golden/faces.txt` is made by script, never by hand: `python tools/cs_goldens.py
 //! ../sinking_ship_unity/sim/Core.Tests/FacesGoldens.cs faces`.
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

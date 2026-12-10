@@ -5,6 +5,8 @@ edition.workspace = true
 license.workspace = true
 rust-version.workspace = true
 description = "Her meshes, plans and poses made from the sim's data: the Unity version's pure Assets/Game, engine-free."
+# The integration tests are one binary (tests/all.rs, ADR 0071).
+autotests = false
 
 [dependencies]
 bytemuck.workspace = true
@@ -16,6 +18,10 @@ bots = { path = "../bots" }
 serde_json.workspace = true
 # The iceberg tests read the bergs out of assets/models/icebergs.glb.
 gltf.workspace = true
+
+[[test]]
+name = "all"
+path = "tests/all.rs"
 
 [lints]
 workspace = true

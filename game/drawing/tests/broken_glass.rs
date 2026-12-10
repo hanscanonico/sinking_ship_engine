@@ -1,6 +1,6 @@
 //! The glass the sinking breaks (C4): Unity's BrokenGlassTests.
 
-mod common;
+use crate::common;
 
 use drawing::broken_glass::{self, BrokenGlass};
 use drawing::fittings::{EveryPart, Fittings, Indoors};

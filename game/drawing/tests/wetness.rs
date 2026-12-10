@@ -1,6 +1,6 @@
 //! Her plating and her open decks wet by the sea (Unity's HullWetnessTests and DeckWetnessTests).
 
-mod common;
+use crate::common;
 
 use drawing::wetness::{self, deck, hull, DeckWetness, HullWetness, Side};
 use sim::match_choices::MatchChoices;

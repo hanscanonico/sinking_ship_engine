@@ -1,7 +1,7 @@
 //! Where a bot in the sea swims (BotSwim), how it counts its fresh searches, and how one trapped
 //! below deck wades out.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

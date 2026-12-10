@@ -2,7 +2,7 @@
 //! seat left plays on until her sinking is over or it goes out; places are the order seats go out
 //! in. The data hashes pinned are the sim's own, taken again when the default data moves.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

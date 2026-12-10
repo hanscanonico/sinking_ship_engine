@@ -5,7 +5,7 @@
 //! sed -n 's/^ *"\(.*\)",$/\1/p' ShoveResolverGoldens.cs > shove_resolver.txt
 //! ```
 
-mod common;
+use crate::common;
 
 use common::deck;
 use sim::shove_resolver::{Attempt, Candidate};

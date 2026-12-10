@@ -2,7 +2,7 @@
 //! over, and a match plays the same whether they are or not (MatchSim::never_rest), continued or
 //! reset from a snapshot too. MatchSim's hidden `remade` says which the last Restore made.
 
-mod common;
+use crate::common;
 
 use common::{deck, sims, sinking, snapshots};
 use indexmap::IndexSet;

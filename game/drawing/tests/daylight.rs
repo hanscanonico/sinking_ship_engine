@@ -1,7 +1,7 @@
 //! The day through her panes and what her rooms show and mirror (Unity's LitPanesTests,
 //! WindowDaylightTests and EyeReflectionTests).
 
-mod common;
+use crate::common;
 
 use drawing::eye_reflection::{self, EyeReflection, Probe};
 use drawing::lit_panes;

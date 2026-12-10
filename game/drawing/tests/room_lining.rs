@@ -2,7 +2,7 @@
 //! `RoomLiningTests`): the Godot game's RoomDressing.kind_of and its linings, and the faces
 //! drawn in them.
 
-mod common;
+use crate::common;
 
 use drawing::room_kind::RoomKind;
 use drawing::room_kinds;

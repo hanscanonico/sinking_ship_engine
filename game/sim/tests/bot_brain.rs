@@ -2,7 +2,7 @@
 //! only sends input frames, plays the same on the same seed, finds its way, keeps off the edges,
 //! braces, charges, rides a lurch and swims out.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

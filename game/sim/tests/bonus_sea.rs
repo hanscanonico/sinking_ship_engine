@@ -2,7 +2,7 @@
 //! floor, or when its piece of her is gone; a planned bonus comes only to an open spot, read from
 //! the water as it stands now. BelowDecks' holds flood as sims::flooding sinks her.
 
-mod common;
+use crate::common;
 
 use common::{deck, matches, sims, sinking};
 use sim::bonus_rules::BonusRules;

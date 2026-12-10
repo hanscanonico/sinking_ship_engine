@@ -2,7 +2,7 @@
 //! under survival, #61) and BotDeckGearTests (bots round the Titanic's deck gear, #497), from the
 //! Godot tests/unit/ai/test_bot_cargo.gd, test_bot_survival.gd and test_bot_deck_gear.gd.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

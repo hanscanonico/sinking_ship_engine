@@ -2,7 +2,7 @@
 //! it, pure in (scenario, tick), and a bake on her paced clock; schedules built as a match builds
 //! them (`data::match_schedule`), the must-sink rule's choice on the match's seed handed in.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

@@ -2,7 +2,7 @@
 //! whole; rooms forward of it under F deck have no floor of hers, and the rooms it opened onto on
 //! G deck and the orlops are walled: a body pressing forward stays aft of A.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

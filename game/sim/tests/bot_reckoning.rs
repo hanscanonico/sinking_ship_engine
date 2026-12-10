@@ -2,7 +2,7 @@
 //! and the walks it has sent since (BotReckoning): stepped as the sim steps a body, a railing
 //! holds the reckoned body as it holds the body (#557, #589).
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

@@ -1,7 +1,7 @@
 //! Every file of `data/` the sim reads loads through its class's loader, whole, and holds what
 //! the C# loader tests check of the data.
 
-mod common;
+use crate::common;
 
 use std::path::Path;
 

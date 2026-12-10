@@ -1,6 +1,6 @@
 //! A brace's scuffs (C4): Unity's BrawlMarksTests.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::brawl_marks::{self, Braced, BrawlMarks, Standing};
 use sim::faces::Up;

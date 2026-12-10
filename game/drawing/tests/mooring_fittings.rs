@@ -2,7 +2,7 @@
 //! each end on bare deck, the Titanic's cable from each cable holder to its hawse pipe, and each
 //! part's pivot inside its footprint.
 
-mod common;
+use crate::common;
 
 use drawing::axes;
 use drawing::end_deck;

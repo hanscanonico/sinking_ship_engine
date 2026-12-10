@@ -2,7 +2,7 @@
 //! RoomWalls.Ceiling over the point, grown by Inside) at every room's edges, middle and roofing
 //! heights, a hair either side of each, and at random points over the whole ship.
 
-mod common;
+use crate::common;
 
 use drawing::room_space::{self, RoomSpace};
 use drawing::room_walls::{self, RoomWalls};

@@ -2,7 +2,7 @@
 //! shader-compiles test is the client's; the made-once-and-hidden test is rewritten for the
 //! frame's `Placed` sheets `InnerPours` hands out.
 
-mod sinking_common;
+use crate::sinking_common;
 
 use drawing::inner_pours::{InnerPours, Shape};
 use drawing::pocket_plan;

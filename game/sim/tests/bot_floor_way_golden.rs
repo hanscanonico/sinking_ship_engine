@@ -2,7 +2,7 @@
 //! held to `tests/ours/bot_floor_way.txt`: the bots' answers are ours (ADR 0059), and
 //! `REWRITE_OURS=1` writes it anew.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

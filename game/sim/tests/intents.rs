@@ -2,7 +2,7 @@
 //! toward the water, bracing, recovering uphill, keeping a choice, going at the highest), each
 //! stepped through the sim, the bot behind its delayed view.
 
-mod common;
+use crate::common;
 
 use common::bots::{self, BotMatch};
 use common::{deck, sims, snapshots};

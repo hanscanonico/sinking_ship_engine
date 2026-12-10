@@ -2,7 +2,7 @@
 //! within its stretch are hers to the bit, so its fittings there are drawn with her meshes; the
 //! cut the match stands on, as the Godot game works it, keeps its own numbers (faces_golden).
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

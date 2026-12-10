@@ -1,7 +1,7 @@
 //! Her rooms and their openings to the day (ADR 0045): what `room_daylight` finds in her
 //! layout, and what it shows at a pose.
 
-mod common;
+use crate::common;
 
 use drawing::room_daylight::{Beyond, Gate, RoomDaylight};
 use glam::Vec3 as GVec3;

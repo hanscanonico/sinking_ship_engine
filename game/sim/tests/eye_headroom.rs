@@ -2,7 +2,7 @@
 //! A ratchet: offending places are listed in `eye_headroom_known.txt`, which may only shrink; a
 //! failure writes the list as it is now to `target/eye_headroom_found.txt`.
 
-mod common;
+use crate::common;
 
 use common::deck;
 use sim::eye_clearance::{

@@ -2,7 +2,7 @@
 //! those within earshot through anything, where it last saw the rest, and the pose now; never the
 //! schedule's future, which no field of `BotView` can reach.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

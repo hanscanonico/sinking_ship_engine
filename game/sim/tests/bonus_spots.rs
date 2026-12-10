@@ -1,7 +1,7 @@
 //! Bonus spots: where a bonus can come aboard, a point on a floor in a room below her main deck,
 //! named by her layout (Godot's test_bonus_spots.gd).
 
-mod common;
+use crate::common;
 
 use common::{deck, sinking};
 use sim::rect2::Rect2;

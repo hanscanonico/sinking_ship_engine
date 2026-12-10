@@ -2,7 +2,7 @@
 //! engines, every pipe a head over the decks and stairs under it or flat on its bulkhead. Each
 //! part is taken as its line's axis at its length, MADE_RADIUS thick (FLARE at the flanges).
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::machinery;

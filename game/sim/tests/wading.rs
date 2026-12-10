@@ -2,7 +2,7 @@
 //! depth: a walk on a wet floor is capped at wade_speed in a film of water, easing to
 //! wade_speed_deep as the water over the floor deepens to wade_depth.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

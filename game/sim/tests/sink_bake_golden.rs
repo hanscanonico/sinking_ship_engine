@@ -2,7 +2,7 @@
 //! (`golden/sink_bake.txt`, by `tools/cs_goldens.py`): the hit to the last bit, the bake's steps
 //! by a running SHA-256 until her hull parts, then her outcome; the tolerances are the consts.
 
-mod common;
+use crate::common;
 
 use indexmap::IndexMap;
 use std::sync::Arc;

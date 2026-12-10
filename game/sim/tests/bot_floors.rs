@@ -2,7 +2,7 @@
 //! over (§5b.3, D10, SH32): their walk graph is rebuilt from the floors of the frame the match
 //! stands in, and they read the snapshot and the pose in it.
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

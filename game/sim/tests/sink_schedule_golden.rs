@@ -2,7 +2,7 @@
 //! timeline (`golden/sink_schedule.txt`, by `tools/cs_goldens.py`): bits until her hull parts but
 //! a pose's 32-bit numbers (`within`), then only her pieces; water fronts on whole hulls only.
 
-mod common;
+use crate::common;
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

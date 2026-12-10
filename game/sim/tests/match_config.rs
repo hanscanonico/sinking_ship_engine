@@ -2,7 +2,7 @@
 //! twice is two ships, so configs that share a ship are made from one MatchRules; whether a
 //! config's ship is a file's is asked by her name and numbers (MatchConfig::describe).
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;

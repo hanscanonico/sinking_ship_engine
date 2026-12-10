@@ -2,7 +2,7 @@
 //! its front at dr/dt = Fr^(2/3)·(g·Q/w(r))^(1/3); past the front its floor holds no water
 //! (WetAt false, WaterHeight its floor).
 
-mod common;
+use crate::common;
 
 use std::sync::Arc;
 

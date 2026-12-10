@@ -2,7 +2,7 @@
 //! tests/unit/core/test_*.gd, test for test: BraceTests, StaminaTests, ChargeTests, ShoveTests
 //! and SteadyTests.
 
-mod common;
+use crate::common;
 
 use common::sims;
 use sim::input_frame::InputFrame;

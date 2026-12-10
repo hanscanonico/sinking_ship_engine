@@ -2,7 +2,7 @@
 //! the Titanic's old voids the walk graph finds a way up and a body walks it. DoorwayWaysTests:
 //! every way kept through a doorway beside a stair is one a body walks, on her and her sisters.
 
-mod common;
+use crate::common;
 
 use sim::surfaces::ObstacleBody;
 use std::sync::Arc;

@@ -2,7 +2,7 @@
 //! reaches past its walls to its roof's edge, and a wall's outside face looking into that strip
 //! must not go indoors, black with the sun behind it. Her body and models sort the same way.
 
-mod common;
+use crate::common;
 
 use drawing::axes;
 use drawing::cover;

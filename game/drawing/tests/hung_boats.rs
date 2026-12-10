@@ -1,7 +1,7 @@
 //! Lifeboats hung from their davits, held to her data: the steamer's each side of her boat
 //! deck, none over a deck, the Titanic's stowed on her open deck, and a hung boat's swing.
 
-mod common;
+use crate::common;
 
 use drawing::boat_fittings;
 use drawing::fittings::{EveryPart, Fittings};

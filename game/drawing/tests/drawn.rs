@@ -1,8 +1,8 @@
 //! What the drawing makes of every ship on the CPU, held to `tests/drawn/NAME.txt`: counts, and
 //! digests of places rounded to the millimetre (axes to a thousandth), the same on every OS.
-//! `REWRITE_OURS=1 cargo test -p drawing --test drawn` writes them again from what is drawn now.
+//! `REWRITE_OURS=1 cargo test -p drawing --test all -- drawn::` writes them anew from the drawing.
 
-mod common;
+use crate::common;
 
 use drawing::deck_light_places;
 use drawing::fittings::{EveryPart, Fittings, Placement};

@@ -2,7 +2,7 @@
 //! and jump, halyards, stays and derricks where they belong; only the barque goes under sail,
 //! with her yards, spanker, shrouds and bowsprit; each line's part drawn end to end.
 
-mod common;
+use crate::common;
 
 use drawing::fittings::{EveryPart, Fittings};
 use drawing::hull_shape::HullShape;

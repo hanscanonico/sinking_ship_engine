@@ -2,7 +2,7 @@
 //! crate_impact_speed up, together below it), a staggered body sends a crate sliding, credited to
 //! its shove, and a body on its feet leans on a crate as on a wall.
 
-mod common;
+use crate::common;
 
 use common::{deck, sims};
 use sim::ship_prop::ShipProp;
