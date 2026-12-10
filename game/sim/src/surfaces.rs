@@ -526,6 +526,22 @@ impl Surfaces {
             }
         }
 
+        self.or_lid(ship_point, step, except_prop, best, best_height)
+    }
+
+    /// Under()'s last word: the surface of her own found under a point (None, at minus infinity,
+    /// when none), or the lid of a crate over the point that stands higher within a step of its
+    /// feet — the highest, never the excepted crate's.
+    pub(crate) fn or_lid(
+        &self,
+        ship_point: Vec3,
+        step: f64,
+        except_prop: i32,
+        mut best: i32,
+        mut best_height: f64,
+    ) -> i32 {
+        let x = ship_point.x;
+        let z = ship_point.z;
         let mut under_props = Vec::new();
         self.stands
             .near_into(&mut under_props, x, z, 0.0, except_prop);
@@ -668,6 +684,12 @@ impl Surfaces {
     /// floor asks.
     pub fn any_obstacle(&self, body: &ObstacleBody) -> bool {
         ObstacleContacts::any(self, body)
+    }
+
+    /// Whether anything of hers that moves holds that body back — a crate, a door's leaf, a
+    /// funnel lying down: all AnyObstacle asks once her decks and blockers hold nothing (FloorPlan).
+    pub(crate) fn any_moved_obstacle(&self, body: &ObstacleBody) -> bool {
+        ObstacleContacts::any_moved(self, body)
     }
 
     /// Whether any railing holds back a circle of a radius standing on a surface at a point: RailContacts(...).Count != 0 with no cameFrom, asked with nothing made.

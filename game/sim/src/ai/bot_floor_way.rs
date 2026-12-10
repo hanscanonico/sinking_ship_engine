@@ -2,6 +2,7 @@
 //! while a walk the next Look metres holds, else the shortest way over a grid of Cell squares a
 //! body stands on (Finer where Cell's finds none), walked as far as it holds straight.
 
+use crate::ai::floor_plan::{FloorPlan, FloorPlans, PlanBody};
 use crate::ai::walk_graph;
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
@@ -66,21 +67,110 @@ pub struct BotFloorWay {
     done: Vec<u8>,
     off: Vec<f64>,
     search: i32,
-    open: walk_graph::OpenSet,
+    open: Open,
+    /// Her decks' plans: where a square is asked of first (FloorPlans, ADR 0082).
+    plans: FloorPlans,
 }
 
-/// The grid a search runs over (Find): its first square's corner, its width and height in squares, and a square's side.
+/// The squares a search has reached, the least weight first and of equals the lowest square, as
+/// walk_graph's OpenSet orders zones: a binary heap of keys, a weight's bits over its square's
+/// number — a weight is never under nothing, so its bits order as it does.
+#[derive(Default)]
+struct Open {
+    heap: Vec<u128>,
+}
+
+impl Open {
+    fn is_empty(&self) -> bool {
+        self.heap.is_empty()
+    }
+
+    fn clear(&mut self) {
+        self.heap.clear();
+    }
+
+    fn push(&mut self, weight: f64, square: i32) {
+        debug_assert!(weight.is_sign_positive() && !weight.is_nan() && square >= 0);
+        let key = (u128::from(weight.to_bits()) << 32) | square as u128;
+        let mut at = self.heap.len();
+        self.heap.push(key);
+        while at > 0 {
+            let parent = (at - 1) >> 1;
+            if self.heap[parent] < key {
+                break;
+            }
+
+            self.heap[at] = self.heap[parent];
+            at = parent;
+        }
+
+        self.heap[at] = key;
+    }
+
+    fn pop(&mut self) -> i32 {
+        let top = self.heap[0] as u32 as i32;
+        let moved = self.heap.pop().expect("a search pops only what it pushed");
+        let last = self.heap.len();
+        if last == 0 {
+            return top;
+        }
+
+        let heap = &mut self.heap;
+        let mut at = 0;
+        loop {
+            let mut child = (at * 2) + 1;
+            if child >= last {
+                break;
+            }
+
+            if child + 1 < last {
+                child += usize::from(heap[child + 1] < heap[child]);
+            }
+
+            if moved < heap[child] {
+                break;
+            }
+
+            heap[at] = heap[child];
+            at = child;
+        }
+
+        heap[at] = moved;
+        top
+    }
+}
+
+/// The grid a search runs over (Find): its first square's corner, its width and height in
+/// squares, and a square's side; whether its squares are Finer's, and its first square's column
+/// and row on her decks' plans, where its squares are theirs (FloorPlan.Lattice).
 #[derive(Clone, Copy)]
 struct Grid {
     origin: Vec2,
     width: i32,
     height: i32,
     side: f64,
+    fine: bool,
+    lattice: Option<(i32, i32)>,
 }
 
 impl Grid {
+    /// A square's middle, as Godot's 32-bit vectors hold it: on the plans' lattice, the plan's own, the same to the bit with nothing rounded (FloorPlan.Lattice).
     fn middle(&self, cell: i32) -> Vec2 {
-        let at = Vec2::new((cell % self.width) as f64, (cell / self.width) as f64);
+        let x = cell % self.width;
+        let z = cell / self.width;
+        if let Some((column, row)) = self.lattice {
+            return Vec2::new(
+                FloorPlan::middle(column + x, self.side),
+                FloorPlan::middle(row + z, self.side),
+            );
+        }
+
+        self.held_middle(x, z)
+    }
+
+    /// Middle, worked as Godot works it: each sum and product rounded to a 32-bit float.
+    fn held_middle(&self, x: i32, z: i32) -> Vec2 {
+        let at = Vec2::new(x as f64, z as f64);
         (self.origin + ((at + Vec2::new(0.5, 0.5)) * self.side).held()).held()
     }
 
@@ -121,6 +211,18 @@ impl BotFloorWay {
     /// The most ways round it looks for along one leg — or one walk at its target in its own zone — once off the last it found.
     pub const FINDS: i32 = 4;
 
+    /// The eight steps off a square, row by row: how many squares across and down, and which of the four squares beside it — over, before, after, under — the step is onto, or passes between.
+    const WAYS: [(i32, i32, usize, usize); 8] = [
+        (-1, -1, 0, 1),
+        (0, -1, 0, 0),
+        (1, -1, 0, 2),
+        (-1, 0, 1, 1),
+        (1, 0, 2, 2),
+        (-1, 1, 3, 1),
+        (0, 1, 3, 3),
+        (1, 1, 3, 2),
+    ];
+
     /// How many squares either side of the goal's Ends looks over: more than the square and a half it asks of, for the rounding.
     const AROUND: i32 = 3;
 
@@ -131,6 +233,12 @@ impl BotFloorWay {
         let surfaces = walk_graph.borrow().surfaces();
         let snug = rules.body_radius * Self::SNUG;
         let lean = rules.body_radius * Self::LEAN;
+        let plans = FloorPlans::new(PlanBody {
+            radius: snug,
+            step: rules.step_height,
+            body_height: rules.body_height,
+            crawl_height: rules.crawl_height,
+        });
         BotFloorWay {
             walk_graph,
             surfaces,
@@ -155,7 +263,8 @@ impl BotFloorWay {
             done: Vec::new(),
             off: Vec::new(),
             search: 0,
-            open: walk_graph::OpenSet::default(),
+            open: Open::default(),
+            plans,
         }
     }
 
@@ -644,9 +753,12 @@ impl BotFloorWay {
             width,
             height,
             side,
+            fine,
+            lattice: FloorPlan::lattice(origin, side, width, height),
         };
         let cells = width * height;
         let first = grid.cell_of(start);
+        self.plans.begin(deck);
 
         // Per square: 0 not yet asked, 1 a body stands there, 2 it does not; the cost to it, the
         // square it was reached from, and whether it is settled (Fresh).
@@ -661,6 +773,8 @@ impl BotFloorWay {
             return Vec::new();
         }
 
+        let straight = side;
+        let across = side * Self::diagonal();
         let mut open = std::mem::take(&mut self.open);
         open.clear();
         open.push(Self::apart(start, goal), first);
@@ -687,45 +801,34 @@ impl BotFloorWay {
                 nearest_off = off;
             }
 
+            // The four squares beside it a body stands on, asked where not yet: a step is onto
+            // one of them, or corner to corner between two of them — never across a corner.
             let x = cell % width;
             let z = cell / width;
-            for dz in -1..2 {
-                for dx in -1..2 {
-                    let nx = x + dx;
-                    let nz = z + dz;
-                    if (dx == 0 && dz == 0) || nx < 0 || nz < 0 || nx >= width || nz >= height {
-                        continue;
-                    }
+            let beside = [
+                z > 0 && self.square(deck, cell - width, &grid, from.y, keep),
+                x > 0 && self.square(deck, cell - 1, &grid, from.y, keep),
+                x + 1 < width && self.square(deck, cell + 1, &grid, from.y, keep),
+                z + 1 < height && self.square(deck, cell + width, &grid, from.y, keep),
+            ];
+            let cost = self.cost[cell as usize];
+            for &(dx, dz, one, other) in &Self::WAYS {
+                if !(beside[one] && beside[other]) {
+                    continue;
+                }
 
-                    let next = (nz * width) + nx;
-                    self.fresh(next);
-                    if self.done[next as usize] == 1
-                        || !self.square(deck, next, &grid, from.y, keep)
-                    {
-                        continue;
-                    }
+                let next = cell + (dz * width) + dx;
+                let corner = one != other;
+                if corner && !self.square(deck, next, &grid, from.y, keep) {
+                    continue;
+                }
 
-                    // Never across a corner: both squares it passes between stand too.
-                    if dx != 0
-                        && dz != 0
-                        && !(self.square(deck, (z * width) + nx, &grid, from.y, keep)
-                            && self.square(deck, (nz * width) + x, &grid, from.y, keep))
-                    {
-                        continue;
-                    }
-
-                    let step = if dx != 0 && dz != 0 {
-                        Self::diagonal()
-                    } else {
-                        1.0
-                    };
-                    let through = self.cost[cell as usize] + (side * step);
-                    if through < self.cost[next as usize] {
-                        self.cost[next as usize] = through;
-                        self.came[next as usize] = cell;
-                        let weight = through + self.off_of(next, &grid, goal);
-                        open.push(weight, next);
-                    }
+                let through = cost + if corner { across } else { straight };
+                if self.done[next as usize] == 0 && through < self.cost[next as usize] {
+                    self.cost[next as usize] = through;
+                    self.came[next as usize] = cell;
+                    let weight = through + self.off_of(next, &grid, goal);
+                    open.push(weight, next);
                 }
             }
         }
@@ -797,10 +900,7 @@ impl BotFloorWay {
     fn square(&mut self, deck: &Surfaces, cell: i32, grid: &Grid, feet: f64, keep: &[i32]) -> bool {
         self.fresh(cell);
         if self.stands[cell as usize] == 0 {
-            let middle = grid.middle(cell);
-            let point = Vec3::new(middle.x, feet, middle.y);
-            let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
-            self.stands[cell as usize] = if self.stands(deck, point, surface, keep, self.snug) {
+            self.stands[cell as usize] = if self.asks(deck, cell, grid, feet, keep) {
                 1
             } else {
                 2
@@ -808,6 +908,23 @@ impl BotFloorWay {
         }
 
         self.stands[cell as usize] == 1
+    }
+
+    /// Square's answer, asked: read off her decks' plans where one has the square plain, else
+    /// asked of Surfaces as Stands asks it — the same answer either way (ADR 0082).
+    fn asks(&mut self, deck: &Surfaces, cell: i32, grid: &Grid, feet: f64, keep: &[i32]) -> bool {
+        if let Some((column, row)) = grid.lattice {
+            let square = (column + (cell % grid.width), row + (cell / grid.width));
+            if let Some(stands) = self.plans.stands(deck, grid.fine, grid.side, square, feet) {
+                return stands;
+            }
+        }
+
+        let middle = grid.middle(cell);
+        let point = Vec3::new(middle.x, feet, middle.y);
+        let surface = deck.under(point, self.rules.step_height, Surfaces::NONE);
+        self.plans.stood_on(deck, surface);
+        self.stands(deck, point, surface, keep, self.snug)
     }
 
     /// Starts a search over so many squares (Find): room for them all, and a mark of its own that no square holds yet.
@@ -866,11 +983,186 @@ impl BotFloorWay {
 
     /// How far apart two points of the grid are as Godot's 32-bit vectors measure it: each difference, square, sum and the root rounded to a 32-bit float as it is worked out.
     fn apart(a: Vec2, b: Vec2) -> f64 {
-        let x = SimMath::round_to_single(a.x - b.x);
-        let y = SimMath::round_to_single(a.y - b.y);
-        let squares = SimMath::round_to_single(
-            SimMath::round_to_single(x * x) + SimMath::round_to_single(y * y),
+        let x = Self::single(a.x - b.x);
+        let y = Self::single(a.y - b.y);
+        let squares = Self::single(Self::single(x * x) + Self::single(y * y));
+        Self::single(SimMath::sqrt(squares))
+    }
+
+    /// SimMath.RoundToSingle by the processor's own cast: the 32-bit float nearest a number, a tie to even, past the greatest infinite. The same float to the bit (`a_cast_rounds_as_round_to_single`), far sooner: a search weighs every square it reaches.
+    fn single(value: f64) -> f64 {
+        f64::from(value as f32)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{BotFloorWay, Grid, Open};
+    use crate::ai::floor_plan::FloorPlan;
+    use crate::ai::walk_graph::OpenSet;
+    use crate::sim_math::SimMath;
+    use crate::vec2::Vec2;
+
+    /// Numbers to try, the same every run: a linear congruential generator's.
+    struct Numbers(u64);
+
+    impl Numbers {
+        fn next(&mut self) -> u64 {
+            self.0 = self
+                .0
+                .wrapping_mul(6364136223846793005)
+                .wrapping_add(1442695040888963407);
+            self.0 ^ (self.0 >> 29)
+        }
+
+        /// A number from a low to a high.
+        fn between(&mut self, low: f64, high: f64) -> f64 {
+            low + ((high - low) * ((self.next() >> 11) as f64 / (1u64 << 53) as f64))
+        }
+    }
+
+    /// The cast and RoundToSingle make the same float of a number, to the bit.
+    fn single(value: f64) {
+        assert_eq!(
+            BotFloorWay::single(value).to_bits(),
+            SimMath::round_to_single(value).to_bits(),
+            "{value:e} ({:#x})",
+            value.to_bits()
         );
-        SimMath::round_to_single(SimMath::sqrt(squares))
+    }
+
+    #[test]
+    fn a_cast_rounds_as_round_to_single() {
+        let mut numbers = Numbers(1);
+        for _ in 0..500_000 {
+            // Any double at all, but a NaN: every sign, exponent and fraction.
+            let any = f64::from_bits(numbers.next());
+            if !any.is_nan() {
+                single(any);
+            }
+
+            // A float, the float after it, and the doubles half way between and a step either
+            // side of there: a tie goes to even, the rest to the nearer.
+            let float = f32::from_bits(numbers.next() as u32);
+            if float.is_finite() {
+                let after = f32::from_bits(float.to_bits() + 1);
+                let half = (f64::from(float) + f64::from(after)) * 0.5;
+                for near in [-1i64, 0, 1] {
+                    single(f64::from_bits((half.to_bits() as i64 + near) as u64));
+                }
+            }
+
+            // What a search rounds: metres across her, and their squares.
+            let metres = numbers.between(-400.0, 400.0);
+            single(metres);
+            single(metres * metres);
+        }
+
+        for edge in [
+            0.0,
+            f64::INFINITY,
+            f64::MAX,
+            f64::MIN_POSITIVE,
+            f64::from_bits(1),
+            f64::from(f32::MAX),
+            f64::from(f32::MAX) * (1.0 + f64::EPSILON),
+            3.402823567797337e38,
+            f64::from(f32::MIN_POSITIVE),
+            f64::from(f32::MIN_POSITIVE) * 0.5,
+            f64::from(f32::from_bits(1)) * 0.5,
+            f64::from(f32::from_bits(1)) * 0.75,
+        ] {
+            single(edge);
+            single(-edge);
+        }
+    }
+
+    #[test]
+    fn a_grid_on_the_lattice_has_its_middles_to_the_bit() {
+        let mut numbers = Numbers(2);
+        let mut on_it = 0;
+        for round in 0..400 {
+            let fine = round % 2 == 1;
+            let side = if fine {
+                BotFloorWay::CELL * BotFloorWay::FINER
+            } else {
+                BotFloorWay::CELL
+            };
+
+            // As Find makes its grid, round a bot anywhere on a ship of any size the lattice
+            // reaches over, and now and then past it.
+            let reach = if round % 50 == 49 { 20_000.0 } else { 3_500.0 };
+            let corner = Vec2::new(
+                numbers.between(-reach, reach),
+                numbers.between(-reach, reach),
+            )
+            .held();
+            let origin = ((corner / side).held().floor() * side).held();
+            let width = 1 + (numbers.next() % 400) as i32;
+            let height = 1 + (numbers.next() % 200) as i32;
+            let mut grid = Grid {
+                origin,
+                width,
+                height,
+                side,
+                fine,
+                lattice: FloorPlan::lattice(origin, side, width, height),
+            };
+            if grid.lattice.is_none() {
+                assert!(reach > FloorPlan::REACH, "a grid within reach is on it");
+                continue;
+            }
+
+            on_it += 1;
+            for cell in 0..width * height {
+                let read = grid.middle(cell);
+                let worked = grid.held_middle(cell % width, cell / width);
+                assert_eq!(
+                    (read.x.to_bits(), read.y.to_bits()),
+                    (worked.x.to_bits(), worked.y.to_bits()),
+                    "square {cell} of a grid from {origin:?}, {side} m"
+                );
+            }
+
+            grid.lattice = None;
+            let last = grid.middle((width * height) - 1);
+            let worked = grid.held_middle(width - 1, height - 1);
+            assert_eq!((last.x, last.y), (worked.x, worked.y));
+        }
+
+        assert!(on_it > 300, "most grids are on the lattice: {on_it}");
+
+        // A side that is no whole number of the lattice's parts, an origin off it: no plan.
+        assert!(FloorPlan::lattice(Vec2::ZERO, 0.3, 10, 10).is_none());
+        assert!(FloorPlan::lattice(Vec2::new(0.1, 0.0), 0.25, 10, 10).is_none());
+        assert!(FloorPlan::lattice(Vec2::new(-12.5, 3.75), 0.25, 10, 10) == Some((-50, 15)));
+    }
+
+    #[test]
+    fn the_open_squares_come_as_the_walk_graphs_open_set_gives_them() {
+        let mut numbers = Numbers(3);
+        let mut open = Open::default();
+        let mut set = OpenSet::default();
+        let mut held = 0;
+        for turn in 0..60_000 {
+            // Weights that tie often, as a search's do; more pushed than popped, then all out.
+            if turn < 40_000 && !numbers.next().is_multiple_of(3) {
+                let weight = (numbers.next() % 64) as f64 * 0.125;
+                let square = (numbers.next() % 5_000) as i32;
+                open.push(weight, square);
+                set.push(weight, square);
+                held += 1;
+            } else if !open.is_empty() {
+                assert_eq!(open.pop(), set.pop(), "turn {turn}");
+                held -= 1;
+            }
+        }
+
+        while !open.is_empty() {
+            assert_eq!(open.pop(), set.pop(), "the last of them");
+            held -= 1;
+        }
+
+        assert!(held == 0 && set.is_empty());
     }
 }

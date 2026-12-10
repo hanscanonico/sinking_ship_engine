@@ -29,6 +29,11 @@ impl ObstacleContacts {
     pub fn any(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
         gather(surfaces, body, None)
     }
+
+    /// Any, of what moves alone: her crates, her doors' leaves and her funnels lying down.
+    pub fn any_moved(surfaces: &Surfaces, body: &ObstacleBody) -> bool {
+        moved(surfaces, body, None)
+    }
 }
 
 /// What holds the body back, before it is taken one per direction. With none to fill (`any`),
@@ -43,7 +48,7 @@ fn gather(
         radius,
         body_height,
         step,
-        except_prop,
+        except_prop: _,
         crawl_height: _,
         crawl_reach,
         there,
@@ -218,9 +223,23 @@ fn gather(
         }
     }
 
+    let held = moved(s, body, contacts_found.as_deref_mut());
+    match contacts_found {
+        None => held,
+        Some(found) => !found.is_empty(),
+    }
+}
+
+/// Gather's last part, what moves: her crates, her doors' leaves and her funnels lying down
+/// that hold the body back, added to the contacts; with none to fill, whether any does.
+fn moved(s: &Surfaces, body: &ObstacleBody, mut contacts_found: Option<&mut Vec<Contact>>) -> bool {
+    let radius = body.radius;
+    let point = Vec2::new(body.ship_point.x, body.ship_point.z);
+    let reach_up = body.ship_point.y + body.step;
+    let head = body.ship_point.y + body.body_height;
     let stands = &s.stands;
     let mut props = Vec::new();
-    stands.near_into(&mut props, point.x, point.y, radius, except_prop);
+    stands.near_into(&mut props, point.x, point.y, radius, body.except_prop);
     for &prop in &props {
         let under_it = stands.feet[prop as usize];
         if !(reach_up < under_it.y + stands.heights[prop as usize] && head > under_it.y) {
