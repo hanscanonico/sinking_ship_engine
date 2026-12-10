@@ -1306,25 +1306,31 @@ impl Surfaces {
 
         // Most of the ways out of a swimmer in her flooded rooms lie behind the same wall.
         let mut across = Self::NONE;
-        for nearest in order {
-            let index = nearest.y as usize;
+        let from = |index: usize| {
             let touching = edges[index] - (towards[index] * rules.body_radius);
-            let from = Vec3::new(touching.x, feet.y, touching.y);
-            if !self.blocked_hinted(
-                feet,
-                from,
-                rules.body_height,
-                rules.step_height,
-                &mut across,
-            ) {
-                if let Some(climb) = self.climb_out(from, towards[index], pose, rules, climb_reach)
-                {
-                    return Some(climb);
-                }
-            }
-        }
+            Vec3::new(touching.x, feet.y, touching.y)
+        };
+        Self::first_way_out(
+            order.iter().map(|nearest| nearest.y as usize),
+            |index| self.climb_out(from(index), towards[index], pose, rules, climb_reach),
+            |index| {
+                let (height, step) = (rules.body_height, rules.step_height);
+                self.blocked_hinted(feet, from(index), height, step, &mut across)
+            },
+        )
+    }
 
-        None
+    /// The first of some edges, in order, that is a way out with no wall before it. The way out
+    /// is asked first: over her sunken decks hundreds of edges are none, and the wall across the
+    /// swim to each is the dearer to look for. An edge needs both, so either order finds the same.
+    fn first_way_out<W>(
+        edges: impl IntoIterator<Item = usize>,
+        mut way_out: impl FnMut(usize) -> Option<W>,
+        mut walled: impl FnMut(usize) -> bool,
+    ) -> Option<W> {
+        edges
+            .into_iter()
+            .find_map(|edge| way_out(edge).filter(|_| !walled(edge)))
     }
 
     /// The highest of the first `surfaces` surfaces under a point at or below its height, ties to
@@ -1665,4 +1671,56 @@ fn platform_bottom(platforms: &[ShipPlatform], platform: i32) -> f64 {
     }
 
     f64::NEG_INFINITY
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Surfaces;
+
+    /// A swimmer over her sunken decks asks hundreds of edges that are no way out: a wall is
+    /// looked for only before one that is, and the first with none before it is the answer.
+    #[test]
+    fn a_wall_is_looked_for_only_before_a_way_out() {
+        let ways = [None, None, Some("walled"), None, Some("open"), Some("past")];
+        let mut asked = Vec::new();
+        let mut looked = Vec::new();
+        let found = Surfaces::first_way_out(
+            0..ways.len(),
+            |edge| {
+                asked.push(edge);
+                ways[edge]
+            },
+            |edge| {
+                looked.push(edge);
+                ways[edge] == Some("walled")
+            },
+        );
+        assert_eq!(found, Some("open"));
+        assert_eq!(
+            asked,
+            [0, 1, 2, 3, 4],
+            "each edge in order, none past the answer"
+        );
+        assert_eq!(
+            looked,
+            [2, 4],
+            "no wall looked for before an edge that is no way out"
+        );
+    }
+
+    /// With no way out at any edge, no wall is looked for at all.
+    #[test]
+    fn no_wall_is_looked_for_where_nothing_is_a_way_out() {
+        let mut looked = 0;
+        let found = Surfaces::first_way_out(
+            0..300,
+            |_| None::<()>,
+            |_| {
+                looked += 1;
+                false
+            },
+        );
+        assert_eq!(found, None);
+        assert_eq!(looked, 0);
+    }
 }

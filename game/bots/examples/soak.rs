@@ -52,7 +52,7 @@ use std::fmt::Write as _;
 use std::panic::{self, AssertUnwindSafe};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicI32, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex};
+use std::sync::{Arc, Condvar, Mutex, OnceLock};
 use std::time::Instant;
 
 // ---------------------------------------------------------------------------------------------
@@ -279,9 +279,9 @@ impl Spread for Timed {
         let mut round = 0.0;
         let held = live_bytes();
         for (i, seat) in seats.iter_mut().enumerate() {
-            let t = Instant::now();
+            let t = Ran::start();
             work(seat);
-            let ms = t.elapsed().as_secs_f64() * 1e3;
+            let ms = t.ms().0;
             round += ms;
             if ms > spent.slowest {
                 spent.slowest = ms;
@@ -297,6 +297,78 @@ impl Spread for Timed {
             spent.shown_grew += grown;
         }
         spent.rounds += 1;
+    }
+}
+
+// ---------------------------------------------------------------------------------------------
+// A thread's own time: what it ran, not what it waited. Beside other matches and other builds a
+// thread loses its core 10 to 30 ms at a time, which by the wall is a slow tick of no one's.
+
+/// The cycles the calling thread has run, where the system counts them (Windows).
+#[cfg(windows)]
+fn thread_cycles() -> Option<u64> {
+    #[link(name = "kernel32")]
+    extern "system" {
+        fn GetCurrentThread() -> *mut std::ffi::c_void;
+        fn QueryThreadCycleTime(thread: *mut std::ffi::c_void, cycles: *mut u64) -> i32;
+    }
+    let mut cycles = 0;
+    // SAFETY: `GetCurrentThread` takes nothing and returns the calling thread's
+    // pseudo-handle, always valid on that thread and never closed.
+    let thread = unsafe { GetCurrentThread() };
+    // SAFETY: `QueryThreadCycleTime` writes one `u64` through a pointer to a live one.
+    let counted = unsafe { QueryThreadCycleTime(thread, &mut cycles) };
+    (counted != 0).then_some(cycles)
+}
+
+#[cfg(not(windows))]
+fn thread_cycles() -> Option<u64> {
+    None
+}
+
+/// How many cycles a thread runs in a millisecond: the most of a few short spins, since one
+/// the system broke into counts fewer. Found once, before the matches start.
+fn cycles_per_ms() -> f64 {
+    static RATE: OnceLock<f64> = OnceLock::new();
+    *RATE.get_or_init(|| {
+        if thread_cycles().is_none() {
+            return 1.0;
+        }
+        let spin = || {
+            let (from, t) = (thread_cycles().unwrap_or(0), Instant::now());
+            while t.elapsed().as_micros() < 2000 {
+                std::hint::spin_loop();
+            }
+            let ran = thread_cycles().unwrap_or(0).saturating_sub(from);
+            ran as f64 / (t.elapsed().as_secs_f64() * 1e3)
+        };
+        (0..8).map(|_| spin()).fold(1.0, f64::max)
+    })
+}
+
+/// A stopwatch on the calling thread.
+struct Ran {
+    cycles: Option<u64>,
+    wall: Instant,
+}
+
+impl Ran {
+    fn start() -> Self {
+        Ran {
+            cycles: thread_cycles(),
+            wall: Instant::now(),
+        }
+    }
+
+    /// The milliseconds since `start`: what the thread ran of them (all, where the system
+    /// does not count it), and the wall's.
+    fn ms(&self) -> (f64, f64) {
+        let wall = self.wall.elapsed().as_secs_f64() * 1e3;
+        let ran = match (self.cycles, thread_cycles()) {
+            (Some(from), Some(to)) => (to.saturating_sub(from) as f64 / cycles_per_ms()).min(wall),
+            _ => wall,
+        };
+        (ran, wall)
     }
 }
 
@@ -513,12 +585,13 @@ impl Memory {
 /// The slowest ticks a match keeps.
 const WORST_KEPT: usize = 3;
 
-/// A slow tick: its wall time, the bots' share of it (their frames, and what they made of the
-/// snapshot), its slowest seat, and the events it made.
+/// A slow tick: what its thread ran (`Ran`) and the wall's time, the bots' share of it (their
+/// frames, and what they made of the snapshot), its slowest seat, and the events it made.
 #[derive(Clone)]
 struct Slow {
     tick: i32,
     ms: f64,
+    wall_ms: f64,
     frames_ms: f64,
     shown_ms: f64,
     seat: i32,
@@ -529,8 +602,9 @@ struct Slow {
 impl Slow {
     fn text(&self) -> String {
         format!(
-            "{:.1} ms (sim {:.1}, bots' frames {:.1}, bots shown the snapshot {:.1}; slowest seat {} {:.1} ms; events [{}])",
+            "{:.1} ms ({:.1} by the wall; sim {:.1}, bots' frames {:.1}, bots shown the snapshot {:.1}; slowest seat {} {:.1} ms; events [{}])",
             self.ms,
+            self.wall_ms,
             self.ms - self.frames_ms - self.shown_ms,
             self.frames_ms,
             self.shown_ms,
@@ -1076,10 +1150,10 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
                 seat: -1,
                 ..Spent::default()
             };
-            let t = Instant::now();
+            let t = Ran::start();
             let held = live_bytes();
             let events = runner.step();
-            let ms = t.elapsed().as_secs_f64() * 1e3;
+            let (ms, wall_ms) = t.ms();
             {
                 let now = live_bytes();
                 let spent = *timed.spent.lock().unwrap();
@@ -1100,6 +1174,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
                     outcome.worst.push(Slow {
                         tick,
                         ms,
+                        wall_ms,
                         frames_ms: spent.frames,
                         shown_ms: spent.shown,
                         seat: spent.seat,
@@ -1320,9 +1395,10 @@ fn report_json(o: &Options, outcomes: &[Outcome]) -> String {
                     .iter()
                     .map(|w| {
                         format!(
-                            "{{\"tick\": {}, \"ms\": {:.3}, \"frames_ms\": {:.3}, \"shown_ms\": {:.3}, \"slowest_seat\": {}, \"slowest_seat_ms\": {:.3}, \"events\": {}}}",
+                            "{{\"tick\": {}, \"ms\": {:.3}, \"wall_ms\": {:.3}, \"frames_ms\": {:.3}, \"shown_ms\": {:.3}, \"slowest_seat\": {}, \"slowest_seat_ms\": {:.3}, \"events\": {}}}",
                             w.tick,
                             w.ms,
+                            w.wall_ms,
                             w.frames_ms,
                             w.shown_ms,
                             w.seat,
@@ -1467,9 +1543,14 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
             ms.iter().filter(|m| m.panic.is_some()).count(),
         );
     }
+    let clock = if thread_cycles().is_some() {
+        "what its thread ran, by the cycles the system counts for it: a tick it lost its core in counts what it ran, not what it waited"
+    } else {
+        "by the wall, the system counting no thread's own time here: a tick its thread lost its core in counts the wait too"
+    };
     let _ = writeln!(
         r,
-        "\nTick times are one match's step, its seats asked in turn, with other matches running on the other cores: for spikes, not for benchmarks (`examples/benchmarks.rs`).\n"
+        "\nTick times are one match's step, its seats asked in turn, {clock}. Other matches run on the other cores: for spikes, not for benchmarks (`examples/benchmarks.rs`).\n"
     );
 
     if panics > 0 {
@@ -1610,6 +1691,8 @@ fn main() {
     };
     let mut order: Vec<usize> = (0..jobs.len()).collect();
     order.sort_by_key(|&i| weight(&jobs[i]));
+    // Found here, with the cores still free of matches.
+    cycles_per_ms();
 
     eprintln!(
         "soak: {} matches on {} threads within {} MB, cap {} of match",
