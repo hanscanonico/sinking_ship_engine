@@ -203,6 +203,7 @@ dependencies = [
 name = "bots"
 version = "0.1.0"
 dependencies = [
+ "serde_json",
  "shoal_jobs",
  "shoal_paths",
  "sim",

@@ -14,6 +14,7 @@ use sim::spread::{SeatSlot, Spread};
 use std::sync::Arc;
 
 pub mod checks;
+pub mod dump;
 
 /// A match's seats spread over a job pool, a seat to a job, the heaviest first (ADR 0015): a seat
 /// about to think costs many times one stepping along its route. Answers are gathered by seat, so

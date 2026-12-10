@@ -8,6 +8,8 @@ mod copied_floors;
 mod crowd;
 #[path = "crowd_parallel.rs"]
 mod crowd_parallel;
+#[path = "dump.rs"]
+mod dump;
 #[path = "parallel.rs"]
 mod parallel;
 

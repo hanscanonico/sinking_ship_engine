@@ -40,7 +40,7 @@ pub(crate) const SHADOW_REACH: f32 = 14.0;
 pub const SHADOWED: usize = 32;
 
 /// How far from the eye a lamp is still lit.
-pub const REACH: f32 = 24.0;
+pub const REACH: f32 = 40.0;
 
 /// How far a lamp turns, in degrees, before its kept shadow is drawn again.
 pub const SHADOW_TURN: f32 = 0.5;
@@ -72,14 +72,20 @@ pub(crate) const WALL_REACH: f32 = SHADOW_REACH;
 /// How many times over the height between the eye and a room counts in how far it is (`seen`),
 /// and how many of the lights nearest the eye are lit at once.
 pub const STOREY: f64 = 4.0;
-pub const MOST_LAMPS: usize = 48;
+pub const MOST_LAMPS: usize = 96;
 pub const MOST_ROOMS: usize = 24;
 pub const MOST_WALLED: usize = 4;
 
-/// How many times as far a lamp or room behind the eye counts, and how far behind the eye it
-/// must lie to count so.
+/// How many times as far a lamp or room behind the eye counts, how far behind the eye it
+/// starts to count further, and how much further behind it counts BEHIND times (ADR 0073).
 pub const BEHIND: f64 = 3.0;
 pub(crate) const LEEWAY: f64 = 4.0;
+pub const BEHIND_RAMP: f64 = 8.0;
+
+/// Over how many metres (as `shade` ranks them) a lamp's light fades in short of where lamps stop
+/// being lit, at least, and over what share of the way there: none comes on at once (ADR 0073).
+pub const FADE: f64 = 4.0;
+pub const FADE_SHARE: f64 = 0.25;
 
 /// How high over its room's floor a lamp hangs with no fittings.
 pub const HEIGHT: f64 = 2.12;
@@ -160,6 +166,18 @@ pub(crate) fn seen_lamp(room: &RoomBox, lamp: Vec3, point: Vec3) -> f64 {
 /// way), a point lies: below zero, behind it.
 pub fn ahead(point: Vec3, eye: Vec3, ahead: Vec3) -> f64 {
     (point - eye).dot(ahead)
+}
+
+/// How many times as far a lamp or room lying `ahead` metres before the eye counts: once down to
+/// LEEWAY behind it, BEHIND times BEHIND_RAMP further back, in a line between.
+pub fn behind(ahead: f64) -> f64 {
+    let t = ((-ahead - LEEWAY) / BEHIND_RAMP).clamp(0.0, 1.0);
+    1.0 + (BEHIND - 1.0) * t
+}
+
+/// The share of its light a lamp ranked `far` gives, where lamps stop being lit at `cut`.
+pub fn faded(far: f64, cut: f64) -> f32 {
+    ((cut - far) / f64::max(FADE, FADE_SHARE * cut)).clamp(0.0, 1.0) as f32
 }
 
 /// How far before the eye the furthest of a room's floor corners lies.
@@ -381,6 +399,8 @@ pub struct ShipLamps {
     giver_of: BTreeMap<usize, usize>,
     glazing: Vec<(usize, Pane)>,
     in_reach: Vec<bool>,
+    /// Per lamp, the share of its light it gives as near the eye as it is (`faded`).
+    shares: Vec<f32>,
     room_near: Vec<bool>,
     walls_near: Vec<bool>,
     shadowed: Vec<usize>,
@@ -484,6 +504,7 @@ impl ShipLamps {
             giver_of,
             glazing: Vec::new(),
             in_reach: Vec::new(),
+            shares: Vec::new(),
             room_near: Vec::new(),
             walls_near: Vec::new(),
             shadowed: Vec::new(),
@@ -528,6 +549,12 @@ impl ShipLamps {
 
     pub fn down_on(&self, index: usize) -> bool {
         self.states[index].down_on
+    }
+
+    /// The share of its light a lamp gives, fading in and out as the eye nears and leaves it:
+    /// all of it until she is shaded.
+    pub fn share(&self, index: usize) -> f32 {
+        self.shares.get(index).copied().unwrap_or(1.0)
     }
 
     /// The power a lamp is shown on now (flickering as it fails).
@@ -812,9 +839,9 @@ impl ShipLamps {
         }
     }
 
-    /// Shades the lit lamps nearest the eye (ship space, looking along `facing`, zero for every
-    /// way; one behind it counts BEHIND times as far): MOST_LAMPS on, MOST_ROOMS lit, the
-    /// nearest `shadowed_now` within SHADOW_REACH shadowed, redrawn as she turns SHADOW_TURN.
+    /// Shades the lamps nearest the eye (ship space, looking along `facing`, zero for every way;
+    /// those behind count further, `behind`): MOST_LAMPS on, faded short of the cut (`faded`);
+    /// MOST_ROOMS lit; the nearest `shadowed_now` on within SHADOW_REACH shadowed (SHADOW_TURN).
     pub fn shade(&mut self, eye: Vec3, facing: Vec3, turn: Quat) {
         let way = if facing.length() > 0.0 {
             facing / facing.length()
@@ -824,6 +851,8 @@ impl ShipLamps {
         let count = self.lamps.len();
         let first = self.walls_near.len() < count;
         self.in_reach.resize(count, true);
+        self.shares.clear();
+        self.shares.resize(count, 0.0);
         self.room_near.resize(count, true);
         self.walls_near.resize(count, true);
         let mut scratch = std::mem::take(&mut self.scratch);
@@ -839,29 +868,17 @@ impl ShipLamps {
         rooms_by.clear();
         for index in 0..count {
             let lamp = &self.lamps[index];
-            let on = self.states[index].set > Power::Dark as i32;
             let far = seen_lamp(&lamp.room_box, lamp.place, eye);
             if far < REACH as f64 {
-                let behind = if ahead(lamp.place, eye, way) < -LEEWAY {
-                    BEHIND
-                } else {
-                    1.0
-                };
+                let behind = behind(ahead(lamp.place, eye, way));
                 lamps_by.push((far * behind, index));
-                if on && far < SHADOW_REACH as f64 {
-                    near.push((far, index));
-                }
             }
 
             // What a room gives back is lit by how near its room is, not its first lamp.
             if self.states[index].gives_back {
                 let room = seen(&lamp.room_box, eye);
                 if room < REACH as f64 {
-                    let behind = if room_ahead(&lamp.room_box, eye, way) < -LEEWAY {
-                        BEHIND
-                    } else {
-                        1.0
-                    };
+                    let behind = behind(room_ahead(&lamp.room_box, eye, way));
                     rooms_by.push((room * behind, index));
                 }
             }
@@ -869,8 +886,22 @@ impl ShipLamps {
 
         rank.clear();
         rank.resize(count, 0);
-        for &(_, lamp) in first_of(lamps_by, MOST_LAMPS, nearest) {
-            rank[lamp] |= 1;
+        // Lamps stop being lit at the first past MOST_LAMPS, or at REACH: each fades in short of
+        // there, so as the eye moves none is lit or put out all at once.
+        let ranked = first_of(lamps_by, MOST_LAMPS + 1, nearest);
+        let cut = ranked
+            .get(MOST_LAMPS)
+            .map_or(REACH as f64, |&(far, _)| far.min(REACH as f64));
+        for &(far, lamp) in &ranked[..ranked.len().min(MOST_LAMPS)] {
+            let share = faded(far, cut);
+            if share > 0.0 {
+                rank[lamp] |= 1;
+                self.shares[lamp] = share;
+                let near_by = seen_lamp(&self.lamps[lamp].room_box, self.lamps[lamp].place, eye);
+                if self.states[lamp].set > Power::Dark as i32 && near_by < SHADOW_REACH as f64 {
+                    near.push((near_by, lamp));
+                }
+            }
         }
 
         for (at, &(far, lamp)) in first_of(rooms_by, MOST_ROOMS, nearest).iter().enumerate() {
