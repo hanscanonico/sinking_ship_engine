@@ -615,6 +615,8 @@ impl Game for Play {
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
+        // First: a grab asked this frame (the match made) only takes at its end.
+        self.notice_focus_lost(ctx);
         self.sew(ctx.renderer);
         self.take_made(ctx);
         self.take_shown(ctx);
@@ -624,7 +626,6 @@ impl Game for Play {
             .as_mut()
             .map_or(Vec::new(), |f| f.update(ctx.time, ending.as_ref()));
         self.perform(ctx, effects);
-        self.notice_focus_lost(ctx);
         let was_free = self.view.free;
         let Driven {
             mut shots,
