@@ -479,16 +479,37 @@ fn bytes_round_trip_exactly() {
 }
 
 #[test]
+#[allow(clippy::disallowed_methods)] // the test's own threads, hashing: no match is played
 fn hash_changes_with_any_byte() {
     let steamer = Steamer::new();
     let bytes = steamer.bake(data::hit("fast"), None).timeline().to_bytes();
     let digest = SinkTimeline::digest_of_bytes(&bytes);
-    let mut same = 0;
-    for index in 0..bytes.len() {
-        let mut changed = bytes.clone();
-        changed[index] ^= 0x01 << (index % 8);
-        same += i32::from(SinkTimeline::digest_of_bytes(&changed) == digest);
-    }
+    // Each byte flipped and the whole hashed again: the bytes shared out between threads, each
+    // flipping its own copy's byte and back (a sum, the same whatever the threads' order).
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let share = bytes.len().div_ceil(threads);
+    let same: usize = std::thread::scope(|scope| {
+        let (bytes, digest) = (&bytes, &digest);
+        let counts: Vec<_> = (0..bytes.len())
+            .step_by(share)
+            .map(|from| {
+                scope.spawn(move || {
+                    let mut changed = bytes.clone();
+                    let mut same = 0;
+                    for index in from..(from + share).min(bytes.len()) {
+                        changed[index] ^= 0x01 << (index % 8);
+                        same += usize::from(SinkTimeline::digest_of_bytes(&changed) == *digest);
+                        changed[index] = bytes[index];
+                    }
+                    same
+                })
+            })
+            .collect();
+        counts
+            .into_iter()
+            .map(|c| c.join().expect("no panic"))
+            .sum()
+    });
 
     assert_eq!(
         same,
