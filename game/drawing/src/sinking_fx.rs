@@ -19,6 +19,16 @@ use std::sync::Arc;
 
 /// How long the spray goes on raining once told, in seconds: a tick's cue, and a little over.
 pub const RAIN_HOLD: f32 = 0.25;
+/// The spray is blown off the sea breaking over her: all of it rains on an eye up to RAIN_LOW
+/// metres over the sea, none of it RAIN_HIGH over it (her stern standing up out of the plunge).
+pub const RAIN_LOW: f32 = 6.0;
+pub const RAIN_HIGH: f32 = 18.0;
+
+/// The share of the plunge's spray that reaches an eye so high over the sea, in metres.
+pub fn rain_reach(over_sea: f32) -> f32 {
+    let t = ((RAIN_HIGH - over_sea) / (RAIN_HIGH - RAIN_LOW)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
+}
 /// A collapse rains planks before the eye only when it is this near, in metres.
 pub const RAIN_SEEN: f32 = 30.0;
 /// The eye stands on a deck a Slide cue names when its feet are this near the deck's height.
