@@ -37,8 +37,15 @@ jobs:
           key: lfs-${{ hashFiles('.lfs-assets-id') }}
           restore-keys: lfs-
       - run: git lfs pull
+      # Tried again: a runner's package lists come up short now and then ("Unable to locate").
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y libasound2-dev
+        run: |
+          for attempt in 1 2 3; do
+            sudo apt-get update && sudo apt-get install -y libasound2-dev && exit 0
+            echo "attempt $attempt failed"
+            sleep 15
+          done
+          exit 1
       # The toolchain and its components as rust-toolchain.toml pins them.
       - run: rustup toolchain install && rustc --version
       - uses: Swatinem/rust-cache@v2
