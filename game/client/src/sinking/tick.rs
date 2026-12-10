@@ -90,7 +90,6 @@ impl SinkingTick {
         }
     }
 
-    #[allow(dead_code)]
     /// The plan read off her schedule, once the first step has been told.
     pub fn plan(&self) -> Option<&Arc<SinkingPlan>> {
         self.plan.as_ref()

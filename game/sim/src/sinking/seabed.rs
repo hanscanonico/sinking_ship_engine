@@ -2,8 +2,6 @@
 //! hull points back like stiff, critically damped springs and dragging on them by friction.
 //! ShipMotion adds it in its implicit step; its units. Only +, −, ×, ÷ and √ on f64 run here.
 
-#![allow(clippy::needless_range_loop)]
-
 use crate::sim_math::SimMath;
 use crate::sinking::attitude::Attitude;
 use crate::sinking::sea_physics::SeaPhysics;

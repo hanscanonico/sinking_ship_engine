@@ -17,7 +17,10 @@ pub struct WatchedStepper;
 
 impl WatchedStepper {
     /// A stepper over a structure's damage at sea, watched by a watch of its own.
-    #[allow(clippy::new_ret_no_self)] // C#'s subclass constructor: the stepper it makes
+    #[expect(
+        clippy::new_ret_no_self,
+        reason = "C#'s subclass constructor: the stepper it makes"
+    )]
     pub fn new(
         structure: Arc<ShipStructure>,
         damage: Arc<HitDamage>,

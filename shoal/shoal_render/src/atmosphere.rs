@@ -485,8 +485,6 @@ pub(crate) const FRAME_BINDINGS: [u32; 7] = [
 impl AirGpu {
     /// The air's tables and passes. The fog's passes read the frame's `globals`, the sun's
     /// shadow cascades, the exposure and the lamps' clusters.
-    // Each a resource the air's passes bind: a struct would only rename them.
-    #[allow(clippy::too_many_arguments)]
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -973,7 +971,7 @@ mod tests {
         );
         assert_eq!(night.eye[2], 1.0, "the stars out");
         // Haze scales the aerosols only.
-        let mut hazy = light.clone();
+        let mut hazy = light;
         hazy.haze = HAZE_EARTH * 2.0;
         let h = air_uniform(&hazy, 12.0);
         assert!((h.mie[0] - 2.0 * Atmosphere::EARTH.mie_scattering).abs() < 1e-9);

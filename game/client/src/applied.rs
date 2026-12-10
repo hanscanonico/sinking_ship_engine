@@ -334,7 +334,7 @@ mod tests {
             (lit.bloom_strength, 0.4)
         );
         settings.quality = 0;
-        let mut low = lit.clone();
+        let mut low = lit;
         cut(&mut low, &settings);
         assert_eq!((low.bloom_strength, low.cloud_cover), (0.0, 0.0));
     }
@@ -431,7 +431,7 @@ mod tests {
 
         match exposure(TimeOfDay::Night) {
             Exposure::Auto { min_ev, max_ev, .. } => {
-                assert_eq!((min_ev, max_ev), dusk::NIGHT_EXPOSURE)
+                assert_eq!((min_ev, max_ev), dusk::NIGHT_EXPOSURE);
             }
             fixed => panic!("{fixed:?}"),
         }

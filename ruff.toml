@@ -1,0 +1,14 @@
+# The Python in tools/ (CI's `ruff check` and `ruff format --check`). py310: the export scripts
+# run in Blender's Python.
+line-length = 100
+target-version = "py310"
+
+[lint]
+select = ["E", "F", "W", "I", "B", "UP", "RUF", "PLW1510"]
+ignore = [
+    "E501",   # what the formatter leaves long (strings, comments) stays
+    "UP031",  # the `%` formatting the tools are written in stays
+    "B905",   # zip() without strict=
+    "RUF005", # list + list
+    "RUF007", # zip(a, a[1:])
+]

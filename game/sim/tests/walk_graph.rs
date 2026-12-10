@@ -569,7 +569,7 @@ fn a_refuge_holds_through_a_heel_swinging_across() {
         .borrow_mut()
         .search(start, on, &lurching, false, false, None);
     assert_eq!(
-        BotRefuge::new(graph.clone(), Arc::clone(&normal)).choose(
+        BotRefuge::new(graph, Arc::clone(&normal)).choose(
             &mut found,
             &lurching,
             45,

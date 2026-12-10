@@ -79,7 +79,7 @@ pub struct Play {
     pub eye_fill: drawing::eye_fill::EyeFill,
     /// The developer's tools: a playtest, a frame grabbed (ADR 0058).
     pub dev: Dev,
-    /// The pointer was last asked to be taken: lost without being asked, the window lost it.
+    /// The flow last asked for the pointer to be taken: taken again as the focus comes back.
     pub grab_asked: bool,
 }
 
@@ -423,25 +423,20 @@ impl Play {
         self.light_sky(nudge * 10.0 * dt as f32);
     }
 
-    /// The window let the pointer go unasked (its focus lost: Alt-Tab, a click elsewhere): a
-    /// match played is paused, so no bot shoves a seat nobody holds. Not a replay, nor a
-    /// playtest's run.
-    fn notice_focus_lost(&mut self, ctx: &mut Ctx) {
-        if !self.grab_asked || ctx.input.grabbed {
-            return;
-        }
-        self.grab_asked = false;
-        let playing = self
-            .flow
-            .as_ref()
-            .is_some_and(|f| f.state() == flow::State::Playing && !f.results_screen().out_up());
-        if playing && !self.driven() {
-            log::info!("the window lost its focus: the match paused");
-            let effects = self
-                .flow
-                .as_mut()
-                .map_or(Vec::new(), |f| f.press(flow::Press::PauseKey));
-            self.perform(ctx, effects);
+    /// The focus lost (Alt-Tab, a click elsewhere), the match plays on (ADR 0074): the seat
+    /// lets go of its keys at once, as no frame may come to read them while the window is
+    /// hidden. The focus back, the pointer the flow last asked for is taken again.
+    fn focus_changed(&mut self, ctx: &mut Ctx, focused: bool) {
+        if focused {
+            if self.grab_asked {
+                ctx.grab_cursor(true);
+            }
+        } else if let Some(game) = &self.view.game {
+            if !self.driven() {
+                let mut wish = game.wish();
+                wish.stick = sim::Vec2::new(0.0, 0.0);
+                wish.buttons = 0;
+            }
         }
     }
 
@@ -614,9 +609,11 @@ impl Game for Play {
     /// The match steps on its own thread (ADR 0007): nothing to do at the window's ticks.
     fn tick(&mut self, _ctx: &mut Ctx, _dt: f64) {}
 
+    fn focus(&mut self, ctx: &mut Ctx, focused: bool) {
+        self.focus_changed(ctx, focused);
+    }
+
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
-        // First: a grab asked this frame (the match made) only takes at its end.
-        self.notice_focus_lost(ctx);
         self.sew(ctx.renderer);
         self.take_made(ctx);
         self.take_shown(ctx);
@@ -751,7 +748,7 @@ impl Game for Play {
             Some((path, more)) => {
                 let (w, h, px, stats) =
                     r.capture_with(&items, &self.camera, &self.light, |target| {
-                        presses = overlay.screens(target, &view)
+                        presses = overlay.screens(target, &view);
                     });
                 for path in std::iter::once(path).chain(more) {
                     if let Some(dir) = std::path::Path::new(path).parent() {
@@ -765,7 +762,7 @@ impl Game for Play {
                 Some(stats)
             }
             _ => r.render_with(&items, &self.camera, &self.light, |target| {
-                presses = overlay.screens(target, &view)
+                presses = overlay.screens(target, &view);
             }),
         };
         if std::env::var_os("PROFILE").is_some()

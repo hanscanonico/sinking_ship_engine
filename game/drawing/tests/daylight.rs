@@ -188,7 +188,7 @@ fn the_steamers_panes_let_the_day_into_her_rooms() {
         panes.len()
     );
     let day = WindowDaylight::new(panes.clone());
-    let structure = layout.structure.clone().unwrap();
+    let structure = layout.structure.unwrap();
     let cells = structure.cells.len();
     let mut pose = ShipPose::new(0.0, 0.0, 0.0, Transform3D::IDENTITY);
     pose.levels = vec![-100.0; cells];

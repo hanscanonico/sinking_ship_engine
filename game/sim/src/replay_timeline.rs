@@ -31,9 +31,10 @@ impl ReplayTimeline {
     pub fn new(replay: &ReplayFile, rules: Arc<ReplayRules>, config: Arc<MatchConfig>) -> Self {
         let every = SimMath::max_i32(1, rules.keyframe_every);
         let log = replay.log.as_ref().expect("a replay's log");
-        if log.first_tick != 0 || !log.matches(&config) {
-            panic!("a timeline of a playable replay, on its own match");
-        }
+        assert!(
+            log.first_tick == 0 && log.matches(&config),
+            "a timeline of a playable replay, on its own match"
+        );
 
         let sim = MatchSim::create(&config);
         let sources = replay.replay_sources();

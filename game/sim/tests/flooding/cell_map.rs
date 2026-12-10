@@ -173,7 +173,7 @@ fn a_turned_frame_answers_as_cell_at_does() {
             "{ship}"
         );
         assert_eq!(
-            CellMap::new(structure.clone()).framed(to_ship).count(),
+            CellMap::new(structure).framed(to_ship).count(),
             cells.count()
         );
     }

@@ -1,4 +1,4 @@
-# 0074 — Each kind of bonus drawn as a model of its own, made here in Blender
+# 0076 — Each kind of bonus drawn as a model of its own, made here in Blender
 
 Status: accepted (2026-12-10)
 

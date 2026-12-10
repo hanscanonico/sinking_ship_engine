@@ -337,7 +337,7 @@ fn short_or_garbled_bytes_are_refused_without_a_crash() {
         ReplayFile::from_bytes(&garbled, "").is_none(),
         "a wrong magic"
     );
-    let mut appended = bytes.clone();
+    let mut appended = bytes;
     appended.push(7);
     assert!(
         ReplayFile::from_bytes(&appended, "").is_none(),

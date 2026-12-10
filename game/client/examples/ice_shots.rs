@@ -179,7 +179,7 @@ fn main() {
             with(&|i| i.sparkle = 0.0),
             with(&|i| {
                 i.through = 0.0;
-                i.sparkle = 0.0
+                i.sparkle = 0.0;
             }),
             MaterialDesc {
                 ice: None,

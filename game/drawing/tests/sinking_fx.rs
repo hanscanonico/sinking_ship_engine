@@ -334,7 +334,7 @@ fn a_funnel_coming_down_raises_dust_and_rains_wreckage() {
     cues.clear();
     let warned = fall.warned_at;
     let mut straining = event(EventKind::FunnelStraining, warned);
-    straining.cell = fall.fitting.name.clone();
+    straining.cell = fall.fitting.name;
     planner.plan(warned - 1, warned, &[straining], &mut cues);
     if !schedule.pose_at(warned).falls.is_empty() {
         assert_eq!(

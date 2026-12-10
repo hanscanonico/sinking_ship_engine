@@ -181,11 +181,11 @@ fn options() -> Options {
                 o.trace = Some((v[0] as i32, *v.last().unwrap() as i32));
             }
             "--trace-seats" => {
-                o.trace_seats = numbers(&value()).into_iter().map(|n| n as i32).collect()
+                o.trace_seats = numbers(&value()).into_iter().map(|n| n as i32).collect();
             }
             "--threads" => o.threads = value().parse::<usize>().expect("--threads N").max(1),
             "--memory-gb" => {
-                o.memory_mb = (value().parse::<f64>().expect("--memory-gb N") * 1024.0) as u64
+                o.memory_mb = (value().parse::<f64>().expect("--memory-gb N") * 1024.0) as u64;
             }
             "--out" => o.out = PathBuf::from(value()),
             "--stuck-seconds" => o.stuck_seconds = value().parse().expect("--stuck-seconds S"),
@@ -662,7 +662,7 @@ impl Checker {
                 tick,
                 seat,
                 detail,
-            })
+            });
         };
 
         // Knockouts.

@@ -243,7 +243,10 @@ fn a_warmed_match_plays_as_a_cold_one() {
 /// A match warmed in two parts (ShapeWarmer::ahead, then its Rest) on other threads, taken in
 /// mid-match or once she has parted, plays as a cold one, digest for digest past her parting.
 // Threads are this test's point; the sim itself never spawns one.
-#[allow(clippy::disallowed_methods)]
+#[expect(
+    clippy::disallowed_methods,
+    reason = "threads are this test's point; the sim itself never spawns one"
+)]
 #[test]
 fn a_match_warmed_in_two_parts_plays_as_a_cold_one_and_a_whole_one() {
     let breaking = || MatchSim::create(&Arc::new(sinking::breaking(4, None)));
@@ -534,7 +537,7 @@ fn bots_take_the_floors_a_warmer_built_ahead() {
     config.shapes().offer(
         &key,
         Arc::new(WalkKit {
-            faces: built.clone(),
+            faces: built,
             graph: graph.clone(),
         }),
     );

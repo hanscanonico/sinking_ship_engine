@@ -178,10 +178,10 @@ impl Railings {
         for &index in &self.bins[bin].spans {
             match self.drawn[index] {
                 Span::Standing => {
-                    ship_drawing::railing(&mut mesh, &self.layout, index, self.height)
+                    ship_drawing::railing(&mut mesh, &self.layout, index, self.height);
                 }
                 Span::Remains(held) => {
-                    railing_remains::draw(&mut mesh, &self.layout, index, held, self.height)
+                    railing_remains::draw(&mut mesh, &self.layout, index, held, self.height);
                 }
                 Span::Off => {}
             }

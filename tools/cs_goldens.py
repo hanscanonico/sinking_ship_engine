@@ -34,7 +34,9 @@ def main(source, name):
         if not match:
             sys.exit(f"not a plain literal line: {raw!r}")
         lines.append(unescape(match.group(1)))
-    target = pathlib.Path(__file__).resolve().parent.parent / "game/sim/tests/golden" / f"{name}.txt"
+    target = (
+        pathlib.Path(__file__).resolve().parent.parent / "game/sim/tests/golden" / f"{name}.txt"
+    )
     target.write_text("".join(line + "\n" for line in lines), encoding="utf-8", newline="\n")
     print(f"{target}: {len(lines)} lines")
 

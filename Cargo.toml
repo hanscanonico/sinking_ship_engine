@@ -44,6 +44,26 @@ implicit_clone = "warn"
 inefficient_to_string = "warn"
 flat_map_option = "warn"
 verbose_file_reads = "warn"
+# A silenced lint says why; `#[expect]` where it holds in every build, so a stale one shows.
+allow_attributes_without_reason = "warn"
+# One unsafe operation a block, each with its own SAFETY.
+multiple_unsafe_ops_per_block = "warn"
+unnecessary_safety_comment = "warn"
+cast_ptr_alignment = "warn"
+mem_forget = "warn"
+# Order from a hash is not one to draw, sound or test by.
+iter_over_hash_type = "warn"
+zero_sized_map_values = "warn"
+large_stack_arrays = "warn"
+debug_assert_with_mut_call = "warn"
+rest_pat_in_fully_bound_structs = "warn"
+path_buf_push_overwrite = "warn"
+infinite_loop = "warn"
+manual_let_else = "warn"
+manual_assert = "warn"
+ignored_unit_patterns = "warn"
+redundant_clone = "warn"
+semicolon_if_nothing_returned = "warn"
 
 [workspace.dependencies]
 log = "0.4"

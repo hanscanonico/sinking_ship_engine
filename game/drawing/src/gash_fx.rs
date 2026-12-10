@@ -712,7 +712,7 @@ impl GashFx {
             }
             What::Wash => self.wash(at, to, level(toward), strength),
             What::Jet { rise, drop, .. } => {
-                self.jet(thrown, rise as f32, drop as f32, cue.radius as f32)
+                self.jet(thrown, rise as f32, drop as f32, cue.radius as f32);
             }
             What::Boil { .. } => self.seethe(at, to, strength),
             What::Mist { rise } => self.billow(at, to, toward, strength, rise as f32),

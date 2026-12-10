@@ -197,7 +197,7 @@ fn main() {
                         black_box(0);
                     });
                 }
-            })
+            });
         };
         let iters = 20_000;
         let mut warm = Vec::with_capacity(iters);

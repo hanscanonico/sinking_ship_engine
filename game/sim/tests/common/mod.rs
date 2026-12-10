@@ -1,6 +1,6 @@
 //! What the whole-sim tests share: the goldens and a SHA-256 for the tables that hash.
 
-#![allow(dead_code)]
+#![allow(dead_code, reason = "each test takes its own part of what they share")]
 
 pub mod bots;
 pub mod deck;
@@ -38,7 +38,10 @@ pub fn ours_dir() -> PathBuf {
 }
 
 /// Whether this run writes the bots' own goldens anew (`REWRITE_OURS=1`) rather than holding to them.
-#[allow(clippy::disallowed_methods)] // the test's, not a match's: it chooses to write or to check
+#[expect(
+    clippy::disallowed_methods,
+    reason = "the test's, not a match's: it chooses to write or to check"
+)]
 pub fn rewriting_ours() -> bool {
     std::env::var("REWRITE_OURS").is_ok_and(|value| value == "1")
 }

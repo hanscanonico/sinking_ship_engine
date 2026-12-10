@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """The playtest log query's own tests: `python tools/test_log.py`."""
 
+import argparse
 import io
 import json
 import sys
@@ -9,7 +10,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import log  # noqa: E402
+import log
 
 
 def state(t, seat=0, body="Grounded", **more):
@@ -68,7 +69,7 @@ class Times(unittest.TestCase):
 
     def test_bad_times_refused(self):
         for bad in ("x", "1:x", "-3", "1:2:3:4"):
-            with self.assertRaises(Exception, msg=bad):
+            with self.assertRaises(argparse.ArgumentTypeError, msg=bad):
                 log.seconds(bad)
 
 
@@ -128,7 +129,9 @@ class Summary(Logs):
         self.assertIn("slow frames: 0", out)
 
     def test_clean_run(self):
-        _, out, _ = self.run_log("--log", self.write([state(0.0), event(4.0, "end", "9 frames, 0 slow")]))
+        _, out, _ = self.run_log(
+            "--log", self.write([state(0.0), event(4.0, "end", "9 frames, 0 slow")])
+        )
         self.assertIn("problems: none", out)
 
 
@@ -139,8 +142,10 @@ class Filters(Logs):
         return [(row[0], row[1]) for row in rows]
 
     def test_kind_any_spelling(self):
-        self.assertEqual(self.kinds("--kind", "banner,slow_frame"),
-                         [("25.20s", "banner"), ("30.00s", "slow"), ("31.00s", "slow")])
+        self.assertEqual(
+            self.kinds("--kind", "banner,slow_frame"),
+            [("25.20s", "banner"), ("30.00s", "slow"), ("31.00s", "slow")],
+        )
         self.assertEqual(self.kinds("--kind", "Press-Failed"), [("90.00s", "press")])
         self.assertEqual(len(self.kinds("--kind", "state")), 2)
 
@@ -150,8 +155,10 @@ class Filters(Logs):
         self.assertIn("0 of 14 records kept", out)
 
     def test_time_window(self):
-        self.assertEqual(self.kinds("--from", "0:25", "--to", "31"),
-                         [("25.20s", "banner"), ("30.00s", "slow"), ("31.00s", "slow")])
+        self.assertEqual(
+            self.kinds("--from", "0:25", "--to", "31"),
+            [("25.20s", "banner"), ("30.00s", "slow"), ("31.00s", "slow")],
+        )
 
     def test_seat(self):
         three = self.kinds("--seat", "3")
@@ -166,7 +173,9 @@ class Filters(Logs):
         self.assertEqual([t for t, _ in self.kinds("--grep", '"body": "Out"')], ["75.00s"])
 
     def test_filters_combine(self):
-        self.assertEqual(self.kinds("--kind", "feed", "--seat", "3", "--to", "20"), [("12.00s", "feed")])
+        self.assertEqual(
+            self.kinds("--kind", "feed", "--seat", "3", "--to", "20"), [("12.00s", "feed")]
+        )
 
 
 class Output(Logs):
@@ -176,7 +185,9 @@ class Output(Logs):
         self.assertIn("state", first)
         self.assertIn("tick=0", first)
         self.assertIn("feet=(1, 2, 3)", first)
-        _, out, _ = self.run_log("--log", self.write(MATCH), "--kind", "state", "--fields", "body,nope")
+        _, out, _ = self.run_log(
+            "--log", self.write(MATCH), "--kind", "state", "--fields", "body,nope"
+        )
         self.assertEqual(out.splitlines()[1].split(), ["75.00s", "state", "body=Out"])
 
     def test_results_rows_tidied(self):
@@ -203,8 +214,10 @@ class Output(Logs):
 
     def test_json_passes_records_through(self):
         _, out, err = self.run_log("--log", self.write(MATCH), "--kind", "banner", "--json")
-        self.assertEqual([json.loads(line) for line in out.splitlines()],
-                         [{"t": 25.2, "event": "banner", "what": "Holed"}])
+        self.assertEqual(
+            [json.loads(line) for line in out.splitlines()],
+            [{"t": 25.2, "event": "banner", "what": "Holed"}],
+        )
         self.assertIn("1 of 14 records kept", err)
 
 

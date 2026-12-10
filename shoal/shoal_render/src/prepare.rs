@@ -745,7 +745,7 @@ fn face_batches(
             Some(r)
                 if faces[r.start].light_pos == f.light_pos && faces[r.start].range == f.range =>
             {
-                r.end = k + 1
+                r.end = k + 1;
             }
             _ => lights_of.push(k..k + 1),
         }

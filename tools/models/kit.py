@@ -58,7 +58,13 @@ def clear():
         bpy.ops.object.mode_set(mode="OBJECT")
     for obj in list(bpy.data.objects):
         bpy.data.objects.remove(obj, do_unlink=True)
-    for block in (bpy.data.meshes, bpy.data.materials, bpy.data.lights, bpy.data.cameras, bpy.data.curves):
+    for block in (
+        bpy.data.meshes,
+        bpy.data.materials,
+        bpy.data.lights,
+        bpy.data.cameras,
+        bpy.data.curves,
+    ):
         for item in list(block):
             block.remove(item)
 
@@ -128,7 +134,9 @@ def box_uv(bm, across=False):
         axis = max(range(3), key=lambda index: abs(normal[index]))
         a, b = ((1, 2), (0, 2), (0, 1))[axis]
         for loop in face.loops:
-            loop[layer].uv = (loop.vert.co[b], loop.vert.co[a]) if across else (loop.vert.co[a], loop.vert.co[b])
+            loop[layer].uv = (
+                (loop.vert.co[b], loop.vert.co[a]) if across else (loop.vert.co[a], loop.vert.co[b])
+            )
     return bm
 
 
@@ -145,7 +153,12 @@ def band(inner, outer, low, high, closed=False):
     spans = count if closed else count - 1
     for index in range(spans):
         after = (index + 1) % count
-        for first, second in ((inner_low, outer_low), (outer_high, inner_high), (outer_low, outer_high), (inner_high, inner_low)):
+        for first, second in (
+            (inner_low, outer_low),
+            (outer_high, inner_high),
+            (outer_low, outer_high),
+            (inner_high, inner_low),
+        ):
             bm.faces.new((first[index], first[after], second[after], second[index]))
     if not closed:
         bm.faces.new((inner_low[0], outer_low[0], outer_high[0], inner_high[0]))
@@ -157,8 +170,12 @@ def band(inner, outer, low, high, closed=False):
 def rounded(x0, z0, x1, z1, radius, steps=6):
     """The outline of a rectangle with rounded corners, as (x, z) points, counter-clockwise from its foot."""
     points = []
-    for cx, cz, start in ((x1 - radius, z0 + radius, -90), (x1 - radius, z1 - radius, 0),
-                          (x0 + radius, z1 - radius, 90), (x0 + radius, z0 + radius, 180)):
+    for cx, cz, start in (
+        (x1 - radius, z0 + radius, -90),
+        (x1 - radius, z1 - radius, 0),
+        (x0 + radius, z1 - radius, 90),
+        (x0 + radius, z0 + radius, 180),
+    ):
         for step in range(steps + 1):
             angle = math.radians(start + 90 * step / steps)
             points.append((cx + radius * math.cos(angle), cz + radius * math.sin(angle)))
@@ -179,10 +196,18 @@ def lathe(profile, segments=32, axis="Z"):
         if radius <= 1e-9:
             rings.append([bm.verts.new((0.0, 0.0, height))])
         else:
-            rings.append([
-                bm.verts.new((radius * math.cos(2 * math.pi * step / segments),
-                              radius * math.sin(2 * math.pi * step / segments), height))
-                for step in range(segments)])
+            rings.append(
+                [
+                    bm.verts.new(
+                        (
+                            radius * math.cos(2 * math.pi * step / segments),
+                            radius * math.sin(2 * math.pi * step / segments),
+                            height,
+                        )
+                    )
+                    for step in range(segments)
+                ]
+            )
     for lower, upper in zip(rings, rings[1:]):
         for step in range(segments):
             after = (step + 1) % segments
@@ -211,7 +236,9 @@ def turn(bm, axis):
 
 
 def move(bm, by=(0.0, 0.0, 0.0), matrix=None):
-    bmesh.ops.transform(bm, matrix=matrix if matrix is not None else Matrix.Translation(by), verts=bm.verts)
+    bmesh.ops.transform(
+        bm, matrix=matrix if matrix is not None else Matrix.Translation(by), verts=bm.verts
+    )
     return bm
 
 
@@ -231,10 +258,19 @@ def tube(points, radius, sides=8, closed=False, caps=True):
         tangent = tangents[index]
         normal = (normal - tangent * normal.dot(tangent)).normalized()
         other = tangent.cross(normal)
-        rings.append([
-            bm.verts.new(points[index] + radius * (math.cos(2 * math.pi * side / sides) * normal
-                                                   + math.sin(2 * math.pi * side / sides) * other))
-            for side in range(sides)])
+        rings.append(
+            [
+                bm.verts.new(
+                    points[index]
+                    + radius
+                    * (
+                        math.cos(2 * math.pi * side / sides) * normal
+                        + math.sin(2 * math.pi * side / sides) * other
+                    )
+                )
+                for side in range(sides)
+            ]
+        )
     spans = count if closed else count - 1
     for index in range(spans):
         lower, upper = rings[index], rings[(index + 1) % count]
@@ -244,7 +280,14 @@ def tube(points, radius, sides=8, closed=False, caps=True):
             shift = min(range(sides), key=lambda turn_: (lower[0].co - upper[turn_].co).length)
         for side in range(sides):
             after = (side + 1) % sides
-            bm.faces.new((lower[side], lower[after], upper[(after + shift) % sides], upper[(side + shift) % sides]))
+            bm.faces.new(
+                (
+                    lower[side],
+                    lower[after],
+                    upper[(after + shift) % sides],
+                    upper[(side + shift) % sides],
+                )
+            )
     if caps and not closed:
         bm.faces.new(reversed(rings[0]))
         bm.faces.new(rings[-1])
@@ -257,7 +300,9 @@ def box(size, centre=(0.0, 0.0, 0.0), bevel=0.0, segments=2):
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=size, verts=bm.verts)
     if bevel > 0.0:
-        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES")
+        bmesh.ops.bevel(
+            bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES"
+        )
     bmesh.ops.translate(bm, vec=centre, verts=bm.verts)
     return bm
 
@@ -268,10 +313,16 @@ def prism(outline, depth, axis="Y", bevel=0.0, segments=2):
     verts = [bm.verts.new((a, b, -depth / 2)) for a, b in outline]
     face = bm.faces.new(verts)
     made = bmesh.ops.extrude_face_region(bm, geom=[face])
-    bmesh.ops.translate(bm, vec=(0.0, 0.0, depth), verts=[item for item in made["geom"] if isinstance(item, bmesh.types.BMVert)])
+    bmesh.ops.translate(
+        bm,
+        vec=(0.0, 0.0, depth),
+        verts=[item for item in made["geom"] if isinstance(item, bmesh.types.BMVert)],
+    )
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if bevel > 0.0:
-        bmesh.ops.bevel(bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES")
+        bmesh.ops.bevel(
+            bm, geom=bm.edges[:], offset=bevel, segments=segments, profile=0.5, affect="EDGES"
+        )
     turn(bm, axis)
     return bm
 
@@ -279,8 +330,14 @@ def prism(outline, depth, axis="Y", bevel=0.0, segments=2):
 def cylinder(radius, depth, segments=24, axis="Z", bevel=0.0, base=0.0):
     """A cylinder from a base height up along an axis, its rims eased."""
     if bevel > 0.0:
-        profile = [(0.0, base), (radius - bevel, base), (radius, base + bevel),
-                   (radius, base + depth - bevel), (radius - bevel, base + depth), (0.0, base + depth)]
+        profile = [
+            (0.0, base),
+            (radius - bevel, base),
+            (radius, base + bevel),
+            (radius, base + depth - bevel),
+            (radius - bevel, base + depth),
+            (0.0, base + depth),
+        ]
     else:
         profile = [(0.0, base), (radius, base), (radius, base + depth), (0.0, base + depth)]
     return lathe(profile, segments, axis)
@@ -289,8 +346,18 @@ def cylinder(radius, depth, segments=24, axis="Z", bevel=0.0, base=0.0):
 def hexagon(across_flats, depth, axis="Z", base=0.0, bevel=0.002):
     """A nut or a bolt's head: six flats, its corners eased."""
     radius = across_flats / math.sqrt(3.0)
-    bm = lathe([(0.0, base), (radius - bevel, base), (radius, base + bevel),
-                (radius, base + depth - bevel), (radius - bevel, base + depth), (0.0, base + depth)], 6, "Z")
+    bm = lathe(
+        [
+            (0.0, base),
+            (radius - bevel, base),
+            (radius, base + bevel),
+            (radius, base + depth - bevel),
+            (radius - bevel, base + depth),
+            (0.0, base + depth),
+        ],
+        6,
+        "Z",
+    )
     turn(bm, axis)
     return bm
 
@@ -339,7 +406,11 @@ def triangles():
     """How many triangles each part has, and the whole file."""
     counts = {}
     for obj in bpy.data.objects:
-        if obj.type == "MESH" and obj.parent is not None and not obj.parent.name.startswith("preview"):
+        if (
+            obj.type == "MESH"
+            and obj.parent is not None
+            and not obj.parent.name.startswith("preview")
+        ):
             count = sum(len(polygon.vertices) - 2 for polygon in obj.data.polygons)
             counts[obj.parent.name] = counts.get(obj.parent.name, 0) + count
     counts["all"] = sum(counts.values())
