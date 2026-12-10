@@ -1,6 +1,6 @@
 //! Her lit panes (C3's LitPanes): one group to a cell, drawn while the pose has its cell lit and
-//! hidden once water reaches its lowest pane; three materials, one to a power (ADR 0042). Also
-//! her panes' broken looks (`BrokenGlass`), each drawn once its opening has given way.
+//! hidden once water reaches its lowest pane, each pane on the piece of her it stands on; three
+//! materials, one to a power (ADR 0042). Also her panes' broken looks (`BrokenGlass`).
 
 use crate::fitted::Gathered;
 use drawing::broken_glass::BrokenGlass;
@@ -15,11 +15,29 @@ use std::collections::BTreeMap;
 /// A change of a glow, in nits, too small to write the panes' materials again for.
 pub const SETTLED: f32 = 0.05;
 
-/// One cell's lit panes: their items in her ship space, the cell, and the lowest pane's place.
+/// One cell's lit panes: their items in her ship space, each with its middle along her (x), the
+/// cell, the lowest pane's place, and how far along her the items' middles run (from, to).
 struct Group {
-    items: Vec<DrawItem>,
+    items: Vec<(f32, DrawItem)>,
     cell: i32,
     lowest: Vec3,
+    along: (f32, f32),
+}
+
+impl Group {
+    fn new(items: Vec<(f32, DrawItem)>, cell: i32, lowest: Vec3) -> Group {
+        let along = items
+            .iter()
+            .fold((f32::MAX, f32::MIN), |(from, to), (x, _)| {
+                (from.min(*x), to.max(*x))
+            });
+        Group {
+            items,
+            cell,
+            lowest,
+            along,
+        }
+    }
 }
 
 /// A pane's broken look: its items in her ship space, and the lowest of them's place.
@@ -89,11 +107,12 @@ impl LitPanesView {
             if items.is_empty() {
                 continue;
             }
-            groups.push(Group {
-                items: items.clone(),
-                cell,
-                lowest,
-            });
+            let middle = |item: &DrawItem| {
+                let centre = r.mesh_sphere(item.mesh).truncate();
+                item.transform.transform_point3(centre).x
+            };
+            let items = items.iter().map(|item| (middle(item), *item)).collect();
+            groups.push(Group::new(items, cell, lowest));
         }
         let base = r.material_desc(lamplit).clone();
         let dark = MaterialDesc {
@@ -148,8 +167,8 @@ impl LitPanesView {
         }
     }
 
-    /// Her lit panes drawn under a pose, each group on the piece of her its lowest pane is on
-    /// (`piece`, by x along her), in its power's glow; none flooded, and none glowing nothing.
+    /// Her lit panes drawn under a pose, each on the piece of her it stands on (`piece`, by x
+    /// along her), in its group's power's glow; none flooded, and none glowing nothing.
     pub fn drawn(&self, pose: &ShipPose, piece: impl Fn(f32) -> Mat4, items: &mut Vec<DrawItem>) {
         // Her panes given way, broken, on the piece of her each stands on.
         let mut glass = self.glass.borrow_mut();
@@ -180,9 +199,11 @@ impl LitPanesView {
             if written[tier].max_element() <= 0.0 {
                 continue;
             }
-            let on = piece(group.lowest.x);
-            items.extend(group.items.iter().map(|item| DrawItem {
-                transform: on * item.transform,
+            // Her pieces are stretches along her: both ends on one, so is all between.
+            let (aft, fore) = (piece(group.along.0), piece(group.along.1));
+            let whole = aft == fore;
+            items.extend(group.items.iter().map(|(x, item)| DrawItem {
+                transform: if whole { aft } else { piece(*x) } * item.transform,
                 material: self.materials[tier],
                 ..*item
             }));
@@ -240,5 +261,34 @@ mod tests {
         items.clear();
         view.drawn(&pose(0), piece, &mut items);
         assert!(items.is_empty(), "a pose before it mends it");
+    }
+
+    #[test]
+    fn a_cell_cut_by_her_break_has_its_panes_on_either_piece() {
+        let pane = |x: f32| {
+            let at = Mat4::from_translation(Vec3::new(x, 2.0, 0.0));
+            let mesh = MeshHandle::placeholder(1);
+            (x, DrawItem::new(mesh, MaterialHandle::placeholder(7), at))
+        };
+        let mut view = view();
+        let panes = vec![pane(10.0), pane(40.0), pane(90.0)];
+        view.groups = vec![Group::new(panes, 0, Vec3::new(10.0, 2.0, 0.0))];
+        view.written = Some([Vec3::ONE; 3]);
+        let heights = |piece: &dyn Fn(f32) -> Mat4| {
+            let mut items = Vec::new();
+            view.drawn(&pose(0), piece, &mut items);
+            let ys: Vec<f32> = items.iter().map(|i| i.transform.w_axis.y).collect();
+            ys
+        };
+        let whole = heights(&|_| Mat4::from_translation(Vec3::Y));
+        assert_eq!(whole, [3.0, 3.0, 3.0], "whole, all of them with her");
+        // She parts at x 50, her fore piece 20 m down.
+        let parted =
+            heights(&|x| Mat4::from_translation(Vec3::Y * if x > 50.0 { -20.0 } else { 0.0 }));
+        assert_eq!(
+            parted,
+            [2.0, 2.0, -18.0],
+            "the pane fore of the cut goes down"
+        );
     }
 }
