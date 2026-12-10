@@ -59,7 +59,7 @@ pub use exposure::{ev100_to_exposure, Exposure, EXPOSURE_CENTRE_WEIGHT};
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
-pub use lod::LodSettings;
+pub use lod::{LodSettings, Making as LodMaking};
 pub use material::{
     Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Wear, Window,
 };
@@ -82,7 +82,7 @@ pub use skinned::{SkinnedItem, SkinnedMeshHandle};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};
-pub use upload::{Added, BcFormat};
+pub use upload::{Added, BcFormat, MeshLevels};
 pub use upscale::LEAST_RENDER_SCALE;
 
 use std::time::Duration;

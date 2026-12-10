@@ -60,9 +60,9 @@ impl Chain {
     }
 }
 
-/// What the renderer makes of a mesh's indices at load.
+/// What the renderer makes of a mesh's indices at load (`Renderer::lod_making`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) struct Making {
+pub struct Making {
     /// Coarser levels made, and the depth chain.
     pub levels: bool,
     /// The camera's LOD0 reordered for the vertex cache too; off by default, as reordering changes

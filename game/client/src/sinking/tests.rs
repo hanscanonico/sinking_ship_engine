@@ -201,7 +201,7 @@ fn her_body_is_drawn_piece_by_piece_once_she_parts() {
     let plan = alone.plan();
     assert_eq!(plan.pieces(), schedule.piece_count() as usize);
     assert!(plan.redraws_body());
-    let bodies = Bodies::of(&plan, &drawing::bodywork::threads);
+    let bodies = Bodies::of(&plan, &drawing::bodywork::threads, None);
     let built: Vec<i32> = bodies.pieces.iter().map(|body| body.piece).collect();
     assert_eq!(
         built,
@@ -288,7 +288,7 @@ fn a_collapsing_deck_falls_breaks_up_and_rains_its_planks() {
     }
 
     // Her body without it, the deck drawn apart.
-    let bodies = Bodies::of(&plan, &drawing::bodywork::threads);
+    let bodies = Bodies::of(&plan, &drawing::bodywork::threads, None);
     assert_eq!(bodies.decks.len(), plan.decks.len());
     for deck in &bodies.decks {
         let indoor = deck.rim.indoor.as_ref().is_some_and(|b| !b.is_empty());
