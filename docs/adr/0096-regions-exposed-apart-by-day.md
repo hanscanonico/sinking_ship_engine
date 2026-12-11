@@ -1,6 +1,6 @@
 # 0096 — Regions exposed apart by day
 
-Status: accepted (2026-12-11); revised by 0097
+Status: accepted (2026-12-11); amended 2026-12-11; revised by 0097
 
 ## Context
 
@@ -31,10 +31,10 @@ every edge between a room and the day.
 2. **Without bloom the chain is drawn down as far as the blur reads** (three levels), so
    the Low preset keeps it: what a seat sees through a door is the same at every preset.
 3. **The game's day and dusk use it** (`dusk::DAY_LOCAL_EXPOSURE`, `Sky::local_exposure`,
-   `applied::local_exposure`): a dark region is lifted by half its stops past three under
-   grey, a bright one lowered by half its stops past two over, each by three stops at
-   most. The night has none: its dark is meant (ADR 0042), and its highlights are the
-   meter's to hold (ADR 0095).
+   `applied::local_exposure`): a dark region is lifted by three quarters of its stops past
+   three under grey, five at most (amended: first by half, three at most); a bright one
+   lowered by half its stops past two over, three at most. The night has none: its dark is
+   meant (ADR 0042), and its highlights are the meter's to hold (ADR 0095).
 4. **A shot's first light is the day's too** (`lib.rs`): the fleet's shots without `--time`
    never pass through a sky, and would not have shown it.
 
@@ -46,9 +46,14 @@ every edge between a room and the day.
 - Lamp-lit rooms are nearly as they were (a first try with two spare stops on the dark side
   lifted the trawler's fish hold a full stop over 44% of its shot and took its mood; three
   leaves it 1.3%).
-- A windowless room seen through its door from the sunlit deck (the tug's casing) is still
-  black: it stands more than ten stops under, and three stops do not reach it. A
-  photograph shows the same. Left.
+- A windowless room seen through its door from the sunlit deck (the tug's casing, the door
+  ADR 0045 was written for) stands eight to eleven stops under the sunlit wall beside it,
+  by the room light's own sums: one doorway facing away from the sun, a dark lining. With
+  three stops of lift it stayed black (9 of 255). Amended the same day: with three quarters
+  of its stops past three, five at most, its far door, its lamp, its walls and its grating
+  read from the deck, with no noise brought up; the trawler's lamp-lit hold is lifted three
+  quarters of a stop where it stood four under. `tug-deck` and `trawler-hold` accepted
+  again with the amendment.
 - Of the fleet's 17 shots seven move past the tolerance, all by a few hundred to a few
   thousand pixels (`trawler-hold` the most: 18,518, the most 55 of 255) and six more under
   it; the thirteen are accepted with this. The night's and the two from far outside are as

@@ -478,10 +478,10 @@ mod tests {
                 (local.lower.share, local.lower.spare, local.lower.most),
                 lower
             );
-            // A lamp-lit hold four stops under grey keeps its dark; a room eight under, seen
-            // from the sunlit deck, is lifted, and the day eight over, seen from a room, lowered.
-            assert!(local.stops(-4.0) <= 0.5);
-            assert!(local.stops(-8.0) >= 2.0 && local.stops(8.0) <= -2.0);
+            // A lamp-lit hold four stops under grey keeps its dark; a room nine under, seen
+            // from the sunlit deck, is brought within five, and the day eight over lowered.
+            assert!(local.stops(-4.0) <= 1.0);
+            assert!(-9.0 + local.stops(-9.0) >= -5.0 && local.stops(8.0) <= -2.0);
         }
         // The night's dark is meant: nothing is lifted, however dark; what is lit is lowered.
         let (night, _) = Sun::new(TimeOfDay::Night, None).lighting(0, 9000, None);
