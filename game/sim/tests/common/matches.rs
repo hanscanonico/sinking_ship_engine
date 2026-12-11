@@ -78,12 +78,12 @@ pub fn plain_kind() -> BonusKind {
 }
 
 /// Bonus rules of `kinds` (Double life alone when none), all as likely: the first `first` seconds
-/// in, then every `interval` give or take `jitter`, at most `most` aboard at once.
+/// in, then every `interval` give or take `jitter`; at spots alone, none knocked loose, dropped,
+/// spilled or afloat — the reference's rules, before ADR 0104 and 0105 — unless a test sets them.
 pub fn bonus_rules_of(
     first: f64,
     interval: f64,
     jitter: f64,
-    most: i32,
     kinds: Option<Vec<Arc<BonusKind>>>,
 ) -> BonusRules {
     let playing = match kinds {
@@ -96,7 +96,26 @@ pub fn bonus_rules_of(
         first,
         interval,
         jitter,
-        most_aboard: most,
+        ..BonusRules::default()
+    }
+}
+
+/// The shipped kinds on the reference's supply — the first 20 s in, then every 45 s give or take
+/// 15 s, at spots alone, nothing loose — for the Unity goldens, recorded before ADR 0104 and 0105.
+pub fn reference_bonus_rules() -> BonusRules {
+    let loaded = RulesLoaders::read_bonus_rules(
+        &super::flooding::file("rules/bonuses.json"),
+        "rules/bonuses.json",
+        Some(&DataFiles::new(root())),
+    )
+    .unwrap_or_else(|error| panic!("{error}"));
+    BonusRules {
+        kinds: loaded.kinds,
+        odds: loaded.odds,
+        first: 20.0,
+        interval: 45.0,
+        jitter: 15.0,
+        ..BonusRules::default()
     }
 }
 

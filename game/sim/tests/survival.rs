@@ -17,7 +17,8 @@ use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
 /// The default match's data hash of input logs of format 1, as the sim describes her data:
-/// survival's, and since ADR 0107 its ending's, so no log of format 1 (all older) plays.
+/// survival's, and since ADR 0107 its ending's, so no log of format 1 (all older) plays; taken
+/// again with the bonus supply (ADR 0104), so no replay with bonuses from before plays.
 const DEFAULT_HASH: &str = "e7938360865c59237e6515303bf75f2e9676283f99e3622a890370d73a775991";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.

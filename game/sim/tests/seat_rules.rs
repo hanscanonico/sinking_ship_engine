@@ -125,19 +125,17 @@ fn a_seat_holding_her_lifebuoy_pays_its_carry_costs() {
     assert!(seat.sea_cold_rate < 1.0, "slower than the open water");
 }
 
+/// Every bonus a seat holds gives the whole of what one gives, added (ADR 0104): two jumps of
+/// 0.6 m over the rules' are 1.2 m over them, whatever kinds they come in.
 #[test]
-fn each_further_one_of_a_kind_gives_a_share_of_the_one_before() {
+fn each_further_one_of_a_kind_gives_the_whole_of_it_again() {
     let rules = rules();
     let gives = gives(1.4, 0.6, 1.1, 2.5);
-    assert_eq!(
-        gives.stack_share, 0.5,
-        "half, unless its data says otherwise"
-    );
     let two = of(&rules, None, &[Arc::clone(&gives), Arc::clone(&gives)]);
-    near(two.jump_height, 1.7, "0.8 m and 0.6 m more, 1.5 times");
-    near(two.knockback_share, 0.4, "1 less 0.4, 1.5 times");
-    near(two.climb_reach, 1.4, "0.5 m and 0.6 m more, 1.5 times");
-    near(two.ladder_speed, 6.5, "2 m/s and 3 m/s more, 1.5 times");
+    near(two.jump_height, 2.0, "0.8 m and 0.6 m more, twice");
+    near(two.knockback_share, 0.2, "1 less 0.4, twice");
+    near(two.climb_reach, 1.7, "0.5 m and 0.6 m more, twice");
+    near(two.ladder_speed, 8.0, "2 m/s and 3 m/s more, twice");
     let footing = Arc::new(BonusKind {
         grip_angle_deg: 16.0,
         stand_limit_deg: 34.0,
@@ -153,72 +151,55 @@ fn each_further_one_of_a_kind_gives_a_share_of_the_one_before() {
         ],
     );
     near(both.jump_height, 1.4, "one jump's");
-    near(both.grip_angle_deg, 18.0, "12° and 4° more, 1.5 times");
-    near(both.stand_limit_deg, 36.0, "30° and 4° more, 1.5 times");
-    let whole = Arc::new(BonusKind {
-        stack_share: 1.0,
-        ..(*self::gives(1.4, 1.0, 0.0, 1.0)).clone()
-    });
+    near(both.grip_angle_deg, 20.0, "12° and 4° more, twice");
+    near(both.stand_limit_deg, 38.0, "30° and 4° more, twice");
     let thrice = of(
         &rules,
         None,
-        &[Arc::clone(&whole), Arc::clone(&whole), Arc::clone(&whole)],
+        &[Arc::clone(&gives), Arc::clone(&gives), gives],
     );
-    near(
-        thrice.jump_height,
-        2.6,
-        "the whole of it each time: 0.6 m thrice",
-    );
+    near(thrice.jump_height, 2.6, "0.6 m thrice");
 }
 
+/// No ceiling on what a stack gives (Q12), only where the physics needs one: a seat never takes
+/// less than none of a shove, nor grips or stands past any face (90°).
 #[test]
-fn every_further_one_gives_more_and_none_passes_the_furthest() {
+fn every_further_one_gives_more_clamped_only_where_the_physics_needs_it() {
     let rules = rules();
     let gives = gives(1.4, 0.6, 1.1, 2.5);
-    let most = SeatRules::at_most(
-        &rules,
-        &[
-            Arc::clone(&gives),
-            Arc::clone(&gives),
-            Arc::new(matches::plain_kind()),
-        ],
-    );
-    near(most.jump_height, 2.0, "0.8 m and 0.6 m more twice");
-    near(most.knockback_share, 0.2, "1 less 0.4 twice");
-    near(most.climb_reach, 1.7, "0.5 m and 0.6 m more twice");
-    near(most.ladder_speed, 8.0, "2 m/s and 3 m/s more twice");
-    assert_eq!(
-        [most.grip_angle_deg, most.stand_limit_deg],
-        [12.0, 30.0],
-        "the slopes the rules'"
-    );
+    let footing = Arc::new(BonusKind {
+        grip_angle_deg: 30.0,
+        stand_limit_deg: 50.0,
+        ..matches::plain_kind()
+    });
     let mut held: Vec<Arc<BonusKind>> = Vec::new();
     let mut last = SeatRules::of(&rules, None, None);
     for count in 1..13 {
         held.push(Arc::clone(&gives));
         let seat = of(&rules, None, &held);
-        assert!(seat.jump_height > last.jump_height, "{count} jump higher");
-        assert!(
-            seat.knockback_share < last.knockback_share,
-            "{count} take less of a shove"
+        near(
+            seat.jump_height,
+            0.8 + 0.6 * f64::from(count),
+            "a jump with no ceiling",
         );
         assert!(
             seat.ladder_speed > last.ladder_speed,
             "{count} climb faster"
         );
         assert!(
-            seat.jump_height < most.jump_height,
-            "{count}: short of the furthest"
-        );
-        assert!(
-            seat.knockback_share > most.knockback_share,
-            "{count}: short of the furthest"
+            seat.knockback_share <= last.knockback_share && seat.knockback_share >= 0.0,
+            "{count}: less of a shove, never less than none"
         );
         last = seat;
     }
 
-    assert_eq!(gives.next_share(0), 1.0, "the first, the whole of it");
-    assert_eq!(gives.next_share(3), 0.125, "the fourth, an eighth");
+    assert_eq!(last.knockback_share, 0.0, "twelve take none of it");
+    let steep = of(&rules, None, &vec![footing; 5]);
+    assert_eq!(
+        [steep.grip_angle_deg, steep.stand_limit_deg],
+        [90.0, 90.0],
+        "past any face, any face"
+    );
 }
 
 #[test]
@@ -321,7 +302,7 @@ fn a_bonus_gives_its_taker_the_slopes_its_kind_sets() {
 #[test]
 fn a_seats_rules_read_from_a_snapshot_follow_its_bonus() {
     let kinds = vec![Arc::new(matches::plain_kind()), gives(1.4, 0.6, 1.1, 2.5)];
-    let bonus_rules = Arc::new(matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds)));
+    let bonus_rules = Arc::new(matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds)));
     let mut sim = common::sims::bonus_sim(Some((*bonus_rules).clone()), 2, None, None);
     let rules = Arc::clone(&sim.config.rules);
     let layout = Arc::clone(&sim.config.ship);
@@ -372,19 +353,4 @@ fn a_seats_rules_read_from_a_snapshot_follow_what_it_holds() {
     assert_eq!(holding.walk_cap, ring.carry_walk, "seat 1 holds the ring");
     assert!(!holding.may_brace);
     assert_eq!(holding.sea_cold_rate, ring.sea_cold_rate);
-}
-
-/// The last case of C#'s BonusRulesTests.AKindIsCheckedAsAnyNumberOfItASeatTakes, the one
-/// that needs no match: a kind that sets no rule plays at any stack share within 0…1.
-#[test]
-fn a_kind_that_sets_no_rule_plays_at_any_stack_share_within_reach() {
-    let mut plain = matches::plain_kind();
-    for (share, plays) in [(1.0, true), (1.1, false), (-0.1, false)] {
-        plain.stack_share = share;
-        assert_eq!(
-            plain.problems(None).is_empty(),
-            plays,
-            "a kind that sets no rule, at a stack share of {share}"
-        );
-    }
 }

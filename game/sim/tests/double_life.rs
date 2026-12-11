@@ -17,7 +17,7 @@ use sim::sinking::cell_map::CellMap;
 use sim::{InputFrame, MatchConfig, MatchSim, Ticks, Vec2, Vec3};
 
 fn bonus_rules(first: f64) -> sim::BonusRules {
-    matches::bonus_rules_of(first, 45.0, 0.0, 2, None)
+    matches::bonus_rules_of(first, 45.0, 0.0, None)
 }
 
 /// So many seats on below_decks' hold with Double life and no bonus to come: seat 0 swimming off

@@ -51,6 +51,7 @@
   "bonus_range_hull_m": 45.0,
   "bonus_walk_share": 0.5,
   "bonus_margin_m": 0.7,
+  "bonus_swim_m": 10.0,
   "bonus_worth": [[{"external": "bonuses/double_life.json"}, 1.0], [{"external": "bonuses/high_jump.json"}, 0.2], [{"external": "bonuses/steady.json"}, 0.8], [{"external": "bonuses/strong_arms.json"}, 0.6], [{"external": "bonuses/sure_footing.json"}, 0.7]],
   "hysteresis": 0.15,
   "eye_height_m": 1.6,

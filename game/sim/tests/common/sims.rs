@@ -253,7 +253,7 @@ pub fn kind_sim(
     layout: ShipLayout,
     sinking: Option<SinkScenario>,
 ) -> MatchSim {
-    let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(vec![kind]));
+    let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(vec![kind]));
     let mut made = bonus_sim(Some(rules), seats, Some(layout), sinking);
     if taken {
         made.state.seats[0].bonuses = vec![0];
@@ -264,10 +264,10 @@ pub fn kind_sim(
 
 /// A bonus of a kind lying at a spot, brought by no plan.
 pub fn bring_aboard(match_sim: &mut MatchSim, spot: i32, kind: i32) {
-    match_sim
-        .state
-        .bonuses
-        .push(BonusState::new(-1, kind, spot));
+    let mut bonus = BonusState::new(-1, kind, spot);
+    bonus.id = match_sim.state.next_bonus_id();
+    bonus.pos = match_sim.config.ship.bonus_spots[spot as usize].point;
+    match_sim.state.bonuses.push(bonus);
 }
 
 /// Stands a seat at a point on whatever surface is under it, at rest, facing so.

@@ -624,7 +624,7 @@ fn a_warmer_stops_when_asked() {
 
 #[test]
 fn a_warmer_keeps_her_data_hash() {
-    let bonus_rules = Arc::new(matches::bonus_rules_of(1.0, 45.0, 0.0, 2, None));
+    let bonus_rules = Arc::new(matches::bonus_rules_of(1.0, 45.0, 0.0, None));
     let config = sinking::breaking(4, Some(bonus_rules));
     let hash = config.data_hash();
     let config = Arc::new(config);

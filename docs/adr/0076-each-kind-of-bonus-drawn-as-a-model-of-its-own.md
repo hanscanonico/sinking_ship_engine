@@ -1,6 +1,6 @@
 # 0076 — Each kind of bonus drawn as a model of its own, made here in Blender
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10), revised by 0104
 
 ## Context
 
@@ -50,7 +50,8 @@ Blender to fill gaps; nothing said where a model made here lives.
 - `every_kind_of_bonus_has_a_model_with_its_colour_on_it` holds every file of `data/bonuses` to a
   part of the kit, with a `Glow` piece, of a bonus's size. A new kind needs its part in
   `tools/models/bonuses.py`, or it falls back to the cylinder and that test fails.
-- The models are 13,300 triangles in all; at most `most_aboard` (2) bonuses are aboard at once.
+- The models are 13,300 triangles in all; at most `most_aboard` (2) bonuses are aboard at once
+  (no longer: ADR 0104 lifts that ceiling).
 - Only the painted pieces glow now, not the whole object, so a bonus in a dark room shows less
   of its colour than the cylinder did.
 - `assets/SOURCES.md` lists the bonuses under what was made here.

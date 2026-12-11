@@ -57,4 +57,13 @@ fn a_bonus_state_reads_back_from_its_dict() {
         -1,
         "put aboard by hand unless told (C#'s defaults)"
     );
+    let loose = BonusState::loose(3, 9, 2, Vec3::new(1.5, -0.25, 4.0), true);
+    let back = BonusState::from_dict(&loose.to_dict());
+    assert_eq!(
+        [back.kind, back.spot, back.id, back.piece],
+        [3, -1, 9, 2],
+        "loose: at no spot, by its id on its piece (ADR 0105)"
+    );
+    assert_eq!(back.pos, Vec3::new(1.5, -0.25, 4.0));
+    assert!(back.afloat);
 }

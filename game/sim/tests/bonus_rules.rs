@@ -12,7 +12,6 @@ use sim::data::data_files::DataFiles;
 use sim::data::rules_loaders::RulesLoaders;
 use sim::match_args::MatchArgs;
 use sim::match_config::MatchConfig;
-use sim::sim_math::SimMath;
 use sim::vec3::Vec3;
 use std::sync::Arc;
 
@@ -39,7 +38,6 @@ fn plays(config: &mut MatchConfig, kinds: Vec<Arc<BonusKind>>) -> bool {
         1.0,
         45.0,
         0.0,
-        2,
         Some(kinds),
     )));
     config.problems().is_empty()
@@ -83,9 +81,13 @@ fn the_match_data_plays_five_kinds_on_the_default_bonus_rules() {
     assert_eq!(rules.odds, vec![1.0; 5], "every one as likely");
     assert_eq!(
         [rules.first, rules.interval, rules.jitter],
-        [20.0, 45.0, 15.0]
+        [8.0, 15.0, 5.0],
+        "a steady supply from the first minute (ADR 0104)"
     );
-    assert_eq!(rules.most_aboard, 2);
+    assert!(rules.deck_spots, "on her open decks too");
+    assert_eq!(rules.knocked_loose, 1, "a landed shove knocks one loose");
+    assert!(rules.drop_on_out, "a seat going out drops all");
+    assert_eq!(rules.sea_least, 2, "a few afloat alongside her late");
     assert_eq!(
         described(&*rules.kinds[0]),
         described(&*matches::double_life())
@@ -132,26 +134,23 @@ fn each_kind_gives_its_own_edge_and_leaves_the_rest_as_it_is() {
         gives("Sure footing"),
         (false, [0.0, 22.0, 44.0, 1.0, 0.0, 1.0])
     );
-    for kind in &rules.kinds {
-        let share = if kind.spare_meter { 1.0 } else { 0.5 };
-        assert_eq!(kind.stack_share, share, "{}", kind.title);
-    }
 }
 
+/// Every copy adds the whole of what one gives (ADR 0104): a kind plays when one of it does and
+/// every rule it sets moves away from the brawl rules' one way only, so any number stays playable.
 #[test]
 fn a_kind_is_checked_as_any_number_of_it_a_seat_takes() {
     let mut config = default_config();
     assert_eq!(config.rules.jump_height, 0.9, "the brawl rules' jump");
-    for (share, expected) in [(0.0, true), (0.5, true), (2.0 / 3.0, false), (1.0, false)] {
+    for (jump, expected) in [(1.8, true), (5.0, true), (0.5, false)] {
         let high = BonusKind {
-            jump_height: 1.8,
-            stack_share: share,
+            jump_height: jump,
             ..matches::plain_kind()
         };
         assert_eq!(
             plays(&mut config, vec![Arc::new(high)]),
             expected,
-            "a 1.8 m jump, each further one {share} of the last"
+            "a {jump} m jump, any number of them"
         );
     }
 
@@ -163,24 +162,18 @@ fn a_kind_is_checked_as_any_number_of_it_a_seat_takes() {
         title: "Other".into(),
         ..(*one.copy()).clone()
     });
-    for (playing, expected) in [(vec![Arc::clone(&one)], true), (vec![one, other], false)] {
-        let count = playing.len();
-        assert_eq!(
-            plays(&mut config, playing),
-            expected,
-            "{count} kinds of 1.5 m, any number"
-        );
-    }
-
-    let mut plain = matches::plain_kind();
-    for (share, expected) in [(1.0, true), (1.1, false), (-0.1, false)] {
-        plain.stack_share = share;
-        assert_eq!(
-            plain.problems(None).is_empty(),
-            expected,
-            "a kind that sets no rule, at a stack share of {share}"
-        );
-    }
+    assert!(
+        plays(&mut config, vec![one, other]),
+        "two kinds of 1.5 m, stacked whole"
+    );
+    let slower = BonusKind {
+        ladder_speed_mult: 0.5,
+        ..matches::plain_kind()
+    };
+    assert!(
+        !plays(&mut config, vec![Arc::new(slower)]),
+        "a slower ladder, which copies would stop"
+    );
 }
 
 #[test]
@@ -217,7 +210,11 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
         ("no interval", |rules, _| rules.interval = 0.0),
         ("jitter past it", |rules, _| rules.jitter = rules.interval),
         ("negative jitter", |rules, _| rules.jitter = -1.0),
-        ("none aboard", |rules, _| rules.most_aboard = 0),
+        ("a spill past certain", |rules, _| rules.spill_pour = 1.5),
+        ("spills of none", |rules, _| rules.spill_most = 0),
+        ("a negative knock", |rules, _| rules.knocked_loose = -1),
+        ("lost as it comes", |rules, _| rules.adrift_at = 0.0),
+        ("afloat past the end", |rules, _| rules.sea_from = 1.5),
         ("a share past whole", |_, kind| kind.knockback_share = 1.5),
         ("a negative share", |_, kind| kind.knockback_share = -0.1),
         ("a negative jump", |_, kind| kind.jump_height = -1.0),
@@ -250,53 +247,50 @@ fn a_match_is_checked_for_its_bonus_rules_and_kinds() {
     );
 }
 
+/// No speed a kind gives is bounded (ADR 0104, Q14): a jump or a ladder as fast as anything the
+/// rules move plays; bodies thrown that fast are a later change's to sub-step.
 #[test]
-fn no_speed_a_kind_gives_reaches_the_fastest_the_rules_move_anything() {
+fn a_kind_may_give_a_speed_past_the_fastest_the_rules_move_anything() {
     let mut config = default_config();
     assert_eq!(
         config.rules.fastest_speed(),
         config.rules.charged_knockback,
         "a full charge's"
     );
-    for (jump, ladder, expected) in [
-        (2.5, 1.0, true),
-        (3.0, 1.0, false),
-        (0.0, 7.0, true),
-        (0.0, 8.0, false),
-    ] {
+    for (jump, ladder) in [(2.5, 1.0), (3.0, 1.0), (0.0, 7.0), (0.0, 8.0)] {
         let kind = BonusKind {
             jump_height: jump,
             ladder_speed_mult: ladder,
-            stack_share: 0.0,
             ..matches::plain_kind()
         };
-        assert_eq!(
+        assert!(
             plays(&mut config, vec![Arc::new(kind)]),
-            expected,
             "a {jump} m jump, ladders at {ladder} times the pace"
         );
     }
 }
 
+/// A kind's slopes rise from the brawl rules' — the grip angle no faster than the stand limit,
+/// both clamped at any face for a stack (SeatRules) — past the brace's hold if they will.
 #[test]
-fn a_kinds_slopes_rise_from_its_grip_angle_to_under_the_braces_hold() {
+fn a_kinds_slopes_rise_from_the_brawl_rules_grip_no_faster_than_its_stand() {
     let mut config = default_config();
     let rules = Arc::clone(&config.rules);
     let hold = rules.brace_holds_to;
-
-    // Where the deck's pull comes to slide_friction: no grip angle may stand under it.
-    let pull = SimMath::rad_to_deg(SimMath::asin(rules.slide_friction / rules.gravity));
+    let (grip, stand) = (rules.grip_angle_deg, rules.stand_limit_deg);
 
     // A grip angle, a stand limit, and whether a kind giving them plays.
     let cases = [
         (22.0, 45.0, true),
-        (30.0, 30.0, true),
-        (rules.stand_limit_deg + 1.0, 0.0, false),
-        (0.0, rules.grip_angle_deg - 1.0, false),
+        (grip + 10.0, stand + 10.0, true),
+        (grip + 11.0, stand + 10.0, false),
+        (stand + 1.0, 0.0, false),
+        (0.0, grip - 1.0, false),
+        (0.0, stand - 1.0, false),
+        (grip - 1.0, 0.0, false),
         (20.0, hold - 0.5, true),
-        (20.0, hold, false),
-        (pull + 0.5, 0.0, true),
-        (pull - 0.5, 0.0, false),
+        (20.0, hold, true),
+        (20.0, 89.0, true),
         (-1.0, 0.0, false),
         (0.0, -1.0, false),
     ];
@@ -304,7 +298,6 @@ fn a_kinds_slopes_rise_from_its_grip_angle_to_under_the_braces_hold() {
         let kind = BonusKind {
             grip_angle_deg: grip,
             stand_limit_deg: stand,
-            stack_share: 0.0,
             ..matches::plain_kind()
         };
         assert_eq!(
@@ -338,17 +331,18 @@ fn a_kind_answers_only_for_the_slopes_it_sets() {
     let hold = steep.brace_holds_to;
     config.rules = Arc::new(steep);
 
-    // A grip angle, a stand limit, and whether a kind giving them plays.
+    // A grip angle, a stand limit, and whether a kind giving them plays: a grip angle rising
+    // with no stand limit would pass the stand limit at some count.
     for (grip, stand, expected) in [
         (0.0, 0.0, true),
-        (22.0, 0.0, true),
-        (0.0, hold - 0.5, true),
-        (0.0, hold, false),
+        (22.0, 0.0, false),
+        (22.0, hold + 8.0, true),
+        (0.0, hold - 0.5, false),
+        (0.0, hold + 0.5, true),
     ] {
         let kind = BonusKind {
             grip_angle_deg: grip,
             stand_limit_deg: stand,
-            stack_share: 0.0,
             ..matches::plain_kind()
         };
         assert_eq!(
@@ -363,7 +357,7 @@ fn a_kind_answers_only_for_the_slopes_it_sets() {
 fn the_bonus_rules_and_their_kinds_are_in_the_data_hash() {
     let mut config = sims::config(1, None, 1701, Some(sims::below_decks(1)));
     let without = config.data_hash();
-    let rules = matches::bonus_rules_of(1.0, 45.0, 0.0, 2, None);
+    let rules = matches::bonus_rules_of(1.0, 45.0, 0.0, None);
     config.bonus_rules = Some(Arc::new(rules.clone()));
     let with = config.data_hash();
     assert_ne!(with, without, "bonuses or none");

@@ -78,12 +78,13 @@ impl RingPlace {
     }
 }
 
-/// A bonus aboard as drawn: its kind's index, its foot (its spot, the deck under it), its
-/// middle and size (radius, height), its colour and light (`kind.mark`, times BONUS_GLOW in
-/// linear), and its badge's middle.
+/// A bonus as drawn: its kind's index, the piece of her it lies on (-1 for one staged), its foot
+/// (where it lies), its middle and size (radius, height), its colour and light (`kind.mark`,
+/// times BONUS_GLOW in linear), and its badge's middle.
 #[derive(Clone, Debug, PartialEq)]
 pub struct BonusPlace {
     pub kind: usize,
+    pub piece: i32,
     pub foot: SimVec3,
     pub middle: SimVec3,
     pub radius: f32,
@@ -191,38 +192,51 @@ pub fn rings(
     placed
 }
 
-/// Every bonus aboard a snapshot has, and any staged (a picture's: a kind at a spot of hers),
-/// at its spot, its badge over it: none for one of a kind or at a spot she has not.
+/// Every bonus a snapshot has — at a spot, loose or afloat (ADR 0105) — and any staged (a
+/// picture's: a kind at a spot of hers), where it lies, its badge over it: none for one of a kind
+/// or at a spot she has not.
 pub fn bonuses(
     current: &Snapshot,
     staged: &[(i32, i32)],
     kinds: &[Arc<BonusKind>],
     spots: &[ShipBonusSpot],
 ) -> Vec<Option<BonusPlace>> {
-    let mut aboard: Vec<(i32, i32)> = match current.get("bonuses") {
+    let at_spot = |spot: i32| {
+        usize::try_from(spot)
+            .ok()
+            .and_then(|spot| spots.get(spot))
+            .map(|spot| spot.point)
+    };
+    let mut lying: Vec<(i32, Option<SimVec3>, i32)> = match current.get("bonuses") {
         Some(_) => field(current, "bonuses")
             .as_records()
             .iter()
-            .map(|entry| (field(entry, "kind").as_i32(), field(entry, "spot").as_i32()))
+            .map(|entry| {
+                let spot = field(entry, "spot").as_i32();
+                let at = if spot >= 0 {
+                    at_spot(spot)
+                } else {
+                    Some(field(entry, "pos").as_vec3())
+                };
+                let piece = entry.get("piece").map_or(-1, |piece| piece.as_i32());
+                (field(entry, "kind").as_i32(), at, piece)
+            })
             .collect(),
         None => Vec::new(),
     };
-    aboard.extend_from_slice(staged);
-    aboard
+    lying.extend(staged.iter().map(|&(kind, spot)| (kind, at_spot(spot), -1)));
+    lying
         .into_iter()
-        .map(|(kind_at, spot_at)| {
-            if kind_at < 0
-                || kind_at as usize >= kinds.len()
-                || spot_at < 0
-                || spot_at as usize >= spots.len()
-            {
+        .map(|(kind_at, point, piece)| {
+            let point = point?;
+            if kind_at < 0 || kind_at as usize >= kinds.len() {
                 return None;
             }
 
             let kind = &kinds[kind_at as usize];
-            let point = spots[spot_at as usize].point;
             Some(BonusPlace {
                 kind: kind_at as usize,
+                piece,
                 foot: point,
                 middle: point + SimVec3::new(0.0, kind.height * 0.5, 0.0),
                 radius: kind.radius as f32,

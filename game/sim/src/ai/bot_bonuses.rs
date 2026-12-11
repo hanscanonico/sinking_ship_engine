@@ -1,6 +1,6 @@
-//! A bot and the bonuses aboard as its delayed view shows them: the one it goes for, the Grab press
-//! that takes it, and the spare cold meters its own bonuses give it. Nothing here rolls the bot's
-//! stream.
+//! A bot and the bonuses as its delayed view shows them: the one it goes for on her decks, at a
+//! spot or loose, the one it swims for afloat, the Grab press that takes it, and the spare cold
+//! meters its own bonuses give it. Nothing here rolls the bot's stream.
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::snap;
@@ -30,8 +30,8 @@ use std::sync::Arc;
 /// Unlike a lifebuoy, it goes down toward the water for one by design.
 #[derive(Clone, Debug)]
 pub struct BotBonuses {
-    /// The bonus spot of the bonus it goes for, by its index in the layout's, as the last think chose it; -1 for none.
-    pub spot: i32,
+    /// The bonus it goes for on her decks, by its id (BonusState.id), as the last think chose it; -1 for none.
+    pub target: i32,
     seat: i32,
     profile: Arc<BotProfile>,
     /// How far a walk it goes for a bonus on her hull (BotProfile.BonusRange).
@@ -75,7 +75,7 @@ impl BotBonuses {
         };
         let holdable = GrabReach::holdable_of(&layout);
         BotBonuses {
-            spot: -1,
+            target: -1,
             seat,
             profile,
             range,
@@ -99,7 +99,7 @@ impl BotBonuses {
         graph: &WalkGraph,
         pose: &Arc<ShipPose>,
     ) -> f64 {
-        self.spot = -1;
+        self.target = -1;
         if self.reach.is_none()
             || snap::int(me, "state") != PlayerBody::Grounded as i32
             || found.is_empty()
@@ -112,14 +112,20 @@ impl BotBonuses {
         }
 
         let my_pos = snap::vec3(me, "pos");
-        let held = snap::ints(me, "bonuses");
+        let my_piece = snap::int(me, "piece");
         let surfaces = graph.surfaces();
         let mut best = 0.0;
         for entry in snap::records(seen, "bonuses").iter() {
-            let kind = snap::int(entry, "kind");
-            let has = held.iter().filter(|&&mine| mine == kind).count() as i32;
-            let gain = self.worth(kind) * self.kinds[kind as usize].next_share(has);
-            let at = self.layout.bonus_spots[snap::int(entry, "spot") as usize].point;
+            if snap::flag(entry, "afloat") || snap::int(entry, "piece") != my_piece {
+                continue;
+            }
+
+            // Every copy gives the whole of what one gives (ADR 0104): one more is worth as
+            // much as the first.
+            let gain = self.worth(snap::int(entry, "kind"));
+            let Some(at) = BonusState::point_of(entry, &self.layout) else {
+                continue;
+            };
             let on = surfaces
                 .borrow()
                 .under(at, self.rules.step_height, Surfaces::NONE);
@@ -143,7 +149,7 @@ impl BotBonuses {
             let score = self.profile.bonus_weight * gain * (1.0 - walk);
             if score > best {
                 best = score;
-                self.spot = snap::int(entry, "spot");
+                self.target = snap::int(entry, "id");
             }
         }
 
@@ -159,26 +165,103 @@ impl BotBonuses {
         self.profile.worth_of(&self.kinds[kind as usize])
     }
 
-    /// The bonus a snapshot has aboard at the spot it goes for, or none: taken, lost, or none chosen.
+    /// Whether the last think chose a bonus to go for.
+    pub fn goes(&self) -> bool {
+        self.target != -1
+    }
+
+    /// The bonus a snapshot has lying on her decks that it goes for, or none: taken, lost, afloat
+    /// or none chosen.
     pub fn target(&self, seen: &Snapshot) -> Option<Arc<Snapshot>> {
-        if self.spot == -1 {
+        if self.target == -1 {
             return None;
         }
 
         snap::records(seen, "bonuses")
             .iter()
-            .find(|entry| snap::int(entry, "spot") == self.spot)
+            .find(|entry| snap::int(entry, "id") == self.target && !snap::flag(entry, "afloat"))
             .cloned()
     }
 
-    /// Where it stands to take the bonus it goes for and where that lies, as a snapshot has it — the one spot: it walks onto it — or empty, the bonus gone.
+    /// Where it stands to take the bonus it goes for and where that lies, as a snapshot has it — the one point: it walks onto it — or empty, the bonus gone.
     pub fn aim(&self, seen: &Snapshot) -> Vec<Vec3> {
-        if self.target(seen).is_none() {
+        let Some(entry) = self.target(seen) else {
             return Vec::new();
+        };
+        match BonusState::point_of(&entry, &self.layout) {
+            Some(at) => vec![at, at],
+            None => Vec::new(),
+        }
+    }
+
+    /// In the sea: the bonus afloat on its piece worth the most to it within bonus_swim_m, less
+    /// the farther it lies, that its cold lasts the swim to twice over — where it lies and the
+    /// Grab press that takes it now, or 0 — or none, to make for a way out instead.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "a swimmer's whole sight, as grab's"
+    )]
+    pub fn swim_for(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        now_pos: Vec3,
+        look: i32,
+        surfaces: &Surfaces,
+        swim_speed: f64,
+        tick: i32,
+    ) -> Option<(Vec3, i32)> {
+        let reach = self.reach.as_ref()?;
+        let range = self.profile.bonus_swim_m;
+        let piece = snap::int(me, "piece");
+        if range <= 0.0 || snap::ints(seen, "up")[piece as usize] != Up::Deck as i32 {
+            return None;
         }
 
-        let at = self.layout.bonus_spots[self.spot as usize].point;
-        vec![at, at]
+        let cold = snap::double(me, "cold") + self.spare(me);
+        let mut best = 0.0;
+        let mut chosen: Option<(usize, Vec3)> = None;
+        let aboard: Vec<BonusState> = snap::records(seen, "bonuses")
+            .iter()
+            .map(|entry| BonusState::from_dict(entry))
+            .collect();
+        for (index, bonus) in aboard.iter().enumerate() {
+            let worth = self.worth(bonus.kind);
+            if !bonus.afloat || bonus.piece != piece || worth <= 0.0 {
+                continue;
+            }
+
+            let far = Vec2::new(bonus.pos.x - now_pos.x, bonus.pos.z - now_pos.z).length();
+            if far > range || far / swim_speed * 2.0 >= cold {
+                continue;
+            }
+
+            let score = worth * (1.0 - (self.profile.bonus_walk_share * far / range));
+            if score > best {
+                best = score;
+                chosen = Some((index, bonus.pos));
+            }
+        }
+
+        let (index, at) = chosen?;
+        if snap::int(seen, "tick") <= self.pressed_at {
+            return Some((at, 0));
+        }
+
+        let mut player = PlayerState::from_dict(me);
+        player.pos = now_pos;
+        player.facing = InputFrame::yaw_angle(look);
+        let by = Grabber {
+            player: &player,
+            up: Up::Deck as i32,
+            height: self.rules.body_height,
+        };
+        if reach.bonus_taken(by, &aboard, surfaces) != index as i32 {
+            return Some((at, 0));
+        }
+
+        self.pressed_at = tick;
+        Some((at, InputFrame::GRAB))
     }
 
     /// A Grab press on a tick when a press would take the bonus it goes for; None while its view
@@ -218,7 +301,7 @@ impl BotBonuses {
                 height,
             };
             let takes = reach.bonus_taken(by, &aboard, surfaces);
-            if takes == -1 || aboard[takes as usize].spot != self.spot {
+            if takes == -1 || aboard[takes as usize].id != self.target {
                 return 0;
             }
         }

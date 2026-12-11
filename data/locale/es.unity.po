@@ -1527,3 +1527,22 @@ msgstr "camarote de los escribientes"
 
 msgid "à la carte restaurant"
 msgstr "restaurante a la carta"
+
+# Bonuses come loose (ADR 0105): come with no room, knocked out of hands, dropped going out.
+msgid "%s is up for grabs"
+msgstr "%s está libre"
+
+msgid "%s knocked %s loose from you"
+msgstr "%s te ha hecho soltar %s"
+
+msgid "You knocked %s loose from %s"
+msgstr "Has hecho caer %s de las manos de %s"
+
+msgid "%s knocked %s loose from %s"
+msgstr "%s ha hecho caer %s de las manos de %s"
+
+msgid "You dropped %s"
+msgstr "Has soltado %s"
+
+msgid "%s dropped %s"
+msgstr "%s ha soltado %s"

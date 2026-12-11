@@ -35,9 +35,6 @@ pub struct BonusKind {
     /// brawl rules', never lower than theirs), and its ladder speed as a multiple of theirs.
     pub climb_reach: f64,
     pub ladder_speed_mult: f64,
-    /// What each further one of the kind gives its taker, as a share of what the one before gave,
-    /// 0…1. 1 is only for a kind that sets no rule (Double life), as rules moved so have no furthest.
-    pub stack_share: f64,
 }
 
 impl Default for BonusKind {
@@ -57,7 +54,6 @@ impl Default for BonusKind {
             knockback_share: 1.0,
             climb_reach: 0.0,
             ladder_speed_mult: 1.0,
-            stack_share: 0.5,
         }
     }
 }
@@ -66,37 +62,6 @@ impl BonusKind {
     /// A copy of the kind, for a test to change without changing the loaded data.
     pub fn copy(&self) -> Arc<BonusKind> {
         Arc::new(self.clone())
-    }
-
-    /// How many times what one of the kind gives count of it give together: the first the whole of it, each further one stack_share of the one before.
-    pub fn stacked(&self, count: i32) -> f64 {
-        let mut total = 0.0;
-        let mut gain = 1.0;
-        for _ in 0..count {
-            total += gain;
-            gain *= self.stack_share;
-        }
-
-        total
-    }
-
-    /// How many times what one of the kind gives any number of it come to at most (Stacked): the furthest its rules ever go. Infinite at a stack_share of 1.
-    pub fn stacked_most(&self) -> f64 {
-        if self.stack_share < 1.0 {
-            1.0 / (1.0 - self.stack_share)
-        } else {
-            f64::INFINITY
-        }
-    }
-
-    /// What one more of the kind gives a seat with held of it, as a share of what the first gave: what a bot weighs the next one by.
-    pub fn next_share(&self, held: i32) -> f64 {
-        let mut gain = 1.0;
-        for _ in 0..held {
-            gain *= self.stack_share;
-        }
-
-        gain
     }
 
     /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's share, a climb reach or a ladder's pace.
@@ -110,7 +75,8 @@ impl BonusKind {
     }
 
     /// Every reason this kind cannot be played, beside the match's brawl rules when given, for a
-    /// seat holding one of it and one holding any number; empty when it can.
+    /// seat holding one of it — and so any number, each copy adding its whole (ADR 0104); empty
+    /// when it can.
     pub fn problems(&self, rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.title.trim().is_empty() {
@@ -135,33 +101,35 @@ impl BonusKind {
             found.push("bonus kind: a grip angle and a stand limit of 0 or more".into());
         }
 
-        if self.stack_share < 0.0 || self.stack_share > 1.0 {
-            found.push("bonus kind: a stack share within 0…1".into());
-            return found;
-        }
-
-        if self.stack_share == 1.0 && self.sets_a_rule() {
-            found.push("bonus kind: a stack share under 1 for a kind that sets a rule".into());
-            return found;
-        }
-
         let Some(rules) = rules else {
             return found;
         };
 
-        if self.stand_limit_deg >= rules.brace_holds_to {
-            found.push("bonus kind: a stand limit under the brace's hold".into());
+        // Every copy adds the whole of what one gives (ADR 0104), so a rule a kind moves must
+        // move one way only: up from the brawl rules' — or, for a shove's share, down — and
+        // any number of copies then stays on the side the physics reads.
+        let below = |set: f64, theirs: f64| set > 0.0 && set < theirs;
+        if below(self.jump_height, rules.jump_height)
+            || below(self.grip_angle_deg, rules.grip_angle_deg)
+            || below(self.stand_limit_deg, rules.stand_limit_deg)
+            || below(self.climb_reach, rules.climb_reach)
+            || self.ladder_speed_mult < 1.0
+        {
+            found.push("bonus kind: a rule it sets no lower than the brawl rules'".into());
+        }
+
+        // A grip angle rising faster than the stand limit would pass it at some count.
+        let rise = |set: f64, theirs: f64| if set > 0.0 { set - theirs } else { 0.0 };
+        if rise(self.grip_angle_deg, rules.grip_angle_deg)
+            > rise(self.stand_limit_deg, rules.stand_limit_deg)
+        {
+            found.push("bonus kind: a grip angle rising no faster than its stand limit".into());
         }
 
         let held = vec![Arc::new(self.clone())];
-        for seat in [
-            SeatRules::of(rules, None, Some(&held)),
-            SeatRules::at_most(rules, &held),
-        ] {
-            for problem in seat.problems(rules) {
-                if !found.contains(&problem) {
-                    found.push(problem);
-                }
+        for problem in SeatRules::of(rules, None, Some(&held)).problems(rules) {
+            if !found.contains(&problem) {
+                found.push(problem);
             }
         }
 

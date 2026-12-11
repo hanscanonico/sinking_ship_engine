@@ -377,9 +377,9 @@ impl SinkingScene {
         }
     }
 
-    /// The bonuses aboard as the tick shows them (Unity's `LooseView.ShowBonuses`): each its
-    /// kind's model on its spot, under the piece of her its spot lies along, indoors where one
-    /// of that piece's cells covers it.
+    /// The bonuses as the tick shows them (Unity's `LooseView.ShowBonuses`): each its kind's
+    /// model where it lies — its spot, loose on a deck, afloat — under its piece of her, indoors
+    /// where one of that piece's cells covers it.
     pub fn place_bonuses(&mut self, config: &MatchConfig, then: &Seen, now: &Seen, alpha: f64) {
         self.frame.bonuses.clear();
         let Some(rules) = &config.bonus_rules else {
@@ -394,10 +394,14 @@ impl SinkingScene {
         let count = self.plan.as_ref().map_or(1, |plan| plan.pieces()).max(1);
         let standing = standing(now);
         for bonus in placed.into_iter().flatten() {
-            let along = self
-                .plan
-                .as_ref()
-                .map_or(0, |plan| plan.along(&standing, bonus.middle.x));
+            // Loose or afloat, a bonus says its piece (ADR 0105); at a spot, the piece along it.
+            let along = if bonus.piece >= 0 && standing.contains(&bonus.piece) {
+                bonus.piece
+            } else {
+                self.plan
+                    .as_ref()
+                    .map_or(0, |plan| plan.along(&standing, bonus.middle.x))
+            };
             let on = if along >= 0 && (along as usize) < count {
                 along
             } else {

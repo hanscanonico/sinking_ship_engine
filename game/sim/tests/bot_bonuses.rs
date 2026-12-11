@@ -83,7 +83,7 @@ fn tiers() -> Vec<String> {
 
 /// Double life alone, none of the plan's coming (TestData.BonusRulesOf(600)).
 fn double_life_rules() -> BonusRules {
-    matches::bonus_rules_of(600.0, 45.0, 0.0, 2, None)
+    matches::bonus_rules_of(600.0, 45.0, 0.0, None)
 }
 
 /// A match of three on the steamer, played with Double life and none of the plan's coming, sunk as
@@ -136,7 +136,7 @@ fn in_the_hold(sink: f64, rules: Option<BonusRules>, layout: Option<ShipLayout>)
 /// values — none of the plan's coming.
 fn two_kinds() -> BonusRules {
     let kinds = vec![matches::double_life(), Arc::new(matches::plain_kind())];
-    matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds))
+    matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds))
 }
 
 /// A ship's shipped sinking with no hit: as she floats before any, and so for good — no keyframes
@@ -1028,4 +1028,51 @@ fn a_sure_footed_bot_stays_aboard_a_deck_it_can_walk_but_not_grip() {
         assert!(bot.pos.z < edge, "{what}: inside her low edge");
         heel += 2.0;
     }
+}
+
+/// A swimming bot swims for a bonus afloat within its tier's swim range before it makes for her
+/// (ADR 0105), and presses Grab once a press would take it; past that range, it makes for her.
+#[test]
+fn a_swimming_bot_swims_for_a_bonus_afloat_and_takes_it() {
+    let profile = tier("normal");
+    assert!(
+        profile.bonus_swim_m > 3.0,
+        "the normal tier swims some way for one"
+    );
+    let layout = sims::low_deck(deck::rules().climb_reach * 0.5);
+    let afloat_at = |sim: &mut MatchSim, at: Vec3| {
+        let sea = sim.pose().water_height(at);
+        let id = sim.state.next_bonus_id();
+        sim.state.bonuses.push(sim::bonus_state::BonusState::loose(
+            0,
+            id,
+            0,
+            at.with_y(sea),
+            true,
+        ));
+    };
+    for (off, goes_) in [(3.0, true), (profile.bonus_swim_m + 2.0, false)] {
+        let mut sim = sims::bonus_sim(Some(double_life_rules()), 2, Some(layout.clone()), None);
+        sims::place(&mut sim, 1, Vec3::new(10.0, 0.0, 0.0), 0.0);
+        sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 6.0), 0.0);
+        afloat_at(&mut sim, Vec3::new(0.0, 0.0, 6.0 + off));
+        let mut source = shown(&mut sim, profile.clone());
+        let move_ = move_of(source.next_frame(sim.state.tick));
+        if goes_ {
+            assert!(
+                move_.y > 0.0,
+                "{off} m off her side: for the bonus, {move_:?}"
+            );
+        } else {
+            assert!(move_.y < 0.0, "{off} m off: for her deck, {move_:?}");
+        }
+    }
+
+    let mut sim = sims::bonus_sim(Some(double_life_rules()), 2, Some(layout), None);
+    sims::place(&mut sim, 1, Vec3::new(10.0, 0.0, 0.0), 0.0);
+    sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 6.0), 0.0);
+    afloat_at(&mut sim, Vec3::new(0.9, 0.0, 6.0));
+    let mut source = shown(&mut sim, profile);
+    let frame = source.next_frame(sim.state.tick).expect("a frame");
+    assert_ne!(frame.buttons & InputFrame::GRAB, 0, "in reach: a press");
 }

@@ -1,20 +1,20 @@
-//! The rules as they stand for one seat: the brawl rules, changed by its bonuses (each further
-//! one of a kind a share of the one before, BonusKind) and by the prop in its hands. Derived
+//! The rules as they stand for one seat: the brawl rules, changed by its bonuses (every copy of
+//! a kind adding the whole of what one gives, ADR 0104) and by the prop in its hands. Derived
 //! from what the seat has, never in the snapshot; shared by every seat it stands for: read only.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
 use crate::brawl_rules::BrawlRules;
-use crate::movement::Movement;
 use crate::prop_kind::PropKind;
 use crate::prop_state::PropState;
 use crate::ship_layout::ShipLayout;
+use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// The rules as they stand for one seat: the brawl rules, changed by its bonuses (each further
-/// one of a kind a share of the one before, BonusKind) and by the prop in its hands. Derived
-/// from what the seat has, never in the snapshot; shared by every seat it stands for: read only.
+/// The rules as they stand for one seat: the brawl rules, changed by its bonuses (every copy of
+/// a kind adding the whole of what one gives) and by the prop in its hands. Derived from what
+/// the seat has, never in the snapshot; shared by every seat it stands for: read only.
 #[derive(Clone, Debug)]
 pub struct SeatRules {
     /// How high a jump lifts its feet above where it left the ground (BrawlRules.JumpHeight).
@@ -37,8 +37,12 @@ pub struct SeatRules {
 }
 
 impl SeatRules {
+    /// The tilt past which a slope means any face at all: where a stack of bonuses stops.
+    pub const ANY_FACE_DEG: f64 = 90.0;
+
     /// The rules for a seat holding `held` (or nothing) with `bonuses`, two of a kind listed twice:
-    /// each kind brings its change (BonusKind.Stacked), counted in the order each first comes.
+    /// each copy brings the whole of its change, with no ceiling but where the physics needs
+    /// one: a slope past 90° is any face, a shove's share under 0 is none of it.
     pub fn of(
         rules: &Arc<BrawlRules>,
         held: Option<&Arc<PropKind>>,
@@ -49,42 +53,19 @@ impl SeatRules {
             return seat;
         };
 
-        let mut kinds: Vec<Arc<BonusKind>> = Vec::new();
-        let mut counts: Vec<i32> = Vec::new();
         for bonus in bonuses {
-            match Self::index_of(&kinds, bonus) {
-                None => {
-                    kinds.push(Arc::clone(bonus));
-                    counts.push(1);
-                }
-                Some(at) => counts[at] += 1,
-            }
+            seat.give(rules, bonus);
         }
 
-        for (kind, count) in kinds.iter().zip(&counts) {
-            seat.give(rules, kind, kind.stacked(*count));
-        }
-
-        seat
-    }
-
-    /// The rules under the brawl rules for a seat with empty hands and as many bonuses of every kind of kinds as it could ever take: the furthest they bring its rules (BonusKind.StackedMost), which any number of them stays short of. What the bonus rules are checked by.
-    pub fn at_most(rules: &Arc<BrawlRules>, kinds: &[Arc<BonusKind>]) -> SeatRules {
-        let mut seat = Self::bare(rules, None);
-        let mut given: Vec<Arc<BonusKind>> = Vec::new();
-        for bonus in kinds {
-            if Self::index_of(&given, bonus).is_none() && bonus.sets_a_rule() {
-                given.push(Arc::clone(bonus));
-                seat.give(rules, bonus, bonus.stacked_most());
-            }
-        }
-
+        seat.grip_angle_deg = SimMath::min(seat.grip_angle_deg, Self::ANY_FACE_DEG);
+        seat.stand_limit_deg = SimMath::min(seat.stand_limit_deg, Self::ANY_FACE_DEG);
+        seat.knockback_share = SimMath::max(seat.knockback_share, 0.0);
         seat
     }
 
     /// Every reason a seat on these rules cannot be played beside the brawl rules they came from:
-    /// out-of-range shares, slopes or reaches, or a speed as fast as the fastest the rules move
-    /// anything, which the online prediction bounds everything by.
+    /// out-of-range shares, slopes or reaches. No speed is bounded: a stack of High jumps may
+    /// throw a body faster than anything else moves (ADR 0104; sub-steps are a later change).
     pub fn problems(&self, rules: &Arc<BrawlRules>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.knockback_share < 0.0 || self.knockback_share > 1.0 {
@@ -103,12 +84,6 @@ impl SeatRules {
             );
         }
 
-        if self.stand_limit_deg != rules.stand_limit_deg
-            && self.stand_limit_deg >= rules.brace_holds_to
-        {
-            found.push("bonus kind: a stand limit under the brace's hold".into());
-        }
-
         if grip_set && !rules.pulls_at(self.grip_angle_deg) {
             found
                 .push("bonus kind: a grip angle the deck pulls past against slide_friction".into());
@@ -116,15 +91,6 @@ impl SeatRules {
 
         if self.climb_reach < rules.climb_reach {
             found.push("bonus kind: a climb reach no lower than the brawl rules'".into());
-        }
-
-        let fastest = rules.fastest_speed();
-        let take_off = Movement::take_off(rules.gravity, self.jump_height);
-        if take_off >= fastest || self.ladder_speed >= fastest {
-            found.push(
-                "bonus kind: no speed it gives as fast as the fastest the rules move anything"
-                    .into(),
-            );
         }
 
         found
@@ -148,11 +114,6 @@ impl SeatRules {
             None
         };
         Self::of(rules, kind.as_ref(), Some(&bonuses))
-    }
-
-    /// Where a kind — the very one — stands in a list, or none.
-    fn index_of(kinds: &[Arc<BonusKind>], kind: &Arc<BonusKind>) -> Option<usize> {
-        kinds.iter().position(|other| Arc::ptr_eq(other, kind))
     }
 
     /// The rules under the brawl rules for a seat holding held — a kind, or null — and no bonus.
@@ -181,25 +142,26 @@ impl SeatRules {
         seat
     }
 
-    /// Gives the seat what a bonus sets, times over: each rule it sets that many times as far from the brawl rules' own as one of it brings it.
-    fn give(&mut self, rules: &BrawlRules, bonus: &BonusKind, times: f64) {
+    /// Gives the seat what one bonus sets: each rule it sets as far from the brawl rules' own
+    /// as one of it brings it, on top of what the seat has.
+    fn give(&mut self, rules: &BrawlRules, bonus: &BonusKind) {
         if bonus.jump_height > 0.0 {
-            self.jump_height += (bonus.jump_height - rules.jump_height) * times;
+            self.jump_height += bonus.jump_height - rules.jump_height;
         }
 
         if bonus.grip_angle_deg > 0.0 {
-            self.grip_angle_deg += (bonus.grip_angle_deg - rules.grip_angle_deg) * times;
+            self.grip_angle_deg += bonus.grip_angle_deg - rules.grip_angle_deg;
         }
 
         if bonus.stand_limit_deg > 0.0 {
-            self.stand_limit_deg += (bonus.stand_limit_deg - rules.stand_limit_deg) * times;
+            self.stand_limit_deg += bonus.stand_limit_deg - rules.stand_limit_deg;
         }
 
-        self.knockback_share -= (1.0 - bonus.knockback_share) * times;
+        self.knockback_share -= 1.0 - bonus.knockback_share;
         if bonus.climb_reach > 0.0 {
-            self.climb_reach += (bonus.climb_reach - rules.climb_reach) * times;
+            self.climb_reach += bonus.climb_reach - rules.climb_reach;
         }
 
-        self.ladder_speed += rules.ladder_speed * (bonus.ladder_speed_mult - 1.0) * times;
+        self.ladder_speed += rules.ladder_speed * (bonus.ladder_speed_mult - 1.0);
     }
 }

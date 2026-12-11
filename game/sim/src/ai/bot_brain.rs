@@ -465,7 +465,7 @@ impl BotBrain {
         let now_pos = self.stand(view.up(), &seen, &me, &pose);
         if snap::int(&me, "state") == PlayerBody::Swimming as i32 {
             self.does = Intent::SwimOut;
-            return self.swim_out(&me, now_pos, &pose, tick);
+            return self.swim_out(&seen, &me, now_pos, &pose, tick);
         }
 
         let mut mark = view.entry(self.target);
@@ -668,6 +668,7 @@ impl BotBrain {
     /// In the sea: nothing to press while a climb is under way; else for the way out the last think found (BotSwim), through the open water or the portal on the way to it first, looking where it swims. It presses on into the edge that stops it, which is what starts the climb.
     fn swim_out(
         &mut self,
+        seen: &Snapshot,
         me: &Snapshot,
         now_pos: Vec3,
         pose: &Arc<ShipPose>,
@@ -695,6 +696,36 @@ impl BotBrain {
         self.think_in -= 1;
         self.last_buttons = 0;
         self.charge_held = 0;
+
+        // A bonus afloat near enough comes first: swum to, looked at, taken (ADR 0105).
+        if snap::int(me, "climb") == 0 {
+            let surfaces = self.surfaces.borrow();
+            let afloat = self.bonuses.swim_for(
+                seen,
+                me,
+                now_pos,
+                self.look,
+                &surfaces,
+                self.rules.swim_speed,
+                tick,
+            );
+            drop(surfaces);
+            if let Some((at, press)) = afloat {
+                let wish = Vec2::new(at.x - now_pos.x, at.z - now_pos.z);
+                if wish.length() > self.rules.body_radius {
+                    self.turn_toward(wish.normalized());
+                }
+
+                let walk = if wish.length() > self.rules.body_radius {
+                    InputFrame::quantize(wish.normalized())
+                } else {
+                    Vec2i::ZERO
+                };
+                self.last_buttons = press;
+                return InputFrame::new(self.seat, tick, walk, press, self.look);
+            }
+        }
+
         let toward = self.swim.goal();
         if snap::int(me, "climb") > 0 || toward == Vec3::INF {
             return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, self.look);
@@ -884,7 +915,7 @@ impl BotBrain {
         let my_zone = ground.my_zone;
 
         // Going for a bonus, it reads its floor as it read its way: by the water in her now.
-        let low = if self.bonuses.spot == -1 {
+        let low = if !self.bonuses.goes() {
             ground.floor_height
         } else {
             let room = self.walk_graph.borrow().room_of(my_zone);

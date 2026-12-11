@@ -125,6 +125,9 @@ pub struct BotProfile {
     pub bonus_range_hull_m: f64,
     pub bonus_walk_share: f64,
     pub bonus_margin_m: f64,
+    /// In the sea, a bot swims for a bonus afloat within bonus_swim_m that its cold lasts for
+    /// twice over, before it makes for a way out (ADR 0105).
+    pub bonus_swim_m: f64,
     /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot game's Dictionary of kinds, read through WorthOf.
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
     /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
@@ -193,6 +196,7 @@ impl Default for BotProfile {
             bonus_range_hull_m: 0.0,
             bonus_walk_share: 0.0,
             bonus_margin_m: 0.0,
+            bonus_swim_m: 0.0,
             bonus_worth: Default::default(),
             hysteresis: 0.0,
             eye_height_m: 0.0,
@@ -254,6 +258,7 @@ impl BotProfile {
         "buoy_weight",
         "buoy_range_m",
         "bonus_weight",
+        "bonus_swim_m",
     ];
 
     /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
@@ -459,6 +464,7 @@ impl BotProfile {
         "buoy_range_m" => buoy_range_m,
         "bonus_weight" => bonus_weight,
         "bonus_range_m" => bonus_range_m,
-        "bonus_margin_m" => bonus_margin_m
+        "bonus_margin_m" => bonus_margin_m,
+        "bonus_swim_m" => bonus_swim_m
     }
 }

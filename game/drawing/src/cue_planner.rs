@@ -9,6 +9,7 @@ use crate::sea_planner::{records, sign};
 use crate::seat_figure::{RUN_SECONDS, RUN_STRIDE, WALK_SECONDS, WALK_STRIDE};
 use crate::sinking_fx::whole;
 use crate::sound_cue::{CueKind, Ground, SoundCue};
+use sim::bonus_state::BonusState;
 use sim::brawl_rules::BrawlRules;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchPhase;
@@ -292,7 +293,7 @@ impl CuePlanner {
         cues
     }
 
-    /// The hum of every bonus aboard a snapshot, from its bonus spot.
+    /// The hum of every bonus aboard a snapshot, from where it lies.
     pub fn hums(&self, snapshot: &Snapshot) -> Vec<SoundCue> {
         let tick = field(snapshot, "tick").as_i32();
         records(snapshot, "bonuses")
@@ -300,8 +301,7 @@ impl CuePlanner {
             .map(|entry| {
                 let mut cue = SoundCue::new(CueKind::Hum, tick, -1);
                 cue.positional = true;
-                cue.position =
-                    self.layout.bonus_spots[field(entry, "spot").as_i32() as usize].point;
+                cue.position = BonusState::point_of(entry, &self.layout).unwrap_or(Vec3::ZERO);
                 cue
             })
             .collect()
@@ -544,7 +544,13 @@ impl CuePlanner {
             (EventKind::Bowled, Some(at)) => {
                 cues.push(self.at_seat(CueKind::Impact, tick, at));
             }
-            (EventKind::PropGrabbed | EventKind::PropLetGo | EventKind::KnockedLoose, Some(at)) => {
+            (
+                EventKind::PropGrabbed
+                | EventKind::PropLetGo
+                | EventKind::KnockedLoose
+                | EventKind::BonusKnockedLoose,
+                Some(at),
+            ) => {
                 cues.push(self.at_seat(CueKind::Grab, tick, at));
             }
             (EventKind::BonusTaken, Some(at)) => {

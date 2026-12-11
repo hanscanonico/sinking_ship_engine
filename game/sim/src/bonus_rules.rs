@@ -1,6 +1,6 @@
-//! How bonuses come aboard (MatchRules.BonusRules): the kinds and their odds, when the first
-//! comes, how far apart the next ones come, and the most aboard at once. Every time is on her
-//! sinking's clock, quickened with her on the fast clock (BonusPlan).
+//! How bonuses come (MatchRules.BonusRules): the kinds and their odds, when the first comes and
+//! how far apart the next (BonusPlan), on her sinking's clock; and how they come loose — knocked
+//! out of hands, dropped going out, spilled by her events, afloat alongside her (ADR 0105).
 
 use crate::bonus_kind::BonusKind;
 use crate::brawl_rules::BrawlRules;
@@ -10,7 +10,7 @@ use crate::snapshot_field::field;
 use crate::snapshot_field::Snapshot;
 use std::sync::Arc;
 
-/// How bonuses come aboard: the kinds and their odds, their timing, and the most aboard at once.
+/// How bonuses come aboard: the kinds and their odds, their timing, and how they come loose.
 #[derive(Clone, Debug)]
 pub struct BonusRules {
     /// The kinds a bonus may be, and per kind its odds: a weight, each kind's chance its share of their sum.
@@ -20,8 +20,36 @@ pub struct BonusRules {
     pub first: f64,
     pub interval: f64,
     pub jitter: f64,
-    /// The most bonuses aboard at once: one the plan brings while as many are aboard never comes.
-    pub most_aboard: i32,
+    /// Whether a planned bonus may come on her open decks — at a spawn of hers, dry and
+    /// standing — as well as at the bonus spots of her rooms.
+    pub deck_spots: bool,
+    /// How many of a seat's bonuses a landed shove knocks loose (which, drawn from a stream of
+    /// their own; as many as it has at most), and how far each flies along the shove, in metres,
+    /// before it lies there or floats.
+    pub knocked_loose: i32,
+    pub knock_flight: f64,
+    /// Whether a seat going out drops every bonus it has where it was.
+    pub drop_on_out: bool,
+    /// The chance, 0…1, that one of her events spills bonuses: a funnel landing, her hull
+    /// parting, water first pouring through an opening, an opening giving way, a crate lifted
+    /// off its floor; then how many at most (1 to that), and how far round it they land, in m.
+    pub spill_funnel: f64,
+    pub spill_parted: f64,
+    pub spill_pour: f64,
+    pub spill_gave_way: f64,
+    pub spill_cargo: f64,
+    pub spill_most: i32,
+    pub spill_spread: f64,
+    /// From this share of her sinking on, a planned bonus comes afloat alongside her while
+    /// fewer than `sea_least` float there; one with no spot open comes so at any time. It
+    /// comes `sea_off` metres off her side.
+    pub sea_from: f64,
+    pub sea_least: i32,
+    pub sea_off: f64,
+    /// How fast a bonus afloat off her drifts away from her, in m/s, and how far off her side
+    /// or ends, in metres, it is lost.
+    pub sea_drift: f64,
+    pub adrift_at: f64,
 }
 
 impl Default for BonusRules {
@@ -33,7 +61,22 @@ impl Default for BonusRules {
             first: 0.0,
             interval: 0.0,
             jitter: 0.0,
-            most_aboard: 0,
+            deck_spots: false,
+            knocked_loose: 0,
+            knock_flight: 1.5,
+            drop_on_out: false,
+            spill_funnel: 0.0,
+            spill_parted: 0.0,
+            spill_pour: 0.0,
+            spill_gave_way: 0.0,
+            spill_cargo: 0.0,
+            spill_most: 1,
+            spill_spread: 2.0,
+            sea_from: 1.0,
+            sea_least: 0,
+            sea_off: 3.0,
+            sea_drift: 0.0,
+            adrift_at: 30.0,
         }
     }
 }
@@ -69,8 +112,9 @@ impl BonusRules {
         }
     }
 
-    /// Every reason these rules cannot be played, their kinds' and those of a seat holding any
-    /// number of every kind at once, beside `brawl_rules` when given; empty when they can.
+    /// Every reason these rules cannot be played, their kinds' and those of a seat holding one of
+    /// every kind at once — and so any number of each (BonusKind.problems) — beside `brawl_rules`
+    /// when given; empty when they can.
     pub fn problems(&self, brawl_rules: Option<&Arc<BrawlRules>>) -> Vec<String> {
         let mut found: Vec<String> = Vec::new();
         if self.kinds.is_empty() || self.odds.len() != self.kinds.len() {
@@ -99,8 +143,36 @@ impl BonusRules {
                 .push("bonus rules: a positive interval, its jitter 0 or more and under it".into());
         }
 
-        if self.most_aboard < 1 {
-            found.push("bonus rules: at least one aboard at once".into());
+        let chances = [
+            self.spill_funnel,
+            self.spill_parted,
+            self.spill_pour,
+            self.spill_gave_way,
+            self.spill_cargo,
+        ];
+        if chances.iter().any(|chance| !(0.0..=1.0).contains(chance))
+            || self.spill_most < 1
+            || self.spill_spread < 0.0
+        {
+            found.push(
+                "bonus rules: spill chances within 0…1, one or more a spill, a spread of 0 or more"
+                    .into(),
+            );
+        }
+
+        if self.knocked_loose < 0 || self.knock_flight < 0.0 {
+            found.push("bonus rules: a shove knocks 0 or more loose, 0 or more metres".into());
+        }
+
+        if !(0.0..=1.0).contains(&self.sea_from)
+            || self.sea_least < 0
+            || self.sea_off <= 0.0
+            || self.sea_drift < 0.0
+            || self.adrift_at <= self.sea_off
+        {
+            found.push(
+                "bonus rules: afloat from a share 0…1, 0 or more kept, off her side and lost further off".into(),
+            );
         }
 
         // C# skips a null kind ("a kind is missing"); a Rust list holds none.
@@ -112,10 +184,9 @@ impl BonusRules {
 
         if let Some(brawl_rules) = brawl_rules {
             if found.is_empty() {
-                for problem in SeatRules::at_most(brawl_rules, &everything).problems(brawl_rules) {
-                    found.push(format!(
-                        "bonus rules: a seat with any number of every kind: {problem}"
-                    ));
+                let seat = SeatRules::of(brawl_rules, None, Some(&everything));
+                for problem in seat.problems(brawl_rules) {
+                    found.push(format!("bonus rules: a seat with every kind: {problem}"));
                 }
             }
         }

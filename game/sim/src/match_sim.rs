@@ -2,9 +2,10 @@
 //! the only way anything happens; `snapshot` is the whole truth and `from_snapshot` continues
 //! it exactly. Once she breaks, a tick runs piece by piece of her (Pieces), aft to fore.
 
+mod bonus_upkeep;
+
 use crate::bonus_plan::BonusPlan;
 use crate::bonus_rules::BonusRules;
-use crate::bonus_state::BonusState;
 use crate::brawl_rules::BrawlRules;
 use crate::currents::Currents;
 use crate::faces::Faces;
@@ -22,6 +23,7 @@ use crate::pieces::Pieces;
 use crate::player_state::{Cause, PlayerAction, PlayerBody, PlayerState};
 use crate::prop_kind::PropKind;
 use crate::prop_state::{PropBody, PropState};
+use crate::rect2::Rect2;
 use crate::seat_rules::SeatRules;
 use crate::seed_streams::SeedStreams;
 use crate::shape_stock::ShapeStock;
@@ -91,12 +93,17 @@ pub struct MatchSim {
     grabbing: Vec<i32>,
     /// The bonuses the match plans to bring aboard, drawn once from the config and the seed: none for a match without bonuses.
     plan: BonusPlan,
+    /// Her footprint, x along her and z across (BonusUpkeep): what a bonus afloat drifts off.
+    footprint: Rect2,
+    /// The bonuses knocked loose and dropped on this tick, landing as it ends: empty between ticks.
+    loosened: Vec<bonus_upkeep::Loosened>,
+    dropped: Vec<(i32, Vec<i32>)>,
     /// Whether the last honour (Honour) stood every crate on the whole ship, piece 0, alone.
     whole: bool,
 }
 
 impl MatchSim {
-    pub const SNAPSHOT_VERSION: i32 = 12;
+    pub const SNAPSHOT_VERSION: i32 = 13;
 
     pub fn new(match_config: Arc<MatchConfig>) -> Self {
         let config = match_config;
@@ -166,7 +173,8 @@ impl MatchSim {
             config.match_seed,
             config.scenario.clock,
             schedule.end_tick(),
-        );
+        )
+        .spilled(config.bonus_rules.as_ref(), config.match_seed, &schedule);
         MatchSim {
             windup_ticks: Ticks::from_seconds(rules.shove_windup),
             active_ticks: Ticks::from_seconds(rules.shove_active),
@@ -201,8 +209,17 @@ impl MatchSim {
             made_rules: IndexMap::new(),
             grabbing: Vec::new(),
             plan,
+            footprint: Rect2::from_xywh(0.0, 0.0, 0.0, 0.0),
+            loosened: Vec::new(),
+            dropped: Vec::new(),
             whole: false,
         }
+        .with_footprint()
+    }
+
+    fn with_footprint(mut self) -> Self {
+        self.footprint = Self::footprint_of(&self);
+        self
     }
 
     /// A new match: seats shuffled onto the layout's spawns by the match stream, each facing amidships.
@@ -290,6 +307,11 @@ impl MatchSim {
 
     pub fn snapshot(&mut self) -> Arc<Snapshot> {
         Arc::new(self.state.to_dict(Self::SNAPSHOT_VERSION))
+    }
+
+    /// The match's bonus plan: what comes when, and what her events spill (ADR 0105).
+    pub fn bonus_plan(&self) -> &BonusPlan {
+        &self.plan
     }
 
     /// The ship's pose now, as SinkSchedule answers it for this match.
@@ -392,7 +414,7 @@ impl MatchSim {
         // The bonuses aboard as the tick leaves them are those the next tick's presses find, as
         // its snapshot shows them: the sea takes its own and the plan brings what is due
         // once every press of this one is done.
-        self.bonuses_lost(&pose_now, tick, &mut events);
+        self.bonuses_kept(&pose_now, tick, &mut events);
         self.bonuses_come(&pose_now, tick, &mut events);
         if playing {
             self.carry(&pose_now, &live);
@@ -435,6 +457,7 @@ impl MatchSim {
             );
         }
 
+        self.bonuses_loosed(&pose_now, tick, &mut events);
         self.ride_with_holders();
         self.state.tick += 1;
         if self.state.phase == MatchPhase::Countdown
@@ -562,104 +585,6 @@ impl MatchSim {
                 events.push(SimEvent::fell(tick, player.seat));
             }
         }
-    }
-
-    /// The sea takes the bonuses whose spot is under it, or on no deck standing.
-    fn bonuses_lost(&mut self, pose_now: &Arc<ShipPose>, tick: i32, events: &mut Vec<SimEvent>) {
-        if self.state.bonuses.is_empty() {
-            return;
-        }
-
-        let mut kept = Vec::new();
-        let bonuses = std::mem::take(&mut self.state.bonuses);
-        for bonus in bonuses {
-            let at = self.config.ship.bonus_spots[bonus.spot as usize].point;
-            let piece = self.spot_piece(at, pose_now, tick);
-            let lost = piece == -1 || {
-                let surfaces = self.surfaces.borrow();
-                surfaces.wet(at, &pose_now.of_piece(piece))
-            };
-            if lost {
-                events.push(SimEvent::bonus_lost(tick, bonus.kind, bonus.spot));
-            } else {
-                kept.push(bonus);
-            }
-        }
-
-        self.state.bonuses = kept;
-    }
-
-    /// The piece a spot is on while its deck is a floor and it is not gone; -1 else.
-    fn spot_piece(&self, at: Vec3, pose_now: &Arc<ShipPose>, tick: i32) -> i32 {
-        let piece = self.pieces.borrow().piece_at(&pose_now.standing, at.x);
-        if piece == -1 || self.state.up[piece as usize] != Up::Deck as i32 {
-            return -1;
-        }
-
-        let gone = self.schedule.piece_gone_tick(piece);
-        if gone != -1 && tick >= gone {
-            -1
-        } else {
-            piece
-        }
-    }
-
-    /// Brings aboard the planned bonuses due on the tick, each at an open spot, while there is room.
-    fn bonuses_come(&mut self, pose_now: &Arc<ShipPose>, tick: i32, events: &mut Vec<SimEvent>) {
-        for planned in self.plan.due(tick) {
-            let most = self
-                .config
-                .bonus_rules
-                .as_ref()
-                .expect("bonus rules, for a plan")
-                .most_aboard;
-            if self.state.bonuses.len() as i32 >= most {
-                continue;
-            }
-
-            let open = self.open_spots(pose_now, tick);
-            if open.is_empty() {
-                continue;
-            }
-
-            let bonus = BonusState::new(
-                planned,
-                self.plan.kinds[planned as usize],
-                self.plan.spot_of(planned, &open),
-            );
-            events.push(SimEvent::bonus_came(tick, bonus.kind, bonus.spot));
-            self.state.bonuses.push(bonus);
-        }
-    }
-
-    /// The spots no bonus lies at whose room's floor is dry, on a deck standing.
-    fn open_spots(&self, pose_now: &Arc<ShipPose>, tick: i32) -> Vec<i32> {
-        let mut open = Vec::new();
-        for (spot, at) in self.config.ship.bonus_spots.iter().enumerate() {
-            let spot = spot as i32;
-            let lies = self.state.bonuses.iter().any(|bonus| bonus.spot == spot);
-            let piece = if lies {
-                -1
-            } else {
-                self.spot_piece(at.point, pose_now, tick)
-            };
-            if piece == -1 {
-                continue;
-            }
-
-            let room = &self.config.ship.rooms[at.room as usize];
-            let floor = self.pieces.borrow().on_piece(room.area, piece);
-            let wet = self.surfaces.borrow().floor_wet(
-                floor,
-                room.floor_height,
-                &pose_now.of_piece(piece),
-            );
-            if !wet {
-                open.push(spot);
-            }
-        }
-
-        open
     }
 
     /// The first piece a piece broke into: the aft one of the two.
@@ -924,8 +849,7 @@ impl MatchSim {
                     )
                 };
                 if press.aboard != -1 {
-                    let spot = self.state.bonuses[press.aboard as usize].spot;
-                    let point = self.config.ship.bonus_spots[spot as usize].point;
+                    let point = self.state.bonuses[press.aboard as usize].point(&self.config.ship);
                     self.claim(&mut bonus_claims, press.aboard, seat, point);
                 } else if press.let_go != -1 {
                     events.push(SimEvent::prop_let_go(tick, seat, press.let_go));
@@ -1291,6 +1215,7 @@ impl MatchSim {
                     self.let_go(seat, tick, events);
                 }
 
+                self.knock_loose(seat, hit_by[s], knock[s], tick, events);
                 if self.state.seats[s].is_climbing() {
                     self.knock_back_in(seat, tick, events);
                 }
@@ -1549,7 +1474,7 @@ impl MatchSim {
             self.hold(seat, -1);
         }
 
-        self.state.seats[seat as usize].bonuses.clear();
+        self.drop_all(seat, tick, events);
         self.rerule(seat);
         let player = &mut self.state.seats[seat as usize];
         player.body = PlayerBody::Out;

@@ -1,6 +1,6 @@
-//! What a Grab press does: one question the sim's grabs and the HUD's prompt both ask, so the
-//! prompt names what a press would do. The nearest bonus first, else letting go of a held prop,
-//! else the nearest prop it can hold; only an idle body on its feet on her decks takes anything.
+//! What a Grab press does: one question the sim's grabs and the HUD's prompt both ask. The
+//! nearest bonus first, else letting go of a held prop, else the nearest prop it can hold; only an
+//! idle body takes anything — a bonus on its feet or afloat swimming, a prop on its feet.
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
@@ -39,7 +39,7 @@ impl PropSlot for Option<PropState> {
 /// What one Grab press does (Press): one of these at most; -1 for each it does not do.
 #[derive(Clone, Debug)]
 pub struct Pressed {
-    /// The bonus aboard it takes, by its place among the bonuses aboard.
+    /// The bonus it takes, by its place among the bonuses lying in the match.
     pub aboard: i32,
     /// The prop it lets go of, the one in its hands, by its index in the layout's props.
     pub let_go: i32,
@@ -240,15 +240,20 @@ impl GrabReach {
 
     /// The bonus of aboard — its place among them — a Grab press by a grabber takes, whatever its hands hold and whatever bonuses it has, as Take() reaches a prop; -1 for none. What a press does first (Press), and what a bot asks of the bonus it goes for.
     pub fn bonus_taken(&self, by: Grabber<'_>, aboard: &[BonusState], surfaces: &Surfaces) -> i32 {
-        if aboard.is_empty() || !grabs(by.player, by.up) {
+        if aboard.is_empty() || !takes_bonus(by.player, by.up) {
             return -1;
         }
 
         let mut best = -1;
         let mut best_gap = f64::INFINITY;
         for (index, bonus) in aboard.iter().enumerate() {
+            let swims = by.player.body == PlayerBody::Swimming;
+            if bonus.piece != by.player.piece || (swims && !bonus.afloat) {
+                continue;
+            }
+
             let kind = &self.kinds[bonus.kind as usize];
-            let at = self.ship.bonus_spots[bonus.spot as usize].point;
+            let at = bonus.point(&self.ship);
             let gap = gap(
                 by,
                 at,
@@ -272,6 +277,18 @@ impl GrabReach {
 fn grabs(player: &PlayerState, up: i32) -> bool {
     up == faces::Up::Deck as i32
         && player.body == PlayerBody::Grounded
+        && player.action == PlayerAction::Idle
+        && !player.is_staggered()
+        && !player.is_frozen()
+}
+
+/// Whether a player takes a bonus with a press: idle on her decks, neither staggered nor frozen,
+/// on its feet, or swimming for one afloat — not while it climbs out (ADR 0105).
+fn takes_bonus(player: &PlayerState, up: i32) -> bool {
+    let body = player.body == PlayerBody::Grounded
+        || (player.body == PlayerBody::Swimming && !player.is_climbing());
+    up == faces::Up::Deck as i32
+        && body
         && player.action == PlayerAction::Idle
         && !player.is_staggered()
         && !player.is_frozen()

@@ -215,6 +215,11 @@ impl Hazards {
         }
     }
 
+    /// The currents of the piece that drift what floats on it (Currents), or none.
+    pub fn currents(&self) -> Option<Shared<Currents>> {
+        self.currents.clone()
+    }
+
     /// One tick of the cargo under a pose, every funnel landing first. Once the match stands on
     /// any face but her decks, what is still aboard and not held breaks loose into the sea.
     pub fn step(

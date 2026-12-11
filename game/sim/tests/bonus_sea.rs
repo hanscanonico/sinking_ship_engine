@@ -59,7 +59,7 @@ fn aboard(sim: &mut MatchSim) -> usize {
 }
 
 fn bonus_rules(first: f64, interval: f64) -> BonusRules {
-    matches::bonus_rules_of(first, interval, 0.0, 2, None)
+    matches::bonus_rules_of(first, interval, 0.0, None)
 }
 
 /// `make match` tells events of a sim's match with a line for the Double life lost at
