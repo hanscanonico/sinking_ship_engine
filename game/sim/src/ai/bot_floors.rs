@@ -2,14 +2,13 @@
 //! of the match's frame, rebuilt as the frame changes or a watertight leaf moves in the pose a bot
 //! reads; once she breaks, each piece has its own (Footing). Shared by a match's bots.
 
+use crate::ai::seen_once::{SeenFacts, SeenOnce};
 use crate::ai::walk_graph::WalkGraph;
 use crate::brawl_rules::BrawlRules;
 use crate::faces::{Faces, Frame, Up};
 use crate::index_rules::IndexRules;
 use crate::match_config::MatchConfig;
-use crate::match_state::MatchState;
 use crate::pieces::Pieces;
-use crate::prop_state::PropState;
 use crate::shape_stock::ShapeStock;
 use crate::shared::Shared;
 use crate::ship_layout::ShipLayout;
@@ -35,58 +34,23 @@ pub struct FrameKit {
     pub graph: Shared<WalkGraph>,
 }
 
-/// The railings a snapshot has broken and its crates (FactsOf), and the arrays of the snapshot they were worked out from.
+/// The railings a snapshot has broken and its crates (FactsOf), as one floors hands them out: what every bot of the match reads of that snapshot (SeenFacts, `broken` and `props`), and which working out of these floors they are.
 #[derive(Clone, Debug)]
 pub struct Facts {
-    pub broken: Vec<i32>,
-    pub props: Vec<PropState>,
-    railing_hp: Arc<Vec<f64>>,
-    props_of: Arc<Vec<Arc<Snapshot>>>,
+    seen: Arc<SeenFacts>,
     /// Which working out made these (BotFloors.FactsWorkedOut): the C#'s reference to them.
     made: i32,
 }
 
+impl std::ops::Deref for Facts {
+    type Target = SeenFacts;
+
+    fn deref(&self) -> &SeenFacts {
+        &self.seen
+    }
+}
+
 impl Facts {
-    /// A snapshot's facts, each crate made from its entry, or the crate `earlier` made of the very
-    /// same entry: a laid saloon at rest is made once. A liner has hundreds, every tick.
-    pub fn new(seen: &Snapshot, earlier: Option<&Facts>) -> Self {
-        let railing_hp = match seen.get("railing_hp") {
-            Some(SnapValue::Amounts(hp)) => Arc::clone(hp),
-            other => panic!("a snapshot's railing_hp: {other:?}"),
-        };
-        let props_of = match seen.get("props") {
-            Some(SnapValue::Records(props)) => Arc::clone(props),
-            other => panic!("a snapshot's props: {other:?}"),
-        };
-        let broken = MatchState::broken_in(&railing_hp);
-        let mut props = Vec::with_capacity(props_of.len());
-        for (index, entry) in props_of.iter().enumerate() {
-            let before = earlier.and_then(|earlier| {
-                earlier
-                    .props_of
-                    .get(index)
-                    .filter(|before| Arc::ptr_eq(before, entry))
-                    .map(|_| earlier.props[index].clone())
-            });
-            props.push(before.unwrap_or_else(|| PropState::from_dict(entry)));
-        }
-
-        Facts {
-            broken,
-            props,
-            railing_hp,
-            props_of,
-            made: 0,
-        }
-    }
-
-    /// Whether these are a snapshot's: worked out from its own railing and crate arrays.
-    pub fn of(&self, seen: &Snapshot) -> bool {
-        let railings = matches!(seen.get("railing_hp"), Some(SnapValue::Amounts(hp)) if Arc::ptr_eq(hp, &self.railing_hp));
-        let props = matches!(seen.get("props"), Some(SnapValue::Records(props)) if Arc::ptr_eq(props, &self.props_of));
-        railings && props
-    }
-
     /// Which working out made these: two facts made by the same are the C#'s one object, the
     /// same broken list and crates handed to every bot (BotFloorsTests' `ReferenceEquals`).
     pub fn made(&self) -> i32 {
@@ -116,15 +80,11 @@ pub struct BotFloors {
     facts: IndexMap<i32, Arc<Facts>>,
     /// How many snapshots' facts are kept: one for every tick from the newest a bot reading these floors reads to the oldest the slowest of them does (ReadsBack).
     kept: i32,
-    /// The facts last worked out, whose crates the next may share (Facts).
-    newest: Option<Arc<Facts>>,
+    /// What the match's bots make once of each snapshot (SeenOnce): these floors' facts are a snapshot's from there, as are the seats a view of them is shown.
+    seen: Arc<SeenOnce>,
     /// Per footing honoured on its decks, its Surfaces, the pose and the facts it was last honoured with: honoured again with the same, it is left as it stands — the bots of one reaction read one snapshot, and a laid saloon is stood once for them all.
     honoured: IndexMap<i32, Honoured>,
     worked_out: i32,
-    /// The snapshot and the pose seats were last carried into a piece's space under (SeenFrom), and per piece what that made: worked out once for every bot reading that snapshot on that piece, as its facts are.
-    seen_of: Option<Arc<Snapshot>>,
-    seen_under: Option<Arc<ShipPose>>,
-    seen_from: IndexMap<i32, Arc<Snapshot>>,
 }
 
 impl BotFloors {
@@ -140,6 +100,7 @@ impl BotFloors {
             Some(config.shapes()),
             0,
         ));
+        let seen = SeenOnce::of(&config);
         BotFloors {
             deck,
             config,
@@ -150,18 +111,21 @@ impl BotFloors {
             claimed: IndexSet::new(),
             facts: IndexMap::new(),
             kept: 1,
-            newest: None,
+            seen,
             honoured: IndexMap::new(),
             worked_out: 0,
-            seen_of: None,
-            seen_under: None,
-            seen_from: IndexMap::new(),
         }
     }
 
     /// A bot reads these floors so many ticks back (BotProfile.ReactionTicks): enough snapshots' facts are kept that each is worked out once however its readings by bots of every delay interleave.
     pub fn reads_back(&mut self, ticks: i32) {
         self.kept = SimMath::max_i32(self.kept, ticks + 1);
+        self.seen.reads_back(ticks);
+    }
+
+    /// What the match's bots make once of each snapshot, these floors' bot among them.
+    pub fn seen_once(&self) -> &Arc<SeenOnce> {
+        &self.seen
     }
 
     /// How many times a snapshot's broken railings and crates were worked out (FactsOf).
@@ -348,20 +312,20 @@ impl BotFloors {
             self.facts.shift_remove(&oldest);
         }
 
+        // The crates themselves are the match's, made by the first bot to read the snapshot
+        // (SeenOnce) and never copied for a reading (ADR 0015); the working out is these floors'.
         self.worked_out += 1;
-        let mut made = Facts::new(seen, self.newest.as_deref());
-        made.made = self.worked_out;
-        // Kept whole and handed out by reference, as the C# hands out its one object: a
-        // liner's hundreds of crates are never copied for a reading (ADR 0015).
-        let made = Arc::new(made);
+        let made = Arc::new(Facts {
+            seen: self.seen.facts(seen),
+            made: self.worked_out,
+        });
         self.facts.insert(tick, Arc::clone(&made));
-        self.newest = Some(Arc::clone(&made));
         made
     }
 
-    /// A snapshot with every seat's points in a piece's space under a pose (Pieces.SeenFrom), worked out once for every bot that reads that snapshot under that pose on that piece: the same snapshot, the same pose and the same piece carry every seat the same way. Read only, as the snapshot is.
+    /// A snapshot with every seat's points in a piece's space under a pose (Pieces.SeenFrom), worked out once for every bot of the match that reads that snapshot under that pose on that piece (SeenOnce): they carry every seat the same way. Read only, as the snapshot is.
     pub fn seen_from(
-        &mut self,
+        &self,
         snapshot: &Arc<Snapshot>,
         piece: i32,
         pose: &Arc<ShipPose>,
@@ -370,24 +334,7 @@ impl BotFloors {
             return Arc::clone(snapshot);
         }
 
-        let same = self
-            .seen_of
-            .as_ref()
-            .is_some_and(|seen| Arc::ptr_eq(seen, snapshot))
-            && self
-                .seen_under
-                .as_ref()
-                .is_some_and(|under| Arc::ptr_eq(under, pose));
-        if !same {
-            self.seen_of = Some(Arc::clone(snapshot));
-            self.seen_under = Some(Arc::clone(pose));
-            self.seen_from.clear();
-        }
-
-        self.seen_from
-            .entry(piece)
-            .or_insert_with(|| Pieces::seen_from(snapshot, piece, pose))
-            .clone()
+        self.seen.seen_from(snapshot, piece, pose)
     }
 
     /// A pose — the whole ship's — as a footing reads it: its piece's, in its frame (Faces.Framed).

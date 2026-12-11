@@ -1,6 +1,6 @@
 # 0087 — On end, a refuge weighs the few zones that could be it, and a landing is found down its column
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0089
 
 ## Context
 

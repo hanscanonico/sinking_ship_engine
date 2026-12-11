@@ -139,6 +139,8 @@ mod resting_props;
 mod room_index;
 #[path = "seat_rules.rs"]
 mod seat_rules;
+#[path = "seen_once.rs"]
+mod seen_once;
 #[path = "shape_stock.rs"]
 mod shape_stock;
 #[path = "shared_poses.rs"]

@@ -499,26 +499,31 @@ impl Faces {
             return Arc::clone(snapshot);
         }
 
-        let turn = Self::to_frame(up);
         let Some(SnapValue::Records(all)) = snapshot.get("seats") else {
             panic!("a snapshot's seats are records");
         };
         let mut seats = Vec::with_capacity(all.len());
         for entry in all.iter() {
-            let mut made: Snapshot = (**entry).clone();
-            for key in Self::SEAT_VECTORS {
-                let Some(SnapValue::Vec3(point)) = entry.get(key) else {
-                    panic!("a seat's {key} is a point");
-                };
-                made.insert(key.to_string(), SnapValue::Vec3(turn * *point));
-            }
-
-            seats.push(Arc::new(made));
+            seats.push(Arc::new(Self::framed_seat(entry, up)));
         }
 
         let mut framed: Snapshot = (**snapshot).clone();
         framed.insert("seats".to_string(), SnapValue::Records(Arc::new(seats)));
         Arc::new(framed)
+    }
+
+    /// One seat's entry of a snapshot with its points in a frame (FramedSnapshot's, seat by seat).
+    pub fn framed_seat(entry: &Snapshot, up: i32) -> Snapshot {
+        let turn = Self::to_frame(up);
+        let mut made: Snapshot = entry.clone();
+        for key in Self::SEAT_VECTORS {
+            let Some(SnapValue::Vec3(point)) = entry.get(key) else {
+                panic!("a seat's {key} is a point");
+            };
+            made.insert(key.to_string(), SnapValue::Vec3(turn * *point));
+        }
+
+        made
     }
 
     fn turned(player: &mut PlayerState, turn: Basis) {
