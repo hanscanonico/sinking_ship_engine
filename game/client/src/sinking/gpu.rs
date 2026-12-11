@@ -14,8 +14,8 @@ use drawing::{gash_rents, MeshBuilder, ShipPaint};
 use glam::{Mat4, Vec3, Vec4};
 use shoal_jobs::Task;
 use shoal_render::{
-    lumens_to_candela, DrawItem, LightKind, LocalLight, MaterialDesc, MaterialHandle, MeshHandle,
-    MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    lumens_to_candela, DrawItem, LightKind, LocalLight, LodMaking, MaterialDesc, MaterialHandle,
+    MeshHandle, MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::bonus_kind::BonusKind;
 use std::collections::HashMap;
@@ -31,7 +31,7 @@ pub const FLASH_GLOW: f32 = 40.0;
 /// A small mesh of a builder's paints, each paint a part, and the material each part is drawn in.
 type Parts = Vec<(MeshHandle, MaterialHandle)>;
 
-/// A rent laid, its plating's levels of detail being made on a thread of their own.
+/// A rent laid, its plating being shaped and its levels of detail made on a thread of their own.
 struct RentMaking {
     slot: usize,
     layers: u32,
@@ -43,6 +43,29 @@ struct RentMade {
     vertices: Vec<drawing::DrawVertex>,
     kept: Vec<(usize, Vec<u32>)>,
     levels: MeshLevels,
+}
+
+/// A berg carved, with the levels of detail of its mesh and of each growler's (none for an
+/// empty one), made off the window's thread (ADR 0085).
+pub struct BergMade {
+    berg: Arc<drawing::iceberg::Iceberg>,
+    levels: Vec<Option<MeshLevels>>,
+}
+
+impl BergMade {
+    /// Waits for `berg`'s carving and makes its meshes' levels, as a renderer making `making`
+    /// does: for a thread of its own.
+    pub fn of(berg: Arc<drawing::iceberg::Iceberg>, making: LodMaking) -> Self {
+        let levels = |(vertices, indices): (&[drawing::DrawVertex], &[u32])| {
+            (!indices.is_empty())
+                .then(|| MeshLevels::of(bytemuck::cast_slice(vertices), &[indices], making))
+        };
+        let growlers = 0..berg.planner().floating().len();
+        let levels = std::iter::once(levels(berg.berg_mesh()))
+            .chain(growlers.map(|index| levels(berg.growler_mesh(index))))
+            .collect();
+        BergMade { berg, levels }
+    }
 }
 
 /// A collapsing deck's items, each in her ship space (the frame places them).
@@ -346,23 +369,32 @@ impl SinkingGpu {
             && self.bodies.iter().all(Option::is_some)
     }
 
-    /// The berg and its growlers' meshes.
-    pub fn take_iceberg(&mut self, r: &mut Renderer, berg: &drawing::iceberg::Iceberg) {
+    /// The berg and its growlers' meshes, uploaded with their levels as made.
+    pub fn take_iceberg(&mut self, r: &mut Renderer, made: &BergMade) {
         let parts = |r: &mut Renderer,
                      (vertices, indices): (&[drawing::DrawVertex], &[u32]),
+                     levels: &Option<MeshLevels>,
                      look: MaterialHandle| {
-            if indices.is_empty() {
+            let Some(levels) = levels else {
                 return Vec::new();
-            }
+            };
             let vertices: &[Vertex] = bytemuck::cast_slice(vertices);
-            r.add_mesh_parts(vertices, &[indices])
+            r.add_mesh_parts_made(vertices, &[indices], levels)
                 .into_iter()
                 .map(|mesh| (mesh, look))
                 .collect::<Parts>()
         };
-        let main = parts(r, berg.berg_mesh(), self.ice);
+        let BergMade { berg, levels } = made;
+        let main = parts(r, berg.berg_mesh(), &levels[0], self.ice);
         let growlers = (0..berg.planner().floating().len())
-            .map(|index| parts(r, berg.growler_mesh(index), self.growler_ice))
+            .map(|index| {
+                parts(
+                    r,
+                    berg.growler_mesh(index),
+                    &levels[index + 1],
+                    self.growler_ice,
+                )
+            })
             .collect();
         self.berg = Some((main, growlers));
     }
@@ -383,8 +415,8 @@ impl SinkingGpu {
         if let Some((piece, up)) = &mut self.piece_up {
             if up.step(r, Mat4::IDENTITY, &self.paints, UPLOAD_BUDGET) {
                 let piece = *piece;
-                if let Some((_, up)) = self.piece_up.take() {
-                    self.bodies[piece] = Some(up.items);
+                if let Some((_, mut up)) = self.piece_up.take() {
+                    self.bodies[piece] = Some(up.take_items());
                 }
             }
             return;
@@ -441,9 +473,9 @@ impl SinkingGpu {
         }
     }
 
-    /// The rents torn since the last frame begun on their way up, and those whose levels of
-    /// detail are made uploaded: a rent shows a few frames after it is torn, and no frame waits
-    /// on its plating's levels (some 20 ms a rent of the Titanic's; ADR 0085).
+    /// The rents torn since the last frame begun on their way up, and those whose plating is
+    /// shaped and its levels of detail made uploaded: a rent shows a few frames after it is
+    /// torn, and no frame waits on it (some 25 ms a rent of the Titanic's; ADR 0085).
     pub fn lay_rents(&mut self, r: &mut Renderer, rents: &gash_rents::GashRents, laid: &[usize]) {
         for &slot in laid {
             let Some(rent) = rents.torn().get(slot) else {
@@ -459,9 +491,9 @@ impl SinkingGpu {
             } else {
                 LAYER_OPEN_AIR
             };
-            let (vertices, triangles) = rent.mesh.to_mesh();
-            let making = r.lod_making();
+            let (tear, making) = (rent.tear, r.lod_making());
             let task = Task::spawn("rent levels", move || {
+                let (vertices, triangles) = tear.mesh().to_mesh();
                 let kept: Vec<(usize, Vec<u32>)> = triangles
                     .into_iter()
                     .enumerate()

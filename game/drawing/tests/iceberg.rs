@@ -532,12 +532,10 @@ fn making_the_berg_leaves_its_carving_to_a_thread_of_its_own() {
     let started = std::time::Instant::now();
     let berg = Iceberg::make(&schedule, &config.ship, config.match_seed, &model).unwrap();
     let made = started.elapsed();
-    while !berg.carved() {
-        std::thread::yield_now();
-    }
+    // Its mesh waits for the carving.
+    assert!(!berg.berg_mesh().0.is_empty());
     let carved = started.elapsed();
     assert!(made * 4 < carved, "made in {made:?}, carved in {carved:?}");
-    assert!(!berg.berg_mesh().0.is_empty());
 }
 
 /// Over the sea, away from the spur's blade: how many faces fold back on a neighbour (more than

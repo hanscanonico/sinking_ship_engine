@@ -56,10 +56,28 @@ pub(crate) const RIVET_RADIUS: f64 = 0.011;
 pub(crate) const RIVET_HEAD: f64 = 0.008;
 pub(crate) const SPRUNG: f64 = 3.0;
 
+/// Where a rent is torn, as its cue tells it: what its plating is shaped from ([`shape`]).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tear {
+    pub from: Vec3,
+    pub to: Vec3,
+    pub half: f64,
+    pub toward: Vec3,
+    pub inside: bool,
+}
+
+impl Tear {
+    /// Its plate and its hole, in her ship space (the drawing's axes): some 15,000 triangles,
+    /// a few milliseconds to shape, so on any thread but the window's.
+    pub fn mesh(&self) -> MeshBuilder {
+        shape(self.from, self.to, self.half, self.toward, self.inside)
+    }
+}
+
 /// One rent laid in her plating.
 pub struct Rent {
-    /// Its plate and its hole, in her ship space (the drawing's axes).
-    pub mesh: MeshBuilder,
+    /// Where it is torn: its plating is shaped from this where it is uploaded.
+    pub tear: Tear,
     /// Where it lies along her, as torn.
     pub x: f64,
     /// Inside her, on a room's lining; else on her hull.
@@ -100,11 +118,17 @@ impl GashRents {
     /// Lays the rent a cue tells of in her plating, there from now on: the oldest goes once
     /// MOST are torn. The slot it went into, whose mesh is new.
     pub fn lay(&mut self, cue: &FxCue) -> usize {
-        let mesh = shape(cue.position, cue.end, cue.radius, cue.toward, cue.inside);
+        let tear = Tear {
+            from: cue.position,
+            to: cue.end,
+            half: cue.radius,
+            toward: cue.toward,
+            inside: cue.inside,
+        };
         let index = self.laid % MOST;
         self.laid += 1;
         let rent = Rent {
-            mesh,
+            tear,
             x: (cue.position.x + cue.end.x) * 0.5,
             inside: cue.inside,
             shown: true,

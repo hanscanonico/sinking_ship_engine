@@ -88,7 +88,7 @@ fn a_rent_inside_her_keeps_the_sea_out() {
         "inside her: in the excluder"
     );
     assert!(!rents.torn()[1].kept_from_sea(), "on her hull: not");
-    assert!(!rents.torn()[0].mesh.is_empty(), "its own shape");
+    assert!(!rents.torn()[0].tear.mesh().is_empty(), "its own shape");
     assert_eq!(rents.torn()[0].x, 1.0, "where it lies along her");
 }
 
