@@ -11,7 +11,7 @@ use drawing::view_kick::ViewKick;
 use glam::{Mat4, Vec3};
 use shoal_app::{Input, KeyCode};
 use shoal_jobs::Task;
-use shoal_render::Camera;
+use shoal_render::{Camera, DryBox};
 use sim::ship_layout::ShipLayout;
 use std::sync::Arc;
 
@@ -29,6 +29,9 @@ pub struct MatchView {
     pub steps: Arc<std::sync::Mutex<Vec<f32>>>,
     /// Flying a free camera rather than looking from the seat's eyes.
     pub free: bool,
+    /// The free camera is where the keys last flew it, not where a script put it: flown, it
+    /// is kept out of the open sea (ADR 0100).
+    pub flown: bool,
     /// Where last frame was seen from: whether a match was shown, and whose eyes (none flying
     /// free). A change is a cut, which starts the renderer's history afresh (ADR 0037).
     pub seen_from: Option<(bool, Option<usize>)>,
@@ -57,6 +60,7 @@ impl MatchView {
             lit: -1,
             steps: Arc::default(),
             free: true,
+            flown: false,
             seen_from: None,
             alpha: 0.0,
             made_on: Arc::default(),
@@ -230,8 +234,26 @@ impl MatchView {
     }
 }
 
-/// The free eye flown by the mouse and the keys (WASD, E up, Q down, Shift faster).
-pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) {
+/// How far over the sea the free eye is kept where her hull does not hold the sea off, and
+/// how fast it is lifted back there, metres and metres a second (ADR 0100).
+pub const OVER_SEA: f32 = 0.4;
+pub const LIFT: f32 = 30.0;
+
+/// Where the free eye at `eye` stands after `dt` seconds, kept out of the open sea: within
+/// one of her `dry` boxes it is left alone; elsewhere, under `OVER_SEA` over the sea's height
+/// there (`sea`), it is lifted toward it.
+pub fn over_sea(eye: Vec3, sea: f32, dry: &[DryBox], dt: f32) -> Vec3 {
+    let least = sea + OVER_SEA;
+    let held = |b: &DryBox| b.to_local.transform_point3(eye).abs().cmple(b.half).all();
+    if eye.y >= least || dry.iter().any(held) {
+        return eye;
+    }
+    eye.with_y((eye.y + LIFT * dt.max(0.0)).min(least))
+}
+
+/// The free eye flown by the mouse and the keys (WASD, E up, Q down, Shift faster); whether
+/// the keys moved it.
+pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) -> bool {
     if input.grabbed {
         (camera.yaw, camera.pitch) = look.flown(camera.yaw, camera.pitch, input.mouse_delta);
     }
@@ -256,4 +278,36 @@ pub fn fly(camera: &mut Camera, look: applied::Look, input: &Input, dt: f64) {
         }
     }
     camera.position += mv * speed;
+    mv != Vec3::ZERO
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_flown_eye_is_lifted_out_of_the_open_sea_but_not_out_of_her_hull() {
+        // Her hull: a box 40 m long, 10 wide, from 4 m under the sea to 2 over, moved 100 m off.
+        let hull = DryBox {
+            to_local: Mat4::from_translation(-Vec3::new(100.0, -1.0, 0.0)),
+            half: Vec3::new(20.0, 3.0, 5.0),
+        };
+        let sea = 0.3;
+        let least = sea + OVER_SEA;
+
+        let over = Vec3::new(0.0, 5.0, 0.0);
+        assert_eq!(over_sea(over, sea, &[hull], 0.016), over, "over the sea");
+        let within = Vec3::new(95.0, -3.0, 2.0);
+        assert_eq!(over_sea(within, sea, &[hull], 0.016), within, "in her hull");
+
+        // Under the open sea: lifted at LIFT, and no higher than OVER_SEA over it.
+        let under = Vec3::new(0.0, -6.0, 0.0);
+        let lifted = over_sea(under, sea, &[hull], 0.1);
+        assert_eq!(lifted, Vec3::new(0.0, -6.0 + LIFT * 0.1, 0.0));
+        assert_eq!(over_sea(under, sea, &[hull], 1.0).y, least);
+        assert_eq!(over_sea(under, sea, &[], 1.0).y, least, "no hull at all");
+        // Beside her hull, as deep as her keel: the sea is not held off there.
+        let beside = Vec3::new(95.0, -3.0, 5.5);
+        assert_eq!(over_sea(beside, sea, &[hull], 1.0).y, least);
+    }
 }
