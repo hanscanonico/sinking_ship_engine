@@ -69,6 +69,11 @@ pub(crate) const NIGHT_BEARING_DEG: f32 = 314.0;
 /// day; high enough for her lamp-lit rooms (the indoors' own range lies within it).
 pub const NIGHT_EXPOSURE: (f32, f32) = (-5.0, 8.0);
 
+/// The night's hold on its highlights (Shoal's `Highlights`, ADR 0095): the share of the frame
+/// they lie over, the stops over middle grey they are held to, and the most the eye stops
+/// down for them: more, and a seat in the dark beside a lamp-lit wall is lost.
+pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
+
 /// The night's clouds: few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting
 /// out stars where they pass.
 pub const NIGHT_CLOUDS: f32 = 0.12;

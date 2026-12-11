@@ -5,7 +5,7 @@
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
-use shoal_render::{Antialias, Exposure, IndirectQuality, IndirectSettings, Lighting};
+use shoal_render::{Antialias, Exposure, Highlights, IndirectQuality, IndirectSettings, Lighting};
 
 use crate::match_loop::PITCH_LIMIT;
 
@@ -138,8 +138,9 @@ const UNSWITCHED: [graphics_quality::Part; 1] =
 pub const SUN_LOWEST: f32 = -30.0;
 pub const SUN_HIGHEST: f32 = 89.0;
 
-/// The camera's exposure in a time of day: the night's own range (`dusk::NIGHT_EXPOSURE`, ADR
-/// 0042), metered as the default's otherwise; by day and at dusk Shoal's default.
+/// The camera's exposure in a time of day: the night's own range and its hold on its
+/// highlights (`dusk::NIGHT_EXPOSURE`, `NIGHT_HIGHLIGHTS`: ADR 0042, 0095), metered as the
+/// default's otherwise; by day and at dusk Shoal's default.
 pub fn exposure(time: TimeOfDay) -> Exposure {
     match (time, Exposure::default()) {
         (
@@ -156,6 +157,11 @@ pub fn exposure(time: TimeOfDay) -> Exposure {
             compensation,
             speed_up,
             speed_down,
+            highlights: Some(Highlights {
+                share: dusk::NIGHT_HIGHLIGHTS.0,
+                stops: dusk::NIGHT_HIGHLIGHTS.1,
+                most: dusk::NIGHT_HIGHLIGHTS.2,
+            }),
         },
         (_, default) => default,
     }
@@ -430,8 +436,17 @@ mod tests {
         assert_eq!(day.cloud_thickness, Lighting::default().cloud_thickness);
 
         match exposure(TimeOfDay::Night) {
-            Exposure::Auto { min_ev, max_ev, .. } => {
+            Exposure::Auto {
+                min_ev,
+                max_ev,
+                highlights,
+                ..
+            } => {
                 assert_eq!((min_ev, max_ev), dusk::NIGHT_EXPOSURE);
+                // Its highlights held, by no more than two stops: the dark beside them kept.
+                let held = highlights.expect("the night's highlights held");
+                assert_eq!((held.share, held.stops, held.most), dusk::NIGHT_HIGHLIGHTS);
+                assert!(held.most > 0.0 && held.most <= 2.0 && held.share > 0.9);
             }
             fixed => panic!("{fixed:?}"),
         }

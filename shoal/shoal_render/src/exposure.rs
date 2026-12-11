@@ -16,7 +16,19 @@ pub enum Exposure {
         /// Adaptation rates (1/s) towards a brighter scene and towards a darker one.
         speed_up: f32,
         speed_down: f32,
+        /// The frame's highlights held, whatever its average asks; none by default.
+        highlights: Option<Highlights>,
     },
+}
+
+/// The meter's hold on a frame's highlights (ADR 0095): the luminance `share` of the frame
+/// lies under, counted as the meter counts it, is put no more than `stops` over middle grey,
+/// by stopping down at most `most` stops from what its average asks.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Highlights {
+    pub share: f32,
+    pub stops: f32,
+    pub most: f32,
 }
 
 impl Default for Exposure {
@@ -29,6 +41,7 @@ impl Default for Exposure {
             compensation: 1.0,
             speed_up: 3.0,
             speed_down: 1.2,
+            highlights: None,
         }
     }
 }
@@ -44,6 +57,7 @@ struct MeterU {
     a: [f32; 4],
     b: [f32; 4],
     c: [f32; 4],
+    d: [f32; 4],
 }
 
 const MIN_LOG_LUM: f32 = -10.0;
@@ -66,6 +80,41 @@ pub fn bin_of(lum: f32) -> u32 {
     }
     let t = (lum.log2() - MIN_LOG_LUM) / LOG_RANGE;
     (t * 254.0 + 1.0).clamp(1.0, 255.0) as u32
+}
+
+/// The log2 luminance a share of a histogram's counted pixels lies under, as `exposure.wgsl`'s
+/// `under_share`: the place within the bin the share falls in, by how far into its count.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shader's arithmetic, here for the tests")
+)]
+pub fn under_share(counts: &[f32; 256], share: f32) -> f32 {
+    let total: f32 = counts[1..].iter().sum();
+    let at = total * share;
+    let mut seen = 0.0;
+    for (i, &n) in counts.iter().enumerate().skip(1) {
+        if n > 0.0 && seen + n >= at {
+            let into = ((at - seen) / n).clamp(0.0, 1.0);
+            return MIN_LOG_LUM + (i as f32 - 1.0 + into) / 254.0 * LOG_RANGE;
+        }
+        seen += n;
+    }
+    MIN_LOG_LUM + LOG_RANGE
+}
+
+/// The EV100 the meter aims at for an average log2 luminance and the log2 luminance its
+/// highlights lie under (`under_share`), before its limits: as `exposure.wgsl`'s `average`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "the shader's arithmetic, here for the tests")
+)]
+pub fn aimed_ev(average: f32, compensation: f32, held: Option<(f32, Highlights)>) -> f32 {
+    let grey = (100.0f32 / 12.5).log2();
+    let aim = average + grey - compensation;
+    match held {
+        Some((under, hold)) => aim + (under + grey - hold.stops - aim).clamp(0.0, hold.most),
+        None => aim,
+    }
 }
 
 /// How many times a pixel at `uv` (0 to 1 across the frame) counts in the meter, as
@@ -250,6 +299,7 @@ impl ExposureGpu {
             compensation,
             speed_up,
             speed_down,
+            highlights,
         } = *e
         else {
             return;
@@ -266,6 +316,15 @@ impl ExposureGpu {
             ],
             b: [min_ev, max_ev, compensation, speed_up],
             c: [speed_down, 0.4, 0.95, EXPOSURE_CENTRE_WEIGHT],
+            d: match highlights {
+                Some(held) => [
+                    held.share.clamp(0.0, 1.0),
+                    held.stops,
+                    held.most.max(0.0),
+                    0.0,
+                ],
+                None => [0.0; 4],
+            },
         };
         self.snap = false;
         queue.write_buffer(&self.params, 0, bytemuck::bytes_of(&u));
@@ -308,6 +367,62 @@ mod tests {
             assert!(b >= last);
             last = b;
         }
+    }
+
+    /// A dark frame with a lamp-lit fifth: the average alone would put the lit fifth five stops
+    /// over grey, burnt out; held, it stands the stops asked over grey, and a frame whose
+    /// highlights are near its average is metered as before.
+    #[test]
+    fn the_highlights_are_held_whatever_the_average_asks() {
+        let mut counts = [0.0f32; 256];
+        let (dark, lit) = (bin_of(0.01) as usize, bin_of(0.01 * 64.0) as usize);
+        counts[dark] = 800.0;
+        counts[lit] = 200.0;
+        let under = under_share(&counts, 0.9);
+        let lit_log = (0.01f32 * 64.0).log2();
+        assert!((under - lit_log).abs() < 0.12, "{under} for {lit_log}");
+        // A share within the dark pixels: their bin.
+        assert!((under_share(&counts, 0.5) - 0.01f32.log2()).abs() < 0.12);
+
+        let average = 0.01f32.log2() + 1.0;
+        let hold = |most| Highlights {
+            share: 0.9,
+            stops: 2.5,
+            most,
+        };
+        let free = aimed_ev(average, 1.0, None);
+        let held = aimed_ev(average, 1.0, Some((under, hold(8.0))));
+        let grey = (100.0f32 / 12.5).log2();
+        assert!((held - (under + grey - 2.5)).abs() < 1e-5);
+        assert!(held - free > 2.0, "stopped down: {free} to {held}");
+        // No further than the most it may stop down: what is in the dark is kept.
+        let kept = aimed_ev(average, 1.0, Some((under, hold(1.5))));
+        assert!((kept - free - 1.5).abs() < 1e-5, "{free} to {kept}");
+        // Highlights a stop over the average, two over grey: within the hold, nothing changes.
+        assert_eq!(
+            aimed_ev(average, 1.0, Some((average + 1.0, hold(8.0)))),
+            free
+        );
+    }
+
+    /// The luminance a share lies under rises smoothly with the share within a bin, and never
+    /// falls: the exposure does not step as a highlight grows.
+    #[test]
+    fn the_share_is_placed_within_its_bin() {
+        let mut counts = [0.0f32; 256];
+        counts[100] = 500.0;
+        counts[140] = 500.0;
+        let mut last = f32::MIN;
+        for k in 1..=100 {
+            let under = under_share(&counts, k as f32 / 100.0);
+            assert!(under >= last, "{k}: {last} to {under}");
+            last = under;
+        }
+        let bin = LOG_RANGE / 254.0;
+        let (low, high) = (under_share(&counts, 0.51), under_share(&counts, 0.99));
+        assert!(high > low && high - low < bin, "{low} {high}");
+        // Nothing counted: the top of the range.
+        assert_eq!(under_share(&[0.0; 256], 0.9), MIN_LOG_LUM + LOG_RANGE);
     }
 
     #[test]

@@ -5,6 +5,7 @@ struct MeterParams {
     a: vec4<f32>,   // x = min log2 luminance, y = log2 range, z = dt (s), w = snap (1 = adapt at once)
     b: vec4<f32>,   // x = min EV100, y = max EV100, z = compensation (EV), w = speed up (1/s)
     c: vec4<f32>,   // x = speed down (1/s), y = low percentile, z = high percentile, w = centre weight
+    d: vec4<f32>,   // x = the highlights' share of the frame (0 = not held), y = stops over grey they are held to, z = the most stopped down for them
 };
 
 // How many times a pixel counts: 1 at the frame's corners, 1 + the centre weight in its middle,
@@ -46,6 +47,22 @@ fn build(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocatio
 
 var<workgroup> counts: array<u32, 256>;
 
+// The log2 luminance a share of the counted pixels lies under: the place within the bin the
+// share falls in, by how far into its count (exposure.rs's `under_share`).
+fn under_share(total: f32, share: f32) -> f32 {
+    let at = total * share;
+    var seen = 0.0;
+    for (var i = 1u; i < 256u; i = i + 1u) {
+        let n = f32(counts[i]);
+        if (n > 0.0 && seen + n >= at) {
+            let into = clamp((at - seen) / n, 0.0, 1.0);
+            return mp.a.x + (f32(i) - 1.0 + into) / 254.0 * mp.a.y;
+        }
+        seen += n;
+    }
+    return mp.a.x + mp.a.y;
+}
+
 @compute @workgroup_size(256)
 fn average(@builtin(local_invocation_index) li: u32) {
     counts[li] = atomicLoad(&hist[li]);
@@ -74,8 +91,15 @@ fn average(@builtin(local_invocation_index) li: u32) {
         }
         if (weight > 0.0) {
             let avg_log = sum / weight;
-            // EV100 that puts the average at middle grey (K = 12.5).
-            let target_ev = clamp(avg_log + log2(100.0 / 12.5) - mp.b.z, mp.b.x, mp.b.y);
+            // EV100 that puts the average at middle grey (K = 12.5); stopped down, by so much
+            // at most, toward the one that puts the highlights their stops over it
+            // (exposure.rs's `aimed_ev`).
+            var aim = avg_log + log2(100.0 / 12.5) - mp.b.z;
+            if (mp.d.x > 0.0) {
+                let held = under_share(total, mp.d.x) + log2(100.0 / 12.5) - mp.d.y;
+                aim += clamp(held - aim, 0.0, mp.d.z);
+            }
+            let target_ev = clamp(aim, mp.b.x, mp.b.y);
             if (mp.a.w > 0.5) {
                 ev = target_ev;
             } else {
