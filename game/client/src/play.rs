@@ -418,10 +418,31 @@ impl Play {
             let back = self.camera.forward() * 2.5 - Vec3::Y * 0.3;
             self.camera.position -= back;
         }
+        if placed || !self.view.free {
+            self.view.flown = false;
+        }
         if self.view.free {
-            match_view::fly(&mut self.camera, look, input, dt);
+            self.view.flown |= match_view::fly(&mut self.camera, look, input, dt);
+        }
+        if self.view.flown && game {
+            self.keep_over_sea(ctx.renderer, ctx.time as f32, dt as f32);
         }
         self.light_sky(nudge * 10.0 * dt as f32);
+    }
+
+    /// The flown eye kept out of the open sea (ADR 0100): over its waves there, but within her
+    /// hull's boxes, where the sea is held off and her rooms under her waterline are.
+    fn keep_over_sea(&mut self, r: &Renderer, time: f32, dt: f32) {
+        let Some(ocean) = &r.ocean else {
+            return;
+        };
+        let eye = self.camera.position;
+        let sea = ocean.height_at(glam::Vec2::new(eye.x, eye.z), time);
+        let at = self
+            .view
+            .placed(&self.config.ship, self.her.sinking.as_ref());
+        let dry = self.her.worn.dry_boxes(&at);
+        self.camera.position = match_view::over_sea(eye, sea, &dry, dt);
     }
 
     /// The focus lost (Alt-Tab, a click elsewhere), the match plays on (ADR 0074): the seat
