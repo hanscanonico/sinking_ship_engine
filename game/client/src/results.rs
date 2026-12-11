@@ -1,12 +1,13 @@
 //! The results once the match has ended and the out plate before it, drawn from the shell's
-//! models. The buttons answer a [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
+//! models in the menus' look (ADR 0098), their tables in the HUD's sans. The buttons answer a
+//! [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
 
 use shell::language::Arg;
 use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row};
 use shell::Language;
-use shoal_ui::{Align, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
+use shoal_ui::{Align, ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
-use crate::ui_look::{UiLook, LOCAL, MUTED};
+use crate::ui_look::{UiLook, GOLD, LOCAL, MUTED, PAPER, PLATE, SAND};
 
 /// How the results' buttons stand this frame (MatchResults.Update's `SetEnabled`).
 #[derive(Clone, Debug, Default)]
@@ -52,7 +53,39 @@ pub fn out_button_id(press: ResultsPress) -> Id {
 }
 
 const SCRIM: Color = Color::rgba(4, 8, 12, 140);
-const PLATE: Color = Color::rgba(15, 23, 33, 235);
+/// The plates' gold rim, and their corners' radius: the menus'.
+const RIM: f32 = 2.0;
+const CORNER: f32 = 4.0;
+/// The size of a button's words.
+const BUTTON: f32 = 20.0;
+
+/// A button of a plate's row: the menus', the row's first in boot red, one that cannot be
+/// pressed now greyed.
+fn button_style(look: &UiLook, enabled: bool, first: bool) -> ButtonStyle {
+    if !enabled {
+        look.button_off(BUTTON)
+    } else if first {
+        ButtonStyle {
+            text: look.button(BUTTON).text,
+            ..look.button_main()
+        }
+    } else {
+        look.button(BUTTON)
+    }
+}
+
+/// A plate's title, her fate's line under it, and its small words (the seed, the hint).
+fn title_style(look: &UiLook, size: f32) -> TextStyle {
+    TextStyle::new(look.serif_bold, size, PAPER).align(Align::Center)
+}
+
+fn fate_style(look: &UiLook) -> TextStyle {
+    TextStyle::new(look.serif_italic, 18.0, SAND).align(Align::Center)
+}
+
+fn small_style(look: &UiLook, size: f32) -> TextStyle {
+    TextStyle::new(look.serif, size, PAPER.fade(0.65)).align(Align::Center)
+}
 
 /// A table's column widths: the second the seat's name.
 fn widths(columns: usize, cell: f32, name: f32) -> Vec<f32> {
@@ -82,7 +115,7 @@ fn table(
     widths: &[f32],
 ) -> f32 {
     let heading = TextStyle::new(look.sans, 16.0, MUTED).align(Align::Center);
-    let cell = TextStyle::new(look.sans, 19.0, Color::WHITE).align(Align::Center);
+    let cell = TextStyle::new(look.sans, 19.0, PAPER).align(Align::Center);
     let mut y = at.y;
     let draw_row = |ui: &mut Ui, y: f32, cells: &[String], style: &TextStyle| {
         let h = ui.measure("Ag", style, None).y;
@@ -114,11 +147,11 @@ pub fn draw_results(
     let screen = ui.screen();
     ui.rect(screen, SCRIM, 0.0);
 
-    let title = TextStyle::new(look.sans_bold, 34.0, Color::WHITE).align(Align::Center);
-    let fate = TextStyle::new(look.sans, 17.0, Color::WHITE).align(Align::Center);
-    let seed = TextStyle::new(look.sans, 15.0, MUTED).align(Align::Center);
-    let hint = TextStyle::new(look.sans, 15.0, MUTED).align(Align::Center);
-    let session_title = TextStyle::new(look.sans, 16.0, MUTED).align(Align::Center);
+    let title = title_style(look, 34.0);
+    let fate = fate_style(look);
+    let seed = small_style(look, 15.0);
+    let hint = small_style(look, 15.0);
+    let session_title = small_style(look, 16.0);
 
     let main_w = widths(model.headings.len(), 150.0, 200.0);
     let main_width: f32 = main_w.iter().sum();
@@ -151,7 +184,7 @@ pub fn draw_results(
     .into_iter()
     .filter(|(press, _, _)| *press != ResultsPress::WatchReplay || view.replay_playable)
     .collect();
-    let button_text = TextStyle::new(look.sans, 20.0, Color::WHITE);
+    let button_text = look.menu(BUTTON);
     let labels: Vec<String> = presses.iter().map(|(_, l, _)| label(lang, l)).collect();
     let button_ws: Vec<f32> = labels
         .iter()
@@ -185,7 +218,7 @@ pub fn draw_results(
         + 12.0
         + hint_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 72.0, inner_h + 56.0));
-    ui.rect(plate, PLATE, 6.0);
+    ui.panel(plate, PLATE, GOLD, RIM, CORNER);
     let inner = plate.inset_xy(36.0, 28.0);
     let mut y = inner.y;
     ui.text_in(
@@ -207,11 +240,7 @@ pub fn draw_results(
     );
     if let (Some((name, headings, rows)), Some(w)) = (&model.session, &session_w) {
         let x = tables_x + main_width + 28.0;
-        ui.rect(
-            Rect::new(x, y, 1.0, session_h),
-            Color::rgba_f(150, 162, 176, 0.35),
-            0.0,
-        );
+        ui.rect(Rect::new(x, y, 1.0, session_h), GOLD.fade(0.35), 0.0);
         let x = x + 28.0;
         let lay = ui.text_in(
             Rect::new(x, y, session_width, 30.0),
@@ -248,9 +277,10 @@ pub fn draw_results(
 
     let mut pressed = None;
     let mut x = inner.center().x - buttons_width * 0.5 + 8.0;
-    for ((press, _, enabled), (text, w)) in presses.iter().zip(labels.iter().zip(&button_ws)) {
+    let row = presses.iter().zip(labels.iter().zip(&button_ws));
+    for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
         let r = Rect::new(x, y, *w, button_h);
-        let style = look.results_button(*enabled);
+        let style = button_style(look, *enabled, at == 0);
         if ui.button(button_id(*press), r, text, &style).clicked && *enabled {
             pressed = Some(*press);
         }
@@ -277,10 +307,10 @@ pub fn draw_out_plate(
     baking: bool,
 ) -> Option<ResultsPress> {
     let screen = ui.screen();
-    let title = TextStyle::new(look.sans_bold, 28.0, Color::WHITE).align(Align::Center);
-    let fate = TextStyle::new(look.sans, 17.0, Color::WHITE).align(Align::Center);
-    let hint = TextStyle::new(look.sans, 15.0, MUTED).align(Align::Center);
-    let button_text = TextStyle::new(look.sans, 20.0, Color::WHITE);
+    let title = title_style(look, 28.0);
+    let fate = fate_style(look);
+    let hint = small_style(look, 15.0);
+    let button_text = look.menu(BUTTON);
     let goes_on = lang.t("The match goes on");
     let presses = [
         (ResultsPress::Pause, "Watch", ready),
@@ -300,7 +330,7 @@ pub fn draw_out_plate(
     let hint_h = ui.measure(&model.hint, &hint, Some(inner_w)).y;
     let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + button_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 60.0, inner_h + 40.0));
-    ui.rect(plate, PLATE, 6.0);
+    ui.panel(plate, PLATE, GOLD, RIM, CORNER);
     let inner = plate.inset_xy(30.0, 20.0);
     let mut y = inner.y;
     ui.text_in(
@@ -326,18 +356,11 @@ pub fn draw_out_plate(
     y += hint_h + 16.0;
     let mut pressed = None;
     let mut x = inner.center().x - buttons_w * 0.5 + 8.0;
-    for ((press, _, enabled), (text, w)) in presses.iter().zip(labels.iter().zip(&ws)) {
+    let row = presses.iter().zip(labels.iter().zip(&ws));
+    for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
         let r = Rect::new(x, y, *w, button_h);
-        if ui
-            .button(
-                out_button_id(*press),
-                r,
-                text,
-                &look.results_button(*enabled),
-            )
-            .clicked
-            && *enabled
-        {
+        let style = button_style(look, *enabled, at == 0);
+        if ui.button(out_button_id(*press), r, text, &style).clicked && *enabled {
             pressed = Some(*press);
         }
         x += w + 16.0;
