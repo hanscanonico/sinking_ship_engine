@@ -292,11 +292,18 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
 
     col = apply_fog(col, i.world);
     // The last pixels under the horizon give way to the sky drawn just over it, so the two
-    // meet without a seam (that far off, the sea is the sky's mirror anyway).
+    // meet without a seam (that far off, the sea is the sky's mirror anyway): the sky as its
+    // pass draws it, under its clouds and the fog, or a night's lamplit haze ends on a black line.
     if (v.y >= 0.0) {
         let blend = 1.0 - smoothstep(0.0, HORIZON_BLEND * 1.4 * g.screen.w, v.y);
         if (blend > 0.0) {
-            col = mix(col, sky_radiance(normalize(vec3<f32>(-v.x, 0.0, -v.z))), blend);
+            var sky = sky_radiance(normalize(vec3<f32>(-v.x, 0.0, -v.z)));
+            if (!capturing()) {
+                let uv = i.clip.xy * g.screen.zw;
+                let clouds = cloud_seen(uv);
+                sky = sky_fogged(sky * clouds.a + clouds.rgb, uv);
+            }
+            col = mix(col, sky, blend);
         }
     }
     return hdr_out(col);
