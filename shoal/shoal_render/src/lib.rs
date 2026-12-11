@@ -563,7 +563,10 @@ impl Renderer {
         let failure = gpu::watch(device);
         let layouts = pipelines::Layouts::new(device);
         let extension = wgsl::extension_file(config.material_extension.as_ref());
-        let pipelines = pipelines::Pipelines::new(device, &layouts, &extension);
+        // The scene's pipelines are a second and more of the shader compiler's: made aside
+        // while the rest is, where the compiler allows it, and taken at the end (ADR 0093).
+        let beside = pipelines::Beside::of(&ctx);
+        let pipelines = pipelines::Pipelines::aside(device, &layouts, &extension, beside);
         let blocks = material::Blocks::new(device, config.material_extension.as_ref());
 
         // Buffers, samplers and the shadow map.
@@ -693,6 +696,7 @@ impl Renderer {
         let multi_draw_supported = multi_draw_supported(&ctx);
         let profile = config.profile;
         let timer = timing::GpuTimer::new(&ctx.device, &ctx.queue, profile.gpu);
+        let pipelines = pipelines.take();
         let mut r = Self {
             ctx,
             timings: FrameTimings::default(),
