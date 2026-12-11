@@ -46,6 +46,7 @@ pub mod results;
 #[cfg(feature = "dev")]
 mod shot;
 pub mod sinking;
+mod splash;
 mod spray;
 mod straps;
 mod swinging;
@@ -300,6 +301,13 @@ pub fn run() {
     if let Some(path) = &args.shot {
         return shot::shoot(play, &args, path);
     }
+    // The window as the settings have it from the start, the wordmark on it while the renderer
+    // is made (ADR 0091); a scripted run's stays a window, as `ApplySettings` leaves it.
+    let (fullscreen, splash) = play.flow.as_ref().map_or((false, None), |flow| {
+        let windowed = flow.settings().window == shell::game_settings::Window::Windowed;
+        let fullscreen = !windowed && !play.start.scripted;
+        (fullscreen, Some(splash::splash(flow.lang())))
+    });
     let steps = Some(Arc::clone(&play.view.steps));
     let made_on = Arc::clone(&play.view.made_on);
     let times = shoal_app::run(
@@ -312,6 +320,8 @@ pub fn run() {
             // 0044, 0063), on the threads the bots' (`play.pool`) leaves: of a thread a core
             // beside theirs, one now and then held a frame's job a time slice (ADR 0086).
             jobs: Some(Arc::new(JobPool::new((threads - bots).max(1)))),
+            fullscreen,
+            splash,
             ..Default::default()
         },
         play,

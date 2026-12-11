@@ -40,6 +40,7 @@ mod shading;
 mod shadow;
 mod skinned;
 mod slots;
+mod splash;
 mod sprites;
 mod ssgi;
 mod ssr;
@@ -79,6 +80,7 @@ pub use shading::{Cloth, Eye, Shading};
 /// The pool a renderer works on (ADR 0063): its caller's.
 pub use shoal_jobs::JobPool;
 pub use skinned::{SkinnedItem, SkinnedMeshHandle};
+pub use splash::{Splash, SplashDraw, SplashPicture};
 pub use sprites::{Sprite, SpriteShape};
 pub use taa::PostFx;
 pub use timing::{timing_features, GpuSummary, Profile};
