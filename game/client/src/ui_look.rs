@@ -48,7 +48,7 @@ pub const WORKING: Color = Color::rgb(190, 200, 212);
 
 /// The HUD's dim plates.
 pub const HUD_PLATE: Color = Color::rgba(15, 23, 33, 140);
-/// The results' grey: headings, the seed, the hint.
+/// The grey of the results' tables' headings.
 pub const MUTED: Color = Color::rgb(150, 162, 176);
 /// The local seat's row.
 pub const LOCAL: Color = Color::rgb(255, 217, 77);
@@ -89,7 +89,7 @@ pub fn pack(ui: &mut shoal_ui::Ui, text: &str, style: &TextStyle, max_width: f32
 }
 
 /// The game's typefaces, loaded once: Playfair Display for the menus (`Menu.uss`'s
-/// `-unity-font`), Inter for the HUD and the results (the panel's default sans).
+/// `-unity-font`), Inter for the HUD and the results' tables (the panel's default sans).
 #[derive(Clone, Copy, Debug)]
 pub struct UiLook {
     /// Playfair Display, regular.
@@ -195,40 +195,6 @@ impl UiLook {
             border_hover: FIELD_BORDER.fade(0.5),
             border_focus: FIELD_BORDER,
             ..self.button(size)
-        }
-    }
-
-    /// The results' `.button` (`MatchResults.uss`): steel blue, no border.
-    pub fn results_button(&self, enabled: bool) -> ButtonStyle {
-        let text = TextStyle::new(self.sans, 20.0, Color::WHITE).align(shoal_ui::Align::Center);
-        if enabled {
-            ButtonStyle {
-                text,
-                text_hover: Color::WHITE,
-                fill: Color::rgb(46, 74, 104),
-                fill_hover: Color::rgb(66, 104, 142),
-                fill_held: Color::rgb(36, 58, 82),
-                border: Color::TRANSPARENT,
-                border_hover: Color::TRANSPARENT,
-                border_focus: Color::rgb(160, 190, 220),
-                border_width: 2.0,
-                radius: 4.0,
-            }
-        } else {
-            let fill = Color::rgb(40, 50, 60);
-            let grey = Color::rgb(140, 150, 160);
-            ButtonStyle {
-                text: text.color(grey),
-                text_hover: grey,
-                fill,
-                fill_hover: fill,
-                fill_held: fill,
-                border: Color::TRANSPARENT,
-                border_hover: Color::TRANSPARENT,
-                border_focus: Color::rgb(90, 100, 110),
-                border_width: 2.0,
-                radius: 4.0,
-            }
         }
     }
 
