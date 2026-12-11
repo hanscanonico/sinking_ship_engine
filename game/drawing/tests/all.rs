@@ -36,6 +36,8 @@ mod eaves;
 mod engine_gratings;
 #[path = "eye_fx.rs"]
 mod eye_fx;
+#[path = "eye_hold.rs"]
+mod eye_hold;
 #[path = "fittings.rs"]
 mod fittings;
 #[path = "flotsam.rs"]

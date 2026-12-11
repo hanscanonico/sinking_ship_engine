@@ -17,6 +17,30 @@ pub(crate) const STEPS: i32 = 7;
 /// in the surfaces' frame): there while nothing lies within CLEARANCE along its lean from the
 /// body's upright, else back along the lean CLEARANCE short of it, at most to the upright.
 pub fn held(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> Vec3 {
+    held_short(here, pose, feet, eye, CLEARANCE)
+}
+
+/// How far short of what holds it a figure's crown stands: half a head, and a hat's brim.
+pub(crate) const CROWN_CLEARANCE: f64 = 0.14;
+
+/// A crown leaning less than this from over its feet is not asked about: with its clearance it
+/// is within a body's radius, which her walls hold a body off by.
+pub(crate) const CROWN_LEAN: f64 = 0.2;
+
+/// How a figure with its feet at a point is moved, level, to keep its head's crown, posed at
+/// `crown`, this side of what blocks sight from over its feet (all in the surfaces' frame): a
+/// lunge or a crawl carries a head past the body's radius, through a wall the body stands at.
+pub fn crown_held(here: &Surfaces, pose: &ShipPose, feet: Vec3, crown: Vec3) -> Vec3 {
+    let upright = Vec3::new(feet.x, crown.y, feet.z);
+    if upright.distance_to(crown) < CROWN_LEAN {
+        return Vec3::ZERO;
+    }
+
+    held_short(here, pose, feet, crown, CROWN_CLEARANCE) - crown
+}
+
+/// `held`, for a point kept `clearance` short of what holds it.
+fn held_short(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3, clearance: f64) -> Vec3 {
     let upright = Vec3::new(feet.x, eye.y, feet.z);
     let lean = upright.distance_to(eye);
     if lean < 1e-6 {
@@ -24,7 +48,7 @@ pub fn held(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> Vec3 {
     }
 
     let way = (eye - upright) / lean;
-    let mut blocked = lean + CLEARANCE;
+    let mut blocked = lean + clearance;
     if here.line_of_sight(upright, upright + (way * blocked), pose) {
         return eye;
     }
@@ -39,6 +63,6 @@ pub fn held(here: &Surfaces, pose: &ShipPose, feet: Vec3, eye: Vec3) -> Vec3 {
         }
     }
 
-    let kept = clear - CLEARANCE;
+    let kept = clear - clearance;
     upright + (way * if kept > 0.0 { kept } else { 0.0 })
 }
