@@ -1,6 +1,6 @@
 # 0044 — A crowd's frame made ahead of the match
 
-Status: accepted (2026-12-07); amended 2026-12-07
+Status: accepted (2026-12-07); amended 2026-12-07; revised by 0086
 
 ## Context
 

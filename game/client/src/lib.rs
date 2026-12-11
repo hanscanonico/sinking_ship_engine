@@ -183,10 +183,8 @@ pub fn run() {
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // The bots think on half the threads, at the frame's own priority (ADR 0044): on all but two,
     // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
-    let pool = Arc::new(JobPool::with_priority(
-        (threads / 2).max(1),
-        Priority::Normal,
-    ));
+    let bots = (threads / 2).max(1);
+    let pool = Arc::new(JobPool::with_priority(bots, Priority::Normal));
     #[cfg(feature = "dev")]
     let playtest = playtest_argued(&args);
     let driven = args.playtest();
@@ -264,8 +262,9 @@ pub fn run() {
             gpu: dev::gpu_options(),
             renderer: dev::renderer_config(),
             // One pool for the frame: the renderer's, her fittings', the figures' poses (ADR
-            // 0044, 0063). The bots' (`play.pool`) stays apart, as ADR 0044 measured.
-            jobs: Some(shoal_render::pool_per_core()),
+            // 0044, 0063), on the threads the bots' (`play.pool`) leaves: of a thread a core
+            // beside theirs, one now and then held a frame's job a time slice (ADR 0086).
+            jobs: Some(Arc::new(JobPool::new((threads - bots).max(1)))),
             ..Default::default()
         },
         play,
