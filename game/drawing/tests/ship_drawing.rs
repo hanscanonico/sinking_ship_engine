@@ -642,3 +642,43 @@ fn a_flights_stepped_side_rails_are_not_drawn_with_her_stairs() {
 
     assert_eq!(stepped, 24, "six steps a side of two flights");
 }
+
+/// A funnel that rises out of a roof stands, under it, in a room: that much of it is drawn
+/// with the room (lit by its lamps, not by the sun) and the rest out of doors.
+#[test]
+fn a_funnel_under_a_roof_is_drawn_with_its_room() {
+    let funnel = ShipPaint::Funnel.index();
+    let heights = |mesh: &MeshBuilder| {
+        let (corners, triangles) = mesh.to_mesh();
+        let of = |&i: &u32| corners[i as usize].pos[1];
+        triangles[funnel].iter().map(of).collect::<Vec<f32>>()
+    };
+    let mut roofed = Vec::new();
+    for ship in common::FLEET {
+        let layout = common::ship(ship);
+        let Some(frame) = ship_drawing::BodyFrame::bare(&layout) else {
+            continue;
+        };
+        for blocker in &layout.blockers {
+            let roof = ship_drawing::funnel_roof(&layout, blocker) as f32;
+            if roof <= blocker.bottom as f32 {
+                continue;
+            }
+            let mut mesh = MeshBuilder::new(PAINTS);
+            ship_drawing::inside(&layout, &mut mesh, Some(&frame));
+            ship_drawing::blocker(&mut mesh, &layout, blocker);
+            let open = heights(&mesh);
+            assert!(!open.is_empty(), "{ship}: none of it out of doors");
+            assert!(open.iter().all(|&y| y >= roof - 1e-3), "{ship}: {open:?}");
+            let indoor = heights(mesh.indoor.as_ref().expect("an indoor builder"));
+            assert!(indoor.iter().all(|&y| y <= roof + 1e-3), "{ship}");
+            if !indoor.is_empty() {
+                roofed.push(ship);
+            }
+        }
+    }
+    assert!(
+        roofed.contains(&"small_titanic"),
+        "her funnels stand in her officers' quarters: {roofed:?}"
+    );
+}

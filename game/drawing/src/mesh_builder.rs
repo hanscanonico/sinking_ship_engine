@@ -893,6 +893,33 @@ impl MeshBuilder {
         }
     }
 
+    /// An upright cylinder's sides, drawn with the room it stands in: into `indoor` where most
+    /// of the air round it, at half its height, is indoors; else this builder's own, as
+    /// [`MeshBuilder::cylinder`] always is.
+    pub fn cylinder_where_it_stands(
+        &mut self,
+        paint: usize,
+        foot: Vec3,
+        radius: f32,
+        height: f32,
+        sides: usize,
+    ) {
+        const ROUND: usize = 8;
+        let middle = foot + Vec3::Y * (height * 0.5);
+        let indoors = !self.outdoors
+            && self.indoor.is_some()
+            && self.indoors.as_ref().is_some_and(|indoors| {
+                let beside = |step: usize| {
+                    let angle = step as f32 * std::f32::consts::TAU / ROUND as f32;
+                    middle + Vec3::new(angle.cos(), 0.0, angle.sin()) * (radius + PROBE)
+                };
+                (0..ROUND).filter(|&step| indoors(beside(step))).count() * 2 > ROUND
+            });
+        let into = if indoors { Target::Indoor } else { Target::Own };
+        self.target(into)
+            .cylinder(paint, foot, radius, height, sides, true);
+    }
+
     pub fn is_empty(&self) -> bool {
         self.points.is_empty()
     }

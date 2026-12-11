@@ -640,7 +640,7 @@ fn her_falling_funnel_is_drawn_apart_from_her_body() {
     assert!(plan.redraws_body(), "her body redrawn without it");
     assert!(plan.apart[0].blockers.contains(&funnel.blocker));
     let blocker = &plan.layouts[0].blockers[funnel.blocker];
-    let meshes = bodies::funnel_meshes(blocker, funnel.foot);
+    let meshes = bodies::funnel_meshes(&plan.layouts[0], None, blocker, funnel.foot);
     assert!(!meshes.standing.is_empty());
     let shown = |alone: &Alone| {
         *alone

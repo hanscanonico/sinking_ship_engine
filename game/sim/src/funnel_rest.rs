@@ -27,7 +27,7 @@ impl FunnelRest {
     pub const CLEAR: f64 = 0.02;
 
     /// How high a fitting's funnel breaks off as it falls on a layout: at its foot, or where it rises out of a roof or a deck it stands through — a deck over its foot that holds it as it goes over, never one it falls into.
-    pub fn breaks_at(layout: &Arc<ShipLayout>, fitting: &ShipFitting) -> f64 {
+    pub fn breaks_at(layout: &ShipLayout, fitting: &ShipFitting) -> f64 {
         let foot = fitting.base.y;
         let top = foot + fitting.height;
         let at = Vec2::new(fitting.base.x, fitting.base.z);

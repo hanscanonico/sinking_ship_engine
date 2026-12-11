@@ -5,9 +5,11 @@
 use super::plan::SinkingPlan;
 use drawing::bodywork::{Bodywork, Spread};
 use drawing::deck_wreck::DeckWreck;
-use drawing::ship_drawing::{self, BodyScope};
+use drawing::ship_drawing::{self, BodyFrame, BodyScope};
 use drawing::{axes, funnel_dressing, MeshBuilder, ShipPaint};
 use sim::ship_blocker::ShipBlocker;
+use sim::ship_layout::ShipLayout;
+use std::sync::Arc;
 
 /// One piece of her body: its number and its faces (an indoor builder in it).
 pub struct PieceBody {
@@ -115,7 +117,10 @@ impl Bodies {
         let funnels = plan
             .funnels
             .iter()
-            .map(|funnel| funnel_meshes(&layout.blockers[funnel.blocker], funnel.foot))
+            .map(|funnel| {
+                let blocker = &layout.blockers[funnel.blocker];
+                funnel_meshes(layout, frame.as_deref(), blocker, funnel.foot)
+            })
             .collect();
         Bodies {
             pieces,
@@ -125,8 +130,15 @@ impl Bodies {
     }
 }
 
-/// A funnel standing on a blocker drawn apart, broken off at `foot` (StructureView's).
-pub fn funnel_meshes(blocker: &ShipBlocker, foot: f64) -> FunnelMeshes {
+/// A funnel standing on a blocker drawn apart, broken off at `foot` (StructureView's). Its
+/// casing, under the roof it rises out of, is drawn with the room round it (`frame` her
+/// body's, to sort it by; none: in the open air).
+pub fn funnel_meshes(
+    layout: &Arc<ShipLayout>,
+    frame: Option<&BodyFrame>,
+    blocker: &ShipBlocker,
+    foot: f64,
+) -> FunnelMeshes {
     let radius = blocker.radius as f32;
     let at = |height: f32| axes::point_of(blocker.centre.x, height as f64, blocker.centre.y);
     let bottom = blocker.bottom as f32;
@@ -134,16 +146,11 @@ pub fn funnel_meshes(blocker: &ShipBlocker, foot: f64) -> FunnelMeshes {
     let top = blocker.top as f32 - ship_drawing::BLOCKER_SHORT;
     let casing = (foot_at > bottom).then(|| {
         let mut mesh = MeshBuilder::new(ship_drawing::PAINTS);
+        ship_drawing::inside(layout, &mut mesh, frame);
         let funnel = ShipPaint::Funnel.index();
-        mesh.cylinder(
-            funnel,
-            at(bottom),
-            radius,
-            foot_at - bottom,
-            FUNNEL_SIDES,
-            false,
-        );
-        mesh
+        let height = foot_at - bottom;
+        mesh.cylinder_where_it_stands(funnel, at(bottom), radius, height, FUNNEL_SIDES);
+        bare(mesh)
     });
     let mut standing = MeshBuilder::new(ship_drawing::PAINTS);
     if top > foot_at {

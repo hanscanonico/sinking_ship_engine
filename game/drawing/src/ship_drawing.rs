@@ -22,6 +22,8 @@ use crate::room_walls;
 use crate::sail_rig;
 use crate::stair_fittings;
 use glam::Vec3;
+use sim::fallen_funnels::FallenFunnels;
+use sim::funnel_rest::FunnelRest;
 use sim::prop_state::{PropBody, PropState};
 use sim::rect2::Rect2;
 use sim::ship_blocker::{BlockerShape, ShipBlocker};
@@ -31,6 +33,7 @@ use sim::ship_prop::ShipProp;
 use sim::ship_ramp::{RampAxis, ShipRamp};
 use sim::sinking::cell_map::CellMap;
 use sim::sinking::flood_cell::CellKind;
+use sim::sinking::ship_fitting::FittingKind;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3 as SimVec3;
 use std::collections::HashSet;
@@ -1385,6 +1388,16 @@ pub fn gear(layout: &ShipLayout, blocker: &ShipBlocker, bottom: f32, top: f32) -
     false
 }
 
+/// How high the funnel on a blocker rises out of the roof over its foot
+/// (`FunnelRest::breaks_at`): its bottom where nothing is over it or no funnel stands on it.
+pub fn funnel_roof(layout: &ShipLayout, blocker: &ShipBlocker) -> f64 {
+    let fittings = layout.structure.iter().flat_map(|s| &s.fittings);
+    fittings
+        .filter(|f| f.kind == FittingKind::Funnel && FallenFunnels::stands_on(f, blocker))
+        .map(|f| FunnelRest::breaks_at(layout, f))
+        .fold(blocker.bottom, f64::max)
+}
+
 /// A blocker of hers as a box or a cylinder (a funnel in her colours), in the builder given.
 pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocker) {
     let short = if decked(layout, blocker) || roofed(layout, blocker) {
@@ -1429,16 +1442,18 @@ pub fn blocker(mesh: &mut MeshBuilder, layout: &ShipLayout, blocker: &ShipBlocke
         return;
     }
 
-    // A funnel: buff, and black from its top down a fifth of it.
+    // A funnel: buff, and black from its top down a fifth of it. What of it stands under a
+    // roof is drawn with the room round it, lit by its lamps and not by the sun.
     let buff = (top - bottom) * (1.0 - FUNNEL_TOP);
-    mesh.cylinder(
-        paint(ShipPaint::Funnel),
-        foot,
-        blocker.radius as f32,
-        buff,
-        48,
-        true,
-    );
+    let (radius, funnel) = (blocker.radius as f32, paint(ShipPaint::Funnel));
+    let roofed = (funnel_roof(layout, blocker) as f32 - bottom).clamp(0.0, buff);
+    if roofed > 0.0 {
+        mesh.cylinder_where_it_stands(funnel, foot, radius, roofed, 48);
+    }
+    if buff > roofed {
+        let over = foot + (Vec3::Y * roofed);
+        mesh.cylinder(funnel, over, radius, buff - roofed, 48, true);
+    }
     mesh.cylinder(
         paint(ShipPaint::FunnelTop),
         foot + (Vec3::Y * buff),
