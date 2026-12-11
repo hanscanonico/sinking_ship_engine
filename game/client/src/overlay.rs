@@ -659,6 +659,7 @@ mod tests {
 
     /// The out plate's Skip to result clicked, as a playtest clicks it: the flow told, the
     /// match asked to skip (ADR 0108), and the plate saying so.
+    #[cfg(feature = "dev")]
     #[test]
     fn the_out_plates_skip_is_clicked_through() {
         use crate::match_loop::Ending;
@@ -706,6 +707,7 @@ mod tests {
     /// Skip to result as the window has it (ADR 0108): the tug's seat out, its match on its
     /// thread, the flow fed its endings, the plate's Skip clicked over the match shown and the
     /// effects done to the match thread: the results come within seconds, not at its pace.
+    #[cfg(feature = "dev")]
     #[test]
     fn a_match_skipped_from_its_plate_reaches_its_results() {
         use crate::match_loop::{MatchLoop, Ticking};
