@@ -213,7 +213,7 @@ fn fs(i: VsOut) -> @location(0) vec4<f32> {
     var r = reflect(-v, n);
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
-    let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(1.0 - nv_seen, 5.0);
+    let fresnel = 0.02 + (max(1.0 - alpha, 0.02) - 0.02) * pow(saturate(1.0 - nv_seen), 5.0);
     let reflection = sky_with_clouds_rough(normalize(r), alpha);
 
     // Light from under the surface: the deep colour lit by sky and sun, turning to the scatter

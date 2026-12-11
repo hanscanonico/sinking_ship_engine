@@ -42,7 +42,7 @@ fn window_sea(origin: vec3<f32>, d: vec3<f32>) -> vec3<f32> {
     var r = vec3<f32>(d.x, nv, d.z);
     r.y = sqrt(r.y * r.y + 0.25 * alpha2);
     let nv_seen = min(sqrt(nv * nv + 0.25 * alpha2), 1.0);
-    let fresnel = 0.02 + (max(1.0 - WINDOW_SEA_ROUGH, 0.02) - 0.02) * pow(1.0 - nv_seen, 5.0);
+    let fresnel = 0.02 + (max(1.0 - WINDOW_SEA_ROUGH, 0.02) - 0.02) * pow(saturate(1.0 - nv_seen), 5.0);
     let mirrored = sky_with_clouds_rough(normalize(r), WINDOW_SEA_ROUGH);
     let sky_irr = sh_irradiance(vec3<f32>(0.0, 1.0, 0.0));
     let sun_up = max(normalize(g.sun_dir.xyz).y, 0.0);
@@ -95,7 +95,7 @@ fn window_through(world: vec3<f32>, v: vec3<f32>, n: vec3<f32>, uv: vec2<f32>) -
     // The salt on its outer face, lit by the day it faces.
     seen += sh_irradiance(-n) / PI * mat.see_scatter.w;
     let nv = clamp(dot(n, v), 0.0, 1.0);
-    let mirrored = WINDOW_F0 + (1.0 - WINDOW_F0) * pow(1.0 - nv, 5.0);
+    let mirrored = WINDOW_F0 + (1.0 - WINDOW_F0) * pow(saturate(1.0 - nv), 5.0);
     return seen * through * (1.0 - mirrored);
 }
 

@@ -1211,4 +1211,29 @@ mod tests {
         let wgsl = include_str!("shaders/pbr.wgsl");
         assert!(wgsl.contains(&format!("const WIRE_LEAST_PX: f32 = {WIRE_LEAST_PX};")));
     }
+
+    /// No shader raises `1 - x` to a power unheld: `x` from two unit vectors may round a hair
+    /// over 1 (a lamp at the eye: the half vector is the view), and DXC's pow of the negative
+    /// base is NaN (ADR 0053), a pixel black or white and blinking with the jitter.
+    #[test]
+    fn no_shader_raises_an_unheld_one_less_to_a_power() {
+        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src/shaders");
+        let mut found = Vec::new();
+        for entry in std::fs::read_dir(&dir).expect("the shaders") {
+            let path = entry.expect("a shader").path();
+            if path.extension().and_then(|e| e.to_str()) != Some("wgsl") {
+                continue;
+            }
+            let src = std::fs::read_to_string(&path).expect("its source");
+            for (n, line) in src.lines().enumerate() {
+                if line.replace(' ', "").contains("pow(1.0-") {
+                    found.push(format!("{}:{}", path.display(), n + 1));
+                }
+            }
+        }
+        assert!(
+            found.is_empty(),
+            "pow(1.0 - x, ...) not held to [0, 1]: {found:?}"
+        );
+    }
 }

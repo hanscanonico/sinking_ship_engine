@@ -78,7 +78,8 @@ fn fs_ggx(i: VsOut) -> @location(0) vec4<f32> {
         let nl = dot(n, l);
         if (nl <= 0.0) { continue; }
         let nh = cos_t;
-        let d = a * a / (PI * pow(nh * nh * (a * a - 1.0) + 1.0, 2.0));
+        let dd = nh * nh * (a * a - 1.0) + 1.0;
+        let d = a * a / (PI * dd * dd);
         let pdf = d / 4.0 + 1e-4;
         let sa_sample = 1.0 / (f32(count) * pdf);
         let lod = clamp(0.5 * log2(sa_sample / sa_texel) + 1.0, 0.0, p.src_mips - 1.0);
