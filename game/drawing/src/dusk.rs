@@ -74,10 +74,10 @@ pub const NIGHT_EXPOSURE: (f32, f32) = (-5.0, 8.0);
 /// down for them: more, and a seat in the dark beside a lamp-lit wall is lost.
 pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
 
-/// The day's local exposure (Shoal's `LocalExposure`, ADR 0096), for a dark region (a room seen
-/// from the sunlit deck) then a bright one (the day seen from a room): the share of its stops
-/// off middle grey it is moved back by, the stops it is left at, and the most it is moved.
-pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.5, 3.0, 3.0), (0.5, 2.0, 3.0)];
+/// The day's local exposure (ADR 0096), for a dark region (a room from the sunlit deck: ten
+/// stops under it where windowless, so the stronger) then a bright one (the day from a room):
+/// the share of its stops off middle grey it is moved back by, its spare stops, and the most.
+pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.75, 3.0, 5.0), (0.5, 2.0, 3.0)];
 
 /// The night's (ADR 0097): its dark left as it is (ADR 0042), what her lamps light lowered as
 /// the day's bright regions are: a lit room seen from the dark deck, a face under a lamp.
