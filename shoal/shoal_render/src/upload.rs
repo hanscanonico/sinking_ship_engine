@@ -64,11 +64,23 @@ impl MeshLevels {
         levels(vertices, parts, making, true, None)
     }
 
+    /// The levels of a mesh of its own, as [`Renderer::add_mesh_slices`] makes them: its
+    /// borders free, since nothing meets them.
+    pub fn of_one(vertices: &[Vertex], indices: &[u32], making: lod::Making) -> MeshLevels {
+        levels(vertices, &[indices], making, false, None)
+    }
+
     /// Whether these are the levels a renderer making `making` would make of these corners and
-    /// parts, as far as their counts tell.
-    fn fits(&self, vertices: &[Vertex], parts: &[&[u32]], making: lod::Making) -> bool {
+    /// parts, their borders `locked` or not, as far as their counts tell.
+    fn fits(
+        &self,
+        vertices: &[Vertex],
+        parts: &[&[u32]],
+        making: lod::Making,
+        locked: bool,
+    ) -> bool {
         self.making == making
-            && self.locked
+            && self.locked == locked
             && self.corners == vertices.len()
             && self.made.len() == parts.len()
             && self
@@ -159,10 +171,26 @@ impl Renderer {
         parts: &[&[u32]],
         levels: &MeshLevels,
     ) -> Vec<MeshHandle> {
-        if levels.fits(vertices, parts, self.lod_making()) {
+        if levels.fits(vertices, parts, self.lod_making(), true) {
             self.add_levels(vertices, parts, levels)
         } else {
             self.add_mesh_parts(vertices, parts)
+        }
+    }
+
+    /// [`Renderer::add_mesh_slices`] of a mesh whose levels are made already
+    /// ([`MeshLevels::of_one`] these very corners and indices): the upload alone. Levels made
+    /// otherwise than this renderer makes them now are made again here.
+    pub fn add_mesh_slices_made(
+        &mut self,
+        vertices: &[Vertex],
+        indices: &[u32],
+        levels: &MeshLevels,
+    ) -> MeshHandle {
+        if levels.fits(vertices, &[indices], self.lod_making(), false) {
+            self.add_levels(vertices, &[indices], levels)[0]
+        } else {
+            self.add_mesh_slices(vertices, indices)
         }
     }
 

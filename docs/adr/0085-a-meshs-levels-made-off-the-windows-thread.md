@@ -74,3 +74,14 @@ The Titanic's first twelve seconds, 8 seats, worst frame over three runs: 25 to 
 before these, 14.6 to 17.4 ms after. Her strike with 128 seats: 63 ms before, no part of
 the sinking's frame over 20 ms after; the worst frame of those 40 s is 43 to 48 ms.
 The looks are the same.
+
+## Since (her fittings, the day after)
+
+Her fittings' meshes were the last whose levels the upload made: each kit piece, each shape
+and each gathered stretch, one after another on the window's thread as she was sewn (the
+Titanic's 885 meshes: 1.28 s of her load, the window held all the while). The task that
+prepares her now makes them, side by side on its pool (`fitted::levels`, 0.21 s), and the
+upload takes them (`KitGpu::made`; `MeshLevels::of_one` and `Renderer::add_mesh_slices_made`
+for a mesh of its own, its borders free). Her fittings' upload: 1.28 s before, 0.12 s after;
+she is sewn in 0.32 s where it took 1.48 s. A lamp's own pieces, asked for as it is hung,
+are still made at their upload. The looks are the same.

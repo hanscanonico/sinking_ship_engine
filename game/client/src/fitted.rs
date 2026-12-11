@@ -13,11 +13,12 @@ use drawing::ship_fittings::{self, Family};
 use glam::{Mat4, Vec3};
 use shoal_jobs::JobPool;
 use shoal_render::{
-    DrawItem, MeshHandle, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
+    DrawItem, LodMaking, MeshHandle, MeshLevels, Renderer, Vertex, LAYER_INSIDE, LAYER_NO_SEA,
+    LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
 use sim::ship_layout::ShipLayout;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Arc;
 
 /// How long and how high a stretch of her baked fittings is, in metres: her body's.
@@ -591,7 +592,10 @@ fn upload_into(
             Some(made) => made,
             None => {
                 let parts: Vec<&[u32]> = chunk.finishes.values().map(Vec::as_slice).collect();
-                let handles = r.add_mesh_parts(&chunk.vertices, &parts);
+                let handles = match gpu.made.chunks.get(&share) {
+                    Some(levels) => r.add_mesh_parts_made(&chunk.vertices, &parts, levels),
+                    None => r.add_mesh_parts(&chunk.vertices, &parts),
+                };
                 let made: Vec<(Finish, MeshHandle)> =
                     chunk.finishes.keys().copied().zip(handles).collect();
                 gpu.chunks.add(share, made.clone());
@@ -605,6 +609,76 @@ fn upload_into(
             );
         }
     }
+}
+
+/// The levels of detail of everything a gathering uploads (its own and what it sets down
+/// apart), as a renderer making `making` makes them: side by side on `pool`, off the window's
+/// thread, where an upload makes them one after another (ADR 0085).
+pub fn levels(
+    gathered: &Gathered,
+    kit: &ModelKit,
+    making: LodMaking,
+    pool: &JobPool,
+) -> crate::kit::Levels {
+    enum Mesh<'a> {
+        Piece(PieceKey),
+        Shape(ShapeKey, &'a Shape),
+        Chunk(&'a Chunk),
+    }
+    enum Made {
+        Piece(PieceKey, MeshLevels),
+        Shape(ShapeKey, MeshLevels),
+        Chunk(Key, MeshLevels),
+    }
+    fn list<'a>(
+        gathered: &'a Gathered,
+        pieces: &mut BTreeSet<PieceKey>,
+        meshes: &mut Vec<Mesh<'a>>,
+    ) {
+        for instance in &gathered.instances {
+            if let MeshKey::Piece(piece) = instance.mesh {
+                pieces.insert(piece);
+            }
+        }
+        meshes.extend(
+            gathered
+                .shapes
+                .iter()
+                .map(|(key, shape)| Mesh::Shape(*key, shape)),
+        );
+        let chunks = gathered.chunks.values().filter(|c| !c.finishes.is_empty());
+        meshes.extend(chunks.map(Mesh::Chunk));
+        for apart in gathered.aparts.values() {
+            list(apart, pieces, meshes);
+        }
+    }
+    let (mut pieces, mut meshes) = (BTreeSet::new(), Vec::new());
+    list(gathered, &mut pieces, &mut meshes);
+    meshes.extend(pieces.into_iter().map(Mesh::Piece));
+    let made = pool.par_map(&meshes, 1, |mesh| match mesh {
+        Mesh::Piece(key) => {
+            let (vertices, indices) = kit.piece_mesh(*key);
+            Made::Piece(*key, MeshLevels::of_one(&vertices, &indices, making))
+        }
+        Mesh::Shape(key, shape) => {
+            let levels = MeshLevels::of_one(&shape.vertices, &shape.indices, making);
+            Made::Shape(*key, levels)
+        }
+        Mesh::Chunk(chunk) => {
+            let parts: Vec<&[u32]> = chunk.finishes.values().map(Vec::as_slice).collect();
+            let levels = MeshLevels::of(&chunk.vertices, &parts, making);
+            Made::Chunk(chunk.share_key(), levels)
+        }
+    });
+    let mut levels = crate::kit::Levels::default();
+    for made in made {
+        match made {
+            Made::Piece(key, made) => drop(levels.pieces.insert(key, made)),
+            Made::Shape(key, made) => drop(levels.shapes.insert(key, made)),
+            Made::Chunk(key, made) => drop(levels.chunks.insert(key, made)),
+        }
+    }
+    levels
 }
 
 /// A `spread` for `ship_fittings::dress_beside` on a job pool: each family dressed into its
@@ -918,6 +992,46 @@ mod tests {
         // Spread on a pool, the same.
         let pool = JobPool::new(4);
         assert_eq!(gather_ship(&layout, &kit, None, spread_on(&pool)), g);
+    }
+
+    /// The levels made ahead of her upload (ADR 0085) are those of every mesh it asks for, here
+    /// and apart, and of no other; made alike on a pool of any size.
+    #[test]
+    fn levels_are_made_ahead_for_every_mesh_her_upload_asks() {
+        fn asked(g: &Gathered, meshes: &mut BTreeSet<MeshKey>, chunks: &mut Vec<Key>) {
+            meshes.extend(g.instances.iter().map(|i| i.mesh));
+            let drawn = g.chunks.values().filter(|c| !c.finishes.is_empty());
+            chunks.extend(drawn.map(Chunk::share_key));
+            for apart in g.aparts.values() {
+                asked(apart, meshes, chunks);
+            }
+        }
+        let kit = kit();
+        let g = gather_ship(&ship("steamer"), &kit, None, ship_fittings::in_turn);
+        let making = LodMaking {
+            levels: true,
+            reorder: false,
+        };
+        let made = levels(&g, &kit, making, &JobPool::new(3));
+        let (mut meshes, mut chunks) = (BTreeSet::new(), Vec::new());
+        asked(&g, &mut meshes, &mut chunks);
+        assert!(
+            !g.aparts.is_empty() && chunks.len() > 8,
+            "aparts and chunks"
+        );
+        for mesh in &meshes {
+            let has = match mesh {
+                MeshKey::Piece(piece) => made.pieces.contains_key(piece),
+                MeshKey::Shape(shape) => made.shapes.contains_key(shape),
+            };
+            assert!(has, "{mesh:?}: its levels are left to the upload");
+        }
+        for chunk in &chunks {
+            assert!(made.chunks.contains_key(chunk), "a chunk's levels");
+        }
+        let shared: std::collections::HashSet<Key> = chunks.into_iter().collect();
+        assert_eq!(made.len(), meshes.len() + shared.len(), "and no other's");
+        assert_eq!(levels(&g, &kit, making, &JobPool::new(1)), made);
     }
 
     /// Her rigging's ropes and wires, each piece of each line, are drawn as wires: instances of
