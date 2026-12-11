@@ -5,8 +5,8 @@ use std::collections::VecDeque;
 use std::hint;
 use std::ptr;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
-use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError, TryLockError};
-use std::thread::{self, JoinHandle};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError, TryLockError};
+use std::thread::{self, JoinHandle, Thread};
 use std::time::{Duration, Instant};
 
 /// A queued unit of work. Lifetimes are erased by [`crate::Scope::spawn`], which
@@ -33,10 +33,11 @@ pub(crate) struct Shared {
     /// decremented after a pop. Zero means every queue is empty, so idle threads
     /// poll this one word instead of locking every deque.
     queued: Padded<AtomicUsize>,
-    /// Number of workers parked (or about to park) on `wake`.
+    /// Number of workers asleep (or about to be): what a push reads before it looks for one.
     sleepers: Padded<AtomicUsize>,
-    sleep_lock: Mutex<()>,
-    wake: Condvar,
+    /// Each worker's sleep, woken without a lock: under one, a fork-join in 200 from sleeping
+    /// workers took 23 ms and more (ADR 0102, the `tail` example).
+    sleeps: Box<[Sleep]>,
     shutdown: AtomicBool,
     /// Total participating threads: the workers plus the thread that waits.
     threads: usize,
@@ -45,6 +46,16 @@ pub(crate) struct Shared {
 thread_local! {
     /// The pool this thread works for and its deque index, if it is a worker.
     static WORKER: Cell<(*const Shared, usize)> = const { Cell::new((ptr::null(), 0)) };
+}
+
+/// One worker's way to sleep and be woken.
+#[derive(Default)]
+struct Sleep {
+    /// Set by the worker as it goes to sleep; whoever clears it counts it out of `sleepers`,
+    /// and a waker then unparks it.
+    asleep: AtomicBool,
+    /// The worker's thread, set by it before it first sleeps.
+    thread: OnceLock<Thread>,
 }
 
 fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
@@ -85,16 +96,26 @@ impl Shared {
             None => &self.injector.0,
         };
         lock(queue).extend(jobs);
-        // Pairs with `sleep`: either the sleeper sees `queued > 0` and does not
-        // wait, or we see `sleepers > 0` and notify under the lock (SeqCst on
-        // both sides rules out both threads missing each other).
-        let sleepers = self.sleepers.0.load(Ordering::SeqCst);
-        if sleepers > 0 {
-            let _guard = lock(&self.sleep_lock);
-            if n >= sleepers {
-                self.wake.notify_all();
-            } else {
-                (0..n).for_each(|_| self.wake.notify_one());
+        // Pairs with `sleep`: either the sleeper sees `queued > 0` and does not park, or we
+        // see it counted and its flag set (SeqCst on both sides rules out missing each other).
+        if self.sleepers.0.load(Ordering::SeqCst) > 0 {
+            self.wake(n);
+        }
+    }
+
+    /// Wakes up to `n` sleeping workers, the first of them first.
+    fn wake(&self, n: usize) {
+        let mut left = n;
+        for sleep in &self.sleeps {
+            if left == 0 {
+                break;
+            }
+            if sleep.asleep.load(Ordering::SeqCst) && sleep.asleep.swap(false, Ordering::SeqCst) {
+                self.sleepers.0.fetch_sub(1, Ordering::SeqCst);
+                if let Some(thread) = sleep.thread.get() {
+                    thread.unpark();
+                }
+                left -= 1;
             }
         }
     }
@@ -162,17 +183,26 @@ impl Shared {
         }
     }
 
-    /// Parks the calling worker until a job is queued or the pool shuts down.
-    fn sleep(&self) {
-        let mut guard = lock(&self.sleep_lock);
+    /// Parks worker `index` (the calling thread) until a push wakes it, a job is queued or
+    /// the pool shuts down.
+    fn sleep(&self, index: usize) {
+        let asleep = &self.sleeps[index].asleep;
+        // Counted before the flag is set: a waker that clears the flag counts it out again.
         self.sleepers.0.fetch_add(1, Ordering::SeqCst);
-        while self.queued.0.load(Ordering::SeqCst) == 0 && !self.shutdown.load(Ordering::SeqCst) {
-            guard = self
-                .wake
-                .wait(guard)
-                .unwrap_or_else(PoisonError::into_inner);
+        asleep.store(true, Ordering::SeqCst);
+        loop {
+            if self.queued.0.load(Ordering::SeqCst) > 0 || self.shutdown.load(Ordering::SeqCst) {
+                if asleep.swap(false, Ordering::SeqCst) {
+                    self.sleepers.0.fetch_sub(1, Ordering::SeqCst);
+                }
+                return;
+            }
+            // An unpark left over from an earlier sleep only brings it round the loop once.
+            thread::park();
+            if !asleep.load(Ordering::SeqCst) {
+                return;
+            }
         }
-        self.sleepers.0.fetch_sub(1, Ordering::SeqCst);
     }
 }
 
@@ -215,6 +245,7 @@ fn set_priority(priority: Priority) {
 fn worker_main(shared: Arc<Shared>, index: usize, priority: Priority) {
     set_priority(priority);
     WORKER.with(|w| w.set((Arc::as_ptr(&shared), index)));
+    let _ = shared.sleeps[index].thread.set(thread::current());
     let me = Some(index);
     loop {
         if let Some(job) = shared.find_job(me) {
@@ -226,7 +257,7 @@ fn worker_main(shared: Arc<Shared>, index: usize, priority: Priority) {
             break;
         }
         if !shared.spin_for_work() {
-            shared.sleep();
+            shared.sleep(index);
         }
     }
     WORKER.with(|w| w.set((ptr::null(), 0)));
@@ -264,8 +295,7 @@ impl JobPool {
             injector: Padded(Mutex::new(VecDeque::new())),
             queued: Padded(AtomicUsize::new(0)),
             sleepers: Padded(AtomicUsize::new(0)),
-            sleep_lock: Mutex::new(()),
-            wake: Condvar::new(),
+            sleeps: (0..workers).map(|_| Sleep::default()).collect(),
             shutdown: AtomicBool::new(false),
             threads,
         });
@@ -309,10 +339,7 @@ impl std::fmt::Debug for JobPool {
 impl Drop for JobPool {
     fn drop(&mut self) {
         self.shared.shutdown.store(true, Ordering::SeqCst);
-        {
-            let _guard = lock(&self.shared.sleep_lock);
-            self.shared.wake.notify_all();
-        }
+        self.shared.wake(usize::MAX);
         for worker in self.workers.drain(..) {
             // Workers never unwind (jobs catch panics), so join cannot fail in practice.
             let _ = worker.join();

@@ -160,6 +160,26 @@ fn pool_provides_full_concurrency() {
 }
 
 #[test]
+fn sleeping_workers_wake_for_jobs_spawned_one_by_one() {
+    // As above, after the workers went to sleep, round after round: a job that woke nobody
+    // would leave the barrier short of a thread for good.
+    const ROUNDS: usize = if cfg!(miri) { 3 } else { 40 };
+    let threads = 6;
+    let pool = JobPool::new(threads);
+    for _ in 0..ROUNDS {
+        thread::sleep(Duration::from_millis(2));
+        let barrier = Barrier::new(threads);
+        pool.scope(|s| {
+            for _ in 0..threads {
+                s.spawn(|_| {
+                    barrier.wait();
+                });
+            }
+        });
+    }
+}
+
+#[test]
 fn job_panic_propagates_after_all_jobs_finish() {
     let pool = JobPool::new(4);
     let finished = AtomicUsize::new(0);

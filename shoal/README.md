@@ -17,11 +17,11 @@ pool.scope(|s| {
 });                                   // returns when every job is done
 ```
 
-- `JobPool::new(n)`: `n - 1` persistent workers **plus the calling thread**, which runs jobs while it waits instead of blocking (`new(1)` runs everything on the caller). Workers spin ~50 µs when idle, then park on a condvar: an idle game burns no CPU.
+- `JobPool::new(n)`: `n - 1` persistent workers **plus the calling thread**, which runs jobs while it waits instead of blocking (`new(1)` runs everything on the caller). Workers spin ~50 µs when idle, then park, each on a flag of its own, and a push wakes as many as it queued jobs without taking a lock (ADR 0102): an idle game burns no CPU.
 - One `Mutex<VecDeque>` per worker (owner LIFO, thieves FIFO with `try_lock`), an injector for outside threads, a single `queued` counter idle threads poll instead of locking every deque, and batched pushes.
 - `par_*` helpers spawn at most `threads - 1` helper jobs that claim `grain`-sized chunks from a shared counter, and write results by index: **output never depends on the thread count**.
 - A panic in any job is resumed on the caller after the other jobs finish; the pool stays usable.
-- Benchmark: `cargo run -p shoal_jobs --release --example bots` (128 bots × ~0.2 ms of A* per tick, plus fork-join overhead).
+- Benchmark: `cargo run -p shoal_jobs --release --example bots` (128 bots × ~0.2 ms of A* per tick, plus fork-join overhead); `--example tail` times the fork-join whose workers were asleep, its worst rounds counted.
 
 ## shoal_audio
 
