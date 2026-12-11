@@ -71,6 +71,9 @@ pub struct Lighting {
     /// How far the eye's rods take over in the dark, 0 none to 1 fully: the Purkinje shift,
     /// toward blue and grey where the frame is dim (ADR 0042). None by default.
     pub purkinje: f32,
+    /// Regions far off middle grey exposed part of the way back (ADR 0096): a room seen from
+    /// the sunlit deck, the day seen from a room. None by default, costing nothing.
+    pub local_exposure: Option<crate::LocalExposure>,
     pub bloom_strength: f32,
     pub vignette: f32,
 }
@@ -119,6 +122,7 @@ impl Lighting {
             glow: Vec3::ZERO,
             glow_radius: 1.0,
             purkinje: 0.0,
+            local_exposure: None,
             inside_sky: 0.0003,
             bloom_strength: 0.06,
             vignette: 0.25,

@@ -87,6 +87,8 @@ pub(crate) struct BloomChain {
     pub down_groups: Vec<wgpu::BindGroup>,
     /// up_groups[i] reads level i + 1 to add into level i.
     pub up_groups: Vec<wgpu::BindGroup>,
+    /// The size of level 0: half the scene's.
+    size: (u32, u32),
 }
 
 impl BloomChain {
@@ -184,6 +186,12 @@ impl BloomChain {
             mip_views,
             down_groups,
             up_groups,
+            size: (bw, bh),
         }
+    }
+
+    /// The size of a level, in texels.
+    pub fn size_of(&self, level: u32) -> (u32, u32) {
+        ((self.size.0 >> level).max(1), (self.size.1 >> level).max(1))
     }
 }

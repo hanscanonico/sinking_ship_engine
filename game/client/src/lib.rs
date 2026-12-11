@@ -262,7 +262,11 @@ pub fn run() {
         camera: dressing::outside_camera(&config.ship),
         config,
         pool,
-        light: Lighting::from_sun_elevation(sun, 200.0),
+        // The day's light until a sky is put on it (`Play::light_sky`), exposed as the day's.
+        light: Lighting {
+            local_exposure: applied::local_exposure(Some(drawing::dusk::DAY_LOCAL_EXPOSURE)),
+            ..Lighting::from_sun_elevation(sun, 200.0)
+        },
         her,
         view: match_view::MatchView::new(
             args.replay.as_ref().map(|_| {

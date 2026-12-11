@@ -1,6 +1,6 @@
 # 0037 — Temporal anti-aliasing, soft shadows and the post stack
 
-Status: accepted (2026-12-06)
+Status: accepted (2026-12-06); revised by 0096
 
 ## Context
 

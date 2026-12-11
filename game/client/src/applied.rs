@@ -5,7 +5,10 @@
 use drawing::dusk::{self, TimeOfDay};
 use drawing::graphics_quality;
 use shell::GameSettings;
-use shoal_render::{Antialias, Exposure, Highlights, IndirectQuality, IndirectSettings, Lighting};
+use shoal_render::{
+    Antialias, Exposure, Highlights, IndirectQuality, IndirectSettings, Lighting, LocalExposure,
+    LocalSide,
+};
 
 use crate::match_loop::PITCH_LIMIT;
 
@@ -167,6 +170,15 @@ pub fn exposure(time: TimeOfDay) -> Exposure {
     }
 }
 
+/// A sky's local exposure (`dusk::Sky::local_exposure`, ADR 0096) as Shoal's light takes it.
+pub fn local_exposure(local: Option<[(f32, f32, f32); 2]>) -> Option<LocalExposure> {
+    let side = |(share, spare, most)| LocalSide { share, spare, most };
+    local.map(|[lift, lower]| LocalExposure {
+        lift: side(lift),
+        lower: side(lower),
+    })
+}
+
 /// The sun of the time of day (`drawing::dusk::sky`), or of `--sun`; nudged by hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Sun {
@@ -208,6 +220,7 @@ impl Sun {
             light.cloud_thickness = thickness;
         }
         light.purkinje = sky.purkinje;
+        light.local_exposure = local_exposure(sky.local_exposure);
         (light, height)
     }
 
@@ -452,5 +465,26 @@ mod tests {
         }
         assert_eq!(exposure(TimeOfDay::Afternoon), Exposure::default());
         assert_eq!(exposure(TimeOfDay::Dusk), Exposure::default());
+    }
+
+    #[test]
+    fn the_day_and_the_dusk_expose_their_regions_apart_and_the_night_does_not() {
+        for time in [TimeOfDay::Afternoon, TimeOfDay::Dusk] {
+            let (light, _) = Sun::new(time, None).lighting(0, 9000, None);
+            let local = light.local_exposure.expect("the day's local exposure");
+            let [lift, lower] = dusk::DAY_LOCAL_EXPOSURE;
+            assert_eq!((local.lift.share, local.lift.spare, local.lift.most), lift);
+            assert_eq!(
+                (local.lower.share, local.lower.spare, local.lower.most),
+                lower
+            );
+            // A lamp-lit hold four stops under grey keeps its dark; a room eight under, seen
+            // from the sunlit deck, is lifted, and the day eight over, seen from a room, lowered.
+            assert!(local.stops(-4.0) <= 0.5);
+            assert!(local.stops(-8.0) >= 2.0 && local.stops(8.0) <= -2.0);
+        }
+        let (night, _) = Sun::new(TimeOfDay::Night, None).lighting(0, 9000, None);
+        assert_eq!(night.local_exposure, None, "the night's dark is meant");
+        assert_eq!(local_exposure(None), None);
     }
 }
