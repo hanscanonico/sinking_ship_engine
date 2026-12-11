@@ -1,6 +1,6 @@
 # 0091 — The window shows the wordmark while the renderer is made
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0092
 
 ## Context
 
@@ -42,7 +42,7 @@ known when the window is opened.
   starts each in turn.
 - The window's thread still makes the renderer in one go and takes no message for those
   seconds: the splash stands, but the window does not answer (a click, a move). Making the
-  pipelines over several frames, or off the thread, is not done.
+  pipelines over several frames, or off the thread, is not done. (Done since: ADR 0092.)
 - A shot (`--shot`) opens no window and shows none. A playtest's window shows it too.
 - Tested on the CPU: where a picture stands (its place, the middle, shrunk to fit, never
   past the window), a picture's bytes against its size, the sRGB curve; the game's wordmark
