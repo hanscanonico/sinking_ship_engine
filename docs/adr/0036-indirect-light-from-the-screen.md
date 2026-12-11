@@ -150,13 +150,13 @@ ADR 0052; and the contact lamp is never one at the eye); `GI_STRENGTH` 1,
 ## Amended (2026-12-11): a mirror's reflection smoothed along its edge
 
 The filter left a face under `SSR_SHARP` as it was traced, to keep a pane's or still water's
-mirror sharp. The edge of what its rays met then showed the half-size trace: in a wheelhouse
-pane beside a figure, a ragged step two to four pixels deep, with one-pixel combs.
+mirror sharp. The edge of what its rays met then showed the half-size trace: in a pane of
+the tug's house beside a figure, a ragged step two to four pixels deep, with one-pixel combs.
 
 - **Such a face is smoothed where its neighbours disagree, and only there.** The filter
   takes the least and the most weight among its 3x3 on the same face; past `SSR_EDGE`'s
   first value of difference it blends toward the smoothed reflection, wholly by its second.
   Inside a reflection, and where none is met, the weights agree and the mirror is untouched.
-- **Checked** on the tug at 04:00 (the pane by her wheelhouse door) and by the fixed shots:
+- **Checked** on the tug at 04:00 (a pane seen from her forecastle deck) and by the fixed shots:
   five moved, by 1 to 243 pixels, all along reflections' edges (the Titanic's panes, the
   trawler's lamp glass).
