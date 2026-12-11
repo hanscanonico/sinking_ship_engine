@@ -4,7 +4,7 @@
 
 use crate::ai::bot_profile::BotProfile;
 use crate::ai::walk_graph;
-use crate::ai::walk_graph::WalkGraph;
+use crate::ai::walk_graph::{LowestSeen, WalkGraph};
 use crate::ai::walk_search::WalkSearch;
 use crate::shared::Shared;
 use crate::ship_pose::ShipPose;
@@ -21,11 +21,13 @@ pub struct BotRefuge {
     keep: f64,
     clear_by: f64,
     margin: f64,
-    /// Each zone's floor over its water as the bot saw it a window ago and at its latest look, and the ticks it saw them on; -1 for not yet.
-    then: Vec<f64>,
+    /// The poses the bot saw a window ago and at its latest look, and the ticks it saw them on (-1 for not yet): a zone's floor over its water under each is read off them as it is weighed.
+    then: Option<LowestSeen>,
     then_tick: i32,
-    now: Vec<f64>,
+    now: Option<LowestSeen>,
     now_tick: i32,
+    /// How many zones it has marked down by the water seen rising: what a test counts.
+    marked: u64,
 }
 
 impl BotRefuge {
@@ -37,10 +39,11 @@ impl BotRefuge {
             keep: profile.refuge_keep_m,
             clear_by: profile.climb_margin_m,
             margin: profile.refuge_margin_m,
-            then: Vec::new(),
+            then: None,
             then_tick: -1,
-            now: Vec::new(),
+            now: None,
             now_tick: -1,
+            marked: 0,
         }
     }
 
@@ -57,14 +60,25 @@ impl BotRefuge {
         let mut best_height = f64::NEG_INFINITY;
         let mut kept_height = f64::NEG_INFINITY;
         let reached = found.reached().to_vec();
-        let mut graph = self.graph.borrow_mut();
+        let graph = self.graph.clone();
+        let mut graph = graph.borrow_mut();
+
+        // A rise is never under 0, so a zone marked down stands no higher than it stands:
+        // one no higher than the best so far cannot be the best, and is not marked down.
+        let only_down = self.rise_seconds >= 0.0;
         for (zone, &reach) in reached.iter().enumerate() {
             let zone = zone as i32;
             if reach == 0 || graph.doomed(zone, pose) {
                 continue;
             }
 
-            let height = graph.world_height(zone, pose) - (self.rise(zone) * self.rise_seconds);
+            let stands = graph.world_height(zone, pose);
+            let higher = stands > best_height;
+            if only_down && zone != kept && !higher {
+                continue;
+            }
+
+            let height = stands - (self.rise(&graph, zone) * self.rise_seconds);
             if zone == kept {
                 kept_height = height;
             }
@@ -131,35 +145,40 @@ impl BotRefuge {
         false
     }
 
+    /// How many zones it has marked down by the water it saw rise, over every choice it made.
+    #[doc(hidden)]
+    pub fn marked_down(&self) -> u64 {
+        self.marked
+    }
+
     /// How fast the lowest point of a zone has come nearer the water over the window, in metres a second: 0 until a window has been looked over, or where the water fell back.
-    fn rise(&self, zone: i32) -> f64 {
+    fn rise(&mut self, graph: &WalkGraph, zone: i32) -> f64 {
         if self.then_tick < 0 || self.now_tick <= self.then_tick {
             return 0.0;
         }
 
+        let (Some(then), Some(now)) = (&self.then, &self.now) else {
+            return 0.0;
+        };
+        self.marked += 1;
         let seconds = Ticks::to_seconds(self.now_tick - self.then_tick);
-        let at = zone as usize;
-        SimMath::max((self.then[at] - self.now[at]) / seconds, 0.0)
+        let fell = graph.lowest_under(zone, then) - graph.lowest_under(zone, now);
+        SimMath::max(fell / seconds, 0.0)
     }
 
-    /// Looks at every zone's lowest point above the water under a pose, once a tick, the window's start moved on to the latest look once the window has passed.
+    /// Looks at her under a pose, once a tick, the window's start moved on to the latest look once the window has passed. The pose is kept, not every zone's floor over its water under it: a liner on end has zones by the ten thousand, and a choice weighs a few.
     fn look(&mut self, pose: &Arc<ShipPose>, tick: i32) {
         if tick == self.now_tick {
             return;
         }
 
         if self.now_tick >= 0 && (self.then_tick < 0 || tick - self.then_tick >= self.window) {
-            // The latest look becomes the window's start: the two arrays change places, the
-            // one the start had filled again below.
-            std::mem::swap(&mut self.then, &mut self.now);
+            // The latest look becomes the window's start.
+            self.then = self.now.take();
             self.then_tick = self.now_tick;
         }
 
-        // Its own copy: the graph fills its own afresh for the next pose it is asked of.
-        let mut graph = self.graph.borrow_mut();
-        let lowest = graph.lowest_all(pose);
-        self.now.clear();
-        self.now.extend_from_slice(lowest);
+        self.now = Some(self.graph.borrow().lowest_seen(pose));
         self.now_tick = tick;
     }
 }

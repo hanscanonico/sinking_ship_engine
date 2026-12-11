@@ -25,6 +25,12 @@ impl Transform3D {
         let inverse = self.basis.inverse();
         Transform3D::new(inverse, inverse * -self.origin)
     }
+
+    /// How high a point stands once turned and moved: the y of `self * point`, the same sum
+    /// to the bit, its x and z not worked out. For a reader of heights by the ten thousand.
+    pub fn height_of(&self, point: Vec3) -> f64 {
+        self.basis.row1.dot(point) + self.origin.y
+    }
 }
 
 impl Mul<Vec3> for Transform3D {

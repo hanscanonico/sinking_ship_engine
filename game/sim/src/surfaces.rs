@@ -8,6 +8,7 @@ use crate::fallen_funnels::FallenFunnels;
 use crate::floor_clearances::FloorClearances;
 use crate::geometry2d::Geometry2D;
 use crate::index_rules::IndexRules;
+use crate::level_columns::{Column, Level, LevelColumns, Sloped};
 use crate::obstacle_contacts::ObstacleContacts;
 use crate::plane_shapes::PlaneShapes;
 use crate::prop_stands::PropStands;
@@ -149,6 +150,8 @@ pub struct Surfaces {
     pub(crate) floor_clearances: Arc<Vec<Vec<f64>>>,
     /// Her funnels, lying where the last pose honoured has them fallen.
     pub(crate) fallen: FallenFunnels,
+    /// Per column of the grid, its level surfaces highest first (LevelColumns), each column read off the layout the first time a landing is asked over it: this Surfaces' and every copy's.
+    levels: Arc<LevelColumns>,
 }
 
 impl Surfaces {
@@ -257,7 +260,9 @@ impl Surfaces {
         let stands = PropStands::new(&layout, bounds);
         let doors = DoorLeaves::new(layout.structure.clone());
         let fallen = FallenFunnels::new(Arc::clone(&layout));
+        let levels = Arc::new(LevelColumns::new(surface_grid.cell_count()));
         Surfaces {
+            levels,
             rail_gone: vec![0; railings.len()],
             platforms: Arc::new(platforms),
             ramps: Arc::new(ramps),
@@ -326,6 +331,7 @@ impl Surfaces {
             floors: Arc::clone(&like.floors),
             floor_clearances: Arc::clone(&like.floor_clearances),
             fallen: FallenFunnels::new(Arc::clone(&layout)),
+            levels: Arc::clone(&like.levels),
             layout,
         }
     }
@@ -1361,7 +1367,84 @@ impl Surfaces {
 
     /// The highest of the first `surfaces` surfaces under a point at or below its height, ties to
     /// the lower number. Crates' lids are numbered last, so stopping short of them skips them all.
+    /// Found down the point's column from its height (LevelColumns), as a scan of it finds it.
     pub fn highest_at_or_below(&self, ship_point: Vec3, surfaces: i32, except_prop: i32) -> i32 {
+        let over = Vec2::new(ship_point.x, ship_point.z);
+        let Some((cell, last)) = self.grid.column_up_to(over, ship_point.y) else {
+            return self.highest_scanned(ship_point, surfaces, except_prop);
+        };
+
+        // What the grid would hand of the column is each surface in a band up to `last`: of
+        // the level ones, highest first, the first that holds the point is the highest.
+        let column = self.level_column(cell);
+        let mut best = Self::NONE;
+        let mut best_height = f64::NEG_INFINITY;
+        let holds = |surface: i32, band: i32| {
+            surface < surfaces
+                && band <= last
+                && self.gone[surface as usize] == 0
+                && self.contains(surface, ship_point)
+        };
+        for level in column.at_or_below(ship_point.y) {
+            if !holds(level.surface, level.band) {
+                continue;
+            }
+
+            if level.top <= ship_point.y && level.top > best_height {
+                best = level.surface;
+                best_height = level.top;
+            }
+
+            break;
+        }
+
+        // A stair, or a blocker a funnel stands on: as high as it is here, a height shared
+        // going to the lower number as a scan in number order leaves it.
+        for other in column.others.iter() {
+            if !holds(other.surface, other.band) {
+                continue;
+            }
+
+            let height = self.height_at(other.surface, ship_point);
+            let lower = height == best_height && best != Self::NONE && other.surface < best;
+            if height <= ship_point.y && (height > best_height || lower) {
+                best = other.surface;
+                best_height = height;
+            }
+        }
+
+        if surfaces <= self.first_lid {
+            return best;
+        }
+
+        // The crates' lids, numbered after her own surfaces (WithLids).
+        for prop in self
+            .stands
+            .near(ship_point.x, ship_point.z, 0.0, except_prop)
+        {
+            let lid = self.first_lid + prop;
+            if self.stands.lids[prop as usize] == 0 || !self.contains(lid, ship_point) {
+                continue;
+            }
+
+            if lid >= surfaces {
+                break;
+            }
+
+            let height = self.height_at(lid, ship_point);
+            if height <= ship_point.y && height > best_height {
+                best = lid;
+                best_height = height;
+            }
+        }
+
+        best
+    }
+
+    /// HighestAtOrBelow by a scan of what the grid hands for the point, every surface of it
+    /// asked: the answer the search down a column is held to, and its own where the grid
+    /// hands every surface of hers (`scan_over`).
+    pub fn highest_scanned(&self, ship_point: Vec3, surfaces: i32, except_prop: i32) -> i32 {
         let mut best = Self::NONE;
         let mut best_height = f64::NEG_INFINITY;
         let mut near = self.at(ship_point, f64::NEG_INFINITY, ship_point.y);
@@ -1388,6 +1471,49 @@ impl Surfaces {
         }
 
         best
+    }
+
+    /// A column of the grid as a landing reads it (LevelColumns), read off her layout the
+    /// first time it is asked: every surface over the cell, by the top it was built to.
+    fn level_column(&self, cell: i32) -> &Column {
+        self.levels.column(cell, || {
+            let mut levels = Vec::new();
+            let mut others = Vec::new();
+            for &surface in self.grid.in_cell_list(cell) {
+                let top = self.built_top(surface);
+                let band = self.grid.first_band(self.bottoms[surface as usize], top);
+                let bears =
+                    surface >= self.first_top && self.fallen.bears(surface - self.first_top);
+                if bears || self.is_ramp(surface) {
+                    others.push(Sloped { surface, band });
+                } else {
+                    levels.push(Level { top, surface, band });
+                }
+            }
+
+            Column::new(levels, others)
+        })
+    }
+
+    /// The top a surface was built to and put in the grid by: a stair's higher end, a
+    /// blocker's own whatever funnel has come down on it since.
+    fn built_top(&self, surface: i32) -> f64 {
+        if surface >= self.first_top {
+            return self.blocker_ref(surface).top;
+        }
+
+        if surface >= self.first_ramp {
+            let ramp = &self.ramps[(surface - self.first_ramp) as usize];
+            return SimMath::max(ramp.start_height, ramp.end_height);
+        }
+
+        self.platforms[surface as usize].height
+    }
+
+    /// How many columns of the grid a landing has read (LevelColumns): what a test counts.
+    #[doc(hidden)]
+    pub fn level_columns_read(&self) -> usize {
+        self.levels.read()
     }
 
     /// The railing at an index holding a circle at a point back onto its platform's side (or off
