@@ -19,17 +19,21 @@ every edge between a room and the day.
 
 1. **The engine may expose a frame's regions apart** (`shoal_render::LocalExposure`, on
    `Lighting::local_exposure`; none by default, costing nothing). The light round each
-   pixel is found on the bloom chain's eighth-size level, before its levels are blended, by
-   a blur across and then down whose taps count by how near they are and by how near their
-   light is to the texel's own (`local.wgsl`, `local.rs`): a room and the day beside it
-   each keep their own. The tonemap reads the four texels round a pixel, those on the
+   pixel is gathered from the scene at an eighth of its size, as the mean of its stops, and
+   blurred across and then down, the taps counting by how near they are and by how near
+   their light is to the texel's own (`local.wgsl`, `local.rs`): a room and the day beside
+   it each keep their own. The tonemap reads the four texels round a pixel, those on the
    pixel's own side of an edge first, and moves the pixel by a share of the stops its
    surroundings stand off middle grey, past a spare amount, up to a most; each side of
    middle grey has its own three (`LocalSide`; `tonemap.wgsl`'s `local_stops`, mirrored for
    the tests in `LocalExposure::stops`). A region lowered takes its bloom down with it; one
    lifted leaves its bloom as it is, so glare is never lifted into a dark doorway.
-2. **Without bloom the chain is drawn down as far as the blur reads** (three levels), so
-   the Low preset keeps it: what a seat sees through a door is the same at every preset.
+2. **It reads the scene, not the bloom chain** (amended: first it read the chain's
+   eighth-size level). The chain's first level holds no light over eight times white and
+   weighs bright texels down, both for the bloom's sake, so a region more than five and a
+   half stops over grey was measured short and never lowered by its most. Its own gather
+   also needs no bloom: the Low preset keeps it, and what a seat sees through a door is the
+   same at every preset.
 3. **The game's day and dusk use it** (`dusk::DAY_LOCAL_EXPOSURE`, `Sky::local_exposure`,
    `applied::local_exposure`): a dark region is lifted by three quarters of its stops past
    three under grey, five at most (amended: first by half, three at most); a bright one
@@ -58,5 +62,10 @@ every edge between a room and the day.
   thousand pixels (`trawler-hold` the most: 18,518, the most 55 of 255) and six more under
   it; the thirteen are accepted with this. The night's and the two from far outside are as
   they were.
-- The cost is two passes at an eighth of the scene's size and four reads in the tonemap,
-  and one more small pipeline at the start.
+- Amended the same day, with the gather: through the tug's wheelhouse door the sky's
+  clouds, the horizon and the deckhouse's shading read where they were near white. A thin
+  bright thing over a dark region (a handrail over a stairwell) no longer makes the region
+  count as bright, and is lifted with it. Thirteen of the fleet's shots move past the
+  tolerance by small scattered parts (`tug-deck` the most, 9,223 pixels), accepted again.
+- The cost is three passes at an eighth of the scene's size and four reads in the tonemap,
+  and two more small pipelines at the start.

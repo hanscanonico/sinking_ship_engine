@@ -1,8 +1,6 @@
-//! Local exposure (ADR 0096): the light round each pixel, found on the bloom chain's eighth
-//! size level by a blur that keeps to its side of an edge, for the tonemap to move a region
+//! Local exposure (ADR 0096): the light round each pixel, gathered from the scene at an eighth
+//! of its size and blurred keeping to its side of an edge, for the tonemap to move a region
 //! standing far off middle grey part of the way back.
-
-use crate::targets::BloomChain;
 
 /// How far a frame's regions are exposed apart from the frame (`Lighting::local_exposure`): a
 /// room seen from the sunlit deck lifted, the day seen from a room lowered.
@@ -59,8 +57,8 @@ impl LocalExposure {
     }
 }
 
-/// The bloom chain's level the blur reads: an eighth of the scene's size.
-const LEVEL: usize = 2;
+/// The share of the scene's size the light round a pixel is kept at: an eighth.
+const SHARE: u32 = 8;
 
 /// The height, in texels, the blur's taps are a texel apart at; taller, as much wider apart.
 const HEIGHT: f32 = 135.0;
@@ -68,20 +66,25 @@ const HEIGHT: f32 = 135.0;
 /// One channel: the stops (log2) of the light round a texel, pre-exposed.
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::R16Float;
 
-/// The blur's two targets and its passes: across from the bloom's level, down from the first.
+/// The two targets and the three passes: the scene gathered into the first, blurred across
+/// into the second, and down into the first again.
 pub(crate) struct LocalGpu {
-    pipeline: wgpu::RenderPipeline,
+    gather: wgpu::RenderPipeline,
+    blur: wgpu::RenderPipeline,
     views: [wgpu::TextureView; 2],
-    groups: [wgpu::BindGroup; 2],
+    /// The gather's, the blur across's and the blur down's.
+    groups: [wgpu::BindGroup; 3],
 }
 
 impl LocalGpu {
-    /// Over a bloom chain, with the bloom's layout (a texture, a sampler, four numbers).
+    /// Over the HDR target `hdr`, the scene's size `(w, h)`, with the bloom's layout (a
+    /// texture, a sampler, four numbers).
     pub fn new(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         sampler: &wgpu::Sampler,
-        bloom: &BloomChain,
+        hdr: &wgpu::TextureView,
+        size: (u32, u32),
     ) -> LocalGpu {
         let module = crate::shader(device, "local", "local");
         let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
@@ -90,44 +93,46 @@ impl LocalGpu {
             immediate_size: 0,
         });
         let pipeline =
-            crate::fullscreen_pipeline(device, "local", &module, &pl, "blur", FORMAT, None);
-        let (views, groups) = Self::over(device, layout, sampler, bloom);
+            |label, fs| crate::fullscreen_pipeline(device, label, &module, &pl, fs, FORMAT, None);
+        let (views, groups) = Self::over(device, layout, sampler, hdr, size);
         LocalGpu {
-            pipeline,
+            gather: pipeline("local-gather", "gather"),
+            blur: pipeline("local-blur", "blur"),
             views,
             groups,
         }
     }
 
-    /// The targets and groups made again over a new bloom chain.
+    /// The targets and groups made again over a new HDR target.
     pub fn resize(
         &mut self,
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         sampler: &wgpu::Sampler,
-        bloom: &BloomChain,
+        hdr: &wgpu::TextureView,
+        size: (u32, u32),
     ) {
-        (self.views, self.groups) = Self::over(device, layout, sampler, bloom);
-    }
-
-    /// The bloom's levels the blur needs drawn down to, of `levels`.
-    pub fn levels(levels: usize) -> usize {
-        levels.min(LEVEL + 1)
+        (self.views, self.groups) = Self::over(device, layout, sampler, hdr, size);
     }
 
     /// What the tonemap reads: the light round each texel, blurred both ways.
     pub fn view(&self) -> &wgpu::TextureView {
-        &self.views[1]
+        &self.views[0]
+    }
+
+    /// The targets' size for a scene so large.
+    fn size_for((w, h): (u32, u32)) -> (u32, u32) {
+        ((w / SHARE).max(1), (h / SHARE).max(1))
     }
 
     fn over(
         device: &wgpu::Device,
         layout: &wgpu::BindGroupLayout,
         sampler: &wgpu::Sampler,
-        bloom: &BloomChain,
-    ) -> ([wgpu::TextureView; 2], [wgpu::BindGroup; 2]) {
-        let level = LEVEL.min(bloom.mip_views.len() - 1);
-        let (w, h) = bloom.size_of(level as u32);
+        hdr: &wgpu::TextureView,
+        scene: (u32, u32),
+    ) -> ([wgpu::TextureView; 2], [wgpu::BindGroup; 3]) {
+        let (w, h) = Self::size_for(scene);
         let target = |label| {
             let tex = device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(label),
@@ -147,11 +152,11 @@ impl LocalGpu {
             });
             tex.create_view(&Default::default())
         };
-        let views = [target("local across"), target("local down")];
+        let views = [target("local"), target("local across")];
         let apart = (h as f32 / HEIGHT).max(1.0);
-        let group = |view: &wgpu::TextureView, step: [f32; 2], first: bool| {
+        let group = |view: &wgpu::TextureView, step: [f32; 2]| {
             use wgpu::util::DeviceExt;
-            let data = [step[0], step[1], if first { 1.0 } else { 0.0 }, 0.0];
+            let data = [step[0], step[1], 0.0, 0.0];
             let params = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
                 label: Some("local params"),
                 contents: bytemuck::cast_slice(&data),
@@ -177,15 +182,25 @@ impl LocalGpu {
             })
         };
         let groups = [
-            group(&bloom.mip_views[level], [apart / w as f32, 0.0], true),
-            group(&views[0], [0.0, apart / h as f32], false),
+            // The gather's step is a texel of the scene.
+            group(
+                hdr,
+                [1.0 / scene.0.max(1) as f32, 1.0 / scene.1.max(1) as f32],
+            ),
+            group(&views[0], [apart / w as f32, 0.0]),
+            group(&views[1], [0.0, apart / h as f32]),
         ];
         (views, groups)
     }
 
-    /// The two passes, once the bloom's levels are drawn down and before they are blended up.
+    /// The three passes, once the HDR target is drawn (and resolved).
     pub fn encode(&self, enc: &mut wgpu::CommandEncoder, timer: &crate::timing::GpuTimer) {
-        for (view, group) in self.views.iter().zip(&self.groups) {
+        let passes = [
+            (&self.gather, &self.views[0], &self.groups[0]),
+            (&self.blur, &self.views[1], &self.groups[1]),
+            (&self.blur, &self.views[0], &self.groups[2]),
+        ];
+        for (pipeline, view, group) in passes {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("local exposure"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -200,7 +215,7 @@ impl LocalGpu {
                 timestamp_writes: timer.render("local exposure"),
                 ..Default::default()
             });
-            pass.set_pipeline(&self.pipeline);
+            pass.set_pipeline(pipeline);
             pass.set_bind_group(0, group, &[]);
             pass.draw(0..3, 0..1);
         }
@@ -245,9 +260,9 @@ mod tests {
     }
 
     #[test]
-    fn none_is_packed_as_zeros_and_the_blur_needs_three_levels_at_most() {
+    fn none_is_packed_as_zeros_and_the_targets_are_an_eighth_of_the_scene() {
         assert_eq!(LocalExposure::packed(None), [[0.0; 4]; 2]);
-        assert_eq!(LocalGpu::levels(6), 3);
-        assert_eq!(LocalGpu::levels(2), 2);
+        assert_eq!(LocalGpu::size_for((1920, 1080)), (240, 135));
+        assert_eq!(LocalGpu::size_for((5, 3)), (1, 1));
     }
 }
