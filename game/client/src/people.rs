@@ -28,10 +28,12 @@ use shoal_render::{
     LAYER_INSIDE, LAYER_NO_SEA, LAYER_OPEN_AIR,
 };
 use sim::brawl_rules::BrawlRules;
+use sim::faces::Up;
 use sim::match_config::MatchConfig;
 use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::shape_stock::ShapeStock;
+use sim::ship_pose::ShipPose;
 use sim::snapshot_field::{field, Snapshot};
 use sim::surfaces::Surfaces;
 use std::collections::HashMap;
@@ -45,6 +47,12 @@ const LONGEST_STEP: f32 = 0.25;
 
 /// How high over its feet a seat's head is looked at by the others, metres.
 const HEAD: f32 = 1.6;
+
+/// How far over its head's joint a figure's crown is, along its head, metres.
+const CROWN: f32 = 0.2;
+
+/// Metres a second a figure stood back from a wall comes forward again once nothing holds it.
+const BACK_EASE: f32 = 2.0;
 
 /// How many shares of a Swim or Tread clip a hand's height is read at, for its stroke's beat.
 const BEAT_SAMPLES: usize = 48;
@@ -248,6 +256,16 @@ pub struct Stand {
     pub inside: bool,
     /// The world's up in the piece's space.
     pub up: Vec3,
+    /// Whether her walls hold its head back (`Walls`): on its feet, on her decks, on her
+    /// first piece.
+    pub held: bool,
+}
+
+/// Her walls as the figures' heads are held off them: the whole ship's surfaces, on her
+/// decks' frame, under her pose.
+pub struct Walls<'a> {
+    pub surfaces: &'a Surfaces,
+    pub pose: &'a ShipPose,
 }
 
 /// A seat as the others see it: where its head is in the world, and whether a shove of its is
@@ -356,6 +374,9 @@ pub struct Crowd {
     beats: Vec<[[f32; 2]; 2]>,
     /// Each seat's marks as last posed.
     marks: Vec<Option<Marks>>,
+    /// How far each seat's figure stands back from a wall its head would pass, in its piece's
+    /// space (`Crowd::back`).
+    backed: Vec<Vec3>,
     /// Each seat's holder this frame (world): its feet, its ahead +X, up +Y, its right +Z;
     /// what its charge's sparks and lines fly in (`seat_charge`).
     holders: Vec<Mat4>,
@@ -517,6 +538,7 @@ impl Crowd {
             rest_heads,
             beats,
             marks: vec![None; seats],
+            backed: vec![Vec3::ZERO; seats],
             holders: vec![Mat4::IDENTITY; seats],
             bands: vec![Vec::new(); seats],
             bodies: Vec::new(),
@@ -601,7 +623,36 @@ impl Crowd {
     /// about among the heads given (`Head`): [`Crowd::pose_on`] on this thread alone.
     #[cfg(test)]
     pub fn pose(&mut self, stands: &[Stand], heads: &[Head], eye: Option<&Eye>, seconds: f32) {
-        self.pose_on(stands, heads, eye, seconds, None);
+        self.pose_on(stands, heads, eye, seconds, None, None);
+    }
+
+    /// How far a seat's figure, stood by a transform in its piece, stands back this frame to
+    /// keep its crown as last posed this side of her walls (`eye_hold::crown_held`): at once
+    /// when held, coming forward again at BACK_EASE.
+    fn back(&mut self, stand: &Stand, figure: Mat4, walls: Option<&Walls>, seconds: f32) -> Vec3 {
+        let wanted = match (walls, self.marks[stand.seat]) {
+            (Some(walls), Some(marks)) if stand.held => {
+                let crown = marks.head + marks.head_turn * (Vec3::Y * CROWN);
+                let to = drawing::axes::to_sim;
+                drawing::axes::point(drawing::eye_hold::crown_held(
+                    walls.surfaces,
+                    walls.pose,
+                    to(stand.feet),
+                    to(figure.transform_point3(crown)),
+                ))
+            }
+            _ => Vec3::ZERO,
+        };
+        let was = self.backed[stand.seat];
+        let ease = BACK_EASE * seconds;
+        let back =
+            if wanted.length_squared() >= was.length_squared() || was.distance(wanted) <= ease {
+                wanted
+            } else {
+                was + (wanted - was).normalize() * ease
+            };
+        self.backed[stand.seat] = back;
+        back
     }
 
     /// Stands each seat given (every other is not drawn), moves its figure on so many seconds and
@@ -614,6 +665,7 @@ impl Crowd {
         eye: Option<&Eye>,
         seconds: f32,
         pool: Option<&JobPool>,
+        walls: Option<&Walls>,
     ) {
         self.frame += 1;
         self.heads.fill(None);
@@ -660,7 +712,9 @@ impl Crowd {
                 &around,
                 seconds,
             );
-            let transform = stand.piece * frame.transform;
+            let back = self.back(stand, frame.transform, walls, seconds);
+            let piece = stand.piece * Mat4::from_translation(back);
+            let transform = piece * frame.transform;
             let was = self.details[seat];
             let detail = match eye {
                 Some(eye) => {
@@ -676,13 +730,13 @@ impl Crowd {
             if detail.poses(seat, self.frame, was) || self.palettes[seat].is_empty() {
                 due.push(shown.len());
             }
-            shown.push((k, frame, transform, detail));
+            shown.push((k, frame, transform, detail, piece));
         }
 
         // The figures due a pose, each into its own palette and marks.
         self.posed = due.len();
         let pose_one = |&d: &usize| {
-            let (k, frame, transform, _) = &shown[d];
+            let (k, frame, transform, _, _) = &shown[d];
             let seat = stands[*k].seat;
             let which = self.looks[seat].figure.min(self.figures.len() - 1);
             let figure = &self.figures[which];
@@ -719,7 +773,7 @@ impl Crowd {
 
         // Each figure drawn, in order: its palette laid in the crowd's, and near the eye its
         // water and its breath.
-        for (k, frame, transform, detail) in shown {
+        for (k, frame, transform, detail, piece) in shown {
             let stand = &stands[k];
             let seat = stand.seat;
             let palette_offset = self.palette.len() as u32;
@@ -734,7 +788,7 @@ impl Crowd {
 
             // Its charge, stepped as its figure was shown: its fists and shoulders, its chest,
             // hips and neck in its holder's space.
-            let holder = stand.piece * Mat4::from_rotation_translation(stand.stands, stand.feet);
+            let holder = piece * Mat4::from_rotation_translation(stand.stands, stand.feet);
             self.holders[seat] = holder;
             if let Some(marks) = self.marks[seat] {
                 let into = holder.inverse() * transform;
@@ -981,8 +1035,19 @@ impl People {
             )
         });
         let pool = Arc::clone(r.job_pool());
-        self.crowd
-            .pose_on(&stands, &heads, eye.as_ref(), seconds, Some(&pool));
+        self.ground(now);
+        let walls = self.surfaces.as_ref().map(|surfaces| Walls {
+            surfaces,
+            pose: &now.pose,
+        });
+        self.crowd.pose_on(
+            &stands,
+            &heads,
+            eye.as_ref(),
+            seconds,
+            Some(&pool),
+            walls.as_ref(),
+        );
         self.stir(then, now, alpha, hidden, camera, seconds);
         self.scuff(then, now, alpha, hidden);
         if self.profile && self.crowd.frame.is_multiple_of(60) {
@@ -1055,11 +1120,9 @@ impl People {
         r.set_skinned(&self.items, &self.palette);
     }
 
-    /// Each seat bracing on her deck scuffs the planks round its feet over its brace's arc
-    /// (Unity's `BrawlMarks`): a card lying on the deck a hair over it, its picture's top toward
-    /// the seat's back; none on the seat whose eyes the view is in.
-    fn scuff(&mut self, then: &Seen, now: &Seen, alpha: f64, hidden: Option<usize>) {
-        self.scuffs.clear();
+    /// The people's own surfaces of the match shown, made off the frame when a new one is: none
+    /// (no scuffs, no head held off a wall) till they are.
+    fn ground(&mut self, now: &Seen) {
         let Some(config) = &now.config else {
             return;
         };
@@ -1070,7 +1133,7 @@ impl People {
         {
             // A new match: her surfaces made afresh, as MatchSim makes hers, its marks cleared.
             let made = Arc::clone(config);
-            let task = shoal_jobs::Task::spawn("scuffs' surfaces", move || {
+            let task = shoal_jobs::Task::spawn("people's surfaces", move || {
                 let stock = made.shapes();
                 let grid = made.grid();
                 let deck = ShapeStock::deck_of(&stock, &made.ship, &grid);
@@ -1084,10 +1147,21 @@ impl People {
             if let Some(made) = task.take() {
                 match made {
                     Ok(surfaces) => self.surfaces = Some(surfaces),
-                    Err(why) => log::warn!("the scuffs' surfaces: {why}"),
+                    Err(why) => log::warn!("the people's surfaces: {why}"),
                 }
             }
         }
+        // Her doors as far shut as her pose has them: a head is held off a shut leaf too.
+        if let Some(surfaces) = &self.surfaces {
+            surfaces.doors.borrow_mut().honour(&now.pose);
+        }
+    }
+
+    /// Each seat bracing on her deck scuffs the planks round its feet over its brace's arc
+    /// (Unity's `BrawlMarks`): a card lying on the deck a hair over it, its picture's top toward
+    /// the seat's back; none on the seat whose eyes the view is in.
+    fn scuff(&mut self, then: &Seen, now: &Seen, alpha: f64, hidden: Option<usize>) {
+        self.scuffs.clear();
         let Some(surfaces) = &self.surfaces else {
             return;
         };
@@ -1310,6 +1384,9 @@ fn stands(
             sea,
             inside,
             up: (turn.inverse() * glam::DVec3::Y).as_vec3(),
+            held: shown.piece <= 0
+                && shown.up == Up::Deck as i32
+                && shown.body == PlayerBody::Grounded,
         });
     }
     (stands, heads)
@@ -1759,6 +1836,7 @@ pub(crate) mod tests {
                     sea: 0.6,
                     inside: false,
                     up: Vec3::Y,
+                    held: false,
                 }
             })
             .collect()
@@ -1771,6 +1849,70 @@ pub(crate) mod tests {
             70f32.to_radians(),
             16.0 / 9.0,
         )
+    }
+
+    /// A figure whose head, as last posed, leans through the trawler's wheelhouse wall (its
+    /// after wall at x -8) is stood back from it at once, its holder with it; let go (in the
+    /// air), it comes forward again at BACK_EASE; and nothing moves it without her surfaces.
+    #[test]
+    fn a_figure_whose_head_would_pass_a_wall_stands_back_from_it() {
+        let args = sim::match_args::MatchArgs::parse(&[
+            "--ship=trawler".to_owned(),
+            "--seed=1".to_owned(),
+            "--seats=8".to_owned(),
+            format!("--data={}", bots::data_root()),
+        ]);
+        let config = sim::match_args::RunMatch::chosen_config(&args, &mut Vec::new())
+            .expect("a match on the trawler");
+        let sim = sim::match_sim::MatchSim::create(&config);
+        let (surfaces, pose) = (sim.surfaces.borrow(), sim.pose());
+        let walls = Walls {
+            surfaces: &surfaces,
+            pose: &pose,
+        };
+        let mut crowd = Crowd::new(vec![small_figure()], 1, rules());
+        let mut stands = row(1, 0);
+        stands[0].feet = Vec3::new(-7.5, 2.3, 0.0);
+        stands[0].held = true;
+        // A lunge at the wall: its head 0.9 m aft of its feet.
+        let lunging = Marks {
+            neck: Vec3::new(-0.7, 1.3, 0.0),
+            head: Vec3::new(-0.9, 1.3, 0.0),
+            head_turn: Quat::IDENTITY,
+            hands: [Vec3::ZERO; 2],
+            shoulders: [Vec3::ZERO; 2],
+            chest: Vec3::ZERO,
+            hips: Vec3::ZERO,
+        };
+        crowd.marks[0] = Some(lunging);
+        let figure = Mat4::from_translation(stands[0].feet);
+        let back = crowd.back(&stands[0], figure, Some(&walls), 1.0 / 60.0);
+        assert!(back.x > 0.4 && back.y == 0.0 && back.z == 0.0, "{back}");
+        assert!(-7.5 - 0.9 + back.x > -8.0 + 0.1, "its crown off the wall");
+
+        // Stood so, with its holder: the frame it is placed in.
+        crowd.pose_on(&stands, &[], None, 1.0 / 60.0, None, Some(&walls));
+        let stood = stands[0].feet + crowd.backed[0];
+        assert!(crowd.backed[0].x > 0.4, "{}", crowd.backed[0]);
+        let placed = crowd.placed()[0].transform.w_axis.truncate();
+        assert!(placed.distance(stood) < 1e-4, "{placed}");
+        let holder = crowd.holders[0].w_axis.truncate();
+        assert!(holder.distance(stood) < 1e-4, "{holder}");
+
+        // Let go: forward again, BACK_EASE a second, to where it stands.
+        crowd.marks[0] = Some(lunging);
+        crowd.backed[0] = back;
+        stands[0].held = false;
+        let eased = crowd.back(&stands[0], figure, Some(&walls), 0.1);
+        assert!((back.x - eased.x - BACK_EASE * 0.1).abs() < 1e-5, "{eased}");
+        for _ in 0..10 {
+            crowd.back(&stands[0], figure, Some(&walls), 0.1);
+        }
+        assert_eq!(crowd.backed[0], Vec3::ZERO);
+
+        // Her surfaces not made yet: left where it stands.
+        stands[0].held = true;
+        assert_eq!(crowd.back(&stands[0], figure, None, 0.1), Vec3::ZERO);
     }
 
     #[test]
@@ -2011,7 +2153,7 @@ pub(crate) mod tests {
             let mut seen = Vec::new();
             for frame in 0..10 {
                 let seconds = 0.013 + frame as f32 * 0.001;
-                crowd.pose_on(&stands, &[], Some(&eye()), seconds, pool);
+                crowd.pose_on(&stands, &[], Some(&eye()), seconds, pool, None);
                 seen.push((
                     crowd.placed().to_vec(),
                     crowd.palette().to_vec(),
@@ -2132,6 +2274,7 @@ pub(crate) mod tests {
                 sea: 0.6,
                 inside: false,
                 up: Vec3::Y,
+                held: false,
             });
         }
         let frames = 240;
@@ -2178,7 +2321,7 @@ pub(crate) mod tests {
                         })
                         .sum::<usize>();
                 } else {
-                    crowd.pose_on(&stands, &[], eye.as_ref(), 1.0 / 60.0, pool);
+                    crowd.pose_on(&stands, &[], eye.as_ref(), 1.0 / 60.0, pool, None);
                     posed += crowd.posed();
                     drawn += crowd.placed().len();
                     triangles += crowd.triangles();
