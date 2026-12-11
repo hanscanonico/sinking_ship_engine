@@ -631,7 +631,7 @@ mod tests {
         let mut loudest = 0.0f32;
         let mut most_voices = 0;
         let (mut clipped, mut samples) = (0usize, 0usize);
-        while !game.runner.is_over() && game.runner.tick() < 120 * Ticks::RATE {
+        while !game.done() && game.runner.tick() < 120 * Ticks::RATE {
             game.step();
             let (then, now) = (&game.then, &game.now);
             let camera = view::eye(

@@ -137,6 +137,11 @@ impl MatchConfig {
     /// two (ADR 0056).
     const SURVIVAL_GOAL: &str = ",1";
 
+    /// The rule a match ends by, as the data hash says it: won the tick one seat is left in
+    /// (ADR 0107). A log recorded before it, when a lone seat played on to her end for its win,
+    /// is refused as made with other data rather than played to another result.
+    const WON_AT_ONE_LEFT: &str = ",won at one left";
+
     /// C# defaults: countdown = 0.
     pub fn new(
         data_root: &str,
@@ -530,8 +535,9 @@ impl MatchConfig {
         found
     }
 
-    /// A hash of every number the match loaded, the goal it plays for (ADR 0056), the sea and the
-    /// grid (ADR 0057). The sim's own hash, not the Godot game's.
+    /// A hash of every number the match loaded, the goal it plays for (ADR 0056) and the rule it
+    /// ends by (ADR 0107), the sea and the grid (ADR 0057). The sim's own hash, not the Godot
+    /// game's.
     pub fn data_hash(&self) -> String {
         self.hash_of(true)
     }
@@ -544,7 +550,7 @@ impl MatchConfig {
 
     fn hash_of(&self, with_sea: bool) -> String {
         // C# describes a list of these: `[rules,ship,scenario,countdown,[kinds…](,bonus)(,goal)]`,
-        // then here the sea and the grid.
+        // then here the rule it ends by (ADR 0107), the sea and the grid.
         let mut text = String::from("[");
         self.rules.describe_into(&mut text);
         text.push(',');
@@ -561,6 +567,7 @@ impl MatchConfig {
         }
 
         text.push_str(Self::SURVIVAL_GOAL);
+        text.push_str(Self::WON_AT_ONE_LEFT);
         if with_sea {
             text.push(',');
             self.sea_if_any().describe_into(&mut text);

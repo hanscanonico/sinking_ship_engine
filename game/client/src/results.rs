@@ -1,9 +1,9 @@
-//! The results once the match has ended and the out plate before it, drawn from the shell's
-//! models in the menus' look (ADR 0098), their tables in the HUD's sans. The buttons answer a
-//! [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
+//! The results once the match has ended, the out plate and the win's plate before it, drawn
+//! from the shell's models in the menus' look (ADR 0098), their tables in the HUD's sans. The
+//! buttons answer a [`ResultsPress`] for [`shell::match_results::ResultsScreen`].
 
 use shell::language::Arg;
-use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row};
+use shell::match_results::{OutModel, ResultsModel, ResultsPress, Row, WinModel};
 use shell::Language;
 use shoal_ui::{Align, ButtonStyle, Color, Id, Rect, TextStyle, Ui, VAlign, Vec2};
 
@@ -40,6 +40,9 @@ pub fn button_id(press: ResultsPress) -> Id {
         ResultsPress::Menu => "results.menu",
         ResultsPress::Quit => "results.quit",
         ResultsPress::Pause => "results.watch",
+        ResultsPress::Skip => "results.skip",
+        ResultsPress::Continue => "results.continue",
+        ResultsPress::Results => "results.results",
     })
 }
 
@@ -47,9 +50,30 @@ pub fn button_id(press: ResultsPress) -> Id {
 pub fn out_button_id(press: ResultsPress) -> Id {
     Id::new(match press {
         ResultsPress::Pause => "out.watch",
+        ResultsPress::Skip => "out.skip",
         ResultsPress::Again => "out.rematch",
         _ => "out.menu",
     })
+}
+
+/// The id of a win's plate button.
+pub fn win_button_id(press: ResultsPress) -> Id {
+    Id::new(match press {
+        ResultsPress::Results => "won.results",
+        _ => "won.continue",
+    })
+}
+
+/// How the out plate stands this frame.
+#[derive(Clone, Debug, Default)]
+pub struct OutView {
+    /// The press guard has passed.
+    pub ready: bool,
+    /// The next match's sinking is being worked out: no Rematch.
+    pub baking: bool,
+    /// How far the match has got while it is skipped to its result (ADR 0108), in the
+    /// language; none while it plays at its pace.
+    pub skipped: Option<String>,
 }
 
 const SCRIM: Color = Color::rgba(4, 8, 12, 140);
@@ -297,37 +321,90 @@ pub fn draw_results(
 }
 
 /// The out plate, centred with no scrim while the match goes on: how the seat went, "The
-/// match goes on", the hint and Watch / Rematch / Menu. Returns the button pressed.
+/// match goes on" (or how far a skip has got), the hint and Keep watching / Skip to result /
+/// Rematch / Menu (ADR 0108). Returns the button pressed.
 pub fn draw_out_plate(
     ui: &mut Ui,
     look: &UiLook,
     lang: &Language,
     model: &OutModel,
+    view: &OutView,
+) -> Option<ResultsPress> {
+    let ready = view.ready;
+    let line = match &view.skipped {
+        Some(skipped) => skipped.clone(),
+        None => lang.t("The match goes on"),
+    };
+    let presses = [
+        (ResultsPress::Pause, "Keep watching", ready),
+        (
+            ResultsPress::Skip,
+            "Skip to result",
+            ready && view.skipped.is_none(),
+        ),
+        (ResultsPress::Again, "Rematch", ready && !view.baking),
+        (ResultsPress::Menu, "Menu", ready),
+    ];
+    let labels: Vec<String> = presses.iter().map(|(_, l, _)| lang.t(l)).collect();
+    plate(
+        ui,
+        look,
+        (&model.title, &line, &model.hint),
+        &presses,
+        &labels,
+        out_button_id,
+    )
+}
+
+/// The win's plate (ADR 0107), as the out plate is drawn: "You won", that nothing from here
+/// changes it, the hint and Continue / Results. Returns the button pressed.
+pub fn draw_win_plate(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    model: &WinModel,
     ready: bool,
-    baking: bool,
+) -> Option<ResultsPress> {
+    let presses = [
+        (ResultsPress::Continue, "Continue", ready),
+        (ResultsPress::Results, "Results", ready),
+    ];
+    let labels: Vec<String> = presses.iter().map(|(_, l, _)| lang.t(l)).collect();
+    plate(
+        ui,
+        look,
+        (&model.title, &model.line, &model.hint),
+        &presses,
+        &labels,
+        win_button_id,
+    )
+}
+
+/// A plate over the match with no scrim: its title, its italic line, its hint, then a row of
+/// buttons, the first in boot red. Returns the button pressed.
+fn plate(
+    ui: &mut Ui,
+    look: &UiLook,
+    (title_text, line, hint_text): (&str, &str, &str),
+    presses: &[(ResultsPress, &str, bool)],
+    labels: &[String],
+    id: fn(ResultsPress) -> Id,
 ) -> Option<ResultsPress> {
     let screen = ui.screen();
     let title = title_style(look, 28.0);
     let fate = fate_style(look);
     let hint = small_style(look, 15.0);
     let button_text = look.menu(BUTTON);
-    let goes_on = lang.t("The match goes on");
-    let presses = [
-        (ResultsPress::Pause, "Watch", ready),
-        (ResultsPress::Again, "Rematch", ready && !baking),
-        (ResultsPress::Menu, "Menu", ready),
-    ];
-    let labels: Vec<String> = presses.iter().map(|(_, l, _)| lang.t(l)).collect();
     let ws: Vec<f32> = labels
         .iter()
         .map(|l| ui.measure(l, &button_text, None).x + 44.0)
         .collect();
     let buttons_w: f32 = ws.iter().sum::<f32>() + 16.0 * ws.len() as f32;
     let button_h = ui.measure("Ag", &button_text, None).y + 16.0;
-    let title_size = ui.measure(&model.title, &title, Some(900.0));
+    let title_size = ui.measure(title_text, &title, Some(900.0));
     let inner_w = title_size.x.max(buttons_w).max(360.0);
-    let fate_h = ui.measure(&goes_on, &fate, None).y;
-    let hint_h = ui.measure(&model.hint, &hint, Some(inner_w)).y;
+    let fate_h = ui.measure(line, &fate, None).y;
+    let hint_h = ui.measure(hint_text, &hint, Some(inner_w)).y;
     let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + button_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 60.0, inner_h + 40.0));
     ui.panel(plate, PLATE, GOLD, RIM, CORNER);
@@ -335,21 +412,21 @@ pub fn draw_out_plate(
     let mut y = inner.y;
     ui.text_in(
         Rect::new(inner.x, y, inner.w, title_size.y),
-        &model.title,
+        title_text,
         &title,
         VAlign::Top,
     );
     y += title_size.y + 8.0;
     ui.text_in(
         Rect::new(inner.x, y, inner.w, fate_h),
-        &goes_on,
+        line,
         &fate,
         VAlign::Top,
     );
     y += fate_h + 4.0 + 12.0;
     ui.text_in(
         Rect::new(inner.x, y, inner.w, hint_h),
-        &model.hint,
+        hint_text,
         &hint,
         VAlign::Top,
     );
@@ -360,7 +437,7 @@ pub fn draw_out_plate(
     for (at, ((press, _, enabled), (text, w))) in row.enumerate() {
         let r = Rect::new(x, y, *w, button_h);
         let style = button_style(look, *enabled, at == 0);
-        if ui.button(out_button_id(*press), r, text, &style).clicked && *enabled {
+        if ui.button(id(*press), r, text, &style).clicked && *enabled {
             pressed = Some(*press);
         }
         x += w + 16.0;

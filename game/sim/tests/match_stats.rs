@@ -67,8 +67,9 @@ fn knockout_credit_uses_the_event_field() {
     assert_eq!(played.seats[0].shoves_landed, 1);
     assert_eq!(played.seats[1].place, 2);
     assert_eq!(
-        played.seats[0].place, 0,
-        "unplaced: it plays on to her end (ADR 0056)"
+        (played.seats[0].place, played.winner),
+        (1, 0),
+        "the last one in has won (ADR 0107)"
     );
 }
 
@@ -166,7 +167,11 @@ fn stats_come_from_events_only() {
             "seat {}'s place",
             line.seat
         );
-        if field(entry, "out").as_bool() {
+        if line.seat == live.winner {
+            // Out or not after its win, it lasted to the win (ADR 0107).
+            let dry = live.ended_tick - countdown;
+            assert_eq!(line.dry_ticks, dry, "the winner's time dry");
+        } else if field(entry, "out").as_bool() {
             let dry = field(entry, "out_tick").as_i32() - countdown;
             assert_eq!(line.dry_ticks, dry, "seat {}'s time dry", line.seat);
             assert_eq!(

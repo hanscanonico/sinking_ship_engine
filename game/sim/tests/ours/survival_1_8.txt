@@ -121,8 +121,8 @@ must 0 thrown · 1 bakes · drawn
 05:54.8 aft_cabins lamps drowned
 05:55.1 seat 0 out · cold · place 2
 05:56.7 seat 4 out · cold · place 1
-all out at 05:56.7 · digest 5ca6de2f8cd1af2a
+winner seat 4 at 05:55.1 · played on to 05:56.7 · digest 1aaf95559ae3d0be
 8 of 8 seats in at the plunge 04:35.2
-sinking at the end of the match: physics 0:02:29 (on the paced clock × 2.0, Q20) · seen 92% · sea 10.57 m up her · trim +24.9° · list +43.1° · aft_peak 8.56 m · poop_space 4.22 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 7.12 m · engine_bilge_p 3.07 m · engine_bilge_s 6.54 m · engine_room 10.22 m · hold_bilge full · hold full · hold_wing_p 4.57 m · hold_wing_s full · hold_fwd_top 5.13 m · forepeak 10.56 m · deckhouse_cabins 5.21 m · deckhouse_hall 6.64 m · saloon full · wheelhouse full
+sinking at the end of the match: physics 0:02:28 (on the paced clock × 2.0, Q20) · seen 91% · sea 10.20 m up her · trim +24.0° · list +40.8° · aft_peak 8.46 m · poop_space 4.00 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 6.66 m · engine_bilge_p 2.99 m · engine_bilge_s 6.19 m · engine_room 10.03 m · hold_bilge full · hold full · hold_wing_p 4.53 m · hold_wing_s full · hold_fwd_top 4.98 m · forepeak 10.48 m · deckhouse_cabins 5.08 m · deckhouse_hall 6.46 m · saloon full · wheelhouse full
 not played: gone at 0:02:42 · trim +59.7° · list -12.7° · founders by the head · fast · port boats useless · lights out · funnel fell
 bending peak 0.06 of strength, x -9.0 m, hogging

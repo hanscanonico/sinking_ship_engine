@@ -94,10 +94,10 @@ fn standing_as_the_deck_floods_ends_in_the_cold() {
     );
 }
 
-/// Every match is played for survival (ADR 0056): the last one dry plays on, and wins once her
-/// sinking is over.
+/// The last one dry wins the tick it is left alone (ADR 0107), placed first then; play goes on
+/// until her sinking is over, and tells no more of the match.
 #[test]
-fn last_one_dry_wins_once_her_sinking_is_over() {
+fn last_one_dry_wins_as_it_is_left_alone() {
     let mut sim = sims::sim(3, None, None);
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(&mut sim, 2, Vec3::new(-8.0, 0.0, 0.0), 0.0);
@@ -105,19 +105,25 @@ fn last_one_dry_wins_once_her_sinking_is_over() {
     let mut events = until_out(&mut sim, 1);
     assert_eq!(sim.state.seats[1].place, 3);
     assert_eq!(sim.state.phase, MatchPhase::Live);
+    assert_eq!(sim.state.winner(), -1, "not won while two are in");
     overboard(&mut sim, 2, -8.0);
     events.extend(until_out(&mut sim, 2));
     assert_eq!(sim.state.seats[2].place, 2);
-    assert_eq!(sim.state.phase, MatchPhase::Live, "the lone seat plays on");
-    assert_eq!(sim.state.seats[0].place, 0, "unplaced while in");
-    sim.state.tick = sim.schedule.end_tick() - 1;
-    events.extend(exits(sims::step_ticks(&mut sim, 2)));
-    assert_eq!(sim.state.phase, MatchPhase::Ended);
-    assert_eq!(sim.state.winner(), 0);
-    assert_eq!(sim.state.seats[0].place, 1);
+    assert_eq!(sim.state.winner(), 0, "won as it is left alone");
+    assert_eq!(sim.state.seats[0].place, 1, "placed first then");
+    assert!(sim.is_decided());
     let last = events.last().expect("a verdict");
     assert_eq!(last.kind, EventKind::MatchEnded);
-    assert_eq!(last.seat, 0);
+    assert_eq!(
+        (last.seat, last.tick),
+        (0, sim.state.seats[2].out_tick),
+        "on the tick"
+    );
+    assert_eq!(sim.state.phase, MatchPhase::Live, "and play goes on");
+    sim.state.tick = sim.schedule.end_tick() - 1;
+    assert!(exits(sims::step_ticks(&mut sim, 2)).is_empty(), "told once");
+    assert_eq!(sim.state.phase, MatchPhase::Ended, "over at her end");
+    assert_eq!(sim.state.winner(), 0);
     let ended_at = sim.state.tick;
     assert!(
         sims::step_ticks(&mut sim, 10).is_empty(),

@@ -1,6 +1,6 @@
-//! SurvivalTests (Godot tests/unit/core/test_survival.gd), every match's goal (ADR 0056): a lone
-//! seat left plays on until her sinking is over or it goes out; places are the order seats go out
-//! in. The data hashes pinned are the sim's own, taken again when the default data moves.
+//! SurvivalTests (Godot tests/unit/core/test_survival.gd): the last seat in wins as it is left
+//! alone and plays on for nothing (ADR 0107); places are the order seats go out in. The data
+//! hashes pinned are the sim's own, taken again when the default data moves.
 
 use crate::common;
 
@@ -8,16 +8,25 @@ use std::sync::Arc;
 
 use common::{deck, matches, sims, sinking, snapshots};
 use sim::input_log::InputLog;
+use sim::input_source::IdleSource;
+use sim::match_runner::MatchRunner;
+use sim::match_stats::MatchStats;
+use sim::match_transcript::MatchTranscript;
+use sim::player_state::Cause;
 use sim::sim_event::EventKind;
 use sim::{MatchConfig, MatchSim, Vec3};
 
 /// The default match's data hash of input logs of format 1, as the sim describes her data:
-/// survival's, as it was before the battle royale went, so a replay recorded for survival then
-/// plays still.
-const DEFAULT_HASH: &str = "6b76e169f50bd2197d99fdc4f1011f531c25003dac43970b03f0bca795a6180e";
+/// survival's, and since ADR 0107 its ending's, so no log of format 1 (all older) plays.
+const DEFAULT_HASH: &str = "e7938360865c59237e6515303bf75f2e9676283f99e3622a890370d73a775991";
 
 /// The same, with her sea and grid taken in (ADR 0057): what a log is held to now.
 const DEFAULT_HASH_WITH_SEA: &str =
+    "06d15e23aa1925dfc99a47df14106406c77792bc2c1481e50579fb978d9325fa";
+
+/// The default match's hash as logs were held to it before a match was won at one seat left
+/// (ADR 0107): with the sea, without the rule.
+const HASH_BEFORE_THE_WIN: &str =
     "eb5f893757a62e672c553556503c046da3c03edecf0846f08898aaa67dd361b0";
 
 /// The battle royale's hash of the same data, before it went.
@@ -59,27 +68,60 @@ fn a_replay_refuses_a_log_recorded_under_the_battle_royale() {
     assert!(InputLog::new(Some(&config), 0).matches(&config));
 }
 
+/// A log recorded while a lone seat played on to her end for its win is refused, not played to
+/// another result (ADR 0107).
 #[test]
-fn a_lone_seat_plays_on_until_her_sinking_is_over() {
+fn a_replay_refuses_a_log_recorded_before_the_win_at_one_left() {
+    let config = from_rules("default");
+    let mut before = InputLog::new(Some(&config), 0);
+    before.data_hash = HASH_BEFORE_THE_WIN.to_string();
+    assert!(!before.matches(&config));
+    assert_ne!(config.data_hash(), HASH_BEFORE_THE_WIN);
+}
+
+/// The match is won the tick one seat is left in (ADR 0107): placed first then, and play goes
+/// on to her end, the result as it was.
+#[test]
+fn the_last_seat_in_wins_then_and_plays_on_to_her_end() {
     let mut sim = duel();
     let end = sim.schedule.end_tick();
     let mut events = Vec::new();
-    while !sim.is_over() && sim.state.tick <= end + 1 {
+    while !sim.is_decided() {
         events.extend(sims::step_ticks(&mut sim, 1));
     }
 
-    assert!(sim.is_over());
+    let won = sim.state.seats[0].out_tick;
+    assert!(won < end, "seat 0 goes out to the cold before her end");
     let ended = sims::of(&events, EventKind::MatchEnded);
-    assert_eq!(ended.len(), 1, "the match ends once");
-    assert_eq!(ended[0].tick, end, "on the tick her sinking is over");
-    assert_eq!(ended[0].seat, 1, "won by the seat still in");
+    assert_eq!(ended.len(), 1, "the match is won once");
+    assert_eq!(ended[0].tick, won, "on the tick only one seat is left in");
+    assert_eq!(ended[0].seat, 1, "by the seat still in");
     assert_eq!(sim.state.winner(), 1);
-    assert_eq!(sim.state.seats[1].place, 1, "the last one in places first");
+    assert_eq!(sim.state.seats[1].place, 1, "placed first then");
     assert_eq!(sim.state.seats[0].place, 2);
+    assert!(!sim.is_over(), "and play goes on");
+    let mut stats = MatchStats::new(2, sim.config.countdown_ticks);
+    stats.add(&events);
+    while !sim.is_over() && sim.state.tick <= end + 1 {
+        let after = sims::step_ticks(&mut sim, 1);
+        assert!(
+            sims::of(&after, EventKind::MatchEnded).is_empty(),
+            "the win is told once"
+        );
+        stats.add(&after);
+    }
+
+    assert!(sim.is_over(), "over once her sinking is");
+    assert_eq!(sim.state.tick, end + 1, "on her end tick");
+    assert_eq!(sim.state.winner(), 1);
+    assert_eq!(stats.winner, 1);
+    assert_eq!(stats.ended_tick, won, "the results are the win's");
+    assert_eq!(stats.seats[1].dry_ticks, won - sim.config.countdown_ticks);
 }
 
+/// The winner going out after the win costs it nothing: it ends the epilogue, its place kept.
 #[test]
-fn a_lone_seat_going_out_sooner_ends_it_then() {
+fn the_winner_going_out_afterwards_costs_nothing() {
     let mut sim = duel();
     sims::swim(&mut sim, 1, Vec3::new(0.0, 0.0, -10.0), 0.0);
     sim.state.seats[0].cold = 1.0;
@@ -88,19 +130,73 @@ fn a_lone_seat_going_out_sooner_ends_it_then() {
         events.extend(sims::step_ticks(&mut sim, 1));
     }
 
+    assert!(sim.is_over());
     let ended = sims::of(&events, EventKind::MatchEnded);
     assert_eq!(ended.len(), 1);
+    let won = sim.state.seats[0].out_tick;
+    assert_eq!(ended[0].tick, won, "won as seat 0 goes out");
+    assert_eq!(ended[0].seat, 1);
+    let out = sim.state.seats[1].out_tick;
     assert!(
-        sim.state.seats[1].out_tick < sim.schedule.end_tick(),
-        "the cold takes it first"
+        won < out && out < sim.schedule.end_tick(),
+        "the cold takes the winner later, before her end"
     );
+    assert_eq!(sim.state.tick, out + 1, "which ends the epilogue");
+    let outs = sims::of(&events, EventKind::SeatOut);
     assert_eq!(
-        ended[0].tick, sim.state.seats[1].out_tick,
-        "as the last seat goes out"
+        outs.iter().map(|e| (e.seat, e.place)).collect::<Vec<_>>(),
+        vec![(0, 2), (1, 1)],
+        "the winner's place kept as it goes out"
     );
-    assert_eq!(ended[0].seat, -1, "with nobody left in");
-    assert_eq!(sim.state.seats[1].place, 1, "the last one out places first");
-    assert_eq!(sim.state.seats[0].place, 2);
+    assert_eq!(sim.state.winner(), 1, "the win stands");
+    assert_eq!(sim.state.seats[1].place, 1);
+    let mut stats = MatchStats::new(2, sim.config.countdown_ticks);
+    stats.add(&events);
+    assert_eq!(stats.winner, 1);
+    assert_eq!(stats.seats[1].place, 1);
+    assert_eq!(
+        stats.seats[1].out_cause,
+        Cause::None,
+        "still in, as the results say"
+    );
+    assert_eq!(stats.seats[1].dry_ticks, won - sim.config.countdown_ticks);
+    let mut told = MatchTranscript::new();
+    told.add(&events);
+    let again = MatchSim::from_snapshot(&sim.snapshot(), &sim.config);
+    let runner = MatchRunner::new(again, vec![Box::new(IdleSource), Box::new(IdleSource)]);
+    told.finish(&runner);
+    assert!(
+        told.text().contains(&format!(
+            "winner seat 1 at {} · played on to ",
+            MatchTranscript::clock(won)
+        )),
+        "{}",
+        told.text()
+    );
+}
+
+/// A match of one seat has nobody to outlast: it plays to her end, or the seat goes out.
+#[test]
+fn a_match_of_one_seat_is_not_won_at_once() {
+    let over = deck::rules().cold_meter + 2.0;
+    let config = sims::config_over(
+        1,
+        sinking::scenario_of(&[[0.0, 0.0, 0.0, 0.0], [over, 0.0, 0.0, 0.0]], 0.0),
+        1,
+        None,
+    );
+    let mut sim = MatchSim::create(&Arc::new(config));
+    sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+    sims::step_ticks(&mut sim, 3);
+    assert!(!sim.is_decided(), "alone is not won");
+    assert_eq!(sim.state.winner(), -1);
+    let end = sim.schedule.end_tick();
+    while !sim.is_over() && sim.state.tick <= end + 1 {
+        sims::step_ticks(&mut sim, 1);
+    }
+
+    assert_eq!(sim.state.tick, end + 1, "over at her end");
+    assert_eq!(sim.state.winner(), 0, "won by lasting her out");
 }
 
 #[test]

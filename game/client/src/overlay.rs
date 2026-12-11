@@ -115,6 +115,7 @@ enum Up {
     Pause,
     Results,
     Out,
+    Won,
     Replays,
 }
 
@@ -230,6 +231,7 @@ impl Overlay {
                 Some(Up::Pause) => Some(menus::first_focus(Screen::Pause)),
                 Some(Up::Results) => Some(results::button_id(ResultsPress::Again)),
                 Some(Up::Out) => Some(results::out_button_id(ResultsPress::Pause)),
+                Some(Up::Won) => Some(results::win_button_id(ResultsPress::Continue)),
                 Some(Up::Replays) => {
                     let rows = view.flow.map_or(0, |flow| flow.replays().rows.len());
                     Some(menus::replays_focus(rows))
@@ -387,11 +389,38 @@ impl Overlay {
                 State::Playing => {
                     if let (true, Some(model)) = (screen.out_up(), flow.out()) {
                         let ready = screen.ready(now);
+                        // Skipping, the plate says how far the match has got (ADR 0108).
+                        let skipped = view.shown.filter(|_| flow.skipping()).map(|shown| {
+                            lang.f(
+                                "Skipping to the result · %s",
+                                &[
+                                    sim::match_transcript::MatchTranscript::clock(shown.now.tick)
+                                        .into(),
+                                ],
+                            )
+                        });
+                        let plate = results::OutView {
+                            ready,
+                            baking,
+                            skipped,
+                        };
                         if let Some(press) =
-                            results::draw_out_plate(&mut ui, look, lang, model, ready, baking)
+                            results::draw_out_plate(&mut ui, look, lang, model, &plate)
                         {
                             presses.push(Press::Results(press));
                         }
+                    }
+                    if let (true, Some(model)) = (screen.won_up(), flow.win()) {
+                        let ready = screen.ready(now);
+                        if let Some(press) =
+                            results::draw_win_plate(&mut ui, look, lang, model, ready)
+                        {
+                            presses.push(Press::Results(press));
+                        }
+                    } else if screen.won() {
+                        let line = shell::Words::new(lang, flow.keys(), &shell::Seats::offline())
+                            .won_line();
+                        hud::draw_won_line(&mut ui, look, &line);
                     }
                     let pause = flow.bindings().keys_of("pause");
                     if heard.escape || heard.pressed.iter().any(|k| pause.contains(k)) {
@@ -479,6 +508,7 @@ fn screen_up(flow: &Flow) -> Option<Up> {
         State::Results | State::Making { rematch: true } => {
             flow.results_screen().shown().then_some(Up::Results)
         }
+        State::Playing if flow.results_screen().won_up() => Some(Up::Won),
         State::Playing => flow.results_screen().out_up().then_some(Up::Out),
         State::Replays => Some(Up::Replays),
         State::Replaying => None,

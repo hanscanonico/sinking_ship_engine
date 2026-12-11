@@ -1,0 +1,7 @@
+# Out early, then skipped to the result (ADR 0108; run with --ship tug --seats 6 --speed 2):
+# the seat walks off her side, the out plate offers Skip to result, the results follow.
+wait 6; move 1 0; wait 12; move 0 0
+until Skip to result 120; wait 1; shot playtest-out/skip/1-out-plate.png; labels
+press Skip to result; wait 0.3; shot playtest-out/skip/2-skipping.png; labels
+until Play again 600; wait 1; shot playtest-out/skip/3-results.png; labels
+quit

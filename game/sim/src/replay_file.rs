@@ -28,7 +28,8 @@ pub struct ReplayFile {
     pub ticks: i32,
     /// The seat that won, or -1 for none (unfinished, or a draw).
     pub winner: i32,
-    /// Whether the match had ended when it was recorded, or was left early.
+    /// Whether the match had its result when it was recorded (won, though play may have gone
+    /// on: ADR 0107), or was left before it.
     pub ended: bool,
     /// The layout it was read from: 1 for a file of before the checkpoints, which is unverified.
     pub format: i32,

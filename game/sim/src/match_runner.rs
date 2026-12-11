@@ -73,6 +73,11 @@ impl MatchRunner {
         self.sim.is_over()
     }
 
+    /// Whether the match has its result (`MatchSim::is_decided`); it may play on (ADR 0107).
+    pub fn is_decided(&self) -> bool {
+        self.sim.is_decided()
+    }
+
     pub fn tick(&self) -> i32 {
         self.sim.state.tick
     }

@@ -251,7 +251,8 @@ impl MatchTranscript {
         line
     }
 
-    /// The closing line: the verdict, or where the match was stopped, and the digest.
+    /// The closing line: the verdict and, past a win, how far play went on; or where the match
+    /// was stopped; and the digest.
     pub fn finish(&mut self, runner: &MatchRunner) {
         let hex = runner.digest.hex();
         let digest = if hex.len() > Self::DIGEST_LENGTH as usize {
@@ -271,11 +272,20 @@ impl MatchTranscript {
                     Self::clock(ended.tick)
                 ));
             }
-            Some(ended) => self.lines.push(format!(
-                "winner seat {} at {} · digest {digest}",
-                ended.seat,
-                Self::clock(ended.tick)
-            )),
+            Some(ended) => {
+                // Play goes on after a win (ADR 0107): how far, where it did.
+                let last = runner.tick() - 1;
+                let on = if last > ended.tick {
+                    format!(" · played on to {}", Self::clock(last))
+                } else {
+                    String::new()
+                };
+                self.lines.push(format!(
+                    "winner seat {} at {}{on} · digest {digest}",
+                    ended.seat,
+                    Self::clock(ended.tick)
+                ));
+            }
         }
 
         self.lines.push(Self::at_the_plunge(&runner.sim));

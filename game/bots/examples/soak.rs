@@ -735,6 +735,9 @@ struct Checker {
     watch: Vec<Watch>,
     left: i32,
     eye: EyeCheck,
+    /// The win as it was told (ADR 0107): its tick, its winner and every seat's place then, held
+    /// through the epilogue.
+    won: Option<(i32, i32, Vec<i32>)>,
 }
 
 fn intent_name(i: usize) -> String {
@@ -751,6 +754,7 @@ impl Checker {
             watch: vec![Watch::new(); config.seats as usize],
             left: config.seats,
             eye: EyeCheck::new(),
+            won: None,
         }
     }
 
@@ -790,7 +794,7 @@ impl Checker {
         }
         self.left = left;
         if live && !sim.is_over() {
-            // A lone seat plays on to her end; nobody left ends it (ADR 0056).
+            // A lone seat of two or more has won and plays on; nobody left ends it (ADR 0107).
             if left == 0 {
                 add(
                     "knockouts",
@@ -799,7 +803,16 @@ impl Checker {
                     format!("match goes on with {left} seats left"),
                 );
             }
+            if left == 1 && state.seats.len() > 1 && state.winner() < 0 {
+                add(
+                    "knockouts",
+                    true,
+                    -1,
+                    "one seat left in and the match not won".to_owned(),
+                );
+            }
         }
+        self.epilogue(sim, &mut add);
         if sim.is_over() {
             let winner = state.winner();
             if winner >= 0 {
@@ -1010,6 +1023,47 @@ impl Checker {
                     );
                 }
                 w.reopen(at, p.piece, tick);
+            }
+        }
+    }
+
+    /// The win and its epilogue (ADR 0107): once won, the winner and every place stay as they
+    /// were told, and play goes on until the winner is out or her sinking is over.
+    fn epilogue(&mut self, sim: &MatchSim, add: &mut impl FnMut(&'static str, bool, i32, String)) {
+        let state = &sim.state;
+        let tick = state.tick - 1;
+        let places: Vec<i32> = state.seats.iter().map(|p| p.place).collect();
+        let winner = state.winner();
+        let Some((won_at, won_by, placed)) = &self.won else {
+            if winner >= 0 {
+                self.won = Some((tick, winner, places));
+            }
+            return;
+        };
+        if winner != *won_by
+            || places.iter().zip(placed).any(|(now, then)| {
+                // A seat out in the epilogue is placed only as the win placed it.
+                now != then && *then != 0
+            })
+        {
+            add(
+                "epilogue",
+                true,
+                *won_by,
+                format!(
+                    "the result won at tick {won_at} changed: winner {winner}, places {places:?}"
+                ),
+            );
+        }
+        if sim.is_over() && !state.seats[*won_by as usize].is_out() {
+            let end = sim.schedule.end_tick();
+            if tick < end {
+                add(
+                    "epilogue",
+                    true,
+                    *won_by,
+                    format!("over at tick {tick} with the winner in, before her end at {end}"),
+                );
             }
         }
     }

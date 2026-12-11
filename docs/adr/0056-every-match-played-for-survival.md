@@ -1,6 +1,6 @@
 # 0056 — Every match played for survival
 
-Status: accepted (2026-12-09); revised by 0081
+Status: accepted (2026-12-09); revised by 0081, 0107
 
 ## Context
 

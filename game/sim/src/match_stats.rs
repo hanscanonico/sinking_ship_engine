@@ -60,7 +60,7 @@ impl SeatStats {
 pub struct MatchStats {
     pub seats: Vec<SeatStats>,
     pub ended: bool,
-    /// The tick the match ended on; -1 before then.
+    /// The tick the match ended on — was won, though play may go on — -1 before then.
     pub ended_tick: i32,
     /// The last seat dry once the match has ended; -1 before then, or for a draw.
     pub winner: i32,
@@ -82,8 +82,14 @@ impl MatchStats {
         }
     }
 
+    /// Counts a tick's events, up to the one that ends the match: once it is won, play may go on
+    /// (the epilogue), but nothing in it changes the result (ADR 0107).
     pub fn add(&mut self, events: &[SimEvent]) {
         for sim_event in events {
+            if self.ended {
+                return;
+            }
+
             match sim_event.kind {
                 EventKind::ShoveLanded => {
                     let seat = sim_event.seat as usize;

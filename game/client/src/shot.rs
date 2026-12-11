@@ -114,7 +114,7 @@ fn step_to(play: &mut Play, args: &Args, ticks: i32) {
     if let Some(sinking) = &play.her.sinking {
         game.sinking = Some(sinking.ticker());
     }
-    while game.now.tick < ticks && !game.runner.is_over() {
+    while game.now.tick < ticks && !game.done() {
         game.step();
     }
     log::info!(

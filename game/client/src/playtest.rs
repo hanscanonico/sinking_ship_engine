@@ -297,6 +297,8 @@ pub struct Playtest {
     left: String,
     over_at: Option<std::time::Instant>,
     results_logged: bool,
+    /// The seat played's win told (ADR 0107): the match plays on after it.
+    won_logged: bool,
     last_tick: i32,
     frames: u64,
     slow: u64,
@@ -391,6 +393,7 @@ impl Playtest {
             left: String::new(),
             over_at: None,
             results_logged: false,
+            won_logged: false,
             last_tick: -1,
             frames: 0,
             slow: 0,
@@ -858,6 +861,10 @@ impl Playtest {
             }
         }
         let ending = &game.now.ending;
+        if ending.won && !self.won_logged {
+            self.won_logged = true;
+            self.event(seconds, "won", "the seat played won; the match plays on");
+        }
         if ending.over && self.over_at.is_none() {
             self.over_at = Some(std::time::Instant::now());
             self.event(seconds, "over", "the match is over");
@@ -1039,6 +1046,20 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn every_script_kept_reads() {
+        let folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/playtests");
+        let mut read = 0;
+        for entry in std::fs::read_dir(&folder).expect("the scripts") {
+            let path = entry.expect("a script").path();
+            let text = std::fs::read_to_string(&path).expect("its text");
+            parse(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
+            read += 1;
+        }
+        assert!(read >= 15, "{read} scripts");
     }
 
     #[test]

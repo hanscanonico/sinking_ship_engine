@@ -815,6 +815,38 @@ msgstr "ver"
 msgid "The match goes on"
 msgstr "La partida sigue"
 
+msgid "Keep watching"
+msgstr "Seguir mirando"
+
+msgid "Skip to result"
+msgstr "Ir al resultado"
+
+msgid "Skipping to the result · %s"
+msgstr "Hacia el resultado · %s"
+
+# The win's plate
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Results"
+msgstr "Resultados"
+
+msgid "The last one in: nothing from here on changes it"
+msgstr "El último en pie: ya nada lo cambia"
+
+msgid "Esc — continue   ·   R — results"
+msgstr "Esc — continuar   ·   R — resultados"
+
+msgid "continue"
+msgstr "continuar"
+
+msgid "Esc — results"
+msgstr "Esc — resultados"
+
+msgid "results"
+msgstr "resultados"
+
 # Replays
 
 msgid "No replays yet: every match played here is kept, the newest %d."
