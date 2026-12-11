@@ -74,6 +74,11 @@ pub const NIGHT_EXPOSURE: (f32, f32) = (-5.0, 8.0);
 /// down for them: more, and a seat in the dark beside a lamp-lit wall is lost.
 pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
 
+/// The day's local exposure (Shoal's `LocalExposure`, ADR 0096), for a dark region (a room seen
+/// from the sunlit deck) then a bright one (the day seen from a room): the share of its stops
+/// off middle grey it is moved back by, the stops it is left at, and the most it is moved.
+pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.5, 3.0, 3.0), (0.5, 2.0, 3.0)];
+
 /// The night's clouds: few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting
 /// out stars where they pass.
 pub const NIGHT_CLOUDS: f32 = 0.12;
@@ -224,6 +229,8 @@ pub struct Sky {
     pub gloom: f64,
     /// How far the eye's rods take over (0 but at night).
     pub purkinje: f32,
+    /// Its local exposure (`DAY_LOCAL_EXPOSURE`; none at night, whose dark is meant: ADR 0042).
+    pub local_exposure: Option<[(f32, f32, f32); 2]>,
 }
 
 /// The sky at a tick of a sinking ending at end_tick, for a ship so long (None: her haze as the
@@ -241,6 +248,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             cloud_thickness: None,
             gloom: 0.0,
             purkinje: 0.0,
+            local_exposure: Some(DAY_LOCAL_EXPOSURE),
         },
         TimeOfDay::Dusk => {
             let gloom = gloom_at(tick, end_tick);
@@ -255,6 +263,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
                 cloud_thickness: None,
                 gloom,
                 purkinje: 0.0,
+                local_exposure: Some(DAY_LOCAL_EXPOSURE),
             }
         }
         TimeOfDay::Night => Sky {
@@ -267,6 +276,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             cloud_thickness: Some(NIGHT_CLOUD_THICKNESS),
             gloom: 0.0,
             purkinje: NIGHT_PURKINJE,
+            local_exposure: None,
         },
     }
 }

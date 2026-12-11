@@ -72,6 +72,8 @@ pub(crate) struct PostU {
     lut_size: f32,
     /// How far the rods take over where the frame is dim (`Lighting::purkinje`).
     purkinje: f32,
+    /// `LocalExposure::packed`: its lift, then its lower; zeros for none.
+    local: [[f32; 4]; 2],
 }
 
 /// What the globals are written from: a frame's camera, or a probe face's.
@@ -227,6 +229,7 @@ impl Renderer {
             graded: if self.grade.is_neutral() { 0.0 } else { 1.0 },
             lut_size: post::LUT_SIZE as f32,
             purkinje: light.purkinje.clamp(0.0, 1.0),
+            local: crate::LocalExposure::packed(light.local_exposure),
         };
         self.ctx
             .queue
@@ -446,6 +449,7 @@ impl Renderer {
             dt,
             &taa_frame,
             light.bloom_strength != 0.0,
+            light.local_exposure.is_some(),
         );
         self.timer.end_step(&mut tail, tail_step);
         mark("tail");

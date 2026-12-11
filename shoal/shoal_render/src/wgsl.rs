@@ -25,6 +25,7 @@ const FILES: &[(&str, &str)] = &[
     ("instances", include_str!("shaders/instances.wgsl")),
     ("lights", include_str!("shaders/lights.wgsl")),
     ("lit", include_str!("shaders/lit.wgsl")),
+    ("local", include_str!("shaders/local.wgsl")),
     ("material", include_str!("shaders/material.wgsl")),
     (EXTENSION, include_str!("shaders/material_extension.wgsl")),
     ("motion", include_str!("shaders/motion.wgsl")),

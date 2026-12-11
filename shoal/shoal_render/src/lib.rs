@@ -17,6 +17,7 @@ mod gpu;
 mod gtao;
 mod lighting;
 mod lights;
+mod local;
 mod lod;
 mod material;
 mod mesh;
@@ -60,6 +61,7 @@ pub use exposure::{ev100_to_exposure, Exposure, Highlights, EXPOSURE_CENTRE_WEIG
 pub use gpu::{required_limits, wanted_features, GpuContext, GpuError, GpuInfo, GpuOptions};
 pub use lighting::{Lighting, FULL_MOON_LUX, SUN_LUX};
 pub use lights::{kelvin, lumens_to_candela, LightKind, LightShadow, LocalLight};
+pub use local::{LocalExposure, LocalSide};
 pub use lod::{LodSettings, Making as LodMaking};
 pub use material::{
     Flow, Ice, MaterialDesc, MaterialExtension, Plating, Surface, Water, Wear, Window,
