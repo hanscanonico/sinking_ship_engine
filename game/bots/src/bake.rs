@@ -1,0 +1,67 @@
+//! Her sinking chosen with the must-sink rule's bakes side by side (ADR 0088): a host of the
+//! rule's (`sim::sinking::must_sink::Choosing`), which starts no thread of its own.
+
+use sim::match_config::MatchConfig;
+use sim::sinking::must_sink::Bake;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{mpsc, Arc};
+
+/// How many steps a bake takes between looks at whether it is still wanted.
+const SLICE: i64 = 8;
+
+/// A match's sinking chosen as `MatchConfig::sinking` chooses it in turn, to the bit, up to
+/// `width` of the rule's bakes at once on threads of their own; one past the chosen is let
+/// go part way. False where a thread could not be had: the next to ask bakes the rest in turn.
+pub fn sinking_beside(config: &MatchConfig, width: usize) -> bool {
+    let Some(choosing) = config.choosing() else {
+        return true;
+    };
+    std::thread::scope(|scope| {
+        let (ended, back) = mpsc::channel::<(usize, Bake)>();
+        // Each running bake's key and whether it is still wanted.
+        let mut running: Vec<(usize, Arc<AtomicBool>)> = Vec::new();
+        let mut keys = 0;
+        'baking: while !choosing.borrow().is_done() {
+            while running.len() < width.max(1) {
+                let next = choosing.borrow_mut().next();
+                let Some(mut bake) = next else {
+                    break;
+                };
+                let key = keys;
+                keys += 1;
+                let wanted = Arc::new(AtomicBool::new(true));
+                let (still, ended) = (Arc::clone(&wanted), ended.clone());
+                let spawned = std::thread::Builder::new()
+                    .name("her sinking".into())
+                    .spawn_scoped(scope, move || {
+                        while still.load(Ordering::Acquire) {
+                            if bake.run(SLICE) {
+                                let _ = ended.send((key, bake));
+                                return;
+                            }
+                        }
+                    });
+                if spawned.is_err() {
+                    // The bake handed out stays the rule's to run, in turn (`Choosing::work`).
+                    break 'baking;
+                }
+                running.push((key, wanted));
+            }
+            if running.is_empty() {
+                break;
+            }
+            let Ok(first) = back.recv() else {
+                break;
+            };
+            for (key, bake) in std::iter::once(first).chain(back.try_iter()) {
+                running.retain(|(running_key, _)| *running_key != key);
+                choosing.borrow_mut().baked(bake);
+            }
+        }
+        // Bakes no longer wanted end at their next slice: the scope waits for them.
+        for (_, wanted) in &running {
+            wanted.store(false, Ordering::Release);
+        }
+        choosing.borrow().is_done()
+    })
+}

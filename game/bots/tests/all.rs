@@ -2,6 +2,8 @@
 //! instead of one binary after another. A file left out of the list below never runs: the last
 //! test says so.
 
+#[path = "bake.rs"]
+mod bake;
 #[path = "copied_floors.rs"]
 mod copied_floors;
 #[path = "crowd.rs"]
