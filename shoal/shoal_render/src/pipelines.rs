@@ -7,6 +7,7 @@ use crate::{
 
 /// The bind group layouts the scene's passes share: the frame's (group 0), a material's
 /// (group 1), the sun's shadow passes' and the transparent pass's copies of the scene.
+#[derive(Clone)]
 pub(crate) struct Layouts {
     pub frame: wgpu::BindGroupLayout,
     pub material: wgpu::BindGroupLayout,
@@ -80,84 +81,153 @@ pub(crate) struct Pipelines {
 }
 
 impl Pipelines {
+    /// As `new`, on a thread of its own from now (ADR 0093): the rest of a renderer is made
+    /// meanwhile, and takes them when it is.
+    pub fn aside(
+        device: &wgpu::Device,
+        layouts: &Layouts,
+        extension: &str,
+        beside: Beside,
+    ) -> Aside<Pipelines> {
+        let (device, layouts) = (device.clone(), layouts.clone());
+        let extension = extension.to_string();
+        beside.aside("pipelines", move || {
+            Pipelines::new(&device, &layouts, &extension, beside)
+        })
+    }
+
     /// `extension`: the material extension's file (`wgsl::extension_file`).
-    pub fn new(device: &wgpu::Device, layouts: &Layouts, extension: &str) -> Pipelines {
+    pub fn new(
+        device: &wgpu::Device,
+        layouts: &Layouts,
+        extension: &str,
+        beside: Beside,
+    ) -> Pipelines {
+        // A pipeline is up to a second of the shader compiler's: each beside the others where
+        // the compiler allows it (ADR 0093), not after them.
+        let (((pbr, pbr_depth), clear), (sky, ((shadow, point_shadow), tile_clear))) = beside.both(
+            || {
+                beside.both(
+                    || Self::lit(device, layouts, extension, beside),
+                    || Self::transparent(device, layouts, extension),
+                )
+            },
+            || {
+                beside.both(
+                    || Self::sky(device, layouts),
+                    || {
+                        let shadows = Self::shadows(device, layouts, beside);
+                        (shadows, Self::tile_clear(device))
+                    },
+                )
+            },
+        );
+        Pipelines {
+            pbr,
+            pbr_depth,
+            clear,
+            sky,
+            shadow,
+            point_shadow,
+            tile_clear,
+        }
+    }
+
+    /// The lit pass and its depth prepass: one module, one layout.
+    fn lit(
+        device: &wgpu::Device,
+        layouts: &Layouts,
+        extension: &str,
+        beside: Beside,
+    ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
         let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
-        let (shadow_layout, clear_layout) = (&layouts.shadow, &layouts.clear);
         let pbr_module = shader_with(device, "pbr", "pbr", extension);
         let pbr_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("pbr"),
             bind_group_layouts: &[Some(frame_layout), Some(material_layout)],
             immediate_size: 0,
         });
-        let pbr_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr"),
-            layout: Some(&pbr_layout),
-            vertex: wgpu::VertexState {
-                module: &pbr_module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(Vertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(false),
-                depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &pbr_module,
-                entry_point: Some("fs"),
-                compilation_options: Default::default(),
-                targets: &[Some(HDR_FORMAT.into())],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
-        let pbr_depth_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("pbr depth"),
-            layout: Some(&pbr_layout),
-            vertex: wgpu::VertexState {
-                module: &pbr_module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(Vertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                cull_mode: Some(wgpu::Face::Back),
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: DEPTH_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::Greater),
-                stencil: Default::default(),
-                bias: Default::default(),
-            }),
-            multisample: Default::default(),
-            fragment: Some(wgpu::FragmentState {
-                module: &pbr_module,
-                entry_point: Some("fs_depth"),
-                compilation_options: Default::default(),
-                targets: &[
-                    Some(SEA_MASK_FORMAT.into()),
-                    Some(screen::NORMAL_FORMAT.into()),
-                    Some(taa::VELOCITY_FORMAT.into()),
-                ],
-            }),
-            multiview_mask: None,
-            cache: None,
-        });
+        let pbr = || {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("pbr"),
+                layout: Some(&pbr_layout),
+                vertex: wgpu::VertexState {
+                    module: &pbr_module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(Vertex::LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: Some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &pbr_module,
+                    entry_point: Some("fs"),
+                    compilation_options: Default::default(),
+                    targets: &[Some(HDR_FORMAT.into())],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let pbr_depth = || {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("pbr depth"),
+                layout: Some(&pbr_layout),
+                vertex: wgpu::VertexState {
+                    module: &pbr_module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(Vertex::LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    cull_mode: Some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: DEPTH_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::Greater),
+                    stencil: Default::default(),
+                    bias: Default::default(),
+                }),
+                multisample: Default::default(),
+                fragment: Some(wgpu::FragmentState {
+                    module: &pbr_module,
+                    entry_point: Some("fs_depth"),
+                    compilation_options: Default::default(),
+                    targets: &[
+                        Some(SEA_MASK_FORMAT.into()),
+                        Some(screen::NORMAL_FORMAT.into()),
+                        Some(taa::VELOCITY_FORMAT.into()),
+                    ],
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        beside.both(pbr, pbr_depth)
+    }
 
-        // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
-        // premultiplied alpha over the HDR target, depth tested and never written, both faces
-        // (water leaves out its back faces itself).
+    // The transparent pass (ADR 0028): the PBR vertex stage, the see-through fragment stage,
+    // premultiplied alpha over the HDR target, depth tested and never written, both faces
+    // (water leaves out its back faces itself).
+    fn transparent(
+        device: &wgpu::Device,
+        layouts: &Layouts,
+        extension: &str,
+    ) -> wgpu::RenderPipeline {
+        let (frame_layout, material_layout) = (&layouts.frame, &layouts.material);
+        let clear_layout = &layouts.clear;
         let clear_module = shader_with(device, "clear", "clear", extension);
         let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("clear"),
@@ -173,7 +243,7 @@ impl Pipelines {
             dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
             operation: wgpu::BlendOperation::Add,
         };
-        let clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("clear"),
             layout: Some(&clear_pl),
             vertex: wgpu::VertexState {
@@ -220,15 +290,18 @@ impl Pipelines {
             }),
             multiview_mask: None,
             cache: None,
-        });
+        })
+    }
 
+    fn sky(device: &wgpu::Device, layouts: &Layouts) -> wgpu::RenderPipeline {
+        let frame_layout = &layouts.frame;
         let sky_module = shader(device, "sky", "sky");
         let sky_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("sky"),
             bind_group_layouts: &[Some(frame_layout)],
             immediate_size: 0,
         });
-        let sky_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("sky"),
             layout: Some(&sky_pl),
             vertex: wgpu::VertexState {
@@ -254,44 +327,54 @@ impl Pipelines {
             }),
             multiview_mask: None,
             cache: None,
-        });
+        })
+    }
 
+    /// The sun's shadows and the lamps' (cube faces): one module.
+    fn shadows(
+        device: &wgpu::Device,
+        layouts: &Layouts,
+        beside: Beside,
+    ) -> (wgpu::RenderPipeline, wgpu::RenderPipeline) {
+        let shadow_layout = &layouts.shadow;
         let shadow_module = shader(device, "shadow", "shadow");
         let shadow_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("shadow"),
             bind_group_layouts: &[Some(shadow_layout)],
             immediate_size: 0,
         });
-        let shadow_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
-            label: Some("shadow"),
-            layout: Some(&shadow_pl),
-            vertex: wgpu::VertexState {
-                module: &shadow_module,
-                entry_point: Some("vs"),
-                compilation_options: Default::default(),
-                buffers: &[Some(Vertex::LAYOUT)],
-            },
-            primitive: wgpu::PrimitiveState {
-                // Thin geometry (decks, plates) must shadow from both sides.
-                cull_mode: None,
-                ..Default::default()
-            },
-            depth_stencil: Some(wgpu::DepthStencilState {
-                format: SHADOW_FORMAT,
-                depth_write_enabled: Some(true),
-                depth_compare: Some(wgpu::CompareFunction::LessEqual),
-                stencil: Default::default(),
-                bias: wgpu::DepthBiasState {
-                    constant: 2,
-                    slope_scale: 2.0,
-                    clamp: 0.0,
+        let shadow = || {
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some("shadow"),
+                layout: Some(&shadow_pl),
+                vertex: wgpu::VertexState {
+                    module: &shadow_module,
+                    entry_point: Some("vs"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(Vertex::LAYOUT)],
                 },
-            }),
-            multisample: Default::default(),
-            fragment: None,
-            multiview_mask: None,
-            cache: None,
-        });
+                primitive: wgpu::PrimitiveState {
+                    // Thin geometry (decks, plates) must shadow from both sides.
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: SHADOW_FORMAT,
+                    depth_write_enabled: Some(true),
+                    depth_compare: Some(wgpu::CompareFunction::LessEqual),
+                    stencil: Default::default(),
+                    bias: wgpu::DepthBiasState {
+                        constant: 2,
+                        slope_scale: 2.0,
+                        clamp: 0.0,
+                    },
+                }),
+                multisample: Default::default(),
+                fragment: None,
+                multiview_mask: None,
+                cache: None,
+            })
+        };
 
         // Cube faces of local lights, drawn into tiles of the atlas.
         let face_layout_tmp = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -315,7 +398,7 @@ impl Pipelines {
             bind_group_layouts: &[Some(&face_layout_tmp)],
             immediate_size: 0,
         });
-        let point_shadow_pipeline =
+        let point_shadow = || {
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some("point shadow"),
                 layout: Some(&point_pl),
@@ -344,14 +427,19 @@ impl Pipelines {
                 fragment: None,
                 multiview_mask: None,
                 cache: None,
-            });
+            })
+        };
+        beside.both(shadow, point_shadow)
+    }
+
+    fn tile_clear(device: &wgpu::Device) -> wgpu::RenderPipeline {
         let clear_module = shader(device, "tile clear", "tile_clear");
         let clear_pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("tile clear"),
             bind_group_layouts: &[],
             immediate_size: 0,
         });
-        let tile_clear_pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             label: Some("tile clear"),
             layout: Some(&clear_pl),
             vertex: wgpu::VertexState {
@@ -372,16 +460,7 @@ impl Pipelines {
             fragment: None,
             multiview_mask: None,
             cache: None,
-        });
-        Pipelines {
-            pbr: pbr_pipeline,
-            pbr_depth: pbr_depth_pipeline,
-            clear: clear_pipeline,
-            sky: sky_pipeline,
-            shadow: shadow_pipeline,
-            point_shadow: point_shadow_pipeline,
-            tile_clear: tile_clear_pipeline,
-        }
+        })
     }
 }
 
@@ -495,4 +574,127 @@ pub(crate) fn fullscreen_pipeline(
         multiview_mask: None,
         cache: None,
     })
+}
+
+/// Whether makings that compile shaders run side by side, on threads of their own, or in turn:
+/// in turn on DX12, whose one DXC compiler (wgpu's, for the device) is not to be called by two
+/// threads at once, unless `SHOAL_COMPILE_BESIDE=1` asks (`0`: in turn anywhere). ADR 0093.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) struct Beside(pub bool);
+
+impl Beside {
+    /// The device's, by its backend and the environment.
+    pub fn of(ctx: &crate::GpuContext) -> Beside {
+        let asked = std::env::var("SHOAL_COMPILE_BESIDE").ok();
+        Beside(Self::chosen(
+            ctx.adapter.get_info().backend,
+            asked.as_deref(),
+        ))
+    }
+
+    /// What `asked` says ("1" or "0"), else by the backend.
+    fn chosen(backend: wgpu::Backend, asked: Option<&str>) -> bool {
+        match asked.map(str::trim) {
+            Some("1") => true,
+            Some("0") => false,
+            _ => backend != wgpu::Backend::Dx12,
+        }
+    }
+
+    /// Two makings: the first on a thread of its own while the caller makes the second, or
+    /// one after the other. A panic in the first is carried to the caller.
+    pub fn both<A: Send, B>(self, a: impl FnOnce() -> A + Send, b: impl FnOnce() -> B) -> (A, B) {
+        if !self.0 {
+            return (a(), b());
+        }
+        std::thread::scope(|s| {
+            let a = s.spawn(a);
+            let b = b();
+            let a = a
+                .join()
+                .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+            (a, b)
+        })
+    }
+
+    /// A making begun on a thread of its own, or made here and now.
+    pub fn aside<T: Send + 'static>(
+        self,
+        name: &str,
+        make: impl FnOnce() -> T + Send + 'static,
+    ) -> Aside<T> {
+        if !self.0 {
+            return Aside::Made(make());
+        }
+        let thread = std::thread::Builder::new().name(name.to_string());
+        Aside::Making(thread.spawn(make).expect("a thread to make it on"))
+    }
+}
+
+/// A making begun aside (`Beside::aside`), taken when the caller comes to need it.
+pub(crate) enum Aside<T> {
+    Made(T),
+    Making(std::thread::JoinHandle<T>),
+}
+
+impl<T> Aside<T> {
+    /// What was made, waited for if it is not yet. A panic making it is carried to the caller.
+    pub fn take(self) -> T {
+        match self {
+            Aside::Made(made) => made,
+            Aside::Making(making) => {
+                let made = making.join();
+                made.unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn two_makings_come_back_the_same_side_by_side_and_in_turn() {
+        for beside in [Beside(true), Beside(false)] {
+            let borrowed = [1, 2, 3];
+            let (sum, most) =
+                beside.both(|| borrowed.iter().sum::<i32>(), || borrowed.iter().max());
+            assert_eq!((sum, most), (6, Some(&3)), "{beside:?}");
+            let aside = beside.aside("test", || (1..=10).sum::<u32>());
+            assert_eq!(aside.take(), 55, "{beside:?}");
+        }
+    }
+
+    /// Side by side, the two are on two threads; in turn, both on the caller's.
+    #[test]
+    fn side_by_side_is_on_another_thread_and_in_turn_is_not() {
+        let here = std::thread::current().id();
+        let id = || std::thread::current().id();
+        let (a, b) = Beside(true).both(id, id);
+        assert!(a != here && b == here);
+        let (a, b) = Beside(false).both(id, id);
+        assert!(a == here && b == here);
+        assert!(matches!(Beside(false).aside("test", id), Aside::Made(at) if at == here));
+        assert!(Beside(true).aside("test", id).take() != here);
+    }
+
+    #[test]
+    fn a_panic_beside_or_aside_is_the_callers() {
+        let both = std::panic::catch_unwind(|| Beside(true).both(|| panic!("beside"), || 1));
+        assert!(both.is_err());
+        let aside =
+            std::panic::catch_unwind(|| Beside(true).aside("test", || panic!("aside")).take());
+        assert!(aside.is_err());
+    }
+
+    /// DX12's one DXC compiler is not called by two threads unless asked; the rest are.
+    #[test]
+    fn side_by_side_by_the_backend_unless_asked() {
+        use wgpu::Backend::{Dx12, Metal, Vulkan};
+        assert!(!Beside::chosen(Dx12, None));
+        assert!(Beside::chosen(Vulkan, None) && Beside::chosen(Metal, None));
+        assert!(Beside::chosen(Dx12, Some("1")) && !Beside::chosen(Vulkan, Some("0")));
+        assert!(!Beside::chosen(Dx12, Some("yes")) && Beside::chosen(Vulkan, Some("")));
+    }
 }
