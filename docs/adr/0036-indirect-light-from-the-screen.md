@@ -1,6 +1,6 @@
 # 0036 — Indirect light from the screen
 
-Status: accepted (2026-12-06); revised by 0039, 0052, 0083
+Status: accepted (2026-12-06); amended 2026-12-11; revised by 0039, 0052, 0083
 
 ## Context
 
@@ -53,7 +53,8 @@ history colour below, which holds last frame's image, not a running sum.
    cut, a disocclusion or a resize leaves no reflection, never a wrong one); its mip is the
    cone's footprint (`SSR_CONE` of the GGX alpha), and the exposure ratio between that frame
    and this one is undone. Weighted down at the screen's edges, on misses, on surfaces met from
-   behind and from `SSR_FADE_FROM` to `SSR_MAX_ROUGHNESS`; a 3x3 roughness-scaled filter smooths it. The
+   behind and from `SSR_FADE_FROM` to `SSR_MAX_ROUGHNESS`; a 3x3 roughness-scaled filter smooths it
+   (a smooth face only along its reflection's edge: amended below). The
    lit pass lays it over `env` (probe, sky, window) by its weight: nothing on screen to mirror
    falls back to what was there before. History, not the current frame's pre-transparent
    colour: the lit pass would have to be split to read its own output, and last frame's
@@ -145,3 +146,17 @@ ADR 0052; and the contact lamp is never one at the eye); `GI_STRENGTH` 1,
   `clear`. CPU tests hold the pyramid's sizes, the half-size coverage, the depth lens, the
   history's validity, the quality tiers, the contact lamp's pick, the uniform's layout, the
   SH projection's coverage and the pass order.
+
+## Amended (2026-12-11): a mirror's reflection smoothed along its edge
+
+The filter left a face under `SSR_SHARP` as it was traced, to keep a pane's or still water's
+mirror sharp. The edge of what its rays met then showed the half-size trace: in a wheelhouse
+pane beside a figure, a ragged step two to four pixels deep, with one-pixel combs.
+
+- **Such a face is smoothed where its neighbours disagree, and only there.** The filter
+  takes the least and the most weight among its 3x3 on the same face; past `SSR_EDGE`'s
+  first value of difference it blends toward the smoothed reflection, wholly by its second.
+  Inside a reflection, and where none is met, the weights agree and the mirror is untouched.
+- **Checked** on the tug at 04:00 (the pane by her wheelhouse door) and by the fixed shots:
+  five moved, by 1 to 243 pixels, all along reflections' edges (the Titanic's panes, the
+  trawler's lamp glass).
