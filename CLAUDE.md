@@ -55,7 +55,8 @@ examples in `scripts/playtests/`.
 last_one_dry --drive scripts/playtests/walkabout.txt           # a script plays seat 0
 last_one_dry --drive "move 0 -1; wait 3; shot a.png; quit"     # or commands inline
 last_one_dry --autopilot --drive scripts/playtests/autopilot.txt --speed 3   # a bot plays it, 3x pace
-#   --log FILE (default playtest-out/log.jsonl, `-` stdout), --quit-after S, --ship, --seed, --seats
+#   --log FILE (default playtest-out/log.jsonl, `-` stdout), --quit-after S, --ship, --seed, --seats,
+#   --time afternoon|dusk|night (over the settings'); `last_one_dry --help` lists every switch
 last_one_dry --menu --drive scripts/playtests/flow.txt --autopilot --speed 4   # from the menu, by its buttons
 ```
 
