@@ -1,6 +1,6 @@
 # 0096 — Regions exposed apart by day
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0097
 
 ## Context
 

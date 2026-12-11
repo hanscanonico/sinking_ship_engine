@@ -79,6 +79,10 @@ pub const NIGHT_HIGHLIGHTS: (f32, f32, f32) = (0.95, 3.5, 1.5);
 /// off middle grey it is moved back by, the stops it is left at, and the most it is moved.
 pub const DAY_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.5, 3.0, 3.0), (0.5, 2.0, 3.0)];
 
+/// The night's (ADR 0097): its dark left as it is (ADR 0042), what her lamps light lowered as
+/// the day's bright regions are: a lit room seen from the dark deck, a face under a lamp.
+pub const NIGHT_LOCAL_EXPOSURE: [(f32, f32, f32); 2] = [(0.0, 0.0, 0.0), (0.5, 2.0, 3.0)];
+
 /// The night's clouds: few and thin (Shoal's `Lighting::cloud_thickness`, 16 by day), cutting
 /// out stars where they pass.
 pub const NIGHT_CLOUDS: f32 = 0.12;
@@ -229,7 +233,7 @@ pub struct Sky {
     pub gloom: f64,
     /// How far the eye's rods take over (0 but at night).
     pub purkinje: f32,
-    /// Its local exposure (`DAY_LOCAL_EXPOSURE`; none at night, whose dark is meant: ADR 0042).
+    /// Its local exposure (`DAY_LOCAL_EXPOSURE`; at night `NIGHT_LOCAL_EXPOSURE`, no lift).
     pub local_exposure: Option<[(f32, f32, f32); 2]>,
 }
 
@@ -276,7 +280,7 @@ pub fn sky(time: TimeOfDay, tick: i32, end_tick: i32, length: Option<f64>) -> Sk
             cloud_thickness: Some(NIGHT_CLOUD_THICKNESS),
             gloom: 0.0,
             purkinje: NIGHT_PURKINJE,
-            local_exposure: None,
+            local_exposure: Some(NIGHT_LOCAL_EXPOSURE),
         },
     }
 }

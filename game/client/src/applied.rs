@@ -468,7 +468,7 @@ mod tests {
     }
 
     #[test]
-    fn the_day_and_the_dusk_expose_their_regions_apart_and_the_night_does_not() {
+    fn the_day_and_the_dusk_expose_their_regions_apart_and_the_night_only_its_lit_ones() {
         for time in [TimeOfDay::Afternoon, TimeOfDay::Dusk] {
             let (light, _) = Sun::new(time, None).lighting(0, 9000, None);
             let local = light.local_exposure.expect("the day's local exposure");
@@ -483,8 +483,11 @@ mod tests {
             assert!(local.stops(-4.0) <= 0.5);
             assert!(local.stops(-8.0) >= 2.0 && local.stops(8.0) <= -2.0);
         }
+        // The night's dark is meant: nothing is lifted, however dark; what is lit is lowered.
         let (night, _) = Sun::new(TimeOfDay::Night, None).lighting(0, 9000, None);
-        assert_eq!(night.local_exposure, None, "the night's dark is meant");
+        let local = night.local_exposure.expect("the night's local exposure");
+        assert_eq!(local.stops(-12.0), 0.0);
+        assert!(local.stops(8.0) <= -2.0 && local.stops(1.5) == 0.0);
         assert_eq!(local_exposure(None), None);
     }
 }
