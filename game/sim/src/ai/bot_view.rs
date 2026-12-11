@@ -36,6 +36,8 @@ pub struct BotView {
     /// The delayed snapshot as perceived, and the tick it is of.
     perceived: Option<Arc<Snapshot>>,
     perceived_tick: i32,
+    /// The same before its seats were turned into its frame, and that frame: what a test frames again plainly.
+    unframed: Option<(Arc<Snapshot>, i32)>,
     /// The perceived snapshot's entries by seat, built with it.
     perceived_by_seat: IndexMap<i32, Arc<Snapshot>>,
     /// The piece the bot stood on in the delayed snapshot and that piece's frame, worked out from its own entry there once per push, when first asked for.
@@ -48,11 +50,16 @@ pub struct BotView {
     memory: Vec<Option<(Arc<Snapshot>, i32)>>,
     /// Within one Perceive(), the share of a body's height the bot's own eyes stand at, once asked (Sees).
     my_share: Option<f64>,
+    /// Per seat the last Perceive() kept, in its order: where its entry stands among the snapshot's seats, or Memory for one remembered.
+    placed: Vec<i32>,
 }
 
 impl BotView {
     /// Marks a seat's entry that is a memory: where it was last perceived, not where it is.
     pub const REMEMBERED: &str = "remembered";
+
+    /// In `placed`: an entry that is a memory, not one of the snapshot's seats.
+    const MEMORY: i32 = -1;
 
     pub fn new(seat: i32, profile: Arc<BotProfile>, floors: Shared<BotFloors>) -> Self {
         let delay = profile.reaction_ticks;
@@ -70,6 +77,7 @@ impl BotView {
             pose: None,
             perceived: None,
             perceived_tick: -1,
+            unframed: None,
             perceived_by_seat: IndexMap::new(),
             own_piece: 0,
             own_frame: 0,
@@ -77,6 +85,7 @@ impl BotView {
             look_due: Vec::new(),
             memory: Vec::new(),
             my_share: None,
+            placed: Vec::new(),
         }
     }
 
@@ -101,10 +110,11 @@ impl BotView {
         if tick != self.perceived_tick || self.perceived.is_none() {
             let piece = self.piece();
             let pose = Arc::clone(self.pose.as_ref().expect("a pose pushed"));
-            let seen = self.floors.borrow_mut().seen_from(&delayed, piece, &pose);
+            let seen = self.floors.borrow().seen_from(&delayed, piece, &pose);
             let perceived = self.perceive(&seen);
             let frame = self.frame();
-            let perceived = Faces::framed_snapshot(&perceived, frame);
+            self.unframed = Some((Arc::clone(&perceived), frame));
+            let perceived = self.framed(&seen, &perceived, frame);
             self.perceived_tick = tick;
             self.perceived_by_seat.clear();
             for entry in snap::records(&perceived, "seats").iter() {
@@ -118,6 +128,39 @@ impl BotView {
         }
 
         Arc::clone(self.perceived.as_ref().expect("perceived above"))
+    }
+
+    /// What it perceives of a snapshot seen from its piece, its seats' points in a frame (Faces.FramedSnapshot): a seat still the snapshot's own is the one framed once for every bot of the match (SeenOnce), a memory is framed here. On her decks, itself.
+    fn framed(&self, seen: &Arc<Snapshot>, perceived: &Arc<Snapshot>, up: i32) -> Arc<Snapshot> {
+        if up == Up::Deck as i32 {
+            return Arc::clone(perceived);
+        }
+
+        let shared = self.floors.borrow().seen_once().framed(seen, up);
+        if Arc::ptr_eq(perceived, seen) {
+            return shared;
+        }
+
+        let all = snap::records(&shared, "seats");
+        let mine = snap::records(perceived, "seats");
+        let seats: Vec<Arc<Snapshot>> = mine
+            .iter()
+            .zip(&self.placed)
+            .map(|(entry, &at)| match at {
+                Self::MEMORY => Arc::new(Faces::framed_seat(entry, up)),
+                at => Arc::clone(&all[at as usize]),
+            })
+            .collect();
+        let mut framed = (**perceived).clone();
+        framed.insert("seats".to_string(), SnapValue::Records(Arc::new(seats)));
+        Arc::new(framed)
+    }
+
+    /// Snapshot() before its seats were turned into its frame, and that frame: what a test
+    /// holds Snapshot() to, framed again seat by seat. None before the first Snapshot().
+    #[doc(hidden)]
+    pub fn unframed(&self) -> Option<(Arc<Snapshot>, i32)> {
+        self.unframed.clone()
     }
 
     /// The entry of a seat in Snapshot(), or none.
@@ -189,7 +232,8 @@ impl BotView {
         let my_pos = snap::vec3(&me, "pos");
         let mut seats = Vec::with_capacity(all.len());
         let mut whole = true;
-        for entry in all.iter() {
+        self.placed.clear();
+        for (at, entry) in all.iter().enumerate() {
             let seat = snap::int(entry, "seat");
             if seat == self.seat
                 || snap::flag(entry, "out")
@@ -197,6 +241,7 @@ impl BotView {
                 || self.sees(my_pos, entry, seat, tick)
             {
                 seats.push(Arc::clone(entry));
+                self.placed.push(at as i32);
                 self.memory[seat as usize] = Some((Arc::clone(entry), tick));
                 continue;
             }
@@ -216,6 +261,7 @@ impl BotView {
             }
 
             seats.push(Arc::clone(last));
+            self.placed.push(Self::MEMORY);
         }
 
         if whole {
