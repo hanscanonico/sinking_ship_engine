@@ -13,6 +13,7 @@ use sim::match_sim::MatchSim;
 use sim::spread::{SeatSlot, Spread};
 use std::sync::Arc;
 
+pub mod bake;
 pub mod checks;
 pub mod dump;
 

@@ -1,0 +1,58 @@
+# 0088 — Her sinking chosen with its bakes side by side
+
+Status: accepted (2026-12-11)
+
+## Context
+
+A match's sinking is chosen by the must-sink rule (`sim::sinking::must_sink`): a hit is
+drawn and her whole sinking baked from it; where it leaves her afloat another is drawn and
+baked, then the fallback's rungs, then the sure hit. The rule was ported to hand its bakes
+out (`Choosing::next`, `baked`) so that a host may run several at once and get the choice
+it gives in turn, to the bit: Unity's `SideBySideBakes`, held here by
+`game/sim/tests/bake/side_by_side_bakes.rs`. The sim starts no thread, and the game had no
+such host: the match's task asked for her schedule and the rule baked in turn.
+
+Once her fittings' levels were off the window's thread (ADR 0085), that was what a big
+ship's start waited for: the Titanic's sim made in 2.8 s, 2.4 s of it the bakes.
+
+| bakes in turn (alone, release) | bakes | each | in all |
+|---|---|---|---|
+| Titanic, seed 1701 | 5 | 0.15, 0.56, 0.50 s afloat …, 0.87 s taken | 2.2 s |
+| Titanic, seed 1 | 2 | 0.23 s afloat, 1.32 s taken | 1.55 s |
+| Titanic, seed 7 | 4 | 0.13, 0.15, 0.17 s afloat, 0.88 s taken | 1.33 s |
+| small Titanic, seed 1 | 2 | 0.11 s afloat, 0.72 s taken | 0.83 s |
+| ferry, seed 1 | 4 | 0.02 to 0.05 s | 0.14 s |
+
+## Decision
+
+**The game hosts the rule's bakes side by side** (`bots::bake::sinking_beside`): up to
+`width` bakes at once, each on a thread of its own, handed back as they end; a bake past
+the one chosen stops at its next slice of 8 steps. The match's task calls it before it
+makes her sim (`match_loop::choose_sinking`), a replay's too, with a width of half the
+hardware threads, four at most: the other half is the frame's (ADR 0086), and the bots'
+pool is idle until her match begins.
+
+The host is in `bots`, beside the pool that spreads her seats: the sim stays without
+threads (`game/sim/clippy.toml`). Where a thread cannot be had, the rule finishes in turn
+on the bakes handed out, as it always could.
+
+Not chosen: baking from the moment her config is made, before the window's renderer is
+(3.5 s at the game's start): it would only serve a match started from the command line,
+since the menu makes her config as Play is pressed.
+
+## Consequences
+
+- The choice is the same, to the byte, at any width (`game/bots/tests/bake.rs`, the
+  sim's own tests): replays, the soak's digests and the goldens do not move. The soak and
+  the tools still bake in turn; their matches are already side by side.
+- The Titanic's match is made 1.1 s sooner (with ADR 0085's fittings): "match made" at
+  6.55 to 6.81 s since the game's start over four seeds, against 7.74 s; her sinking
+  chosen in 1.27 to 1.74 s where the sim took 2.8 s. The small Titanic's: 0.81 s.
+- What is left is the taken bake itself, some 2,600 to 2,850 steps of the Titanic's
+  flooding at 0.3 to 0.45 ms a step, and her figures dressed on the window's thread (0.6 s),
+  now the last thing her start waits for.
+- A seed whose first hits sink her gains least: the bakes begun beside the taken one are
+  for nothing, on cores her fittings are gathered on meanwhile. The Titanic at seed 1 (two
+  bakes, 1.55 s in turn with the machine to themselves) is chosen in 1.74 s in the game;
+  what in turn costs there at that seed was not measured.
+- The log says how it went: "her sinking chosen in 1266 ms: 4 bakes, up to 4 at once".

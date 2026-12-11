@@ -587,6 +587,30 @@ impl Drop for Warming {
     }
 }
 
+/// Her sinking chosen before her match is made of it, the must-sink rule's bakes side by side
+/// on up to four of the threads the frame leaves (ADR 0088): one after another, they are what
+/// a big ship's start waits for longest.
+fn choose_sinking(config: &MatchConfig) {
+    if config.choosing().is_none() {
+        return;
+    }
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    let width = (threads / 2).clamp(1, 4);
+    let began = std::time::Instant::now();
+    let beside = bots::bake::sinking_beside(config, width);
+    // Where a thread could not be had, the rest is baked here, in turn.
+    let bakes = config.sinking().map_or(0, |choice| choice.bakes);
+    let how = if beside {
+        "at once"
+    } else {
+        "at once, then in turn"
+    };
+    log::info!(
+        "her sinking chosen in {:.0} ms: {bakes} bakes, up to {width} {how}",
+        began.elapsed().as_secs_f64() * 1e3
+    );
+}
+
 impl MatchLoop {
     /// Its HUD and feed worded in a language, with these keys' names (English and the
     /// default keys until told).
@@ -635,6 +659,7 @@ impl MatchLoop {
                 };
                 played.push((local_seat, Box::new(local)));
             }
+            choose_sinking(&config);
             let sim = MatchSim::create(&config);
             let warming = Warming::ahead(&sim, false);
             let runner = bots::with_seats_on(sim, &pool, played);
@@ -653,6 +678,7 @@ impl MatchLoop {
     /// [`MatchLoop::begin_replay`], made on this thread.
     pub fn replaying(config: &Arc<MatchConfig>, replay: &ReplayFile) -> Self {
         let log = replay.log.as_ref().expect("a replay's log");
+        choose_sinking(config);
         let sim = MatchSim::create(config);
         let warming = Warming::ahead(&sim, true);
         let runner = MatchRunner::new(sim, replay.replay_sources());
