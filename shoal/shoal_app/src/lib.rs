@@ -86,6 +86,9 @@ pub struct AppConfig {
     /// The pool the renderer culls, batches and records on, which the game may share
     /// (`Renderer::job_pool`); `None` for one of a thread per core.
     pub jobs: Option<Arc<JobPool>>,
+    /// What the window shows from the moment the GPU is opened until the game's first frame,
+    /// while the renderer is made (ADR 0091); `None` leaves it blank.
+    pub splash: Option<shoal_render::Splash>,
 }
 
 impl Default for AppConfig {
@@ -102,6 +105,7 @@ impl Default for AppConfig {
             gpu: GpuOptions::default(),
             renderer: RendererConfig::default(),
             jobs: None,
+            splash: None,
         }
     }
 }
@@ -337,6 +341,12 @@ impl<G: Game> ApplicationHandler for App<G> {
             Err(e) => return self.fail(el, AppError::Gpu(e)),
         };
         println!("shoal: GPU {} ({})", ctx.info.name, ctx.info.backend);
+        if let Some(splash) = &self.config.splash {
+            let shown = Instant::now();
+            if splash.show(&ctx, size.width, size.height) {
+                println!("shoal: splash shown in {:.0?}", shown.elapsed());
+            }
+        }
         let jobs = (self.config.jobs.clone()).unwrap_or_else(shoal_render::pool_per_core);
         let mut renderer =
             Renderer::with_config(ctx, size.width, size.height, jobs, &self.config.renderer);

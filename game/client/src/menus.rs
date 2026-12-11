@@ -281,7 +281,8 @@ fn pick_selector(ui: &mut Ui, look: &UiLook, id: &str, rect: Rect, pick: &Pick) 
 }
 
 /// The wordmark, top-left: the name, the boot-top's stripes and the tagline on its band.
-fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) {
+/// Where it stands, shadows apart: the window's first picture is it alone (`splash.rs`).
+pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
     let title = TextStyle::new(look.serif_bold, 84.0, PAPER).shadow(
         2.0,
         3.0,
@@ -306,6 +307,8 @@ fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) {
     let band = Rect::new(54.0, y + 10.0, size.x + 20.0, size.y + 4.0);
     ui.rect(band, Color::rgba_f(10, 12, 16, 0.45), 3.0);
     ui.text(Vec2::new(64.0, band.y + 2.0), &words, &tag);
+    let right = t.right().max(band.right());
+    Rect::new(band.x, t.y, right - band.x, band.bottom() - t.y)
 }
 
 /// The seed's field: what is typed, or "random" greyed; typing goes in while it has focus.
