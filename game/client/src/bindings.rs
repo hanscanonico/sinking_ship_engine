@@ -135,6 +135,19 @@ pub const BINDABLE: &[KeyCode] = &[
     KeyCode::F11,
 ];
 
+/// The actions that act in replays too, where a replay's own keys are heard before them.
+pub const IN_REPLAYS: [&str; 5] = [
+    "spectate_previous",
+    "spectate_next",
+    "spectate_free",
+    "spectate_follow",
+    "spectate_ghost",
+];
+
+/// The keys a watched replay hears before the switches of view: Space stands it still,
+/// Escape leaves it (the Godot game's replay keys and Esc).
+pub const REPLAY_KEYS: [KeyCode; 2] = [KeyCode::Space, KeyCode::Escape];
+
 const MICE: [MouseButton; 5] = [
     MouseButton::Left,
     MouseButton::Right,
@@ -230,11 +243,37 @@ impl KeyBindings {
 
     /// Binds a key or mouse button to an action. An action shown with it takes the action's
     /// old key in exchange; one that only had it as an alternate lets it go. False when it
-    /// cannot be bound or the action is not one of the settings screen's.
+    /// cannot be bound, the action is not the settings screen's, or it clashes in replays.
     pub fn bind(&mut self, action: &str, input: KeyInput) -> bool {
-        if !input.bindable() || !ACTIONS.contains(&action) {
+        if !input.bindable() || !ACTIONS.contains(&action) || self.clashes_in_replays(action, input)
+        {
             return false;
         }
+        self.put(action, input);
+        true
+    }
+
+    /// Whether binding `input` to `action`, its exchange included, would leave a switch of
+    /// view ([`IN_REPLAYS`]) on a key a replay hears first ([`REPLAY_KEYS`]), never to act.
+    pub fn clashes_in_replays(&self, action: &str, input: KeyInput) -> bool {
+        if !ACTIONS.contains(&action) {
+            return false;
+        }
+        let mut trial = self.clone();
+        trial.put(action, input);
+        trial.a_switch_on_a_replays_key()
+    }
+
+    fn a_switch_on_a_replays_key(&self) -> bool {
+        IN_REPLAYS.iter().any(|switch| {
+            self.keys_of(switch)
+                .iter()
+                .any(|k| matches!(k, KeyInput::Key(code) if REPLAY_KEYS.contains(code)))
+        })
+    }
+
+    /// `input` on `action`, the action shown with it given `action`'s old key.
+    fn put(&mut self, action: &str, input: KeyInput) {
         let old = self.shown(action);
         if let Some(other) = ACTIONS
             .iter()
@@ -250,7 +289,6 @@ impl KeyBindings {
             }
         }
         self.chosen.insert(action.to_string(), input);
-        true
     }
 
     /// Back to the game's keys for every action.
@@ -349,7 +387,11 @@ impl KeyBindings {
                 continue;
             };
             if input.bindable() && !bindings.chosen.values().any(|held| *held == input) {
-                bindings.chosen.insert(action.to_string(), input);
+                let mut trial = bindings.clone();
+                trial.chosen.insert(action.to_string(), input);
+                if !trial.a_switch_on_a_replays_key() {
+                    bindings = trial;
+                }
             }
         }
         bindings
@@ -519,6 +561,47 @@ mod tests {
     }
 
     #[test]
+    fn a_switch_of_view_never_takes_a_replays_key() {
+        // A replay hears Space and Esc first: a switch of view on either could never be used.
+        let mut keys = KeyBindings::new();
+        assert!(
+            !keys.bind("spectate_next", Key(KeyCode::Space)),
+            "the replay's pause"
+        );
+        assert!(!keys.bind("spectate_free", Key(KeyCode::Space)));
+        assert!(!keys.bind("spectate_ghost", Key(KeyCode::Space)));
+        assert!(!keys.bind("spectate_previous", Key(KeyCode::Escape)));
+        assert!(keys.is_default(), "nothing moved");
+        assert!(keys.clashes_in_replays("spectate_previous", Key(KeyCode::Space)));
+        assert!(!keys.clashes_in_replays("spectate_previous", Key(KeyCode::KeyZ)));
+    }
+
+    #[test]
+    fn no_swap_leaves_a_switch_of_view_on_a_replays_key() {
+        // The pause on E would hand the next view Esc, and the jump on Q the previous Space.
+        let mut keys = KeyBindings::new();
+        assert!(!keys.bind("pause", Key(KeyCode::KeyE)));
+        assert!(keys.clashes_in_replays("pause", Key(KeyCode::KeyE)));
+        assert!(!keys.bind("pause", Key(KeyCode::KeyQ)));
+        assert!(!keys.bind("jump", Key(KeyCode::KeyQ)));
+        assert!(keys.is_default(), "nothing moved");
+        assert_eq!(keys.shown("spectate_next"), Some(Key(KeyCode::KeyE)));
+        assert!(
+            keys.bind("brace", Key(KeyCode::Space)),
+            "a key of play may be a replay's"
+        );
+        assert!(
+            !keys.bind("brace", Key(KeyCode::KeyC)),
+            "but not hand it to the free camera"
+        );
+        assert_eq!(keys.shown("spectate_free"), Some(Key(KeyCode::KeyC)));
+        assert!(
+            keys.bind("pause", Key(KeyCode::KeyP)),
+            "a key no switch shows is free"
+        );
+    }
+
+    #[test]
     fn what_cannot_be_bound_is_refused() {
         let mut keys = KeyBindings::new();
         assert!(!keys.bind("jump", Key(KeyCode::Escape)));
@@ -605,6 +688,7 @@ mod tests {
             r#"{"jump": {"pad": "A"}}"#,
             r#"{"fly": {"key": "KeyJ"}}"#,
             r#"{"jump": "KeyJ"}"#,
+            r#"{"spectate_next": {"key": "Space"}}"#,
         ] {
             assert!(KeyBindings::parse(bad).is_default(), "{bad}");
         }
