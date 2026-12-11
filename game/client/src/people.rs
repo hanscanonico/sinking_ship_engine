@@ -18,7 +18,7 @@ use drawing::seat_place;
 use drawing::sprites::{Sprite, SpriteLook};
 use glam::{Mat4, Quat, Vec2, Vec3};
 use shoal_asset::bake::{
-    self, default_cache_dir, load_or_bake_figures, BakeOptions, ImageSource, TexRole,
+    self, default_cache_dir, load_or_bake_figures, BakeOptions, FigureLibrary, ImageSource, TexRole,
 };
 use shoal_asset::figure::{Figure, GpuFigure, Skeleton, Trs};
 use shoal_jobs::JobPool;
@@ -35,7 +35,7 @@ use sim::shape_stock::ShapeStock;
 use sim::snapshot_field::{field, Snapshot};
 use sim::surfaces::Surfaces;
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 /// How high a figure's collar stands over its feet where its file has no neck to read it off.
 const COLLAR: f32 = 1.45;
@@ -162,6 +162,57 @@ fn clips_of(figure: &Figure) -> FigureClips {
     FigureClips { lengths, collars }
 }
 
+/// The figures and their textures as the asset cache has them, baked first where it has not.
+fn figure_library() -> FigureLibrary {
+    let read = load_or_bake_figures(
+        &figure_paths(),
+        &default_cache_dir(),
+        BakeOptions::default(),
+    );
+    read.unwrap_or_else(|e| crate::crash::fatal(&format!("the people's figures: {e:?}")))
+        .0
+}
+
+/// The people's figures readied (their braces laid, their skin thinned, their hair combed),
+/// once for the process: every match's people are made of them, each readied on a thread of
+/// its own. Another asker waits for the first. Their textures are not kept.
+pub fn readied_figures() -> Arc<Vec<Figure>> {
+    static FIGURES: OnceLock<Arc<Vec<Figure>>> = OnceLock::new();
+    Arc::clone(FIGURES.get_or_init(|| {
+        let made = std::time::Instant::now();
+        let mut figures: Vec<Figure> = figure_library()
+            .figures
+            .into_iter()
+            .map(|baked| baked.figure)
+            .collect();
+        std::thread::scope(|scope| {
+            for figure in &mut figures {
+                scope.spawn(|| {
+                    crate::straps::lay_braces(figure);
+                    figure_shading::ready(figure);
+                });
+            }
+        });
+        log::info!(
+            "the people's {} figures read and readied in {:?}",
+            figures.len(),
+            made.elapsed()
+        );
+        Arc::new(figures)
+    }))
+}
+
+/// The people's figures begun on a thread of their own, ahead of the first match's people
+/// (`People::new`), which waits for what is left of them.
+pub fn ready_figures_ahead() {
+    let spawned = std::thread::Builder::new()
+        .name("the people's figures".into())
+        .spawn(|| drop(readied_figures()));
+    if let Err(why) = spawned {
+        log::warn!("the people's figures are left to the first match: {why}");
+    }
+}
+
 /// The figures' files, `assets/figures` ([`crate::asset_path`]), in `figure_look::FIGURES`'s
 /// order.
 pub fn figure_paths() -> Vec<std::path::PathBuf> {
@@ -280,7 +331,8 @@ pub struct Placed {
 
 /// The seats' figures, posed on the CPU each frame: no GPU in it.
 pub struct Crowd {
-    figures: Vec<Figure>,
+    /// Shared with the process's readied figures (`readied_figures`): never a copy a match.
+    figures: Arc<Vec<Figure>>,
     bones: Vec<Bones>,
     looks: Vec<FigureLook>,
     seats: SeatFigures,
@@ -432,7 +484,8 @@ pub(crate) fn worn_parts(figure: &Figure, look: &FigureLook) -> (Vec<usize>, Vec
 }
 
 impl Crowd {
-    pub fn new(figures: Vec<Figure>, seats: usize, rules: BrawlRules) -> Crowd {
+    pub fn new(figures: impl Into<Arc<Vec<Figure>>>, seats: usize, rules: BrawlRules) -> Crowd {
+        let figures: Arc<Vec<Figure>> = figures.into();
         assert!(!figures.is_empty(), "no figures");
         let clips = figures.iter().map(clips_of).collect();
         let looks: Vec<FigureLook> = (0..seats as i32).map(FigureLook::new).collect();
@@ -825,18 +878,14 @@ pub struct People {
 impl People {
     pub fn new(r: &mut Renderer, seats: usize, rules: BrawlRules) -> Self {
         let made = std::time::Instant::now();
-        let (mut library, _) = load_or_bake_figures(
-            &figure_paths(),
-            &default_cache_dir(),
-            BakeOptions::default(),
-        )
-        .unwrap_or_else(|e| crate::crash::fatal(&format!("the people's figures: {e:?}")));
-        for baked in &mut library.figures {
-            crate::straps::lay_braces(&mut baked.figure);
-            figure_shading::ready(&mut baked.figure);
+        let figures = readied_figures();
+        // Their textures read again for the upload, and the figures uploaded as readied.
+        let mut library = figure_library();
+        for (baked, readied) in library.figures.iter_mut().zip(figures.iter()) {
+            baked.figure = readied.clone();
         }
         let gpu = library.upload(r, |_, _| true);
-        let figures: Vec<Figure> = library.figures.into_iter().map(|f| f.figure).collect();
+        drop(library);
         let crowd = Crowd::new(figures, seats, rules.clone());
         let skins = Skins::load(r, crowd.figures());
         let mut dressings = HashMap::new();
@@ -2014,6 +2063,35 @@ pub(crate) mod tests {
             assert_eq!(set.starts_with("w_"), look.is_woman, "seat {seat}");
         }
         assert!(skin_set(&[], &FigureLook::new(0)).is_none());
+    }
+
+    /// The process's figures are readied once, each on a thread of its own, as they are one
+    /// after another: every part's corners and triangles, to the byte.
+    #[test]
+    fn the_figures_are_readied_once_as_they_are_in_turn() {
+        let readied = readied_figures();
+        assert!(Arc::ptr_eq(&readied, &readied_figures()), "once");
+        let in_turn = figure_library().figures.into_iter().map(|baked| {
+            let mut figure = baked.figure;
+            crate::straps::lay_braces(&mut figure);
+            figure_shading::ready(&mut figure);
+            figure
+        });
+        let mut figures = 0;
+        for (beside, in_turn) in readied.iter().zip(in_turn) {
+            assert_eq!(beside.parts.len(), in_turn.parts.len());
+            for (a, b) in beside.parts.iter().zip(&in_turn.parts) {
+                let corners: (&[u8], &[u8]) = (
+                    bytemuck::cast_slice(&a.vertices),
+                    bytemuck::cast_slice(&b.vertices),
+                );
+                assert!(a.name == b.name && a.indices == b.indices, "{}", a.name);
+                assert!(corners.0 == corners.1, "{}'s corners", a.name);
+            }
+            figures += 1;
+        }
+        assert_eq!(figures, readied.len());
+        assert_eq!(figures, figure_look::FIGURES.len());
     }
 
     /// The figures' posing on 128 seats, measured: run with `--ignored --nocapture`.

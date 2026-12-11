@@ -185,6 +185,8 @@ pub fn run() {
     // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
     let bots = (threads / 2).max(1);
     let pool = Arc::new(JobPool::with_priority(bots, Priority::Normal));
+    // Readied while the window and its renderer are made: half a second no match waits for.
+    people::ready_figures_ahead();
     #[cfg(feature = "dev")]
     let playtest = playtest_argued(&args);
     let driven = args.playtest();
