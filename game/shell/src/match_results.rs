@@ -55,6 +55,18 @@ pub struct ResultsModel {
     pub hint: String,
 }
 
+/// The win's plate (ADR 0107): the seat played is the last one in, and the match plays on
+/// behind it for as long as the player likes, the result as it stands.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct WinModel {
+    /// "You won".
+    pub title: String,
+    /// That nothing from here changes it.
+    pub line: String,
+    /// The keys' hint: Esc goes on, R to the results.
+    pub hint: String,
+}
+
 /// The out plate: how the seat went out, and its hint.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct OutModel {
@@ -131,6 +143,17 @@ impl Words<'_> {
         }
     }
 
+    /// The win's plate of the seat played (ADR 0107).
+    pub fn win_plate(&self) -> WinModel {
+        WinModel {
+            title: self.lang.t("You won"),
+            line: self
+                .lang
+                .t("The last one in: nothing from here on changes it"),
+            hint: self.win_hint(),
+        }
+    }
+
     /// The out plate of the seat played.
     pub fn out_plate(&self, stats: &MatchStats, baking: bool) -> OutModel {
         OutModel {
@@ -155,8 +178,14 @@ pub enum ResultsAction {
     Quit,
     /// Watch the match just played (its replay).
     WatchReplay,
-    /// Close the out plate and watch on (Esc).
+    /// Close the out plate and watch on (Esc, Keep watching).
     Watch,
+    /// Run the match on unseen to its result (the out plate's Skip to result: ADR 0108).
+    Skip,
+    /// Close the win's plate and play on (Esc, Continue: ADR 0107).
+    Continue,
+    /// The results now, the match won (the win's plate's Results, R).
+    Results,
 }
 
 /// A press on the results' or the out plate's controls.
@@ -172,6 +201,12 @@ pub enum ResultsPress {
     WatchReplay,
     /// The pause key (Esc, a pad's Start) or the watch button.
     Pause,
+    /// The out plate's Skip to result.
+    Skip,
+    /// The win's plate's Continue.
+    Continue,
+    /// The win's plate's Results.
+    Results,
 }
 
 /// Which of the two screens is up and since when; says what a press does (MatchResults.Update and .Offer).
@@ -180,6 +215,9 @@ pub struct ResultsScreen {
     shown_at: Option<f64>,
     out_offered: bool,
     out_at: Option<f64>,
+    /// The win's plate (ADR 0107): offered once, as the seat played wins; up since when.
+    won_offered: bool,
+    won_at: Option<f64>,
 }
 
 impl ResultsScreen {
@@ -198,6 +236,33 @@ impl ResultsScreen {
         self.out_at.is_some()
     }
 
+    /// Whether the win's plate is up.
+    pub fn won_up(&self) -> bool {
+        self.won_at.is_some()
+    }
+
+    /// Whether the seat played has won and plays on (the epilogue: ADR 0107), the plate up or
+    /// not.
+    pub fn won(&self) -> bool {
+        self.won_offered && self.shown_at.is_none()
+    }
+
+    /// Puts the win's plate up as the seat played wins, once a match.
+    pub fn offer_win(&mut self, now: f64, won: bool) {
+        if won && !self.won_offered && self.shown_at.is_none() {
+            self.won_offered = true;
+            self.won_at = Some(now);
+            self.out_at = None;
+        }
+    }
+
+    /// The win's plate up again (Esc in the epilogue), its guard begun anew.
+    pub fn reopen_win(&mut self, now: f64) {
+        if self.won() && self.won_at.is_none() {
+            self.won_at = Some(now);
+        }
+    }
+
     /// Once a frame, at a time in seconds: puts the out plate up once it is due (only once a
     /// match; closed by watching on), takes it down once it is not, and the results up once
     /// the match is over.
@@ -211,12 +276,13 @@ impl ResultsScreen {
         if over && self.shown_at.is_none() {
             self.shown_at = Some(now);
             self.out_at = None;
+            self.won_at = None;
         }
     }
 
     /// Whether the controls of the screen up are heard yet ([`PRESS_GUARD`]).
     pub fn ready(&self, now: f64) -> bool {
-        match (self.shown_at, self.out_at) {
+        match (self.shown_at, self.won_at.or(self.out_at)) {
             (Some(at), _) | (None, Some(at)) => now - at >= PRESS_GUARD,
             _ => false,
         }
@@ -224,7 +290,7 @@ impl ResultsScreen {
 
     /// What a press does at a time; `None` where nothing is up, the guard holds, or the screen
     /// up has no such control. A replay is offered only where one is playable, the match
-    /// again only once its sinking is worked out.
+    /// again only once its sinking is worked out. On the win's plate Esc goes on, R to results.
     pub fn press(
         &mut self,
         now: f64,
@@ -244,8 +310,19 @@ impl ResultsScreen {
                 _ => None,
             };
         }
+        if self.won_up() {
+            let action = match press {
+                ResultsPress::Pause | ResultsPress::Continue => ResultsAction::Continue,
+                ResultsPress::Again | ResultsPress::Results => ResultsAction::Results,
+                _ => return None,
+            };
+            self.won_at = None;
+            return Some(action);
+        }
         let action = match press {
             ResultsPress::Pause => ResultsAction::Watch,
+            // The plate stays up to show how far the skip has got.
+            ResultsPress::Skip => return Some(ResultsAction::Skip),
             ResultsPress::Again if !baking => ResultsAction::Again,
             ResultsPress::Menu => ResultsAction::Menu,
             _ => return None,

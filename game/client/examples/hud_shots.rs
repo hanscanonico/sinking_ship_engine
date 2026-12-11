@@ -268,7 +268,12 @@ fn main() {
             hud::draw_hud(ui, &look, model, None);
             hud::draw_feed(ui, &look, feed);
             if let Some(plate) = &played.out_plate {
-                results::draw_out_plate(ui, &look, &lang, plate, true, false);
+                let view = results::OutView {
+                    ready: true,
+                    baking: false,
+                    skipped: None,
+                };
+                results::draw_out_plate(ui, &look, &lang, plate, &view);
             }
         });
     }

@@ -815,6 +815,38 @@ msgstr "regarder"
 msgid "The match goes on"
 msgstr "La partie continue"
 
+msgid "Keep watching"
+msgstr "Continuer à regarder"
+
+msgid "Skip to result"
+msgstr "Aller au résultat"
+
+msgid "Skipping to the result · %s"
+msgstr "Vers le résultat · %s"
+
+# The win's plate
+
+msgid "Continue"
+msgstr "Continuer"
+
+msgid "Results"
+msgstr "Résultats"
+
+msgid "The last one in: nothing from here on changes it"
+msgstr "Le dernier en lice : plus rien ne peut changer ça"
+
+msgid "Esc — continue   ·   R — results"
+msgstr "Échap — continuer   ·   R — résultats"
+
+msgid "continue"
+msgstr "continuer"
+
+msgid "Esc — results"
+msgstr "Échap — résultats"
+
+msgid "results"
+msgstr "résultats"
+
 # Replays
 
 msgid "No replays yet: every match played here is kept, the newest %d."

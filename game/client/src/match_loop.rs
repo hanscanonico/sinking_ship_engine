@@ -6,7 +6,7 @@ use crate::crash::Caught;
 use drawing::seat_marks::{self, Prompt};
 use shell::knockout_feed::{FeedLine, KnockoutFeed};
 use shell::match_hud::{HudModel, HudView, MatchHud};
-use shell::match_results::{self, OutModel, ResultsModel};
+use shell::match_results::{self, OutModel, ResultsModel, WinModel};
 use shell::replays::{ReplayStore, Stamp};
 use shell::session::SessionTally;
 use shell::{KeyWords, Language, Seats, Words};
@@ -235,18 +235,25 @@ impl EyeHeights {
 }
 
 /// How the match stands towards its end as of a tick, made on the match thread from its
-/// `MatchStats` and the sim (ADR 0007): the out plate once the seat played is out, the
-/// results once it is over. Cheap to copy: the models are shared.
+/// `MatchStats` and the sim (ADR 0007): the out plate once the seat played is out, the win's
+/// plate as it wins, the results once it is over. Cheap to copy: the models are shared.
 #[derive(Clone, Debug, Default)]
 pub struct Ending {
-    /// The match is over.
+    /// The match is over: nothing more is stepped here (ADR 0107: the epilogue over, or left).
     pub over: bool,
+    /// The match has its result: won, or all out (`MatchStats::ended`).
+    pub decided: bool,
+    /// The seat played has won it, and plays on until the results are asked for or the
+    /// epilogue ends (ADR 0107).
+    pub won: bool,
+    /// The win's plate's model, made as the seat played won.
+    pub win: Option<Arc<WinModel>>,
     /// The out plate is due: the seat played is out and the match goes on
     /// (`match_results::out_due`).
     pub out_due: bool,
     /// The out plate's model, made as the seat played went out.
     pub out: Option<Arc<OutModel>>,
-    /// The results, made once as the match ended (its session counted first).
+    /// The results, made once as the match was decided (its session counted first).
     pub results: Option<Arc<ResultsModel>>,
     /// The match's replay, recorded and saved as it ended; none where it could not be (one
     /// never recorded, or its choices no longer make it), and none for a replay watched.
@@ -345,13 +352,13 @@ impl Shell {
 
     /// A tick's HUD, feed and ending, from its sim, its snapshot and its events.
     /// `cycle` the steps through the dry seats asked for since the last tick, `free` whether
-    /// the eye flies free.
+    /// the eye flies free, `over` whether nothing more is stepped (`MatchLoop::done`).
     fn tick(
         &mut self,
         runner: &MatchRunner,
         events: &[sim::sim_event::SimEvent],
-        cycle: i32,
-        free: bool,
+        (cycle, free): (i32, bool),
+        over: bool,
     ) -> (Option<Arc<HudModel>>, Arc<Vec<FeedLine>>, Ending, i32) {
         {
             let words = Words::new(&self.lang, &self.keys, &self.seats);
@@ -368,16 +375,16 @@ impl Shell {
         let ending = &mut self.ending;
         if self.replay {
             // A replay ends at its log's last frame, its HUD up to it: no plate, no results.
-            ending.over = runner.is_over();
+            ending.over = over;
         } else {
             ending.out_due = match_results::out_due(Some(&stats), local_seat);
             if ending.out_due && ending.out.is_none() {
                 let plate = words.out_plate(&stats, false);
                 ending.out = Some(Arc::new(plate));
             }
-            if runner.is_over() && !ending.over {
-                ending.over = true;
-                ending.out_due = false;
+            if stats.ended && !ending.decided {
+                // The results are the win's, whatever the epilogue brings (ADR 0107).
+                ending.decided = true;
                 let session = self.session.as_ref().map(|tally| {
                     let mut tally = tally.lock().unwrap_or_else(|e| e.into_inner());
                     let names = match_results::session_names(stats.seats.len());
@@ -386,6 +393,14 @@ impl Shell {
                 });
                 let results = words.results(&runner.sim, &stats, session.as_ref(), false);
                 ending.results = Some(Arc::new(results));
+                ending.won = local_seat >= 0 && stats.winner == local_seat;
+                if ending.won {
+                    ending.win = Some(Arc::new(words.win_plate()));
+                }
+            }
+            if over {
+                ending.over = true;
+                ending.out_due = false;
             }
         }
         (
@@ -509,6 +524,12 @@ pub struct MatchLoop {
     replay_end: Option<i32>,
     /// A replay's checkpoints, held to it as it plays (ADR 0057); none for a match.
     check: Option<ReplayCheck>,
+    /// Nothing more is stepped though the sim would go on: the match decided with the seat
+    /// played not its winner, or the winner's results asked for (ADR 0107).
+    finished: bool,
+    /// Stepped unseen and unheard (Skip to result, ADR 0108): her sinking's drawing and the
+    /// match's sounds are not told of its ticks.
+    pub quiet: bool,
     /// Her shapes past her first minutes, warmed beside her and taken in between her steps.
     pub warming: Option<Warming>,
 }
@@ -763,6 +784,8 @@ impl MatchLoop {
             recorded: None,
             replay_end: Some(log.last_tick() + 1),
             check: Some(ReplayCheck::of(replay, &build_id())),
+            finished: false,
+            quiet: false,
             warming,
         }
     }
@@ -790,9 +813,30 @@ impl MatchLoop {
         self.then = self.now.clone();
     }
 
-    /// Nothing more to step: the match is over, or a replay's log is used up.
+    /// Nothing more to step: the match is over, decided and not played on (ADR 0107), or a
+    /// replay's log is used up.
     pub fn done(&self) -> bool {
-        self.runner.is_over() || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
+        self.runner.is_over()
+            || self.finished
+            || self.replay_end.is_some_and(|end| self.runner.tick() >= end)
+    }
+
+    /// Whether the match goes on past its result here: the seat played won it (ADR 0107).
+    fn plays_on(&self) -> bool {
+        self.local_seat >= 0 && self.runner.sim.state.winner() == self.local_seat
+    }
+
+    /// The winner's results asked for in the epilogue (ADR 0107): nothing more is stepped, the
+    /// match is recorded where play ended, and its ending says it is over.
+    pub fn finish(&mut self) {
+        if self.is_replay() || self.done() || !self.runner.is_decided() {
+            return;
+        }
+        self.finished = true;
+        self.shell.ending.replay = self.record();
+        self.shell.ending.over = true;
+        self.shell.ending.out_due = false;
+        self.now.ending = self.shell.ending.clone();
     }
 
     /// Records the match as its replay and saves it, once: as it ends or is left early. Not a
@@ -873,6 +917,8 @@ impl MatchLoop {
             recorded: None,
             replay_end: None,
             check: None,
+            finished: false,
+            quiet: false,
             warming: None,
         }
     }
@@ -888,13 +934,18 @@ impl MatchLoop {
             self.warming = None;
         }
         let events = self.runner.step();
-        if self.runner.is_over() && !self.is_replay() {
+        if !self.is_replay() && self.runner.is_decided() && !self.plays_on() {
+            // Decided, and not the seat played's to play on: the results as it is won.
+            self.finished = true;
+        }
+        let over = self.done();
+        if over && !self.is_replay() {
             // Recorded as it ends: its replay goes out with the ending that says so.
             self.shell.ending.replay = self.record();
         }
         let t1 = std::time::Instant::now();
         let (cycle, free, yaw) = self.take_cycle();
-        let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, cycle, free);
+        let (hud, feed, ending, eyes) = self.shell.tick(&self.runner, &events, (cycle, free), over);
         let prompt = self.shell.prompt(&self.runner, eyes, free, yaw);
         let t2 = std::time::Instant::now();
         let mut now = seen(&self.runner, hud, feed, ending, eyes, &mut self.eye);
@@ -905,12 +956,13 @@ impl MatchLoop {
         now.events = Arc::from(events.as_slice());
         self.then = std::mem::replace(&mut self.now, now);
         let t3 = std::time::Instant::now();
-        if let Some(hearing) = &mut self.hearing {
-            hearing.on_tick(&self.then, &self.now, &events);
+        let heard = if self.quiet { &[][..] } else { &events[..] };
+        if let Some(hearing) = self.hearing.as_mut().filter(|_| !self.quiet || over) {
+            hearing.on_tick(&self.then, &self.now, heard);
         }
         let t4 = std::time::Instant::now();
-        if let Some(sinking) = &mut self.sinking {
-            sinking.on_tick(&self.then, &self.now, &events);
+        if let Some(sinking) = self.sinking.as_mut().filter(|_| !self.quiet || over) {
+            sinking.on_tick(&self.then, &self.now, heard);
         }
         let ms = |a: std::time::Instant, b: std::time::Instant| (b - a).as_secs_f64() * 1e3;
         if ms(t0, std::time::Instant::now()) > 250.0 {
@@ -1144,6 +1196,8 @@ pub struct Ticking {
     paused: Arc<AtomicBool>,
     /// Raised by the match thread once it stands still paused, its last tick published.
     still: Arc<AtomicBool>,
+    /// How the match is asked to step on (ADR 0107, 0108): to its result unseen, or no further.
+    ahead: Ahead,
     failed: Arc<Mutex<Option<Caught>>>,
     thread: Option<std::thread::JoinHandle<()>>,
     /// Words asked for its HUD and feed (the settings changed), taken before the next step.
@@ -1151,6 +1205,18 @@ pub struct Ticking {
     /// The language's code and the keys' words it was last told.
     told: (String, KeyWords),
 }
+
+/// What the window asks of the match thread beyond its pace: to step to the result as fast as
+/// it can, unseen (Skip to result, ADR 0108), or to step no further (the winner's Results, ADR
+/// 0107).
+#[derive(Clone, Default)]
+struct Ahead {
+    skip: Arc<AtomicBool>,
+    finish: Arc<AtomicBool>,
+}
+
+/// How long a skip steps between two ticks published: the window shows how far it has got.
+const SKIP_SLICE: std::time::Duration = std::time::Duration::from_millis(100);
 
 /// The match threads told to stop and not yet joined.
 static LEAVING: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
@@ -1180,6 +1246,7 @@ impl Ticking {
         let still = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(Mutex::new(None));
         let pace = Arc::new(AtomicU64::new(1f64.to_bits()));
+        let ahead = Ahead::default();
         let thread = {
             let (published, stop, failed) = (
                 Arc::clone(&published),
@@ -1189,6 +1256,7 @@ impl Ticking {
             let pause = (Arc::clone(&paused), Arc::clone(&still));
             let pace = Arc::clone(&pace);
             let words = Arc::clone(&words);
+            let asked = ahead.clone();
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
@@ -1197,7 +1265,7 @@ impl Ticking {
                         run(
                             &mut game,
                             &published,
-                            &stop,
+                            (&stop, &asked),
                             &pause,
                             &words,
                             &steps,
@@ -1228,6 +1296,7 @@ impl Ticking {
             stop,
             paused,
             still,
+            ahead,
             failed,
             thread,
             words,
@@ -1286,6 +1355,17 @@ impl Ticking {
             .store(pace.clamp(0.05, 50.0).to_bits(), Ordering::Relaxed);
     }
 
+    /// Steps the match to its result as fast as the CPU goes, unseen and unheard, or back at its
+    /// pace (Skip to result, ADR 0108).
+    pub fn skip(&self, skipping: bool) {
+        self.ahead.skip.store(skipping, Ordering::SeqCst);
+    }
+
+    /// Steps the match no further: the winner's results asked for in the epilogue (ADR 0107).
+    pub fn finish(&self) {
+        self.ahead.finish.store(true, Ordering::SeqCst);
+    }
+
     /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
     pub fn hold(&self, held: bool) {
         self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
@@ -1298,11 +1378,11 @@ fn paced(pace: &AtomicU64) -> f64 {
 }
 
 /// The match thread's loop: a tick when due, published, until told to stop; a tick is due
-/// as its pace stands when it is asked (`speed` times `pace`).
+/// as its pace stands when it is asked (`speed` times `pace`), or at once while skipping.
 fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
-    stop: &AtomicBool,
+    (stop, ahead): (&AtomicBool, &Ahead),
     (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
     words: &Mutex<Option<(Language, KeyWords)>>,
     steps: &Mutex<Vec<f32>>,
@@ -1323,6 +1403,23 @@ fn run(
         if let Some((lang, keys)) = words.lock().unwrap_or_else(|e| e.into_inner()).take() {
             game.speak(lang, keys);
         }
+        if ahead.finish.swap(false, Ordering::SeqCst) {
+            game.finish();
+            publish(game);
+        }
+        let skipping = ahead.skip.load(Ordering::SeqCst) && !paused.load(Ordering::SeqCst);
+        if skipping && !game.done() {
+            // As fast as the ticks go, a slice at a time: told to stop or paused between two.
+            game.quiet = true;
+            let began = Instant::now();
+            while !game.done() && began.elapsed() < SKIP_SLICE && !stop.load(Ordering::Relaxed) {
+                game.step();
+            }
+            publish(game);
+            due = Instant::now() + tick();
+            continue;
+        }
+        game.quiet = false;
         if paused.load(Ordering::SeqCst) || game.done() {
             if game.look_again() {
                 published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
@@ -1482,6 +1579,29 @@ mod tests {
             "{:?}",
             seats_left(&ticking)
         );
+        drop(ticking);
+        finish_leaving();
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
+    /// Skip to result (ADR 0108): at its pace a second is 30 ticks; skipped, the match runs
+    /// ahead as fast as its ticks go, and back at its pace once the skip is called off.
+    #[test]
+    fn a_match_skipped_runs_ahead_of_its_pace() {
+        let store = folder("skip");
+        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 1.0);
+        assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
+        ticking.skip(true);
+        let from = ticking.shown().now.tick;
+        std::thread::sleep(Duration::from_millis(1000));
+        let skipped = ticking.shown().now.tick - from;
+        assert!(skipped > 120, "{skipped} ticks skipped in a second");
+        ticking.skip(false);
+        std::thread::sleep(Duration::from_millis(200));
+        let from = ticking.shown().now.tick;
+        std::thread::sleep(Duration::from_millis(500));
+        let paced = ticking.shown().now.tick - from;
+        assert!(paced <= 20, "{paced} ticks in half a second at its pace");
         drop(ticking);
         finish_leaving();
         let _ = std::fs::remove_dir_all(&store);

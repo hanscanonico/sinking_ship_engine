@@ -297,8 +297,15 @@ impl MatchSim {
         self.schedule.pose_at(self.state.tick)
     }
 
+    /// Whether nothing more is stepped: nobody left, her sinking over, or the winner out after
+    /// the win (ADR 0107).
     pub fn is_over(&self) -> bool {
         self.state.phase == MatchPhase::Ended
+    }
+
+    /// Whether the match has its result (`MatchState::decided`): won, though play may go on.
+    pub fn is_decided(&self) -> bool {
+        self.state.decided()
     }
 
     /// One tick, in its fixed order. frames is indexed by seat; a missing (null) frame repeats that seat's last one.

@@ -1,5 +1,6 @@
-//! How the sea settles a match and places its seats: the match ends once nobody is left, or
-//! one is and her sinking is over (ADR 0056). A seat out is its index into `MatchState::seats`.
+//! How the sea settles a match and places its seats: the match is won the tick one seat is left
+//! in, and over with nobody left (ADR 0107). Play goes on after a win until the winner is out or
+//! her sinking is over, and nothing in it changes the result. A seat is its index into `seats`.
 
 use crate::match_state::{MatchPhase, MatchState};
 use crate::player_state::{PlayerBody, PlayerState};
@@ -7,8 +8,8 @@ use crate::ship_pose::ShipPose;
 use crate::sim_event::SimEvent;
 use crate::sinking::cell_map::CellMap;
 
-/// How the sea settles a match and places its seats: the match ends once nobody is left, or
-/// one is and her sinking is over (ADR 0056). A seat out is its index into `MatchState::seats`.
+/// How the sea settles a match and places its seats (the module's docs, ADR 0107). A seat out is
+/// its index into `MatchState::seats`.
 pub struct MatchVerdict;
 
 impl MatchVerdict {
@@ -99,9 +100,9 @@ impl MatchVerdict {
         one.shoves > other.shoves
     }
 
-    /// Places a tick's exits into events: seats out together share a place unless one outlasts the
-    /// other (more cold left, then drier, then more shoves); one alone at the top with every seat
-    /// out has won. The match ends with none left, or at `over_tick` (ADR 0056).
+    /// Places a tick's exits into events, seats out together sharing a place unless one outlasts
+    /// the other. One seat left in of two or more has won: placed first, told, and play goes on
+    /// until it is out or `over_tick` comes, nothing changed (ADR 0107; one seat alone plays on).
     pub fn place(
         state: &mut MatchState,
         exits: &[i32],
@@ -111,6 +112,7 @@ impl MatchVerdict {
         spares: Option<&[f64]>,
     ) {
         let spare = spares.unwrap_or(&[]);
+        let won = state.winner();
         let remaining = state.remaining();
         for &seat in exits {
             let mut ahead = 0;
@@ -122,7 +124,10 @@ impl MatchVerdict {
             }
 
             let player = &mut state.seats[seat as usize];
-            player.place = remaining + 1 + ahead;
+            if seat != won {
+                player.place = remaining + 1 + ahead;
+            }
+
             events.push(SimEvent::seat_out(
                 tick,
                 player.seat,
@@ -133,20 +138,30 @@ impl MatchVerdict {
             ));
         }
 
-        if !Self::ends(remaining, tick, over_tick) {
+        if won != -1 {
+            // The epilogue: over once the winner is out or her sinking is, and told no more.
+            if remaining == 0 || tick >= over_tick {
+                state.phase = MatchPhase::Ended;
+            }
+
             return;
         }
 
-        state.phase = MatchPhase::Ended;
-        let winner = state.winner();
-        if winner != -1 {
-            state.seats[winner as usize].place = 1;
+        // Several seats in play on whatever her sinking does: the cold settles them.
+        let alone = remaining == 1 && (state.seats.len() > 1 || tick >= over_tick);
+        if remaining != 0 && !alone {
+            return;
         }
 
-        events.push(SimEvent::match_ended(tick, winner));
-    }
+        if remaining == 0 || tick >= over_tick {
+            state.phase = MatchPhase::Ended;
+        }
 
-    fn ends(remaining: i32, tick: i32, over_tick: i32) -> bool {
-        remaining == 0 || (remaining == 1 && tick >= over_tick)
+        let winner = state.seats.iter().find(|p| !p.is_out()).map(|p| p.seat);
+        if let Some(seat) = winner {
+            state.seats[seat as usize].place = 1;
+        }
+
+        events.push(SimEvent::match_ended(tick, state.winner()));
     }
 }

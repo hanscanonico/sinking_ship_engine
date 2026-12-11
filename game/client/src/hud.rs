@@ -749,6 +749,24 @@ pub fn draw_prompt(ui: &mut Ui, look: &UiLook, text: &str) {
     );
 }
 
+/// The line over a match played on past its win (ADR 0107): won, and the key that brings
+/// the win's plate back for the results, a fifth of the way down, as the prompt is drawn.
+pub fn draw_won_line(ui: &mut Ui, look: &UiLook, text: &str) {
+    let screen = ui.screen();
+    let style = look.hud(22.0, true).align(Align::Center).shadow(
+        1.0,
+        1.0,
+        3.0,
+        Color::rgba_f(15, 23, 33, 0.95),
+    );
+    ui.text_in(
+        Rect::new(0.0, screen.h * 0.2 - 14.0, screen.w, 28.0),
+        text,
+        &style,
+        VAlign::Middle,
+    );
+}
+
 /// The warnings of shoves coming from outside the view (`seat_marks::Wedge`, Unity's
 /// `SeatMarks.Draw`): each a wedge on the screen's edge in its seat's colour, filled at 0.55
 /// of its alpha, its edge stroked 4 pixels wide.

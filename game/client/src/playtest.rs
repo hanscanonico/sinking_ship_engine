@@ -1,6 +1,6 @@
 //! A match played by a script (`--drive`) or by a bot in the seat (`--autopilot`). A line a
-//! command (`;` parts them, `#` a comment), on the match's clock from the tick it is made on;
-//! on the wall clock with `--menu`, and from the moment a `--replay` is shown:
+//! command (`;` parts them, `#` a comment), on the match's clock from its first tick (the
+//! wall's once it is over); on the wall's with `--menu`, and from a `--replay` shown:
 //!
 //! | command | does |
 //! |---|---|
@@ -21,7 +21,7 @@
 //! | `key NAME` | a key tapped for a frame (`enter`, `escape`, `space`, `tab`, `up`, `a`, `f1`…) |
 //! | `hold_key NAME` / `release_key NAME` | a key held down / let go; from the first held, the keys drive the seat through the player's bindings (and `move`, `hold` no longer do) |
 //! | `click X Y` / `point X Y` | the pointer put at X, Y (fractions of the window) and clicked / not |
-//! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is |
+//! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is. A plate or the results hear no press for 0.7 s of wall as they come up (`PRESS_GUARD`): at `--speed N`, wait 0.7 × N s of match first |
 //! | `labels` | every word on screen logged, with where it would be pressed |
 //! | `outside` | the free eye off her quarter, all of her in view (as `--outside`) |
 //! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
@@ -295,8 +295,11 @@ pub struct Playtest {
     banner: String,
     chips: Vec<String>,
     left: String,
-    over_at: Option<std::time::Instant>,
+    /// When the match was over, and the script's clock then: from there it runs by the wall.
+    over_at: Option<(std::time::Instant, f64)>,
     results_logged: bool,
+    /// The seat played's win told (ADR 0107): the match plays on after it.
+    won_logged: bool,
     last_tick: i32,
     frames: u64,
     slow: u64,
@@ -391,6 +394,7 @@ impl Playtest {
             left: String::new(),
             over_at: None,
             results_logged: false,
+            won_logged: false,
             last_tick: -1,
             frames: 0,
             slow: 0,
@@ -450,11 +454,12 @@ impl Playtest {
         let wall = self.started.elapsed().as_secs_f64();
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
         // From the menu the script keeps to the wall clock throughout (a pause stops the
-        // match's); else to the match's.
-        let clock = match in_match {
+        // match's); else to the match's, and to the wall's past its end, where it stands.
+        let clock = match (in_match, self.over_at) {
             _ if self.menu => wall,
-            Some(m) => m,
-            None => return asked,
+            (Some(_), Some((at, from))) => from + at.elapsed().as_secs_f64(),
+            (Some(m), None) => m,
+            (None, _) => return asked,
         }
         .max(self.clock);
         self.clock = clock;
@@ -757,7 +762,7 @@ impl Playtest {
                 asked.quit = true;
             }
         }
-        if let Some(at) = self.over_at {
+        if let Some((at, _)) = self.over_at {
             if at.elapsed().as_secs_f64() >= AFTER_OVER && !self.menu {
                 asked.quit = true;
             }
@@ -858,8 +863,12 @@ impl Playtest {
             }
         }
         let ending = &game.now.ending;
+        if ending.won && !self.won_logged {
+            self.won_logged = true;
+            self.event(seconds, "won", "the seat played won; the match plays on");
+        }
         if ending.over && self.over_at.is_none() {
-            self.over_at = Some(std::time::Instant::now());
+            self.over_at = Some((std::time::Instant::now(), self.clock));
             self.event(seconds, "over", "the match is over");
         }
         if let (Some(results), false) = (&ending.results, self.results_logged) {
@@ -1039,6 +1048,20 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn every_script_kept_reads() {
+        let folder =
+            std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../scripts/playtests");
+        let mut read = 0;
+        for entry in std::fs::read_dir(&folder).expect("the scripts") {
+            let path = entry.expect("a script").path();
+            let text = std::fs::read_to_string(&path).expect("its text");
+            parse(&text).unwrap_or_else(|why| panic!("{}: {why}", path.display()));
+            read += 1;
+        }
+        assert!(read >= 15, "{read} scripts");
     }
 
     #[test]

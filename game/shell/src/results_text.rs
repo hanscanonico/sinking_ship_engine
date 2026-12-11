@@ -51,6 +51,29 @@ impl Words<'_> {
         )
     }
 
+    /// The win's plate's hint line: Esc plays on and R goes to the results; on a pad only what
+    /// plays on.
+    pub fn win_hint(&self) -> String {
+        hint_on(
+            self,
+            self.keys,
+            "pause",
+            "continue",
+            "Esc — continue   ·   R — results",
+        )
+    }
+
+    /// The line over the match once its win's plate is closed: that it is won, and the key
+    /// that brings the plate back for its results (ADR 0107).
+    pub fn won_line(&self) -> String {
+        let key = if self.keys.pad {
+            format!("{} — {}", self.keys.word("pause"), self.lang.t("results"))
+        } else {
+            self.lang.t("Esc — results")
+        };
+        format!("{}   ·   {key}", self.lang.t("You won"))
+    }
+
     /// The results' title: how long the local seat lasted and its place, or for a watcher (-1)
     /// who lasted longest — every match is played for survival (ADR 0056).
     pub fn title(&self, stats: &MatchStats, local_seat: i32) -> String {

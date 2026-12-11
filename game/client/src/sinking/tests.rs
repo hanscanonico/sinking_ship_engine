@@ -380,7 +380,7 @@ fn a_bot_match_shows_her_sinking() {
     game.sinking = Some(show.ticker());
     let hit = config.schedule().hit_tick();
     let (mut sprites, mut berg) = (0, false);
-    while !game.runner.is_over() && game.runner.tick() < hit + 10 * Ticks::RATE {
+    while !game.done() && game.runner.tick() < hit + 10 * Ticks::RATE {
         game.step();
         let (then, now) = (&game.then, &game.now);
         let camera = crate::view::eye(

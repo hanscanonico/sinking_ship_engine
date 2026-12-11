@@ -53,7 +53,8 @@ impl ReplayStore {
         let mut file = ReplayFile::record(chosen, &runner.input_log, unix_seconds, rules)
             .with_checkpoints(runner, build);
         file.winner = runner.sim.state.winner();
-        file.ended = runner.sim.is_over();
+        // Won is ended for the list: what came after the win changes nothing (ADR 0107).
+        file.ended = runner.sim.is_decided();
         file
     }
 

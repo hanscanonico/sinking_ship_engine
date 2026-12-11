@@ -1,0 +1,8 @@
+# Out early, then skipped to the result (ADR 0108; run with --ship tug --seats 6 --speed 2):
+# the seat stands idle until the sea takes it (about 04:10 in), with several seats still in;
+# the out plate offers Skip to result, the results follow. Waits are the match's seconds: the
+# plate's press guard is 0.7 s of wall, 1.4 s of match at --speed 2.
+until Skip to result 400; wait 2; shot playtest-out/skip/1-out-plate.png; labels
+press Skip to result; wait 0.3; shot playtest-out/skip/2-skipping.png; labels
+until Play again 600; wait 1; shot playtest-out/skip/3-results.png; labels
+quit

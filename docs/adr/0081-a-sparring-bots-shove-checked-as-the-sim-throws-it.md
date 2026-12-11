@@ -1,6 +1,6 @@
 # 0081 — A sparring bot's shove checked as the sim throws it
 
-Status: accepted (2026-12-10)
+Status: accepted (2026-12-10); revised by 0107
 
 ## Context
 

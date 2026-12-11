@@ -525,6 +525,16 @@ impl Play {
                         ticking.set_pace(pace);
                     }
                 }
+                Effect::SkipMatch(skipping) => {
+                    if let Some(ticking) = &self.view.ticking {
+                        ticking.skip(skipping);
+                    }
+                }
+                Effect::FinishMatch => {
+                    if let Some(ticking) = &self.view.ticking {
+                        ticking.finish();
+                    }
+                }
                 Effect::HoldInput(held) => {
                     if let Some(ticking) = &self.view.ticking {
                         ticking.hold(held);

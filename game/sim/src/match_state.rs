@@ -133,39 +133,32 @@ impl MatchState {
         count
     }
 
-    /// The winner once the match has ended: the last seat in, or, with every seat out, the one placed first alone of several out on the last tick — a tie the places broke (MatchVerdict.place); -1 while still playing, for a draw, or when the last seat went out alone.
+    /// The winner once the match is won or over (MatchVerdict.place, ADR 0107): the one seat
+    /// placed first alone, out or not; -1 while playing, for a top place shared, and when the one
+    /// seat of a match of one went out.
     pub fn winner(&self) -> i32 {
-        if self.phase != MatchPhase::Ended {
-            return -1;
-        }
-
         let mut first = -1;
-        let mut last_tick = -1;
-        let mut together = 0;
         for player in &self.seats {
-            if !player.is_out() {
-                return player.seat;
-            }
-
             if player.place == 1 {
                 first = if first == -1 { player.seat } else { -2 };
             }
-
-            if player.out_tick > last_tick {
-                last_tick = player.out_tick;
-                together = 0;
-            }
-
-            if player.out_tick == last_tick {
-                together += 1;
-            }
         }
 
-        if first >= 0 && together > 1 {
-            first
-        } else {
+        if first < 0 {
+            return -1;
+        }
+
+        let alone = self.seats.len() == 1;
+        if alone && self.seats[first as usize].is_out() {
             -1
+        } else {
+            first
         }
+    }
+
+    /// Whether the match has its result: won, or over (ADR 0107). Play may go on after it.
+    pub fn decided(&self) -> bool {
+        self.phase == MatchPhase::Ended || self.winner() != -1
     }
 
     /// The frame the seat of an entry — a seat of a snapshot — stands in: its piece's (Faces.Up).

@@ -4,7 +4,8 @@
 //! ```text
 //!   Menu ──Play──▶ Making ──made──▶ Playing ──Esc──▶ Paused ──Resume──▶ Playing
 //!    ▲  ╲                            │  ▲                │
-//!    │   Settings/Credits            │  └──Watch── out plate (the seat out, the match on)
+//!    │   Settings/Credits            │  ├──Keep watching── out plate (out, the match on; Skip)
+//!    │                               │  └──Continue── win's plate (won, played on; Results)
 //!    │                               ▼ over
 //!    └──────────Menu─────────── Results ──Again──▶ Making (rematch: the results stay up)
 //!    │                               │ Watch replay
@@ -17,7 +18,9 @@ use std::sync::{Arc, Mutex};
 
 use shell::credits::{self, Kind};
 use shell::main_menu::{MainMenu, MenuAction, MenuInput};
-use shell::match_results::{OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen};
+use shell::match_results::{
+    OutModel, ResultsAction, ResultsModel, ResultsPress, ResultsScreen, WinModel,
+};
 use shell::pause_menu::{self, PauseAction, PauseChoice};
 use shell::replays::{ReplayStore, ReplaysAction, ReplaysChoice, ReplaysMenu};
 use shell::session::{SessionPoints, SessionTally, POINTS_FILE};
@@ -225,6 +228,11 @@ pub enum Effect {
     PauseMatch(bool),
     /// Step the match at so many times its own pace (`Ticking::set_pace`): a replay's.
     PaceMatch(f64),
+    /// Step the match to its result unseen, as fast as it goes, or back at its pace
+    /// (`Ticking::skip`, ADR 0108).
+    SkipMatch(bool),
+    /// Step the match no further: the winner's results asked for (`Ticking::finish`, ADR 0107).
+    FinishMatch,
     /// Hold the local seat still (`Ticking::hold`, `Wish::held`) or give it back.
     HoldInput(bool),
     /// Take the pointer for the look, or give it back.
@@ -296,6 +304,10 @@ pub struct Flow {
     /// The match being made or played.
     config: Option<Arc<MatchConfig>>,
     out: Option<Arc<OutModel>>,
+    /// The win's plate of the seat played, once it has won (ADR 0107).
+    win: Option<Arc<WinModel>>,
+    /// The match is stepped to its result unseen (Skip to result, ADR 0108).
+    skipping: bool,
     results: Option<Arc<ResultsModel>>,
     /// The seed drawer's state (xorshift).
     seeds: u64,
@@ -383,6 +395,8 @@ impl Flow {
             last: None,
             config: None,
             out: None,
+            win: None,
+            skipping: false,
             results: None,
             seeds: setup.seed | 1,
             now: 0.0,
@@ -500,6 +514,16 @@ impl Flow {
     /// The out plate of the seat played, once it is out.
     pub fn out(&self) -> Option<&Arc<OutModel>> {
         self.out.as_ref()
+    }
+
+    /// The win's plate of the seat played, once it has won (ADR 0107).
+    pub fn win(&self) -> Option<&Arc<WinModel>> {
+        self.win.as_ref()
+    }
+
+    /// Whether the match is being stepped to its result unseen (ADR 0108).
+    pub fn skipping(&self) -> bool {
+        self.skipping
     }
 
     /// The match being made or played.
@@ -622,17 +646,27 @@ impl Flow {
             return effects;
         }
         let was_out = self.screen.out_up();
+        let was_won = self.screen.won_up();
         self.screen.update(now, ending.out_due, ending.over);
+        self.screen.offer_win(now, ending.won && !ending.over);
         if ending.out.is_some() {
             self.out = ending.out.clone();
+        }
+        if ending.win.is_some() {
+            self.win = ending.win.clone();
         }
         if self.screen.out_up() && !was_out && self.state == State::Playing {
             // The out plate has the pointer while it stands; the match plays on.
             effects.push(Effect::GrabCursor(false));
         }
+        if self.screen.won_up() && !was_won && self.state == State::Playing {
+            // The win's plate has the pointer, the seat standing, while the match plays on.
+            effects.extend([Effect::HoldInput(true), Effect::GrabCursor(false)]);
+        }
         if ending.over && matches!(self.state, State::Playing | State::Paused) {
             self.results = ending.results.clone();
             self.replay = ending.replay.clone();
+            self.skipping = false;
             self.state = State::Results;
             // Play again's match, of the next seed drawn: its sinking baked behind the results.
             self.ahead_due = Some(now + AHEAD_SETTLES);
@@ -659,6 +693,8 @@ impl Flow {
         }
         self.screen = ResultsScreen::new();
         self.out = None;
+        self.win = None;
+        self.skipping = false;
         self.results = None;
         self.menu.set_baking(&self.lang, false);
         if self.watching.is_some() {
@@ -779,8 +815,13 @@ impl Flow {
                 self.settings_input(under, SettingsInput::Heard { bound, clashes })
             }
             (State::Playing, Press::PauseKey) => {
-                if self.screen.out_up() {
+                if self.screen.out_up() || self.screen.won_up() {
                     return self.results_press(ResultsPress::Pause);
+                }
+                if self.screen.won() {
+                    // Played on past the win, Esc brings its plate back for the results.
+                    self.screen.reopen_win(self.now);
+                    return vec![Effect::HoldInput(true), Effect::GrabCursor(false)];
                 }
                 self.state = State::Paused;
                 vec![
@@ -789,7 +830,7 @@ impl Flow {
                     Effect::GrabCursor(false),
                 ]
             }
-            (State::Playing, Press::Click) if !self.screen.out_up() => {
+            (State::Playing, Press::Click) if !self.screen.out_up() && !self.screen.won_up() => {
                 vec![Effect::GrabCursor(true)]
             }
             (State::Paused, Press::Pause(choice)) => match pause_menu::choose(choice) {
@@ -885,7 +926,20 @@ impl Flow {
             },
             Some(ResultsAction::Menu) => self.back_to_menu(),
             Some(ResultsAction::Quit) => vec![Effect::Quit],
+            Some(ResultsAction::Watch) if self.skipping => {
+                self.skipping = false;
+                vec![Effect::SkipMatch(false), Effect::GrabCursor(true)]
+            }
             Some(ResultsAction::Watch) => vec![Effect::GrabCursor(true)],
+            Some(ResultsAction::Skip) => {
+                self.skipping = true;
+                vec![Effect::SkipMatch(true)]
+            }
+            Some(ResultsAction::Continue) => {
+                vec![Effect::HoldInput(false), Effect::GrabCursor(true)]
+            }
+            // The results come with the ending that says nothing more is stepped.
+            Some(ResultsAction::Results) => vec![Effect::FinishMatch],
             Some(ResultsAction::WatchReplay) => match self.replay.clone() {
                 Some(replay) => self.watch(replay, WatchedFrom::Results),
                 None => Vec::new(),
@@ -1033,6 +1087,8 @@ impl Flow {
         self.replay_pace = 0;
         self.screen = ResultsScreen::new();
         self.out = None;
+        self.win = None;
+        self.skipping = false;
         self.results = None;
         let shown = self.config.take();
         self.menu.set_baking(&self.lang, false);
@@ -1215,7 +1271,7 @@ mod tests {
                 session: None,
                 hint: String::new(),
             })),
-            replay: None,
+            ..Ending::default()
         }
     }
 
@@ -1460,8 +1516,7 @@ mod tests {
                 title: "Overboard".into(),
                 hint: String::new(),
             })),
-            results: None,
-            replay: None,
+            ..Ending::default()
         };
         let effects = flow.update(1.0, Some(&out));
         assert!(flow.results_screen().out_up());
@@ -1476,6 +1531,115 @@ mod tests {
         assert_eq!(flow.state(), State::Playing, "Esc on the plate watches on");
         assert!(!flow.results_screen().out_up());
         assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The out plate's Skip to result (ADR 0108): the match stepped unseen, the plate staying
+    /// up for how far it has got; Keep watching goes back to its pace, and the results end it.
+    #[test]
+    fn the_out_plate_skips_to_the_result() {
+        let folder = temp_folder("skip");
+        let mut flow = flow(&folder);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        let out = Ending {
+            out_due: true,
+            out: Some(Arc::new(OutModel {
+                title: "Overboard".into(),
+                hint: String::new(),
+            })),
+            ..Ending::default()
+        };
+        flow.update(1.0, Some(&out));
+        assert!(
+            flow.press(Press::Results(ResultsPress::Skip)).is_empty(),
+            "the press guard holds"
+        );
+        flow.update(1.0 + PRESS_GUARD, Some(&out));
+        let effects = flow.press(Press::Results(ResultsPress::Skip));
+        assert!(has(&effects, |e| matches!(e, Effect::SkipMatch(true))));
+        assert!(
+            flow.skipping() && flow.results_screen().out_up(),
+            "up as it skips"
+        );
+        let effects = flow.press(Press::Results(ResultsPress::Pause));
+        assert!(has(&effects, |e| matches!(e, Effect::SkipMatch(false))));
+        assert!(!flow.skipping() && !flow.results_screen().out_up());
+
+        // A fresh match's plate, skipped to its results.
+        flow.press(Press::PauseKey);
+        flow.press(Press::Pause(PauseChoice::Menu));
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        flow.update(10.0, Some(&out));
+        flow.update(10.0 + PRESS_GUARD + 0.01, Some(&out));
+        flow.press(Press::Results(ResultsPress::Skip));
+        assert!(flow.skipping());
+        flow.update(12.0, Some(&over()));
+        assert_eq!(flow.state(), State::Results, "the result, skipped to");
+        assert!(!flow.skipping());
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The win's plate (ADR 0107): up as the seat played wins, the seat held and the pointer
+    /// freed; Continue plays on, Esc brings it back, Results (or R) stops the match, and the
+    /// results come with the ending that says it stopped.
+    #[test]
+    fn the_win_plate_offers_continue_and_results() {
+        let folder = temp_folder("won");
+        let mut flow = flow(&folder);
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        let won = Ending {
+            decided: true,
+            won: true,
+            win: Some(Arc::new(WinModel {
+                title: "You won".into(),
+                line: String::new(),
+                hint: String::new(),
+            })),
+            results: over().results,
+            ..Ending::default()
+        };
+        let effects = flow.update(1.0, Some(&won));
+        assert!(flow.results_screen().won_up() && flow.win().is_some());
+        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(false))));
+        assert!(
+            flow.press(Press::Click).is_empty(),
+            "the plate has the pointer"
+        );
+        assert!(
+            flow.press(Press::PauseKey).is_empty(),
+            "the press guard holds"
+        );
+        let mut now = 1.0 + PRESS_GUARD;
+        flow.update(now, Some(&won));
+        let effects = flow.press(Press::Results(ResultsPress::Continue));
+        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(false))));
+        assert!(has(&effects, |e| matches!(e, Effect::GrabCursor(true))));
+        assert!(!flow.results_screen().won_up() && flow.results_screen().won());
+        now += 5.0;
+        flow.update(now, Some(&won));
+        assert!(!flow.results_screen().won_up(), "offered once a match");
+        assert_eq!(flow.state(), State::Playing, "played on");
+
+        // Esc brings it back, not the pause; R is its Results.
+        let effects = flow.press(Press::PauseKey);
+        assert!(flow.results_screen().won_up() && flow.state() == State::Playing);
+        assert!(has(&effects, |e| matches!(e, Effect::HoldInput(true))));
+        now += PRESS_GUARD;
+        flow.update(now, Some(&won));
+        let effects = flow.press(Press::Results(ResultsPress::Again));
+        assert!(has(&effects, |e| matches!(e, Effect::FinishMatch)));
+        assert_eq!(flow.state(), State::Playing, "until the match has stopped");
+        let stopped = Ending {
+            over: true,
+            ..won.clone()
+        };
+        flow.update(now + 0.05, Some(&stopped));
+        assert_eq!(flow.state(), State::Results);
+        assert!(flow.results().is_some(), "the results made at the win");
         let _ = std::fs::remove_dir_all(&folder);
     }
 
@@ -1644,15 +1808,16 @@ mod tests {
         let mut out_offered = false;
         let max_ticks = 30 * 60 * 20;
         let mut now = 0.0;
-        while !game.runner.is_over() && game.now.tick < max_ticks {
+        while !game.done() && game.now.tick < max_ticks {
             game.step();
             now += sim::ticks::Ticks::SECONDS_PER_TICK;
             flow.update(now, Some(&game.now.ending));
             out_offered |= flow.results_screen().out_up();
         }
+        assert!(game.done(), "the match ends within {max_ticks} ticks");
         assert!(
-            game.runner.is_over(),
-            "the match ends within {max_ticks} ticks"
+            game.runner.is_decided(),
+            "at its result: the seat played out, nobody plays on (ADR 0107)"
         );
         let ending = &game.now.ending;
         assert!(ending.over && !ending.out_due);
@@ -1913,7 +2078,7 @@ mod tests {
             now += sim::ticks::Ticks::SECONDS_PER_TICK;
             flow.update(now, Some(&game.now.ending));
         }
-        assert!(game.runner.is_over(), "the match ends");
+        assert!(game.done() && game.runner.is_decided(), "the match ends");
         assert_eq!(flow.state(), State::Results);
         let kept = game
             .now
@@ -1966,7 +2131,8 @@ mod tests {
         while !again.done() {
             again.step();
         }
-        assert!(again.runner.is_over(), "the replay ends as the match did");
+        assert!(again.done(), "the replay ends as the match did");
+        assert!(again.runner.is_decided(), "at its result");
         assert_eq!(again.runner.tick(), end_tick);
         assert_eq!(
             again.runner.digest.hex(),
