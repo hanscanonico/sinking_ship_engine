@@ -186,11 +186,17 @@ impl FrameTimes {
     }
 }
 
+/// How long the window's thread sleeps between two looks at the renderer being made.
+const MAKING_POLL: Duration = Duration::from_millis(4);
+
 struct App<G: Game> {
     config: AppConfig,
     game: G,
     window: Option<Arc<Window>>,
     renderer: Option<Renderer>,
+    /// The renderer being made, on a thread of its own (ADR 0092): seconds of shader
+    /// compiling the window answers through.
+    making: Option<std::thread::JoinHandle<Renderer>>,
     input: Input,
     start: Instant,
     last: Instant,
@@ -252,6 +258,37 @@ impl<G: Game> App<G> {
         if self.frames > 5 {
             self.times.push(dt as f32 * 1000.0);
         }
+    }
+
+    /// The renderer taken from the thread that makes it, once made: sized to the window as it
+    /// is by then, the run's clock started. False while it is still being made.
+    fn take_renderer(&mut self) -> bool {
+        if self.renderer.is_some() {
+            return true;
+        }
+        if !self
+            .making
+            .as_ref()
+            .is_some_and(|making| making.is_finished())
+        {
+            return false;
+        }
+        let Some(making) = self.making.take() else {
+            return false;
+        };
+        // A panic making it is the run's own: it goes on from the window's thread.
+        let mut renderer = making
+            .join()
+            .unwrap_or_else(|panic| std::panic::resume_unwind(panic));
+        renderer.set_vsync(self.config.vsync);
+        if let Some(window) = &self.window {
+            let size = window.inner_size();
+            renderer.resize(size.width, size.height);
+        }
+        self.renderer = Some(renderer);
+        self.start = Instant::now();
+        self.last = Instant::now();
+        true
     }
 
     /// After a frame: a surface lost is made again on the window; a failed device ends the run.
@@ -348,10 +385,13 @@ impl<G: Game> ApplicationHandler for App<G> {
             }
         }
         let jobs = (self.config.jobs.clone()).unwrap_or_else(shoal_render::pool_per_core);
-        let mut renderer =
-            Renderer::with_config(ctx, size.width, size.height, jobs, &self.config.renderer);
-        renderer.set_vsync(self.config.vsync);
-        self.renderer = Some(renderer);
+        // Off the window's thread: the window answers (and is not held unresponsive by the
+        // system) while the pipelines compile. `take_renderer` finds it made.
+        let config = self.config.renderer.clone();
+        let making = std::thread::Builder::new()
+            .name("renderer".into())
+            .spawn(move || Renderer::with_config(ctx, size.width, size.height, jobs, &config));
+        self.making = Some(making.expect("a thread to make the renderer on"));
         window.request_redraw();
         self.window = Some(window);
         self.start = Instant::now();
@@ -381,6 +421,17 @@ impl<G: Game> ApplicationHandler for App<G> {
                 }
             }
             WindowEvent::RedrawRequested => {
+                if !self.take_renderer() {
+                    // Still being made: nothing to draw yet, asked again shortly. What was
+                    // pressed meanwhile presses nothing of a menu not yet seen.
+                    self.input.end_tick();
+                    self.input.end_frame();
+                    std::thread::sleep(MAKING_POLL);
+                    if let Some(w) = &self.window {
+                        w.request_redraw();
+                    }
+                    return;
+                }
                 if self.hidden() {
                     return;
                 }
@@ -416,6 +467,7 @@ pub fn run<G: Game>(config: AppConfig, game: G) -> Result<FrameTimes, AppError> 
         game,
         window: None,
         renderer: None,
+        making: None,
         input: Input::default(),
         start: Instant::now(),
         last: Instant::now(),
