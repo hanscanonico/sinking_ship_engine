@@ -45,7 +45,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0033](0033-the-sea-summed-by-fft-in-three-cascades.md) | The sea summed by FFT in three cascades | 2026-12-06 | accepted | supersedes 0021's and 0024's Gerstner sea; drops 0021's gust noise |
 | [0034](0034-her-panes-show-the-day-beyond-them.md) | Her panes show the day beyond them | 2026-12-06 | revised by 0045 | — |
 | [0035](0035-the-air-and-its-fog.md) | The air and its fog | 2026-12-06 | revised by 0063, 0078 | — |
-| [0036](0036-indirect-light-from-the-screen.md) | Indirect light from the screen | 2026-12-06 | revised by 0039, 0052, 0083 | replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4 |
+| [0036](0036-indirect-light-from-the-screen.md) | Indirect light from the screen | 2026-12-06 | amended 2026-12-11; revised by 0039, 0052, 0083 | replaces SSAO (0001 item 6, 0018) with GTAO; revises 0004 item 4 |
 | [0037](0037-temporal-anti-aliasing-soft-shadows-and-the-post-stack.md) | Temporal anti-aliasing, soft shadows and the post stack | 2026-12-06 | revised by 0096 | supersedes 0022's FXAA as the default; revises 0002's exposure meter |
 | [0038](0038-each-ship-wears-her-own-livery.md) | Each ship wears her own livery | 2026-12-06 | amended 2026-12-06; revised by 0065, 0066 | revises 0009 (a livery per ship); its amendment revises 0026's weathering far off |
 | [0039](0039-people-lit-as-skin-hair-and-cloth.md) | People lit as skin, hair and cloth | 2026-12-06 | amended 2026-12-06 | its amendment revises 0036 item 7 (contact shadows' Bayer offset) |

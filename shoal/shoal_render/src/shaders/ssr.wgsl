@@ -11,8 +11,10 @@
 const SSR_CONE: f32 = 0.9;
 // The ray's first segment, metres: only its direction on the screen matters.
 const SSR_SEGMENT: f32 = 1.0;
-// Below this roughness the filter keeps a pixel as it is.
+// Below this roughness the filter keeps a pixel as it is, but where its neighbours' weights
+// differ by more than the first of these: there it is smoothed, wholly by the second.
 const SSR_SHARP: f32 = 0.1;
+const SSR_EDGE: vec2<f32> = vec2<f32>(0.25, 0.75);
 
 @fragment
 fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
@@ -63,14 +65,14 @@ fn fs_ssr(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
 
 // The traced reflection smoothed over a 3x3 of half pixels, one apart or two as the face is
 // rougher, by depth and normal: a rough face's half-size steps and the history's misses blurred
-// together; a smooth one's kept sharp.
+// together; a smooth one's kept sharp, but along the ragged edge of what its rays met.
 @fragment
 fn fs_ssr_filter(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let q = vec2<i32>(fc.xy);
     let c = textureLoad(input_a, q, 0);
     let rough = textureLoad(normal_tex, q * 2, 0).b;
     let dc = ss_depth(q * 2);
-    if (rough < SSR_SHARP || dc <= 0.0) {
+    if (dc <= 0.0) {
         return c;
     }
     let stride = select(1, 2, rough > 0.3);
@@ -79,6 +81,8 @@ fn fs_ssr_filter(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
     let last = vec2<i32>(ss.size.zw) - 1;
     var sum = vec4<f32>(0.0);
     var wsum = 0.0;
+    // The least and the most its own face's neighbours believe their reflections.
+    var span = vec2<f32>(c.a);
     for (var y = -1; y <= 1; y = y + 1) {
         for (var x = -1; x <= 1; x = x + 1) {
             let t = clamp(q + vec2<i32>(x, y) * stride, vec2<i32>(0), last);
@@ -86,9 +90,17 @@ fn fs_ssr_filter(@builtin(position) fc: vec4<f32>) -> @location(0) vec4<f32> {
             let near = max(0.0, 1.0 - abs(zt - zc) / (BLUR_DEPTH * zc));
             let turn = pow(max(dot(ss_normal(t * 2), nc), 0.0), 16.0);
             let w = exp2(-f32(x * x + y * y)) * near * turn;
-            sum += textureLoad(input_a, t, 0) * w;
+            let s = textureLoad(input_a, t, 0);
+            if (near * turn > 0.5) {
+                span = vec2<f32>(min(span.x, s.a), max(span.y, s.a));
+            }
+            sum += s * w;
             wsum += w;
         }
     }
-    return sum / max(wsum, 1e-5);
+    let smoothed = sum / max(wsum, 1e-5);
+    if (rough < SSR_SHARP) {
+        return mix(c, smoothed, smoothstep(SSR_EDGE.x, SSR_EDGE.y, span.y - span.x));
+    }
+    return smoothed;
 }
