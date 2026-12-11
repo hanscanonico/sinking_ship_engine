@@ -163,6 +163,13 @@ impl BotView {
         self.unframed.clone()
     }
 
+    /// Whether its own seat is out, or gone, in the snapshot it would perceive: read from it as
+    /// it stands, without perceiving (a seat always perceives itself, and out is for good).
+    pub fn out(&self) -> bool {
+        self.me(&self.snapshots[0])
+            .is_none_or(|me| snap::flag(&me, "out"))
+    }
+
     /// The entry of a seat in Snapshot(), or none.
     pub fn entry(&mut self, wanted: i32) -> Option<Arc<Snapshot>> {
         self.snapshot();
