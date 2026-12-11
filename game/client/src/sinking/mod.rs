@@ -17,12 +17,12 @@ mod tests;
 use crate::match_loop::{Between, Seen};
 use bodies::Bodies;
 use drawing::fx_cue::FxCue;
-use drawing::iceberg::Iceberg;
 use drawing::sprites::{FoamPatch, Sprite};
 use drawing::swell::{Swell, Wave};
 use glam::{Mat4, Vec3};
 use plan::{Bergs, SinkingPlan};
 use scene::{Eye, SinkingScene};
+use shoal_jobs::Task;
 use shoal_render::{DrawItem, LocalLight, MaterialHandle, OceanSettings, Renderer};
 use sim::match_config::MatchConfig;
 use std::collections::VecDeque;
@@ -158,8 +158,9 @@ pub struct SinkingView {
     pub show: SinkingShow,
     gpu: gpu::SinkingGpu,
     building: Option<JoinHandle<Bodies>>,
-    /// The berg of her plan while it is being carved: uploaded once it is.
-    berg: Option<Arc<Iceberg>>,
+    /// The berg of her plan while it is carved and its levels of detail are made, on a thread
+    /// of their own: uploaded once they are.
+    berg: Option<Task<gpu::BergMade>>,
 }
 
 impl SinkingView {
@@ -240,7 +241,9 @@ impl SinkingView {
         let shown = self.show.show(then, now, alpha, eye);
         let t1 = t0.elapsed();
         if let Some(plan) = shown {
-            self.berg = plan.iceberg.clone();
+            let making = r.lod_making();
+            self.berg = (plan.iceberg.clone())
+                .map(|berg| Task::spawn("berg levels", move || gpu::BergMade::of(berg, making)));
             if plan.redraws_body() {
                 let (plan, making) = (Arc::clone(&plan), Some(r.lod_making()));
                 self.building = std::thread::Builder::new()
@@ -250,8 +253,11 @@ impl SinkingView {
             }
         }
         // The berg is carved off the match's and the window's threads; drawn once it is.
-        if let Some(berg) = self.berg.take_if(|berg| berg.carved()) {
-            self.gpu.take_iceberg(r, &berg);
+        if let Some(Some(made)) = self.berg.take_if(|berg| berg.is_done()).map(|b| b.take()) {
+            match made {
+                Ok(made) => self.gpu.take_iceberg(r, &made),
+                Err(why) => log::error!("sinking: no iceberg drawn, its carving failed: {why}"),
+            }
         }
         if self.building.as_ref().is_some_and(JoinHandle::is_finished) {
             if let Some(Ok(bodies)) = self.building.take().map(JoinHandle::join) {

@@ -48,10 +48,29 @@ more of them); rents with no levels (87,000 triangles drawn whole by every shado
 - The Titanic's first eight seconds, 8 seats, frames over 50 ms / p99 / worst: 9 / 53.7 /
   71.7 ms before, 0 / 12.8 / 28.5 ms after (four runs after: 0, worst 27.7 to 29.9 ms). With
   128 seats over 40 s: 28 frames over 50 ms before, 1 after.
-- The frame she is holed, 8 seats: 161 ms before, under 50 ms after. With 128 seats it is
-  still 63 ms: the rents' plating is built in that frame (`show`, 26 ms) and turned into a
-  mesh (14 ms). Left.
+- The frame she is holed, 8 seats: 161 ms before, under 50 ms after. With 128 seats it was
+  still 63 ms: the rents' plating built in that frame (`show`, 26 ms) and turned into a
+  mesh (14 ms). See "Since".
 - What is drawn does not change: the same levels, made elsewhere. The looks are the same.
-- One frame of some 22 ms stays at the start of her pieces' upload. Not looked into.
+- One frame of some 22 ms stayed at the end of her pieces' upload. See "Since".
 - A test holds levels made beforehand to the renderer's own, and levels made otherwise or of
   another mesh to being made again (`noop_frame.rs`).
+
+## Since (the same day)
+
+Three more frames found the same way (`PROFILE=1`), each work that only happened to be on
+the window's thread:
+
+- **The berg's levels**: 140 to 200 ms in a frame of every match's first second, its mesh
+  added as it was carved. Now a task waits for the carving and makes them
+  (`gpu::BergMade::of`); the berg is uploaded when it is done.
+- **A piece's corners freed**: an uploaded piece's lists (some hundreds of megabytes in
+  thousands of them) were dropped in the frame its last stretch went up: 22 ms for the
+  Titanic's largest. `body::Uploading` now frees them on a thread of their own.
+- **A rent's plating shaped**: `GashRents` keeps where a rent is torn (`Tear`), and its
+  plating is shaped by the task that makes its levels.
+
+The Titanic's first twelve seconds, 8 seats, worst frame over three runs: 25 to 33 ms
+before these, 14.6 to 17.4 ms after. Her strike with 128 seats: 63 ms before, no part of
+the sinking's frame over 20 ms after; the worst frame of those 40 s is 43 to 48 ms.
+The looks are the same.

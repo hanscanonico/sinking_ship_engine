@@ -1,6 +1,6 @@
 //! The iceberg she strikes and its growlers, drawn where `IcebergPlanner` has them at the drawn
 //! tick; no collider. `make` carves the meshes on a thread of their own so no step of the match
-//! waits; draw nothing until `carved()` holds.
+//! waits; its meshes wait for the carving, so they are asked for off the window's thread.
 
 use crate::ice_carving::{self, Carving};
 use crate::iceberg_planner::{IcebergPlanner, Model};
@@ -116,31 +116,21 @@ impl Iceberg {
         })
     }
 
-    /// Whether its meshes are carved, without waiting for them.
-    pub fn carved(&self) -> bool {
-        self.ready(false).is_some()
-    }
-
-    /// Its meshes: carved, or once carved if `wait`. A carving that failed leaves them empty.
-    fn ready(&self, wait: bool) -> Option<&Carved> {
+    /// Its meshes, waited for where they are still being carved. A carving that failed leaves
+    /// them empty.
+    fn meshes(&self) -> &Carved {
         if let Some(carved) = self.carved.get() {
-            return Some(carved);
+            return carved;
         }
         let mut carving = self.carving.lock().unwrap_or_else(PoisonError::into_inner);
-        if wait || carving.as_ref().is_some_and(JoinHandle::is_finished) {
-            if let Some(thread) = carving.take() {
-                let carved = thread.join().unwrap_or_else(|_| Carved {
-                    berg: (Vec::new(), Vec::new()),
-                    growlers: vec![(Vec::new(), Vec::new()); self.planner.floating().len()],
-                });
-                let _ = self.carved.set(carved);
-            }
+        if let Some(thread) = carving.take() {
+            let carved = thread.join().unwrap_or_else(|_| Carved {
+                berg: (Vec::new(), Vec::new()),
+                growlers: vec![(Vec::new(), Vec::new()); self.planner.floating().len()],
+            });
+            let _ = self.carved.set(carved);
         }
-        self.carved.get()
-    }
-
-    fn meshes(&self) -> &Carved {
-        match self.ready(true) {
+        match self.carved.get() {
             Some(carved) => carved,
             None => unreachable!("joined, or carved where made"),
         }
@@ -164,15 +154,14 @@ impl Iceberg {
     }
 
     /// The berg's mesh: its faces in its own frame, carved (`ice_carving`), its spur's blade
-    /// left where the planner has it.
-    /// Waits for the carving if it is not done (`carved`).
+    /// left where the planner has it. Waits for the carving if it is not done.
     pub fn berg_mesh(&self) -> (&[DrawVertex], &[u32]) {
         let (vertices, order) = &self.meshes().berg;
         (vertices, order)
     }
 
     /// A growler's mesh, at its size, in its own frame, carved (`ice_carving`). Waits for the
-    /// carving if it is not done (`carved`).
+    /// carving if it is not done.
     pub fn growler_mesh(&self, index: usize) -> (&[DrawVertex], &[u32]) {
         let (vertices, order) = &self.meshes().growlers[index];
         (vertices, order)

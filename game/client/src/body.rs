@@ -56,6 +56,7 @@ pub fn upload_painted(
 /// A builder cut into the stretches it is drawn in, its open air's and its indoor's, ready to
 /// upload: the cutting and the levels of detail ([`chunked_with_levels`], ADR 0085) are the slow
 /// part of an upload, and may be done off the window thread.
+#[derive(Default)]
 pub struct Chunked(Vec<(Vec<Stretch>, u32)>);
 
 /// A stretch of her, and its paints' levels of detail where they are made already.
@@ -150,6 +151,18 @@ pub struct Uploading {
     pub items: Vec<DrawItem>,
 }
 
+/// Its corners and their levels are freed on a thread of their own: a hull's piece is some
+/// hundreds of megabytes in thousands of lists, 22 ms to free for the Titanic's largest.
+impl Drop for Uploading {
+    fn drop(&mut self) {
+        let chunked = std::mem::take(&mut self.chunked);
+        // Where no thread is to be had, the closure is dropped here, and they with it.
+        let _ = std::thread::Builder::new()
+            .name("freeing a body".into())
+            .spawn(move || drop(chunked));
+    }
+}
+
 impl Uploading {
     pub fn new(chunked: Chunked) -> Uploading {
         Uploading {
@@ -158,6 +171,11 @@ impl Uploading {
             chunk: 0,
             items: Vec::new(),
         }
+    }
+
+    /// What is uploaded, taken: the items are left empty.
+    pub fn take_items(&mut self) -> Vec<DrawItem> {
+        std::mem::take(&mut self.items)
     }
 
     /// Uploads stretches until about `budget` bytes of corners have gone up (always one at
