@@ -11,6 +11,9 @@ use crate::mix::db_to_gain;
 
 /// Metres from the listener's feet to the bonus past which nothing pings.
 pub const RANGE: f64 = 30.0;
+/// Metres over or under the listener's feet, along her up, past which a bonus is on another
+/// floor and nothing pings: over a jump (0.9), under a deck over another (a body, 1.7, and more).
+pub const LEVEL: f64 = 1.5;
 /// Within this many metres the ping comes at its quickest and highest.
 pub const CLOSE: f64 = 1.5;
 /// Seconds between pings at the range's edge…

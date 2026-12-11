@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use drawing::sound_cue::{CueKind as DrawnKind, Ground as DrawnGround, SoundCue};
+use sim::faces::Up;
 use sim::match_args::{MatchArgs, RunMatch};
 use sim::match_config::MatchConfig;
 use sim::room_index::RoomIndex;
@@ -187,6 +188,37 @@ fn the_finder_seeks_the_nearest_bonus_in_range() {
         vec![bonus(0)],
     );
     assert_eq!(sought(&far, layout, 0), None, "out of range");
+}
+
+#[test]
+fn the_finder_seeks_on_the_floor_underfoot_only() {
+    let config = trawler();
+    let layout = &config.ship;
+    let spot = layout.bonus_spots[0].point;
+    let standing = |rise: f64| {
+        snapshot(
+            vec![seat(0, spot + Vec3::new(0.5, rise, 0.0), false)],
+            vec![bonus(0)],
+        )
+    };
+    assert!(
+        sought(&standing(0.9), layout, 0).is_some(),
+        "a jump over it"
+    );
+    for rise in [2.3, -2.3] {
+        assert_eq!(
+            sought(&standing(rise), layout, 0),
+            None,
+            "a floor {rise} m off"
+        );
+    }
+    // On her side, her deck's up is across the seat's floor: a bonus beside it is on it.
+    let mut rolled = standing(2.3);
+    rolled.insert(
+        "up".into(),
+        SnapValue::Ints(Arc::new(vec![Up::Starboard as i32])),
+    );
+    assert!(sought(&rolled, layout, 0).is_some(), "rolled");
 }
 
 #[test]
