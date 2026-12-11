@@ -345,7 +345,7 @@ impl Overlay {
                             replay,
                             shown.now.tick,
                             shown.now.eyes,
-                            flow.replay_paused(),
+                            (flow.replay_paused(), flow.replay_pace()),
                             flow.watched_from() == Some(WatchedFrom::List),
                         );
                         if let Some(press) = menus::draw_replay_plate(&mut ui, look, lang, &plate) {

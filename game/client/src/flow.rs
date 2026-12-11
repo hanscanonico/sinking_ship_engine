@@ -156,6 +156,10 @@ pub enum WatchedFrom {
 
 pub use crate::menus::ReplayPress;
 
+/// The paces a replay may be watched at, times its own: its plate's button steps through
+/// them and back to the first (ADR 0101).
+pub const REPLAY_PACES: [f64; 3] = [1.0, 2.0, 4.0];
+
 /// What the settings are opened over.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Under {
@@ -219,6 +223,8 @@ pub enum Effect {
     StopMatch,
     /// Stand the match still (`Ticking::pause`) or let it go on.
     PauseMatch(bool),
+    /// Step the match at so many times its own pace (`Ticking::set_pace`): a replay's.
+    PaceMatch(f64),
     /// Hold the local seat still (`Ticking::hold`, `Wish::held`) or give it back.
     HoldInput(bool),
     /// Take the pointer for the look, or give it back.
@@ -316,6 +322,8 @@ pub struct Flow {
     watching: Option<(Arc<ReplayFile>, WatchedFrom)>,
     /// The replay watched stands still.
     replay_paused: bool,
+    /// Which of [`REPLAY_PACES`] the replay watched is stepped at.
+    replay_pace: usize,
     /// The replay being made stands still once made (`--replay --at`).
     replay_starts_paused: bool,
 }
@@ -355,6 +363,7 @@ impl Flow {
             replay: None,
             watching: None,
             replay_paused: false,
+            replay_pace: 0,
             replay_starts_paused: false,
             state: State::Menu,
             data_root: setup.data_root,
@@ -527,6 +536,11 @@ impl Flow {
     /// The replay watched stands still.
     pub fn replay_paused(&self) -> bool {
         self.replay_paused
+    }
+
+    /// How many times its own pace the replay watched is stepped at.
+    pub fn replay_pace(&self) -> f64 {
+        REPLAY_PACES[self.replay_pace]
     }
 
     /// The match just ended can be watched again: its replay was recorded and kept.
@@ -734,9 +748,14 @@ impl Flow {
                 self.replay_paused = !self.replay_paused;
                 vec![Effect::PauseMatch(self.replay_paused)]
             }
+            (State::Replaying, Press::Replay(ReplayPress::Pace)) => {
+                self.replay_pace = (self.replay_pace + 1) % REPLAY_PACES.len();
+                vec![Effect::PaceMatch(self.replay_pace())]
+            }
             (State::Replaying, Press::Replay(ReplayPress::Leave)) => {
                 let from = self.watching.take().map(|(_, from)| from);
                 self.replay_paused = false;
+                self.replay_pace = 0;
                 let mut effects = self.back_to_menu();
                 if from == Some(WatchedFrom::List) {
                     self.relist();
@@ -909,6 +928,7 @@ impl Flow {
         }
         self.watching = Some((Arc::clone(&replay), from));
         self.replay_paused = false;
+        self.replay_pace = 0;
         self.config = Some(Arc::clone(&config));
         let mut effects = Vec::new();
         match from {
@@ -1015,6 +1035,7 @@ impl Flow {
         self.state = State::Menu;
         self.watching = None;
         self.replay_paused = false;
+        self.replay_pace = 0;
         self.screen = ResultsScreen::new();
         self.out = None;
         self.results = None;
@@ -1990,10 +2011,23 @@ mod tests {
         let effects = flow.press(Press::Replay(ReplayPress::Pause));
         assert!(has(&effects, |e| matches!(e, Effect::PauseMatch(false))));
 
+        // Its pace: twice, four times, and its own again.
+        assert_eq!(flow.replay_pace(), 1.0);
+        for pace in [2.0, 4.0, 1.0, 2.0] {
+            let effects = flow.press(Press::Replay(ReplayPress::Pace));
+            let asked = effects.iter().find_map(|e| match e {
+                Effect::PaceMatch(asked) => Some(*asked),
+                _ => None,
+            });
+            assert_eq!(asked, Some(pace));
+            assert_eq!(flow.replay_pace(), pace);
+        }
+
         // Left: from the results, back to the menu.
         let effects = flow.press(Press::Replay(ReplayPress::Leave));
         assert_eq!(flow.state(), State::Menu);
         assert!(has(&effects, |e| matches!(e, Effect::StopMatch)));
+        assert_eq!(flow.replay_pace(), 1.0, "the next replay at its own pace");
 
         // The menu's Replays: the list, newest first, in the reference's words.
         assert!(flow.press(Press::Menu(MenuInput::Replays)).is_empty());

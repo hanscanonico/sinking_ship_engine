@@ -35,7 +35,7 @@ Playable, pre-release. You play solo against bots: menu, match, pause, results, 
 
 **Not yet**
 - No online play: solo against bots ([ADR 0001](docs/adr/0001-foundations.md) §8).
-- Replays play at 1× only: no seek bar, speed or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
+- Replays play at 1×, 2× or 4× ([ADR 0101](docs/adr/0101-a-replay-watched-at-twice-or-four-times-its-pace.md)): no seek bar or stepping yet ([ADR 0019](docs/adr/0019-replays.md)).
 - Her pours are still opaque sheets, and her portholes and windows dark glass with no hole behind them ([ADR 0028](docs/adr/0028-a-pass-for-what-is-seen-through.md)).
 - Crowd mode's frame p99 (17.1 ms) was just over the 16.7 ms target when last measured (2026-12-06, commit `be914bb`, see [Benchmarks](#benchmarks)).
 - Godot's and Unity's columns in the benchmark table come from ADR 0001, not from runs on the same machine.
