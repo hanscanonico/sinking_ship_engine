@@ -18,7 +18,7 @@ pub(crate) struct PostGpu {
     bloom_layout: wgpu::BindGroupLayout,
     bloom_down: wgpu::RenderPipeline,
     bloom_up: wgpu::RenderPipeline,
-    /// Local exposure's blur over the bloom's chain (ADR 0096).
+    /// Local exposure's gather and blur (ADR 0096).
     local: LocalGpu,
     pub grade_lut: post::GradeLut,
     tonemap_pipeline: wgpu::RenderPipeline,
@@ -114,7 +114,14 @@ impl PostGpu {
             mapped_at_creation: false,
         });
         let bloom = BloomChain::new(device, &bloom_layout, linear_clamp, targets, width, height);
-        let local = LocalGpu::new(device, &bloom_layout, linear_clamp, &bloom);
+        let scene = (width, height);
+        let local = LocalGpu::new(
+            device,
+            &bloom_layout,
+            linear_clamp,
+            &targets.hdr_view,
+            scene,
+        );
         let grade_lut = post::GradeLut::new(device);
         let tonemap_group = make_tonemap_bind_group(
             device,
@@ -159,8 +166,13 @@ impl PostGpu {
             width,
             height,
         );
-        self.local
-            .resize(device, &self.bloom_layout, linear_clamp, &self.bloom);
+        self.local.resize(
+            device,
+            &self.bloom_layout,
+            linear_clamp,
+            &targets.hdr_view,
+            (width, height),
+        );
         self.tonemap_group = make_tonemap_bind_group(
             device,
             &self.tonemap_layout,
@@ -228,9 +240,9 @@ fn make_tonemap_bind_group(
 }
 
 impl Renderer {
-    /// TAA, exposure metering, bloom, the tonemap and FXAA to `output`, once the HDR target is
-    /// drawn. Without `bloom` (a strength of 0, which mixes none of it in) its chain is left
-    /// as it was (ADR 0063), but for the levels `local` (local exposure, ADR 0096) reads.
+    /// TAA, exposure metering, local exposure's blur where `local` (ADR 0096), bloom, the
+    /// tonemap and FXAA to `output`, once the HDR target is drawn. Without `bloom` (a strength
+    /// of 0, which mixes none of it in) its chain is left as it was (ADR 0063).
     pub(crate) fn encode_tail(
         &mut self,
         enc: &mut wgpu::CommandEncoder,
@@ -247,16 +259,18 @@ impl Renderer {
         }
         self.exposure_gpu
             .meter(&self.ctx.queue, enc, &self.exposure, dt, &self.timer);
+        // The light round each pixel (ADR 0096), from the scene as the meter reads it.
+        if local {
+            self.post_gpu.local.encode(enc, &self.timer);
+        }
 
         // Bloom: down the chain, then back up adding each level into the one above.
-        let levels = self.post_gpu.bloom.mip_views.len();
-        let drawn = match (bloom, local) {
-            (true, _) => levels,
-            (false, true) => LocalGpu::levels(levels),
-            (false, false) => 0,
+        let levels = if bloom {
+            self.post_gpu.bloom.mip_views.len()
+        } else {
+            0
         };
-        let levels = if bloom { levels } else { 0 };
-        for i in 0..drawn {
+        for i in 0..levels {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("bloom down"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
@@ -274,10 +288,6 @@ impl Renderer {
             pass.set_pipeline(&self.post_gpu.bloom_down);
             pass.set_bind_group(0, &self.post_gpu.bloom.down_groups[i], &[]);
             pass.draw(0..3, 0..1);
-        }
-        // The light round each pixel, from the chain before its levels are blended.
-        if local {
-            self.post_gpu.local.encode(enc, &self.timer);
         }
         for i in (0..levels.saturating_sub(1)).rev() {
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
