@@ -173,6 +173,7 @@ fn main() {
         compensation: 1.0,
         speed_up: 3.0,
         speed_down: 1.2,
+        highlights: None,
     };
     let mut night = Lighting::from_sun_elevation(-28.0, 134.0);
     night.cloud_cover = 0.12;
