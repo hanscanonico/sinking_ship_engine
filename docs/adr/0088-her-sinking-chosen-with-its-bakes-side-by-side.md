@@ -77,6 +77,8 @@ same parts of the sim (`MatchChoices`' kept ships, `MatchConfig::share_sinking`)
   (`bots::bake::sinking_beside_until`).
 - **One host at a time** (`bots::bake`): the match's task waits for the bake ahead to end
   and finds the rule chosen. Two hosts of one rule would each bake its hits.
+- **A replay watched from the results** takes the sinking of the match just played, the
+  same way: it is not baked again. One chosen from the list still bakes its own.
 
 From Play pressed to "match made", the Titanic from the menu (her ship drawn behind it):
 0.8 s where her bake had ended (`her sinking chosen in 0 ms: 5 bakes, up to 4 baked

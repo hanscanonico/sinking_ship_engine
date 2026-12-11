@@ -879,12 +879,18 @@ impl Flow {
     /// results, they stay up while it is made. One that no longer makes its match is not watched.
     fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
         let mut file = (*replay).clone();
+        // Over the ships read already, as a match played is (`Flow::here`).
+        file.choices = file.choices.as_ref().map(|choices| self.here(choices));
         if !file.playable(&self.rules) {
             return Vec::new();
         }
-        let Some(config) = file.config(&self.rules) else {
+        let Some(mut config) = file.config(&self.rules) else {
             return Vec::new();
         };
+        // From the results it is the match just played: its sinking is not baked again.
+        if let (Some(played), Some(mine)) = (&self.config, Arc::get_mut(&mut config)) {
+            mine.share_sinking(Some(played));
+        }
         self.watching = Some((Arc::clone(&replay), from));
         self.replay_paused = false;
         self.config = Some(Arc::clone(&config));
@@ -1868,6 +1874,10 @@ mod tests {
         let (replay_config, replay) = watched(&effects);
         assert!(Arc::ptr_eq(&replay, &kept));
         assert_eq!(replay_config.match_seed, 1701);
+        assert!(
+            replay_config.same_sinking(Some(&config)),
+            "the sinking of the match just played, not baked again"
+        );
         assert_eq!(flow.state(), State::Making { rematch: true });
         assert!(
             flow.press(Press::Results(ResultsPress::WatchReplay))
