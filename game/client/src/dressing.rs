@@ -278,6 +278,7 @@ impl Dressing {
             body,
             kit,
             gathered,
+            levels,
             lamps,
             daylight,
             dry,
@@ -298,7 +299,7 @@ impl Dressing {
         her.paints = Some(paints.clone());
         her.ports_lit = -1.0;
         her.body = crate::body::upload_chunked(r, &body, Mat4::IDENTITY, &paints);
-        let dressed = sew_fittings(r, &kit, &gathered, &lamps, daylight);
+        let dressed = sew_fittings(r, &kit, &gathered, levels, &lamps, daylight);
         her.lit_with_her_ports = dressed.lit_with_her_ports;
         her.finishes = Some(dressed.gpu.finishes(Arc::clone(&kit)));
         her.fittings = Some(far::FarFittings::of(r, dressed.still));
@@ -344,6 +345,8 @@ pub(crate) struct Prepared {
     body: crate::body::Chunked,
     kit: Arc<kit::ModelKit>,
     gathered: fitted::Gathered,
+    /// Her fittings' levels of detail, where the renderer's making was given.
+    levels: kit::Levels,
     lamps: lamps::Lamps,
     daylight: daylight::Daylight,
     dry: dry::DryHull,
@@ -354,7 +357,7 @@ pub(crate) struct Prepared {
 
 impl Prepared {
     /// Her drawing's CPU half for a config, her fittings gathered side by side on `pool`; with
-    /// `making` (the renderer's), her body's levels of detail too (ADR 0085).
+    /// `making` (the renderer's), her body's and her fittings' levels of detail too (ADR 0085).
     fn of(
         config: Arc<MatchConfig>,
         pool: &JobPool,
@@ -379,6 +382,16 @@ impl Prepared {
         let lamps = plan_lamps(layout);
         let kit = model_kit()?;
         let gathered = gather(&config, &kit, pool);
+        let levels = making.map_or_else(kit::Levels::default, |making| {
+            let t = std::time::Instant::now();
+            let levels = fitted::levels(&gathered, &kit, making, pool);
+            log::info!(
+                "fittings: {} meshes' levels made in {:?}",
+                levels.len(),
+                t.elapsed()
+            );
+            levels
+        });
         let daylight = daylight::Daylight::new(layout, gathered.panes.clone());
         let (rooms, openings) = daylight.count();
         log::info!("{rooms} rooms let the day in by {openings} openings");
@@ -386,6 +399,7 @@ impl Prepared {
             body,
             kit,
             gathered,
+            levels,
             lamps,
             daylight,
             dry: dry::DryHull::of(layout),
@@ -687,7 +701,7 @@ pub(crate) fn fittings(
     let kit = model_kit().unwrap_or_else(|why| crash::fatal(&why));
     let gathered = gather(config, &kit, pool);
     let daylight = daylight::Daylight::new(&config.ship, gathered.panes.clone());
-    sew_fittings(r, &kit, &gathered, lamps, daylight)
+    sew_fittings(r, &kit, &gathered, kit::Levels::default(), lamps, daylight)
 }
 
 /// Her fittings gathered, on the GPU.
@@ -695,11 +709,13 @@ fn sew_fittings(
     r: &mut Renderer,
     kit: &kit::ModelKit,
     gathered: &fitted::Gathered,
+    levels: kit::Levels,
     lamps: &lamps::Lamps,
     daylight: daylight::Daylight,
 ) -> Fittings {
     let t = std::time::Instant::now();
     let mut gpu = kit::KitGpu::new(r, kit);
+    gpu.made = levels;
     let fitted = fitted::upload(r, &mut gpu, kit, gathered);
     let hanging = lamps.hanging(r, &mut gpu, kit, &gathered.chandeliers);
     log::info!(

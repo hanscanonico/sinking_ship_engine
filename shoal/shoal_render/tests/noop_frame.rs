@@ -351,6 +351,20 @@ fn levels_made_beforehand_are_the_renderers_own() {
         shoal_render::MeshLevels::of(&other.vertices, &[&other.indices[..]], r.lod_making());
     let whole = r.add_mesh_parts_made(&ball.vertices, &parts[..1], &wrong);
     assert_eq!(r.mesh_levels(whole[0], false), r.mesh_levels(own[0], false));
+
+    // A mesh of its own, its borders free: its levels made beforehand are the renderer's too,
+    // and a part's (its borders kept) are made again for it.
+    let patch = &ball.indices[..96];
+    let own = r.add_mesh_slices(&ball.vertices, patch);
+    let free = shoal_render::MeshLevels::of_one(&ball.vertices, patch, r.lod_making());
+    let kept = shoal_render::MeshLevels::of(&ball.vertices, &[patch], r.lod_making());
+    for made in [&free, &kept] {
+        let given = r.add_mesh_slices_made(&ball.vertices, patch, made);
+        for depth in [false, true] {
+            assert_eq!(r.mesh_levels(own, depth), r.mesh_levels(given, depth));
+        }
+        assert_eq!(r.mesh_sphere(own), r.mesh_sphere(given));
+    }
 }
 
 /// Meshes in the pool (ADR 0047) drawn, rewritten and freed, every frame drawn as multi-draws and

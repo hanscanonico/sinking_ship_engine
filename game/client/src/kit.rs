@@ -8,9 +8,10 @@ use glam::{Mat4, Vec2, Vec3, Vec4};
 use shoal_asset::bake::{self, AssetLibrary, BakeOptions, BakedTexture, ImageSource, TexRole};
 use shoal_asset::AssetError;
 use shoal_render::{
-    MaterialDesc, MaterialHandle, MeshHandle, Renderer, Surface, TextureHandle, Vertex, Wear,
-    Window,
+    MaterialDesc, MaterialHandle, MeshHandle, MeshLevels, Renderer, Surface, TextureHandle, Vertex,
+    Wear, Window,
 };
+use std::borrow::Cow;
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -321,6 +322,20 @@ impl ModelKit {
     /// A part by index.
     pub fn at(&self, part: usize) -> &Part {
         &self.parts[part]
+    }
+
+    /// A piece's corners and triangles as it is uploaded: as modelled, or mirrored.
+    pub fn piece_mesh(&self, key: PieceKey) -> (Cow<'_, [Vertex]>, Cow<'_, [u32]>) {
+        let piece = &self.at(key.part as usize).pieces[key.piece as usize];
+        if key.mirrored {
+            let (vertices, indices) = piece.mirrored();
+            (Cow::Owned(vertices), Cow::Owned(indices))
+        } else {
+            (
+                Cow::Borrowed(&piece.vertices),
+                Cow::Borrowed(&piece.indices),
+            )
+        }
     }
 
     /// A finish's look as the models carry it, if any model has a material of its name.
@@ -713,6 +728,25 @@ pub struct KitGpu {
     meshes: HashMap<PieceKey, MeshHandle>,
     shapes: HashMap<ShapeKey, MeshHandle>,
     pub chunks: drawing::mesh_share::MeshShare<Vec<(Finish, MeshHandle)>>,
+    /// Levels of detail made ahead of the uploads, off the window's thread (ADR 0085): a mesh
+    /// with none here has them made as it is uploaded.
+    pub made: Levels,
+}
+
+/// The levels of detail of a dressing's meshes, made before they are uploaded: her kit's
+/// pieces', her shapes' and her gathered stretches' (by what they hold, `Chunk::share_key`).
+#[derive(Debug, Default, PartialEq)]
+pub struct Levels {
+    pub pieces: HashMap<PieceKey, MeshLevels>,
+    pub shapes: HashMap<ShapeKey, MeshLevels>,
+    pub chunks: HashMap<drawing::mesh_share::Key, MeshLevels>,
+}
+
+impl Levels {
+    /// How many meshes' levels it holds.
+    pub fn len(&self) -> usize {
+        self.pieces.len() + self.shapes.len() + self.chunks.len()
+    }
 }
 
 impl KitGpu {
@@ -740,6 +774,7 @@ impl KitGpu {
             meshes: HashMap::new(),
             shapes: HashMap::new(),
             chunks: Default::default(),
+            made: Levels::default(),
         }
     }
 
@@ -751,10 +786,11 @@ impl KitGpu {
         vertices: &[Vertex],
         indices: &[u32],
     ) -> MeshHandle {
-        *self
-            .shapes
-            .entry(key)
-            .or_insert_with(|| r.add_mesh_slices(vertices, indices))
+        let made = self.made.shapes.get(&key);
+        *self.shapes.entry(key).or_insert_with(|| match made {
+            Some(levels) => r.add_mesh_slices_made(vertices, indices, levels),
+            None => r.add_mesh_slices(vertices, indices),
+        })
     }
 
     /// A finish's material, casting a shadow or not.
@@ -789,13 +825,12 @@ impl KitGpu {
 
     /// A piece's mesh, uploaded the first time it is asked for.
     pub fn mesh(&mut self, r: &mut Renderer, kit: &ModelKit, key: PieceKey) -> MeshHandle {
+        let made = self.made.pieces.get(&key);
         *self.meshes.entry(key).or_insert_with(|| {
-            let piece = &kit.at(key.part as usize).pieces[key.piece as usize];
-            if key.mirrored {
-                let (vertices, indices) = piece.mirrored();
-                r.add_mesh_slices(&vertices, &indices)
-            } else {
-                r.add_mesh_slices(&piece.vertices, &piece.indices)
+            let (vertices, indices) = kit.piece_mesh(key);
+            match made {
+                Some(levels) => r.add_mesh_slices_made(&vertices, &indices, levels),
+                None => r.add_mesh_slices(&vertices, &indices),
             }
         })
     }
