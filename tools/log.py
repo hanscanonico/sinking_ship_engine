@@ -4,7 +4,8 @@
 The log holds two shapes of record (game/client/src/playtest.rs): events, `{"t", "event",
 "what"}` (feed, banner, body, seats, eyes, slow frame, press, press failed, labels, until,
 monkey, chasing, chip, over, results, quit, end), and the state, `{"t", "tick", "fps",
-"frame_ms", "seat", "body", "piece", "feet", …}`, here of kind `state`. `t` is seconds of match.
+"frame_ms", "ev", "seat", "body", "piece", "feet", …}`, here of kind `state` (`ev`: the
+exposure the frame was metered to, EV100). `t` is seconds of match.
 
 With no filter it prints a summary: records per kind, the span, banners, the local seat's body
 changes, the results, slow frames and what looks wrong (failed presses, words not seen, lines
