@@ -1,6 +1,6 @@
 # 0042 — The night she sank on
 
-Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095
+Status: accepted (2026-12-06); amended 2026-12-07; revised by 0095, 0099
 
 ## Context
 

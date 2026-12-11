@@ -95,6 +95,9 @@ pub(crate) const NIGHT_PURKINJE: f32 = 0.5;
 /// lit (Shoal's `Lighting::glow`): the Titanic's ten thousand 16 cp lamps, a tenth of it out
 /// through her glass, some 600 lm a metre of her 269.
 pub const GLOW_LUMENS: f32 = 600.0;
+/// The deck a metre of the Titanic's length carries, square metres, a hair under: what
+/// `GLOW_LUMENS` is the light of. A ship with less floor a metre glows as much less (ADR 0099).
+pub const GLOW_FLOOR: f32 = 189.0;
 /// How near her glow's line it lights at the most, in metres (about half her beam).
 pub const GLOW_REACH: f32 = 8.0;
 
