@@ -287,12 +287,9 @@ impl Play {
         let at = self
             .view
             .placed(&self.config.ship, self.her.sinking.as_ref());
-        let line = self
-            .her
-            .worn
-            .glow_line
-            .and_then(|line| line.placed(|x| at.piece(x)));
-        let lit = self.ports_lit();
+        let glow = self.her.worn.glow_line;
+        let line = glow.and_then(|line| line.placed(|x| at.piece(x)));
+        let lit = self.ports_lit() * glow.map_or(0.0, |line| line.share());
         night::glow(&mut self.light, line, lit);
     }
 

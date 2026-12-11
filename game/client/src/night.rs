@@ -1,6 +1,6 @@
-//! Her glow over the sea at night (ADR 0042): her lit ports and lamps seen from without as one
-//! line of light along her length, cut at the sea, as bright as `dusk::GLOW_LUMENS` a metre
-//! times the share of her rooms lit and her mains. Nothing at all by day.
+//! Her glow over the sea at night (ADR 0042, 0099): her lit ports and lamps seen from without
+//! as one line of light along her length, cut at the sea: `dusk::GLOW_LUMENS` a metre times
+//! her deck beside the Titanic's, the share of her rooms lit and her mains. None by day.
 
 use drawing::dusk;
 use glam::{Mat4, Vec3};
@@ -19,6 +19,8 @@ pub const OVER_SEA: f32 = 0.2;
 pub struct GlowLine {
     pub aft: Vec3,
     pub fore: Vec3,
+    /// The deck a metre of her length carries, square metres.
+    pub floor: f32,
 }
 
 impl GlowLine {
@@ -42,7 +44,14 @@ impl GlowLine {
         Some(GlowLine {
             aft: Vec3::new(aft as f32, y, 0.0),
             fore: Vec3::new(fore as f32, y, 0.0),
+            floor: (weight / (fore - aft)) as f32,
         })
+    }
+
+    /// How much of the Titanic's light a metre she sends out, all lit: as her deck a metre
+    /// stands to the Titanic's (`dusk::GLOW_FLOOR`), her glass and lamps taken as her floor.
+    pub fn share(&self) -> f32 {
+        (self.floor / dusk::GLOW_FLOOR).min(1.0)
     }
 
     /// The line in the world, each end on the piece of her it lies on (`piece`, by x along
@@ -105,6 +114,10 @@ mod tests {
             line.placed(|_| Mat4::from_translation(Vec3::Y * (lift - 100.0))),
             None
         );
+
+        assert_eq!(line.share(), 1.0, "the Titanic's own light");
+        let tug = GlowLine::of(&bots::config("tug", 1, 4).ship).expect("her decks");
+        assert!((0.05..0.12).contains(&tug.share()), "{}", tug.share());
 
         let mut light = Lighting::default();
         glow(&mut light, Some(afloat), 1.0);
