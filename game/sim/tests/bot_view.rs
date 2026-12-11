@@ -450,6 +450,45 @@ fn entry_is_the_perceived_snapshots() {
     );
 }
 
+/// A seat that is out, or is in no snapshot, is told so without its view perceiving anyone;
+/// its brain then asks nothing more of the view, and plays nothing.
+#[test]
+fn a_seat_that_is_out_is_known_without_perceiving() {
+    let mut sim = walled_sim(2);
+    let view = view_of(&mut sim);
+    assert!(!view.out(), "seat 0 plays");
+
+    let (snapshot, pose) = (sim.snapshot(), sim.pose());
+    let changed = |change: &dyn Fn(&mut Vec<Arc<Snapshot>>)| {
+        let mut copy = snapshots::deep(&snapshot);
+        let mut seats: Vec<Arc<Snapshot>> = snapshots::seats(&copy).to_vec();
+        change(&mut seats);
+        copy.insert("seats".to_string(), SnapValue::Records(Arc::new(seats)));
+        Arc::new(copy)
+    };
+    let view_of = |shown: &Arc<Snapshot>| {
+        let mut view = BotView::new(0, bot(), BotInputSource::floors_of(&sim.config));
+        view.push(shown, &pose);
+        view
+    };
+    let out = changed(&|seats| {
+        let mut mine = (*seats[0]).clone();
+        mine.insert("out".to_string(), SnapValue::Bool(true));
+        seats[0] = Arc::new(mine);
+    });
+    assert!(view_of(&out).out(), "seat 0 is out");
+    let gone = changed(&|seats| {
+        seats.remove(0);
+    });
+    assert!(view_of(&gone).out(), "seat 0 is in no snapshot");
+
+    let mut source = BotInputSource::new(0, bot(), Arc::clone(&sim.config), None);
+    source.observe(&out, &pose);
+    let frame = source.next_frame(1).expect("a frame");
+    let nothing = InputFrame::new(0, 1, sim::Vec2i::ZERO, 0, 0);
+    assert!(same_frame(frame, nothing));
+}
+
 /// The piece and frame the bot stood on are its entry's in the delayed snapshot of the latest
 /// push, not of the push before.
 #[test]

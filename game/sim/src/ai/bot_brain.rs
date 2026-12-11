@@ -446,14 +446,14 @@ impl BotBrain {
     }
 
     pub fn decide(&mut self, view: &mut BotView, tick: i32) -> InputFrame {
-        if view.is_empty() {
+        // Out, it has nothing left to decide: it does not look at the others either.
+        if view.is_empty() || view.out() {
             return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, 0);
         }
 
         let seen = view.snapshot();
-        let me = match view.entry(self.seat) {
-            Some(me) if !snap::flag(&me, "out") => me,
-            _ => return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, 0),
+        let Some(me) = view.entry(self.seat) else {
+            return InputFrame::new(self.seat, tick, Vec2i::ZERO, 0, 0);
         };
 
         let first = self.look == -1;
