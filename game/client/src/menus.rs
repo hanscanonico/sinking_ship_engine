@@ -1053,6 +1053,8 @@ pub fn draw_credits(
 pub enum ReplayPress {
     /// Stand it still, or let it go on.
     Pause,
+    /// Step it at the next of its paces, then at its own again.
+    Pace,
     /// Leave it.
     Leave,
 }
@@ -1212,6 +1214,8 @@ pub struct ReplayPlate {
     pub hints: String,
     /// Its play button says Play (paused, or at the end) or Pause.
     pub play: String,
+    /// Its pace button says how many times its own pace it is stepped at: "1×", "2×", "4×".
+    pub pace: String,
 }
 
 impl ReplayPlate {
@@ -1223,7 +1227,7 @@ impl ReplayPlate {
         replay: &ReplayFile,
         tick: i32,
         eyes: i32,
-        paused: bool,
+        (paused, pace): (bool, f64),
         to_list: bool,
     ) -> ReplayPlate {
         let last = replay.log.as_ref().map_or(0, |log| log.last_tick() + 1);
@@ -1278,6 +1282,7 @@ impl ReplayPlate {
             } else {
                 lang.t("Pause")
             },
+            pace: format!("{pace}×"),
         }
     }
 }
@@ -1309,6 +1314,13 @@ pub fn draw_replay_plate(
     {
         pressed = Some(ReplayPress::Pause);
     }
+    let pace = Rect::new(play.right() + 8.0, inner.y, 56.0, QUIET_H);
+    if ui
+        .button("replay.pace", pace, &plate.pace, &look.button_quiet())
+        .clicked
+    {
+        pressed = Some(ReplayPress::Pace);
+    }
     let back = Rect::new(inner.right() - button_w, inner.y, button_w, QUIET_H);
     if ui
         .button("replay.back", back, &lang.t("Back"), &look.button_quiet())
@@ -1316,12 +1328,8 @@ pub fn draw_replay_plate(
     {
         pressed = Some(ReplayPress::Leave);
     }
-    let middle = Rect::new(
-        play.right() + 12.0,
-        inner.y,
-        back.x - play.right() - 24.0,
-        QUIET_H,
-    );
+    // The clock in the plate's middle, between the buttons at its ends.
+    let middle = Rect::new(inner.x, inner.y, inner.w, QUIET_H);
     let clock = TextStyle::new(look.serif_bold, 20.0, PAPER).align(Align::Center);
     ui.text_in(middle, &plate.clock, &clock, VAlign::Middle);
     let line = TextStyle::new(look.serif, 16.0, SAND).align(Align::Center);

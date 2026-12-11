@@ -31,7 +31,7 @@ use sim::sim_event::SimEvent;
 use sim::snapshot_field::field;
 use sim::spectate_order::SpectateOrder;
 use sim::{Vec2, Vec3};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 
 /// How far the look may tip up or down from the horizon (LocalInputSource.PitchLimit).
@@ -1131,8 +1131,10 @@ pub struct Ticking {
     published: Arc<Mutex<Published>>,
     wish: Arc<Mutex<Wish>>,
     local_seat: i32,
-    /// Times the sim's own pace it is stepped at.
+    /// Times the sim's own pace it is stepped at, before a replay's `pace`.
     speed: f64,
+    /// What a replay's viewer asks over that (1, 2, 4: ADR 0101), an f64's bits.
+    pace: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
     paused: Arc<AtomicBool>,
     /// Raised by the match thread once it stands still paused, its last tick published.
@@ -1166,6 +1168,7 @@ impl Ticking {
         let paused = Arc::new(AtomicBool::new(false));
         let still = Arc::new(AtomicBool::new(false));
         let failed = Arc::new(Mutex::new(None));
+        let pace = Arc::new(AtomicU64::new(1f64.to_bits()));
         let thread = {
             let (published, stop, failed) = (
                 Arc::clone(&published),
@@ -1173,12 +1176,13 @@ impl Ticking {
                 Arc::clone(&failed),
             );
             let pause = (Arc::clone(&paused), Arc::clone(&still));
+            let pace = Arc::clone(&pace);
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
                     let mut game = game;
                     let ran = crate::crash::catching(|| {
-                        run(&mut game, &published, &stop, &pause, &steps, speed);
+                        run(&mut game, &published, &stop, &pause, &steps, (speed, &pace));
                     });
                     if let Err(caught) = ran {
                         // A match broken mid-tick is no replay: dropped unrecorded.
@@ -1200,6 +1204,7 @@ impl Ticking {
             wish,
             local_seat,
             speed,
+            pace,
             stop,
             paused,
             still,
@@ -1216,7 +1221,8 @@ impl Ticking {
             then: published.then.clone(),
             now: published.now.clone(),
             local_seat: self.local_seat,
-            alpha: (since * self.speed / sim::ticks::Ticks::SECONDS_PER_TICK).clamp(0.0, 1.0),
+            alpha: (since * self.speed * paced(&self.pace) / sim::ticks::Ticks::SECONDS_PER_TICK)
+                .clamp(0.0, 1.0),
             wish: Arc::clone(&self.wish),
         }
     }
@@ -1241,23 +1247,37 @@ impl Ticking {
         self.still.load(Ordering::SeqCst)
     }
 
+    /// Steps it at so many times the pace it was started at, from its next tick (a replay
+    /// watched faster: ADR 0101).
+    pub fn set_pace(&self, pace: f64) {
+        self.pace
+            .store(pace.clamp(0.05, 50.0).to_bits(), Ordering::Relaxed);
+    }
+
     /// Holds the local seat still (`Wish::held`: a menu is up, the match over) or gives it back.
     pub fn hold(&self, held: bool) {
         self.wish.lock().unwrap_or_else(|e| e.into_inner()).held = held;
     }
 }
 
-/// The match thread's loop: a tick when due, published, until told to stop.
+/// A pace kept as an f64's bits.
+fn paced(pace: &AtomicU64) -> f64 {
+    f64::from_bits(pace.load(Ordering::Relaxed))
+}
+
+/// The match thread's loop: a tick when due, published, until told to stop; a tick is due
+/// as its pace stands when it is asked (`speed` times `pace`).
 fn run(
     game: &mut MatchLoop,
     published: &Mutex<Published>,
     stop: &AtomicBool,
     (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
     steps: &Mutex<Vec<f32>>,
-    speed: f64,
+    (speed, pace): (f64, &AtomicU64),
 ) {
     use std::time::{Duration, Instant};
-    let tick = Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / speed);
+    let tick =
+        || Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / (speed * paced(pace)));
     let publish = |game: &MatchLoop| {
         *published.lock().unwrap_or_else(|e| e.into_inner()) = Published {
             then: game.then.clone(),
@@ -1265,7 +1285,7 @@ fn run(
             at: Instant::now(),
         };
     };
-    let mut due = Instant::now() + tick;
+    let mut due = Instant::now() + tick();
     while !stop.load(Ordering::Relaxed) {
         if paused.load(Ordering::SeqCst) || game.done() {
             if game.look_again() {
@@ -1273,7 +1293,7 @@ fn run(
             }
             still.store(paused.load(Ordering::SeqCst), Ordering::SeqCst);
             std::thread::sleep(Duration::from_millis(10));
-            due = Instant::now() + tick;
+            due = Instant::now() + tick();
             continue;
         }
         let now = Instant::now();
@@ -1294,9 +1314,9 @@ fn run(
         }
         steps.lock().unwrap_or_else(|e| e.into_inner()).push(ms);
         publish(game);
-        due += tick;
+        due += tick();
         if Instant::now() > due + Duration::from_millis(250) {
-            due = Instant::now() + tick;
+            due = Instant::now() + tick();
         }
     }
 }

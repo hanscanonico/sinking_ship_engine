@@ -516,6 +516,11 @@ impl Play {
                         ticking.pause(paused);
                     }
                 }
+                Effect::PaceMatch(pace) => {
+                    if let Some(ticking) = &self.view.ticking {
+                        ticking.set_pace(pace);
+                    }
+                }
                 Effect::HoldInput(held) => {
                     if let Some(ticking) = &self.view.ticking {
                         ticking.hold(held);

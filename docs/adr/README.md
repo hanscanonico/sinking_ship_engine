@@ -28,7 +28,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0016](0016-dynamic-and-freed-meshes.md) | Meshes rewritten and freed, handles as slots; wetness per item | 2026-12-06 | revised by 0028, 0048, 0055, 0063 | — |
 | [0017](0017-sea-held-off-in-her-hull.md) | The sea held off only inside her hull | 2026-12-06 | revised by 0066 | revises 0004 item 3 (the sea held off only inside her hull) |
 | [0018](0018-a-frame-recorded-on-several-threads.md) | A frame's passes recorded on several threads | 2026-12-06 | revised by 0036, 0063 | — |
-| [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | revised by 0062 | — |
+| [0019](0019-replays.md) | Replays recorded, listed and watched | 2026-12-06 | revised by 0062, 0101 | — |
 | [0020](0020-the-soak.md) | The soak: bots-only matches played to their end and checked | 2026-12-06 | revised by 0059, 0060, 0080, 0084 | — |
 | [0021](0021-the-sea-filtered-and-foaming-round-her.md) | The sea filtered as a rough surface, and foaming where it meets her | 2026-12-06 | superseded in part by 0033; revised by 0048 | — |
 | [0022](0022-anti-aliasing.md) | Anti-aliasing after the tonemap, and specular anti-aliasing | 2026-12-06 | superseded in part by 0037 | — |
@@ -111,3 +111,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0098](0098-the-results-and-the-out-plate-in-the-menus-look.md) | The results and the out plate in the menus' look: the gold-rimmed plate, the serif title, her fate in italic on sand, the menus' buttons with the row's first in boot red; their tables stay in the HUD's sans | 2026-12-11 | accepted | — |
 | [0099](0099-her-glow-as-the-deck-she-carries.md) | Her glow as the deck she carries: a ship's long glow at night is the Titanic's a metre times her deck a metre over the Titanic's (`dusk::GLOW_FLOOR`), so a tug or a steamer seen from outside, and in the night's menu, is a lit ship on a starlit sea and not lost in her own haze | 2026-12-11 | accepted | revises 0042 (the glow was the Titanic's a metre for every ship) |
 | [0100](0100-the-free-eye-stays-out-of-the-open-sea.md) | The free eye stays out of the open sea: flown by the keys, it is lifted back over the waves where her hull does not hold the sea off, and left alone inside her hull however deep; an eye a script placed stays where it was put | 2026-12-11 | accepted | — |
+| [0101](0101-a-replay-watched-at-twice-or-four-times-its-pace.md) | A replay watched at twice or four times its pace: the match thread's pace may change as it runs (`Ticking::set_pace`), and a replay's plate has a button that says it and steps through 1×, 2×, 4× | 2026-12-11 | accepted | revises 0019 (a replay was stepped at 1× only) |
