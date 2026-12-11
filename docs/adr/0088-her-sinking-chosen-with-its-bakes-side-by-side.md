@@ -56,3 +56,32 @@ since the menu makes her config as Play is pressed.
   bakes, 1.55 s in turn with the machine to themselves) is chosen in 1.74 s in the game;
   what in turn costs there at that seed was not measured.
 - The log says how it went: "her sinking chosen in 1266 ms: 4 bakes, up to 4 at once".
+
+## Since (the same day): baked ahead of Play
+
+The menu knows the match Play will make before it is pressed: its choices, and the seed
+typed or the next one its drawer gives (`Flow::next_seed`, read without drawing). So the
+sinking is baked while the player still looks at the menu, as Unity's lobby did with the
+same parts of the sim (`MatchChoices`' kept ships, `MatchConfig::share_sinking`).
+
+- **The flow** asks for it (`Effect::BakeAhead`) once the menu's choices have stood 0.6 s
+  (`AHEAD_SETTLES`), and behind the results for Play again's match. Play's match takes
+  the rule baked ahead where they sink alike on the same seed (`share_sinking`): its
+  seats, tier, bonuses and Watch may differ. Nothing is asked again for choices that
+  sink as the one ahead does.
+- **One fleet** (`Flow::fleet`): every match the flow makes is made over the ships it has
+  read already, which sharing asks (the very same layout), and a ship's file is read once
+  where each Play and each ship shown read it again.
+- **The window** bakes it on a thread (`match_loop::BakeAhead`); a new one, a replay or a
+  match of another sinking stops it at its bakes' next slice
+  (`bots::bake::sinking_beside_until`).
+- **One host at a time** (`bots::bake`): the match's task waits for the bake ahead to end
+  and finds the rule chosen. Two hosts of one rule would each bake its hits.
+
+From Play pressed to "match made", the Titanic from the menu (her ship drawn behind it):
+0.8 s where her bake had ended (`her sinking chosen in 0 ms: 5 bakes, up to 4 baked
+ahead`); pressed 0.7 s after she was picked, 2.0 s, 1.1 s of it the rest of the bake.
+Before this ADR her sim alone took 2.8 s after the press.
+
+The cost is a bake in the menu for each set of choices stood on: up to four threads for
+1.3 s on the Titanic, 50 ms on the steamer; given up as the choices change.

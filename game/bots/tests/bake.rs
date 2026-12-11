@@ -50,3 +50,38 @@ fn bakes_side_by_side_choose_the_sinking_chosen_in_turn() {
         }
     }
 }
+
+/// A host told to stop gives the rule up unchosen, and whoever asks her sinking next has it
+/// as chosen in turn; two hosts of one rule (the one ahead of Play, then the match's) bake
+/// it once, the second finding it chosen.
+#[test]
+fn a_host_stopped_or_joined_by_another_leaves_the_sinking_chosen_in_turn() {
+    use std::sync::atomic::AtomicBool;
+    let in_turn = chosen("ferry", 1, None);
+    let told = |config: &sim::match_config::MatchConfig| {
+        let choice = config.sinking().expect("a sinking");
+        let timeline = choice.timeline.as_ref().expect("its timeline");
+        (choice.bakes, timeline.to_bytes())
+    };
+
+    let stopped = bots::config("ferry", 1, 4);
+    let stop = AtomicBool::new(true);
+    assert!(!bots::bake::sinking_beside_until(&stopped, 4, &stop));
+    let rule = stopped.choosing().expect("a rule");
+    assert!(!rule.borrow().is_done(), "given up unchosen");
+    assert!(told(&stopped).1 == in_turn.1, "then chosen in turn");
+
+    let shared = bots::config("ferry", 1, 4);
+    std::thread::scope(|scope| {
+        let hosts = [(); 2].map(|()| scope.spawn(|| bots::bake::sinking_beside(&shared, 2)));
+        for host in hosts {
+            assert!(host.join().expect("no panic"), "chosen");
+        }
+    });
+    let (bakes, timeline) = told(&shared);
+    assert!(
+        in_turn.0.contains(&format!(" bakes {bakes} ")),
+        "baked once"
+    );
+    assert!(timeline == in_turn.1);
+}
