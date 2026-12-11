@@ -6,7 +6,7 @@ use crate::dev::{Dev, Driven};
 use crate::dressing::{outside_camera, Dressed, Her};
 use crate::match_loop::{Between, MatchLoop, Ticking};
 use crate::match_view::{self, MatchView};
-use crate::{applied, audio, crash, flow, menu_view, night, overlay, paints, sinking, spray};
+use crate::{applied, audio, flow, menu_view, night, overlay, paints, sinking, spray};
 use glam::Vec3;
 use shoal_app::{Ctx, Game, Input, KeyCode};
 use shoal_jobs::JobPool;
@@ -22,8 +22,9 @@ const EYE_FILL_LIGHT_ID: u64 = 1 << 44;
 pub struct Start {
     /// Straight into a match of the config given, past the menu (`--play`).
     pub play_now: bool,
-    /// Straight into a replay, past the menu: the file's bytes (`--replay FILE`).
-    pub replay_file: Option<Vec<u8>>,
+    /// What the run starts with, as the flow made before the window gave it: a replay
+    /// (`--replay FILE`), the match argued, or the menu's ship. Performed once, in `init`.
+    pub first: Vec<flow::Effect>,
     /// A run timed, grabbed or driven (`--frames`, `--grab`, a playtest): kept in a window, its
     /// frames neither waiting on the screen nor capped, whatever the settings say.
     pub scripted: bool,
@@ -584,28 +585,8 @@ impl Play {
 impl Game for Play {
     fn init(&mut self, ctx: &mut Ctx) {
         ctx.renderer.ocean = Some(OceanSettings::default());
-        let seed = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map_or(1, |d| d.as_nanos() as u64);
-        let mut flow = flow::Flow::new(flow::Setup {
-            data_root: bots::data_root().into(),
-            settings_folder: self.start.settings_folder.clone(),
-            credits: flow::credits_register(),
-            seed,
-            system_language: flow::system_language(),
-        })
-        .unwrap_or_else(|why| crash::fatal(&format!("the game's data: {why}")));
-        // Straight into a replay or the match, or the menu over the ship it offers.
-        let start = if let Some(bytes) = self.start.replay_file.take() {
-            let paused = self.view.replay_at.is_some_and(|(_, _, paused)| paused);
-            flow.watch_file(&bytes, paused)
-                .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
-        } else if self.start.play_now {
-            flow.play_config(Arc::clone(&self.config))
-        } else {
-            flow.menu_ship()
-        };
-        self.flow = Some(flow);
+        // The flow was made before the window, and with it what the run starts with.
+        let start = std::mem::take(&mut self.start.first);
         // One output for the game, its kit decoding while the menu shows.
         self.audio = Some(audio::Audio::new());
         // The settings first: her panes are lit for the time of day's sun as she is dressed.

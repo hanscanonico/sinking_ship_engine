@@ -151,9 +151,14 @@ impl MainMenu {
         let root = data_root.to_string_lossy();
         let fleet = Fleet::new(&root, None);
         let ships = fleet.names();
+        // Read through the choices, which keep each ship with their copies: a match made of
+        // them reads no file again. Choices over fixtures read theirs, so the fleet's is read.
         let layouts = ships
             .iter()
-            .map(|ship| fleet.layout(ship).ok().flatten().map(Arc::new))
+            .map(|ship| match choices.fixtures.is_empty() {
+                true => choices.layout(rules, ship).ok().flatten(),
+                false => fleet.layout(ship).ok().flatten().map(Arc::new),
+            })
             .collect();
         let tiers = BotProfile::tiers(&root).unwrap_or_default();
         let full = choices.clone().filled(rules);

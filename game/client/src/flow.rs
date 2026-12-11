@@ -239,6 +239,19 @@ pub enum Effect {
     Quit,
 }
 
+impl Effect {
+    /// The match whose ship the window draws for this effect: a match's, a replay's, the
+    /// menu's. None of the others draws one.
+    pub fn shown(&self) -> Option<&Arc<MatchConfig>> {
+        match self {
+            Effect::StartMatch { config, .. }
+            | Effect::WatchReplay { config, .. }
+            | Effect::ShowShip(config) => Some(config),
+            _ => None,
+        }
+    }
+}
+
 /// Where the flow finds its data and keeps its settings.
 #[derive(Clone, Debug)]
 pub struct Setup {
@@ -321,12 +334,9 @@ impl Flow {
         let bindings_path = KeyBindings::path_in(&setup.settings_folder);
         let bindings = KeyBindings::read(&bindings_path);
         let keys = bindings.words(&lang);
-        let menu = MainMenu::new(
-            &setup.data_root,
-            &rules,
-            &MatchChoices::new(),
-            settings.time_of_day(),
-        );
+        // The ships the menu reads to list them are the fleet's kept ones (`Flow::fleet`).
+        let fleet = MatchChoices::new();
+        let menu = MainMenu::new(&setup.data_root, &rules, &fleet, settings.time_of_day());
         let session = setup.data_root.join(POINTS_FILE).exists().then(|| {
             Arc::new(Mutex::new(SessionTally::new(SessionPoints::load(
                 &setup.data_root,
@@ -368,7 +378,7 @@ impl Flow {
             seeds: setup.seed | 1,
             now: 0.0,
             ship_due: None,
-            fleet: MatchChoices::new(),
+            fleet,
             ahead: None,
             ahead_due: Some(AHEAD_SETTLES),
         })
@@ -414,6 +424,12 @@ impl Flow {
         config_of(&self.rules, &self.here(&choices))
             .map(|config| vec![Effect::ShowShip(config)])
             .unwrap_or_default()
+    }
+
+    /// The match choices make under the flow's rules ([`config_of`]), over the ships it has
+    /// read already.
+    pub fn config_over(&self, choices: &MatchChoices) -> Result<Arc<MatchConfig>, String> {
+        config_of(&self.rules, &self.here(choices))
     }
 
     /// Choices made over the ships the flow has read already (`Flow::fleet`).
@@ -1193,6 +1209,40 @@ mod tests {
             Effect::BakeAhead(config) => Some(Arc::clone(config)),
             _ => None,
         })
+    }
+
+    /// A ship the menu read to list her is the very one her matches are made of: the menu's
+    /// ship shown, the match argued and the match Play makes read no file again (ADR 0090).
+    #[test]
+    fn a_ship_the_menu_listed_is_the_one_her_matches_are_made_of() {
+        let folder = temp_folder("fleet");
+        let mut flow = flow(&folder);
+        let count = flow.menu().ships(flow.lang()).shown.len();
+        assert!(count > 1, "a fleet of several");
+        let mut now = 1.0;
+        for ship in 0..count {
+            flow.update(now, None);
+            flow.press(Press::Menu(MenuInput::Ship(ship)));
+            let listed = Arc::clone(flow.menu().picked_layout().expect("she reads"));
+            let shown = flow.menu_ship().first().and_then(Effect::shown).cloned();
+            let shown = shown.expect("the menu's ship");
+            assert!(
+                Arc::ptr_eq(&shown.ship, &listed),
+                "{}: the menu's ship read again",
+                listed.resource_name
+            );
+            let mut argued = MatchChoices::new();
+            argued.ship = listed.resource_name.clone();
+            argued.seed_text = "7".into();
+            let argued = flow.config_over(&argued).expect("a match of her");
+            assert!(Arc::ptr_eq(&argued.ship, &listed), "the match argued");
+            now += 1.0;
+        }
+        flow.update(now, None);
+        let listed = Arc::clone(flow.menu().picked_layout().expect("she reads"));
+        let (played, _) = started(&flow.press(Press::Menu(MenuInput::Play)));
+        assert!(Arc::ptr_eq(&played.ship, &listed), "the match Play makes");
+        let _ = std::fs::remove_dir_all(folder);
     }
 
     /// The sinking of the match Play would make is baked ahead once the menu's choices have
