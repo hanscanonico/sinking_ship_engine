@@ -591,24 +591,74 @@ impl Drop for Warming {
 /// on up to four of the threads the frame leaves (ADR 0088): one after another, they are what
 /// a big ship's start waits for longest.
 fn choose_sinking(config: &MatchConfig) {
-    if config.choosing().is_none() {
+    let Some(rule) = config.choosing() else {
         return;
-    }
-    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
-    let width = (threads / 2).clamp(1, 4);
+    };
+    let ahead = rule.borrow().is_done();
+    let width = bake_width();
     let began = std::time::Instant::now();
+    // A sinking still baking ahead (`BakeAhead`) is waited for here: one host at a time.
     let beside = bots::bake::sinking_beside(config, width);
     // Where a thread could not be had, the rest is baked here, in turn.
     let bakes = config.sinking().map_or(0, |choice| choice.bakes);
-    let how = if beside {
-        "at once"
-    } else {
-        "at once, then in turn"
+    let how = match (ahead, beside) {
+        (true, _) => "baked ahead",
+        (false, true) => "at once",
+        (false, false) => "at once, then in turn",
     };
     log::info!(
         "her sinking chosen in {:.0} ms: {bakes} bakes, up to {width} {how}",
         began.elapsed().as_secs_f64() * 1e3
     );
+}
+
+/// How many of the rule's bakes run at once: half the hardware threads, four at most.
+fn bake_width() -> usize {
+    let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
+    (threads / 2).clamp(1, 4)
+}
+
+/// A match's sinking baked ahead of Play on a thread of its own (`Effect::BakeAhead`, ADR
+/// 0088): the match made of the same choices shares its rule and finds it chosen, or waits
+/// for what is left. Dropped, it gives up at its bakes' next slice.
+pub struct BakeAhead {
+    config: Arc<MatchConfig>,
+    stop: Arc<AtomicBool>,
+}
+
+impl BakeAhead {
+    /// Begins baking a config's sinking; none where no thread can be had (her match bakes it).
+    pub fn begin(config: Arc<MatchConfig>) -> Option<BakeAhead> {
+        let stop = Arc::new(AtomicBool::new(false));
+        let (baked, until) = (Arc::clone(&config), Arc::clone(&stop));
+        let spawned = std::thread::Builder::new()
+            .name("sinking ahead".into())
+            .spawn(move || {
+                let began = std::time::Instant::now();
+                if bots::bake::sinking_beside_until(&baked, bake_width(), &until) {
+                    log::info!(
+                        "her sinking baked ahead in {:.0} ms ({}, seed {})",
+                        began.elapsed().as_secs_f64() * 1e3,
+                        baked.ship.resource_name,
+                        baked.match_seed
+                    );
+                }
+            });
+        spawned.ok().map(|_| BakeAhead { config, stop })
+    }
+
+    /// Lets it bake to its end where a match begun is of its sinking: that match waits for it.
+    pub fn leave_to(mut self, config: &MatchConfig) {
+        if config.same_sinking(Some(&self.config)) {
+            self.stop = Arc::default();
+        }
+    }
+}
+
+impl Drop for BakeAhead {
+    fn drop(&mut self) {
+        self.stop.store(true, Ordering::Release);
+    }
 }
 
 impl MatchLoop {

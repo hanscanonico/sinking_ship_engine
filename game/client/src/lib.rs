@@ -211,6 +211,7 @@ pub fn run() {
         time_argued: args.time,
         overlay: None,
         audio: None,
+        ahead: None,
         sun,
         sky: applied::Sun::new(
             args.time.unwrap_or(drawing::dusk::TimeOfDay::Afternoon),

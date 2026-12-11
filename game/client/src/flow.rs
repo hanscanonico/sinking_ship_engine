@@ -39,6 +39,10 @@ pub const REPLAYS_FOLDER: &str = "replays";
 /// through the fleet dresses only the ship stopped on, not each one stepped over.
 pub const SHIP_SETTLES: f64 = 0.25;
 
+/// Seconds the menu's choices stand before the sinking of the match they make is baked ahead
+/// of Play (ADR 0088): a ship stepped over or a seed half typed bakes nothing.
+pub const AHEAD_SETTLES: f64 = 0.6;
+
 /// How far the player's clock stands from UTC, in seconds (a replay's name and its row are
 /// in the player's own time): the system's time zone on Windows, with its daylight saving
 /// when in force; UTC elsewhere.
@@ -228,6 +232,9 @@ pub enum Effect {
     /// Draw this ship behind the menu (the menu's ship changed, or the menu came back over
     /// another): her config as the menu's choices make it.
     ShowShip(Arc<MatchConfig>),
+    /// Bake this match's sinking ahead of Play, off the window's thread, in place of any baked
+    /// ahead before (ADR 0088): the match Play makes of the same choices shares it.
+    BakeAhead(Arc<MatchConfig>),
     /// Quit the game.
     Quit,
 }
@@ -277,6 +284,14 @@ pub struct Flow {
     now: f64,
     /// When the ship picked last on the menu is to be shown behind it ([`SHIP_SETTLES`]).
     ship_due: Option<f64>,
+    /// The ships and scenarios read so far, in a blank choices' keeping: every match is made
+    /// over them (`Flow::here`), so a ship is read once and two matches of the same choices
+    /// play the very same ship, as sharing a sinking asks (`MatchConfig::share_sinking`).
+    fleet: MatchChoices,
+    /// The match whose sinking is baked ahead of Play (ADR 0088), and when the next is looked
+    /// for ([`AHEAD_SETTLES`]).
+    ahead: Option<Arc<MatchConfig>>,
+    ahead_due: Option<f64>,
     /// The replays kept beside the settings, and how many of the newest.
     store: ReplayStore,
     keep_newest: i32,
@@ -353,6 +368,9 @@ impl Flow {
             seeds: setup.seed | 1,
             now: 0.0,
             ship_due: None,
+            fleet: MatchChoices::new(),
+            ahead: None,
+            ahead_due: Some(AHEAD_SETTLES),
         })
     }
 
@@ -393,9 +411,50 @@ impl Flow {
         if choices.seed_text.trim().is_empty() {
             choices = choices.with_seed("1");
         }
-        config_of(&self.rules, &choices)
+        config_of(&self.rules, &self.here(&choices))
             .map(|config| vec![Effect::ShowShip(config)])
             .unwrap_or_default()
+    }
+
+    /// Choices made over the ships the flow has read already (`Flow::fleet`).
+    fn here(&self, choices: &MatchChoices) -> MatchChoices {
+        let mut here = self.fleet.with_seed("");
+        for (field, value) in choices.fields() {
+            here.set(&field, value);
+        }
+        here.fixtures = choices.fixtures.clone();
+        here
+    }
+
+    /// The match Play would make now, its sinking to be baked ahead (ADR 0088): of the menu's
+    /// choices, or behind the results of the last played (Play again), with the seed typed or
+    /// the next to be drawn. Nothing where its sinking is the one baked ahead already.
+    fn bake_ahead(&mut self) -> Vec<Effect> {
+        let choices = match (self.state, &self.last) {
+            (State::Menu, _) => self.menu.picked(false),
+            (State::Results, Some(last)) => last.with_seed(""),
+            _ => return Vec::new(),
+        };
+        let choices = if choices.seed_text.trim().is_empty() {
+            choices.with_seed(&self.next_seed().to_string())
+        } else {
+            choices
+        };
+        let Ok(mut config) = config_of(&self.rules, &self.here(&choices)) else {
+            return Vec::new();
+        };
+        if let (Some(ahead), Some(mine)) = (&self.ahead, Arc::get_mut(&mut config)) {
+            if mine.share_sinking(Some(ahead)) {
+                return Vec::new();
+            }
+        }
+        // Her rule begun here, so that the match Play makes takes it however soon it comes.
+        if config.choosing().is_none() {
+            self.ahead = None;
+            return Vec::new();
+        }
+        self.ahead = Some(Arc::clone(&config));
+        vec![Effect::BakeAhead(config)]
     }
 
     /// The settings screen's page and the key row waiting.
@@ -515,6 +574,10 @@ impl Flow {
                 effects.extend(self.menu_ship());
             }
         }
+        if self.ahead_due.is_some_and(|due| now >= due) {
+            self.ahead_due = None;
+            effects.extend(self.bake_ahead());
+        }
         let Some(ending) = ending else {
             return effects;
         };
@@ -541,6 +604,8 @@ impl Flow {
             self.results = ending.results.clone();
             self.replay = ending.replay.clone();
             self.state = State::Results;
+            // Play again's match, of the next seed drawn: its sinking baked behind the results.
+            self.ahead_due = Some(now + AHEAD_SETTLES);
             effects.extend([
                 Effect::PauseMatch(false),
                 Effect::HoldInput(true),
@@ -618,6 +683,10 @@ impl Flow {
                 };
                 if self.menu.ship != ship && self.state == State::Menu {
                     self.ship_due = Some(self.now + SHIP_SETTLES);
+                }
+                if self.state == State::Menu {
+                    // Whatever was pressed may have changed the match Play makes.
+                    self.ahead_due = Some(self.now + AHEAD_SETTLES);
                 }
                 effects
             }
@@ -810,12 +879,18 @@ impl Flow {
     /// results, they stay up while it is made. One that no longer makes its match is not watched.
     fn watch(&mut self, replay: Arc<ReplayFile>, from: WatchedFrom) -> Vec<Effect> {
         let mut file = (*replay).clone();
+        // Over the ships read already, as a match played is (`Flow::here`).
+        file.choices = file.choices.as_ref().map(|choices| self.here(choices));
         if !file.playable(&self.rules) {
             return Vec::new();
         }
-        let Some(config) = file.config(&self.rules) else {
+        let Some(mut config) = file.config(&self.rules) else {
             return Vec::new();
         };
+        // From the results it is the match just played: its sinking is not baked again.
+        if let (Some(played), Some(mine)) = (&self.config, Arc::get_mut(&mut config)) {
+            mine.share_sinking(Some(played));
+        }
         self.watching = Some((Arc::clone(&replay), from));
         self.replay_paused = false;
         self.config = Some(Arc::clone(&config));
@@ -874,7 +949,7 @@ impl Flow {
         } else {
             choices
         };
-        let config = match config_of(&self.rules, &choices) {
+        let mut config = match config_of(&self.rules, &self.here(&choices)) {
             Ok(config) => config,
             Err(why) => {
                 let mut effects = self.back_to_menu();
@@ -883,6 +958,11 @@ impl Flow {
                 return effects;
             }
         };
+        // The sinking baked ahead is this match's where they sink alike on the same seed.
+        self.ahead_due = None;
+        if let (Some(ahead), Some(mine)) = (self.ahead.take(), Arc::get_mut(&mut config)) {
+            mine.share_sinking(Some(&ahead));
+        }
         if let Some(session) = &self.session {
             let mut tally = session.lock().unwrap_or_else(|e| e.into_inner());
             tally.begin(config.seats, rematch);
@@ -924,6 +1004,7 @@ impl Flow {
         self.results = None;
         let shown = self.config.take();
         self.menu.set_baking(&self.lang, false);
+        self.ahead_due = Some(self.now + AHEAD_SETTLES);
         let mut effects = vec![Effect::StopMatch, Effect::GrabCursor(false)];
         // The match's ship stays drawn behind the menu unless the menu offers another.
         let offered = self.menu.picked_layout().map(|l| l.resource_name.as_str());
@@ -957,12 +1038,24 @@ impl Flow {
 
     /// A seed for a blank-seed match (xorshift64*): drawn here, where a clock may be read.
     fn draw_seed(&mut self) -> u32 {
+        let (seed, state) = self.seed_after();
+        self.seeds = state;
+        seed
+    }
+
+    /// The seed the next blank-seed match will draw, not drawn yet: what is baked ahead for.
+    fn next_seed(&self) -> u32 {
+        self.seed_after().0
+    }
+
+    /// The next seed and the drawer's state once it is drawn.
+    fn seed_after(&self) -> (u32, u64) {
         let mut x = self.seeds;
         x ^= x >> 12;
         x ^= x << 25;
         x ^= x >> 27;
-        self.seeds = x;
-        (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as u32 % (i32::MAX as u32) + 1
+        let seed = (x.wrapping_mul(0x2545_F491_4F6C_DD1D) >> 33) as u32 % (i32::MAX as u32) + 1;
+        (seed, x)
     }
 }
 
@@ -1092,6 +1185,79 @@ mod tests {
             })),
             replay: None,
         }
+    }
+
+    /// The match whose sinking the effects ask to be baked ahead, if any.
+    fn ahead(effects: &[Effect]) -> Option<Arc<MatchConfig>> {
+        effects.iter().find_map(|effect| match effect {
+            Effect::BakeAhead(config) => Some(Arc::clone(config)),
+            _ => None,
+        })
+    }
+
+    /// The sinking of the match Play would make is baked ahead once the menu's choices have
+    /// stood a while, and behind the results Play again's (ADR 0088): the match then made
+    /// shares its rule. What never touches her sinking bakes nothing anew.
+    #[test]
+    fn the_sinking_of_the_match_play_makes_is_baked_ahead() {
+        let folder = temp_folder("ahead");
+        let mut flow = flow(&folder);
+        assert!(ahead(&flow.update(AHEAD_SETTLES * 0.5, None)).is_none());
+        let first = ahead(&flow.update(AHEAD_SETTLES, None)).expect("the menu's own match");
+        assert!(first.choosing().is_some(), "its rule begun");
+        assert!(ahead(&flow.update(1.0, None)).is_none(), "once");
+
+        // Another ship picked: hers once she has stood picked, on the seed still to be drawn.
+        let tug = flow
+            .menu()
+            .ships(flow.lang())
+            .shown
+            .iter()
+            .position(|name| name.to_lowercase().contains("tug"))
+            .expect("the tug in the fleet");
+        let mut now = 2.0;
+        flow.update(now, None);
+        flow.press(Press::Menu(MenuInput::Ship(tug)));
+        assert!(ahead(&flow.update(now + AHEAD_SETTLES * 0.5, None)).is_none());
+        now += AHEAD_SETTLES;
+        let hers = ahead(&flow.update(now, None)).expect("the tug's");
+        assert_eq!(
+            hers.ship.resource_name,
+            flow.menu().picked_layout().unwrap().resource_name
+        );
+        assert_eq!(hers.match_seed, first.match_seed, "no seed drawn yet");
+        flow.press(Press::Menu(MenuInput::Bonuses(false)));
+        now += AHEAD_SETTLES;
+        assert!(
+            ahead(&flow.update(now, None)).is_none(),
+            "bonuses never touch her sinking"
+        );
+
+        // A seed typed is baked for as typed; blank again, the next to be drawn.
+        flow.press(Press::Menu(MenuInput::Seed("77".into())));
+        now += AHEAD_SETTLES;
+        let typed = ahead(&flow.update(now, None)).expect("the seed typed");
+        assert_eq!(typed.match_seed, 77);
+        flow.press(Press::Menu(MenuInput::Seed(String::new())));
+        now += AHEAD_SETTLES;
+        let hers = ahead(&flow.update(now, None)).expect("the seed blank again");
+        assert_eq!(hers.match_seed, first.match_seed);
+
+        // Play: the match made shares the rule baked ahead.
+        let (config, _) = started(&flow.press(Press::Menu(MenuInput::Play)));
+        assert_eq!(config.match_seed, hers.match_seed, "the seed baked for");
+        assert!(config.same_sinking(Some(&hers)), "one rule, baked once");
+        assert!(!config.same_sinking(Some(&typed)));
+
+        // Behind the results, Play again's: the next seed's.
+        flow.made(Ok(()));
+        now += 60.0;
+        assert!(ahead(&flow.update(now, Some(&over()))).is_none());
+        now += AHEAD_SETTLES.max(PRESS_GUARD);
+        let next = ahead(&flow.update(now, Some(&over()))).expect("Play again's");
+        assert_ne!(next.match_seed, config.match_seed);
+        let (again, _) = started(&flow.press(Press::Results(ResultsPress::Again)));
+        assert!(again.same_sinking(Some(&next)));
     }
 
     #[test]
@@ -1708,6 +1874,10 @@ mod tests {
         let (replay_config, replay) = watched(&effects);
         assert!(Arc::ptr_eq(&replay, &kept));
         assert_eq!(replay_config.match_seed, 1701);
+        assert!(
+            replay_config.same_sinking(Some(&config)),
+            "the sinking of the match just played, not baked again"
+        );
         assert_eq!(flow.state(), State::Making { rematch: true });
         assert!(
             flow.press(Press::Results(ResultsPress::WatchReplay))

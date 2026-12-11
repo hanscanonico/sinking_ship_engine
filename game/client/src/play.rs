@@ -67,6 +67,8 @@ pub struct Play {
     pub overlay: Option<overlay::Overlay>,
     /// The match heard: its cues, the sea, the wind, its tune (window thread's half).
     pub audio: Option<audio::Audio>,
+    /// The sinking baked ahead of Play, as the flow last asked (`Effect::BakeAhead`).
+    pub ahead: Option<crate::match_loop::BakeAhead>,
     /// The sun's height this frame, degrees.
     pub sun: f32,
     /// The sun of the settings' time of day (or `--sun`), nudged with `[` and `]`.
@@ -452,6 +454,10 @@ impl Play {
                     session,
                     recording,
                 } => {
+                    // A sinking baked ahead goes on only where it is this match's.
+                    if let Some(ahead) = self.ahead.take() {
+                        ahead.leave_to(&config);
+                    }
                     self.dress(ctx.renderer, Arc::clone(&config));
                     if let Some(audio) = &mut self.audio {
                         audio.begin_match(&config, local_seat.max(0));
@@ -465,7 +471,13 @@ impl Play {
                         self.autopilot(),
                     ));
                 }
+                Effect::BakeAhead(config) => {
+                    // The one before gives up as it is dropped.
+                    self.ahead = None;
+                    self.ahead = crate::match_loop::BakeAhead::begin(config);
+                }
                 Effect::WatchReplay { config, replay } => {
+                    self.ahead = None;
                     self.dress(ctx.renderer, Arc::clone(&config));
                     if let Some(audio) = &mut self.audio {
                         audio.begin_match(&config, 0);
