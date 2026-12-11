@@ -379,7 +379,7 @@ impl MatchChoices {
     }
 
     /// The ship called a name: the match rules' own when it is hers, else the Fleet's; null when there is none, and why where her file does not read (C#'s fleet throws).
-    fn layout(
+    pub fn layout(
         &self,
         match_rules: &MatchRules,
         named: &str,

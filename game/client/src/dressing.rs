@@ -475,6 +475,8 @@ impl Her {
         pool: &Arc<JobPool>,
     ) -> Dressed {
         let ship = &config.ship.resource_name;
+        // First: one prepared ahead of the renderer (`Her::prepare_ahead`) is sewn with them.
+        self.load_once(r);
         match &mut self.pending {
             Some((wanted, _)) if wanted.ship.resource_name == *ship => {
                 *wanted = Arc::clone(config);
@@ -483,7 +485,6 @@ impl Her {
             // Another ship asked for meanwhile: what was being prepared is let go.
             _ => self.pending = None,
         }
-        self.load_once(r);
         if self.dressed.as_ref().is_some_and(|(worn, _)| worn == ship) {
             self.wear(r, config, "kept");
             return Dressed::Kept;
@@ -494,13 +495,24 @@ impl Her {
             self.wear(r, config, "taken back");
             return Dressed::Changed;
         }
-        let (config, pool) = (Arc::clone(config), Arc::clone(pool));
-        let made = {
-            let (config, making) = (Arc::clone(&config), Some(r.lod_making()));
-            Task::spawn("dressing", move || Prepared::of(config, &pool, making))
-        };
-        self.pending = Some((config, made));
+        self.prepare_ahead(config, pool, r.lod_making());
         Dressed::Pending
+    }
+
+    /// Her drawing's CPU half begun for a config, on a thread of its own: `Her::dress` finds
+    /// her being prepared. It asks for no renderer, only the `making` its meshes are given
+    /// (`RendererConfig::lod_making`), so the first ship's is begun as the window is made.
+    pub fn prepare_ahead(
+        &mut self,
+        config: &Arc<MatchConfig>,
+        pool: &Arc<JobPool>,
+        making: shoal_render::LodMaking,
+    ) {
+        let (wanted, pool) = (Arc::clone(config), Arc::clone(pool));
+        let made = Task::spawn("dressing", move || {
+            Prepared::of(wanted, &pool, Some(making))
+        });
+        self.pending = Some((Arc::clone(config), made));
     }
 
     /// The ship being prepared worn if she is ready: the config she was dressed for, then.

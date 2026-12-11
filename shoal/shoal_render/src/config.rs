@@ -48,6 +48,15 @@ impl Default for RendererConfig {
 }
 
 impl RendererConfig {
+    /// What a renderer made with this config makes of a mesh's indices as it is added
+    /// ([`Renderer::lod_making`](crate::Renderer::lod_making)), known before there is one.
+    pub fn lod_making(&self) -> crate::LodMaking {
+        crate::LodMaking {
+            levels: self.lod_levels,
+            reorder: self.lod_reorder,
+        }
+    }
+
     /// The defaults as the `SHOAL_*` variables `from_vars` reads change them.
     pub fn from_env() -> RendererConfig {
         Self::from_vars(|name| std::env::var(name).ok())

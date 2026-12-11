@@ -96,20 +96,28 @@ fn bake() {
 
 /// The match the command line asks for (`--ship`, `--seed`, `--seats`) under the data's match
 /// rules, as the menu makes one; eight seats unless told, or as many as a smaller ship takes.
-fn config_argued(args: &args::Args) -> Arc<MatchConfig> {
-    let data_root = bots::data_root();
-    let rules =
-        sim::match_rules::MatchRules::load(&data_root, sim::match_rules::MatchRules::DEFAULT_PATH)
-            .map(Arc::new)
-            .unwrap_or_else(|why| crash::fatal(&format!("the match data in {data_root}: {why}")));
+/// Over the ships a flow has read where there is one, so she is not read again.
+fn config_argued(args: &args::Args, flow: Option<&flow::Flow>) -> Arc<MatchConfig> {
     let ship = args.ship.as_deref().unwrap_or("titanic");
     let seed = args.seed.unwrap_or(1701);
+    // With no flow (a shot), under rules read here.
+    let own_rules = std::cell::OnceCell::new();
+    let rules_read = || {
+        let data_root = bots::data_root();
+        sim::match_rules::MatchRules::load(&data_root, sim::match_rules::MatchRules::DEFAULT_PATH)
+            .map(Arc::new)
+            .unwrap_or_else(|why| crash::fatal(&format!("the match data in {data_root}: {why}")))
+    };
     let config_of = |seats: usize| {
         let mut choices = sim::match_choices::MatchChoices::new();
         choices.ship = ship.to_string();
         choices.seed_text = seed.to_string();
         choices.seats = i32::try_from(seats).unwrap_or(i32::MAX);
-        flow::config_of(&rules, &choices).unwrap_or_else(|why| {
+        let made = match flow {
+            Some(flow) => flow.config_over(&choices),
+            None => flow::config_of(own_rules.get_or_init(rules_read), &choices),
+        };
+        made.unwrap_or_else(|why| {
             crash::fatal(&format!("no match of the ship {ship}, seed {seed}: {why}"))
         })
     };
@@ -117,6 +125,35 @@ fn config_argued(args: &args::Args) -> Arc<MatchConfig> {
         .seats
         .unwrap_or_else(|| 8.min(config_of(0).ship.max_seats.max(1) as usize));
     config_of(seats)
+}
+
+/// The game's flow, made before the window is, and what the run starts with (`Start::first`):
+/// straight into a replay or the match argued, or the menu over the ship it offers.
+fn flow_begun(args: &args::Args, start: &mut play::Start) -> flow::Flow {
+    let seed = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(1, |d| d.as_nanos() as u64);
+    let mut flow = flow::Flow::new(flow::Setup {
+        data_root: bots::data_root().into(),
+        settings_folder: start.settings_folder.clone(),
+        credits: flow::credits_register(),
+        seed,
+        system_language: flow::system_language(),
+    })
+    .unwrap_or_else(|why| crash::fatal(&format!("the game's data: {why}")));
+    start.first = if let Some(path) = &args.replay {
+        let bytes = std::fs::read(path)
+            .unwrap_or_else(|why| crash::fatal(&format!("--replay {}: {why}", path.display())));
+        // Standing still once made where a moment was argued (`--at`).
+        flow.watch_file(&bytes, args.at.is_some())
+            .unwrap_or_else(|why| crash::fatal(&format!("--replay: {why}")))
+    } else if start.play_now {
+        let config = config_argued(args, Some(&flow));
+        flow.play_config(config)
+    } else {
+        flow.menu_ship()
+    };
+    flow
 }
 
 /// The command line read, or the run ended with what is wrong and the usage.
@@ -177,9 +214,6 @@ pub fn run() {
     gpu_lock::take();
     // The window's sun is the settings' time of day unless argued; a shot's 20° unless argued.
     let sun = args.sun.unwrap_or(20.0);
-    let made = std::time::Instant::now();
-    let config = config_argued(&args);
-    log::info!("config in {:?}", made.elapsed());
     let threads = std::thread::available_parallelism().map_or(4, |n| n.get());
     // The bots think on half the threads, at the frame's own priority (ADR 0044): on all but two,
     // a tick mid-frame held the frame's jobs back; below it, their ticks' p99 went from 13 to 32 ms.
@@ -190,12 +224,45 @@ pub fn run() {
     #[cfg(feature = "dev")]
     let playtest = playtest_argued(&args);
     let driven = args.playtest();
+    let mut start = play::Start {
+        play_now: args.play || (driven && !args.menu),
+        scripted: args.frames.is_some() || args.grab.is_some() || driven,
+        settings_folder: args.settings.clone().unwrap_or_else(|| {
+            if driven {
+                // Fresh at each playtest, in English: scripts press the UI's English words.
+                let folder = std::path::PathBuf::from("playtest-out/settings");
+                let _ = std::fs::remove_dir_all(&folder);
+                let mut fresh = shell::game_settings::GameSettings {
+                    language: "en".into(),
+                    ..Default::default()
+                };
+                let _ = fresh.save(&shell::game_settings::GameSettings::path_in(&folder));
+                folder
+            } else {
+                flow::settings_folder()
+            }
+        }),
+        first: Vec::new(),
+    };
+    // The flow before the window, so the first ship shown is known and prepared while the
+    // window and its renderer are made (her drawing's CPU half asks for neither); a shot has
+    // no flow, and dresses the ship argued itself.
+    let made = std::time::Instant::now();
+    let shot = cfg!(feature = "dev") && args.shot.is_some();
+    let flow = (!shot).then(|| flow_begun(&args, &mut start));
+    let shown = start.first.iter().find_map(flow::Effect::shown).cloned();
+    let config = shown.unwrap_or_else(|| config_argued(&args, flow.as_ref()));
+    log::info!("config in {:?}", made.elapsed());
+    let mut her = dressing::Her::default();
+    if flow.is_some() {
+        her.prepare_ahead(&config, &pool, dev::renderer_config().lod_making());
+    }
     let play = Play {
         camera: dressing::outside_camera(&config.ship),
         config,
         pool,
         light: Lighting::from_sun_elevation(sun, 200.0),
-        her: dressing::Her::default(),
+        her,
         view: match_view::MatchView::new(
             args.replay.as_ref().map(|_| {
                 let seconds = args.at.unwrap_or(0.0);
@@ -218,31 +285,8 @@ pub fn run() {
             args.sun,
         ),
         counted: play::Counted::default(),
-        flow: None,
-        start: play::Start {
-            play_now: args.play || (driven && !args.menu),
-            replay_file: args.replay.as_ref().map(|path| {
-                std::fs::read(path).unwrap_or_else(|why| {
-                    crash::fatal(&format!("--replay {}: {why}", path.display()))
-                })
-            }),
-            scripted: args.frames.is_some() || args.grab.is_some() || driven,
-            settings_folder: args.settings.clone().unwrap_or_else(|| {
-                if driven {
-                    // Fresh at each playtest, in English: scripts press the UI's English words.
-                    let folder = std::path::PathBuf::from("playtest-out/settings");
-                    let _ = std::fs::remove_dir_all(&folder);
-                    let mut fresh = shell::game_settings::GameSettings {
-                        language: "en".into(),
-                        ..Default::default()
-                    };
-                    let _ = fresh.save(&shell::game_settings::GameSettings::path_in(&folder));
-                    folder
-                } else {
-                    flow::settings_folder()
-                }
-            }),
-        },
+        flow,
+        start,
         eye_fill: drawing::eye_fill::EyeFill::default(),
         dev: dev::Dev {
             #[cfg(feature = "dev")]
