@@ -35,6 +35,11 @@ the input log holds every input, so the result is the one watching would have sh
   at a few hundred ticks a second, a tug's at thousands; the plate's clock shows it.
 - Her drawn effects (pours, particles) begun in the ticks skipped are not seen; behind the
   results' scrim, nothing shows it.
-- `scripts/playtests/skip.txt` walks the seat off her side and presses Skip to result;
-  `win.txt` reaches the win's plate with `--autopilot` on the tug, seed 11, 6 seats (seat 0
-  wins there in the soak). Their presses are held by the flow's tests on the CPU.
+- `scripts/playtests/skip.txt` stands the seat idle until the sea takes it and presses Skip
+  to result; `win.txt` reaches the win's plate with `--autopilot` on the tug, seed 19, 6 seats
+  (seat 0 wins at 04:22.7 in the soak and plays on 52 s). A plate hears no press for 0.7 s of
+  wall as it comes up (`PRESS_GUARD`), and a script waits the match's seconds: at `--speed N`
+  it waits 0.7 × N s before a press, or the press is lost. Once the match is over, a script
+  without `--menu` goes on by the wall clock, so it can wait on the results.
+- The chain from the plate's click to the match thread is held on the CPU
+  (`overlay::tests::a_match_skipped_from_its_plate_reaches_its_results`).

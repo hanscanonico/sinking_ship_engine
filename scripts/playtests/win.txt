@@ -1,7 +1,9 @@
 # The win's plate (ADR 0107), the bot in seat 0 the last one in (run with --autopilot --ship
-# tug --seed 11 --seats 6 --speed 4: seat 0 wins in the CPU soak). Continue, Esc, Results.
-until Continue 900; wait 0.5; shot playtest-out/win/1-plate.png; labels
-press Continue; wait 3; shot playtest-out/win/2-played-on.png; labels
-key escape; wait 0.5; shot playtest-out/win/3-plate-again.png
+# tug --seed 19 --seats 6 --speed 4: seat 0 wins at 04:22.7 and plays on 52 s). Continue,
+# Esc, Results.
+# Waits are the match's seconds: the plate's press guard is 0.7 s of wall, 2.8 s at --speed 4.
+until Continue 900; wait 4; shot playtest-out/win/1-plate.png; labels
+press Continue; wait 2; shot playtest-out/win/2-played-on.png; labels
+key escape; wait 4; shot playtest-out/win/3-plate-again.png; labels
 press Results; until Play again 30; wait 1; shot playtest-out/win/4-results.png; labels
 quit

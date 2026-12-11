@@ -429,7 +429,7 @@ mod tests {
             "--drive scripts/playtests/walkabout.txt",
             "--autopilot --drive scripts/playtests/autopilot.txt --speed 3 --log - --quit-after 60",
             "--menu --drive scripts/playtests/flow.txt --autopilot --speed 4 --ship tug --seed 7 --seats 6",
-            "--autopilot --drive scripts/playtests/win.txt --ship tug --seed 11 --seats 6 --speed 4",
+            "--autopilot --drive scripts/playtests/win.txt --ship tug --seed 19 --seats 6 --speed 4",
             "--drive scripts/playtests/skip.txt --ship tug --seats 6 --speed 2",
             "--replay F.replay --at 01:01.5 --seat 0 --drive wait",
             "--shot a.png --ship titanic --ticks 200 --room engine --near 3 --outside",

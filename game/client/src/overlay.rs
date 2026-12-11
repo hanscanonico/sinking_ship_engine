@@ -657,6 +657,169 @@ mod tests {
         let _ = std::fs::remove_dir_all(&folder);
     }
 
+    /// The out plate's Skip to result clicked, as a playtest clicks it: the flow told, the
+    /// match asked to skip (ADR 0108), and the plate saying so.
+    #[test]
+    fn the_out_plates_skip_is_clicked_through() {
+        use crate::match_loop::Ending;
+        use shell::match_results::{OutModel, ResultsPress, PRESS_GUARD};
+        let (mut flow, folder) = flow("skip");
+        let mut overlay = Overlay::new();
+        flow.press(Press::Menu(MenuInput::Play));
+        flow.made(Ok(()));
+        let out = Ending {
+            out_due: true,
+            out: Some(std::sync::Arc::new(OutModel {
+                title: "Overboard".into(),
+                hint: String::new(),
+            })),
+            ..Ending::default()
+        };
+        flow.update(1.0, Some(&out));
+        flow.update(1.0 + PRESS_GUARD + 0.01, Some(&out));
+        let quiet = Heard::default();
+        build(&mut overlay, &flow, &quiet);
+        build(&mut overlay, &flow, &quiet);
+        let labels = overlay.labels();
+        let (_, at, _) = labels
+            .iter()
+            .find(|(word, _, pressable)| word == "Skip to result" && *pressable)
+            .unwrap_or_else(|| panic!("Skip to result on the plate: {labels:?}"));
+        let over = Heard {
+            mouse: Some((at.0 * SIZE[0] as f64, at.1 * SIZE[1] as f64)),
+            ..Heard::default()
+        };
+        build(&mut overlay, &flow, &over);
+        let down = Heard {
+            mouse_down: true,
+            ..over.clone()
+        };
+        build(&mut overlay, &flow, &down);
+        let (_, presses) = build(&mut overlay, &flow, &over);
+        assert_eq!(presses, [Press::Results(ResultsPress::Skip)]);
+        let effects = flow.press(presses[0].clone());
+        assert!(effects.iter().any(|e| matches!(e, Effect::SkipMatch(true))));
+        assert!(flow.skipping());
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
+    /// Skip to result as the window has it (ADR 0108): the tug's seat out, its match on its
+    /// thread, the flow fed its endings, the plate's Skip clicked over the match shown and the
+    /// effects done to the match thread: the results come within seconds, not at its pace.
+    #[test]
+    fn a_match_skipped_from_its_plate_reaches_its_results() {
+        use crate::match_loop::{MatchLoop, Ticking};
+        use shell::match_results::PRESS_GUARD;
+        use std::time::{Duration, Instant};
+        let (mut flow, folder) = flow("skipped");
+        let tug = flow
+            .menu()
+            .ships(flow.lang())
+            .shown
+            .iter()
+            .position(|name| name.to_lowercase().contains("tug"))
+            .expect("the tug");
+        flow.press(Press::Menu(MenuInput::Ship(tug)));
+        let effects = flow.press(Press::Menu(MenuInput::Play));
+        let (config, local_seat) = effects
+            .iter()
+            .find_map(|e| match e {
+                Effect::StartMatch {
+                    config, local_seat, ..
+                } => Some((std::sync::Arc::clone(config), *local_seat)),
+                _ => None,
+            })
+            .expect("a match asked for");
+        let pool = std::sync::Arc::new(shoal_jobs::JobPool::new(2));
+        let mut game = MatchLoop::begin_in(config, pool, local_seat, None)
+            .wait()
+            .expect("the match made");
+        flow.made(Ok(()));
+        // The seat played stands still: stepped here until it is out.
+        while !game.now.ending.out_due {
+            assert!(!game.done(), "the seat goes out before the end");
+            game.step();
+        }
+        let ticking = Ticking::start_at(game, std::sync::Arc::default(), 1.0);
+        let mut overlay = Overlay::new();
+        let started = Instant::now();
+        let mut frame = |flow: &mut Flow, heard: &Heard| {
+            let shown = ticking.shown();
+            let now = 100.0 + started.elapsed().as_secs_f64();
+            flow.update(now, Some(&shown.now.ending));
+            let (_, presses) = overlay.build(
+                SIZE,
+                &View {
+                    flow: Some(flow),
+                    shown: Some(&shown),
+                    heard,
+                    fps: None,
+                },
+            );
+            for press in presses {
+                for effect in flow.press(press) {
+                    match effect {
+                        Effect::SkipMatch(skipping) => ticking.skip(skipping),
+                        Effect::FinishMatch => ticking.finish(),
+                        Effect::PauseMatch(paused) => ticking.pause(paused),
+                        _ => {}
+                    }
+                }
+            }
+            (shown.now.tick, overlay.labels())
+        };
+        let quiet = Heard::default();
+        let mut at = None;
+        while started.elapsed() < Duration::from_secs(5) && at.is_none() {
+            let (_, labels) = frame(&mut flow, &quiet);
+            at = labels
+                .iter()
+                .find(|(word, _, pressable)| word == "Skip to result" && *pressable)
+                .map(|(_, at, _)| *at);
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        let at = at.expect("Skip to result offered");
+        // Its press guard out, on the window's clock.
+        std::thread::sleep(Duration::from_secs_f64(PRESS_GUARD + 0.1));
+        frame(&mut flow, &quiet);
+        let mouse = Some((at.0 * SIZE[0] as f64, at.1 * SIZE[1] as f64));
+        let (from, _) = frame(
+            &mut flow,
+            &Heard {
+                mouse,
+                mouse_down: true,
+                click: true,
+                ..Heard::default()
+            },
+        );
+        frame(
+            &mut flow,
+            &Heard {
+                mouse,
+                ..Heard::default()
+            },
+        );
+        assert!(flow.skipping(), "the click is Skip's");
+        let mut seen = from;
+        while started.elapsed() < Duration::from_secs(60) && flow.state() != State::Results {
+            seen = frame(&mut flow, &quiet).0;
+            std::thread::sleep(Duration::from_millis(10));
+        }
+        assert_eq!(
+            flow.state(),
+            State::Results,
+            "skipped from {from} to {seen}"
+        );
+        assert!(
+            started.elapsed() < Duration::from_secs(30),
+            "{from} to {seen} in {:?}",
+            started.elapsed()
+        );
+        drop(ticking);
+        crate::match_loop::finish_leaving();
+        let _ = std::fs::remove_dir_all(folder);
+    }
+
     /// The Replays screen: opened on its newest row's Watch, Enter watches it; the replay's
     /// plate over its HUD hears Space and Escape; Escape on the list is Back.
     #[test]

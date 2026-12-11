@@ -402,8 +402,9 @@ fn plate(
     let buttons_w: f32 = ws.iter().sum::<f32>() + 16.0 * ws.len() as f32;
     let button_h = ui.measure("Ag", &button_text, None).y + 16.0;
     let title_size = ui.measure(title_text, &title, Some(900.0));
-    let inner_w = title_size.x.max(buttons_w).max(360.0);
-    let fate_h = ui.measure(line, &fate, None).y;
+    let line_w = ui.measure(line, &fate, Some(900.0)).x;
+    let inner_w = title_size.x.max(buttons_w).max(line_w).max(360.0);
+    let fate_h = ui.measure(line, &fate, Some(inner_w)).y;
     let hint_h = ui.measure(hint_text, &hint, Some(inner_w)).y;
     let inner_h = title_size.y + 8.0 + fate_h + 4.0 + 12.0 + hint_h + 16.0 + button_h;
     let plate = Rect::centered(screen.center(), Vec2::new(inner_w + 60.0, inner_h + 40.0));

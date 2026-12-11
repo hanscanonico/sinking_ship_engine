@@ -1584,6 +1584,29 @@ mod tests {
         let _ = std::fs::remove_dir_all(&store);
     }
 
+    /// Skip to result (ADR 0108): at its pace a second is 30 ticks; skipped, the match runs
+    /// ahead as fast as its ticks go, and back at its pace once the skip is called off.
+    #[test]
+    fn a_match_skipped_runs_ahead_of_its_pace() {
+        let store = folder("skip");
+        let ticking = Ticking::start_at(tug(Vec::new(), &store), Arc::default(), 1.0);
+        assert!(until(|| ticking.shown().now.tick > 3), "it ticks");
+        ticking.skip(true);
+        let from = ticking.shown().now.tick;
+        std::thread::sleep(Duration::from_millis(1000));
+        let skipped = ticking.shown().now.tick - from;
+        assert!(skipped > 120, "{skipped} ticks skipped in a second");
+        ticking.skip(false);
+        std::thread::sleep(Duration::from_millis(200));
+        let from = ticking.shown().now.tick;
+        std::thread::sleep(Duration::from_millis(500));
+        let paced = ticking.shown().now.tick - from;
+        assert!(paced <= 20, "{paced} ticks in half a second at its pace");
+        drop(ticking);
+        finish_leaving();
+        let _ = std::fs::remove_dir_all(&store);
+    }
+
     #[test]
     fn a_match_left_is_recorded_on_its_own_thread() {
         let store = folder("left");
