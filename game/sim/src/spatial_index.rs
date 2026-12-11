@@ -63,6 +63,8 @@ enum Reach<'a> {
         first: i32,
         last: i32,
         block: (i32, i32, i32, i32),
+        /// Whether the cells are the plane's columns: every band reached, or only one there.
+        whole: bool,
     },
 }
 
@@ -276,6 +278,7 @@ impl SpatialIndex {
             first,
             last,
             block,
+            ..
         } = self.reach(box_, bottom, top)
         else {
             return Arc::clone(&self.all);
@@ -354,7 +357,33 @@ impl SpatialIndex {
             first,
             last,
             block,
+            whole: whole_columns,
         }
+    }
+
+    /// What Near() reads for a point (x/z) from the lowest band up to a height: its column's
+    /// cell and the last band read of it, `i32::MAX` where the column's own list is read; none
+    /// where every item is (`scan_over`). With `first_band`, Near()'s list without gathering it.
+    pub fn column_up_to(&self, point: Vec2, top: f64) -> Option<(i32, i32)> {
+        let Reach::Cells {
+            low, last, whole, ..
+        } = self.reach(Rect2::new(point, Vec2::ZERO), f64::NEG_INFINITY, top)
+        else {
+            return None;
+        };
+        let column = (low.y * self.size.x) + low.x;
+        Some((column, if whole { i32::MAX } else { last }))
+    }
+
+    /// The lowest band an item put in from a bottom up to a top stands in: the first whose
+    /// list holds it; `i32::MAX` for one in no band, which only a column's own list holds.
+    pub fn first_band(&self, bottom: f64, top: f64) -> i32 {
+        let first = self.band_of(bottom);
+        if first > self.band_of(top) {
+            return i32::MAX;
+        }
+
+        first
     }
 
     /// Whether any item Near() would hand for a box answers yes, asked straight from the cells'

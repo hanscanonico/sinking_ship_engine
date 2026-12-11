@@ -14,6 +14,11 @@ type Located = (Arc<Vec<i32>>, Arc<Vec<Vec3>>);
 /// Per point, where its cells under start among the chain's, the cells and their floors' points (Chain).
 type Chained = (Arc<Vec<i32>>, Arc<Vec<i32>>, Arc<Vec<Vec3>>);
 
+/// The cells under each point in one map (Chained), handed to a caller that keeps a pose to
+/// ask of later (`chain_under`, `above_water_under`): the lists themselves, never copied.
+#[derive(Clone)]
+pub struct Chain(Chained);
+
 /// What one CellMap makes of the points: found by the first copy of them to ask, then read by
 /// every copy (Unread), as each would have found it — it reads the points and the map alone.
 struct Found {
@@ -57,8 +62,9 @@ pub struct StillPoints {
     world_set: bool,
     world_floors: Vec<Vec3>,
     floors_set: bool,
-    world_own_floors: Vec<Vec3>,
-    own_floors_set: bool,
+    /// Per point, how high the pose read sets it: the y of `world` alone, set for every point at once by the first WetAll of a pose whose `world` is not set, which reads nothing else of them.
+    heights: Vec<f64>,
+    heights_set: bool,
     /// Per point and per floor point, the reading it was last set under (`reading`), until a
     /// whole array is set: a point alone is set as the whole array would set it, so a bot asking
     /// of a few corners never sets them all (ADR 0015).
@@ -91,8 +97,8 @@ impl StillPoints {
             world_set: false,
             world_floors: Vec::new(),
             floors_set: false,
-            world_own_floors: Vec::new(),
-            own_floors_set: false,
+            heights: Vec::new(),
+            heights_set: false,
             world_at: Vec::new(),
             floors_at: Vec::new(),
             reading: 1,
@@ -181,7 +187,7 @@ impl StillPoints {
         self.reading = self.reading.wrapping_add(1).max(1);
         self.world_set = false;
         self.floors_set = false;
-        self.own_floors_set = false;
+        self.heights_set = false;
         let same_map = match (&pose.cells, &self.map) {
             (Some(a), Some(b)) => Arc::ptr_eq(a, b),
             (None, None) => true,
@@ -200,6 +206,10 @@ impl StillPoints {
 
     /// How high a point stands in the world under the pose read (ShipPose.WorldHeight).
     pub fn world_height(&mut self, index: i32) -> f64 {
+        if self.heights_set {
+            return self.heights[index as usize];
+        }
+
         self.world_one(index as usize).y
     }
 
@@ -244,18 +254,13 @@ impl StillPoints {
             self.locate();
         }
 
-        self.world();
         let pose = Arc::clone(self.pose.as_ref().expect("a pose read"));
+        self.set_heights(&pose);
         let highest = pose.highest_water();
         let levels = &pose.levels;
 
         // A pose that keeps no cells has her inside the sea's water, as CellAt says.
         let keeps = !levels.is_empty();
-        if keeps && !self.own_floors_set {
-            Self::set(&pose, &self.own_floors, &mut self.world_own_floors);
-            self.own_floors_set = true;
-        }
-
         if self.wet.len() != self.points.len() {
             self.wet = vec![0; self.points.len()];
         } else {
@@ -263,7 +268,7 @@ impl StillPoints {
         }
 
         for index in 0..self.points.len() {
-            let height = self.world[index].y;
+            let height = self.heights[index];
             if height >= highest {
                 continue;
             }
@@ -278,14 +283,43 @@ impl StillPoints {
                 continue;
             }
 
+            // Its cell's floor under it is set in the world only for a point under the level.
             let level = levels[cell as usize];
-            if height < level && level > self.world_own_floors[index].y + CellMap::DRY {
+            if height < level
+                && level > pose.transform.height_of(self.own_floors[index]) + CellMap::DRY
+            {
                 self.wet[index] = 1;
             }
         }
 
         self.unreached(&pose);
         self.wet.clone()
+    }
+
+    /// Every point's height under the pose read (`heights`), each the y the whole point set in
+    /// the world has: WetAll reads no more of a liner's tens of thousands of points.
+    fn set_heights(&mut self, pose: &ShipPose) {
+        if self.heights_set {
+            return;
+        }
+
+        let count = self.points.len();
+        if self.heights.len() != count {
+            self.heights = vec![0.0; count];
+        }
+
+        if self.world_set {
+            for (height, world) in self.heights.iter_mut().zip(&self.world) {
+                *height = world.y;
+            }
+        } else {
+            let transform = pose.transform;
+            for (height, &point) in self.heights.iter_mut().zip(self.points.iter()) {
+                *height = transform.height_of(point);
+            }
+        }
+
+        self.heights_set = true;
     }
 
     /// _wet (WetAll) with every point its cell's water has not yet run to dry (ShipPose.Reached): as found, while no cell is spreading.
@@ -316,6 +350,41 @@ impl StillPoints {
         let height = self.world_height(index);
         self.pose()
             .above_water_seen(height, &self.chain_cells, &self.world_floors, from, to)
+    }
+
+    /// The cells under each point in a pose's map, found once a map as `above_water` finds
+    /// them; none for a pose that keeps no water of her own, under which a point reads the sea.
+    pub fn chain_under(&self, pose: &ShipPose) -> Option<Chain> {
+        if pose.levels.is_empty() {
+            return None;
+        }
+
+        let map = pose.cells.as_ref()?;
+        let chained = self
+            .finds_of(map)
+            .chained
+            .get_or_init(|| Self::chain_in(&self.points, Some(map)))
+            .clone();
+        Some(Chain(chained))
+    }
+
+    /// `above_water` of a point under any pose, by its map's chain (`chain_under`): the same
+    /// answer to the bit with no pose read and nothing kept, so a pose seen earlier is asked
+    /// of a few points without the pose read now being forgotten.
+    pub fn above_water_under(&self, index: i32, pose: &ShipPose, chain: Option<&Chain>) -> f64 {
+        let at = index as usize;
+        let height = pose.transform.height_of(self.points[at]);
+        let Some(Chain((from, cells, floors))) = chain else {
+            return height;
+        };
+        for link in from[at] as usize..from[at + 1] as usize {
+            let level = pose.levels[cells[link] as usize];
+            if level > pose.transform.height_of(floors[link]) + CellMap::DRY {
+                return height - level;
+            }
+        }
+
+        height
     }
 
     /// Per group of points — from `groups[group]` to `groups[group + 1]` — the least of their AboveWater, infinity for none.
@@ -434,7 +503,6 @@ impl StillPoints {
         self.cells = cells;
         self.own_floors = own_floors;
         self.located = true;
-        self.own_floors_set = false;
     }
 
     /// Each point's cell in a map, and the point straight down on that cell's floor (Locate).

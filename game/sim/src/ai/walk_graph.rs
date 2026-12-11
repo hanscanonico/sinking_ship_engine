@@ -17,7 +17,7 @@ use crate::ship_pose::ShipPose;
 use crate::ship_ramp::{RampAxis, ShipRamp};
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
-use crate::still_points::StillPoints;
+use crate::still_points::{Chain, StillPoints};
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec2i::Vec2i;
@@ -143,6 +143,13 @@ impl OpenSet {
     }
 }
 
+/// A pose kept to be asked of later (`WalkGraph::lowest_seen`): the pose, and the cells under
+/// her zones' corners in its map. What LowestAboveWater reads of a pose, and no more.
+pub struct LowestSeen {
+    pose: Arc<ShipPose>,
+    chain: Option<Chain>,
+}
+
 /// The zones and portals a bot routes over, and what it knows of the pose it last read.
 pub struct WalkGraph {
     surfaces: Shared<Surfaces>,
@@ -205,6 +212,9 @@ pub struct WalkGraph {
     centres: StillPoints,
     corners: StillPoints,
     zone_corners: Arc<Vec<i32>>,
+    /// Per platform its deck area (PlatformArea), and their sum in layout order: what FloodedShare weighs, read off the layout once and never per pose.
+    deck_areas: Arc<Vec<f64>>,
+    deck_area: f64,
     /// Whether every zone's _heights and _lowest are known under the pose known.
     heights_known: bool,
     lowest_known: bool,
@@ -291,6 +301,8 @@ impl WalkGraph {
             centres: StillPoints::new(&[]),
             corners: StillPoints::new(&[]),
             zone_corners: Arc::default(),
+            deck_areas: Arc::default(),
+            deck_area: 0.0,
             heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
@@ -442,6 +454,19 @@ impl WalkGraph {
         zone_corners[zones] = corners.len() as i32;
         self.zone_corners = Arc::new(zone_corners);
         self.corners = StillPoints::new(&corners);
+
+        // Summed platform by platform in layout order, as FloodedShare summed it at each pose.
+        let platforms = self.layout.platforms.len() as i32;
+        let areas: Vec<f64> = (0..platforms)
+            .map(|deck| self.platform_area(deck))
+            .collect();
+        let mut whole = 0.0;
+        for area in &areas {
+            whole += area;
+        }
+
+        self.deck_areas = Arc::new(areas);
+        self.deck_area = whole;
     }
 
     /// The graph `new` would build over a Surfaces, copied from one built over another of the same
@@ -490,6 +515,8 @@ impl WalkGraph {
             centres: like.centres.unread(),
             corners: like.corners.unread(),
             zone_corners: Arc::clone(&like.zone_corners),
+            deck_areas: Arc::clone(&like.deck_areas),
+            deck_area: like.deck_area,
             heights_known: false,
             lowest_known: false,
             own_search: WalkSearch::new(0),
@@ -575,19 +602,13 @@ impl WalkGraph {
     pub fn flooded_share(&mut self, pose: &Arc<ShipPose>) -> f64 {
         self.know(pose);
         if self.flooded_share.is_nan() {
+            self.platforms_wet(pose);
             let mut flooded = 0.0;
-            let mut whole = 0.0;
-            let platforms = self.surfaces.borrow().platform_count();
-            for platform in 0..platforms {
-                let area = self.platform_area(platform);
-                whole += area;
-                flooded += if self.platform_under(platform, pose) {
-                    area
-                } else {
-                    0.0
-                };
+            for (&area, &wet) in self.deck_areas.iter().zip(&self.platform_flooded) {
+                flooded += if wet == 1 { area } else { 0.0 };
             }
 
+            let whole = self.deck_area;
             self.flooded_share = if whole > 0.0 { flooded / whole } else { 0.0 };
         }
 
@@ -725,6 +746,31 @@ impl WalkGraph {
         }
 
         pose.above_water(at)
+    }
+
+    /// A pose kept for `lowest_under`, whatever pose the graph is asked of after it.
+    pub fn lowest_seen(&self, pose: &Arc<ShipPose>) -> LowestSeen {
+        LowestSeen {
+            pose: Arc::clone(pose),
+            chain: self.corners.chain_under(pose),
+        }
+    }
+
+    /// LowestAboveWater of a zone under a pose kept (`lowest_seen`), to the bit, the pose the
+    /// graph knows left as it is: a bot asks it of the few zones it weighs, under the pose
+    /// of an earlier look too, where every zone's under every pose it saw was most of a think.
+    pub fn lowest_under(&self, zone: i32, seen: &LowestSeen) -> f64 {
+        let mut lowest = f64::INFINITY;
+        let from = self.zone_corners[zone as usize];
+        let to = self.zone_corners[(zone + 1) as usize];
+        for corner in from..to {
+            let above = self
+                .corners
+                .above_water_under(corner, &seen.pose, seen.chain.as_ref());
+            lowest = SimMath::min(lowest, above);
+        }
+
+        lowest
     }
 
     fn floor_lowest(&mut self, zone: i32) -> f64 {
@@ -1564,12 +1610,6 @@ impl WalkGraph {
                 && one.falls_at == other.falls_at
                 && one.lands_at == other.lands_at
         })
-    }
-
-    /// Whether the water stands over the middle of a platform under a pose (Surfaces.Flooded), worked out once a pose.
-    fn platform_under(&mut self, platform: i32, pose: &Arc<ShipPose>) -> bool {
-        self.platforms_wet(pose);
-        self.platform_flooded[platform as usize] == 1
     }
 
     /// Per platform, 1 where the water stands over its middle under a pose.

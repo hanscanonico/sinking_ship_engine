@@ -117,6 +117,8 @@ mod match_stats;
 mod movement;
 #[path = "movement_golden.rs"]
 mod movement_golden;
+#[path = "on_end.rs"]
+mod on_end;
 #[path = "outcome_classifier.rs"]
 mod outcome_classifier;
 #[path = "pieces_cut.rs"]

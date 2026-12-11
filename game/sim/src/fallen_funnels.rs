@@ -117,6 +117,12 @@ impl FallenFunnels {
         !self.down.is_empty()
     }
 
+    /// Whether a blocker of the layout bears a funnel: its top comes down with the funnel
+    /// (`top_of`), where every other blocker stands to its own top whatever the pose.
+    pub fn bears(&self, blocker: i32) -> bool {
+        self.blockers.contains(&blocker)
+    }
+
     /// The top a blocker of the layout stands to now: a fallen funnel's, where it broke off — its foot, or the roof it stood through, its casing standing on in the room under that —; any other's, its own.
     pub fn top_of(&self, blocker: i32, top: f64) -> f64 {
         for (index, fall) in self.down.iter().enumerate() {
