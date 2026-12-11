@@ -190,6 +190,14 @@ impl ShapeStock {
         kept
     }
 
+    /// Lets go of every shape this stock itself holds, as what kept it is dropped (a match's
+    /// config, a warmer's Rest). A kit offered and never claimed holds faces that hold their
+    /// stock: the two would keep each other, and her shapes with them, for good.
+    pub fn let_go(&self) {
+        let held = std::mem::take(&mut self.stock().made);
+        drop(held);
+    }
+
     /// Every key a shape is kept under, in ordinal order: what a test holds two stocks to.
     pub fn keys(&self) -> Vec<String> {
         if let Some(into) = self.taken_in_by() {

@@ -6,7 +6,6 @@ use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::sinking::cell_map::CellMap;
 use crate::vec3::Vec3;
-use indexmap::IndexMap;
 use std::sync::{Arc, Mutex, OnceLock, PoisonError};
 
 /// Per point, its cell and the point straight down on that cell's floor (Locate).
@@ -35,7 +34,8 @@ const FOUND_KEPT: usize = 8;
 
 /// Points that never move in her, their cells and world heights asked pose after pose.
 pub struct StillPoints {
-    points: Vec<Vec3>,
+    /// The points themselves, one list for these and every copy of them (Unread).
+    points: Arc<Vec<Vec3>>,
     /// The CellMap the cells below were found in, and whether they have been yet.
     map: Option<Arc<CellMap>>,
     located: bool,
@@ -71,8 +71,12 @@ pub struct StillPoints {
 
 impl StillPoints {
     pub fn new(points: &[Vec3]) -> Self {
+        Self::of(Arc::new(points.to_vec()))
+    }
+
+    fn of(points: Arc<Vec<Vec3>>) -> Self {
         StillPoints {
-            points: points.to_vec(),
+            points,
             map: None,
             located: false,
             chained: false,
@@ -101,17 +105,21 @@ impl StillPoints {
     pub fn unread(&self) -> Self {
         StillPoints {
             found: Arc::clone(&self.found),
-            ..StillPoints::new(&self.points)
+            ..StillPoints::of(Arc::clone(&self.points))
         }
     }
 
-    /// The finds of the map read, shared by every copy of these points; none without a map. Each
-    /// bot's Faces frames a map of its own (Faces::framed): one like it (CellMap::same) shares.
+    /// The finds of the map read, shared by every copy of these points; none without a map.
     fn found_for_map(&self) -> Option<Arc<Finds>> {
-        let map = self.map.as_ref()?;
+        self.map.as_ref().map(|map| self.finds_of(map))
+    }
+
+    /// What a map makes of these points and their copies, found or still to find: a map like
+    /// one met (CellMap::same, as two Faces without a stock frame one each) shares its finds.
+    fn finds_of(&self, map: &Arc<CellMap>) -> Arc<Finds> {
         let mut found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
         if let Some(kept) = found.iter().find(|kept| CellMap::same(&kept.map, map)) {
-            return Some(Arc::clone(&kept.finds));
+            return Arc::clone(&kept.finds);
         }
 
         if found.len() >= FOUND_KEPT {
@@ -123,7 +131,31 @@ impl StillPoints {
             map: Arc::clone(map),
             finds: Arc::clone(&finds),
         });
-        Some(finds)
+        finds
+    }
+
+    /// Finds each point's cell in a map before any pose with it is read: what the first copy
+    /// to read one would find, on its tick (Locate). A ShapeWarmer's, ahead of any reader.
+    pub fn locate_ahead(&self, map: &Arc<CellMap>) {
+        self.finds_of(map)
+            .located
+            .get_or_init(|| Self::locate_in(&self.points, Some(map)));
+    }
+
+    /// Finds the cells under each point in a map before any pose with it is read (Chain), as
+    /// `locate_ahead` finds their cells: a liner's frame has hundreds of thousands of corners.
+    pub fn chain_ahead(&self, map: &Arc<CellMap>) {
+        self.finds_of(map)
+            .chained
+            .get_or_init(|| Self::chain_in(&self.points, Some(map)));
+    }
+
+    /// Whether the cells under each point in a map are found (Chain): what a test asks.
+    pub fn chained_in(&self, map: &Arc<CellMap>) -> bool {
+        let found = self.found.lock().unwrap_or_else(PoisonError::into_inner);
+        found
+            .iter()
+            .any(|kept| CellMap::same(&kept.map, map) && kept.finds.chained.get().is_some())
     }
 
     pub fn size(&self) -> i32 {
@@ -451,23 +483,18 @@ impl StillPoints {
         let mut chain_cells = Vec::new();
         let mut chain_points = Vec::new();
 
-        // A point met again — a corner rooms share — has the cells found for it first. Only
-        // looked up: a point's cells are its own whatever order the points come in.
-        let mut found: IndexMap<[u64; 3], Vec<i32>> = IndexMap::new();
+        // Each point's cells are its own, found straight into the one list, none made a point:
+        // a liner's frame has hundreds of thousands of corners (ADR 0084).
+        let mut column = Vec::new();
         for &at in points {
-            chain_from.push(chain_cells.len() as i32);
+            let first = chain_cells.len();
+            chain_from.push(first as i32);
             let Some(map) = map else {
                 continue;
             };
 
-            let key = [
-                (at.x + 0.0).to_bits(),
-                (at.y + 0.0).to_bits(),
-                (at.z + 0.0).to_bits(),
-            ];
-            let under = found.entry(key).or_insert_with(|| map.cells_under(at));
-            for &cell in under.iter() {
-                chain_cells.push(cell);
+            map.cells_under_into(at, &mut column, &mut chain_cells);
+            for &cell in &chain_cells[first..] {
                 chain_points.push(Vec3::new(at.x, map.floor_of(cell), at.z));
             }
         }

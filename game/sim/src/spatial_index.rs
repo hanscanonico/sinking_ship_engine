@@ -23,18 +23,26 @@ pub struct SpatialIndex {
     band: f64,
     bands: i32,
     scan_over: f64,
-    /// Per cell of the plane, every item over it; and per band of each, band after band, the items reaching into it — with one band, the plane's cells themselves (`cells` is then empty, and `columns` read for it).
-    columns: Vec<Arc<Vec<i32>>>,
-    cells: Vec<Arc<Vec<i32>>>,
-    /// The cells of each holding anything, so that Clear() empties only those.
-    filled_columns: Vec<i32>,
-    filled: Vec<i32>,
+    /// Its cells' lists: one set for every grid sharing them (`sharing`), copied by the first
+    /// of them anything more goes into or is cleared from.
+    lists: Arc<Lists>,
     /// Every item in, in ascending number.
     all: Arc<Vec<i32>>,
     /// What Near() keeps from one question to the next: a cache, so behind a lock, which lets
     /// a query be `&self` as C#'s is a plain call (docs/sim-architecture.md, Caches).
     kept: Mutex<Kept>,
     last: i32,
+}
+
+/// A grid's lists of items, cell by cell.
+#[derive(Clone, Debug, Default)]
+struct Lists {
+    /// Per cell of the plane, every item over it; and per band of each, band after band, the items reaching into it — with one band, the plane's cells themselves (`cells` is then empty, and `columns` read for it).
+    columns: Vec<Arc<Vec<i32>>>,
+    cells: Vec<Arc<Vec<i32>>>,
+    /// The cells of each holding anything, so that Clear() empties only those.
+    filled_columns: Vec<i32>,
+    filled: Vec<i32>,
 }
 
 /// What Near() keeps from one question to the next.
@@ -106,17 +114,21 @@ impl SpatialIndex {
             band,
             bands,
             scan_over,
-            columns,
-            cells,
-            filled_columns: Vec::new(),
-            filled: Vec::new(),
+            lists: Arc::new(Lists {
+                columns,
+                cells,
+                filled_columns: Vec::new(),
+                filled: Vec::new(),
+            }),
             all: Arc::new(Vec::new()),
             kept: Mutex::new(Kept::default()),
             last: -1,
         }
     }
 
-    /// A grid holding what this one holds, its cells the same ones — nothing goes into either again — with its own Near() blocks, so each may be asked on a thread of its own (ShapeStock).
+    /// A grid holding what this one holds, its cells' lists the very same (a liner's frame has
+    /// them by the hundred thousand, and every bot a grid of it), with its own Near() blocks, so
+    /// each may be asked on a thread of its own (ShapeStock).
     pub fn sharing(&self) -> SpatialIndex {
         SpatialIndex {
             origin: self.origin,
@@ -126,10 +138,7 @@ impl SpatialIndex {
             band: self.band,
             bands: self.bands,
             scan_over: self.scan_over,
-            columns: self.columns.clone(),
-            cells: self.cells.clone(),
-            filled_columns: self.filled_columns.clone(),
-            filled: self.filled.clone(),
+            lists: Arc::clone(&self.lists),
             all: Arc::clone(&self.all),
             kept: Mutex::new(Kept::default()),
             last: self.last,
@@ -138,37 +147,31 @@ impl SpatialIndex {
 
     /// The rectangle (x/z) every platform, ramp and blocker of a layout stands in — a cylinder by its square.
     pub fn bounds_of(layout: &ShipLayout) -> Rect2 {
-        let mut areas = Vec::new();
+        // Merged one by one in this order, the first with itself, as a list of them all was:
+        // a frame's layout has them by the hundred thousand, and no list is kept of them.
+        let mut bounds: Option<Rect2> = None;
+        let mut reach = |area: Rect2| bounds = Some(bounds.unwrap_or(area).merge(area));
         for platform in &layout.platforms {
-            areas.push(platform.area);
+            reach(platform.area);
         }
 
         for ramp in &layout.ramps {
-            areas.push(ramp.area);
+            reach(ramp.area);
         }
 
         for blocker in &layout.blockers {
             if blocker.shape == BlockerShape::Box {
-                areas.push(blocker.area);
+                reach(blocker.area);
             } else {
                 let corner = blocker.centre - Vec2::new(blocker.radius, blocker.radius);
-                areas.push(Rect2::new(
+                reach(Rect2::new(
                     corner,
                     Vec2::new(blocker.radius, blocker.radius) * 2.0,
                 ));
             }
         }
 
-        if areas.is_empty() {
-            return Rect2::from_xywh(0.0, 0.0, 0.0, 0.0);
-        }
-
-        let mut bounds = areas[0];
-        for area in &areas {
-            bounds = bounds.merge(*area);
-        }
-
-        bounds
+        bounds.unwrap_or(Rect2::from_xywh(0.0, 0.0, 0.0, 0.0))
     }
 
     /// The lowest (x) and highest (y) any platform, ramp end or blocker of a layout stands.
@@ -205,30 +208,33 @@ impl SpatialIndex {
         self.kept().blocks.clear();
         let low = self.cell_of(area.position);
         let high = self.cell_of(area.end());
+        let size = self.size;
+        let banded = self.bands != 1;
+        let (first_band, last_band) = (self.band_of(bottom), self.band_of(top));
+        let lists = Arc::make_mut(&mut self.lists);
         for row in low.y..=high.y {
             for column in low.x..=high.x {
-                let cell = (row * self.size.x) + column;
-                let list = Arc::make_mut(&mut self.columns[cell as usize]);
+                let cell = (row * size.x) + column;
+                let list = Arc::make_mut(&mut lists.columns[cell as usize]);
                 if list.is_empty() {
-                    self.filled_columns.push(cell);
+                    lists.filled_columns.push(cell);
                 }
 
                 list.push(item);
             }
         }
 
-        if self.bands == 1 {
+        if !banded {
             return;
         }
 
-        let last_band = self.band_of(top);
-        for band in self.band_of(bottom)..=last_band {
+        for band in first_band..=last_band {
             for row in low.y..=high.y {
                 for column in low.x..=high.x {
-                    let cell = (((band * self.size.y) + row) * self.size.x) + column;
-                    let list = Arc::make_mut(&mut self.cells[cell as usize]);
+                    let cell = (((band * size.y) + row) * size.x) + column;
+                    let list = Arc::make_mut(&mut lists.cells[cell as usize]);
                     if list.is_empty() {
-                        self.filled.push(cell);
+                        lists.filled.push(cell);
                     }
 
                     list.push(item);
@@ -239,16 +245,17 @@ impl SpatialIndex {
 
     /// Takes every item out.
     pub fn clear(&mut self) {
-        for &cell in &self.filled_columns {
-            Arc::make_mut(&mut self.columns[cell as usize]).clear();
+        let lists = Arc::make_mut(&mut self.lists);
+        for &cell in &lists.filled_columns {
+            Arc::make_mut(&mut lists.columns[cell as usize]).clear();
         }
 
-        for &cell in &self.filled {
-            Arc::make_mut(&mut self.cells[cell as usize]).clear();
+        for &cell in &lists.filled {
+            Arc::make_mut(&mut lists.cells[cell as usize]).clear();
         }
 
-        self.filled_columns.clear();
-        self.filled.clear();
+        lists.filled_columns.clear();
+        lists.filled.clear();
         Arc::make_mut(&mut self.all).clear();
         self.kept().blocks.clear();
         self.last = -1;
@@ -336,9 +343,9 @@ impl SpatialIndex {
         }
 
         let cells = if whole_columns {
-            &self.columns
+            &self.lists.columns
         } else {
-            &self.cells
+            &self.lists.cells
         };
         Reach::Cells {
             cells,
@@ -482,7 +489,7 @@ impl SpatialIndex {
 
     /// How many cells there are in the plane: rows of the grid, each from its low-x end.
     pub fn cell_count(&self) -> i32 {
-        self.columns.len() as i32
+        self.lists.columns.len() as i32
     }
 
     /// The cell of the plane holding a point (x/z), by number.
@@ -498,7 +505,7 @@ impl SpatialIndex {
 
     /// InCell(), the cell's own list.
     pub fn in_cell_list(&self, cell: i32) -> &[i32] {
-        &self.columns[cell as usize]
+        &self.lists.columns[cell as usize]
     }
 
     /// The column and row of the cell holding a point (x/z), the nearest one for a point off the grid.
@@ -534,5 +541,39 @@ impl SpatialIndex {
             0.0,
             (self.bands - 1) as f64,
         ))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::SpatialIndex;
+    use crate::rect2::Rect2;
+    use crate::vec2::Vec2;
+    use std::sync::Arc;
+
+    /// A copy holds the grid's lists whole, not cell by cell, until one of the two is written:
+    /// every bot's Surfaces copies a frame's grid, a liner's of 100,000 cells and more (ADR 0084).
+    #[test]
+    fn a_copy_shares_its_lists_until_one_is_written() {
+        let all = Rect2::from_xywh(0.0, 0.0, 40.0, 20.0);
+        let mut index = SpatialIndex::new(all, 2.0, Vec2::new(0.0, 12.0), 3.0, 1000.0);
+        index.insert(0, Rect2::from_xywh(1.0, 1.0, 5.0, 5.0), 0.0, 2.0);
+        index.insert(1, Rect2::from_xywh(20.0, 4.0, 3.0, 3.0), 3.0, 5.0);
+        let near = |index: &SpatialIndex| {
+            let mut found = index.near(all, 0.0, 12.0);
+            found.sort_unstable();
+            found
+        };
+        let mut copy = index.sharing();
+        assert!(Arc::ptr_eq(&index.lists, &copy.lists), "one set of lists");
+        assert_eq!(near(&copy), [0, 1]);
+
+        copy.insert(2, Rect2::from_xywh(30.0, 10.0, 2.0, 2.0), 0.0, 2.0);
+        assert!(
+            !Arc::ptr_eq(&index.lists, &copy.lists),
+            "its own once written"
+        );
+        assert_eq!(near(&copy), [0, 1, 2]);
+        assert_eq!(near(&index), [0, 1], "the first as it was");
     }
 }

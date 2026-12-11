@@ -112,6 +112,23 @@ impl Rest {
     }
 }
 
+impl Drop for Rest {
+    /// What it built and her stock never took in is let go of (ShapeStock::let_go): a match
+    /// left before then would else keep it.
+    fn drop(&mut self) {
+        self.aside.let_go();
+    }
+}
+
+/// How a piece of her stands on a tick the warmer reads: the frame it is turned onto and, while
+/// turned, how far each watertight door of it is shut (none on her decks' frame).
+#[derive(PartialEq)]
+struct Stood {
+    piece: i32,
+    up: i32,
+    shut: Vec<f64>,
+}
+
 /// What of a match a warmer builds from, none of it changed once she is made: her layout and
 /// timeline, the brawl rules, the sea and the grid.
 #[derive(Clone)]
@@ -193,57 +210,88 @@ impl Kit {
         true
     }
 
-    /// Reads her timeline from its start, a pose every Stride ticks, until tick to, and builds what it first meets from tick from on: each piece of her as it first stands, and each frame a piece of hers turns onto, again for each way her doors stand at rest while it is turned. False when stop ended it.
+    /// Reads her timeline to tick to, a pose every Stride ticks and each tick of a stride she stands otherwise after (a brief frame is met too), and builds what it first meets from tick from on: each piece first standing, each frame one turns onto, its doors at rest. False when stop ended it.
     pub fn walk(&mut self, from: i32, to: i32, stop: Stop<'_>) -> bool {
-        let keep = self.rules.brace_holds_to;
         let mut ups: IndexMap<i32, i32> = IndexMap::new();
         ups.insert(0, Up::Deck as i32);
         let mut seen: IndexSet<String> = IndexSet::new();
         let end = SimMath::min_i32(to, self.schedule.end_tick() + ShapeWarmer::STRIDE);
+        let mut last: Vec<Stood> = Vec::new();
         let mut tick = 0;
         while tick < end {
             if stopped(stop) {
                 return false;
             }
 
-            let Some(pose) = self.schedule.placed_at(tick) else {
+            let before = ups.clone();
+            let Some(mut stood) = self.read(tick, &mut ups) else {
                 break;
             };
-            for &piece in &pose.standing {
-                if piece != 0 && self.stood.insert(piece) && tick >= from {
-                    self.warm_piece(piece);
+            if tick > 0 && stood != last {
+                ups = before;
+                for between in tick + 1 - ShapeWarmer::STRIDE..tick {
+                    if let Some(stood) = self.read(between, &mut ups) {
+                        self.meet(&stood, between >= from, &mut seen);
+                    }
                 }
 
-                let mut parent = piece;
-                while !ups.contains_key(&parent) {
-                    parent = self.schedule.parent_of(parent);
-                }
-
-                let own = pose.of_piece(piece);
-                let up = Faces::up_after(&own, ups[&parent], keep);
-                ups.insert(piece, up);
-                if up == Up::Deck as i32 {
-                    continue;
-                }
-
-                // Each way her doors stand at rest while the piece is turned is a frame of its
-                // own: a door that fails or jams there has its frame built again (Faces).
-                let shut = self.pieces.faces(piece).borrow().shut_of(Some(&own));
-                if !Faces::at_rest(&shut)
-                    || !seen.insert(ShapeStock::key_up("seen", piece, up, &shut))
-                {
-                    continue;
-                }
-
-                if tick >= from {
-                    self.warm_frame(piece, up, &shut);
+                match self.read(tick, &mut ups) {
+                    Some(again) => stood = again,
+                    None => break,
                 }
             }
 
+            self.meet(&stood, tick >= from, &mut seen);
+            last = stood;
             tick += ShapeWarmer::STRIDE;
         }
 
         true
+    }
+
+    /// How each piece of her stands on a tick, in the pose's order: the frame it is turned onto, after the frames `ups` has her pieces on a tick before (kept up to date), and how far each door of it is shut while it is turned.
+    fn read(&mut self, tick: i32, ups: &mut IndexMap<i32, i32>) -> Option<Vec<Stood>> {
+        let keep = self.rules.brace_holds_to;
+        let pose = self.schedule.placed_at(tick)?;
+        let mut stood = Vec::with_capacity(pose.standing.len());
+        for &piece in &pose.standing {
+            let mut parent = piece;
+            while !ups.contains_key(&parent) {
+                parent = self.schedule.parent_of(parent);
+            }
+
+            let own = pose.of_piece(piece);
+            let up = Faces::up_after(&own, ups[&parent], keep);
+            ups.insert(piece, up);
+            let shut = if up == Up::Deck as i32 {
+                Vec::new()
+            } else {
+                self.pieces.faces(piece).borrow().shut_of(Some(&own))
+            };
+            stood.push(Stood { piece, up, shut });
+        }
+
+        Some(stood)
+    }
+
+    /// Builds what a tick read is first met with, where `build` (a tick this walk builds from): each piece first standing, and each frame a piece is turned onto with its doors at rest, a frame of its own for each way they stand (a door that fails or jams there has its frame built again: Faces).
+    fn meet(&mut self, stood: &[Stood], build: bool, seen: &mut IndexSet<String>) {
+        for at in stood {
+            if at.piece != 0 && self.stood.insert(at.piece) && build {
+                self.warm_piece(at.piece);
+            }
+
+            if at.up == Up::Deck as i32
+                || !Faces::at_rest(&at.shut)
+                || !seen.insert(ShapeStock::key_up("seen", at.piece, at.up, &at.shut))
+            {
+                continue;
+            }
+
+            if build {
+                self.warm_frame(at.piece, at.up, &at.shut);
+            }
+        }
     }
 
     /// Builds each piece of hers the timeline was never read standing at — one that stands for less than Stride ticks —, as a whole warm builds every piece of her.
@@ -307,6 +355,9 @@ impl Kit {
                     up,
                     shut,
                 );
+                // What the first bot to read the frame would find of her cells in it, on its tick.
+                let structure = self.schedule.structure_of(piece);
+                like.read_ahead(&faces.borrow().framed_cells(&structure, up));
                 let made = faces.borrow().frame_of(up, shut);
                 let graph = WalkGraph::built_like(&like, made.surfaces.clone());
                 let kit = FrameKit {
@@ -325,7 +376,7 @@ impl Kit {
 pub struct ShapeWarmer;
 
 impl ShapeWarmer {
-    /// How many ticks apart the timeline is read for the frames her pieces turn onto: a frame held for less may be missed, and is then built by its first reader.
+    /// How many ticks apart the timeline is read for the frames her pieces turn onto; each tick of a stride she stands otherwise after is read too (Kit::walk).
     pub const STRIDE: i32 = 15;
 
     /// How many ticks of play, from where a match stands, Ahead warms her shapes for: her first two minutes, long enough for the rest to be warmed after her load before anything of it is asked for.

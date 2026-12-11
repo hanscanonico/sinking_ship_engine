@@ -20,6 +20,7 @@
 //! --quick               5 small ships, seeds 1..4, 8 seats: about 10 s
 //! --trace FROM..TO      with --trace-seats a,b: each tick's body, place, intent, input to stderr
 //! --no-replay           skip playing each match again from its input log
+//! --cold                her shapes built by their first readers, on their ticks, not ahead
 //! --accept              this run's digests become the baseline's
 //! hard: non_finite left_world off_floor outside_hull knockouts unended panic leak replay
 //! soft: stuck eye_in_solid (ADR 0054). Exits 1 on a hard finding, or CHANGED unless --accept.
@@ -39,6 +40,7 @@ use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
 use sim::player_state::PlayerBody;
 use sim::rect2::Rect2;
+use sim::shape_warmer::ShapeWarmer;
 use sim::ship_pose::ShipPose;
 use sim::snapshot_field::Snapshot;
 use sim::spread::{SeatSlot, Spread};
@@ -75,6 +77,9 @@ struct Options {
     trace_seats: Vec<i32>,
     /// Whether each match is played again from its log (`--no-replay` skips it).
     replay: bool,
+    /// Whether her shapes are built ahead of each match, as the game builds them (`--cold`
+    /// leaves them to their first readers): ADR 0084.
+    warm: bool,
     /// Whether this run's digests are written into the baseline (`--accept`).
     accept: bool,
 }
@@ -83,13 +88,13 @@ struct Options {
 /// gone the sea settles the seats left by the cold.
 const GRACE_S: i32 = 300;
 
-/// What a match holds at its most, in MB, roughly (measured, ADR 0020): her shapes, made once
-/// a match and more as she breaks and tumbles, and each bot's own walk graphs of her. A liner's
-/// crowd holds 2 to 3 GB by her end; most ships' matches tens of MB.
+/// What a match holds at its most, in MB, roughly (measured, ADRs 0020 and 0084): her shapes,
+/// built ahead for every way she breaks and tumbles, and each bot's own walk graphs of her. A
+/// liner's crowd holds 2 GB by her end; most ships' matches tens of MB.
 fn memory_mb(ship: &str, seats: usize) -> u64 {
     let (ship_mb, bot_mb) = match ship {
-        "titanic" => (350, 45),
-        "small_titanic" => (120, 14),
+        "titanic" => (750, 25),
+        "small_titanic" => (170, 14),
         _ => (30, 5),
     };
     ship_mb + bot_mb * seats as u64
@@ -139,6 +144,7 @@ fn options() -> Options {
         trace: None,
         trace_seats: Vec::new(),
         replay: true,
+        warm: true,
         accept: false,
     };
     if args.iter().any(|a| a == "--quick") {
@@ -159,8 +165,9 @@ fn options() -> Options {
                 i += 1;
                 continue;
             }
-            "--no-replay" | "--accept" => {
+            "--no-replay" | "--accept" | "--cold" => {
                 o.replay &= args[i] != "--no-replay";
+                o.warm &= args[i] != "--cold";
                 o.accept |= args[i] == "--accept";
                 i += 1;
                 continue;
@@ -456,8 +463,17 @@ static ALLOCATOR: Counting = Counting;
 
 /// `RunMatch::bots_only`, each bot behind a probe: the same bots, made the same way (her decks'
 /// walk graph built once and copied, ADR 0010), so the match is the one `bots::bots_only` plays.
-fn probed_runner(config: &Arc<MatchConfig>, seen: &Arc<Mutex<Vec<Seen>>>) -> MatchRunner {
+fn probed_runner(
+    config: &Arc<MatchConfig>,
+    seen: &Arc<Mutex<Vec<Seen>>>,
+    warm: bool,
+) -> MatchRunner {
     let sim = MatchSim::create(config);
+    if warm {
+        // As the game does off its ticks (ShapeWarmer, ADR 0060): a match plays the same without.
+        ShapeWarmer::warm(&sim, None);
+    }
+
     let profile = Arc::new(
         BotProfile::for_tier(&config.data_root, &config.bot_tier)
             .expect("the bot profiles")
@@ -1153,7 +1169,7 @@ fn play(ship: &str, seed: u64, seats: usize, o: &Options) -> Outcome {
     let result = panic::catch_unwind(AssertUnwindSafe(|| {
         let config = bots::config(ship, seed, seats);
         let seen = Arc::new(Mutex::new(vec![Seen::default(); seats]));
-        let mut runner = probed_runner(&config, &seen);
+        let mut runner = probed_runner(&config, &seen, o.warm);
         let timed = Arc::new(Timed::default());
         runner.set_spread(timed.clone());
         outcome.load_s = started.elapsed().as_secs_f64();
@@ -1571,9 +1587,14 @@ fn report_md(o: &Options, outcomes: &[Outcome], wall: f64) -> String {
     } else {
         "by the wall, the system counting no thread's own time here: a tick its thread lost its core in counts the wait too"
     };
+    let shapes = if o.warm {
+        "built ahead of each match, as the game builds them off its ticks (`--cold` leaves them to their first readers, on their ticks)"
+    } else {
+        "built by their first readers, on their ticks (`--cold`: the game builds them ahead, off its ticks)"
+    };
     let _ = writeln!(
         r,
-        "\nTick times are one match's step, its seats asked in turn, {clock}. Other matches run on the other cores: for spikes, not for benchmarks (`examples/benchmarks.rs`).\n"
+        "\nTick times are one match's step, its seats asked in turn, {clock}. Her shapes are {shapes}. Other matches run on the other cores: for spikes, not for benchmarks (`examples/benchmarks.rs`).\n"
     );
 
     if panics > 0 {
