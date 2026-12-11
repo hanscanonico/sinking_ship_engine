@@ -78,9 +78,12 @@ impl Play {
         let Some(playtest) = &mut self.dev.playtest else {
             return Driven::default();
         };
+        let renderer = &*ctx.renderer;
+        let exposure = || renderer.read_exposure().1;
         let note = playtest::FrameNote {
             fps: self.counted.fps,
             frame_ms: dt * 1e3,
+            exposure: &exposure,
             labels: self
                 .overlay
                 .as_ref()

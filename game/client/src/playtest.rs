@@ -264,9 +264,12 @@ pub enum Place {
 }
 
 /// How the frame went, for the log.
-pub struct FrameNote {
+pub struct FrameNote<'a> {
     pub fps: f32,
     pub frame_ms: f64,
+    /// The exposure the renderer holds, EV100: asked only when a state is written (it waits
+    /// on the GPU).
+    pub exposure: &'a dyn Fn() -> f32,
     /// The UI's last frame's words, where each would be pressed (fractions of the window)
     /// and whether anything is pressable there.
     pub labels: Vec<(String, (f64, f64), bool)>,
@@ -427,7 +430,7 @@ impl Playtest {
     /// The frame's turn: the commands due put into the seat's wish, the keys and the pointer
     /// ([`Playtest::input`]), and the match's events logged. With `game` `None` (no match shown)
     /// the script waits, but with `--menu`, where it runs by the wall clock throughout.
-    pub fn frame(&mut self, game: Option<&Shown>, dt: f64, note: FrameNote) -> Asked {
+    pub fn frame(&mut self, game: Option<&Shown>, dt: f64, note: FrameNote<'_>) -> Asked {
         let mut asked = Asked::default();
         self.frames += 1;
         self.taps.clear();
@@ -871,11 +874,14 @@ impl Playtest {
 }
 
 /// The state as a log line.
-fn state_line(game: &Shown, seconds: f64, note: &FrameNote) -> String {
+fn state_line(game: &Shown, seconds: f64, note: &FrameNote<'_>) -> String {
     let seat = game.local_seat.max(0) as usize;
     let mut line = format!(
-        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2}",
-        game.now.tick, note.fps, note.frame_ms
+        "{{\"t\":{seconds:.2},\"tick\":{},\"fps\":{:.0},\"frame_ms\":{:.2},\"ev\":{:.2}",
+        game.now.tick,
+        note.fps,
+        note.frame_ms,
+        (note.exposure)()
     );
     if let Some(me) = game.now.seats.get(seat) {
         let wish = *game.wish();
