@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use drawing::sound_cue::SoundCue;
+use sim::faces::{Faces, Up};
 use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
 use sim::ship_pose::ShipPose;
@@ -200,14 +201,32 @@ pub fn aboard(snapshot: &Snapshot, layout: &ShipLayout) -> Vec<Aboard> {
         .collect()
 }
 
+/// The up the match takes on a seat's piece of her, as her own axis (Faces.Up); her deck's
+/// up for a snapshot that says none.
+fn up_of(snapshot: &Snapshot, entry: &Snapshot) -> Vec3 {
+    let up = match snapshot.get("up") {
+        Some(SnapValue::Ints(ups)) => ups
+            .get(usize::try_from(field(entry, "piece").as_i32()).unwrap_or(0))
+            .copied()
+            .unwrap_or(Up::Deck as i32),
+        _ => Up::Deck as i32,
+    };
+    Faces::axis(up)
+}
+
 /// The bonus the finder seeks (BonusSeeker.Sought): the one aboard nearest the listening
-/// seat's feet within `bonus::RANGE`, and how far it is; none for no seat or one that is out.
-/// The last of those as near as the nearest, as C#'s `<=` has it.
+/// seat's feet within `bonus::RANGE` on the floor they stand on (`bonus::LEVEL`), and how far
+/// it is; none for no seat or one that is out. The last as near as the nearest, as C#'s `<=`.
 pub fn sought(snapshot: &Snapshot, layout: &ShipLayout, seat: i32) -> Option<(Aboard, f64)> {
-    let feet = field(seat_in(snapshot, seat)?, "pos").as_vec3();
+    let entry = seat_in(snapshot, seat)?;
+    let feet = field(entry, "pos").as_vec3();
+    let up = up_of(snapshot, entry);
     let mut best = None;
     let mut nearest = crate::bonus::RANGE;
     for bonus in aboard(snapshot, layout) {
+        if (bonus.at - feet).dot(up).abs() > crate::bonus::LEVEL {
+            continue;
+        }
         let gap = feet.distance_to(bonus.at);
         if gap <= nearest {
             best = Some((bonus, gap));
