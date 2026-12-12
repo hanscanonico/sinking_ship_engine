@@ -21,6 +21,10 @@ pub struct BrawlRules {
     /// sides, in metres all told; through a gap narrower still it does not get. Set so a body 0.8 m
     /// wide takes the Titanic's narrowest flights (0.75 m), as her crew did.
     pub body_give: f64,
+    /// A tick that moves a body further than fast_radii of its radius, any way, falls too, goes
+    /// fine (ADR 0110): cut into steps of at most fine_step of its radius, each meeting what holds it.
+    pub fast_radii: f64,
+    pub fine_step: f64,
     pub body_height: f64,
     pub gravity: f64,
     /// How much of the speed two bodies meet at they part with, along the line between them, as bodies of one mass do (a fast body hitting another hands over part of its speed); 0 sends them on together, 1 bounces them apart as fast. 0…1.
@@ -87,6 +91,10 @@ pub struct BrawlRules {
     pub hang_reach: f64,
     pub hang_speed: f64,
     pub hang_drain: f64,
+    /// A body hanging by a hold pulls itself up onto the deck once its stick is pressed at least
+    /// pull_up_press of the way, within pull_up_onto (a cosine) of the way onto it; both 0…1.
+    pub pull_up_press: f64,
+    pub pull_up_onto: f64,
     /// The share of its dry friction a sole keeps on a wet deck, 0…1: the grip angle and the stand limit hold in water as wet_angle has them (est. 0.6, wet over dry floors in slip-resistance testing, 0.5–0.7).
     pub wet_grip: f64,
     /// The most a body steps up or down without a ramp; a drop deeper than this is a fall.
@@ -225,6 +233,9 @@ impl Default for BrawlRules {
             ground_friction: 0.0,
             body_radius: 0.0,
             body_give: 0.0,
+            // No fine steps: the reference had none (ADR 0110).
+            fast_radii: f64::INFINITY,
+            fine_step: 0.25,
             body_height: 0.0,
             gravity: 0.0,
             body_restitution: 0.0,
@@ -261,6 +272,8 @@ impl Default for BrawlRules {
             hang_reach: 0.0,
             hang_speed: 0.0,
             hang_drain: 0.0,
+            pull_up_press: 0.5,
+            pull_up_onto: 0.5,
             wet_grip: 0.0,
             step_height: 0.0,
             fall_stagger_per_m: 0.0,
@@ -517,6 +530,8 @@ impl BrawlRules {
             ("hang_slide", self.hang_slide),
             ("hang_reach", self.hang_reach),
             ("hang_speed", self.hang_speed),
+            ("fast_radii", self.fast_radii),
+            ("fine_step", self.fine_step),
         ];
         for (field, value) in positive {
             if value <= 0.0 {
@@ -693,6 +708,14 @@ impl BrawlRules {
         must(
             self.hang_speed > self.walk_speed,
             "hang_speed must not exceed walk_speed",
+        );
+        must(
+            !(0.0..=1.0).contains(&self.pull_up_press) || !(0.0..=1.0).contains(&self.pull_up_onto),
+            "pull_up_press and pull_up_onto must be within 0…1",
+        );
+        must(
+            self.fine_step * self.body_radius >= self.body_radius - self.body_give,
+            "fine_step must be under a radius less body_give",
         );
         must(
             self.crate_float_drag > 1.0,

@@ -29,3 +29,9 @@ needs to know only where its own play changes.
   soak's digests moved with them and with ADR 0109.
 - Bots with none of the new kinds play as before.
 - Tested in `game/sim/tests/bot_powers.rs` and `game/sim/tests/bot_bonuses.rs`.
+- Soak: see ADR 0110's, run with the bots using every power (no hard finding).
+
+## Confirmed
+
+Confirmed by the owner, 2026-12-12: an Undertow bot pulling seats off her edges is an accepted
+exception to "bot aggression unchanged" (Q21).

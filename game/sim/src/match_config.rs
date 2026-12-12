@@ -901,6 +901,8 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",DunkDepth=" => dunk_depth,
     ",DunkDrag=" => dunk_drag,
     ",FallStaggerPerM=" => fall_stagger_per_m,
+    ",FastRadii=" => fast_radii,
+    ",FineStep=" => fine_step,
     ",FloatSpeed=" => float_speed,
     ",GrabConeDeg=" => grab_cone_deg,
     ",GrabReach=" => grab_reach,
@@ -921,6 +923,8 @@ describe_fields!(crate::brawl_rules::BrawlRules {
     ",LadderSpeed=" => ladder_speed,
     ",PocketColdRate=" => pocket_cold_rate,
     ",PourTopple=" => pour_topple,
+    ",PullUpOnto=" => pull_up_onto,
+    ",PullUpPress=" => pull_up_press,
     ",RailingBreakSpeed=" => railing_break_speed,
     ",RailingHeight=" => railing_height,
     ",RailingHp=" => railing_hp,
@@ -1019,8 +1023,11 @@ describe_fields!(crate::prop_kind::PropKind {
 
 describe_fields!(crate::bonus_rules::BonusRules {
     "AdriftAt=" => adrift_at,
+    ",AgroundDepth=" => aground_depth,
+    ",DeckClear=" => deck_clear,
     ",DeckSpots=" => deck_spots,
     ",DropOnOut=" => drop_on_out,
+    ",FallLift=" => fall_lift,
     ",First=" => first,
     ",Interval=" => interval,
     ",Jitter=" => jitter,
@@ -1031,18 +1038,22 @@ describe_fields!(crate::bonus_rules::BonusRules {
     ",LooseSettle=" => loose_settle,
     ",LoserWaits=" => loser_waits,
     ",Odds=" => odds,
+    ",PartedFrom=" => parted_from,
     ",SeaDrift=" => sea_drift,
     ",SeaFrom=" => sea_from,
     ",SeaLeast=" => sea_least,
     ",SeaOff=" => sea_off,
+    ",SpillAlongFar=" => spill_along_far,
+    ",SpillAlongNear=" => spill_along_near,
     ",SpillCargo=" => spill_cargo,
     ",SpillFunnel=" => spill_funnel,
     ",SpillGaveWay=" => spill_gave_way,
+    ",SpillLift=" => spill_lift,
     ",SpillMost=" => spill_most,
     ",SpillParted=" => spill_parted,
     ",SpillPour=" => spill_pour,
     ",SpillSpread=" => spill_spread,
-});
+} unhashed: finder_seat_range);
 
 describe_fields!(crate::ship_platform::ShipPlatform {
     "Area=" => area,

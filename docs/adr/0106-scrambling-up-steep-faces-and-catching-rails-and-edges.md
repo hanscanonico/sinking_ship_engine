@@ -36,7 +36,8 @@ know neither; the goldens press Grab, and walk every way, at random.
    The snapshot's `hang` names the hold: a railing's index plus one, an edge below zero.
 3. **Hanging.** A hanger stands where its hold has it, out of the move and the landing:
    - its walk along the hold takes it hand over hand at `hang_speed` (0.6 m/s);
-   - off her, pressing onto the deck, or Jump, pulls it up where a swimmer's climb could stand
+   - off her, pressing onto the deck (the stick `pull_up_press`, 0.5, of the way, within
+     `pull_up_onto`, a cosine of 0.5, of the way onto it), or Jump, pulls it up where a swimmer's climb could stand
      it past the hold (`Surfaces::standing`), in `climb_time`, landing on the deck (`Landed`,
      no splash: no new event);
    - Grab again lets go: off her it falls from where it hung;
@@ -50,7 +51,7 @@ know neither; the goldens press Grab, and walk every way, at random.
    neither (`tests/common::matches::reference_rules`). Their answers are unchanged. This
    revises ADR 0059: the sim's rules part from the reference's, behind a switch.
 5. **The bots use both.** A bot on its feet in the band, with stamina, holds Grab while it walks
-   up or across the face (not down it: there it slides faster); one falling, or sliding at
+   up or across the face (its tier's `climb_across`, 0.3 of its way uphill, telling up from across) (not down it: there it slides faster); one falling, or sliding at
    the hold's speed toward water or an edge (`BotFooting::slipping`), presses Grab when a hold
    is in its reach, arms not run dry (falling, only one it could pull itself up from). Hanging off her it presses onto the deck, and along the
    hold uphill, or along a level one to its end and back, looking for room to pull up; on

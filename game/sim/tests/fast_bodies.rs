@@ -165,3 +165,155 @@ fn a_fall_at_any_speed_lands_on_a_top_it_crosses() {
         );
     }
 }
+
+/// The height of the deck a fall first lands on, of the events of a sim's ticks, at a point.
+fn first_landing(sim: &MatchSim, events: &[sim::sim_event::SimEvent], at: Vec3) -> Option<f64> {
+    let landed = sims::of(events, EventKind::Landed);
+    let first = landed.first()?;
+    Some(sim.surfaces.borrow().height_at(first.surface, at))
+}
+
+/// Falls nearly straight down, a tenth of their speed sideways, at speeds from a long fall's
+/// to far past one, and how far over the top their feet start: a hair, and a third of a tick's
+/// drop. They are over the top as their feet cross it and past its edge a tick later.
+fn steep_falls(top: f64) -> Vec<(f64, f64, f64)> {
+    let mut falls = Vec::new();
+    for speed in [13.0, 15.0, 20.0, 30.0, 60.0, 120.0] {
+        let tick = speed * Ticks::SECONDS_PER_TICK;
+        for over in [0.01, tick * 0.3] {
+            falls.push((speed, top + over, tick * 0.1 * 0.6));
+        }
+    }
+
+    falls
+}
+
+#[test]
+fn a_steep_fast_fall_lands_on_a_box_corner_it_crosses() {
+    // The box of the fall above, its corner at x 4, z 2: a body falling past it nearly
+    // straight down, outward over the corner, lands on its top, not on the deck beside it.
+    let mut layout = deck::layout("flat_deck");
+    layout.blockers = vec![ShipBlocker {
+        area: Rect2::new(Vec2::new(4.0, -2.0), Vec2::new(10.0, 4.0)),
+        bottom: 0.0,
+        top: 0.8,
+        ..ShipBlocker::default()
+    }];
+    for (speed, feet, inset) in steep_falls(0.8) {
+        let mut sim = sims::sim(1, None, Some(layout.clone()));
+        let side = speed * 0.1 / SimMath::sqrt(2.0);
+        sims::fly(
+            &mut sim,
+            0,
+            Vec3::new(4.0 + inset, feet, 2.0 - inset),
+            Vec3::new(-side, -speed, side),
+        );
+        let events = sims::step_ticks(&mut sim, Ticks::RATE);
+        let on = first_landing(&sim, &events, Vec3::new(9.0, 0.0, 0.0));
+        assert_eq!(on, Some(0.8), "{speed} m/s from {feet} m: on the box's top");
+    }
+}
+
+#[test]
+fn a_steep_fast_fall_lands_on_a_thin_decks_edge_it_crosses() {
+    // A deck 2 m over the flat one, its edge at x 0, open beneath: a body falling past the edge
+    // nearly straight down lands on it, never through it onto the deck below.
+    let mut layout = deck::layout("flat_deck");
+    let mut upper = layout.platforms[0].clone();
+    upper.name = "upper".into();
+    upper.area = Rect2::new(Vec2::new(-15.0, -4.0), Vec2::new(15.0, 8.0));
+    upper.height = 2.0;
+    layout.platforms.push(upper);
+    for (speed, feet, inset) in steep_falls(2.0) {
+        let mut sim = sims::sim(1, None, Some(layout.clone()));
+        sims::fly(
+            &mut sim,
+            0,
+            Vec3::new(-inset, feet, 0.0),
+            Vec3::new(speed * 0.1, -speed, 0.0),
+        );
+        let events = sims::step_ticks(&mut sim, Ticks::RATE);
+        let on = first_landing(&sim, &events, Vec3::new(-5.0, 0.0, 0.0));
+        assert_eq!(
+            on,
+            Some(2.0),
+            "{speed} m/s from {feet} m: on the upper deck"
+        );
+    }
+}
+
+#[test]
+fn a_knockback_at_fifteen_to_twenty_metres_a_second_never_passes_a_low_thin_wall() {
+    // A wall 10 cm thick and 0.8 m high at x 3: a body knocked at it, its feet a hair over its
+    // top and sinking, meets it once they are under it, and is never found past it.
+    let mut layout = walled(3.0, 0.1);
+    layout.blockers[0].top = 0.8;
+    for speed in [12.5, 15.0, 17.5, 20.0, 23.0] {
+        for gap in [0.0, 0.05, 0.2] {
+            let mut sim = sims::sim(1, None, Some(layout.clone()));
+            sims::fly(
+                &mut sim,
+                0,
+                Vec3::new(2.6 - gap, 0.81, 0.0),
+                Vec3::new(speed, -6.0, 0.0),
+            );
+            sim.state.seats[0].stagger_ticks = Ticks::RATE * 10;
+            for _ in 0..Ticks::RATE {
+                sims::step_ticks(&mut sim, 1);
+                let player = &sim.state.seats[0];
+                assert!(
+                    player.pos.x < 3.0,
+                    "{speed} m/s from {gap} m off: past the wall at {:?}",
+                    player.pos
+                );
+            }
+        }
+    }
+}
+
+#[test]
+fn a_knockback_at_fifteen_to_twenty_metres_a_second_into_a_railing_tips_over_it() {
+    // A seat knocked at the flat deck's railing faster than a vault goes over it, into the air
+    // (Vaulted), never through it on its feet.
+    for speed in [15.0, 17.5, 20.0] {
+        let mut sim = sims::sim(1, None, Some(deck::layout("flat_deck")));
+        sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 3.0), 0.0);
+        let player = &mut sim.state.seats[0];
+        player.vel = Vec3::new(0.0, 0.0, speed);
+        player.stagger_ticks = Ticks::RATE * 10;
+        let events = sims::step_ticks(&mut sim, 3);
+        assert!(
+            !sims::of(&events, EventKind::Vaulted).is_empty(),
+            "{speed} m/s: vaulted"
+        );
+        let player = &sim.state.seats[0];
+        assert!(
+            player.body != PlayerBody::Grounded || player.pos.z < 4.0,
+            "{speed} m/s: on its feet past the rail at {:?}",
+            player.pos
+        );
+    }
+}
+
+#[test]
+fn five_sprints_run_and_jump_into_a_railing_and_go_through_neither_way() {
+    let sprint = matches::bonus_kind_named("sprint");
+    for buttons in [0, InputFrame::JUMP] {
+        for from in [-3.0, 2.0, 3.0] {
+            let mut railed = stacked(Arc::clone(&sprint), 5, deck::layout("flat_deck"));
+            sims::place(&mut railed, 0, Vec3::new(-8.0, 0.0, from), 90.0);
+            let run = frame(0, Vec2::new(0.0, 1.0), buttons);
+            let events = sims::step_frame(&mut railed, run, Ticks::RATE * 2);
+            assert!(
+                sims::of(&events, EventKind::Vaulted).is_empty(),
+                "from {from}, buttons {buttons}: never tipped over its own run"
+            );
+            let player = &railed.state.seats[0];
+            assert!(
+                player.pos.z < 4.0 - 0.3,
+                "from {from}, buttons {buttons}: inside the rail, {:?}",
+                player.pos
+            );
+        }
+    }
+}

@@ -23,7 +23,7 @@ lie aboard (Q13) or on what a stack gives (Q12), and for no bound on the speeds 
 2. **On her open decks too** (`deck_spots`): a planned bonus may come to a place a seat may
    spawn (her layout's spawns) as well as to a room's bonus spot; the pick lands on the open
    places of both, where the open decks are those still dry and standing, no bonus lying
-   within `DECK_CLEAR` (0.5 m). A bonus on her open deck that the sea takes goes afloat
+   within `deck_clear` (0.5 m). A bonus on her open deck that the sea takes goes afloat
    (ADR 0105); one at a room's spot is lost when its room is wet, as in the reference.
 3. **No ceiling aboard.** `most_aboard` is gone from the rules, the data, the loaders and the
    data hash's text. A planned bonus comes whenever a place is open.

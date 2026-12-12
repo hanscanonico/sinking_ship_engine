@@ -40,7 +40,8 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
    row over a box. The sizes the HUD draws them at are `finder_marks`' (`ARROW_R`, `ROW_R`…),
    so the boxes tested are the ones drawn.
 3. **The Finder's rows** (`finder_marks::rows`). The same seat sees over every other seat within
-   30 m (the finder ping's range) that holds a bonus and whose head is in view, through walls, a
+   `finder_seat_range` (30 m, the finder ping's range; in `data/rules/bonuses.json`, outside the
+   data hash, as the sim never reads it) that holds a bonus and whose head is in view, through walls, a
    row of its kinds' badges on a dark plate (over its head standing or hanging, lower over one
    scrambling or swimming: `finder_marks::head_over`), a tally stroke a copy past one (five at
    most), smaller farther off (0.6 of its size at 30 m), the nearest drawn last.
@@ -67,3 +68,8 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
   `game/shell/tests/session.rs`, the playtest's parser and `face`, and the overlay (arrows off
   the lower left drawn with none of their distances in a HUD box). `scripts/playtests/finder.txt`
   shows it on the GPU, on the steamer: on the titanic eight seats spread past the rows' range.
+
+## Confirmed
+
+Confirmed by the owner, 2026-12-12: the powers' feed lines only where the own seat is in them,
+and the Finder's rows only within 30 m (`finder_seat_range`, a data number since).

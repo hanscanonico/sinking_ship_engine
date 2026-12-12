@@ -64,9 +64,9 @@ impl Power {
     /// Whether a kind gives it.
     fn of(self, kind: &BonusKind) -> bool {
         match self {
-            Power::Tackle => kind.tackle_share > 0.0,
-            Power::Kick => kind.kick_mult > 1.0,
-            Power::Undertow => kind.undertow_reach > 0.0,
+            Power::Tackle => kind.gives_tackle(),
+            Power::Kick => kind.gives_kick(),
+            Power::Undertow => kind.gives_undertow(),
         }
     }
 }

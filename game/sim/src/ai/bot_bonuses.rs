@@ -124,7 +124,7 @@ impl BotBonuses {
             return best;
         }
 
-        if self.target_far < self.nearest - Self::NEARER {
+        if self.target_far < self.nearest - self.profile.bonus_nearer_m {
             self.nearest = self.target_far;
             self.nearer_at = now;
         } else if self.profile.bonus_give_up_s > 0.0
@@ -140,7 +140,9 @@ impl BotBonuses {
                 .and_then(|entry| at_of(entry));
             for entry in bonuses.iter() {
                 let by_it = match (given_up, at_of(entry)) {
-                    (Some(given_up), Some(at)) => at.distance_to(given_up) <= Self::BY_IT,
+                    (Some(given_up), Some(at)) => {
+                        at.distance_to(given_up) <= self.profile.bonus_by_it_m
+                    }
                     _ => false,
                 };
                 let id = snap::int(entry, "id");
@@ -155,11 +157,6 @@ impl BotBonuses {
 
         best
     }
-
-    /// How much nearer by its way a bonus must come for a bot going for it to be getting nearer, m.
-    const NEARER: f64 = 0.25;
-    /// How near the one it gives up, m, another bonus lies for it to let that be too.
-    const BY_IT: f64 = 2.0;
 
     /// The bonus worth something to it, in range, its floor and way clear of the water, not one it
     /// lets be, the best by worth less the farther it lies (always none off her decks); the way to

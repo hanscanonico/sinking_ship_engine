@@ -135,6 +135,13 @@ pub struct BotProfile {
     /// back, shoved off it, no way round — it lets be for bonus_forsake_s (ADR 0113).
     pub bonus_give_up_s: f64,
     pub bonus_forsake_s: f64,
+    /// How much nearer by its way, in metres, a bonus must come for it to be getting nearer; and
+    /// how near the one it lets be another must lie for it to let that be too.
+    pub bonus_nearer_m: f64,
+    pub bonus_by_it_m: f64,
+    /// How much of a unit walk or hold must run uphill for it to climb (ADR 0106), 0…1: under it,
+    /// it runs across the slope.
+    pub climb_across: f64,
     /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot game's Dictionary of kinds, read through WorthOf.
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
     /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
@@ -207,6 +214,9 @@ impl Default for BotProfile {
             finder_range_share: 0.0,
             bonus_give_up_s: 0.0,
             bonus_forsake_s: 0.0,
+            bonus_nearer_m: 0.25,
+            bonus_by_it_m: 2.0,
+            climb_across: 0.3,
             bonus_worth: Default::default(),
             hysteresis: 0.0,
             eye_height_m: 0.0,
@@ -240,6 +250,7 @@ impl BotProfile {
         "survival_hunt_scale",
         "buoy_from",
         "bonus_walk_share",
+        "climb_across",
     ];
 
     pub const NON_NEGATIVE: &'static [&str] = &[
@@ -272,6 +283,8 @@ impl BotProfile {
         "finder_range_share",
         "bonus_give_up_s",
         "bonus_forsake_s",
+        "bonus_nearer_m",
+        "bonus_by_it_m",
     ];
 
     /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
@@ -487,6 +500,9 @@ impl BotProfile {
         "bonus_swim_m" => bonus_swim_m,
         "finder_range_share" => finder_range_share,
         "bonus_give_up_s" => bonus_give_up_s,
-        "bonus_forsake_s" => bonus_forsake_s
+        "bonus_forsake_s" => bonus_forsake_s,
+        "bonus_nearer_m" => bonus_nearer_m,
+        "bonus_by_it_m" => bonus_by_it_m,
+        "climb_across" => climb_across
     }
 }

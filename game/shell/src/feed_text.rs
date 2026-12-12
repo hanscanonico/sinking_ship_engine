@@ -90,6 +90,28 @@ pub fn came_loose(lang: &Language, kind: &BonusKind) -> String {
     f!(lang, "%s is up for grabs", lang.t(&kind.title))
 }
 
+/// Who a line between two seats, one doing it `by` to the other `to`, is told as: the own seat
+/// as the one it was done to, as the one that did it, or neither; each case's words its own.
+enum Told<'a> {
+    ToYou { by: &'a str },
+    ByYou { to: &'a str },
+    Between { by: &'a str, to: &'a str },
+}
+
+fn told<'a>(names: &'a [String], to: i32, by: i32, own_seat: i32) -> Told<'a> {
+    let name = |seat: i32| names[seat as usize].as_str();
+    if to == own_seat {
+        Told::ToYou { by: name(by) }
+    } else if by == own_seat {
+        Told::ByYou { to: name(to) }
+    } else {
+        Told::Between {
+            by: name(by),
+            to: name(to),
+        }
+    }
+}
+
 /// A bonus a seat's shove knocked out of another's hands; "You" for the own seat.
 pub fn knocked_loose(
     lang: &Language,
@@ -100,19 +122,10 @@ pub fn knocked_loose(
     kind: &BonusKind,
 ) -> String {
     let title = lang.t(&kind.title);
-    let name = |seat: i32| names[seat as usize].as_str();
-    if seat == own_seat {
-        f!(lang, "%s knocked %s loose from you", name(by), title)
-    } else if by == own_seat {
-        f!(lang, "You knocked %s loose from %s", title, name(seat))
-    } else {
-        f!(
-            lang,
-            "%s knocked %s loose from %s",
-            name(by),
-            title,
-            name(seat)
-        )
+    match told(names, seat, by, own_seat) {
+        Told::ToYou { by } => f!(lang, "%s knocked %s loose from you", by, title),
+        Told::ByYou { to } => f!(lang, "You knocked %s loose from %s", title, to),
+        Told::Between { by, to } => f!(lang, "%s knocked %s loose from %s", by, title, to),
     }
 }
 
@@ -134,38 +147,29 @@ pub fn dropped(
 
 /// A slide tackle that knocked `seat` over, `by` the tackler (ADR 0109); "You" for the own seat.
 pub fn tackled(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
-    let name = |seat: i32| names[seat as usize].as_str();
-    if seat == own_seat {
-        f!(lang, "%s slide-tackled you", name(by))
-    } else if by == own_seat {
-        f!(lang, "You slide-tackled %s", name(seat))
-    } else {
-        f!(lang, "%s slide-tackled %s", name(by), name(seat))
+    match told(names, seat, by, own_seat) {
+        Told::ToYou { by } => f!(lang, "%s slide-tackled you", by),
+        Told::ByYou { to } => f!(lang, "You slide-tackled %s", to),
+        Told::Between { by, to } => f!(lang, "%s slide-tackled %s", by, to),
     }
 }
 
 /// A shove from a braced stance that landed as a kick, `kicker`'s on `hit`; "You" for the own
 /// seat.
 pub fn kicked(lang: &Language, names: &[String], kicker: i32, hit: i32, own_seat: i32) -> String {
-    let name = |seat: i32| names[seat as usize].as_str();
-    if hit == own_seat {
-        f!(lang, "%s kicked you", name(kicker))
-    } else if kicker == own_seat {
-        f!(lang, "You kicked %s", name(hit))
-    } else {
-        f!(lang, "%s kicked %s", name(kicker), name(hit))
+    match told(names, hit, kicker, own_seat) {
+        Told::ToYou { by } => f!(lang, "%s kicked you", by),
+        Told::ByYou { to } => f!(lang, "You kicked %s", to),
+        Told::Between { by, to } => f!(lang, "%s kicked %s", by, to),
     }
 }
 
 /// A swimmer's shove that pulled `seat` toward the sea, `by` the swimmer (Undertow); "You" for
 /// the own seat.
 pub fn pulled_in(lang: &Language, names: &[String], seat: i32, by: i32, own_seat: i32) -> String {
-    let name = |seat: i32| names[seat as usize].as_str();
-    if seat == own_seat {
-        f!(lang, "%s dragged you toward the sea", name(by))
-    } else if by == own_seat {
-        f!(lang, "You dragged %s toward the sea", name(seat))
-    } else {
-        f!(lang, "%s dragged %s toward the sea", name(by), name(seat))
+    match told(names, seat, by, own_seat) {
+        Told::ToYou { by } => f!(lang, "%s dragged you toward the sea", by),
+        Told::ByYou { to } => f!(lang, "You dragged %s toward the sea", to),
+        Told::Between { by, to } => f!(lang, "%s dragged %s toward the sea", by, to),
     }
 }
