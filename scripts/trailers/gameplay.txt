@@ -1,0 +1,16 @@
+# Trailer 2, "Gameplay": the ferry's match through seat 0's eyes, the HUD on (a bot plays it).
+#   last_one_dry --autopilot --drive scripts/trailers/gameplay.txt --ship ferry
+#     --record trailers-out/gameplay --size 1920x1080 --log trailers-out/gameplay.jsonl
+at 1.5; rec g01_start
+at 21; rec off; pace 8
+at 35; pace 1
+at 36; rec g02_flooding
+at 50; rec off; pace 8
+at 98; pace 1
+at 99; rec g03_listing
+at 113; rec off; pace 8
+at 146; pace 1
+at 147; rec g04_capsize
+at 185; rec off; pace 8
+at 198; pace 1
+at 199; rec g05_end

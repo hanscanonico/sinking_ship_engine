@@ -1,0 +1,14 @@
+# Trailer 3, "The Fleet": the ferry, night.
+#   last_one_dry --autopilot --drive scripts/trailers/fleet/ferry.txt --ship ferry --time night
+#     --record trailers-out/fleet --size 1920x1080 --log trailers-out/fleet/ferry.jsonl
+hud off
+fov 50
+at 3; camera -55 21 52 0 3 0; rec ferry_a
+glide 8 -25 10 33 6 3 0
+wait 8; rec off
+pace 12
+at 129; pace 6; camera 19 4 63 0 3 0
+at 130; rec ferry_b
+glide 14.0 -6 3 47 0 2 0
+at 214; rec off
+at 214.5; quit

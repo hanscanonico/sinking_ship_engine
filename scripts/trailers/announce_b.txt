@@ -1,0 +1,26 @@
+# Trailer 1's second pass, the same match: shots that overlap the first pass's.
+#   last_one_dry --autopilot --drive scripts/trailers/announce_b.txt --seats 16
+#     --record trailers-out/announce --size 1920x1080 --log trailers-out/announce_b.jsonl
+hud off
+fov 50
+at 1; pace 20
+
+# 05 off her bow as it breaks and goes under (four times the pace).
+at 455; pace 4; camera 150 6 60 40 8 0; rec s05_bow
+glide 12 130 5 45 40 4 0
+wait 48; rec off; pace 20
+
+# 06 behind seat 0 on her stern as it rises and throws them about.
+at 850; pace 1; track 0 6 3
+at 852; rec s06_stern
+wait 18; rec off
+
+# 06b through seat 0's eyes as it is thrown.
+at 880; follow; rec s06_eyes
+wait 12; rec off
+
+# 10 seat 0 in the sea, and gone.
+at 903; track 0 5 3
+at 905; rec s10_swim
+wait 12; rec off
+at 920; quit

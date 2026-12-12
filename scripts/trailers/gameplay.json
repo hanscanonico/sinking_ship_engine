@@ -1,0 +1,39 @@
+{
+  "out": "trailers-out/last_one_dry_gameplay.mp4",
+  "fps": 30,
+  "size": [1920, 1080],
+  "music": {"file": "assets/audio/music/iridescent_deep.ogg", "from": 79, "gain_db": 5, "fade_in": 1.0, "fade_out": 3},
+  "sounds": [
+    {"file": "assets/audio/beds/sea.ogg", "at": 0.3, "gain_db": -17},
+    {"file": "assets/audio/ship/horn.wav", "at": 2.2, "gain_db": -9},
+    {"file": "assets/audio/brawl/impact_0.wav", "at": 10.5, "gain_db": -8},
+    {"file": "assets/audio/brawl/grunt_1.wav", "at": 11.0, "gain_db": -11},
+    {"file": "assets/audio/brawl/impact_2.wav", "at": 13.2, "gain_db": -8},
+    {"file": "assets/audio/brawl/impact_4.wav", "at": 15.4, "gain_db": -8},
+    {"file": "assets/audio/brawl/impact_1.wav", "at": 17.6, "gain_db": -8},
+    {"file": "assets/audio/brawl/grunt_3.wav", "at": 19.4, "gain_db": -11},
+    {"file": "assets/audio/ship/creak_1.wav", "at": 24.0, "gain_db": -9},
+    {"file": "assets/audio/ship/groan_0.wav", "at": 28.8, "gain_db": -7},
+    {"file": "assets/audio/ship/creak_4.wav", "at": 33.0, "gain_db": -9},
+    {"file": "assets/audio/ship/groan_1.wav", "at": 38.6, "gain_db": -6},
+    {"file": "assets/audio/ship/collapse_0.wav", "at": 40.5, "gain_db": -8},
+    {"file": "assets/audio/beds/sea.ogg", "at": 40.3, "gain_db": -17},
+    {"file": "assets/audio/brawl/splash_1.wav", "at": 45.2, "gain_db": -7},
+    {"file": "assets/audio/ship/flood_1.wav", "at": 51.2, "gain_db": -12},
+    {"file": "assets/audio/ship/bell.wav", "at": 56.4, "gain_db": -8}
+  ],
+  "clips": [
+    {"card": "words", "seconds": 2.5, "lines": ["Eight aboard.", "One stays dry."], "fade_in": 0.6},
+    {"shot": "trailers-out/gameplay/x01_open", "from": 3.0, "to": 6.0, "dissolve": 0.5},
+    {"shot": "trailers-out/gameplay/g01_start", "from": 0.0, "to": 4.5},
+    {"shot": "trailers-out/gameplay/g01_start", "from": 9.0, "to": 16.0, "text": "Shove.", "text_at": "mid", "text_to": 1.6},
+    {"shot": "trailers-out/gameplay/g02_flooding", "from": 3.0, "to": 8.0, "text": "Knock their bonuses loose."},
+    {"shot": "trailers-out/gameplay/g03_listing", "from": 1.0, "to": 8.0, "text": "Read her heel."},
+    {"shot": "trailers-out/gameplay/x03_roll", "from": 3.0, "to": 12.0, "dissolve": 0.5, "text": "She will roll."},
+    {"shot": "trailers-out/gameplay/g04_capsize", "from": 2.0, "to": 10.0, "dissolve": 0.4, "text": "Keep your feet.", "text_from": 2.0},
+    {"shot": "trailers-out/gameplay/g04_capsize", "from": 25.0, "to": 32.0, "text": "The sea is cold."},
+    {"shot": "trailers-out/gameplay/x04_over", "from": 2.0, "to": 5.0, "dissolve": 0.5},
+    {"shot": "trailers-out/gameplay/g05_end", "from": 24.0, "to": 27.3, "dissolve": 0.4},
+    {"card": "title", "seconds": 4.5, "dissolve": 0.8, "lines": ["A brawl on a sinking ship"], "fade_out": 1.0}
+  ]
+}
