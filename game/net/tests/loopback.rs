@@ -1,9 +1,17 @@
 //! LoopbackTests (from the Godot test_loopback.gd): the fake wire (SH11), a loopback that loses
 //! and delays packets as NetConditions say, from its own seeded stream, and the --net-sim flag
-//! that names them. The lossy match test needs LoopbackMatch: the next layer ports it.
+//! that names them; and every event of a bots' match crossing a lossy wire to a watcher.
 
-use net::{LoopbackTransport, NetClock, NetConditions, Transport};
+use crate::common;
+use net::{LoopbackMatch, LoopbackTransport, NetClock, NetConditions, NetRules, Transport};
+use sim::ai::bot_input_source::BotInputSource;
+use sim::ai::bot_profile::BotProfile;
+use sim::match_config::MatchConfig;
+use sim::match_rules::MatchRules;
 use sim::seed_streams::SeedStreams;
+use sim::sim_event::SimEvent;
+use sim::ticks::Ticks;
+use std::sync::Arc;
 
 const LAG: &str = "latency:120,jitter:20,loss:5";
 
@@ -144,4 +152,52 @@ fn ends_open_close_and_deliver_what_was_sent() {
     assert!(client.receive().is_empty(), "nothing crosses a closed link");
     host.close(1);
     assert!(host.closed().is_empty(), "a link closed once is closed");
+}
+
+/// Every event the host raises reaches a watching client's view, in order, over the lying wire:
+/// each snapshot repeats the last few snapshots' events.
+#[test]
+fn every_event_crosses_a_lossy_wire() {
+    let root = common::data_root();
+    let rules = Arc::new(MatchRules::load(&root, "match/default.json").expect("match rules"));
+    let config = Arc::new(MatchConfig::from_rules(&rules, 1701, 0, "", None));
+    let profile = BotProfile::for_tier(&root, &config.bot_tier)
+        .expect("the bot profiles")
+        .expect("the match's bot tier");
+    let bots = BotInputSource::fill(&config, &Arc::new(profile), 0)
+        .into_iter()
+        .map(Some)
+        .collect();
+    let lag = NetConditions::parse(LAG).expect("a lag");
+    let net_rules = NetRules::load_default(&root).expect("the net rules");
+    let mut played = LoopbackMatch::new(&config, &net_rules, lag, -1, None, bots, None, None);
+    let mut raised = Vec::new();
+    let mut reached = Vec::new();
+    let until = 30 * Ticks::RATE;
+    while played.host.tick() < until + Ticks::RATE {
+        played.clock.advance(Ticks::SECONDS_PER_TICK);
+        played.client.sample();
+        for event in played.host.step() {
+            if event.tick < until {
+                raised.push(told(&event));
+            }
+        }
+
+        for event in played.client.step() {
+            if event.tick < until {
+                reached.push(told(&event));
+            }
+        }
+    }
+
+    assert!(raised.len() > 10, "the bots made things happen");
+    assert_eq!(reached, raised);
+}
+
+fn told(event: &SimEvent) -> String {
+    let kind = event.kind as i32;
+    format!(
+        "{} {kind} {} {} {}",
+        event.tick, event.seat, event.target, event.prop
+    )
 }

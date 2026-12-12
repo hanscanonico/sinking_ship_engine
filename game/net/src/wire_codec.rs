@@ -286,7 +286,7 @@ impl Values {
 /// A snapshot's props as a codec last put or took them: each entry, and the numbers they all
 /// came to, prop after prop. Put, a run of `KEPT_RUN` props as they were is their numbers then,
 /// unwalked; taken, a prop whose numbers come as before is the entry made of them then.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Kept {
     entries: Vec<Option<Arc<Snapshot>>>,
     numbers: Vec<i64>,
@@ -296,7 +296,9 @@ struct Kept {
     amount_numbers: Vec<i64>,
 }
 
-/// The codec of one match.
+/// The codec of one match. A clone speaks as it does, as C# shares one codec between a host
+/// and its client in one process (`LoopbackMatch`).
+#[derive(Clone)]
 pub struct WireCodec {
     /// What the codec was asked to put and could not: a record with a key its table does not
     /// carry, or without one it does. Godot pushes an error; here whoever drives it reads them.
