@@ -276,11 +276,15 @@ fn every_message_round_trips() {
         (0xFFFF_FFFF, 4, 3, true, false, String::new()),
         "no digest for a match with none"
     );
-    let page: Vec<u8> = (0..=255).collect();
-    let timeline = decoded(&codec, &codec.encode_timeline(5, &page));
+    // The reference's TIMELINE, a section and its bytes behind its kind, is no message here.
+    let mut timeline = codec.wire.header(Kind::Timeline);
+    timeline.put_u32(5);
+    timeline.put_u32(1);
+    timeline.put_u8(7);
     assert_eq!(
-        (timeline.kind, timeline.value, timeline.bytes),
-        (Kind::Timeline, 5, page)
+        codec.decode(&timeline.into_data()),
+        None,
+        "TIMELINE is read as none"
     );
     let mut roster = one_player();
     roster.playing = true;

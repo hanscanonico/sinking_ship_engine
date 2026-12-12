@@ -26,16 +26,18 @@
 // order they happened; each log_interval it logs every running room's tick time, round trips
 // and bandwidth, timed by the clock in microseconds the server is given (none: every time 0).
 
+// Part from the reference: no timeline goes to the players, who bake her sinking themselves and
+// check it against BEGIN's digest; the server bakes its own off the beat (`Baking`, ADR 0118).
+
 // Rust's borrows: what the server is besides its rooms is a `Hall`, so a room borrowed from the
 // map and the hall are two borrows; a connection's room is its code, where C# holds the room.
 
 use crate::draws::Draws;
 use crate::net_rules::NetRules;
-use crate::room::{no_clock, Microseconds, Room, RoomPhase};
+use crate::room::{no_clock, Baking, Microseconds, Room, RoomPhase};
 use crate::room_codec::{Refusal, RoomCodec};
 use crate::server_rules::ServerRules;
 use crate::shared_source::held;
-use crate::timeline_stream::TimelineStream;
 use crate::wire_codec::{Kind, Mismatch, WireCodec};
 use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
@@ -155,6 +157,8 @@ struct Hall {
     /// once it has read why. Never more than max_connections at once.
     full: IndexMap<i32, i32>,
     events: Vec<ServerEvent>,
+    /// Whether a beat waits for a bake begun on it (`bake_on_the_beat`).
+    bake_on_beat: bool,
 }
 
 pub struct RoomServer {
@@ -201,6 +205,7 @@ impl RoomServer {
                 connections: IndexMap::new(),
                 full: IndexMap::new(),
                 events: Vec::new(),
+                bake_on_beat: false,
             },
             rooms: IndexMap::new(),
         }
@@ -323,6 +328,12 @@ impl RoomServer {
         }
 
         self.keep_time();
+    }
+
+    /// Has each beat wait for the bakes begun on it, BEGIN going on the beat of START as in C#,
+    /// when on: a test's or a tool's server, whose beats go the same whatever its threads' pace.
+    pub fn bake_on_the_beat(&mut self, on: bool) {
+        self.hall.bake_on_beat = on;
     }
 
     /// Connections opened and closed, and packets taken in, between beats as well as on them: a
@@ -934,8 +945,9 @@ impl Hall {
         }
     }
 
-    /// Builds a room's match and tells its players, for a connection, or for the server itself
-    /// (a quick game's) when `None`; false, nothing built, when no seed is drawn.
+    /// Builds a room's match, for a connection, or for the server itself (a quick game's) when
+    /// `None`: its players told at once, or once its sinking is baked off the beat, the room
+    /// starting meanwhile. False, nothing built, when no seed is drawn.
     fn begin_match(&mut self, at: &mut Room, by: Option<i32>) -> bool {
         let match_seed = self.seeds.u32();
         if match_seed < 0 {
@@ -945,42 +957,86 @@ impl Hall {
 
         self.count_build(by);
         at.starts_at = -1;
-        let (fast, bonuses) = (self.rules.fast, self.rules.bonuses);
         let config = Arc::new(RoomServer::config_for(
             &self.match_rules,
             match_seed,
-            fast,
-            bonuses,
+            self.rules.fast,
+            self.rules.bonuses,
             0,
         ));
+        if config.choosing().is_none() {
+            self.go(at, &config);
+            return true;
+        }
+
+        at.baking = Some(Baking::begin(&at.code, &config));
+        at.phase = RoomPhase::Starting;
+        at.since = self.beat;
+        self.say(format!(
+            "room {}: baking her sinking · seed {match_seed}",
+            at.code
+        ));
+        true
+    }
+
+    /// A starting room's match, its sinking baked: begun, or (everyone in it watching now)
+    /// the room waiting again.
+    fn baked(&mut self, starting: &mut Room) {
+        let on_beat = self.bake_on_beat;
+        let Some(baking) = starting
+            .baking
+            .as_mut()
+            .filter(|baking| on_beat || baking.is_done())
+        else {
+            return;
+        };
+        baking.wait();
+        let config = Arc::clone(&baking.config);
+        starting.baking = None;
+        if starting.has_players() {
+            self.go(starting, &config);
+            return;
+        }
+
+        starting.reopen(self.beat);
+        if starting.quick {
+            starting.starts_at = self.beat + ServerRules::beats(self.rules.quick_wait);
+        }
+
+        self.say(format!("room {}: nobody left to play", starting.code));
+        self.send_rosters(starting);
+    }
+
+    /// Starts a config's match in a room and tells its players: BEGIN, with her sinking's digest.
+    fn go(&mut self, at: &mut Room, config: &Arc<MatchConfig>) {
+        let (fast, bonuses) = (self.rules.fast, self.rules.bonuses);
         let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
             .ok()
             .flatten()
             .expect("the match's bot profile (RoomServer::problems)");
-        let bots = BotInputSource::fill(&config, &Arc::new(profile), 0);
+        let bots = BotInputSource::fill(config, &Arc::new(profile), 0);
         at.start(
-            &config,
+            config,
             &self.net,
             bots,
             self.beat,
             Some(self.codec.wire.clone()),
         );
 
-        // The server bakes the sinking; its players receive it, checked against its digest.
-        let schedule = Arc::clone(&at.host.as_ref().expect("a match begun").runner.sim.schedule);
-        let mut digest = String::new();
-        if let Some(timeline) = schedule.timeline() {
-            at.stream = Some(TimelineStream::new(&schedule, &self.rules));
-            digest = timeline.digest();
-        }
+        // Each player bakes the sinking too, checked against this digest (ADR 0118).
+        let schedule = &at.host.as_ref().expect("a match begun").runner.sim.schedule;
+        let digest = schedule
+            .timeline()
+            .map(|timeline| timeline.digest())
+            .unwrap_or_default();
 
         let mut players = Vec::new();
         let mut watchers = Vec::new();
         let load_timeout = ServerRules::beats(self.rules.load_timeout);
         for player in &at.members {
             // Its silence counts from here, held to load_timeout until its first input (a
-            // watcher's, sending none, for load_timeout): its client builds the match in one
-            // frame that may outlast silence_timeout.
+            // watcher's, sending none, for load_timeout): its client bakes her sinking and
+            // builds the match, which may outlast silence_timeout.
             let beat = self.beat;
             if let Some(member) = self.connections.get_mut(&player.peer) {
                 member.heard = beat;
@@ -1029,7 +1085,6 @@ impl Hall {
             players.join(", ")
         ));
         self.send_rosters(at);
-        true
     }
 
     /// Whether a match may be built for a connection now: no sooner than start_cooldown after
@@ -1068,10 +1123,17 @@ impl Hall {
             self.start_quick(stepped);
         }
 
+        if stepped.phase == RoomPhase::Starting {
+            self.baked(stepped);
+        }
+
         match stepped.phase {
             RoomPhase::Playing => {
+                if !self.loaded(stepped) {
+                    return;
+                }
+
                 stepped.step(self.beat);
-                self.send_timeline(stepped);
                 if stepped.phase == RoomPhase::Finished {
                     let tick = stepped.host.as_ref().expect("a match over").tick();
                     self.say(format!("room {}: match over at tick {tick}", stepped.code));
@@ -1097,36 +1159,28 @@ impl Hall {
                         .push(ServerEvent::MatchFinished(stepped.code.clone()));
                 }
             }
-            RoomPhase::Waiting => {}
+            RoomPhase::Waiting | RoomPhase::Starting => {}
         }
     }
 
-    /// The sections of a playing room's timeline due on its match's tick, to every player still
-    /// there (`TimelineStream`).
-    fn send_timeline(&mut self, playing: &mut Room) {
-        let tick = playing.host.as_ref().expect("a match on").tick();
-        let Some(stream) = playing.stream.as_mut().filter(|stream| !stream.is_done()) else {
-            return;
-        };
-        let peers: Vec<i32> = playing
-            .members
-            .iter()
-            .filter(|m| !m.gone)
-            .map(|m| m.peer)
-            .collect();
-        for section in stream.due(tick) {
-            let bytes = self.codec.encode_timeline(section, stream.section(section));
-            for peer in &peers {
-                held(&self.wire).send(*peer, &bytes);
-            }
+    /// Whether a room's match has loaded, and steps: every player in it still there has sent a
+    /// frame, or load_timeout is over since BEGIN. Until then its countdown waits for them.
+    fn loaded(&self, playing: &mut Room) -> bool {
+        if !playing.loaded {
+            let waited = self.beat - playing.begun >= ServerRules::beats(self.rules.load_timeout);
+            playing.loaded = waited
+                || playing
+                    .members
+                    .iter()
+                    .filter(|member| !member.gone && !member.watching)
+                    .all(|member| {
+                        self.connections
+                            .get(&member.peer)
+                            .is_none_or(|connection| !connection.loading)
+                    });
         }
 
-        if stream.is_done() {
-            self.say(format!(
-                "room {}: the sinking's timeline sent",
-                playing.code
-            ));
-        }
+        playing.loaded
     }
 
     fn ping(&mut self, peer: i32) {

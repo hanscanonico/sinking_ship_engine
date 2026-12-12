@@ -7,7 +7,8 @@
 // and keeps what each was told and what the server logged, drained after every beat.
 
 // The C# fixture is handed what makes its server end; here the server end is one `ServerEnd`
-// that can do what each C# subclass does: stall a client's backlog, or spoil a timeline section.
+// that can stall a client's backlog, or spoil BEGIN's digest (C#'s a timeline section). Its
+// server bakes on the beat (`bake_on_the_beat`), as C#'s: the same beats whatever the threads.
 
 use crate::common;
 use crate::server_rules::rules_with;
@@ -18,12 +19,14 @@ use net::{
     RoomCodec, RoomServer, SeededDraws, ServerEvent, ServerRules, Transport, WireCodec,
 };
 use sim::data::{DataFiles, SinkingLoaders};
+use sim::input_frame::InputFrame;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::seed_streams::SeedStreams;
 use sim::sim_rng::SimRng;
 use sim::sink_scenario::SinkScenario;
 use sim::ticks::Ticks;
+use sim::vec2i::Vec2i;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
@@ -36,25 +39,18 @@ pub const LETTERS_SEED: i64 = 1702;
 pub const FLAT_SEATS: i32 = 4;
 
 /// The server's end: a loopback, but that a client in `stalled` has stopped reading (its bytes
-/// pile up unsent), and that the timeline section `spoil` names has a byte flipped on the way.
+/// pile up unsent), and that with `spoil` a BEGIN's digest has a byte flipped on the way.
 pub struct ServerEnd {
     pub inner: LoopbackTransport,
     pub stalled: BTreeSet<i32>,
-    pub spoil: Option<i64>,
+    pub spoil: bool,
 }
 
 impl Transport for ServerEnd {
     fn send(&mut self, peer: i32, bytes: &[u8]) {
         let opening = 1 + WireCodec::HASH_BYTES;
-        let spoilt =
-            bytes.len() > opening + 5 && i32::from(bytes[opening]) == Kind::Timeline as i32;
-        let section = spoilt.then(|| {
-            i64::from(bytes[opening + 1])
-                | (i64::from(bytes[opening + 2]) << 8)
-                | (i64::from(bytes[opening + 3]) << 16)
-                | (i64::from(bytes[opening + 4]) << 24)
-        });
-        if section.is_some() && section == self.spoil {
+        if self.spoil && bytes.len() > opening && i32::from(bytes[opening]) == Kind::Begin as i32 {
+            // The digest is BEGIN's last bytes.
             let mut changed = bytes.to_vec();
             let at = changed.len() - 7;
             changed[at] ^= 0x20;
@@ -129,7 +125,7 @@ struct Slot {
 pub struct Made {
     pub rules: Option<ServerRules>,
     pub served: Option<MatchRules>,
-    pub spoil: Option<i64>,
+    pub spoil: bool,
     pub codes: Option<Box<dyn Draws + Send>>,
     pub match_seeds: Option<Box<dyn Draws + Send>>,
 }
@@ -240,6 +236,8 @@ impl RoomFixtures {
                 .unwrap_or_else(|| Box::new(Reseedable(Arc::clone(&letters)))),
             None,
         );
+        let mut server = server;
+        server.bake_on_the_beat(true);
         let codec = RoomCodec::new(&RoomServer::data_hash(&match_rules, &net()));
         RoomFixtures {
             clock,
@@ -313,6 +311,16 @@ impl RoomFixtures {
     pub fn cut(&mut self, player: Player) {
         let end = self.end_of(player);
         LoopbackTransport::unlink(&held(&self.server_end).inner, &held(&end));
+    }
+
+    /// Has clients say their match has loaded, as a scene's first frame does: an idle frame
+    /// each for tick 0, taken on the next beat. A match steps once all its players have (ADR 0118).
+    pub fn load(&mut self, players: &[Player]) {
+        let idle = InputFrame::new(0, 0, Vec2i::new(0, 0), 0, 0);
+        let bytes = self.codec.wire.encode_inputs(&[idle]);
+        for player in players {
+            held(&self.end_of(*player)).send(SERVER_PEER, &bytes);
+        }
     }
 
     /// Silences a client for good, its connection left open: a machine gone without closing

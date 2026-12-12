@@ -79,18 +79,23 @@ How:
 - `RoomServer` keeps what it is besides its rooms in a `Hall`, so a room and the rest are two
   borrows; a connection names its room by code. Each room's match speaks a clone of the room
   codec's `WireCodec` (C# shares one): its state is a cache, the bytes the same.
-- A match's received sinking timeline cannot grow: the sim holds it as an `Arc<SinkTimeline>`,
-  where C# adds each later page to the very timeline the client's schedule reads. `RoomClient`
-  sends `Began` at the end of the `poll` that brought the first page (its place among the events
-  kept), its config holding every page that came in that poll; later pages are still checked
-  (a bad one refused) and kept in `RoomClient::timeline`, but reach no match. A client's sinking
-  stops where its pages stopped at the start: the default steamer's, as shipped, parts from the
-  server's at tick 17682 of 21213. The sim needs a received timeline that grows before online
-  play ships.
+- A client bakes the match's sinking itself, as the offline game does, and checks it against
+  the digest BEGIN carries; no timeline travels (C# streams the server's a page at a time, and
+  its client never bakes). The sim's bake is its own deterministic code, the soak's digests of
+  physical sinkings the same on Windows and Linux; and the reference's stream could not carry
+  the big ships: the titanic's 2.75 MB in pages up to 298 KB, over the socket's limits.
+  `RoomClient` runs `bake_per_poll` steps a `poll` (all by default; a scene spreads them, shown
+  by `baking`), then `Began`, or TIMELINE refused and the connection let go. TIMELINE's kind
+  number stays reserved; `timeline_lead` and `timeline_bytes_per_beat` are gone from the server's
+  rules, skipped where the reference's data has them.
+- The server bakes off the beat, on a thread per room (`room::Baking`): the room is `Starting`,
+  its roster as it waits, and sends BEGIN once baked (`bake_on_the_beat` waits for it, for tests
+  and tools). Its match steps once every player in it has sent a frame, or load_timeout is over,
+  so a player baking slowly still plays from the countdown's first tick.
 - `SecureDraws` is in `game/net` (the C# socket package's), its bytes a closure a test replaces
   for C#'s virtual `Bytes`; the socket's limits from a server's rules (C#'s `Listen(rules)`) are
   `ServerRules::limits`. The rooms' fixture has one server end doing what both C# test
-  subclasses do (a stalled backlog, a spoilt timeline section).
+  subclasses do (a stalled backlog, a spoilt digest: BEGIN's, here).
 - A client drops a snapshot holding a number for one of the sim's enums that names none
   (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
 

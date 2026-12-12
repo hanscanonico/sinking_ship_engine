@@ -55,7 +55,6 @@ pub mod room_roster;
 pub mod room_server;
 pub mod secure_draws;
 pub mod server_rules;
-pub mod timeline_stream;
 
 pub use room::{Member, Microseconds, Room, RoomPhase};
 pub use room_client::{ClientEvent, ClientState, RoomClient};
@@ -64,4 +63,3 @@ pub use room_roster::RoomRoster;
 pub use room_server::{Connection, RoomServer, ServerEvent, Stage};
 pub use secure_draws::SecureDraws;
 pub use server_rules::ServerRules;
-pub use timeline_stream::TimelineStream;

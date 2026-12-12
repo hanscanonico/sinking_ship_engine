@@ -6,6 +6,10 @@
 // it. A player who goes mid-match leaves their seat to a bot that has watched it all along
 // (`ClientSeat`); the match never waits for anyone. Once it is over the room waits again.
 
+// A match whose sinking the physics bakes waits for it off the beat (`Baking`: a thread of its
+// own), the room starting meanwhile, so no other room's beat waits on it; BEGIN goes once it is
+// baked. The match then steps once every player in it has sent a frame, or load_timeout is over.
+
 // The room keeps what it measures (each tick's time, and in its wire what it sent each player)
 // for the server's log. A tick's time is read from the clock the server is given (Godot reads
 // the engine's Time.get_ticks_usec): the sim reads none of its own.
@@ -18,7 +22,6 @@ use crate::seat_buffer::SeatBuffer;
 use crate::server_rules::ServerRules;
 use crate::shared_source::{held, SharedSource};
 use crate::shared_transport::SharedTransport;
-use crate::timeline_stream::TimelineStream;
 use crate::wire_codec::WireCodec;
 use indexmap::IndexMap;
 use shoal_net::Transport;
@@ -30,6 +33,7 @@ use sim::match_transcript::MatchTranscript;
 use sim::sim_event::SimEvent;
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
+use std::thread::JoinHandle;
 
 /// A clock in microseconds, the server's and its rooms' (C#'s `Func<long>`).
 pub type Microseconds = Arc<dyn Fn() -> i64 + Send + Sync>;
@@ -42,6 +46,8 @@ pub fn no_clock() -> Microseconds {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum RoomPhase {
     Waiting,
+    /// Its match's sinking baking (`Baking`), BEGIN not yet sent: its players still as they wait.
+    Starting,
     Playing,
     Finished,
 }
@@ -71,6 +77,43 @@ impl Member {
     }
 }
 
+/// A match's sinking baked off the beat, on a thread of its own, for a room starting. A room
+/// closed mid-bake drops it, its thread left to run out (starts_per_second bounds them).
+pub struct Baking {
+    pub config: Arc<MatchConfig>,
+    thread: Option<JoinHandle<()>>,
+}
+
+impl Baking {
+    /// Bakes a config's sinking, and builds the schedule its match reads, on a new thread.
+    pub fn begin(code: &str, config: &Arc<MatchConfig>) -> Baking {
+        let baked = Arc::clone(config);
+        let thread = std::thread::Builder::new()
+            .name(format!("bake {code}"))
+            .spawn(move || {
+                baked.schedule();
+            })
+            .expect("a thread to bake a sinking on");
+        Baking {
+            config: Arc::clone(config),
+            thread: Some(thread),
+        }
+    }
+
+    pub fn is_done(&self) -> bool {
+        self.thread.as_ref().is_none_or(JoinHandle::is_finished)
+    }
+
+    /// Waits for the bake to end; a bake that panicked panics here.
+    pub fn wait(&mut self) {
+        if let Some(thread) = self.thread.take() {
+            if let Err(panic) = thread.join() {
+                std::panic::resume_unwind(panic);
+            }
+        }
+    }
+}
+
 pub struct Room {
     pub code: String,
     pub phase: RoomPhase,
@@ -85,9 +128,12 @@ pub struct Room {
     /// The room's share of the server's transport: its players' inputs in, its snapshots out.
     pub wire: Arc<Mutex<SharedTransport>>,
     pub transcript: Option<MatchTranscript>,
-    /// The match's sinking timeline on its way to the players (`TimelineStream`); `None` for a
-    /// match with none.
-    pub stream: Option<TimelineStream>,
+    /// The sinking of the match starting, baking; `None` in any other phase.
+    pub baking: Option<Baking>,
+    /// The server beat BEGIN went at; and whether the match has loaded, stepping since: every
+    /// player in it having sent a frame, or load_timeout over.
+    pub begun: i32,
+    pub loaded: bool,
     /// The server beat the room last changed at: what idles it, or ends its linger.
     pub since: i32,
     /// Microseconds each tick of the match took to step, bots, sim and snapshots.
@@ -115,7 +161,9 @@ impl Room {
             host: None,
             wire: Arc::new(Mutex::new(SharedTransport::new(through))),
             transcript: None,
-            stream: None,
+            baking: None,
+            begun: -1,
+            loaded: false,
             since: beat,
             step_usec: Vec::new(),
             seats: IndexMap::new(),
@@ -172,14 +220,14 @@ impl Room {
         given
     }
 
-    /// Takes a peer out of the room: struck from the list while it waits, its seat handed to a
-    /// bot while its match is on.
+    /// Takes a peer out of the room: struck from the list while it waits or starts, its seat
+    /// handed to a bot while its match is on.
     pub fn remove(&mut self, peer: i32, beat: i32) {
         let Some(index) = self.members.iter().position(|each| each.peer == peer) else {
             return;
         };
         self.since = beat;
-        if self.phase == RoomPhase::Waiting {
+        if matches!(self.phase, RoomPhase::Waiting | RoomPhase::Starting) {
             self.members.remove(index);
             return;
         }
@@ -252,6 +300,8 @@ impl Room {
         self.host = Some(host);
         self.phase = RoomPhase::Playing;
         self.since = beat;
+        self.begun = beat;
+        self.loaded = false;
     }
 
     /// Whether a seat of the match on is played by a bot.
@@ -292,7 +342,8 @@ impl Room {
         }
 
         self.host = None;
-        self.stream = None;
+        self.baking = None;
+        self.loaded = false;
         self.seats.clear();
         self.phase = RoomPhase::Waiting;
         self.since = beat;
@@ -303,7 +354,7 @@ impl Room {
     pub fn roster_for(&self, peer: i32) -> RoomRoster {
         let mut roster = RoomRoster {
             code: self.code.clone(),
-            playing: self.phase != RoomPhase::Waiting,
+            playing: matches!(self.phase, RoomPhase::Playing | RoomPhase::Finished),
             quick: self.quick,
             ..RoomRoster::default()
         };

@@ -560,6 +560,7 @@ fn inputs_reach_only_their_own_seat() {
     fixture.hello(&outsider, "Raw");
     fixture.client(players[0]).start_match();
     fixture.beat(1);
+    fixture.load(&players[..1]);
     let wire = fixture.codec.wire.clone();
     let sender = fixture.end_of(players[1]);
     for _ in 0..Ticks::RATE {

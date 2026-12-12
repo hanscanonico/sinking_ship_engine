@@ -45,6 +45,8 @@ pub enum Kind {
     Begin = 10,
     Ping = 11,
     Pong = 12,
+    /// The reference's TIMELINE, a section of the sinking's timeline: never sent here, where
+    /// each player bakes her sinking (ADR 0118); its number kept so the others keep theirs.
     Timeline = 13,
     Watch = 14,
     Quick = 15,

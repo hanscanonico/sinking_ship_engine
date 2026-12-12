@@ -52,11 +52,17 @@ impl NetLoaders {
             refusal_linger: reader.read_double("refusal_linger")?,
             ping_interval: reader.read_double("ping_interval")?,
             log_interval: reader.read_double("log_interval")?,
-            timeline_lead: reader.read_double("timeline_lead")?,
-            timeline_bytes_per_beat: reader.read_int("timeline_bytes_per_beat")?,
             fast: reader.read_bool("fast")?,
             bonuses: reader.read_bool("bonuses")?,
         };
+
+        // The reference's rules of a timeline sent a page at a time: none is (ADR 0118).
+        for unsent in ["timeline_lead", "timeline_bytes_per_beat"] {
+            if value.field(unsent).is_some() {
+                reader.skip(unsent)?;
+            }
+        }
+
         reader.end()?;
         Ok(made)
     }

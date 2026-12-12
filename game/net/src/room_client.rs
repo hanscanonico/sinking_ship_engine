@@ -10,22 +10,18 @@
 // server's, never this end's own) and this client's seat, and `play` the `RemoteMatch` a scene
 // steps, the server's snapshots routed to it from here.
 
-// A match the physics sinks begins only once the server's timeline has come as far as its first
-// page, its header checked against BEGIN's digest and each page against its header's claim: this
-// end plays the server's sinking and never bakes one (D11). One that does not check is refused.
+// Part from the reference (ADR 0118): a match the physics sinks begins once this end has baked
+// her sinking itself, as the offline game does, and its timeline's digest is BEGIN's. C# plays
+// the server's timeline, sent a page at a time; here none is sent.
 
-// A timeline refused, or whose hit this end cannot draw again, is TIMELINE and the connection let
-// go. A packet of another protocol version or another match's data is the server's refusal, and
+// The bake runs `bake_per_poll` steps a `poll` (all of it by default, `Began` then in BEGIN's
+// place among the events), so a scene may spread it over frames and show `baking`'s progress.
+// A sinking baked to another digest is TIMELINE, and the connection let go.
+
+// A packet of another protocol version or another match's data is the server's refusal, and
 // closes the client with VERSION or DATA; so is any refusal before the server's WELCOME.
 
 // C#'s events are a queue the caller drains (`take_events`), in the order they happened.
-
-// Part from the reference: the sim's timeline is shared as an `Arc` and grows no more once a
-// match holds it, so `Began` goes out at the end of the `poll` that brought the first page, its
-// place among the events kept, its config holding every page that came in that poll.
-
-// Pages after that are still checked (a bad one refused as in C#) and kept in `timeline`, but
-// reach no match: a match whose sinking outruns what came by its start sees no more of it.
 
 use crate::match_client::MatchClient;
 use crate::net_rules::NetRules;
@@ -40,7 +36,6 @@ use shoal_net::{Packet, Transport};
 use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
-use sim::sinking::sink_timeline::SinkTimeline;
 use std::sync::{Arc, Mutex};
 
 /// What the server said, in the order it came.
@@ -80,20 +75,17 @@ pub struct RoomClient {
     net: NetRules,
     name: String,
     server: i32,
-    /// The match begun, for `play`; and the one BEGIN announced, until its timeline has come.
+    /// The bake steps each `poll` runs of the sinking of a match BEGIN announced (its BEGIN's
+    /// as many): `WHOLE_BAKE` by default, a test's or a headless player's; a scene spreads them.
+    pub bake_per_poll: i64,
+    /// The match begun, for `play`; and the one BEGIN announced, while its sinking bakes.
     config: Option<Arc<MatchConfig>>,
     awaiting: Option<MatchConfig>,
     seat: i32,
     /// The playing match's share of the wire; `None` while none is played.
     share: Option<Arc<Mutex<SharedTransport>>>,
-    /// The digest BEGIN gave the match's timeline, "" for none; the timeline as far as it has
-    /// come, and its sections; and whether `Began` has gone out.
+    /// The digest BEGIN gave the match's timeline, "" for none.
     digest: String,
-    timeline: Option<SinkTimeline>,
-    sections: i64,
-    begun: bool,
-    /// Where `Began` goes among the events, the first page in, and the sections then.
-    began_at: Option<(usize, i64)>,
     /// Whether this client left its room and has asked for no other since: what the room sent
     /// before the server read the leave is no longer this client's.
     left: bool,
@@ -103,6 +95,9 @@ pub struct RoomClient {
 }
 
 impl RoomClient {
+    /// More bake steps than any sinking takes (`MatchConfig::sinking` bakes as many).
+    pub const WHOLE_BAKE: i64 = 1 << 62;
+
     /// A client over a wire (shared: the caller keeps its own clone to poll a socket) of a match
     /// rules' matches, played to the net rules (the data the server must have too), known by a
     /// display name.
@@ -117,6 +112,7 @@ impl RoomClient {
             state: ClientState::Connecting,
             roster: None,
             close_reason: -1,
+            bake_per_poll: Self::WHOLE_BAKE,
             wire,
             codec,
             match_rules,
@@ -128,10 +124,6 @@ impl RoomClient {
             seat: -1,
             share: None,
             digest: String::new(),
-            timeline: None,
-            sections: 0,
-            begun: false,
-            began_at: None,
             left: false,
             joining_code: String::new(),
             events: Vec::new(),
@@ -148,9 +140,10 @@ impl RoomClient {
         self.config.as_ref()
     }
 
-    /// The playing match's sinking as far as it has come, every page checked; `None` for none.
-    pub fn timeline(&self) -> Option<&SinkTimeline> {
-        self.timeline.as_ref()
+    /// The match BEGIN announced while its sinking bakes, for a scene to show how far
+    /// (`MatchConfig::bake_steps`); `None` when none is baking.
+    pub fn baking(&self) -> Option<&MatchConfig> {
+        self.awaiting.as_ref()
     }
 
     pub fn create_room(&mut self) {
@@ -199,6 +192,7 @@ impl RoomClient {
         self.left = true;
         self.joining_code.clear();
         self.share = None;
+        self.awaiting = None;
         self.state = ClientState::Lobby;
         self.roster = None;
         self.events.push(ClientEvent::RosterChanged(None));
@@ -233,10 +227,13 @@ impl RoomClient {
     }
 
     /// Reads what has come: the connection opening or closing, the server's answers, its pings
-    /// (answered at once) and the playing match's snapshots, handed on to it.
+    /// (answered at once) and the playing match's snapshots, handed on to it; then bakes on.
     pub fn poll(&mut self) {
+        let baking = self.awaiting.is_some();
         self.read_wire();
-        self.begin_now();
+        if baking {
+            self.bake(self.bake_per_poll);
+        }
     }
 
     fn read_wire(&mut self) {
@@ -314,11 +311,6 @@ impl RoomClient {
                     self.begin(&message);
                 }
             }
-            Kind::Timeline => {
-                if !self.left && self.joining_code.is_empty() {
-                    self.take_timeline(&message);
-                }
-            }
             Kind::Snapshot => {
                 if let Some(share) = &self.share {
                     held(share).deliver(packet);
@@ -376,95 +368,38 @@ impl RoomClient {
         self.seat = message.seat;
         self.state = ClientState::Playing;
         self.digest.clone_from(&message.text);
-        self.timeline = None;
-        self.sections = 0;
-        self.began_at = None;
-        self.begun = self.digest.is_empty();
         self.config = None;
-        self.awaiting = None;
-        if self.begun {
-            let config = Arc::new(config);
-            self.config = Some(Arc::clone(&config));
-            self.events.push(ClientEvent::Began {
-                config,
-                seat: self.seat,
-            });
-        } else {
-            self.awaiting = Some(config);
-        }
+        self.awaiting = Some(config);
+        self.bake(self.bake_per_poll);
     }
 
-    /// Takes a section of the match's timeline: its header, checked against BEGIN's digest, or
-    /// its next page, checked against the header's claim; the match begins once the first page
-    /// is in and its hit drawn again here. Anything else is refused.
-    fn take_timeline(&mut self, message: &Message) {
-        if self.state != ClientState::Playing || self.digest.is_empty() {
+    /// Bakes the announced match's sinking on by up to so many steps; once it is baked, `Began`
+    /// when its timeline's digest is BEGIN's (none for a match the physics does not sink), else
+    /// TIMELINE refused and the connection let go.
+    fn bake(&mut self, steps: i64) {
+        let Some(config) = self.awaiting.as_ref() else {
+            return;
+        };
+        if !config.bake_some(steps) {
             return;
         }
 
-        match &mut self.timeline {
-            None => {
-                let header = &message.bytes;
-                let opened =
-                    if message.value == 0 && SinkTimeline::digest_claimed(header) == self.digest {
-                        SinkTimeline::opened(header)
-                    } else {
-                        None
-                    };
-                let Some(opened) = opened else {
-                    self.on_refused(Refusal::Timeline as i32);
-                    return;
-                };
-                self.timeline = Some(opened);
-            }
-            Some(timeline) => {
-                if message.value != self.sections || !timeline.add_page(&message.bytes) {
-                    self.on_refused(Refusal::Timeline as i32);
-                    return;
-                }
-            }
-        }
-
-        self.sections += 1;
-        let timeline = self.timeline.as_ref().expect("a timeline taken");
-        if self.begun || (timeline.count() == 0 && timeline.total() > 0) {
-            return;
-        }
-
-        let config = self
-            .awaiting
-            .as_mut()
-            .expect("a match awaiting its sinking");
-        if !config.receive_sinking(&Arc::new(timeline.clone())) {
+        let config = Arc::new(self.awaiting.take().expect("a match baking"));
+        let baked = config
+            .schedule()
+            .timeline()
+            .map(|timeline| timeline.digest())
+            .unwrap_or_default();
+        if baked != self.digest {
             self.on_refused(Refusal::Timeline as i32);
             return;
         }
 
-        self.begun = true;
-        self.began_at = Some((self.events.len(), self.sections));
-    }
-
-    /// `Began`, where the first page put it, its config holding every page that has come since.
-    fn begin_now(&mut self) {
-        let Some((at, sections)) = self.began_at.take() else {
-            return;
-        };
-        let mut config = self.awaiting.take().expect("a match awaiting its sinking");
-        if self.sections > sections {
-            let timeline = Arc::new(self.timeline.clone().expect("a timeline taken"));
-            assert!(
-                config.receive_sinking(&timeline),
-                "a hit drawn again is drawn again from more pages"
-            );
-        }
-
-        let config = Arc::new(config);
         self.config = Some(Arc::clone(&config));
-        let began = ClientEvent::Began {
+        self.events.push(ClientEvent::Began {
             config,
             seat: self.seat,
-        };
-        self.events.insert(at, began);
+        });
     }
 
     fn send(&mut self, bytes: &[u8]) {
@@ -481,6 +416,7 @@ impl RoomClient {
         self.state = ClientState::Closed;
         self.close_reason = reason;
         self.share = None;
+        self.awaiting = None;
         self.events.push(ClientEvent::Closed(reason));
     }
 }

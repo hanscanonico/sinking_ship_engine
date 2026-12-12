@@ -334,7 +334,8 @@ fn empty_seats_are_filled_by_bots() {
         assert_eq!(room.is_bot(seat), seat >= 2, "seat {seat}");
     }
 
-    // The players send nothing: only the bots move.
+    // The players, loaded, send nothing more: only the bots move.
+    fixture.load(&players);
     let acting = acting(&mut fixture, &code, ACTING_BEATS);
     for seat in 0..count as usize {
         assert_eq!(
@@ -350,6 +351,8 @@ fn disconnect_hands_the_seat_to_a_bot() {
     let mut fixture = RoomFixtures::new();
     let players = fixture.room_of(2);
     fixture.client(players[0]).start_match();
+    fixture.beat(1);
+    fixture.load(&players);
     fixture.beat(Ticks::RATE);
     let code = fixture.code_of(players[0]);
     let gone_peer = fixture.peer_of(players[1]);
