@@ -1136,11 +1136,12 @@ impl MatchSim {
     }
 
     /// The knockback a seat's shove lands with now — by its charge, its Heavy hands and, from a
-    /// braced stance, its Brace kick (ADR 0109) — and whether it is a kick.
+    /// braced stance (Brace held, a scramble, a deck past its grip), its Brace kick (ADR 0109).
     fn shove_speed(&self, seat: usize, pose_now: &Arc<ShipPose>) -> (f64, bool) {
         let shover = &self.state.seats[seat];
         let mine = &self.rules_by_seat[seat];
         let braced = (shover.last_buttons & InputFrame::BRACE) != 0
+            || shover.scrambling
             || pose_now.slope_deg() > mine.grip_angle_deg;
         let kick = mine.kick > 1.0 && shover.body == PlayerBody::Grounded && braced;
         let speed = self.knockback(shover) * mine.shove_mult;

@@ -20,6 +20,8 @@ could cross a box's top inside one tick and be found under it.
    its own start, as a tick does: the feet before the step are the step's.
 3. The count follows the displacement, so a body twice as fast takes twice the steps, and an
    ordinary body none of them.
+4. Climbers and seats hanging by a hold (ADR 0106) are out of the move, so out of its steps; a
+   scramble is slow (at most `scramble_pace_low`) and never makes a tick fine by itself.
 
 ## Consequences
 

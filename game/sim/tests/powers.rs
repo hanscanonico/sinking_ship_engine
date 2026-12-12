@@ -12,6 +12,7 @@ use sim::match_sim::MatchSim;
 use sim::player_state::PlayerBody;
 use sim::seat_rules::SeatRules;
 use sim::sim_event::{EventKind, SimEvent};
+use sim::sim_math::SimMath;
 use sim::ticks::Ticks;
 use sim::vec2::Vec2;
 use sim::vec3::Vec3;
@@ -19,6 +20,7 @@ use sim::ShipLayout;
 
 const SHOVE: i32 = InputFrame::SHOVE;
 const BRACE: i32 = InputFrame::BRACE;
+const GRAB: i32 = InputFrame::GRAB;
 
 fn sprint() -> Arc<BonusKind> {
     matches::bonus_kind_named("sprint")
@@ -87,6 +89,12 @@ fn near(actual: f64, expected: f64, within: f64, what: &str) {
 /// Steps a match, seat 0 and seat 1 each sending a frame every tick.
 fn step2(sim: &mut MatchSim, first: InputFrame, second: InputFrame, ticks: i32) -> Vec<SimEvent> {
     sims::step(sim, Some(&sims::frames(&[first, second])), ticks)
+}
+
+/// Up the deck under a sim's pose, a unit vector in the deck plane.
+fn uphill(sim: &MatchSim) -> Vec2 {
+    let gravity = sim.pose().ship_gravity(sim.config.rules.gravity);
+    -Vec2::new(gravity.x, gravity.z).normalized()
 }
 
 mod the_data {
@@ -238,6 +246,26 @@ mod sprint {
         near(swum(vec![0]), rules.swim_speed * 1.35, 1e-6, "sprinting");
     }
 
+    /// A scramble (ADR 0106) is a climb on hands and feet, not a walk: twenty Sprints scramble up
+    /// a 45° face at the scramble's pace, as a seat without them does, and slide back as fast.
+    #[test]
+    fn a_sprinter_scrambles_at_the_scrambles_pace() {
+        let climbed = |held: Vec<i32>| {
+            let mut sim = powered(vec![sprint()], held, 1, None, Some(sims::tilted(0.0, 45.0)));
+            sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+            let up = uphill(&sim);
+            sims::step_frame(&mut sim, frame(0, up, GRAB), Ticks::RATE / 4);
+            let from = sim.state.seats[0].pos;
+            sims::step_frame(&mut sim, frame(0, up, GRAB), Ticks::RATE);
+            assert!(sim.state.seats[0].scrambling, "scrambling");
+            let moved = sim.state.seats[0].pos - from;
+            Vec2::new(moved.x, moved.z).dot(up)
+        };
+        let plain = climbed(vec![]);
+        assert!(plain > 0.2, "up the face: {plain}");
+        near(climbed(vec![0; 20]), plain, 1e-9, "twenty sprints");
+    }
+
     #[test]
     fn a_sprinter_runs_into_a_railing_and_stays_aboard() {
         // Ten sprints: 22.5 m/s at the rail, three times what tips a body over it.
@@ -375,6 +403,76 @@ mod brace_kick {
         assert_eq!(said, 0);
         let (plain, _) = kicked(vec![], true, None);
         near(plain, rules.knockback, 1e-6, "braced, without the bonus");
+    }
+
+    /// Scrambling up a face too steep to stand on (ADR 0106), Grab held and no Brace, a seat
+    /// kicks the scrambler above it: holding on by hands and feet is a stance braced too.
+    #[test]
+    fn a_scramble_is_a_stance_to_kick_from() {
+        let rules = matches::rules();
+        for held in [vec![0], vec![]] {
+            let mut sim = powered(
+                vec![brace_kick()],
+                held.clone(),
+                2,
+                None,
+                Some(sims::tilted(0.0, 45.0)),
+            );
+            sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), 0.0);
+            let up = uphill(&sim);
+            let facing = SimMath::rad_to_deg(up.angle());
+            let gap = (rules.body_radius * 2.0) + 0.3;
+            let above = Vec3::new(-8.0 + (up.x * gap), 0.0, 1.0 + (up.y * gap));
+            sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), facing);
+            sims::place(&mut sim, 1, above, facing);
+            let across = Vec2::new(-up.y, up.x);
+            let climbs = |buttons| frame(0, up, GRAB | buttons);
+            step2(&mut sim, climbs(0), frame(1, across, GRAB), 4);
+            assert!(sim.state.seats[0].scrambling, "scrambling");
+            let mut events = step2(&mut sim, climbs(SHOVE), frame(1, across, GRAB), 1);
+            let mut scrambled = true;
+            for _ in 0..Ticks::from_seconds(rules.shove_windup + rules.shove_active) {
+                let landed = !sims::of(&events, EventKind::ShoveLanded).is_empty();
+                scrambled &= landed || sim.state.seats[0].scrambling;
+                events.extend(step2(&mut sim, climbs(0), frame(1, across, GRAB), 1));
+            }
+
+            assert!(scrambled, "{held:?}: scrambling till the shove lands");
+            assert_eq!(sims::of(&events, EventKind::ShoveLanded).len(), 1, "lands");
+            assert_eq!(
+                sims::of(&events, EventKind::Kicked).len(),
+                held.len(),
+                "{held:?}: a kick with the bonus"
+            );
+        }
+    }
+
+    /// A seat hanging by a hold throws no shove (ADR 0106), so no kick either, Brace kick or not.
+    #[test]
+    fn a_hanging_seat_kicks_nobody() {
+        let rules = matches::rules();
+        let mut sim = powered(
+            vec![brace_kick()],
+            vec![0],
+            2,
+            None,
+            Some(sims::tilted(0.0, 45.0)),
+        );
+        let up = uphill(&sim);
+        let facing = SimMath::rad_to_deg(up.angle());
+        sims::place(&mut sim, 0, Vec3::new(-8.0, 0.0, 1.0), facing);
+        sim.state.seats[0].hang = 1;
+        let gap = (rules.body_radius * 2.0) + 0.3;
+        sims::place(
+            &mut sim,
+            1,
+            Vec3::new(-8.0 + (up.x * gap), 0.0, 1.0 + (up.y * gap)),
+            facing,
+        );
+        let mut events = step2(&mut sim, frame(0, Vec2::ZERO, SHOVE | BRACE), idle(1), 1);
+        events.extend(step2(&mut sim, frame(0, Vec2::ZERO, BRACE), idle(1), 10));
+        assert!(sims::of(&events, EventKind::ShoveLanded).is_empty());
+        assert!(sims::of(&events, EventKind::Kicked).is_empty());
     }
 
     #[test]

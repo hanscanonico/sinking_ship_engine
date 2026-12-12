@@ -19,7 +19,7 @@ of the kind's file; the old five carry the new fields at their neutral values. A
 1. **Sprint** (`pace_mult` 1.35). Every speed a seat makes itself — walk, wade, crawl, air
    steering, swim, a slide's grip — and its ground acceleration are multiplied by its pace, so it
    reaches its faster top speed in the same time and turns the same: "the same turning". A
-   charge's walk is not. The vault threshold rises by `walk_speed × (pace − 1)`, so a sprinter
+   charge's walk is not, nor a scramble or a hang (ADR 0106): climbs on hands, not walks. The vault threshold rises by `walk_speed × (pace − 1)`, so a sprinter
    running into a railing is held by it as a walker is, never tipped over it.
 2. **Slide tackle** (`tackle_share` 0.75, `tackle_from` 6 m/s). Two bodies meeting
    (`Movement::part`): the faster one's own speed along the contact, if at least `tackle_from`,
@@ -30,9 +30,10 @@ of the kind's file; the old five carry the new fields at their neutral values. A
    speed of any copy counts.
 3. **Brace kick** (`kick_mult` 1.8). A shove thrown from a braced stance lands as a kick, its
    knockback times the seat's kick (`Kicked`, 50). The trigger, from what the sim knows on the
-   shover's tick: Brace held as the shove lands, or her deck sloped past the seat's grip angle (it
-   kicks off the slope), on its feet. Back to a wall was weighed and left: the sim has no cheap
-   question for it. Slice C's scramble and hang, when they land, are the natural third trigger.
+   shover's tick: Brace held as the shove lands, a scramble (ADR 0106: on hands and feet), or her
+   deck sloped past the seat's grip angle (it kicks off the slope), on its feet. A seat hanging
+   by a hold throws no shove (ADR 0106), so it kicks nobody. Back to a wall was weighed and left:
+   the sim has no cheap question for it.
 4. **Undertow** (`undertow_reach` 1.5 m). A swimmer holding it may shove (not climbing), and its
    shove reaches `undertow_reach` higher over its feet per copy (`Attempt::reaching_up`). A seat
    out of the water it lands on is pulled toward the swimmer, off her edge (`PulledIn`, 51); a
