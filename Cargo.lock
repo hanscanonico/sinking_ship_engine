@@ -1173,6 +1173,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "net"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "shoal_net",
+ "sim",
+]
+
+[[package]]
 name = "num-derive"
 version = "0.4.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2009,6 +2018,10 @@ dependencies = [
  "bytemuck",
  "glam",
 ]
+
+[[package]]
+name = "shoal_net"
+version = "0.1.0"
 
 [[package]]
 name = "shoal_paths"

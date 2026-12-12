@@ -10,7 +10,7 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 
 | ADR | Decision | Date | Status | What it changes in earlier ADRs |
 |---|---|---|---|---|
-| [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056, 0068, 0069 | — |
+| [0001](0001-foundations.md) | Foundations | 2026-12-05 | revised by 0036, 0056, 0068, 0069, 0118 | — |
 | [0002](0002-physical-light-and-exposure.md) | Physical light units, pre-exposure and automatic exposure | 2026-12-05 | revised by 0037 | — |
 | [0003](0003-baked-asset-cache.md) | Baked asset cache | 2026-12-05 | revised by 0014, 0064 | — |
 | [0004](0004-interiors-layers-and-room-probe.md) | Interiors: rendering layers and one room probe | 2026-12-05 | revised by 0017, 0036, 0045 | — |
@@ -128,3 +128,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0115](0115-every-session-in-a-worktree.md) | Every session in a worktree, the lead included; the main checkout stays on `main`, following origin/main; a PreToolUse hook (`tools/hooks/claude_main_checkout_guard.py`) refuses files written, branches made or switched to, commits and rebases there (`MAIN_CHECKOUT_OK=1` for what the owner asked) | 2026-12-12 | accepted | — |
 | [0116](0116-a-braced-shove-knocks-nothing-loose.md) | A braced shove knocks nothing loose: a shove the target braces against (front arc, not a full charge) knocks none of its bonuses loose; the first unbraced hit of the tick does; a lifebuoy still drops on a charged hit | 2026-12-12 | accepted | revises 0105 (a landed shove knocked bonuses loose, braced or not) |
 | [0117](0117-her-spaces-lead-somewhere.md) | Her spaces lead somewhere: the trawler's, steamer's, barque's and freighter's dips, stairs side by side and dead ends reworked into ways through (the freighter's middle hold a room); a lower deck needs two ways up, stairs within 3 m one way, a deck under 20 m² one; the reference's goldens read its own fleet, frozen in `game/sim/tests/fixtures/reference` (`common::on_reference`) | 2026-12-12 | accepted | revises 0059 (the reference's goldens read the reference's data, not `data/`) |
+| [0118](0118-online-play.md) | Online play: the reference's server-authoritative net layer ported (`game/net`, `game/server`, `shoal_net`'s Transport): private rooms by code and quick games filled with bots, 2–8 players, a dropped seat to a bot, prediction of the own seat, same build and data required, served from the mini PC over WebSocket | 2026-12-12 | accepted | revises 0001 item 8 (online play comes) |
