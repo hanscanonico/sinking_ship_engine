@@ -88,35 +88,37 @@ fn exact_boxes_answer_as_godots_to_the_last_bit() {
 
 #[test]
 fn her_cells_as_loaded_answer_to_the_last_bit() {
-    let sea = flooding::sea();
-    let mut ships: IndexMap<String, ShipStructure> = IndexMap::new();
-    let mut asked = 0;
-    for line in golden_text::lines("tilted_box") {
-        let words = golden_text::words(&line);
-        if words[0] != "cell" {
-            continue;
+    crate::common::on_reference(|| {
+        let sea = flooding::sea();
+        let mut ships: IndexMap<String, ShipStructure> = IndexMap::new();
+        let mut asked = 0;
+        for line in golden_text::lines("tilted_box") {
+            let words = golden_text::words(&line);
+            if words[0] != "cell" {
+                continue;
+            }
+
+            let structure = ships
+                .entry(words[1].to_string())
+                .or_insert_with(|| flooding::structure(words[1]));
+            let given = golden_text::numbers(&words, 3, 13);
+            let cell = &structure.cells[words[2].parse::<usize>().unwrap()];
+            let mut held = TiltedBox::of(cell, &sea);
+            held.turn(given[0], given[1], given[2]);
+            same(held.capacity(), given[3], &format!("{line}: capacity"));
+            same(held.full_area(), given[4], &format!("{line}: full area"));
+            same(held.bottom(), given[5], &format!("{line}: bottom"));
+            same(held.top(), given[6], &format!("{line}: top"));
+            same(held.volume(given[7]), given[8], &format!("{line}: volume"));
+            same(held.height(given[8]), given[9], &format!("{line}: height"));
+            same_all(
+                &held.centre(given[7]),
+                &[given[10], given[11], given[12]],
+                &format!("{line}: centre"),
+            );
+            asked += 1;
         }
 
-        let structure = ships
-            .entry(words[1].to_string())
-            .or_insert_with(|| flooding::structure(words[1]));
-        let given = golden_text::numbers(&words, 3, 13);
-        let cell = &structure.cells[words[2].parse::<usize>().unwrap()];
-        let mut held = TiltedBox::of(cell, &sea);
-        held.turn(given[0], given[1], given[2]);
-        same(held.capacity(), given[3], &format!("{line}: capacity"));
-        same(held.full_area(), given[4], &format!("{line}: full area"));
-        same(held.bottom(), given[5], &format!("{line}: bottom"));
-        same(held.top(), given[6], &format!("{line}: top"));
-        same(held.volume(given[7]), given[8], &format!("{line}: volume"));
-        same(held.height(given[8]), given[9], &format!("{line}: height"));
-        same_all(
-            &held.centre(given[7]),
-            &[given[10], given[11], given[12]],
-            &format!("{line}: centre"),
-        );
-        asked += 1;
-    }
-
-    assert_eq!(asked, 54, "the lines were read");
+        assert_eq!(asked, 54, "the lines were read");
+    });
 }

@@ -166,7 +166,7 @@
     {
       "class": "ShipPlatform",
       "name": "poop deck",
-      "area": [-17, -4.5, 3, 3.3],
+      "area": [-17, -2.95, 3, 5.9],
       "height": 1.2,
       "slab": false,
       "fitted": false
@@ -174,7 +174,7 @@
     {
       "class": "ShipPlatform",
       "name": "poop deck",
-      "area": [-14.9, -1.2, 0.9, 1.1],
+      "area": [-17, -4.5, 2.1, 0.45],
       "height": 1.2,
       "slab": false,
       "fitted": false
@@ -182,7 +182,7 @@
     {
       "class": "ShipPlatform",
       "name": "poop deck",
-      "area": [-17, -0.1, 3, 0.2],
+      "area": [-14.9, -4.5, 0.9, 1.55],
       "height": 1.2,
       "slab": false,
       "fitted": false
@@ -190,7 +190,7 @@
     {
       "class": "ShipPlatform",
       "name": "poop deck",
-      "area": [-14.9, 0.1, 0.9, 1.1],
+      "area": [-17, 4.05, 2.1, 0.45],
       "height": 1.2,
       "slab": false,
       "fitted": false
@@ -198,7 +198,7 @@
     {
       "class": "ShipPlatform",
       "name": "poop deck",
-      "area": [-17, 1.2, 3, 3.3],
+      "area": [-14.9, 2.95, 0.9, 1.55],
       "height": 1.2,
       "slab": false,
       "fitted": false
@@ -286,7 +286,7 @@
     {
       "class": "ShipPlatform",
       "name": "main deck",
-      "area": [6.8, -4.77, 1.7, 0.8638],
+      "area": [5.6, -4.77, 2.9, 0.8638],
       "height": 0.0,
       "slab": false,
       "fitted": false
@@ -326,7 +326,7 @@
     {
       "class": "ShipPlatform",
       "name": "main deck",
-      "area": [6.8, 3.9062, 1.7, 0.8638],
+      "area": [5.6, 3.9062, 2.9, 0.8638],
       "height": 0.0,
       "slab": false,
       "fitted": false
@@ -366,7 +366,7 @@
     {
       "class": "ShipPlatform",
       "name": "lower deck",
-      "area": [-13, -4.8, 0.9, 9.6],
+      "area": [-13, -4.8, 0.9, 2.8],
       "height": -2.6,
       "slab": false,
       "fitted": false
@@ -702,7 +702,7 @@
     {
       "class": "ShipPlatform",
       "name": "aft stores",
-      "area": [-18.9, -3, 5.8, 1.9],
+      "area": [-18.9, -3, 5.79, 2.45],
       "height": -3.1,
       "slab": false,
       "fitted": true
@@ -710,7 +710,7 @@
     {
       "class": "ShipPlatform",
       "name": "aft stores",
-      "area": [-18.9, -1.1, 2.5, 2.2],
+      "area": [-18.9, -0.55, 2.5, 1.1],
       "height": -3.1,
       "slab": false,
       "fitted": true
@@ -718,7 +718,7 @@
     {
       "class": "ShipPlatform",
       "name": "aft stores",
-      "area": [-14.25, -1.1, 1.15, 2.2],
+      "area": [-14.25, -0.55, 1.15, 1.1],
       "height": -3.1,
       "slab": false,
       "fitted": true
@@ -726,7 +726,7 @@
     {
       "class": "ShipPlatform",
       "name": "aft stores",
-      "area": [-18.9, 1.1, 5.8, 1.9],
+      "area": [-18.9, 0.55, 5.8, 2.45],
       "height": -3.1,
       "slab": false,
       "fitted": true
@@ -742,7 +742,7 @@
     {
       "class": "ShipPlatform",
       "name": "bosun's store",
-      "area": [15, -2.7, 4.9, 1.6],
+      "area": [15, -2.7, 4.9, 2.15],
       "height": -1.5,
       "slab": false,
       "fitted": true
@@ -750,7 +750,7 @@
     {
       "class": "ShipPlatform",
       "name": "bosun's store",
-      "area": [15, -1.1, 2.15, 2.2],
+      "area": [15, -0.55, 2.15, 1.1],
       "height": -1.5,
       "slab": false,
       "fitted": true
@@ -758,7 +758,7 @@
     {
       "class": "ShipPlatform",
       "name": "bosun's store",
-      "area": [18.9, -1.1, 1, 2.2],
+      "area": [18.9, -0.55, 1, 1.1],
       "height": -1.5,
       "slab": false,
       "fitted": true
@@ -766,7 +766,7 @@
     {
       "class": "ShipPlatform",
       "name": "bosun's store",
-      "area": [15, 1.1, 4.9, 1.6],
+      "area": [15, 0.55, 4.9, 2.15],
       "height": -1.5,
       "slab": false,
       "fitted": true
@@ -776,6 +776,22 @@
       "name": "chain locker",
       "area": [15.1, -1.8, 3.9, 3.6],
       "height": -4.5,
+      "slab": false,
+      "fitted": true
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-13, -0.9, 0.9, 5.7],
+      "height": -2.6,
+      "slab": false,
+      "fitted": false
+    },
+    {
+      "class": "ShipPlatform",
+      "name": "lower deck",
+      "area": [-13.1, -2, 1, 1.1],
+      "height": -2.6,
       "slab": false,
       "fitted": true
     }
@@ -975,14 +991,6 @@
     },
     {
       "class": "ShipRamp",
-      "area": [5.6, -4.77, 1.2, 0.87],
-      "axis": 0,
-      "start_height": -1.0,
-      "end_height": 0.0,
-      "fitted": true
-    },
-    {
-      "class": "ShipRamp",
       "area": [4, 3.9, 1.2, 0.87],
       "axis": 0,
       "start_height": 0.0,
@@ -991,15 +999,7 @@
     },
     {
       "class": "ShipRamp",
-      "area": [5.6, 3.9, 1.2, 0.87],
-      "axis": 0,
-      "start_height": -1.0,
-      "end_height": 0.0,
-      "fitted": true
-    },
-    {
-      "class": "ShipRamp",
-      "area": [-17.5, -1.2, 2.6, 1.1],
+      "area": [-17.5, -4.05, 2.6, 1.1],
       "axis": 0,
       "start_height": -1.0,
       "end_height": 1.2,
@@ -1007,7 +1007,7 @@
     },
     {
       "class": "ShipRamp",
-      "area": [-17.5, 0.1, 2.6, 1.1],
+      "area": [-17.5, 2.95, 2.6, 1.1],
       "axis": 0,
       "start_height": -1.0,
       "end_height": 1.2,
@@ -1031,15 +1031,7 @@
     },
     {
       "class": "ShipRamp",
-      "area": [-16.4, -1.1, 2.5, 1.1],
-      "axis": 0,
-      "start_height": -3.1,
-      "end_height": -5.2,
-      "fitted": true
-    },
-    {
-      "class": "ShipRamp",
-      "area": [-16.4, 0, 2.5, 1.1],
+      "area": [-16.4, -0.55, 2.5, 1.1],
       "axis": 0,
       "start_height": -3.1,
       "end_height": -5.2,
@@ -1063,7 +1055,7 @@
     },
     {
       "class": "ShipRamp",
-      "area": [15.9, -1.1, 3, 1.1],
+      "area": [15.9, -0.55, 3, 1.1],
       "axis": 0,
       "start_height": -4.5,
       "end_height": -1.5,
@@ -1071,10 +1063,10 @@
     },
     {
       "class": "ShipRamp",
-      "area": [15.9, 0, 3, 1.1],
+      "area": [-14.1, -2, 1, 1.1],
       "axis": 0,
-      "start_height": -4.5,
-      "end_height": -1.5,
+      "start_height": -3.1,
+      "end_height": -2.6,
       "fitted": true
     }
   ],
@@ -1126,7 +1118,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [-13.1, -4.9, 0.2, 9.8],
+      "area": [-13.1, -4.9, 0.2, 2.9],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -2.6,
@@ -2424,7 +2416,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [16, -1.7, 2.6, 0.45],
+      "area": [16, -1.7, 2.6, 1],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -4.5,
@@ -2435,12 +2427,34 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [16, 1.25, 2.6, 0.45],
+      "area": [16, 0.7, 2.6, 1],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": -4.5,
       "top": -1.5,
       "fitted": true,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.1, -0.9, 0.2, 5.8],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -2.6,
+      "top": 0.0,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.1, -2, 0.2, 1.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -0.5,
+      "top": 0.0,
+      "fitted": false,
       "name": ""
     },
     {
@@ -3249,7 +3263,7 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [16.9, -1.5, 0.6, 0.1],
+      "area": [16.9, -1.5, 0.8, 0.1],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.21,
@@ -3260,11 +3274,33 @@
     {
       "class": "ShipBlocker",
       "shape": 0,
-      "area": [16.9, 1.4, 0.6, 0.1],
+      "area": [16.9, 1.4, 0.8, 0.1],
       "centre": [0, 0],
       "radius": 0.0,
       "bottom": 0.21,
       "top": 1.1,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.3, -2.1, 0.2, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1,
+      "top": -1.6,
+      "fitted": false,
+      "name": ""
+    },
+    {
+      "class": "ShipBlocker",
+      "shape": 0,
+      "area": [-13.3, -0.9, 0.2, 0.1],
+      "centre": [0, 0],
+      "radius": 0.0,
+      "bottom": -3.1,
+      "top": -1.6,
       "fitted": false,
       "name": ""
     }
@@ -3404,9 +3440,9 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 20,
+      "platform": 21,
       "from": [-17, -4.5],
-      "to": [-14, -4.5]
+      "to": [-14.9, -4.5]
     },
     {
       "class": "ShipRailing",
@@ -3416,9 +3452,9 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 24,
+      "platform": 23,
       "from": [-17, 4.5],
-      "to": [-14, 4.5]
+      "to": [-14.9, 4.5]
     },
     {
       "class": "ShipRailing",
@@ -3560,12 +3596,6 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 34,
-      "from": [5.2, -4.77],
-      "to": [5.2, -3.9062]
-    },
-    {
-      "class": "ShipRailing",
       "platform": 32,
       "from": [4, -4.77],
       "to": [5.2, -4.77]
@@ -3578,30 +3608,6 @@
     },
     {
       "class": "ShipRailing",
-      "platform": 34,
-      "from": [5.6, -4.77],
-      "to": [5.6, -3.9062]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 32,
-      "from": [5.6, -4.77],
-      "to": [6.8, -4.77]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 0,
-      "from": [5.6, -3.9062],
-      "to": [6.8, -3.9062]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 39,
-      "from": [5.2, 3.9062],
-      "to": [5.2, 4.77]
-    },
-    {
-      "class": "ShipRailing",
       "platform": 5,
       "from": [4, 3.9062],
       "to": [5.2, 3.9062]
@@ -3611,24 +3617,6 @@
       "platform": 41,
       "from": [4, 4.77],
       "to": [5.2, 4.77]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 39,
-      "from": [5.6, 3.9062],
-      "to": [5.6, 4.77]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 5,
-      "from": [5.6, 3.9062],
-      "to": [6.8, 3.9062]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 41,
-      "from": [5.6, 4.77],
-      "to": [6.8, 4.77]
     },
     {
       "class": "ShipRailing",
@@ -3741,38 +3729,38 @@
     {
       "class": "ShipRailing",
       "platform": 1,
-      "from": [-17, -1.2],
-      "to": [-17, -0.1]
+      "from": [-17, -4.05],
+      "to": [-17, -2.95]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 21,
+      "from": [-17, -4.05],
+      "to": [-14.9, -4.05]
     },
     {
       "class": "ShipRailing",
       "platform": 20,
-      "from": [-17, -1.2],
-      "to": [-14.9, -1.2]
-    },
-    {
-      "class": "ShipRailing",
-      "platform": 22,
-      "from": [-17, -0.1],
-      "to": [-14.9, -0.1]
+      "from": [-17, -2.95],
+      "to": [-14.9, -2.95]
     },
     {
       "class": "ShipRailing",
       "platform": 1,
-      "from": [-17, 0.1],
-      "to": [-17, 1.2]
+      "from": [-17, 2.95],
+      "to": [-17, 4.05]
     },
     {
       "class": "ShipRailing",
-      "platform": 22,
-      "from": [-17, 0.1],
-      "to": [-14.9, 0.1]
+      "platform": 20,
+      "from": [-17, 2.95],
+      "to": [-14.9, 2.95]
     },
     {
       "class": "ShipRailing",
-      "platform": 24,
-      "from": [-17, 1.2],
-      "to": [-14.9, 1.2]
+      "platform": 23,
+      "from": [-17, 4.05],
+      "to": [-14.9, 4.05]
     },
     {
       "class": "ShipRailing",
@@ -3849,38 +3837,50 @@
     {
       "class": "ShipRailing",
       "platform": 89,
-      "from": [-14.25, -1.1],
-      "to": [-14.25, 1.1]
+      "from": [-14.25, -0.55],
+      "to": [-14.25, 0.55]
     },
     {
       "class": "ShipRailing",
       "platform": 87,
-      "from": [-16.4, -1.1],
-      "to": [-14.25, -1.1]
+      "from": [-16.4, -0.55],
+      "to": [-14.25, -0.55]
     },
     {
       "class": "ShipRailing",
       "platform": 90,
-      "from": [-16.4, 1.1],
-      "to": [-14.25, 1.1]
+      "from": [-16.4, 0.55],
+      "to": [-14.25, 0.55]
     },
     {
       "class": "ShipRailing",
       "platform": 93,
-      "from": [17.15, -1.1],
-      "to": [17.15, 1.1]
+      "from": [17.15, -0.55],
+      "to": [17.15, 0.55]
     },
     {
       "class": "ShipRailing",
       "platform": 92,
-      "from": [17.15, -1.1],
-      "to": [18.9, -1.1]
+      "from": [17.15, -0.55],
+      "to": [18.9, -0.55]
     },
     {
       "class": "ShipRailing",
       "platform": 95,
-      "from": [17.15, 1.1],
-      "to": [18.9, 1.1]
+      "from": [17.15, 0.55],
+      "to": [18.9, 0.55]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 22,
+      "from": [-14.9, -4.5],
+      "to": [-14, -4.5]
+    },
+    {
+      "class": "ShipRailing",
+      "platform": 24,
+      "from": [-14.9, 4.5],
+      "to": [-14, 4.5]
     }
   ],
   "ladders": [
@@ -4108,21 +4108,21 @@
     },
     {
       "class": "ShipRoom",
-      "name": "engine room",
+      "name": "forward engine room gallery",
       "area": [3, -3.8, 1, 7.6],
       "floor_height": -2.6,
       "crawl_space": false
     },
     {
       "class": "ShipRoom",
-      "name": "engine room",
+      "name": "port engine room gallery",
       "area": [0.75, -3.8, 2.25, 1.2],
       "floor_height": -2.6,
       "crawl_space": false
     },
     {
       "class": "ShipRoom",
-      "name": "engine room",
+      "name": "starboard engine room gallery",
       "area": [0.75, 2.6, 2.25, 1.2],
       "floor_height": -2.6,
       "crawl_space": false
@@ -4186,14 +4186,14 @@
     {
       "class": "ShipRoom",
       "name": "aft stores",
-      "area": [-18.9, -3, 5.9, 6],
+      "area": [-18.9, -3, 5.8, 6],
       "floor_height": -3.1,
       "crawl_space": false
     },
     {
       "class": "ShipRoom",
       "name": "lower aft stores",
-      "area": [-16.5, -1.2, 3.5, 2.4],
+      "area": [-16.5, -1.2, 3.4, 2.4],
       "floor_height": -5.2,
       "crawl_space": false
     },
@@ -4617,7 +4617,7 @@
         "permeability": -1.0,
         "shape": 0.977,
         "sideways": 1.0,
-        "rooms": ["engine room", "stokehold", "engine room", "engine room", "engine room"],
+        "rooms": ["engine room", "stokehold", "forward engine room gallery", "port engine room gallery", "starboard engine room gallery"],
         "leak_area": 0.000301,
         "shipping_edges": []
       },
@@ -4891,6 +4891,23 @@
         "leak_head": 2.6,
         "collapse_head": 4.0,
         "leak_area": 0.005,
+        "opens_toward": ""
+      },
+      {
+        "class": "ShipOpening",
+        "name": "wtd_aft",
+        "kind": 1,
+        "joins": ["aft_peak", "aft_cabins"],
+        "centre": [-13, -1.55, -1.45],
+        "size": [0, 2.1, 1.1],
+        "area": 0.0,
+        "starts": 1,
+        "flip_chance": 0.0,
+        "shuts_at_hit": false,
+        "shut_time": 0.0,
+        "leak_head": 0.0,
+        "collapse_head": 0.0,
+        "leak_area": 0.0,
         "opens_toward": ""
       },
       {
@@ -5524,44 +5541,10 @@
       },
       {
         "class": "ShipOpening",
-        "name": "hatch_hold_wing_p_2",
-        "kind": 5,
-        "joins": ["hold_wing_p", "sky"],
-        "centre": [6.2, 0, -4.3381],
-        "size": [1.2, 0, 0.8638],
-        "area": 0.0,
-        "starts": 1,
-        "flip_chance": 0.0,
-        "shuts_at_hit": false,
-        "shut_time": 0.0,
-        "leak_head": 0.0,
-        "collapse_head": 0.0,
-        "leak_area": 0.0,
-        "opens_toward": ""
-      },
-      {
-        "class": "ShipOpening",
         "name": "hatch_hold_wing_s_1",
         "kind": 5,
         "joins": ["hold_wing_s", "sky"],
         "centre": [4.6, 0, 4.3381],
-        "size": [1.2, 0, 0.8638],
-        "area": 0.0,
-        "starts": 1,
-        "flip_chance": 0.0,
-        "shuts_at_hit": false,
-        "shut_time": 0.0,
-        "leak_head": 0.0,
-        "collapse_head": 0.0,
-        "leak_area": 0.0,
-        "opens_toward": ""
-      },
-      {
-        "class": "ShipOpening",
-        "name": "hatch_hold_wing_s_2",
-        "kind": 5,
-        "joins": ["hold_wing_s", "sky"],
-        "centre": [6.2, 0, 4.3381],
         "size": [1.2, 0, 0.8638],
         "area": 0.0,
         "starts": 1,
@@ -5595,7 +5578,7 @@
         "name": "hatch_poop_space_1",
         "kind": 5,
         "joins": ["poop_space", "sky"],
-        "centre": [-15.95, 1.2, -0.65],
+        "centre": [-15.95, 1.2, -3.5],
         "size": [2.1, 0, 1.1],
         "area": 0.0,
         "starts": 1,
@@ -5612,7 +5595,7 @@
         "name": "hatch_poop_space_2",
         "kind": 5,
         "joins": ["poop_space", "sky"],
-        "centre": [-15.95, 1.2, 0.65],
+        "centre": [-15.95, 1.2, 3.5],
         "size": [2.1, 0, 1.1],
         "area": 0.0,
         "starts": 1,

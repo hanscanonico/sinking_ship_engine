@@ -658,94 +658,96 @@ fn assert_binomial(count: i32, mean: f64, variance: f64, what: &str) {
 
 #[test]
 fn a_hit_is_drawn_as_the_godot_game_draws_it() {
-    let steamer = steamer();
-    let bands = steamer.sinking.hit.as_ref().expect("her bands");
-    let golden = std::fs::read_to_string(
-        crate::common::manifest_dir().join("tests/golden/ship_structure.txt"),
-    )
-    .expect("the ship_structure golden");
-    let number = |text: &str| -> f64 { text.parse().expect("a number") };
-    let mut hits = 0;
-    let mut scales = 0;
-    let mut seas = 0;
-    for line in golden.lines() {
-        let told: Vec<&str> = line.split(' ').collect();
-        if told[0] == "hit" {
-            hits += 1;
-            let seed_value: i64 = told[1].parse().expect("a seed");
-            let hit = IcebergHit::draw(bands, &mut SeedStreams::derive(seed_value, "sink"));
-            assert_eq!(hit.side, told[3].parse::<i32>().expect("a side"), "{line}");
+    crate::common::on_reference(|| {
+        let steamer = steamer();
+        let bands = steamer.sinking.hit.as_ref().expect("her bands");
+        let golden = std::fs::read_to_string(
+            crate::common::manifest_dir().join("tests/golden/ship_structure.txt"),
+        )
+        .expect("the ship_structure golden");
+        let number = |text: &str| -> f64 { text.parse().expect("a number") };
+        let mut hits = 0;
+        let mut scales = 0;
+        let mut seas = 0;
+        for line in golden.lines() {
+            let told: Vec<&str> = line.split(' ').collect();
+            if told[0] == "hit" {
+                hits += 1;
+                let seed_value: i64 = told[1].parse().expect("a seed");
+                let hit = IcebergHit::draw(bands, &mut SeedStreams::derive(seed_value, "sink"));
+                assert_eq!(hit.side, told[3].parse::<i32>().expect("a side"), "{line}");
 
-            // The bands are 32-bit in Godot and here (DataReader), and so is what its
-            // randf_range gives back: Godot's draws, to the last bit.
-            let drawn = [
-                hit.moment,
-                hit.start_x,
-                hit.length,
-                hit.depth_start,
-                hit.depth_end,
-                hit.width,
-                hit.bite,
-            ];
-            let at = [2, 4, 5, 6, 7, 8, 9];
-            for index in 0..drawn.len() {
-                let expected = number(told[at[index]]);
+                // The bands are 32-bit in Godot and here (DataReader), and so is what its
+                // randf_range gives back: Godot's draws, to the last bit.
+                let drawn = [
+                    hit.moment,
+                    hit.start_x,
+                    hit.length,
+                    hit.depth_start,
+                    hit.depth_end,
+                    hit.width,
+                    hit.bite,
+                ];
+                let at = [2, 4, 5, 6, 7, 8, 9];
+                for index in 0..drawn.len() {
+                    let expected = number(told[at[index]]);
 
-                // Her width is worked out in doubles and written at full precision; the others
-                // are 32-bit floats, written as their short text.
-                let expected = if index == 5 {
-                    expected
-                } else {
-                    SimMath::round_to_single(expected)
-                };
+                    // Her width is worked out in doubles and written at full precision; the others
+                    // are 32-bit floats, written as their short text.
+                    let expected = if index == 5 {
+                        expected
+                    } else {
+                        SimMath::round_to_single(expected)
+                    };
+                    assert_eq!(
+                        drawn[index].to_bits(),
+                        expected.to_bits(),
+                        "{line} value {index}: {} not {expected}",
+                        drawn[index]
+                    );
+                }
+
+                assert_eq!(hit.end_x(), hit.start_x + hit.length);
+                assert_eq!(hit.depth_at(hit.start_x), hit.depth_start);
+                assert!((hit.depth_at(hit.end_x()) - hit.depth_end).abs() <= 1e-12);
                 assert_eq!(
-                    drawn[index].to_bits(),
-                    expected.to_bits(),
-                    "{line} value {index}: {} not {expected}",
-                    drawn[index]
+                    hit.side_name(),
+                    if hit.side == 1 { "starboard" } else { "port" }
+                );
+            } else if told[0] == "sea" {
+                // `sea problems N cargo P open_well Q`: the data's sea, read as Godot read it.
+                seas += 1;
+                let sea = SeaPhysics::load_default(&flooding::root()).expect("the sea's data");
+                assert_eq!(
+                    sea.problems().len().to_string(),
+                    told[2],
+                    "{line}: {:?}",
+                    sea.problems()
+                );
+                assert_eq!(sea.permeability(CellKind::Cargo), number(told[4]), "{line}");
+                assert_eq!(
+                    sea.permeability(CellKind::OpenWell),
+                    number(told[6]),
+                    "{line}"
+                );
+            } else if told[0] == "log_even" {
+                scales += 1;
+                let bits: i64 = told[1].parse().expect("bits");
+                let expected = number(told[2]);
+                let scaled =
+                    IcebergHit::log_even(Vec2::new(f64::from(0.005f32), f64::from(0.1f32)), bits);
+                assert!(
+                    (scaled - expected).abs() <= expected * 1e-7,
+                    "{line}: the band's ends are 32-bit floats, which the script wrote as their \
+                     short text: {scaled}"
                 );
             }
-
-            assert_eq!(hit.end_x(), hit.start_x + hit.length);
-            assert_eq!(hit.depth_at(hit.start_x), hit.depth_start);
-            assert!((hit.depth_at(hit.end_x()) - hit.depth_end).abs() <= 1e-12);
-            assert_eq!(
-                hit.side_name(),
-                if hit.side == 1 { "starboard" } else { "port" }
-            );
-        } else if told[0] == "sea" {
-            // `sea problems N cargo P open_well Q`: the data's sea, read as Godot read it.
-            seas += 1;
-            let sea = SeaPhysics::load_default(&flooding::root()).expect("the sea's data");
-            assert_eq!(
-                sea.problems().len().to_string(),
-                told[2],
-                "{line}: {:?}",
-                sea.problems()
-            );
-            assert_eq!(sea.permeability(CellKind::Cargo), number(told[4]), "{line}");
-            assert_eq!(
-                sea.permeability(CellKind::OpenWell),
-                number(told[6]),
-                "{line}"
-            );
-        } else if told[0] == "log_even" {
-            scales += 1;
-            let bits: i64 = told[1].parse().expect("bits");
-            let expected = number(told[2]);
-            let scaled =
-                IcebergHit::log_even(Vec2::new(f64::from(0.005f32), f64::from(0.1f32)), bits);
-            assert!(
-                (scaled - expected).abs() <= expected * 1e-7,
-                "{line}: the band's ends are 32-bit floats, which the script wrote as their \
-                 short text: {scaled}"
-            );
         }
-    }
 
-    assert_eq!(hits, 4);
-    assert_eq!(scales, 5);
-    assert_eq!(seas, 1);
+        assert_eq!(hits, 4);
+        assert_eq!(scales, 5);
+        assert_eq!(seas, 1);
+    });
 }
 
 #[test]

@@ -256,7 +256,7 @@ fn a_body_walks_down_every_stair_into_her_old_voids_and_back_up() {
         );
     }
 
-    assert_eq!(stairs, 24, "every stair into her old voids");
+    assert_eq!(stairs, 21, "every stair into her old voids");
 }
 
 #[test]

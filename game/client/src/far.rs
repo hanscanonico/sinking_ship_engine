@@ -14,58 +14,78 @@ pub const CELL: f32 = 12.0;
 /// Items placed by one job of a pool: some tens of microseconds' work.
 const PLACED_PER_JOB: usize = 4096;
 
-/// A cell's items and the box round them.
-type Cell = (Vec<DrawItem>, Vec3, Vec3);
+/// A cell's items, each one's middle along her, and the box round them.
+type Cell = (Vec<DrawItem>, Vec<f32>, Vec3, Vec3);
+
+/// A bin or cell as drawn: its items, each one's middle along her (x), and how far along her
+/// they run, aft to fore. Her pieces are stretches along her: both ends on one, all are.
+struct Bin {
+    along: (f32, f32),
+    xs: Vec<f32>,
+    items: Vec<DrawItem>,
+}
+
+impl Bin {
+    fn of(items: Vec<DrawItem>, xs: Vec<f32>) -> Bin {
+        let along = xs.iter().fold((f32::MAX, f32::MIN), |(aft, fore), &x| {
+            (aft.min(x), fore.max(x))
+        });
+        Bin { along, xs, items }
+    }
+}
 
 /// Her fittings in her own space, binned for culling.
 pub struct FarFittings {
     /// Always drawn: what stands in the open air, binned by her length (x) alone.
-    kept: Vec<(f32, Vec<DrawItem>)>,
-    /// Each cell's middle along her and its items; held by `cull` in the same order.
-    cells: Vec<(f32, Vec<DrawItem>)>,
+    kept: Vec<Bin>,
+    /// Each cell, held by `cull` in the same order.
+    cells: Vec<Bin>,
     cull: FarCull,
     /// Her rigging's lines' pieces (`DrawItem::wire`), always drawn while whole: each with how
     /// far along her (x) its whole line's two ends stand (`runs`).
     lines: Vec<(f32, f32, DrawItem)>,
-    /// This frame's bins and cells drawn (by their index among the bins, then the cells) and
-    /// the matrix each is placed by, and where each starts among the items placed; kept from
-    /// frame to frame.
-    shown: Vec<(usize, Mat4)>,
+    /// This frame's bins and cells drawn (by their index among the bins, then the cells), the
+    /// matrix each is placed by (or, one cut by her parting, where its items' own start in
+    /// `each`), and where each starts among the items placed; kept from frame to frame.
+    shown: Vec<(usize, Mat4, Option<usize>)>,
     starts: Vec<usize>,
+    each: Vec<Mat4>,
 }
 
 impl FarFittings {
     /// Bins `items` (in her space); `sphere` gives a mesh's bounding sphere (centre, radius).
     pub fn new(items: Vec<DrawItem>, sphere: impl Fn(&DrawItem) -> (Vec3, f32)) -> Self {
-        let mut open: BTreeMap<i32, Vec<DrawItem>> = BTreeMap::new();
+        let mut open: BTreeMap<i32, (Vec<DrawItem>, Vec<f32>)> = BTreeMap::new();
         let mut binned: BTreeMap<(i32, i32, i32), Cell> = BTreeMap::new();
         for item in items {
             let indoors = item.layers & LAYER_INSIDE != 0 && item.layers & LAYER_OPEN_AIR == 0;
             let (centre, radius) = sphere(&item);
             if !indoors {
-                open.entry((centre.x / CELL).floor() as i32)
-                    .or_default()
-                    .push(item);
+                let bin = open.entry((centre.x / CELL).floor() as i32).or_default();
+                bin.0.push(item);
+                bin.1.push(centre.x);
                 continue;
             }
             let at = (centre / CELL).floor();
             let key = (at.x as i32, at.y as i32, at.z as i32);
-            let cell = binned
-                .entry(key)
-                .or_insert_with(|| (Vec::new(), Vec3::splat(f32::MAX), Vec3::splat(f32::MIN)));
+            let cell = binned.entry(key).or_insert_with(|| {
+                let (low, high) = (Vec3::splat(f32::MAX), Vec3::splat(f32::MIN));
+                (Vec::new(), Vec::new(), low, high)
+            });
             cell.0.push(item);
-            cell.1 = cell.1.min(centre - Vec3::splat(radius));
-            cell.2 = cell.2.max(centre + Vec3::splat(radius));
+            cell.1.push(centre.x);
+            cell.2 = cell.2.min(centre - Vec3::splat(radius));
+            cell.3 = cell.3.max(centre + Vec3::splat(radius));
         }
         let mut cull = FarCull::new();
         let mut cells = Vec::with_capacity(binned.len());
-        for (_, (items, low, high)) in binned {
+        for (_, (items, xs, low, high)) in binned {
             cull.hold(low, high);
-            cells.push(((low.x + high.x) * 0.5, items));
+            cells.push(Bin::of(items, xs));
         }
         let kept = open
-            .into_iter()
-            .map(|(x, items)| ((x as f32 + 0.5) * CELL, items))
+            .into_values()
+            .map(|(items, xs)| Bin::of(items, xs))
             .collect();
         FarFittings {
             kept,
@@ -74,6 +94,7 @@ impl FarFittings {
             lines: Vec::new(),
             shown: Vec::new(),
             starts: Vec::new(),
+            each: Vec::new(),
         }
     }
 
@@ -114,8 +135,8 @@ impl FarFittings {
     }
 
     /// What is drawn from `eye` (world) with her at `ship`, placed in the world into `out`, each
-    /// cell under `piece(x)`, the matrix of her piece at `x`. With a pool, the items are placed on
-    /// its threads (ADR 0044); `out` is the same either way.
+    /// item under `piece(x)`, the matrix of her piece at its `x` (a cell's under one, unless she
+    /// parts within it). With a pool, the items are placed on its threads (ADR 0044).
     pub fn drawn(
         &mut self,
         ship: Mat4,
@@ -129,23 +150,31 @@ impl FarFittings {
         // the items placed.
         self.shown.clear();
         self.starts.clear();
+        self.each.clear();
         let mut total = 0;
         let cells = self.cells.iter().enumerate();
         let drawn = cells.filter(|(index, _)| !self.cull.is_off(*index));
-        for (k, (x, items)) in self.kept.iter().enumerate().chain(drawn) {
-            self.shown.push((k, piece(*x)));
+        for (k, bin) in self.kept.iter().enumerate().chain(drawn) {
+            let (aft, fore) = (piece(bin.along.0), piece(bin.along.1));
+            // Cut by her parting: each item goes with the piece it stands on.
+            let split = (aft != fore).then(|| {
+                let from = self.each.len();
+                self.each.extend(bin.xs.iter().map(|&x| piece(x)));
+                from
+            });
+            self.shown.push((k, aft, split));
             self.starts.push(total);
-            total += items.len();
+            total += bin.items.len();
         }
         let kept = self.kept.len();
-        let (shown, starts) = (&self.shown, &self.starts);
+        let (shown, starts, each) = (&self.shown, &self.starts, &self.each);
         let (bins, cells) = (&self.kept, &self.cells);
         let items_of = |s: usize| -> &[DrawItem] {
-            let (k, _) = shown[s];
+            let (k, _, _) = shown[s];
             if s < kept {
-                &bins[k].1
+                &bins[k].items
             } else {
-                &cells[k].1
+                &cells[k].items
             }
         };
         // The items at places `range` of those placed this frame.
@@ -154,12 +183,15 @@ impl FarFittings {
             let skip = range.start - starts[first];
             (first..shown.len())
                 .flat_map(move |s| {
-                    let items = items_of(s);
-                    let items = if s == first { &items[skip..] } else { items };
-                    let at = shown[s].1;
-                    items.iter().map(move |item| DrawItem {
-                        transform: at * item.transform,
-                        ..*item
+                    let skip = if s == first { skip } else { 0 };
+                    let (_, whole, split) = shown[s];
+                    let items = items_of(s)[skip..].iter().enumerate();
+                    items.map(move |(i, item)| {
+                        let at = split.map_or(whole, |from| each[from + skip + i]);
+                        DrawItem {
+                            transform: at * item.transform,
+                            ..*item
+                        }
                     })
                 })
                 .take(range.len())
@@ -276,6 +308,33 @@ mod tests {
             "each cell under the piece it stands on"
         );
         assert_eq!(f.counts(), (2, 1));
+    }
+
+    #[test]
+    fn a_cell_cut_by_her_parting_has_its_fittings_on_either_piece() {
+        // A room's cell (0 to 12 m) and the open air's bin over it, cut at x 7.5: enough items
+        // for the pool to place them in jobs, a job's first in the midst of a cell.
+        let xs: Vec<f32> = (0..6000).map(|k| k as f32 * 0.002).collect();
+        let inside = xs.iter().map(|&x| item(x, LAYER_INSIDE));
+        let open = xs.iter().map(|&x| item(x, LAYER_OPEN_AIR));
+        let mut f = far(open.chain(inside).collect());
+        let piece = |x: f32| Mat4::from_translation(Vec3::Y * if x > 7.5 { 5.0 } else { 0.0 });
+        for pool in [None, Some(&JobPool::new(2))] {
+            let mut out = Vec::new();
+            f.drawn(Mat4::IDENTITY, piece, Vec3::ZERO, &mut out, pool);
+            assert_eq!(out.len(), 2 * xs.len());
+            for (i, x) in out
+                .iter()
+                .map(|i| i.transform.w_axis)
+                .zip(xs.iter().cycle())
+            {
+                assert_eq!(
+                    (i.x, i.y),
+                    (*x, if *x > 7.5 { 5.0 } else { 0.0 }),
+                    "on its piece"
+                );
+            }
+        }
     }
 
     #[test]

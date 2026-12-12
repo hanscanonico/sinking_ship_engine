@@ -5,22 +5,24 @@ livery bow "ARDMORE" at 81900 foot 4032 high 306
 livery stern "ARDMORE" at 1000000 foot 1232 high 306
 livery port_of -
 livery laid 2 bands 0 port rows b65e62a3c33af651
-rooms 7 Berths 3 Engine 1 Saloon 2 Service 1
-rooms linings 7ca3664b534f4656
-lamps 24 7664b6ba3aa2b219
+rooms 8 Berths 3 Engine 1 Hold 1 Saloon 2 Service 1
+rooms linings 103e6f7e77224a35
+lamps 36 12004cc9a812ec41
 deck lights 17 15d051addd4ce63c
 furniture Bench 24 Table 12 27c46c764bc6ede9
 fittings CabinFittings placements 144 quads 0 signs 0 panes 0 274b88526357b19d
 fittings DeckFittings placements 880 quads 0 signs 0 panes 0 d20c4c3ca8b1a05d
 fittings DoorFittings placements 974 quads 0 signs 0 panes 0 5716d0321e35497c
 fittings FurnitureFittings placements 172 quads 0 signs 0 panes 0 68f576905a514f31
+fittings HoldDressing placements 258 quads 0 signs 0 panes 0 2888ace89d387f8b
+fittings HoldFittings placements 193 quads 0 signs 0 panes 0 5aaa0a193d20ca05
 fittings HouseDressing placements 36 quads 0 signs 0 panes 0 0c0f514f64139507
 fittings HullGear placements 3 quads 0 signs 0 panes 0 aeda5d99556847ad
 fittings MachineryFittings placements 97 quads 0 signs 0 panes 0 cd61ddc8ac2df612
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 2b8cfd5aaca63b25
 fittings PortFittings placements 246 quads 0 signs 0 panes 0 64d81f8951a3a70f
 fittings ServiceFittings placements 31 quads 0 signs 0 panes 0 0854b1745389af36
-fittings StairFittings placements 202 quads 0 signs 0 panes 0 e2212f6d831d0795
+fittings StairFittings placements 348 quads 0 signs 0 panes 0 9f6888f696f86d92
 fittings lit panes of cell 0016/PortFittings placements 41 quads 0 signs 0 panes 0 6264282d0ffe0eeb
 fittings lit panes of cell 0017/PortFittings placements 32 quads 0 signs 0 panes 0 1b4296c846f64c6d
 fittings lit panes of cell 0018/PortFittings placements 25 quads 0 signs 0 panes 0 50cd2370254d838f

@@ -98,7 +98,7 @@ fn told(root: &Path) -> String {
 
 #[test]
 fn every_number_of_the_data_is_read_the_same_on_every_runtime() {
-    let text = told(&common::data_root());
+    let text = told(&common::reference_root());
     assert!(text.split('\n').count() > 40, "the data's files");
     common::check_golden("data_numbers", &text);
 }

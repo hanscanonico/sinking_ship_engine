@@ -7,14 +7,14 @@ livery port_of -
 livery laid 0 bands 1 port rows dd261349597dde72
 rooms 11 Engine 1 Helm 1 Hold 2 Saloon 1 Service 1 Steering 1 Tank 4
 rooms linings d848821c665035a6
-lamps 16 efc06d8c82f12f8e
+lamps 16 9215c596343f1b20
 deck lights 4 009796d28e9c72d2
 furniture Bench 1 Table 1 c5e9ab60429fe4ee
 fittings DeckFittings placements 16 quads 0 signs 0 panes 0 69dff1b249bc9ff1
-fittings DoorFittings placements 334 quads 0 signs 0 panes 0 1d7720902c2d66e5
+fittings DoorFittings placements 556 quads 0 signs 0 panes 0 b13635b3f7e06a64
 fittings FurnitureFittings placements 11 quads 0 signs 0 panes 0 adb63b31c32ea7aa
-fittings HoldDressing placements 80 quads 0 signs 0 panes 0 f80e306e9cd5ed3a
-fittings HoldFittings placements 47 quads 0 signs 0 panes 0 c305a52a75697026
+fittings HoldDressing placements 69 quads 0 signs 0 panes 0 e2c8ccb67f453e04
+fittings HoldFittings placements 65 quads 0 signs 0 panes 0 dca469d70feab678
 fittings HouseDressing placements 2 quads 0 signs 0 panes 0 6c7761c92fabd197
 fittings HullGear placements 3 quads 0 signs 0 panes 0 b5fe9c6ff7473f19
 fittings LowerFittings placements 1 quads 0 signs 0 panes 0 75e49775acbfd3e8
@@ -24,7 +24,7 @@ fittings MooringFittings placements 12 quads 0 signs 0 panes 0 bcc373e86c59cccb
 fittings PortFittings placements 57 quads 0 signs 0 panes 0 2b5a8d5401b96c32
 fittings RigFittings placements 12 quads 0 signs 0 panes 0 dd4ebb34fa34ce42
 fittings ServiceFittings placements 2 quads 0 signs 0 panes 0 cd8b3f3bcd17ce29
-fittings StairFittings placements 414 quads 0 signs 0 panes 0 86c059814f1a14ae
+fittings StairFittings placements 348 quads 0 signs 0 panes 0 2f07169ac6292fda
 fittings VentFittings placements 1 quads 0 signs 0 panes 0 3e9b0830413021bc
 fittings lit panes of cell 0006/PortFittings placements 4 quads 0 signs 0 panes 0 c6b74d43edce732e
 fittings lit panes of cell 0007/PortFittings placements 14 quads 0 signs 0 panes 0 8fda6c1ab52a314d

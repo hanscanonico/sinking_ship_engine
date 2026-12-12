@@ -38,12 +38,14 @@ fn ships(lines: &[String]) -> Vec<String> {
 
 #[test]
 fn her_faces_answer_as_godots() {
-    let lines = golden_text::lines("faces");
-    let ships = ships(&lines);
-    assert!(!ships.is_empty());
-    for ship in &ships {
-        answers_as_godots(&lines, ship);
-    }
+    crate::common::on_reference(|| {
+        let lines = golden_text::lines("faces");
+        let ships = ships(&lines);
+        assert!(!ships.is_empty());
+        for ship in &ships {
+            answers_as_godots(&lines, ship);
+        }
+    });
 }
 
 fn answers_as_godots(lines: &[String], ship: &str) {
@@ -203,21 +205,23 @@ fn at(surfaces: &Surfaces, rules: &BrawlRules, words: &[&str], line: &str) {
 
 #[test]
 fn her_cut_answers_as_godots() {
-    let lines = golden_text::lines("faces");
-    let sea = SeaPhysics::load_default(&deck::root()).expect("the sea");
-    let mut asked = 0;
-    for ship in ships(&lines) {
-        let layout = Arc::new(deck::layout(&ship));
-        for line in &lines {
-            let words = golden_text::words(line);
-            if words[0] == "cut" && words[1] == ship {
-                cut(&layout, &sea, &words, line);
-                asked += 1;
+    crate::common::on_reference(|| {
+        let lines = golden_text::lines("faces");
+        let sea = SeaPhysics::load_default(&deck::root()).expect("the sea");
+        let mut asked = 0;
+        for ship in ships(&lines) {
+            let layout = Arc::new(deck::layout(&ship));
+            for line in &lines {
+                let words = golden_text::words(line);
+                if words[0] == "cut" && words[1] == ship {
+                    cut(&layout, &sea, &words, line);
+                    asked += 1;
+                }
             }
         }
-    }
 
-    assert_eq!(asked, 4, "every cut asked");
+        assert_eq!(asked, 4, "every cut asked");
+    });
 }
 
 fn cut(layout: &Arc<ShipLayout>, sea: &SeaPhysics, words: &[&str], line: &str) {

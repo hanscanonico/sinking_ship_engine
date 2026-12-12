@@ -1,0 +1,1389 @@
+# Spanish for Last One Dry.
+#
+# The msgid is the English text as the code and the scenes write it (Language): keep
+# every %s, %d and %.1f of it, in the same order. A msgctxt tells two uses of one
+# English text apart: "pad" a pad's button, "key" a key's name, "the" a noun with its
+# article, as "grab the %s" takes it.
+msgid ""
+msgstr ""
+"Project-Id-Version: Last One Dry\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+# Main menu
+
+msgid "A brawl aboard a sinking steamer"
+msgstr "Una pelea a bordo de un vapor que se hunde"
+
+msgid "Play vs bots"
+msgstr "Jugar contra bots"
+
+msgid "Play online"
+msgstr "Jugar en línea"
+
+msgid "Ship"
+msgstr "Barco"
+
+msgid "Seats"
+msgstr "Jugadores"
+
+msgid "Bots"
+msgstr "Bots"
+
+msgid "Custom match"
+msgstr "Partida personalizada"
+
+msgid "Seed"
+msgstr "Semilla"
+
+msgid "random"
+msgstr "aleatoria"
+
+msgid "Rules"
+msgstr "Reglas"
+
+msgid "Fast sinking"
+msgstr "Hundimiento rápido"
+
+msgid "Bonuses"
+msgstr "Bonificaciones"
+
+msgid "Play"
+msgstr "Jugar"
+
+msgid "How many play, you included: bots take the other seats"
+msgstr "Cuántos juegan, contigo: los bots ocupan los demás puestos"
+
+msgid "How hard the bots fight"
+msgstr "Lo duro que pelean los bots"
+
+msgid "Off: the last one dry wins. On: nobody wins, stay aboard as long as she floats"
+msgstr "Desactivado: gana el último en seco. Activado: nadie gana, aguanta a bordo mientras flote"
+
+msgid "The same seed gives the same hit and the same sinking; empty, each match has its own"
+msgstr "La misma semilla da el mismo golpe y el mismo hundimiento; vacía, cada partida tiene la suya"
+
+msgid "She goes down several times faster"
+msgstr "Se hunde varias veces más rápido"
+
+msgid "Bonuses come aboard during the match: walk up to one and grab it"
+msgstr "Llegan bonus a bordo durante la partida: acércate a uno y agárralo"
+
+msgid "Bots play every seat; watch from any seat's eyes or the free camera"
+msgstr "Los bots ocupan todos los puestos; mira por los ojos de cualquiera o con la cámara libre"
+
+msgid "Watch"
+msgstr "Ver"
+
+msgid "Settings"
+msgstr "Ajustes"
+
+msgid "Replays"
+msgstr "Repeticiones"
+
+msgid "Credits"
+msgstr "Créditos"
+
+msgid "Quit"
+msgstr "Salir"
+
+msgid "barque"
+msgstr "bricbarca"
+
+msgid "ferry"
+msgstr "ferri"
+
+msgid "flat deck"
+msgstr "cubierta plana"
+
+msgid "freighter"
+msgstr "carguero"
+
+msgid "small titanic"
+msgstr "Titanic pequeño"
+
+msgid "steamer"
+msgstr "vapor"
+
+msgid "titanic"
+msgstr "Titanic"
+
+msgid "trawler"
+msgstr "arrastrero"
+
+msgid "tug"
+msgstr "remolcador"
+
+msgid "easy"
+msgstr "fácil"
+
+msgid "normal"
+msgstr "normal"
+
+msgid "hard"
+msgstr "difícil"
+
+msgid "Her sinking is being worked out"
+msgstr "Calculando el hundimiento"
+
+# Pause
+
+msgid "Paused"
+msgstr "En pausa"
+
+msgid "Resume"
+msgstr "Continuar"
+
+msgid "Menu"
+msgstr "Menú"
+
+msgid "Still playing"
+msgstr "La partida sigue"
+
+msgid "Still watching"
+msgstr "La partida sigue"
+
+msgid "An online match never pauses: it goes on while this is open."
+msgstr "Una partida en línea nunca se pausa: sigue mientras este menú está abierto."
+
+msgid "Leave match"
+msgstr "Abandonar la partida"
+
+# Settings
+
+msgid "Sound"
+msgstr "Sonido"
+
+msgid "Controls"
+msgstr "Controles"
+
+msgid "Keys"
+msgstr "Teclas"
+
+msgid "Graphics"
+msgstr "Gráficos"
+
+msgid "Master volume"
+msgstr "Volumen general"
+
+msgid "Music"
+msgstr "Música"
+
+msgid "Effects"
+msgstr "Efectos"
+
+msgid "Mouse sensitivity"
+msgstr "Sensibilidad del ratón"
+
+msgid "Invert Y"
+msgstr "Invertir eje Y"
+
+msgid "Field of view"
+msgstr "Campo de visión"
+
+msgid "Roll with the deck"
+msgstr "Balanceo con la cubierta"
+
+msgid "View kick"
+msgstr "Sacudida de la vista"
+
+msgid "Reset to defaults"
+msgstr "Restablecer las teclas"
+
+msgid "Window mode"
+msgstr "Modo de ventana"
+
+msgid "VSync"
+msgstr "VSync"
+
+msgid "Max FPS"
+msgstr "FPS máx."
+
+msgid "Show FPS"
+msgstr "Mostrar FPS"
+
+msgid "%d FPS"
+msgstr "%d FPS"
+
+msgid "Quality"
+msgstr "Calidad"
+
+msgid "Render scale"
+msgstr "Escala de renderizado"
+
+msgid "Language"
+msgstr "Idioma"
+
+msgid "Back"
+msgstr "Volver"
+
+msgid "Windowed"
+msgstr "Ventana"
+
+msgid "Borderless fullscreen"
+msgstr "Pantalla completa sin bordes"
+
+msgid "Exclusive fullscreen"
+msgstr "Pantalla completa exclusiva"
+
+msgid "Unlimited"
+msgstr "Sin límite"
+
+msgid "level"
+msgstr "nivelado"
+
+msgid "off"
+msgstr "desactivada"
+
+msgid "Press a key…"
+msgstr "Pulsa una tecla…"
+
+msgid "Replay's key"
+msgstr "Tecla de repetición"
+
+msgid "Low"
+msgstr "Baja"
+
+msgid "Medium"
+msgstr "Media"
+
+msgid "High"
+msgstr "Alta"
+
+msgid "Half the 3D resolution, short hard sun shadows, the sea's fine detail close by only, water that mirrors the sky alone, few lamps behind walls, no smoothing of edges and no glow."
+msgstr "La mitad de la resolución 3D, sombras del sol cortas y duras, detalle fino del mar solo de cerca, agua que solo refleja el cielo, pocas lámparas tras las paredes, sin suavizado de bordes ni resplandor."
+
+msgid "Sun shadows over the whole ship, the sea's fine detail to the middle distance, the ship mirrored in the water, every lamp nearby, smoothed edges and glow."
+msgstr "Sombras del sol en todo el barco, detalle fino del mar hasta media distancia, el barco reflejado en el agua, todas las lámparas cercanas, bordes suavizados y resplandor."
+
+msgid "Sun shadows to 70 m, the sea's fine detail far out, the water mirroring further, every lamp nearby, smoothed edges and glow: the look as tuned, whatever it costs."
+msgstr "Sombras del sol hasta 70 m, detalle fino del mar a lo lejos, reflejos en el agua más lejanos, todas las lámparas cercanas, bordes suavizados y resplandor: el aspecto previsto, cueste lo que cueste."
+
+# Actions and what to press
+
+msgid "Forward"
+msgstr "Avanzar"
+
+msgid "Backward"
+msgstr "Retroceder"
+
+msgid "Left"
+msgstr "Izquierda"
+
+msgid "Right"
+msgstr "Derecha"
+
+msgid "Jump"
+msgstr "Saltar"
+
+msgid "Shove"
+msgstr "Empujar"
+
+msgid "Brace"
+msgstr "Aguantar"
+
+msgid "Grab"
+msgstr "Agarrar"
+
+msgid "Pause"
+msgstr "Pausa"
+
+msgid "Previous view"
+msgstr "Vista anterior"
+
+msgid "Next view"
+msgstr "Vista siguiente"
+
+msgid "Free camera"
+msgstr "Cámara libre"
+
+msgid "Follow"
+msgstr "Seguir"
+
+msgid "Ghost"
+msgstr "Fantasma"
+
+msgid "move"
+msgstr "moverse"
+
+msgid "jump"
+msgstr "saltar"
+
+msgid "shove"
+msgstr "empujar"
+
+msgid "shove; hold to charge"
+msgstr "empujar; mantener para cargar"
+
+msgid "brace"
+msgstr "aguantar"
+
+msgid "grab"
+msgstr "agarrar"
+
+msgid "look"
+msgstr "mirar"
+
+msgid "pause"
+msgstr "pausa"
+
+msgid "switch view"
+msgstr "cambiar de vista"
+
+msgid "switch seat"
+msgstr "cambiar de jugador"
+
+msgid "free camera"
+msgstr "cámara libre"
+
+msgid "follow the seat"
+msgstr "seguir al jugador"
+
+msgid "ghost: walk her decks"
+msgstr "fantasma: recorrer sus cubiertas"
+
+msgid "fly"
+msgstr "volar"
+
+msgid "up / down"
+msgstr "subir / bajar"
+
+msgid "Mouse"
+msgstr "Ratón"
+
+msgid "Mouse %d"
+msgstr "Ratón %d"
+
+msgid "Left click"
+msgstr "Clic izquierdo"
+
+msgid "Right click"
+msgstr "Clic derecho"
+
+msgid "Middle click"
+msgstr "Clic central"
+
+msgid "Left stick"
+msgstr "Stick izquierdo"
+
+msgid "Right stick"
+msgstr "Stick derecho"
+
+msgid "Axis %d"
+msgstr "Eje %d"
+
+msgctxt "pad"
+msgid "Button %d"
+msgstr "Botón %d"
+
+msgctxt "pad"
+msgid "d-pad up"
+msgstr "cruceta arriba"
+
+msgctxt "pad"
+msgid "d-pad down"
+msgstr "cruceta abajo"
+
+msgctxt "pad"
+msgid "d-pad left"
+msgstr "cruceta izquierda"
+
+msgctxt "pad"
+msgid "d-pad right"
+msgstr "cruceta derecha"
+
+msgctxt "key"
+msgid "Esc"
+msgstr "Esc"
+
+msgctxt "key"
+msgid "Space"
+msgstr "Espacio"
+
+msgctxt "key"
+msgid "Shift"
+msgstr "Mayús"
+
+msgctxt "key"
+msgid "Enter"
+msgstr "Intro"
+
+msgctxt "key"
+msgid "Backspace"
+msgstr "Retroceso"
+
+msgctxt "key"
+msgid "Delete"
+msgstr "Supr"
+
+msgctxt "key"
+msgid "Home"
+msgstr "Inicio"
+
+msgctxt "key"
+msgid "End"
+msgstr "Fin"
+
+msgctxt "key"
+msgid "PageUp"
+msgstr "Re Pág"
+
+msgctxt "key"
+msgid "PageDown"
+msgstr "Av Pág"
+
+msgctxt "key"
+msgid "Insert"
+msgstr "Insert"
+
+msgctxt "key"
+msgid "CapsLock"
+msgstr "Bloq Mayús"
+
+msgctxt "key"
+msgid "Up"
+msgstr "Arriba"
+
+msgctxt "key"
+msgid "Down"
+msgstr "Abajo"
+
+msgctxt "key"
+msgid "Left"
+msgstr "Izquierda"
+
+msgctxt "key"
+msgid "Right"
+msgstr "Derecha"
+
+# Match HUD
+
+msgid "Seats left %d / %d"
+msgstr "Quedan %d / %d"
+
+msgid "Go!"
+msgstr "¡Ya!"
+
+msgid "Stay aboard as long as she floats."
+msgstr "Sigue a bordo mientras flote."
+
+msgid "They stay aboard as long as she floats."
+msgstr "Siguen a bordo mientras flote."
+
+msgid "watching you"
+msgstr "viéndote a ti"
+
+msgid "watching %s"
+msgstr "viendo a %s"
+
+msgid "through your own eyes"
+msgstr "por tus propios ojos"
+
+msgid "through %s's eyes"
+msgstr "por los ojos de %s"
+
+msgid "Sunk"
+msgstr "Hundido"
+
+msgid "Overboard"
+msgstr "Al agua"
+
+msgid "Drowned"
+msgstr "Ahogado"
+
+msgid "Frozen"
+msgstr "Congelado"
+
+msgid "%s — %s of %d   ·   %s\n%s / %s to switch"
+msgstr "%s — %s de %d   ·   %s\n%s / %s para cambiar"
+
+msgid "Watching   ·   %s\n%s / %s to switch   ·   %s %s"
+msgstr "Espectador   ·   %s\n%s / %s para cambiar   ·   %s %s"
+
+msgid "eyes"
+msgstr "ojos"
+
+msgid "ghost"
+msgstr "fantasma"
+
+msgid "let go"
+msgstr "soltar"
+
+msgid "follow"
+msgstr "seguir"
+
+msgid "following %s"
+msgstr "siguiendo a %s"
+
+msgid "Heel %s"
+msgstr "Escora %s"
+
+msgid "Trim %s"
+msgstr "Asiento %s"
+
+msgid "starboard low"
+msgstr "estribor bajo"
+
+msgid "port low"
+msgstr "babor bajo"
+
+msgid "bow low"
+msgstr "proa baja"
+
+msgid "stern low"
+msgstr "popa baja"
+
+msgid "LURCH TO STARBOARD — BRACE (%s)"
+msgstr "BANDAZO A ESTRIBOR — AGUANTA (%s)"
+
+msgid "LURCH TO PORT — BRACE (%s)"
+msgstr "BANDAZO A BABOR — AGUANTA (%s)"
+
+msgid "THE %s IS GOING"
+msgstr "SE DERRUMBA: %s"
+
+msgid "%s IS STRAINING"
+msgstr "%s VA A CEDER"
+
+msgid "THE %s IS STRAINING"
+msgstr "LA %s VA A CEDER"
+
+msgid "%s %s ARE STRAINING"
+msgstr "%s %s VAN A CEDER"
+
+msgid "funnels"
+msgstr "chimeneas"
+
+msgid "funnel"
+msgstr "chimenea"
+
+msgid "In the sea"
+msgstr "En el mar"
+
+msgid "In the water"
+msgstr "En el agua"
+
+msgid "At the waterline"
+msgstr "En la línea de flotación"
+
+msgid "%s m under the sea"
+msgstr "%s m bajo el mar"
+
+msgid "%s m above the sea"
+msgstr "%s m sobre el mar"
+
+msgid "Stamina"
+msgstr "Aguante"
+
+msgid "Breath"
+msgstr "Aire"
+
+msgid "Warmth"
+msgstr "Calor"
+
+msgid "Hold %s to climb"
+msgstr "Mantén %s para trepar"
+
+msgid "Hold %s to scramble"
+msgstr "Mantén %s para escalar"
+
+msgid "%s — catch hold"
+msgstr "%s — agarrarse"
+
+msgid "%s — let go"
+msgstr "%s — soltarse"
+
+msgid "%s — take %s"
+msgstr "%s — tomar %s"
+
+msgid "%s — let go of the %s"
+msgstr "%s — soltar %s"
+
+msgid "%s — grab the %s"
+msgstr "%s — agarrar %s"
+
+msgid "cargo"
+msgstr "carga"
+
+msgid "lifebuoy"
+msgstr "salvavidas"
+
+msgid "dining table"
+msgstr "mesa"
+
+msgid "dining chair"
+msgstr "silla"
+
+msgctxt "the"
+msgid "cargo"
+msgstr "la carga"
+
+msgctxt "the"
+msgid "lifebuoy"
+msgstr "el salvavidas"
+
+msgctxt "the"
+msgid "dining table"
+msgstr "la mesa"
+
+msgctxt "the"
+msgid "dining chair"
+msgstr "la silla"
+
+msgid "Double life"
+msgstr "Doble vida"
+
+msgid "High jump"
+msgstr "Gran salto"
+
+msgid "Steady"
+msgstr "Pie firme"
+
+msgid "Strong arms"
+msgstr "Brazos fuertes"
+
+msgid "Sure footing"
+msgstr "Paso seguro"
+
+msgid "Holed"
+msgstr "Casco perforado"
+
+msgid "Flooding"
+msgstr "Inundación"
+
+msgid "Listing"
+msgstr "Escora"
+
+msgid "By the head"
+msgstr "Hundido de proa"
+
+msgid "By the stern"
+msgstr "Hundido de popa"
+
+msgid "Capsizing"
+msgstr "Zozobra"
+
+msgid "Breaking"
+msgstr "Rotura"
+
+msgid "Aground"
+msgstr "Varado"
+
+msgid "Afloat"
+msgstr "A flote"
+
+# Knock-out feed
+
+msgid "You"
+msgstr "Tú"
+
+msgid "Bot %d"
+msgstr "Bot %d"
+
+# A bonus come aboard, and the room it lies in.
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "You took %s"
+msgstr "Has tomado %s"
+
+msgid "%s took %s"
+msgstr "%s ha tomado %s"
+
+msgid "You went down with her"
+msgstr "Te has hundido con el barco"
+
+msgid "%s went down with her"
+msgstr "%s se ha hundido con el barco"
+
+msgid "You drowned"
+msgstr "Te has ahogado"
+
+msgid "%s drowned"
+msgstr "%s se ha ahogado"
+
+msgid "The cold got you"
+msgstr "El frío pudo contigo"
+
+msgid "The cold got %s"
+msgstr "El frío pudo con %s"
+
+msgid "You went into the sea"
+msgstr "Has caído al mar"
+
+msgid "%s went into the sea"
+msgstr "%s ha caído al mar"
+
+msgid "%s shoved you into the sea"
+msgstr "%s te ha empujado al mar"
+
+msgid "You shoved %s into the sea"
+msgstr "Has empujado a %s al mar"
+
+msgid "%s shoved %s into the sea"
+msgstr "%s ha empujado a %s al mar"
+
+# Results
+
+msgid "Place"
+msgstr "Puesto"
+
+msgid "Seat"
+msgstr "Jugador"
+
+msgid "Survived"
+msgstr "Sobrevivió"
+
+msgid "Shoves landed"
+msgstr "Empujones dados"
+
+msgid "Knock-outs"
+msgstr "Eliminaciones"
+
+msgid "Rank"
+msgstr "Puesto"
+
+msgid "Points"
+msgstr "Puntos"
+
+msgid "Seed %d"
+msgstr "Semilla %d"
+
+msgid "Lasted longest: %s · %s"
+msgstr "Quien más aguantó: %s · %s"
+
+msgid "Survived %s · %s"
+msgstr "Sobreviviste %s · %s"
+
+msgid " — sunk with her"
+msgstr " — hundido con el barco"
+
+msgid "Session · match %d"
+msgstr "Sesión · partida %d"
+
+msgid "%s · %s · %.0f%% of her sinking played"
+msgstr "%s · %s · %.0f%% del hundimiento jugado"
+
+msgid "breaks in three"
+msgstr "se parte en tres"
+
+msgid "breaks in two"
+msgstr "se parte en dos"
+
+msgid "down by the head"
+msgstr "se hunde de proa"
+
+msgid "down by the stern"
+msgstr "se hunde de popa"
+
+msgid "over on her side"
+msgstr "se tumba de costado"
+
+msgid "afloat upside down"
+msgstr "flota quilla arriba"
+
+msgid "aground"
+msgstr "encalla"
+
+msgid "stays afloat"
+msgstr "sigue a flote"
+
+msgid "her end untold"
+msgstr "final desconocido"
+
+msgid "Rematch"
+msgstr "Revancha"
+
+msgid "Watch replay"
+msgstr "Ver la repetición"
+
+msgid "Back to the room"
+msgstr "Volver a la sala"
+
+msgid "Leave"
+msgstr "Salir"
+
+msgid "rematch"
+msgstr "revancha"
+
+msgid "menu"
+msgstr "menú"
+
+msgid "back to the room"
+msgstr "volver a la sala"
+
+msgid "leave"
+msgstr "salir"
+
+# The out plate
+msgid "watch"
+msgstr "ver"
+
+msgid "The match goes on"
+msgstr "La partida sigue"
+
+msgid "Keep watching"
+msgstr "Seguir mirando"
+
+msgid "Skip to result"
+msgstr "Ir al resultado"
+
+msgid "Skipping to the result · %s"
+msgstr "Hacia el resultado · %s"
+
+# The win's plate
+
+msgid "Continue"
+msgstr "Continuar"
+
+msgid "Results"
+msgstr "Resultados"
+
+msgid "The last one in: nothing from here on changes it"
+msgstr "El último en pie: ya nada lo cambia"
+
+msgid "Esc — continue   ·   R — results"
+msgstr "Esc — continuar   ·   R — resultados"
+
+msgid "continue"
+msgstr "continuar"
+
+msgid "Esc — results"
+msgstr "Esc — resultados"
+
+msgid "results"
+msgstr "resultados"
+
+# Replays
+
+msgid "No replays yet: every match played here is kept, the newest %d."
+msgstr "Aún no hay repeticiones: se guarda cada partida jugada aquí, las %d más recientes."
+
+msgid "%d seats"
+msgstr "%d jugadores"
+
+msgid "%d seat"
+msgstr "%d jugador"
+
+msgid "Bot %d won"
+msgstr "Ha ganado Bot %d"
+
+msgid "You won"
+msgstr "Has ganado"
+
+msgid "The sea won"
+msgstr "Ha ganado el mar"
+
+msgid "Left unfinished"
+msgstr "Sin terminar"
+
+msgid "started mid-way, which no replay can rebuild"
+msgstr "empezó a mitad de partida, algo que ninguna repetición puede reconstruir"
+
+msgid "the match data has changed since"
+msgstr "los datos de la partida han cambiado desde entonces"
+
+msgid "not a replay the game can read"
+msgstr "no es una repetición que el juego pueda leer"
+
+msgid "Delete"
+msgstr "Borrar"
+
+msgid "Sure?"
+msgstr "¿Seguro?"
+
+msgid "step back"
+msgstr "paso atrás"
+
+msgid "step on"
+msgstr "paso adelante"
+
+msgid "slower"
+msgstr "más lento"
+
+msgid "faster"
+msgstr "más rápido"
+
+msgid "to the start"
+msgstr "al principio"
+
+msgid "to the end"
+msgstr "hasta el final"
+
+msgid "seat before"
+msgstr "jugador anterior"
+
+msgid "seat after"
+msgstr "jugador siguiente"
+
+msgid "back"
+msgstr "volver"
+
+msgctxt "replay"
+msgid "Play"
+msgstr "Reproducir"
+
+msgid "First person"
+msgstr "Primera persona"
+
+msgid "Free · following"
+msgstr "Libre · siguiendo"
+
+# Online
+
+msgid "Name"
+msgstr "Nombre"
+
+msgid "your name"
+msgstr "tu nombre"
+
+msgid "Room code"
+msgstr "Código de la sala"
+
+msgid "Join"
+msgstr "Unirse"
+
+msgid "Quick game"
+msgstr "Partida rápida"
+
+msgid "Plays with everyone else waiting for one, bots on the empty seats."
+msgstr "Juega con todos los que esperan una, con bots en los asientos vacíos."
+
+msgid "Quick game: it starts in %d s with everyone aboard. Bots take the rest."
+msgstr "Partida rápida: empieza en %d s con todos a bordo. Los bots ocupan el resto."
+
+msgid "Quick game: starting…"
+msgstr "Partida rápida: empezando…"
+
+msgid "The next quick game starts soon, with everyone in the room."
+msgstr "La próxima partida rápida empieza pronto, con todos los de la sala."
+
+msgid "The next quick game starts in %d s, with everyone in the room."
+msgstr "La próxima partida rápida empieza en %d s, con todos los de la sala."
+
+msgid "Create a room"
+msgstr "Crear una sala"
+
+msgid "Rejoin"
+msgstr "Volver a entrar"
+
+msgid "Choose a name to play under, then create the room."
+msgstr "Elige un nombre de jugador y luego crea la sala."
+
+msgid "Choose a name to play under, then join."
+msgstr "Elige un nombre de jugador y luego únete."
+
+msgid "Connecting to the server…"
+msgstr "Conectando con el servidor…"
+
+msgid "The page's address is too long to read."
+msgstr "La dirección de la página es demasiado larga para leerla."
+
+msgid "The address names %s more than once."
+msgstr "La dirección indica %s más de una vez."
+
+msgid "create takes 1, as in create=1."
+msgstr "create toma el valor 1, como en create=1."
+
+msgid "The server must be a ws:// or wss:// address."
+msgstr "El servidor debe ser una dirección ws:// o wss://."
+
+msgid "Create a room or join one, not both."
+msgstr "Crea una sala o únete a una, no ambas cosas."
+
+msgid "Name a room to join, or create one."
+msgstr "Indica la sala a la que unirte, o crea una."
+
+msgid "A room code is %d letters, as the room's host sees it."
+msgstr "Un código de sala tiene %d letras, tal como lo ve el anfitrión."
+
+msgid "A name is %s."
+msgstr "Un nombre tiene %s."
+
+msgid "1 to %d letters, digits, spaces or %s"
+msgstr "de 1 a %d letras, cifras, espacios o %s"
+
+msgid "This game is another version than the server's: update it."
+msgstr "Este juego no tiene la misma versión que el servidor: actualízalo."
+
+msgid "This game's match data is not the server's: update it."
+msgstr "Los datos de partida no son los del servidor: actualiza el juego."
+
+msgid "The server could not read what this game sent it."
+msgstr "El servidor no ha podido leer lo que le envió el juego."
+
+msgid "The server does not take that name: choose another."
+msgstr "El servidor no acepta ese nombre: elige otro."
+
+msgid "The server stopped hearing from this game and let it go."
+msgstr "El servidor dejó de recibir noticias del juego y lo desconectó."
+
+msgid "Too many tries at room codes: wait a minute and try again."
+msgstr "Demasiados intentos de códigos de sala: espera un minuto y vuelve a intentarlo."
+
+msgid "This game sent the server too much at once and was let go."
+msgstr "El juego envió demasiado de golpe al servidor y fue desconectado."
+
+msgid "This game fell behind the server and was let go."
+msgstr "El juego se quedó atrás respecto al servidor y fue desconectado."
+
+msgid "The server's sinking did not check out: this game left it."
+msgstr "El hundimiento del servidor no pudo verificarse: el juego lo abandonó."
+
+msgid "The server is full: try again later."
+msgstr "El servidor está lleno: inténtalo más tarde."
+
+msgid "No room has that code: check it with the room's host."
+msgstr "Ninguna sala tiene ese código: compruébalo con el anfitrión."
+
+msgid "That room is full."
+msgstr "Esa sala está llena."
+
+msgid "That room's match is on: try again once it ends."
+msgstr "La partida de esa sala está en curso: inténtalo cuando termine."
+
+msgid "Only the room's host can start the match."
+msgstr "Solo el anfitrión de la sala puede empezar la partida."
+
+msgid "This game is in a room already."
+msgstr "El juego ya está en una sala."
+
+msgid "The room has closed."
+msgstr "La sala se ha cerrado."
+
+msgid "The server is busy: try again in a moment."
+msgstr "El servidor está ocupado: inténtalo en un momento."
+
+msgid "Everyone here watches: someone has to play."
+msgstr "Aquí todos miran: alguien tiene que jugar."
+
+msgid "The server refused this game."
+msgstr "El servidor ha rechazado el juego."
+
+msgid "Could not reach the server: try again later."
+msgstr "No se pudo contactar con el servidor: inténtalo más tarde."
+
+msgid "The connection to the server was lost."
+msgstr "Se ha perdido la conexión con el servidor."
+
+msgid "This game was hidden too long, and the server let it go."
+msgstr "El juego estuvo oculto demasiado tiempo y el servidor lo desconectó."
+
+msgid "Your room"
+msgstr "Tu sala"
+
+msgid "Friends join with this code"
+msgstr "Tus amigos se unen con este código"
+
+msgid "Copy code"
+msgstr "Copiar el código"
+
+msgid "Copy invite link"
+msgstr "Copiar el enlace de invitación"
+
+msgid "Copied"
+msgstr "Copiado"
+
+msgid "Start"
+msgstr "Empezar"
+
+msgid "Starting…"
+msgstr "Empezando…"
+
+msgid "Leave room"
+msgstr "Salir de la sala"
+
+msgid "Watch without a seat"
+msgstr "Mirar sin jugar"
+
+msgid "A match is on in this room: it waits for that one to end."
+msgstr "Hay una partida en curso en esta sala: espera a que termine."
+
+msgid "That match is over: the room opens again in a moment."
+msgstr "Esa partida ha terminado: la sala se abre de nuevo en un momento."
+
+msgid "The match begins: it shows in a moment."
+msgstr "La partida empieza: se muestra en un momento."
+
+msgid "You host: start when everyone is aboard. Bots take the empty seats."
+msgstr "Eres el anfitrión: empieza cuando todos estén a bordo. Los bots ocupan los puestos libres."
+
+msgid "Waiting for the host to start."
+msgstr "Esperando a que el anfitrión empiece."
+
+msgid " You watch: you take no seat."
+msgstr " Tú miras: no ocupas ningún puesto."
+
+msgid "Aboard · %d of %d"
+msgstr "A bordo · %d de %d"
+
+msgid "A bot takes this seat"
+msgstr "Un bot ocupa este puesto"
+
+msgid "watching"
+msgstr "espectador"
+
+msgid "%s left"
+msgstr "%s se ha ido"
+
+msgid "%s left: a bot plays on"
+msgstr "%s se ha ido: un bot juega en su lugar"
+
+msgid "gone · a bot plays"
+msgstr "se fue · juega un bot"
+
+msgid "host"
+msgstr "anfitrión"
+
+msgid "you"
+msgstr "tú"
+
+# Decks and rooms
+
+msgid "main deck"
+msgstr "cubierta principal"
+
+msgid "tween deck"
+msgstr "entrepuente"
+
+msgid "lower deck"
+msgstr "cubierta inferior"
+
+msgid "poop deck"
+msgstr "toldilla"
+
+msgid "forecastle"
+msgstr "castillo de proa"
+
+msgid "car deck"
+msgstr "cubierta de vehículos"
+
+msgid "passenger deck"
+msgstr "cubierta de pasajeros"
+
+msgid "bridge deck"
+msgstr "cubierta del puente"
+
+msgid "spar deck"
+msgstr "cubierta de abrigo"
+
+msgid "engine room"
+msgstr "sala de máquinas"
+
+msgid "boat deck"
+msgstr "cubierta de botes"
+
+msgid "bridge"
+msgstr "puente"
+
+msgid "stokehold"
+msgstr "sala de calderas"
+
+msgid "double bottom"
+msgstr "doble fondo"
+
+msgid "lower hold"
+msgstr "bodega inferior"
+
+msgid "shaft tunnel"
+msgstr "túnel del eje"
+
+msgid "stores"
+msgstr "pañoles"
+
+msgid "side passage"
+msgstr "pasillo lateral"
+
+msgid "steering gear"
+msgstr "servomotor"
+
+msgid "aft stores"
+msgstr "pañoles de popa"
+
+msgid "lower aft stores"
+msgstr "pañoles inferiores de popa"
+
+msgid "bosun's store"
+msgstr "pañol del contramaestre"
+
+msgid "chain locker"
+msgstr "caja de cadenas"
+
+msgid "working deck"
+msgstr "cubierta de trabajo"
+
+msgid "aft deck"
+msgstr "cubierta de popa"
+
+msgid "deckhouse roof"
+msgstr "techo de la caseta"
+
+msgid "fore stores"
+msgstr "pañoles de proa"
+
+msgid "towing deck"
+msgstr "cubierta de remolque"
+
+msgid "forecastle deck"
+msgstr "cubierta del castillo"
+
+msgid "forward well deck"
+msgstr "pozo de proa"
+
+msgid "after well deck"
+msgstr "pozo de popa"
+
+msgid "A deck"
+msgstr "cubierta A"
+
+msgid "B deck"
+msgstr "cubierta B"
+
+msgid "C deck"
+msgstr "cubierta C"
+
+msgid "D deck"
+msgstr "cubierta D"
+
+msgid "E deck"
+msgstr "cubierta E"
+
+msgid "F deck"
+msgstr "cubierta F"
+
+msgid "G deck"
+msgstr "cubierta G"
+
+msgid "tank top"
+msgstr "tapa del doble fondo"
+
+msgid "orlop deck"
+msgstr "sollado"
+
+msgid "engine room floor"
+msgstr "piso de máquinas"
+
+msgid "raised roof over the smoking room"
+msgstr "techo elevado del salón de fumar"
+
+msgid "raised roof over the lounge"
+msgstr "techo elevado del salón"
+
+msgid "lower orlop deck"
+msgstr "sollado inferior"
+
+msgid "docking bridge"
+msgstr "puente de atraque"
+
+msgid "hold"
+msgstr "bodega"
+
+msgid "sail locker"
+msgstr "pañol de velas"
+
+msgid "cadets' berths"
+msgstr "literas de los cadetes"
+
+msgid "cadets' mess"
+msgstr "comedor de los cadetes"
+
+msgid "saloon"
+msgstr "cámara"
+
+msgid "galley"
+msgstr "cocina"
+
+msgid "charthouse"
+msgstr "cuarto de derrota"
+
+msgid "crew quarters"
+msgstr "alojamiento de la tripulación"
+
+msgid "lounge"
+msgstr "salón"
+
+msgid "wheelhouse"
+msgstr "timonera"
+
+msgid "mess"
+msgstr "comedor"
+
+msgid "officers' cabins"
+msgstr "camarotes de oficiales"
+
+msgid "crew cabins"
+msgstr "camarotes de la tripulación"
+
+msgid "forward cabins"
+msgstr "camarotes de proa"
+
+msgid "pilothouse"
+msgstr "caseta de gobierno"
+
+msgid "forward hold"
+msgstr "bodega de proa"
+
+msgid "cabin corridor"
+msgstr "pasillo de camarotes"
+
+msgid "aft port cabin"
+msgstr "camarote de popa a babor"
+
+msgid "middle port cabin"
+msgstr "camarote central a babor"
+
+msgid "forward port cabin"
+msgstr "camarote de proa a babor"
+
+msgid "aft starboard cabin"
+msgstr "camarote de popa a estribor"
+
+msgid "middle starboard cabin"
+msgstr "camarote central a estribor"
+
+msgid "forward starboard cabin"
+msgstr "camarote de proa a estribor"
+
+msgid "deckhouse hall"
+msgstr "vestíbulo de la caseta"
+
+msgid "deckhouse cabin 1"
+msgstr "camarote de la caseta 1"
+
+msgid "deckhouse cabin 2"
+msgstr "camarote de la caseta 2"
+
+msgid "deckhouse cabin 3"
+msgstr "camarote de la caseta 3"
+
+msgid "deckhouse cabin 4"
+msgstr "camarote de la caseta 4"
+
+msgid "port double bottom"
+msgstr "doble fondo de babor"
+
+msgid "starboard double bottom"
+msgstr "doble fondo de estribor"
+
+msgid "port side passage"
+msgstr "pasillo de babor"
+
+msgid "starboard side passage"
+msgstr "pasillo de estribor"
+
+msgid "fish hold"
+msgstr "bodega de pescado"
+
+msgid "crew mess"
+msgstr "comedor de la tripulación"
+
+msgid "engine room double bottom"
+msgstr "doble fondo de máquinas"
+
+msgid "fish hold double bottom"
+msgstr "doble fondo de la bodega de pescado"
+
+msgid "engine casing"
+msgstr "guardacalor"

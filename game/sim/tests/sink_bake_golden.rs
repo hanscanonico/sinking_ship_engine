@@ -60,12 +60,16 @@ macro_rules! runs {
         $(
             #[test]
             fn $exact() {
-                the_rule_chooses_godots_hit_and_bakes_it_to_the_last_bit($run);
+                crate::common::on_reference(|| {
+                    the_rule_chooses_godots_hit_and_bakes_it_to_the_last_bit($run);
+                });
             }
 
             #[test]
             fn $loaded() {
-                the_bake_the_rule_keeps_is_godots_hit_to_the_same_end($run);
+                crate::common::on_reference(|| {
+                    the_bake_the_rule_keeps_is_godots_hit_to_the_same_end($run);
+                });
             }
         )*
 

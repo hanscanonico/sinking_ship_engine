@@ -13,6 +13,7 @@ pub mod snapshots;
 pub mod titanic_scale;
 pub mod whole_matches;
 
+use std::cell::Cell;
 use std::path::PathBuf;
 
 /// The crate's folder.
@@ -20,9 +21,38 @@ pub fn manifest_dir() -> PathBuf {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
 }
 
-/// The game's data folder (the Unity port's `Data/`).
+thread_local! {
+    /// Whether this thread's test reads the reference's data (`on_reference`).
+    static ON_REFERENCE: Cell<bool> = const { Cell::new(false) };
+}
+
+/// The data folder this thread's test reads: the game's (`data/`), or within `on_reference`
+/// the reference's as the Unity port shipped it (ADR 0117).
 pub fn data_root() -> PathBuf {
-    manifest_dir().join("../../data")
+    if ON_REFERENCE.get() {
+        reference_root()
+    } else {
+        manifest_dir().join("../../data")
+    }
+}
+
+/// The Unity port's `Data/` as this repo took it, frozen (ADR 0117): never edited, so the
+/// goldens of `tests/golden/` keep the fleet they were answered on.
+pub fn reference_root() -> PathBuf {
+    manifest_dir().join("tests/fixtures/reference")
+}
+
+/// Runs a test's body with every data helper on this thread reading the reference's data
+/// (ADR 0117): a test held to `tests/golden/` runs in it.
+pub fn on_reference<T>(body: impl FnOnce() -> T) -> T {
+    struct Back(bool);
+    impl Drop for Back {
+        fn drop(&mut self) {
+            ON_REFERENCE.set(self.0);
+        }
+    }
+    let _back = Back(ON_REFERENCE.replace(true));
+    body()
 }
 
 /// Holds a text to `tests/golden/NAME.txt`, the reference's answer, to the byte (C#'s

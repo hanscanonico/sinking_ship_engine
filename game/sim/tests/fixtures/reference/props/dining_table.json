@@ -1,0 +1,18 @@
+{
+  "class": "PropKind",
+  "holdable": false,
+  "solid": true,
+  "lid": true,
+  "radius": 0.55,
+  "height": 0.75,
+  "draft": 0.6,
+  "floats_aboard": true,
+  "gives_way": true,
+  "harmless": false,
+  "carry_walk": 0.0,
+  "carry_brace": false,
+  "carry_charge": false,
+  "loose_on_charge": false,
+  "afloat": false,
+  "sea_cold_rate": 0.0
+}

@@ -624,11 +624,15 @@ fn no_piece_of_the_titanic_or_her_sisters_is_put_back() {
     }
 }
 
+/// On the reference's steamer, whose aft stores two railed hatches side by side cut in pieces;
+/// the reworked one has a single hatch there (ADR 0117).
 #[test]
 fn a_room_cut_between_railed_wells_is_held_whole() {
-    assert_held_whole(
-        deck::layout("steamer"),
-        held(-17.5, STEAMER_STORES, 0.0),
-        held(-15.2, STEAMER_STORES, -2.0),
-    );
+    crate::common::on_reference(|| {
+        assert_held_whole(
+            deck::layout("steamer"),
+            held(-17.5, STEAMER_STORES, 0.0),
+            held(-15.2, STEAMER_STORES, -2.0),
+        );
+    });
 }

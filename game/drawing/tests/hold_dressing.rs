@@ -106,8 +106,11 @@ fn her_working_spaces_are_stowed() {
         of(small, Stowage::Coal, hold_dressing::HEAP) > 0,
         "the small Titanic's bunkers"
     );
-    // The freighter's holds are no rooms of hers (shut under her hatches): nothing.
-    assert!(get("freighter").is_empty());
+    // The freighter's middle hold, opened as a room of hers (ADR 0117), holds her cargo.
+    assert!(
+        of(get("freighter"), Stowage::Cargo, hold_dressing::CRATE) > 0,
+        "the freighter's hold"
+    );
 }
 
 /// Every piece stands in its room, over her floor, clear of her stairs, the hatches in her
@@ -121,6 +124,7 @@ fn every_piece_keeps_clear_of_her_ways() {
         "ferry",
         "tug",
         "small_titanic",
+        "freighter",
     ] {
         let layout = common::ship(name);
         for piece in pieces(&layout) {

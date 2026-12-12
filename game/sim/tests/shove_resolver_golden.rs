@@ -29,19 +29,21 @@ fn lines() -> Vec<String> {
 
 #[test]
 fn shoves_land_as_godots() {
-    let lines = lines();
-    let mut ships: Vec<String> = Vec::new();
-    for line in &lines {
-        let ship = deck::words(line)[1].to_string();
-        if !ships.contains(&ship) {
-            ships.push(ship);
+    crate::common::on_reference(|| {
+        let lines = lines();
+        let mut ships: Vec<String> = Vec::new();
+        for line in &lines {
+            let ship = deck::words(line)[1].to_string();
+            if !ships.contains(&ship) {
+                ships.push(ship);
+            }
         }
-    }
 
-    assert!(!ships.is_empty());
-    for ship in &ships {
-        shoves_land(&lines, ship);
-    }
+        assert!(!ships.is_empty());
+        for ship in &ships {
+            shoves_land(&lines, ship);
+        }
+    });
 }
 
 fn shoves_land(lines: &[String], ship: &str) {

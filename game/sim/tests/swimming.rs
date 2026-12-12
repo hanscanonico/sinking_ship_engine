@@ -928,7 +928,7 @@ fn a_swimmer_carried_over_a_dry_compartment_lands_on_its_floor() {
     sims::place(&mut sim, 1, Vec3::new(9.0, 2.3, 0.0), 0.0);
     sims::swim(&mut sim, 0, Vec3::new(5.2, 0.0, -2.8), 0.0);
     put(&mut sim, 0, 0.0);
-    let stair = sim.surfaces.borrow().ramp_surface(14);
+    let stair = sim.surfaces.borrow().ramp_surface(13);
     let passage = deck::platform_named(&trawler, "side passage");
     let passage_height = trawler.platforms[passage as usize].height;
     let aft = sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN);
@@ -988,7 +988,7 @@ fn a_swimmer_going_down_a_stair_under_a_flooded_deck_stands_a_step_under_it() {
     sims::place(&mut sim, 1, Vec3::new(9.0, 2.3, 0.0), 0.0);
     sims::swim(&mut sim, 0, Vec3::new(5.2, 0.0, -2.8), 0.0);
     put(&mut sim, 0, 0.0);
-    let stair = sim.surfaces.borrow().ramp_surface(14);
+    let stair = sim.surfaces.borrow().ramp_surface(13);
     let aft = sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN);
     let mut ticks = 0;
     while seat(&sim, 0).body == PlayerBody::Swimming && ticks < 3 * Ticks::RATE {
@@ -1052,8 +1052,8 @@ fn a_swimmer_on_a_stair_under_a_flooded_deck_swims_back_up_onto_it() {
     sims::place(&mut sim, 1, Vec3::new(9.0, 2.3, 0.0), 0.0);
     sims::swim(&mut sim, 0, Vec3::new(5.2, 0.0, -2.8), 0.0);
     put(&mut sim, 0, 0.0);
-    let stair = sim.surfaces.borrow().ramp_surface(14);
-    let head = trawler.ramps[14].area.end().x;
+    let stair = sim.surfaces.borrow().ramp_surface(13);
+    let head = trawler.ramps[13].area.end().x;
     sims::step_frame(
         &mut sim,
         sims::frame(0, Vec2::new(-1.0, 0.0), 0, f64::NAN),

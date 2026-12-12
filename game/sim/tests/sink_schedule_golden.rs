@@ -47,7 +47,9 @@ macro_rules! runs {
         $(
             #[test]
             fn $test() {
-                the_schedule_answers_as_godots($run);
+                crate::common::on_reference(|| {
+                    the_schedule_answers_as_godots($run);
+                });
             }
         )*
 
