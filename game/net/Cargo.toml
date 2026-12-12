@@ -14,6 +14,10 @@ indexmap.workspace = true
 # A server's room codes and match seeds (SecureDraws), from the operating system.
 getrandom = "0.4"
 
+[dev-dependencies]
+# Its times of day, which a room's travel by (`room_choices::TIMES`).
+drawing = { path = "../drawing" }
+
 [[test]]
 name = "all"
 path = "tests/all.rs"

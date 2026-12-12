@@ -2,6 +2,8 @@
 //! its match is on, whether it is a quick game, and its players in the order they joined, the
 //! first its host. What a menu shows; the server sends one to each player whenever it changes.
 
+use crate::room_choices::RoomChoices;
+
 /// One player of the room.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Player {
@@ -37,6 +39,8 @@ pub struct RoomRoster {
     pub players: Vec<Player>,
     /// The receiving player's place in `players`; -1 when not known.
     pub you: i32,
+    /// What the room's match is played as: its host's choices, or a quick game's the server's.
+    pub choices: RoomChoices,
 }
 
 impl Default for RoomRoster {
@@ -48,6 +52,7 @@ impl Default for RoomRoster {
             starts_in: 0,
             players: Vec::new(),
             you: -1,
+            choices: RoomChoices::default(),
         }
     }
 }

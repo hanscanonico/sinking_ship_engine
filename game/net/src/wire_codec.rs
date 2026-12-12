@@ -50,6 +50,8 @@ pub enum Kind {
     Timeline = 13,
     Watch = 14,
     Quick = 15,
+    /// A host's choices for its room's match (ADR 0118 item 3).
+    Choices = 16,
 }
 
 impl Kind {
@@ -72,6 +74,7 @@ impl Kind {
             Kind::Timeline,
             Kind::Watch,
             Kind::Quick,
+            Kind::Choices,
         ];
         usize::try_from(value)
             .ok()
@@ -311,9 +314,9 @@ pub struct WireCodec {
 }
 
 impl WireCodec {
-    /// 13: a client may ask for a quick game (QUICK), and a roster says whether its room is
-    /// one and how long it waits yet (the Godot game's history of the number is in its codec).
-    pub const PROTOCOL_VERSION: i32 = 13;
+    /// 14: a host sends its room's choices (CHOICES), which ROSTER shows and BEGIN carries with
+    /// the match's hash; 13 the reference's, whose codec holds the number's history.
+    pub const PROTOCOL_VERSION: i32 = 14;
 
     /// The build of what plays a match — sim, bots, net layer — bumped by hand whenever a
     /// change there would play the same data differently: part of every match's hash.
@@ -333,7 +336,7 @@ impl WireCodec {
     pub const KEPT_RUN: usize = 16;
 
     /// How many kinds of packet there are.
-    pub const KIND_COUNT: i32 = 16;
+    pub const KIND_COUNT: i32 = 17;
 
     /// A codec for the match whose `match_hash` is the hash given.
     pub fn new(data_hash: &str) -> WireCodec {
@@ -350,7 +353,7 @@ impl WireCodec {
     /// The hash both ends of a config's match must share to play it alike: its data
     /// (`MatchConfig::data_hash`), the net rules and `SIM_BUILD`, each rule's number by its bits.
     pub fn match_hash(config: &MatchConfig, net_rules: &NetRules) -> String {
-        let mut described = vec![Self::SIM_BUILD.to_string(), config.data_hash()];
+        let mut described = vec![Self::SIM_BUILD.to_string(), config.kept_data_hash()];
         for (key, value) in net_rules.fields() {
             described.push(format!("{key}={}", Self::told(value)));
         }

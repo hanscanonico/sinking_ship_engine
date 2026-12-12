@@ -235,10 +235,12 @@ impl RoomFixtures {
             made.codes
                 .unwrap_or_else(|| Box::new(Reseedable(Arc::clone(&letters)))),
             None,
-        );
+        )
+        .expect("a server of readable data");
         let mut server = server;
         server.bake_on_the_beat(true);
-        let codec = RoomCodec::new(&RoomServer::data_hash(&match_rules, &net()));
+        let codec =
+            RoomCodec::new(&RoomServer::data_hash(&match_rules, &net()).expect("readable data"));
         RoomFixtures {
             clock,
             rules,
@@ -283,7 +285,8 @@ impl RoomFixtures {
         let end = self.raw_end();
         let data = data.map_or_else(|| Arc::clone(&self.match_rules), Arc::new);
         let wire: Arc<Mutex<dyn Transport + Send>> = end.clone();
-        let client = RoomClient::new(wire, data, net_rules.unwrap_or_else(net), display_name);
+        let client = RoomClient::new(wire, data, net_rules.unwrap_or_else(net), display_name)
+            .expect("a client of readable data");
         self.slots.push(Slot {
             client,
             end,

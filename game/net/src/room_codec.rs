@@ -1,15 +1,16 @@
 //! The room protocol (SH12; the Unity port's `RoomCodec`), in packets opened as every other
-//! (`WireCodec`): HELLO, CREATE, JOIN, START, WATCH, QUICK and LEAVE from a client; WELCOME,
-//! REFUSED, ROSTER and BEGIN from the server; PING and PONG time the round trip.
+//! (`WireCodec`): HELLO, CREATE, JOIN, START, WATCH, QUICK, CHOICES and LEAVE from a client;
+//! WELCOME, REFUSED, ROSTER and BEGIN from the server; PING and PONG time the round trip.
 
-// BEGIN carries the match's seed, its seat count, the client's seat (none for a watcher), its
-// pace and bonuses (the server's to say: ServerRules) and the digest of the sinking's timeline,
-// which the client bakes and checks. No TIMELINE goes (ADR 0118): one is read as no message.
+// BEGIN carries the match's seed, the client's seat (none for a watcher), the room's choices
+// (ROSTER shows them too), its match hash and the digest of the sinking's timeline, which the
+// client bakes and checks. No TIMELINE goes (ADR 0118): one is read as no message.
 
 // Every packet is read as hostile, the server's too: `decode` answers `None` for anything that
 // is not exactly one message of this protocol and match, text travels as printable ASCII only,
 // and every seat or place a message names is one it has.
 
+use crate::room_choices::RoomChoices;
 use crate::room_roster::{Player, RoomRoster};
 use crate::server_rules::ServerRules;
 use crate::wire_codec::{Kind, Reader, WireCodec, Writer};
@@ -41,6 +42,9 @@ pub enum Refusal {
     Busy = 16,
     /// Everyone in the room watches, and a match needs a player.
     NoPlayers = 17,
+    /// The host's choices make no match this server plays (`RoomOffer::check`), or a quick
+    /// game's are the server's; START, when the room has more players than its seats.
+    Choices = 18,
 }
 
 /// One message, decoded: its kind and what that kind carries.
@@ -49,16 +53,17 @@ pub struct Message {
     pub kind: Kind,
     /// HELLO's display name; JOIN's code as typed; BEGIN's timeline digest, hex, "" for none.
     pub text: String,
+    /// BEGIN's match hash, hex: the first `WireCodec::HASH_BYTES` of its `match_hash`.
+    pub hash: String,
     /// REFUSED's reason, BEGIN's seed, PING's and PONG's stamp, and WATCH's word: 1 to watch,
     /// 0 to play.
     pub value: i64,
-    /// BEGIN's seat count, and the seat it gives the client: -1 for none, a watcher's.
+    /// BEGIN's seat count (its choices'), and the seat it gives the client: -1 for none, a
+    /// watcher's.
     pub seats: i32,
     pub seat: i32,
-    /// BEGIN's pace: whether her sinking plays on the match data's fast_clock.
-    pub fast: bool,
-    /// BEGIN's bonuses: whether they come aboard as the match data's bonus rules bring them.
-    pub bonuses: bool,
+    /// CHOICES' and BEGIN's choices.
+    pub choices: Option<RoomChoices>,
     pub roster: Option<RoomRoster>,
 }
 
@@ -67,11 +72,11 @@ impl Message {
         Message {
             kind: message_kind,
             text: String::new(),
+            hash: String::new(),
             value: 0,
             seats: 0,
             seat: -1,
-            fast: false,
-            bonuses: true,
+            choices: None,
             roster: None,
         }
     }
@@ -101,8 +106,13 @@ impl RoomCodec {
     /// A timeline's digest's bytes (SHA-256): all zero in a BEGIN for a match with none.
     pub const DIGEST_BYTES: usize = 32;
 
+    /// The flags of a choices' byte: fast, bonuses, a crowd.
+    pub const FAST_FLAG: i32 = 1;
+    pub const BONUSES_FLAG: i32 = 2;
+    pub const CROWD_FLAG: i32 = 4;
+
     /// How many refusals there are.
-    pub const REFUSAL_COUNT: i32 = 18;
+    pub const REFUSAL_COUNT: i32 = 19;
 
     /// Each refusal by the name the Godot game logs it by (Refusal.keys()).
     pub const REFUSAL_NAMES: [&'static str; Self::REFUSAL_COUNT as usize] = [
@@ -124,6 +134,7 @@ impl RoomCodec {
         "ROOM_CLOSED",
         "BUSY",
         "NO_PLAYERS",
+        "CHOICES",
     ];
 
     /// The room protocol of the server whose RoomServer.DataHash() is the hash given: the same
@@ -199,29 +210,30 @@ impl RoomCodec {
         output.into_data()
     }
 
-    /// BEGIN: the client's seat, -1 for a watcher's none; whether her sinking plays on the fast
-    /// clock, whether bonuses come aboard, and the sinking's timeline's digest, hex
-    /// (SinkTimeline::digest), "" for a match with none. C#'s defaults: false, true, "".
+    /// CHOICES: the host's choices for the room's match.
+    pub fn encode_choices(&self, choices: &RoomChoices) -> Vec<u8> {
+        let mut output = self.wire.header(Kind::Choices);
+        Self::put_choices(&mut output, choices);
+        output.into_data()
+    }
+
+    /// BEGIN: the match's seed, the client's seat (-1 for a watcher's none), the room's
+    /// choices, the match's hash, hex (`WireCodec::match_hash`, its first `HASH_BYTES` sent),
+    /// and her sinking's timeline's digest, hex (SinkTimeline::digest), "" for a match with none.
     pub fn encode_begin(
         &self,
         match_seed: i64,
-        seats: i32,
         seat: i32,
-        fast: bool,
-        bonuses: bool,
+        choices: &RoomChoices,
+        match_hash: &str,
         timeline_digest: &str,
     ) -> Vec<u8> {
         let mut output = self.wire.header(Kind::Begin);
         output.put_u32(match_seed & 0xFFFF_FFFF);
-        output.put_u8(seats);
         output.put_u8(if seat >= 0 { seat } else { Self::NO_SEAT });
-        output.put_u8(i32::from(fast));
-        output.put_u8(i32::from(bonuses));
-        let decoded = WireCodec::hex_decode(timeline_digest);
-        let mut digest = [0u8; Self::DIGEST_BYTES];
-        let length = decoded.len().min(Self::DIGEST_BYTES);
-        digest[..length].copy_from_slice(&decoded[..length]);
-        output.put_data(&digest);
+        Self::put_choices(&mut output, choices);
+        Self::put_hex(&mut output, match_hash, WireCodec::HASH_BYTES);
+        Self::put_hex(&mut output, timeline_digest, Self::DIGEST_BYTES);
         output.into_data()
     }
 
@@ -245,6 +257,7 @@ impl RoomCodec {
             output.put_u8(host | bot | watch);
         }
 
+        Self::put_choices(&mut output, &roster.choices);
         output.into_data()
     }
 
@@ -272,23 +285,24 @@ impl RoomCodec {
             }
             Kind::Begin => {
                 message.value = reader.u32();
-                message.seats = reader.byte();
                 let seat = reader.byte();
                 message.seat = if seat == Self::NO_SEAT { -1 } else { seat };
-                let pace = reader.byte();
-                message.fast = pace == 1;
-                let bonuses = reader.byte();
-                message.bonuses = bonuses == 1;
+                let choices = Self::read_choices(&mut reader);
+                message.seats = choices.seats;
+                message.hash = WireCodec::hex_encode(&reader.bytes(WireCodec::HASH_BYTES as i64));
                 let digest = reader.bytes(Self::DIGEST_BYTES as i64);
                 let zeros = digest.iter().filter(|value| **value == 0).count();
                 if zeros < Self::DIGEST_BYTES {
                     message.text = WireCodec::hex_encode(&digest);
                 }
 
-                if message.seat >= message.seats || pace > 1 || bonuses > 1 {
+                if message.seat >= message.seats || message.seats < 1 || choices.crowd {
                     return None;
                 }
+
+                message.choices = Some(choices);
             }
+            Kind::Choices => message.choices = Some(Self::read_choices(&mut reader)),
             Kind::Timeline => return None,
             Kind::Roster => message.roster = Some(Self::read_roster(&mut reader)),
             Kind::Welcome | Kind::Create | Kind::Leave | Kind::Start | Kind::Quick => {}
@@ -304,6 +318,64 @@ impl RoomCodec {
         let length = bytes.len().min(0xFF);
         output.put_u8(length as i32);
         output.put_data(&bytes[..length]);
+    }
+
+    /// So many bytes of a hex text, cut or padded with zeros to fit.
+    fn put_hex(output: &mut Writer, hex: &str, count: usize) {
+        let decoded = WireCodec::hex_decode(hex);
+        let mut bytes = vec![0u8; count];
+        let length = decoded.len().min(count);
+        bytes[..length].copy_from_slice(&decoded[..length]);
+        output.put_data(&bytes);
+    }
+
+    /// A room's choices: ship, scenario, bot tier and time of day by name, the seats, and a
+    /// byte of flags.
+    fn put_choices(output: &mut Writer, choices: &RoomChoices) {
+        Self::put_text(output, &choices.ship);
+        Self::put_text(output, &choices.scenario);
+        Self::put_text(output, &choices.bot_tier);
+        Self::put_text(output, &choices.time);
+        output.put_u8(choices.seats.clamp(0, 0xFF));
+        let fast = if choices.fast { Self::FAST_FLAG } else { 0 };
+        let bonuses = if choices.bonuses {
+            Self::BONUSES_FLAG
+        } else {
+            0
+        };
+        let crowd = if choices.crowd { Self::CROWD_FLAG } else { 0 };
+        output.put_u8(fast | bonuses | crowd);
+    }
+
+    /// A room's choices, each name of `RoomChoices::NAME_LENGTH` at most and no flag but
+    /// theirs; anything else breaks the packet.
+    fn read_choices(reader: &mut Reader) -> RoomChoices {
+        let ship = Self::text(reader);
+        let scenario = Self::text(reader);
+        let bot_tier = Self::text(reader);
+        let time = Self::text(reader);
+        let seats = reader.byte();
+        let flags = reader.byte();
+        let longest = [&ship, &scenario, &bot_tier, &time]
+            .iter()
+            .map(|name| name.len())
+            .max()
+            .unwrap_or(0);
+        let all = Self::FAST_FLAG | Self::BONUSES_FLAG | Self::CROWD_FLAG;
+        if longest > RoomChoices::NAME_LENGTH || flags & !all != 0 {
+            reader.ok = false;
+        }
+
+        RoomChoices {
+            ship,
+            scenario,
+            bot_tier,
+            seats,
+            fast: flags & Self::FAST_FLAG != 0,
+            bonuses: flags & Self::BONUSES_FLAG != 0,
+            crowd: flags & Self::CROWD_FLAG != 0,
+            time,
+        }
     }
 
     /// A length-prefixed run of printable ASCII; anything else breaks the packet.
@@ -350,8 +422,10 @@ impl RoomCodec {
             ));
         }
 
+        roster.choices = Self::read_choices(reader);
         if Self::normalize_code(&roster.code) != roster.code
             || roster.you >= roster.players.len() as i32
+            || roster.choices.crowd
         {
             reader.ok = false;
         }

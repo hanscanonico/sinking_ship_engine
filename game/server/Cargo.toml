@@ -1,0 +1,23 @@
+[package]
+name = "server"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+description = "The headless game server (ADR 0118; the Unity port's sim/Server): RoomServer's rooms served over WebSocket."
+
+[[bin]]
+name = "last_one_dry_server"
+path = "src/main.rs"
+
+[dependencies]
+net = { path = "../net" }
+sim = { path = "../sim" }
+shoal_net = { path = "../../shoal/shoal_net" }
+# Her data beside a shipped executable (the image's /app/data), else this checkout's.
+shoal_paths = { path = "../../shoal/shoal_paths" }
+# Ctrl+C, and SIGTERM as `docker stop` sends it, stop the server cleanly.
+ctrlc = { version = "3", features = ["termination"] }
+
+[lints]
+workspace = true

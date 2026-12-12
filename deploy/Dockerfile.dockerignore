@@ -1,0 +1,21 @@
+# What the build stage needs is the workspace's manifests and sources and data/; none of this is.
+.git
+.github
+.claude
+target
+art
+assets
+looks
+vendor
+docs
+tools
+scripts
+captures
+playtest-out
+soak-out
+looks-out
+check-out
+bench-out
+dist
+# The tunnel's token: never in an image.
+deploy/.env
