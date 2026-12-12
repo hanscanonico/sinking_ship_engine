@@ -1,7 +1,7 @@
 {
   "class": "BonusRules",
-  "kinds": [{"external": "bonuses/double_life.json"}, {"external": "bonuses/high_jump.json"}, {"external": "bonuses/steady.json"}, {"external": "bonuses/strong_arms.json"}, {"external": "bonuses/sure_footing.json"}],
-  "odds": [1.0, 1.0, 1.0, 1.0, 1.0],
+  "kinds": [{"external": "bonuses/double_life.json"}, {"external": "bonuses/high_jump.json"}, {"external": "bonuses/steady.json"}, {"external": "bonuses/strong_arms.json"}, {"external": "bonuses/sure_footing.json"}, {"external": "bonuses/sprint.json"}, {"external": "bonuses/slide_tackle.json"}, {"external": "bonuses/brace_kick.json"}, {"external": "bonuses/undertow.json"}, {"external": "bonuses/heavy_hands.json"}, {"external": "bonuses/finder.json"}],
+  "odds": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
   "first": 8.0,
   "interval": 15.0,
   "jitter": 5.0,

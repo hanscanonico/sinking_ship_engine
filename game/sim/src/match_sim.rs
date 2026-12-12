@@ -400,7 +400,7 @@ impl MatchSim {
                 hazards
                     .borrow_mut()
                     .step(&mut self.state, &pose_now, tick, &mut events);
-                self.shoves(&here, tick, &mut events);
+                self.shoves(&here, &framed, tick, &mut events);
                 let wet = self.water(&here, &framed, tick, &mut events, &feet_before);
                 exits.extend(wet);
                 let gone_tick = self.schedule.piece_gone_tick(piece);
@@ -720,9 +720,13 @@ impl MatchSim {
                 self.grabbing.push(seat);
             }
 
+            // A swimmer with Undertow shoves from the water (ADR 0109).
+            let swims_up = player.body == PlayerBody::Swimming
+                && !player.is_climbing()
+                && self.rules_by_seat[s].undertow > 0.0;
             if (pressed & InputFrame::SHOVE) != 0
                 && player.action == PlayerAction::Idle
-                && player.body == PlayerBody::Grounded
+                && (player.body == PlayerBody::Grounded || swims_up)
                 && !player.is_hanging()
             {
                 player.action = PlayerAction::Windup;
@@ -1030,12 +1034,12 @@ impl MatchSim {
         let shover = self.candidate(seat);
         let candidates = self.candidates(live, &[Vec2::new(pos.x, pos.z)]);
         let here = self.here();
-        let facing = ShoveResolver::autoaim(
+        let facing = ShoveResolver::autoaim_up(
             &shover,
+            self.reach_up(seat),
             self.state.seats[seat as usize].facing,
             &candidates,
-            self.rules.shove_reach,
-            self.rules.autoaim_cone_deg,
+            (self.rules.shove_reach, self.rules.autoaim_cone_deg),
             &here.borrow(),
             self.rules.step_height,
         );
@@ -1122,7 +1126,39 @@ impl MatchSim {
         }
     }
 
-    fn shoves(&mut self, live: &[i32], tick: i32, events: &mut Vec<SimEvent>) {
+    /// How much higher a seat's shove reaches over its feet: a swimmer's Undertow, else none.
+    fn reach_up(&self, seat: i32) -> f64 {
+        if self.state.seats[seat as usize].body == PlayerBody::Swimming {
+            self.rules_by_seat[seat as usize].undertow
+        } else {
+            0.0
+        }
+    }
+
+    /// The knockback a seat's shove lands with now — by its charge, its Heavy hands and, from a
+    /// braced stance (Brace held, a scramble, a deck past its grip), its Brace kick (ADR 0109).
+    fn shove_speed(&self, seat: usize, pose_now: &Arc<ShipPose>) -> (f64, bool) {
+        let shover = &self.state.seats[seat];
+        let mine = &self.rules_by_seat[seat];
+        let braced = (shover.last_buttons & InputFrame::BRACE) != 0
+            || shover.scrambling
+            || pose_now.slope_deg() > mine.grip_angle_deg;
+        let kick = mine.kick > 1.0 && shover.body == PlayerBody::Grounded && braced;
+        let speed = self.knockback(shover) * mine.shove_mult;
+        if kick {
+            (speed * mine.kick, true)
+        } else {
+            (speed, false)
+        }
+    }
+
+    fn shoves(
+        &mut self,
+        live: &[i32],
+        pose_now: &Arc<ShipPose>,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) {
         let mut attempts: Vec<shove_resolver::Attempt> = Vec::new();
         let mut origins: Vec<Vec2> = Vec::new();
         for &seat in live {
@@ -1131,12 +1167,15 @@ impl MatchSim {
                 && !player.shove_spent
                 && !player.is_staggered()
             {
-                attempts.push(shove_resolver::Attempt::new(
-                    player.seat,
-                    player.pos,
-                    self.rules.body_radius,
-                    Vec2::from_angle(player.shove_facing),
-                ));
+                attempts.push(
+                    shove_resolver::Attempt::new(
+                        player.seat,
+                        player.pos,
+                        self.rules.body_radius,
+                        Vec2::from_angle(player.shove_facing),
+                    )
+                    .reaching_up(self.reach_up(seat)),
+                );
                 origins.push(Vec2::new(player.pos.x, player.pos.z));
             }
         }
@@ -1166,7 +1205,7 @@ impl MatchSim {
         for hit in &hits {
             let target_seat = hit.target as usize;
             let shover_seat = hit.shover as usize;
-            let mut speed = self.knockback(&self.state.seats[shover_seat]);
+            let (mut speed, kick) = self.shove_speed(shover_seat, pose_now);
             let mut stop = self.hitstop_of(&self.state.seats[shover_seat]);
             if self.state.seats[target_seat].is_staggered() {
                 speed *= self.rules.restagger_mult;
@@ -1181,10 +1220,22 @@ impl MatchSim {
                 speed *= 1.0 - self.rules.brace_reduction;
                 stop = self.hitstop_braced_ticks;
             } else if !self.guarded(&self.state.seats[target_seat], tick) {
-                staggers[target_seat] = 1;
+                let longer = Ticks::from_seconds(self.rules_by_seat[shover_seat].shove_stagger);
+                staggers[target_seat] = SimMath::max_i32(staggers[target_seat], 1 + longer);
             }
 
-            knock[target_seat] = knock[target_seat] + (hit.direction * speed);
+            // From the water, a shove at a seat out of it pulls that seat toward the sea.
+            let pulls = self.state.seats[shover_seat].body == PlayerBody::Swimming
+                && self.state.seats[target_seat].body != PlayerBody::Swimming;
+            let way = if pulls { -hit.direction } else { hit.direction };
+            knock[target_seat] = knock[target_seat] + (way * speed);
+            if kick {
+                events.push(SimEvent::kicked(tick, hit.shover, hit.target));
+            }
+
+            if pulls {
+                events.push(SimEvent::pulled_in(tick, hit.target, hit.shover));
+            }
 
             // Every hit of one shove shares its direction: one shove landing on two bodies
             // rocks its shover back once.
@@ -1220,7 +1271,7 @@ impl MatchSim {
         );
         for hit in &crate_hits {
             let shover_seat = hit.shover as usize;
-            let knockback = self.knockback(&self.state.seats[shover_seat]);
+            let (knockback, _) = self.shove_speed(shover_seat, pose_now);
             hazards
                 .borrow_mut()
                 .shove(&mut self.state, hit, count as i32, knockback, tick);
@@ -1269,7 +1320,8 @@ impl MatchSim {
                     self.let_go(seat, tick, events);
                 }
 
-                self.knock_loose(seat, hit_by[s], knock[s], tick, events);
+                let more = self.rules_by_seat[hit_by[s] as usize].knocks_loose;
+                self.knock_loose(seat, hit_by[s], more, knock[s], tick, events);
                 if self.state.seats[s].is_hanging() {
                     // Knocked off what it hangs by, pulling up or not (ADR 0106).
                     Movement::let_go(&mut self.state.seats[s]);
@@ -1277,9 +1329,9 @@ impl MatchSim {
                     self.knock_back_in(seat, tick, events);
                 }
 
-                if staggers[s] == 1 {
+                if staggers[s] > 0 {
                     let player = &mut self.state.seats[s];
-                    player.stagger_ticks = self.stagger_ticks;
+                    player.stagger_ticks = self.stagger_ticks + staggers[s] - 1;
                     player.staggered_at = tick;
                     player.bracing = false;
                     Self::enter(player, PlayerAction::Idle);

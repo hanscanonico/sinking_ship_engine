@@ -331,7 +331,7 @@ fn every_match_loads_what_it_plays() {
     assert_eq!(default.ship.as_ref().unwrap().resource_name, "steamer");
     assert!(default.rules.is_some() && default.sinking.is_some());
 
-    // TheMatchDataPlaysFiveKindsOnTheDefaultBonusRules, its data.
+    // TheMatchDataPlaysElevenKindsOnTheDefaultBonusRules, its data.
     let bonuses = default
         .bonus_rules
         .as_ref()
@@ -348,10 +348,16 @@ fn every_match_loads_what_it_plays() {
             "High jump",
             "Steady",
             "Strong arms",
-            "Sure footing"
+            "Sure footing",
+            "Sprint",
+            "Slide tackle",
+            "Brace kick",
+            "Undertow",
+            "Heavy hands",
+            "Finder"
         ]
     );
-    assert_eq!(bonuses.odds, [1.0; 5], "every one as likely");
+    assert_eq!(bonuses.odds, [1.0; 11], "every one as likely");
     assert_eq!(
         [bonuses.first, bonuses.interval, bonuses.jitter],
         [8.0, 15.0, 5.0],

@@ -76,6 +76,7 @@ impl BotLoaders {
             bonus_walk_share: reader.read_double("bonus_walk_share")?,
             bonus_margin_m: reader.read_double("bonus_margin_m")?,
             bonus_swim_m: reader.read_double("bonus_swim_m")?,
+            finder_range_share: reader.read_double("finder_range_share")?,
             ..BotProfile::default()
         };
         let worths = reader.items("bonus_worth")?;

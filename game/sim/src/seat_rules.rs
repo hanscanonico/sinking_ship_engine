@@ -34,6 +34,30 @@ pub struct SeatRules {
     pub may_charge: bool,
     /// The share of the open water's rate its cold meter drains at in the sea: a held prop's sea_cold_rate where that keeps it afloat, else 1. In a pocket of trapped air the lower of this and pocket_cold_rate drains.
     pub sea_cold_rate: f64,
+    /// Its paces under its own power — walking, wading, crawling, carrying, swimming, steering in
+    /// the air — and how quickly it reaches and turns them, as a multiple of the brawl rules'
+    /// (Sprint, ADR 0109); 1 for the rules' own.
+    pub pace: f64,
+    /// How fast it must cross a railing to be tipped over it (BrawlRules.VaultSpeed), raised by
+    /// what its pace adds to a walk: running at a railing under its own power never vaults it.
+    pub vault_speed: f64,
+    /// The share of its closing speed a slide tackle sends a seat on with, and the closing speed
+    /// a tackle takes (Slide tackle); a share of 0, none.
+    pub tackle_share: f64,
+    pub tackle_from: f64,
+    /// The multiple of its knockback a shove from a braced stance lands with (Brace kick); 1, a
+    /// shove like any.
+    pub kick: f64,
+    /// How far over a shove's reach of height its shove from the water reaches up to pull a seat
+    /// standing over it (Undertow), in metres; 0, it throws no shove swimming.
+    pub undertow: f64,
+    /// The multiple of their knockback its shoves land with, the seconds longer they stagger, and
+    /// how many more bonuses they knock loose (Heavy hands).
+    pub shove_mult: f64,
+    pub shove_stagger: f64,
+    pub knocks_loose: i32,
+    /// How many of the nearest bonuses its finders point it to (Finder).
+    pub finds: i32,
 }
 
 impl SeatRules {
@@ -57,6 +81,7 @@ impl SeatRules {
             seat.give(rules, bonus);
         }
 
+        seat.vault_speed = rules.vault_speed + (rules.walk_speed * (seat.pace - 1.0));
         seat.grip_angle_deg = SimMath::min(seat.grip_angle_deg, Self::ANY_FACE_DEG);
         seat.stand_limit_deg = SimMath::min(seat.stand_limit_deg, Self::ANY_FACE_DEG);
         seat.knockback_share = SimMath::max(seat.knockback_share, 0.0);
@@ -129,6 +154,16 @@ impl SeatRules {
             may_brace: true,
             may_charge: true,
             sea_cold_rate: 1.0,
+            pace: 1.0,
+            vault_speed: rules.vault_speed,
+            tackle_share: 0.0,
+            tackle_from: f64::INFINITY,
+            kick: 1.0,
+            undertow: 0.0,
+            shove_mult: 1.0,
+            shove_stagger: 0.0,
+            knocks_loose: 0,
+            finds: 0,
         };
         if let Some(held) = held {
             seat.walk_cap = held.carry_walk;
@@ -163,5 +198,25 @@ impl SeatRules {
         }
 
         self.ladder_speed += rules.ladder_speed * (bonus.ladder_speed_mult - 1.0);
+
+        // The powers (ADR 0109): each copy adds its share over the rules' own; a tackle is
+        // taken from the lowest speed any held kind tackles from.
+        self.pace += bonus.pace_mult - 1.0;
+        if bonus.tackle_share > 0.0 {
+            self.tackle_share += bonus.tackle_share;
+            self.tackle_from = SimMath::min(self.tackle_from, bonus.tackle_from);
+        }
+
+        self.kick += bonus.kick_mult - 1.0;
+        self.undertow += bonus.undertow_reach;
+        self.shove_mult += bonus.shove_mult - 1.0;
+        self.shove_stagger += bonus.shove_stagger;
+        self.knocks_loose += bonus.knocks_loose;
+        self.finds += bonus.finds;
+    }
+
+    /// Whether it slide-tackles: some share, from some speed.
+    pub fn tackles(&self) -> bool {
+        self.tackle_share > 0.0
     }
 }

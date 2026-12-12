@@ -37,6 +37,9 @@ pub struct Attempt {
     pub radius: f64,
     /// Unit vector in the ship plane (x, z).
     pub direction: Vec2,
+    /// How much higher than a body's height over the shover's feet it reaches a target's feet:
+    /// a swimmer's Undertow (ADR 0109); 0 for any other shove.
+    pub reach_up: f64,
 }
 
 impl Attempt {
@@ -51,7 +54,14 @@ impl Attempt {
             origin: shover_pos,
             radius: shover_radius,
             direction: shove_direction,
+            reach_up: 0.0,
         }
+    }
+
+    /// The attempt reaching `up` metres higher over its feet (Undertow).
+    pub fn reaching_up(mut self, up: f64) -> Self {
+        self.reach_up = up;
+        self
     }
 }
 
@@ -117,9 +127,11 @@ impl ShoveResolver {
             origin,
             radius,
             direction,
+            reach_up,
             ..
         } = *attempt;
-        if SimMath::abs(target.pos.y - origin.y) >= target.height {
+        let over = target.pos.y - origin.y;
+        if over <= -target.height || over >= target.height + reach_up {
             return false;
         }
 
@@ -150,8 +162,31 @@ impl ShoveResolver {
         surfaces: &Surfaces,
         step: f64,
     ) -> f64 {
+        Self::autoaim_up(
+            shover,
+            0.0,
+            facing,
+            candidates,
+            (reach, cone_deg),
+            surfaces,
+            step,
+        )
+    }
+
+    /// Autoaim for a shove reaching `up` metres higher over its thrower's feet (Undertow); the
+    /// reach and the cone as a pair.
+    pub fn autoaim_up(
+        shover: &Candidate,
+        up: f64,
+        facing: f64,
+        candidates: &[Candidate],
+        (reach, cone_deg): (f64, f64),
+        surfaces: &Surfaces,
+        step: f64,
+    ) -> f64 {
         let direction = Vec2::from_angle(facing);
-        let attempt = Attempt::new(shover.seat, shover.pos, shover.radius, direction);
+        let attempt =
+            Attempt::new(shover.seat, shover.pos, shover.radius, direction).reaching_up(up);
         let mut best_gap = f64::INFINITY;
         let mut best_facing = facing;
         for candidate in candidates {

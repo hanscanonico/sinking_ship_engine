@@ -132,7 +132,7 @@ impl BotReckoning {
             let wish = self.sent_moves[index] * pace;
             if eased {
                 let rate = if wish != Vec2::ZERO {
-                    self.rules.ground_accel
+                    self.rules.ground_accel * self.own_pace()
                 } else {
                     self.rules.ground_friction
                 };
@@ -177,11 +177,19 @@ impl BotReckoning {
     }
 
     fn pace(&self, height: f64) -> f64 {
-        if height >= self.rules.body_height {
+        let walk = if height >= self.rules.body_height {
             self.rules.walk_speed
         } else {
             self.rules.crawl_speed
-        }
+        };
+        walk * self.own_pace()
+    }
+
+    /// Its paces' multiple by its own rules (SeatRules.pace: Sprint).
+    fn own_pace(&self) -> f64 {
+        self.footing
+            .as_ref()
+            .map_or(1.0, |footing| footing.borrow().seat_rules.pace)
     }
 
     fn int_of(me: &Snapshot, key: &str) -> i32 {

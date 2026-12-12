@@ -541,7 +541,7 @@ impl CuePlanner {
                 struck.heavy = true;
                 cues.push(struck);
             }
-            (EventKind::Bowled, Some(at)) => {
+            (EventKind::Bowled | EventKind::Tackled, Some(at)) => {
                 cues.push(self.at_seat(CueKind::Impact, tick, at));
             }
             (

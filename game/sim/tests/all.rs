@@ -37,6 +37,8 @@ mod bot_floors;
 mod bot_floors_shared;
 #[path = "bot_footing.rs"]
 mod bot_footing;
+#[path = "bot_powers.rs"]
+mod bot_powers;
 #[path = "bot_profile.rs"]
 mod bot_profile;
 #[path = "bot_reckoning.rs"]
@@ -77,6 +79,8 @@ mod faces;
 mod faces_golden;
 #[path = "falls.rs"]
 mod falls;
+#[path = "fast_bodies.rs"]
+mod fast_bodies;
 #[path = "fate_line.rs"]
 mod fate_line;
 #[path = "floating_crates.rs"]
@@ -125,6 +129,8 @@ mod on_end;
 mod outcome_classifier;
 #[path = "pieces_cut.rs"]
 mod pieces_cut;
+#[path = "powers.rs"]
+mod powers;
 #[path = "props.rs"]
 mod props;
 #[path = "railing_damage.rs"]

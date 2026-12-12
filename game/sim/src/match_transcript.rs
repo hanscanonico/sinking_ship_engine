@@ -193,6 +193,13 @@ impl MatchTranscript {
                 EventKind::DoubleLifeSpent => {
                     format!("{at} seat {seat}'s {} spent", self.titled(sim_event.bonus))
                 }
+                EventKind::Tackled => {
+                    format!("{at} seat {seat} tackled by seat {}", sim_event.target)
+                }
+                EventKind::Kicked => format!("{at} seat {seat} kicks seat {}", sim_event.target),
+                EventKind::PulledIn => {
+                    format!("{at} seat {seat} pulled in by seat {}", sim_event.target)
+                }
                 EventKind::BonusLost => format!(
                     "{at} {} lost · {}",
                     self.titled(sim_event.bonus),

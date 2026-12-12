@@ -1076,3 +1076,63 @@ fn a_swimming_bot_swims_for_a_bonus_afloat_and_takes_it() {
     let frame = source.next_frame(sim.state.tick).expect("a frame");
     assert_ne!(frame.buttons & InputFrame::GRAB, 0, "in reach: a press");
 }
+
+/// Double life, kind 0, and Finder, kind 1, none of the plan's coming.
+fn with_finder() -> BonusRules {
+    let kinds = vec![matches::double_life(), matches::bonus_kind_named("finder")];
+    matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds))
+}
+
+/// Holding a Finder, each tier goes for a bonus half a metre past its own range, which it lets
+/// be without one: a Finder widens it by the tier's finder share (ADR 0111).
+#[test]
+fn a_bot_holding_a_finder_goes_farther_for_a_bonus() {
+    for name in tiers() {
+        let profile = tier(&name);
+        let off = profile.bonus_range_m + 0.5;
+        assert!(profile.finding(1) * profile.bonus_range_m > off + 1.0);
+        for finders in [0, 1] {
+            let mut sim = in_the_hold(-1.0, Some(with_finder()), None);
+            sim.state.seats[0].bonuses = vec![1; finders];
+            let at = Vec3::new(14.0 - off, sims::HOLD_FLOOR, 0.0);
+            assert_eq!(
+                goes(&mut sim, profile.clone(), at),
+                finders == 1,
+                "{name}, {off} m off, {finders} Finder"
+            );
+        }
+    }
+}
+
+/// A swimmer holding a Finder swims for a bonus afloat past its tier's swim range (a Double life
+/// held besides, so its cold lasts the swim there).
+#[test]
+fn a_swimmer_holding_a_finder_swims_farther_for_a_bonus_afloat() {
+    let profile = tier("normal");
+    let off = profile.bonus_swim_m + 2.0;
+    assert!(profile.finding(1) * profile.bonus_swim_m > off + 0.5);
+    let layout = sims::low_deck(deck::rules().climb_reach * 0.5);
+    for finders in [0, 1] {
+        let mut sim = sims::bonus_sim(Some(with_finder()), 2, Some(layout.clone()), None);
+        sims::place(&mut sim, 1, Vec3::new(10.0, 0.0, 0.0), 0.0);
+        sims::swim(&mut sim, 0, Vec3::new(0.0, 0.0, 6.0), 0.0);
+        sim.state.seats[0].bonuses = [vec![0], vec![1; finders]].concat();
+        let at = Vec3::new(0.0, 0.0, 6.0 + off);
+        let sea = sim.pose().water_height(at);
+        let id = sim.state.next_bonus_id();
+        sim.state.bonuses.push(sim::bonus_state::BonusState::loose(
+            0,
+            id,
+            0,
+            at.with_y(sea),
+            true,
+        ));
+        let mut source = shown(&mut sim, profile.clone());
+        let move_ = move_of(source.next_frame(sim.state.tick));
+        assert_eq!(
+            move_.y > 0.0,
+            finders == 1,
+            "{finders} Finder, {off} m off: {move_:?}"
+        );
+    }
+}

@@ -1546,3 +1546,22 @@ msgstr "Vous avez lâché %s"
 
 msgid "%s dropped %s"
 msgstr "%s a lâché %s"
+
+# The six powers of ADR 0109, their titles.
+msgid "Sprint"
+msgstr "Sprint"
+
+msgid "Slide tackle"
+msgstr "Tacle glissé"
+
+msgid "Brace kick"
+msgstr "Coup de pied d'appui"
+
+msgid "Undertow"
+msgstr "Ressac"
+
+msgid "Heavy hands"
+msgstr "Mains lourdes"
+
+msgid "Finder"
+msgstr "Flair"
