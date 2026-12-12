@@ -1323,21 +1323,91 @@ fn every_room_has_a_doorway_a_body_goes_out_and_in_through() {
     }
 }
 
+/// Two stairs out of one deck whose heads stand nearer than this are one way up (ADR 0117):
+/// a fight at one corks the other.
+const ONE_WAY: f64 = 3.0;
+
+/// A deck of less floor than this may have one way up (ADR 0117): a store or a passage.
+const SMALL_DECK: f64 = 20.0;
+
+/// Ships left as the reference laid them out (ADR 0117): a deck of theirs needs two stairs up,
+/// side by side or not, as the reference's lint had it.
+const LAID_OUT_BY_THE_REFERENCE: [&str; 2] = ["ships/titanic.json", "ships/small_titanic.json"];
+
+/// The middle of a stair's upper edge, in plan.
+fn stair_head(ramp: &ShipRamp) -> Vec2 {
+    let area = ramp.area;
+    let climbs_to_end = ramp.end_height > ramp.start_height;
+    match (ramp.axis, climbs_to_end) {
+        (RampAxis::X, true) => Vec2::new(area.end().x, area.get_center().y),
+        (RampAxis::X, false) => Vec2::new(area.position.x, area.get_center().y),
+        (_, true) => Vec2::new(area.get_center().x, area.end().y),
+        (_, false) => Vec2::new(area.get_center().x, area.position.y),
+    }
+}
+
+/// How many ways up the heads of a deck's stairs make: heads nearer than `ONE_WAY`, one to
+/// the next, are one way.
+fn ways_up(heads: &[Vec2]) -> usize {
+    let mut way: Vec<usize> = (0..heads.len()).collect();
+    fn root(way: &mut [usize], at: usize) -> usize {
+        let mut at = at;
+        while way[at] != at {
+            at = way[at];
+        }
+        at
+    }
+    for a in 0..heads.len() {
+        for b in a + 1..heads.len() {
+            if (heads[a] - heads[b]).length() < ONE_WAY {
+                let (ra, rb) = (root(&mut way, a), root(&mut way, b));
+                way[ra] = rb;
+            }
+        }
+    }
+    (0..heads.len())
+        .filter(|&at| root(&mut way, at) == at)
+        .count()
+}
+
 #[test]
-fn every_lower_deck_has_two_stairs_up() {
+fn stairs_side_by_side_are_one_way_up() {
+    let at = |x: f64, z: f64| Vec2::new(x, z);
+    assert_eq!(
+        ways_up(&[at(0.0, -0.65), at(0.0, 0.65)]),
+        1,
+        "a pair that touches"
+    );
+    assert_eq!(
+        ways_up(&[at(0.0, -2.55), at(0.0, 2.55)]),
+        2,
+        "port and starboard"
+    );
+    assert_eq!(
+        ways_up(&[at(0.0, 0.0), at(2.0, 0.0), at(4.0, 0.0)]),
+        1,
+        "a row of heads, each near the next"
+    );
+    assert_eq!(ways_up(&[]), 0);
+}
+
+#[test]
+fn every_lower_deck_has_two_ways_up() {
     let mut lower_decks = 0;
+    let mut short = Vec::new();
     for (path, layout) in layouts() {
         let surfaces = shared_surfaces(layout);
         let graph = graph(layout, &surfaces);
 
-        // Per deck below the main deck, the ramps that climb out of it.
-        let mut stairs: BTreeMap<i32, i32> = BTreeMap::new();
+        // Per deck below the main deck, its floor and the heads of the stairs out of it.
+        let mut floor: BTreeMap<i32, f64> = BTreeMap::new();
         for (index, platform) in layout.platforms.iter().enumerate() {
             if platform.height < 0.0 {
-                stairs.insert(graph.deck_of(index as i32), 0);
+                *floor.entry(graph.deck_of(index as i32)).or_default() += platform.area.get_area();
             }
         }
 
+        let mut heads: BTreeMap<i32, Vec<Vec2>> = BTreeMap::new();
         for (ramp, each) in layout.ramps.iter().enumerate() {
             let joined = {
                 let deck = surfaces.borrow();
@@ -1352,19 +1422,35 @@ fn every_lower_deck_has_two_stairs_up() {
             } else {
                 1
             };
-            if let Some(count) = stairs.get_mut(&graph.deck_of(joined[low])) {
-                *count += 1;
+            let deck = graph.deck_of(joined[low]);
+            if floor.contains_key(&deck) {
+                heads.entry(deck).or_default().push(stair_head(each));
             }
         }
 
-        for (deck, count) in stairs {
+        for (deck, area) in floor {
             lower_decks += 1;
-            assert!(
-                count >= 2,
-                "{path}: the deck of zone {deck} needs two stairs up"
-            );
+            let deck_heads = heads.get(&deck).map_or(&[][..], Vec::as_slice);
+            let ways = if LAID_OUT_BY_THE_REFERENCE.contains(&path.as_str()) {
+                deck_heads.len()
+            } else {
+                ways_up(deck_heads)
+            };
+            let needed = if area < SMALL_DECK && !LAID_OUT_BY_THE_REFERENCE.contains(&path.as_str())
+            {
+                1
+            } else {
+                2
+            };
+            if ways < needed {
+                short.push(format!(
+                    "{path}: the deck of zone {deck} ({area:.1} m²) needs {needed} ways up, \
+                     stairs whose heads stand {ONE_WAY} m apart; it has {ways}"
+                ));
+            }
         }
     }
 
     assert!(lower_decks > 0, "the steamer has a lower deck");
+    assert!(short.is_empty(), "{}", short.join("\n"));
 }

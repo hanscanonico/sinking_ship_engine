@@ -1,0 +1,12 @@
+{
+  "class": "SinkPacing",
+  "length": 900.0,
+  "opening_until": 0.3,
+  "middle_until": 0.8,
+  "plunge_from": 0.95,
+  "opening_share": 0.25,
+  "middle_share": 0.5,
+  "plunge_least": 20.0,
+  "slowest": 0.15,
+  "fastest": 6.0
+}

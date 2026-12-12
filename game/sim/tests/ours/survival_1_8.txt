@@ -1,207 +1,165 @@
 hit 00:23.0 · starboard · x -19.0…19.0 m · 6.450 m²
 must 0 thrown · 1 bakes · drawn
 00:04.0 Sprint aboard · loose
-00:05.2 seat 7 takes Sprint · loose
+00:05.0 seat 7 takes Sprint · loose
 00:10.9 Brace kick aboard · loose
-00:10.9 seat 7's Sprint knocked loose by seat 1
-00:12.0 seat 0 takes Sprint · loose
-00:14.6 seat 6 takes Brace kick · loose
-00:15.5 seat 6 kicks seat 3
+00:14.4 seat 3 takes Brace kick · loose
+00:14.7 seat 3's Brace kick knocked loose by seat 6
 00:16.2 High jump aboard · loose
-00:17.2 seat 6's Brace kick knocked loose by seat 0
-00:19.5 seat 1 takes Brace kick · loose
-00:19.9 seat 1 kicks seat 3
-00:19.9 seat 1 kicks seat 6
-00:21.4 seat 1's Brace kick knocked loose by seat 6
+00:16.6 seat 7's Sprint knocked loose by seat 1
+00:16.7 seat 6 takes Brace kick · loose
+00:18.3 seat 0 takes Sprint · loose
+00:18.9 seat 0's Sprint knocked loose by seat 7
+00:19.1 seat 6 kicks seat 3
+00:19.9 seat 6 kicks seat 3
+00:20.9 seat 7 takes Sprint · loose
+00:21.2 seat 6 kicks seat 2
+00:21.2 seat 6 kicks seat 3
 00:22.3 Slide tackle aboard · spot 20
-00:23.0 seat 0's Sprint knocked loose by seat 3
+00:22.7 seat 6's Brace kick knocked loose by seat 3
 00:23.1 hold_wing_s flooding
 00:23.1 lurch coming · heel +18°
 00:23.3 aft_bilge_s flooding
-00:23.7 seat 0 takes Brace kick · loose
-00:23.8 seat 0's Brace kick knocked loose by seat 3
 00:23.8 aft_peak flooding
 00:23.8 engine_room flooding
 00:23.8 forepeak flooding
-00:24.5 seat 1 takes Sprint · loose
-00:25.7 seat 1's Sprint knocked loose by seat 6
+00:24.6 seat 7's Sprint knocked loose by seat 3
+00:27.0 seat 0 takes Sprint · loose
+00:27.2 seat 0's Sprint knocked loose by seat 2
 00:28.0 hold_bilge flooding
 00:28.3 lurched · heel +18°
 00:29.4 Sure footing aboard · loose
 00:29.6 engine_bilge_s flooding
-00:34.2 seat 1 takes Sprint · loose
+00:34.5 seat 7 takes Sprint · loose
+00:35.9 seat 7's Sprint knocked loose by seat 1
 00:36.3 Finder aboard · spot 14
 00:37.1 port boats useless
-00:38.0 seat 1's Sprint knocked loose by seat 6
+00:39.0 seat 7 takes Sprint · loose
+00:39.3 seat 7's Sprint knocked loose by seat 1
 00:40.0 aft_bilge_p flooding
-00:41.9 seat 6 takes Sprint · loose
-00:42.1 seat 6's Sprint knocked loose by seat 0
-00:43.1 seat 7 takes Sprint · loose
+00:43.9 seat 2 takes Sprint · loose
+00:44.0 railing 13 broke
+00:44.0 seat 2's Sprint knocked loose by seat 0
 00:44.3 Double life aboard · spot 8
-00:45.9 seat 7 takes Brace kick · loose
-00:47.8 seat 7's Sprint knocked loose by seat 1
-00:48.8 seat 7 kicks seat 1
-00:49.3 seat 2 takes Sprint · loose
+00:44.4 prop 1 lost
+00:45.8 seat 3 takes Sprint · loose
+00:48.3 seat 3's Sprint knocked loose by seat 7
+00:51.5 prop 0 lost
+00:51.9 seat 1 takes Sprint · loose
+00:51.9 seat 1's Sprint knocked loose by seat 7
 00:51.9 Heavy hands aboard · spot 19
-00:52.6 seat 7 kicks seat 1
-00:53.9 seat 7 kicks seat 2
-00:53.9 seat 2's Sprint knocked loose by seat 7
-00:54.9 seat 5 takes Heavy hands · spot 19
-00:56.0 seat 7 takes Sprint · loose
-00:56.8 seat 7 kicks seat 2
-01:01.8 Sure footing aboard · spot 13
+00:54.5 seat 3 takes Sprint · loose
+00:55.1 seat 3's Sprint knocked loose by seat 1
+00:56.3 seat 4 takes Sprint · loose
+00:56.7 seat 4's Sprint knocked loose by seat 6
+00:59.5 seat 6 takes Sprint · loose
+00:59.6 seat 6's Sprint knocked loose by seat 2
+01:01.8 Sure footing aboard · spot 11
+01:02.1 seat 3 takes Sprint · loose
+01:02.1 seat 3's Sprint knocked loose by seat 7
 01:03.1 generator stopped
-01:09.1 seat 7's Sprint knocked loose by seat 0
-01:11.4 seat 2 takes Sprint · loose
+01:03.8 seat 0 takes Sprint · loose
+01:07.5 seat 0's Sprint knocked loose by seat 4
+01:08.7 seat 2 takes Sprint · loose
+01:09.7 seat 2's Sprint knocked loose by seat 7
+01:10.7 seat 6 takes Sprint · loose
 01:11.5 Sprint aboard · spot 7
+01:12.0 seat 6's Sprint knocked loose by seat 2
+01:14.2 seat 2 takes Sprint · loose
+01:14.9 seat 2's Sprint knocked loose by seat 7
 01:15.3 aft_bilge_s lamps drowned
+01:15.9 seat 6 takes Sprint · loose
+01:16.8 seat 6's Sprint knocked loose by seat 2
 01:17.1 Double life aboard · spot 2
-01:22.9 Sure footing aboard · spot 11
+01:21.6 seat 2 takes Sprint · loose
+01:21.7 seat 2's Sprint knocked loose by seat 7
+01:22.9 Sure footing aboard · spot 13
 01:25.4 aft_cabins flooding
+01:27.3 seat 6 takes Sprint · loose
 01:28.6 hold flooding
 01:28.7 water through over_girder_aft_cabins
 01:31.9 Double life aboard · spot 23
 01:37.3 Sprint aboard · loose
+01:39.4 seat 6's Sprint knocked loose by seat 3
+01:40.6 seat 7 takes Sprint · loose
+01:40.7 seat 7's Sprint knocked loose by seat 0
+01:41.7 seat 6 takes Sprint · loose
 01:42.9 Double life aboard · loose
+01:43.6 seat 6's Sprint knocked loose by seat 3
 01:44.1 water through over_bulkhead_hold_to_hold_wing_s
 01:44.1 aft_bilge_s full
 01:44.3 engine_bilge_p flooding
-01:48.1 seat 7 kicks seat 2
-01:48.1 seat 2's Sprint knocked loose by seat 7
+01:44.9 seat 7 takes Sprint · loose
+01:45.0 seat 7's Sprint knocked loose by seat 0
+01:46.0 seat 6 takes Sprint · loose
+01:47.8 seat 7 takes Sprint · loose
 01:48.6 Brace kick aboard · spot 4
-01:49.6 seat 7's Brace kick knocked loose by seat 3
-01:50.5 seat 3 takes Sprint · loose
-01:50.5 seat 3's Sprint knocked loose by seat 2
-01:54.5 seat 1 takes Brace kick · loose
-01:54.7 seat 2 takes Sprint · loose
 01:55.0 Sure footing aboard · spot 5
-01:57.7 seat 2's Sprint knocked loose by seat 0
-01:59.7 seat 3 takes Sprint · loose
-02:01.8 seat 5's Heavy hands knocked loose by seat 0
-02:02.2 seat 3's Sprint knocked loose by seat 2
+01:55.9 seat 6's Sprint knocked loose by seat 1
+01:58.0 seat 1 takes Sprint · loose
 02:02.2 Strong arms aboard · loose
-02:03.7 seat 1 takes Sprint · loose
-02:04.2 seat 1's Sprint knocked loose by seat 7
-02:05.4 seat 5 takes Heavy hands · loose
-02:05.5 seat 2 takes Sprint · loose
-02:06.3 seat 5's Heavy hands knocked loose by seat 4
-02:07.1 seat 2's Sprint knocked loose by seat 7
 02:07.7 generator running again
-02:08.1 seat 6 takes Sprint · loose
-02:08.8 seat 1 takes Strong arms · loose
-02:10.3 seat 5 takes Heavy hands · loose
-02:10.9 seat 6's Sprint knocked loose by seat 7
 02:11.8 Undertow aboard · spot 18
-02:12.3 seat 1's Strong arms knocked loose by seat 2
-02:12.9 seat 7 takes Sprint · loose
-02:12.9 seat 5's Heavy hands knocked loose by seat 4
-02:14.1 seat 0 takes Heavy hands · loose
-02:14.2 seat 0's Heavy hands knocked loose by seat 3
-02:14.8 seat 6 takes Sprint · loose
-02:16.2 seat 2 takes Strong arms · loose
-02:16.6 seat 5 takes Heavy hands · loose
-02:16.7 seat 6's Sprint knocked loose by seat 7
-02:18.9 Sprint aboard · loose
-02:19.7 seat 6 takes Sprint · loose
-02:22.4 seat 6 takes Undertow · spot 18
-02:24.8 seat 7's Sprint knocked loose by seat 0
-02:28.4 Heavy hands aboard · spot 18
-02:29.3 seat 1's Brace kick knocked loose by seat 2
-02:33.9 seat 2's Strong arms knocked loose by seat 6
+02:12.4 seat 0 takes Double life · spot 23
+02:15.1 seat 1's Sprint knocked loose by seat 3
+02:16.3 seat 0's Double life knocked loose by seat 7
+02:17.4 seat 2 takes Double life · loose
+02:18.0 seat 7's Sprint knocked loose by seat 1
+02:18.9 Sprint aboard · spot 23
+02:28.4 Heavy hands aboard · loose
 02:34.7 Strong arms aboard · loose
-02:35.7 seat 5's Heavy hands knocked loose by seat 3
-02:37.7 seat 3 takes Heavy hands · loose
-02:39.0 seat 3 takes Heavy hands · spot 18
-02:39.5 seat 3's Heavy hands knocked loose by seat 5
-02:41.5 seat 5 takes Heavy hands · loose
-02:44.0 Strong arms aboard · spot 19
+02:44.0 Strong arms aboard · loose
 02:44.4 Sure footing lost · spot 11
-02:45.1 seat 3's Heavy hands knocked loose by seat 7
 02:50.2 Sprint aboard · loose
-02:52.2 seat 6's Undertow knocked loose by seat 5
-02:52.2 seat 6's Sprint knocked loose by seat 5
+02:50.5 seat 2's Double life knocked loose by seat 6
+02:52.9 seat 6 takes Double life · loose
 02:55.6 Sprint aboard · loose
 02:55.6 Finder lost · spot 14
 02:56.5 aft_bilge_p lamps drowned
-02:57.7 seat 5's Heavy hands knocked loose by seat 4
 02:59.5 Double life lost · spot 8
 03:00.7 Sprint lost · spot 7
-03:02.5 seat 3 takes Heavy hands · loose
 03:04.2 Heavy hands aboard · loose
 03:04.2 aft_bilge_p full
-03:05.0 seat 3's Heavy hands knocked loose by seat 1
-03:08.0 seat 3 takes Heavy hands · loose
+03:05.4 seat 6's Double life knocked loose by seat 2
 03:08.1 generator stopped
 03:09.8 Sure footing lost · spot 13
-03:12.7 High jump aboard · spot 18
+03:12.7 High jump aboard · spot 3
 03:16.2 hold_bilge lamps drowned
 03:21.7 Double life aboard · loose
 03:29.7 Double life aboard · loose
 03:31.0 hold_bilge full
-03:34.5 Double life lost · spot 23
-03:35.3 Double life aboard · spot 3
-03:36.1 Strong arms lost · spot 19
-03:38.1 seat 3's Heavy hands knocked loose by seat 1
+03:34.5 Sprint lost · spot 23
+03:35.3 Double life aboard · loose
+03:36.1 Heavy hands lost · spot 19
 03:44.9 Double life aboard · loose
 03:46.7 hold_wing_s lamps drowned
-03:48.7 seat 5 takes Heavy hands · loose
-03:49.2 seat 1 out · cold · place 8
 03:51.8 Undertow aboard · loose
 03:53.3 water through over_bulkhead_hold_to_hold
-03:54.6 seat 5's Heavy hands knocked loose by seat 7
-03:55.6 seat 6 takes Heavy hands · loose
-03:57.5 seat 6's Heavy hands knocked loose by seat 7
-04:01.3 seat 6 takes Heavy hands · loose
 04:01.3 High jump aboard · loose
 04:06.3 Slide tackle lost · spot 20
-04:09.0 seat 6's Heavy hands knocked loose by seat 0
 04:10.2 Steady aboard · loose
-04:10.7 seat 7 takes Undertow · loose
 04:10.8 hold_wing_s full
 04:10.8 saloon flooding
 04:11.5 deckhouse_hall flooding
-04:11.8 seat 5 takes Heavy hands · loose
-04:12.0 seat 4 takes Sprint · loose
 04:12.6 water through stair_hold_sky
 04:19.2 deckhouse_cabins flooding
 04:19.8 Finder aboard · loose
 04:21.5 hold_wing_p flooding
-04:21.5 prop 1 lost
-04:22.5 seat 5's Heavy hands knocked loose by seat 4
-04:23.3 seat 7's Undertow knocked loose by seat 6
-04:23.9 seat 3 takes Heavy hands · loose
 04:25.7 High jump aboard · loose
-04:29.8 prop 0 afloat
-04:30.1 seat 4's Sprint knocked loose by seat 0
-04:31.9 seat 3's Heavy hands knocked loose by seat 7
-04:33.9 seat 7 takes Heavy hands · loose
-04:34.8 seat 7's Heavy hands knocked loose by seat 6
 04:35.2 Double life aboard · loose
 04:35.2 the plunge
 04:35.2 door_hold_fwd_top_s leaking
-04:36.8 seat 6 takes Heavy hands · loose
-04:36.9 seat 6's Heavy hands knocked loose by seat 3
 04:37.7 hold_fwd_top flooding
 04:39.3 hatch_hold leaking
-04:39.5 seat 3 takes Heavy hands · loose
-04:39.7 seat 3's Heavy hands knocked loose by seat 0
 04:40.4 Sprint aboard · loose
 04:41.6 prop 3 afloat
-04:42.6 seat 0 takes Heavy hands · loose
-04:42.9 prop 2 afloat
-04:43.2 seat 0's Heavy hands knocked loose by seat 5
-04:45.6 seat 5 takes Heavy hands · loose
-04:46.6 seat 5's Heavy hands knocked loose by seat 7
-04:47.5 prop 0 lost
+04:42.8 prop 2 afloat
+04:49.3 seat 0 out · cold · place 8
 04:49.3 Double life aboard · loose
-04:49.8 seat 5 takes Heavy hands · loose
 04:51.4 water through stair_engine_room_deckhouse_hall
-04:51.7 seat 3 out · cold · place 7
 04:56.7 door_hold_fwd_top_s gave way
-04:56.9 seat 4 takes Undertow · loose
 04:58.1 Slide tackle aboard · loose
 04:58.5 hold lamps drowned
-04:58.5 seat 5's Heavy hands knocked loose by seat 0
 04:59.0 engine_room lamps drowned
 04:59.1 panel_hold_side_p_hold_wing_p_hold_bilge leaking
 04:59.9 prop 3 lost
@@ -210,112 +168,87 @@ must 0 thrown · 1 bakes · drawn
 05:00.8 Sure footing aboard · loose
 05:00.8 High jump aboard · loose
 05:00.8 Double life aboard · loose
-05:01.8 seat 4's Undertow knocked loose by seat 6
-05:01.9 Double life lost · loose
-05:05.0 seat 2 takes Double life · loose
+05:01.9 Heavy hands lost · loose
 05:05.1 Finder aboard · loose
-05:05.3 seat 0 takes Double life · loose
-05:05.5 seat 2 takes Sure footing · loose
+05:05.1 seat 4 takes Double life · loose
 05:05.7 air trapped in hold_fwd_top
-05:06.3 seat 7 takes Heavy hands · loose
-05:06.9 seat 6 takes Strong arms · loose
+05:05.7 seat 4 takes Sure footing · loose
 05:07.0 hold full
-05:07.1 seat 5 takes Double life · loose
 05:07.3 water through over_bulkhead_hold_to_hold_wing_p
 05:07.3 High jump aboard · loose
 05:07.3 Steady aboard · loose
 05:07.3 Finder aboard · loose
 05:07.4 wtd_engine leaking
-05:08.1 seat 7 takes Undertow · loose
 05:08.6 panel_bulkhead_hold_engine_bilge_s_hold_wing_s leaking
-05:08.6 seat 0 takes Steady · loose
 05:08.7 panel_bulkhead_hold_engine_bilge_s_hold_bilge leaking
 05:10.0 air trapped in engine_bilge_p
 05:10.0 air trapped in engine_bilge_s
 05:10.0 air trapped in engine_room
 05:10.0 air trapped in hold_wing_p
-05:10.7 seat 0's Double life spent
-05:10.9 seat 0 takes Sprint · loose
-05:11.5 seat 2's Double life spent
-05:11.6 seat 5 grabs prop 4
-05:11.7 seat 7's Heavy hands knocked loose by seat 6
-05:12.9 seat 6's Strong arms knocked loose by seat 7
-05:12.9 seat 7's Undertow knocked loose by seat 6
-05:13.2 seat 4 out · cold · place 6
+05:10.9 seat 4 takes Double life · loose
+05:11.2 seat 5 out · cold · place 7
+05:11.4 seat 4's Double life spent
+05:11.5 seat 4 takes Double life · loose
+05:11.9 seat 4 takes Sprint · loose
+05:12.8 seat 4 takes Sprint · loose
+05:13.3 seat 3 takes Strong arms · loose
 05:13.6 Sure footing aboard · loose
-05:13.8 seat 0 takes Slide tackle · loose
-05:15.4 seat 0 takes Finder · loose
-05:15.9 seat 0 takes High jump · loose
-05:16.6 seat 5 takes Sure footing · loose
+05:13.9 seat 4 takes Brace kick · loose
+05:14.0 seat 3 takes Sure footing · loose
+05:16.0 seat 3's Strong arms knocked loose by seat 6
+05:16.6 seat 4 takes Double life · loose
 05:16.6 panel_hold_side_p_hold_wing_p_hold leaking
+05:18.4 seat 4 takes Double life · loose
 05:18.7 water through stair_aft_cabins_sky
-05:18.8 seat 0 drops High jump
-05:18.8 seat 0 drops Steady
-05:18.8 seat 0 drops Sprint
-05:18.8 seat 0 drops Slide tackle
-05:18.8 seat 0 drops Finder
-05:18.8 seat 0 out · cold · place 5
 05:19.0 panel_bulkhead_engine_aft_bilge_s_engine_bilge_s leaking
 05:19.2 port_hold_wing_p_p6 leaking
-05:19.9 seat 7 takes Heavy hands · loose
+05:19.4 seat 4's Double life spent
+05:19.6 seat 4 takes Steady · loose
 05:20.6 Double life aboard · loose
 05:20.7 port_hold_wing_p_p5 leaking
-05:20.8 seat 7's Heavy hands knocked loose by seat 2
-05:21.1 seat 5 takes Double life · loose
 05:22.4 saloon lamps drowned
-05:22.8 seat 2 takes Heavy hands · loose
+05:22.4 seat 4 takes Double life · loose
 05:23.5 port_hold_wing_p_p4 leaking
-05:23.6 seat 2 takes Strong arms · loose
+05:24.6 seat 4 takes Sprint · loose
 05:25.1 wheelhouse flooding
 05:25.8 port_hold_wing_p_p3 leaking
-05:25.8 seat 2's Strong arms knocked loose by seat 7
-05:26.3 seat 5's Double life knocked loose by seat 6
-05:27.0 seat 2's Heavy hands knocked loose by seat 7
-05:28.0 seat 5's Sure footing knocked loose by seat 6
+05:26.6 seat 4 takes Slide tackle · loose
+05:27.5 seat 4's Double life spent
 05:28.3 port_hold_wing_p_p2 leaking
 05:28.8 port_aft_cabins_s4 leaking
 05:28.8 port_aft_cabins_s5 leaking
 05:28.8 port_aft_cabins_s6 leaking
 05:28.8 port_aft_cabins_s7 leaking
 05:28.8 funnel creaking
-05:28.8 seat 6 takes Double life · loose
 05:29.1 deckhouse_hall lamps drowned
-05:29.3 seat 5's Double life knocked loose by seat 6
-05:29.3 seat 6's Double life knocked loose by seat 5
 05:29.5 Strong arms lost · loose
 05:29.7 Brace kick aboard · loose
 05:29.7 poop_space flooding
+05:30.0 seat 6 takes Double life · loose
 05:30.9 port_hold_wing_p_p1 leaking
-05:32.4 seat 7 takes Strong arms · loose
-05:32.4 seat 6 takes Double life · loose
 05:32.6 engine_bilge_s lamps drowned
-05:32.6 seat 5 lets go of prop 4
-05:32.8 seat 6's Double life knocked loose by seat 5
 05:33.1 port_aft_cabins_s3 leaking
 05:33.5 wtd_engine gave way
-05:33.5 seat 5 grabs prop 4
 05:33.5 Double life aboard · loose
 05:33.5 Undertow aboard · loose
 05:34.0 Undertow lost · loose
-05:34.3 seat 2 takes Double life · loose
-05:34.5 seat 5 takes Sure footing · loose
-05:35.4 seat 6 takes Double life · loose
+05:34.8 seat 7 out · cold · place 6
+05:35.3 seat 3 drops Sure footing
+05:35.3 seat 3 out · cold · place 5
+05:35.5 seat 4's Double life spent
 05:35.7 forepeak lamps drowned
 05:35.9 saloon full
-05:36.2 seat 6 takes Double life · loose
 05:36.3 panel_bulkhead_hold_engine_bilge_s_hold_bilge gave way
 05:36.3 funnel falling
-05:36.9 seat 2's Double life spent
-05:37.4 seat 2 takes Double life · loose
-05:37.4 seat 6 takes Brace kick · loose
 05:37.8 port_aft_cabins_s2 leaking
 05:37.8 lurch coming · heel +22°
 05:38.7 deckhouse_cabins lamps drowned
-05:39.2 seat 2 takes Heavy hands · loose
 05:39.3 Undertow aboard · loose
+05:39.7 seat 2 takes Double life · loose
+05:40.1 seat 6 takes Undertow · loose
 05:40.3 railing 10 broke
-05:40.3 railing 75 broke
-05:40.3 railing 77 broke
+05:40.3 railing 67 broke
+05:40.3 railing 69 broke
 05:40.3 Double life aboard · loose
 05:40.3 Brace kick aboard · loose
 05:40.3 Finder aboard · loose
@@ -323,63 +256,66 @@ must 0 thrown · 1 bakes · drawn
 05:40.4 Double life lost · spot 2
 05:40.5 air trapped in deckhouse_cabins
 05:40.5 air trapped in deckhouse_hall
-05:40.8 Sprint lost · loose
 05:41.1 lurched · heel +22°
-05:41.8 seat 6's Double life spent
 05:42.1 air trapped in forepeak
-05:43.0 seat 2 takes Double life · loose
+05:43.5 seat 4's Double life spent
 05:44.1 Sure footing lost · loose
-05:45.0 seat 2's Double life spent
 05:45.2 wheelhouse lamps drowned
-05:45.3 seat 2 takes Brace kick · loose
 05:46.4 Double life aboard · loose
 05:46.4 aft_peak lamps drowned
-05:49.3 seat 7 takes Sprint · loose
-05:49.8 seat 6's Double life spent
+05:46.6 seat 2 takes Double life · loose
+05:48.5 seat 2 takes Sure footing · loose
+05:48.8 seat 2 takes Strong arms · loose
+05:49.5 seat 2's Double life spent
+05:50.1 seat 1 out · cold · place 4
 05:50.6 wheelhouse full
-05:50.7 seat 2 takes Double life · loose
+05:51.6 seat 4's Double life spent
 05:51.8 Brace kick lost · spot 4
-05:53.0 seat 2's Double life spent
 05:53.3 Steady aboard · loose
-05:53.4 seat 5 lets go of prop 4
-05:54.0 prop 4 lost
 05:54.8 aft_cabins lamps drowned
-05:54.8 seat 2 takes High jump · loose
-05:56.1 seat 7 drops Strong arms
-05:56.1 seat 7 drops Sprint
-05:56.1 seat 7 out · cold · place 4
-05:56.7 seat 2 takes High jump · loose
 05:56.8 engine_bilge_s full
-05:57.8 seat 6 drops Brace kick
-05:57.8 seat 6 out · cold · place 3
+05:57.5 seat 2's Double life spent
 05:58.4 panel_centre_girder_stokehold_engine_bilge_p_engine_bilge_s gave way
+05:59.6 seat 4 drops Steady
+05:59.6 seat 4 drops Sure footing
+05:59.6 seat 4 drops Sprint
+05:59.6 seat 4 drops Sprint
+05:59.6 seat 4 drops Sprint
+05:59.6 seat 4 drops Slide tackle
+05:59.6 seat 4 drops Brace kick
+05:59.6 seat 4 out · cold · place 3
 06:00.4 air trapped in aft_peak
 06:00.4 air trapped in poop_space
 06:00.8 Sprint aboard · loose
-06:01.0 seat 2's Double life spent
+06:01.5 seat 6 takes Strong arms · loose
 06:02.0 window_deckhouse_hall_p1 gave way
 06:02.0 window_deckhouse_hall_s1 gave way
 06:02.0 deckhouse_hall full
 06:02.0 Undertow aboard · loose
 06:03.2 lurch coming · heel -39°
+06:03.5 prop 4 lost
 06:03.5 prop 5 lost
 06:03.5 prop 6 lost
-06:03.5 High jump lost · spot 18
-06:03.5 Double life lost · spot 3
-06:03.5 Undertow lost · loose
+06:03.5 Undertow lost · spot 18
+06:03.5 High jump lost · spot 3
+06:03.5 Double life lost · loose
+06:04.9 seat 6's Double life spent
+06:05.6 seat 2 drops Strong arms
+06:05.6 seat 2 drops Sure footing
+06:05.6 seat 2 out · cold · place 2
 06:05.8 air trapped in aft_cabins
 06:06.4 Sprint aboard · loose
 06:06.6 lurched · heel -39°
-06:07.6 seat 5 drops Sure footing
-06:07.6 seat 5 out · cold · place 2
-06:09.1 seat 2 drops High jump
-06:09.1 seat 2 drops High jump
-06:09.1 seat 2 drops Sure footing
-06:09.1 seat 2 drops Brace kick
-06:09.1 seat 2 drops Heavy hands
-06:09.1 seat 2 out · cold · place 1
-winner seat 2 at 06:07.6 · played on to 06:09.1 · digest 8f5457a410fc83f2
-7 of 8 seats in at the plunge 04:35.2
-sinking at the end of the match: physics 0:02:32 (on the paced clock × 2.0, Q20) · seen 94% · sea 13.04 m up her · trim +30.7° · list +48.0° · aft_peak 8.87 m · poop_space 4.94 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 10.26 m · engine_bilge_p 3.57 m · engine_bilge_s full · engine_room 10.71 m · hold_bilge full · hold full · hold_wing_p 5.19 m · hold_wing_s full · hold_fwd_top 5.45 m · forepeak 10.81 m · deckhouse_cabins 5.48 m · deckhouse_hall full · saloon full · wheelhouse full
+06:10.8 air let out of aft_cabins
+06:11.0 air trapped in aft_cabins
+06:14.5 air let out of aft_cabins
+06:14.7 air trapped in aft_cabins
+06:14.8 Steady aboard · spot 18
+06:16.4 seat 6 drops Strong arms
+06:16.4 seat 6 drops Undertow
+06:16.4 seat 6 out · cold · place 1
+winner seat 6 at 06:05.6 · played on to 06:16.4 · digest b3c4b7a554ff6ab8
+8 of 8 seats in at the plunge 04:35.2
+sinking at the end of the match: physics 0:02:31 (on the paced clock × 2.0, Q20) · seen 93% · sea 12.61 m up her · trim +29.6° · list +49.2° · aft_peak 8.86 m · poop_space 4.97 m · aft_bilge_p full · aft_bilge_s full · aft_cabins 9.97 m · engine_bilge_p 3.51 m · engine_bilge_s full · engine_room 10.73 m · hold_bilge full · hold full · hold_wing_p 5.00 m · hold_wing_s full · hold_fwd_top 5.51 m · forepeak 10.78 m · deckhouse_cabins 5.52 m · deckhouse_hall full · saloon full · wheelhouse full
 not played: gone at 0:02:42 · trim +59.7° · list -12.7° · founders by the head · fast · port boats useless · lights out · funnel fell
 bending peak 0.06 of strength, x -9.0 m, hogging

@@ -90,37 +90,39 @@ struct Tally {
 
 #[test]
 fn bodies_and_props_move_as_godots() {
-    let printed = printed();
-    let mut rng = SimRng::new(SEED);
-    let mut episodes = 0;
-    while printed.contains_key(&format!("tick {episodes} 0")) {
-        episodes += 1;
-    }
+    crate::common::on_reference(|| {
+        let printed = printed();
+        let mut rng = SimRng::new(SEED);
+        let mut episodes = 0;
+        while printed.contains_key(&format!("tick {episodes} 0")) {
+            episodes += 1;
+        }
 
-    assert_eq!(episodes, 40, "every episode Godot printed");
-    let mut tally = Tally::default();
-    for episode in 0..episodes {
-        run_episode(episode, &mut rng, &printed, &mut tally);
-    }
+        assert_eq!(episodes, 40, "every episode Godot printed");
+        let mut tally = Tally::default();
+        for episode in 0..episodes {
+            run_episode(episode, &mut rng, &printed, &mut tally);
+        }
 
-    for (index, &(tick, _)) in TOLD.iter().enumerate() {
-        println!(
-            "after tick {tick}: {} of {} off Godot's, the others within {:.3e}: {}",
-            tally.strays[index],
-            tally.asked[index],
-            tally.farthest[index],
-            tally.strayed[index].join("; ")
-        );
-    }
+        for (index, &(tick, _)) in TOLD.iter().enumerate() {
+            println!(
+                "after tick {tick}: {} of {} off Godot's, the others within {:.3e}: {}",
+                tally.strays[index],
+                tally.asked[index],
+                tally.farthest[index],
+                tally.strayed[index].join("; ")
+            );
+        }
 
-    for (index, &(tick, strays)) in TOLD.iter().enumerate() {
-        assert!(tally.asked[index] >= episodes * SEATS, "tick {tick}");
-        assert!(
-            tally.strays[index] <= strays,
-            "after tick {tick}: {}",
-            tally.strayed[index].join("; ")
-        );
-    }
+        for (index, &(tick, strays)) in TOLD.iter().enumerate() {
+            assert!(tally.asked[index] >= episodes * SEATS, "tick {tick}");
+            assert!(
+                tally.strays[index] <= strays,
+                "after tick {tick}: {}",
+                tally.strayed[index].join("; ")
+            );
+        }
+    });
 }
 
 fn run_episode(episode: i32, rng: &mut SimRng, printed: &Printed, tally: &mut Tally) {

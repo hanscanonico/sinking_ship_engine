@@ -24,7 +24,7 @@ fn every_ship_of_the_fleet_has_her_bonus_spots() {
     let ships = [
         ("barque", 5),
         ("ferry", 2),
-        ("freighter", 1),
+        ("freighter", 2),
         ("small_titanic", 88),
         ("steamer", 25),
         ("titanic", 1603),

@@ -34,18 +34,20 @@ fn int(word: &str) -> i32 {
 
 #[test]
 fn surfaces_answer_as_godots() {
-    let lines = lines();
-    let ships: Vec<String> = lines
-        .iter()
-        .filter_map(|line| {
-            let words = deck::words(line);
-            (words[0] == "ship").then(|| words[1].to_string())
-        })
-        .collect();
-    assert!(!ships.is_empty());
-    for ship in &ships {
-        answers_as_godots(&lines, ship);
-    }
+    crate::common::on_reference(|| {
+        let lines = lines();
+        let ships: Vec<String> = lines
+            .iter()
+            .filter_map(|line| {
+                let words = deck::words(line);
+                (words[0] == "ship").then(|| words[1].to_string())
+            })
+            .collect();
+        assert!(!ships.is_empty());
+        for ship in &ships {
+            answers_as_godots(&lines, ship);
+        }
+    });
 }
 
 fn answers_as_godots(lines: &[String], ship: &str) {

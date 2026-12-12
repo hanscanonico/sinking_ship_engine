@@ -97,108 +97,110 @@ struct Tally {
 
 #[test]
 fn wet_brawls_play_as_godots() {
-    let runs = read();
-    let mut rng = SimRng::new(SEED);
-    let mut tallies: Vec<Tally> = (0..TOLD.len()).map(|_| Tally::default()).collect();
-    let told: Vec<i32> = TOLD.iter().map(|&(tick, _)| tick).collect();
-    let mut strayed_events = 0;
-    let mut events = 0;
-    let mut first_off = Vec::new();
-    for episode in 0..EPISODES {
-        let named = episode.to_string();
-        let printed = &runs[&named];
-        let rules = Arc::new(matches::reference_rules());
-        let layout = Arc::new(common::deck::layout("trawler"));
-        let config = Arc::new(MatchConfig::new(
-            &matches::root(),
-            (episode + 1) as i64,
-            SEATS,
-            Arc::clone(&rules),
-            layout,
-            Arc::new(scenario()),
-            0,
-        ));
-        let mut sim = MatchSim::create(&config);
-        let start = FIRST + (episode * STEP);
-        sim.state.tick = start;
-        for index in 0..sim.state.seats.len() {
-            let seat = sim.state.seats[index].seat;
-            let spawn = &printed.lines[&format!("spawn {seat}")];
-            let point = numbers(spawn, 3, 3);
-            let pos = Vec3::new(point[0], point[1], point[2]);
-            let surface = sim
-                .surfaces
-                .borrow()
-                .under(pos, rules.step_height, Surfaces::NONE);
-            let player = &mut sim.state.seats[index];
-            player.pos = pos;
-            player.surface = surface;
-            assert_eq!(
-                player.surface,
-                int(&spawn[6]),
-                "the deck under seat {seat} of brawl {episode}"
-            );
-            player.last_look = LOOKS[(seat / 4) as usize];
-            player.facing = InputFrame::yaw_angle(player.last_look);
-            player.cold = 1.0 + (0.5 * seat as f64);
-        }
-
-        let script = Script {
-            named: &named,
-            start,
-            ticks: TICKS,
-            told: &told,
-            first: None,
-            printed,
-        };
-        let played = play(&mut sim, &script, &mut rng, &mut tallies);
-        events += printed.events.len();
-        let same = same_until(&played, &printed.events);
-        if same < played.len().max(printed.events.len()) {
-            strayed_events += 1;
-            first_off.push(format!(
-                "brawl {episode} after {same} of {} events",
-                printed.events.len()
+    crate::common::on_reference(|| {
+        let runs = read();
+        let mut rng = SimRng::new(SEED);
+        let mut tallies: Vec<Tally> = (0..TOLD.len()).map(|_| Tally::default()).collect();
+        let told: Vec<i32> = TOLD.iter().map(|&(tick, _)| tick).collect();
+        let mut strayed_events = 0;
+        let mut events = 0;
+        let mut first_off = Vec::new();
+        for episode in 0..EPISODES {
+            let named = episode.to_string();
+            let printed = &runs[&named];
+            let rules = Arc::new(matches::reference_rules());
+            let layout = Arc::new(common::deck::layout("trawler"));
+            let config = Arc::new(MatchConfig::new(
+                &matches::root(),
+                (episode + 1) as i64,
+                SEATS,
+                Arc::clone(&rules),
+                layout,
+                Arc::new(scenario()),
+                0,
             ));
+            let mut sim = MatchSim::create(&config);
+            let start = FIRST + (episode * STEP);
+            sim.state.tick = start;
+            for index in 0..sim.state.seats.len() {
+                let seat = sim.state.seats[index].seat;
+                let spawn = &printed.lines[&format!("spawn {seat}")];
+                let point = numbers(spawn, 3, 3);
+                let pos = Vec3::new(point[0], point[1], point[2]);
+                let surface = sim
+                    .surfaces
+                    .borrow()
+                    .under(pos, rules.step_height, Surfaces::NONE);
+                let player = &mut sim.state.seats[index];
+                player.pos = pos;
+                player.surface = surface;
+                assert_eq!(
+                    player.surface,
+                    int(&spawn[6]),
+                    "the deck under seat {seat} of brawl {episode}"
+                );
+                player.last_look = LOOKS[(seat / 4) as usize];
+                player.facing = InputFrame::yaw_angle(player.last_look);
+                player.cold = 1.0 + (0.5 * seat as f64);
+            }
+
+            let script = Script {
+                named: &named,
+                start,
+                ticks: TICKS,
+                told: &told,
+                first: None,
+                printed,
+            };
+            let played = play(&mut sim, &script, &mut rng, &mut tallies);
+            events += printed.events.len();
+            let same = same_until(&played, &printed.events);
+            if same < played.len().max(printed.events.len()) {
+                strayed_events += 1;
+                first_off.push(format!(
+                    "brawl {episode} after {same} of {} events",
+                    printed.events.len()
+                ));
+            }
+
+            // The first tick's events are Godot's, whatever comes later.
+            assert_eq!(
+                of(&played, 0),
+                of(&printed.events, 0),
+                "brawl {episode}: the first tick's events"
+            );
         }
 
-        // The first tick's events are Godot's, whatever comes later.
-        assert_eq!(
-            of(&played, 0),
-            of(&printed.events, 0),
-            "brawl {episode}: the first tick's events"
-        );
-    }
+        for (index, &(tick, _)) in TOLD.iter().enumerate() {
+            println!(
+                "after tick {tick}: {} of {} off Godot's, the others within {:.3e}: {}",
+                tallies[index].strays,
+                tallies[index].asked,
+                tallies[index].farthest,
+                tallies[index].strayed.join("; ")
+            );
+        }
 
-    for (index, &(tick, _)) in TOLD.iter().enumerate() {
         println!(
-            "after tick {tick}: {} of {} off Godot's, the others within {:.3e}: {}",
-            tallies[index].strays,
-            tallies[index].asked,
-            tallies[index].farthest,
-            tallies[index].strayed.join("; ")
+            "{strayed_events} of {EPISODES} brawls tell another run of events ({events} events in all): {}",
+            first_off.join("; ")
         );
-    }
+        for (index, &(tick, strays)) in TOLD.iter().enumerate() {
+            assert!(tallies[index].asked >= EPISODES * SEATS, "tick {tick}");
+            assert!(
+                tallies[index].strays <= strays,
+                "after tick {tick}: {}",
+                tallies[index].strayed.join("; ")
+            );
+        }
 
-    println!(
-        "{strayed_events} of {EPISODES} brawls tell another run of events ({events} events in all): {}",
-        first_off.join("; ")
-    );
-    for (index, &(tick, strays)) in TOLD.iter().enumerate() {
-        assert!(tallies[index].asked >= EPISODES * SEATS, "tick {tick}");
-        assert!(
-            tallies[index].strays <= strays,
-            "after tick {tick}: {}",
-            tallies[index].strayed.join("; ")
-        );
-    }
+        assert!(strayed_events <= EVENT_STRAYS, "{}", first_off.join("; "));
 
-    assert!(strayed_events <= EVENT_STRAYS, "{}", first_off.join("; "));
-
-    // The scenes draw their frames on from the brawls' stream, as Godot's script does.
-    buoy(&mut rng, &runs["buoy"]);
-    bonus(&mut rng, &runs["bonus"]);
-    swim(&mut rng, &runs["swim"]);
+        // The scenes draw their frames on from the brawls' stream, as Godot's script does.
+        buoy(&mut rng, &runs["buoy"]);
+        bonus(&mut rng, &runs["bonus"]);
+        swim(&mut rng, &runs["swim"]);
+    });
 }
 
 /// A seat by the ring hung on her forecastle's port rail pressing Grab, one beside it, and two

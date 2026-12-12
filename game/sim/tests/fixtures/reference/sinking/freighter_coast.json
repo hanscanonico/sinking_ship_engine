@@ -1,0 +1,33 @@
+{
+  "class": "SinkScenario",
+  "pivot": [0, 0, 0],
+  "starts_at": 3.0,
+  "keyframes": [],
+  "events": [],
+  "hit": {
+    "class": "HitBands",
+    "moment": [10, 40],
+    "starboard": 0.5,
+    "start_x": [-88, 80],
+    "length": [10, 60],
+    "depth": [-0.5, 6],
+    "width": [0.02, 0.3],
+    "bite": [0.3, 3.5],
+    "unevenness": [0.5, 1.5],
+    "least_run": 0.1,
+    "weakens_within": 1.0,
+    "weakened_to": 0.5
+  },
+  "explicit_hit": null,
+  "sea_depth": 50.0,
+  "wave_height": [0.5, 1.5],
+  "clock": 1.0,
+  "pacing": null,
+  "bake_cap": 19800.0,
+  "sinks_within": 5400.0,
+  "quick_redraws": 8,
+  "bakes": 3,
+  "rungs": 6,
+  "spare_deck": 0.1,
+  "quick_failing": 0.75
+}

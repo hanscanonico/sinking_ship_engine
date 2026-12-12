@@ -107,8 +107,10 @@ fn the_barge_answers_as_godots_to_the_last_bit() {
 
 #[test]
 fn the_steamer_as_loaded_answers_to_the_last_bit() {
-    let mut asked = Asked::new("steamer", structure("steamer"));
-    assert_eq!(asked.run(), 43, "the lines were read");
+    crate::common::on_reference(|| {
+        let mut asked = Asked::new("steamer", structure("steamer"));
+        assert_eq!(asked.run(), 43, "the lines were read");
+    });
 }
 
 #[test]
@@ -119,8 +121,10 @@ fn the_titanic_as_loaded_answers_to_the_last_bit() {
 
 #[test]
 fn the_trawler_as_loaded_answers_to_the_last_bit() {
-    let mut asked = Asked::new("trawler", structure("trawler"));
-    assert_eq!(asked.run(), 85, "the lines were read");
+    crate::common::on_reference(|| {
+        let mut asked = Asked::new("trawler", structure("trawler"));
+        assert_eq!(asked.run(), 85, "the lines were read");
+    });
 }
 
 /// The golden script's box barge: 40 m by 10 m by 6 m at 3 m of draught, cut in 2 m sections,

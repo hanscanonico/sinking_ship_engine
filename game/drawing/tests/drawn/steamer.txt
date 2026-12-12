@@ -7,26 +7,26 @@ livery port_of "GLASGOW" at -25488 foot 3102 high 168
 livery laid 1 bands 6 port rows f96531439ebcc479
 rooms 32 Engine 5 Helm 1 Hold 6 Locker 1 Passage 5 Saloon 2 Shaft 1 Steerage 6 Steering 1 Tank 4
 rooms linings 98b6d7145c47724e
-lamps 38 152894fbc0d0b41c
+lamps 38 1d0c5a058352f1e4
 deck lights 8 cbe2d2746ec1791d
 furniture  cbf29ce484222325
-fittings CabinFittings placements 56 quads 0 signs 0 panes 0 c451bd7457b0b2de
+fittings CabinFittings placements 55 quads 0 signs 0 panes 0 f155434ceb84bca9
 fittings CorridorFittings placements 21 quads 0 signs 0 panes 0 11dcb64963c0154a
 fittings DeckFittings placements 20 quads 0 signs 0 panes 0 c26fac20e7eae7ad
-fittings DoorFittings placements 767 quads 0 signs 0 panes 0 ce73609d0259fd3d
+fittings DoorFittings placements 841 quads 0 signs 0 panes 0 f70abaf9006b2e3c
 fittings EngineGratings placements 44 quads 0 signs 0 panes 0 d205d2c604080459
-fittings HoldDressing placements 123 quads 0 signs 0 panes 0 180ed876f217f092
-fittings HoldFittings placements 110 quads 0 signs 0 panes 0 8d308829a9a44ec8
+fittings HoldDressing placements 111 quads 0 signs 0 panes 0 0e7cb71bea9fe85e
+fittings HoldFittings placements 121 quads 0 signs 0 panes 0 e6b6ba7af80bab3c
 fittings HouseDressing placements 5 quads 0 signs 0 panes 0 d7db1c3a72fe5bd4
 fittings HullGear placements 3 quads 0 signs 0 panes 0 4d356041f00cb691
-fittings LowerFittings placements 10 quads 0 signs 0 panes 0 f2d196a1646975b5
+fittings LowerFittings placements 10 quads 0 signs 0 panes 0 c0b2d73955e59edd
 fittings MachineryFittings placements 45 quads 0 signs 0 panes 0 241f355608e65fc3
 fittings MastFittings placements 4 quads 0 signs 0 panes 0 61df075a19900139
 fittings MooringFittings placements 20 quads 0 signs 0 panes 0 188cc9008d4195a9
 fittings PortFittings placements 101 quads 0 signs 0 panes 0 6f78074a52fd9f96
 fittings RigFittings placements 15 quads 0 signs 0 panes 0 dad4b9936382fcf1
 fittings ServiceFittings placements 4 quads 0 signs 0 panes 0 6dad2721ce473bbf
-fittings StairFittings placements 898 quads 0 signs 0 panes 0 1d36e209da8d4f99
+fittings StairFittings placements 856 quads 0 signs 0 panes 0 93ef9f1ebfac5cf6
 fittings lit panes of cell 0004/PortFittings placements 14 quads 0 signs 0 panes 0 589dc0458bd3cbcf
 fittings lit panes of cell 0007/PortFittings placements 10 quads 0 signs 0 panes 0 d52c15381878a1df
 fittings lit panes of cell 0009/PortFittings placements 4 quads 0 signs 0 panes 0 37d4d527a757b3a1
