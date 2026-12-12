@@ -362,6 +362,9 @@ fn a_player_loading_the_match_is_not_given_up() {
         !room.is_bot(0),
         "nor the one only answering pings while it loads"
     );
+
+    // Loaded now: one still loading at load_timeout is let go (ADR 0118).
+    fixture.load(&players[..1]);
     fixture.beat(1);
     assert!(fixture.room(players[0]).is_bot(1), "and no longer");
     assert!(fixture.logged("went silent loading its match"));
