@@ -1,0 +1,48 @@
+# Trailer 1, "Announce": her whole sinking, cinematic, no HUD. Each `rec NAME` is a shot of
+# its own (trailers-out/announce/NAME/), cut together by tools/trailer.py.
+#   last_one_dry --autopilot --drive scripts/trailers/announce.txt --seats 16
+#     --record trailers-out/announce --size 1920x1080 --log trailers-out/announce.jsonl
+hud off
+fov 50
+
+# 01 high over her, sinking down towards her funnels as she steams on.
+at 2; camera -60 230 140 10 0 0; rec s01_above
+glide 9 40 70 75 25 8 0
+wait 9; rec off; pace 10
+
+# 02 low off her bow, the ice ahead of her.
+at 16; pace 1; camera 260 5 110 120 12 20; rec s02_ice
+glide 8 215 6 70 110 10 15
+wait 8; rec off; pace 10
+
+# 03 along her boat deck, the people on it.
+at 30; pace 1; camera -110 32 24 20 20 0; rec s03_deck
+glide 7 -40 28 22 60 18 0
+wait 7; rec off; pace 10
+
+# 04 behind a seat in the scrum.
+at 88; pace 1; track 0 3.5 1.6; rec s04_scrum
+wait 9; rec off; track off; pace 20
+
+# 05 broadside, her bow going down (five times the pace).
+at 440; camera 30 14 170 40 4 0; pace 5; rec s05_bow
+glide 10 0 10 140 30 2 0
+wait 50; rec off; pace 20
+
+# 06 a seat on her as she breaks.
+at 790; pace 1; track 2 4 2; rec s06_hold
+wait 8; rec off; track off
+
+# 07 low off her quarter: the break, her stern up (three times the pace).
+at 805; camera -190 5 110 0 14 0; pace 3; rec s07_break
+glide 14 -150 3 80 0 20 0
+wait 42; rec off
+
+# 08 high above, the last of her (twice the pace).
+at 850; camera 10 140 90 0 0 0; pace 2; rec s08_last
+glide 10 0 110 60 0 0 0
+wait 20; rec off; pace 10
+at 900; camera -120 4 70 0 18 0; pace 2; rec s09_stern
+glide 12 -100 3 50 0 22 0
+wait 26; rec off
+at 970; quit

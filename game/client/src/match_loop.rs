@@ -1470,6 +1470,10 @@ pub struct Ticking {
     local_seat: i32,
     /// Times the sim's own pace it is stepped at, before a replay's `pace`.
     speed: f64,
+    /// When its next tick is due, by the run's clock (nanoseconds from `due_from`): a recorded
+    /// run's frame waits for the match to reach it ([`crate::record`]).
+    due: Arc<AtomicU64>,
+    due_from: std::time::Instant,
     /// What a replay's viewer asks over that (1, 2, 4: ADR 0101), an f64's bits.
     pace: Arc<AtomicU64>,
     stop: Arc<AtomicBool>,
@@ -1516,8 +1520,10 @@ impl Ticking {
         let published = Arc::new(Mutex::new(Published {
             then: game.then.clone(),
             now: game.now.clone(),
-            at: std::time::Instant::now(),
+            at: crate::record::now(),
         }));
+        let due_from = crate::record::now();
+        let due = Arc::new(AtomicU64::new(0));
         let (wish, local_seat) = (Arc::clone(&game.wish), game.local_seat);
         let told = game.spoken();
         let words = Arc::new(Mutex::new(None));
@@ -1537,6 +1543,7 @@ impl Ticking {
             let pace = Arc::clone(&pace);
             let words = Arc::clone(&words);
             let asked = ahead.clone();
+            let due = (Arc::clone(&due), due_from);
             std::thread::Builder::new()
                 .name("match".into())
                 .spawn(move || {
@@ -1549,7 +1556,7 @@ impl Ticking {
                             &pause,
                             &words,
                             &steps,
-                            (speed, &pace),
+                            (speed, &pace, (&due.0, due.1)),
                         );
                     });
                     if let Err(caught) = ran {
@@ -1572,6 +1579,8 @@ impl Ticking {
             wish,
             local_seat,
             speed,
+            due,
+            due_from,
             pace,
             stop,
             paused,
@@ -1596,8 +1605,11 @@ impl Ticking {
 
     /// What to draw this frame.
     pub fn shown(&self) -> Shown {
+        if crate::record::is_virtual() {
+            self.catch_up();
+        }
         let published = self.published.lock().unwrap_or_else(|e| e.into_inner());
-        let since = published.at.elapsed().as_secs_f64();
+        let since = (crate::record::now().saturating_duration_since(published.at)).as_secs_f64();
         Shown {
             then: published.then.clone(),
             now: published.now.clone(),
@@ -1605,6 +1617,19 @@ impl Ticking {
             alpha: (since * self.speed * paced(&self.pace) / sim::ticks::Ticks::SECONDS_PER_TICK)
                 .clamp(0.0, 1.0),
             wish: Arc::clone(&self.wish),
+        }
+    }
+
+    /// A recorded run's frame held until the match has stepped every tick due by the run's
+    /// clock (ten seconds at most: a match thread stuck is not waited for forever).
+    fn catch_up(&self) {
+        let now = crate::record::now().saturating_duration_since(self.due_from);
+        let waited = std::time::Instant::now();
+        while u128::from(self.due.load(Ordering::SeqCst)) <= now.as_nanos()
+            && self.thread.as_ref().is_some_and(|t| !t.is_finished())
+            && waited.elapsed().as_secs() < 10
+        {
+            std::thread::sleep(std::time::Duration::from_micros(200));
         }
     }
 
@@ -1666,26 +1691,31 @@ fn run(
     (paused, still): &(Arc<AtomicBool>, Arc<AtomicBool>),
     words: &Mutex<Option<(Language, KeyWords)>>,
     steps: &Mutex<Vec<f32>>,
-    (speed, pace): (f64, &AtomicU64),
+    (speed, pace, (due_shared, due_from)): (f64, &AtomicU64, (&AtomicU64, std::time::Instant)),
 ) {
+    use crate::record::now;
     use std::time::{Duration, Instant};
+    // A recorded run's ticks are on its frames' clock: never late, so never let go.
+    let recorded = crate::record::is_virtual();
     let tick =
         || Duration::from_secs_f64(sim::ticks::Ticks::SECONDS_PER_TICK / (speed * paced(pace)));
-    let publish = |game: &MatchLoop| {
+    let publish = |game: &MatchLoop, at: Instant| {
         *published.lock().unwrap_or_else(|e| e.into_inner()) = Published {
             then: game.then.clone(),
             now: game.now.clone(),
-            at: Instant::now(),
+            at,
         };
     };
-    let mut due = Instant::now() + tick();
+    let mut due = now() + tick();
     while !stop.load(Ordering::Relaxed) {
+        let from = due.saturating_duration_since(due_from).as_nanos();
+        due_shared.store(u64::try_from(from).unwrap_or(u64::MAX), Ordering::SeqCst);
         if let Some((lang, keys)) = words.lock().unwrap_or_else(|e| e.into_inner()).take() {
             game.speak(lang, keys);
         }
         if ahead.finish.swap(false, Ordering::SeqCst) {
             game.finish();
-            publish(game);
+            publish(game, now());
         }
         let skipping = ahead.skip.load(Ordering::SeqCst) && !paused.load(Ordering::SeqCst);
         if skipping && !game.done() {
@@ -1695,8 +1725,8 @@ fn run(
             while !game.done() && began.elapsed() < SKIP_SLICE && !stop.load(Ordering::Relaxed) {
                 game.step();
             }
-            publish(game);
-            due = Instant::now() + tick();
+            publish(game, now());
+            due = now() + tick();
             continue;
         }
         game.quiet = false;
@@ -1705,13 +1735,14 @@ fn run(
                 published.lock().unwrap_or_else(|e| e.into_inner()).now = game.now.clone();
             }
             still.store(paused.load(Ordering::SeqCst), Ordering::SeqCst);
-            std::thread::sleep(Duration::from_millis(10));
-            due = Instant::now() + tick();
+            std::thread::sleep(Duration::from_millis(if recorded { 1 } else { 10 }));
+            due = now() + tick();
             continue;
         }
-        let now = Instant::now();
-        if now < due {
-            std::thread::sleep((due - now).min(Duration::from_millis(5)));
+        let at = now();
+        if at < due {
+            let poll = if recorded { 1 } else { 5 };
+            std::thread::sleep((due - at).min(Duration::from_millis(poll)));
             continue;
         }
         let started = Instant::now();
@@ -1726,9 +1757,11 @@ fn run(
             );
         }
         steps.lock().unwrap_or_else(|e| e.into_inner()).push(ms);
-        publish(game);
+        // Recorded, the tick is shown as of when it was due: the frames between it and the
+        // next blend them evenly.
+        publish(game, if recorded { due } else { Instant::now() });
         due += tick();
-        if Instant::now() > due + Duration::from_millis(250) {
+        if !recorded && Instant::now() > due + Duration::from_millis(250) {
             due = Instant::now() + tick();
         }
     }

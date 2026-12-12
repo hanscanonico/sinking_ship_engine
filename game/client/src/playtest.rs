@@ -24,7 +24,7 @@
 //! | `press WORDS` | the button, tab or key the UI last drew WORDS on clicked (any case; a button's whole words first, then any holding them); logged when none is. A plate or the results hear no press for 0.7 s of wall as they come up (`PRESS_GUARD`): at `--speed N`, wait 0.7 × N s of match first |
 //! | `labels` | every word on screen logged, with where it would be pressed |
 //! | `outside` | the free eye off her quarter, all of her in view (as `--outside`) |
-//! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, in her space (metres) |
+//! | `camera X Y Z TX TY TZ` | the free eye at X Y Z looking at TX TY TZ, metres from where she floats now (her heading and heel not followed) |
 //! | `near SEAT [M]` | the free eye M metres (2 unless said) before a seat's chest, looking at it |
 //! | `face [SEAT]` | the local seat's look turned to a seat, or the way most others near stand |
 //! | `until WORDS [S]` | the script held until WORDS are on screen (at most S seconds, 600 if not given); what follows is put back by as long as they came late |
@@ -34,6 +34,12 @@
 //! | `give KIND [N] [SEAT]` | N bonuses of a kind (its title, `finder`, `heavy_hands`…, or its number) put in a seat's hands, the local seat's unless said; the replay does not hold them |
 //! | `online quick\|create\|join CODE` | straight onto the server (`--server`, else the release's): a quick game, a room made, or a room joined, under `--name` or the name kept; `--autopilot` plays the seat |
 //! | `quit` | the game ends |
+//! | `rec [NAME]` / `rec off` | with `--record DIR`, each frame saved into DIR (DIR/NAME) from now / no longer |
+//! | `glide S X Y Z TX TY TZ` | the free eye eased over S seconds to X Y Z, looking at TX TY TZ (as `camera` places them) |
+//! | `track SEAT [BACK] [UP]` / `track off` | the free eye kept behind and above a seat (4, 2 m) |
+//! | `pace X` | the match at X times the pace it was started at |
+//! | `hud off` / `hud on` | the HUD, the feed and the menus not drawn / drawn again |
+//! | `fov DEG` | the eye's field of view, top to bottom |
 //!
 //! A key, a click and a shot each end their frame's commands: the rest run on the next.
 
@@ -94,6 +100,16 @@ enum Command {
     /// The local seat's look turned to a seat, or (`None`) the way most others near stand.
     Face(Option<i32>),
     Quit,
+    /// The frames saved (`--record`) from now, into a folder of that name in its own (`""` its
+    /// own), or no longer (`None`).
+    Rec(Option<String>),
+    /// The free eye eased over so many seconds to a point, looking at another.
+    Glide(f64, [f32; 3], [f32; 3]),
+    /// The free eye kept so far behind and above a seat, or let be (`None`).
+    Track(Option<(i32, f64, f64)>),
+    Pace(f64),
+    Hud(bool),
+    Fov(f64),
 }
 
 /// How wide either side of its way `face` counts others, in radians: about what the eye shows
@@ -297,6 +313,26 @@ fn parse(text: &str) -> Result<Vec<Step>, String> {
                 "face" => push(Command::Face(num(0).ok().map(|seat| seat as i32))),
                 "online" if !rest.is_empty() => push(Command::Online(rest.join(" "))),
                 "quit" => push(Command::Quit),
+                "rec" => push(Command::Rec(match rest.first().copied() {
+                    Some("off") => None,
+                    name => Some(name.unwrap_or("").to_string()),
+                })),
+                "glide" => push(Command::Glide(
+                    num(0)?.max(0.0),
+                    [num(1)? as f32, num(2)? as f32, num(3)? as f32],
+                    [num(4)? as f32, num(5)? as f32, num(6)? as f32],
+                )),
+                "track" => push(match rest.first().copied() {
+                    Some("off") => Command::Track(None),
+                    _ => Command::Track(Some((
+                        num(0)? as i32,
+                        num(1).unwrap_or(4.0),
+                        num(2).unwrap_or(2.0),
+                    ))),
+                }),
+                "pace" => push(Command::Pace(num(0)?.clamp(0.05, 50.0))),
+                "hud" => push(Command::Hud(rest.first().copied() != Some("off"))),
+                "fov" => push(Command::Fov(num(0)?.clamp(10.0, 120.0))),
                 _ => return Err(bad("no such command")),
             }
         }
@@ -318,6 +354,16 @@ pub struct Asked {
     /// Onto the server, as `online` asked.
     pub online: Option<String>,
     pub quit: bool,
+    /// The frames saved from now (`Some(true)`) or no longer.
+    pub record: Option<Option<String>>,
+    /// The free eye eased over so many seconds to a point, looking at another.
+    pub glide: Option<(f64, [f32; 3], [f32; 3])>,
+    /// Where the free eye tracking a seat would be this frame (eased there, never cut to).
+    pub tracked: Option<Place>,
+    pub pace: Option<f64>,
+    pub hud: Option<bool>,
+    /// The field of view, degrees.
+    pub fov: Option<f64>,
 }
 
 /// Where `outside` and `camera` put the free eye.
@@ -399,6 +445,8 @@ pub struct Playtest {
     until: Option<(String, f64, f64, f64)>,
     /// Fighting: the seat chased last, and the clock the shove was last pressed at.
     fight: Option<(i32, f64)>,
+    /// The seat the free eye tracks, and how far behind and above it.
+    track: Option<(i32, f64, f64)>,
 }
 
 impl Playtest {
@@ -468,7 +516,7 @@ impl Playtest {
             eyes: i32::MIN,
             menu,
             wall_from_match: false,
-            started: std::time::Instant::now(),
+            started: crate::record::now(),
             clock: 0.0,
             held_keys: Vec::new(),
             taps: Vec::new(),
@@ -477,6 +525,7 @@ impl Playtest {
             chaos: None,
             monkey: None,
             fight: None,
+            track: None,
             until: None,
             keyed: false,
         })
@@ -515,15 +564,15 @@ impl Playtest {
                 return asked;
             }
             self.wall_from_match = false;
-            self.started = std::time::Instant::now();
+            self.started = crate::record::now();
         }
-        let wall = self.started.elapsed().as_secs_f64();
+        let wall = since(self.started);
         let in_match = game.map(|g| f64::from(g.now.tick) * sim::ticks::Ticks::SECONDS_PER_TICK);
         // From the menu the script keeps to the wall clock throughout (a pause stops the
         // match's); else to the match's, and to the wall's past its end, where it stands.
         let clock = match (in_match, self.over_at) {
             _ if self.menu => wall,
-            (Some(_), Some((at, from))) => from + at.elapsed().as_secs_f64(),
+            (Some(_), Some((at, from))) => from + since(at),
             (Some(m), None) => m,
             (None, _) => return asked,
         }
@@ -609,7 +658,10 @@ impl Playtest {
                 Command::Free(free) => asked.free = Some(free),
                 Command::Place(place) => {
                     asked.free = Some(true);
-                    asked.place = Some(place);
+                    asked.place = Some(match place {
+                        Place::At(at, to) => Place::At(afloat(game, at), afloat(game, to)),
+                        outside => outside,
+                    });
                 }
                 Command::Cycle(step) => {
                     seat(&mut |w| w.cycle += step);
@@ -769,7 +821,29 @@ impl Playtest {
                     asked.online = Some(ask);
                 }
                 Command::Quit => asked.quit = true,
+                Command::Rec(into) => {
+                    let what = into.as_deref().map_or("off".into(), |n| format!("on {n}"));
+                    self.event(seconds, "record", &what);
+                    asked.record = Some(into);
+                }
+                Command::Glide(secs, to, at) => {
+                    self.track = None;
+                    asked.free = Some(true);
+                    asked.glide = Some((secs, afloat(game, to), afloat(game, at)));
+                }
+                Command::Track(track) => {
+                    self.track = track;
+                    if track.is_some() {
+                        asked.free = Some(true);
+                    }
+                }
+                Command::Pace(pace) => asked.pace = Some(pace),
+                Command::Hud(on) => asked.hud = Some(on),
+                Command::Fov(deg) => asked.fov = Some(deg),
             }
+        }
+        if let (Some((seat, back, up)), Some(game)) = (self.track, game) {
+            asked.tracked = behind_seat(game, seat, back, up);
         }
         if let Some((mut state, at)) = self.monkey {
             if clock >= at && self.until.is_none() {
@@ -903,7 +977,7 @@ impl Playtest {
             }
         }
         if let Some((at, _)) = self.over_at {
-            if at.elapsed().as_secs_f64() >= AFTER_OVER && !self.menu {
+            if since(at) >= AFTER_OVER && !self.menu {
                 asked.quit = true;
             }
         }
@@ -1008,7 +1082,7 @@ impl Playtest {
             self.event(seconds, "won", "the seat played won; the match plays on");
         }
         if ending.over && self.over_at.is_none() {
-            self.over_at = Some((std::time::Instant::now(), self.clock));
+            self.over_at = Some((crate::record::now(), self.clock));
             self.event(seconds, "over", "the match is over");
         }
         if let (Some(results), false) = (&ending.results, self.results_logged) {
@@ -1123,6 +1197,47 @@ fn near_seat(game: &Shown, seat: i32, metres: f64) -> Option<Place> {
     ))
 }
 
+/// A point given from where she floats now (her first piece's place across the sea, not her
+/// height, heading or heel), in the world.
+fn afloat(game: Option<&Shown>, p: [f32; 3]) -> [f32; 3] {
+    let Some(game) = game else {
+        return p;
+    };
+    let (at, _) = crate::view::place(&game.now, &game.now, 0, 1.0);
+    [p[0] + at.x as f32, p[1], p[2] + at.z as f32]
+}
+
+/// The free eye `back` metres behind a seat and `up` above its chest, looking just past it.
+fn behind_seat(game: &Shown, seat: i32, back: f64, up: f64) -> Option<Place> {
+    let s = game.now.seats.get(usize::try_from(seat).ok()?)?;
+    if s.body == PlayerBody::Out {
+        return None;
+    }
+    let to_ship = sim::Faces::to_ship(s.up);
+    let ahead = to_ship * sim::Vec3::new(s.facing.cos(), 0.0, s.facing.sin());
+    let upward = to_ship * sim::Vec3::new(0.0, 1.0, 0.0);
+    let point = |lift: f64, out: f64| {
+        sim::Vec3::new(
+            s.feet.x + upward.x * lift + ahead.x * out,
+            s.feet.y + upward.y * lift + ahead.y * out,
+            s.feet.z + upward.z * lift + ahead.z * out,
+        )
+    };
+    let (at, turn) = crate::view::place(&game.then, &game.now, s.piece, 1.0);
+    let world = |p: sim::Vec3| (at + turn * crate::view::dvec(p)).as_vec3().to_array();
+    Some(Place::At(
+        world(point(1.25 + up, -back)),
+        world(point(1.0, 2.0)),
+    ))
+}
+
+/// Seconds from `then` to now, by the run's clock (a recorded run's frames', else the wall's).
+fn since(then: std::time::Instant) -> f64 {
+    crate::record::now()
+        .saturating_duration_since(then)
+        .as_secs_f64()
+}
+
 fn wrap(a: f64) -> f64 {
     let tau = std::f64::consts::TAU;
     (a + std::f64::consts::PI).rem_euclid(tau) - std::f64::consts::PI
@@ -1222,6 +1337,32 @@ mod tests {
                 (2.5, &Command::Release(InputFrame::JUMP)),
             ]
         );
+    }
+
+    #[test]
+    fn a_film_is_shot_by_the_script() {
+        let script = "rec s01; glide 4 1 2 3 0 0 0; track 2; track 1 5 3; track off\n\
+                      pace 3; hud off; hud on; fov 50; rec off; rec";
+        let steps = parse(script).expect("a script");
+        let commands: Vec<&Command> = steps.iter().map(|s| &s.command).collect();
+        assert_eq!(
+            commands,
+            vec![
+                &Command::Rec(Some("s01".into())),
+                &Command::Glide(4.0, [1.0, 2.0, 3.0], [0.0, 0.0, 0.0]),
+                &Command::Track(Some((2, 4.0, 2.0))),
+                &Command::Track(Some((1, 5.0, 3.0))),
+                &Command::Track(None),
+                &Command::Pace(3.0),
+                &Command::Hud(false),
+                &Command::Hud(true),
+                &Command::Fov(50.0),
+                &Command::Rec(None),
+                &Command::Rec(Some(String::new())),
+            ]
+        );
+        assert!(parse("glide 4 1 2").is_err());
+        assert!(parse("pace fast").is_err());
     }
 
     #[test]

@@ -1,0 +1,21 @@
+# Trailer 2's second pass, the same match from outside her, no HUD.
+#   last_one_dry --autopilot --drive scripts/trailers/gameplay_b.txt --ship ferry
+#     --record trailers-out/gameplay --size 1920x1080 --log trailers-out/gameplay_b.jsonl
+hud off
+fov 50
+at 2; camera -70 25 45 0 5 0; rec x01_open
+glide 8 -45 14 28 0 5 0
+wait 8; rec off
+
+at 14; track 0 5 2.5
+at 15; rec x02_brawl
+wait 8; rec off; track off; pace 8
+
+at 136; pace 2; camera 10 7 48 0 4 0; rec x03_roll
+glide 14 -15 4 36 0 3 0
+wait 28; rec off
+
+at 165; pace 1; camera 25 30 30 0 0 0; rec x04_over
+glide 8 30 22 26 0 0 0
+wait 8; rec off
+at 175; quit

@@ -1,0 +1,14 @@
+# Trailer 3, "The Fleet": the trawler, dusk.
+#   last_one_dry --autopilot --drive scripts/trailers/fleet/trawler.txt --ship trawler --time dusk
+#     --record trailers-out/fleet --size 1920x1080 --log trailers-out/fleet/trawler.jsonl
+hud off
+fov 50
+at 3; camera -30 14 28 0 3 0; rec trawler_a
+glide 8 -14 7 18 3 3 0
+wait 8; rec off
+pace 12
+at 169; pace 8; camera 10 4 34 0 3 0
+at 170; rec trawler_b
+glide 14.0 -3 3 26 0 2 0
+at 282; rec off
+at 282.5; quit

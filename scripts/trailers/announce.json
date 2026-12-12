@@ -1,0 +1,39 @@
+{
+  "out": "trailers-out/last_one_dry_announce.mp4",
+  "fps": 30,
+  "size": [1920, 1080],
+  "music": {"file": "assets/audio/music/sailors_chant.ogg", "from": 0, "gain_db": -1, "fade_in": 0.5, "fade_out": 3},
+  "sounds": [
+    {"file": "assets/audio/beds/sea.ogg", "at": 0.5, "gain_db": -16},
+    {"file": "assets/audio/ship/horn.wav", "at": 2.6, "gain_db": -7},
+    {"file": "assets/audio/ship/creak_3.wav", "at": 9.6, "gain_db": -10},
+    {"file": "assets/audio/brawl/impact_1.wav", "at": 17.6, "gain_db": -9},
+    {"file": "assets/audio/brawl/grunt_2.wav", "at": 19.4, "gain_db": -10},
+    {"file": "assets/audio/brawl/impact_3.wav", "at": 21.1, "gain_db": -9},
+    {"file": "assets/audio/brawl/splash_0.wav", "at": 24.6, "gain_db": -9},
+    {"file": "assets/audio/ship/groan_0.wav", "at": 27.0, "gain_db": -6},
+    {"file": "assets/audio/ship/flood_0.wav", "at": 29.0, "gain_db": -12},
+    {"file": "assets/audio/ship/collapse_0.wav", "at": 33.5, "gain_db": -6},
+    {"file": "assets/audio/beds/sea.ogg", "at": 40.5, "gain_db": -16},
+    {"file": "assets/audio/ship/groan_1.wav", "at": 41.0, "gain_db": -8},
+    {"file": "assets/audio/brawl/whoosh_1.wav", "at": 45.8, "gain_db": -9},
+    {"file": "assets/audio/brawl/land_wood_1.wav", "at": 47.2, "gain_db": -9},
+    {"file": "assets/audio/ship/groan_2.wav", "at": 51.2, "gain_db": -6},
+    {"file": "assets/audio/brawl/splash_1.wav", "at": 56.0, "gain_db": -9},
+    {"file": "assets/audio/ship/bell.wav", "at": 59.2, "gain_db": -8}
+  ],
+  "clips": [
+    {"card": "words", "seconds": 3.0, "lines": ["Every ship goes down."], "fade_in": 0.8},
+    {"shot": "trailers-out/announce/s01_above", "from": 0.5, "to": 8.5, "dissolve": 1.0},
+    {"shot": "trailers-out/announce/s02_ice", "from": 2.0, "to": 6.0, "dissolve": 0.6},
+    {"shot": "trailers-out/announce/s03_deck", "from": 2.5, "to": 6.0, "text": "Sixteen aboard."},
+    {"shot": "trailers-out/announce/s04_scrum", "from": 3.0, "to": 8.5, "text": "No lifeboats.", "text_from": 1.0},
+    {"shot": "trailers-out/announce/s06_stern", "from": 12.0, "to": 16.0, "text": "Shove them off."},
+    {"shot": "trailers-out/announce/s05_bow", "from": 5.0, "to": 12.0, "dissolve": 0.8, "text": "She breaks.", "text_from": 3.5},
+    {"shot": "trailers-out/announce/s07_break", "from": 4.0, "to": 13.0, "dissolve": 0.8, "text": "She rises.", "text_from": 4.5},
+    {"shot": "trailers-out/announce/s06_stern", "from": 1.0, "to": 4.5},
+    {"shot": "trailers-out/announce/s06_eyes", "from": 0.0, "to": 6.5, "text": "Climb. Brace. Hold on.", "text_from": 1.5},
+    {"shot": "trailers-out/announce/s09_stern", "from": 1.0, "to": 10.0, "text": "Be the last one dry.", "text_at": "mid", "text_from": 3.5},
+    {"card": "title", "seconds": 5.0, "dissolve": 1.0, "lines": ["A brawl on a sinking ship"], "fade_out": 1.0}
+  ]
+}

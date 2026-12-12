@@ -1,0 +1,14 @@
+# Trailer 3, "The Fleet": the titanic, night.
+#   last_one_dry --autopilot --drive scripts/trailers/fleet/titanic.txt --ship titanic --time night --seats 16
+#     --record trailers-out/fleet --size 1920x1080 --log trailers-out/fleet/titanic.jsonl
+hud off
+fov 50
+at 3; camera -268 81 255 0 3 0; rec titanic_a
+glide 8 -121 31 161 27 3 0
+wait 8; rec off
+pace 12
+at 799; pace 10; camera 94 4 308 0 3 0
+at 800; rec titanic_b
+glide 15.0 -27 3 228 0 2 0
+at 950; rec off
+at 950.5; quit

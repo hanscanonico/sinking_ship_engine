@@ -779,8 +779,11 @@ impl Game for Play {
         ctx.renderer.ocean = Some(OceanSettings::default());
         // The flow was made before the window, and with it what the run starts with.
         let start = std::mem::take(&mut self.start.first);
-        // One output for the game, its kit decoding while the menu shows.
-        self.audio = Some(audio::Audio::new());
+        // One output for the game, its kit decoding while the menu shows; none for a run
+        // recorded frame by frame, whose clock is not the speakers'.
+        if !crate::record::is_virtual() {
+            self.audio = Some(audio::Audio::new());
+        }
         // The settings first: her panes are lit for the time of day's sun as she is dressed.
         // The window as the settings have it (borderless full screen unless told), but a scripted
         // run's.
@@ -800,6 +803,7 @@ impl Game for Play {
     }
 
     fn frame(&mut self, ctx: &mut Ctx, dt: f64, _alpha: f64) {
+        crate::record::set(ctx.time);
         self.sew(ctx.renderer);
         self.take_made(ctx);
         self.take_shown(ctx);
@@ -927,17 +931,39 @@ impl Game for Play {
             flow: self.flow.as_ref(),
             shown: self.view.game.as_ref(),
             heard: &heard,
-            fps: Some(self.counted.fps),
+            // A recorded run's frames come at its own clock's pace: no rate worth showing.
+            fps: (!crate::record::is_virtual()).then_some(self.counted.fps),
             finder: finder.as_ref(),
         };
         let mut presses = Vec::new();
         self.counted.shown += 1;
         self.dev.grabs(self.counted.shown, &mut shots);
+        let hud = !self.dev.hud_off;
+        let recording = self.dev.recording();
         let stats = match shots.split_first() {
+            _ if recording => {
+                let (w, h, px, stats) =
+                    r.capture_with(&items, &self.camera, &self.light, |target| {
+                        if hud {
+                            presses = overlay.screens(target, &view);
+                        }
+                    });
+                for path in &shots {
+                    let saved =
+                        image::save_buffer(path, &px, w, h, image::ExtendedColorType::Rgba8);
+                    if let Err(e) = saved {
+                        log::error!("{path}: {e}");
+                    }
+                }
+                self.dev.record(px, w, h);
+                Some(stats)
+            }
             Some((path, more)) => {
                 let (w, h, px, stats) =
                     r.capture_with(&items, &self.camera, &self.light, |target| {
-                        presses = overlay.screens(target, &view);
+                        if hud {
+                            presses = overlay.screens(target, &view);
+                        }
                     });
                 for path in std::iter::once(path).chain(more) {
                     if let Some(dir) = std::path::Path::new(path).parent() {
@@ -951,7 +977,9 @@ impl Game for Play {
                 Some(stats)
             }
             _ => r.render_with(&items, &self.camera, &self.light, |target| {
-                presses = overlay.screens(target, &view);
+                if hud {
+                    presses = overlay.screens(target, &view);
+                }
             }),
         };
         if std::env::var_os("PROFILE").is_some()

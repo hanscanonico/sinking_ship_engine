@@ -49,6 +49,27 @@ pub struct Dev {
     /// Save the frame of this number to this file (`--grab N path`).
     #[cfg(feature = "dev")]
     pub grab: Option<(u64, String)>,
+    /// The frames saved (`--record DIR`), while a playtest's `rec` has them on.
+    #[cfg(feature = "dev")]
+    pub recorder: Option<crate::record::Recorder>,
+    /// The free eye easing from one place to another (`glide`).
+    #[cfg(feature = "dev")]
+    pub glide: Option<Glide>,
+    /// Where the free eye tracking a seat looks, eased as the eye is.
+    #[cfg(feature = "dev")]
+    pub track_look: Option<glam::Vec3>,
+    /// The HUD, the feed and the menus not drawn (`hud off`).
+    pub hud_off: bool,
+}
+
+/// The free eye easing from where it was to where it goes, and what it looks at, from a moment
+/// of the run's clock over so many seconds.
+#[cfg(feature = "dev")]
+pub struct Glide {
+    from: (glam::Vec3, glam::Vec3),
+    to: (glam::Vec3, glam::Vec3),
+    start: f64,
+    secs: f64,
 }
 
 #[cfg(feature = "dev")]
@@ -63,9 +84,32 @@ impl Dev {
     }
 }
 
+#[cfg(feature = "dev")]
+impl Dev {
+    /// This frame is to be saved (`--record`, `rec` on).
+    pub fn recording(&self) -> bool {
+        self.recorder
+            .as_ref()
+            .is_some_and(crate::record::Recorder::on)
+    }
+
+    /// The frame drawn, handed to the recorder.
+    pub fn record(&mut self, px: Vec<u8>, w: u32, h: u32) {
+        if let Some(recorder) = &mut self.recorder {
+            recorder.take(px, w, h);
+        }
+    }
+}
+
 #[cfg(not(feature = "dev"))]
 impl Dev {
     pub fn grabs(&self, _shown: u64, _shots: &mut Vec<String>) {}
+
+    pub fn recording(&self) -> bool {
+        false
+    }
+
+    pub fn record(&mut self, _px: Vec<u8>, _w: u32, _h: u32) {}
 }
 
 #[cfg(feature = "dev")]
@@ -108,12 +152,14 @@ impl Play {
             }
             None => {}
         }
+        self.shoot_film(ctx, dt, &asked);
         if asked.quit {
             ctx.exit();
         }
+        let size = ctx.renderer.size();
         let driven = Driven {
             shots: asked.shots,
-            injected: playtest.input(ctx.input, ctx.renderer.size()),
+            injected: (self.dev.playtest.as_ref()).and_then(|p| p.input(ctx.input, size)),
             placed: asked.place.is_some(),
         };
         if let Some(ask) = asked.online {
@@ -125,6 +171,74 @@ impl Play {
             self.perform(ctx, effects);
         }
         driven
+    }
+
+    /// A playtest's camera work and recording: frames saved or not, the eye glided or tracking
+    /// a seat (eased, never cut: the frames before stay in its history), the pace, the HUD.
+    fn shoot_film(&mut self, ctx: &Ctx, dt: f64, asked: &crate::playtest::Asked) {
+        use glam::Vec3;
+        use shoal_render::Camera;
+        if asked.place.is_some() {
+            // A cut ends a glide under way.
+            self.dev.glide = None;
+        }
+        if let Some(into) = &asked.record {
+            match &mut self.dev.recorder {
+                Some(recorder) => recorder.start(into.as_deref()),
+                None => log::warn!("rec: nothing records without --record DIR"),
+            }
+        }
+        if let (Some(pace), Some(ticking)) = (asked.pace, &self.view.ticking) {
+            if self.flow.as_ref().is_some_and(|flow| flow.is_online()) {
+                // A server's match runs at its own pace (ADR 0118 item 6), as `--speed` does.
+                log::warn!("pace: an online match is 1x");
+            } else {
+                ticking.set_pace(pace);
+            }
+        }
+        if let Some(on) = asked.hud {
+            self.dev.hud_off = !on;
+        }
+        if let Some(deg) = asked.fov {
+            self.camera.fov_y = (deg as f32).to_radians();
+        }
+        let aim = |camera: &Camera, eye: Vec3, at: Vec3| Camera {
+            fov_y: camera.fov_y,
+            near: camera.near,
+            ..Camera::look_at(eye, at)
+        };
+        if let Some((secs, to, at)) = asked.glide {
+            let from = self.camera.position;
+            let reach = (Vec3::from(at) - from).length().max(1.0);
+            self.dev.glide = Some(Glide {
+                from: (from, from + self.camera.forward() * reach),
+                to: (Vec3::from(to), Vec3::from(at)),
+                start: ctx.time,
+                secs,
+            });
+        }
+        if let Some(glide) = &self.dev.glide {
+            let t = ((ctx.time - glide.start) / glide.secs.max(1e-6)).clamp(0.0, 1.0) as f32;
+            // Eased in and out (smootherstep): no jolt as it sets off or stops.
+            let e = t * t * t * (t * (t * 6.0 - 15.0) + 10.0);
+            let eye = glide.from.0.lerp(glide.to.0, e);
+            let at = glide.from.1.lerp(glide.to.1, e);
+            self.camera = aim(&self.camera, eye, at);
+            if t >= 1.0 {
+                self.dev.glide = None;
+            }
+        }
+        match asked.tracked {
+            Some(crate::playtest::Place::At(eye, at)) if self.dev.glide.is_none() => {
+                let k = 1.0 - (-dt as f32 * 2.5).exp();
+                let look = self.dev.track_look.unwrap_or(Vec3::from(at));
+                let look = look.lerp(Vec3::from(at), k);
+                let eye = self.camera.position.lerp(Vec3::from(eye), k);
+                self.dev.track_look = Some(look);
+                self.camera = aim(&self.camera, eye, look);
+            }
+            _ => self.dev.track_look = None,
+        }
     }
 
     /// A playtest drives the run.
