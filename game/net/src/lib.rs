@@ -31,7 +31,9 @@ pub use wire_codec::WireCodec;
 pub mod room_codec;
 pub mod room_roster;
 pub mod server_rules;
+pub mod timeline_stream;
 
 pub use room_codec::{Refusal, RoomCodec};
 pub use room_roster::RoomRoster;
 pub use server_rules::ServerRules;
+pub use timeline_stream::TimelineStream;
