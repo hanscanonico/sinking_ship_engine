@@ -1,0 +1,182 @@
+{
+  "out": "trailers-out/last_one_dry_fleet.mp4",
+  "fps": 30,
+  "size": [
+    1920,
+    1080
+  ],
+  "music": {
+    "file": "assets/audio/music/iridescent_deep.ogg",
+    "from": 95,
+    "gain_db": 5,
+    "fade_in": 1.0,
+    "fade_out": 2.5
+  },
+  "sounds": [
+    {
+      "file": "assets/audio/beds/sea.ogg",
+      "at": 0.5,
+      "gain_db": -16
+    },
+    {
+      "file": "assets/audio/ship/horn.wav",
+      "at": 2.2,
+      "gain_db": -8
+    },
+    {
+      "file": "assets/audio/ship/groan_0.wav",
+      "at": 7.4,
+      "gain_db": -9
+    },
+    {
+      "file": "assets/audio/ship/creak_3.wav",
+      "at": 16.3,
+      "gain_db": -10
+    },
+    {
+      "file": "assets/audio/ship/groan_1.wav",
+      "at": 29.2,
+      "gain_db": -9
+    },
+    {
+      "file": "assets/audio/beds/sea.ogg",
+      "at": 35.0,
+      "gain_db": -16
+    },
+    {
+      "file": "assets/audio/ship/groan_2.wav",
+      "at": 46.4,
+      "gain_db": -8
+    },
+    {
+      "file": "assets/audio/ship/horn.wav",
+      "at": 51.2,
+      "gain_db": -9
+    },
+    {
+      "file": "assets/audio/ship/bell.wav",
+      "at": 57.6,
+      "gain_db": -8
+    }
+  ],
+  "clips": [
+    {
+      "card": "words",
+      "seconds": 2.5,
+      "lines": [
+        "Eight ships.",
+        "Every one goes down."
+      ],
+      "fade_in": 0.6
+    },
+    {
+      "shot": "trailers-out/fleet/tug_a",
+      "from": 1.0,
+      "to": 6.0,
+      "dissolve": 0.6,
+      "text": [
+        "Tug",
+        "Up to 6 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/tug_b",
+      "from": 9.0,
+      "to": 13.0
+    },
+    {
+      "shot": "trailers-out/fleet/trawler_a",
+      "from": 2.0,
+      "to": 7.5,
+      "dissolve": 0.6,
+      "text": [
+        "Trawler",
+        "Up to 8 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/trawler_b",
+      "from": 5.0,
+      "to": 10.0
+    },
+    {
+      "shot": "trailers-out/fleet/barque_a",
+      "from": 1.0,
+      "to": 6.0,
+      "dissolve": 0.6,
+      "text": [
+        "Barque",
+        "Up to 8 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/steamer_a",
+      "from": 3.0,
+      "to": 7.0,
+      "dissolve": 0.5,
+      "text": [
+        "Steamer",
+        "Up to 8 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/steamer_b",
+      "from": 9.0,
+      "to": 14.0
+    },
+    {
+      "shot": "trailers-out/fleet/freighter_a",
+      "from": 3.0,
+      "to": 7.5,
+      "dissolve": 0.6,
+      "text": [
+        "Freighter",
+        "Up to 12 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/ferry_a",
+      "from": 1.5,
+      "to": 7.0,
+      "dissolve": 0.6,
+      "text": [
+        "Ferry",
+        "Up to 10 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/small_titanic_a",
+      "from": 2.0,
+      "to": 6.0,
+      "dissolve": 0.6,
+      "text": [
+        "Small Titanic",
+        "Up to 16 aboard"
+      ]
+    },
+    {
+      "shot": "trailers-out/fleet/small_titanic_b",
+      "from": 8.0,
+      "to": 13.5
+    },
+    {
+      "shot": "trailers-out/fleet/titanic_a",
+      "from": 0.0,
+      "to": 7.5,
+      "dissolve": 0.8,
+      "text": [
+        "Titanic",
+        "Up to 16 aboard"
+      ]
+    },
+    {
+      "card": "title",
+      "seconds": 4.5,
+      "dissolve": 1.0,
+      "lines": [
+        "A brawl on a sinking ship"
+      ],
+      "fade_out": 1.0
+    }
+  ]
+}
