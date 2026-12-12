@@ -198,6 +198,11 @@ pub(crate) fn size_of(arm_move: ArmMove, inside: bool, over_sea: f32) -> f32 {
 /// hauled out of it, a climb; knocked aside in a stagger whatever its hands were doing; a
 /// wind-up, a charge or a shove by its action; a guard while it braces.
 pub fn of(entry: &Snapshot) -> ArmMove {
+    // Hanging by a hold, or pulling itself up it, its hands reach up as a climber's (ADR 0106).
+    if field(entry, "hang").as_i32() != 0 {
+        return ArmMove::Climb;
+    }
+
     match PlayerBody::from_i32(field(entry, "state").as_i32()) {
         Some(PlayerBody::Airborne) => return ArmMove::Spread,
         Some(PlayerBody::Swimming) => {
@@ -219,6 +224,7 @@ pub fn of(entry: &Snapshot) -> ArmMove {
         Some(PlayerAction::Charge) => ArmMove::Charge,
         Some(PlayerAction::Active) => ArmMove::Shove,
         _ if field(entry, "bracing").as_bool() => ArmMove::Brace,
+        _ if field(entry, "scrambling").as_bool() => ArmMove::Climb,
         _ => ArmMove::AtRest,
     }
 }

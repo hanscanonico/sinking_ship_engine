@@ -116,7 +116,7 @@ fn matches_play_as_godots() {
     for episode in 0..EPISODES {
         let named = episode.to_string();
         let printed = &runs[&named];
-        let rules = Arc::new(matches::rules());
+        let rules = Arc::new(matches::reference_rules());
         let layout = Arc::new(common::deck::layout("steamer"));
         let config = Arc::new(MatchConfig::new(
             &matches::root(),
@@ -206,10 +206,11 @@ fn matches_play_as_godots() {
 }
 
 /// The default match on SEED as MatchSim::create makes it, played MATCH_TICKS ticks, on the
-/// reference's bonus supply (ADR 0104 changed the data's).
+/// reference's rules and bonus supply (ADR 0104 and 0106 changed the data's).
 fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
-    let mut config =
-        MatchConfig::from_rules(&matches::match_rules("default"), SEED, SEATS, "", None);
+    let mut reference = (*matches::match_rules("default")).clone();
+    reference.rules = Some(Arc::new(matches::reference_rules()));
+    let mut config = MatchConfig::from_rules(&Arc::new(reference), SEED, SEATS, "", None);
     config.bonus_rules = Some(Arc::new(matches::reference_bonus_rules()));
     let config = Arc::new(config);
     let mut sim = MatchSim::create(&config);

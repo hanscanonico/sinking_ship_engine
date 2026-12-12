@@ -107,7 +107,7 @@ fn wet_brawls_play_as_godots() {
     for episode in 0..EPISODES {
         let named = episode.to_string();
         let printed = &runs[&named];
-        let rules = Arc::new(matches::rules());
+        let rules = Arc::new(matches::reference_rules());
         let layout = Arc::new(common::deck::layout("trawler"));
         let config = Arc::new(MatchConfig::new(
             &matches::root(),
@@ -243,7 +243,7 @@ fn bonus(rng: &mut SimRng, printed: &Printed) {
     let kinds_played = vec![matches::double_life(), matches::high_jump()];
     let bonus_rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds_played));
     let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(layout), None);
-    let rules = matches::rules();
+    let rules = matches::reference_rules();
     let mut chosen = -1;
     let mut beside = Vec3::ZERO;
     for (spot, bonus_spot) in spots.iter().enumerate() {

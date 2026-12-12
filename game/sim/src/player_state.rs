@@ -15,7 +15,7 @@ use crate::vec3::Vec3;
 use std::sync::Arc;
 
 /// What ToDict() carries, one row per key in its order (SnapshotField).
-pub(crate) static PLAYER_FIELDS: [Row; 38] = [
+pub(crate) static PLAYER_FIELDS: [Row; 40] = [
     Row::new("seat", Kind::Int),
     Row::new("piece", Kind::Int),
     Row::new("out", Kind::Bool).undigested("derived from the body, which is digested"),
@@ -54,6 +54,8 @@ pub(crate) static PLAYER_FIELDS: [Row; 38] = [
     Row::new("bonuses", Kind::Ints),
     Row::new("prev_buttons", Kind::Int),
     Row::new("last_input", Kind::Ints),
+    Row::new("hang", Kind::Int),
+    Row::new("scrambling", Kind::Bool),
 ];
 
 /// Swimming: in the sea, climbing out of it while ClimbLeft counts down.
@@ -210,6 +212,13 @@ pub struct PlayerState {
     pub last_move: Vec2i,
     pub last_look: i32,
     pub last_buttons: i32,
+    /// What it hangs by (ADR 0106, `hang_holds`): 0 for nothing; a railing of the frame's layout
+    /// as its index plus one; an open deck edge as minus one less four times its platform and its
+    /// side. On its feet it holds on from her deck; in the air it hangs off her.
+    pub hang: i32,
+    /// Whether it made headway up a face past its stand limit this tick (ADR 0106): what a figure
+    /// shows, decided anew from its input every tick.
+    pub scrambling: bool,
 }
 
 impl PlayerState {
@@ -261,6 +270,8 @@ impl PlayerState {
             last_move: Vec2i::ZERO,
             last_look: 0,
             last_buttons: 0,
+            hang: 0,
+            scrambling: false,
         }
     }
 
@@ -282,6 +293,11 @@ impl PlayerState {
 
     pub fn is_climbing(&self) -> bool {
         self.climb_left > 0
+    }
+
+    /// Whether it hangs by a railing or a deck edge (ADR 0106), pulling itself up or not.
+    pub fn is_hanging(&self) -> bool {
+        self.hang != 0
     }
 
     /// The shove or the crate that sent this body no longer counts as what moves it.
@@ -380,6 +396,8 @@ impl PlayerState {
                 self.last_buttons,
             ])),
         );
+        entry.insert("hang".into(), SnapValue::Int(self.hang));
+        entry.insert("scrambling".into(), SnapValue::Bool(self.scrambling));
         entry
     }
 
@@ -425,6 +443,8 @@ impl PlayerState {
         player.last_move = Vec2i::new(last_input[0], last_input[1]);
         player.last_look = last_input[2];
         player.last_buttons = last_input[3];
+        player.hang = int("hang");
+        player.scrambling = field(entry, "scrambling").as_bool();
         player
     }
 }

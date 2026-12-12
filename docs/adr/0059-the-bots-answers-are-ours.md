@@ -1,6 +1,6 @@
 # 0059 — The bots' answers are ours; the sim's rules stay the reference's
 
-Status: accepted (2026-12-09)
+Status: accepted (2026-12-09); revised by 0106
 
 ## Context
 

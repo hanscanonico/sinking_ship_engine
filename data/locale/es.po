@@ -586,6 +586,15 @@ msgstr "Calor"
 msgid "Hold %s to climb"
 msgstr "Mantén %s para trepar"
 
+msgid "Hold %s to scramble"
+msgstr "Mantén %s para escalar"
+
+msgid "%s — catch hold"
+msgstr "%s — agarrarse"
+
+msgid "%s — let go"
+msgstr "%s — soltarse"
+
 msgid "%s — take %s"
 msgstr "%s — tomar %s"
 

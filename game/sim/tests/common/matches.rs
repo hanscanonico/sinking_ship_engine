@@ -20,6 +20,14 @@ pub fn rules() -> BrawlRules {
     BrawlRules::load_default(&root()).expect("brawl rules")
 }
 
+/// The brawl rules as the reference had them, for its goldens: no scrambling, no holds caught
+/// (ADR 0106).
+pub fn reference_rules() -> BrawlRules {
+    let mut rules = rules();
+    rules.scramble_and_hang = false;
+    rules
+}
+
 /// A match rules file by name (C#'s `TestData.MatchRules`), loaded anew.
 pub fn match_rules(name: &str) -> Arc<MatchRules> {
     Arc::new(MatchRules::load(&root(), &format!("match/{name}.json")).expect("match rules"))

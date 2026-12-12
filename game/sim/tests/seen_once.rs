@@ -68,7 +68,13 @@ struct Lobby {
 
 impl Lobby {
     fn new(seats: i32) -> Lobby {
-        let config: Arc<MatchConfig> = Arc::new(sinking::breaking(seats, None));
+        // Without scrambling and holds (ADR 0106): what is checked is the framing, and the bots
+        // must stand where the checks find a turned frame and seats out of sight, as they did.
+        let mut made = sinking::breaking(seats, None);
+        let mut rules = (*made.rules).clone();
+        rules.scramble_and_hang = false;
+        made.rules = Arc::new(rules);
+        let config: Arc<MatchConfig> = Arc::new(made);
         let mut sim = MatchSim::create(&config);
         let mut bots = Vec::new();
         for seat in 0..seats {

@@ -11,6 +11,7 @@ use crate::faces::Faces;
 use crate::faces::Up;
 use crate::falls::Falls;
 use crate::falls::Hit;
+use crate::hang_holds::HangHolds;
 use crate::hazards::{Blow, Hazards};
 use crate::index_rules::IndexRules;
 use crate::input_frame::InputFrame;
@@ -291,6 +292,7 @@ impl Movement {
 
         player.surface = Surfaces::NONE;
         player.climb_left = 0;
+        player.hang = 0;
         if player.body == PlayerBody::Grounded {
             player.body = PlayerBody::Airborne;
             player.jumped = false;
@@ -327,7 +329,8 @@ impl Movement {
 
             self.flowing[seat] = Vec2::ZERO;
             self.knocked[seat] = 0;
-            if player.is_frozen() {
+            player.scrambling = false;
+            if player.is_frozen() || player.is_hanging() {
                 continue;
             }
 
@@ -405,7 +408,17 @@ impl Movement {
                 planar =
                     (planar + downhill).move_toward(Vec2::ZERO, self.rules.slide_friction * dt);
             } else if slope > self.rules.wet_angle(mine.stand_limit_deg, depth) && pulled {
-                planar = self.slid(planar, wish, downhill);
+                let stand = self.rules.wet_angle(mine.stand_limit_deg, depth);
+                match self.scramble_pace(player, slope, stand, depth) {
+                    Some(pace) => {
+                        let pressed = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64;
+                        let toward =
+                            wish.normalized() * (pace * SimMath::min(pressed.length(), 1.0));
+                        planar = planar.move_toward(toward, self.rules.ground_accel * dt);
+                        player.scrambling = true;
+                    }
+                    None => planar = self.slid(planar, wish, downhill),
+                }
             } else {
                 if pulled {
                     planar = planar + downhill;
@@ -426,6 +439,38 @@ impl Movement {
 
             player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
         }
+    }
+
+    /// The pace a player holding Grab scrambles at on a face tilted `slope` past its stand limit
+    /// `stand` (ADR 0106): scramble_pace_low there to scramble_pace_high at the brace's hold, both
+    /// as wet as the floor; none past the hold, nor with no stamina.
+    fn scramble_pace(
+        &self,
+        player: &PlayerState,
+        slope: f64,
+        stand: f64,
+        depth: f64,
+    ) -> Option<f64> {
+        let hold = self.rules.wet_angle(self.rules.brace_holds_to, depth);
+        if !self.rules.scramble_and_hang
+            || (player.last_buttons & InputFrame::GRAB) == 0
+            || player.exhausted
+            || player.stamina <= 0.0
+            || slope > hold
+        {
+            return None;
+        }
+
+        let steep = if hold > stand {
+            SimMath::clamp((slope - stand) / (hold - stand), 0.0, 1.0)
+        } else {
+            1.0
+        };
+        Some(SimMath::lerp(
+            self.rules.scramble_pace_low,
+            self.rules.scramble_pace_high,
+            steep,
+        ))
     }
 
     /// A body's velocity on a floor in the band, slid on down downhill — this tick's pull — against slide_friction, and turned across the slope toward the share of wish that runs along it: it walks along the corner it slides into, never up away from it.
@@ -486,11 +531,13 @@ impl Movement {
         player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
     }
 
-    /// The seats of live that move as bodies do: all but the climbers (indices into the state's seats).
+    /// The seats of live that move as bodies do: all but the climbers and those hanging by a hold
+    /// (indices into the state's seats).
     fn moving_seats(state: &MatchState, live: &[i32]) -> Vec<usize> {
         let mut moving = Vec::new();
         for &seat in live {
-            if !state.seats[seat as usize].is_climbing() {
+            let player = &state.seats[seat as usize];
+            if !player.is_climbing() && !player.is_hanging() {
                 moving.push(seat as usize);
             }
         }
@@ -1091,7 +1138,7 @@ impl Movement {
         let surfaces = self.surfaces.borrow();
         for &index in live {
             let player = &mut state.seats[index as usize];
-            if player.body == PlayerBody::Swimming {
+            if player.body == PlayerBody::Swimming || player.is_hanging() {
                 continue;
             }
 
@@ -1533,6 +1580,237 @@ impl Movement {
         if player.climb_left == 0 {
             self.stand(player, ground, tick, events);
         }
+    }
+
+    /// Whether a player slides or falls so that a Grab press catches a hold in reach (ADR 0106): in
+    /// the air but for a jump still rising; on its feet, unbraced, past its stand limit, sliding.
+    pub fn loose(
+        &self,
+        player: &PlayerState,
+        pose_now: &Arc<ShipPose>,
+        mine: &Arc<SeatRules>,
+    ) -> bool {
+        match player.body {
+            PlayerBody::Airborne => !(player.jumped && player.vel.y > 0.0),
+            PlayerBody::Grounded if !self.ghost && !player.bracing => {
+                if Vec2::new(player.vel.x, player.vel.z).length() < self.rules.hang_slide {
+                    return false;
+                }
+
+                let mut depth = 0.0;
+                if self.surfaces.borrow().wet(player.pos, pose_now) {
+                    depth = self.sea_over(player.surface, player.pos, pose_now);
+                }
+
+                pose_now.slope_deg() > self.rules.wet_angle(mine.stand_limit_deg, depth)
+            }
+            _ => false,
+        }
+    }
+
+    /// A Grab press by a player sliding or falling (Loose) catches the hold nearest in reach
+    /// (HangHolds::find): in the air it hangs off it, its hands on it; on its feet it holds on
+    /// from where it stands. Whatever it was doing stops. True when it caught one.
+    pub fn catch(
+        &self,
+        player: &mut PlayerState,
+        pose_now: &Arc<ShipPose>,
+        mine: &Arc<SeatRules>,
+    ) -> bool {
+        if !self.rules.scramble_and_hang
+            || player.is_hanging()
+            || player.is_climbing()
+            || player.exhausted
+            || !self.loose(player, pose_now, mine)
+        {
+            return false;
+        }
+
+        let height = self.height_of(player);
+        let aloft = player.body == PlayerBody::Airborne;
+        let hold = {
+            let surfaces = self.surfaces.borrow();
+            let hang = HangHolds::find(&surfaces, &self.rules, player.pos, height, aloft);
+            if hang == 0 {
+                return false;
+            }
+
+            player.hang = hang;
+            HangHolds::of(&surfaces, &self.rules, hang).expect("a hold found is one")
+        };
+        let point = Vec2::new(player.pos.x, player.pos.z);
+        if aloft {
+            let spot = HangHolds::beside(&hold, hold.nearest(point), -1.0, self.rules.body_radius);
+            player.pos = Vec3::new(spot.x, hold.hands - self.rules.body_height, spot.y);
+        }
+        player.vel = Vec3::ZERO;
+        player.climb_left = 0;
+        player.bracing = false;
+        player.scrambling = false;
+        player.action = PlayerAction::Idle;
+        player.action_ticks = 0;
+        player.charge = 0;
+        if aloft {
+            player.surface = Surfaces::NONE;
+            player.jumped = false;
+            player.fall_from = player.pos.y;
+        }
+
+        true
+    }
+
+    /// A player lets go of what it hangs by: in the air, it falls from where it hung.
+    pub fn let_go(player: &mut PlayerState) {
+        player.hang = 0;
+        player.climb_left = 0;
+        if player.body == PlayerBody::Airborne {
+            player.jumped = false;
+            player.fall_from = player.pos.y;
+        }
+    }
+
+    /// A player hanging off a hold starts to pull itself up onto its platform, where a swimmer's
+    /// climb could stand it past the hold (Surfaces::standing): climb_time. True when it starts.
+    pub fn pull_up(&self, player: &mut PlayerState, pose_now: &Arc<ShipPose>) -> bool {
+        if !player.is_hanging() || player.is_climbing() || player.body != PlayerBody::Airborne {
+            return false;
+        }
+
+        let surfaces = self.surfaces.borrow();
+        let Some(hold) = HangHolds::of(&surfaces, &self.rules, player.hang) else {
+            return false;
+        };
+        let point = Vec2::new(player.pos.x, player.pos.z);
+        let over = hold.nearest(point) + (hold.onto * self.rules.body_radius * 2.0);
+        let deck = surfaces.platforms[hold.platform as usize].height;
+        let Some(climb) = surfaces.standing(player.pos, over, deck, pose_now, &self.rules) else {
+            return false;
+        };
+        player.climb_left = self.climb_ticks;
+        player.climb_to = climb.stand;
+        player.vel = Vec3::ZERO;
+        true
+    }
+
+    /// Every hanger of `live` (seats) by its hold (ADR 0106): letting go where its hold is gone,
+    /// pulling itself up while it does or as it presses onto the platform, else hand over hand
+    /// along the hold as its walk runs along it, at hang_speed, its feet where they hang.
+    pub fn hang(
+        &self,
+        state: &mut MatchState,
+        live: &[i32],
+        pose_now: &Arc<ShipPose>,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) {
+        let dt = Ticks::SECONDS_PER_TICK;
+        for &index in live {
+            let player = &mut state.seats[index as usize];
+            if !player.is_hanging() || player.is_frozen() {
+                continue;
+            }
+
+            let hold = HangHolds::of(&self.surfaces.borrow(), &self.rules, player.hang);
+            let Some(hold) = hold else {
+                Self::let_go(player);
+                continue;
+            };
+            if player.is_climbing() {
+                self.pulled(player, tick, events);
+                continue;
+            }
+
+            let pressed =
+                (player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64).limit_length(1.0);
+            let aloft = player.body == PlayerBody::Airborne;
+            if aloft
+                && pressed.length() >= 0.5
+                && pressed.normalized().dot(hold.onto) >= 0.5
+                && self.pull_up(player, pose_now)
+            {
+                continue;
+            }
+
+            let point = Vec2::new(player.pos.x, player.pos.z);
+            let by = pressed.dot(hold.along()) * self.rules.hang_speed * dt;
+            let at = HangHolds::moved_along(&hold, point, by);
+            // Off her it hangs beside its hands; on her deck it stands where it is, its arm reaching.
+            let spot = if aloft {
+                HangHolds::beside(&hold, at, -1.0, self.rules.body_radius)
+            } else {
+                point + (at - hold.nearest(point))
+            };
+            let mut next = Vec3::new(spot.x, hold.hands - self.rules.body_height, spot.y);
+            if !aloft {
+                let surfaces = self.surfaces.borrow();
+                let step = self.rules.step_height;
+                let height = self.rules.height_at(&surfaces, player.pos);
+                let feet = next.with_y(player.pos.y);
+                let under = surfaces.under(feet, step, Surfaces::NONE);
+                // Its leading foot on her deck too: hand over hand takes it to her edge, not over.
+                let lead = hold.along() * (SimMath::sign(by) * self.rules.body_radius);
+                let ahead = feet + Vec3::new(lead.x, 0.0, lead.y);
+                if under == Surfaces::NONE
+                    || surfaces.under(ahead, step, Surfaces::NONE) == Surfaces::NONE
+                    || surfaces.blocked(player.pos, next, height, step)
+                {
+                    next = player.pos;
+                    if surfaces.under(next, step, Surfaces::NONE) == Surfaces::NONE {
+                        drop(surfaces);
+                        Self::let_go(player);
+                        continue;
+                    }
+                } else {
+                    next = next.with_y(surfaces.height_at(under, next));
+                    player.surface = under;
+                }
+            }
+
+            let moved = next - player.pos;
+            player.vel = Vec3::new(moved.x / dt, 0.0, moved.z / dt);
+            player.pos = next;
+        }
+    }
+
+    /// A pull up a hold rises an equal share of the rest of the way each tick and steps over at
+    /// `walk_speed`, as a climb out of the sea does; it lands on the deck where it ends, and lets
+    /// go where that deck is gone.
+    fn pulled(&self, player: &mut PlayerState, tick: i32, events: &mut Vec<SimEvent>) {
+        let ground =
+            self.surfaces
+                .borrow()
+                .under(player.climb_to, self.rules.step_height, Surfaces::NONE);
+        if ground == Surfaces::NONE {
+            player.climb_left = 0;
+            return;
+        }
+
+        player.pos = player
+            .pos
+            .with_y(player.pos.y + ((player.climb_to.y - player.pos.y) / player.climb_left as f64));
+        let across = Vec2::new(
+            player.climb_to.x - player.pos.x,
+            player.climb_to.z - player.pos.z,
+        );
+        let later =
+            self.rules.walk_speed * Ticks::SECONDS_PER_TICK * (player.climb_left - 1) as f64;
+        let stride = across.limit_length(SimMath::max(across.length() - later, 0.0));
+        player.pos = player.pos + Vec3::new(stride.x, 0.0, stride.y);
+        player.climb_left -= 1;
+        if player.climb_left > 0 {
+            return;
+        }
+
+        player.hang = 0;
+        player.body = PlayerBody::Grounded;
+        player.surface = ground;
+        player.pos = player
+            .pos
+            .with_y(self.surfaces.borrow().height_at(ground, player.pos));
+        player.vel = Vec3::ZERO;
+        player.jumped = false;
+        player.forget_hit();
+        events.push(SimEvent::landed(tick, player.seat, ground, 0));
     }
 
     /// Out of the sea, standing on a surface: the shove or the crate that put it there no longer counts.

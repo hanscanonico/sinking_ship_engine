@@ -1570,7 +1570,7 @@ impl Surfaces {
 
     /// A swimmer at a point climbing onto a top to stand at a place (x/z): within a step, shallower
     /// than stand_depth, nothing holding it back, never wedged by a railing; null when it cannot.
-    fn standing(
+    pub(crate) fn standing(
         &self,
         feet: Vec3,
         stand: Vec2,

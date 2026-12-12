@@ -6,8 +6,11 @@ use crate::figure_look;
 use crate::pose_parts;
 use glam::{Vec2, Vec3, Vec4};
 use sim::brawl_rules::BrawlRules;
+use sim::faces::Up;
 use sim::grab_reach::{GrabReach, Pressed};
+use sim::hang_holds::HangHolds;
 use sim::match_config::MatchConfig;
+use sim::match_state::MatchState;
 use sim::player_state::{PlayerAction, PlayerBody};
 use sim::seat_rules::SeatRules;
 use sim::ship_pose::ShipPose;
@@ -130,13 +133,17 @@ impl Wedge {
     }
 }
 
-/// What stands under the crosshair: nothing, that pressing on would climb out, or what a Grab
-/// press would do (for the client's words, HudText.Grab).
+/// What stands under the crosshair: nothing, that pressing on would climb out, what a Grab
+/// press would do (for the client's words, HudText.Grab), or what the hands do on a face too
+/// steep to stand on or by a hold (ADR 0106): scramble with Grab held, catch a hold, let go.
 #[derive(Clone, Debug)]
 pub enum Prompt {
     None,
     Climb,
     Grab(Pressed),
+    Scramble,
+    Catch,
+    LetGo,
 }
 
 /// The chevrons over every other brawler in sight of a seat's eyes within range, nearest last
@@ -314,6 +321,10 @@ pub fn prompt(
         };
     }
 
+    if let Some(hands) = hands(config, snapshot, me, pose, surfaces) {
+        return hands;
+    }
+
     let reach = reach.get_or_insert_with(|| {
         GrabReach::new(
             Arc::clone(&config.ship),
@@ -322,6 +333,67 @@ pub fn prompt(
         )
     });
     Prompt::Grab(reach.would_press(snapshot, seat, surfaces))
+}
+
+/// What the local seat's hands do on her decks (ADR 0106), as the sim has it: let go of the hold
+/// it hangs by; catch one in reach, falling or sliding; scramble on a face past its stand limit
+/// and within the brace's hold, both as wet as its floor. None for none of them.
+fn hands(
+    config: &MatchConfig,
+    snapshot: &Snapshot,
+    me: &Snapshot,
+    pose: &Arc<ShipPose>,
+    surfaces: &Surfaces,
+) -> Option<Prompt> {
+    let rules = &config.rules;
+    if !rules.scramble_and_hang || MatchState::up_of(snapshot, me) != Up::Deck as i32 {
+        return None;
+    }
+
+    if field(me, "hang").as_i32() != 0 {
+        return Some(Prompt::LetGo);
+    }
+
+    let seat = field(me, "seat").as_i32();
+    let seat_rules = SeatRules::in_snapshot(
+        snapshot,
+        seat,
+        &config.ship,
+        rules,
+        config.bonus_rules.as_ref(),
+        None,
+    );
+    let pos = field(me, "pos").as_vec3();
+    let vel = field(me, "vel").as_vec3();
+    let body = PlayerBody::from_i32(field(me, "state").as_i32());
+    let surface = field(me, "surface").as_i32();
+    let depth = if surface != Surfaces::NONE && surfaces.wet(pos, pose) {
+        pose.water_height(pos) - surfaces.height_at(surface, pos)
+    } else {
+        0.0
+    };
+    let slope = pose.slope_deg();
+    let band = body == Some(PlayerBody::Grounded)
+        && slope > rules.wet_angle(seat_rules.stand_limit_deg, depth)
+        && slope <= rules.wet_angle(rules.brace_holds_to, depth);
+    let aloft =
+        body == Some(PlayerBody::Airborne) && !(field(me, "jumped").as_bool() && vel.y > 0.0);
+    if field(me, "exhausted").as_bool() {
+        return None;
+    }
+
+    let sliding = band && SimVec2::new(vel.x, vel.z).length() >= rules.hang_slide;
+    if (aloft || sliding)
+        && HangHolds::find(surfaces, rules, pos, rules.height_at(surfaces, pos), aloft) != 0
+    {
+        return Some(Prompt::Catch);
+    }
+
+    if band {
+        return Some(Prompt::Scramble);
+    }
+
+    None
 }
 
 #[cfg(test)]

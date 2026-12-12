@@ -103,7 +103,7 @@ pub struct MatchSim {
 }
 
 impl MatchSim {
-    pub const SNAPSHOT_VERSION: i32 = 13;
+    pub const SNAPSHOT_VERSION: i32 = 14;
 
     pub fn new(match_config: Arc<MatchConfig>) -> Self {
         let config = match_config;
@@ -375,11 +375,15 @@ impl MatchSim {
                 }
             } else {
                 self.intent(&here, &framed);
-                self.grabs(tick, &mut events);
+                self.grabs(tick, &mut events, &framed);
                 self.brace_and_stamina(&here);
                 movement
                     .borrow_mut()
                     .forces(&mut self.state, &here, &framed, &self.rules_by_seat);
+                self.scramble_stamina(&here);
+                movement
+                    .borrow()
+                    .hang(&mut self.state, &here, &framed, tick, &mut events);
                 let feet_before =
                     movement
                         .borrow_mut()
@@ -564,6 +568,7 @@ impl MatchSim {
             }
 
             self.state.seats[seat].climb_left = 0;
+            self.state.seats[seat].hang = 0;
             if self.state.seats[seat].body != PlayerBody::Grounded {
                 continue;
             }
@@ -611,6 +616,7 @@ impl MatchSim {
             let loose = player.body == PlayerBody::Airborne || player.body == PlayerBody::Swimming;
             if !loose
                 || player.is_climbing()
+                || player.is_hanging()
                 || self.pieces.borrow().piece_at(standing, player.pos.x) == player.piece
             {
                 continue;
@@ -717,6 +723,7 @@ impl MatchSim {
             if (pressed & InputFrame::SHOVE) != 0
                 && player.action == PlayerAction::Idle
                 && player.body == PlayerBody::Grounded
+                && !player.is_hanging()
             {
                 player.action = PlayerAction::Windup;
                 player.action_ticks = 0;
@@ -724,7 +731,15 @@ impl MatchSim {
             }
 
             if (pressed & InputFrame::JUMP) != 0 {
-                self.jump(seat, pose_now);
+                if player.is_hanging() {
+                    // Hanging, a jump is a pull up onto the deck over the hold (ADR 0106).
+                    let movement = self.movement.clone();
+                    movement
+                        .borrow()
+                        .pull_up(&mut self.state.seats[s], pose_now);
+                } else {
+                    self.jump(seat, pose_now);
+                }
             }
         }
     }
@@ -821,12 +836,29 @@ impl MatchSim {
         }
     }
 
-    fn grabs(&mut self, tick: i32, events: &mut Vec<SimEvent>) {
+    /// Each Grab press of the tick: a hanger lets go, a body sliding or falling catches a hold in
+    /// reach (ADR 0106), else what the press reaches (GrabReach): a bonus, a prop, or letting go.
+    fn grabs(&mut self, tick: i32, events: &mut Vec<SimEvent>, pose_now: &Arc<ShipPose>) {
         let mut claims: IndexMap<i32, i32> = IndexMap::new();
         let mut bonus_claims: IndexMap<i32, i32> = IndexMap::new();
         let grabbing = std::mem::take(&mut self.grabbing);
         if !grabbing.is_empty() {
             for &seat in &grabbing {
+                let s = seat as usize;
+                if self.state.seats[s].is_hanging() {
+                    Movement::let_go(&mut self.state.seats[s]);
+                    continue;
+                }
+
+                let mine = Arc::clone(&self.rules_by_seat[s]);
+                if self
+                    .movement
+                    .borrow()
+                    .catch(&mut self.state.seats[s], pose_now, &mine)
+                {
+                    continue;
+                }
+
                 let here = self.here();
                 let height = self
                     .movement
@@ -1018,6 +1050,17 @@ impl MatchSim {
                 continue;
             }
 
+            if self.state.seats[s].is_hanging() {
+                // A hold is kept by the arms (ADR 0106): run dry, they let go.
+                self.state.seats[s].bracing = false;
+                self.spend(seat, self.rules.hang_drain * dt);
+                if self.state.seats[s].exhausted {
+                    Movement::let_go(&mut self.state.seats[s]);
+                }
+
+                continue;
+            }
+
             let may_brace = self.rules_by_seat[s].may_brace;
             let player = &mut self.state.seats[s];
             player.bracing = (player.last_buttons & InputFrame::BRACE) != 0
@@ -1040,6 +1083,17 @@ impl MatchSim {
                 if player.stamina == self.rules.stamina_max {
                     player.exhausted = false;
                 }
+            }
+        }
+    }
+
+    /// Every seat that scrambled up a face this tick (Movement, ADR 0106) spends scramble_drain a
+    /// second of it.
+    fn scramble_stamina(&mut self, live: &[i32]) {
+        let drain = self.rules.scramble_drain * Ticks::SECONDS_PER_TICK;
+        for &seat in live {
+            if self.state.seats[seat as usize].scrambling {
+                self.spend(seat, drain);
             }
         }
     }
@@ -1216,7 +1270,10 @@ impl MatchSim {
                 }
 
                 self.knock_loose(seat, hit_by[s], knock[s], tick, events);
-                if self.state.seats[s].is_climbing() {
+                if self.state.seats[s].is_hanging() {
+                    // Knocked off what it hangs by, pulling up or not (ADR 0106).
+                    Movement::let_go(&mut self.state.seats[s]);
+                } else if self.state.seats[s].is_climbing() {
                     self.knock_back_in(seat, tick, events);
                 }
 
@@ -1447,6 +1504,11 @@ impl MatchSim {
         player.surface = Surfaces::NONE;
         player.jumped = false;
         player.bracing = false;
+        if player.is_hanging() {
+            player.hang = 0;
+            player.climb_left = 0;
+        }
+
         Self::enter(player, PlayerAction::Idle);
         if tick - player.last_hit_at >= self.credit_window_ticks {
             player.forget_hit();
@@ -1486,6 +1548,7 @@ impl MatchSim {
         player.held_vel = Vec3::ZERO;
         player.bracing = false;
         player.climb_left = 0;
+        player.hang = 0;
         Self::enter(player, PlayerAction::Idle);
     }
 
