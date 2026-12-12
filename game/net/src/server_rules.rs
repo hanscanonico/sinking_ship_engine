@@ -3,6 +3,8 @@
 //! authored in seconds and counted in the server's beats, a tick each; `data/net/server.json`.
 
 use crate::net_loaders::NetLoaders;
+use crate::wire_codec::WireCodec;
+use shoal_net::Limits;
 use sim::data::{DataError, DataFiles};
 use sim::ticks::Ticks;
 
@@ -153,6 +155,20 @@ impl ServerRules {
     /// takes them.
     pub fn strip_edges(text: &str) -> String {
         text.trim_matches(|letter: char| letter <= ' ').to_string()
+    }
+
+    /// A server socket's buffers as its rules size them (the C# `WebSocketTransport.Listen`):
+    /// a second's packets unread at most, a way out of twice outbound_backlog, so a client that
+    /// stopped reading is dropped before it fills, and as many packets as hold the smallest.
+    pub fn limits(&self) -> Limits {
+        let count = |value: i32| usize::try_from(value).unwrap_or(0);
+        Limits::server(
+            count(self.packet_bytes),
+            count(self.packets_per_second),
+            count(self.outbound_backlog),
+            std::time::Duration::from_secs_f64(self.handshake_timeout.max(0.0)),
+            2 + WireCodec::HASH_BYTES,
+        )
     }
 
     /// Seconds in server beats.

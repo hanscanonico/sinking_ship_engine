@@ -11,6 +11,8 @@ description = "Online play (ADR 0118): the Unity port's Runtime/Net translated: 
 sim = { path = "../sim" }
 shoal_net = { path = "../../shoal/shoal_net" }
 indexmap.workspace = true
+# A server's room codes and match seeds (SecureDraws), from the operating system.
+getrandom = "0.4"
 
 [[test]]
 name = "all"

@@ -72,6 +72,25 @@ How:
 - The client's TLS uses `rustls-graviola`'s pure-Rust crypto and the system's roots
   (`rustls-native-certs`): ring and aws-lc-rs need a C compiler, which the Windows toolchain
   (`gnullvm`) here does not have; `webpki-roots` is a licence `deny.toml` refuses.
+- The rooms' events are queues the caller drains (`RoomServer::take_events`: `Logged`,
+  `MatchFinished`; `RoomClient::take_events`: `Welcomed`, `Refused`, `RosterChanged`, `Began`,
+  `Closed`), in the order C# raises them. A server and a client share their wire as an
+  `Arc<Mutex<dyn Transport + Send>>`, the caller keeping its own clone to poll a socket.
+- `RoomServer` keeps what it is besides its rooms in a `Hall`, so a room and the rest are two
+  borrows; a connection names its room by code. Each room's match speaks a clone of the room
+  codec's `WireCodec` (C# shares one): its state is a cache, the bytes the same.
+- A match's received sinking timeline cannot grow: the sim holds it as an `Arc<SinkTimeline>`,
+  where C# adds each later page to the very timeline the client's schedule reads. `RoomClient`
+  sends `Began` at the end of the `poll` that brought the first page (its place among the events
+  kept), its config holding every page that came in that poll; later pages are still checked
+  (a bad one refused) and kept in `RoomClient::timeline`, but reach no match. A client's sinking
+  stops where its pages stopped at the start: the default steamer's, as shipped, parts from the
+  server's at tick 17682 of 21213. The sim needs a received timeline that grows before online
+  play ships.
+- `SecureDraws` is in `game/net` (the C# socket package's), its bytes a closure a test replaces
+  for C#'s virtual `Bytes`; the socket's limits from a server's rules (C#'s `Listen(rules)`) are
+  `ServerRules::limits`. The rooms' fixture has one server end doing what both C# test
+  subclasses do (a stalled backlog, a spoilt timeline section).
 
 ## Consequences
 

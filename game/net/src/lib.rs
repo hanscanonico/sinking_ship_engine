@@ -47,13 +47,21 @@ pub use snapshot_history::SnapshotHistory;
 pub use snapshot_packet::SnapshotPacket;
 pub use wire_codec::WireCodec;
 
-// The room layer's rules and wire (ServerRules, RoomCodec, RoomRoster, TimelineStream).
+// The room layer: its rules and wire, the rooms, the server and a player's client.
+pub mod room;
+pub mod room_client;
 pub mod room_codec;
 pub mod room_roster;
+pub mod room_server;
+pub mod secure_draws;
 pub mod server_rules;
 pub mod timeline_stream;
 
+pub use room::{Member, Microseconds, Room, RoomPhase};
+pub use room_client::{ClientEvent, ClientState, RoomClient};
 pub use room_codec::{Refusal, RoomCodec};
 pub use room_roster::RoomRoster;
+pub use room_server::{Connection, RoomServer, ServerEvent, Stage};
+pub use secure_draws::SecureDraws;
 pub use server_rules::ServerRules;
 pub use timeline_stream::TimelineStream;
