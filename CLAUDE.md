@@ -27,6 +27,7 @@ REWRITE_OURS=1 cargo test --release -p sim --test all -- whole_matches:: walk_gr
 cargo clippy --workspace --all-targets -- -D warnings
 cargo run -p last_one_dry         # the game (add `--frames N` to quit after N frames)
 python tools/lint.py [NAME...]    # what is not Rust, linted (below); a linter not installed is skipped (CI: --strict)
+./play [now|bot|test NAME]        # build profile `play` (release without LTO, incremental: ADR 0114) and play; target/play
 ./play check [--all]              # what CI runs, in its order (below): a line a step, a failed one's errors, logs in check-out/
 ```
 
