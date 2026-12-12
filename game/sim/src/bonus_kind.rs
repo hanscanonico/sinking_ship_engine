@@ -35,6 +35,31 @@ pub struct BonusKind {
     /// brawl rules', never lower than theirs), and its ladder speed as a multiple of theirs.
     pub climb_reach: f64,
     pub ladder_speed_mult: f64,
+    /// How much faster its taker walks, wades, crawls and swims under its own power, and turns
+    /// as quickly at that pace (Sprint): a multiple of the brawl rules' paces, each copy adding
+    /// its share over 1. 1 leaves them.
+    pub pace_mult: f64,
+    /// A slide tackle: running or sliding into another seat at `tackle_from` m/s or more along
+    /// the line between them knocks it over and sends it on at `tackle_share` of that speed,
+    /// each copy adding its share. 0, no tackle.
+    pub tackle_share: f64,
+    pub tackle_from: f64,
+    /// A brace kick: a shove thrown from a braced stance — Brace held as it lands, or standing
+    /// where the deck pulls past its grip — lands with this multiple of its knockback, each copy
+    /// adding its share over 1. 1, a shove like any.
+    pub kick_mult: f64,
+    /// Undertow: how far over a shove's reach of height a swimmer's shove reaches up, in metres,
+    /// to pull a seat standing over it off its feet toward the sea. 0, no shove from the water.
+    pub undertow_reach: f64,
+    /// Heavy hands: its taker's shoves land with this multiple of their knockback (each copy
+    /// adding its share over 1), stagger their target `shove_stagger` seconds longer and knock
+    /// `knocks_loose` more of its bonuses loose.
+    pub shove_mult: f64,
+    pub shove_stagger: f64,
+    pub knocks_loose: i32,
+    /// Finder: how many of the nearest bonuses one copy points its taker to (drawn by the
+    /// client), and what a bot holding it reads as a finder to look farther for bonuses by.
+    pub finds: i32,
 }
 
 impl Default for BonusKind {
@@ -54,6 +79,15 @@ impl Default for BonusKind {
             knockback_share: 1.0,
             climb_reach: 0.0,
             ladder_speed_mult: 1.0,
+            pace_mult: 1.0,
+            tackle_share: 0.0,
+            tackle_from: 0.0,
+            kick_mult: 1.0,
+            undertow_reach: 0.0,
+            shove_mult: 1.0,
+            shove_stagger: 0.0,
+            knocks_loose: 0,
+            finds: 0,
         }
     }
 }
@@ -64,7 +98,8 @@ impl BonusKind {
         Arc::new(self.clone())
     }
 
-    /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's share, a climb reach or a ladder's pace.
+    /// Whether the kind moves a rule of its taker's (SeatRules): a jump, a slope, a shove's share,
+    /// a climb reach, a ladder's pace, or one of the powers of ADR 0109.
     pub fn sets_a_rule(&self) -> bool {
         self.jump_height > 0.0
             || self.grip_angle_deg > 0.0
@@ -72,6 +107,14 @@ impl BonusKind {
             || self.knockback_share != 1.0
             || self.climb_reach > 0.0
             || self.ladder_speed_mult != 1.0
+            || self.pace_mult != 1.0
+            || self.tackle_share > 0.0
+            || self.kick_mult != 1.0
+            || self.undertow_reach > 0.0
+            || self.shove_mult != 1.0
+            || self.shove_stagger > 0.0
+            || self.knocks_loose > 0
+            || self.finds > 0
     }
 
     /// Every reason this kind cannot be played, beside the match's brawl rules when given, for a
@@ -99,6 +142,26 @@ impl BonusKind {
 
         if self.grip_angle_deg < 0.0 || self.stand_limit_deg < 0.0 {
             found.push("bonus kind: a grip angle and a stand limit of 0 or more".into());
+        }
+
+        // The powers (ADR 0109) move one way only too: faster, harder, farther, never less.
+        if self.pace_mult < 1.0 || self.kick_mult < 1.0 || self.shove_mult < 1.0 {
+            found.push("bonus kind: a pace, a kick and a shove multiple of 1 or more".into());
+        }
+
+        if self.tackle_share < 0.0 || (self.tackle_share > 0.0 && self.tackle_from <= 0.0) {
+            found.push("bonus kind: a tackle share of 0 or more, from a speed above 0".into());
+        }
+
+        if self.undertow_reach < 0.0
+            || self.shove_stagger < 0.0
+            || self.knocks_loose < 0
+            || self.finds < 0
+        {
+            found.push(
+                "bonus kind: an undertow reach, a stagger, a count knocked loose and found of 0 or more"
+                    .into(),
+            );
         }
 
         let Some(rules) = rules else {

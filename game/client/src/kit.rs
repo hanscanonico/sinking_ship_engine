@@ -913,7 +913,7 @@ mod tests {
             );
             kinds += 1;
         }
-        assert_eq!(kinds, 5, "the five kinds of data/bonuses");
+        assert_eq!(kinds, 11, "the eleven kinds of data/bonuses");
     }
 
     #[test]

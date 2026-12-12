@@ -1174,17 +1174,26 @@ describe_fields!(crate::sinking::sink_pacing::SinkPacing {
 
 describe_fields!(crate::bonus_kind::BonusKind {
     "ClimbReach=" => climb_reach,
+    ",Finds=" => finds,
     ",GripAngleDeg=" => grip_angle_deg,
     ",Height=" => height,
     ",Icon=" => icon,
     ",JumpHeight=" => jump_height,
+    ",KickMult=" => kick_mult,
     ",KnockbackShare=" => knockback_share,
+    ",KnocksLoose=" => knocks_loose,
     ",LadderSpeedMult=" => ladder_speed_mult,
     ",Mark=" => mark,
+    ",PaceMult=" => pace_mult,
     ",Radius=" => radius,
+    ",ShoveMult=" => shove_mult,
+    ",ShoveStagger=" => shove_stagger,
     ",SpareMeter=" => spare_meter,
     ",StandLimitDeg=" => stand_limit_deg,
+    ",TackleFrom=" => tackle_from,
+    ",TackleShare=" => tackle_share,
     ",Title=" => title,
+    ",UndertowReach=" => undertow_reach,
 } unhashed: resource_path);
 
 describe_fields!(crate::sinking::hull_section::HullSection {

@@ -397,13 +397,14 @@ impl MatchSim {
         open
     }
 
-    /// Takes up to knocked_loose bonuses out of a seat's hands, drawn from a stream of the tick
-    /// and seat, for a shove by another sending it `way` in its piece's frame: each lands as the
-    /// tick ends (BonusesLoosed).
+    /// Takes up to knocked_loose bonuses, and `more` for the shover's Heavy hands, out of a seat's
+    /// hands, drawn from a stream of the tick and seat, for a shove sending it `way` in its piece's
+    /// frame: each lands as the tick ends (BonusesLoosed).
     pub(super) fn knock_loose(
         &mut self,
         seat: i32,
         by: i32,
+        more: i32,
         way: Vec2,
         tick: i32,
         events: &mut Vec<SimEvent>,
@@ -412,7 +413,8 @@ impl MatchSim {
             return;
         };
         let s = seat as usize;
-        if rules.knocked_loose <= 0 || self.state.seats[s].bonuses.is_empty() {
+        let count = rules.knocked_loose + more;
+        if count <= 0 || self.state.seats[s].bonuses.is_empty() {
             return;
         }
 
@@ -421,7 +423,7 @@ impl MatchSim {
         let way = Vec2::new(turned.x, turned.z).normalized();
         let key = format!("bonus loose {tick} {seat}");
         let mut stream = SeedStreams::derive(self.config.match_seed, &key);
-        for _ in 0..rules.knocked_loose {
+        for _ in 0..count {
             let held = &mut self.state.seats[s].bonuses;
             if held.is_empty() {
                 break;

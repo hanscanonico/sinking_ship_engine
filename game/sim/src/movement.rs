@@ -72,6 +72,9 @@ pub struct Movement {
     falls: Option<Shared<Falls>>,
     tick: i32,
     knocked: Vec<u8>,
+    /// Per seat, its rules as the tick's forces read them (SeatRules): what its pace adds to the
+    /// speed that vaults it over a railing, and its slide tackle.
+    seat_rules: Vec<Arc<SeatRules>>,
     /// Whether the bodies it moves are a ghost's (GhostWalk): set once, as it is made.
     pub ghost: bool,
 }
@@ -91,6 +94,14 @@ impl Movement {
 
     /// A little more than a float32's relative step (2^-23): taken off a value, at least one float32 step down from it (Ceilings).
     pub const FLOAT32STEP: f64 = 1.2e-7;
+
+    /// How many body radii the fastest body crosses in a tick before the tick is cut finer
+    /// (ADR 0110): more than nothing in the brawl rules alone sends a body.
+    pub const FAST_RADII: f64 = 2.0;
+
+    /// How much of a body's radius one step of a fast tick moves it at most: under its radius
+    /// less `body_give`, so a body pressed into the thinnest wall never passes its middle.
+    pub const FINE_STEP: f64 = 0.25;
 
     /// C# defaults: piece = 0, currents = null, falls = null.
     pub fn new(
@@ -126,6 +137,7 @@ impl Movement {
             falls,
             tick: 0,
             knocked: Vec::new(),
+            seat_rules: Vec::new(),
             ghost: false,
         }
     }
@@ -319,6 +331,8 @@ impl Movement {
         let downhill = Vec2::new(gravity.x, gravity.z) * dt;
         let slope = pose_now.slope_deg();
         let holds = slope <= self.rules.brace_holds_to;
+        self.seat_rules.clear();
+        self.seat_rules.extend(rules_by_seat.iter().cloned());
         for &index in live {
             let player = &mut state.seats[index as usize];
             let seat = player.seat as usize;
@@ -334,16 +348,17 @@ impl Movement {
                 continue;
             }
 
+            let pace = rules_by_seat[seat].pace;
             if player.body == PlayerBody::Airborne {
                 // Held as Godot holds a falling body's speed: see Move.
                 player.vel =
                     (player.vel + (gravity.held() * SimMath::round_to_single(dt)).held()).held();
-                self.steer_in_air(player);
+                self.steer_in_air(player, pace);
                 continue;
             }
 
             if player.body == PlayerBody::Swimming {
-                self.swim(player, pose_now);
+                self.swim(player, pose_now, pace);
                 continue;
             }
 
@@ -358,8 +373,10 @@ impl Movement {
 
             let mine = &rules_by_seat[seat];
             let mut planar = Vec2::new(player.vel.x, player.vel.z);
-            let mut wish =
-                player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64 * self.rules.walk_speed;
+            // Every pace of its own, and how fast it reaches and turns it, at its pace (Sprint).
+            let mut wish = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64
+                * self.rules.walk_speed
+                * pace;
             if player.action == PlayerAction::Charge {
                 wish = wish.limit_length(self.rules.charge_walk);
             } else if player.bracing {
@@ -371,7 +388,7 @@ impl Movement {
             let wet = !self.ghost && self.surfaces.borrow().wet(player.pos, pose_now);
             if wet {
                 depth = self.sea_over(player.surface, player.pos, pose_now);
-                wish = wish.limit_length(self.wade_speed(depth));
+                wish = wish.limit_length(self.wade_speed(depth) * pace);
                 let flowing = self.current(player.pos);
                 if depth > 0.0 && flowing != Vec2::ZERO {
                     self.flowing[seat] = flowing;
@@ -382,10 +399,10 @@ impl Movement {
             }
 
             if self.height_of(player) < self.rules.body_height {
-                wish = wish.limit_length(self.rules.crawl_speed);
+                wish = wish.limit_length(self.rules.crawl_speed * pace);
             }
 
-            wish = wish.limit_length(mine.walk_cap);
+            wish = wish.limit_length(mine.walk_cap * pace);
             // A brace is rooted: the deck past the grip angle does not pull it. Standing in
             // water, a body grips less (BrawlRules.WetAngle). A ghost is never pulled: it
             // stands and walks on any slope as on a level deck.
@@ -410,14 +427,14 @@ impl Movement {
             } else if slope > self.rules.wet_angle(mine.stand_limit_deg, depth) && pulled {
                 let stand = self.rules.wet_angle(mine.stand_limit_deg, depth);
                 match self.scramble_pace(player, slope, stand, depth) {
-                    Some(pace) => {
+                    Some(climb) => {
                         let pressed = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64;
                         let toward =
-                            wish.normalized() * (pace * SimMath::min(pressed.length(), 1.0));
+                            wish.normalized() * (climb * SimMath::min(pressed.length(), 1.0));
                         planar = planar.move_toward(toward, self.rules.ground_accel * dt);
                         player.scrambling = true;
                     }
-                    None => planar = self.slid(planar, wish, downhill),
+                    None => planar = self.slid(planar, wish, downhill, pace),
                 }
             } else {
                 if pulled {
@@ -425,7 +442,7 @@ impl Movement {
                 }
 
                 let rate = if wish != Vec2::ZERO {
-                    self.rules.ground_accel
+                    self.rules.ground_accel * pace
                 } else {
                     self.rules.ground_friction
                 };
@@ -474,7 +491,7 @@ impl Movement {
     }
 
     /// A body's velocity on a floor in the band, slid on down downhill — this tick's pull — against slide_friction, and turned across the slope toward the share of wish that runs along it: it walks along the corner it slides into, never up away from it.
-    fn slid(&self, planar: Vec2, wish: Vec2, downhill: Vec2) -> Vec2 {
+    fn slid(&self, planar: Vec2, wish: Vec2, downhill: Vec2, pace: f64) -> Vec2 {
         let dt = Ticks::SECONDS_PER_TICK;
         let down = downhill.normalized();
         let mut sliding = planar.dot(down);
@@ -485,7 +502,7 @@ impl Movement {
             0.0,
             self.rules.slide_friction * dt,
         );
-        across = across.move_toward(along, self.rules.ground_accel * dt);
+        across = across.move_toward(along, self.rules.ground_accel * pace * dt);
         across + (down * sliding)
     }
 
@@ -519,14 +536,16 @@ impl Movement {
         player.jumped = true;
     }
 
-    /// A jumper steers toward its input at air_control of ground_accel, and keeps its speed when it gives none; a fall, a vault or a jumper staggered by a shove flies where it was sent.
-    fn steer_in_air(&self, player: &mut PlayerState) {
+    /// A jumper steers toward its input at air_control of ground_accel, and keeps its speed when it gives none; a fall, a vault or a jumper staggered by a shove flies where it was sent. Both at its pace.
+    fn steer_in_air(&self, player: &mut PlayerState, pace: f64) {
         if !player.jumped || player.is_staggered() || player.last_move == Vec2i::ZERO {
             return;
         }
 
-        let wish = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64 * self.rules.walk_speed;
-        let rate = self.rules.ground_accel * self.rules.air_control * Ticks::SECONDS_PER_TICK;
+        let wish =
+            player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64 * self.rules.walk_speed * pace;
+        let rate =
+            self.rules.ground_accel * pace * self.rules.air_control * Ticks::SECONDS_PER_TICK;
         let planar = Vec2::new(player.vel.x, player.vel.z).move_toward(wish, rate);
         player.vel = Vec3::new(planar.x, player.vel.y, planar.y);
     }
@@ -545,9 +564,9 @@ impl Movement {
         moving
     }
 
-    /// Integration, then contacts (blockers, railings, bodies), pass after pass until nothing moves.
-    /// Walls and rails have the last word: a crowd may end pressed together, never inside a wall.
-    /// Returns each seat's feet height before it moved; `live_seats` index `state.seats`.
+    /// Integration, then contacts (blockers, railings, bodies), pass after pass until nothing moves:
+    /// a crowd may end pressed together, never inside a wall. Returns each seat's feet height
+    /// before it moved (in a fast tick, before its last step: ADR 0110); `live_seats` are seats.
     pub fn move_(
         &mut self,
         state: &mut MatchState,
@@ -564,14 +583,31 @@ impl Movement {
         // pushed out of its far side, so the move is cut into equal steps of at most the fastest
         // body's radius; at walking and single-shove speeds it is one step.
         let mut steps = 1;
+        let mut fastest: f64 = 0.0;
         for &index in &live {
             let player = &state.seats[index];
             feet_before[player.seat as usize] = player.pos.y;
             came_from[player.seat as usize] = Vec2::new(player.pos.x, player.pos.z);
             let reach = Vec2::new(player.vel.x, player.vel.z).length() * Ticks::SECONDS_PER_TICK;
             steps = SimMath::max_i32(steps, SimMath::ceil_to_int(reach / self.rules.body_radius));
+            let rising = SimMath::max(player.vel.y, 0.0) * Ticks::SECONDS_PER_TICK;
+            fastest = SimMath::max(fastest, SimMath::max(reach, rising));
         }
 
+        // Past FastRadii a tick along the deck or up, faster than the brawl rules alone send
+        // anyone, a step is FineStep of a radius: it meets walls at its own feet, stops a head and
+        // lands as a tick does. A fall of any speed lands from where it was (Ground).
+        let radius = self.rules.body_radius;
+        let fine = fastest > radius * Self::FAST_RADII;
+        if fine {
+            steps = SimMath::ceil_to_int(fastest / (radius * Self::FINE_STEP));
+        }
+
+        let live_seats: Vec<i32> = if fine {
+            live.iter().map(|&seat| seat as i32).collect()
+        } else {
+            Vec::new()
+        };
         let dt = Ticks::SECONDS_PER_TICK / steps as f64;
         // Where each body last met no blocker, and no railing: nothing that holds a body
         // moves while bodies do, and a railing only breaks, so a body still there meets
@@ -583,6 +619,10 @@ impl Movement {
             for (index, &seat) in live.iter().enumerate() {
                 let player = &mut state.seats[seat];
                 stepped_from[index] = player.pos;
+                if fine {
+                    feet_before[player.seat as usize] = player.pos.y;
+                }
+
                 if player.body == PlayerBody::Airborne || player.body == PlayerBody::Swimming {
                     // A body in the air, or swimming, moves in Godot's 32-bit vectors (`held`): a fall ending
                     // level with a deck lands on the tick the floats say (MatchSimGoldens, the swimming tests).
@@ -632,6 +672,11 @@ impl Movement {
                     );
                 }
             }
+
+            if fine {
+                self.ceilings(&mut state.seats, &live, &feet_before);
+                self.ground(state, &live_seats, tick, events, &feet_before);
+            }
         }
 
         self.ceilings(&mut state.seats, &live, &feet_before);
@@ -678,8 +723,9 @@ impl Movement {
         let feet = Vec3::new(at.x, feet_before[player.seat as usize], at.z);
         let mut pressing = self.held_by(player, feet, pose_now);
         let planar = Vec2::new(player.vel.x, player.vel.z);
+        let vault = self.vault_of(player.seat);
         for contact in self.railed_by(player, at, came_from[player.seat as usize]) {
-            if -planar.dot(contact.normal) < self.rules.vault_speed {
+            if -planar.dot(contact.normal) < vault {
                 pressing.push(contact);
             }
         }
@@ -847,11 +893,12 @@ impl Movement {
 
                 (airborne, contacts)
             };
+            let vault = self.vault_of(state.seats[seat].seat);
             for contact in &contacts {
                 let player = &mut state.seats[seat];
                 let planar = Vec2::new(player.vel.x, player.vel.z);
                 let into = -planar.dot(contact.normal);
-                if into >= self.rules.vault_speed && !self.ghost {
+                if into >= vault && !self.ghost {
                     if airborne {
                         continue;
                     }
@@ -889,6 +936,14 @@ impl Movement {
         }
 
         moved
+    }
+
+    /// The speed into a railing that tips a seat over it: the brawl rules' vault_speed raised by
+    /// what its pace adds to a walk (SeatRules.vault_speed), so its own run never vaults it.
+    fn vault_of(&self, seat: i32) -> f64 {
+        self.seat_rules
+            .get(seat as usize)
+            .map_or(self.rules.vault_speed, |mine| mine.vault_speed)
     }
 
     /// The railings that hold back a player with its centre at a point, come from cameFrom (x/z) this tick, as Railings meets them: none for a swimmer.
@@ -1070,6 +1125,12 @@ impl Movement {
         let handed = normal * (meeting * (1.0 + self.rules.body_restitution) * 0.5);
         a.vel = a.vel - Vec3::new(handed.x, 0.0, handed.y);
         b.vel = b.vel + Vec3::new(handed.x, 0.0, handed.y);
+        if self.tackle(a, b, normal, toward, tick, events)
+            || self.tackle(b, a, -normal, back, tick, events)
+        {
+            return;
+        }
+
         if meeting < self.rules.body_impact_speed || a.is_staggered() == b.is_staggered() {
             return;
         }
@@ -1079,6 +1140,41 @@ impl Movement {
         } else if b.is_staggered() && back >= self.rules.body_impact_speed {
             self.bowl(a, b, -normal, tick, events);
         }
+    }
+
+    /// A seat off the water running or sliding into another at its tackle speed or more (Slide
+    /// tackle, ADR 0109): the other, unless braced against it, knocked over and sent on along it at
+    /// the tackler's share of that speed, the tackler's credit. True when so.
+    fn tackle(
+        &self,
+        by: &PlayerState,
+        pin: &mut PlayerState,
+        along: Vec2,
+        speed: f64,
+        tick: i32,
+        events: &mut Vec<SimEvent>,
+    ) -> bool {
+        let Some(mine) = self.seat_rules.get(by.seat as usize) else {
+            return false;
+        };
+        if !mine.tackles()
+            || speed < mine.tackle_from
+            || by.is_staggered()
+            || by.body == PlayerBody::Swimming
+            || pin.braced_against(along, self.rules.brace_arc_deg)
+        {
+            return false;
+        }
+
+        let sent = along * (speed * mine.tackle_share);
+        pin.vel = pin.vel + Vec3::new(sent.x, 0.0, sent.y);
+        pin.stagger_ticks = SimMath::max_i32(pin.stagger_ticks, self.stagger_ticks);
+        pin.bracing = false;
+        pin.last_hit_by = by.seat;
+        pin.last_hit_crate = -1;
+        pin.last_hit_at = tick;
+        events.push(SimEvent::tackled(tick, pin.seat, by.seat));
+        true
     }
 
     /// A pin bowled over by a body, which ran into it along a direction: staggered as by a shove — unless it braces against it, a front brace rooting it — and the shove or the crate that sent that body, within credit_window, is what put it there — never the pin's own.
@@ -1202,7 +1298,7 @@ impl Movement {
     /// A swimmer moves at `swim_speed` relative to the water, carried by currents, pours and air
     /// going free, and drifts while staggered. A body falling in is slowed within `dunk_depth` and
     /// floats back to rest; a climber hangs where its climb has it.
-    fn swim(&mut self, player: &mut PlayerState, pose_now: &Arc<ShipPose>) {
+    fn swim(&mut self, player: &mut PlayerState, pose_now: &Arc<ShipPose>, pace: f64) {
         if player.is_climbing() {
             return;
         }
@@ -1232,9 +1328,10 @@ impl Movement {
             planar = planar.move_toward(flowing, self.rules.stagger_friction * dt);
             player.stagger_ticks -= 1;
         } else {
-            let wish =
-                player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64 * self.rules.swim_speed;
-            planar = planar.move_toward(wish + flowing, self.rules.ground_accel * dt);
+            let wish = player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64
+                * self.rules.swim_speed
+                * pace;
+            planar = planar.move_toward(wish + flowing, self.rules.ground_accel * pace * dt);
         }
 
         let mut rise = if dive <= 0.0 {

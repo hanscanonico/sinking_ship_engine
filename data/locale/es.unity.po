@@ -1546,3 +1546,22 @@ msgstr "Has soltado %s"
 
 msgid "%s dropped %s"
 msgstr "%s ha soltado %s"
+
+# The six powers of ADR 0109, their titles.
+msgid "Sprint"
+msgstr "Esprint"
+
+msgid "Slide tackle"
+msgstr "Entrada deslizante"
+
+msgid "Brace kick"
+msgstr "Patada firme"
+
+msgid "Undertow"
+msgstr "Resaca"
+
+msgid "Heavy hands"
+msgstr "Manos pesadas"
+
+msgid "Finder"
+msgstr "Olfato"

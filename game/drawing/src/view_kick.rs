@@ -97,12 +97,12 @@ impl ViewKick {
                 } else if sim.seat == seat {
                     self.land();
                 }
-            } else if sim.kind == EventKind::Bowled
+            } else if (sim.kind == EventKind::Bowled || sim.kind == EventKind::Tackled)
                 && sim.seat == seat
                 && sim.target >= 0
                 && sim.target < count
             {
-                // Sent away from the body that ran into it.
+                // Sent away from the body that ran into it (a crate, or a seat's Slide tackle).
                 let pin = field(&seats[seat as usize], "pos").as_vec3();
                 let by = field(&seats[sim.target as usize], "pos").as_vec3();
                 self.take(SimMath::angle_difference(

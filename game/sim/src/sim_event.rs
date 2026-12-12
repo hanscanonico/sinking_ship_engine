@@ -146,11 +146,19 @@ pub enum EventKind {
     BonusKnockedLoose = 47,
     /// A seat going out dropped a bonus it had where it was.
     BonusDropped = 48,
+    /// A slide tackle knocked a seat over (ADR 0109): `seat` the one tackled, `target` the tackler.
+    Tackled = 49,
+    /// A shove from a braced stance landed as a kick (ADR 0109): `seat` the kicker, `target` the
+    /// one kicked.
+    Kicked = 50,
+    /// A swimmer's shove reached up and pulled a seat toward the sea (Undertow, ADR 0109): `seat`
+    /// the one pulled, `target` the swimmer.
+    PulledIn = 51,
 }
 
 impl EventKind {
     /// How many values it has (C#'s `...Count` beside an enum).
-    pub const COUNT: i32 = 49;
+    pub const COUNT: i32 = 52;
 
     /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<EventKind> {
@@ -204,6 +212,9 @@ impl EventKind {
             46 => Some(EventKind::BonusLost),
             47 => Some(EventKind::BonusKnockedLoose),
             48 => Some(EventKind::BonusDropped),
+            49 => Some(EventKind::Tackled),
+            50 => Some(EventKind::Kicked),
+            51 => Some(EventKind::PulledIn),
             _ => None,
         }
     }
@@ -228,7 +239,8 @@ pub struct SimEvent {
     pub surface: i32,
     /// Landed: the ticks of stagger the drop cost.
     pub stagger_ticks: i32,
-    /// ShoveLanded: the seat the shove hit. Bowled: the seat that ran into it.
+    /// ShoveLanded, Kicked: the seat the shove hit. Bowled: the seat that ran into it. Tackled:
+    /// the tackler. PulledIn: the swimmer that pulled.
     pub target: i32,
     /// ShipLurching, ShipLurched: the heel the lurch swings by, signed as the pose's.
     pub heel_deg: f64,
@@ -246,7 +258,7 @@ pub struct SimEvent {
 
 impl SimEvent {
     /// How many kinds of event there are.
-    pub const KIND_COUNT: i32 = 49;
+    pub const KIND_COUNT: i32 = 52;
 
     /// What ToDict() carries, one row per key in its order (SnapshotField).
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
@@ -310,6 +322,27 @@ impl SimEvent {
     pub fn shove_landed(event_tick: i32, shover: i32, hit: i32) -> SimEvent {
         let mut made = SimEvent::new(EventKind::ShoveLanded, event_tick, shover);
         made.target = hit;
+        made
+    }
+
+    /// A seat knocked over by another's slide tackle.
+    pub fn tackled(event_tick: i32, pin: i32, by: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::Tackled, event_tick, pin);
+        made.target = by;
+        made
+    }
+
+    /// A shove from a braced stance landed as a kick.
+    pub fn kicked(event_tick: i32, kicker: i32, hit: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::Kicked, event_tick, kicker);
+        made.target = hit;
+        made
+    }
+
+    /// A seat pulled toward the sea by a swimmer's shove.
+    pub fn pulled_in(event_tick: i32, pin: i32, by: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::PulledIn, event_tick, pin);
+        made.target = by;
         made
     }
 

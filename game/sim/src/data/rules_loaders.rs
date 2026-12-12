@@ -152,6 +152,15 @@ impl RulesLoaders {
             knockback_share: reader.read_double("knockback_share")?,
             climb_reach: reader.read_double("climb_reach")?,
             ladder_speed_mult: reader.read_double("ladder_speed_mult")?,
+            pace_mult: reader.read_double("pace_mult")?,
+            tackle_share: reader.read_double("tackle_share")?,
+            tackle_from: reader.read_double("tackle_from")?,
+            kick_mult: reader.read_double("kick_mult")?,
+            undertow_reach: reader.read_double("undertow_reach")?,
+            shove_mult: reader.read_double("shove_mult")?,
+            shove_stagger: reader.read_double("shove_stagger")?,
+            knocks_loose: reader.read_int("knocks_loose")?,
+            finds: reader.read_int("finds")?,
             ..BonusKind::default()
         };
         reader.end()?;
