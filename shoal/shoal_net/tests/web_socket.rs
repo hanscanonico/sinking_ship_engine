@@ -21,6 +21,7 @@ fn rules(packet_bytes: usize, packets_per_second: usize, handshake_timeout: f64)
         65536,
         Duration::from_secs_f64(handshake_timeout),
         2 + 8,
+        128,
     )
 }
 
@@ -318,6 +319,91 @@ fn a_socket_that_never_shakes_hands_is_let_go_unopened() {
     server.poll();
     assert!(server.opened().is_empty());
     assert!(server.closed().is_empty(), "never opened, never closed");
+}
+
+/// Ours: past `max_connections` a socket is closed as it is accepted, its client told closed,
+/// never opened; one still shaking hands holds its place, and a place let go is taken again.
+#[test]
+fn connections_past_the_cap_are_closed_at_once() {
+    let mut server = server(Limits {
+        max_connections: 2,
+        ..rules(256, 120, 0.5)
+    });
+    let mut first = client(&server);
+    let mut second = client(&server);
+    let mut opened = Vec::new();
+    until(
+        &mut [&mut server, &mut first, &mut second],
+        "two opened",
+        |ends| {
+            opened.extend(ends[0].opened());
+            opened.len() == 2
+        },
+    );
+    let mut third = client(&server);
+    until(&mut [&mut third], "the third told closed", |ends| {
+        ends[0].closed() == [SERVER_PEER]
+    });
+    assert!(third.opened().is_empty(), "never opened");
+    let mut raw = TcpStream::connect(("127.0.0.1", server.port())).unwrap();
+    raw.set_read_timeout(Some(PATIENCE)).unwrap();
+    let start = Instant::now();
+    assert_eq!(raw.read(&mut [0; 16]).unwrap_or(0), 0, "a raw socket too");
+    assert!(
+        start.elapsed() < Duration::from_millis(400),
+        "at once, not at its timeout"
+    );
+    server.poll();
+    assert!(server.opened().is_empty(), "the server opened nothing more");
+    first.shut();
+    let mut gone = Vec::new();
+    until(&mut [&mut server, &mut first], "the first gone", |ends| {
+        gone.extend(ends[0].closed());
+        !gone.is_empty()
+    });
+    assert_eq!(gone.len(), 1);
+    assert!(opened.contains(&gone[0]), "one of the two");
+    let mut fourth = client(&server);
+    let mut reached = Vec::new();
+    until(
+        &mut [&mut server, &mut fourth],
+        "its place taken again",
+        |ends| {
+            reached.extend(ends[1].opened());
+            reached == [SERVER_PEER]
+        },
+    );
+    drop(second);
+}
+
+/// Ours: a socket that never shakes hands holds its place in the cap until its timeout.
+#[test]
+fn a_silent_socket_holds_its_place_until_its_handshake_timeout() {
+    let mut server = server(Limits {
+        max_connections: 1,
+        ..rules(256, 120, 0.3)
+    });
+    let silent = TcpStream::connect(("127.0.0.1", server.port())).unwrap();
+    thread::sleep(Duration::from_millis(50));
+    let mut early = client(&server);
+    until(
+        &mut [&mut early],
+        "the dial past the cap told closed",
+        |ends| ends[0].closed() == [SERVER_PEER],
+    );
+    // Its handshake timeout (0.3 s) over, it is let go and its place freed.
+    wait(&mut [&mut server], Duration::from_millis(500));
+    let mut late = Vec::new();
+    let mut after = client(&server);
+    until(
+        &mut [&mut server, &mut after],
+        "a dial once it is",
+        |ends| {
+            late.extend(ends[1].opened());
+            late == [SERVER_PEER]
+        },
+    );
+    drop(silent);
 }
 
 #[test]

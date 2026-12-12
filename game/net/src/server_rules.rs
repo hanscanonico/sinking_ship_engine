@@ -3,6 +3,7 @@
 //! authored in seconds and counted in the server's beats, a tick each; `data/net/server.json`.
 
 use crate::net_loaders::NetLoaders;
+use crate::room_choices::{is_name, TIMES};
 use crate::wire_codec::WireCodec;
 use shoal_net::Limits;
 use sim::data::{DataError, DataFiles};
@@ -67,11 +68,19 @@ pub struct ServerRules {
     /// How often the server logs each room's tick time, round trips and bandwidth.
     pub log_interval: f64,
     /// Whether its rooms' matches sink on the match data's fast_clock rather than her paced
-    /// clock: the server's to say, BEGIN telling each player (RoomServer.ConfigFor).
+    /// clock: the server's to say for a quick game and a private room until its host chooses
+    /// (CHOICES), BEGIN telling each player (`RoomChoices`).
     pub fast: bool,
     /// Whether bonuses come aboard its rooms' matches (#307) as the match data's bonus rules
-    /// bring them, or none at all: the server's to say, as the pace is.
+    /// bring them, or none at all: the server's to say, as the pace is. A private room's host
+    /// may choose otherwise (CHOICES); a quick game plays as the server says.
     pub bonuses: bool,
+    /// The ships its quick games play, in turn: each quick match the next of the list, server
+    /// wide (round robin, so no seed's draw is spent on it); empty for the match rules' own.
+    pub quick_ships: Vec<String>,
+    /// The time of day its rooms' matches are drawn in, by its code (`room_choices::TIMES`):
+    /// a quick game's, and a private room's until its host chooses.
+    pub time_of_day: String,
 }
 
 impl Default for ServerRules {
@@ -106,12 +115,18 @@ impl Default for ServerRules {
             log_interval: 0.0,
             fast: false,
             bonuses: true,
+            quick_ships: Vec::new(),
+            time_of_day: TIMES[0].to_string(),
         }
     }
 }
 
 impl ServerRules {
     pub const RULES_PATH: &'static str = "net/server.json";
+
+    /// Sockets a server holds open for each of its max_connections (ours, ADR 0118): as many
+    /// again as `RoomServer` tells SERVER_FULL before it lets them go, past which it closes them.
+    pub const SOCKETS_PER_CONNECTION: usize = 2;
 
     /// The bakes at once of rules that do not say (the reference's: its server bakes on the beat).
     pub const DEFAULT_MAX_BAKES: i32 = 2;
@@ -168,6 +183,7 @@ impl ServerRules {
             count(self.outbound_backlog),
             std::time::Duration::from_secs_f64(self.handshake_timeout.max(0.0)),
             2 + WireCodec::HASH_BYTES,
+            Self::SOCKETS_PER_CONNECTION * count(self.max_connections),
         )
     }
 
@@ -241,6 +257,17 @@ impl ServerRules {
 
         if self.players_per_room > 0xFE {
             found.push("server: players_per_room must be at most 254".to_string());
+        }
+
+        if !self.quick_ships.iter().all(|ship| is_name(ship)) {
+            found.push("server: quick_ships must name ships, each a plain name".to_string());
+        }
+
+        if !TIMES.contains(&self.time_of_day.as_str()) {
+            found.push(format!(
+                "server: time_of_day must be one of {}",
+                TIMES.join(", ")
+            ));
         }
 
         found

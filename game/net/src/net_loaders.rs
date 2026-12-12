@@ -1,6 +1,7 @@
 //! The loaders of the net layer's rules (`data/net`; the Unity port's `Data/NetLoaders.cs`).
 
 use crate::net_rules::NetRules;
+use crate::room_choices::TIMES;
 use crate::server_rules::ServerRules;
 use sim::data::{DataError, DataReader, JsonValue};
 
@@ -59,6 +60,17 @@ impl NetLoaders {
             log_interval: reader.read_double("log_interval")?,
             fast: reader.read_bool("fast")?,
             bonuses: reader.read_bool("bonuses")?,
+            // Ours (ADR 0118): the reference's rules have neither, its quick games its one ship.
+            quick_ships: if value.field("quick_ships").is_some() {
+                reader.read_strings("quick_ships")?
+            } else {
+                Vec::new()
+            },
+            time_of_day: if value.field("time_of_day").is_some() {
+                reader.read_string("time_of_day")?
+            } else {
+                TIMES[0].to_string()
+            },
         };
 
         // The reference's rules of a timeline sent a page at a time: none is (ADR 0118).

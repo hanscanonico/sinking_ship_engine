@@ -2,7 +2,7 @@
   "class": "ServerRules",
   "port": 47923,
   "bind_address": "127.0.0.1",
-  "default_server_url": "wss://ship.vantage-ledger.com/ws",
+  "default_server_url": "wss://shoal.vantage-ledger.com/ws",
   "headless_fps": 120,
   "max_connections": 64,
   "max_rooms": 16,
@@ -28,5 +28,7 @@
   "ping_interval": 1.0,
   "log_interval": 10.0,
   "fast": false,
-  "bonuses": true
+  "bonuses": true,
+  "quick_ships": ["steamer", "barque", "trawler", "ferry", "freighter"],
+  "time_of_day": "afternoon"
 }

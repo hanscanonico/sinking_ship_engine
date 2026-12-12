@@ -36,7 +36,7 @@ const VECTOR_ROUNDING: f64 = 4e-6;
 /// under the hash `0123456789abcdef`.
 const PINNED_PAYLOADS: &str = "95eab6afa8a2ab119cb75e6e34382d0fa9d354ae2e8cfa88192b8e2d7cdb9a0b";
 const PINNED_MADE: &str = "780f29288dd6d338f510372fdf6782ed52e851cf394de849cd18c11947c06b01";
-const PINNED_BYTES: &str = "c2273280bd848153e3a714fb985376b6d432848c56a85d02c325c23fab06a9cb";
+const PINNED_BYTES: &str = "ecd1a3f4279c36bf099410128dde9b130e5347bb5db8775b050639ba4ed85ac2";
 
 /// The hash of the codec the pinned bytes are put by.
 const PINNED_HASH: &str = "0123456789abcdef";
@@ -292,7 +292,8 @@ fn snapshot_bytes_and_what_they_make_are_pinned() {
     assert_eq!(bytes_hash, PINNED_BYTES, "the bytes they travel as");
 }
 
-/// Ours: an input packet, the varints and the opening, to the byte, as the C# codec puts them.
+/// Ours: an input packet, the varints and the opening, to the byte, as the C# codec puts them
+/// but for the version (14, ours: CHOICES).
 #[test]
 fn the_bytes_are_the_reference_codecs() {
     let codec = WireCodec::new(PINNED_HASH);
@@ -302,13 +303,13 @@ fn the_bytes_are_the_reference_codecs() {
         InputFrame::new(0, 7, Vec2i::new(0, -127), 9, 65535),
     ];
     let inputs = codec.encode_inputs(&frames);
-    let expected = "0d0123456789abcdef000e0303fc840301817fffff0f0081ffff09";
+    let expected = "0e0123456789abcdef000e0303fc840301817fffff0f0081ffff09";
     assert_eq!(WireCodec::hex_encode(&inputs), expected);
     let far = [InputFrame::new(0, i32::MAX, Vec2i::new(1, 1), 0, 0)];
     let far_bytes = WireCodec::hex_encode(&codec.encode_inputs(&far));
-    assert_eq!(far_bytes, "0d0123456789abcdef00feffffff0f010101000000");
+    assert_eq!(far_bytes, "0e0123456789abcdef00feffffff0f010101000000");
     let none = WireCodec::hex_encode(&codec.encode_inputs(&[]));
-    assert_eq!(none, "0d0123456789abcdef000000");
+    assert_eq!(none, "0e0123456789abcdef000000");
     let decoded = codec.decode_inputs(&inputs, 3);
     let back: Vec<_> = decoded
         .iter()
@@ -359,14 +360,14 @@ fn the_bytes_are_the_reference_codecs() {
         .data();
     assert_eq!(
         WireCodec::hex_encode(&short),
-        "0d00000000000000000b",
+        "0e00000000000000000b",
         "a hash it cannot read is zeros"
     );
     let long = WireCodec::new("ABCDEF0123456789ffff");
     let opening = long.header(net::wire_codec::Kind::Quick).data();
     assert_eq!(
         WireCodec::hex_encode(&opening),
-        "0dabcdef01234567890f",
+        "0eabcdef01234567890f",
         "the hash's first 8 bytes"
     );
 }

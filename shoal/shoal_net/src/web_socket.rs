@@ -64,6 +64,9 @@ pub struct Limits {
     pub queued_packets: usize,
     /// How long a connection has to finish its handshake.
     pub handshake_timeout: Duration,
+    /// Connections a server holds at once, those still shaking hands among them: one more is
+    /// closed as it is accepted, no thread started for it. A client's is never reached.
+    pub max_connections: usize,
 }
 
 impl Default for Limits {
@@ -73,6 +76,7 @@ impl Default for Limits {
             outbound_bytes: DEFAULT_BUFFER_BYTES,
             queued_packets: DEFAULT_QUEUED_PACKETS,
             handshake_timeout: DEFAULT_HANDSHAKE_TIMEOUT,
+            max_connections: usize::MAX,
         }
     }
 }
@@ -86,6 +90,7 @@ impl Limits {
         outbound_backlog: usize,
         handshake_timeout: Duration,
         smallest_packet: usize,
+        max_connections: usize,
     ) -> Limits {
         let outbound_bytes = outbound_backlog * 2;
         Limits {
@@ -93,6 +98,7 @@ impl Limits {
             outbound_bytes,
             queued_packets: outbound_bytes / smallest_packet.max(1),
             handshake_timeout,
+            max_connections,
         }
     }
 }
@@ -222,6 +228,8 @@ struct Shared {
     links: Mutex<BTreeMap<u64, Arc<Link>>>,
     next_peer: AtomicI32,
     next_serial: AtomicU64,
+    /// The connections a listener accepted whose threads have not ended: `max_connections`'.
+    open: AtomicUsize,
 }
 
 impl Shared {
@@ -280,6 +288,7 @@ impl WebSocketTransport {
                 links: Mutex::new(BTreeMap::new()),
                 next_peer: AtomicI32::new(SERVER_PEER),
                 next_serial: AtomicU64::new(0),
+                open: AtomicUsize::new(0),
             }),
             heard: hear,
             live: BTreeMap::new(),
@@ -572,13 +581,34 @@ fn accept_all(
     while !stop.load(Ordering::Acquire) {
         match listener.accept() {
             Ok((socket, _)) => {
-                let shared = shared.clone();
+                if shared.open.load(Ordering::Acquire) >= limits.max_connections {
+                    // Past the cap: closed at once, its client's handshake failing.
+                    let _ = socket.shutdown(Shutdown::Both);
+                    continue;
+                }
+                let counted = Counted::new(shared.clone());
                 let _ = thread::Builder::new()
                     .name("shoal_net peer".into())
-                    .spawn(move || serve(socket, &shared, epoch, limits));
+                    .spawn(move || serve(socket, &counted.0, epoch, limits));
             }
             Err(_) => thread::sleep(ACCEPT_NAP),
         }
+    }
+}
+
+/// One of a listener's open connections, counted until its thread ends (or never starts).
+struct Counted(Arc<Shared>);
+
+impl Counted {
+    fn new(shared: Arc<Shared>) -> Counted {
+        shared.open.fetch_add(1, Ordering::AcqRel);
+        Counted(shared)
+    }
+}
+
+impl Drop for Counted {
+    fn drop(&mut self) {
+        self.0.open.fetch_sub(1, Ordering::AcqRel);
     }
 }
 
@@ -1170,7 +1200,13 @@ mod tests {
 
     #[test]
     fn server_limits_follow_the_rules() {
-        let limits = Limits::server(256, 120, 65536, Duration::from_secs(3), 10);
+        let limits = Limits::server(256, 120, 65536, Duration::from_secs(3), 10, 128);
+        assert_eq!(limits.max_connections, 128);
+        assert_eq!(
+            Limits::default().max_connections,
+            usize::MAX,
+            "a client's, no cap"
+        );
         assert_eq!(limits.inbound_bytes, 30720);
         assert_eq!(limits.outbound_bytes, 131072);
         assert_eq!(limits.queued_packets, 13107);

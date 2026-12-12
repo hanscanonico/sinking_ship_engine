@@ -10,13 +10,19 @@
 // no longer reading. A client's input only reaches its own seat: the seat is the connection's,
 // never the packet's, and one who watches has none.
 
-// A room holds players_per_room members, watchers among them. Rooms and connections are capped
-// (a client past the cap told so), an idle room closed, a finished match let go, a player silent
-// too long given up for gone, and the matches built a second, and by one connection, capped.
+// A room holds players_per_room members, watchers among them, and no more players than its
+// match's seats (ROOM_FULL). A room whose step panics is closed; the others play on.
+
+// Rooms and connections are capped (a client past the cap told so), an idle room closed, a
+// finished match let go, a player silent too long given up for gone, and the matches built a
+// second, and by one connection, capped.
 
 // A QUICK game needs no code: the client joins the oldest waiting quick game with room for it,
 // or a new one, which starts on its own quick_wait after it was made or once full, bots on the
 // rest, and again quick_wait after each match. Its host may start it sooner; its code still works.
+
+// A private room's host chooses its match (CHOICES, checked by `RoomOffer`), shown to its members
+// in ROSTER and carried by BEGIN; a quick game plays the next of the rules' quick_ships, in turn.
 
 // Codes and seeds come from separate `Draws`, so no seed a player is shown says anything of a
 // code. Each room's match speaks its own clone of the room codec's `WireCodec` (one in C#): its
@@ -35,6 +41,7 @@
 use crate::draws::Draws;
 use crate::net_rules::NetRules;
 use crate::room::{default_bake, no_clock, Bake, Baking, Microseconds, Room, RoomPhase};
+use crate::room_choices::{RoomChoices, RoomOffer};
 use crate::room_codec::{Refusal, RoomCodec};
 use crate::server_rules::ServerRules;
 use crate::shared_source::held;
@@ -43,12 +50,20 @@ use indexmap::IndexMap;
 use shoal_net::{Packet, Transport};
 use sim::ai::bot_input_source::BotInputSource;
 use sim::ai::bot_profile::BotProfile;
+use sim::fleet::Fleet;
+use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 use sim::sim_text::SimText;
+use sim::snapshot_digest::sha256_hex;
 use sim::ticks::Ticks;
+use std::any::Any;
 use std::collections::{BTreeSet, VecDeque};
-use std::sync::{Arc, Mutex};
+use std::fs;
+use std::io;
+use std::panic::{self, AssertUnwindSafe};
+use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, OnceLock};
 
 /// What the server tells whoever runs it, in the order it happened.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -171,7 +186,10 @@ struct Hall {
     wire: Arc<Mutex<dyn Transport + Send>>,
     rules: ServerRules,
     net: NetRules,
-    match_rules: Arc<MatchRules>,
+    /// The ships and tiers its rooms may play, and what checks a host's choices.
+    offer: RoomOffer,
+    /// How many quick matches have taken their ship from quick_ships: the next takes the next.
+    rotation: usize,
     codec: RoomCodec,
     seeds: Box<dyn Draws + Send>,
     codes: Box<dyn Draws + Send>,
@@ -201,6 +219,10 @@ pub struct RoomServer {
     rooms: IndexMap<String, Room>,
 }
 
+/// The server's own rules, tuned without a release of the game: none of a match is read from
+/// them but what BEGIN carries (its choices), so the HELLO hash leaves them out.
+const SERVER_OWN: &str = "net/server.json";
+
 impl RoomServer {
     /// The most round trips a connection keeps, oldest dropped first.
     pub const RTT_SAMPLES: usize = 512;
@@ -210,8 +232,8 @@ impl RoomServer {
     pub const CODE_DRAWS: i32 = 16;
 
     /// A server of a match rules' matches over a wire (shared: the caller keeps its own clone to
-    /// poll a socket), drawing match seeds from seeds and room codes' letters from codes, its
-    /// ticks and round trips timed by a clock in microseconds: with none, all zero.
+    /// poll a socket), seeds drawn from seeds and codes' letters from codes, its ticks and round
+    /// trips timed in microseconds (none: all zero); why not, where its data does not read.
     pub fn new(
         wire: Arc<Mutex<dyn Transport + Send>>,
         server_rules: ServerRules,
@@ -220,14 +242,15 @@ impl RoomServer {
         seeds: Box<dyn Draws + Send>,
         codes: Box<dyn Draws + Send>,
         microseconds: Option<Microseconds>,
-    ) -> RoomServer {
-        let codec = RoomCodec::new(&Self::data_hash(&match_rules, &net_rules));
-        RoomServer {
+    ) -> Result<RoomServer, String> {
+        let codec = RoomCodec::new(&Self::data_hash(&match_rules, &net_rules)?);
+        Ok(RoomServer {
             hall: Hall {
                 wire,
                 rules: server_rules,
                 net: net_rules,
-                match_rules,
+                offer: RoomOffer::new(&match_rules),
+                rotation: 0,
                 codec,
                 seeds,
                 codes,
@@ -244,47 +267,89 @@ impl RoomServer {
                 orphans: Vec::new(),
             },
             rooms: IndexMap::new(),
-        }
+        })
     }
 
-    /// The hash a client's data must match: the `match_hash` of each pace's match with bonuses
-    /// (`config_for`), hashed together, so a client whose paced or fast clock, or whose bonus
-    /// rules or kinds, differ is refused at its HELLO, whatever the seed, seats, pace or bonuses.
-    pub fn data_hash(match_rules: &Arc<MatchRules>, net_rules: &NetRules) -> String {
-        // A match without bonuses is the same data less its bonus rules, so those with them cover
-        // it. A room's match speaks this hash too, its pace and bonuses told in BEGIN.
-        let paces: Vec<String> = [false, true]
-            .into_iter()
-            .map(|fast| {
-                let with_bonuses = Self::config_for(match_rules, 0, fast, true, 0);
-                WireCodec::match_hash(&with_bonuses, net_rules)
-            })
-            .collect();
-        WireCodec::sha256_text(&paces.join("|"))
-    }
-
-    /// A room's match of the rules: a seed, so many seats (the data's when 0), on the data's
-    /// fast_clock when fast (`MatchConfig::quickened`), with the data's bonus rules when bonuses.
-    /// The server builds it from its rules, a player from BEGIN: both play the one match.
-    pub fn config_for(
+    /// The hash a client's data must match at its HELLO: every data file but `locale/` and
+    /// SERVER_OWN by path and bytes, `SIM_BUILD`, the protocol, and the `match_hash` of each
+    /// pace's match of the match rules' own ship; why not, where none reads.
+    pub fn data_hash(
         match_rules: &Arc<MatchRules>,
-        match_seed: i64,
-        fast: bool,
-        bonuses: bool,
-        seat_count: i32,
-    ) -> MatchConfig {
-        let mut config = MatchConfig::from_rules(match_rules, match_seed, seat_count, "", None);
-        if fast {
-            config.scenario =
-                MatchConfig::quickened(Some(&config.scenario), match_rules.fast_clock)
-                    .expect("a match's scenario");
+        net_rules: &NetRules,
+    ) -> Result<String, String> {
+        let files = Self::files_hash(Path::new(&match_rules.data_root))
+            .map_err(|error| format!("data: {}: {error}", match_rules.data_root))?;
+        let mut described = vec![
+            WireCodec::SIM_BUILD.to_string(),
+            WireCodec::PROTOCOL_VERSION.to_string(),
+            files,
+        ];
+
+        // The rules as read, which a tool's or a test's may change: so is a client's whose paced
+        // or fast clock, bonus rules or kinds, or net rules differ refused, whatever its files.
+        let over = MatchChoices::new();
+        for fast in [false, true] {
+            let choices = RoomChoices {
+                fast,
+                ..RoomChoices::default()
+            };
+            let config = choices.config(match_rules, &over, 0)?;
+            described.push(WireCodec::match_hash(&config, net_rules));
         }
 
-        if !bonuses {
-            config.bonus_rules = None;
+        Ok(WireCodec::sha256_text(&described.join("|")))
+    }
+
+    /// The hash of a data folder's files but `locale/`'s and SERVER_OWN, each by its path (`/`
+    /// between folders) and bytes, a carriage return none, in path order; read once a process.
+    fn files_hash(data_root: &Path) -> io::Result<String> {
+        static READ: OnceLock<Mutex<IndexMap<PathBuf, String>>> = OnceLock::new();
+        let read = READ.get_or_init(Mutex::default);
+        if let Some(hash) = held(read).get(data_root) {
+            return Ok(hash.clone());
         }
 
-        config
+        let mut paths = Vec::new();
+        Self::files_under(data_root, "", &mut paths)?;
+        if paths.is_empty() {
+            return Err(io::Error::new(io::ErrorKind::NotFound, "no data files"));
+        }
+
+        paths.sort();
+        let mut all = Vec::new();
+        for path in &paths {
+            let mut bytes = fs::read(data_root.join(path))?;
+            bytes.retain(|byte| *byte != b'\r');
+            all.extend_from_slice(path.as_bytes());
+            all.push(0);
+            all.extend_from_slice(&(bytes.len() as u64).to_le_bytes());
+            all.extend_from_slice(&bytes);
+        }
+
+        let hash = sha256_hex(&all);
+        held(read).insert(data_root.to_path_buf(), hash.clone());
+        Ok(hash)
+    }
+
+    /// The files of a folder and its folders, by their paths from the data folder (`under`).
+    fn files_under(folder: &Path, under: &str, paths: &mut Vec<String>) -> io::Result<()> {
+        for entry in fs::read_dir(folder)? {
+            let entry = entry?;
+            let name = entry.file_name().to_string_lossy().into_owned();
+            let path = if under.is_empty() {
+                name
+            } else {
+                format!("{under}/{name}")
+            };
+            let found = fs::metadata(entry.path())?;
+            if found.is_dir() && path != "locale" {
+                Self::files_under(&entry.path(), &path, paths)?;
+            } else if found.is_file() && path != SERVER_OWN {
+                paths.push(path);
+            }
+        }
+
+        Ok(())
     }
 
     /// Every reason a server of these rules cannot run; empty when it can.
@@ -297,7 +362,29 @@ impl RoomServer {
         found.extend(net_rules.problems());
         found.extend(match_rules.problems());
         if found.is_empty() {
-            found.extend(MatchConfig::from_rules(match_rules, 0, 0, "", None).problems());
+            if let Err(why) = Self::data_hash(match_rules, net_rules) {
+                found.push(why);
+            }
+
+            let offer = RoomOffer::new(match_rules);
+            let standard = RoomChoices::standard(server_rules);
+            if let Err(why) = offer
+                .check(&standard, 0)
+                .and_then(|own| offer.config(&own, 0))
+            {
+                found.push(format!("match: {why}"));
+            }
+
+            for ship in &server_rules.quick_ships {
+                let quick = RoomChoices {
+                    ship: ship.clone(),
+                    ..standard.clone()
+                };
+                if let Err(why) = offer.check(&quick, server_rules.players_per_room) {
+                    found.push(format!("server: quick_ships: {why}"));
+                }
+            }
+
             if server_rules.players_per_room > match_rules.seats {
                 found.push("server: players_per_room must be at most the match's seats".into());
             }
@@ -351,7 +438,7 @@ impl RoomServer {
     }
 
     /// One beat: what has come taken in, every room's match a tick on, then the clocks:
-    /// timeouts, pings, idle rooms, the log.
+    /// timeouts, pings, idle rooms, the log. A room whose step panics is closed (ROOM_CLOSED).
     pub fn step(&mut self) {
         self.hall.beat = self.hall.beat.wrapping_add(1);
         self.take_in();
@@ -359,11 +446,20 @@ impl RoomServer {
         let codes: Vec<String> = self.rooms.keys().cloned().collect();
         for code in codes {
             let Self { hall, rooms } = self;
-            let failed = rooms
-                .get_mut(&code)
-                .is_some_and(|room| hall.step_room(room));
-            if failed {
-                self.close_room(&code, "her sinking's bake failed");
+            // Unwind safe as asserted: a room that panics is closed and dropped, and the hall
+            // keeps only counters and queues, each whole between the statements that change it.
+            let stepped = panic::catch_unwind(AssertUnwindSafe(|| {
+                rooms
+                    .get_mut(&code)
+                    .is_some_and(|room| hall.step_room(room))
+            }));
+            match stepped {
+                Ok(false) => {}
+                Ok(true) => self.close_room(&code, "her sinking's bake failed"),
+                Err(payload) => {
+                    let why = Self::panic_text(payload.as_ref());
+                    self.close_room(&code, &format!("it panicked stepping: {why}"));
+                }
             }
         }
 
@@ -476,6 +572,10 @@ impl RoomServer {
             Kind::Quick => self.quick_game(peer),
             Kind::Join => self.join(peer, &message.text),
             Kind::Start => self.start_match(peer),
+            Kind::Choices => {
+                let asked = message.choices.unwrap_or_default();
+                self.choose(peer, &asked);
+            }
             Kind::Watch => self.watch(peer, message.value == 1),
             Kind::Leave => self.leave(peer),
             _ => self.turn_away(peer, Refusal::Malformed),
@@ -525,6 +625,8 @@ impl RoomServer {
         }
 
         if let Some(code) = self.new_room(peer) {
+            let choices = self.hall.standard_choices();
+            self.rooms[&code].choices = choices;
             self.seat(peer, &code);
         }
     }
@@ -545,6 +647,7 @@ impl RoomServer {
             waiting.quick
                 && waiting.phase == RoomPhase::Waiting
                 && waiting.members.len() < players_per_room
+                && waiting.players() < waiting.choices.seats
         });
         if let Some(code) = waiting.map(|waiting| waiting.code.clone()) {
             self.seat(peer, &code);
@@ -554,10 +657,14 @@ impl RoomServer {
         let Some(code) = self.new_room(peer) else {
             return;
         };
+        let choices = self.hall.quick_choices();
+        let ship = choices.ship.clone();
         let created = &mut self.rooms[&code];
         created.quick = true;
+        created.choices = choices;
         self.hall.wait_again(created);
-        self.hall.say(format!("room {code} is a quick game"));
+        self.hall
+            .say(format!("room {code} is a quick game on the {ship}"));
         self.seat(peer, &code);
     }
 
@@ -609,7 +716,10 @@ impl RoomServer {
             Some(joined) if joined.phase != RoomPhase::Waiting => {
                 self.hall.refuse(peer, Refusal::Playing);
             }
-            Some(joined) if joined.members.len() >= players_per_room => {
+            Some(joined)
+                if joined.members.len() >= players_per_room
+                    || joined.players() >= joined.choices.seats =>
+            {
                 self.hall.refuse(peer, Refusal::RoomFull);
             }
             Some(_) => self.seat(peer, &code),
@@ -685,6 +795,11 @@ impl RoomServer {
             return;
         }
 
+        if at.players() > at.choices.seats {
+            hall.refuse(peer, Refusal::Choices);
+            return;
+        }
+
         if !hall.may_build(Some(peer)) {
             hall.refuse(peer, Refusal::Busy);
             return;
@@ -693,6 +808,54 @@ impl RoomServer {
         if !hall.begin_match(at, Some(peer)) {
             hall.refuse(peer, Refusal::Busy);
         }
+    }
+
+    /// A host's choices for its waiting private room's match: kept and shown to every member
+    /// when the server plays such a match, else CHOICES refused and the room's left as they were.
+    fn choose(&mut self, peer: i32, asked: &RoomChoices) {
+        let Self { hall, rooms } = self;
+        let Some(at) = hall
+            .connection(peer)
+            .room
+            .clone()
+            .and_then(|code| rooms.get_mut(&code))
+        else {
+            hall.refuse(peer, Refusal::NoRoom);
+            return;
+        };
+        if at.host_peer() != peer {
+            hall.refuse(peer, Refusal::NotHost);
+            return;
+        }
+
+        if at.phase != RoomPhase::Waiting {
+            hall.refuse(peer, Refusal::Playing);
+            return;
+        }
+
+        let checked = if at.quick {
+            Err("a quick game plays the server's ships".to_string())
+        } else {
+            hall.offer.check(asked, at.players())
+        };
+        let chosen = match checked {
+            Ok(chosen) => chosen,
+            Err(why) => {
+                let line = format!("room {}: choices refused: {why}", at.code);
+                hall.say(line);
+                hall.refuse(peer, Refusal::Choices);
+                return;
+            }
+        };
+        if chosen == at.choices {
+            return;
+        }
+
+        at.choices = chosen;
+        at.since = hall.beat;
+        let line = format!("room {}: {}", at.code, described(&at.choices));
+        hall.say(line);
+        hall.send_rosters(at);
     }
 
     /// Has a connection watch its room's matches when on, else play them: its own say, while
@@ -713,10 +876,21 @@ impl RoomServer {
             return;
         }
 
-        let member = at.member_of_mut(peer).expect("a connection's room has it");
-        if member.watching == on {
+        let watching = at
+            .member_of(peer)
+            .expect("a connection's room has it")
+            .watching;
+        if watching == on {
             return;
         }
+
+        // A player more than the seats the room's match has.
+        if !on && at.players() >= at.choices.seats {
+            hall.refuse(peer, Refusal::RoomFull);
+            return;
+        }
+
+        let member = at.member_of_mut(peer).expect("a connection's room has it");
 
         member.watching = on;
         at.since = hall.beat;
@@ -880,6 +1054,18 @@ impl RoomServer {
         }
     }
 
+    /// What a panic said, as far as it said it in text.
+    fn panic_text(payload: &(dyn Any + Send)) -> String {
+        if let Some(text) = payload.downcast_ref::<&str>() {
+            return (*text).to_string();
+        }
+
+        payload
+            .downcast_ref::<String>()
+            .cloned()
+            .unwrap_or_else(|| "no message".to_string())
+    }
+
     fn close_room(&mut self, code: &str, why: &str) {
         let Some(mut closing) = self.rooms.shift_remove(code) else {
             return;
@@ -961,6 +1147,35 @@ impl Hall {
         self.events.push(ServerEvent::Logged(line));
     }
 
+    /// A private room's choices until its host makes others: the match rules' own match at the
+    /// server's pace and bonuses.
+    fn standard_choices(&mut self) -> RoomChoices {
+        let standard = RoomChoices::standard(&self.rules);
+        self.offer.check(&standard, 0).unwrap_or(standard)
+    }
+
+    /// The next quick match's choices: the next ship of quick_ships (the match rules' own with
+    /// none, or should the data no longer play her) by the server's rules.
+    fn quick_choices(&mut self) -> RoomChoices {
+        let ships = &self.rules.quick_ships;
+        if ships.is_empty() {
+            return self.standard_choices();
+        }
+
+        let quick = RoomChoices {
+            ship: ships[self.rotation % ships.len()].clone(),
+            ..RoomChoices::standard(&self.rules)
+        };
+        self.rotation = self.rotation.wrapping_add(1);
+        match self.offer.check(&quick, 0) {
+            Ok(checked) => checked,
+            Err(why) => {
+                self.say(format!("quick ship {} skipped: {why}", quick.ship));
+                self.standard_choices()
+            }
+        }
+    }
+
     /// Makes a peer a connection, or (the server full) tells it so and lets it go: closed at
     /// once when as many are already waiting to be.
     fn accept(&mut self, peer: i32) {
@@ -1039,19 +1254,30 @@ impl Hall {
     /// `None`: its players told at once, or once its sinking is baked off the beat, the room
     /// starting meanwhile. False, nothing built, with no seed drawn or no bake begun.
     fn begin_match(&mut self, at: &mut Room, by: Option<i32>) -> bool {
+        if at.players() > at.choices.seats {
+            let line = format!(
+                "room {}: {} players for {} seats",
+                at.code,
+                at.players(),
+                at.choices.seats
+            );
+            self.say(line);
+            return false;
+        }
+
         let match_seed = self.seeds.u32();
         if match_seed < 0 {
             self.say(format!("room {}: no match seed drawn", at.code));
             return false;
         }
 
-        let config = Arc::new(RoomServer::config_for(
-            &self.match_rules,
-            match_seed,
-            self.rules.fast,
-            self.rules.bonuses,
-            0,
-        ));
+        let config = match self.offer.config(&at.choices, match_seed) {
+            Ok(config) => config,
+            Err(why) => {
+                self.say(format!("room {}: no match: {why}", at.code));
+                return false;
+            }
+        };
         if config.choosing().is_none() {
             self.count_build(by);
             at.starts_at = -1;
@@ -1115,14 +1341,15 @@ impl Hall {
         false
     }
 
-    /// Starts a config's match in a room and tells its players: BEGIN, with her sinking's digest.
+    /// Starts a config's match in a room and tells its players: BEGIN, with the room's choices,
+    /// the match's hash and her sinking's digest.
     fn go(&mut self, at: &mut Room, config: &Arc<MatchConfig>) {
-        let (fast, bonuses) = (self.rules.fast, self.rules.bonuses);
-        let profile = BotProfile::for_tier(&config.data_root, &config.bot_tier)
-            .ok()
-            .flatten()
-            .expect("the match's bot profile (RoomServer::problems)");
-        let bots = BotInputSource::fill(config, &Arc::new(profile), 0);
+        let (fast, bonuses) = (at.choices.fast, at.choices.bonuses);
+        let profile = self
+            .offer
+            .profile(&config.bot_tier)
+            .expect("the match's bot profile (RoomOffer::check)");
+        let bots = BotInputSource::fill(config, &profile, 0);
         // Each player bakes the sinking too, checked against this digest (ADR 0118).
         let digest = at.start(
             config,
@@ -1131,6 +1358,8 @@ impl Hall {
             self.beat,
             Some(self.codec.wire.clone()),
         );
+
+        let match_hash = WireCodec::match_hash(config, &self.net);
 
         let mut players = Vec::new();
         let mut watchers = Vec::new();
@@ -1154,10 +1383,9 @@ impl Hall {
 
             let begin = self.codec.encode_begin(
                 config.match_seed,
-                config.seats,
                 player.seat,
-                fast,
-                bonuses,
+                &at.choices,
+                &match_hash,
                 &digest,
             );
             self.send(player.peer, &begin);
@@ -1175,8 +1403,14 @@ impl Hall {
         } else {
             format!(" · {} watching", watchers.join(", "))
         };
+        let ship = Fleet::name_of(&config.ship);
+        let scenario = if at.choices.scenario.is_empty() {
+            String::new()
+        } else {
+            format!(" · {}", at.choices.scenario)
+        };
         self.say(format!(
-            "room {}: match begins · seed {} · {} seats · {pace} sinking · bonuses {bonuses} · {}{bots_on}{watching}",
+            "room {}: match begins · {ship}{scenario} · seed {} · {} seats · {pace} sinking · bonuses {bonuses} · {}{bots_on}{watching}",
             at.code,
             config.match_seed,
             config.seats,
@@ -1245,6 +1479,9 @@ impl Hall {
                 if self.beat.wrapping_sub(stepped.since) >= linger {
                     stepped.reopen(self.beat);
                     self.wait_again(stepped);
+                    if stepped.quick {
+                        stepped.choices = self.quick_choices();
+                    }
 
                     self.say(format!("room {}: waiting for its host again", stepped.code));
                     self.send_rosters(stepped);
@@ -1383,6 +1620,24 @@ impl Hall {
             self.send(player.peer, &bytes);
         }
     }
+}
+
+/// A room's choices as its log says them: "ship steamer · 8 seats · paced · bonuses on · normal".
+fn described(choices: &RoomChoices) -> String {
+    let scenario = if choices.scenario.is_empty() {
+        String::new()
+    } else {
+        format!(" · {}", choices.scenario)
+    };
+    format!(
+        "ship {}{scenario} · {} seats · {} · bonuses {} · {} bots · {}",
+        choices.ship,
+        choices.seats,
+        if choices.fast { "fast" } else { "paced" },
+        if choices.bonuses { "on" } else { "off" },
+        choices.bot_tier,
+        choices.time
+    )
 }
 
 /// "mean m · p50 a · p95 b · max c" of some values.

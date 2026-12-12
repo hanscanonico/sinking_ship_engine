@@ -9,3 +9,6 @@ playtest-out/
 soak-out/
 looks-out/
 check-out/
+
+# The deploy's secrets (deploy/.env.example lists them).
+deploy/.env
