@@ -3,8 +3,10 @@
 One line per ADR. Read the ones that touch what you change, and the later ones that revised
 them (the status column). Status lines read `Status: accepted (DATE)`, then what later ADRs
 did to it: `superseded in part by N` (its main decision replaced), `revised by N` (a part of
-it changed), `amended DATE` (an amendment section added in place). A new ADR takes the next
-number, adds its line here, and updates the status line of every ADR it changes.
+it changed), `amended DATE` (an amendment section added in place). A new ADR takes the number
+`python tools/adr.py next` gives (no branch or worktree here holds it), adds its line here, and
+updates the status line of every ADR it changes; `python tools/adr.py renumber OLD` moves one
+whose number another branch took first (ADR 0119).
 
 Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 
@@ -128,3 +130,4 @@ Two ADRs share the number 0055 (written in parallel on 2026-12-09).
 | [0115](0115-every-session-in-a-worktree.md) | Every session in a worktree, the lead included; the main checkout stays on `main`, following origin/main; a PreToolUse hook (`tools/hooks/claude_main_checkout_guard.py`) refuses files written, branches made or switched to, commits and rebases there (`MAIN_CHECKOUT_OK=1` for what the owner asked) | 2026-12-12 | accepted | — |
 | [0116](0116-a-braced-shove-knocks-nothing-loose.md) | A braced shove knocks nothing loose: a shove the target braces against (front arc, not a full charge) knocks none of its bonuses loose; the first unbraced hit of the tick does; a lifebuoy still drops on a charged hit | 2026-12-12 | accepted | revises 0105 (a landed shove knocked bonuses loose, braced or not) |
 | [0117](0117-her-spaces-lead-somewhere.md) | Her spaces lead somewhere: the trawler's, steamer's, barque's and freighter's dips, stairs side by side and dead ends reworked into ways through (the freighter's middle hold a room); a lower deck needs two ways up, stairs within 3 m one way, a deck under 20 m² one; the reference's goldens read its own fleet, frozen in `game/sim/tests/fixtures/reference` (`common::on_reference`) | 2026-12-12 | accepted | revises 0059 (the reference's goldens read the reference's data, not `data/`) |
+| [0119](0119-shell-edits-checked-and-adr-numbers-held.md) | Shell edits held to what Edit is held to: `claude_after_edit.py` runs after Bash and PowerShell too, on each `.rs` and `.wgsl` file git sees changed in the checkouts the command touched, once per change; ADR numbers from `python tools/adr.py next` (one past any ref's or worktree's), held by `adr.py check` (in `tools/lint.py`), moved by `adr.py renumber` | 2026-12-12 | accepted | — |

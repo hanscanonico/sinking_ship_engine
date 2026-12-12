@@ -150,6 +150,7 @@ switch ($What) {
             "comment-tests" = { python tools/test_comment_blocks.py }
             "log-tests"     = { python tools/test_log.py }
             "guard-tests"   = { python tools/test_main_checkout_guard.py }
+            "hook-tests"    = { python tools/test_after_edit.py; if ($?) { python tools/test_adr.py } }
             "comments"      = { python tools/comment_blocks.py }
             "looks-tests"   = { python tools/test_looks.py }
             "doc"           = { $env:RUSTDOCFLAGS = "-D warnings"; cargo doc --workspace --no-deps }
