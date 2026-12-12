@@ -85,6 +85,28 @@ How:
   subclasses do (a stalled backlog, a spoilt digest: BEGIN's, here).
 - A client drops a snapshot holding a number for one of the sim's enums that names none
   (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
+- Item 3's choices travel (ours; protocol 14): a private room's host sends CHOICES, the online
+  part of the offline game's `MatchChoices` (`RoomChoices`: ship, scenario, seats, bot tier,
+  pace, bonuses). The server checks them as hostile input (`RoomOffer`: names matched against
+  the fleet, scenarios and tiers it read, never made a path; seats within her range and no
+  fewer than the room's players; no crowd) and refuses bad ones with the new refusal CHOICES.
+  ROSTER shows a room's choices, START is refused CHOICES past its seats, and BEGIN carries
+  them with the match's hash: each client makes the match as the offline menu does
+  (`MatchChoices::config`) and hangs up with DATA on another hash. The server's own `fast` and
+  `bonuses` are a new room's until its host chooses.
+- A quick game plays `quick_ships` (`data/net/server.json`) in turn, round robin across the
+  server, so no seed's draw is spent on it; each must take `players_per_room` seats
+  (`RoomServer::problems`). The reference's rules, which have none, play its one ship.
+- `game/server` is `sim/Server`: `--key VALUE` is read beside `--key=value`; the log's time of
+  day is UTC (std has no time zone; a container's is UTC); Ctrl+C and SIGTERM stop it (`ctrlc`).
+- The WebSocket server holds at most `Limits::max_connections` sockets, those still shaking
+  hands among them (C# spawns for every one): one more is closed as it is accepted, no thread
+  started. A server's rules give it twice `max_connections`, as many again as it tells
+  SERVER_FULL before letting them go.
+- `deploy/` (items 13, 15) builds the server alone in Docker and runs it locked down as the
+  Godot stack is, behind the same nginx proxy (its web build left out), published on
+  `127.0.0.1:8131`: the proxy keys each client on `CF-Connecting-IP`, the per-address limit
+  the server cannot hold, seeing one address. Its subdomain is `shoal.vantage-ledger.com`.
 
 ## Consequences
 
