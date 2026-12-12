@@ -40,7 +40,7 @@ fn idle(seat: i32) -> InputFrame {
 /// spot and no plan to bring another, seat 0 beside it facing it.
 fn with_a_bonus(seats: i32, layout: Option<ShipLayout>) -> MatchSim {
     let mut sim = sims::bonus_sim(
-        Some(matches::bonus_rules_of(600.0, 45.0, 0.0, 2, None)),
+        Some(matches::bonus_rules_of(600.0, 45.0, 0.0, None)),
         seats,
         layout,
         None,
@@ -246,7 +246,7 @@ fn no_bonus_while_staggered_frozen_in_the_air_swimming_climbing_or_shoving() {
 #[test]
 fn a_bonus_taken_adds_to_those_the_seat_has() {
     let kinds = vec![matches::double_life(), Arc::new(matches::plain_kind())];
-    let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds));
+    let rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds));
     let mut sim = sims::bonus_sim(Some(rules), 1, Some(sims::below_decks(2)), None);
     sims::bring_aboard(&mut sim, 0, 1);
     sims::bring_aboard(&mut sim, 1, 0);
@@ -297,7 +297,7 @@ fn a_seat_takes_any_number_of_a_kind() {
 /// kind, never drawn, to the made match's rules; its rules here carry it from the start.
 #[test]
 fn an_out_seat_loses_its_bonus() {
-    let mut rules = matches::bonus_rules_of(600.0, 45.0, 0.0, 2, None);
+    let mut rules = matches::bonus_rules_of(600.0, 45.0, 0.0, None);
     rules.kinds.push(Arc::new(matches::plain_kind()));
     rules.odds.push(0.0);
     let mut sim = sims::bonus_sim(Some(rules), 2, None, None);
@@ -320,7 +320,7 @@ fn an_out_seat_loses_its_bonus() {
 #[test]
 fn a_bonus_comes_as_its_tick_ends() {
     let mut sim = sims::bonus_sim(
-        Some(matches::bonus_rules_of(1.0, 45.0, 0.0, 2, None)),
+        Some(matches::bonus_rules_of(1.0, 45.0, 0.0, None)),
         1,
         None,
         None,
@@ -351,7 +351,7 @@ fn a_bonus_comes_as_its_tick_ends() {
 #[test]
 fn a_taken_bonus_s_spot_opens_again() {
     let mut sim = sims::bonus_sim(
-        Some(matches::bonus_rules_of(1.0, 2.0, 0.0, 2, None)),
+        Some(matches::bonus_rules_of(1.0, 2.0, 0.0, None)),
         1,
         None,
         None,
@@ -405,7 +405,7 @@ fn the_reach_query_names_what_the_next_press_does() {
         let ring = deck::lifebuoy(beside() - Vec3::new(0.75, 0.0, 0.0), -1);
         let layout = deck::crated(vec![ring], Some(sims::below_decks(2)));
         let mut sim = sims::bonus_sim(
-            Some(matches::bonus_rules_of(600.0, 45.0, 0.0, 2, None)),
+            Some(matches::bonus_rules_of(600.0, 45.0, 0.0, None)),
             1,
             Some(layout.clone()),
             None,

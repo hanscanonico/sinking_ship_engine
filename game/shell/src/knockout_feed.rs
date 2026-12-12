@@ -94,8 +94,8 @@ impl KnockoutFeed {
         &self.lines
     }
 
-    /// Posts a line for each seat going out in a tick's events, each bonus come aboard and
-    /// each taken; without its sim, no bonus is posted and no seat is out aboard.
+    /// Posts a line for each seat going out in a tick's events, each bonus come, taken, knocked
+    /// loose or dropped; without its sim, no bonus come is posted and no seat is out aboard.
     pub fn add(
         &mut self,
         words: &Words,
@@ -129,7 +129,14 @@ impl KnockoutFeed {
                     };
                     let kind = &rules.kinds[event.bonus as usize];
                     let layout = &sim.config.ship;
-                    let room = layout.bonus_spots[event.spot as usize].room;
+                    let Some(spot) = usize::try_from(event.spot)
+                        .ok()
+                        .and_then(|spot| layout.bonus_spots.get(spot))
+                    else {
+                        self.post(feed_text::came_loose(lang, kind), Some(ink(kind)));
+                        continue;
+                    };
+                    let room = spot.room;
                     let named = if room >= 0 && (room as usize) < layout.rooms.len() {
                         layout.rooms[room as usize].name.as_str()
                     } else {
@@ -143,6 +150,30 @@ impl KnockoutFeed {
                     };
                     let kind = &rules.kinds[event.bonus as usize];
                     let text = feed_text::taken(lang, &self.names, event.seat, self.own_seat, kind);
+                    self.post(text, Some(ink(kind)));
+                }
+                EventKind::BonusKnockedLoose => {
+                    let Some(rules) = &bonus_rules else {
+                        continue;
+                    };
+                    let kind = &rules.kinds[event.bonus as usize];
+                    let text = feed_text::knocked_loose(
+                        lang,
+                        &self.names,
+                        event.seat,
+                        event.credit,
+                        self.own_seat,
+                        kind,
+                    );
+                    self.post(text, Some(ink(kind)));
+                }
+                EventKind::BonusDropped => {
+                    let Some(rules) = &bonus_rules else {
+                        continue;
+                    };
+                    let kind = &rules.kinds[event.bonus as usize];
+                    let text =
+                        feed_text::dropped(lang, &self.names, event.seat, self.own_seat, kind);
                     self.post(text, Some(ink(kind)));
                 }
                 _ => {}

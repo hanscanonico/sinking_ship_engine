@@ -5,6 +5,7 @@
 use std::sync::Arc;
 
 use drawing::sound_cue::SoundCue;
+use sim::bonus_state::BonusState;
 use sim::faces::{Faces, Up};
 use sim::room_index::RoomIndex;
 use sim::ship_layout::ShipLayout;
@@ -177,26 +178,29 @@ pub fn surroundings(eye_y: f64, under: bool, enclosed: bool, sinking: Sinking) -
     }
 }
 
-/// A bonus lying aboard: its spot and where that is in her space.
+/// A bonus lying aboard: its spot and where it lies in her space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Aboard {
-    /// Its spot's index among her bonus spots.
+    /// Its spot's index among her bonus spots; for one loose or afloat, past them all by its
+    /// id (ADR 0105): what keys its hum.
     pub spot: usize,
-    /// The spot's point, her space.
+    /// Where it lies, her space.
     pub at: Vec3,
 }
 
-/// Every bonus aboard a snapshot, at its spot (CuePlanner.Hums).
+/// Every bonus aboard a snapshot, where it lies (CuePlanner.Hums).
 pub fn aboard(snapshot: &Snapshot, layout: &ShipLayout) -> Vec<Aboard> {
     records(snapshot, "bonuses")
         .iter()
         .filter_map(|entry| {
             let spot = field(entry, "spot").as_i32();
-            let at = layout.bonus_spots.get(usize::try_from(spot).ok()?)?.point;
-            Some(Aboard {
-                spot: spot as usize,
-                at,
-            })
+            let at = BonusState::point_of(entry, layout)?;
+            let key = if spot >= 0 {
+                usize::try_from(spot).ok()?
+            } else {
+                layout.bonus_spots.len() + usize::try_from(field(entry, "id").as_i32()).ok()?
+            };
+            Some(Aboard { spot: key, at })
         })
         .collect()
 }

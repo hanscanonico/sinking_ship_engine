@@ -1010,12 +1010,27 @@ describe_fields!(crate::prop_kind::PropKind {
 });
 
 describe_fields!(crate::bonus_rules::BonusRules {
-    "First=" => first,
+    "AdriftAt=" => adrift_at,
+    ",DeckSpots=" => deck_spots,
+    ",DropOnOut=" => drop_on_out,
+    ",First=" => first,
     ",Interval=" => interval,
     ",Jitter=" => jitter,
     ",Kinds=" => kinds,
-    ",MostAboard=" => most_aboard,
+    ",KnockFlight=" => knock_flight,
+    ",KnockedLoose=" => knocked_loose,
     ",Odds=" => odds,
+    ",SeaDrift=" => sea_drift,
+    ",SeaFrom=" => sea_from,
+    ",SeaLeast=" => sea_least,
+    ",SeaOff=" => sea_off,
+    ",SpillCargo=" => spill_cargo,
+    ",SpillFunnel=" => spill_funnel,
+    ",SpillGaveWay=" => spill_gave_way,
+    ",SpillMost=" => spill_most,
+    ",SpillParted=" => spill_parted,
+    ",SpillPour=" => spill_pour,
+    ",SpillSpread=" => spill_spread,
 });
 
 describe_fields!(crate::ship_platform::ShipPlatform {
@@ -1160,7 +1175,6 @@ describe_fields!(crate::bonus_kind::BonusKind {
     ",Mark=" => mark,
     ",Radius=" => radius,
     ",SpareMeter=" => spare_meter,
-    ",StackShare=" => stack_share,
     ",StandLimitDeg=" => stand_limit_deg,
     ",Title=" => title,
 } unhashed: resource_path);

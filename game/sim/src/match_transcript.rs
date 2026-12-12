@@ -173,22 +173,30 @@ impl MatchTranscript {
                     sim_event.prop, sim_event.credit
                 ),
                 EventKind::BonusCame => format!(
-                    "{at} {} aboard · spot {}",
+                    "{at} {} aboard · {}",
                     self.titled(sim_event.bonus),
-                    sim_event.spot
+                    Self::lies(sim_event)
                 ),
                 EventKind::BonusTaken => format!(
-                    "{at} seat {seat} takes {} · spot {}",
+                    "{at} seat {seat} takes {} · {}",
                     self.titled(sim_event.bonus),
-                    sim_event.spot
+                    Self::lies(sim_event)
                 ),
+                EventKind::BonusKnockedLoose => format!(
+                    "{at} seat {seat}'s {} knocked loose by seat {}",
+                    self.titled(sim_event.bonus),
+                    sim_event.credit
+                ),
+                EventKind::BonusDropped => {
+                    format!("{at} seat {seat} drops {}", self.titled(sim_event.bonus))
+                }
                 EventKind::DoubleLifeSpent => {
                     format!("{at} seat {seat}'s {} spent", self.titled(sim_event.bonus))
                 }
                 EventKind::BonusLost => format!(
-                    "{at} {} lost · spot {}",
+                    "{at} {} lost · {}",
                     self.titled(sim_event.bonus),
-                    sim_event.spot
+                    Self::lies(sim_event)
                 ),
                 EventKind::PlungeBegan => format!("{at} the plunge{}", Self::of_piece(sim_event)),
                 EventKind::CellFlooding => format!("{at} {cell} flooding"),
@@ -216,6 +224,15 @@ impl MatchTranscript {
                 _ => continue,
             };
             self.lines.push(line);
+        }
+    }
+
+    /// Where a bonus of an event lies: its spot, or loose.
+    fn lies(sim_event: &SimEvent) -> String {
+        if sim_event.spot >= 0 {
+            format!("spot {}", sim_event.spot)
+        } else {
+            "loose".to_string()
         }
     }
 

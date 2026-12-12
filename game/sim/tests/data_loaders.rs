@@ -354,9 +354,9 @@ fn every_match_loads_what_it_plays() {
     assert_eq!(bonuses.odds, [1.0; 5], "every one as likely");
     assert_eq!(
         [bonuses.first, bonuses.interval, bonuses.jitter],
-        [20.0, 45.0, 15.0]
+        [8.0, 15.0, 5.0],
+        "a steady supply (ADR 0104)"
     );
-    assert_eq!(bonuses.most_aboard, 2);
     for kind in &bonuses.kinds {
         assert!(kind.radius > 0.0 && kind.height > 0.0, "{}", kind.title);
         assert!(

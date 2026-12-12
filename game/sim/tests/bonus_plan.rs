@@ -1,5 +1,5 @@
 //! The bonus plan: bonuses come aboard on a plan drawn once at the start from a stream of their
-//! own, each at the open spot its pick lands on, never more than the rules' most aboard at once.
+//! own, each at the open spot its pick lands on, with no ceiling on how many lie aboard (ADR 0104).
 //! Here every hold is dry, so a spot is open whenever no bonus lies there.
 
 use crate::common;
@@ -19,17 +19,17 @@ use sim::ticks::Ticks;
 /// The tug's seats: she bakes her drawn hit quickest of the fleet.
 const TUG_SEATS: i32 = 6;
 
-fn rules_of(first: f64, interval: f64, jitter: f64, most: i32) -> BonusRules {
-    matches::bonus_rules_of(first, interval, jitter, most, None)
+fn rules_of(first: f64, interval: f64, jitter: f64) -> BonusRules {
+    matches::bonus_rules_of(first, interval, jitter, None)
 }
 
 fn default_rules() -> BonusRules {
-    rules_of(1.0, 45.0, 0.0, 2)
+    rules_of(1.0, 45.0, 0.0)
 }
 
 #[test]
 fn the_first_bonus_comes_aboard_at_its_time() {
-    let mut sim = sims::bonus_sim(Some(rules_of(2.0, 45.0, 0.0, 2)), 1, None, None);
+    let mut sim = sims::bonus_sim(Some(rules_of(2.0, 45.0, 0.0)), 1, None, None);
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(2.0));
     assert!(sim.state.bonuses.is_empty(), "none before its time");
     assert!(sims::of(&events, EventKind::BonusCame).is_empty());
@@ -73,13 +73,13 @@ fn came_in(config: MatchConfig, seconds: f64) -> Vec<i32> {
 
 #[test]
 fn each_next_comes_an_interval_on_give_or_take_its_jitter() {
-    let even = came(rules_of(1.0, 10.0, 0.0, 9), 9, 45.0, 1);
+    let even = came(rules_of(1.0, 10.0, 0.0), 9, 45.0, 1);
     assert_eq!(
         even,
         vec![30, 330, 630, 930, 1230],
         "without jitter: the first at its time, then every interval"
     );
-    let jittered = came(rules_of(1.0, 10.0, 3.0, 9), 9, 60.0, 1);
+    let jittered = came(rules_of(1.0, 10.0, 3.0), 9, 60.0, 1);
     assert!(jittered.len() > 4, "as many, near enough");
     assert_eq!(jittered[0], 30, "the first at its time all the same");
     let mut gaps = BTreeSet::new();
@@ -94,23 +94,22 @@ fn each_next_comes_an_interval_on_give_or_take_its_jitter() {
 
     assert!(gaps.len() > 1, "the jitter moves them apart unevenly");
     assert_eq!(
-        came(rules_of(1.0, 10.0, 3.0, 9), 9, 60.0, 1),
+        came(rules_of(1.0, 10.0, 3.0), 9, 60.0, 1),
         jittered,
         "seeded"
     );
     assert_ne!(
-        came(rules_of(1.0, 10.0, 3.0, 9), 9, 60.0, 2),
+        came(rules_of(1.0, 10.0, 3.0), 9, 60.0, 2),
         jittered,
         "by seed"
     );
 }
 
-/// At most the rules' most are aboard at once: a planned bonus that comes while as many lie
-/// aboard never comes, and the plan goes on from the next.
+/// No ceiling on how many lie aboard (ADR 0104): every planned bonus comes while a spot is open.
 #[test]
-fn a_bonus_planned_with_the_most_aboard_never_comes() {
+fn every_bonus_planned_comes_while_a_spot_is_open() {
     let mut sim = sims::bonus_sim(
-        Some(rules_of(1.0, 2.0, 0.0, 2)),
+        Some(rules_of(1.0, 2.0, 0.0)),
         1,
         Some(sims::below_decks(3)),
         None,
@@ -118,25 +117,21 @@ fn a_bonus_planned_with_the_most_aboard_never_comes() {
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(5.5));
     assert_eq!(
         sims::of(&events, EventKind::BonusCame).len(),
-        2,
-        "two of the three planned so far"
+        3,
+        "the three planned so far, each at a spot of its own"
     );
-    assert_eq!(sim.state.bonuses.len(), 2);
+    assert_eq!(sim.state.bonuses.len(), 3);
     sim.state.bonuses.remove(0);
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(2.0));
     let came = sims::of(&events, EventKind::BonusCame);
-    assert_eq!(came.len(), 1, "with room again, the next planned comes");
-    assert_eq!(
-        came[0].tick,
-        Ticks::from_seconds(7.0),
-        "on its own time, not the skipped one's"
-    );
+    assert_eq!(came.len(), 1, "a spot open again, the next planned comes");
+    assert_eq!(came[0].tick, Ticks::from_seconds(7.0), "on its own time");
 }
 
 /// A planned bonus with no spot open — each has a bonus lying at it — never comes.
 #[test]
 fn a_bonus_planned_with_no_spot_open_never_comes() {
-    let mut sim = sims::bonus_sim(Some(rules_of(1.0, 2.0, 0.0, 5)), 1, None, None);
+    let mut sim = sims::bonus_sim(Some(rules_of(1.0, 2.0, 0.0)), 1, None, None);
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(5.5));
     assert_eq!(
         sims::of(&events, EventKind::BonusCame).len(),
@@ -205,7 +200,7 @@ fn no_bonus_comes_without_bonuses_or_spots() {
 /// per sinking as a paced one, each at half the time on a clock twice as fast.
 #[test]
 fn the_fast_clock_quickens_the_plan() {
-    let rules = Arc::new(rules_of(4.0, 10.0, 3.0, 9));
+    let rules = Arc::new(rules_of(4.0, 10.0, 3.0));
     let mut paced = sims::config(
         1,
         Some(sims::calm_until(600.0)),
@@ -253,7 +248,7 @@ fn the_plan_moves_no_other_draw() {
         let mut ship = (*config.ship).clone();
         ship.bonus_spots = Vec::new();
         config.ship = Arc::new(ship);
-        config.bonus_rules = on.then(|| Arc::new(rules_of(0.0, 1.0, 0.5, 9)));
+        config.bonus_rules = on.then(|| Arc::new(rules_of(0.0, 1.0, 0.5)));
         let mut told = MatchTranscript::new();
         told.hit(&config.schedule());
         hits.push(told.text());
@@ -287,7 +282,7 @@ fn the_plan_moves_no_other_draw() {
 fn no_bonus_is_planned_past_her_sinkings_end() {
     // Her sinking as given, over at 10 s, not held (sinking::held): its end is what this is about.
     let mut config = sims::config_over(1, sims::calm_until(10.0), 1, Some(sims::below_decks(9)));
-    config.bonus_rules = Some(Arc::new(rules_of(1.0, 2.0, 0.0, 9)));
+    config.bonus_rules = Some(Arc::new(rules_of(1.0, 2.0, 0.0)));
     let mut sim = MatchSim::create(&Arc::new(config));
     let events = sims::step_ticks(&mut sim, Ticks::from_seconds(30.0));
     let came = sims::of(&events, EventKind::BonusCame);

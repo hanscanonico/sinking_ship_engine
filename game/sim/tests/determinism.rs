@@ -410,7 +410,7 @@ fn continuation_with_bonuses_in_play() {
         GOLDEN_SEED,
         Some(sims::below_decks(2)),
     );
-    made.bonus_rules = Some(Arc::new(matches::bonus_rules_of(0.5, 1.0, 0.4, 2, None)));
+    made.bonus_rules = Some(Arc::new(matches::bonus_rules_of(0.5, 1.0, 0.4, None)));
     let config = Arc::new(made);
     let mut sim = MatchSim::create(&config);
     sims::place(
@@ -477,7 +477,6 @@ fn continuation_with_each_kinds_edge_in_play() {
         600.0,
         45.0,
         0.0,
-        2,
         Some(kinds),
     )));
     let config = Arc::new(made);
@@ -553,7 +552,6 @@ fn continuation_with_sure_footing_in_play() {
         600.0,
         45.0,
         0.0,
-        2,
         Some(vec![sure_footing]),
     )));
     let config = Arc::new(made);

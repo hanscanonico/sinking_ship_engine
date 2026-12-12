@@ -142,11 +142,15 @@ pub enum EventKind {
     DoubleLifeSpent = 45,
     /// A bonus lost to the sea.
     BonusLost = 46,
+    /// A landed shove knocked a bonus out of its seat's hands: it lies loose, or floats.
+    BonusKnockedLoose = 47,
+    /// A seat going out dropped a bonus it had where it was.
+    BonusDropped = 48,
 }
 
 impl EventKind {
     /// How many values it has (C#'s `...Count` beside an enum).
-    pub const COUNT: i32 = 47;
+    pub const COUNT: i32 = 49;
 
     /// The value of a number, as C#'s cast from `int` (a loader's `ReadEnum`, a snapshot's field).
     pub fn from_i32(value: i32) -> Option<EventKind> {
@@ -198,6 +202,8 @@ impl EventKind {
             44 => Some(EventKind::BonusTaken),
             45 => Some(EventKind::DoubleLifeSpent),
             46 => Some(EventKind::BonusLost),
+            47 => Some(EventKind::BonusKnockedLoose),
+            48 => Some(EventKind::BonusDropped),
             _ => None,
         }
     }
@@ -214,7 +220,7 @@ pub struct SimEvent {
     pub seat: i32,
     pub place: i32,
     pub cause: player_state::Cause,
-    /// SeatOut: the seat whose shove last landed on the one going out — or that shoved the crate credited — or -1. KnockedBackIn, KnockedLoose: the shover.
+    /// SeatOut: the seat whose shove last landed on the one going out — or that shoved the crate credited — or -1. KnockedBackIn, KnockedLoose, BonusKnockedLoose: the shover.
     pub credit: i32,
     /// SeatOut: the crate that last ran into the one going out, or -1. PropHit, PropAfloat, PropLost, PropGrabbed, PropLetGo, KnockedLoose: the prop. RailingBroke: the crate that broke the span, or -1. By its index in the layout's props.
     pub prop: i32,
@@ -232,15 +238,15 @@ pub struct SimEvent {
     pub railing: i32,
     /// CellFlooding, CellFull, LampsDrowned: the cell, by name. WaterSpilling, OpeningLeaking, OpeningGaveWay: the opening, or the wall's panel. BoatsUseless: the side, port or starboard. FunnelStraining, FunnelFalling, KnockedDown: the funnel. PowerLost, PowerBack: her generator.
     pub cell: String,
-    /// BonusCame, BonusTaken, DoubleLifeSpent, BonusLost: the bonus's kind, by its index among the bonus rules' kinds (BonusRules.kinds).
+    /// BonusCame, BonusTaken, DoubleLifeSpent, BonusLost, BonusKnockedLoose, BonusDropped: the bonus's kind, by its index among the bonus rules' kinds (BonusRules.kinds).
     pub bonus: i32,
-    /// BonusCame, BonusTaken, BonusLost: the bonus spot it lies at, by its index in the layout's bonus spots.
+    /// BonusCame, BonusTaken, BonusLost: the bonus spot it lies at, by its index in the layout's bonus spots; -1 for one loose or afloat.
     pub spot: i32,
 }
 
 impl SimEvent {
     /// How many kinds of event there are.
-    pub const KIND_COUNT: i32 = 47;
+    pub const KIND_COUNT: i32 = 49;
 
     /// What ToDict() carries, one row per key in its order (SnapshotField).
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
@@ -458,6 +464,21 @@ impl SimEvent {
         let mut made = SimEvent::new(EventKind::BonusLost, event_tick, -1);
         made.bonus = kind;
         made.spot = at;
+        made
+    }
+
+    /// A seat's shove knocking a bonus of a kind out of another's hands.
+    pub fn bonus_knocked_loose(event_tick: i32, holding: i32, kind: i32, by: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::BonusKnockedLoose, event_tick, holding);
+        made.bonus = kind;
+        made.credit = by;
+        made
+    }
+
+    /// A seat going out dropping a bonus of a kind it had.
+    pub fn bonus_dropped(event_tick: i32, dropping: i32, kind: i32) -> SimEvent {
+        let mut made = SimEvent::new(EventKind::BonusDropped, event_tick, dropping);
+        made.bonus = kind;
         made
     }
 

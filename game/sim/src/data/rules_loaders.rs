@@ -144,7 +144,6 @@ impl RulesLoaders {
             knockback_share: reader.read_double("knockback_share")?,
             climb_reach: reader.read_double("climb_reach")?,
             ladder_speed_mult: reader.read_double("ladder_speed_mult")?,
-            stack_share: reader.read_double("stack_share")?,
             ..BonusKind::default()
         };
         reader.end()?;
@@ -183,7 +182,22 @@ impl RulesLoaders {
         made.first = reader.read_double("first")?;
         made.interval = reader.read_double("interval")?;
         made.jitter = reader.read_double("jitter")?;
-        made.most_aboard = reader.read_int("most_aboard")?;
+        made.deck_spots = reader.read_bool("deck_spots")?;
+        made.knocked_loose = reader.read_int("knocked_loose")?;
+        made.knock_flight = reader.read_double("knock_flight")?;
+        made.drop_on_out = reader.read_bool("drop_on_out")?;
+        made.spill_funnel = reader.read_double("spill_funnel")?;
+        made.spill_parted = reader.read_double("spill_parted")?;
+        made.spill_pour = reader.read_double("spill_pour")?;
+        made.spill_gave_way = reader.read_double("spill_gave_way")?;
+        made.spill_cargo = reader.read_double("spill_cargo")?;
+        made.spill_most = reader.read_int("spill_most")?;
+        made.spill_spread = reader.read_double("spill_spread")?;
+        made.sea_from = reader.read_double("sea_from")?;
+        made.sea_least = reader.read_int("sea_least")?;
+        made.sea_off = reader.read_double("sea_off")?;
+        made.sea_drift = reader.read_double("sea_drift")?;
+        made.adrift_at = reader.read_double("adrift_at")?;
         reader.end()?;
         Ok(made)
     }

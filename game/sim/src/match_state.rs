@@ -57,8 +57,10 @@ pub struct MatchState {
     pub seats: Vec<PlayerState>,
     /// The ship's loose cargo, indexed as ShipLayout.Props.
     pub props: Vec<PropState>,
-    /// The bonuses aboard, in the order they came.
+    /// The bonuses lying in the match — at spots, loose, afloat — in the order they came.
     pub bonuses: Vec<BonusState>,
+    /// The id the next bonus to come gets (BonusState.id): one more for each.
+    pub bonus_ids: i32,
     /// Per railing of the layout, the hits it has left; a span at 0 is broken.
     pub railing_hp: Vec<f64>,
     /// Per piece of her (Pieces; the whole ship alone while she does not break), which of its axes the match stands on there as up (Faces.Up): whose faces are floors, and the frame the facing, look and move of every seat on it are in; -1 for a piece she has not broken into yet.
@@ -74,7 +76,7 @@ pub struct MatchState {
 }
 
 /// What ToDict() carries, one row per key in its order (SnapshotField).
-static MATCH_FIELDS: [Row; 11] = [
+static MATCH_FIELDS: [Row; 12] = [
     Row::new("v", Kind::Int).undigested("the snapshot format's version, not match state"),
     Row::new("tick", Kind::Int),
     Row::new("match_seed", Kind::Int).keyed("seed"),
@@ -83,6 +85,7 @@ static MATCH_FIELDS: [Row; 11] = [
     Row::new("seats", Kind::Records).nested(&PLAYER_FIELDS),
     Row::new("props", Kind::Records).nested(&PROP_FIELDS),
     Row::new("bonuses", Kind::Records).nested(&BONUS_FIELDS),
+    Row::new("bonus_ids", Kind::Int),
     Row::new("railing_hp", Kind::Amounts),
     Row::new("up", Kind::Ints),
     Row::new("events", Kind::Records)
@@ -107,6 +110,7 @@ impl MatchState {
             seats: Vec::new(),
             props: Vec::new(),
             bonuses: Vec::new(),
+            bonus_ids: 0,
             railing_hp: Vec::new(),
             up: vec![Up::Deck as i32],
             events: Vec::new(),
@@ -120,6 +124,12 @@ impl MatchState {
     /// C#: `static readonly IReadOnlyList<SnapshotField.Row> Fields`.
     pub fn fields() -> &'static [snapshot_field::Row] {
         &MATCH_FIELDS
+    }
+
+    /// A fresh id for a bonus coming now (BonusState.id).
+    pub fn next_bonus_id(&mut self) -> i32 {
+        self.bonus_ids += 1;
+        self.bonus_ids - 1
     }
 
     pub fn remaining(&self) -> i32 {
@@ -263,6 +273,7 @@ impl MatchState {
             "bonuses".into(),
             SnapValue::Records(Arc::new(bonus_entries)),
         );
+        snapshot.insert("bonus_ids".into(), SnapValue::Int(self.bonus_ids));
         snapshot.insert("railing_hp".into(), SnapValue::Amounts(hp));
         snapshot.insert("up".into(), SnapValue::Ints(Arc::new(self.up.clone())));
         snapshot.insert("events".into(), SnapValue::Records(Arc::new(event_entries)));
@@ -290,6 +301,8 @@ impl MatchState {
         for entry in field(snapshot, "bonuses").as_records().iter() {
             state.bonuses.push(BonusState::from_dict(entry));
         }
+
+        state.bonus_ids = field(snapshot, "bonus_ids").as_i32();
 
         state.railing_hp = field(snapshot, "railing_hp").as_amounts().to_vec();
         state.up = field(snapshot, "up").as_ints().to_vec();

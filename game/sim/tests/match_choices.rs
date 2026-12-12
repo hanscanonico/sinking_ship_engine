@@ -510,7 +510,7 @@ fn with_bonuses_off_no_bonus_ever_comes() {
     below.sinking = Some(Arc::new(sims::calm_until(600.0)));
     below.seats = 1;
     below.countdown = 0.0;
-    below.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 2.0, 0.0, 3, None)));
+    below.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 2.0, 0.0, None)));
     let below = Arc::new(below);
     for bonuses in [true, false] {
         let mut chosen = MatchChoices::new();

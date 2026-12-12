@@ -571,7 +571,7 @@ fn a_schedule_already_built_is_never_replaced() {
 #[test]
 fn a_runners_log_takes_the_data_hash_kept_ahead() {
     let mut config = data::config(1, None, 1701, Some(sims::below_decks(1)));
-    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 45.0, 0.0, 2, None)));
+    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 45.0, 0.0, None)));
     let kept = config.data_hash();
     config.keep_data_hash();
     assert_eq!(
@@ -585,7 +585,7 @@ fn a_runners_log_takes_the_data_hash_kept_ahead() {
     assert_eq!(config.kept_data_hash(), kept, "kept");
     assert_eq!(InputLog::new(Some(&config), 0).data_hash, kept, "the log's");
 
-    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 30.0, 0.0, 2, None)));
+    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(1.0, 30.0, 0.0, None)));
     let other = config.data_hash();
     assert_ne!(other, kept);
     assert_eq!(

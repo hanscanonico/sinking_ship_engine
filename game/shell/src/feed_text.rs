@@ -1,6 +1,6 @@
-//! What the knockout feed says (the Unity game's FeedText; the Godot game's
-//! KnockoutFeed.feed_line and its bonus lines): a line for a seat going out, one for a bonus
-//! coming aboard and one for a bonus taken; "You" for the own seat.
+//! What the knockout feed says (the Unity game's FeedText; the Godot game's KnockoutFeed.feed_line
+//! and its bonus lines): a line for a seat going out, for a bonus coming, taken, knocked loose or
+//! dropped (ADR 0105); "You" for the own seat.
 
 use sim::bonus_kind::BonusKind;
 use sim::player_state::Cause;
@@ -82,5 +82,52 @@ pub fn taken(
         f!(lang, "You took %s", title)
     } else {
         f!(lang, "%s took %s", &names[seat as usize], title)
+    }
+}
+
+/// A bonus come loose — on her open decks, spilled, afloat — with no room to name.
+pub fn came_loose(lang: &Language, kind: &BonusKind) -> String {
+    f!(lang, "%s is up for grabs", lang.t(&kind.title))
+}
+
+/// A bonus a seat's shove knocked out of another's hands; "You" for the own seat.
+pub fn knocked_loose(
+    lang: &Language,
+    names: &[String],
+    seat: i32,
+    by: i32,
+    own_seat: i32,
+    kind: &BonusKind,
+) -> String {
+    let title = lang.t(&kind.title);
+    let name = |seat: i32| names[seat as usize].as_str();
+    if seat == own_seat {
+        f!(lang, "%s knocked %s loose from you", name(by), title)
+    } else if by == own_seat {
+        f!(lang, "You knocked %s loose from %s", title, name(seat))
+    } else {
+        f!(
+            lang,
+            "%s knocked %s loose from %s",
+            name(by),
+            title,
+            name(seat)
+        )
+    }
+}
+
+/// A bonus a seat going out dropped; "You" for the own seat.
+pub fn dropped(
+    lang: &Language,
+    names: &[String],
+    seat: i32,
+    own_seat: i32,
+    kind: &BonusKind,
+) -> String {
+    let title = lang.t(&kind.title);
+    if seat == own_seat {
+        f!(lang, "You dropped %s", title)
+    } else {
+        f!(lang, "%s dropped %s", &names[seat as usize], title)
     }
 }

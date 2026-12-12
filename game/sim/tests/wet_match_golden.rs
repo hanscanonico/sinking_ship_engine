@@ -241,7 +241,7 @@ fn bonus(rng: &mut SimRng, printed: &Printed) {
     let layout = common::deck::layout("trawler");
     let spots = layout.bonus_spots.clone();
     let kinds_played = vec![matches::double_life(), matches::high_jump()];
-    let bonus_rules = matches::bonus_rules_of(600.0, 45.0, 0.0, 2, Some(kinds_played));
+    let bonus_rules = matches::bonus_rules_of(600.0, 45.0, 0.0, Some(kinds_played));
     let mut sim = sims::bonus_sim(Some(bonus_rules), 2, Some(layout), None);
     let rules = matches::rules();
     let mut chosen = -1;

@@ -11,6 +11,5 @@
   "stand_limit_deg": 44.0,
   "knockback_share": 1.0,
   "climb_reach": 0.0,
-  "ladder_speed_mult": 1.0,
-  "stack_share": 0.5
+  "ladder_speed_mult": 1.0
 }

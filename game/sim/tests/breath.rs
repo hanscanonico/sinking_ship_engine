@@ -18,7 +18,7 @@ use sim::{MatchSim, Ticks, Vec3};
 fn in_the_flooded_hold(over: Vec<f64>) -> MatchSim {
     let steamer = deck::layout("steamer");
     let mut config = sims::config(2, None, 1, Some(steamer.clone()));
-    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(600.0, 45.0, 0.0, 2, None)));
+    config.bonus_rules = Some(Arc::new(matches::bonus_rules_of(600.0, 45.0, 0.0, None)));
     let mut sim = MatchSim::create(&Arc::new(config));
     let full = vec![1.0];
     let flooded: IndexMap<&str, Vec<f64>> = IndexMap::from([

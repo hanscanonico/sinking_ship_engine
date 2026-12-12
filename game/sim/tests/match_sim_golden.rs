@@ -205,15 +205,13 @@ fn matches_play_as_godots() {
     the_match(&mut rng, &runs["match"], &told);
 }
 
-/// The default match on SEED as MatchSim::create makes it, played MATCH_TICKS ticks.
+/// The default match on SEED as MatchSim::create makes it, played MATCH_TICKS ticks, on the
+/// reference's bonus supply (ADR 0104 changed the data's).
 fn the_match(rng: &mut SimRng, printed: &Printed, told: &[String]) {
-    let config = Arc::new(MatchConfig::from_rules(
-        &matches::match_rules("default"),
-        SEED,
-        SEATS,
-        "",
-        None,
-    ));
+    let mut config =
+        MatchConfig::from_rules(&matches::match_rules("default"), SEED, SEATS, "", None);
+    config.bonus_rules = Some(Arc::new(matches::reference_bonus_rules()));
+    let config = Arc::new(config);
     let mut sim = MatchSim::create(&config);
     let mut transcript = MatchTranscript::new();
     transcript.hit(&sim.schedule);

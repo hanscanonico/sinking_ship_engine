@@ -7,6 +7,8 @@ mod common;
 mod awash_deck_edge;
 #[path = "bodies.rs"]
 mod bodies;
+#[path = "bonus_loose.rs"]
+mod bonus_loose;
 #[path = "bonus_plan.rs"]
 mod bonus_plan;
 #[path = "bonus_rules.rs"]
