@@ -101,6 +101,48 @@ fn a_landed_shove_knocks_a_bonus_loose_along_it() {
     assert!(sim.state.bonuses.is_empty());
 }
 
+/// Seat 0 shoves seat 1 as in shoved_holding_two, seat 1 bracing to face it all the while; the
+/// shove charged `charge_s` first (0 for a quick one).
+fn braced_holding_two(charge_s: f64) -> (MatchSim, Vec<sim::sim_event::SimEvent>) {
+    let gap = (matches::rules().body_radius * 2.0) + 0.3;
+    let mut sim = sims::bonus_sim(Some(loose_rules()), 2, None, None);
+    sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
+    sims::place(&mut sim, 1, Vec3::new(gap, 0.0, 0.0), 180.0);
+    sim.state.seats[1].bonuses = vec![0, 0];
+    let shove = sims::frame(0, Vec2::ZERO, InputFrame::SHOVE, f64::NAN);
+    let brace = sims::frame(1, Vec2::ZERO, InputFrame::BRACE, f64::NAN);
+    let holds = 1 + Ticks::from_seconds(charge_s);
+    let mut events = sims::step(&mut sim, Some(&sims::frames(&[shove, brace])), holds);
+    events.extend(sims::step(
+        &mut sim,
+        Some(&sims::frames(&[idle(0), brace])),
+        8,
+    ));
+    (sim, events)
+}
+
+/// A shove met by a brace, the shoved seat facing it, knocks none of its bonuses loose.
+#[test]
+fn a_braced_shove_knocks_nothing_loose() {
+    let (sim, events) = braced_holding_two(0.0);
+    assert!(
+        !sims::of(&events, EventKind::ShoveLanded).is_empty(),
+        "the shove landed"
+    );
+    assert!(sim.state.seats[1].bracing, "on a brace");
+    assert_eq!(sim.state.seats[1].bonuses, vec![0, 0], "both kept");
+    assert!(sims::of(&events, EventKind::BonusKnockedLoose).is_empty());
+    assert!(sim.state.bonuses.is_empty());
+}
+
+/// A full charge breaks the brace (ADR 0105's knock stands): one bonus comes loose.
+#[test]
+fn a_full_charge_through_a_brace_still_knocks_one_loose() {
+    let (sim, events) = braced_holding_two(matches::rules().charge_full);
+    assert_eq!(sim.state.seats[1].bonuses, vec![0], "one knocked out");
+    assert_eq!(sims::of(&events, EventKind::BonusKnockedLoose).len(), 1);
+}
+
 #[test]
 fn the_reference_rules_knock_nothing_loose() {
     let (sim, events) = shoved_holding_two(matches::bonus_rules_of(600.0, 45.0, 0.0, None));

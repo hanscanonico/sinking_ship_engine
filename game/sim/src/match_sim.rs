@@ -1200,6 +1200,7 @@ impl MatchSim {
         let mut rock = vec![Vec2::ZERO; count];
         let mut hit_by = vec![-1; count];
         let mut charged_by = vec![-1; count];
+        let mut open_to = vec![-1; count];
         let mut landed = vec![0i32; count];
         let mut staggers = vec![0i32; count];
         let mut stops = vec![0i32; count];
@@ -1220,9 +1221,16 @@ impl MatchSim {
             ) {
                 speed *= 1.0 - self.rules.brace_reduction;
                 stop = self.hitstop_braced_ticks;
-            } else if !self.guarded(&self.state.seats[target_seat], tick) {
-                let longer = Ticks::from_seconds(self.rules_by_seat[shover_seat].shove_stagger);
-                staggers[target_seat] = SimMath::max_i32(staggers[target_seat], 1 + longer);
+            } else {
+                // Unbraced, it may knock bonuses loose; a brace keeps them (ADR 0116).
+                if open_to[target_seat] == -1 {
+                    open_to[target_seat] = hit.shover;
+                }
+
+                if !self.guarded(&self.state.seats[target_seat], tick) {
+                    let longer = Ticks::from_seconds(self.rules_by_seat[shover_seat].shove_stagger);
+                    staggers[target_seat] = SimMath::max_i32(staggers[target_seat], 1 + longer);
+                }
             }
 
             // From the water, a shove at a seat out of it pulls that seat toward the sea.
@@ -1321,8 +1329,10 @@ impl MatchSim {
                     self.let_go(seat, tick, events);
                 }
 
-                let more = self.rules_by_seat[hit_by[s] as usize].knocks_loose;
-                self.knock_loose(seat, hit_by[s], more, knock[s], tick, events);
+                if open_to[s] != -1 {
+                    let more = self.rules_by_seat[open_to[s] as usize].knocks_loose;
+                    self.knock_loose(seat, open_to[s], more, knock[s], tick, events);
+                }
                 if self.state.seats[s].is_hanging() {
                     // Knocked off what it hangs by, pulling up or not (ADR 0106).
                     Movement::let_go(&mut self.state.seats[s]);
