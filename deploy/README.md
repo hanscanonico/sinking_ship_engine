@@ -154,6 +154,7 @@ silences), its pace and bonuses for quick games and new rooms (`fast`, `bonuses`
 ships its quick games play in turn (`quick_ships`; each must take `players_per_room` seats).
 A private room's host chooses its own ship, scenario, seats, bots, pace, bonuses and time of day
 (`time_of_day` the server's for quick games and new rooms); the seed is always the server's.
-Every packet carries the hash of every file under `data/` but `locale/`, these rules among them,
+Every packet carries the hash of every file under `data/` but `locale/` and `net/server.json`,
 with the build's sim and protocol: a client of other data is refused at its HELLO. So any
-change to `data/` (`server.json` included) is a release of the game with the deploy.
+change to `data/` but `net/server.json` is a release of the game with the deploy; the server's
+own rules (`net/server.json`) are tuned with a deploy alone.

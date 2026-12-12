@@ -217,7 +217,7 @@ fn copy_folder(from: &Path, to: &Path) {
 /// HELLO's hash covers every file of the data folder but its translations, the server's own
 /// rules among them; line endings are not data, and a data folder that does not read is said so.
 #[test]
-fn the_hello_hash_covers_every_data_file_but_the_translations() {
+fn the_hello_hash_covers_every_data_file_but_the_translations_and_the_servers_rules() {
     let shipped = RoomServer::data_hash(&Arc::new(default_rules()), &net()).expect("a hash");
     let same = DataCopy::new("same");
     assert_eq!(same.hash().as_ref(), Ok(&shipped), "a copy hashes alike");
@@ -244,10 +244,10 @@ fn the_hello_hash_covers_every_data_file_but_the_translations() {
         text.replace("\"max_rooms\": 16", "\"max_rooms\": 17"),
     )
     .expect("written");
-    assert_ne!(
+    assert_eq!(
         served.hash().as_ref(),
         Ok(&shipped),
-        "the server's rules count"
+        "the server's own rules aside: tuned with a deploy alone"
     );
 
     let added = DataCopy::new("added");

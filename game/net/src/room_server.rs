@@ -219,6 +219,10 @@ pub struct RoomServer {
     rooms: IndexMap<String, Room>,
 }
 
+/// The server's own rules, tuned without a release of the game: none of a match is read from
+/// them but what BEGIN carries (its choices), so the HELLO hash leaves them out.
+const SERVER_OWN: &str = "net/server.json";
+
 impl RoomServer {
     /// The most round trips a connection keeps, oldest dropped first.
     pub const RTT_SAMPLES: usize = 512;
@@ -266,9 +270,9 @@ impl RoomServer {
         })
     }
 
-    /// The hash a client's data must match at its HELLO: every file of the data folder but its
-    /// translations (`locale/`) by path and bytes, `SIM_BUILD`, the protocol, and the
-    /// `match_hash` of each pace's match of the match rules' own ship; why not, where none reads.
+    /// The hash a client's data must match at its HELLO: every data file but `locale/` and
+    /// SERVER_OWN by path and bytes, `SIM_BUILD`, the protocol, and the `match_hash` of each
+    /// pace's match of the match rules' own ship; why not, where none reads.
     pub fn data_hash(
         match_rules: &Arc<MatchRules>,
         net_rules: &NetRules,
@@ -296,8 +300,8 @@ impl RoomServer {
         Ok(WireCodec::sha256_text(&described.join("|")))
     }
 
-    /// The hash of a data folder's files but `locale/`'s, each by its path (`/` between folders)
-    /// and bytes, a carriage return none, in path order; read once a folder in a process.
+    /// The hash of a data folder's files but `locale/`'s and SERVER_OWN, each by its path (`/`
+    /// between folders) and bytes, a carriage return none, in path order; read once a process.
     fn files_hash(data_root: &Path) -> io::Result<String> {
         static READ: OnceLock<Mutex<IndexMap<PathBuf, String>>> = OnceLock::new();
         let read = READ.get_or_init(Mutex::default);
@@ -340,7 +344,7 @@ impl RoomServer {
             let found = fs::metadata(entry.path())?;
             if found.is_dir() && path != "locale" {
                 Self::files_under(&entry.path(), &path, paths)?;
-            } else if found.is_file() {
+            } else if found.is_file() && path != SERVER_OWN {
                 paths.push(path);
             }
         }

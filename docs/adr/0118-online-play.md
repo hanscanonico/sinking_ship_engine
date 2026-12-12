@@ -144,12 +144,13 @@ served from the mini PC; the port had neither. So (protocol 14):
 2. A quick game plays `quick_ships` (`data/net/server.json`) in turn, round robin across the
    server, so no seed's draw is spent on it; each must take `players_per_room` seats
    (`RoomServer::problems`). The reference's rules, which have none, play its one ship.
-3. HELLO's hash covers every file under `data/` but `locale/`, by path and bytes in path order
+3. HELLO's hash covers every file under `data/` but `locale/` and `net/server.json`, by path and bytes in path order
    (carriage returns aside), with `SIM_BUILD`, the protocol, and the match hash of the rules'
    own match at each pace, as read. It held the last alone, so a client of another ship's or
    scenario's data passed HELLO and failed at BEGIN; BEGIN's match hash stays, a second check.
    A data folder that does not read is an error (`RoomServer::data_hash`, `new`), never a hash.
-   So any change to `data/`, `server.json` included, is a release of the game.
+   So any change to `data/` is a release of the game, but the server's own rules
+   (`net/server.json`, left out of the hash: what of them a match reads travels in BEGIN).
 4. A room whose step panics is closed, its members told ROOM_CLOSED, and the server's other
    matches play on (`catch_unwind` about each room's step).
 5. The WebSocket server holds at most `Limits::max_connections` sockets, those still shaking
