@@ -14,8 +14,8 @@ msgstr ""
 
 # Main menu
 
-msgid "A brawl aboard a sinking steamer"
-msgstr "Une bagarre à bord d'un vapeur qui sombre"
+msgid "Sink or shove."
+msgstr "Pousse, ou bois la tasse."
 
 msgid "Play vs bots"
 msgstr "Jouer contre des bots"
