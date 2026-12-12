@@ -61,7 +61,7 @@ connections that open and close), and its WebSocket end, the Unity port's ported
 
 ```rust
 let mut server = WebSocketTransport::new();
-server.listen(47923, "127.0.0.1", Limits::server(256, 120, 65536, Duration::from_secs(3), 10))?;
+server.listen(47923, "127.0.0.1", Limits::server(256, 120, 65536, Duration::from_secs(3), 10, 128))?;
 let mut client = WebSocketTransport::new();
 client.dial("wss://ship.vantage-ledger.com/ws", Limits::default())?; // the server is SERVER_PEER
 // each frame, on the owner's thread:
@@ -80,6 +80,8 @@ for packet in server.receive() { /* packet.peer, packet.bytes */ }
 - `Limits`: a peer is read no further while `inbound_bytes` of what it sent are unread, and a
   message larger than that ends its connection; a packet that would put more than
   `outbound_bytes` or `queued_packets` in a peer's way out is not sent (`backlog(peer)` tells it).
+  A server holds `max_connections` sockets at once, those still shaking hands among them: one
+  more is closed as it is accepted, no thread started for it, its client told closed.
 - The server speaks plain `ws://` (the Cloudflare Tunnel ends TLS); a client speaks `wss://` through
   `rustls` with `rustls-graviola`'s pure-Rust crypto (ring and aws-lc-rs need a C compiler) and the
   system's root certificates (`rustls-native-certs`).

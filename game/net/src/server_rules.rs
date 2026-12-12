@@ -115,6 +115,10 @@ impl Default for ServerRules {
 impl ServerRules {
     pub const RULES_PATH: &'static str = "net/server.json";
 
+    /// Sockets a server holds open for each of its max_connections (ours, ADR 0118): as many
+    /// again as `RoomServer` tells SERVER_FULL before it lets them go, past which it closes them.
+    pub const SOCKETS_PER_CONNECTION: usize = 2;
+
     /// The characters a display name may hold besides letters and digits.
     pub const NAME_PUNCTUATION: &'static str = " -_.'";
 
@@ -167,6 +171,7 @@ impl ServerRules {
             count(self.outbound_backlog),
             std::time::Duration::from_secs_f64(self.handshake_timeout.max(0.0)),
             2 + WireCodec::HASH_BYTES,
+            Self::SOCKETS_PER_CONNECTION * count(self.max_connections),
         )
     }
 

@@ -45,6 +45,18 @@ fn the_shipped_rules_are_read_whole() {
     );
 }
 
+/// Ours: a server's socket holds twice max_connections at once, as many again as it tells
+/// SERVER_FULL before letting them go; past that a socket is closed as it comes.
+#[test]
+fn the_socket_holds_twice_the_connections() {
+    let rules = rules_with(|rules| rules.max_connections = 64);
+    assert_eq!(rules.limits().max_connections, 128);
+    assert_eq!(
+        rules.limits().inbound_bytes,
+        (rules.packet_bytes * rules.packets_per_second) as usize
+    );
+}
+
 /// A healthy client in a waiting room is heard only through its pongs, at most a ping_interval
 /// apart plus the round trip: silence_timeout must outlast two pings and a second more.
 #[test]
