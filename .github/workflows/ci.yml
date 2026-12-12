@@ -81,6 +81,9 @@ jobs:
       # The playtest log query's own tests (tools/log.py).
       - if: runner.os == 'Linux' && matrix.part == 'engine'
         run: python3 tools/test_log.py
+      # The guard keeping Claude Code's sessions out of the main checkout (ADR 0115).
+      - if: runner.os == 'Linux' && matrix.part == 'engine'
+        run: python3 tools/test_main_checkout_guard.py
       - if: matrix.part == 'engine'
         run: cargo clippy --workspace --all-targets -- -D warnings
       - if: matrix.part == 'engine'
