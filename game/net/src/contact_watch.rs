@@ -62,8 +62,7 @@ impl ContactWatch {
     ) -> bool {
         let tick = field(snapshot, "tick").as_i32();
         let ticks = path.len() as i32 - 1 + lookahead;
-        let span = f64::from(ticks) * Ticks::SECONDS_PER_TICK;
-        let mut gained = self.pull(tick, ticks) * span;
+        let mut gained = self.pull(tick, ticks) * f64::from(ticks) * Ticks::SECONDS_PER_TICK;
         let body = self.rules.body_radius + self.rules.shove_reach;
         let seats = field(snapshot, "seats").as_records();
         let piece = field(&seats[seat as usize], "piece").as_i32();
@@ -72,7 +71,8 @@ impl ContactWatch {
             widest = SimMath::max(widest, *radius);
         }
 
-        let within = body + widest + ((self.fastest + gained) * span);
+        let within =
+            body + widest + ((self.fastest + gained) * f64::from(ticks) * Ticks::SECONDS_PER_TICK);
         gained += self.carried(tick, ticks, piece, path, within);
         let pose = self.schedule.pose_at(tick);
         let seen = Pieces::seen_from(snapshot, piece, &pose);

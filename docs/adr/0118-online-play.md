@@ -72,6 +72,8 @@ How:
 - The client's TLS uses `rustls-graviola`'s pure-Rust crypto and the system's roots
   (`rustls-native-certs`): ring and aws-lc-rs need a C compiler, which the Windows toolchain
   (`gnullvm`) here does not have; `webpki-roots` is a licence `deny.toml` refuses.
+- A client drops a snapshot holding a number for one of the sim's enums that names none
+  (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
 
 ## Consequences
 
