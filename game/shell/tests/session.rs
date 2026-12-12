@@ -577,6 +577,47 @@ fn a_bonus_names_its_kind_and_its_room_or_who_took_it() {
     );
 }
 
+/// Lines about a bonus taken or knocked loose are posted only where the own seat is in them
+/// (ADR 0113): the same bonus passing between two bots said nothing; one come loose is said.
+#[test]
+fn bonus_lines_are_the_own_seats_alone() {
+    let en = Language::english();
+    let keys = KeyWords::keyboard(&en);
+    let seats = Seats::offline();
+    let words = Words::new(&en, &keys, &seats);
+    let config = bots::config("steamer", 1701, 4);
+    let mut sim = sim::match_sim::MatchSim::new(config);
+    let snapshot = sim.snapshot();
+    let mut feed = KnockoutFeed::new();
+    feed.setup_named(names(), 0);
+    let taken = |seat: i32| SimEvent::bonus_taken(100, seat, 0, -1);
+    let knocked = |seat: i32, by: i32| SimEvent::bonus_knocked_loose(100, seat, 0, by);
+    let between_bots = [knocked(2, 3), taken(3), knocked(3, 2), taken(2)];
+    feed.add(&words, Some(&sim), &snapshot, &between_bots);
+    assert!(feed.lines().is_empty(), "{:?}", feed.lines());
+    feed.add(
+        &words,
+        Some(&sim),
+        &snapshot,
+        &[
+            taken(0),
+            knocked(0, 3),
+            knocked(2, 0),
+            SimEvent::bonus_came(100, 0, -1),
+        ],
+    );
+    let texts: Vec<String> = feed.lines().iter().map(|l| l.text.clone()).collect();
+    assert_eq!(
+        texts,
+        [
+            "You took Double life",
+            "Bot 3 knocked Double life loose from you",
+            "You knocked Double life loose from Bot 2",
+            "Double life is up for grabs"
+        ]
+    );
+}
+
 #[test]
 fn lines_stand_four_at_most_and_fade_and_go() {
     let en = Language::english();

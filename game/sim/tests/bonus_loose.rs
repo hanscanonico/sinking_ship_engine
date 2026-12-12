@@ -1,6 +1,6 @@
 //! Loose bonuses (ADR 0104, 0105): planned onto her open decks, knocked out of a seat's hands by
-//! a landed shove, dropped by a seat going out, spilled by her sinking's events, afloat and taken
-//! by swimmers; and every bonus a seat holds giving the whole of what one gives.
+//! a landed shove and settling before it is taken (ADR 0113), dropped by a seat going out, spilled
+//! by her sinking's events, afloat and taken by swimmers; every bonus held giving the whole of one.
 
 use crate::common;
 
@@ -9,6 +9,7 @@ use sim::bonus_kind::BonusKind;
 use sim::bonus_plan::BonusPlan;
 use sim::bonus_rules::BonusRules;
 use sim::bonus_state::BonusState;
+use sim::grab_reach::GrabReach;
 use sim::input_frame::InputFrame;
 use sim::match_sim::MatchSim;
 use sim::seat_rules::SeatRules;
@@ -40,8 +41,19 @@ fn idle(seat: i32) -> InputFrame {
 /// Seat 0 at the deck's middle facing the bow shoves seat 1, a little beyond its reach's start
 /// and holding two Double lives, then waits out the shove.
 fn shoved_holding_two(rules: BonusRules) -> (MatchSim, Vec<sim::sim_event::SimEvent>) {
+    shoved_holding_two_of(rules, 2)
+}
+
+/// As shoved_holding_two, in a match of `seats`: any past the two standing well aft.
+fn shoved_holding_two_of(
+    rules: BonusRules,
+    seats: i32,
+) -> (MatchSim, Vec<sim::sim_event::SimEvent>) {
     let gap = (matches::rules().body_radius * 2.0) + 0.3;
-    let mut sim = sims::bonus_sim(Some(rules), 2, None, None);
+    let mut sim = sims::bonus_sim(Some(rules), seats, None, None);
+    for seat in 2..seats {
+        sims::place(&mut sim, seat, aft_of_it(seat), 0.0);
+    }
     sims::place(&mut sim, 0, Vec3::ZERO, 0.0);
     sims::place(&mut sim, 1, Vec3::new(gap, 0.0, 0.0), 180.0);
     sim.state.seats[1].bonuses = vec![0, 0];
@@ -354,4 +366,98 @@ fn a_stack_gives_the_whole_of_each() {
         "five lifts: {}",
         five.jump_height
     );
+}
+
+/// Where a seat waits well aft of the shove, out of reach of all it throws.
+fn aft_of_it(seat: i32) -> Vec3 {
+    Vec3::new(-6.0, 0.0, -3.0 + (2.0 * seat as f64))
+}
+
+/// The loose rules with a bonus knocked loose settling a second before anyone takes it, and the
+/// seat it was knocked from and its shover waiting three (ADR 0113).
+fn settling_rules() -> BonusRules {
+    BonusRules {
+        loose_settle: 1.0,
+        loser_waits: 3.0,
+        knocker_waits: 3.0,
+        ..loose_rules()
+    }
+}
+
+/// Steps the match, nobody pressing anything, until its tick is `tick`.
+fn until(sim: &mut MatchSim, tick: i32) {
+    assert!(sim.state.tick <= tick, "{} is past {tick}", sim.state.tick);
+    sims::step_frame(sim, idle(0), tick - sim.state.tick);
+}
+
+/// Whether `seat`, set 0.9 m short of the bonus lying at `at` and facing it, the others aft, takes
+/// it with a Grab press on the tick after next; the HUD's prompt said the same the tick before.
+fn takes_it(sim: &mut MatchSim, seat: i32, at: Vec3) -> bool {
+    for other in 0..sim.state.seats.len() as i32 {
+        if other != seat {
+            sims::place(sim, other, aft_of_it(other), 0.0);
+        }
+    }
+
+    sims::place(sim, seat, at - Vec3::new(0.9, 0.0, 0.0), 0.0);
+    sims::step_frame(sim, idle(seat), 1);
+    let reach = GrabReach::new(
+        Arc::clone(&sim.config.ship),
+        Arc::clone(&sim.config.rules),
+        sim.config.bonus_rules.clone(),
+    );
+    let said = reach.would_press(&sim.snapshot(), seat, &sim.surfaces.borrow());
+    let events = sims::step_frame(sim, grabbing(seat), 1);
+    let took = sims::of(&events, EventKind::BonusTaken)
+        .iter()
+        .any(|event| event.seat == seat);
+    assert_eq!(said.aboard != -1, took, "the prompt says what a press does");
+    took
+}
+
+/// A bonus knocked loose lies `loose_settle` before anyone takes it (ADR 0113): a third seat
+/// beside it presses for it in vain until then, and takes it the tick it settles.
+#[test]
+fn a_bonus_knocked_loose_settles_before_anyone_takes_it() {
+    let (mut sim, _) = shoved_holding_two_of(settling_rules(), 3);
+    let bonus = sim.state.bonuses[0].clone();
+    assert!(
+        bonus.loosed >= 0,
+        "knocked loose on a tick: {}",
+        bonus.loosed
+    );
+    assert_eq!(
+        [bonus.loser, bonus.knocker],
+        [1, 0],
+        "from seat 1, by seat 0"
+    );
+    let settled = bonus.loosed + Ticks::from_seconds(1.0);
+    until(&mut sim, settled - 3);
+    assert!(!takes_it(&mut sim, 2, bonus.pos), "still settling");
+    until(&mut sim, settled - 1);
+    assert!(takes_it(&mut sim, 2, bonus.pos), "settled: anyone's");
+    assert!(sim.state.bonuses.is_empty());
+}
+
+/// The seat a bonus was knocked from and its shover wait `loser_waits` and `knocker_waits` before
+/// either takes it (ADR 0113), so neither takes it straight back; then either may.
+#[test]
+fn the_two_seats_of_the_shove_wait_longer_for_it() {
+    for seat in [0, 1] {
+        let (mut sim, _) = shoved_holding_two_of(settling_rules(), 3);
+        let bonus = sim.state.bonuses[0].clone();
+        let waited = bonus.loosed + Ticks::from_seconds(3.0);
+        until(&mut sim, bonus.loosed + Ticks::from_seconds(2.0));
+        assert!(!takes_it(&mut sim, seat, bonus.pos), "seat {seat}: waiting");
+        until(&mut sim, waited - 1);
+        assert!(takes_it(&mut sim, seat, bonus.pos), "seat {seat}: waited");
+    }
+}
+
+/// The loose rules without a settle let a bonus knocked loose be taken at once.
+#[test]
+fn without_a_settle_a_bonus_knocked_loose_is_taken_at_once() {
+    let (mut sim, _) = shoved_holding_two_of(loose_rules(), 3);
+    let bonus = sim.state.bonuses[0].clone();
+    assert!(takes_it(&mut sim, 2, bonus.pos), "taken at once");
 }

@@ -103,7 +103,7 @@ pub struct MatchSim {
 }
 
 impl MatchSim {
-    pub const SNAPSHOT_VERSION: i32 = 14;
+    pub const SNAPSHOT_VERSION: i32 = 15;
 
     pub fn new(match_config: Arc<MatchConfig>) -> Self {
         let config = match_config;
@@ -875,6 +875,7 @@ impl MatchSim {
                         player,
                         up: self.state.up[player.piece as usize],
                         height,
+                        tick,
                     };
                     self.reach.press(
                         by,

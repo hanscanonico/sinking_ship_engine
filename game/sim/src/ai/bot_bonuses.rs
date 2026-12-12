@@ -21,6 +21,7 @@ use crate::ship_pose::ShipPose;
 use crate::sim_math::SimMath;
 use crate::snapshot_field::Snapshot;
 use crate::surfaces::Surfaces;
+use crate::ticks::Ticks;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
@@ -46,6 +47,14 @@ pub struct BotBonuses {
     holdable: Vec<i32>,
     /// The tick of its last Grab press, or -1.
     pressed_at: i32,
+    /// The bonus it is going for, the shortest way to it it has had and when it last got
+    /// nearer; and the bonuses it lets be, each till a tick (ADR 0113).
+    chasing: i32,
+    nearest: f64,
+    nearer_at: i32,
+    forsaken: Vec<(i32, i32)>,
+    /// The way to the bonus the last pick chose, m.
+    target_far: f64,
 }
 
 impl BotBonuses {
@@ -85,13 +94,77 @@ impl BotBonuses {
             kinds,
             holdable,
             pressed_at: -1,
+            chasing: -1,
+            nearest: f64::INFINITY,
+            nearer_at: 0,
+            forsaken: Vec::new(),
+            target_far: f64::INFINITY,
         }
     }
 
-    /// Picks the bonus to go for at a think among those `found` reaches: worth something to it, in
-    /// range, its floor and way clear of the water, the best by worth less the farther it lies. Its
-    /// score by bonus_weight, or 0 with none (always off her decks, where nothing is taken).
+    /// Picks the bonus to go for at a think among those `found` reaches (choose_among); `going`,
+    /// whether it was going for one, holds its way to that to account: no nearer for a while, it
+    /// lets that one be (ADR 0113). Its score by bonus_weight, or 0 with none.
     pub fn choose(
+        &mut self,
+        seen: &Snapshot,
+        me: &Snapshot,
+        found: &mut WalkSearch,
+        graph: &WalkGraph,
+        pose: &Arc<ShipPose>,
+        going: bool,
+    ) -> f64 {
+        let now = snap::int(seen, "tick");
+        self.forsaken.retain(|&(_, until)| until > now);
+        let best = self.choose_among(seen, me, found, graph, pose);
+        if self.target == -1 || !going || self.target != self.chasing {
+            self.chasing = if going { self.target } else { -1 };
+            self.nearest = self.target_far;
+            self.nearer_at = now;
+            return best;
+        }
+
+        if self.target_far < self.nearest - Self::NEARER {
+            self.nearest = self.target_far;
+            self.nearer_at = now;
+        } else if self.profile.bonus_give_up_s > 0.0
+            && now - self.nearer_at >= Ticks::from_seconds(self.profile.bonus_give_up_s)
+        {
+            // And every other lying by it: what kept it off one keeps it off them.
+            let until = now + Ticks::from_seconds(self.profile.bonus_forsake_s);
+            let bonuses = snap::records(seen, "bonuses");
+            let at_of = |entry: &Snapshot| BonusState::point_of(entry, &self.layout);
+            let given_up = bonuses
+                .iter()
+                .find(|entry| snap::int(entry, "id") == self.target)
+                .and_then(|entry| at_of(entry));
+            for entry in bonuses.iter() {
+                let by_it = match (given_up, at_of(entry)) {
+                    (Some(given_up), Some(at)) => at.distance_to(given_up) <= Self::BY_IT,
+                    _ => false,
+                };
+                let id = snap::int(entry, "id");
+                if id == self.target || by_it {
+                    self.forsaken.push((id, until));
+                }
+            }
+
+            self.chasing = -1;
+            return self.choose_among(seen, me, found, graph, pose);
+        }
+
+        best
+    }
+
+    /// How much nearer by its way a bonus must come for a bot going for it to be getting nearer, m.
+    const NEARER: f64 = 0.25;
+    /// How near the one it gives up, m, another bonus lies for it to let that be too.
+    const BY_IT: f64 = 2.0;
+
+    /// The bonus worth something to it, in range, its floor and way clear of the water, not one it
+    /// lets be, the best by worth less the farther it lies (always none off her decks); the way to
+    /// the one picked in target_far. Its score by bonus_weight, or 0 with none.
+    fn choose_among(
         &mut self,
         seen: &Snapshot,
         me: &Snapshot,
@@ -100,6 +173,7 @@ impl BotBonuses {
         pose: &Arc<ShipPose>,
     ) -> f64 {
         self.target = -1;
+        self.target_far = f64::INFINITY;
         if self.reach.is_none()
             || snap::int(me, "state") != PlayerBody::Grounded as i32
             || found.is_empty()
@@ -131,7 +205,9 @@ impl BotBonuses {
                 .borrow()
                 .under(at, self.rules.step_height, Surfaces::NONE);
             let zone = graph.zone_at(at, on);
-            if gain <= 0.0 || zone == WalkGraph::NONE {
+            let id = snap::int(entry, "id");
+            let let_be = self.forsaken.iter().any(|&(forsaken, _)| forsaken == id);
+            if gain <= 0.0 || zone == WalkGraph::NONE || let_be {
                 continue;
             }
 
@@ -142,7 +218,10 @@ impl BotBonuses {
             }
 
             let far = walked + Vec2::new(at.x - my_pos.x, at.z - my_pos.z).length();
-            if far > range || !self.clear(graph, found, zone, at, pose) {
+            if far > range
+                || self.waits_long(seen, entry, far / self.rules.walk_speed)
+                || !self.clear(graph, found, zone, at, pose)
+            {
                 continue;
             }
 
@@ -150,7 +229,8 @@ impl BotBonuses {
             let score = self.profile.bonus_weight * gain * (1.0 - walk);
             if score > best {
                 best = score;
-                self.target = snap::int(entry, "id");
+                self.target = id;
+                self.target_far = far;
             }
         }
 
@@ -165,6 +245,27 @@ impl BotBonuses {
             .map(|&kind| self.kinds[kind as usize].finds)
             .sum();
         self.profile.finding(finds)
+    }
+
+    /// Whether a bonus of a snapshot, knocked loose, opens to it (ADR 0113) longer after it would
+    /// get there, `seconds` off, than a settle: one knocked from it or by it, it lets lie a while
+    /// rather than stand on it; one settling, it closes in on.
+    fn waits_long(&self, seen: &Snapshot, entry: &Snapshot, seconds: f64) -> bool {
+        let Some(reach) = &self.reach else {
+            return false;
+        };
+        let opens = BonusState::from_dict(entry).open_to(self.seat, &reach.waits);
+        self.opens_long_after(opens, snap::int(seen, "tick"), seconds)
+    }
+
+    /// Whether a bonus opening on a tick opens past a settle after the bot, `seconds` off on `now`,
+    /// would reach it.
+    fn opens_long_after(&self, opens: i32, now: i32, seconds: f64) -> bool {
+        let Some(reach) = &self.reach else {
+            return false;
+        };
+        opens > now
+            && Ticks::to_seconds(opens - now) - seconds > Ticks::to_seconds(reach.waits.settle)
     }
 
     /// What a bonus of a kind — by its index among the match's bonus kinds, -1 for none — is worth to the bot: its tier's worth for the kind (BotProfile.WorthOf), nothing for one it leaves out.
@@ -243,7 +344,11 @@ impl BotBonuses {
             }
 
             let far = Vec2::new(bonus.pos.x - now_pos.x, bonus.pos.z - now_pos.z).length();
-            if far > range || far / swim_speed * 2.0 >= cold {
+            let opens = bonus.open_to(self.seat, &reach.waits);
+            if far > range
+                || far / swim_speed * 2.0 >= cold
+                || self.opens_long_after(opens, snap::int(seen, "tick"), far / swim_speed)
+            {
                 continue;
             }
 
@@ -266,6 +371,7 @@ impl BotBonuses {
             player: &player,
             up: Up::Deck as i32,
             height: self.rules.body_height,
+            tick,
         };
         if reach.bonus_taken(by, &aboard, surfaces) != index as i32 {
             return Some((at, 0));
@@ -310,6 +416,7 @@ impl BotBonuses {
                 player: &player,
                 up: Up::Deck as i32,
                 height,
+                tick,
             };
             let takes = reach.bonus_taken(by, &aboard, surfaces);
             if takes == -1 || aboard[takes as usize].id != self.target {

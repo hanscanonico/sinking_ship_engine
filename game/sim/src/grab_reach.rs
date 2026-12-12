@@ -4,7 +4,7 @@
 
 use crate::bonus_kind::BonusKind;
 use crate::bonus_rules::BonusRules;
-use crate::bonus_state::BonusState;
+use crate::bonus_state::{BonusState, LooseWaits};
 use crate::brawl_rules::BrawlRules;
 use crate::faces;
 use crate::match_state::MatchState;
@@ -12,7 +12,7 @@ use crate::player_state::{PlayerAction, PlayerBody, PlayerState};
 use crate::prop_state::PropState;
 use crate::ship_layout::ShipLayout;
 use crate::sim_math::SimMath;
-use crate::snapshot_field::{SnapValue, Snapshot};
+use crate::snapshot_field::{field, SnapValue, Snapshot};
 use crate::surfaces::Surfaces;
 use crate::vec2::Vec2;
 use crate::vec3::Vec3;
@@ -58,12 +58,13 @@ impl Default for Pressed {
     }
 }
 
-/// Who presses Grab: a player so tall where it stands, in the frame `up`.
+/// Who presses Grab: a player so tall where it stands, in the frame `up`, on a tick.
 #[derive(Clone, Copy)]
 pub struct Grabber<'a> {
     pub player: &'a PlayerState,
     pub up: i32,
     pub height: f64,
+    pub tick: i32,
 }
 
 /// What a Grab press does, in a match on one layout under its rules.
@@ -75,6 +76,8 @@ pub struct GrabReach {
     rules: Arc<BrawlRules>,
     /// The props a hand may hold (HoldableOf).
     holdable: Vec<i32>,
+    /// How long a bonus knocked loose lies before whom may take it (ADR 0113).
+    pub waits: LooseWaits,
 }
 
 impl GrabReach {
@@ -86,6 +89,7 @@ impl GrabReach {
         bonus_rules: Option<Arc<BonusRules>>,
     ) -> Self {
         let mut kinds = Vec::new();
+        let waits = LooseWaits::of(bonus_rules.as_deref());
         if let Some(bonus_rules) = bonus_rules {
             kinds.extend(bonus_rules.kinds.iter().cloned());
         }
@@ -96,6 +100,7 @@ impl GrabReach {
             kinds,
             rules,
             holdable,
+            waits,
         }
     }
 
@@ -158,10 +163,12 @@ impl GrabReach {
         let held = PropState::held_in(snapshot, seat, Some(&self.holdable));
         let props = PropState::some_of(snapshot, &self.holdable);
         let up = MatchState::up_of(snapshot, &entry);
+        let tick = field(snapshot, "tick").as_i32();
         let by = Grabber {
             player: &player,
             up,
             height,
+            tick,
         };
         self.press(by, held, &aboard, &props, surfaces)
     }
@@ -238,7 +245,9 @@ impl GrabReach {
         best
     }
 
-    /// The bonus of aboard — its place among them — a Grab press by a grabber takes, whatever its hands hold and whatever bonuses it has, as Take() reaches a prop; -1 for none. What a press does first (Press), and what a bot asks of the bonus it goes for.
+    /// The bonus of aboard — its place among them — a Grab press by a grabber takes, whatever its
+    /// hands hold and whatever bonuses it has, as Take() reaches a prop, once it is open to the
+    /// grabber (ADR 0113); -1 for none. What a press does first, and what a bot asks of its bonus.
     pub fn bonus_taken(&self, by: Grabber<'_>, aboard: &[BonusState], surfaces: &Surfaces) -> i32 {
         if aboard.is_empty() || !takes_bonus(by.player, by.up) {
             return -1;
@@ -248,7 +257,10 @@ impl GrabReach {
         let mut best_gap = f64::INFINITY;
         for (index, bonus) in aboard.iter().enumerate() {
             let swims = by.player.body == PlayerBody::Swimming;
-            if bonus.piece != by.player.piece || (swims && !bonus.afloat) {
+            if bonus.piece != by.player.piece
+                || (swims && !bonus.afloat)
+                || by.tick < bonus.open_to(by.player.seat, &self.waits)
+            {
                 continue;
             }
 

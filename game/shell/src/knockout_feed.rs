@@ -113,9 +113,9 @@ impl KnockoutFeed {
         &self.lines
     }
 
-    /// Posts a line for each seat going out in a tick's events, each bonus come, taken, knocked
-    /// loose or dropped, each tackle, kick or pull the own seat is in; without its sim, no
-    /// bonus come is posted and no seat is out aboard.
+    /// Posts a line for each seat going out in a tick's events, each bonus come or dropped, and
+    /// each bonus taken or knocked loose, tackle, kick or pull the own seat is in; without its sim,
+    /// no bonus come is posted and no seat is out aboard.
     pub fn add(
         &mut self,
         words: &Words,
@@ -164,10 +164,15 @@ impl KnockoutFeed {
                     };
                     self.post(feed_text::came(lang, kind, named), Some(ink(kind)));
                 }
+                // Taken or knocked loose: only those the own seat is in, so two bots passing one
+                // bonus back and forth never fill the feed (ADR 0113).
                 EventKind::BonusTaken => {
                     let Some(rules) = &bonus_rules else {
                         continue;
                     };
+                    if self.own_seat < 0 || event.seat != self.own_seat {
+                        continue;
+                    }
                     let kind = &rules.kinds[event.bonus as usize];
                     let text = feed_text::taken(lang, &self.names, event.seat, self.own_seat, kind);
                     self.post(text, Some(ink(kind)));
@@ -176,6 +181,11 @@ impl KnockoutFeed {
                     let Some(rules) = &bonus_rules else {
                         continue;
                     };
+                    if self.own_seat < 0
+                        || (event.seat != self.own_seat && event.credit != self.own_seat)
+                    {
+                        continue;
+                    }
                     let kind = &rules.kinds[event.bonus as usize];
                     let text = feed_text::knocked_loose(
                         lang,

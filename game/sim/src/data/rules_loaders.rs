@@ -202,6 +202,9 @@ impl RulesLoaders {
         made.deck_spots = reader.read_bool("deck_spots")?;
         made.knocked_loose = reader.read_int("knocked_loose")?;
         made.knock_flight = reader.read_double("knock_flight")?;
+        made.loose_settle = reader.read_double("loose_settle")?;
+        made.loser_waits = reader.read_double("loser_waits")?;
+        made.knocker_waits = reader.read_double("knocker_waits")?;
         made.drop_on_out = reader.read_bool("drop_on_out")?;
         made.spill_funnel = reader.read_double("spill_funnel")?;
         made.spill_parted = reader.read_double("spill_parted")?;

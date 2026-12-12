@@ -20,13 +20,36 @@ use crate::vec2::Vec2;
 use crate::vec3::Vec3;
 use std::sync::Arc;
 
-/// A bonus knocked out of a seat's hands on this tick, landing as the tick ends: which seat, the
-/// kind, and the way the shove sent it, in her space.
+/// A bonus knocked out of a seat's hands on this tick, landing as the tick ends: which seat, by
+/// whose shove, the kind, and the way the shove sent it, in her space.
 #[derive(Clone, Debug)]
 pub(super) struct Loosened {
     pub seat: i32,
+    pub by: i32,
     pub kind: i32,
     pub way: Vec2,
+}
+
+/// A bonus falling as the tick ends: from where toward where, its kind, whether it comes aboard
+/// anew (spilled), and the seat it was knocked from and its shover, if knocked loose.
+struct Fall {
+    from: Vec3,
+    to: Vec3,
+    kind: i32,
+    came: bool,
+    knocked: Option<(i32, i32)>,
+}
+
+impl Fall {
+    fn of(from: Vec3, to: Vec3, kind: i32, came: bool) -> Fall {
+        Fall {
+            from,
+            to,
+            kind,
+            came,
+            knocked: None,
+        }
+    }
 }
 
 /// Where a planned bonus may come: a bonus spot of her rooms, or a point of her open decks.
@@ -432,7 +455,12 @@ impl MatchSim {
             let at = stream.randi_range(0, held.len() as i32 - 1);
             let kind = held.remove(at as usize);
             events.push(SimEvent::bonus_knocked_loose(tick, seat, kind, by));
-            self.loosened.push(Loosened { seat, kind, way });
+            self.loosened.push(Loosened {
+                seat,
+                by,
+                kind,
+                way,
+            });
         }
 
         self.rerule(seat);
@@ -473,34 +501,44 @@ impl MatchSim {
             return;
         };
 
-        let mut falls: Vec<(Vec3, Vec3, i32, bool)> = Vec::new();
+        let mut falls: Vec<Fall> = Vec::new();
         for loose in &loosened {
             let from = self.seat_in_her(loose.seat);
             let to = from + (Vec3::new(loose.way.x, 0.0, loose.way.y) * rules.knock_flight);
-            falls.push((from, to, loose.kind, false));
+            falls.push(Fall {
+                knocked: Some((loose.seat, loose.by)),
+                ..Fall::of(from, to, loose.kind, false)
+            });
         }
 
         for (seat, kinds) in &dropped {
             let from = self.seat_in_her(*seat);
             for &kind in kinds {
-                falls.push((from, from, kind, false));
+                falls.push(Fall::of(from, from, kind, false));
             }
         }
 
         for index in self.plan.spills_due(tick) {
             let spill = &self.plan.spills[index];
-            falls.push((spill.from, spill.from, spill.kind, true));
+            falls.push(Fall::of(spill.from, spill.from, spill.kind, true));
         }
 
         self.cargo_spills(&rules, tick, events, &mut falls);
-        for (from, to, kind, came) in falls {
-            let Some(mut bonus) = self.fall_to(&rules, from, to, kind, pose_now, tick) else {
-                events.push(SimEvent::bonus_lost(tick, kind, -1));
+        for fall in falls {
+            let landed = self.fall_to(&rules, fall.from, fall.to, fall.kind, pose_now, tick);
+            let Some(mut bonus) = landed else {
+                events.push(SimEvent::bonus_lost(tick, fall.kind, -1));
                 continue;
             };
             bonus.id = self.state.next_bonus_id();
-            if came {
-                events.push(SimEvent::bonus_came(tick, kind, -1));
+            if fall.came {
+                events.push(SimEvent::bonus_came(tick, fall.kind, -1));
+            }
+
+            if let Some((loser, knocker)) = fall.knocked {
+                bonus.loosed = tick;
+                bonus.loser = loser;
+                bonus.knocker = knocker;
             }
 
             self.state.bonuses.push(bonus);
@@ -529,7 +567,7 @@ impl MatchSim {
         rules: &BonusRules,
         tick: i32,
         events: &[SimEvent],
-        falls: &mut Vec<(Vec3, Vec3, i32, bool)>,
+        falls: &mut Vec<Fall>,
     ) {
         if rules.spill_cargo <= 0.0 {
             return;
@@ -562,7 +600,7 @@ impl MatchSim {
                     0.0,
                     stream.randf_range(-rules.spill_spread, rules.spill_spread),
                 );
-                falls.push((at, at + spread, kind, true));
+                falls.push(Fall::of(at, at + spread, kind, true));
             }
         }
     }

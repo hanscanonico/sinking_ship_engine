@@ -218,6 +218,7 @@ impl BotProps {
             player: &player,
             up: Up::Deck as i32,
             height,
+            tick,
         };
         let takes = GrabReach::take(
             by,
