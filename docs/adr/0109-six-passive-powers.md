@@ -56,6 +56,7 @@ of the kind's file; the old five carry the new fields at their neutral values. A
 - The client shows each in a colour of its own with a reused icon (foot, anchor, arm or
   jump); the feed names them in English, French and Spanish.
 - Tested in `game/sim/tests/powers.rs`.
+- Soak: see ADR 0110's, run on the powers with the fine steps amended (no hard finding).
 
 ## Confirmed
 

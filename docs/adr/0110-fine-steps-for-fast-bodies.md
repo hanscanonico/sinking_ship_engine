@@ -51,3 +51,18 @@ the tick, so one knocked at it with its feet sinking past the top went through.
   m/s past a box's corner and a thin deck's edge (both landing on it, which failed before the
   amendment), a knockback at 12.5–23 m/s at a low thin wall (failed before it), and one at 15–20
   m/s into a railing tipping over it.
+
+## Soak
+
+The wide soak (`--ships all --seeds 1..3 --seats 8`, 24 matches, eight ships) on this code: no
+panic, no hard finding; every match ended. Soft: 46 stuck reports in three matches, against 7 in
+one on the code before the amendment (its own run, same seeds), and 4 eyes in her solids
+against 7. Of the 46, 16 are the steamer's seed 1: seven bots brawling over bonuses in deckhouse
+cabin 4 for a minute, holding stacked Heavy hands and Brace kicks, so knocked into its walls at
+12–22 m/s (fine ticks, every one held inside the cabin) and rarely 0.5 m from where they stood;
+29 are the Titanic's seed 1 (7 before), hunters on her open decks late; one a freighter bot
+going for a bonus in her mess. The same three matches show the same reports when only planar
+moves and rises past a radius go fine, so they follow the matches' changed course rather than a
+body held by its steps. ADRs 0109 and 0111 had no soak of their own on record: this one stands for
+them. Tick times are not compared: the run shared its cores with the test suite.
+
