@@ -2,7 +2,7 @@
 
 **Last One Dry on Shoal** — third version of the sinking-ship brawl, on an engine written here in Rust + wgpu, specialised in parallel agents. Before changing direction, read the ADR index
 (`docs/adr/README.md`: one line per decision, with what superseded what) and the ADRs it
-points to for the part you change; record a new decision as the next numbered ADR and add its
+points to for the part you change; record a new decision as the ADR numbered by `python tools/adr.py next` and add its
 line to the index.
 
 ## References (read, never edit from here)
@@ -130,8 +130,9 @@ the pre-commit hook (`tools/hooks/install.sh`: staged Rust files held to rustfmt
 `rust-analyzer-lsp` plugin, enabled in `.claude/settings.json`: an LSP tool and diagnostics
 after each edit), Pillow (`tools/requirements.txt`) and the
 asset cache's bake. In Claude Code, `.claude/settings.json` runs `tools/hooks/claude_after_edit.py`
-after each Edit or Write: a .rs file put through rustfmt in place, and a comment block over 3
-lines in a .rs or .wgsl file reported back at once. Before each shell command, Edit or Write
+after each Edit or Write, and after each shell command on the .rs and .wgsl files it changed
+(ADR 0119): a .rs file put through rustfmt in place, and a comment block over 3 lines reported
+back at once. Before each shell command, Edit or Write
 it runs `tools/hooks/claude_main_checkout_guard.py`: in the main checkout it refuses a file
 written, a branch made or switched to, a commit, rebase or cherry-pick (ADR 0115; a command
 holding `MAIN_CHECKOUT_OK=1` passes, for what the owner asked to have done there).
@@ -140,3 +141,4 @@ holding `MAIN_CHECKOUT_OK=1` passes, for what the owner asked to have done there
 
 - Before porting any sim file read `docs/porting.md`. Data is in `data/`, the goldens and fixtures in `game/sim/tests/`.
 - Each agent works on its own branch in a worktree, keeps `cargo test` and clippy green for its crate, and leaves the merge to the lead session.
+- Change code with Edit or Write: rust-analyzer's diagnostics come back after them, and a worktree-isolated agent's script that writes a file (`python - <<EOF`, `cat >>`) is refused as unverifiable.
