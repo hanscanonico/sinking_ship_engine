@@ -1,0 +1,63 @@
+//! The loaders of the net layer's rules (`data/net`; the Unity port's `Data/NetLoaders.cs`).
+
+use crate::net_rules::NetRules;
+use crate::server_rules::ServerRules;
+use sim::data::{DataError, DataReader, JsonValue};
+
+pub struct NetLoaders;
+
+impl NetLoaders {
+    pub fn read_net_rules(value: &JsonValue, where_: &str) -> Result<NetRules, DataError> {
+        let mut reader = DataReader::new(value, "NetRules", where_)?;
+        let made = NetRules {
+            snapshot_interval: reader.read_int("snapshot_interval")?,
+            interp_delay: reader.read_double("interp_delay")?,
+            input_redundancy: reader.read_int("input_redundancy")?,
+            lead_buffer: reader.read_double("lead_buffer")?,
+            lead_slack: reader.read_double("lead_slack")?,
+            prediction_cap: reader.read_double("prediction_cap")?,
+            trust_limit: reader.read_double("trust_limit")?,
+            correction_time: reader.read_double("correction_time")?,
+        };
+        reader.end()?;
+        Ok(made)
+    }
+
+    pub fn read_server_rules(value: &JsonValue, where_: &str) -> Result<ServerRules, DataError> {
+        let mut reader = DataReader::new(value, "ServerRules", where_)?;
+        let made = ServerRules {
+            port: reader.read_int("port")?,
+            bind_address: reader.read_string("bind_address")?,
+            default_server_url: reader.read_string("default_server_url")?,
+            headless_fps: reader.read_int("headless_fps")?,
+            max_connections: reader.read_int("max_connections")?,
+            max_rooms: reader.read_int("max_rooms")?,
+            players_per_room: reader.read_int("players_per_room")?,
+            name_length: reader.read_int("name_length")?,
+            room_attempts: reader.read_int("room_attempts")?,
+            attempt_refill: reader.read_double("attempt_refill")?,
+            starts_per_second: reader.read_int("starts_per_second")?,
+            start_cooldown: reader.read_double("start_cooldown")?,
+            packet_bytes: reader.read_int("packet_bytes")?,
+            packets_per_second: reader.read_int("packets_per_second")?,
+            outbound_backlog: reader.read_int("outbound_backlog")?,
+            handshake_timeout: reader.read_double("handshake_timeout")?,
+            hello_timeout: reader.read_double("hello_timeout")?,
+            lobby_timeout: reader.read_double("lobby_timeout")?,
+            idle_room_timeout: reader.read_double("idle_room_timeout")?,
+            silence_timeout: reader.read_double("silence_timeout")?,
+            load_timeout: reader.read_double("load_timeout")?,
+            quick_wait: reader.read_double("quick_wait")?,
+            finished_linger: reader.read_double("finished_linger")?,
+            refusal_linger: reader.read_double("refusal_linger")?,
+            ping_interval: reader.read_double("ping_interval")?,
+            log_interval: reader.read_double("log_interval")?,
+            timeline_lead: reader.read_double("timeline_lead")?,
+            timeline_bytes_per_beat: reader.read_int("timeline_bytes_per_beat")?,
+            fast: reader.read_bool("fast")?,
+            bonuses: reader.read_bool("bonuses")?,
+        };
+        reader.end()?;
+        Ok(made)
+    }
+}

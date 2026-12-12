@@ -55,3 +55,21 @@ A function ported into `game/drawing` is not done until the game reaches it: tes
 - .NET's "R" text (`SimText::round_trip`) differs from Rust's `{}`: exponent form past 17 digits and below 1e-4, and ties between two shortest digit strings go to the even one. Never format a sim number with `format!` where C# used `SimText`.
 - The JSON reader counts error columns in UTF-16 units, as C# does.
 - C# overloads on `int` become `*_i32` functions (`SimMath::clamp_i32`). C# static classes are unit structs (`SimMath::lerp(...)`).
+
+## Net (ADR 0118)
+
+`game/net` is the Unity port's `Runtime/Net` translated by the same rules, one module per C#
+file (`MatchClient.cs` → `game/net/src/match_client.rs`), its tests from `sim/Core.Tests`
+(`WireCodecTests.cs`, `PredictionTests.cs`, `RoomsTests.cs`…) ported beside it or into
+`game/net/tests/`. `game/server` is `sim/Server`.
+
+- `Transport` is `shoal_net::Transport` (engine crates never depend on `game/*`); a C#
+  `Transport` subclass is a type implementing it. `LoopbackTransport`, `NetConditions` and
+  `NetClock` are the game's (`game/net`), their draws from the sim's `SimRng`.
+- `OrderedMap` is `IndexMap`. A snapshot is the sim's `Snapshot` (`IndexMap<String,
+  SnapValue>`, shared as `Arc<Snapshot>`); C#'s `ReferenceEquals` on an entry is `Arc::ptr_eq`.
+- The net layer is not the sim: it may read the clock and run threads (the server's loop, the
+  WebSocket transport), but what it hands the sim — frames, snapshots to restore — is all the
+  sim sees, and the host's match plays exactly as `MatchRunner` plays it offline.
+- C# events (`RoomServer.Logged += …`) become a `Vec` of boxed callbacks or a queue the caller
+  drains; say which in the module.
