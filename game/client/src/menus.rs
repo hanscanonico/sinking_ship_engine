@@ -302,7 +302,7 @@ pub(crate) fn wordmark(ui: &mut Ui, look: &UiLook, lang: &Language) -> Rect {
         4.0,
         Color::rgba_f(10, 12, 16, 0.85),
     );
-    let words = lang.t("A brawl aboard a sinking steamer");
+    let words = lang.t("Sink or shove.");
     let size = ui.measure(&words, &tag, None);
     let band = Rect::new(54.0, y + 10.0, size.x + 20.0, size.y + 4.0);
     ui.rect(band, Color::rgba_f(10, 12, 16, 0.45), 3.0);

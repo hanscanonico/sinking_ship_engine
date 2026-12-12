@@ -14,7 +14,9 @@ use sim::input_source::InputSource;
 use sim::match_config::MatchConfig;
 use sim::match_sim::MatchSim;
 use sim::match_state::MatchPhase;
-use sim::sim_event::SimEvent;
+use sim::player_state::{Cause, PlayerAction, PlayerBody};
+use sim::prop_state::PropBody;
+use sim::sim_event::{EventKind, SimEvent};
 use sim::sim_math::SimMath;
 use sim::snapshot_field::{field, SnapValue, Snapshot};
 use sim::vec2i::Vec2i;
@@ -271,7 +273,7 @@ impl MatchClient {
             let Some(got) = self.codec.decode_snapshot(&packet.bytes) else {
                 continue;
             };
-            if !self.history.add(&got.snapshot) {
+            if !readable(&got.snapshot) || !self.history.add(&got.snapshot) {
                 continue;
             }
 
@@ -516,4 +518,74 @@ impl MatchClient {
 
 fn phase_of(snapshot: &Snapshot) -> i32 {
     field(snapshot, "phase").as_i32()
+}
+
+/// Whether every number a snapshot holds for one of the sim's enums names one: C# casts a
+/// forged one and plays on, where the sim's `from_dict` would panic. A part from the C#.
+fn readable(snapshot: &Snapshot) -> bool {
+    let int = |entry: &Snapshot, key: &str| match entry.get(key) {
+        Some(SnapValue::Int(value)) => Some(*value),
+        _ => None,
+    };
+    let records = |key: &str| match snapshot.get(key) {
+        Some(SnapValue::Records(entries)) => Some(Arc::clone(entries)),
+        _ => None,
+    };
+    let (Some(seats), Some(props), Some(events)) =
+        (records("seats"), records("props"), records("events"))
+    else {
+        return false;
+    };
+    int(snapshot, "phase")
+        .and_then(MatchPhase::from_i32)
+        .is_some()
+        && seats.iter().all(|seat| {
+            int(seat, "out_cause").and_then(Cause::from_i32).is_some()
+                && int(seat, "state").and_then(PlayerBody::from_i32).is_some()
+                && int(seat, "action")
+                    .and_then(PlayerAction::from_i32)
+                    .is_some()
+        })
+        && props
+            .iter()
+            .all(|prop| int(prop, "state").and_then(PropBody::from_i32).is_some())
+        && events.iter().all(|event| {
+            int(event, "kind").and_then(EventKind::from_i32).is_some()
+                && int(event, "cause").and_then(Cause::from_i32).is_some()
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use indexmap::IndexMap;
+
+    fn record(pairs: &[(&str, i32)]) -> Arc<Snapshot> {
+        Arc::new(
+            pairs
+                .iter()
+                .map(|(key, value)| ((*key).to_string(), SnapValue::Int(*value)))
+                .collect::<IndexMap<_, _>>(),
+        )
+    }
+
+    fn snapshot(phase: i32, seat_body: i32, event_kind: i32) -> Snapshot {
+        let mut made = Snapshot::new();
+        made.insert("phase".into(), SnapValue::Int(phase));
+        let seat = record(&[("out_cause", 0), ("state", seat_body), ("action", 0)]);
+        made.insert("seats".into(), SnapValue::Records(Arc::new(vec![seat])));
+        let prop = record(&[("state", 0)]);
+        made.insert("props".into(), SnapValue::Records(Arc::new(vec![prop])));
+        let event = record(&[("kind", event_kind), ("cause", 0)]);
+        made.insert("events".into(), SnapValue::Records(Arc::new(vec![event])));
+        made
+    }
+
+    #[test]
+    fn a_forged_enum_makes_a_snapshot_unreadable() {
+        assert!(readable(&snapshot(0, 0, 0)));
+        assert!(!readable(&snapshot(99, 0, 0)));
+        assert!(!readable(&snapshot(0, -1, 0)));
+        assert!(!readable(&snapshot(0, 0, 9999)));
+    }
 }

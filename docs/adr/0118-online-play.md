@@ -91,6 +91,8 @@ How:
   for C#'s virtual `Bytes`; the socket's limits from a server's rules (C#'s `Listen(rules)`) are
   `ServerRules::limits`. The rooms' fixture has one server end doing what both C# test
   subclasses do (a stalled backlog, a spoilt timeline section).
+- A client drops a snapshot holding a number for one of the sim's enums that names none
+  (`match_client::readable`): C# casts it and plays on, where the sim's `from_dict` panics.
 
 ## Consequences
 
