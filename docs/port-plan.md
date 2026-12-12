@@ -19,5 +19,6 @@ What still holds when a C# file is ported or brought up to date (with `docs/port
 - A class's `Problems()` (validation) is ported with the class.
 - `Net/` is ported into `game/net` (ADR 0118; `docs/porting.md`, "Net"), its tests with it.
   `TimelineStream` is not: a client bakes the sinking itself and checks its digest (ADR 0118).
+  `sim/Server` is ported into `game/server` (`last_one_dry_server`), `ServerLoopTests` with it.
 - The bot's world stays `Send`: one world per bot, shared data only through `Arc`
   (`sim-architecture.md`).
