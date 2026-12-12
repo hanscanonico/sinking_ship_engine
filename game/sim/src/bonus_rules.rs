@@ -28,6 +28,11 @@ pub struct BonusRules {
     /// before it lies there or floats.
     pub knocked_loose: i32,
     pub knock_flight: f64,
+    /// Seconds a bonus knocked loose lies before anyone may take it, and before the seat it was
+    /// knocked from and its shover may (ADR 0113): each the longer of its own and the settle.
+    pub loose_settle: f64,
+    pub loser_waits: f64,
+    pub knocker_waits: f64,
     /// Whether a seat going out drops every bonus it has where it was.
     pub drop_on_out: bool,
     /// The chance, 0…1, that one of her events spills bonuses: a funnel landing, her hull
@@ -64,6 +69,9 @@ impl Default for BonusRules {
             deck_spots: false,
             knocked_loose: 0,
             knock_flight: 1.5,
+            loose_settle: 0.0,
+            loser_waits: 0.0,
+            knocker_waits: 0.0,
             drop_on_out: false,
             spill_funnel: 0.0,
             spill_parted: 0.0,
@@ -162,6 +170,13 @@ impl BonusRules {
 
         if self.knocked_loose < 0 || self.knock_flight < 0.0 {
             found.push("bonus rules: a shove knocks 0 or more loose, 0 or more metres".into());
+        }
+
+        if [self.loose_settle, self.loser_waits, self.knocker_waits]
+            .iter()
+            .any(|wait| *wait < 0.0)
+        {
+            found.push("bonus rules: a bonus knocked loose waits 0 or more seconds".into());
         }
 
         if !(0.0..=1.0).contains(&self.sea_from)

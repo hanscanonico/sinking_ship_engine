@@ -1,6 +1,6 @@
 # 0105 — Loose bonuses: knocked loose, dropped going out, spilled by her sinking, afloat
 
-Status: accepted (2026-12-11)
+Status: accepted (2026-12-11); revised by 0113
 
 ## Context
 

@@ -2,6 +2,7 @@
 //! it lies until taken or lost to the sea — at a spot of her rooms, loose at a point on a piece
 //! of her, or afloat (ADR 0105). Every field is in the snapshot.
 
+use crate::bonus_rules::BonusRules;
 use crate::ship_layout::ShipLayout;
 use crate::snapshot_field;
 use crate::snapshot_field::field;
@@ -9,10 +10,11 @@ use crate::snapshot_field::Kind;
 use crate::snapshot_field::Row;
 use crate::snapshot_field::SnapValue;
 use crate::snapshot_field::Snapshot;
+use crate::ticks::Ticks;
 use crate::vec3::Vec3;
 
 /// What ToDict() carries, one row per key in its order (SnapshotField).
-pub(crate) static BONUS_FIELDS: [Row; 7] = [
+pub(crate) static BONUS_FIELDS: [Row; 10] = [
     Row::new("planned", Kind::Int),
     Row::new("kind", Kind::Int),
     Row::new("spot", Kind::Int),
@@ -20,6 +22,9 @@ pub(crate) static BONUS_FIELDS: [Row; 7] = [
     Row::new("piece", Kind::Int),
     Row::new("pos", Kind::Lengths),
     Row::new("afloat", Kind::Bool),
+    Row::new("loosed", Kind::Int),
+    Row::new("loser", Kind::Int),
+    Row::new("knocker", Kind::Int),
 ];
 
 /// A bonus lying in the match: which of the plan's bonuses it is (BonusPlan), its kind and where
@@ -42,6 +47,11 @@ pub struct BonusState {
     pub pos: Vec3,
     /// Riding the water rather than lying on a floor: what a swimmer reaches.
     pub afloat: bool,
+    /// The tick a shove's knock landed it loose, the seat it was knocked from and the shover:
+    /// whose waits it keeps (ADR 0113); -1 for each, for one that came any other way.
+    pub loosed: i32,
+    pub loser: i32,
+    pub knocker: i32,
 }
 
 impl BonusState {
@@ -62,6 +72,9 @@ impl BonusState {
             piece: 0,
             pos: Vec3::ZERO,
             afloat: false,
+            loosed: -1,
+            loser: -1,
+            knocker: -1,
         }
     }
 
@@ -75,7 +88,28 @@ impl BonusState {
             piece,
             pos,
             afloat,
+            loosed: -1,
+            loser: -1,
+            knocker: -1,
         }
+    }
+
+    /// The first tick a seat may take it: knocked loose on `loosed`, once the settle and that
+    /// seat's own wait are over (ADR 0113); any tick for one come any other way.
+    pub fn open_to(&self, seat: i32, waits: &LooseWaits) -> i32 {
+        if self.loosed < 0 {
+            return i32::MIN;
+        }
+
+        let mut wait = waits.settle;
+        if seat == self.loser {
+            wait = wait.max(waits.loser);
+        }
+        if seat == self.knocker {
+            wait = wait.max(waits.knocker);
+        }
+
+        self.loosed + wait
     }
 
     /// Where it lies in her space: its spot's point, or its own.
@@ -111,6 +145,9 @@ impl BonusState {
             piece: field(entry, "piece").as_i32(),
             pos: field(entry, "pos").as_vec3(),
             afloat: field(entry, "afloat").as_bool(),
+            loosed: field(entry, "loosed").as_i32(),
+            loser: field(entry, "loser").as_i32(),
+            knocker: field(entry, "knocker").as_i32(),
         }
     }
 
@@ -123,6 +160,29 @@ impl BonusState {
         entry.insert("piece".into(), SnapValue::Int(self.piece));
         entry.insert("pos".into(), SnapValue::Vec3(self.pos));
         entry.insert("afloat".into(), SnapValue::Bool(self.afloat));
+        entry.insert("loosed".into(), SnapValue::Int(self.loosed));
+        entry.insert("loser".into(), SnapValue::Int(self.loser));
+        entry.insert("knocker".into(), SnapValue::Int(self.knocker));
         entry
+    }
+}
+
+/// How long, in ticks, a bonus knocked loose lies before anyone may take it, and before the seat it
+/// was knocked from and its shover may (BonusRules.loose_settle, loser_waits, knocker_waits).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct LooseWaits {
+    pub settle: i32,
+    pub loser: i32,
+    pub knocker: i32,
+}
+
+impl LooseWaits {
+    /// The waits of a match's bonus rules; none without.
+    pub fn of(rules: Option<&BonusRules>) -> LooseWaits {
+        rules.map_or_else(LooseWaits::default, |rules| LooseWaits {
+            settle: Ticks::from_seconds(rules.loose_settle),
+            loser: Ticks::from_seconds(rules.loser_waits),
+            knocker: Ticks::from_seconds(rules.knocker_waits),
+        })
     }
 }

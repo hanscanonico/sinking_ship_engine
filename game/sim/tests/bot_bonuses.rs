@@ -1,6 +1,6 @@
-//! Bots and bonuses, each bot behind its delayed view: it goes below for a bonus worth it while
-//! its tier's range and margin over the water hold, drops it once they don't, counts a spare
-//! Double life as time in the sea, and reads Sure footing's grip angle on a listing deck.
+//! Bots and bonuses, each behind its delayed view: below decks for one while its range and margin
+//! hold, a spare Double life as time in the sea, Sure footing's grip on a listing deck, and one
+//! knocked loose waited out or let be (ADR 0113).
 
 use crate::common;
 
@@ -1135,4 +1135,114 @@ fn a_swimmer_holding_a_finder_swims_farther_for_a_bonus_afloat() {
             "{finders} Finder, {off} m off: {move_:?}"
         );
     }
+}
+
+/// Double life alone, a bonus knocked loose settling a second and the seat it was knocked from
+/// and its shover waiting three (ADR 0113).
+fn settling() -> BonusRules {
+    BonusRules {
+        loose_settle: 1.0,
+        loser_waits: 3.0,
+        knocker_waits: 3.0,
+        ..double_life_rules()
+    }
+}
+
+/// In the hold, a Double life knocked loose this tick from `loser` by `knocker`, lying 2 m before
+/// the bot.
+fn knocked_before_it(loser: i32, knocker: i32) -> BotMatch {
+    let mut sim = in_the_hold(0.0, Some(settling()), None);
+    sim.state.bonuses.clear();
+    let at = Vec3::new(4.0, sims::HOLD_FLOOR, 0.0);
+    let id = sim.state.next_bonus_id();
+    let mut bonus = sim::bonus_state::BonusState::loose(0, id, 0, at, false);
+    bonus.loosed = sim.state.tick;
+    bonus.loser = loser;
+    bonus.knocker = knocker;
+    sim.state.bonuses.push(bonus);
+    sims::place(&mut sim, 0, at - Vec3::new(2.0, 0.0, 0.0), 0.0);
+    BotMatch::new(sim, Arc::new(tier("normal")))
+}
+
+/// Steps a bot's match until `seconds` have passed or the bot holds a bonus: the tick it took
+/// one, or None; and whether it pressed Grab before `open`.
+fn took_by(duel: &mut BotMatch, seconds: f64, open: i32) -> (Option<i32>, bool) {
+    let mut early = false;
+    let end = duel.sim.state.tick + Ticks::from_seconds(seconds);
+    while duel.sim.state.tick < end {
+        let tick = duel.sim.state.tick;
+        let frame = duel.bot.next_frame(tick);
+        let grabs = frame.is_some_and(|frame| frame.buttons & InputFrame::GRAB != 0);
+        early |= grabs && tick < open;
+        let mut frames = vec![None; duel.sim.config.seats as usize];
+        frames[0] = frame;
+        duel.sim.step(&frames);
+        let snapshot = duel.sim.snapshot();
+        duel.bot.observe(&snapshot, &duel.sim.pose());
+        if has_bonus(&duel.sim) {
+            return (Some(tick), early);
+        }
+    }
+
+    (None, early)
+}
+
+/// A bot goes for a bonus knocked loose by others while it settles, presses no Grab till it has,
+/// and takes it once it has (ADR 0113).
+#[test]
+fn a_bot_closes_in_on_a_bonus_knocked_loose_and_takes_it_once_settled() {
+    let mut duel = knocked_before_it(1, 2);
+    let open = duel.sim.state.bonuses[0].loosed + Ticks::from_seconds(1.0);
+    duel.bot.next_frame(duel.sim.state.tick);
+    assert!(going(&duel.bot), "it goes for it at once");
+    let (took, early) = took_by(&mut duel, 3.0, open);
+    assert!(!early, "no Grab pressed while it settles");
+    let took = took.expect("taken");
+    assert!(
+        took >= open && took < open + Ticks::from_seconds(0.5),
+        "taken as it settles: tick {took}, open at {open}"
+    );
+}
+
+/// A bot a bonus was knocked from, or whose shove knocked it loose, lets it lie while its own
+/// wait is far longer than its walk to it, and takes it once that wait is over (ADR 0113).
+#[test]
+fn a_bot_lets_a_bonus_it_lost_or_knocked_loose_lie_out_its_wait() {
+    for (loser, knocker) in [(0, 1), (1, 0)] {
+        let mut duel = knocked_before_it(loser, knocker);
+        let open = duel.sim.state.bonuses[0].loosed + Ticks::from_seconds(3.0);
+        duel.bot.next_frame(duel.sim.state.tick);
+        assert!(!going(&duel.bot), "{loser}, {knocker}: it lets it lie");
+        let (took, early) = took_by(&mut duel, 6.0, open);
+        assert!(!early, "{loser}, {knocker}: no Grab pressed while it waits");
+        let took = took.expect("taken once its wait is over");
+        assert!(
+            took >= open,
+            "{loser}, {knocker}: tick {took}, open at {open}"
+        );
+    }
+}
+
+/// A bot that gets no nearer a bonus for `bonus_give_up_s` — held back, shoved off it, or with
+/// no way round to it — lets it be for `bonus_forsake_s`, then goes for it again (ADR 0113).
+#[test]
+fn a_bot_held_off_a_bonus_lets_it_be_a_while() {
+    let profile = tier("normal");
+    assert!(profile.bonus_give_up_s > 0.0 && profile.bonus_forsake_s > 0.0);
+    let mut duel = knocked_before_it(1, 2);
+    let start = duel.seat().pos - Vec3::new(2.0, 0.0, 0.0);
+    let held = |duel: &mut BotMatch, seconds: f64| {
+        for _ in 0..Ticks::from_seconds(seconds) {
+            sims::place(&mut duel.sim, 0, start, 0.0);
+            duel.step();
+        }
+    };
+    held(&mut duel, 1.0);
+    assert!(going(&duel.bot), "it goes for it");
+    held(&mut duel, profile.bonus_give_up_s + 1.0);
+    assert!(!going(&duel.bot), "held off it, it lets it be");
+    let (took, _) = took_by(&mut duel, profile.bonus_forsake_s - 2.0, 0);
+    assert!(took.is_none(), "for a while");
+    let (took, _) = took_by(&mut duel, 5.0, 0);
+    assert!(took.is_some(), "then it takes it");
 }

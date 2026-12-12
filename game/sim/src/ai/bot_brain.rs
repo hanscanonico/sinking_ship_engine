@@ -1190,9 +1190,10 @@ impl BotBrain {
             self.buoy_score =
                 self.props
                     .choose(seen, me, &mut ground.found, &graph, ground.under, pose);
-            self.bonus_score = self
-                .bonuses
-                .choose(seen, me, &mut ground.found, &graph, pose);
+            let going = self.does == Intent::TakeBonus;
+            self.bonus_score =
+                self.bonuses
+                    .choose(seen, me, &mut ground.found, &graph, pose, going);
         }
     }
 

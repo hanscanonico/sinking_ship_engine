@@ -131,6 +131,10 @@ pub struct BotProfile {
     /// Each Finder it holds (BonusKind.finds) widens its bonus range and its swim for one afloat
     /// by this share of theirs (ADR 0111).
     pub finder_range_share: f64,
+    /// A bonus it has gone for bonus_give_up_s without getting nearer by its way there — held
+    /// back, shoved off it, no way round — it lets be for bonus_forsake_s (ADR 0113).
+    pub bonus_give_up_s: f64,
+    pub bonus_forsake_s: f64,
     /// What a bonus of each kind is worth, kind by kind in the file's order: the Godot game's Dictionary of kinds, read through WorthOf.
     pub bonus_worth: Vec<(Arc<BonusKind>, f64)>,
     /// How much better another intent or target must score than the bot's current one before it switches: what keeps it from dithering between two.
@@ -201,6 +205,8 @@ impl Default for BotProfile {
             bonus_margin_m: 0.0,
             bonus_swim_m: 0.0,
             finder_range_share: 0.0,
+            bonus_give_up_s: 0.0,
+            bonus_forsake_s: 0.0,
             bonus_worth: Default::default(),
             hysteresis: 0.0,
             eye_height_m: 0.0,
@@ -264,6 +270,8 @@ impl BotProfile {
         "bonus_weight",
         "bonus_swim_m",
         "finder_range_share",
+        "bonus_give_up_s",
+        "bonus_forsake_s",
     ];
 
     /// How far from the water, an open drop or a railing a bot keeps the seats it shoves while the share under of her deck area is under water: SparMarginM with every deck dry, down to none once SparUntil are under. Only the sinking takes it away: every match plays to her end (ADR 0056).
@@ -477,6 +485,8 @@ impl BotProfile {
         "bonus_range_m" => bonus_range_m,
         "bonus_margin_m" => bonus_margin_m,
         "bonus_swim_m" => bonus_swim_m,
-        "finder_range_share" => finder_range_share
+        "finder_range_share" => finder_range_share,
+        "bonus_give_up_s" => bonus_give_up_s,
+        "bonus_forsake_s" => bonus_forsake_s
     }
 }
