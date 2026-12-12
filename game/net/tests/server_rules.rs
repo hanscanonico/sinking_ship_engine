@@ -34,7 +34,10 @@ fn the_shipped_rules_are_read_whole() {
     let rules = ServerRules::load_default(&common::data_root()).unwrap();
     assert_eq!(rules.port, 47923);
     assert_eq!(rules.bind_address, "127.0.0.1");
-    assert_eq!(rules.default_server_url, "wss://ship.vantage-ledger.com/ws");
+    assert_eq!(
+        rules.default_server_url,
+        "wss://shoal.vantage-ledger.com/ws"
+    );
     assert_eq!(rules.players_per_room, 8);
     assert_eq!(rules.quick_wait, 15.0);
     assert_eq!((rules.fast, rules.bonuses), (false, true));

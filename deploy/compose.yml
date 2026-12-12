@@ -1,0 +1,89 @@
+# Last One Dry on Shoal's server on the mini PC (ADR 0118 items 13, 15): the headless server and
+# a reverse proxy in front of it, which alone is published, on 127.0.0.1:8131: the Cloudflare
+# Tunnel's connector on the host is the only way in, and no port is open to the network.
+# deploy/README.md says how it is run, by hand, over Tailscale SSH.
+#
+# Untested: written on a machine without Docker.
+
+# Named explicitly so the project (networks, images) never depends on the checkout's directory
+# name, nor meets the Godot game's stack (`sinking_ship`) beside it.
+name: last_one_dry
+
+# Unbounded json-file logs are how the shared mini PC fills its disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+# What every service shares: no privileges to gain, and nothing writable but a /tmp in memory.
+x-locked-down: &locked-down
+  restart: unless-stopped
+  logging: *logging
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  tmpfs:
+    - /tmp
+
+services:
+  server:
+    <<: *locked-down
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+      target: server
+    # Named so a deploy can tag the image it replaces as :previous and roll back.
+    image: last_one_dry-server
+    # distroless's nonroot user, as the image says, held here too.
+    user: "65532:65532"
+    # No ports: the proxy alone reaches it, on the game network. Distroless, so no healthcheck
+    # runs in it; the README's check opens a WebSocket to it through the proxy.
+    networks:
+      - game
+    # docker stop's SIGTERM ends it cleanly (its sockets closed, its log flushed).
+    stop_grace_period: 10s
+    deploy:
+      resources:
+        limits:
+          memory: 512m
+          cpus: "2"
+
+  proxy:
+    <<: *locked-down
+    image: nginxinc/nginx-unprivileged:1.27-alpine
+    volumes:
+      - ./proxy.conf:/etc/nginx/conf.d/default.conf:ro
+    networks:
+      - game
+      - edge
+    ports:
+      # Host-local only: the tunnel's connector on the host, and checks. Ports 8070-8130
+      # belong to sibling stacks on this machine (the Godot game's proxy is 8130).
+      - "127.0.0.1:8131:8080"
+    depends_on:
+      server:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    deploy:
+      resources:
+        limits:
+          memory: 64m
+          cpus: "0.5"
+
+networks:
+  # The server's: no way out to the internet, and none in but the proxy.
+  game:
+    internal: true
+  # The proxy's published side. Fixed, as proxy.conf trusts the client address the tunnel's
+  # connector forwards from this network's gateway alone: what the host's connections to the
+  # published port come from.
+  edge:
+    ipam:
+      config:
+        - subnet: 10.247.48.0/29
+          gateway: 10.247.48.1
