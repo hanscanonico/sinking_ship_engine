@@ -7,5 +7,6 @@ mod host;
 mod loopback;
 mod net_rules;
 mod prediction;
+mod served_match;
 mod snapshot_fields;
 mod wire_codec;

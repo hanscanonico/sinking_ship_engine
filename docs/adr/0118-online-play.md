@@ -58,6 +58,14 @@ How:
 
 ## Parts from the reference
 
+- `MatchRunner` owns its sources boxed, while C# shares a client's `SeatBuffer` with its host
+  and a `ClientSeat` with its room: each is held as an `Arc<Mutex<…>>`, the runner handed a
+  `SharedSource` over it (`game/net/src/shared_source.rs`). `PlayedMatch` is a trait reaching
+  its client rather than an abstract class with a field; `WireCodec` is `Clone`, where C# hands
+  one codec to both ends of a `LoopbackMatch`.
+- The prediction's tests play on a calm sea held for an hour, as the sim's tests do (ADR 0056:
+  a sinking over ends the match). The headline test (item 14) is
+  `game/net/tests/served_match.rs`: a barque of 5 seats, 3 of them clients, played to its end.
 - The WebSocket transport is `tungstenite` over `rustls` rather than the Unity port's
   hand-written socket: the client needs TLS to reach the tunnel. Its handshake is still written
   by hand, as the reference's (byte by byte, so nothing after the head is taken from the frames).
