@@ -45,6 +45,22 @@ pub struct BonusRules {
     pub spill_cargo: f64,
     pub spill_most: i32,
     pub spill_spread: f64,
+    /// How far over an event's point its bonuses fall from, in metres (a deck's height, so they
+    /// land on the floor there or the next under it); how high over her keel a parting's do (over
+    /// all her decks); and between which shares of a fallen funnel's length from its base, 0…1.
+    pub spill_lift: f64,
+    pub parted_from: f64,
+    pub spill_along_near: f64,
+    pub spill_along_far: f64,
+    /// How near another a bonus planned for her open decks may come, in metres (one a spawn); how
+    /// little water under one afloat sets it down on the floor there; and how far over where a
+    /// loose one falls from the floor it lands on is looked for.
+    pub deck_clear: f64,
+    pub aground_depth: f64,
+    pub fall_lift: f64,
+    /// How far off a seat the Finder still shows what it carries, in metres (ADR 0112): the
+    /// client's alone, so outside the data hash.
+    pub finder_seat_range: f64,
     /// From this share of her sinking on, a planned bonus comes afloat alongside her while
     /// fewer than `sea_least` float there; one with no spot open comes so at any time. It
     /// comes `sea_off` metres off her side.
@@ -80,6 +96,14 @@ impl Default for BonusRules {
             spill_cargo: 0.0,
             spill_most: 1,
             spill_spread: 2.0,
+            spill_lift: 1.5,
+            parted_from: 100.0,
+            spill_along_near: 0.3,
+            spill_along_far: 1.0,
+            deck_clear: 0.5,
+            aground_depth: 0.05,
+            fall_lift: 0.5,
+            finder_seat_range: 30.0,
             sea_from: 1.0,
             sea_least: 0,
             sea_off: 3.0,
@@ -164,6 +188,33 @@ impl BonusRules {
         {
             found.push(
                 "bonus rules: spill chances within 0…1, one or more a spill, a spread of 0 or more"
+                    .into(),
+            );
+        }
+
+        if self.spill_lift < 0.0
+            || self.parted_from <= 0.0
+            || !(0.0 <= self.spill_along_near
+                && self.spill_along_near <= self.spill_along_far
+                && self.spill_along_far <= 1.0)
+        {
+            found.push(
+                "bonus rules: a spill's lift of 0 or more, a parting's above 0, along a funnel within 0…1 nearest first"
+                    .into(),
+            );
+        }
+
+        if [
+            self.deck_clear,
+            self.aground_depth,
+            self.fall_lift,
+            self.finder_seat_range,
+        ]
+        .iter()
+        .any(|metres| *metres < 0.0)
+        {
+            found.push(
+                "bonus rules: a deck's clearance, aground depth, fall lift and finder range of 0 or more"
                     .into(),
             );
         }

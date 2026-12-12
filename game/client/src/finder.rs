@@ -40,6 +40,7 @@ impl FinderSeen {
             self.finds,
             &self.lying,
             &self.carriers,
+            self.bonuses.finder_seat_range as f32,
         )
     }
 }

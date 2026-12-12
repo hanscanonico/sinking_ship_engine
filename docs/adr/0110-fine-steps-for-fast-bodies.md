@@ -14,10 +14,11 @@ could cross a box's top inside one tick and be found under it.
 ## Decision
 
 1. The planar steps stay as they were, so ordinary play is unchanged.
-2. When a body's planar move or its rise in a tick is past `FAST_RADII` (2) body radii — 24 m/s,
+2. When a body's planar move or its rise in a tick is past `fast_radii` (2) body radii — 24 m/s,
    which nothing in the plain rules reaches — the tick goes **fine**: `ceil(move / (r ×
-   FINE_STEP))` steps, `FINE_STEP` 0.25 radius, and every step meets ceilings and the ground from
-   its own start, as a tick does: the feet before the step are the step's.
+   fine_step))` steps, `fine_step` 0.25 radius, and every step meets ceilings and the ground from
+   its own start, as a tick does: the feet before the step are the step's. Both are in
+   `data/rules/brawl.json`.
 3. The count follows the displacement, so a body twice as fast takes twice the steps, and an
    ordinary body none of them.
 4. Climbers and seats hanging by a hold (ADR 0106) are out of the move, so out of its steps; a

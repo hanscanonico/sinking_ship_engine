@@ -127,7 +127,7 @@ impl BonusPlan {
                     )
                 }
                 PhysicsKind::Parted => {
-                    let Some(cut) = Self::cut_of(schedule, event.piece) else {
+                    let Some(cut) = Self::cut_of(schedule, event.piece, rules.parted_from) else {
                         continue;
                     };
                     (rules.spill_parted, cut, Vec2::ZERO, event.seconds)
@@ -153,7 +153,7 @@ impl BonusPlan {
             let count = stream.randi_range(1, rules.spill_most);
             for _ in 0..count {
                 let kind = Self::kind(&rules.odds, stream.randf() * total);
-                let share = stream.randf_range(0.3, 1.0);
+                let share = stream.randf_range(rules.spill_along_near, rules.spill_along_far);
                 let spread = Vec2::new(
                     stream.randf_range(-rules.spill_spread, rules.spill_spread),
                     stream.randf_range(-rules.spill_spread, rules.spill_spread),
@@ -162,7 +162,7 @@ impl BonusPlan {
                 self.spills.push(Spill {
                     tick,
                     kind,
-                    from: Vec3::new(over.x, at.y + Self::SPILL_LIFT, over.y),
+                    from: Vec3::new(over.x, at.y + rules.spill_lift, over.y),
                 });
             }
         }
@@ -171,22 +171,14 @@ impl BonusPlan {
         self
     }
 
-    /// How far over the point of an event its bonuses fall from, in metres: a deck's height, so
-    /// they land on the floor there or the next under it.
-    pub const SPILL_LIFT: f64 = 1.5;
-
-    /// Where a piece of her parted, at her top: on the line between its two children, amidships;
-    /// none for a piece that never did.
-    fn cut_of(schedule: &SinkSchedule, piece: i32) -> Option<Vec3> {
+    /// Where a piece of her parted, `height` over her keel: on the line between its two children,
+    /// amidships; none for a piece that never did.
+    fn cut_of(schedule: &SinkSchedule, piece: i32, height: f64) -> Option<Vec3> {
         let count = schedule.piece_count();
         let aft = (0..count).find(|&other| schedule.parent_of(other) == piece)?;
         let x = schedule.span_of(aft).y;
-        x.is_finite().then(|| Vec3::new(x, Self::PARTED_FROM, 0.0))
+        x.is_finite().then(|| Vec3::new(x, height, 0.0))
     }
-
-    /// How high over her keel a parting spills from: over all her decks, so they land on the
-    /// highest there.
-    pub const PARTED_FROM: f64 = 100.0;
 
     /// The spills due on a tick, by their index in the plan, in its order.
     pub fn spills_due(&self, tick: i32) -> Vec<usize> {

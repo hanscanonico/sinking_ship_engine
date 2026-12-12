@@ -31,8 +31,8 @@ the time, by its shover 15–20%, by a third seat only 35–56%.
 3. **Bots** respect it the same way: no Grab until a press would take it. A bot goes for one
    settling (it closes in), but lets one knocked from it or by it lie while its own wait is
    longer than its walk there by more than the settle. A bot that has gone for a bonus
-   `bonus_give_up_s` (6 s) without its way there getting 0.25 m shorter — held off in a crowd,
-   shoved back — lets it be, and every bonus within 2 m of it, for `bonus_forsake_s` (15 s)
+   `bonus_give_up_s` (6 s) without its way there getting `bonus_nearer_m` (0.25 m) shorter — held off in a crowd,
+   shoved back — lets it be, and every bonus within `bonus_by_it_m` (2 m) of it, for `bonus_forsake_s` (15 s)
    (`data/bots/*.json`). Without that, eight bots closing in on bonuses lying in the steamer's
    narrow way between her hatch and her stair jammed there (the wide soak, every ship, seeds
    1–3, 8 seats: 11 soft stuck reports going for a bonus, against 4 before; none with it).

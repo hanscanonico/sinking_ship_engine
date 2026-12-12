@@ -352,10 +352,6 @@ impl BotBrain {
 
     const NO_KEEP: [i32; 0] = [];
 
-    /// How much of a unit walk or hold must run uphill for it to climb: under it, it runs across
-    /// the slope (ADR 0106).
-    const ACROSS: f64 = 0.3;
-
     /// rng is this seat's own stream, SeedStreams' (match seed, seat); bonusRules the match's (MatchConfig.BonusRules), null for a match without bonuses.
     /// C# defaults: bonusRules = null.
     pub fn new(
@@ -720,7 +716,7 @@ impl BotBrain {
 
         let gravity = pose.ship_gravity(self.rules.gravity);
         let uphill = -Vec2::new(gravity.x, gravity.z).normalized();
-        steer.move_.normalized().dot(uphill) > -Self::ACROSS
+        steer.move_.normalized().dot(uphill) > -self.profile.climb_across
     }
 
     /// Whether a Grab press now would catch a hold that keeps it from the water or an edge (ADR
@@ -828,7 +824,7 @@ impl BotBrain {
         if snap::int(me, "state") == PlayerBody::Airborne as i32 {
             // Onto her deck, and along the hold: up one that climbs, else on till its end and back,
             // so that where there is no room to pull up it finds some.
-            let way = if SimMath::abs(climbs) >= Self::ACROSS {
+            let way = if SimMath::abs(climbs) >= self.profile.climb_across {
                 up_along
             } else {
                 let ahead = HangHolds::moved_along(&hold, point, 0.05 * self.along_way);
@@ -838,7 +834,7 @@ impl BotBrain {
                 along * self.along_way
             };
             move_ = (hold.onto + (way * 0.6)).normalized();
-        } else if SimMath::abs(climbs) >= Self::ACROSS
+        } else if SimMath::abs(climbs) >= self.profile.climb_across
             && HangHolds::moved_along(&hold, point, 0.05 * up_along.dot(along))
                 .distance_to(hold.nearest(point))
                 > 0.01

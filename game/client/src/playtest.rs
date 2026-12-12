@@ -93,18 +93,17 @@ enum Command {
     Quit,
 }
 
-/// How far `face` looks for others, in metres, and how wide either side of its way it counts
-/// them, in radians: the Finder's rows' range, and about what the eye shows across.
-const FACE_RANGE: f64 = drawing::finder_marks::SEAT_RANGE as f64;
+/// How wide either side of its way `face` counts others, in radians: about what the eye shows
+/// across. It looks as far as the Finder's rows show (`BonusRules::finder_seat_range`).
 const FACE_CONE: f64 = 0.45;
 
 /// The yaw (as a seat's, in its frame) that holds the most of `others` (offsets from the seat,
-/// in its frame) within FACE_RANGE and FACE_CONE of it, the nearer the better among equals.
-fn facing_most(others: &[sim::Vec3]) -> Option<f64> {
+/// in its frame) within `range` metres and FACE_CONE of it, the nearer the better among equals.
+fn facing_most(others: &[sim::Vec3], range: f64) -> Option<f64> {
     let near: Vec<(f64, f64)> = others
         .iter()
         .map(|o| (o.z.atan2(o.x), (o.x * o.x + o.z * o.z).sqrt()))
-        .filter(|(_, d)| *d <= FACE_RANGE && *d > 0.01)
+        .filter(|(_, d)| *d <= range && *d > 0.01)
         .collect();
     let score = |yaw: f64| {
         let held = near
@@ -721,7 +720,13 @@ impl Playtest {
                             .collect();
                         match to {
                             Some(_) => others.first().map(|o| o.z.atan2(o.x)),
-                            None => facing_most(&others),
+                            None => {
+                                let range = g.now.bonuses.as_ref().map_or_else(
+                                    || sim::bonus_rules::BonusRules::default().finder_seat_range,
+                                    |rules| rules.finder_seat_range,
+                                );
+                                facing_most(&others, range)
+                            }
                         }
                     });
                     match way {
@@ -1235,13 +1240,13 @@ mod tests {
             v(-5.0, 0.0, 0.0),
             v(0.0, 0.0, 50.0),
         ];
-        let yaw = facing_most(&others).expect("some near");
+        let yaw = facing_most(&others, 30.0).expect("some near");
         for held in &others[..2] {
             assert!(wrap(held.z.atan2(held.x) - yaw).abs() <= FACE_CONE, "{yaw}");
         }
-        let alone = facing_most(&others[2..]).expect("one near");
+        let alone = facing_most(&others[2..], 30.0).expect("one near");
         assert!(wrap(alone - std::f64::consts::PI).abs() <= FACE_CONE);
-        assert_eq!(facing_most(&others[3..]), None, "none in range");
+        assert_eq!(facing_most(&others[3..], 30.0), None, "none in range");
     }
 
     #[test]

@@ -10,9 +10,6 @@ use sim::player_state::PlayerBody;
 use sim::snapshot_field::{field, Snapshot};
 use std::sync::Arc;
 
-/// How far off another seat still shows what it carries, in metres: the finder's ping's range.
-pub const SEAT_RANGE: f32 = 30.0;
-
 /// How far over a seat's head the row of what it carries floats, in metres.
 pub const SEAT_LIFT: f32 = 0.6;
 
@@ -338,15 +335,22 @@ pub fn arrow(camera: &OverlayCamera, from: Vec3, bonus: Lying) -> Arrow {
     }
 }
 
-/// The rows over every seat but `eyes` within SEAT_RANGE of `from` that holds a bonus and whose
-/// head is in view, smaller farther off, the farthest first so the nearest draws over.
-pub fn rows(camera: &OverlayCamera, from: Vec3, eyes: i32, carriers: &[Carrier]) -> Vec<Row> {
+/// The rows over every seat but `eyes` within `range` metres of `from` (the bonus rules'
+/// `finder_seat_range`) that holds a bonus and whose head is in view, smaller farther off, the
+/// farthest first so the nearest draws over.
+pub fn rows(
+    camera: &OverlayCamera,
+    from: Vec3,
+    eyes: i32,
+    carriers: &[Carrier],
+    range: f32,
+) -> Vec<Row> {
     let mut rows: Vec<Row> = carriers
         .iter()
         .filter(|carrier| carrier.seat != eyes && !carrier.held.is_empty())
         .filter_map(|carrier| {
             let distance = carrier.head.distance(from);
-            if distance > SEAT_RANGE {
+            if distance > range {
                 return None;
             }
             let at = cell_overlay::project(camera, carrier.head + Vec3::Y * SEAT_LIFT)?;
@@ -357,7 +361,7 @@ pub fn rows(camera: &OverlayCamera, from: Vec3, eyes: i32, carriers: &[Carrier])
             Some(Row {
                 seat: carrier.seat,
                 at,
-                shrink: 1.0 - (1.0 - FAR_SCALE) * (distance / SEAT_RANGE),
+                shrink: 1.0 - (1.0 - FAR_SCALE) * (distance / range),
                 bands: charge_look::bands(carrier.held.iter().copied()),
                 distance,
             })
@@ -368,8 +372,8 @@ pub fn rows(camera: &OverlayCamera, from: Vec3, eyes: i32, carriers: &[Carrier])
 }
 
 /// What the Finder shows the seat `eyes` holding `finds` of it, seen through a camera from
-/// `from`: an arrow to each of its `finds` nearest bonuses and the rows over the others; none
-/// for none held.
+/// `from`: an arrow to each of its `finds` nearest bonuses and the rows over the others within
+/// `range`; none for none held.
 pub fn marks(
     camera: &OverlayCamera,
     from: Vec3,
@@ -377,6 +381,7 @@ pub fn marks(
     finds: usize,
     lying: &[Lying],
     carriers: &[Carrier],
+    range: f32,
 ) -> FinderMarks {
     if finds == 0 {
         return FinderMarks::default();
@@ -386,7 +391,7 @@ pub fn marks(
             .into_iter()
             .map(|bonus| arrow(camera, from, bonus))
             .collect(),
-        rows: rows(camera, from, eyes, carriers),
+        rows: rows(camera, from, eyes, carriers, range),
     }
 }
 
@@ -554,7 +559,7 @@ mod tests {
             carrier(4, 5.0, vec![1]),
             carrier(5, -40.0, vec![1]),
         ];
-        let shown = rows(&camera(), Vec3::ZERO, 0, &carriers);
+        let shown = rows(&camera(), Vec3::ZERO, 0, &carriers, 30.0);
         let seats: Vec<i32> = shown.iter().map(|row| row.seat).collect();
         assert_eq!(
             seats,
@@ -726,9 +731,9 @@ mod tests {
             head: Vec3::new(0.0, 0.0, -3.0),
             held: vec![0],
         }];
-        let none = marks(&camera(), Vec3::ZERO, 0, 0, &lying, &carriers);
+        let none = marks(&camera(), Vec3::ZERO, 0, 0, &lying, &carriers, 30.0);
         assert_eq!(none, FinderMarks::default());
-        let two = marks(&camera(), Vec3::ZERO, 0, 2, &lying, &carriers);
+        let two = marks(&camera(), Vec3::ZERO, 0, 2, &lying, &carriers, 30.0);
         assert_eq!(two.arrows.len(), 1, "no more arrows than bonuses");
         assert_eq!(two.rows.len(), 1);
     }

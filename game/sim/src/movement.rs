@@ -95,14 +95,6 @@ impl Movement {
     /// A little more than a float32's relative step (2^-23): taken off a value, at least one float32 step down from it (Ceilings).
     pub const FLOAT32STEP: f64 = 1.2e-7;
 
-    /// How many body radii the fastest body crosses in a tick before the tick is cut finer
-    /// (ADR 0110): more than nothing in the brawl rules alone sends a body.
-    pub const FAST_RADII: f64 = 2.0;
-
-    /// How much of a body's radius one step of a fast tick moves it at most: under its radius
-    /// less `body_give`, so a body pressed into the thinnest wall never passes its middle.
-    pub const FINE_STEP: f64 = 0.25;
-
     /// C# defaults: piece = 0, currents = null, falls = null.
     pub fn new(
         rules: Arc<BrawlRules>,
@@ -598,9 +590,9 @@ impl Movement {
         // anyone, a step is FineStep of a radius: it meets walls at its own feet, stops a head and
         // lands as a tick does. A fall of any speed lands from where it was (Ground).
         let radius = self.rules.body_radius;
-        let fine = fastest > radius * Self::FAST_RADII;
+        let fine = fastest > radius * self.rules.fast_radii;
         if fine {
-            steps = SimMath::ceil_to_int(fastest / (radius * Self::FINE_STEP));
+            steps = SimMath::ceil_to_int(fastest / (radius * self.rules.fine_step));
         }
 
         let live_seats: Vec<i32> = if fine {
@@ -1821,8 +1813,8 @@ impl Movement {
                 (player.last_move.to_vec2() / InputFrame::AXIS_MAX as f64).limit_length(1.0);
             let aloft = player.body == PlayerBody::Airborne;
             if aloft
-                && pressed.length() >= 0.5
-                && pressed.normalized().dot(hold.onto) >= 0.5
+                && pressed.length() >= self.rules.pull_up_press
+                && pressed.normalized().dot(hold.onto) >= self.rules.pull_up_onto
                 && self.pull_up(player, pose_now)
             {
                 continue;

@@ -59,13 +59,6 @@ enum Place {
 }
 
 impl MatchSim {
-    /// How near to another a bonus on her decks may come, in metres: one per spawn.
-    const DECK_CLEAR: f64 = 0.5;
-    /// How little water under a bonus afloat sets it down on the floor there, in metres.
-    const AGROUND: f64 = 0.05;
-    /// How far over where a bonus falls from it looks for the floor it lands on, in metres.
-    const FALL_LIFT: f64 = 0.5;
-
     /// Her footprint, x along her and z across: every platform and room of her layout.
     pub(super) fn footprint_of(sim: &MatchSim) -> Rect2 {
         let layout = &sim.config.ship;
@@ -196,9 +189,9 @@ impl MatchSim {
 
         let water = pose.water_height(bonus.pos);
         let surfaces = deck.borrow();
-        let floor = Self::floor_under(&surfaces, bonus.pos.with_y(water + Self::AGROUND));
+        let floor = Self::floor_under(&surfaces, bonus.pos.with_y(water + rules.aground_depth));
         if let Some(height) = floor {
-            if water - height <= Self::AGROUND {
+            if water - height <= rules.aground_depth {
                 bonus.afloat = false;
                 bonus.pos.y = height;
                 return true;
@@ -405,13 +398,18 @@ impl MatchSim {
             return open;
         }
 
+        let clear = self
+            .config
+            .bonus_rules
+            .as_ref()
+            .map_or(0.0, |rules| rules.deck_clear);
         for &at in &self.config.ship.spawns {
             let piece = self.spot_piece(at, pose_now, tick);
             let near = self
                 .state
                 .bonuses
                 .iter()
-                .any(|bonus| bonus.point(&self.config.ship).distance_to(at) < Self::DECK_CLEAR);
+                .any(|bonus| bonus.point(&self.config.ship).distance_to(at) < clear);
             if piece != -1 && !near && !self.surfaces.borrow().wet(at, &pose_now.of_piece(piece)) {
                 open.push(Place::Deck(at));
             }
@@ -632,7 +630,7 @@ impl MatchSim {
         }
 
         let pose = pose_now.of_piece(piece);
-        let drop = to.with_y(SimMath::max(from.y, to.y) + Self::FALL_LIFT);
+        let drop = to.with_y(SimMath::max(from.y, to.y) + rules.fall_lift);
         if let Some(floor) = Self::floor_under(&surfaces, drop) {
             let at = to.with_y(floor);
             let on_deck = self.state.up[piece as usize] == Up::Deck as i32;

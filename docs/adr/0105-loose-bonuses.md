@@ -27,9 +27,12 @@ spilled by what happens to her, and some afloat beside her late in a match, for 
    (`spill_pour`) and an opening giving way (`spill_gave_way`, at the opening), each with its
    chance and at most `spill_most` bonuses spread over `spill_spread` metres; and a crate or other
    cargo going afloat (`spill_cargo`, per prop). A spilled bonus comes as `BonusCame` with spot -1.
+   It falls from `spill_lift` (1.5 m) over the event's point (a parting's from `parted_from`,
+   100 m over her keel; a funnel's between `spill_along_near` and `spill_along_far`, 0.3 and 1,
+   of its length), landing on the floor found `fall_lift` (0.5 m) over where it falls from.
 5. **Afloat.** A loose bonus on her open deck that the sea takes goes afloat; it drifts with her
    currents inside her and `sea_drift` away from her outside, is set down again where the water
-   leaves it aground, and is lost beyond `adrift_at` (30 m) off her footprint or under a ceiling.
+   leaves it aground (`aground_depth`, 0.05 m), and is lost beyond `adrift_at` (30 m) off her footprint or under a ceiling.
    Past `sea_from` (0.4) of her sinking, a planned bonus comes afloat `sea_off` (3 m) alongside
    her while fewer than `sea_least` (2) are afloat.
 6. **Taken by swimmers too.** A seat takes a bonus on its piece that it reaches on its feet,

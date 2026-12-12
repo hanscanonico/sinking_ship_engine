@@ -31,6 +31,8 @@ impl RulesLoaders {
             ground_friction: reader.read_double("ground_friction")?,
             body_radius: reader.read_double("body_radius")?,
             body_give: reader.read_double("body_give")?,
+            fast_radii: reader.read_double("fast_radii")?,
+            fine_step: reader.read_double("fine_step")?,
             body_height: reader.read_double("body_height")?,
             gravity: reader.read_double("gravity")?,
             body_restitution: reader.read_double("body_restitution")?,
@@ -67,6 +69,8 @@ impl RulesLoaders {
             hang_reach: reader.read_double("hang_reach")?,
             hang_speed: reader.read_double("hang_speed")?,
             hang_drain: reader.read_double("hang_drain")?,
+            pull_up_press: reader.read_double("pull_up_press")?,
+            pull_up_onto: reader.read_double("pull_up_onto")?,
             wet_grip: reader.read_double("wet_grip")?,
             step_height: reader.read_double("step_height")?,
             fall_stagger_per_m: reader.read_double("fall_stagger_per_m")?,
@@ -213,6 +217,14 @@ impl RulesLoaders {
         made.spill_cargo = reader.read_double("spill_cargo")?;
         made.spill_most = reader.read_int("spill_most")?;
         made.spill_spread = reader.read_double("spill_spread")?;
+        made.spill_lift = reader.read_double("spill_lift")?;
+        made.parted_from = reader.read_double("parted_from")?;
+        made.spill_along_near = reader.read_double("spill_along_near")?;
+        made.spill_along_far = reader.read_double("spill_along_far")?;
+        made.deck_clear = reader.read_double("deck_clear")?;
+        made.aground_depth = reader.read_double("aground_depth")?;
+        made.fall_lift = reader.read_double("fall_lift")?;
+        made.finder_seat_range = reader.read_double("finder_seat_range")?;
         made.sea_from = reader.read_double("sea_from")?;
         made.sea_least = reader.read_int("sea_least")?;
         made.sea_off = reader.read_double("sea_off")?;
