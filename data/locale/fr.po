@@ -1098,6 +1098,21 @@ msgstr "Quitter le salon"
 msgid "Watch without a seat"
 msgstr "Regarder sans jouer"
 
+msgid "The match"
+msgstr "Le match"
+
+msgid "Steady sinking"
+msgstr "Naufrage lent"
+
+msgid "No bonuses"
+msgstr "Sans bonus"
+
+msgid "Scenario"
+msgstr "Scénario"
+
+msgid "The server does not take these choices: choose others."
+msgstr "Le serveur n'accepte pas ces choix : choisissez-en d'autres."
+
 msgid "A match is on in this room: it waits for that one to end."
 msgstr "Une partie est en cours dans ce salon : il attend qu'elle se termine."
 

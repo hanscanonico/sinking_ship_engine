@@ -254,6 +254,7 @@ pub const REFUSALS: [&str; RoomCodec::REFUSAL_COUNT as usize] = [
     "The room has closed.",
     "The server is busy: try again in a moment.",
     "Everyone here watches: someone has to play.",
+    "The server does not take these choices: choose others.",
 ];
 
 /// The connection was never made.

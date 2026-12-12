@@ -906,12 +906,13 @@ pub fn draw_online(
 
 /// A room (RoomScreen.uxml) over a scrim: "Your room", its code large and what it is for, its
 /// line, "Aboard · n of m" over a row a seat and a row a watcher, then Start, Watch without a
-/// seat and Leave room. Returns the button pressed.
+/// seat and Leave room; beside it, its match (`draw_room_match`). Returns the press made.
 pub fn draw_room(
     ui: &mut Ui,
     look: &UiLook,
     lang: &Language,
     model: &RoomModel,
+    menu: Option<&MainMenu>,
 ) -> Option<RoomInput> {
     let screen = ui.screen();
     ui.rect(screen, SCRIM, 0.0);
@@ -944,7 +945,23 @@ pub fn draw_room(
         + 32.0
         + 12.0
         + MAIN_H;
-    let outer = Rect::centered(screen.center(), plate_size(Vec2::new(inner_w, inner_h)));
+    let size = plate_size(Vec2::new(inner_w, inner_h));
+    let beside = room_match_size(lang, model, menu);
+    let left = screen.center().x - (size.x + ROOM_GAP + beside.x) * 0.5;
+    let outer = Rect::new(left, screen.center().y - size.y * 0.5, size.x, size.y);
+    let chose = draw_room_match(
+        ui,
+        look,
+        lang,
+        model,
+        menu,
+        Rect::new(
+            outer.right() + ROOM_GAP,
+            screen.center().y - beside.y * 0.5,
+            beside.x,
+            beside.y,
+        ),
+    );
     let inner = plate(ui, outer);
     let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
     ui.text_in(
@@ -1048,7 +1065,119 @@ pub fn draw_room(
     {
         chosen = Some(RoomInput::Leave);
     }
-    chosen
+    chosen.or(chose.map(RoomInput::Choose))
+}
+
+/// The room's match plate's width, and the gap between it and the room's.
+const ROOM_MATCH_W: f32 = 440.0;
+const ROOM_GAP: f32 = 24.0;
+/// A read-only choice's line.
+const ROOM_LINE: f32 = 32.0;
+
+/// The room's match plate's outer size: the host's fields, or the choices' lines.
+fn room_match_size(lang: &Language, model: &RoomModel, menu: Option<&MainMenu>) -> Vec2 {
+    let inner_w = ROOM_MATCH_W - 2.0 * (PAD_X + BORDER);
+    let body = match menu {
+        Some(menu) => {
+            let ships = menu.ships(lang).shown.len();
+            FLEET_NAME_H
+                + tiles_h(ships, FLEET_COLUMNS)
+                + 8.0
+                + 2.0 * CHOICE
+                + 2.0 * 32.0
+                + 4.0
+                + CHOICE
+        }
+        None => model.choices.len() as f32 * ROOM_LINE,
+    };
+    plate_size(Vec2::new(inner_w, 30.0 * 1.4 + 8.0 + body))
+}
+
+/// The room's match, a plate at `outer`: the offline menu's fields for the host to change
+/// (ship, seats, bots, pace, bonuses, time of day: no seed, no crowd), or what was chosen,
+/// a line a choice. Returns a field changed.
+fn draw_room_match(
+    ui: &mut Ui,
+    look: &UiLook,
+    lang: &Language,
+    model: &RoomModel,
+    menu: Option<&MainMenu>,
+    outer: Rect,
+) -> Option<MenuInput> {
+    let inner = plate(ui, outer);
+    let mut col = Column::new(inner.x, inner.y, inner.w, 0.0);
+    ui.text_in(
+        col.next(30.0 * 1.4),
+        &lang.t(shell::room_text::MATCH),
+        &look.plate_title(),
+        VAlign::Top,
+    );
+    col.next(8.0);
+    let Some(menu) = menu else {
+        for (name, value) in &model.choices {
+            let r = choice(ui, look, col.next(ROOM_LINE), name, FIELD_W);
+            ui.text_in(
+                r,
+                value,
+                &look.menu(18.0).align(Align::Right),
+                VAlign::Middle,
+            );
+        }
+        return None;
+    };
+    let mut out = None;
+    ui.text_in(
+        col.next(FLEET_NAME_H),
+        &lang.t("Ship"),
+        &look.choice_name(),
+        VAlign::Middle,
+    );
+    let ships = menu.ships(lang);
+    let r = col.next(tiles_h(ships.shown.len(), FLEET_COLUMNS));
+    if let Some(at) = tiles(ui, look, "room.ship", r, &ships, FLEET_COLUMNS) {
+        out = Some(MenuInput::Ship(at));
+    }
+    col.next(8.0);
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Seats"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "room.seats", r, &menu.seat_list()) {
+        out = Some(MenuInput::Seats(at));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Bots"), FIELD_W);
+    let tiers = menu.tiers(lang);
+    let r = Rect::new(r.x, r.center().y - TILE_H * 0.5, r.w, TILE_H);
+    if let Some(at) = tiles(ui, look, "room.tier", r, &tiers, tiers.shown.len()) {
+        out = Some(MenuInput::Tier(at));
+    }
+    let rules = col.next(2.0 * 32.0 + 4.0);
+    let f = choice(
+        ui,
+        look,
+        Rect::new(rules.x, rules.y, rules.w, 32.0),
+        &lang.t("Rules"),
+        FIELD_W,
+    );
+    let mut fast = menu.fast;
+    let words = lang.t("Fast sinking");
+    if ui
+        .toggle("room.fast", f, &mut fast, &words, &look.toggle())
+        .changed
+    {
+        out = Some(MenuInput::Fast(fast));
+    }
+    let mut bonuses = menu.bonuses;
+    let below = f.translate(Vec2::new(0.0, 36.0));
+    let words = lang.t("Bonuses");
+    if ui
+        .toggle("room.bonuses", below, &mut bonuses, &words, &look.toggle())
+        .changed
+    {
+        out = Some(MenuInput::Bonuses(bonuses));
+    }
+    let r = choice(ui, look, col.next(CHOICE), &lang.t("Time of day"), FIELD_W);
+    if let Some(at) = pick_selector(ui, look, "room.time", r, &menu.times(lang)) {
+        out = Some(MenuInput::Time(at));
+    }
+    out
 }
 
 /// The Keys page's titles (KeyBindings.Titles), in English: the key the language finds
@@ -2036,6 +2165,97 @@ mod tests {
             .rect
             .center();
         assert_eq!(click(&mut ctx, &look, &menu, at), [MenuInput::Tier(other)]);
+    }
+
+    /// The room's match beside the room, on the screen whole: the host's fields (a tier
+    /// clicked is that choice), a guest's lines.
+    #[test]
+    fn the_rooms_match_is_the_hosts_to_change_and_the_guests_to_read() {
+        use net::room_choices::RoomChoices;
+        use net::room_roster::Player;
+        use shell::room_screen::{RoomScreen, RoomShown};
+        let (mut ctx, look) = UiLook::context().expect("fonts");
+        let lang = Language::english();
+        let menu = main_menu();
+        let mut roster = net::RoomRoster {
+            code: "KXRT".into(),
+            players: vec![Player::new("Ada", true, false, false)],
+            you: 0,
+            choices: RoomChoices {
+                ship: menu.picked_ship().to_string(),
+                bot_tier: "normal".into(),
+                seats: 4,
+                ..RoomChoices::default()
+            },
+            ..net::RoomRoster::default()
+        };
+        let model = |roster: &net::RoomRoster| {
+            let shown = RoomShown {
+                roster,
+                serial: 1,
+                note: "",
+                just_ended: false,
+                beginning: false,
+                heard_ms: 0,
+                now_ms: 0,
+            };
+            RoomScreen::new().show(&shown, &lang).0
+        };
+        let host = model(&roster);
+        let frame = |ctx: &mut UiContext, menu: Option<&MainMenu>, input: Input| {
+            let mut ui = ctx.begin(SIZE, 1.0, input);
+            let chosen = draw_room(&mut ui, &look, &lang, &host, menu);
+            ui.finish();
+            chosen
+        };
+        frame(&mut ctx, Some(&menu), Input::default());
+        frame(&mut ctx, Some(&menu), Input::default());
+        let screen = Rect::new(0.0, 0.0, SIZE[0] as f32, SIZE[1] as f32);
+        for label in ctx.labels() {
+            assert!(
+                screen.contains(label.rect.center()),
+                "{:?} off screen",
+                label.text
+            );
+        }
+        let tiers = menu.tiers(&lang).shown;
+        let other = (menu.tier + 1) % tiers.len();
+        let at = ctx
+            .labels()
+            .into_iter()
+            .find(|l| l.text == tiers[other])
+            .expect("the tier shown")
+            .rect
+            .center();
+        let over = |down| Input {
+            mouse: Some(at),
+            mouse_down: down,
+            ..Input::default()
+        };
+        assert!(frame(&mut ctx, Some(&menu), over(false)).is_none());
+        assert!(frame(&mut ctx, Some(&menu), over(true)).is_none());
+        assert_eq!(
+            frame(&mut ctx, Some(&menu), over(false)),
+            Some(RoomInput::Choose(MenuInput::Tier(other)))
+        );
+
+        roster.you = 1;
+        roster.players.push(Player::new("Bea", false, false, false));
+        let guest = model(&roster);
+        assert!(!guest.choosing);
+        for _ in 0..2 {
+            let mut ui = ctx.begin(SIZE, 1.0, Input::default());
+            draw_room(&mut ui, &look, &lang, &guest, None);
+            ui.finish();
+        }
+        let labels: Vec<String> = ctx.labels().into_iter().map(|l| l.text).collect();
+        for (name, value) in &guest.choices {
+            assert!(
+                labels.contains(name) && labels.contains(value),
+                "{name}: {value}"
+            );
+        }
+        assert!(!labels.contains(&tiers[other]), "no fields for a guest");
     }
 
     #[test]

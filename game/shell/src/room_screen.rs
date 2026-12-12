@@ -1,6 +1,6 @@
 //! A room on a server as its players wait in it (the Unity game's RoomScreen, ADR 0118): its
-//! code, large, who is aboard seat by seat (the host and "you" marked, the empty seats as the
-//! bots that take them, then whoever watches), the room's line, and Start, Watch, Leave room.
+//! code, large, who is aboard seat by seat (host, "you", bots in the empty seats, watchers), its
+//! line, its match as chosen (the host's to change), and Start, Watch, Leave room.
 
 // The host's Start asks once per showing (a new roster or a refusal is the server's answer);
 // pressed while the match just ended still lingers, it is asked as the room opens. Every name
@@ -9,13 +9,16 @@
 use net::RoomRoster;
 
 use crate::language::Language;
+use crate::main_menu::MenuInput;
 use crate::room_text;
 
 /// A press on the room screen.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum RoomInput {
     /// Start the match (the host's).
     Start,
+    /// One of the match's choices changed, as on the offline menu (the host's).
+    Choose(MenuInput),
     /// Watch without a seat, or play.
     Watch(bool),
     /// Leave the room.
@@ -39,8 +42,6 @@ pub struct RoomShown<'a> {
     pub heard_ms: i64,
     /// See [`RoomShown::heard_ms`].
     pub now_ms: i64,
-    /// The seats of the room's match.
-    pub seats: i32,
 }
 
 /// One line of the room's list.
@@ -84,6 +85,10 @@ pub struct RoomModel {
     pub watching: bool,
     /// See [`RoomModel::watching`].
     pub watch_enabled: bool,
+    /// The room's match as chosen, a line a choice (`room_text::choices`).
+    pub choices: Vec<(String, String)>,
+    /// Whether this player may change them: a private room's host while it waits.
+    pub choosing: bool,
 }
 
 /// The room screen's own state: whether the host's Start has been asked, or waits for the
@@ -146,8 +151,10 @@ impl RoomScreen {
                 && !nobody_plays,
             watching: roster.you_watch(),
             watch_enabled: !roster.playing,
+            choices: room_text::choices(&roster.choices, lang),
+            choosing: roster.you_host() && !roster.quick && !roster.playing,
         };
-        (rows(model, roster, shown.seats, lang), start_now)
+        (rows(model, roster, roster.choices.seats, lang), start_now)
     }
 
     /// Start pressed: whether to ask the server now. Once per showing, the host's alone, never

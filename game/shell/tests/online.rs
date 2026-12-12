@@ -4,8 +4,9 @@
 
 use std::path::PathBuf;
 
+use net::room_choices::RoomChoices;
 use net::room_roster::Player;
-use net::{RoomRoster, ServerRules};
+use net::{Refusal, RoomRoster, ServerRules};
 use shell::online_link::{self, Ask, OnlineLink};
 use shell::online_menu::{CodeEdit, OnlineAction, OnlineInput, OnlineMenu};
 use shell::room_screen::{RoomScreen, RoomShown};
@@ -30,6 +31,13 @@ fn roster(you_host: bool, you_watch: bool, everyone_watches: bool) -> RoomRoster
             Player::new("Bea", false, false, you_watch || everyone_watches),
         ],
         you: if you_host { 0 } else { 1 },
+        choices: RoomChoices {
+            ship: "steamer".to_owned(),
+            bot_tier: "normal".to_owned(),
+            seats: 4,
+            time: "dusk".to_owned(),
+            ..RoomChoices::default()
+        },
         ..RoomRoster::default()
     }
 }
@@ -223,6 +231,10 @@ fn every_refusal_has_its_sentence_in_every_language() {
             online_link::NO_CONNECTION,
             online_link::LOST,
             online_link::AWAY,
+            room_text::MATCH,
+            room_text::STEADY,
+            room_text::NO_BONUSES,
+            "Scenario",
         ] {
             assert_ne!(lang.t(line), line, "{code}: {line}");
         }
@@ -317,7 +329,6 @@ fn shown<'a>(roster: &'a RoomRoster, serial: u64, note: &'a str) -> RoomShown<'a
         beginning: false,
         heard_ms: 0,
         now_ms: 0,
-        seats: 4,
     }
 }
 
@@ -354,6 +365,70 @@ fn the_room_lists_every_seat_its_bots_and_its_watchers() {
     assert_eq!(model.rows[4].lead, "·");
     assert_eq!(tags(4), ["watching"]);
     assert!(model.start_enabled && model.watch_enabled);
+}
+
+/// The room's match as chosen, a line a choice for everyone; the fields to change it are the
+/// host's of a private room that waits, never a guest's, a quick game's or while it plays.
+#[test]
+fn the_rooms_choices_are_shown_and_only_its_host_may_change_them() {
+    let lang = english();
+    let room = roster(true, false, false);
+    let (model, _) = RoomScreen::new().show(&shown(&room, 1, ""), &lang);
+    let lines: Vec<(&str, &str)> = model
+        .choices
+        .iter()
+        .map(|(name, value)| (name.as_str(), value.as_str()))
+        .collect();
+    assert_eq!(
+        lines,
+        [
+            ("Ship", "Steamer"),
+            ("Seats", "4"),
+            ("Bots", "Normal"),
+            ("Time of day", "Dusk"),
+            ("Rules", "Steady sinking · Bonuses"),
+        ]
+    );
+    assert!(model.choosing);
+    let guest = roster(false, false, false);
+    assert!(
+        !RoomScreen::new()
+            .show(&shown(&guest, 1, ""), &lang)
+            .0
+            .choosing
+    );
+    let mut quick = roster(true, false, false);
+    quick.quick = true;
+    assert!(
+        !RoomScreen::new()
+            .show(&shown(&quick, 1, ""), &lang)
+            .0
+            .choosing
+    );
+    let mut playing = roster(true, false, false);
+    playing.playing = true;
+    assert!(
+        !RoomScreen::new()
+            .show(&shown(&playing, 1, ""), &lang)
+            .0
+            .choosing
+    );
+
+    // The room holds the seats chosen, its bots in those nobody plays.
+    let mut two = roster(true, false, false);
+    two.choices.seats = 2;
+    two.choices.fast = true;
+    two.choices.bonuses = false;
+    two.choices.scenario = "steamer_holed".to_owned();
+    let (model, _) = RoomScreen::new().show(&shown(&two, 1, ""), &lang);
+    assert_eq!(model.aboard, "Aboard · 2 of 2");
+    assert_eq!(model.rows.len(), 2);
+    assert_eq!(model.choices[1].0, "Scenario");
+    assert_eq!(model.choices[5].1, "Fast sinking · No bonuses");
+    assert_eq!(
+        online_link::refusal(&lang, Refusal::Choices as i32),
+        "The server does not take these choices: choose others."
+    );
 }
 
 #[test]

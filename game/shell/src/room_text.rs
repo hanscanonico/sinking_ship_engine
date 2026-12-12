@@ -2,10 +2,20 @@
 //! waits for under its code, a quick game's count down, and the seats' names once its match is
 //! on, from its roster (`net::RoomRoster`) alone, in the language in use.
 
+use drawing::dusk;
+use net::room_choices::{RoomChoices, TIMES};
 use net::RoomRoster;
 use sim::ticks::Ticks;
 
 use crate::language::Language;
+use crate::menu_text;
+
+/// The title over a room's match as chosen.
+pub const MATCH: &str = "The match";
+/// The words of the line saying the sinking's pace, and the bonuses, for a room's choices.
+pub const STEADY: &str = "Steady sinking";
+/// See [`STEADY`].
+pub const NO_BONUSES: &str = "No bonuses";
 
 /// When a roster's waiting quick game starts, in milliseconds on the clock that heard the
 /// roster at heard_ms; -1 for a room that starts nothing on its own, or whose match is on.
@@ -90,4 +100,33 @@ pub fn seat_names(lang: &Language, seats: i32, seat: i32, players: &[String]) ->
             }
         })
         .collect()
+}
+
+/// A room's match as it is chosen, a line a choice (its name, what it is), in the language:
+/// the ship, her scenario where one is chosen, the seats, the bots, the time of day, the rules.
+pub fn choices(choices: &RoomChoices, lang: &Language) -> Vec<(String, String)> {
+    let mut lines = vec![(lang.t("Ship"), menu_text::shown(lang, &choices.ship))];
+    if !choices.scenario.is_empty() {
+        lines.push((
+            lang.t("Scenario"),
+            menu_text::shown(lang, &choices.scenario),
+        ));
+    }
+    let time = TIMES
+        .iter()
+        .position(|code| *code == choices.time)
+        .map_or_else(|| choices.time.clone(), |at| lang.t(dusk::NAMES[at]));
+    let pace = lang.t(if choices.fast { "Fast sinking" } else { STEADY });
+    let bonuses = lang.t(if choices.bonuses {
+        "Bonuses"
+    } else {
+        NO_BONUSES
+    });
+    lines.extend([
+        (lang.t("Seats"), choices.seats.to_string()),
+        (lang.t("Bots"), menu_text::shown(lang, &choices.bot_tier)),
+        (lang.t("Time of day"), time),
+        (lang.t("Rules"), format!("{pace} · {bonuses}")),
+    ]);
+    lines
 }

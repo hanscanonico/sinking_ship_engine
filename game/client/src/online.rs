@@ -2,26 +2,25 @@
 //! over a WebSocket, polled once a frame on the window's thread whatever screen is up, until the
 //! player leaves or the connection ends. The flow reads it each frame as a [`SessionShown`].
 
-// Its match's sinking is baked here, a slice a frame (`RoomClient::bake_per_poll`, kept to
-// about BAKE_BUDGET_MS); once baked, the match is handed out once (`take_begun`) to be made into
-// the `MatchLoop` the match thread steps, the server's snapshots routed to it by this poll.
+// Its match's sinking is baked on a thread of its own (`RoomClient::bake_on_thread`; a test's
+// loopback bakes it whole in its poll); once baked, the match is handed out once (`take_begun`)
+// to make the `MatchLoop` the match thread steps, the server's snapshots routed by this poll.
 
 use std::sync::{Arc, Mutex};
 
+use net::room_choices::RoomChoices;
 use net::{ClientEvent, ClientState, NetRules, Refusal, RemoteMatch, RoomClient, RoomRoster};
 use shell::online_link::{self, Ask, OnlineLink};
 use shell::Language;
 use shoal_net::{Transport, WebSocketTransport};
 use sim::input_source::InputSource;
+use sim::match_choices::MatchChoices;
 use sim::match_config::MatchConfig;
 use sim::match_rules::MatchRules;
 
 /// A match begun less than this long after the last is not taken up (OnlineSession's
 /// MinBuildGapMs): a second BEGIN on the heels of the first is the server's mistake.
 pub const MIN_BUILD_GAP_MS: i64 = 1000;
-
-/// About how long a frame's slice of the sinking's bake may take, in milliseconds.
-pub const BAKE_BUDGET_MS: f64 = 20.0;
 
 /// What ended a session, or what a room refused, as the player is told it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -57,8 +56,8 @@ pub enum Phase {
     Lobby,
     /// In a room, waiting.
     Room,
-    /// A match has begun: its sinking is baked here, so many steps so far.
-    Baking(i64),
+    /// A match has begun: its sinking is being baked here.
+    Baking,
     /// The match is baked, waiting to be taken (`OnlineSession::take_begun`), for this seat
     /// (-1: watched).
     Begun(i32),
@@ -90,8 +89,24 @@ pub struct SessionShown {
     pub now_ms: i64,
     /// The player came back from the results of the match the room still shows as on.
     pub just_ended: bool,
-    /// The seats of the room's matches.
-    pub seats: i32,
+}
+
+impl SessionShown {
+    /// A session over before it began, for a note.
+    pub fn ended(note: Note) -> SessionShown {
+        SessionShown {
+            phase: Phase::Ended {
+                note: Some(note),
+                rejoin: String::new(),
+            },
+            roster: None,
+            serial: 0,
+            note: None,
+            heard_ms: 0,
+            now_ms: 0,
+            just_ended: false,
+        }
+    }
 }
 
 /// A match begun, handed out once to be played.
@@ -102,13 +117,17 @@ pub struct Begun {
     pub seat: i32,
     /// Every seat's name as the room listed its players (`room_text::seat_names`'s players).
     pub players: Vec<String>,
+    /// The time of day its host chose (`net::room_choices::TIMES`), as every member draws it.
+    pub time: String,
 }
 
 /// What a press asks of the session.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum SessionAsk {
     /// The host's Start.
     Start,
+    /// The host's choices for the room's match, the time of day it is drawn in among them.
+    Choose(RoomChoices),
     /// Watch without a seat, or play.
     Watch(bool),
     /// Back to the room from a match's results.
@@ -123,7 +142,6 @@ pub struct OnlineSession {
     /// The socket polled each frame; none over a test's loopback (the test steps it).
     socket: Option<Arc<Mutex<WebSocketTransport>>>,
     link: OnlineLink,
-    seats: i32,
     welcomed: bool,
     serial: u64,
     heard_ms: i64,
@@ -138,35 +156,40 @@ pub struct OnlineSession {
 
 impl OnlineSession {
     /// A session dialling the link's server, of the match rules' matches played to the net
-    /// rules (the server's own data: the client is refused otherwise).
-    pub fn dial(link: OnlineLink, rules: Arc<MatchRules>, net: NetRules) -> OnlineSession {
+    /// rules (the server's own data: the client is refused otherwise), its sinkings baked on a
+    /// thread of their own. Why not, where this game's data does not read.
+    pub fn dial(
+        link: OnlineLink,
+        rules: Arc<MatchRules>,
+        net: NetRules,
+    ) -> Result<OnlineSession, String> {
         let socket = Arc::new(Mutex::new(WebSocketTransport::new()));
-        let dialled =
-            net::shared_source::held(&socket).dial(&link.server_url, shoal_net::Limits::default());
         let wire: Arc<Mutex<dyn Transport + Send>> = socket.clone();
-        let mut session = OnlineSession::over(wire, link, rules, net);
+        let mut session = OnlineSession::over(wire, link, rules, net)?;
+        session.client.bake_on_thread(true);
+        let dialled = net::shared_source::held(&socket)
+            .dial(&session.link.server_url, shoal_net::Limits::default());
         session.socket = Some(socket);
         if let Err(why) = dialled {
             log::warn!("online: could not dial {}: {why}", session.link.server_url);
             session.end(Some(Note::NoConnection));
         }
-        session
+        Ok(session)
     }
 
-    /// A session over a wire already connected (a test's loopback, stepped by the test).
+    /// A session over a wire already connected (a test's loopback, stepped by the test), its
+    /// sinkings baked a poll's slice at a time on the caller's thread.
     pub fn over(
         wire: Arc<Mutex<dyn Transport + Send>>,
         link: OnlineLink,
         rules: Arc<MatchRules>,
         net: NetRules,
-    ) -> OnlineSession {
-        let seats = rules.seats;
-        let client = RoomClient::new(wire, rules, net, &link.player_name);
-        OnlineSession {
+    ) -> Result<OnlineSession, String> {
+        let client = RoomClient::new(wire, rules, net, &link.player_name)?;
+        Ok(OnlineSession {
             client,
             socket: None,
             link,
-            seats,
             welcomed: false,
             serial: 0,
             heard_ms: 0,
@@ -177,11 +200,10 @@ impl OnlineSession {
             began_ms: None,
             begun: None,
             ended: None,
-        }
+        })
     }
 
-    /// Once a frame, at `now_ms` on a clock of the caller's: what has come read and acted on,
-    /// a slice of a sinking baked.
+    /// Once a frame, at `now_ms` on a clock of the caller's: what has come read and acted on.
     pub fn poll(&mut self, now_ms: i64) {
         self.now_ms = now_ms;
         if self.ended.is_some() {
@@ -190,20 +212,7 @@ impl OnlineSession {
         if let Some(socket) = &self.socket {
             net::shared_source::held(socket).poll();
         }
-        let baking = self.client.baking().is_some();
-        let began = std::time::Instant::now();
         self.client.poll();
-        if baking {
-            // The next slice is sized to take about the budget, from how long this one took.
-            let took = began.elapsed().as_secs_f64() * 1e3;
-            let steps = self.client.bake_per_poll as f64;
-            let next = if took > 0.0 {
-                steps * (BAKE_BUDGET_MS / took).clamp(0.5, 2.0)
-            } else {
-                steps * 2.0
-            };
-            self.client.bake_per_poll = (next as i64).clamp(1, 1 << 20);
-        }
         for event in self.client.take_events() {
             self.heard(event);
         }
@@ -262,6 +271,7 @@ impl OnlineSession {
                     config,
                     seat,
                     players,
+                    time: self.client.played().time.clone(),
                 });
             }
             ClientEvent::Closed(reason) => {
@@ -305,6 +315,10 @@ impl OnlineSession {
         }
         match ask {
             SessionAsk::Start => self.client.start_match(),
+            SessionAsk::Choose(asked) => {
+                let choices = asked.choices(&MatchChoices::new(), 0);
+                self.client.choose(&choices, &asked.time);
+            }
             SessionAsk::Watch(on) => self.client.watch(on),
             SessionAsk::BackToRoom => {
                 self.playing = false;
@@ -347,8 +361,8 @@ impl OnlineSession {
             Phase::Begun(begun.seat)
         } else if self.playing {
             Phase::Playing
-        } else if let Some(baking) = self.client.baking() {
-            Phase::Baking(baking.bake_steps())
+        } else if self.client.is_baking() {
+            Phase::Baking
         } else if self.client.roster.is_some() {
             Phase::Room
         } else if self.welcomed {
@@ -364,7 +378,6 @@ impl OnlineSession {
             heard_ms: self.heard_ms,
             now_ms: self.now_ms,
             just_ended: self.just_ended,
-            seats: self.seats,
         }
     }
 }
@@ -470,7 +483,8 @@ mod tests {
                 Box::new(SeededDraws::new(SimRng::new(SEED))),
                 Box::new(SeededDraws::new(SimRng::new(SEED + 1))),
                 None,
-            );
+            )
+            .expect("the server");
             server.bake_on_the_beat(true);
             Fixture {
                 clock,
@@ -502,6 +516,7 @@ mod tests {
             assert!(link.playable(), "{:?}", link.problems);
             let wire: Arc<Mutex<dyn Transport + Send>> = end;
             OnlineSession::over(wire, link, Arc::clone(&self.rules), self.net.clone())
+                .expect("the session")
         }
 
         /// So many beats: every session polled, the server stepped, every match here stepped.
@@ -556,7 +571,10 @@ mod tests {
         assert!(roster.you_host());
         assert_eq!(roster.players.len(), 2);
         assert_eq!(bea.roster.map(|r| r.code), Some(roster.code));
-        assert_eq!(ada.seats, 4);
+        assert_eq!(
+            roster.choices.seats, 4,
+            "the room's seats, filled by the server"
+        );
     }
 
     #[test]
@@ -610,6 +628,54 @@ mod tests {
             "Ada still holds the room"
         );
         assert_eq!(ada.shown().phase, Phase::Room, "Ada's room goes on");
+    }
+
+    /// The host's choices reach the room (every member's roster says them), a choice the
+    /// server does not take is the room's note, and the match begun is the chosen one, drawn
+    /// in the chosen time of day.
+    #[test]
+    fn the_hosts_choices_make_the_rooms_match() {
+        let mut fixture = Fixture::new();
+        let (mut ada, mut bea) = room_of_two(&mut fixture);
+        let chosen = RoomChoices {
+            seats: 3,
+            bonuses: false,
+            time: "night".into(),
+            ..RoomChoices::default()
+        };
+        ada.ask(SessionAsk::Choose(chosen));
+        fixture.beat(3, &mut [&mut ada, &mut bea], &mut []);
+        let theirs = bea.shown().roster.expect("Bea's room").choices;
+        assert_eq!(
+            (theirs.seats, theirs.bonuses, theirs.time.as_str()),
+            (3, false, "night")
+        );
+        assert_eq!(theirs.ship, "flat_deck", "filled by the server");
+
+        let too_many = RoomChoices {
+            seats: 999,
+            ..theirs.clone()
+        };
+        ada.ask(SessionAsk::Choose(too_many));
+        fixture.beat(3, &mut [&mut ada, &mut bea], &mut []);
+        let shown = ada.shown();
+        assert_eq!(shown.note, Some(Note::Refused(Refusal::Choices as i32)));
+        assert_eq!(shown.phase, Phase::Room, "the room goes on");
+        assert_eq!(shown.roster.map(|r| r.choices), Some(theirs));
+
+        ada.ask(SessionAsk::Start);
+        let mut begun = None;
+        for _ in 0..60 {
+            fixture.beat(1, &mut [&mut ada, &mut bea], &mut []);
+            begun = begun.or_else(|| bea.take_begun());
+            if begun.is_some() {
+                break;
+            }
+        }
+        let begun = begun.expect("Bea's match");
+        assert_eq!(begun.time, "night");
+        assert_eq!(begun.config.seats, 3);
+        assert!(begun.config.bonus_rules.is_none(), "no bonuses");
     }
 
     /// The host's Start: each player's match handed out once, at its seat, its seats named;

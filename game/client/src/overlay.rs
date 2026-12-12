@@ -357,7 +357,9 @@ impl Overlay {
                 }
                 State::Room | State::Joining => {
                     if let Some(model) = flow.room_model() {
-                        if let Some(input) = menus::draw_room(&mut ui, look, lang, model) {
+                        if let Some(input) =
+                            menus::draw_room(&mut ui, look, lang, model, flow.room_menu())
+                        {
                             presses.push(Press::Room(input));
                         }
                     }

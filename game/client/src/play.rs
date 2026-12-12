@@ -498,6 +498,15 @@ impl Play {
         self.perform(ctx, effects);
     }
 
+    /// No session could be made (this game's data does not read): the Online screen says the
+    /// server was not reached, and it is logged why.
+    fn cannot_dial(&mut self, ctx: &mut Ctx, why: &str) {
+        log::warn!("online: no session: {why}");
+        let shown = crate::online::SessionShown::ended(crate::online::Note::NoConnection);
+        let effects = self.flow.as_mut().map_or(Vec::new(), |f| f.session(&shown));
+        self.perform(ctx, effects);
+    }
+
     /// The server's match begun made into the match stepped here: the local seat played from
     /// the keys (or by a playtest's bot), every other seat as the server sends it.
     fn play_online(&mut self, ctx: &mut Ctx) {
@@ -536,7 +545,13 @@ impl Play {
         let names = shell::room_text::seat_names(flow.lang(), config.seats, seat, &begun.players);
         let correction = net::NetRules::load_default(&root).map_or(0.1, |n| n.correction_time);
         self.ahead = None;
+        // Drawn in the time of day its host chose, as every member draws it; the player's own
+        // comes back with the match's end.
+        if let Some(time) = drawing::dusk::parse(Some(&begun.time)) {
+            self.sky.time = time;
+        }
         self.dress(ctx.renderer, Arc::clone(&config));
+        self.light_sky(0.0);
         if let Some(audio) = &mut self.audio {
             audio.begin_match(&config, seat.max(0));
         }
@@ -593,6 +608,11 @@ impl Play {
                         audio.end_match();
                     }
                     self.her.fresh_sinking(ctx.renderer, &self.config);
+                    // The player's own time of day again, after a room's.
+                    if let Some(settings) = self.flow.as_ref().map(|f| f.settings().time_of_day()) {
+                        self.sky.time = self.time_argued.unwrap_or(settings);
+                        self.light_sky(0.0);
+                    }
                 }
                 Effect::PauseMatch(paused) => {
                     if let Some(ticking) = &self.view.ticking {
@@ -670,10 +690,12 @@ impl Play {
                                 link.server_url,
                                 link.player_name
                             );
-                            self.session =
-                                Some(crate::online::OnlineSession::dial(link, rules, net_rules));
+                            match crate::online::OnlineSession::dial(link, rules, net_rules) {
+                                Ok(session) => self.session = Some(session),
+                                Err(why) => self.cannot_dial(ctx, &why),
+                            }
                         }
-                        Err(why) => log::warn!("online: the net rules: {why}"),
+                        Err(why) => self.cannot_dial(ctx, &why.to_string()),
                     }
                 }
                 Effect::Session(ask) => {

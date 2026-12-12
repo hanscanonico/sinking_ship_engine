@@ -1098,6 +1098,21 @@ msgstr "Salir de la sala"
 msgid "Watch without a seat"
 msgstr "Mirar sin jugar"
 
+msgid "The match"
+msgstr "La partida"
+
+msgid "Steady sinking"
+msgstr "Hundimiento lento"
+
+msgid "No bonuses"
+msgstr "Sin bonificaciones"
+
+msgid "Scenario"
+msgstr "Escenario"
+
+msgid "The server does not take these choices: choose others."
+msgstr "El servidor no acepta estas opciones: elige otras."
+
 msgid "A match is on in this room: it waits for that one to end."
 msgstr "Hay una partida en curso en esta sala: espera a que termine."
 

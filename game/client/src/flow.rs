@@ -36,6 +36,8 @@ use sim::match_rules::MatchRules;
 use sim::replay_file::ReplayFile;
 use sim::replay_rules::ReplayRules;
 
+use drawing::dusk::{self, TimeOfDay};
+use net::room_choices::RoomChoices;
 use net::ServerRules;
 use shell::online_link::{self, Ask};
 use shell::online_menu::{OnlineAction, OnlineInput, OnlineMenu};
@@ -374,6 +376,10 @@ pub struct Flow {
     online_menu: OnlineMenu,
     room: RoomScreen,
     room_model: Option<RoomModel>,
+    /// The host's choices on the room screen, as the offline menu's fields, and the roster's
+    /// serial and note they were last made to agree with.
+    room_menu: Option<MainMenu>,
+    room_menu_mark: Option<(u64, String)>,
     /// The room's roster as the session last had it, and whether its match just ended here.
     roster: Option<(net::RoomRoster, bool)>,
     /// The match made or played is a server's, at this seat (-1: watched).
@@ -415,6 +421,8 @@ impl Flow {
             online_menu: OnlineMenu::new(&settings.player_name),
             room: RoomScreen::new(),
             room_model: None,
+            room_menu: None,
+            room_menu_mark: None,
             roster: None,
             online: false,
             online_seat: -1,
@@ -674,6 +682,13 @@ impl Flow {
         self.room_model.as_ref()
     }
 
+    /// The room's choices as the host changes them, while the room screen lets them.
+    pub fn room_menu(&self) -> Option<&MainMenu> {
+        self.room_menu
+            .as_ref()
+            .filter(|_| self.room_model.as_ref().is_some_and(|m| m.choosing))
+    }
+
     /// The server's rules, as the Online screen holds names to them.
     pub fn server_rules(&self) -> &ServerRules {
         &self.server_rules
@@ -759,7 +774,7 @@ impl Flow {
                 effects.push(Effect::PlayOnline);
                 return effects;
             }
-            Phase::Room | Phase::Baking(_) if self.state == State::Online => {
+            Phase::Room | Phase::Baking if self.state == State::Online => {
                 self.state = State::Room;
                 self.room = RoomScreen::new();
                 self.online_menu.busy = false;
@@ -770,7 +785,7 @@ impl Flow {
         self.room_model = None;
         if let (State::Room | State::Joining, Some(roster)) = (self.state, &shown.roster) {
             let note = shown.note.map(|n| n.said(&self.lang)).unwrap_or_default();
-            let baking = matches!(shown.phase, Phase::Baking(_) | Phase::Begun(_));
+            let baking = matches!(shown.phase, Phase::Baking | Phase::Begun(_));
             let room = RoomShown {
                 roster,
                 serial: shown.serial,
@@ -779,7 +794,6 @@ impl Flow {
                 beginning: baking || self.state == State::Joining,
                 heard_ms: shown.heard_ms,
                 now_ms: shown.now_ms,
-                seats: shown.seats,
             };
             let (mut model, start_now) = self.room.show(&room, &self.lang);
             if baking && model.note.is_empty() {
@@ -789,6 +803,9 @@ impl Flow {
             let auto = self.auto_start.is_some_and(|n| seated >= n) && model.start_enabled;
             if start_now || (auto && self.room.start(roster, shown.just_ended)) {
                 effects.push(Effect::Session(SessionAsk::Start));
+            }
+            if model.choosing {
+                self.agree_room_menu(&roster.choices, (shown.serial, note));
             }
             self.room_model = Some(model);
         }
@@ -818,10 +835,27 @@ impl Flow {
         effects
     }
 
+    /// The host's fields made the room's choices again where the server has answered (a new
+    /// roster, or a refusal) with others than they hold: what the room plays is what shows.
+    fn agree_room_menu(&mut self, choices: &RoomChoices, mark: (u64, String)) {
+        if self.room_menu.is_some() && self.room_menu_mark.as_ref() == Some(&mark) {
+            return;
+        }
+        self.room_menu_mark = Some(mark);
+        if self.room_menu.as_ref().map(room_choices_of) == Some(choices.clone()) {
+            return;
+        }
+        let time = dusk::parse(Some(&choices.time)).unwrap_or(TimeOfDay::Afternoon);
+        let made = choices.choices(&self.fleet, 0);
+        self.room_menu = Some(MainMenu::new(&self.data_root, &self.rules, &made, time));
+    }
+
     fn open_online(&mut self, note: &str, rejoin: &str) {
         self.state = State::Online;
         self.online = false;
         self.room_model = None;
+        self.room_menu = None;
+        self.room_menu_mark = None;
         self.online_menu.open(note, rejoin);
     }
 
@@ -875,8 +909,33 @@ impl Flow {
                 }
             }
             RoomInput::Watch(on) => vec![Effect::Session(SessionAsk::Watch(on))],
+            RoomInput::Choose(input) => self.choose(input),
             RoomInput::Leave => self.leave(),
         }
+    }
+
+    /// A field of the host's choices changed: the room asked to play them, where they changed.
+    /// Only the match's own fields count (no seed, Play or Watch here).
+    fn choose(&mut self, input: MenuInput) -> Vec<Effect> {
+        use MenuInput::{Bonuses, Fast, Seats, Ship, Tier, Time};
+        let choosing = self.room_model.as_ref().is_some_and(|m| m.choosing);
+        let Some(menu) = self.room_menu.as_mut().filter(|_| choosing) else {
+            return Vec::new();
+        };
+        if !matches!(
+            input,
+            Ship(_) | Seats(_) | Tier(_) | Fast(_) | Bonuses(_) | Time(_)
+        ) {
+            return Vec::new();
+        }
+        let before = room_choices_of(menu);
+        // The time picked is the room's, not the player's: PickTime is not saved here.
+        menu.input(&self.rules, input);
+        let after = room_choices_of(menu);
+        if after == before {
+            return Vec::new();
+        }
+        vec![Effect::Session(SessionAsk::Choose(after))]
     }
 
     /// Once a frame, at the frame's time in seconds, with how the match shown stands towards
@@ -1553,6 +1612,14 @@ pub fn config_of(
         return Err(problems.join("\n"));
     }
     Ok(config)
+}
+
+/// The room's choices as the offline menu's fields stand, the time of day among them.
+fn room_choices_of(menu: &MainMenu) -> RoomChoices {
+    RoomChoices {
+        time: dusk::code(menu.time).to_string(),
+        ..RoomChoices::of(&menu.picked(false))
+    }
 }
 
 #[cfg(test)]
@@ -2665,6 +2732,10 @@ mod tests {
                 code: "KXRT".into(),
                 players: vec![Player::new("Ada", true, false, false)],
                 you: 0,
+                choices: RoomChoices {
+                    seats: 4,
+                    ..RoomChoices::default()
+                },
                 ..net::RoomRoster::default()
             }),
             serial: 1,
@@ -2672,7 +2743,6 @@ mod tests {
             heard_ms: 0,
             now_ms: 0,
             just_ended: false,
-            seats: 4,
         }
     }
 
@@ -2728,7 +2798,7 @@ mod tests {
         )));
         assert!(flow.press(Press::Room(RoomInput::Start)).is_empty(), "once");
 
-        flow.session(&in_room(Phase::Baking(10)));
+        flow.session(&in_room(Phase::Baking));
         assert_eq!(flow.state(), State::Room, "baked here first");
         let begun = flow.session(&in_room(Phase::Begun(0)));
         assert!(has(&begun, |e| matches!(e, Effect::PlayOnline)));
@@ -2765,6 +2835,69 @@ mod tests {
         )));
         assert!(has(&back, |e| matches!(e, Effect::StopMatch)));
         assert_eq!(flow.state(), State::Room);
+        let _ = std::fs::remove_dir_all(&folder);
+    }
+
+    /// The host changes the room's match on the offline menu's fields, each change asked of
+    /// the server; a refusal puts the fields back as the room plays; a guest has none.
+    #[test]
+    fn a_hosts_choices_are_asked_of_the_room_and_a_guest_only_reads_them() {
+        let folder = temp_folder("online-choices");
+        let mut flow = flow(&folder);
+        flow.go_online(Ask::Create, Some("Ada"));
+        flow.session(&in_room(Phase::Room));
+        assert!(flow.room_model().is_some_and(|m| m.choosing));
+        let asked = |effects: Vec<Effect>| {
+            effects.into_iter().find_map(|e| match e {
+                Effect::Session(SessionAsk::Choose(asked)) => Some(asked),
+                _ => None,
+            })
+        };
+        let fast = asked(flow.press(Press::Room(RoomInput::Choose(MenuInput::Fast(true)))))
+            .expect("asked");
+        assert!(fast.fast);
+        assert_eq!(fast.seats, 4, "the room's seats, as its roster has them");
+        assert_eq!(fast.time, "afternoon");
+        let saved = flow.settings().time_of_day.clone();
+        let night =
+            asked(flow.press(Press::Room(RoomInput::Choose(MenuInput::Time(2))))).expect("asked");
+        assert_eq!(night.time, "night");
+        assert!(night.fast, "the fields kept");
+        assert_eq!(flow.settings().time_of_day, saved, "the room's, not saved");
+        assert!(
+            asked(flow.press(Press::Room(RoomInput::Choose(MenuInput::Time(2))))).is_none(),
+            "nothing changed, nothing asked"
+        );
+        assert!(asked(flow.press(Press::Room(RoomInput::Choose(MenuInput::Play)))).is_none());
+
+        // Refused: the fields are the room's again.
+        let refused = SessionShown {
+            note: Some(crate::online::Note::Refused(net::Refusal::Choices as i32)),
+            ..in_room(Phase::Room)
+        };
+        flow.session(&refused);
+        let menu = flow.room_menu().expect("the host's fields");
+        assert!(!menu.fast);
+        assert_eq!(menu.time, TimeOfDay::Afternoon);
+        assert!(flow
+            .room_model()
+            .is_some_and(|m| m.note == "The server does not take these choices: choose others."));
+
+        // A guest reads them only.
+        let mut guest = in_room(Phase::Room);
+        if let Some(roster) = &mut guest.roster {
+            roster
+                .players
+                .push(net::room_roster::Player::new("Bea", false, false, false));
+            roster.you = 1;
+        }
+        guest.serial = 2;
+        flow.session(&guest);
+        let model = flow.room_model().expect("the room shown");
+        assert!(!model.choosing);
+        assert_eq!(model.choices[0].0, "Ship");
+        assert!(flow.room_menu().is_none());
+        assert!(asked(flow.press(Press::Room(RoomInput::Choose(MenuInput::Fast(true))))).is_none());
         let _ = std::fs::remove_dir_all(&folder);
     }
 
