@@ -68,3 +68,8 @@ copy the same as one. Eleven kinds may now be held, any number of each (ADR 0104
   `game/shell/tests/session.rs`, the playtest's parser and `face`, and the overlay (arrows off
   the lower left drawn with none of their distances in a HUD box). `scripts/playtests/finder.txt`
   shows it on the GPU, on the steamer: on the titanic eight seats spread past the rows' range.
+
+## Confirmed
+
+Confirmed by the owner, 2026-12-12: the powers' feed lines only where the own seat is in them,
+and the Finder's rows only within 30 m (`finder_seat_range`, a data number since).

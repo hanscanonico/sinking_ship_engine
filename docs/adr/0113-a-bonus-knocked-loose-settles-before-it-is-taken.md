@@ -63,3 +63,8 @@ the time, by its shover 15–20%, by a third seat only 35–56%.
 - Tested in `game/sim/tests/bonus_loose.rs` (settles, the two seats wait, none without a
   settle), `game/sim/tests/bot_bonuses.rs` (closes in and takes it as it settles, lets one it
   lost or knocked loose lie, lets one it is held off be) and `game/shell/tests/session.rs`.
+
+## Confirmed
+
+Confirmed by the owner, 2026-12-12: the seat that lost a bonus waits 3 s, its shover 2 s,
+anyone else 1 s; the bots' give-up rule; the feed's takes and knocks loose for the own seat only.
